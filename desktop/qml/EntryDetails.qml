@@ -26,8 +26,8 @@ ColumnLayout {
     property bool passkeyOpen: false
     property bool passkeyExporting: false
     property bool embedded: false
+    property string loadError: ""
     property string editedText: ""
-    property string shownPath: ""
     readonly property bool isCard: entry.kind === "card" && fieldsLoaded && !!field("card.number")
     readonly property var cardFields: {
         const result = {}
@@ -45,12 +45,12 @@ ColumnLayout {
     readonly property var mainFields: regularFields.filter(item => !item.name.startsWith("website:") && !item.name.startsWith("custom."))
     readonly property var websiteFields: regularFields.filter(item => item.name.startsWith("website:"))
     readonly property var customFields: regularFields.filter(item => item.name.startsWith("custom."))
-    readonly property var tags: (entry.tags || "").split(",").filter(tag => tag.length > 0 && tagLabels[tag] !== undefined)
+    readonly property var tags: (entry.tags || "").split(",").filter(tag => tag.length > 0 && (theme.tagLabels || {})[tag] !== undefined)
     readonly property color dangerColor: theme.danger
     readonly property string totpDisplay: details.totpCode.length === 6 ? details.totpCode.slice(0, 3) + " " + details.totpCode.slice(3) : details.totpCode
     readonly property bool totpShown: !loading && totpCode.length > 0 && !totpExpired
     readonly property var kindLabels: ({ "login": qsTr("Login"), "note": qsTr("Note"), "card": qsTr("Card"), "ssh": qsTr("SSH key") })
-    readonly property var tagLabels: ({ "wifi": qsTr("Wi-Fi"), "app": qsTr("App"), "totp": qsTr("2FA"), "passkey": qsTr("Passkey") })
+    property bool pageActive: true
     spacing: embedded ? theme.spaceXxl : theme.spaceM
 
     signal editRequested()
@@ -61,14 +61,11 @@ ColumnLayout {
     signal deleteRequested(string path)
     signal copyRequested(string value, string message, double validUntil, bool sensitive)
     signal refreshRequested()
+    signal retryRequested()
     signal historyRequested()
     signal passkeyExportRequested(string path, string password, string file)
 
     onEntryChanged: {
-        if (shownPath === (entry.path || "")) {
-            return
-        }
-        shownPath = entry.path || ""
         cardView = true
         passkeyOpen = false
         passkeyExporting = false
@@ -163,7 +160,7 @@ ColumnLayout {
     component SectionLabel: Label {
         Layout.topMargin: theme.spaceXs
         Layout.leftMargin: theme.spaceXs
-        color: theme.faint
+        color: theme.placeholderText
         font.pixelSize: theme.fontCaption
         font.weight: Font.DemiBold
         font.letterSpacing: 0.6
@@ -357,7 +354,7 @@ ColumnLayout {
                         Label {
                             id: tagText
                             anchors.centerIn: parent
-                            text: details.tagLabels[tagLabel.modelData]
+                            text: (theme.tagLabels || {})[tagLabel.modelData] || tagLabel.modelData
                             color: tagLabel.tint
                             font.pixelSize: theme.fontCaption
                             font.weight: Font.Medium
@@ -367,8 +364,8 @@ ColumnLayout {
             }
         }
         OverlayButton {
-            objectName: details.embedded ? "detailsEditButton" : ""
-            visible: details.embedded
+            objectName: "detailsEditButton"
+            visible: true
             Layout.alignment: Qt.AlignTop
             variant: "quiet"
             iconName: "edit"
@@ -386,6 +383,7 @@ ColumnLayout {
             objectName: "detailsCardView"
             text: qsTr("Card")
             selected: details.cardView
+            toggleable: true
             Accessible.role: Accessible.PageTab
             onClicked: details.cardView = true
         }
@@ -393,6 +391,7 @@ ColumnLayout {
             objectName: "detailsFieldsView"
             text: qsTr("Details")
             selected: !details.cardView
+            toggleable: true
             Accessible.role: Accessible.PageTab
             onClicked: details.cardView = false
         }
@@ -474,11 +473,31 @@ ColumnLayout {
                 visible: !details.fieldsLoaded || details.mainFields.length > 0 || !!details.entry.hasTotp
 
                 Label {
-                    visible: !details.fieldsLoaded
+                    visible: !details.fieldsLoaded && details.loadError.length === 0
                     Layout.margins: theme.spaceXl
                     text: qsTr("Loading…")
                     color: theme.placeholderText
                     font.pixelSize: theme.fontCaption
+                }
+                ColumnLayout {
+                    visible: !details.fieldsLoaded && details.loadError.length > 0
+                    Layout.margins: theme.spaceXl
+                    spacing: theme.spaceS
+
+                    Label {
+                        objectName: "detailsLoadError"
+                        Layout.fillWidth: true
+                        text: details.loadError
+                        wrapMode: Text.WordWrap
+                        color: theme.danger
+                        font.pixelSize: theme.fontCaption
+                    }
+                    OverlayButton {
+                        objectName: "detailsPanelRetryButton"
+                        compact: true
+                        text: qsTr("Try again")
+                        onClicked: details.retryRequested()
+                    }
                 }
 
                 Repeater {
@@ -531,7 +550,8 @@ ColumnLayout {
                                 objectName: "detailsTotpCode"
                                 Layout.fillWidth: true
                                 text: details.totpShown ? details.totpDisplay : "··· ···"
-                                color: details.totpShown ? theme.windowText : theme.faint
+                                Accessible.name: details.totpShown ? details.totpDisplay : qsTr("Refreshing the code")
+                                color: details.totpShown ? theme.windowText : theme.placeholderText
                                 font.family: "monospace"
                                 font.pixelSize: theme.fontHeadline
                                 font.weight: Font.DemiBold
@@ -649,31 +669,31 @@ ColumnLayout {
                     }
                 }
             }
+        }
+    }
 
-            RowLayout {
-                objectName: "detailsFooter"
-                visible: details.embedded && details.fieldsLoaded
-                Layout.fillWidth: true
-                Layout.leftMargin: theme.spaceXs
-                spacing: theme.spaceM
+    RowLayout {
+        objectName: "detailsFooter"
+        visible: details.embedded && details.fieldsLoaded
+        Layout.fillWidth: true
+        Layout.leftMargin: theme.spaceXs
+        spacing: theme.spaceM
 
-                Label {
-                    objectName: "detailsEdited"
-                    visible: details.editedText.length > 0
-                    text: details.editedText
-                    color: theme.faint
-                    font.pixelSize: theme.fontSmall
-                }
-                Item { Layout.fillWidth: true }
-                OverlayButton {
-                    objectName: "historyTab"
-                    variant: "quiet"
-                    compact: true
-                    iconName: "history"
-                    text: qsTr("History")
-                    onClicked: details.historyRequested()
-                }
-            }
+        Label {
+            objectName: "detailsEdited"
+            visible: details.editedText.length > 0
+            text: details.editedText
+            color: theme.placeholderText
+            font.pixelSize: theme.fontSmall
+        }
+        Item { Layout.fillWidth: true }
+        OverlayButton {
+            objectName: "historyTab"
+            variant: "quiet"
+            compact: true
+            iconName: "history"
+            text: qsTr("History")
+            onClicked: details.historyRequested()
         }
     }
 
@@ -752,23 +772,15 @@ ColumnLayout {
             ToolTip.visible: hovered
             ToolTip.text: qsTr("Back")
         }
-        OverlayButton { objectName: details.embedded ? "" : "detailsEditButton"; iconName: "edit"; text: qsTr("Edit"); enabled: details.fieldsLoaded; onClicked: details.editRequested() }
         OverlayButton { objectName: "detailsOpenWindowButton"; iconName: "open"; text: qsTr("Open in window"); enabled: details.fieldsLoaded; onClicked: details.openInWindowRequested(details.entry.path) }
-        Item { Layout.fillWidth: true; Layout.minimumWidth: 0 }
-        OverlayButton {
-            objectName: "detailsDeleteButton"
-            variant: "danger"
-            iconName: "trash"
-            text: qsTr("Move to trash")
-            onClicked: details.deleteRequested(details.entry.path)
-        }
+        Item { Layout.fillWidth: true }
     }
 
     Timer {
         interval: 500
         repeat: true
         triggeredOnStart: true
-        running: details.visible && !!details.entry.hasTotp
+        running: details.visible && details.pageActive && (!details.Window.window || details.Window.window.visible) && !!details.entry.hasTotp
         onTriggered: details.updateRemaining()
     }
 }

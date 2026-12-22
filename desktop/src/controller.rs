@@ -215,6 +215,8 @@ pub struct Controller {
     details_has_totp: bool,
     details_period: i32,
     details_refresh_pending: bool,
+    details_retry: bool,
+    pending_details: Option<(String, bool, i32)>,
     pending_history: Option<String>,
     locking: bool,
     reload_error: String,
@@ -285,6 +287,8 @@ impl Controller {
             details_has_totp: false,
             details_period: 30,
             details_refresh_pending: false,
+            details_retry: false,
+            pending_details: None,
             pending_history: None,
             locking: false,
             reload_error: String::new(),
@@ -749,12 +753,18 @@ impl Controller {
     }
 
     pub fn load_details(&mut self, path: String, has_totp: bool, silent: bool, totp_period: i32) {
+        if !silent {
+            self.pending_history = None;
+            self.details_retry = false;
+        }
         if self.loading_entries || self.locking || (silent && path != self.details_path) {
             return;
         }
         if self.reading_value {
             if silent && path == self.details_path {
                 self.details_refresh_pending = true;
+            } else if !silent {
+                self.pending_details = Some((path, has_totp, totp_period));
             }
             return;
         }
@@ -806,12 +816,19 @@ impl Controller {
                         controller.reading_value = false;
                         controller.ui(Update::EditorValues { path, editable });
                     }
-                    Ok(_) => {}
+                    Ok(_) => {
+                        controller.reading_value = false;
+                    }
                     Err(failure) if failure.locked() => {
                         controller.reading_value = false;
                         controller.unlock_required();
                     }
-                    Err(failure) => controller.failed(failure.message()),
+                    Err(failure) => {
+                        controller.reading_value = false;
+                        let data = serde_json::json!({ "path": path, "error": crate::native::tr(failure.message()) }).to_string();
+                        controller.ui(Update::Screen { screen: "editorError", data });
+                        controller.failed(failure.message());
+                    }
                 }
             },
         );
@@ -1783,6 +1800,10 @@ impl Controller {
                         controller.ui(Update::Screen { screen, data });
                     }
                     Err(failure) if failure.locked() => controller.unlock_required(),
+                    Err(failure) if screen == "history" => {
+                        let data = serde_json::json!({ "error": crate::native::tr(failure.message()) }).to_string();
+                        controller.ui(Update::Screen { screen, data });
+                    }
                     Err(failure) => controller.failed(failure.message()),
                 }
                 controller.effects.push(Effect::Soon(Box::new(Controller::refresh_queued_details)));
@@ -1862,6 +1883,32 @@ impl Controller {
         }
         self.pending_history = None;
         self.screen("history", move |client| client.history_view(&path));
+    }
+
+    pub fn load_history_version(&mut self, path: String, version: String) {
+        if self.locking {
+            return;
+        }
+        let token = self.session_generation;
+        let client = self.client.clone();
+        let (asked_path, asked_version) = (path.clone(), version.clone());
+        self.work(
+            move || client.history_version(&asked_path, &asked_version),
+            move |controller, loaded| {
+                if token != controller.session_generation {
+                    return;
+                }
+                let data = match loaded {
+                    Ok(fields) => serde_json::json!({ "path": path, "version": version, "fields": fields }).to_string(),
+                    Err(failure) if failure.locked() => {
+                        controller.unlock_required();
+                        return;
+                    }
+                    Err(failure) => serde_json::json!({ "path": path, "version": version, "error": crate::native::tr(failure.message()) }).to_string(),
+                };
+                controller.ui(Update::Screen { screen: "historyVersion", data });
+            },
+        );
     }
 
     pub fn revert_version(&mut self, path: String, version: String, message: String) {
@@ -2129,6 +2176,8 @@ impl Controller {
         }
         self.details_path.clear();
         self.details_refresh_pending = false;
+        self.details_retry = false;
+        self.pending_details = None;
         let token = self.session_generation;
         self.cancel_pending_value();
         self.loading_entries = false;
@@ -2333,6 +2382,7 @@ impl Controller {
         self.pending_value = false;
         self.reading_value = false;
         self.ui(Update::Loading(false));
+        self.effects.push(Effect::Soon(Box::new(Controller::refresh_queued_details)));
         if action == "type" && ["password", "totp"].contains(&field) && value.contains(['\t', '\n', '\r']) {
             self.failed("Auto-Type is disabled for password or TOTP values containing Tab or line breaks. Copy the value explicitly.");
             return;
@@ -2365,6 +2415,7 @@ impl Controller {
         } else {
             self.failed(failure.message());
         }
+        self.effects.push(Effect::Soon(Box::new(Controller::refresh_queued_details)));
     }
 
     fn mark_used(&mut self, path: String) {
@@ -2430,6 +2481,7 @@ impl Controller {
             Ok(_) if !self.client.unlocked() => {}
             Ok((mut fields, attachments, totp, valid_until)) => {
                 self.reading_value = false;
+                self.details_retry = false;
                 if silent {
                     self.ui(Update::DetailsTotp { path, totp, valid_until });
                 } else {
@@ -2455,12 +2507,29 @@ impl Controller {
             Err(failure) if failure.locked() => {
                 self.reading_value = false;
                 self.details_refresh_pending = false;
+                self.details_retry = false;
                 self.unlock_required();
             }
             Err(failure) => {
                 self.reading_value = false;
-                self.failed(failure.message());
-                self.effects.push(Effect::Soon(Box::new(Controller::refresh_queued_details)));
+                self.details_refresh_pending = false;
+                if silent {
+                    if !self.details_retry {
+                        self.details_retry = true;
+                        self.details_refresh_pending = true;
+                        self.later(Duration::from_secs(1), |controller| controller.refresh_queued_details());
+                        self.effects.push(Effect::Soon(Box::new(Controller::load_queued_history)));
+                    } else {
+                        self.details_retry = false;
+                        self.failed(failure.message());
+                        self.effects.push(Effect::Soon(Box::new(Controller::refresh_queued_details)));
+                    }
+                } else {
+                    self.details_retry = false;
+                    let data = serde_json::json!({ "path": path, "error": crate::native::tr(failure.message()) }).to_string();
+                    self.ui(Update::Screen { screen: "detailsError", data });
+                    self.effects.push(Effect::Soon(Box::new(Controller::refresh_queued_details)));
+                }
             }
         }
     }
@@ -2486,6 +2555,12 @@ impl Controller {
     }
 
     fn refresh_queued_details(&mut self) {
+        if !self.reading_value && !self.loading_entries && !self.locking && self.client.unlocked() {
+            if let Some((path, has_totp, period)) = self.pending_details.take() {
+                self.load_details(path, has_totp, false, period);
+                return;
+            }
+        }
         if !self.details_refresh_pending
             || self.reading_value
             || self.loading_entries
@@ -3325,6 +3400,113 @@ mod tests {
         controller.details_answered(1, "/Work/Old".into(), true, Ok((Vec::new(), Vec::new(), secret("123456"), NOW + 30.0)));
         assert!(controller.reading_value);
         assert!(controller.take_effects().is_empty());
+    }
+
+    #[test]
+    fn a_queued_history_load_runs_when_a_value_read_ends() {
+        let mut fixture = Fixture::unlocked();
+        let client = fixture.controller.client.clone();
+        let path = client
+            .save_entry(&json!({ "kind": "login", "title": "Mail", "values": { "username": "me", "password": "secret" } }))
+            .unwrap();
+        fixture.controller.value_generation = 4;
+        fixture.controller.pending_value = true;
+        fixture.controller.reading_value = true;
+        fixture.controller.load_history(path.clone());
+        assert_eq!(fixture.controller.pending_history.as_deref(), Some(path.as_str()));
+        fixture.controller.value_failed(4, Failure::from("No value"));
+        let effects = fixture.settle();
+        let shown = updates(&effects);
+        assert!(shown.iter().any(|update| update == "screen history"), "{shown:?}");
+        assert!(fixture.controller.pending_history.is_none(), "the queued history request ran");
+    }
+
+    #[test]
+    fn a_details_request_made_during_a_value_read_runs_after_it() {
+        let mut fixture = Fixture::unlocked();
+        let client = fixture.controller.client.clone();
+        let path = client
+            .save_entry(&json!({ "kind": "login", "title": "Mail", "values": { "username": "me", "password": "secret" } }))
+            .unwrap();
+        fixture.controller.value_generation = 7;
+        fixture.controller.pending_value = true;
+        fixture.controller.reading_value = true;
+        fixture.controller.load_details(path.clone(), false, false, 30);
+        assert!(fixture.controller.pending_details.is_some());
+        fixture.controller.value_failed(7, Failure::from("No value"));
+        let effects = fixture.settle();
+        let shown = updates(&effects);
+        assert!(shown.iter().any(|update| update == &format!("details {path}")), "{shown:?}");
+        assert!(fixture.controller.pending_details.is_none());
+    }
+
+    #[test]
+    fn a_failed_history_load_reports_an_error_screen() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.load_history("not a path".into());
+        let effects = fixture.settle();
+        let shown = updates(&effects);
+        assert!(shown.iter().any(|update| update == "screen history"), "{shown:?}");
+        assert!(shown.iter().all(|update| !update.starts_with("error ")), "the history screen shows the error itself: {shown:?}");
+    }
+
+    #[test]
+    fn a_failed_editor_load_reports_an_error_screen() {
+        let mut fixture = Fixture::offline();
+        fixture.controller.edit_entry("/Work/Missing".into());
+        let effects = fixture.settle();
+        let shown = updates(&effects);
+        assert!(shown.iter().any(|update| update == "screen editorError"), "{shown:?}");
+        assert!(!fixture.controller.reading_value, "the editor read is no longer in flight");
+    }
+
+    #[test]
+    fn a_failed_details_load_reports_an_error_screen() {
+        let mut fixture = Fixture::unlocked();
+        let client = fixture.controller.client.clone();
+        let path = client
+            .save_entry(&json!({ "kind": "note", "title": "Note", "values": { "notes": "text" } }))
+            .unwrap();
+        fixture.controller.load_details(path.clone(), false, false, 30);
+        fixture.settle();
+        let token = fixture.controller.details_generation;
+        fixture.controller.details_answered(token, path.clone(), false, Err(Failure::from("The Tessera daemon is not running")));
+        let effects = fixture.controller.take_effects();
+        let shown = updates(&effects);
+        assert!(shown.iter().any(|update| update == "screen detailsError"), "{shown:?}");
+        let data = effects
+            .iter()
+            .find_map(|effect| match effect {
+                Effect::Ui(Update::Screen { screen, data }) if *screen == "detailsError" => Some(data.clone()),
+                _ => None,
+            })
+            .unwrap();
+        assert!(data.contains("The Tessera daemon is not running") && data.contains(&path), "{data}");
+        assert!(!fixture.controller.reading_value);
+    }
+
+    #[test]
+    fn a_failed_code_refresh_retries_once() {
+        let mut fixture = Fixture::unlocked();
+        let client = fixture.controller.client.clone();
+        let path = client
+            .save_entry(&json!({ "kind": "note", "title": "Note", "values": { "notes": "text" } }))
+            .unwrap();
+        fixture.controller.load_details(path.clone(), false, false, 30);
+        fixture.settle();
+        let token = fixture.controller.details_generation;
+        fixture.controller.details_answered(token, path.clone(), true, Err(Failure::from("The Tessera daemon is not running")));
+        let effects = fixture.controller.take_effects();
+        assert!(updates(&effects).iter().all(|update| !update.starts_with("error ")), "{:?}", updates(&effects));
+        assert!(fixture.controller.details_retry && fixture.controller.details_refresh_pending);
+        let replies = later(effects);
+        assert_eq!(replies.len(), 1, "one delayed retry is scheduled");
+        for reply in replies {
+            reply(&mut fixture.controller);
+        }
+        let retried = fixture.settle();
+        assert!(updates(&retried).iter().any(|update| update.starts_with("details totp ")), "{:?}", updates(&retried));
+        assert!(!fixture.controller.details_retry, "the retry happens once");
     }
 
     #[test]

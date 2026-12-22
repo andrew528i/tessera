@@ -434,6 +434,9 @@ pub mod qobject {
         #[cxx_name = "loadHistory"]
         fn load_history(self: Pin<&mut Backend>, path: &QString);
         #[qinvokable]
+        #[cxx_name = "loadHistoryVersion"]
+        fn load_history_version(self: Pin<&mut Backend>, path: &QString, version: &QString);
+        #[qinvokable]
         #[cxx_name = "revertVersion"]
         fn revert_version(self: Pin<&mut Backend>, path: &QString, version: &QString, message: &QString);
         #[qinvokable]
@@ -859,8 +862,10 @@ impl qobject::Backend {
     pub fn field_problem(&self, name: &QString, value: &QString) -> QString {
         let message = match format::field_problem(&name.to_string(), &value.to_string()) {
             Some(format::Problem::CardNumber) => crate::native::tr("Card numbers have 12 to 19 digits."),
+            Some(format::Problem::CardNumberCharacters) => crate::native::tr("Card numbers contain only digits."),
             Some(format::Problem::Expiry) => crate::native::tr("Enter the month and year, for example 08/29."),
-            Some(format::Problem::Website) => crate::native::tr("A website cannot contain spaces."),
+            Some(format::Problem::WebsiteSpaces) => crate::native::tr("A website cannot contain spaces."),
+            Some(format::Problem::WebsiteAddress) => crate::native::tr("A website address needs a name, for example github.com."),
             None => String::new(),
         };
         QString::from(message.as_str())
@@ -1333,6 +1338,11 @@ impl qobject::Backend {
     pub fn load_history(self: Pin<&mut Self>, path: &QString) {
         let path = path.to_string();
         self.drive(move |controller| controller.load_history(path));
+    }
+
+    pub fn load_history_version(self: Pin<&mut Self>, path: &QString, version: &QString) {
+        let (path, version) = (path.to_string(), version.to_string());
+        self.drive(move |controller| controller.load_history_version(path, version));
     }
 
     pub fn revert_version(self: Pin<&mut Self>, path: &QString, version: &QString, message: &QString) {

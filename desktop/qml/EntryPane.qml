@@ -9,9 +9,10 @@ Rectangle {
     readonly property var dateLocale: Qt.locale(main.settings.language && main.settings.language !== "system" ? main.settings.language : Qt.locale().name)
     property string openVersion: ""
     property bool slowDetails: false
+    property double editedClock: Date.now()
     function resetEditor() { editorForm.reset() }
-    function versionKey(version) { return JSON.stringify(version) }
-    function versionDate(at) { return new Date(at).toLocaleString(dateLocale, "d MMM yyyy, HH:mm") }
+    function versionKey(version) { return main.versionKey(version) }
+    function versionDate(at) { return new Date(at).toLocaleString(dateLocale, "d MMM yyyy, HH:mm:ss") }
     function requestCloseEditor() {
         if (editorForm.changed()) {
             discardDialog.open()
@@ -20,6 +21,18 @@ Rectangle {
         }
     }
     function trashEditedEntry() {
+        const path = editorForm.originalPath
+        if (path.length === 0) {
+            return
+        }
+        if (editorForm.changed()) {
+            trashDraftDialog.open()
+            return
+        }
+        main.cancelEditor()
+        main.applyDelete([path])
+    }
+    function confirmTrashEditedEntry() {
         const path = editorForm.originalPath
         main.cancelEditor()
         if (path.length > 0) {
@@ -39,6 +52,7 @@ Rectangle {
         function onSelectedPathChanged() {
             pane.openVersion = ""
             pane.slowDetails = false
+            pane.editedClock = Date.now()
             slowTimer.restart()
         }
         function onDetailsTabChanged() {
@@ -109,8 +123,10 @@ Rectangle {
             ready: main.detailsLoaded
             fieldsLoaded: main.detailsLoaded
             loading: main.detailsLoading
+            loadError: main.detailsError
+            pageActive: main.section === "passwords" && main.visible
             totpPeriod: main.detailsEntry.totpPeriod || 30
-            editedText: main.detailsEntry.modified ? qsTr("Edited %1").arg(main.timeAgo(main.detailsEntry.modified)) : ""
+            editedText: main.detailsEntry.modified ? qsTr("Edited %1").arg(main.timeAgo(main.detailsEntry.modified, pane.editedClock)) : ""
             cardFace: (number, url, tile) => JSON.parse(main.api.cardFace(number, url, tile))
             onCopyRequested: function(value, message, validUntil, sensitive) { main.api.copyValue(value, message, validUntil, sensitive) }
             onWebsiteOpenRequested: url => main.api.openUrl(url)
@@ -118,6 +134,7 @@ Rectangle {
             onEditRequested: main.startEdit()
             onDeleteRequested: function(path) { main.deleteSelected() }
             onRefreshRequested: main.api.loadDetails(main.selectedPath, !!main.detailsEntry.hasTotp, true, main.detailsEntry.totpPeriod || 30)
+            onRetryRequested: main.retryDetails()
             onHistoryRequested: main.openHistory()
             onPasskeyExportRequested: (path, password, file) => main.api.exportPasskey(path, password, file)
             onCloseRequested: main.selectedPath = ""
@@ -130,11 +147,21 @@ Rectangle {
 
             Label {
                 objectName: "detailsLoading"
-                visible: pane.slowDetails
+                visible: pane.slowDetails && main.detailsError.length === 0
                 anchors.centerIn: parent
                 text: qsTr("Loading…")
                 color: theme.placeholderText
                 font.pixelSize: theme.fontBody
+            }
+            EmptyState {
+                objectName: "detailsErrorState"
+                visible: main.detailsError.length > 0
+                anchors.fill: parent
+                title: qsTr("Could not load")
+                text: main.detailsError
+                actionText: qsTr("Try again")
+                actionObjectName: "detailsRetryButton"
+                onActionTriggered: main.retryDetails()
             }
         }
     }
@@ -184,7 +211,7 @@ Rectangle {
         }
 
         Label {
-            visible: pane.history === null || pane.history.length > 0
+            visible: (pane.history === null && main.historyError.length === 0) || (pane.history !== null && pane.history.length > 0)
             Layout.fillWidth: true
             Layout.leftMargin: theme.spaceXs
             text: pane.history === null ? qsTr("Loading history…") : qsTr("Click a version to see what it held.")
@@ -210,6 +237,7 @@ Rectangle {
                 required property int index
                 readonly property string key: pane.versionKey(modelData.version)
                 readonly property bool open: pane.openVersion === key
+                readonly property bool pending: modelData.loaded === false
                 readonly property bool changed: modelData.differs.length > 0
                 width: historyList.width - theme.spaceXl
                 height: versionColumn.implicitHeight
@@ -234,7 +262,13 @@ Rectangle {
                         Accessible.role: Accessible.Button
                         Accessible.name: pane.versionDate(versionCard.modelData.at)
                         Accessible.description: versionSummary.text
-                        onClicked: pane.openVersion = versionCard.open ? "" : versionCard.key
+                        onClicked: {
+                            const opening = !versionCard.open
+                            pane.openVersion = opening ? versionCard.key : ""
+                            if (opening && versionCard.pending) {
+                                main.loadHistoryVersion(versionCard.modelData.version)
+                            }
+                        }
 
                         background: Rectangle {
                             radius: theme.radiusL
@@ -273,7 +307,7 @@ Rectangle {
                                         Layout.fillWidth: true
                                         text: versionCard.changed ? qsTr("Different from now: %1").arg(versionCard.modelData.differs.join(", ")) : qsTr("Same as now")
                                         wrapMode: Text.WordWrap
-                                        color: versionCard.changed ? theme.warning : theme.faint
+                                        color: versionCard.changed ? theme.warning : theme.placeholderText
                                         font.pixelSize: theme.fontSmall
                                     }
                                 }
@@ -285,8 +319,18 @@ Rectangle {
                         }
                     }
 
+                    Label {
+                        objectName: "versionLoading:" + versionCard.index
+                        visible: versionCard.open && versionCard.pending
+                        Layout.fillWidth: true
+                        Layout.margins: theme.spaceXl
+                        text: qsTr("Loading…")
+                        color: theme.placeholderText
+                        font.pixelSize: theme.fontSmall
+                    }
+
                     Repeater {
-                        model: versionCard.open ? versionCard.modelData.fields : []
+                        model: versionCard.open && !versionCard.pending ? versionCard.modelData.fields : []
 
                         Item {
                             id: versionField
@@ -328,7 +372,7 @@ Rectangle {
                                     Label {
                                         objectName: "versionValue:" + versionField.modelData.name
                                         Layout.fillWidth: true
-                                        text: versionField.modelData.secret && !versionField.shown ? versionField.modelData.masked : versionField.modelData.shown
+                                        text: versionField.modelData.secret && !versionField.shown ? versionField.modelData.masked : versionField.modelData.shown.length > 0 ? versionField.modelData.shown : qsTr("Not set")
                                         textFormat: Text.PlainText
                                         wrapMode: versionField.modelData.multiline ? Text.WrapAtWordBoundaryOrAnywhere : Text.NoWrap
                                         elide: versionField.modelData.multiline ? Text.ElideNone : Text.ElideRight
@@ -393,8 +437,19 @@ Rectangle {
             title: qsTr("No earlier versions yet")
             text: qsTr("When you change this entry, the values it had before are kept here.")
         }
+        EmptyState {
+            objectName: "historyErrorState"
+            visible: pane.history === null && main.historyError.length > 0
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            title: qsTr("Could not load")
+            text: main.historyError
+            actionText: qsTr("Try again")
+            actionObjectName: "historyRetryButton"
+            onActionTriggered: main.openHistory()
+        }
         Item {
-            visible: pane.history === null
+            visible: pane.history === null && main.historyError.length === 0
             Layout.fillHeight: true
         }
     }
@@ -443,6 +498,27 @@ Rectangle {
         rejectObjectName: "discardKeepEditing"
         onAccepted: main.cancelEditor()
         onRejected: Qt.callLater(editorForm.focusTitle)
+    }
+
+    AppDialog {
+        id: trashDraftDialog
+        objectName: "trashDraftDialog"
+        title: qsTr("Move to trash?")
+        message: qsTr("Your edits to this entry have not been saved.")
+        acceptText: qsTr("Move to trash")
+        acceptVariant: "danger"
+        rejectText: qsTr("Keep editing")
+        acceptObjectName: "trashDraftAccept"
+        rejectObjectName: "trashDraftKeepEditing"
+        onAccepted: pane.confirmTrashEditedEntry()
+        onRejected: Qt.callLater(editorForm.focusTitle)
+    }
+
+    Timer {
+        interval: 30000
+        repeat: true
+        running: pane.visible && !!main.detailsEntry.modified
+        onTriggered: pane.editedClock = Date.now()
     }
 
     RestoreVersionDialog {

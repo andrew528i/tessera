@@ -34,6 +34,7 @@ ApplicationWindow {
     required property var typedShown
     required property var cardFace
     property var totpReplacement: (oldValue, newValue, site) => ""
+    property var fieldProblem: (name, value) => ""
     property var allEntries: []
     property var targetContext: ({})
     property var availableGroups: []
@@ -63,6 +64,8 @@ ApplicationWindow {
     property bool resubmitAfterUnlock: false
     property bool loading: false
     property bool duplicateOpen: false
+    property bool trashDraftOpen: false
+    property string detailsError: ""
     property string duplicatePath: ""
     property string duplicateMessage: ""
     property bool unlockVisible: false
@@ -406,7 +409,10 @@ ApplicationWindow {
         } else if (view === "groups") {
             groupManager.deleteCurrent()
         } else if (view === "details") {
-            entryDetails.deleteRequested(entryDetails.entry.path)
+            const path = entryDetails.entry.path
+            pendingEntryPath = neighbourOf(path)
+            search.text = ""
+            entryDeleteRequested(path)
         }
     }
 
@@ -1007,6 +1013,8 @@ ApplicationWindow {
         entryDetails.fieldsLoaded = false
         entryDetails.ready = false
         entryDetails.loading = true
+        detailsError = ""
+        entryDetails.loadError = ""
         hideHelp()
         view = "details"
         Qt.callLater(focusCurrentField)
@@ -1043,6 +1051,8 @@ ApplicationWindow {
         entryDetails.fields = fields
         entryDetails.attachments = attachments
         entryDetails.fieldsLoaded = true
+        detailsError = ""
+        entryDetails.loadError = ""
         setDetailsTotp(path, totpCode, validUntil)
     }
 
@@ -1055,6 +1065,8 @@ ApplicationWindow {
         entryDetails.totpCode = totpCode
         entryDetails.loading = false
         entryDetails.ready = true
+        detailsError = ""
+        entryDetails.loadError = ""
         entryDetails.updateRemaining()
     }
 
@@ -1067,6 +1079,15 @@ ApplicationWindow {
         entryDetails.rolloverRequested = false
         entryDetails.loading = false
         entryDetails.ready = false
+        detailsError = ""
+    }
+
+    function setDetailsError(path, message) {
+        if (view === "details" && entryDetails.entry.path === path) {
+            detailsError = message
+            entryDetails.loading = false
+            entryDetails.loadError = message
+        }
     }
 
     function validateEditor() {
@@ -1157,6 +1178,53 @@ ApplicationWindow {
         }
         discardEditor()
         notify(qsTr("Draft discarded"))
+    }
+
+    function editorLoadFailed(path) {
+        if (view === "editor" && entryForm.originalPath === path && !entryForm.creating) {
+            entryForm.reset()
+            editorDraftAvailable = false
+            discardArmed = false
+            editFromDetails = false
+            savingEntry = false
+            resubmitAfterUnlock = false
+            loading = false
+            view = "list"
+            reportEditorState()
+            Qt.callLater(focusCurrentField)
+        }
+    }
+
+    function requestTrashEditor() {
+        if (!entryForm.originalPath) {
+            return
+        }
+        if (entryForm.changed()) {
+            trashDraftOpen = true
+            return
+        }
+        trashEditorNow()
+    }
+
+    function trashEditorNow() {
+        const path = entryForm.originalPath
+        trashDraftOpen = false
+        entryForm.reset()
+        discardArmed = false
+        editorDraftAvailable = false
+        editFromDetails = false
+        savingEntry = false
+        resubmitAfterUnlock = false
+        view = "list"
+        status = ""
+        statusError = false
+        reportEditorState()
+        if (path.length > 0) {
+            pendingEntryPath = neighbourOf(path)
+            search.text = ""
+            entryDeleteRequested(path)
+        }
+        Qt.callLater(focusCurrentField)
     }
 
     function setEditorValues(path, values, snapshot, protectedList) {
@@ -1466,12 +1534,8 @@ ApplicationWindow {
                 onWebsiteOpenRequested: url => window.urlOpenRequested(url)
                 onEditRequested: window.startEdit(entry)
                 onOpenInWindowRequested: path => window.openInMainRequested(path)
-                onDeleteRequested: function(path) {
-                    window.pendingEntryPath = window.neighbourOf(path)
-                    search.text = ""
-                    window.entryDeleteRequested(path)
-                }
                 onRefreshRequested: window.detailsRequested(entryDetails.entry.path, entryDetails.entry.hasTotp, true, entryDetails.totpPeriod)
+                onRetryRequested: window.detailsRequested(entryDetails.entry.path, entryDetails.entry.hasTotp, false, entryDetails.totpPeriod)
                 onCopyRequested: function(value, message, validUntil, sensitive) {
                     window.rememberUse(entryDetails.entry.path)
                     window.copyValueRequested(value, message, validUntil, sensitive)
@@ -1484,12 +1548,15 @@ ApplicationWindow {
                 typedValue: window.typedValue
                 typedShown: window.typedShown
                 totpReplacement: window.totpReplacement
+                fieldProblem: window.fieldProblem
+                canTrash: true
                 visible: window.view === "editor" && !window.unlockVisible
                 busy: window.loading
                 sshKeys: window.sshKeys
                 groups: window.groupChoices
                 Layout.fillWidth: true
                 onEdited: window.validateEditor()
+                onTrashRequested: window.requestTrashEditor()
                 onSaveRequested: function(request) {
                     window.savingEntry = true
                     window.saveEntryRequested(request)
@@ -2235,6 +2302,24 @@ ApplicationWindow {
         rejectObjectName: "duplicateKeepEditing"
         onAccepted: window.openDuplicateSaved()
         onClosed: window.duplicateOpen = false
+    }
+
+    AppDialog {
+        id: trashDraftDialog
+        objectName: "overlayTrashDraftDialog"
+        visible: window.trashDraftOpen
+        x: Math.round(panel.x + (panel.width - width) / 2)
+        y: Math.round(panel.y + Math.max(0, (panel.height - height) / 2))
+        preferredWidth: Math.min(theme.dialogWidth, panel.width - 2 * theme.spaceXxl)
+        title: qsTr("Move to trash?")
+        message: qsTr("Your edits to this entry have not been saved.")
+        acceptText: qsTr("Move to trash")
+        acceptVariant: "danger"
+        rejectText: qsTr("Keep editing")
+        acceptObjectName: "overlayTrashDraftAccept"
+        rejectObjectName: "overlayTrashDraftKeepEditing"
+        onAccepted: window.trashEditorNow()
+        onClosed: window.trashDraftOpen = false
     }
 
     Shortcut {

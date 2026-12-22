@@ -841,45 +841,80 @@ impl Client {
         let wifi = item.entry.tags.contains(&Tag::Wifi);
         let mut shown = Vec::new();
         for version in versions {
-            let mut values: BTreeMap<String, (Zeroizing<String>, bool)> = BTreeMap::new();
-            for field in version.fields.iter().filter(|field| in_history(&field.name)) {
-                let value = match &field.value {
-                    Some(value) => Zeroizing::new(value.clone()),
-                    None if field.protected => self.reveal_at(&mut session, path, &field.name, Some(version.version))?,
-                    None => Zeroizing::new(String::new()),
-                };
-                values.insert(field.name.clone(), (value, field.protected));
-            }
-            let mut names: Vec<&String> = values.keys().chain(current.keys().filter(|name| in_history(name))).collect();
-            names.sort_by_key(|name| (name.as_str() != "title", order(name), name.to_string()));
-            names.dedup();
-            let mut differs = Vec::new();
-            let mut fields = Vec::new();
-            for name in names {
-                let now = current.get(name).map_or("", String::as_str);
-                let then = values.get(name).map_or("", |(value, _)| value.as_str());
-                let changed = now.trim_end() != then.trim_end();
-                if changed {
-                    differs.push(field_label(name, wifi));
-                }
-                if then.is_empty() {
-                    continue;
-                }
-                let secret = values.get(name).is_some_and(|(_, protected)| *protected) || SECRET_FIELDS.contains(&name.as_str());
-                fields.push(json!({
-                    "name": name,
-                    "label": field_label(name, wifi),
-                    "value": then,
-                    "shown": shown_value(name, then),
-                    "masked": masked_value(name, then),
-                    "secret": secret,
-                    "multiline": MULTILINE_FIELDS.contains(&name.as_str()) || then.contains('\n'),
-                    "differs": changed,
-                }));
-            }
-            shown.push(json!({ "version": version.version, "at": version.at, "differs": differs, "fields": fields }));
+            let (fields, differs, protected) = self.version_fields(&mut session, path, &version, &current, wifi, false)?;
+            shown.push(json!({ "version": version.version, "at": version.at, "differs": differs, "fields": fields, "loaded": !protected }));
         }
         Ok(json!({ "path": path, "versions": shown }))
+    }
+
+    pub fn history_version(&self, path: &str, version: &str) -> Outcome<Vec<Value>> {
+        let wanted: Stamp = serde_json::from_str(version).map_err(|_| Failure::from("That version is no longer there"))?;
+        let versions = self.history(path)?;
+        let Some(version) = versions.into_iter().find(|version| version.version == wanted) else {
+            return Err(Failure::from("That version is no longer there"));
+        };
+        let mut session = guard(&self.session);
+        let (item, current) = self.values(&mut session, path)?;
+        let wifi = item.entry.tags.contains(&Tag::Wifi);
+        let (fields, _, _) = self.version_fields(&mut session, path, &version, &current, wifi, true)?;
+        Ok(fields)
+    }
+
+    fn version_fields(
+        &self,
+        session: &mut Session,
+        path: &str,
+        version: &VersionView,
+        current: &BTreeMap<String, String>,
+        wifi: bool,
+        expose: bool,
+    ) -> Outcome<(Vec<Value>, Vec<String>, bool)> {
+        let mut values: BTreeMap<String, (Zeroizing<String>, bool)> = BTreeMap::new();
+        for field in version.fields.iter().filter(|field| in_history(&field.name)) {
+            let value = match &field.value {
+                Some(value) => Zeroizing::new(value.clone()),
+                None if field.protected => match self.reveal_at(session, path, &field.name, Some(version.version)) {
+                    Ok(value) => value,
+                    Err(failure) if failure.locked() => return Err(failure),
+                    Err(_) => Zeroizing::new(String::new()),
+                },
+                None => Zeroizing::new(String::new()),
+            };
+            values.insert(field.name.clone(), (value, field.protected));
+        }
+        let mut names: Vec<&String> = values.keys().chain(current.keys().filter(|name| in_history(name))).collect();
+        names.sort_by_key(|name| (name.as_str() != "title", order(name), name.to_string()));
+        names.dedup();
+        let mut differs = Vec::new();
+        let mut fields = Vec::new();
+        let mut hidden = false;
+        for name in names {
+            let now = current.get(name).map_or("", String::as_str);
+            let then = values.get(name).map_or("", |(value, _)| value.as_str());
+            let changed = now.trim_end() != then.trim_end();
+            if changed {
+                differs.push(field_label(name, wifi));
+            }
+            if !changed && then.is_empty() {
+                continue;
+            }
+            let secret = values.get(name).is_some_and(|(_, protected)| *protected) || SECRET_FIELDS.contains(&name.as_str());
+            let exposed = expose || !secret;
+            if secret {
+                hidden = true;
+            }
+            fields.push(json!({
+                "name": name,
+                "label": field_label(name, wifi),
+                "value": if exposed { then.to_owned() } else { String::new() },
+                "shown": if exposed { shown_value(name, then) } else { String::new() },
+                "masked": masked_value(name, then),
+                "secret": secret,
+                "multiline": MULTILINE_FIELDS.contains(&name.as_str()) || then.contains('\n'),
+                "differs": changed,
+            }));
+        }
+        Ok((fields, differs, hidden))
     }
 
     pub fn revert(&self, path: &str, version: &str) -> Outcome<()> {
@@ -1174,7 +1209,7 @@ fn field_label(name: &str, wifi: bool) -> String {
     let raw = match name {
         "username" if wifi => "Network",
         "title" => "Title",
-        "totp" => "One-time code",
+        "totp" => "2FA secret",
         "urls" => "Websites",
         _ => label(name),
     };
@@ -1276,9 +1311,14 @@ mod tests {
         assert_eq!(field(&versions[1], "username")["differs"], true);
         assert_eq!(field(&versions[1], "title")["differs"], false);
         let password = field(&versions[1], "password");
-        assert_eq!(password["value"], "secret-Mail", "an old protected value is revealed from that version");
+        assert_eq!(password["value"], "", "old protected values are not sent until a version is opened");
+        assert_eq!(versions[1]["loaded"], false);
         assert_eq!(password["secret"], true);
         assert_eq!(password["masked"], "••••••••••");
+        let opened = vault.client.history_version(&path, &serde_json::to_string(&versions[1]["version"]).unwrap()).unwrap();
+        let opened_password = opened.iter().find(|field| field["name"] == "password").unwrap();
+        assert_eq!(opened_password["value"], "secret-Mail", "an old protected value is revealed when that version is opened");
+        assert_eq!(opened_password["shown"], "secret-Mail");
         assert_eq!(field(&versions[0], "username")["value"], "me@example.com");
         assert!(versions.iter().all(|version| version["at"].as_u64().unwrap() > 0 && version["version"]["m"].as_u64().is_some()));
     }

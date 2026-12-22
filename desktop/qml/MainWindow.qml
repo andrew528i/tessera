@@ -31,11 +31,14 @@ Window {
     property var detailsAttachments: []
     property bool detailsLoading: false
     property bool detailsLoaded: false
+    property string detailsError: ""
     property var detailsTotp: ""
     property double detailsExpires: 0
     property int detailsPeriod: 30
     property string detailsTab: "details"
     property var historyVersions: []
+    property string historyError: ""
+    property string shownLanguage: ""
     property var devices: []
     property var trash: []
     property var health: ({ "reused": [], "weak": [] })
@@ -67,8 +70,10 @@ Window {
             detailsExpires = 0
             detailsLoading = false
             detailsLoaded = false
+            detailsError = ""
             detailsTab = "details"
             historyVersions = []
+            historyError = ""
         }
     }
     property string dialogName: ""
@@ -234,6 +239,15 @@ Window {
         }
         settings = JSON.parse(api.settingsJson())
         applyTheme()
+        const language = settings.language || "system"
+        const switched = shownLanguage.length > 0 && shownLanguage !== language
+        shownLanguage = language
+        if (switched && selectedPath.length > 0 && !editing && !creatingEntry && section === "passwords") {
+            api.loadDetails(selectedPath, !!detailsEntry.hasTotp, false, detailsEntry.totpPeriod || 30)
+            if (detailsTab === "history") {
+                api.loadHistory(selectedPath)
+            }
+        }
         if (status.known === undefined) {
             reloadStatus()
         }
@@ -340,11 +354,13 @@ Window {
         detailsExpires = 0
         detailsLoaded = false
         detailsLoading = false
+        detailsError = ""
         selectedPath = ""
         selectedPaths = []
         entries = []
         groupPaths = []
         historyVersions = []
+        historyError = ""
         devices = []
         trash = []
         health = ({ "reused": [], "weak": [] })
@@ -453,11 +469,22 @@ Window {
         detailsAttachments = []
         detailsTotp = ""
         detailsExpires = 0
+        detailsError = ""
         historyVersions = []
+        historyError = ""
         detailsLoading = true
         detailsLoaded = false
         lastError = ""
         api.loadDetails(path, !!detailsEntry.hasTotp, false, detailsEntry.totpPeriod || 30)
+    }
+
+    function retryDetails() {
+        if (selectedPath.length === 0 || detailsLoading) {
+            return
+        }
+        detailsError = ""
+        detailsLoading = true
+        api.loadDetails(selectedPath, !!detailsEntry.hasTotp, false, detailsEntry.totpPeriod || 30)
     }
 
     function setDetails(path, fields, attachments, totp, validUntil) {
@@ -466,6 +493,7 @@ Window {
         }
         detailsFields = fields
         detailsAttachments = attachments || []
+        detailsError = ""
         detailsLoaded = true
         detailsLoading = false
         detailsTotp = totp || ""
@@ -473,6 +501,15 @@ Window {
         if (messageText.length === 0 || !messageError) {
             lastError = ""
         }
+    }
+
+    function setDetailsError(path, message) {
+        if (path !== selectedPath) {
+            return
+        }
+        detailsError = message
+        detailsLoaded = false
+        detailsLoading = false
     }
 
     function selectAllVisible() {
@@ -658,6 +695,8 @@ Window {
         detailsTab = "details"
         detailsLoaded = false
         detailsLoading = true
+        detailsError = ""
+        historyError = ""
         duplicateOpen = false
         main.editorResetRequested()
         reportEditorState()
@@ -675,7 +714,35 @@ Window {
         } else if (screen === "health") {
             main.health = data
         } else if (screen === "history") {
-            main.historyVersions = data
+            if (data && data.error) {
+                main.historyVersions = []
+                main.historyError = data.error
+            } else {
+                main.historyError = ""
+                main.historyVersions = data
+            }
+        } else if (screen === "historyVersion") {
+            if (data && data.path === main.selectedPath && main.historyVersions && main.historyVersions.path === main.selectedPath) {
+                if (data.error) {
+                    main.historyVersions = []
+                    main.historyError = data.error
+                    return
+                }
+                const versions = main.historyVersions.versions.map(version => main.versionKey(version.version) === main.versionKey(data.version)
+                    ? Object.assign({}, version, { "fields": data.fields, "loaded": true }) : version)
+                main.historyVersions = Object.assign({}, main.historyVersions, { "versions": versions })
+            }
+        } else if (screen === "detailsError") {
+            if (data) {
+                main.setDetailsError(data.path || "", data.error || "")
+            }
+        } else if (screen === "editorError") {
+            if (data && ((creatingEntry && (data.path || "") === "") || pendingEditorPath === (data.path || ""))) {
+                editing = false
+                creatingEntry = false
+                main.editorResetRequested()
+                reportEditorState()
+            }
         }
     }
 
@@ -985,8 +1052,9 @@ Window {
         api.restoreEntries(JSON.stringify([path]))
     }
 
-    function timeAgo(millis) {
-        return Groups.ago(Math.max(0, Math.floor(((main.status.now ? Number(main.status.now) : Date.now()) - millis) / 1000)))
+    function timeAgo(millis, now) {
+        const at = now !== undefined && now !== null ? Number(now) : (main.status.now ? Number(main.status.now) : Date.now())
+        return Groups.ago(Math.max(0, Math.floor((at - millis) / 1000)))
     }
 
     function currentLanguageLabel() {
@@ -1001,8 +1069,31 @@ Window {
 
     function openHistory() {
         historyVersions = []
+        historyError = ""
         detailsTab = "history"
         api.loadHistory(selectedPath)
+    }
+
+    function versionKey(version) {
+        let value = version
+        if (typeof value === "string") {
+            try {
+                value = JSON.parse(value)
+            } catch (error) {
+                return value
+            }
+        }
+        if (!value || typeof value !== "object") {
+            return String(value || "")
+        }
+        return JSON.stringify(Object.keys(value).sort().map(key => [key, value[key]]))
+    }
+
+    function loadHistoryVersion(version) {
+        if (selectedPath.length === 0) {
+            return
+        }
+        api.loadHistoryVersion(selectedPath, JSON.stringify(version))
     }
 
     function restoreVersion(version, message) {

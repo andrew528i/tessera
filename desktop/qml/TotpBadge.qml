@@ -62,5 +62,6 @@ Item {
         text: badge.remaining
         color: theme.placeholderText
         font.pixelSize: theme.fontCaption
+        Accessible.ignored: true
     }
 }

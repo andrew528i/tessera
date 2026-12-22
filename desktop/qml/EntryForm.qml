@@ -59,11 +59,10 @@ ColumnLayout {
     readonly property string titleRequiredMessage: qsTr("Title is required")
     readonly property string numberProblem: kind === "card" ? fieldProblem("card.number", numberField.text) : ""
     readonly property string expiryProblem: kind === "card" ? fieldProblem("card.expiry", expiryField.text) : ""
-    readonly property string websiteProblem: kind === "login" || kind === "card" ? fieldProblem("urls", websites.join("\n")) : ""
-    readonly property string blockingProblem: numberProblem || expiryProblem || websiteProblem
-    readonly property bool canSave: !busy && !validationError && !blockingProblem && loaded && titleField.text.trim().length > 0
+    property int websitesRevision: 0
+    readonly property string websiteProblem: ((_, __) => kind === "login" || kind === "card" ? fieldProblem("urls", websites.join("\n")) : "")(websitesRevision, websites)
+    readonly property bool canSave: !busy && !validationError && loaded && titleField.text.trim().length > 0
     readonly property string saveHint: !loaded || busy ? ""
-        : blockingProblem ? blockingProblem
         : titleField.text.trim().length === 0 ? qsTr("Add a title to save this entry.")
         : validationError !== titleRequiredMessage ? validationError : ""
     spacing: theme.spaceM
@@ -100,10 +99,13 @@ ColumnLayout {
         property bool first: false
         property bool tall: false
         property bool stacked: false
-        property bool problem: false
+        property string problemText: ""
+        property bool problem: problemText.length > 0
         default property alias content: slot.data
         Layout.fillWidth: true
-        implicitHeight: stacked ? slot.y + slot.implicitHeight + theme.spaceL : Math.max(40, slot.implicitHeight + (tall ? 16 : 8))
+        implicitHeight: stacked ? slot.y + slot.implicitHeight + theme.spaceL
+            : problem ? slot.implicitHeight + problemLabel.implicitHeight + theme.spaceM
+            : Math.max(40, slot.implicitHeight + (tall ? 16 : 8))
 
         Rectangle {
             visible: !row.first
@@ -117,7 +119,7 @@ ColumnLayout {
             id: rowLabel
             x: 12
             width: row.stacked ? row.width - 24 : 118
-            y: row.stacked ? 10 : (row.tall ? 12 : (row.height - height) / 2)
+            y: row.stacked ? 10 : (row.tall ? 12 : row.problem ? theme.spaceXs : (row.height - height) / 2)
             text: row.label
             elide: Text.ElideRight
             color: row.problem ? form.dangerColor : theme.placeholderText
@@ -129,8 +131,20 @@ ColumnLayout {
             anchors.leftMargin: row.stacked ? theme.spaceXl : 134
             anchors.right: parent.right
             anchors.rightMargin: theme.spaceS
-            y: row.stacked ? 28 : (row.tall ? 6 : (row.height - height) / 2)
+            y: row.stacked ? 28 : (row.tall ? 6 : row.problem ? theme.spaceXs : (row.height - height) / 2)
             spacing: theme.spaceXxs
+        }
+        Label {
+            id: problemLabel
+            objectName: row.objectName === "entryNumberRow" ? "entryNumberProblem" : row.objectName === "entryExpiryRow" ? "entryExpiryProblem" : ""
+            visible: row.problem
+            x: row.stacked ? theme.spaceXl : 134
+            width: row.width - x - theme.spaceS
+            y: slot.y + slot.implicitHeight + theme.spaceXxs
+            text: row.problemText
+            wrapMode: Text.WordWrap
+            color: form.dangerColor
+            font.pixelSize: theme.fontCaption
         }
     }
 
@@ -249,6 +263,7 @@ ColumnLayout {
         groupOptions = [rootGroupLabel].concat(groups.map(group => group.split(" / ").join("/")))
         groupField.creating = false
         groupField.editText = entry.group ? entry.group.split(" / ").join("/") : rootGroupLabel
+        Qt.callLater(groupScroller.revealSelected)
         titleField.text = entry.title || ""
         usernameField.text = entry.username || ""
         websites = (entry.url || "").length > 0 ? entry.url.split("\n") : [""]
@@ -379,6 +394,7 @@ ColumnLayout {
             return
         }
         websites[index] = text
+        websitesRevision++
         edited()
     }
 
@@ -670,6 +686,11 @@ ColumnLayout {
         if (totpVisible) {
             fields.push(totpField)
         }
+        if (creating) {
+            for (let index = 0; index < kindRepeater.count; ++index) {
+                fields.push(kindRepeater.itemAt(index))
+            }
+        }
         return fields
     }
 
@@ -797,6 +818,7 @@ ColumnLayout {
         spacing: theme.spaceM
 
         Repeater {
+            id: kindRepeater
             model: form.kinds
 
             Pill {
@@ -804,8 +826,8 @@ ColumnLayout {
                 objectName: "entryKindButton:" + modelData
                 text: form.kindLabels[modelData]
                 selected: form.kind === modelData
+                toggleable: true
                 enabled: !form.busy
-                focusPolicy: Qt.NoFocus
                 Accessible.role: Accessible.RadioButton
                 onClicked: form.chooseKind(modelData)
             }
@@ -889,10 +911,14 @@ ColumnLayout {
                             return options
                         }
                         Layout.fillWidth: true
-                        Layout.preferredHeight: creating ? theme.controlHeightCompact : groupChoices.implicitHeight
+                        Layout.preferredHeight: creating ? theme.controlHeightCompact : Math.min(groupChoices.implicitHeight, 2 * theme.controlHeightCompact + theme.spaceS)
                         activeFocusOnTab: true
                         enabled: !form.busy
-                        onEditTextChanged: form.edited()
+                        onEditTextChanged: {
+                            form.edited()
+                            Qt.callLater(groupScroller.revealSelected)
+                        }
+                        onActiveFocusChanged: if (activeFocus) { Qt.callLater(groupScroller.revealSelected) }
 
                         function step(offset) {
                             const names = chips.map(chip => chip.name)
@@ -950,46 +976,77 @@ ColumnLayout {
                         }
                         Keys.onEscapePressed: form.closeRequested()
 
-                        Flow {
-                            id: groupChoices
-                            objectName: "groupChoices"
+                        Flickable {
+                            id: groupScroller
+                            objectName: "groupScroller"
                             anchors.left: parent.left
                             anchors.right: parent.right
+                            height: Math.min(groupChoices.implicitHeight, 2 * theme.controlHeightCompact + theme.spaceS)
                             visible: !groupField.creating
-                            spacing: theme.spaceS
-                            Accessible.role: Accessible.List
-                            Accessible.name: qsTr("Group")
+                            contentWidth: width
+                            contentHeight: groupChoices.implicitHeight
+                            interactive: contentHeight > height
+                            boundsBehavior: Flickable.StopAtBounds
+                            clip: true
+                            onContentHeightChanged: Qt.callLater(revealSelected)
+                            onWidthChanged: Qt.callLater(revealSelected)
 
-                            Repeater {
-                                model: groupField.chips
-
-                                Pill {
-                                    required property var modelData
-                                    objectName: "groupChoice:" + modelData.name
-                                    text: modelData.label
-                                    selected: groupField.editText === modelData.name
-                                    enabled: !form.busy
-                                    focusPolicy: Qt.NoFocus
-                                    Accessible.role: Accessible.RadioButton
-                                    onClicked: {
-                                        groupField.editText = modelData.name
-                                        groupField.touched = true
-                                        groupField.forceActiveFocus()
-                                    }
+                            function revealSelected() {
+                                const index = groupField.chips.findIndex(chip => chip.name === groupField.editText)
+                                const item = index >= 0 ? groupChoicesRepeater.itemAt(index) : null
+                                if (!item) {
+                                    return
+                                }
+                                if (item.y < contentY) {
+                                    contentY = Math.max(0, item.y)
+                                } else if (item.y + item.height > contentY + height) {
+                                    contentY = Math.min(Math.max(0, contentHeight - height), item.y + item.height - height)
                                 }
                             }
-                            Pill {
-                                objectName: "groupChoiceExtra"
-                                text: qsTr("New group")
-                                iconName: "plus"
-                                enabled: !form.busy
-                                focusPolicy: Qt.NoFocus
-                                onClicked: groupField.startNew()
+
+                            Flow {
+                                id: groupChoices
+                                objectName: "groupChoices"
+                                width: groupScroller.width
+                                spacing: theme.spaceS
+                                Accessible.role: Accessible.List
+                                Accessible.name: qsTr("Group")
+
+                                Repeater {
+                                    id: groupChoicesRepeater
+                                    model: groupField.chips
+
+                                    Pill {
+                                        required property var modelData
+                                        objectName: "groupChoice:" + modelData.name
+                                        text: modelData.label
+                                        selected: groupField.editText === modelData.name
+                                        toggleable: true
+                                        maximumWidth: Math.max(120, groupScroller.width - theme.spaceS)
+                                        enabled: !form.busy
+                                        focusPolicy: Qt.NoFocus
+                                        Accessible.role: Accessible.RadioButton
+                                        onClicked: {
+                                            groupField.editText = modelData.name
+                                            groupField.touched = true
+                                            groupField.forceActiveFocus()
+                                        }
+                                    }
+                                }
+                                Pill {
+                                    objectName: "groupChoiceExtra"
+                                    text: qsTr("New group")
+                                    iconName: "plus"
+                                    maximumWidth: Math.max(120, groupScroller.width - theme.spaceS)
+                                    enabled: !form.busy
+                                    focusPolicy: Qt.NoFocus
+                                    onClicked: groupField.startNew()
+                                }
                             }
                         }
                         Rectangle {
                             visible: groupField.activeFocus && !groupField.creating
-                            anchors.fill: groupChoices
+                            anchors.fill: groupScroller
                             anchors.margins: -theme.spaceXs
                             radius: theme.radiusM
                             color: "transparent"
@@ -1096,13 +1153,15 @@ ColumnLayout {
                     PlainField { id: holderField; objectName: "entryCardHolderField"; placeholderText: qsTr("as printed on the card"); Accessible.name: qsTr("Card holder") }
                 }
                 FieldRow {
+                    objectName: "entryNumberRow"
                     label: qsTr("Number")
-                    problem: form.numberProblem.length > 0 && !numberField.input.activeFocus
+                    problemText: form.numberProblem
                     SecretField { id: numberField; name: "entryCardNumberField"; mask: "card.number"; label: qsTr("Number") }
                 }
                 FieldRow {
+                    objectName: "entryExpiryRow"
                     label: qsTr("Expiry")
-                    problem: form.expiryProblem.length > 0 && !expiryField.activeFocus
+                    problemText: form.expiryProblem
                     PlainField { id: expiryField; objectName: "entryCardExpiryField"; placeholderText: qsTr("MM/YY"); mask: "card.expiry"; Accessible.name: qsTr("Expiry") }
                 }
                 FieldRow {
@@ -1169,6 +1228,15 @@ ColumnLayout {
                     spacing: theme.spaceS
 
                     Label { text: qsTr("Websites"); color: form.websiteProblem ? form.dangerColor : theme.placeholderText; font.pixelSize: theme.fontCaption }
+                    Label {
+                        objectName: "entryWebsiteProblem"
+                        visible: form.websiteProblem.length > 0
+                        Layout.fillWidth: true
+                        text: form.websiteProblem
+                        wrapMode: Text.WordWrap
+                        color: form.dangerColor
+                        font.pixelSize: theme.fontCaption
+                    }
 
                     Repeater {
                         model: form.websites
@@ -1575,7 +1643,7 @@ ColumnLayout {
             Layout.fillWidth: true
             text: form.saveHint
             wrapMode: Text.WordWrap
-            color: form.blockingProblem || (form.validationError && form.validationError !== form.titleRequiredMessage) ? form.dangerColor : theme.placeholderText
+            color: form.validationError && form.validationError !== form.titleRequiredMessage ? form.dangerColor : theme.placeholderText
             font.pixelSize: theme.fontCaption
         }
         OverlayButton {

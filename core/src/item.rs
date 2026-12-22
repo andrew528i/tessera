@@ -48,6 +48,8 @@ pub mod field {
     pub const PASSKEY_KEY: &str = "passkey.key";
     pub const GROUP: &str = "group";
     pub const TRASHED: &str = "trashed";
+    pub const SOURCE: &str = "source";
+    pub const SPACE: &str = "space";
     pub const POSITION: &str = "position";
     pub const GENERATED_PLACE: &str = "generated.place";
     pub const GENERATED_DOMAIN: &str = "generated.domain";
@@ -62,7 +64,7 @@ pub mod field {
     pub const WEBSITE_QUALITY: &str = "website.quality";
 }
 
-const META_FIELDS: [&str; 2] = [field::GROUP, field::TRASHED];
+const META_FIELDS: [&str; 4] = [field::GROUP, field::TRASHED, field::SOURCE, field::SPACE];
 const SECRET_FIELDS: [&str; 9] = [
     field::PASSWORD,
     field::TOTP,

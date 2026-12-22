@@ -97,9 +97,10 @@
     <string name="core_field_limit">I campi possono essere al massimo di 64 KB</string>
     <string name="core_import_firefox_primary_password">Questo profilo Firefox ha una password principale. Esporta invece gli accessi da Firefox in un file</string>
     <string name="core_hidden_password_short">La password nascosta deve avere almeno 8 caratteri</string>
-    <string name="core_hidden_password_same">La password nascosta deve essere diversa da quella normale</string>
-    <string name="core_hidden_already_exists">Questa cassaforte ha già uno spazio nascosto con quella password</string>
-    <string name="core_hidden_waiting_for_change">Tutti i dispositivi devono essere aggiornati prima di modificare lo spazio nascosto</string>
+    <string name="core_hidden_password_same">La password nascosta deve essere diversa dalla password normale</string>
+    <string name="core_hidden_already_exists">Questa password è già usata da un altro spazio nascosto</string>
+    <string name="core_hidden_waiting_for_change">Aggiorna gli altri dispositivi prima di modificare uno spazio nascosto</string>
     <string name="core_hidden_waiting_for_save">Tutti i dispositivi devono essere aggiornati per conservare questo salvataggio</string>
     <string name="core_biometrics_ordinary_only">La biometria apre solo lo spazio normale</string>
+    <string name="core_hidden_delete_inside">Apri lo spazio nascosto per eliminarlo</string>
 </resources>

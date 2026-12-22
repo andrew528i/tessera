@@ -733,6 +733,29 @@ fn a_laptop_restores_a_backup_as_its_own_vault() {
 }
 
 #[test]
+fn a_restored_backup_keeps_the_hidden_space() {
+    let founder = Daemon::start(None);
+    let mut desk = founder.client();
+    desk.call::<()>(&Request::InitWithHidden { password: secret("correct horse battery"), hidden: secret("quiet hidden room"), name: None }).unwrap();
+    desk.call::<Created>(&Request::Create { kind: Kind::Login, fields: vec![input(field::TITLE, "Mail")], group: None }).unwrap();
+    desk.call::<()>(&Request::Lock).unwrap();
+    unlock(&mut desk, "quiet hidden room").unwrap();
+    desk.call::<Created>(&Request::Create { kind: Kind::Login, fields: vec![input(field::TITLE, "Quiet")], group: None }).unwrap();
+    desk.call::<()>(&Request::Lock).unwrap();
+    unlock(&mut desk, "correct horse battery").unwrap();
+    let exported: Exported = desk.call(&Request::Export { password: secret("correct horse battery") }).unwrap();
+
+    let laptop = Daemon::start(None);
+    let mut fresh = laptop.client();
+    fresh.call::<ImportReport>(&Request::RestoreBackup { data: exported.data, password: secret("correct horse battery"), name: "Laptop".into() }).unwrap();
+    assert_eq!(titles(&mut fresh), ["Mail"]);
+    fresh.call::<()>(&Request::Lock).unwrap();
+    unlock(&mut fresh, "quiet hidden room").unwrap();
+    assert!(fresh.call::<Status>(&Request::Status).unwrap().hidden, "the hidden password opens the restored hidden space");
+    assert_eq!(titles(&mut fresh), ["Quiet"]);
+}
+
+#[test]
 fn listening_can_be_changed_without_a_restart_and_the_flag_wins() {
     let daemon = Daemon::start(None);
     let mut client = daemon.client();

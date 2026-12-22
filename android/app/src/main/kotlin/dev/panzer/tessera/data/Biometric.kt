@@ -141,6 +141,30 @@ class Biometric(private val context: Context) {
             continuation.invokeOnCancellation { prompt.cancelAuthentication() }
         }
 
+    suspend fun confirm(activity: FragmentActivity, title: String): Boolean =
+        suspendCancellableCoroutine { continuation ->
+            val prompt = BiometricPrompt(
+                activity,
+                ContextCompat.getMainExecutor(activity),
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                        if (continuation.isActive) continuation.resume(true)
+                    }
+
+                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                        if (continuation.isActive) continuation.resume(false)
+                    }
+                },
+            )
+            val info = BiometricPrompt.PromptInfo.Builder()
+                .setTitle(title)
+                .setNegativeButtonText(context.getString(R.string.settings_cancel))
+                .setAllowedAuthenticators(BIOMETRIC_STRONG)
+                .build()
+            prompt.authenticate(info)
+            continuation.invokeOnCancellation { prompt.cancelAuthentication() }
+        }
+
     private companion object {
         const val KEYSTORE = "AndroidKeyStore"
         const val ALIAS = "tessera.unlock"

@@ -261,26 +261,27 @@ pub fn seal(public: &[u8], vault: Id, record: Id, payload: &LockedLogin, signer:
     serde_json::to_vec(&Envelope { body, signature }).map_err(|_| Error::Corrupt)
 }
 
-pub fn discard_locked(path: &Path, record: Id) -> Result<()> {
+pub fn discard_locked(path: &Path, record: Id, row: Option<&[u8]>) -> Result<()> {
     let mut db = replica::open(path)?;
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let rows = replica::siblings(&tx, record)?;
-    if let Some(header) = replica::header(&tx)? {
+    if let (Some(row), Some(header)) = (row, replica::header(&tx)?) {
         let outer = hidden::outer_key_for(&header)?;
-        let opaque = rows.iter().any(|row| hidden::outer_open(&outer, row.epoch, row.id, &row.blob).is_ok());
-        if opaque && !rows.is_empty() {
-            let last = rows.last().expect("checked above");
-            let inner_len = last.blob.len().checked_sub(SEAL_OVERHEAD).ok_or(Error::Corrupt)?;
-            let mut inner = Zeroizing::new(vec![0u8; inner_len]);
-            crate::crypto::fill_random(&mut inner)?;
-            let blob = hidden::outer_seal(&outer, last.epoch, record, &inner)?;
-            let vector = replica::stamp_vector(&tx, Vector::joined(rows.iter().map(|row| &row.vector)), &rows)?;
-            replica::store_version(&tx, &Version { id: record, vector, epoch: last.epoch, blob }, None)?;
-            tx.commit()?;
-            return Ok(());
+        for candidate in &rows {
+            let Ok(inner) = hidden::outer_open(&outer, candidate.epoch, record, &candidate.blob) else { continue };
+            if replica::hash(&inner) != row {
+                continue;
+            }
+            let mut noise = Zeroizing::new(vec![0u8; inner.len()]);
+            crate::crypto::fill_random(&mut noise)?;
+            let blob = hidden::outer_seal(&outer, candidate.epoch, record, &noise)?;
+            let vector = hidden::derive([&candidate.vector], replica::device(&tx)?)?;
+            replica::store_version(&tx, &Version { id: record, vector, epoch: candidate.epoch, blob }, None)?;
         }
     }
-    tx.execute("DELETE FROM versions WHERE id = ?1", [record])?;
+    for row in rows.iter().filter(|row| looks_like(&row.blob)) {
+        tx.execute("DELETE FROM versions WHERE id = ?1 AND hash = ?2", rusqlite::params![record, row.hash])?;
+    }
     tx.commit()?;
     Ok(())
 }
@@ -343,28 +344,15 @@ fn hidden_aad(format: u32, vault: Id, id: &Id) -> Vec<u8> {
     aad
 }
 
-fn ordinary_envelope_len(payload_json: &[u8], signer_len: usize, signature_len: usize) -> Result<usize> {
-    let sealed_len = payload_json.len() + SEAL_OVERHEAD;
-    let probe = Envelope {
-        body: Unsigned {
-            magic: MAGIC.to_owned(),
-            format: FORMAT,
-            id: Id::default(),
-            vault: Id::default(),
-            signer: vec![0; signer_len],
-            kem: vec![0; CIPHERTEXT_LEN],
-            sealed: vec![0; sealed_len],
-        },
-        signature: vec![0; signature_len],
-    };
-    Ok(serde_json::to_vec(&probe).map_err(|_| Error::Corrupt)?.len())
+fn hidden_bucket(payload_len: usize, signer_len: usize, signature_len: usize) -> usize {
+    hidden::bucket_len(CIPHERTEXT_LEN + 12 + signer_len + payload_len + signature_len)
 }
 
-pub fn hidden_envelope_len(payload: &LockedLogin, signer_len: usize, signature_len: usize) -> Result<usize> {
+pub fn hidden_record_len(payload: &LockedLogin, signer_len: usize, signature_len: usize) -> Result<usize> {
     let payload = payload.clone().normalize();
     payload.check()?;
     let payload_json = serde_json::to_vec(&payload).map_err(|_| Error::Corrupt)?;
-    ordinary_envelope_len(&payload_json, signer_len, signature_len)
+    Ok(hidden_bucket(payload_json.len(), signer_len, signature_len) + 2 * SEAL_OVERHEAD)
 }
 
 pub fn save_locked_hidden(
@@ -374,6 +362,16 @@ pub fn save_locked_hidden(
     signer: Vec<u8>,
     sign: impl FnOnce(&[u8]) -> Result<Vec<u8>>,
 ) -> Result<Id> {
+    Ok(save_locked_hidden_row(path, payload, hidden_public, signer, sign)?.0)
+}
+
+pub fn save_locked_hidden_row(
+    path: &Path,
+    payload: &LockedLogin,
+    hidden_public: &[u8],
+    signer: Vec<u8>,
+    sign: impl FnOnce(&[u8]) -> Result<Vec<u8>>,
+) -> Result<(Id, Vec<u8>)> {
     let mut db = replica::open(path)?;
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let header = replica::header(&tx)?.ok_or_else(|| invalid("this device holds no vault yet"))?;
@@ -384,7 +382,9 @@ pub fn save_locked_hidden(
     if hidden_public.len() != PUBLIC_KEY_LEN {
         return Err(invalid("the hidden inbox key is malformed"));
     }
-    let record = Id::random()?;
+    let outer = hidden::outer_key_for(&header)?;
+    spend_budget(&tx)?;
+    let record = free_single(&tx, &outer)?;
     let payload = LockedLogin { device: replica::device(&tx)?, ..payload.clone() }.normalize();
     payload.check()?;
     let payload_json = serde_json::to_vec(&payload).map_err(|_| Error::Corrupt)?;
@@ -393,13 +393,9 @@ pub fn save_locked_hidden(
     message.extend_from_slice(record.as_bytes());
     message.extend_from_slice(&payload_json);
     let signature = sign(&message)?;
-    let envelope_len = ordinary_envelope_len(&payload_json, signer.len(), signature.len())?;
-    let inner_len = envelope_len.checked_sub(SEAL_OVERHEAD).ok_or(Error::Corrupt)?;
-    let plain_len = inner_len.checked_sub(CIPHERTEXT_LEN + SEAL_OVERHEAD).ok_or(Error::Corrupt)?;
-    let base = 4 + signer.len() + 4 + payload_json.len() + 4 + signature.len();
-    if plain_len < base {
-        return Err(Error::Corrupt);
-    }
+    let bucket = hidden_bucket(payload_json.len(), signer.len(), signature.len());
+    let inner_len = bucket + SEAL_OVERHEAD;
+    let plain_len = bucket - CIPHERTEXT_LEN;
     let mut plain = Vec::with_capacity(plain_len);
     plain.extend_from_slice(&(signer.len() as u32).to_be_bytes());
     plain.extend_from_slice(&signer);
@@ -421,15 +417,66 @@ pub fn save_locked_hidden(
     if inner.len() != inner_len {
         return Err(Error::Corrupt);
     }
-    let outer = hidden::outer_key_for(&header)?;
+    let row = replica::hash(&inner);
     let blob = hidden::outer_seal(&outer, header.epoch, record, &inner)?;
-    if blob.len() != envelope_len {
-        return Err(Error::Corrupt);
-    }
-    let vector = replica::stamp_vector(&tx, Vector::default(), &[])?;
-    replica::store_version(&tx, &Version { id: record, vector, epoch: header.epoch, blob }, None)?;
+    replica::store_version(&tx, &Version { id: record, vector: hidden::lineage()?, epoch: header.epoch, blob }, None)?;
     tx.commit()?;
-    Ok(record)
+    Ok((record, row))
+}
+
+fn free_single(db: &rusqlite::Connection, outer: &Key) -> Result<Id> {
+    match pick_single(db, outer)? {
+        Some(id) => Ok(id),
+        None => Id::random(),
+    }
+}
+
+fn pick_single(db: &rusqlite::Connection, outer: &Key) -> Result<Option<Id>> {
+    let mut counts: std::collections::BTreeMap<Id, (usize, bool)> = std::collections::BTreeMap::new();
+    for row in replica::all_rows(db)? {
+        let free = hidden::bucket_of_blob(row.blob.len()).is_some() && hidden::outer_open(outer, row.epoch, row.id, &row.blob).is_ok();
+        let entry = counts.entry(row.id).or_insert((0, true));
+        entry.0 += 1;
+        entry.1 &= free;
+    }
+    let singles: Vec<Id> = counts.into_iter().filter(|(_, (rows, free))| *rows == 1 && *free).map(|(id, _)| id).collect();
+    if singles.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(singles[hidden::random_below(singles.len())?]))
+}
+
+fn spend_budget(db: &rusqlite::Connection) -> Result<bool> {
+    let day = crate::clock::now_millis() / hidden::DAY_MILLIS;
+    let spent = if replica::number(db, "decoy.day")? == day { replica::number(db, "decoy.count")? } else { 0 };
+    replica::set_number(db, "decoy.day", day)?;
+    replica::set_number(db, "decoy.count", spent + 1)?;
+    Ok(spent < hidden::DAILY_CAP as u64)
+}
+
+fn within_ceiling(db: &rusqlite::Connection, outer: &Key, adding: usize) -> Result<bool> {
+    let mut ordinary = 0usize;
+    let mut opaque = 0usize;
+    for row in replica::all_rows(db)? {
+        if hidden::outer_open(outer, row.epoch, row.id, &row.blob).is_ok() {
+            opaque += row.blob.len();
+        } else {
+            ordinary += row.blob.len();
+        }
+    }
+    Ok(opaque.saturating_add(adding) <= ordinary.saturating_mul(2).saturating_add(4 * 1024 * 1024))
+}
+
+pub fn open_any_hidden_record(pairs: &[KeyPair], vault: Id, record: Id, inner: &[u8]) -> Result<HiddenRecord> {
+    let mut failure = Error::Corrupt;
+    for pair in pairs {
+        match open_hidden_record(&pair.secret, vault, record, inner) {
+            Ok(opened) => return Ok(opened),
+            Err(Error::Invalid(message)) => failure = Error::Invalid(message),
+            Err(_) => {}
+        }
+    }
+    Err(failure)
 }
 
 pub fn open_hidden_record(secret: &[u8], vault: Id, record: Id, inner: &[u8]) -> Result<HiddenRecord> {
@@ -473,6 +520,10 @@ pub fn open_hidden_record(secret: &[u8], vault: Id, record: Id, inner: &[u8]) ->
 }
 
 pub fn save_locked(path: &Path, payload: &LockedLogin, signer: Vec<u8>, sign: impl FnOnce(&[u8]) -> Result<Vec<u8>>) -> Result<Id> {
+    Ok(save_locked_row(path, payload, signer, sign)?.0)
+}
+
+pub fn save_locked_row(path: &Path, payload: &LockedLogin, signer: Vec<u8>, sign: impl FnOnce(&[u8]) -> Result<Vec<u8>>) -> Result<(Id, Vec<u8>)> {
     let mut db = replica::open(path)?;
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let header = replica::header(&tx)?.ok_or_else(|| invalid("this device holds no vault yet"))?;
@@ -480,12 +531,58 @@ pub fn save_locked(path: &Path, payload: &LockedLogin, signer: Vec<u8>, sign: im
     if !members.contains(&members::fingerprint(&signer)) {
         return Err(invalid("this device is not in the vault"));
     }
-    let public = members.inbox.ok_or_else(|| invalid("the vault has no inbox key yet"))?;
+    let public = members.inbox.clone().ok_or_else(|| invalid("the vault has no inbox key yet"))?;
     let record = Id::random()?;
     let payload = LockedLogin { device: replica::device(&tx)?, ..payload.clone() };
+    let signer_len = signer.len();
     let blob = seal(&public, header.vault, record, &payload, signer, sign)?;
     let vector = replica::stamp_vector(&tx, Vector::default(), &[])?;
+    let mut row = replica::hash(&blob);
     replica::store_version(&tx, &Version { id: record, vector, epoch: header.epoch, blob }, None)?;
+    if members.devices.values().all(|member| member.version >= members::APP_VERSION) {
+        let payload_json = serde_json::to_vec(&payload.clone().normalize()).map_err(|_| Error::Corrupt)?;
+        if let Some(decoy) = write_decoy(&tx, &header, hidden_bucket(payload_json.len(), signer_len, keys::SIGNATURE_LEN))? {
+            row = decoy;
+        }
+    }
     tx.commit()?;
-    Ok(record)
+    Ok((record, row))
+}
+
+fn write_decoy(db: &rusqlite::Connection, header: &keys::Header, bucket: usize) -> Result<Option<Vec<u8>>> {
+    let outer = hidden::outer_key_for(header)?;
+    if !spend_budget(db)? || !within_ceiling(db, &outer, bucket + 2 * SEAL_OVERHEAD)? {
+        return Ok(None);
+    }
+    let Some(decoy) = pick_single(db, &outer)? else { return Ok(None) };
+    let mut noise = Zeroizing::new(vec![0u8; bucket + SEAL_OVERHEAD]);
+    crate::crypto::fill_random(&mut noise)?;
+    let row = replica::hash(&noise);
+    let blob = hidden::outer_seal(&outer, header.epoch, decoy, &noise)?;
+    replica::store_version(db, &Version { id: decoy, vector: hidden::lineage()?, epoch: header.epoch, blob }, None)?;
+    Ok(Some(row))
+}
+
+pub fn maybe_decoys(path: &Path, chance: f64) -> Result<usize> {
+    let mut written = 0;
+    while maybe_decoy(path, chance)? {
+        written += 1;
+    }
+    Ok(written)
+}
+
+pub fn maybe_decoy(path: &Path, chance: f64) -> Result<bool> {
+    if hidden::random_unit()? >= chance {
+        return Ok(false);
+    }
+    let mut db = replica::open(path)?;
+    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let Some(header) = replica::header(&tx)? else { return Ok(false) };
+    let members = Members::compute(Some(&header), &replica::statements(&tx)?);
+    if members.inbox.is_none() || !members.devices.values().all(|member| member.version >= members::APP_VERSION) {
+        return Ok(false);
+    }
+    let written = write_decoy(&tx, &header, hidden::RECORD_BUCKET)?.is_some();
+    tx.commit()?;
+    Ok(written)
 }

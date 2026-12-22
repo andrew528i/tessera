@@ -167,7 +167,7 @@ class LockedSaveTest {
         val unlock = device.findObject(By.text(app.getString(R.string.unlock_button)).pkg(app.packageName))
         assertEquals("the locked confirmation asks for no unlock", null, unlock)
         waitFor("the draft is kept on this phone") { app.locked.load().any { it.username == "locked@example.com" && it.password == "locked-pass-1" } }
-        waitFor("the save is logged as saved") { Diagnostics.records().any { it.area == "autofill" && it.message.startsWith("saved: ") } }
+        waitFor("the save is logged as saved") { Diagnostics.records().any { it.area == "autofill" && it.message == "saved a login" } }
         assertEquals("the vault stays locked after a locked save", Stage.Locked, app.vault.stage.value)
         assertEquals("nothing was written to the vault while locked", 0, app.vault.entries.value.count { it.username == "locked@example.com" })
 

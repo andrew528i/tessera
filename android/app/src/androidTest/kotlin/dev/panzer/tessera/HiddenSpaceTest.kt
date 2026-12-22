@@ -8,7 +8,10 @@ import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
@@ -18,6 +21,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.printToString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -27,6 +31,7 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import dev.panzer.tessera.autofill.RecentLogins
 import dev.panzer.tessera.autofill.Target
+import dev.panzer.tessera.data.Addresses
 import dev.panzer.tessera.data.Diagnostics
 import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.ui.MainActivity
@@ -46,6 +51,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import uniffi.tessera.FieldValue
 import uniffi.tessera.Kind
+import uniffi.tessera.Target as PeerTarget
+import uniffi.tessera.Tessera
+import uniffi.tessera.TesseraException
 
 @RunWith(AndroidJUnit4::class)
 class HiddenSpaceTest {
@@ -111,7 +119,7 @@ class HiddenSpaceTest {
 
     private fun unlockUi(password: String, hiddenSpace: Boolean) {
         waitFor("password")
-        compose.onNodeWithTag("password").performTextInput(password)
+        type("password", password)
         compose.onNodeWithTag("unlock").performClick()
         waitFor("entries")
         assertEquals(hiddenSpace, app.vault.hiddenInfo.value != null)
@@ -154,7 +162,7 @@ class HiddenSpaceTest {
             type("hiddenRepeat", hiddenPassword)
         }
         type("deviceName", name)
-        compose.onNodeWithTag("create").assertIsEnabled().performClick()
+        compose.onNodeWithTag("create").assertIsEnabled().performScrollTo().performClick()
         waitFor("bring")
         compose.onNodeWithTag("bringSkip").performClick()
         waitFor("setup")
@@ -193,7 +201,7 @@ class HiddenSpaceTest {
         type("hiddenPassword", hidden)
         type("hiddenRepeat", hidden)
         type("deviceName", "Hidden phone")
-        compose.onNodeWithTag("create").assertIsEnabled().performClick()
+        compose.onNodeWithTag("create").assertIsEnabled().performScrollTo().performClick()
         waitFor("bring")
         compose.onNodeWithTag("bringSkip").performClick()
         waitFor("setup")
@@ -318,6 +326,46 @@ class HiddenSpaceTest {
         }
         waitFor("password")
 
+        fun journalOf(open: String): List<String> {
+            val before = Diagnostics.records().size
+            runBlocking {
+                app.vault.unlock(open)
+                app.vault.enter()
+                app.vault.lock()
+                app.vault.saveLocked("journal.example", null, "Journal", "journal-user", "journal-pass", "https://journal.example", null)
+                app.vault.unlock(open)
+                app.vault.enter()
+                app.vault.applyPending(notify = false)
+                app.vault.lock()
+            }
+            return Diagnostics.records().drop(before).filter { it.area != "sync" && it.area != "background" }.map { "${it.area} ${it.message}" }
+        }
+        val plainJournal = journalOf(ordinary)
+        val hiddenJournal = journalOf(hidden)
+        assertTrue("the session writes journal lines: $plainJournal", plainJournal.isNotEmpty())
+        assertEquals("a hidden session writes exactly the journal lines an ordinary one does", plainJournal, hiddenJournal)
+        fun journalAfterLockedSave(last: String, discard: Boolean): List<String> {
+            val before = Diagnostics.records().size
+            runBlocking {
+                app.vault.unlock(last)
+                app.vault.enter()
+                app.vault.lock()
+                val record = app.vault.saveLocked("mixed.example", null, "Mixed", "mixed-user", "mixed-pass", "https://mixed.example", null)
+                if (discard) app.vault.discardLocked(record)
+                app.vault.unlock(ordinary)
+                app.vault.enter()
+                app.vault.applyPending(notify = false)
+                app.vault.lock()
+            }
+            return Diagnostics.records().drop(before).filter { it.area != "sync" && it.area != "background" }.map { "${it.area} ${it.message}" }
+        }
+        assertEquals(
+            "a hidden locked save followed by an ordinary unlock reads like an ordinary save that was undone",
+            journalAfterLockedSave(ordinary, discard = true),
+            journalAfterLockedSave(hidden, discard = false),
+        )
+        waitFor("password")
+
         assertTrue(app.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP == 0)
         val files = textFiles()
         for (file in files) {
@@ -334,69 +382,127 @@ class HiddenSpaceTest {
         leaveFresh(ordinary)
     }
 
-    @Test
-    fun createsLaterThroughChangeMasterPassword() {
-        assumeTrue("needs a freshly installed app, run make check", arguments.getString("fresh") != null)
-        fresh(ordinary)
-        createFromUi(ordinary, "Later phone", null)
-        val next = "second ordinary battery"
-        val laterHidden = "later hidden battery"
-
+    private fun openHiddenSpaces() {
+        compose.waitForIdle()
         compose.onNodeWithTag("settings").performClick()
-        waitFor("changePassword")
-        compose.onNodeWithTag("changePassword").performScrollTo().performClick()
-        waitFor("currentPassword")
-        type("currentPassword", ordinary)
-        type("newPassword", next)
-        type("repeatPassword", next)
-        compose.onNodeWithTag("hiddenCreateToggle").performClick()
-        waitFor("hiddenPassword")
-        type("hiddenPassword", next)
-        type("hiddenRepeat", next)
-        compose.onNodeWithTag("confirmChange").assertIsNotEnabled()
-        type("hiddenPassword", laterHidden)
-        type("hiddenRepeat", laterHidden)
-        compose.onNodeWithTag("confirmChange").assertIsEnabled().performClick()
-        compose.waitUntil(30_000) { !compose.exists("confirmChange") }
-        compose.onNodeWithTag("back").performScrollTo().performClick()
-        waitFor("entries")
+        waitFor("settingsTitle")
+        compose.waitForIdle()
+        compose.onNodeWithTag("settingsTitle").performTouchInput { longClick() }
+        waitFor("hiddenIntro")
+    }
 
-        compose.onNodeWithTag("lock").performClick()
-        waitFor("password")
-        unlockUi(laterHidden, hiddenSpace = true)
-        compose.onNodeWithTag("lock").performClick()
-        waitFor("password")
-        unlockUi(next, hiddenSpace = false)
-        compose.onNodeWithTag("lock").performClick()
-        waitFor("password")
-        compose.onNodeWithTag("password").performTextInput(laterHidden)
-        compose.onNodeWithTag("unlock").performClick()
+    private fun systemBack() {
+        compose.waitForIdle()
+        compose.activity.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+    }
+
+    private fun leaveHiddenSpaces() {
+        waitFor("hiddenIntro")
+        systemBack()
+        waitFor("settingsTitle")
+        systemBack()
         waitFor("entries")
-        assertTrue("the hidden space opens again after locking the ordinary one", app.vault.isHidden())
-        leaveFresh(next)
+    }
+
+    private fun containsText(fragment: String) =
+        compose.onAllNodes(hasText(fragment, substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    private fun syncLoggedAfter(since: Long) {
+        try {
+            compose.waitUntil(20_000) {
+                Diagnostics.records().any { it.area == "sync" && it.millis.toLong() >= since && it.message.startsWith("with ") }
+            }
+        } catch (timeout: ComposeTimeoutException) {
+            val lines = Diagnostics.records().filter { it.area == "sync" && it.millis.toLong() >= since }.joinToString("\n") { "${it.millis} ${it.message}" }
+            throw AssertionError("no successful sync after deleting, sync entries since $since:\n$lines", timeout)
+        }
+    }
+
+    private fun withSpare(password: String, block: (Tessera) -> Unit) {
+        val host = Addresses.wifi(instrumentation.targetContext) ?: "127.0.0.1"
+        val directory = File(app.cacheDir, "spare-phone").apply { deleteRecursively() }
+        val spare = Tessera(directory.path)
+        try {
+            runBlocking {
+                val invite = app.vault.invite(host, "Spare phone")
+                val phone = app.vault.devices().single { it.`this` }
+                val inviter = spare.inviteHost(invite.link)
+                val target = PeerTarget(phone.fingerprint, phone.name, Addresses.resolve(inviter.address)!!)
+                spare.pair(invite.link, "Spare 11", target.address)
+                spare.unlock(password)
+                spare.serve(host)
+                spare.sync(listOf(target))
+                app.vault.syncNow()
+            }
+            block(spare)
+        } finally {
+            runCatching { spare.stopServing() }
+            runCatching { spare.lock() }
+            runBlocking { runCatching { app.vault.stopServing() } }
+            directory.deleteRecursively()
+        }
+    }
+
+    private fun waitForMessage(fragment: String) {
+        try {
+            compose.waitUntil(30_000) {
+                compose.onAllNodes(hasText(fragment, substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (timeout: ComposeTimeoutException) {
+            throw AssertionError("\"$fragment\" did not appear, the screen shows:\n" + compose.onRoot().printToString(), timeout)
+        }
+    }
+
+    private fun createdMessage() {
+        waitForMessage("Hidden space created")
+        compose.waitUntil(15_000) {
+            compose.onAllNodes(hasText("Hidden space created", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
+        }
     }
 
     @Test
-    fun createsLaterKeepingTheMasterPassword() {
-        assumeTrue("needs a freshly installed app, run make check", arguments.getString("fresh") != null)
+    fun createsLaterOnTheCalmScreenWithoutTheMasterPassword() {
         fresh(ordinary)
-        createFromUi(ordinary, "Kept phone", null)
-        val laterHidden = "kept hidden battery"
+        createFromUi(ordinary, "Later phone", null)
+        val laterHidden = "later hidden battery"
 
-        compose.onNodeWithTag("settings").performClick()
-        waitFor("changePassword")
-        compose.onNodeWithTag("changePassword").performScrollTo().performClick()
-        waitFor("currentPassword")
-        type("currentPassword", ordinary)
-        compose.onNodeWithTag("confirmChange").assertIsNotEnabled()
-        compose.onNodeWithTag("hiddenCreateToggle").performClick()
-        waitFor("hiddenPassword")
-        type("hiddenPassword", laterHidden)
+        openHiddenSpaces()
+        waitFor("hiddenCreate")
+        assertTrue("the intro promises only what the docs say", containsText("points to them"))
+        assertFalse("the intro makes no absolute promise", containsText("shows that they exist"))
+        compose.onNodeWithTag("hiddenCreate").assertIsNotEnabled()
+        assertFalse("no reason before the user interacts", compose.exists("hiddenCreateReason"))
+        assertFalse("no reason before the user interacts", compose.exists("hiddenRepeatReason"))
+        compose.onNodeWithTag("hiddenDelete").performScrollTo().assertIsNotEnabled()
+        assertFalse("no reason before the user interacts", compose.exists("hiddenDeleteReason"))
+        compose.onNodeWithTag("hiddenDeletePassword").performScrollTo().performImeAction()
+        waitFor("hiddenDeleteReason")
+        compose.onNodeWithTag("hiddenDeleteReason").assertTextEquals("Enter the hidden space password")
+        compose.onNodeWithTag("hiddenNewPassword").performTextInput("short")
+        waitFor("hiddenCreateReason")
+        compose.onNodeWithTag("hiddenCreateReason").assertTextEquals("At least 8 characters")
+        compose.onNodeWithTag("hiddenCreate").assertIsNotEnabled()
+        type("hiddenNewPassword", "🔐🔐🔐🔐")
+        type("hiddenRepeat", "🔐🔐🔐🔐")
+        waitFor("hiddenCreateReason")
+        compose.onNodeWithTag("hiddenCreateReason").assertTextEquals("At least 8 characters")
+        compose.onNodeWithTag("hiddenCreate").assertIsNotEnabled()
+        compose.onNodeWithTag("hiddenRepeat").performScrollTo().performTextClearance()
+        type("hiddenNewPassword", laterHidden)
+        waitFor("hiddenRepeatReason")
+        compose.onNodeWithTag("hiddenRepeatReason").assertTextEquals("Repeat the hidden password")
+        compose.onNodeWithTag("hiddenCreate").assertIsNotEnabled()
+        type("hiddenRepeat", "something else")
+        waitFor("hiddenRepeatReason")
+        compose.onNodeWithTag("hiddenRepeatReason").assertTextEquals("The two passwords differ")
+        compose.onNodeWithTag("hiddenCreate").assertIsNotEnabled()
         type("hiddenRepeat", laterHidden)
-        compose.onNodeWithTag("confirmChange").assertIsEnabled().performClick()
-        compose.waitUntil(30_000) { !compose.exists("confirmChange") }
-        compose.onNodeWithTag("back").performScrollTo().performClick()
-        waitFor("entries")
+        compose.onNodeWithTag("hiddenCreateReason").assertDoesNotExist()
+        compose.onNodeWithTag("hiddenRepeatReason").assertDoesNotExist()
+        compose.onNodeWithTag("hiddenCreate").assertIsEnabled().performClick()
+        createdMessage()
+        leaveHiddenSpaces()
 
         compose.onNodeWithTag("lock").performClick()
         waitFor("password")
@@ -405,5 +511,171 @@ class HiddenSpaceTest {
         waitFor("password")
         unlockUi(ordinary, hiddenSpace = false)
         leaveFresh(ordinary)
+    }
+
+    @Test
+    fun deletesTheOpenHiddenSpaceWithConfirmationAndReturnsToUnlock() {
+        fresh(ordinary)
+        createFromUi(ordinary, "Inside phone", hidden)
+        withSpare(ordinary) { spare ->
+            runBlocking {
+                spare.unlock(hidden)
+                assertTrue("the spare opens the hidden space before the delete", spare.isHidden())
+                spare.lock()
+            }
+            compose.onNodeWithTag("lock").performClick()
+            waitFor("password")
+            unlockUi(hidden, hiddenSpace = true)
+            openHiddenSpaces()
+            waitFor("hiddenDelete")
+            assertFalse("no create form inside a hidden space", compose.exists("hiddenNewPassword"))
+            assertFalse("no create form inside a hidden space", compose.exists("hiddenDeleteReason"))
+            compose.onNodeWithTag("hiddenDeletePassword").performScrollTo().performTextInput("wrong hidden battery")
+            compose.onNodeWithTag("hiddenDelete").performScrollTo().performClick()
+            waitFor("hiddenDeleteConfirm")
+            compose.onNodeWithTag("hiddenDeleteConfirm").performClick()
+            waitFor("hiddenDeleteError")
+            compose.onNodeWithTag("hiddenDeleteError").assertTextEquals("Wrong password")
+            type("hiddenDeletePassword", hidden)
+            compose.onNodeWithTag("hiddenDelete").performScrollTo().performClick()
+            waitFor("hiddenDeleteConfirm")
+            assertFalse("the confirmation does not promise forever", containsText("Delete forever"))
+            compose.onNodeWithTag("hiddenDeleteConfirm").assertIsEnabled()
+            val beforeDelete = System.currentTimeMillis() - 1
+            compose.onNodeWithTag("hiddenDeleteConfirm").performClick()
+            waitFor("password")
+            assertEquals(Stage.Locked, app.vault.stage.value)
+            assertFalse("the deleted space is not remembered as hidden", app.vault.isHiddenLastSpace())
+            syncLoggedAfter(beforeDelete)
+            runBlocking {
+                assertThrows(TesseraException.WrongPassword::class.java) { spare.unlock(hidden) }
+            }
+            compose.onNodeWithTag("password").performTextInput(hidden)
+            compose.onNodeWithTag("unlock").performClick()
+            waitFor("unlockError")
+            type("password", ordinary)
+            compose.onNodeWithTag("unlock").performClick()
+            waitFor("entries")
+            assertEquals(Stage.Unlocked, app.vault.stage.value)
+            assertFalse(app.vault.isHidden())
+        }
+        leaveFresh(ordinary)
+    }
+
+    @Test
+    fun severalHiddenSpacesAndDeletingOneFromTheCalmScreen() {
+        fresh(ordinary)
+        createFromUi(ordinary, "Spaces phone", null)
+        val first = "first hidden battery"
+        val second = "second hidden battery"
+
+        withSpare(ordinary) {
+            openHiddenSpaces()
+            type("hiddenNewPassword", first)
+            type("hiddenRepeat", first)
+            compose.onNodeWithTag("hiddenCreate").assertIsEnabled().performClick()
+            createdMessage()
+            type("hiddenNewPassword", second)
+            type("hiddenRepeat", second)
+            compose.onNodeWithTag("hiddenCreate").assertIsEnabled().performClick()
+            createdMessage()
+            leaveHiddenSpaces()
+
+            compose.onNodeWithTag("lock").performClick()
+            waitFor("password")
+            unlockUi(first, hiddenSpace = true)
+            runBlocking {
+                app.vault.create(Kind.LOGIN, listOf(FieldValue("title", "First only", false), FieldValue("username", "one", false)), null)
+            }
+            waitFor("entry:First only")
+            compose.onNodeWithTag("lock").performClick()
+            waitFor("password")
+            unlockUi(second, hiddenSpace = true)
+            assertTrue("the second space starts empty", app.vault.entries.value.isEmpty())
+            runBlocking {
+                app.vault.create(Kind.LOGIN, listOf(FieldValue("title", "Second only", false), FieldValue("username", "two", false)), null)
+            }
+            waitFor("entry:Second only")
+            compose.onNodeWithTag("lock").performClick()
+            waitFor("password")
+            unlockUi(first, hiddenSpace = true)
+            assertTrue(app.vault.entries.value.any { it.title == "First only" })
+            assertTrue("one space never shows another", app.vault.entries.value.none { it.title == "Second only" })
+            compose.onNodeWithTag("lock").performClick()
+            waitFor("password")
+            unlockUi(ordinary, hiddenSpace = false)
+
+            openHiddenSpaces()
+            waitFor("hiddenDelete")
+            compose.onNodeWithTag("hiddenDelete").assertIsNotEnabled()
+            assertFalse("no reason before the user interacts", compose.exists("hiddenDeleteReason"))
+            val deleteField = compose.onNodeWithTag("hiddenDeletePassword")
+            deleteField.performScrollTo().performTextInput("x")
+            deleteField.performTextClearance()
+            waitFor("hiddenDeleteReason")
+            compose.onNodeWithTag("hiddenDeleteReason").assertTextEquals("Enter the hidden space password")
+            compose.onNodeWithTag("hiddenDelete").assertIsNotEnabled()
+            compose.onNodeWithTag("hiddenDeletePassword").performTextInput("wrong hidden battery")
+            compose.onNodeWithTag("hiddenDelete").performScrollTo().assertIsEnabled().performClick()
+            waitFor("hiddenDeleteConfirm")
+            compose.onNodeWithTag("hiddenDeleteConfirm").performClick()
+            waitFor("hiddenDeleteError")
+            compose.onNodeWithTag("hiddenDeleteError").assertIsDisplayed().assertTextEquals("Wrong password")
+            type("hiddenDeletePassword", first)
+            compose.onNodeWithTag("hiddenDelete").performScrollTo().performClick()
+            waitFor("hiddenDeleteConfirm")
+            assertTrue("the confirmation says what happens on other devices", containsText("Other devices delete it when they next sync"))
+            assertTrue("the confirmation says old copies still open", containsText("can still open it with its password"))
+            assertFalse("the confirmation has no internal words", containsText("rows"))
+            assertFalse("the confirmation does not promise forever", containsText("Delete forever"))
+            val beforeDelete = System.currentTimeMillis() - 1
+            compose.onNodeWithTag("hiddenDeleteConfirm").performClick()
+            compose.waitUntil(30_000) { !compose.exists("hiddenDeleteConfirm") }
+            waitForMessage("Hidden space deleted")
+            syncLoggedAfter(beforeDelete)
+            leaveHiddenSpaces()
+
+            compose.onNodeWithTag("lock").performClick()
+            waitFor("password")
+            unlockUi(second, hiddenSpace = true)
+            assertTrue("the other hidden space is untouched", app.vault.entries.value.any { it.title == "Second only" })
+            compose.onNodeWithTag("lock").performClick()
+            waitFor("password")
+            compose.onNodeWithTag("password").performTextInput(first)
+            compose.onNodeWithTag("unlock").performClick()
+            waitFor("unlockError")
+            assertFalse("the deleted hidden password opens nothing", (app.vault.stage.value == Stage.Unlocked))
+            type("password", ordinary)
+            compose.onNodeWithTag("unlock").performClick()
+            waitFor("entries")
+            assertFalse(app.vault.isHidden())
+        }
+        leaveFresh(ordinary)
+    }
+
+    @Test
+    fun deleteConfirmationScrollsWithoutClippingAtLargeFontOnASmallPhone() {
+        fresh(ordinary)
+        createFromUi(ordinary, "Layout phone", null)
+        try {
+            shell("wm size 720x1280")
+            shell("settings put system font_scale 2.0")
+            Thread.sleep(2_000)
+            showMain()
+            waitFor("entries")
+            openHiddenSpaces()
+            waitFor("hiddenDelete")
+            type("hiddenDeletePassword", "x")
+            compose.onNodeWithTag("hiddenDelete").performScrollTo().performClick()
+            waitFor("hiddenDeleteBody")
+            val body = compose.onNodeWithTag("hiddenDeleteBody").fetchSemanticsNode()
+            assertTrue("the whole confirmation text is laid out, not clipped to a line: ${body.size.height}", body.size.height > 300)
+            compose.onNodeWithTag("hiddenDeleteConfirm").performScrollTo().assertIsDisplayed().assertIsEnabled()
+        } finally {
+            runCatching { shell("wm size reset") }
+            runCatching { shell("settings put system font_scale 1.0") }
+            Thread.sleep(1_500)
+            runCatching { leaveFresh(ordinary) }
+        }
     }
 }

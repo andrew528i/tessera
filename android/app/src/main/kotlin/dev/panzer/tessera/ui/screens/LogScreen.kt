@@ -95,6 +95,8 @@ private fun humanRow(record: JournalRecord): HumanRow? = when {
         HumanRow(record.millis.toLong(), HumanKind.SyncFailed)
     record.area == "autofill" && record.message.startsWith("saved: ") ->
         HumanRow(record.millis.toLong(), HumanKind.Saved, record.message.removePrefix("saved: ").trim().ifEmpty { null })
+    record.area == "autofill" && record.message == "saved a login" ->
+        HumanRow(record.millis.toLong(), HumanKind.Saved)
     record.area == "passkey" && record.message.startsWith("signed in to ") ->
         HumanRow(record.millis.toLong(), HumanKind.PasskeySignedIn)
     record.area == "passkey" && record.message.startsWith("saved a new passkey for ") ->

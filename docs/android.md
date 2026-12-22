@@ -55,7 +55,7 @@ On first start, create a new vault (optionally with a hidden space, see below), 
 
 ## Hidden space
 
-Create it with one quiet line under the master password step when making a vault, or later through Settings → Security → Change master password → Create a hidden space, leaving the new password empty to keep the current one. The hidden password must differ from the ordinary one and is never stored for biometric unlock. Only one space is open at a time; locking returns to the unlock screen. The hidden space tells only its own user when deniability gets weaker. Read [hidden-space.md](hidden-space.md) for what it protects against and its limits.
+Create one with one quiet line under the master password step when making a vault, or later by long-pressing the Settings title, which opens the Hidden spaces screen (it is not in the Settings list, so it does not advertise itself). There you create any number of spaces with only the new hidden password twice, and delete one after entering its password and confirming. Inside a hidden space the same screen deletes that space and returns to the unlock screen. Each hidden password must differ from the ordinary one and from the other hidden passwords, and is never stored for biometric unlock. Only one space is open at a time; locking returns to the unlock screen. Deleting takes effect on this phone at once, other devices drop the space when they next sync, and copies made earlier (backups, devices that have not synced yet) can still open it with its password. The hidden space tells only its own user when deniability gets weaker. Read [hidden-space.md](hidden-space.md) for what it protects against and its limits.
 
 ## Backup, reset and privacy
 

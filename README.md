@@ -63,7 +63,7 @@ Full instructions for each platform are in [Computer](docs/desktop.md) and [Andr
 - Encrypted backups, import from other password managers with a review before anything changes and source logos on every list
 - Sync directly between your devices, with post-quantum cryptography end to end; a locked device still relays encrypted changes
 - Light and dark themes, one lock setting for every surface, nine interface languages
-- An optional hidden space: a second password opens a separate set of entries inside the same vault
+- Any number of hidden spaces: each has its own password and opens a separate set of entries inside the same vault; on Android long-press the Settings title to create or delete one
 
 ## Documentation
 

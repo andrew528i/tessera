@@ -249,22 +249,26 @@ fun PrimaryButton(
 }
 
 @Composable
-fun OutlinedButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Palette.accent, tag: String = "", fill: Boolean = true) {
+fun OutlinedButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Palette.accent, tag: String = "", fill: Boolean = true, enabled: Boolean = true, busy: Boolean = false) {
     val shape = MaterialTheme.shapes.small
+    val tint = outlinedTint(enabled, color, Palette.faint)
     Box(
         modifier = modifier
             .widthIn(min = 96.dp)
             .heightIn(min = 44.dp)
             .clip(shape)
-            .border(1.dp, color, shape)
-            .clickable(onClick = onClick)
+            .border(1.dp, tint, shape)
+            .clickable(enabled = enabled && !busy, onClick = onClick)
             .padding(horizontal = 20.dp)
             .testTag(tag),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = MaterialTheme.typography.labelLarge, color = color)
+        Text(text, style = MaterialTheme.typography.labelLarge, color = tint)
     }
 }
+
+internal fun outlinedTint(enabled: Boolean, color: Color, disabled: Color): Color =
+    if (enabled) color else disabled.copy(alpha = 0.45f)
 
 @Composable
 fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Palette.accent, tag: String = "", flush: Boolean = false) {

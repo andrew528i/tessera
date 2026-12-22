@@ -98,9 +98,10 @@
     <string name="core_field_limit">Fields are limited to 64 KB</string>
     <string name="core_import_firefox_primary_password">This Firefox profile has a primary password. Export the logins from Firefox to a file instead</string>
     <string name="core_hidden_password_short">The hidden password needs at least 8 characters</string>
-    <string name="core_hidden_password_same">The hidden password must be different from the ordinary one</string>
-    <string name="core_hidden_already_exists">This vault already has a hidden space with that password</string>
-    <string name="core_hidden_waiting_for_change">Every device needs to update before the hidden space can change</string>
+    <string name="core_hidden_password_same">The hidden password must be different from the ordinary password</string>
+    <string name="core_hidden_already_exists">That password is already used by another hidden space</string>
+    <string name="core_hidden_waiting_for_change">Update every other device before you change a hidden space</string>
     <string name="core_hidden_waiting_for_save">Every device must be updated before this save can be kept</string>
     <string name="core_biometrics_ordinary_only">Biometrics open only the ordinary space</string>
+    <string name="core_hidden_delete_inside">Open the hidden space to delete it</string>
 </resources>

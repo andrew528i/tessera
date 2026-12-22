@@ -13,7 +13,7 @@ use crate::item::Item;
 pub const FORMAT: u32 = 2;
 const LEGACY_FORMAT: u32 = 1;
 const SECRET_MAGIC: &[u8] = b"TS2";
-const SIGNATURE_LEN: usize = 4627;
+pub(crate) const SIGNATURE_LEN: usize = 4627;
 const HEADER_AAD: &[u8] = b"tessera/header/v1";
 const ITEM_PURPOSE: &[u8] = b"tessera/item/v1";
 const ATTACHMENT_PURPOSE: &[u8] = b"tessera/attachment/v1";

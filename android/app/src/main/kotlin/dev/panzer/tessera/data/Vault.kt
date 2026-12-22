@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import dev.panzer.tessera.Features
+import dev.panzer.tessera.R
 import dev.panzer.tessera.autofill.BrowserDomains
 import dev.panzer.tessera.autofill.ConfirmedSaves
 import dev.panzer.tessera.autofill.PendingGenerated
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -194,7 +196,9 @@ class Vault(
             forget()
             throw error
         } catch (error: TesseraException.Rekeyed) {
+            val hidden = hiddenOpen || lastSpaceHidden
             forget()
+            if (hidden) throw SessionClosed()
             throw error
         }
     }
@@ -202,12 +206,19 @@ class Vault(
     private fun forget() {
         history.forgetMemory()
         openings.clear()
+        if (hiddenOpen) {
+            RecentLogins.clear()
+            ConfirmedSaves.clear()
+            PendingGenerated.clearAll()
+            BrowserDomains.clear()
+        }
         _entries.value = emptyList()
         _groups.value = emptyList()
         _loaded.value = false
         _newerFormat.value = false
         _hiddenInfo.value = null
         hiddenOpen = false
+        lastSpaceHidden = false
         handler.removeCallbacks(lockTimer)
         _session.value = null
         sessionLock.forget()
@@ -361,6 +372,10 @@ class Vault(
 
     suspend fun canSaveLocked(): Boolean = call { it.canSaveLocked() }
 
+    fun lockedUse() {
+        if (_stage.value != Stage.Unlocked) scope.launch(Dispatchers.IO) { runCatching { core.lockedUse() } }
+    }
+
     suspend fun saveLocked(
         domain: String?,
         packageName: String?,
@@ -396,11 +411,8 @@ class Vault(
         }
         if (!hidden) {
             withContext(Dispatchers.IO) {
-                locked.keep(LockedLogin(record, title, username, password, domain, packageName, url, created))
+                locked.keep(LockedLogin(record.substringBefore(':'), title, username, password, domain, packageName, url, created))
             }
-            Diagnostics.log("inbox", "saved a login for ${domain ?: packageName} to the inbox as $record")
-        } else {
-            Diagnostics.log("inbox", "kept a login for the inbox")
         }
         return record
     }
@@ -452,11 +464,8 @@ class Vault(
         val drafts = mutableListOf<LockedLogin>()
         results.forEach { result ->
             if (result.applied) {
-                Diagnostics.log("inbox", "applied saved login ${result.record} to ${result.item ?: "an entry"}")
                 result.item?.let { resolved[result.record] = it }
                 withContext(Dispatchers.IO) { locked.find(result.record) }?.let { drafts.add(it) }
-            } else {
-                Diagnostics.log("inbox", "rejected saved login ${result.record}: ${result.reason}")
             }
         }
         withContext(Dispatchers.IO) {
@@ -642,12 +651,6 @@ class Vault(
         sessionLock.lock()
         core.lock()
         history.forgetMemory()
-        if (hiddenOpen) {
-            RecentLogins.clear()
-            ConfirmedSaves.clear()
-            PendingGenerated.clearAll()
-            BrowserDomains.clear()
-        }
         forget()
     }
 
@@ -886,13 +889,13 @@ class Vault(
         try {
             beforeSync?.invoke()
             val result = exchange(files = link() == Link.Unmetered)
-            handleInbox(result.inbox, notify = false)
+            if (core.isUnlocked()) handleInbox(result.inbox, notify = false)
             Diagnostics.log("sync", "with ${result.peers} devices: ${result.received} received, ${result.sent} sent, ${result.files} files, failures=${result.failures}")
             val now = System.currentTimeMillis()
             settings.setLastSync(now)
             settings.setLastFetch(now)
             _sync.value = SyncState(running = false, last = now, error = null)
-            reload()
+            if (core.isUnlocked()) reload()
             result
         } catch (cancelled: CancellationException) {
             _sync.update { it.copy(running = false) }
@@ -967,21 +970,31 @@ class Vault(
     suspend fun anyoneReachable(): Boolean =
         Addresses.wifi(context) != null || resolve(call { it.peers() }.filter { !it.`this` }).isNotEmpty()
 
-    suspend fun changePassword(current: String, new: String, hidden: String? = null) {
-        if (hidden.isNullOrEmpty()) network { it.changePassword(current, new) }
-        else network { it.changePasswordWithHidden(current, new, hidden) }
+    suspend fun changePassword(current: String, new: String) {
+        network { it.changePassword(current, new) }
         settings.setDeviceRemoved(false)
         reload()
         syncSoon(0)
     }
 
-    suspend fun createHiddenSpace(current: String, hidden: String) {
-        network { it.createHiddenSpace(current, hidden) }
+    suspend fun createHiddenSpaceOpen(hidden: String) {
+        network { it.createHiddenSpaceOpen(hidden) }
         reload()
         syncSoon(0)
     }
 
-    suspend fun hiddenStatus(): HiddenInfo? = call { it.hiddenStatus() }
+    suspend fun deleteHiddenSpace(password: String): Boolean = withContext(NonCancellable) {
+        val closed = network { it.deleteHiddenSpace(password) }
+        if (closed) {
+            forget()
+            _stage.value = Stage.Locked
+        } else {
+            reload()
+            _hiddenInfo.value = runCatching { call { it.hiddenStatus() } }.getOrNull()
+        }
+        scope.launch { runCatching { syncNow() } }
+        closed
+    }
 
     suspend fun registerPush(token: String) {
         call { it.setPushToken(token) }

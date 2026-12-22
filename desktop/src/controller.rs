@@ -78,6 +78,8 @@ pub enum Update {
     StatusChanged,
     Screen { screen: &'static str, data: String },
     UndoAvailable(bool),
+    TypingFailed { message: String, offer_copy: bool },
+    WithdrawCopy,
 }
 
 pub enum Effect {
@@ -226,6 +228,8 @@ pub struct Controller {
     reload_error: String,
     clipboard_value: Option<Zeroizing<String>>,
     clipboard_generation: u64,
+    typing_value: Option<(Zeroizing<String>, bool)>,
+    offered: Option<(Zeroizing<String>, bool)>,
     settings_dir: PathBuf,
     pending_undo: Option<Undo>,
     status_generation: u64,
@@ -302,6 +306,8 @@ impl Controller {
             reload_error: String::new(),
             clipboard_value: None,
             clipboard_generation: 0,
+            typing_value: None,
+            offered: None,
         }
     }
 
@@ -1373,10 +1379,33 @@ impl Controller {
         }
     }
 
-    pub fn typing_done(&mut self, typed: Result<(), String>) {
+    pub fn typing_done(&mut self, typed: Result<(), crate::platform::TypeFailure>) {
         self.typing_finished();
-        if let Err(message) = typed {
-            self.failed(&message);
+        let value = self.typing_value.take();
+        let Err(failure) = typed else {
+            return;
+        };
+        self.typing_failed(failure.message, failure.offer_copy, value);
+    }
+
+    fn typing_failed(&mut self, message: String, offer_copy: bool, value: Option<(Zeroizing<String>, bool)>) {
+        eprintln!("Auto-Type stopped: {message}");
+        self.offered = value.filter(|_| offer_copy);
+        self.ui(Update::TypingFailed { message, offer_copy: self.offered.is_some() });
+    }
+
+    pub fn accept_copy_offer(&mut self) {
+        let Some((value, secret)) = self.offered.take() else {
+            return;
+        };
+        self.ui(Update::WithdrawCopy);
+        self.ui(Update::Hide);
+        self.copy_value(value, secret);
+    }
+
+    fn withdraw_copy_offer(&mut self) {
+        if self.offered.take().is_some() {
+            self.ui(Update::WithdrawCopy);
         }
     }
 
@@ -2102,6 +2131,8 @@ impl Controller {
             self.effects.push(Effect::CancelTyping);
             self.typing_finished();
         }
+        self.typing_value = None;
+        self.withdraw_copy_offer();
         if self.pending_value {
             self.pending_value = false;
             self.reading_value = false;
@@ -2342,8 +2373,9 @@ impl Controller {
         if !path.is_empty() {
             self.mark_used(path.to_owned());
         }
+        let secret = SECRET_FIELDS.contains(&field) || field == "sms" || field == "totp";
         if action == "copy" {
-            self.copy_value(value, SECRET_FIELDS.contains(&field) || field == "sms");
+            self.copy_value(value, secret);
             return;
         }
         self.typing_active = true;
@@ -2833,6 +2865,8 @@ mod tests {
                     Update::ClearSecrets => "clear secrets".to_owned(),
                     Update::Entries { entries, .. } => format!("entries {}", entries.len()),
                     Update::Error(message) => format!("error {message}"),
+                    Update::TypingFailed { message, offer_copy } => format!("typing failed {offer_copy} {message}"),
+                    Update::WithdrawCopy => "withdraw copy".to_owned(),
                     Update::Status(message) => format!("status {message}"),
                     Update::Duplicate { path, .. } => format!("duplicate {path}"),
                     Update::SmsCodes(_) => "sms".to_owned(),
@@ -3676,12 +3710,9 @@ mod tests {
         let controller = &mut fixture.controller;
         controller.typing_active = true;
         controller.window.status = TYPING_STATUS.into();
-        controller.typing_done(Err("Window changed during Auto-Type. Typing stopped.".into()));
+        controller.typing_done(Err(crate::platform::TypeFailure::stop("Window changed during Auto-Type. Typing stopped.".into())));
         assert!(!controller.typing_active);
-        assert_eq!(
-            updates(&controller.take_effects()),
-            ["loading false", "text ", "unlock", "error Window changed during Auto-Type. Typing stopped."]
-        );
+        assert_eq!(updates(&controller.take_effects()), ["loading false", "text ", "typing failed false Window changed during Auto-Type. Typing stopped."]);
     }
 
     #[test]

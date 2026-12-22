@@ -128,4 +128,28 @@ OverlayTestCase {
         root.undoAvailable = false
         verify(!child("undoButton").visible)
     }
+
+    function test_a_refused_auto_type_offers_copy_by_button_and_by_keyboard() {
+        var accepted = 0
+        root.copyOfferAccepted.connect(function() { accepted += 1 })
+        root.offerCopy("Auto-Type was not allowed. Copy the value instead.", true)
+        settle()
+        verify(root.visible, "the overlay comes back to explain what happened")
+        compare(root.status, "Auto-Type was not allowed. Copy the value instead.")
+        verify(child("copyInsteadButton").visible)
+        tryVerify(() => child("copyInsteadButton").activeFocus, 1000, "the offer has the keyboard focus")
+        keyClick(Qt.Key_Return)
+        compare(accepted, 1)
+        keyClick(Qt.Key_C, Qt.ControlModifier)
+        compare(accepted, 2)
+        click(child("copyInsteadButton"))
+        compare(accepted, 3)
+        root.copyOffer = false
+        verify(!child("copyInsteadButton").visible)
+        root.offerCopy("Window changed during Auto-Type. Typing stopped.", false)
+        settle()
+        verify(!child("copyInsteadButton").visible, "a changed window never offers the value")
+        keyClick(Qt.Key_C, Qt.ControlModifier)
+        compare(accepted, 3)
+    }
 }

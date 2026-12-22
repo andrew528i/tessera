@@ -25,6 +25,8 @@ ApplicationWindow {
 
     property string status: ""
     property bool statusError: false
+    property int clipboardSeconds: 15
+    property bool copyOffer: false
     property bool vaultExists: true
     property bool undoAvailable: false
     property bool holdFocus: false
@@ -113,6 +115,7 @@ ApplicationWindow {
     signal closeRequested()
     signal setupRequested()
     signal undoRequested()
+    signal copyOfferAccepted()
     signal importPreviewRequested(string path, string password, string keyFile)
     signal importRowRequested(string path, string password, string keyFile, string key)
     signal verifyRequested(string password)
@@ -713,6 +716,14 @@ ApplicationWindow {
         showMasterPassword = false
         masterPassword.clear()
         Qt.callLater(focusCurrentField)
+    }
+
+    function offerCopy(message, offered) {
+        showError(message)
+        copyOffer = offered
+        if (offered) {
+            Qt.callLater(() => copyInsteadButton.forceActiveFocus())
+        }
     }
 
     function showError(message) {
@@ -2011,7 +2022,7 @@ ApplicationWindow {
                 Label {
                     id: statusText
                     anchors.left: parent.left
-                    anchors.right: undoButton.left
+                    anchors.right: copyInsteadButton.visible ? copyInsteadButton.left : undoButton.left
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.leftMargin: theme.spaceL
                     anchors.rightMargin: theme.spaceM
@@ -2032,6 +2043,21 @@ ApplicationWindow {
                     fontSize: theme.fontTiny
                     text: qsTr("Undo")
                     onClicked: window.undoRequested()
+                }
+                OverlayButton {
+                    id: copyInsteadButton
+                    objectName: "copyInsteadButton"
+                    visible: window.copyOffer && window.statusError
+                    anchors.right: undoButton.visible ? undoButton.left : parent.right
+                    anchors.rightMargin: theme.spaceXs
+                    anchors.verticalCenter: parent.verticalCenter
+                    variant: "primary"
+                    compact: true
+                    fontSize: theme.fontTiny
+                    text: qsTr("Copy instead")
+                    Keys.onReturnPressed: clicked()
+                    Keys.onEnterPressed: clicked()
+                    onClicked: window.copyOfferAccepted()
                 }
             }
 
@@ -2197,6 +2223,7 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+W"; enabled: window.view === "editor"; onActivated: window.requestDiscard() }
     Shortcut { sequence: "Ctrl+H"; enabled: window.unlockVisible; onActivated: window.showMasterPassword = !window.showMasterPassword }
     Shortcut { sequence: "Ctrl+L"; onActivated: window.lockRequested() }
+    Shortcut { sequence: "Ctrl+C"; enabled: copyInsteadButton.visible; onActivated: window.copyOfferAccepted() }
     Shortcut { sequence: "Delete"; onActivated: window.deleteAction() }
     Shortcut { sequence: "Ctrl+P"; enabled: window.view === "list"; onActivated: window.showGenerated() }
     Shortcut { sequence: "Ctrl+I"; enabled: window.view === "list"; onActivated: window.showImportExport() }

@@ -59,6 +59,12 @@ pub mod qobject {
         #[cxx_name = "errorShown"]
         fn error_shown(self: Pin<&mut Backend>, message: QString);
         #[qsignal]
+        #[cxx_name = "typingFailed"]
+        fn typing_failed(self: Pin<&mut Backend>, message: QString, offer_copy: bool);
+        #[qsignal]
+        #[cxx_name = "copyWithdrawn"]
+        fn copy_withdrawn(self: Pin<&mut Backend>);
+        #[qsignal]
         #[cxx_name = "statusShown"]
         fn status_shown(self: Pin<&mut Backend>, message: QString);
         #[qsignal]
@@ -344,6 +350,9 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "notify"]
         fn notify(self: &Backend, message: &QString);
+        #[qinvokable]
+        #[cxx_name = "acceptCopyOffer"]
+        fn accept_copy_offer(self: Pin<&mut Backend>);
         #[qinvokable]
         #[cxx_name = "markBackgroundNotified"]
         fn mark_background_notified(self: Pin<&mut Backend>);
@@ -774,6 +783,8 @@ impl Backend {
             Update::StatusChanged => self.as_mut().status_changed(),
             Update::Screen { screen, data } => self.screen_ready(text(screen), text(&data)),
             Update::UndoAvailable(available) => self.as_mut().set_undo_available(available),
+            Update::TypingFailed { message, offer_copy } => self.typing_failed(text(&crate::native::tr(&message)), offer_copy),
+            Update::WithdrawCopy => self.copy_withdrawn(),
         }
     }
 
@@ -1180,7 +1191,11 @@ impl qobject::Backend {
     }
 
     pub fn notify(&self, message: &QString) {
-        platform::notify(&message.to_string());
+        platform::notify(&message.to_string(), "");
+    }
+
+    pub fn accept_copy_offer(self: Pin<&mut Self>) {
+        self.drive(Controller::accept_copy_offer);
     }
 
     pub fn mark_background_notified(self: Pin<&mut Self>) {

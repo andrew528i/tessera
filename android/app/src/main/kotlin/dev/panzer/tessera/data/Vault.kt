@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -395,12 +396,10 @@ class Vault(
         }
         if (!hidden) {
             withContext(Dispatchers.IO) {
-                locked.keep(LockedLogin(record, title, username, password, domain, packageName, url, created))
+                locked.keep(LockedLogin(record.substringBefore(':'), title, username, password, domain, packageName, url, created))
             }
-            Diagnostics.log("inbox", "saved a login for ${domain ?: packageName} to the inbox as $record")
-        } else {
-            Diagnostics.log("inbox", "kept a login for the inbox")
         }
+        Diagnostics.log("inbox", "kept a login for the inbox")
         return record
     }
 
@@ -451,11 +450,11 @@ class Vault(
         val drafts = mutableListOf<LockedLogin>()
         results.forEach { result ->
             if (result.applied) {
-                Diagnostics.log("inbox", "applied saved login ${result.record} to ${result.item ?: "an entry"}")
+                Diagnostics.log("inbox", "applied a saved login")
                 result.item?.let { resolved[result.record] = it }
                 withContext(Dispatchers.IO) { locked.find(result.record) }?.let { drafts.add(it) }
             } else {
-                Diagnostics.log("inbox", "rejected saved login ${result.record}: ${result.reason}")
+                Diagnostics.log("inbox", "rejected a saved login: ${result.reason}")
             }
         }
         withContext(Dispatchers.IO) {
@@ -904,7 +903,7 @@ class Vault(
         syncSoon(0)
     }
 
-    suspend fun deleteHiddenSpace(password: String): Boolean {
+    suspend fun deleteHiddenSpace(password: String): Boolean = withContext(NonCancellable) {
         val closed = network { it.deleteHiddenSpace(password) }
         if (closed) {
             forget()
@@ -914,7 +913,7 @@ class Vault(
             _hiddenInfo.value = runCatching { call { it.hiddenStatus() } }.getOrNull()
         }
         scope.launch { runCatching { syncNow() } }
-        return closed
+        closed
     }
 
     suspend fun registerPush(token: String) {

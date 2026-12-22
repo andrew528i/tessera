@@ -326,6 +326,26 @@ class HiddenSpaceTest {
         }
         waitFor("password")
 
+        fun journalOf(open: String): List<String> {
+            val before = Diagnostics.records().size
+            runBlocking {
+                app.vault.unlock(open)
+                app.vault.enter()
+                app.vault.lock()
+                app.vault.saveLocked("journal.example", null, "Journal", "journal-user", "journal-pass", "https://journal.example", null)
+                app.vault.unlock(open)
+                app.vault.enter()
+                app.vault.applyPending(notify = false)
+                app.vault.lock()
+            }
+            return Diagnostics.records().drop(before).filter { it.area != "sync" && it.area != "background" }.map { "${it.area} ${it.message}" }
+        }
+        val plainJournal = journalOf(ordinary)
+        val hiddenJournal = journalOf(hidden)
+        assertTrue("the session writes journal lines: $plainJournal", plainJournal.isNotEmpty())
+        assertEquals("a hidden session writes exactly the journal lines an ordinary one does", plainJournal, hiddenJournal)
+        waitFor("password")
+
         assertTrue(app.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP == 0)
         val files = textFiles()
         for (file in files) {

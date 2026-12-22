@@ -265,22 +265,22 @@ class TesseraAutofillService : AutofillService() {
             "offered target=${form.target.domain ?: form.target.packageName} generator=$generator matches=${matches.size} recent=false local=${form.local} emailCode=${form.emailCode} changing=${form.changing}",
         )
         if (matches.isEmpty()) {
-            if (form.signup) Diagnostics.log("autofill", "a new-password form for ${form.target.domain ?: form.target.packageName}, offering only a new password")
-            else Diagnostics.log("autofill", "no login matched ${form.target.domain ?: form.target.packageName}, offering the ways to create or pick one")
+            if (form.signup) Diagnostics.log("autofill", "a new-password form, offering only a new password")
+            else Diagnostics.log("autofill", "no login matched, offering the ways to create or pick one")
         }
         if (form.webauthn && PasswordService.passkeysOn(this) == false && Prompts.SERVICE !in app.settings.values.first().declined) {
             builder.addDataset(AutofillActivity.authenticated(this, inline.next(getString(R.string.autofill_passkeys_off), getString(R.string.autofill_passkeys_site)), filling, AutofillActivity.Mode.Passkeys, null))
         }
         matches.forEach { entry ->
             if (form.local && entry.username?.contains('@') == true) {
-                Diagnostics.log("autofill", "not offering ${entry.title} on a username field with a fixed domain")
+                Diagnostics.log("autofill", "not offering an entry on a username field with a fixed domain")
                 return@forEach
             }
             val presentation = inline.next(entry.title, fills(entry, filling), icon = entryTile(this, entry.title, entry.urls))
             val id = ENTRY_DATASET + entry.id + ENTRY_SEPARATOR + entry.username.orEmpty()
             val covers = filling.usernames.any() && !entry.username.isNullOrEmpty() || filling.passwords.any() && entry.hasPassword || filling.codes.any() && entry.hasTotp
             if (!covers) {
-                Diagnostics.log("autofill", "no dataset for ${entry.title}: the entry has nothing for fields usernames=${filling.usernames.size} passwords=${filling.passwords.size}")
+                Diagnostics.log("autofill", "no dataset for an entry: it has nothing for fields usernames=${filling.usernames.size} passwords=${filling.passwords.size}")
                 return@forEach
             }
             val dataset = if (!unlocked || entry.hasTotp || form.changing) {
@@ -293,7 +293,7 @@ class TesseraAutofillService : AutofillService() {
                     } else {
                         null
                     }
-                }.onFailure { Diagnostics.log("autofill", "could not offer ${entry.title}", it) }.getOrNull()
+                }.onFailure { Diagnostics.log("autofill", "could not offer an entry", it) }.getOrNull()
             }
             dataset?.let(builder::addDataset)
         }
@@ -312,7 +312,7 @@ class TesseraAutofillService : AutofillService() {
     private suspend fun cards(form: Form, inline: Suggestions): FillResponse? {
         val app = TesseraApplication.of(this)
         val unlocked = app.vault.isUnlockedFor(form.target)
-        Diagnostics.log("autofill", "decided card form target=${form.target.domain ?: form.target.packageName} fields=${form.cards.joinToString { it.part.name }} locked=${!unlocked}")
+        Diagnostics.log("autofill", "decided card form fields=${form.cards.joinToString { it.part.name }} locked=${!unlocked}")
         val builder = FillResponse.Builder()
         builder.setFlags(FillResponse.FLAG_TRACK_CONTEXT_COMMITED)
         var offered = 0
@@ -328,7 +328,7 @@ class TesseraAutofillService : AutofillService() {
                     val fields = app.vault.item(entry.id).fields.associate { it.name to it.value }
                     val shown = fields[CARD_NUMBER]?.let { maskedValue(CARD_NUMBER, it) } ?: getString(R.string.kind_card)
                     card(inline.next(entry.title, shown, icon = entryTile(this, entry.title, entry.urls)), form.cards, fields, id)
-                }.onFailure { Diagnostics.log("autofill", "could not offer the card ${entry.title}", it) }.getOrNull()
+                }.onFailure { Diagnostics.log("autofill", "could not offer a card", it) }.getOrNull()
             } else {
                 AutofillActivity.authenticated(this, inline.next(entry.title, ending ?: getString(R.string.kind_card), icon = entryTile(this, entry.title, entry.urls)), form, AutofillActivity.Mode.Card, entry.id, id = id)
             }
@@ -439,7 +439,7 @@ class TesseraAutofillService : AutofillService() {
                 scope.launch {
                     runCatching { save(this@TesseraAutofillService, form.target, form.username, password, form.current, form.network, form.registration, form.changing) }
                         .onSuccess {
-                            Diagnostics.log("autofill", "added the login to the save confirmed a moment ago: $it")
+                            Diagnostics.log("autofill", "added the login to the save confirmed a moment ago")
                             callback.onSuccess()
                         }
                         .onFailure {

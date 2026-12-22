@@ -130,6 +130,11 @@ pub enum Request {
     Search { query: String, candidates: Vec<SearchCandidate> },
     PageLogins { origin: String },
     PageFill { origin: String, id: Id },
+    PageSearch { query: String },
+    PageValue { id: Id, field: String },
+    PageIcons { hosts: Vec<String> },
+    PageCards,
+    PageCard { id: Id },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -745,6 +750,36 @@ pub struct PageLogin {
     pub id: Id,
     pub title: String,
     pub username: Option<String>,
+    pub host: Option<String>,
+    pub password: bool,
+    pub totp: bool,
+    pub fills: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PageCardView {
+    pub id: Id,
+    pub title: String,
+    pub holder: Option<String>,
+    pub last: Option<String>,
+    pub expiry: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PageCardSecret {
+    pub number: Option<Secret>,
+    pub holder: Option<Secret>,
+    pub expiry: Option<Secret>,
+    pub code: Option<Secret>,
+    pub name: Option<Secret>,
+    pub email: Option<Secret>,
+    pub phone: Option<Secret>,
+    pub line1: Option<Secret>,
+    pub line2: Option<Secret>,
+    pub city: Option<Secret>,
+    pub region: Option<Secret>,
+    pub postal: Option<Secret>,
+    pub country: Option<Secret>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

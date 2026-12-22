@@ -7,7 +7,7 @@ use serde_json::Value;
 use tempfile::TempDir;
 use tessera_api::{
     ApiError, Client, Code, Created, DeviceView, Entry, EntryRef, ErrorCode, Exported, ExportedPasskey, FieldInput, Generated, GeneratedView, GroupView, HealthView,
-    HiddenDeleted, ImportReport, InviteView, ItemView, ListenView, MoveRef, Moved, PageLogin, PageSecret, Request, Revealed, SearchCandidate, SmsCode, Status, Style, SyncReport,
+    HiddenDeleted, ImportReport, InviteView, ItemView, ListenView, MoveRef, Moved, PageCardSecret, PageCardView, PageLogin, PageSecret, Request, Revealed, SearchCandidate, SmsCode, Status, Style, SyncReport, WebsiteIconView,
 };
 use tessera_core::Kind;
 use tessera_core::members::DeviceKind;
@@ -1200,12 +1200,48 @@ fn a_browser_page_gets_only_its_own_logins_while_a_session_is_unlocked() {
     for (origin, id) in [("https://evil.net", github), ("https://github.com", lookalike), ("https://github.com", note), ("https://github.com", trashed)] {
         assert_eq!(fill(&mut browser, origin, id).unwrap_err().code, ErrorCode::NotFound, "{origin}");
     }
+    assert_eq!((found[0].host.as_deref(), found[0].password, found[0].totp, found[0].fills), (Some("github.com"), true, false, true));
+
+    let search = |client: &mut Client, query: &str| client.call::<Vec<PageLogin>>(&Request::PageSearch { query: query.into() });
+    let titles_of = |found: Vec<PageLogin>| found.into_iter().map(|login| login.title).collect::<Vec<_>>();
+    let mut searched = titles_of(search(&mut browser, "git").unwrap());
+    searched.sort();
+    assert_eq!(searched, ["Gist", "GitHub", "Lookalike"], "search covers every login, never notes or trash");
+    assert!(search(&mut browser, "gist").unwrap().iter().all(|login| !login.fills), "a search result is not tied to the page");
+    assert_eq!(search(&mut browser, " ").unwrap_err().code, ErrorCode::Invalid);
+    assert_eq!(search(&mut browser, &"a".repeat(201)).unwrap_err().code, ErrorCode::Invalid);
+
+    let value = |client: &mut Client, id, field: &str| client.call::<Revealed>(&Request::PageValue { id, field: field.into() });
+    assert_eq!(value(&mut browser, lookalike, "password").unwrap().value.as_str(), "Lookalike secret", "copying works for any login");
+    assert_eq!(value(&mut browser, github, "username").unwrap().value.as_str(), "GitHub@example.com");
+    assert_eq!(value(&mut browser, github, "code").unwrap_err().code, ErrorCode::NotFound);
+    assert_eq!(value(&mut browser, github, "notes").unwrap_err().code, ErrorCode::Invalid);
+    assert_eq!(value(&mut browser, note, "password").unwrap_err().code, ErrorCode::NotFound);
+    let fields = vec![input(field::TITLE, "Codes"), input(field::TOTP, "otpauth://totp/Codes?secret=JBSWY3DPEHPK3PXP")];
+    let codes = desk.call::<Created>(&Request::Create { kind: Kind::Login, fields, group: None }).unwrap().id;
+    let code = value(&mut browser, codes, "code").unwrap();
+    assert!(code.value.len() == 6 && code.value.chars().all(|digit| digit.is_ascii_digit()), "{}", code.value.as_str());
+
+    let fields = vec![input(field::TITLE, "Visa"), input(field::CARD_HOLDER, "Alex Doe"), input(field::CARD_NUMBER, "4111 1111 1111 1111"), input(field::CARD_EXPIRY, "08/29"), input(field::CARD_CVV, "123")];
+    let visa = desk.call::<Created>(&Request::Create { kind: Kind::Card, fields, group: None }).unwrap().id;
+    let cards: Vec<PageCardView> = browser.call(&Request::PageCards).unwrap();
+    assert_eq!(cards.iter().map(|card| (card.title.as_str(), card.last.as_deref())).collect::<Vec<_>>(), [("Visa", Some("1111"))], "the list shows only the last digits");
+    let card: PageCardSecret = browser.call(&Request::PageCard { id: visa }).unwrap();
+    assert_eq!((card.number.as_deref().map(String::as_str), card.code.as_deref().map(String::as_str)), (Some("4111 1111 1111 1111"), Some("123")));
+    assert_eq!(browser.call::<PageCardSecret>(&Request::PageCard { id: github }).unwrap_err().code, ErrorCode::NotFound, "a login is not a card");
+
+    let icons = |client: &mut Client, hosts: Vec<String>| client.call::<Vec<WebsiteIconView>>(&Request::PageIcons { hosts });
+    assert!(icons(&mut browser, vec!["github.com".into()]).unwrap().is_empty());
+    assert_eq!(icons(&mut browser, vec!["github.com".into(); 51]).unwrap_err().code, ErrorCode::Invalid);
     assert!(!browser.call::<Status>(&Request::Status).unwrap().unlocked, "the browser's own connection stays locked");
     assert_eq!(browser.call::<Vec<Entry>>(&Request::List).unwrap_err().code, ErrorCode::Locked, "only the narrow page requests work without a password");
 
     desk.call::<()>(&Request::Lock).unwrap();
     assert_eq!(logins(&mut browser, "https://github.com").unwrap_err().code, ErrorCode::Locked);
     assert_eq!(fill(&mut browser, "https://github.com", github).unwrap_err().code, ErrorCode::Locked);
+    assert_eq!(search(&mut browser, "git").unwrap_err().code, ErrorCode::Locked);
+    assert_eq!(value(&mut browser, github, "password").unwrap_err().code, ErrorCode::Locked);
+    assert_eq!(browser.call::<Vec<PageCardView>>(&Request::PageCards).unwrap_err().code, ErrorCode::Locked);
     unlock(&mut desk, "correct horse battery").unwrap();
     assert_eq!(logins(&mut browser, "https://github.com").unwrap().len(), 2);
     drop(desk);
@@ -1238,5 +1274,9 @@ fn a_browser_page_never_sees_a_hidden_space() {
     let found = logins(&mut browser).unwrap();
     assert_eq!(found.iter().map(|login| login.id).collect::<Vec<_>>(), [ordinary], "only the ordinary space is ever searched");
     assert_eq!(fill(&mut browser, hidden).unwrap_err().code, ErrorCode::NotFound);
+    let searched: Vec<PageLogin> = browser.call(&Request::PageSearch { query: "mail".into() }).unwrap();
+    assert_eq!(searched.iter().map(|login| login.id).collect::<Vec<_>>(), [ordinary], "search never reaches the hidden space");
+    let copied = browser.call::<Revealed>(&Request::PageValue { id: hidden, field: "password".into() }).unwrap_err();
+    assert_eq!(copied.code, ErrorCode::NotFound);
     assert_eq!(fill(&mut browser, ordinary).unwrap().password.as_deref().map(String::as_str), Some("Mail secret"));
 }

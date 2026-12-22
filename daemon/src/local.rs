@@ -16,7 +16,7 @@ use serde_json::Value;
 use tessera_api::{
     ActivityView, ApiError, AppView, Code, Created, DeviceView, EntryRef, ErrorCode, Exported, ExportedFile, ExportedPasskey, FieldInput, WebsiteIconView,
     File, FileImportReport, Generated, GeneratedView, GroupView, HealthView, HiddenDeleted, HiddenView, ImportPreviewView, ImportReport, InviteView,
-    Moved, PageLogin, PageSecret, Request, Response, Revealed, Secret, SmsCode, Status, Style, UndoPreviewView, Undone, WeakView, read_line,
+    Moved, PageCardSecret, PageCardView, PageLogin, PageSecret, Request, Response, Revealed, Secret, SmsCode, Status, Style, UndoPreviewView, Undone, WeakView, read_line,
 };
 use tessera_core::clock::now_millis;
 use tessera_core::crypto::KdfParams;
@@ -37,6 +37,8 @@ use crate::views;
 
 const IDLE: Duration = Duration::from_secs(24 * 60 * 60);
 const UNLOCK_SYNC: Duration = Duration::from_millis(1500);
+const MAX_PAGE_QUERY: usize = 200;
+const MAX_PAGE_RESULTS: usize = 50;
 
 type Reply = Result<Value, ApiError>;
 
@@ -154,6 +156,11 @@ impl Session {
             Request::DeleteHiddenSpace { password } => self.delete_hidden_space(&password),
             Request::PageLogins { origin } => self.page_logins(&origin),
             Request::PageFill { origin, id } => self.page_fill(&origin, id),
+            Request::PageSearch { query } => self.page_search(&query),
+            Request::PageValue { id, field } => self.page_value(id, &field),
+            Request::PageIcons { hosts } => self.page_icons(&hosts),
+            Request::PageCards => self.page_cards(),
+            Request::PageCard { id } => self.page_card(id),
             request => self.unlocked(request),
         }
     }
@@ -514,7 +521,12 @@ impl Session {
             | Request::Generate { .. }
             | Request::DeleteHiddenSpace { .. }
             | Request::PageLogins { .. }
-            | Request::PageFill { .. } => unreachable!("handled before unlocking"),
+            | Request::PageFill { .. }
+            | Request::PageSearch { .. }
+            | Request::PageValue { .. }
+            | Request::PageIcons { .. }
+            | Request::PageCards
+            | Request::PageCard { .. } => unreachable!("handled before unlocking"),
         }
     }
 
@@ -583,15 +595,106 @@ impl Session {
         found.sort_by_cached_key(|(score, item)| {
             (Reverse(*score), Reverse(used.get(&item.id).copied().unwrap_or(0)), item.value(field::TITLE).unwrap_or_default().to_lowercase())
         });
-        let logins: Vec<PageLogin> = found
-            .into_iter()
-            .map(|(_, item)| PageLogin {
-                id: item.id,
-                title: item.value(field::TITLE).unwrap_or_default().to_owned(),
-                username: item.value(field::USERNAME).map(str::to_owned),
+        let logins: Vec<PageLogin> = found.into_iter().map(|(_, item)| page_login(item, true)).collect();
+        ok(logins)
+    }
+
+    fn page_search(&self, query: &str) -> Reply {
+        let query = query.trim();
+        if query.is_empty() || query.chars().count() > MAX_PAGE_QUERY {
+            return Err(ApiError::new(ErrorCode::Invalid, "the search is empty or too long"));
+        }
+        let mut vault = self.page_vault()?;
+        let used = vault.used()?;
+        let logins: Vec<&Item> = vault.entries()?.into_iter().filter(|item| item.kind == Kind::Login).collect();
+        let texts: Vec<(String, String, Vec<String>)> = logins
+            .iter()
+            .map(|item| (item.value(field::TITLE).unwrap_or_default().to_owned(), item.value(field::USERNAME).unwrap_or_default().to_owned(), views::urls(item)))
+            .collect();
+        let candidates: Vec<search::Candidate> = logins
+            .iter()
+            .zip(&texts)
+            .map(|(item, (title, username, urls))| search::Candidate {
+                title,
+                username,
+                urls,
+                touched: used.get(&item.id).copied().unwrap_or(0),
+                ..search::Candidate::default()
             })
             .collect();
-        ok(logins)
+        let found: Vec<PageLogin> =
+            search::rank(&candidates, query, &[], now_millis()).into_iter().take(MAX_PAGE_RESULTS).map(|index| page_login(logins[index], false)).collect();
+        ok(found)
+    }
+
+    fn page_value(&self, id: tessera_core::Id, name: &str) -> Reply {
+        let mut vault = self.page_vault()?;
+        let item = vault.entries()?.into_iter().find(|item| item.id == id && item.kind == Kind::Login).ok_or(Error::NotFound)?;
+        let value = match name {
+            "username" => item.value(field::USERNAME).map(str::to_owned),
+            "password" => item.value(field::PASSWORD).map(str::to_owned),
+            "code" => match item.value(field::TOTP) {
+                Some(uri) => Some(Totp::parse(uri)?.code(now_millis() / 1000)),
+                None => None,
+            },
+            _ => return Err(ApiError::new(ErrorCode::Invalid, "only the username, the password and the one-time code can be copied")),
+        };
+        ok(Revealed { value: Zeroizing::new(value.ok_or(Error::NotFound)?) })
+    }
+
+    fn page_icons(&self, hosts: &[String]) -> Reply {
+        if hosts.len() > MAX_PAGE_RESULTS {
+            return Err(ApiError::new(ErrorCode::Invalid, "too many website icons at once"));
+        }
+        let mut vault = self.page_vault()?;
+        let mut icons = Vec::new();
+        for host in hosts {
+            if let Some(icon) = vault.website_icon(host)? {
+                icons.push(website_icon_view(icon));
+            }
+        }
+        ok(icons)
+    }
+
+    fn page_cards(&self) -> Reply {
+        let mut vault = self.page_vault()?;
+        let cards: Vec<PageCardView> = vault
+            .entries()?
+            .into_iter()
+            .filter(|item| item.kind == Kind::Card)
+            .map(|item| {
+                let digits: String = item.value(field::CARD_NUMBER).unwrap_or_default().chars().filter(char::is_ascii_digit).collect();
+                PageCardView {
+                    id: item.id,
+                    title: item.value(field::TITLE).unwrap_or_default().to_owned(),
+                    holder: item.value(field::CARD_HOLDER).map(str::to_owned),
+                    last: (digits.len() >= 4).then(|| digits[digits.len() - 4..].to_owned()),
+                    expiry: item.value(field::CARD_EXPIRY).map(str::to_owned),
+                }
+            })
+            .collect();
+        ok(cards)
+    }
+
+    fn page_card(&self, id: tessera_core::Id) -> Reply {
+        let mut vault = self.page_vault()?;
+        let item = vault.entries()?.into_iter().find(|item| item.id == id && item.kind == Kind::Card).ok_or(Error::NotFound)?;
+        let secret = |name: &str| item.value(name).map(|value| Zeroizing::new(value.to_owned()));
+        ok(PageCardSecret {
+            number: secret(field::CARD_NUMBER),
+            holder: secret(field::CARD_HOLDER),
+            expiry: secret(field::CARD_EXPIRY),
+            code: secret(field::CARD_CVV),
+            name: secret("card.billing.name"),
+            email: secret("card.billing.email"),
+            phone: secret("card.billing.phone"),
+            line1: secret("card.billing.line1"),
+            line2: secret("card.billing.line2"),
+            city: secret("card.billing.city"),
+            region: secret("card.billing.region"),
+            postal: secret("card.billing.postal"),
+            country: secret("card.billing.country"),
+        })
     }
 
     fn page_fill(&self, origin: &str, id: tessera_core::Id) -> Reply {
@@ -864,6 +967,19 @@ fn website_icon_view(icon: tessera_core::websites::WebsiteIcon) -> WebsiteIconVi
         score: icon.quality.score(),
         good: icon.quality.good(),
         quality: serde_json::to_string(&icon.quality).unwrap_or_default(),
+    }
+}
+
+fn page_login(item: &Item, fills: bool) -> PageLogin {
+    let urls = views::urls(item);
+    PageLogin {
+        id: item.id,
+        title: item.value(field::TITLE).unwrap_or_default().to_owned(),
+        username: item.value(field::USERNAME).map(str::to_owned),
+        host: urls.iter().filter(|url| tessera_core::site::app(url).is_none()).map(|url| tessera_core::site::host(url)).find(|host| !host.is_empty()),
+        password: item.value(field::PASSWORD).is_some(),
+        totp: item.value(field::TOTP).is_some(),
+        fills,
     }
 }
 

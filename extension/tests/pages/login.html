@@ -13,11 +13,17 @@
     <label>Password <input type="password" id="password" name="password" autocomplete="current-password"></label>
     <button type="submit">Sign in</button>
   </form>
+  <p id="result"></p>
   <iframe id="frame" title="Other site"></iframe>
   <script>
     document.getElementById("frame").src = "http://localhost:" + location.port + "/frame.html";
     for (const input of document.querySelectorAll("input")) {
-      input.addEventListener("input", () => { input.dataset.typed = "yes"; });
+      input.addEventListener("input", () => {
+        input.dataset.typed = "yes";
+        const username = document.getElementById("username").value;
+        const password = document.getElementById("password").value;
+        document.getElementById("result").textContent = `Typed: ${username || "no username"}, a password of ${password.length} characters`;
+      });
     }
   </script>
 </body>

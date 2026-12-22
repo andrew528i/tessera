@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Log in</title></head>
+<body>
+  <h1>Log in</h1>
+  <login-box></login-box>
+  <script>
+    customElements.define("login-box", class extends HTMLElement {
+      connectedCallback() {
+        const root = this.attachShadow({ mode: "open" });
+        root.innerHTML = '<form onsubmit="return false"><label>Username <input id="username" name="username" autocomplete="username"></label><label>Password <input type="password" id="password" name="password" autocomplete="current-password"></label><button>Log in</button></form>';
+      }
+    });
+  </script>
+</body>
+</html>

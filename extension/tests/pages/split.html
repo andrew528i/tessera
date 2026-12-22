@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><title>Kasse</title></head>
+<body>
+  <h1>Zahlung</h1>
+  <form onsubmit="return false">
+    <label>Kartennummer <input type="text" id="number" name="kartennummer"></label>
+    <label>Gültig bis Monat <select id="month" name="monat"><option value="">MM</option><option value="1">01</option><option value="8">08</option><option value="12">12</option></select></label>
+    <label>Gültig bis Jahr <select id="year" name="jahr"><option value="">JJ</option><option value="28">28</option><option value="29">29</option></select></label>
+    <label>Prüfnummer <input type="text" id="cvc" name="pruefnummer" maxlength="4"></label>
+    <button type="submit">Jetzt kaufen</button>
+  </form>
+</body>
+</html>

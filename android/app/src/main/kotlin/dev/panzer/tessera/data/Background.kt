@@ -39,11 +39,11 @@ class Background(
     private val vault: Vault,
     internal val pushAvailable: Boolean = pushConfigured(context),
     private val link: () -> Link = { linkOf(context) },
+    private val registerPush: suspend (String) -> Unit = { vault.registerPush(it) },
 ) {
     private val running = Mutex()
     private val work get() = WorkManager.getInstance(context)
     private val home = Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build()
-    internal var catchUpOnOpen: Boolean = !tested
     private lateinit var scope: CoroutineScope
 
     fun start(scope: CoroutineScope) {
@@ -80,6 +80,7 @@ class Background(
     fun tokenChanged(token: String) {
         scope.launch {
             settings.setPushToken(token)
+            if (vault.isPaired()) runCatching { registerPush(token) }.onFailure { Diagnostics.log("background", "no push token: ${it.message}") }
             fetchSoon()
         }
     }
@@ -96,7 +97,7 @@ class Background(
     }
 
     fun foreground() {
-        if (!catchUpOnOpen || !::scope.isInitialized) return
+        if (!::scope.isInitialized) return
         scope.launch {
             runCatching { run(foreground = true) }
                 .onFailure { Diagnostics.log("background", "foreground fetch failed", it) }
@@ -107,17 +108,17 @@ class Background(
         if (!vault.isPaired()) return 0
         val current = settings.values.first()
         if (!current.backgroundSync) {
-            vault.registerPush("")
+            registerPush("")
             return 0
         }
+        pushToken()?.let { registerPush(it) }
         if (foreground && System.currentTimeMillis() - current.lastFetch < CATCH_UP_MILLIS) return 0
         val state = link()
         if (state != Link.Unmetered) {
-            if (!foreground) Diagnostics.log("background", "fetch skipped: ${state.name.lowercase()}")
+            Diagnostics.log("background", "fetch skipped: ${state.name.lowercase()}")
             return 0
         }
-        pushToken()?.let { vault.registerPush(it) }
-        val changes = vault.fetch(files = true)
+        val changes = vault.fetch()
         Diagnostics.log("background", "fetched $changes changes")
         changes
     }
@@ -145,8 +146,6 @@ class Background(
 }
 
 private const val CATCH_UP_MILLIS = 3 * 60_000L
-
-private val tested = runCatching { Class.forName("androidx.test.platform.app.InstrumentationRegistry") }.isSuccess
 
 enum class Link { Offline, Roaming, Metered, Unmetered }
 

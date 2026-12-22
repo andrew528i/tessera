@@ -118,6 +118,7 @@ class Vault(
     private val index: AutofillIndex,
     private val history: GeneratedPasswords,
     private val locked: LockedSaves,
+    private val link: () -> Link = { linkOf(context) },
 ) {
     private val directory = File(context.filesDir, "vault").path
     private val logs = File(context.getExternalFilesDir(null) ?: context.filesDir, "logs").path
@@ -131,7 +132,6 @@ class Vault(
     private val serving = Mutex()
     private val syncing = Mutex()
     @Volatile internal var beforeSync: (suspend () -> Unit)? = null
-    internal var link: () -> Link = { linkOf(context) }
     @Volatile private var hiddenOpen = false
     @Volatile private var lastSpaceHidden = false
 
@@ -759,11 +759,14 @@ class Vault(
             beforeSync?.invoke()
             val result = exchange(only = attachment.id)
             handleInbox(result.inbox, notify = false)
-            val now = System.currentTimeMillis()
-            settings.setLastSync(now)
-            settings.setLastFetch(now)
-            _sync.update { if (it.running) it else it.copy(last = now, error = null) }
             if (result.received > 0u && core.isUnlocked()) reload()
+            Diagnostics.log("sync", "attachment ${attachment.id}: ${result.files} files, peers=${result.peers}, failures=${result.failures}")
+            if (result.files > 0u) {
+                val now = System.currentTimeMillis()
+                settings.setLastSync(now)
+                settings.setLastFetch(now)
+                _sync.update { if (it.running) it else it.copy(last = now, error = null) }
+            }
         }
         return call { it.attachment(id, attachment.id) }
     }
@@ -838,7 +841,7 @@ class Vault(
         if (manual) _sync.update { it.copy(running = true) }
         try {
             beforeSync?.invoke()
-            val result = exchange(files = manual || link() == Link.Unmetered)
+            val result = exchange(files = link() == Link.Unmetered)
             handleInbox(result.inbox, notify = false)
             Diagnostics.log("sync", "with ${result.peers} devices: ${result.received} received, ${result.sent} sent, ${result.files} files, failures=${result.failures}")
             val now = System.currentTimeMillis()
@@ -858,9 +861,9 @@ class Vault(
         }
     }
 
-    suspend fun fetch(files: Boolean = true): Int = syncing.withLock {
+    suspend fun fetch(): Int = syncing.withLock {
         beforeSync?.invoke()
-        val result = exchange(background = true, files = files)
+        val result = exchange(background = true, files = true)
         val now = System.currentTimeMillis()
         settings.setLastSync(now)
         settings.setLastFetch(now)
@@ -872,9 +875,16 @@ class Vault(
     private suspend fun exchange(background: Boolean = false, files: Boolean = true, only: String? = null): SyncResult {
         val others = call { it.peers() }.filter { !it.`this` }
         val first = reach(others.filter { it.desktop }, files, only = only)
-        val result = if (first != null && first.peers > 0u) first else {
+        val complete = first != null && first.peers > 0u && (only == null || first.files > 0u)
+        val result = if (complete) {
+            first!!
+        } else {
             val second = reach(others.filter { !it.desktop }, files = files, listed = !background, only = only)
-            second?.copy(failures = first?.failures.orEmpty() + second.failures) ?: first ?: throw NoPeers()
+            when {
+                first == null -> second ?: throw NoPeers()
+                second == null -> first
+                else -> first + second
+            }
         }
         if (result.peers == 0u) {
             Diagnostics.log("sync", "nobody reachable: ${result.failures}")

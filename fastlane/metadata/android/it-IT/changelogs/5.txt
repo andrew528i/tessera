@@ -5,3 +5,4 @@ Novità della 1.3:
 - I dispositivi mostrano versione e ultima sincronizzazione
 - Niente suggerimenti nelle chat; avvisi per carte e siti strani
 - Tessera Desktop ridisegnato: finestra rapida, digitazione con ogni layout, Wi-Fi
+- In arrivo: un’estensione per Firefox e Brave

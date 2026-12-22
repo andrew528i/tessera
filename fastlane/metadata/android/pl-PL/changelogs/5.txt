@@ -5,3 +5,4 @@ Nowości w 1.3:
 - Urządzenia pokazują wersję i ostatnią synchronizację
 - Brak podpowiedzi w czatach; ostrzeżenia przy dziwnych kartach i stronach
 - Nowy Tessera Desktop: szybkie okno, wpisywanie przy każdym układzie klawiatury, Wi-Fi
+- Wkrótce: rozszerzenie dla Firefoksa i Brave

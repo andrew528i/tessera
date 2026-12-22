@@ -5,3 +5,4 @@ New in 1.3:
 - Devices show their version and last sync
 - No suggestions in chat boxes; warnings for odd card numbers and websites
 - Tessera Desktop redesigned: quick window, typing under any layout, Wi-Fi networks
+- Coming next: a browser extension for Firefox and Brave

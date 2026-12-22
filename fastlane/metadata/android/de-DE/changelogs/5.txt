@@ -5,3 +5,4 @@ Neu in 1.3:
 - Geräte zeigen Version und letzte Synchronisierung
 - Keine Vorschläge in Chats; Hinweise bei seltsamen Kartennummern und Websites
 - Tessera Desktop neu gestaltet: Schnellfenster, Tippen mit jeder Tastaturbelegung, WLAN
+- Als Nächstes: eine Browsererweiterung für Firefox und Brave

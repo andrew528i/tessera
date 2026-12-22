@@ -5128,5 +5128,9 @@
         <source>The desktop shortcut settings could not be opened.</source>
         <translation>Impossibile aprire le impostazioni delle scorciatoie del desktop.</translation>
     </message>
+    <message>
+        <source>Caps Lock is on and could not be turned off for Auto-Type. Copy the value instead.</source>
+        <translation>Bloc Maiusc è attivo e non è stato possibile disattivarlo per Auto-Type. Copia invece il valore.</translation>
+    </message>
 </context>
 </TS>

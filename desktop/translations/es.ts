@@ -5128,5 +5128,9 @@
         <source>The desktop shortcut settings could not be opened.</source>
         <translation>No se pudo abrir la configuración de atajos del escritorio.</translation>
     </message>
+    <message>
+        <source>Caps Lock is on and could not be turned off for Auto-Type. Copy the value instead.</source>
+        <translation>Bloq Mayús está activado y no se pudo desactivar para Auto-Type. Copia el valor en su lugar.</translation>
+    </message>
 </context>
 </TS>

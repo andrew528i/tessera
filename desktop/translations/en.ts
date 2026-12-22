@@ -5128,5 +5128,9 @@
         <source>The desktop shortcut settings could not be opened.</source>
         <translation>The desktop shortcut settings could not be opened.</translation>
     </message>
+    <message>
+        <source>Caps Lock is on and could not be turned off for Auto-Type. Copy the value instead.</source>
+        <translation>Caps Lock is on and could not be turned off for Auto-Type. Copy the value instead.</translation>
+    </message>
 </context>
 </TS>

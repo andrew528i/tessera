@@ -28,6 +28,7 @@ const LINGER: Duration = Duration::from_millis(500);
 const RESTORE_TOKEN_FILE: &str = "remote-input.token";
 const LAYOUT_FILE: &str = "keyboard-layout";
 const DEFAULT_MODEL: &str = "pc105";
+const LEDS: &str = "/sys/class/leds";
 const SUPER: u32 = 125;
 const SHIFT: u32 = 42;
 const CONTROL: u32 = 29;
@@ -165,9 +166,14 @@ async fn type_into_portal(text: &str, restore: &Mutex<Option<String>>, live: &im
             Some(steps) => {
                 let press = |code: u32, state| async move { portal.notify_keyboard_keycode(session, code as i32, state, Default::default()).await };
                 let mut keys = Keys::new(&press);
-                let result = run(&steps, &mut keyboard, &mut keys, live, allowed).await;
+                let caps_lock_was_on = caps_lock();
+                let result = match keyboard.caps_lock_off(caps_lock_was_on, &mut keys).await {
+                    Ok(()) => run(&steps, &mut keyboard, &mut keys, live, allowed).await,
+                    Err(failure) => Err(failure),
+                };
                 keys.release_all().await;
                 keyboard.restore(&mut keys).await;
+                keyboard.caps_lock_back(caps_lock_was_on, &mut keys).await;
                 keys.release_all().await;
                 result?;
             }
@@ -480,6 +486,44 @@ impl Keyboard {
         Ok(())
     }
 
+    fn caps_lock_key(&self) -> Option<u32> {
+        self.tables.get(self.original).into_iter().chain(&self.tables).flatten().find_map(|table| table.plain_key("Caps_Lock"))
+    }
+
+    async fn caps_lock_off<P, F>(&self, was_on: Option<bool>, keys: &mut Keys<'_, P>) -> Result<(), TypeFailure>
+    where
+        P: Fn(u32, KeyState) -> F,
+        F: Future<Output = Result<(), ashpd::Error>>,
+    {
+        if was_on.is_none() {
+            eprintln!("No keyboard shows its Caps Lock light, so Auto-Type cannot check Caps Lock");
+        }
+        if was_on != Some(true) {
+            return Ok(());
+        }
+        let Some(code) = self.caps_lock_key() else {
+            return Err(caps_lock_refused());
+        };
+        keys.tap(Press { code, modifiers: [None, None] }).await?;
+        if caps_lock_becomes(false).await { Ok(()) } else { Err(caps_lock_refused()) }
+    }
+
+    async fn caps_lock_back<P, F>(&self, was_on: Option<bool>, keys: &mut Keys<'_, P>)
+    where
+        P: Fn(u32, KeyState) -> F,
+        F: Future<Output = Result<(), ashpd::Error>>,
+    {
+        if was_on != Some(true) || caps_lock() != Some(false) {
+            return;
+        }
+        let Some(code) = self.caps_lock_key() else {
+            return;
+        };
+        if keys.tap(Press { code, modifiers: [None, None] }).await.is_err() || !caps_lock_becomes(true).await {
+            eprintln!("Cannot turn Caps Lock back on after Auto-Type");
+        }
+    }
+
     async fn restore<P, F>(&mut self, keys: &mut Keys<'_, P>)
     where
         P: Fn(u32, KeyState) -> F,
@@ -594,6 +638,31 @@ pub fn repair_layout() {
         Some(false) => forget_layout(),
         None => eprintln!("Cannot switch the keyboard layout back after an interrupted Auto-Type yet"),
     }
+}
+
+fn caps_lock() -> Option<bool> {
+    let lights: Vec<String> = fs::read_dir(LEDS)
+        .ok()?
+        .flatten()
+        .filter(|entry| entry.file_name().to_string_lossy().ends_with("::capslock"))
+        .filter_map(|entry| fs::read_to_string(entry.path().join("brightness")).ok())
+        .collect();
+    (!lights.is_empty()).then(|| lights.iter().any(|brightness| brightness.trim().parse::<u32>().is_ok_and(|value| value > 0)))
+}
+
+async fn caps_lock_becomes(on: bool) -> bool {
+    let started = Instant::now();
+    while started.elapsed() < LAYOUT_WAIT {
+        if caps_lock() == Some(on) {
+            return true;
+        }
+        async_io::Timer::after(POLL).await;
+    }
+    false
+}
+
+pub fn caps_lock_refused() -> TypeFailure {
+    TypeFailure::offer(crate::native::tr("Caps Lock is on and could not be turned off for Auto-Type. Copy the value instead."))
 }
 
 fn gsettings(schema: &str, key: &str) -> Option<String> {
@@ -774,6 +843,21 @@ mod tests {
         assert_eq!(result.map_err(|failure| failure.offer_copy), Err(true), "the value can still be copied");
         assert!(started.elapsed() < KEY_TIMEOUT * 2);
         assert!(still_down(&log.take()).is_empty());
+    }
+
+    #[test]
+    fn caps_lock_is_only_touched_when_it_is_on_and_a_key_turns_it_off() {
+        let log = RefCell::new(Vec::new());
+        let press = logged(&log, None);
+        let mut keys = Keys::new(&press);
+        let keyboard = plain_keyboard();
+        assert_eq!(future::block_on(keyboard.caps_lock_off(Some(false), &mut keys)), Ok(()));
+        assert_eq!(future::block_on(keyboard.caps_lock_off(None, &mut keys)), Ok(()));
+        assert_eq!(future::block_on(keyboard.caps_lock_off(Some(true), &mut keys)), Err(caps_lock_refused()), "without a Caps Lock key nothing is typed");
+        assert!(caps_lock_refused().offer_copy);
+        assert!(log.take().is_empty());
+        let us = Keyboard { tables: vec![Table::compile(&Layout::new("us", ""), DEFAULT_MODEL, "")], original: 0, active: Some(0), switch: None };
+        assert_eq!(us.caps_lock_key(), Some(58));
     }
 
     #[test]

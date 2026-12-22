@@ -4,19 +4,21 @@ use std::thread;
 use std::time::Duration;
 
 use x11rb::connection::Connection;
-use x11rb::protocol::xproto::{Atom, AtomEnum, ConnectionExt, Window};
+use x11rb::protocol::xproto::{Atom, AtomEnum, ConnectionExt, KeyButMask, Window};
 use x11rb::protocol::xtest::ConnectionExt as XtestExt;
 use x11rb::rust_connection::RustConnection;
 
 use super::TypeFailure;
 use super::keymap::keysym;
-use super::typing::{focused_blocking, runtime_file, window_changed, write_private};
+use super::typing::{caps_lock_refused, focused_blocking, runtime_file, window_changed, write_private};
 
 const KEY_PRESS: u8 = 2;
 const KEY_RELEASE: u8 = 3;
 const MAPPING_SETTLE: Duration = Duration::from_millis(30);
 const KEY_SETTLE: Duration = Duration::from_millis(40);
 const KEYCODE_FILE: &str = "x11-keycode";
+const CAPS_LOCK: u32 = 0xFFE5;
+const LOCK_WAIT: Duration = Duration::from_secs(1);
 const PREFIX: &str = "x11:";
 
 static WATCHER: Mutex<Option<(RustConnection, Window, Atoms)>> = Mutex::new(None);
@@ -49,6 +51,22 @@ fn ours(row: &[u32]) -> bool {
     symbols.next().is_some_and(|first| symbols.all(|symbol| symbol == first))
 }
 
+fn caps_lock(connection: &impl Connection, root: Window) -> Option<bool> {
+    let pointer = connection.query_pointer(root).ok()?.reply().ok()?;
+    Some(pointer.mask.contains(KeyButMask::LOCK))
+}
+
+fn caps_lock_becomes(connection: &impl Connection, root: Window, on: bool) -> bool {
+    let started = std::time::Instant::now();
+    while started.elapsed() < LOCK_WAIT {
+        if caps_lock(connection, root) == Some(on) {
+            return true;
+        }
+        thread::sleep(KEY_SETTLE);
+    }
+    false
+}
+
 pub fn type_text(text: &str, live: &impl Fn() -> bool, allowed: &impl Fn() -> bool) -> Result<(), TypeFailure> {
     let (connection, screen_number) = x11rb::connect(None).map_err(|error| failure("connection", error))?;
     let setup = connection.setup();
@@ -79,17 +97,29 @@ pub fn type_text(text: &str, live: &impl Fn() -> bool, allowed: &impl Fn() -> bo
             .map_err(|error| failure("keyboard mapping", error))?;
         connection.flush().map_err(|error| failure("flush", error))
     };
-    let fake = |kind: u8| -> Result<(), TypeFailure> {
+    let fake_key = |kind: u8, code: u8| -> Result<(), TypeFailure> {
         connection
-            .xtest_fake_input(kind, keycode, 0, root, 0, 0, 0)
+            .xtest_fake_input(kind, code, 0, root, 0, 0, 0)
             .map_err(|error| failure("key", error))?
             .check()
             .map_err(|error| failure("key", error))?;
         connection.flush().map_err(|error| failure("flush", error))
     };
-    let mut typed = Ok(());
+    let fake = |kind: u8| fake_key(kind, keycode);
+    let caps_lock_key = mapping
+        .keysyms
+        .chunks_exact(per)
+        .position(|row| row.first() == Some(&CAPS_LOCK))
+        .and_then(|index| u8::try_from(index).ok())
+        .and_then(|index| setup.min_keycode.checked_add(index));
+    let toggle = |on: bool| -> bool {
+        caps_lock_key.is_some_and(|code| fake_key(KEY_PRESS, code).and(fake_key(KEY_RELEASE, code)).is_ok() && caps_lock_becomes(&connection, root, on))
+    };
+    let caps_lock_was_on = caps_lock(&connection, root) == Some(true);
+    let mut typed = if caps_lock_was_on && !toggle(false) { Err(caps_lock_refused()) } else { Ok(()) };
+    let ready = typed.is_ok();
     for character in text.chars() {
-        if !live() {
+        if !ready || !live() {
             break;
         }
         if !allowed() {
@@ -111,6 +141,9 @@ pub fn type_text(text: &str, live: &impl Fn() -> bool, allowed: &impl Fn() -> bo
         if typed.is_err() {
             break;
         }
+    }
+    if caps_lock_was_on && caps_lock(&connection, root) == Some(false) && !toggle(true) {
+        eprintln!("Cannot turn Caps Lock back on after Auto-Type");
     }
     if map(&blank).is_ok()
         && let Some(path) = runtime_file(KEYCODE_FILE)

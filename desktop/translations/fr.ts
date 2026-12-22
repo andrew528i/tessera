@@ -5128,5 +5128,9 @@
         <source>The desktop shortcut settings could not be opened.</source>
         <translation>Impossible d'ouvrir les paramètres de raccourcis du bureau.</translation>
     </message>
+    <message>
+        <source>Caps Lock is on and could not be turned off for Auto-Type. Copy the value instead.</source>
+        <translation>Verr. Maj est activé et n'a pas pu être désactivé pour Auto-Type. Copiez plutôt la valeur.</translation>
+    </message>
 </context>
 </TS>

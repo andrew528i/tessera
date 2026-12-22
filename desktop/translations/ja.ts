@@ -5125,5 +5125,9 @@
         <source>The desktop shortcut settings could not be opened.</source>
         <translation>デスクトップのショートカット設定を開けませんでした。</translation>
     </message>
+    <message>
+        <source>Caps Lock is on and could not be turned off for Auto-Type. Copy the value instead.</source>
+        <translation>Caps Lock がオンで、Auto-Type のためにオフにできませんでした。代わりに値をコピーしてください。</translation>
+    </message>
 </context>
 </TS>

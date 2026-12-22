@@ -47,6 +47,7 @@ ColumnLayout {
     signal keepEditingRequested()
     property var groupOptions: []
     readonly property string rootGroupLabel: "General"
+    readonly property string rootGroupDisplayLabel: qsTr("General")
     readonly property var kinds: ["login", "note", "card"].concat(sshKeys ? ["ssh"] : [])
     readonly property var kindLabels: ({ "login": qsTr("Login"), "note": qsTr("Note"), "card": qsTr("Card"), "ssh": qsTr("SSH key") })
     readonly property var editLabels: ({ "login": qsTr("Edit login"), "note": qsTr("Edit note"), "card": qsTr("Edit card"), "ssh": qsTr("Edit SSH key") })
@@ -903,7 +904,7 @@ ColumnLayout {
                         property bool creating: false
                         property bool touched: false
                         readonly property var chips: {
-                            const options = form.groupOptions.map(name => ({ "name": name, "label": name === form.rootGroupLabel ? qsTr("General") : name }))
+                            const options = form.groupOptions.map(name => ({ "name": name, "label": name === form.rootGroupLabel ? form.rootGroupDisplayLabel : name }))
                             const typed = editText.trim()
                             if (typed && form.groupOptions.indexOf(typed) < 0) {
                                 options.push({ "name": typed, "label": qsTr("%1 · new").arg(typed) })

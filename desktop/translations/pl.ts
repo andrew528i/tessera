@@ -373,6 +373,11 @@
         <source>Cancel</source>
         <translation>Anuluj</translation>
     </message>
+    <message>
+        <location filename="../qml/ChooseEntriesDialog.qml" line="72"/>
+        <source>Entries</source>
+        <translation>Pozycje</translation>
+    </message>
 </context>
 <context>
     <name>DeleteConfirmDialog</name>
@@ -1583,6 +1588,26 @@
         <source>Weak passwords</source>
         <translation>Słabe hasła</translation>
     </message>
+    <message>
+        <source>Loading…</source>
+        <translation>Ładowanie…</translation>
+    </message>
+    <message>
+        <source>Could not load</source>
+        <translation>Nie udało się wczytać</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Spróbuj ponownie</translation>
+    </message>
+    <message>
+        <source>These entries share a password. If one site leaks it, the others are open too. Give each its own.</source>
+        <translation>Te wpisy mają wspólne hasło. Jeśli wycieknie z jednej strony, pozostałe też są zagrożone. Daj każdemu własne.</translation>
+    </message>
+    <message>
+        <source>These are easy to guess. Replace them with generated ones.</source>
+        <translation>Łatwo je odgadnąć. Zastąp je wygenerowanymi.</translation>
+    </message>
 </context>
 <context>
     <name>ImportExport</name>
@@ -2751,6 +2776,23 @@
         <source>Deniability is weaker: the hidden space is larger than its target</source>
         <translation>Zaprzeczalność jest słabsza: ukryta przestrzeń jest większa niż jej cel</translation>
     </message>
+    <message>
+        <source>Enter a name for the group.</source>
+        <translation>Wpisz nazwę grupy.</translation>
+    </message>
+    <message>
+        <source>This group already exists</source>
+        <translation>Ta grupa już istnieje</translation>
+    </message>
+    <message>
+        <source>Choose a group name without /</source>
+        <translation>Nazwa grupy nie może zawierać znaku /</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml" line="907"/>
+        <source>Group names are limited to 64 characters</source>
+        <translation>Nazwy grup mogą mieć maksymalnie 64 znaki</translation>
+    </message>
 </context>
 <context>
     <name>NewerFormatDialog</name>
@@ -3580,6 +3622,55 @@
         <source>No matches</source>
         <translation>Brak wyników</translation>
     </message>
+    <message>
+        <source>No passwords yet</source>
+        <translation>Nie ma jeszcze haseł</translation>
+    </message>
+    <message>
+        <source>Add your first login, or just sign in somewhere as usual and Tessera will offer to save it.</source>
+        <translation>Dodaj pierwszy login albo po prostu zaloguj się gdzieś jak zwykle, a Tessera zaproponuje jego zapisanie.</translation>
+    </message>
+    <message>
+        <source>Add a login</source>
+        <translation>Dodaj login</translation>
+    </message>
+    <message>
+        <source>Move existing entries here or add a new one.</source>
+        <translation>Przenieś tu istniejące wpisy lub dodaj nowy.</translation>
+    </message>
+    <message>
+        <source>Choose entries</source>
+        <translation>Wybierz wpisy</translation>
+    </message>
+    <message>
+        <source>Nothing matches “%1”</source>
+        <translation>Brak wyników dla „%1”</translation>
+    </message>
+    <message>
+        <source>Nothing in General yet</source>
+        <translation>W grupie Ogólne nic jeszcze nie ma</translation>
+    </message>
+    <message>
+        <location filename="../qml/PasswordsPage.qml" line="13"/>
+        <location filename="../qml/PasswordsPage.qml" line="18"/>
+        <source>Choose a group first</source>
+        <translation>Najpierw wybierz grupę</translation>
+    </message>
+    <message>
+        <location filename="../qml/PasswordsPage.qml" line="16"/>
+        <source>General is not a group</source>
+        <translation>Ogólne nie jest grupą</translation>
+    </message>
+    <message>
+        <location filename="../qml/PasswordsPage.qml" line="250"/>
+        <source>Already the first group</source>
+        <translation>To już pierwsza grupa</translation>
+    </message>
+    <message>
+        <location filename="../qml/PasswordsPage.qml" line="259"/>
+        <source>Already the last group</source>
+        <translation>To już ostatnia grupa</translation>
+    </message>
 </context>
 <context>
     <name>PurgeDialog</name>
@@ -4068,6 +4159,18 @@
         <location line="+19" />
         <source>The trash is empty</source>
         <translation>Kosz jest pusty</translation>
+    </message>
+    <message>
+        <source>Loading…</source>
+        <translation>Ładowanie…</translation>
+    </message>
+    <message>
+        <source>Could not load</source>
+        <translation>Nie udało się wczytać</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Spróbuj ponownie</translation>
     </message>
 </context>
 <context>

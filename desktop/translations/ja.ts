@@ -373,6 +373,11 @@
         <source>Cancel</source>
         <translation>キャンセル</translation>
     </message>
+    <message>
+        <location filename="../qml/ChooseEntriesDialog.qml" line="72"/>
+        <source>Entries</source>
+        <translation>エントリ</translation>
+    </message>
 </context>
 <context>
     <name>DeleteConfirmDialog</name>
@@ -1581,6 +1586,26 @@
         <source>Weak passwords</source>
         <translation>弱いパスワード</translation>
     </message>
+    <message>
+        <source>Loading…</source>
+        <translation>読み込み中…</translation>
+    </message>
+    <message>
+        <source>Could not load</source>
+        <translation>読み込めませんでした</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>もう一度試す</translation>
+    </message>
+    <message>
+        <source>These entries share a password. If one site leaks it, the others are open too. Give each its own.</source>
+        <translation>これらの項目は同じパスワードを使っています。1 つのサイトから漏れると、ほかも危険になります。それぞれ別のパスワードにしましょう。</translation>
+    </message>
+    <message>
+        <source>These are easy to guess. Replace them with generated ones.</source>
+        <translation>推測されやすいパスワードです。生成したパスワードに変えましょう。</translation>
+    </message>
 </context>
 <context>
     <name>ImportExport</name>
@@ -2749,6 +2774,23 @@
         <source>Deniability is weaker: the hidden space is larger than its target</source>
         <translation>否認可能性が弱まります：隠しスペースが目標サイズを超えています</translation>
     </message>
+    <message>
+        <source>Enter a name for the group.</source>
+        <translation>グループの名前を入力してください。</translation>
+    </message>
+    <message>
+        <source>This group already exists</source>
+        <translation>このグループはすでに存在します</translation>
+    </message>
+    <message>
+        <source>Choose a group name without /</source>
+        <translation>グループ名に / は使用できません</translation>
+    </message>
+    <message>
+        <location filename="../qml/MainWindow.qml" line="907"/>
+        <source>Group names are limited to 64 characters</source>
+        <translation>グループ名は64文字までです</translation>
+    </message>
 </context>
 <context>
     <name>NewerFormatDialog</name>
@@ -3578,6 +3620,55 @@
         <source>No matches</source>
         <translation>一致する項目はありません</translation>
     </message>
+    <message>
+        <source>No passwords yet</source>
+        <translation>まだパスワードがありません</translation>
+    </message>
+    <message>
+        <source>Add your first login, or just sign in somewhere as usual and Tessera will offer to save it.</source>
+        <translation>最初のログインを追加しましょう。いつもどおりアプリやサイトにログインすれば、Tessera が保存を提案します。</translation>
+    </message>
+    <message>
+        <source>Add a login</source>
+        <translation>ログインを追加</translation>
+    </message>
+    <message>
+        <source>Move existing entries here or add a new one.</source>
+        <translation>既存の項目をここに移動するか、新しい項目を追加できます。</translation>
+    </message>
+    <message>
+        <source>Choose entries</source>
+        <translation>項目を選択</translation>
+    </message>
+    <message>
+        <source>Nothing matches “%1”</source>
+        <translation>「%1」に一致する項目はありません</translation>
+    </message>
+    <message>
+        <source>Nothing in General yet</source>
+        <translation>「一般」にはまだ何もありません</translation>
+    </message>
+    <message>
+        <location filename="../qml/PasswordsPage.qml" line="13"/>
+        <location filename="../qml/PasswordsPage.qml" line="18"/>
+        <source>Choose a group first</source>
+        <translation>先にグループを選択してください</translation>
+    </message>
+    <message>
+        <location filename="../qml/PasswordsPage.qml" line="16"/>
+        <source>General is not a group</source>
+        <translation>「一般」はグループではありません</translation>
+    </message>
+    <message>
+        <location filename="../qml/PasswordsPage.qml" line="250"/>
+        <source>Already the first group</source>
+        <translation>すでに最初のグループです</translation>
+    </message>
+    <message>
+        <location filename="../qml/PasswordsPage.qml" line="259"/>
+        <source>Already the last group</source>
+        <translation>すでに最後のグループです</translation>
+    </message>
 </context>
 <context>
     <name>PurgeDialog</name>
@@ -4064,6 +4155,18 @@
         <location line="+19" />
         <source>The trash is empty</source>
         <translation>ゴミ箱は空です</translation>
+    </message>
+    <message>
+        <source>Loading…</source>
+        <translation>読み込み中…</translation>
+    </message>
+    <message>
+        <source>Could not load</source>
+        <translation>読み込めませんでした</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>もう一度試す</translation>
     </message>
 </context>
 <context>

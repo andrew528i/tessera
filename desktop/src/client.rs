@@ -154,7 +154,8 @@ struct Session {
 
 impl Session {
     fn group(&self, name: &str) -> Option<Id> {
-        self.groups.iter().find(|group| group.name == name).map(|group| group.id)
+        let name = name.trim().to_lowercase();
+        self.groups.iter().find(|group| group.name.trim().to_lowercase() == name).map(|group| group.id)
     }
 }
 
@@ -1001,18 +1002,39 @@ impl Client {
     }
 
     pub fn move_entries(&self, moves: &Value) -> Outcome<usize> {
-        let moves: Vec<MoveRef> = serde_json::from_value(moves.clone()).map_err(|_| Failure::from("Unknown entry"))?;
+        #[derive(serde::Deserialize)]
+        struct NamedMove {
+            id: Id,
+            #[serde(default)]
+            group: Option<String>,
+            #[serde(default, rename = "groupId")]
+            group_id: Option<Id>,
+        }
+        let named: Vec<NamedMove> = serde_json::from_value(moves.clone()).map_err(|_| Failure::from("Unknown entry"))?;
         let mut session = guard(&self.session);
         self.refresh_groups(&mut session)?;
-        for movement in &moves {
-            if let Some(group) = movement.group
-                && !session.groups.iter().any(|known| known.id == group)
-            {
-                return Err(Failure::from("The group no longer exists"));
-            }
+        let mut moves = Vec::with_capacity(named.len());
+        for movement in named {
+            let group = match movement.group_id {
+                Some(group_id) => Some(if session.groups.iter().any(|group| group.id == group_id) {
+                    group_id
+                } else {
+                    return Err(Failure::from("The group no longer exists"));
+                }),
+                None => match movement.group.as_deref().map(str::trim).filter(|name| !name.is_empty()) {
+                    Some(name) => Some(session.group(name).ok_or_else(|| Failure::from("The group no longer exists"))?),
+                    None => None,
+                },
+            };
+            moves.push(MoveRef { id: movement.id, group });
         }
         let moved: Moved = self.call(&mut session, &Request::MoveMany { moves }, REQUEST_TIMEOUT)?;
         Ok(moved.moved)
+    }
+
+    pub fn group_ids(&self, names: &[Option<String>]) -> Vec<Option<Id>> {
+        let session = guard(&self.session);
+        names.iter().map(|name| name.as_deref().and_then(|name| session.group(name))).collect()
     }
 
     fn close(&self, session: &mut Session) {
@@ -1601,6 +1623,43 @@ mod tests {
         assert!(groups.is_empty());
         assert_eq!((&entries[0]["path"], &entries[0]["group"]), (&json!(path), &json!("")));
         assert!(vault.client.delete_group("Job", false, None).unwrap_err().message().contains("no longer exists"));
+    }
+
+    #[test]
+    fn entries_move_to_the_named_group_and_back_to_general() {
+        let vault = Vault::new();
+        let mail = vault.add("Mail", "", "", "", "");
+        let bank = vault.add("Bank", "", "", "", "");
+        vault.client.create_group("Personal").unwrap();
+        vault.client.create_group("Archive").unwrap();
+        let moved = vault.client.move_entries(&json!([
+            { "id": mail, "group": "Archive" },
+            { "id": bank, "group": "Archive" },
+        ])).unwrap();
+        assert_eq!(moved, 2);
+        let grouped: Vec<(Value, Value)> = vault.entries().into_iter().map(|entry| (entry["title"].clone(), entry["group"].clone())).collect();
+        assert_eq!(grouped, [(json!("Bank"), json!("Archive")), (json!("Mail"), json!("Archive"))]);
+        vault.client.move_entries(&json!([{ "id": mail, "group": "Personal" }])).unwrap();
+        let mail_group = vault.entries().into_iter().find(|entry| entry["path"] == mail).unwrap()["group"].clone();
+        assert_eq!(mail_group, json!("Personal"));
+        vault.client.move_entries(&json!([{ "id": mail, "group": null }])).unwrap();
+        let mail_group = vault.entries().into_iter().find(|entry| entry["path"] == mail).unwrap()["group"].clone();
+        assert_eq!(mail_group, json!(""));
+        assert!(vault.client.move_entries(&json!([{ "id": mail, "group": "Missing" }])).unwrap_err().message().contains("no longer exists"));
+        assert_eq!(vault.entries().into_iter().find(|entry| entry["path"] == mail).unwrap()["group"], json!(""));
+    }
+
+    #[test]
+    fn group_names_are_unique_by_case_and_moves_land_in_the_chosen_group() {
+        let vault = Vault::new();
+        let mail = vault.add("Mail", "", "", "", "");
+        vault.client.create_group("Work").unwrap();
+        assert!(vault.client.create_group("work").unwrap_err().message().contains("already exists"));
+        vault.client.create_group("Home").unwrap();
+        assert!(vault.client.rename_group("Home", "WORK").unwrap_err().message().contains("already exists"));
+        vault.client.move_entries(&json!([{ "id": mail, "group": "work" }])).unwrap();
+        let entries = vault.entries();
+        assert_eq!(entries.iter().find(|entry| entry["path"] == mail).unwrap()["group"], json!("Work"));
     }
 
     #[test]

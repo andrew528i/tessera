@@ -70,7 +70,7 @@ impl Daemon {
             .spawn()
             .unwrap_or_else(|error| panic!("the tests need tesserad, set TESSERAD or put it on PATH ({}: {error})", binary.to_string_lossy()));
         let deadline = Instant::now() + Duration::from_secs(20);
-        while !socket.exists() {
+        while UnixStream::connect(socket).is_err() {
             if process.try_wait().unwrap().is_some() {
                 return None;
             }

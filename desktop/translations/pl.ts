@@ -375,26 +375,6 @@
         <translation>Powtórz nowe hasło</translation>
     </message>
     <message>
-        <location line="+1" />
-        <source>Create a hidden space</source>
-        <translation>Utwórz ukrytą przestrzeń</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Leave the new password empty to keep the current one.</source>
-        <translation>Zostaw nowe hasło puste, aby zachować obecne.</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Hidden password (at least 8 characters)</source>
-        <translation>Ukryte hasło (co najmniej 8 znaków)</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Repeat the hidden password</source>
-        <translation>Powtórz ukryte hasło</translation>
-    </message>
-    <message>
         <source>Enter your current master password</source>
         <translation>Wpisz obecne hasło główne</translation>
     </message>
@@ -411,28 +391,8 @@
         <translation>Hasła się nie zgadzają</translation>
     </message>
     <message>
-        <source>Enter a hidden password</source>
-        <translation>Wpisz ukryte hasło</translation>
-    </message>
-    <message>
-        <source>The hidden password needs at least 8 characters</source>
-        <translation>Ukryte hasło musi mieć co najmniej 8 znaków</translation>
-    </message>
-    <message>
-        <source>The hidden password must be different from the ordinary one</source>
-        <translation>Ukryte hasło musi różnić się od zwykłego</translation>
-    </message>
-    <message>
-        <source>Creating…</source>
-        <translation>Tworzenie…</translation>
-    </message>
-    <message>
         <source>Changing…</source>
         <translation>Zmienianie…</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation>Utwórz</translation>
     </message>
     <message>
         <source>Every device needs the new password before it can open the vault again.</source>
@@ -1826,6 +1786,129 @@
     </message>
 </context>
 <context>
+    <name>HiddenSpacesPage</name>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="15" />
+        <source>Enter the hidden password</source>
+        <translation>Wpisz ukryte hasło</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="16" />
+        <source>Repeat the hidden password</source>
+        <translation>Powtórz ukryte hasło</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="19" />
+        <source>Enter the hidden space password</source>
+        <translation>Wpisz hasło ukrytej przestrzeni</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="129" />
+        <source>Back</source>
+        <translation>Wstecz</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="137" />
+        <source>Hidden spaces</source>
+        <translation>Ukryte przestrzenie</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="150" />
+        <source>You are in this hidden space. Enter its password to delete it. To create another hidden space, unlock the ordinary vault with your master password.</source>
+        <translation>Jesteś w tej ukrytej przestrzeni. Wpisz jej hasło, aby ją usunąć. Aby utworzyć kolejną, odblokuj zwykły sejf hasłem głównym.</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="151" />
+        <source>A hidden space is a separate set of entries with its own password. You can make more than one. Nothing in the ordinary vault points to them.</source>
+        <translation>Ukryta przestrzeń to osobny zestaw wpisów z własnym hasłem. Możesz mieć ich więcej niż jedną. Nic w zwykłym sejfie na nie nie wskazuje.</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="162" />
+        <source>Update your other devices to change this hidden space.</source>
+        <translation>Zaktualizuj inne urządzenia, aby zmienić tę ukrytą przestrzeń.</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="163" />
+        <source>This hidden space is getting large. Someone who studies your vault could suspect it is there.</source>
+        <translation>Ta ukryta przestrzeń się rozrasta. Ktoś, kto dokładnie zbada twój sejf, może ją podejrzewać.</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="171" />
+        <source>Create a hidden space</source>
+        <translation>Utwórz ukrytą przestrzeń</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="186" />
+        <source>Hidden password, at least 8 characters</source>
+        <translation>Ukryte hasło, co najmniej 8 znaków</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="188" />
+        <source>The hidden password needs at least 8 characters</source>
+        <translation>Ukryte hasło musi mieć co najmniej 8 znaków</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="197" />
+        <source>The passwords do not match</source>
+        <translation>Hasła się nie zgadzają</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="214" />
+        <source>Creating…</source>
+        <translation>Tworzenie…</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="214" />
+        <source>Create</source>
+        <translation>Utwórz</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="231" />
+        <source>Delete this hidden space</source>
+        <translation>Usuń tę ukrytą przestrzeń</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="231" />
+        <source>Delete a hidden space</source>
+        <translation>Usuń ukrytą przestrzeń</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="246" />
+        <source>Enter the password of the hidden space you want to delete.</source>
+        <translation>Wpisz hasło ukrytej przestrzeni, którą chcesz usunąć.</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="253" />
+        <source>Hidden space password</source>
+        <translation>Hasło ukrytej przestrzeni</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="272" />
+        <source>Deleting…</source>
+        <translation>Usuwanie…</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="272" />
+        <source>Delete hidden space</source>
+        <translation>Usuń ukrytą przestrzeń</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="294" />
+        <source>Delete hidden space?</source>
+        <translation>Usunąć ukrytą przestrzeń?</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="295" />
+        <source>This deletes the hidden space and its entries on this computer. Other devices delete it when they next sync. Copies made earlier, such as backups or devices that have not synced yet, can still open it with its password.</source>
+        <translation>To usuwa ukrytą przestrzeń i jej wpisy z tego komputera. Inne urządzenia usuną ją przy następnej synchronizacji. Wcześniejsze kopie, na przykład kopie zapasowe lub urządzenia, które jeszcze się nie zsynchronizowały, nadal otworzą ją z hasłem.</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="299" />
+        <source>Cancel</source>
+        <translation>Anuluj</translation>
+    </message>
+</context>
+<context>
     <name>ImportExport</name>
     <message>
         <location filename="../qml/ImportExport.qml" line="+905" />
@@ -3043,16 +3126,6 @@
         <translation>Ciemny</translation>
     </message>
     <message>
-        <location line="+1250" />
-        <source>Deniability is weaker: not every device understands the hidden space yet</source>
-        <translation>Zaprzeczalność jest słabsza: nie wszystkie urządzenia rozumieją jeszcze ukrytą przestrzeń</translation>
-    </message>
-    <message>
-        <location line="+3" />
-        <source>Deniability is weaker: the hidden space is larger than its target</source>
-        <translation>Zaprzeczalność jest słabsza: ukryta przestrzeń jest większa niż jej cel</translation>
-    </message>
-    <message>
         <source>Enter a name for the group.</source>
         <translation>Wpisz nazwę grupy.</translation>
     </message>
@@ -3979,6 +4052,16 @@
         <source>The shortcut is off. Turn it on to open Tessera from anywhere.</source>
         <translation>Skrót jest wyłączony. Włącz go, aby otwierać Tessera z dowolnego miejsca.</translation>
     </message>
+    <message>
+        <location filename="../qml/PasswordsPage.qml" line="140" />
+        <source>Update your other devices to change this hidden space.</source>
+        <translation>Zaktualizuj inne urządzenia, aby zmienić tę ukrytą przestrzeń.</translation>
+    </message>
+    <message>
+        <location filename="../qml/PasswordsPage.qml" line="141" />
+        <source>This hidden space is getting large. Someone who studies your vault could suspect it is there.</source>
+        <translation>Ta ukryta przestrzeń się rozrasta. Ktoś, kto dokładnie zbada twój sejf, może ją podejrzewać.</translation>
+    </message>
 </context>
 <context>
     <name>PurgeDialog</name>
@@ -4820,6 +4903,11 @@
         <source>Enter the password you set when the backup was made</source>
         <translation>Wpisz hasło ustawione przy tworzeniu kopii zapasowej</translation>
     </message>
+    <message>
+        <location filename="../qml/WelcomePage.qml" line="164" />
+        <source>A hidden space is a separate set of entries with its own password. You can make more than one. Nothing in the ordinary vault points to them.</source>
+        <translation>Ukryta przestrzeń to osobny zestaw wpisów z własnym hasłem. Możesz mieć ich więcej niż jedną. Nic w zwykłym sejfie na nie nie wskazuje.</translation>
+    </message>
 </context>
 <context>
     <name>rust</name>
@@ -5027,11 +5115,6 @@
         <location line="+1" />
         <source>Lock</source>
         <translation>Zablokuj</translation>
-    </message>
-    <message>
-        <location line="-6" />
-        <source>Hidden space created</source>
-        <translation>Utworzono ukrytą przestrzeń</translation>
     </message>
     <message>
         <location line="-40" />
@@ -6075,6 +6158,41 @@
     <message>
         <source>Caps Lock is on and could not be turned off for Auto-Type. Copy the value instead.</source>
         <translation>Caps Lock jest włączony i nie dało się go wyłączyć dla Auto-Type. Skopiuj wartość zamiast tego.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="39" />
+        <source>Enter the hidden space password</source>
+        <translation>Wpisz hasło ukrytej przestrzeni</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="59" />
+        <source>Hidden space created. Unlock with the hidden password to open it.</source>
+        <translation>Utworzono ukrytą przestrzeń. Odblokuj ukrytym hasłem, aby ją otworzyć.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="60" />
+        <source>Hidden space deleted</source>
+        <translation>Ukryta przestrzeń usunięta</translation>
+    </message>
+    <message>
+        <location filename="daemon.cpp" line="52" />
+        <source>the hidden password needs at least 8 characters</source>
+        <translation>Ukryte hasło musi mieć co najmniej 8 znaków</translation>
+    </message>
+    <message>
+        <location filename="daemon.cpp" line="53" />
+        <source>the hidden password must be different from the ordinary one</source>
+        <translation>Ukryte hasło musi różnić się od zwykłego hasła</translation>
+    </message>
+    <message>
+        <location filename="daemon.cpp" line="54" />
+        <source>this vault already has a hidden space with that password</source>
+        <translation>To hasło jest już używane przez inną ukrytą przestrzeń</translation>
+    </message>
+    <message>
+        <location filename="daemon.cpp" line="55" />
+        <source>every device needs to update before the hidden space can change</source>
+        <translation>Zaktualizuj wszystkie inne urządzenia, zanim zmienisz ukrytą przestrzeń</translation>
     </message>
 </context>
 <context>

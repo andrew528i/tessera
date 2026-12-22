@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="markdown_copy">Markdownをコピー</string>
+    <string name="markdown_copy_formatted">テキストをコピー</string>
+    <string name="markdown_plain_too_large">このメモは長すぎるため書式なしのテキストで表示しています。</string>
+    <string name="markdown_rendered_note">メモ</string>
+    <string name="markdown_link_title">リンク</string>
+    <string name="markdown_link_open_title">リンクを開きますか？</string>
+    <string name="markdown_link_copy">コピー</string>
+    <string name="markdown_image">画像: %1$s</string>
+    <string name="markdown_image_unnamed">画像</string>
+    <string name="markdown_done">完了</string>
+    <string name="markdown_todo">未完了</string>
+    <string name="edit_options">オプション</string>
+    <string name="edit_preview">プレビュー</string>
+    <string name="edit_hide_preview">プレビューを隠す</string>
+    <string name="edit_preview_empty">プレビューする内容はまだありません。</string>
+    <string name="option_markdown">書式 (Markdown)</string>
+    <string name="option_markdown_hint">見出し、リスト、リンクを表示します。</string>
+    <string name="option_markdown_detected">自動検出</string>
+</resources>

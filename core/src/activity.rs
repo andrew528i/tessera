@@ -18,6 +18,7 @@ const ENTRIES: &str = "activity.entries";
 const GROUPS: &str = "activity.groups";
 const MERGED: &str = "activity.merged";
 const RESTORE: &str = "activity.restore";
+const REMOVED_GROUPS: &str = "activity.removed-groups";
 const EDITED: &str = "activity.edited";
 const UNDONE: &str = "activity.undone";
 
@@ -61,6 +62,7 @@ pub struct Activity {
     pub groups: Vec<Id>,
     pub merged: usize,
     pub restores: Vec<(Id, Stamp)>,
+    pub removed_groups: Vec<(Id, String)>,
     pub edited: Option<usize>,
     pub undone: Option<u64>,
 }
@@ -79,6 +81,7 @@ impl Activity {
             groups: Vec::new(),
             merged: 0,
             restores: Vec::new(),
+            removed_groups: Vec::new(),
             edited: None,
             undone: None,
         }
@@ -115,6 +118,11 @@ impl Activity {
                         .collect()
                 })
                 .unwrap_or_default(),
+            removed_groups: item
+                .value(REMOVED_GROUPS)
+                .and_then(|text| serde_json::from_str::<Vec<(String, String)>>(text).ok())
+                .map(|pairs| pairs.into_iter().filter_map(|(id, name)| Some((id.parse::<Id>().ok()?, name))).collect())
+                .unwrap_or_default(),
             edited: item.value(EDITED).and_then(|text| text.parse().ok()),
             undone: item.value(UNDONE).and_then(|text| text.parse().ok()),
         })
@@ -137,6 +145,13 @@ impl Activity {
             .collect::<Vec<_>>()
             .join("\n");
         item.set(RESTORE, Some(restores), false, stamp);
+        let removed = self
+            .removed_groups
+            .iter()
+            .map(|(id, name)| format!("{id} {name}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        item.set(REMOVED_GROUPS, Some(removed), false, stamp);
     }
 }
 
@@ -176,7 +191,7 @@ pub(crate) fn save(batch: &mut Batch<'_>, mut activity: Activity, old: &[(Stamp,
     Ok(id)
 }
 
-pub(crate) fn mark(batch: &mut Batch<'_>, id: Id, edited: Option<usize>, undone: u64) -> Result<()> {
+pub(crate) fn mark(batch: &mut Batch<'_>, id: Id, edited: Option<usize>, undone: u64, removed_groups: &[(Id, String)]) -> Result<()> {
     let mut item = batch.load(id)?;
     if item.kind != Kind::Activity {
         return Err(Error::NotFound);
@@ -185,5 +200,7 @@ pub(crate) fn mark(batch: &mut Batch<'_>, id: Id, edited: Option<usize>, undone:
         item.set(EDITED, Some(edited.to_string()), false, batch.stamp);
     }
     item.set(UNDONE, Some(undone.to_string()), false, batch.stamp);
+    let removed = removed_groups.iter().map(|(id, name)| (id.to_string(), name.as_str())).collect::<Vec<_>>();
+    item.set(REMOVED_GROUPS, Some(serde_json::to_string(&removed).map_err(|_| Error::Corrupt)?), false, batch.stamp);
     batch.save(item)
 }

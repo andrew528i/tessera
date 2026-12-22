@@ -209,7 +209,9 @@ pub fn unlock(client: &mut Client) -> Result<bool, String> {
         }
         match client.call::<()>(&Request::Unlock { password }) {
             Ok(()) => return Ok(true),
-            Err(error) if error.code == ErrorCode::WrongPassword => eprintln!("{}, try again or press Enter to quit", error.message),
+            Err(error) if matches!(error.code, ErrorCode::WrongPassword | ErrorCode::Throttled { .. }) => {
+                eprintln!("{}, try again or press Enter to quit", error.message)
+            }
             Err(error) => return Err(describe(error)),
         }
     }
@@ -705,6 +707,7 @@ mod tests {
             attachments: Vec::new(),
             history: 0,
             revision: String::new(),
+            options: Vec::new(),
         });
         let screen = |view: &View| {
             let mut terminal = Terminal::new(TestBackend::new(100, 20)).expect("a test terminal");

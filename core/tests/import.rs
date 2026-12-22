@@ -398,6 +398,17 @@ fn a_tessera_backup_is_read_as_drafts_and_keeps_the_backup_for_merging() {
     assert_eq!(value(mail_draft, field::PASSWORD).as_deref(), Some("secret"));
     assert!(matches!(import::read(Format::TesseraBackup, &bytes, Some(&unlock(Some(b"wrong"), None))), Err(Error::WrongPassword)));
     assert!(matches!(import::read(Format::TesseraBackup, &bytes, None), Err(Error::Invalid(_))));
+    let mut damaged = bytes.clone();
+    *damaged.last_mut().unwrap() ^= 1;
+    assert!(matches!(import::read(Format::TesseraBackup, &damaged, Some(&unlock(Some(VAULT_WORD), None))), Err(Error::Corrupt)));
+    assert!(matches!(
+        import::read(Format::TesseraBackup, &bytes[..bytes.len() - 100], Some(&unlock(Some(VAULT_WORD), None))),
+        Err(Error::Corrupt)
+    ));
+    assert!(matches!(
+        import::read(Format::TesseraBackup, &bytes[..bytes.len() - 100], Some(&unlock(Some(b"wrong"), None))),
+        Err(Error::WrongPassword)
+    ));
 }
 
 #[test]
@@ -612,7 +623,7 @@ fn undo_trashes_what_was_imported_removes_empty_groups_and_is_idempotent() {
     vault.update(fresh, &[Change::set(field::TITLE, "Fresh login edited")]).unwrap();
 
     let preview = vault.undo_preview(report.activity).unwrap();
-    assert_eq!(preview, UndoPreview { entries: 3, edited: 1, restored: 0, undone: false });
+    assert_eq!(preview, UndoPreview { entries: 3, edited: 1, restored: 0, groups: vec!["Fresh".to_owned()], undone: false });
 
     assert_eq!(vault.undo_import(report.activity).unwrap(), 3);
     assert!(vault.trashed().unwrap().iter().any(|item| item.id == git));
@@ -677,6 +688,160 @@ fn a_backup_import_lists_added_ids_and_undoes_only_them() {
     assert_eq!(fresh.undo_import(report.activity).unwrap(), 1);
     assert!(fresh.entries().unwrap().is_empty());
     assert_eq!(fresh.trashed().unwrap().iter().map(|item| item.id).collect::<Vec<_>>(), [added]);
+}
+
+#[test]
+fn importing_a_tessera_backup_keeps_note_options() {
+    let (_old, mut source) = new_vault();
+    source.create_item(Kind::Note, &[Change::set(field::TITLE, "Plan"), Change::set(field::NOTES, "# Trip\n- tickets")]).unwrap();
+    let sealed = source.backup(VAULT_WORD, kdf(), NOW).unwrap();
+    let parsed = import::read(Format::TesseraBackup, &sealed, Some(&unlock(Some(VAULT_WORD), None))).unwrap();
+
+    let (_dir, mut fresh) = new_vault();
+    fresh.import_drafts(&parsed, &Placement::KeepFolders, "phone", NOW).unwrap();
+    let imported = fresh.entries().unwrap()[0].id;
+    assert!(fresh.item(imported).unwrap().markdown(), "a new copy from a backup keeps the option");
+
+    let (_dir2, mut existing) = new_vault();
+    let ours = existing
+        .create_item(Kind::Note, &[Change::set(field::TITLE, "Plan"), Change::set(field::NOTES, "different words")])
+        .unwrap();
+    assert!(!existing.item(ours).unwrap().has_option("option.markdown"));
+    let preview = existing.import_preview(&parsed).unwrap();
+    let key = preview.rows.iter().find(|row| matches!(row.status, RowStatus::Conflict { .. })).unwrap().key.clone();
+    let choices = ImportChoices { keys: None, conflicts: [(key, ConflictChoice::KeepBoth)].into_iter().collect(), default_conflict: ConflictChoice::KeepBoth };
+    existing.import_choices(&parsed, &Placement::KeepFolders, "phone", NOW, &choices).unwrap();
+    let copied = existing.entries().unwrap().into_iter().find(|item| item.id != ours).unwrap().id;
+    assert!(existing.item(copied).unwrap().markdown(), "a conflict copy keeps the option");
+
+    let (_dir3, mut replaced) = new_vault();
+    let ours = replaced
+        .create_item(Kind::Note, &[Change::set(field::TITLE, "Plan"), Change::set(field::NOTES, "different words")])
+        .unwrap();
+    let preview = replaced.import_preview(&parsed).unwrap();
+    let key = preview.rows.iter().find(|row| matches!(row.status, RowStatus::Conflict { .. })).unwrap().key.clone();
+    let choices = ImportChoices { keys: None, conflicts: [(key, ConflictChoice::Replace)].into_iter().collect(), default_conflict: ConflictChoice::KeepBoth };
+    replaced.import_choices(&parsed, &Placement::KeepFolders, "phone", NOW, &choices).unwrap();
+    assert!(replaced.item(ours).unwrap().markdown(), "replacing an entry keeps the option from the backup");
+}
+
+#[test]
+fn an_option_on_a_non_note_in_a_backup_is_dropped_without_failing_the_import() {
+    let (_old, mut source) = new_vault();
+    let login = source.create_item(Kind::Login, &[Change::set(field::TITLE, "Mail"), Change::set(field::USERNAME, "me")]).unwrap();
+    let sealed = source.backup(VAULT_WORD, kdf(), NOW).unwrap();
+    let (_, mut opened) = backup::open(&sealed, VAULT_WORD).unwrap();
+    let stamp = tessera_core::clock::Stamp { millis: NOW + 1000, counter: 1, device: Id([9; 16]) };
+    for item in &mut opened.items {
+        if item.id == login {
+            item.options.insert("option.markdown".to_owned(), tessera_core::item::OptionField { value: Some("on".to_owned()), stamp });
+        }
+    }
+    let resealed = backup::seal(&opened, VAULT_WORD, kdf(), NOW + 1000).unwrap();
+    let parsed_backup = import::read(Format::TesseraBackup, &resealed, Some(&unlock(Some(VAULT_WORD), None))).unwrap();
+    let (_dir, mut fresh) = new_vault();
+    let report = fresh.import_drafts(&parsed_backup, &Placement::KeepFolders, "phone", NOW).unwrap();
+    assert_eq!(report.added, 1, "the stray option does not abort the backup import");
+    let imported = fresh.entries().unwrap()[0].id;
+    assert!(fresh.item(imported).unwrap().options().is_empty(), "the option on a login is dropped");
+    assert!(!fresh.item(imported).unwrap().has_option("option.markdown"));
+
+    let drafts = vec![Draft {
+        key: "x".into(),
+        kind: Kind::Login,
+        group: None,
+        changes: vec![Change::set(field::TITLE, "Bank"), Change::set("option.markdown", "on")],
+        recycle: false,
+        expired: false,
+        warnings: Vec::new(),
+    }];
+    let (_dir2, mut other) = new_vault();
+    other.import_drafts(&parsed(Format::KeePassXml, drafts), &Placement::General, "phone", NOW).unwrap();
+    let bank = other.entries().unwrap()[0].id;
+    assert!(other.item(bank).unwrap().options().is_empty(), "an option change on a login draft is ignored");
+}
+
+#[test]
+fn replacing_on_import_clears_a_stale_option_and_undo_restores_it() {
+    let (_old, mut source) = new_vault();
+    source.create_item(Kind::Note, &[Change::set(field::TITLE, "Plan"), Change::set(field::NOTES, "plain backup words")]).unwrap();
+    let sealed = source.backup(VAULT_WORD, kdf(), NOW).unwrap();
+    let parsed = import::read(Format::TesseraBackup, &sealed, Some(&unlock(Some(VAULT_WORD), None))).unwrap();
+
+    let (_dir, mut target) = new_vault();
+    let ours = target
+        .create_item(Kind::Note, &[Change::set(field::TITLE, "Plan"), Change::set(field::NOTES, "# Trip\n- tickets")])
+        .unwrap();
+    target.update(ours, &[Change::set("option.markdown", "on")]).unwrap();
+    assert!(target.item(ours).unwrap().markdown());
+    let preview = target.import_preview(&parsed).unwrap();
+    let key = preview.rows.iter().find(|row| matches!(row.status, RowStatus::Conflict { .. })).unwrap().key.clone();
+    let choices = ImportChoices { keys: None, conflicts: [(key, ConflictChoice::Replace)].into_iter().collect(), default_conflict: ConflictChoice::KeepBoth };
+    let report = target.import_choices(&parsed, &Placement::KeepFolders, "phone", NOW, &choices).unwrap();
+    let replaced = target.item(ours).unwrap();
+    assert_eq!(replaced.value(field::NOTES), Some("plain backup words"));
+    assert!(!replaced.has_option("option.markdown"), "replace does not keep an option the backup does not have");
+    assert!(!replaced.markdown());
+    target.undo_import(report.activity).unwrap();
+    let undone = target.item(ours).unwrap();
+    assert_eq!(undone.value(field::NOTES), Some("# Trip\n- tickets"));
+    assert_eq!(undone.option("option.markdown"), Some("on"), "undo import restores the option exactly as it was");
+    assert!(undone.markdown());
+}
+
+#[test]
+fn importing_detects_markdown_notes_without_an_option() {
+    let (_old, mut source) = new_vault();
+    source.create_item(Kind::Note, &[Change::set(field::TITLE, "Trip"), Change::set(field::NOTES, "plain")]).unwrap();
+    let sealed = source.backup(VAULT_WORD, kdf(), NOW).unwrap();
+    let (_, mut opened) = backup::open(&sealed, VAULT_WORD).unwrap();
+    let stamp = tessera_core::clock::Stamp { millis: NOW + 1000, counter: 1, device: Id([9; 16]) };
+    for item in &mut opened.items {
+        if item.kind == Kind::Note {
+            item.options.clear();
+            item.set(field::NOTES, Some("# Trip\n- tickets".into()), false, stamp);
+        }
+    }
+    let resealed = backup::seal(&opened, VAULT_WORD, kdf(), NOW + 1000).unwrap();
+    let backup_parsed = import::read(Format::TesseraBackup, &resealed, Some(&unlock(Some(VAULT_WORD), None))).unwrap();
+    let (_dir, mut fresh) = new_vault();
+    fresh.import_drafts(&backup_parsed, &Placement::KeepFolders, "phone", NOW).unwrap();
+    let id = fresh.entries().unwrap()[0].id;
+    assert!(fresh.item(id).unwrap().markdown(), "an imported note with Markdown text is detected");
+
+    let drafts = vec![Draft {
+        key: "x".into(),
+        kind: Kind::Note,
+        group: None,
+        changes: vec![Change::set(field::TITLE, "Imported"), Change::set(field::NOTES, "# Heading\n- item")],
+        recycle: false,
+        expired: false,
+        warnings: Vec::new(),
+    }];
+    let (_dir2, mut other) = new_vault();
+    other.import_drafts(&parsed(Format::KeePassXml, drafts), &Placement::General, "phone", NOW).unwrap();
+    let imported = other.entries().unwrap()[0].id;
+    assert!(other.item(imported).unwrap().markdown(), "an external import is detected too");
+}
+
+#[test]
+fn a_foreign_custom_field_named_like_an_option_is_imported_as_custom() {
+    let document = serde_json::json!({
+        "encrypted": false,
+        "folders": [],
+        "items": [{
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "type": 2,
+            "name": "My note",
+            "notes": "plain words",
+            "fields": [{ "name": "option.markdown", "value": "on", "type": 0, "linkedId": null }],
+            "secureNote": { "type": 0 }
+        }]
+    });
+    let parsed = import::read(Format::BitwardenJson, document.to_string().as_bytes(), None).unwrap();
+    let draft = titled(&parsed, "My note");
+    assert_eq!(value(draft, "custom.option.markdown").as_deref(), Some("on"));
+    assert!(value(draft, "option.markdown").is_none(), "a foreign option field is never hidden metadata");
 }
 
 #[test]
@@ -1351,8 +1516,13 @@ fn import_exact_copies_stay_copies_for_every_kind() {
 fn onepassword_pux_maps_every_category_and_reports_losses() {
     let parsed = import::read(Format::OnePassword1pux, OP_PUX, None).unwrap();
     assert_eq!(parsed.format, Format::OnePassword1pux);
-    assert_eq!(parsed.drafts.len(), 28);
-    assert_eq!(parsed.skipped, []);
+    assert_eq!(parsed.drafts.len(), if tessera_core::SSH_KEYS { 28 } else { 27 });
+    if tessera_core::SSH_KEYS {
+        assert_eq!(parsed.skipped, []);
+    } else {
+        assert_eq!(parsed.skipped.len(), 1);
+        assert_eq!((parsed.skipped[0].title.as_str(), parsed.skipped[0].reason), ("Deploy key", import::SkipReason::Ssh));
+    }
     let again = import::read(Format::OnePassword1pux, OP_PUX, None).unwrap();
     let keys: Vec<String> = parsed.drafts.iter().map(|draft| draft.key.clone()).collect();
     let again_keys: Vec<String> = again.drafts.iter().map(|draft| draft.key.clone()).collect();
@@ -1421,12 +1591,16 @@ fn onepassword_pux_maps_every_category_and_reports_losses() {
     assert_eq!(value(card, field::NOTES).as_deref(), Some("Primary card"));
     assert!(parsed.warnings.iter().any(|warning| matches!(warning, Warning::Lost { title, what: Lost::Tags } if title == "Visa")));
 
-    let ssh = titled(&parsed, "Deploy key");
-    assert_eq!(ssh.kind, Kind::Ssh);
-    assert_eq!(value(ssh, field::SSH_PRIVATE).as_deref().map(|key| key.contains("MFEtest")), Some(true));
-    assert_eq!(protected(ssh, field::SSH_PRIVATE), Some(true));
-    assert_eq!(value(ssh, field::SSH_PUBLIC).as_deref(), Some("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITestPublicKey"));
-    assert_eq!(value(ssh, field::NOTES).as_deref(), Some("SSH note"));
+    if tessera_core::SSH_KEYS {
+        let ssh = titled(&parsed, "Deploy key");
+        assert_eq!(ssh.kind, Kind::Ssh);
+        assert_eq!(value(ssh, field::SSH_PRIVATE).as_deref().map(|key| key.contains("MFEtest")), Some(true));
+        assert_eq!(protected(ssh, field::SSH_PRIVATE), Some(true));
+        assert_eq!(value(ssh, field::SSH_PUBLIC).as_deref(), Some("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITestPublicKey"));
+        assert_eq!(value(ssh, field::NOTES).as_deref(), Some("SSH note"));
+    } else {
+        assert!(parsed.drafts.iter().all(|draft| draft.kind != Kind::Ssh));
+    }
 
     let password = titled(&parsed, "Generated password");
     assert_eq!(password.kind, Kind::Login);
@@ -1511,7 +1685,7 @@ fn onepassword_csv_and_pif_keep_their_fields() {
     assert_eq!(value(legacy, field::URLS).as_deref(), Some("https://legacy.example.com"));
 
     let parsed = import::read(Format::OnePassword1pif, OP_PIF, None).unwrap();
-    assert_eq!(parsed.drafts.len(), 6);
+    assert_eq!(parsed.drafts.len(), if tessera_core::SSH_KEYS { 6 } else { 5 });
     let again = import::read(Format::OnePassword1pif, OP_PIF, None).unwrap();
     assert_eq!(
         parsed.drafts.iter().map(|draft| draft.key.clone()).collect::<Vec<_>>(),
@@ -1545,10 +1719,14 @@ fn onepassword_csv_and_pif_keep_their_fields() {
     assert_eq!(value(standalone, field::PASSWORD).as_deref(), Some("pif-secret"));
     assert_eq!(value(standalone, field::URLS).as_deref(), Some("https://pw.example.com"));
     assert!(titled(&parsed, "Old PIF").recycle);
-    let ssh = titled(&parsed, "SSH PIF");
-    assert_eq!(ssh.kind, Kind::Ssh);
-    assert!(value(ssh, field::SSH_PRIVATE).as_deref().is_some_and(|key| key.contains("OPENSSH")));
-    assert_eq!(value(ssh, field::SSH_PUBLIC).as_deref(), Some("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPifPublic"));
+    if tessera_core::SSH_KEYS {
+        let ssh = titled(&parsed, "SSH PIF");
+        assert_eq!(ssh.kind, Kind::Ssh);
+        assert!(value(ssh, field::SSH_PRIVATE).as_deref().is_some_and(|key| key.contains("OPENSSH")));
+        assert_eq!(value(ssh, field::SSH_PUBLIC).as_deref(), Some("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPifPublic"));
+    } else {
+        assert!(parsed.skipped.iter().any(|skipped| skipped.title == "SSH PIF" && skipped.reason == import::SkipReason::Ssh));
+    }
 }
 
 #[test]
@@ -1600,8 +1778,8 @@ fn bitwarden_formats_are_detected_by_content_and_need_the_right_password() {
 fn bitwarden_json_maps_every_item_type_and_reports_losses() {
     let parsed = import::read(Format::BitwardenJson, BW_JSON, None).unwrap();
     assert_eq!(parsed.format, Format::BitwardenJson);
-    assert_eq!(parsed.drafts.len(), 10);
-    assert_eq!(parsed.skipped, []);
+    assert_eq!(parsed.drafts.len(), if tessera_core::SSH_KEYS { 10 } else { 9 });
+    assert_eq!(parsed.skipped.len(), if tessera_core::SSH_KEYS { 0 } else { 1 });
 
     let mail = titled(&parsed, "Mail — Josué 📧");
     assert_eq!(mail.kind, Kind::Login);
@@ -1680,12 +1858,16 @@ fn bitwarden_json_maps_every_item_type_and_reports_losses() {
     assert_eq!(value(identity, "custom.Passport number").as_deref(), Some("123456789"));
     assert_eq!(protected(identity, "custom.Passport number"), Some(true));
 
-    let ssh = titled(&parsed, "My ssh key");
-    assert_eq!(ssh.kind, Kind::Ssh);
-    assert!(value(ssh, field::SSH_PRIVATE).as_deref().is_some_and(|key| key.contains("probe-private-key")));
-    assert_eq!(protected(ssh, field::SSH_PRIVATE), Some(true));
-    assert_eq!(value(ssh, field::SSH_PUBLIC).as_deref(), Some("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIProbePublicKey"));
-    assert_eq!(value(ssh, "custom.Key fingerprint").as_deref(), Some("SHA256:probe-fingerprint"));
+    if tessera_core::SSH_KEYS {
+        let ssh = titled(&parsed, "My ssh key");
+        assert_eq!(ssh.kind, Kind::Ssh);
+        assert!(value(ssh, field::SSH_PRIVATE).as_deref().is_some_and(|key| key.contains("probe-private-key")));
+        assert_eq!(protected(ssh, field::SSH_PRIVATE), Some(true));
+        assert_eq!(value(ssh, field::SSH_PUBLIC).as_deref(), Some("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIProbePublicKey"));
+        assert_eq!(value(ssh, "custom.Key fingerprint").as_deref(), Some("SHA256:probe-fingerprint"));
+    } else {
+        assert_eq!(parsed.skipped.iter().map(|skipped| (skipped.title.as_str(), skipped.reason)).collect::<Vec<_>>(), [("My ssh key", import::SkipReason::Ssh)]);
+    }
 
     assert!(titled(&parsed, "Deleted login").recycle);
     assert_eq!(titled(&parsed, "fallback.example").kind, Kind::Login);
@@ -2200,4 +2382,122 @@ fn chrome_large_export_is_fast_and_keeps_all_entries() {
     assert!(preview.rows.iter().all(|row| row.status == RowStatus::New && row.checked_by_default));
     let elapsed = started.elapsed();
     assert!(elapsed.as_secs() < 10, "Chrome large export took {elapsed:?}");
+}
+
+#[test]
+fn ssh_keys_that_are_hidden_are_reported_as_skipped_in_the_preview_and_the_result() {
+    let parsed = import::read(Format::BitwardenJson, BW_JSON, None).unwrap();
+    let (_dir, mut vault) = new_vault();
+    let preview = vault.import_preview(&parsed).unwrap();
+    let report = vault.import_drafts(&parsed, &Placement::KeepFolders, "phone", NOW).unwrap();
+    assert_eq!(report.added + report.skipped_recycle, parsed.drafts.len());
+    if tessera_core::SSH_KEYS {
+        assert!(report.skipped.is_empty());
+        assert!(vault.entries().unwrap().iter().any(|item| item.kind == Kind::Ssh));
+    } else {
+        assert!(report.skipped.iter().any(|skipped| skipped.title == "My ssh key" && skipped.reason == import::SkipReason::Ssh));
+        assert!(preview.rows.iter().all(|row| row.kind != Kind::Ssh));
+        assert!(vault.entries().unwrap().iter().all(|item| item.kind != Kind::Ssh));
+    }
+}
+
+#[test]
+fn undoing_an_import_hides_the_groups_it_created_and_restoring_brings_them_back() {
+    let (_dir, mut vault) = new_vault();
+    let existing = vault.create_group("Personal").unwrap();
+    let drafts = vec![
+        draft(Kind::Login, Some("Projects"), "Git", "me", "secret-1"),
+        draft(Kind::Login, Some("Personal"), "Mail", "me", "secret-2"),
+    ];
+    let report = vault.import_drafts(&parsed(Format::KeePassXml, drafts), &Placement::KeepFolders, "phone", NOW).unwrap();
+    assert_eq!(report.added, 2);
+    let projects = vault.groups().unwrap().into_iter().find(|group| group.name == "Projects").unwrap();
+    let git = vault.entries().unwrap().into_iter().find(|item| item.value(field::TITLE) == Some("Git")).unwrap().id;
+    let mail = vault.entries().unwrap().into_iter().find(|item| item.value(field::TITLE) == Some("Mail")).unwrap().id;
+
+    assert_eq!(vault.undo_import(report.activity).unwrap(), 2);
+    let names: Vec<String> = vault.groups().unwrap().into_iter().map(|group| group.name).collect();
+    assert_eq!(names, ["Personal"], "the import-created group is gone from the group list");
+    assert_eq!(vault.trashed().unwrap().len(), 2);
+    assert!(vault.item(projects.id).is_err(), "the import-created group is removed, not left as a trashed record older clients would show");
+    assert!(vault.trashed().unwrap().iter().all(|item| item.kind != Kind::Group), "older clients never see a trashed group row");
+
+    assert_eq!(vault.restore_many(&[git, mail]).unwrap(), 2);
+    let group = vault.group_of(git).unwrap().unwrap();
+    assert_eq!(group.name, "Projects", "the entry comes back with its group");
+    assert_eq!(vault.item(git).unwrap().group(), Some(group.id));
+    assert_eq!(vault.item(mail).unwrap().group(), Some(existing));
+    let names: Vec<String> = vault.groups().unwrap().into_iter().map(|group| group.name).collect();
+    assert!(names.contains(&"Projects".to_owned()));
+}
+
+#[test]
+fn restored_groups_keep_names_with_line_breaks_and_reuse_a_group_that_differs_only_in_case() {
+    let (_dir, mut vault) = new_vault();
+    let drafts = vec![
+        draft(Kind::Login, Some("Family"), "Router", "admin", "secret-1"),
+        draft(Kind::Login, Some("Projects"), "Git", "me", "secret-2"),
+    ];
+    let report = vault.import_drafts(&parsed(Format::KeePassXml, drafts), &Placement::KeepFolders, "phone", NOW).unwrap();
+    let family = vault.groups().unwrap().into_iter().find(|group| group.name == "Family").unwrap();
+    vault.rename_group(family.id, "Family\nHome").unwrap();
+    let router = vault.entries().unwrap().into_iter().find(|item| item.value(field::TITLE) == Some("Router")).unwrap().id;
+    let git = vault.entries().unwrap().into_iter().find(|item| item.value(field::TITLE) == Some("Git")).unwrap().id;
+    let mut named = vault.undo_preview(report.activity).unwrap().groups;
+    named.sort();
+    assert_eq!(named, ["Family\nHome", "Projects"], "the confirmation can name the groups that go");
+
+    assert_eq!(vault.undo_import(report.activity).unwrap(), 2);
+    let own = vault.create_group("projects").unwrap();
+    assert_eq!(vault.restore_many(&[router, git]).unwrap(), 2);
+    assert_eq!(vault.group_of(router).unwrap().unwrap().name, "Family\nHome", "a line break does not cut the journal record");
+    assert_eq!(vault.item(git).unwrap().group(), Some(own), "an existing group is reused whatever its case, like the import does");
+    let names: Vec<String> = vault.groups().unwrap().into_iter().map(|group| group.name).collect();
+    assert_eq!(names.iter().filter(|name| name.eq_ignore_ascii_case("projects")).count(), 1, "{names:?}");
+}
+
+#[test]
+fn wrong_master_passwords_are_throttled_with_a_growing_wait() {
+    let directory = TempDir::new().unwrap();
+    let path = directory.path().join("replica.db");
+    drop(Vault::create(&path, VAULT_WORD, kdf()).unwrap());
+    assert!(matches!(Vault::unlock(&path, b"wrong"), Err(Error::WrongPassword)));
+    assert!(matches!(Vault::unlock(&path, b"wrong"), Err(Error::WrongPassword)));
+    let throttled = Vault::unlock(&path, b"wrong").err().unwrap();
+    assert!(matches!(throttled, Error::Throttled { seconds: 5 }), "{throttled}");
+    assert!(throttled.to_string().contains("Try again in 5 s"), "{throttled}");
+    assert!(matches!(Vault::unlock(&path, VAULT_WORD), Err(Error::Throttled { .. })), "a correct password still waits out the throttle");
+    assert!(matches!(Vault::unlock(&path, b"wrong"), Err(Error::Throttled { .. })));
+}
+
+#[test]
+fn the_throttle_is_kept_next_to_the_vault_and_covers_every_password_check() {
+    let directory = TempDir::new().unwrap();
+    let path = directory.path().join("replica.db");
+    let mut vault = Vault::create(&path, VAULT_WORD, kdf()).unwrap();
+    let keys = vault.keys().clone();
+    assert!(vault.entries().unwrap().is_empty());
+    assert!(matches!(Vault::unlock(&path, b"wrong"), Err(Error::WrongPassword)));
+    assert!(matches!(Vault::unlock(&path, b"wrong"), Err(Error::WrongPassword)));
+    assert!(matches!(Vault::unlock(&path, b"wrong"), Err(Error::Throttled { seconds: 5 })));
+    let state = directory.path().join("replica.db.attempts");
+    assert!(state.is_file(), "the attempt state is a small file next to the vault");
+    let mut fresh = Vault::with_keys(&path, keys).unwrap();
+    assert!(matches!(fresh.export(VAULT_WORD, kdf(), "desk", NOW), Err(Error::Throttled { .. })), "export waits too");
+    assert!(matches!(fresh.backup(VAULT_WORD, kdf(), NOW), Err(Error::Throttled { .. })), "making a backup waits too");
+    assert!(matches!(fresh.verify_password(b"wrong"), Err(Error::Throttled { .. })), "the password check waits too");
+    assert!(matches!(fresh.create_hidden_space(VAULT_WORD, b"hidden password"), Err(Error::Throttled { .. })), "the hidden space waits too");
+    tessera_core::attempts::succeed(&path);
+    assert!(fresh.verify_password(VAULT_WORD).is_ok());
+    assert!(fresh.backup(VAULT_WORD, kdf(), NOW).is_ok());
+}
+
+#[test]
+fn a_new_vault_does_not_inherit_the_old_attempt_state() {
+    let directory = TempDir::new().unwrap();
+    let path = directory.path().join("replica.db");
+    std::fs::write(directory.path().join("replica.db.attempts"), r#"{"failures":9,"until":9999999999999,"seconds":5}"#).unwrap();
+    let vault = Vault::create(&path, VAULT_WORD, kdf()).unwrap();
+    assert!(!directory.path().join("replica.db.attempts").exists(), "the stale attempt state goes with the old vault");
+    assert!(vault.verify_password(VAULT_WORD).is_ok());
 }

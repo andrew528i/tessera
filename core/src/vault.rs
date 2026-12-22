@@ -134,11 +134,12 @@ pub struct ImportPreview {
     pub rows: Vec<PreviewRow>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UndoPreview {
     pub entries: usize,
     pub edited: usize,
     pub restored: usize,
+    pub groups: Vec<String>,
     pub undone: bool,
 }
 
@@ -337,6 +338,7 @@ impl Vault {
         if replica::header(&db)?.is_some() {
             return Err(invalid("this device already holds a vault"));
         }
+        crate::attempts::succeed(path);
         if let Some(hidden_password) = hidden_password
             && hidden_password == password
         {
@@ -367,6 +369,36 @@ impl Vault {
     }
 
     pub fn unlock(path: &Path, password: &[u8]) -> Result<Self> {
+        crate::attempts::check(path)?;
+        match Self::unlock_checked(path, password) {
+            Ok(vault) => {
+                crate::attempts::succeed(path);
+                Ok(vault)
+            }
+            Err(Error::WrongPassword) => {
+                crate::attempts::failed(path)?;
+                Err(Error::WrongPassword)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    pub fn verify_password(&self, password: &[u8]) -> Result<()> {
+        crate::attempts::check(&self.path)?;
+        match self.header().and_then(|header| header.unlock(password)).map(drop) {
+            Ok(()) => {
+                crate::attempts::succeed(&self.path);
+                Ok(())
+            }
+            Err(Error::WrongPassword) => {
+                crate::attempts::failed(&self.path)?;
+                Err(Error::WrongPassword)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    fn unlock_checked(path: &Path, password: &[u8]) -> Result<Self> {
         let db = replica::open(path)?;
         let header = replica::header(&db)?.ok_or_else(|| invalid("this device holds no vault yet"))?;
         let master = header.master(password)?;
@@ -1033,7 +1065,10 @@ impl Vault {
     }
 
     pub fn trashed(&mut self) -> Result<Vec<&Item>> {
-        let mut trashed: Vec<&Item> = self.items()?.filter(|item| item.trashed_at().is_some()).collect();
+        let mut trashed: Vec<&Item> = self
+            .items()?
+            .filter(|item| item.kind != Kind::Group && item.trashed_at().is_some())
+            .collect();
         trashed.sort_by_key(|item| std::cmp::Reverse(item.trashed_at()));
         Ok(trashed)
     }
@@ -1043,8 +1078,12 @@ impl Vault {
         self.cache.get(&id).filter(|item| !item.is_purged() && !item.kind.is_record()).ok_or(Error::NotFound)
     }
 
+    pub fn peek(&self, id: Id) -> Option<&Item> {
+        self.cache.get(&id).filter(|item| !item.is_purged() && !item.kind.is_record())
+    }
+
     pub fn export_passkey(&mut self, id: Id, password: &[u8]) -> Result<Zeroizing<String>> {
-        self.header()?.unlock(password)?;
+        self.verify_password(password)?;
         crate::format::passkey_file(self.item(id)?).ok_or(Error::NotFound)
     }
 
@@ -1147,10 +1186,14 @@ impl Vault {
             return Err(invalid("groups are created with create_group"));
         }
         let changes = normalize(changes)?;
+        if kind != Kind::Note && has_option_change(&changes) {
+            return Err(invalid("options belong to notes"));
+        }
         let taken = self.identities()?;
         let id = self.write(|batch| {
             let mut item = batch.insert(kind)?;
             apply(&mut item, &changes, batch.stamp);
+            item.detect_markdown(batch.stamp);
             check_unique(&taken, &item)?;
             let id = item.id;
             batch.save(item)?;
@@ -1165,9 +1208,16 @@ impl Vault {
         let taken = self.identities()?;
         self.write(|batch| {
             let mut item = batch.entry(id)?;
+            if item.kind != Kind::Note && has_option_change(&changes) {
+                return Err(invalid("options belong to notes"));
+            }
             let before = identity(&item);
+            let notes = changes.iter().any(|change| change.name == field::NOTES);
             item.remember(batch.stamp);
             apply(&mut item, &changes, batch.stamp);
+            if notes {
+                item.detect_markdown(batch.stamp);
+            }
             if item.trashed_at().is_none() && identity(&item) != before {
                 check_unique(&taken, &item)?;
             }
@@ -1194,9 +1244,16 @@ impl Vault {
             if crate::item::revision(&item) != revision {
                 return Err(Error::Conflict);
             }
+            if item.kind != Kind::Note && has_option_change(&changes) {
+                return Err(invalid("options belong to notes"));
+            }
             let before = identity(&item);
+            let notes = changes.iter().any(|change| change.name == field::NOTES);
             item.remember(batch.stamp);
             apply(&mut item, &changes, batch.stamp);
+            if notes {
+                item.detect_markdown(batch.stamp);
+            }
             if item.trashed_at().is_none() && identity(&item) != before {
                 check_unique(&taken, &item)?;
             }
@@ -1215,19 +1272,9 @@ impl Vault {
     pub fn restore_version(&mut self, id: Id, version: Stamp) -> Result<()> {
         self.write(|batch| {
             let mut item = batch.entry(id)?;
-            let fields = item
-                .history
-                .iter()
-                .find(|candidate| candidate.stamp == version)
-                .ok_or(Error::NotFound)?
-                .fields
-                .clone();
+            let restored = item.history.iter().find(|candidate| candidate.stamp == version).cloned().ok_or(Error::NotFound)?;
             item.remember(batch.stamp);
-            let names: Vec<String> = item.content().into_keys().chain(fields.keys().cloned()).collect();
-            for name in names {
-                let value = fields.get(&name);
-                item.set(&name, value.map(|value| value.value.clone()), value.is_some_and(|value| value.protected), batch.stamp);
-            }
+            restore(&mut item, &restored.fields, restored.options.as_ref(), batch.stamp);
             batch.save(item)
         })
     }
@@ -1301,6 +1348,21 @@ impl Vault {
     }
 
     pub fn restore_many(&mut self, ids: &[Id]) -> Result<usize> {
+        self.refresh()?;
+        let mut removed_groups: BTreeMap<Id, String> = BTreeMap::new();
+        for item in self.cache.values().filter(|item| item.kind == Kind::Activity && !item.is_purged()) {
+            if let Some(activity) = Activity::from_item(item) {
+                for (id, name) in activity.removed_groups {
+                    removed_groups.entry(id).or_insert(name);
+                }
+            }
+        }
+        let mut live_groups: BTreeMap<String, Id> = self
+            .cache
+            .values()
+            .filter(|item| item.kind == Kind::Group && !item.is_purged() && item.trashed_at().is_none())
+            .filter_map(|item| item.value(field::TITLE).map(|name| (name.trim().to_lowercase(), item.id)))
+            .collect();
         let mut taken = self.identities()?;
         self.write(|batch| {
             let mut seen = BTreeSet::new();
@@ -1315,6 +1377,32 @@ impl Vault {
                 }
                 check_unique(&taken, &item)?;
                 taken.push((identity(&item), item.id));
+                if let Some(group) = item.group() {
+                    match batch.load(group) {
+                        Ok(mut target) if target.kind == Kind::Group && target.trashed_at().is_some() => {
+                            target.set(field::TRASHED, None, false, batch.stamp);
+                            batch.save(target)?;
+                        }
+                        Ok(target) if target.kind == Kind::Group => {}
+                        _ => {
+                            if let Some(name) = removed_groups.get(&group) {
+                                let key = name.trim().to_lowercase();
+                                let target = match live_groups.get(&key) {
+                                    Some(existing) => *existing,
+                                    None => {
+                                        let mut created = batch.insert(Kind::Group)?;
+                                        created.set(field::TITLE, Some(name.clone()), false, batch.stamp);
+                                        let created_id = created.id;
+                                        batch.save(created)?;
+                                        live_groups.insert(key, created_id);
+                                        created_id
+                                    }
+                                };
+                                item.set(field::GROUP, Some(target.to_string()), false, batch.stamp);
+                            }
+                        }
+                    }
+                }
                 item.set(field::TRASHED, None, false, batch.stamp);
                 batch.save(item)?;
                 restored += 1;
@@ -1331,9 +1419,11 @@ impl Vault {
     }
 
     pub fn purge_expired(&mut self, now: u64) -> Result<usize> {
+        self.refresh()?;
         let expired: Vec<Id> = self
-            .trashed()?
-            .into_iter()
+            .cache
+            .values()
+            .filter(|item| !item.is_purged() && !item.kind.is_record())
             .filter(|item| item.trashed_at().is_some_and(|at| now.saturating_sub(at) >= TRASH_MILLIS))
             .map(|item| item.id)
             .collect();
@@ -1503,7 +1593,7 @@ impl Vault {
     }
 
     pub fn backup(&mut self, password: &[u8], kdf: KdfParams, now: u64) -> Result<Vec<u8>> {
-        self.header()?.unlock(password)?;
+        self.verify_password(password)?;
         self.refresh()?;
         let items: Vec<Item> = self
             .cache
@@ -1587,7 +1677,7 @@ impl Vault {
             return Err(invalid("the hidden password needs at least 8 characters"));
         }
         let header = self.header()?;
-        let _ = header.unlock(current_password)?;
+        self.verify_password(current_password)?;
         let kek = header.kdf.stretch(hidden_password)?;
         let hidden = HiddenKeys::derive(&kek)?;
         let outer = self.outer.as_ref().ok_or(Error::Corrupt)?.clone();
@@ -1827,7 +1917,9 @@ impl Vault {
                     skipped.push(import::Skipped { title: row.title.clone(), reason: import::SkipReason::TooLarge });
                     continue;
                 }
-                let fields = normalized_fields(&draft.changes)?;
+                let draft_changes = without_foreign_options(draft.kind, &draft.changes);
+                let fields = normalized_fields(&draft_changes)?;
+                let options = normalized_options(draft.kind, &draft_changes)?;
                 let digest = fields_content(draft.kind, &fields);
                 let is_backup = format == Format::TesseraBackup;
                 let backup_item = if is_backup { draft.key.parse::<Id>().ok().and_then(|id| backup_items.get(&id).copied()) } else { None };
@@ -1850,6 +1942,7 @@ impl Vault {
                         if let Some(original) = backup_item.filter(|_| is_backup) {
                             let mut item = original.clone();
                             item.format = crate::format::CURRENT;
+                            item.keep_options_for_kind();
                             if let Some(group) = placement_group(batch, placement, draft.group.as_deref(), &mut group_map, &mut created_groups, &mut target)? {
                                 item.set(field::GROUP, Some(group.to_string()), false, batch.stamp);
                                 used_groups.insert(group);
@@ -1857,6 +1950,7 @@ impl Vault {
                                 item.set(field::GROUP, None, false, batch.stamp);
                             }
                             copy_backup_files(batch, parsed.backup.as_ref().unwrap(), &item)?;
+                            item.detect_markdown(batch.stamp);
                             let id = item.id;
                             taken.push((identity(&item), id));
                             present.insert(digest);
@@ -1865,9 +1959,10 @@ impl Vault {
                             created_entries.push(id);
                             imported_entries.insert(id);
                         } else {
-                            let changes = normalize(&draft.changes)?;
+                            let changes = normalize(&draft_changes)?;
                             let mut item = Item::new(Id::random()?, draft.kind, batch.stamp);
                             apply(&mut item, &changes, batch.stamp);
+                            item.detect_markdown(batch.stamp);
                             if taken.iter().any(|(known, _)| *known == identity(&item)) {
                                 rename_entry(&mut item, &taken, source, batch.stamp)?;
                             }
@@ -1886,9 +1981,10 @@ impl Vault {
                         }
                     }
                     RowStatus::Copy => {
-                        let changes = normalize(&draft.changes)?;
+                        let changes = normalize(&draft_changes)?;
                         let mut item = Item::new(Id::random()?, draft.kind, batch.stamp);
                         apply(&mut item, &changes, batch.stamp);
+                        item.detect_markdown(batch.stamp);
                         rename_entry(&mut item, &taken, source, batch.stamp)?;
                         let group = placement_group(batch, placement, draft.group.as_deref(), &mut group_map, &mut created_groups, &mut target)?;
                         if let Some(group) = group {
@@ -1908,15 +2004,16 @@ impl Vault {
                         match choice {
                             ConflictChoice::Skip => skipped_user += 1,
                             ConflictChoice::Replace => {
-                                replace_entry(batch, *existing_id, &fields, &mut restores)?;
+                                replace_entry(batch, *existing_id, &fields, &options, &mut restores)?;
                                 replaced += 1;
                                 imported_entries.insert(*existing_id);
                                 present.insert(digest);
                             }
                             ConflictChoice::KeepBoth => {
-                                let changes = normalize(&draft.changes)?;
+                                let changes = normalize(&draft_changes)?;
                                 let mut item = Item::new(Id::random()?, draft.kind, batch.stamp);
                                 apply(&mut item, &changes, batch.stamp);
+                                item.detect_markdown(batch.stamp);
                                 rename_entry(&mut item, &taken, source, batch.stamp)?;
                                 let group = placement_group(batch, placement, draft.group.as_deref(), &mut group_map, &mut created_groups, &mut target)?;
                                 if let Some(group) = group {
@@ -1935,7 +2032,7 @@ impl Vault {
                     }
                     RowStatus::Update { existing_id, .. } => {
                         let Some(original) = backup_item else {
-                            replace_entry(batch, *existing_id, &fields, &mut restores)?;
+                            replace_entry(batch, *existing_id, &fields, &options, &mut restores)?;
                             replaced += 1;
                             imported_entries.insert(*existing_id);
                             continue;
@@ -1951,6 +2048,7 @@ impl Vault {
                             skipped_copies += 1;
                             continue;
                         }
+                        merged.detect_markdown(batch.stamp);
                         if let Some(version) = merged.history.iter().rev().find(|version| version.stamp == batch.stamp) {
                             restores.push((*existing_id, version.stamp));
                         } else if let Some(version) = merged.history.iter().rev().find(|version| version.fields == before) {
@@ -2005,18 +2103,15 @@ impl Vault {
             return Err(invalid("only an import can be undone"));
         }
         if action.undone.is_some() {
-            return Ok(UndoPreview { entries: 0, edited: 0, restored: 0, undone: true });
+            return Ok(UndoPreview { entries: 0, edited: 0, restored: 0, groups: Vec::new(), undone: true });
         }
-        let mut entries = 0;
-        let mut edited = 0;
-        for id in &action.entries {
-            if let Some(item) = self.cache.get(id).filter(|item| is_entry(item)) {
-                entries += 1;
-                if newest(item).is_some_and(|stamp| stamp > item.created) {
-                    edited += 1;
-                }
-            }
-        }
+        let to_trash = self.undo_entries(&action);
+        let entries = to_trash.len();
+        let edited = to_trash
+            .iter()
+            .filter(|id| self.cache.get(id).is_some_and(|item| newest(item).is_some_and(|stamp| stamp > item.created)))
+            .count();
+        let groups = self.undo_groups(&action, &to_trash).into_iter().map(|(_, name)| name).collect();
         let restored = action
             .restores
             .iter()
@@ -2027,7 +2122,24 @@ impl Vault {
                     .is_some_and(|item| item.history.iter().any(|version| version.stamp == *stamp))
             })
             .count();
-        Ok(UndoPreview { entries, edited, restored, undone: false })
+        Ok(UndoPreview { entries, edited, restored, groups, undone: false })
+    }
+
+    fn undo_entries(&self, action: &Activity) -> Vec<Id> {
+        action.entries.iter().copied().filter(|id| self.cache.get(id).is_some_and(is_entry)).collect()
+    }
+
+    fn undo_groups(&self, action: &Activity, to_trash: &[Id]) -> Vec<(Id, String)> {
+        action
+            .groups
+            .iter()
+            .copied()
+            .filter_map(|group| {
+                let item = self.cache.get(&group).filter(|item| item.kind == Kind::Group && !item.is_purged())?;
+                let emptied = self.cache.values().filter(|entry| is_entry(entry) && entry.group() == Some(group)).all(|entry| to_trash.contains(&entry.id));
+                emptied.then(|| (group, item.value(field::TITLE).unwrap_or_default().to_owned()))
+            })
+            .collect()
     }
 
     pub fn undo_import(&mut self, activity_id: Id) -> Result<usize> {
@@ -2039,28 +2151,12 @@ impl Vault {
         if action.undone.is_some() {
             return Ok(0);
         }
-        let to_trash: Vec<Id> = action
-            .entries
-            .iter()
-            .copied()
-            .filter(|id| self.cache.get(id).is_some_and(is_entry))
-            .collect();
+        let to_trash = self.undo_entries(&action);
         let edited = to_trash
             .iter()
             .filter(|id| self.cache.get(id).is_some_and(|item| newest(item).is_some_and(|stamp| stamp > item.created)))
             .count();
-        let empty_groups: Vec<Id> = action
-            .groups
-            .iter()
-            .copied()
-            .filter(|group| {
-                let Some(item) = self.cache.get(group).filter(|item| item.kind == Kind::Group && !item.is_purged()) else {
-                    return false;
-                };
-                let _ = item;
-                self.cache.values().filter(|entry| is_entry(entry) && entry.group() == Some(*group)).all(|entry| to_trash.contains(&entry.id))
-            })
-            .collect();
+        let removed_groups = self.undo_groups(&action, &to_trash);
         let restores = action.restores.clone();
         let now = now_millis();
         let trashed = to_trash.len();
@@ -2069,15 +2165,11 @@ impl Vault {
                 let Ok(mut item) = batch.entry(*id) else {
                     continue;
                 };
-                let Some(fields) = item.history.iter().find(|candidate| candidate.stamp == *version).map(|candidate| candidate.fields.clone()) else {
+                let Some(version) = item.history.iter().find(|candidate| candidate.stamp == *version).cloned() else {
                     continue;
                 };
                 item.remember(batch.stamp);
-                let names: Vec<String> = item.content().into_keys().chain(fields.keys().cloned()).collect();
-                for name in names {
-                    let value = fields.get(&name);
-                    item.set(&name, value.map(|value| value.value.clone()), value.is_some_and(|value| value.protected), batch.stamp);
-                }
+                restore(&mut item, &version.fields, version.options.as_ref(), batch.stamp);
                 batch.save(item)?;
             }
             for id in &to_trash {
@@ -2087,11 +2179,11 @@ impl Vault {
                     batch.save(item)?;
                 }
             }
-            for group in &empty_groups {
+            for (group, _) in &removed_groups {
                 let item = batch.load(*group)?;
                 batch.purge(item)?;
             }
-            activity::mark(batch, activity_id, Some(edited), now)?;
+            activity::mark(batch, activity_id, Some(edited), now, &removed_groups)?;
             Ok(())
         })?;
         Ok(trashed)
@@ -2323,14 +2415,17 @@ impl Vault {
     }
 
     pub fn recover(&mut self, password: &[u8]) -> Result<usize> {
+        crate::attempts::check(&self.path)?;
         self.refresh()?;
         let orphans: Vec<(Header, Keys)> = replica::orphans(&self.db)?
             .into_iter()
             .filter_map(|orphan| orphan.unlock(password).ok().map(|keys| (orphan, keys)))
             .collect();
         if orphans.is_empty() {
+            crate::attempts::failed(&self.path)?;
             return Err(Error::WrongPassword);
         }
+        crate::attempts::succeed(&self.path);
         let foreign: Vec<Id> = self.foreign.iter().copied().collect();
         let tx = self.db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let mut recovered = 0;
@@ -3214,7 +3309,7 @@ fn ordered_fields(fields: BTreeMap<String, (String, bool)>) -> Vec<RowField> {
 fn normalized_fields(changes: &[Change]) -> Result<BTreeMap<String, (String, bool)>> {
     let mut fields = BTreeMap::new();
     for change in normalize(changes)? {
-        if change.name == field::GROUP || change.name == field::TRASHED {
+        if change.name == field::GROUP || change.name == field::TRASHED || crate::item::option::known(&change.name) {
             continue;
         }
         if let Some(value) = change.value.as_deref().filter(|value| !value.is_empty()) {
@@ -3222,6 +3317,33 @@ fn normalized_fields(changes: &[Change]) -> Result<BTreeMap<String, (String, boo
         }
     }
     Ok(fields)
+}
+
+fn has_option_change(changes: &[Change]) -> bool {
+    changes.iter().any(|change| crate::item::option::known(&change.name))
+}
+
+fn without_foreign_options(kind: Kind, changes: &[Change]) -> Vec<Change> {
+    changes
+        .iter()
+        .filter(|change| kind == Kind::Note || !crate::item::option::known(&change.name))
+        .cloned()
+        .collect()
+}
+
+fn normalized_options(kind: Kind, changes: &[Change]) -> Result<BTreeMap<String, String>> {
+    let mut options = BTreeMap::new();
+    if kind != Kind::Note {
+        return Ok(options);
+    }
+    for change in normalize(changes)? {
+        if crate::item::option::known(&change.name)
+            && let Some(value) = change.value.as_deref().filter(|value| !value.is_empty())
+        {
+            options.insert(change.name.clone(), value.to_owned());
+        }
+    }
+    Ok(options)
 }
 
 fn fields_content(kind: Kind, fields: &BTreeMap<String, (String, bool)>) -> Content {
@@ -3342,7 +3464,20 @@ fn copy_backup_files(batch: &mut Batch<'_>, backup: &backup::Backup, item: &Item
     Ok(())
 }
 
-fn replace_entry(batch: &mut Batch<'_>, id: Id, fields: &BTreeMap<String, (String, bool)>, restores: &mut Vec<(Id, Stamp)>) -> Result<()> {
+fn restore(item: &mut Item, fields: &BTreeMap<String, crate::item::Value>, options: Option<&BTreeMap<String, String>>, stamp: Stamp) {
+    let names: Vec<String> = item.content().into_keys().chain(fields.keys().cloned()).collect();
+    for name in names {
+        let value = fields.get(&name);
+        item.set(&name, value.map(|value| value.value.clone()), value.is_some_and(|value| value.protected), stamp);
+    }
+    if let Some(options) = options {
+        for name in crate::item::option::ALL {
+            item.set_option(name, options.get(name).cloned(), stamp);
+        }
+    }
+}
+
+fn replace_entry(batch: &mut Batch<'_>, id: Id, fields: &BTreeMap<String, (String, bool)>, options: &BTreeMap<String, String>, restores: &mut Vec<(Id, Stamp)>) -> Result<()> {
     let mut item = batch.entry(id)?;
     let stamp = batch.stamp;
     let old = item.content();
@@ -3355,6 +3490,10 @@ fn replace_entry(batch: &mut Batch<'_>, id: Id, fields: &BTreeMap<String, (Strin
     for (name, (value, protected)) in fields {
         item.set(name, Some(value.clone()), *protected, stamp);
     }
+    for name in crate::item::option::ALL {
+        item.set_option(name, options.get(name).cloned(), stamp);
+    }
+    item.detect_markdown(stamp);
     batch.save(item)?;
     restores.push((id, restore));
     Ok(())
@@ -3503,6 +3642,8 @@ enum Merge {
 
 fn merge_into(batch: &mut Batch<'_>, item: Item, known: &BTreeSet<Id>) -> Result<Merge> {
     if !known.contains(&item.id) {
+        let mut item = item;
+        item.keep_options_for_kind();
         batch.save(item)?;
         return Ok(Merge::Added);
     }
@@ -3609,6 +3750,16 @@ pub(crate) fn normalize(changes: &[Change]) -> Result<Vec<Change>> {
     changes
         .iter()
         .map(|change| {
+            if crate::item::option::known(&change.name) {
+                let mut change = change.clone();
+                change.protected = false;
+                if let Some(value) = change.value.as_deref().filter(|value| !value.is_empty())
+                    && !crate::item::option::valid(&change.name, value)
+                {
+                    return Err(invalid(format!("unknown value for {}", change.name)));
+                }
+                return Ok(change);
+            }
             if !is_known_field(&change.name) || [field::GROUP, field::TRASHED].contains(&change.name.as_str()) {
                 return Err(invalid(format!("unknown field {}", change.name)));
             }
@@ -3732,6 +3883,128 @@ mod tests {
         assert_eq!(vault.item(id).unwrap().value(field::URLS), Some("https://github.com"));
         vault.update(id, &[Change::set(field::URLS, "  \n ")]).unwrap();
         assert_eq!(vault.item(id).unwrap().value(field::URLS), None);
+    }
+
+    #[test]
+    fn notes_detect_markdown_on_save_and_the_users_choice_wins() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("replica.db");
+        let mut vault = Vault::create(&path, b"password", test_kdf()).unwrap();
+        let option = crate::item::option::MARKDOWN;
+        let plain = vault.create_item(Kind::Note, &[Change::set(field::TITLE, "Plain"), Change::set(field::NOTES, "Buy milk")]).unwrap();
+        assert!(!vault.item(plain).unwrap().has_option(option));
+        assert!(!vault.item(plain).unwrap().markdown());
+
+        let note = vault
+            .create_item(Kind::Note, &[Change::set(field::TITLE, "Plan"), Change::set(field::NOTES, "# Trip\n- tickets\n- [ ] hotel")])
+            .unwrap();
+        assert_eq!(vault.item(note).unwrap().option(option), Some("auto"));
+        assert!(vault.item(note).unwrap().markdown());
+        vault.update(note, &[Change::set(field::NOTES, "# Trip\n- tickets\n- [x] hotel")]).unwrap();
+        assert!(vault.item(note).unwrap().markdown(), "a new detected on refreshes the stamp of a stale one");
+
+        let refused = vault
+            .create_item(Kind::Note, &[Change::set(field::TITLE, "Steps"), Change::set(field::NOTES, "1. one\n2. two"), Change::set(option, "off")])
+            .unwrap();
+        assert_eq!(vault.item(refused).unwrap().option(option), Some("off"), "a new note saved with the option off keeps it");
+
+        vault.update(note, &[Change::set(option, "off")]).unwrap();
+        assert!(!vault.item(note).unwrap().markdown());
+        vault.update(note, &[Change::set(field::NOTES, "# Trip\n- tickets\n**soon**")]).unwrap();
+        assert_eq!(vault.item(note).unwrap().option(option), Some("off"), "detection never overrides the user's off");
+        vault.update(note, &[Change::set(option, "on")]).unwrap();
+        vault.update(note, &[Change::set(field::NOTES, "plain words now")]).unwrap();
+        assert!(vault.item(note).unwrap().markdown(), "an explicit on stays on for a note that no longer looks like markdown");
+
+        vault.update(plain, &[Change::set(field::NOTES, "- now a list")]).unwrap();
+        assert!(vault.item(plain).unwrap().markdown(), "editing an old plain note detects Markdown");
+
+        let revision = crate::item::revision(vault.item(plain).unwrap());
+        vault.update_loaded(plain, &revision, &[Change::set(field::NOTES, "plain again"), Change::set(option, "off")]).unwrap();
+        assert_eq!(vault.item(plain).unwrap().option(option), Some("off"));
+
+        let login = vault.create_item(Kind::Login, &[Change::set(field::TITLE, "Shop"), Change::set(field::NOTES, "- not a note")]).unwrap();
+        assert!(!vault.item(login).unwrap().has_option(option), "logins have no note option");
+        assert!(matches!(vault.create_item(Kind::Login, &[Change::set(option, "on")]), Err(Error::Invalid(_))), "options are rejected outside notes");
+        assert!(matches!(vault.update(login, &[Change::set(option, "on")]), Err(Error::Invalid(_))), "a login never takes a note option");
+        let login_revision = crate::item::revision(vault.item(login).unwrap());
+        assert!(matches!(vault.update_loaded(login, &login_revision, &[Change::set(option, "on")]), Err(Error::Invalid(_))));
+        assert!(!vault.item(login).unwrap().has_option(option));
+
+        assert!(matches!(vault.create_item(Kind::Note, &[Change::set("option.markdown", "maybe")]), Err(Error::Invalid(_))));
+        assert!(matches!(vault.create_item(Kind::Note, &[Change::set("option.future", "on")]), Err(Error::Invalid(_))), "the option namespace is closed");
+
+        drop(vault);
+        let mut reopened = Vault::unlock(&path, b"password").unwrap();
+        assert_eq!(reopened.item(note).unwrap().option(option), Some("on"));
+        assert_eq!(reopened.item(plain).unwrap().option(option), Some("off"));
+    }
+
+    #[test]
+    fn detection_waits_for_the_note_text_and_restore_puts_the_option_back() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut vault = Vault::create(&directory.path().join("replica.db"), b"password", test_kdf()).unwrap();
+        let option = crate::item::option::MARKDOWN;
+        let old = vault.create_item(Kind::Note, &[Change::set(field::TITLE, "Old")]).unwrap();
+        vault
+            .write(|batch| {
+                let stamp = batch.stamp;
+                let mut item = batch.entry(old)?;
+                item.set(field::NOTES, Some("# Old\n- milk".into()), false, stamp);
+                batch.save(item)
+            })
+            .unwrap();
+        assert!(!vault.item(old).unwrap().markdown());
+        vault.update(old, &[Change::set(field::TITLE, "Renamed")]).unwrap();
+        assert!(!vault.item(old).unwrap().has_option(option), "renaming a note never turns Markdown on");
+        vault.update(old, &[Change::set(field::TITLE, "Named again")]).unwrap();
+        let version = vault.item(old).unwrap().history[0].stamp;
+        vault.update(old, &[Change::set(field::NOTES, "plain words")]).unwrap();
+        assert!(!vault.item(old).unwrap().markdown());
+        vault.restore_version(old, version).unwrap();
+        assert_eq!(vault.item(old).unwrap().value(field::NOTES), Some("# Old\n- milk"));
+        assert!(!vault.item(old).unwrap().has_option(option), "restoring an old version never detects Markdown");
+
+        let note = vault
+            .create_item(Kind::Note, &[Change::set(field::TITLE, "Trip"), Change::set(field::NOTES, "# Plan\n- one")])
+            .unwrap();
+        assert_eq!(vault.item(note).unwrap().option(option), Some("auto"));
+        vault.update(note, &[Change::set(field::NOTES, "plain words")]).unwrap();
+        assert!(!vault.item(note).unwrap().markdown());
+        vault.update(note, &[Change::set(option, "on")]).unwrap();
+        let versions = vault.item(note).unwrap().history.clone();
+        assert!(versions.len() >= 2);
+        let markdown_version = versions.iter().rev().find(|version| version.fields.get(field::NOTES).is_some_and(|value| value.value == "# Plan\n- one")).unwrap().stamp;
+        let plain_version = versions.iter().rev().find(|version| version.fields.get(field::NOTES).is_some_and(|value| value.value == "plain words")).unwrap().stamp;
+        vault.restore_version(note, markdown_version).unwrap();
+        assert_eq!(vault.item(note).unwrap().option(option), Some("auto"), "restore puts the option back as it was");
+        assert!(vault.item(note).unwrap().markdown());
+        vault.restore_version(note, plain_version).unwrap();
+        assert_eq!(vault.item(note).unwrap().value(field::NOTES), Some("plain words"));
+        assert_eq!(vault.item(note).unwrap().option(option), None, "restoring a version without an option clears it");
+        assert!(!vault.item(note).unwrap().markdown());
+    }
+
+    #[test]
+    fn an_old_client_edit_makes_detected_markdown_stale() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut vault = Vault::create(&directory.path().join("replica.db"), b"password", test_kdf()).unwrap();
+        let option = crate::item::option::MARKDOWN;
+        let note = vault
+            .create_item(Kind::Note, &[Change::set(field::TITLE, "Trip"), Change::set(field::NOTES, "# Trip\n- tickets")])
+            .unwrap();
+        assert!(vault.item(note).unwrap().markdown());
+        vault
+            .write(|batch| {
+                let stamp = batch.stamp;
+                let mut item = batch.entry(note)?;
+                item.set(field::NOTES, Some("plain words from an old client".into()), false, stamp);
+                batch.save(item)
+            })
+            .unwrap();
+        let item = vault.item(note).unwrap();
+        assert_eq!(item.option(option), Some("auto"), "the stored option is still there");
+        assert!(!item.markdown(), "a detected option older than the note text is stale");
     }
 
     #[test]
@@ -4015,7 +4288,7 @@ mod tests {
         vault
             .write(|batch| {
                 let mut restores = Vec::new();
-                replace_entry(batch, id, &fields, &mut restores)?;
+                replace_entry(batch, id, &fields, &BTreeMap::new(), &mut restores)?;
                 assert_eq!(restores.len(), 1);
                 Ok(())
             })

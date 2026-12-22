@@ -291,6 +291,8 @@
     <string name="import_skipped_title">Ignorés</string>
     <string name="import_skipped_recycle">dans la corbeille</string>
     <string name="import_skipped_passkey">la clé d’accès n’a pas pu être convertie</string>
+    <string name="import_skipped_ssh">Les clés SSH ne sont pas prises en charge dans cette version</string>
+    <string name="import_skipped_item">« %1$s » n’a pas été importé : %2$s</string>
     <string name="import_warnings_title">Ne sera pas importé</string>
     <string name="import_warning_expired">expiré</string>
     <string name="import_warning_totp">code à usage unique conservé</string>
@@ -379,6 +381,8 @@
     <string name="import_skipped_user">%1$d ignorées par vous</string>
     <string name="import_recycle_left">%1$d laissées dans la corbeille</string>
     <string name="activity_undo_restored">%1$d entrées remplacées reviendront à leur version précédente</string>
+    <string name="activity_undo_group">Le groupe %1$s créé par l\'importation sera supprimé ; restaurer ses entrées le fait revenir</string>
+    <string name="activity_undo_groups">Les groupes %1$s créés par l\'importation seront supprimés ; restaurer leurs entrées les fait revenir</string>
     <string name="log_share">Partager le journal</string>
     <string name="import_source_bitwarden">Bitwarden</string>
     <string name="import_pick_bitwarden">Choisissez un export Bitwarden</string>

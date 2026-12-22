@@ -6,6 +6,7 @@
     <string name="widget_search_hint">Cerca password</string>
 
     <string name="error_wrong_password">Password errata</string>
+    <string name="error_throttled">Troppe password errate. Riprova tra %1$d s</string>
     <string name="error_locked">La cassaforte è bloccata</string>
     <string name="error_rekeyed">La password principale è stata cambiata su un altro dispositivo. Sblocca con quella nuova.</string>
     <string name="error_not_found">Non c\'è più</string>

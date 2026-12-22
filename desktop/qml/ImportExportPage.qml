@@ -16,13 +16,17 @@ Item {
         busy: false
         sources: main.importSources
         embedded: true
+        throttleSeconds: main.throttleSeconds
+        throttleMessage: main.throttleMessage
+        fileExists: path => main.api.fileExists(path)
+        nextRequest: main.nextRequest
         onCloseRequested: main.selectSection("passwords")
         onNotify: message => main.showMessage(message, false)
-        onPreviewRequested: (path, password, keyFile) => main.api.previewImport(path, password, keyFile)
+        onPreviewRequested: (path, password, keyFile, request) => main.api.previewImport(path, password, keyFile, request)
         onRowPreviewRequested: (path, password, keyFile, key) => main.api.previewImportRow(path, password, keyFile, key)
         onVerifyRequested: password => main.api.verifyPassword(password)
         onImportRequested: (path, password, keyFile, placement, group) => main.api.importFile(path, password, keyFile, placement, group)
-        onExportRequested: (password, path) => main.api.exportFile(password, path)
+        onExportRequested: (password, path, request) => main.api.exportFile(password, path, request)
         onHealthRequested: {
             if (importExportView.onboarding) {
                 importExportView.finishOnboarding()

@@ -121,6 +121,7 @@ impl Device {
 
     fn unlock(&mut self) {
         if self.vault.is_none() {
+            tessera_core::attempts::succeed(&self.path);
             self.vault = Some(Vault::unlock(&self.path, PASSWORD).unwrap());
         }
     }
@@ -299,12 +300,14 @@ fn merge_trash(left: &TrashSlot, right: &TrashSlot) -> TrashSlot {
 struct ModelVersion {
     seq: u64,
     content: BTreeMap<String, Val>,
+    options: BTreeMap<String, String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct EntryModel {
     kind: MKind,
     fields: BTreeMap<String, Slot>,
+    options: BTreeMap<String, Slot>,
     group: GroupSlot,
     trashed: TrashSlot,
     history: Vec<ModelVersion>,
@@ -316,10 +319,31 @@ impl EntryModel {
         Self {
             kind,
             fields: BTreeMap::new(),
+            options: BTreeMap::new(),
             group: GroupSlot::empty(),
             trashed: TrashSlot::empty(),
             history: Vec::new(),
             purged: false,
+        }
+    }
+
+    fn options_snapshot(&self) -> BTreeMap<String, String> {
+        self.options
+            .iter()
+            .filter_map(|(name, slot)| slot.value.as_ref().map(|value| (name.clone(), value.text.clone())))
+            .collect()
+    }
+
+    fn set_option(&mut self, name: &str, value: Option<String>, seq: u64) {
+        let value = value.filter(|text| !text.is_empty());
+        let next = value.map(|text| Val { text, protected: false });
+        match self.options.get(name) {
+            Some(current) if current.seq >= seq => {}
+            Some(current) if current.value == next => {}
+            None if next.is_none() => {}
+            _ => {
+                self.options.insert(name.to_owned(), Slot { seq, value: next });
+            }
         }
     }
 
@@ -353,10 +377,14 @@ impl EntryModel {
             return;
         }
         let content = self.content();
-        if content.is_empty() || self.history.iter().any(|version| version.content == content) {
+        if content.is_empty() {
             return;
         }
-        self.history.push(ModelVersion { seq, content });
+        let options = self.options_snapshot();
+        if self.history.iter().any(|version| version.content == content && version.options == options) {
+            return;
+        }
+        self.history.push(ModelVersion { seq, content, options });
         if self.history.len() > 10 {
             let excess = self.history.len() - 10;
             self.history.drain(..excess);
@@ -365,6 +393,13 @@ impl EntryModel {
 
     fn apply(&mut self, changes: &[(String, Option<String>, bool)], seq: u64) {
         for (name, value, protected) in changes {
+            if tessera_core::item::option::known(name) {
+                let valid = value.as_deref().is_none_or(|text| tessera_core::item::option::valid(name, text));
+                if valid {
+                    self.set_option(name, value.clone(), seq);
+                }
+                continue;
+            }
             let mut value = value.clone();
             let mut protected = *protected || is_secret(name);
             if name == field::TOTP
@@ -382,6 +417,7 @@ impl EntryModel {
 
     fn purge(&mut self) {
         self.fields.clear();
+        self.options.clear();
         self.history.clear();
         self.group = GroupSlot::empty();
         self.trashed = TrashSlot::empty();
@@ -671,6 +707,7 @@ enum Action {
     Trash { device: u8, entry: u16 },
     TrashMany { device: u8, first: u16, second: u16 },
     RestoreTrash { device: u8, entry: u16 },
+    SetOption { device: u8, entry: u16, value: u8 },
     Purge { device: u8, entry: u16 },
     Advance { device: u8, days: u8 },
     RestoreVersion { device: u8, entry: u16, seq: u64 },
@@ -846,6 +883,11 @@ impl ReferenceStateMachine for CoreMachine {
                 unlocked(*device) && first != second && live_untrashed(*device, *first) && live_untrashed(*device, *second)
             }
             Action::RestoreTrash { device, entry, .. } => unlocked(*device) && live(*device, *entry) && state.devices[*device as usize].entries[entry].trashed.value.is_some(),
+            Action::SetOption { device, entry, .. } => {
+                unlocked(*device)
+                    && live_untrashed(*device, *entry)
+                    && state.devices[*device as usize].entries.get(entry).is_some_and(|item| item.kind == MKind::Note)
+            }
             Action::Purge { device, entry, .. } => unlocked(*device) && live(*device, *entry),
             Action::Advance { device, .. } => unlocked(*device),
             Action::RestoreVersion { device, entry, seq, .. } | Action::OpenVersion { device, entry, seq, .. } => {
@@ -904,6 +946,15 @@ impl ReferenceStateMachine for CoreMachine {
             3,
             (untrashed_pair(state), 0u8..EDIT_FIELDS.len() as u8, nonempty())
                 .prop_map(|((device, entry), field, value)| Action::EditLoaded { device, entry, field, value })
+                .boxed(),
+        ));
+        options.push((
+            3,
+            (
+                pair_strategy(state, |entry| !entry.purged && entry.trashed.value.is_none() && entry.kind == MKind::Note),
+                0u8..3,
+            )
+                .prop_map(|((device, entry), value)| Action::SetOption { device, entry, value })
                 .boxed(),
         ));
         options.push((
@@ -1410,7 +1461,9 @@ impl ReferenceStateMachine for CoreMachine {
             }
             Action::RestoreVersion { device, entry, seq: version } => {
                 state.seq += 1;
-                let content = state.current(*device).entries[entry].history.iter().find(|candidate| candidate.seq == *version).unwrap().content.clone();
+                let chosen = state.current(*device).entries[entry].history.iter().find(|candidate| candidate.seq == *version).unwrap();
+                let content = chosen.content.clone();
+                let options = chosen.options.clone();
                 state.current_mut(*device).write_entry(*entry, |item| {
                     item.remember(seq);
                     let names: Vec<String> = item.content().into_keys().chain(content.keys().cloned()).collect();
@@ -1418,6 +1471,22 @@ impl ReferenceStateMachine for CoreMachine {
                         let value = content.get(&name);
                         item.set_field(&name, value.map(|value| value.text.clone()), value.is_some_and(|value| value.protected), seq);
                     }
+                    for name in tessera_core::item::option::ALL {
+                        item.set_option(name, options.get(name).cloned(), seq);
+                    }
+                });
+            }
+            Action::SetOption { device, entry, value } => {
+                state.seq += 1;
+                let value = match *value {
+                    0 => Some(tessera_core::item::option::OFF.to_owned()),
+                    1 => Some(tessera_core::item::option::ON.to_owned()),
+                    _ => None,
+                };
+                let changes = vec![(tessera_core::item::option::MARKDOWN.to_owned(), value, false)];
+                state.current_mut(*device).write_entry(*entry, |item| {
+                    item.remember(seq);
+                    item.apply(&changes, seq);
                 });
             }
             Action::OpenVersion { .. } => {}
@@ -1909,10 +1978,11 @@ fn merge_entries(items: Vec<EntryModel>) -> EntryModel {
         return entry;
     }
     let mut fields = first.fields.clone();
+    let mut options = first.options.clone();
     let mut group = first.group.clone();
     let mut trashed = first.trashed.clone();
     let mut history = first.history.clone();
-    let mut sides = vec![(first.content(), first.fields.clone())];
+    let mut sides = vec![(first.content(), first.fields.clone(), first.options_snapshot())];
     for other in rest {
         for (name, slot) in &other.fields {
             let merged = match fields.get(name) {
@@ -1921,16 +1991,23 @@ fn merge_entries(items: Vec<EntryModel>) -> EntryModel {
             };
             fields.insert(name.clone(), merged);
         }
+        for (name, slot) in &other.options {
+            let merged = match options.get(name) {
+                Some(ours) => merge_slot(ours, slot),
+                None => slot.clone(),
+            };
+            options.insert(name.clone(), merged);
+        }
         group = merge_group(&group, &other.group);
         trashed = merge_trash(&trashed, &other.trashed);
-        sides.push((other.content(), other.fields.clone()));
+        sides.push((other.content(), other.fields.clone(), other.options_snapshot()));
         history.extend(other.history);
     }
     let merged_content: BTreeMap<String, Val> = fields
         .iter()
         .filter_map(|(name, slot)| slot.value.as_ref().map(|value| (name.clone(), value.clone())))
         .collect();
-    for (content, side_fields) in &sides {
+    for (content, side_fields, side_options) in &sides {
         if content.is_empty() || *content == merged_content {
             continue;
         }
@@ -1940,16 +2017,17 @@ fn merge_entries(items: Vec<EntryModel>) -> EntryModel {
             .map(|(_, slot)| slot.seq)
             .max();
         if let Some(seq) = replaced {
-            history.push(ModelVersion { seq, content: content.clone() });
+            history.push(ModelVersion { seq, content: content.clone(), options: side_options.clone() });
         }
     }
-    history.sort_by(|a, b| (a.seq, &a.content).cmp(&(b.seq, &b.content)));
-    let mut seen: Vec<BTreeMap<String, Val>> = Vec::new();
+    history.sort_by(|a, b| (a.seq, &a.content, &a.options).cmp(&(b.seq, &b.content, &b.options)));
+    let mut seen: Vec<(BTreeMap<String, Val>, BTreeMap<String, String>)> = Vec::new();
     history.retain(|version| {
-        if seen.contains(&version.content) {
+        let key = (version.content.clone(), version.options.clone());
+        if seen.contains(&key) {
             false
         } else {
-            seen.push(version.content.clone());
+            seen.push(key);
             true
         }
     });
@@ -1957,7 +2035,7 @@ fn merge_entries(items: Vec<EntryModel>) -> EntryModel {
         let excess = history.len() - 10;
         history.drain(..excess);
     }
-    EntryModel { kind, fields, group, trashed, history, purged: false }
+    EntryModel { kind, fields, options, group, trashed, history, purged: false }
 }
 
 const FORMAT_SOURCES: [&str; 7] = ["Chrome", "Firefox", "Apple Passwords", "1Password", "KeePassXC", "Bitwarden", "Bitwarden"];
@@ -2404,6 +2482,22 @@ impl StateMachineTest for CoreMachine {
                     assert_only_changed(&mut sut, &before, index, [*entry], "action");
                 }
             }
+            Action::SetOption { device, entry, value } => {
+                let index = *device as usize;
+                let name = tessera_core::item::option::MARKDOWN;
+                let change = match *value {
+                    0 => Change::set(name, tessera_core::item::option::OFF),
+                    1 => Change::set(name, tessera_core::item::option::ON),
+                    _ => Change::clear(name),
+                };
+                let id = sut.id(*entry);
+                let before = sut.snapshot_device(index);
+                let result = sut.devices[index].vault().update(id, &[change]);
+                assert_expect_ok(result, &expect, "option");
+                if !matches!(&expect, Expect::Error) {
+                    assert_only_changed(&mut sut, &before, index, [*entry], "option");
+                }
+            }
             Action::EditSeveral { device, entry, title, username, password } => {
                 let index = *device as usize;
                 let changes = vec![
@@ -2806,6 +2900,7 @@ impl StateMachineTest for CoreMachine {
                         username: item.value(field::USERNAME).unwrap_or(""),
                         urls: &[],
                         group: item.group().and_then(|id| groups.get(&id)).map(String::as_str).unwrap_or(""),
+                        notes: item.value(field::NOTES).unwrap_or(""),
                         tags: &[],
                         touched: 0,
                         boost: 0,
@@ -2943,6 +3038,7 @@ fn compare_all(sut: &mut Sut, ref_state: &ModelState) {
             let actual = actual_entries.get(id).unwrap_or_else(|| panic!("device {index}: entry {key} ({id}) is missing in the vault"));
             assert_eq!(actual.kind, entry.kind.core(), "device {index}: entry {key} kind differs");
             assert_eq!(actual_content(actual), entry.content(), "device {index}: entry {key} fields differ from the model");
+            assert_eq!(actual.options(), entry.options_snapshot(), "device {index}: entry {key} options differ from the model");
             let actual_group = actual.group().map(|gid| {
                 *sut.reverse_groups.get(&gid).unwrap_or_else(|| panic!("device {index}: entry {key} is in an unknown group {gid}"))
             });
@@ -3016,6 +3112,7 @@ fn describe_action(action: &Action) -> String {
         Action::EditField { device, entry, field, value } => format!("on device d{device} edit entry key {entry} field {} to {:?}", EDIT_FIELDS[*field as usize % EDIT_FIELDS.len()], val(*value)),
         Action::EditSeveral { device, entry, .. } => format!("on device d{device} edit several fields of entry key {entry}"),
         Action::EditLoaded { device, entry, field, value } => format!("on device d{device} edit loaded entry key {entry} field {} to {:?}", EDIT_FIELDS[*field as usize % EDIT_FIELDS.len()], val(*value)),
+        Action::SetOption { device, entry, value } => format!("on device d{device} set option of entry key {entry} to {value}"),
         Action::Rename { device, entry, title } => format!("on device d{device} rename entry key {entry} to {:?}", val(*title)),
         Action::AddWebsite { device, entry, site } => format!("on device d{device} add website {} to entry key {entry}", SITES[*site as usize % SITES.len()]),
         Action::RemoveWebsite { device, entry, site } => format!("on device d{device} remove website {} from entry key {entry}", SITES[*site as usize % SITES.len()]),

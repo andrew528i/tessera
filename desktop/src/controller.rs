@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
@@ -9,7 +9,7 @@ use serde_json::Value;
 use tessera_api::{
     ActivityView, FileImportReport, ImportPreviewView, Placement, Status, Style, UndoPreviewView,
 };
-use tessera_core::Tag;
+use tessera_core::{Id, Tag};
 use tessera_core::format::{self, CardNetwork};
 use tessera_core::generator::{Kind, Style as CoreStyle};
 use tessera_core::search::{self, Candidate};
@@ -54,21 +54,24 @@ pub enum Update {
     EntrySavedOpen { editor: String, path: String },
     Duplicate { path: String, message: String },
     MutationFinished(String),
+    ChangePasswordFinished,
+    ChangePasswordWrongCurrent,
     PasswordGenerated(Zeroizing<String>),
     WebsiteIcon { site: String, url: String, quality: u32 },
     Loading(bool),
     StatusText(String),
     StatusError(bool),
     UnlockVisible(bool),
-    ImportPreview(ImportPreviewView),
+    ImportPreview(ImportPreviewView, i32),
     ImportRow(String),
     ImportDone(FileImportReport),
     PasswordChecked { ok: bool, message: String },
-    ImportFailed { message: String, kind: String },
+    ImportFailed { message: String, kind: String, request: i32 },
+    ExportFailed { message: String, kind: String, request: i32 },
     ImportOnboarding,
     Activity(Vec<ActivityView>),
     UndoPreview(UndoPreviewView),
-    ExportDone(String),
+    ExportDone { message: String, request: i32 },
     OpenImport(String),
     OpenGenerated,
     OpenEntryMain(String),
@@ -77,9 +80,11 @@ pub enum Update {
     SettingsChanged,
     StatusChanged,
     Screen { screen: &'static str, data: String },
+    ScreenFailed { screen: &'static str },
     UndoAvailable(bool),
     TypingFailed { message: String, offer_copy: bool, secret: bool },
     WithdrawCopy,
+    Throttled(u32),
 }
 
 pub enum Effect {
@@ -119,8 +124,15 @@ pub struct Main {
 
 enum Undo {
     Restore(Vec<String>),
-    Move(Vec<(String, Option<String>)>),
+    Move(Vec<(String, Option<Id>)>),
     Group { name: String, paths: Vec<String> },
+}
+
+#[derive(PartialEq, Eq)]
+enum PendingScreen {
+    Trash,
+    Health,
+    History(String),
 }
 
 struct PendingCapture {
@@ -225,6 +237,8 @@ pub struct Controller {
     details_has_totp: bool,
     details_period: i32,
     details_refresh_pending: bool,
+    details_retry: bool,
+    pending_details: Option<(String, bool, i32)>,
     locking: bool,
     reload_error: String,
     clipboard_value: Option<Zeroizing<String>>,
@@ -233,7 +247,14 @@ pub struct Controller {
     offered: Option<(Zeroizing<String>, bool)>,
     settings_dir: PathBuf,
     pending_undo: Option<Undo>,
+    pending_screens: VecDeque<PendingScreen>,
     status_generation: u64,
+    throttle_until: Option<Duration>,
+    throttle_generation: u64,
+    preview_generation: u64,
+    preview_running: bool,
+    listen_running: bool,
+    listen_next: Option<(bool, bool)>,
 }
 
 impl Controller {
@@ -258,6 +279,7 @@ impl Controller {
             syncing: false,
             settings_dir,
             pending_undo: None,
+            pending_screens: VecDeque::new(),
             status_generation: 0,
             follows_windows: false,
             current_target: Arc::default(),
@@ -304,12 +326,20 @@ impl Controller {
             details_has_totp: false,
             details_period: 30,
             details_refresh_pending: false,
+            details_retry: false,
+            pending_details: None,
             locking: false,
             reload_error: String::new(),
             clipboard_value: None,
             clipboard_generation: 0,
             typing_value: None,
             offered: None,
+            throttle_until: None,
+            throttle_generation: 0,
+            preview_generation: 0,
+            preview_running: false,
+            listen_running: false,
+            listen_next: None,
         }
     }
 
@@ -426,10 +456,17 @@ impl Controller {
                 }
                 match unlocked {
                     Ok(()) => {
+                        controller.clear_throttle();
+                        controller.last_activity = controller.clock.uptime();
                         eprintln!("Vault unlocked. Loading entries…");
                         controller.ui(Update::StatusText("Vault unlocked. Loading entries…".into()));
                         controller.refresh_status();
                         controller.request_entries(token);
+                    }
+                    Err(Failure::Throttled { seconds, .. }) => {
+                        controller.client.lock_session();
+                        controller.fail_reset();
+                        controller.throttle(seconds);
                     }
                     Err(failure) => {
                         controller.client.lock_session();
@@ -766,7 +803,7 @@ impl Controller {
                     }
                     Err(failure) => {
                         controller.pending_totp = Some(keep);
-                        controller.mutation_failed(token, failure.message());
+                        controller.mutation_failed(token, &failure);
                     }
                 }
             },
@@ -780,12 +817,18 @@ impl Controller {
     }
 
     pub fn load_details(&mut self, path: String, has_totp: bool, silent: bool, totp_period: i32) {
-        if self.loading_entries || self.locking || (silent && path != self.details_path) {
+        if !silent {
+            self.pending_screens.retain(|queued| !matches!(queued, PendingScreen::History(queued_path) if queued_path != &path));
+            self.details_retry = false;
+        }
+        if self.locking || (silent && (self.loading_entries || path != self.details_path)) {
             return;
         }
-        if self.reading_value {
+        if self.reading_value || self.loading_entries {
             if silent && path == self.details_path {
                 self.details_refresh_pending = true;
+            } else if !silent {
+                self.pending_details = Some((path, has_totp, totp_period));
             }
             return;
         }
@@ -837,12 +880,19 @@ impl Controller {
                         controller.reading_value = false;
                         controller.ui(Update::EditorValues { path, editable });
                     }
-                    Ok(_) => {}
+                    Ok(_) => {
+                        controller.reading_value = false;
+                    }
                     Err(failure) if failure.locked() => {
                         controller.reading_value = false;
                         controller.unlock_required();
                     }
-                    Err(failure) => controller.failed(failure.message()),
+                    Err(failure) => {
+                        controller.reading_value = false;
+                        let data = serde_json::json!({ "path": path, "error": crate::native::tr(failure.message()) }).to_string();
+                        controller.ui(Update::Screen { screen: "editorError", data });
+                        controller.failed(failure.message());
+                    }
                 }
             },
         );
@@ -910,19 +960,26 @@ impl Controller {
         self.mutate(move |client| client.import_totp(&path, &uri).map(drop), "TOTP imported from QR");
     }
 
-    fn import_failed(&mut self, failure: crate::client::Failure) {
+    fn import_failed(&mut self, failure: crate::client::Failure, request: i32) {
         if failure.locked() {
             self.unlock_required();
         } else {
-            self.ui(Update::ImportFailed { message: failure.message().to_owned(), kind: failure.import_kind().to_owned() });
+            if let Failure::Throttled { seconds, .. } = &failure {
+                self.throttle(*seconds);
+            }
+            self.ui(Update::ImportFailed { message: failure.message().to_owned(), kind: failure.import_kind().to_owned(), request });
         }
     }
 
-    pub fn preview_import(&mut self, path: String, password: Zeroizing<String>, key_file: String) {
-        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+    pub fn preview_import(&mut self, path: String, password: Zeroizing<String>, key_file: String, request: i32) {
+        if self.locking || self.loading_entries || self.typing_active || (self.reading_value && !self.preview_running) {
+            self.ui(Update::ImportFailed { message: busy(), kind: "busy".into(), request });
             return;
         }
         let token = self.session_generation;
+        self.preview_generation += 1;
+        let generation = self.preview_generation;
+        self.preview_running = true;
         self.reading_value = true;
         self.ui(Update::Loading(true));
         self.ui(Update::StatusError(false));
@@ -931,17 +988,18 @@ impl Controller {
         self.work(
             move || client.preview_import(&path, &password, &key_file),
             move |controller, preview| {
-                if token != controller.session_generation {
+                if token != controller.session_generation || generation != controller.preview_generation {
                     return;
                 }
+                controller.preview_running = false;
                 controller.reading_value = false;
                 controller.ui(Update::Loading(false));
                 match preview {
                     Ok(preview) => {
                         controller.ui(Update::StatusText(String::new()));
-                        controller.ui(Update::ImportPreview(preview));
+                        controller.ui(Update::ImportPreview(preview, request));
                     }
-                    Err(failure) => controller.import_failed(failure),
+                    Err(failure) => controller.import_failed(failure, request),
                 }
             },
         );
@@ -966,7 +1024,7 @@ impl Controller {
                         let json = serde_json::to_string(&details).unwrap_or_else(|_| "{}".to_owned());
                         controller.ui(Update::ImportRow(json));
                     }
-                    Err(failure) => controller.import_failed(failure),
+                    Err(failure) => controller.import_failed(failure, -1),
                 }
             },
         );
@@ -991,7 +1049,12 @@ impl Controller {
                     Err(failure) if failure.locked() => {
                         controller.unlock_required();
                     }
-                    Err(failure) => controller.ui(Update::PasswordChecked { ok: false, message: failure.message().to_owned() }),
+                    Err(failure) => {
+                        if let Failure::Throttled { seconds, .. } = &failure {
+                            controller.throttle(*seconds);
+                        }
+                        controller.ui(Update::PasswordChecked { ok: false, message: failure.message().to_owned() });
+                    }
                 }
             },
         );
@@ -1026,7 +1089,7 @@ impl Controller {
                         controller.ui(Update::ImportDone(report));
                         controller.load_entries(true);
                     }
-                    Err(failure) => controller.import_failed(failure),
+                    Err(failure) => controller.import_failed(failure, -1),
                 }
             },
         );
@@ -1055,7 +1118,7 @@ impl Controller {
                         controller.ui(Update::StatusText(String::new()));
                         controller.ui(Update::Activity(items));
                     }
-                    Err(failure) => controller.import_failed(failure),
+                    Err(failure) => controller.import_failed(failure, -1),
                 }
             },
         );
@@ -1084,7 +1147,7 @@ impl Controller {
                         controller.ui(Update::StatusText(String::new()));
                         controller.ui(Update::UndoPreview(preview));
                     }
-                    Err(failure) => controller.import_failed(failure),
+                    Err(failure) => controller.import_failed(failure, -1),
                 }
             },
         );
@@ -1119,7 +1182,7 @@ impl Controller {
                         controller.ui(Update::Status(crate::native::trn("Moved %1 to the trash; they can be restored for 30 days", &[&moved])));
                         controller.load_entries(true);
                     }
-                    Err(failure) => controller.import_failed(failure),
+                    Err(failure) => controller.import_failed(failure, -1),
                 }
             },
         );
@@ -1127,8 +1190,9 @@ impl Controller {
 
 
 
-    pub fn export_file(&mut self, password: Zeroizing<String>, path: String) {
+    pub fn export_file(&mut self, password: Zeroizing<String>, path: String, request: i32) {
         if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+            self.ui(Update::ExportFailed { message: busy(), kind: "busy".into(), request });
             return;
         }
         let token = self.session_generation;
@@ -1149,9 +1213,19 @@ impl Controller {
                 match done {
                     Ok(_) => {
                         controller.ui(Update::StatusText(String::new()));
-                        controller.ui(Update::ExportDone(crate::native::trn("Exported to %1", &[&target])));
+                        controller.ui(Update::ExportDone { message: crate::native::trn("Exported to %1", &[&target]), request });
                     }
-                    Err(failure) => controller.import_failed(failure),
+                    Err(failure) if failure.locked() => controller.unlock_required(),
+                    Err(failure) => {
+                        if let Failure::Throttled { seconds, .. } = &failure {
+                            controller.throttle(*seconds);
+                        }
+                        controller.ui(Update::ExportFailed {
+                            message: failure.message().to_owned(),
+                            kind: failure.import_kind().to_owned(),
+                            request,
+                        });
+                    }
                 }
             },
         );
@@ -1177,7 +1251,12 @@ impl Controller {
                 controller.ui(Update::Loading(false));
                 match done {
                     Ok(()) => controller.ui(Update::StatusText("Passkey saved to the file".into())),
-                    Err(failure) => controller.ui(Update::Error(failure.message().to_owned())),
+                    Err(failure) => {
+                        if let Failure::Throttled { seconds, .. } = &failure {
+                            controller.throttle(*seconds);
+                        }
+                        controller.ui(Update::Error(failure.message().to_owned()));
+                    }
                 }
             },
         );
@@ -1299,7 +1378,7 @@ impl Controller {
                         controller.ui(Update::Duplicate { path, message: crate::native::tr(&message) });
                         controller.load_entries(false);
                     }
-                    Err(failure) => controller.mutation_failed(token, failure.message()),
+                    Err(failure) => controller.mutation_failed(token, &failure),
                 }
             },
         );
@@ -1371,6 +1450,10 @@ impl Controller {
                 }
             },
         );
+    }
+
+    pub fn touch(&mut self) {
+        self.last_activity = self.clock.uptime();
     }
 
     pub fn check_inactivity(&mut self) {
@@ -1806,7 +1889,7 @@ impl Controller {
         }
     }
 
-    pub fn init_vault(&mut self, password: Zeroizing<String>, confirm: Zeroizing<String>, _name: String, import_after: bool, hidden: Zeroizing<String>, hidden_confirm: Zeroizing<String>) {
+    pub fn init_vault(&mut self, password: Zeroizing<String>, confirm: Zeroizing<String>, name: String, import_after: bool, hidden: Zeroizing<String>, hidden_confirm: Zeroizing<String>) {
         if self.locking || self.reading_value || self.loading_entries || self.typing_active {
             return;
         }
@@ -1835,9 +1918,9 @@ impl Controller {
         self.onboarding(
             move |client| {
                 if hidden.is_empty() {
-                    client.init(&password)?;
+                    client.init(&password, &name)?;
                 } else {
-                    client.init_with_hidden(&password, &hidden)?;
+                    client.init_with_hidden(&password, &hidden, &name)?;
                 }
                 client.unlock(&password)
             },
@@ -1849,8 +1932,17 @@ impl Controller {
         if self.locking || self.reading_value || self.loading_entries || self.typing_active {
             return;
         }
-        if link.trim().is_empty() {
+        let link = link.trim().to_owned();
+        if link.is_empty() {
             self.failed("Paste the pairing link from the other device");
+            return;
+        }
+        if !link.starts_with("tessera://pair?") {
+            self.failed("This is not a Tessera pairing link");
+            return;
+        }
+        if password.is_empty() {
+            self.failed("Enter the master password");
             return;
         }
         if password.chars().count() < 8 {
@@ -1859,7 +1951,28 @@ impl Controller {
         }
         self.onboarding(
             move |client| {
-                client.pair(link.trim(), &name)?;
+                client.pair(&link, &name)?;
+                client.unlock(&password)
+            },
+            false,
+        );
+    }
+
+    pub fn restore_backup(&mut self, path: String, password: Zeroizing<String>, name: String) {
+        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+            return;
+        }
+        if path.trim().is_empty() {
+            self.failed("Choose the backup file");
+            return;
+        }
+        if password.is_empty() {
+            self.failed("Enter the master password of the backup");
+            return;
+        }
+        self.onboarding(
+            move |client| {
+                client.restore_backup(&path, &password, &name)?;
                 client.unlock(&password)
             },
             false,
@@ -1883,6 +1996,7 @@ impl Controller {
                 controller.ui(Update::Loading(false));
                 match done {
                     Ok(()) if controller.client.unlocked() => {
+                        controller.last_activity = controller.clock.uptime();
                         controller.ui(Update::StatusText(String::new()));
                         controller.status = None;
                         controller.refresh_status();
@@ -1918,6 +2032,7 @@ impl Controller {
         self.reading_value = true;
         self.ui(Update::Loading(true));
         self.ui(Update::StatusError(false));
+        self.show_screen_loading(screen, true);
         let client = self.client.clone();
         self.work(
             move || job(&client),
@@ -1927,16 +2042,31 @@ impl Controller {
                 }
                 controller.reading_value = false;
                 controller.ui(Update::Loading(false));
+                controller.show_screen_loading(screen, false);
                 match loaded {
                     Ok(value) => {
                         let data = serde_json::to_string(&value).unwrap_or_default();
                         controller.ui(Update::Screen { screen, data });
                     }
                     Err(failure) if failure.locked() => controller.unlock_required(),
-                    Err(failure) => controller.failed(failure.message()),
+                    Err(failure) => {
+                        let message = failure.message().to_owned();
+                        let data = serde_json::json!({ "screen": screen, "message": message }).to_string();
+                        controller.ui(Update::Screen { screen: "error", data });
+                        controller.ui(Update::ScreenFailed { screen });
+                        if screen != "trash" && screen != "health" {
+                            controller.failed(&message);
+                        }
+                    }
                 }
+                controller.effects.push(Effect::Soon(Box::new(Controller::refresh_queued_details)));
             },
         );
+    }
+
+    fn show_screen_loading(&mut self, screen: &str, loading: bool) {
+        let data = serde_json::json!({ "screen": screen, "loading": loading }).to_string();
+        self.ui(Update::Screen { screen: "loading", data });
     }
 
     fn show_screen<T: serde::Serialize>(&mut self, screen: &'static str, value: &T) {
@@ -1949,11 +2079,11 @@ impl Controller {
     }
 
     pub fn rename_device(&mut self, fingerprint: String, name: String) {
-        self.mutate(move |client| client.rename_device(&fingerprint, &name), "Device renamed");
+        self.mutate_then(move |client| client.rename_device(&fingerprint, &name), "Device renamed", |controller| controller.load_devices());
     }
 
     pub fn remove_device(&mut self, fingerprint: String) {
-        self.mutate(move |client| client.remove_device(&fingerprint), "Device removed");
+        self.mutate_then(move |client| client.remove_device(&fingerprint), "Device removed", |controller| controller.load_devices());
     }
 
     pub fn invite(&mut self, name: String) {
@@ -1964,23 +2094,26 @@ impl Controller {
         self.screen("listen", |client| client.listen());
     }
 
-    pub fn set_listen(&mut self, enabled: bool) {
-        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+    pub fn set_listen(&mut self, enabled: bool, temporary: bool) {
+        if self.locking {
+            return;
+        }
+        if self.listen_running {
+            self.listen_next = Some((enabled, temporary));
             return;
         }
         let token = self.session_generation;
-        self.reading_value = true;
-        self.ui(Update::Loading(true));
+        self.listen_running = true;
         self.ui(Update::StatusError(false));
         let client = self.client.clone();
         self.work(
-            move || client.set_listen(enabled, None),
+            move || client.set_listen(enabled, None, temporary),
             move |controller, updated| {
+                controller.listen_running = false;
+                let next = controller.listen_next.take();
                 if token != controller.session_generation {
                     return;
                 }
-                controller.reading_value = false;
-                controller.ui(Update::Loading(false));
                 match updated {
                     Ok(view) => {
                         controller.show_screen("listen", &view);
@@ -1989,24 +2122,71 @@ impl Controller {
                     Err(failure) if failure.locked() => controller.unlock_required(),
                     Err(failure) => controller.failed(failure.message()),
                 }
+                if let Some((enabled, temporary)) = next {
+                    controller.set_listen(enabled, temporary);
+                }
             },
         );
     }
 
     pub fn load_trash(&mut self) {
+        if self.locking || self.reading_value || self.loading_entries {
+            self.queue_screen(PendingScreen::Trash);
+            return;
+        }
         self.screen("trash", |client| client.trashed());
     }
 
     pub fn load_health(&mut self) {
+        if self.locking || self.reading_value || self.loading_entries {
+            self.queue_screen(PendingScreen::Health);
+            return;
+        }
         self.screen("health", |client| client.health());
     }
 
     pub fn load_history(&mut self, path: String) {
-        self.screen("history", move |client| client.history(&path));
+        if self.locking {
+            return;
+        }
+        if self.reading_value || self.loading_entries {
+            self.queue_screen(PendingScreen::History(path));
+            return;
+        }
+        self.screen("history", move |client| match client.history_view(&path) {
+            Err(failure) if !failure.locked() => Ok(serde_json::json!({ "path": path, "error": failure.message() })),
+            loaded => loaded,
+        });
     }
 
-    pub fn revert_version(&mut self, path: String, version: String) {
-        self.mutate(move |client| client.revert(&path, &version), "Version restored");
+    pub fn load_history_version(&mut self, path: String, version: String) {
+        if self.locking {
+            return;
+        }
+        let token = self.session_generation;
+        let client = self.client.clone();
+        let (asked_path, asked_version) = (path.clone(), version.clone());
+        self.work(
+            move || client.history_version(&asked_path, &asked_version),
+            move |controller, loaded| {
+                if token != controller.session_generation {
+                    return;
+                }
+                let data = match loaded {
+                    Ok(fields) => serde_json::json!({ "path": path, "version": version, "fields": fields }).to_string(),
+                    Err(failure) if failure.locked() => {
+                        controller.unlock_required();
+                        return;
+                    }
+                    Err(failure) => serde_json::json!({ "path": path, "version": version, "error": crate::native::tr(failure.message()) }).to_string(),
+                };
+                controller.ui(Update::Screen { screen: "historyVersion", data });
+            },
+        );
+    }
+
+    pub fn revert_version(&mut self, path: String, version: String, message: String) {
+        self.mutate_outcome("Restoring", move |client| client.revert(&path, &version).map(|()| ((), message)), |_, ()| {});
     }
 
     pub fn restore_entries(&mut self, paths: Vec<String>) {
@@ -2058,7 +2238,19 @@ impl Controller {
     }
 
     pub fn move_entries(&mut self, moves: Value, previous: Value, label: String) {
-        let undo: Vec<(String, Option<String>)> = serde_json::from_value(previous).unwrap_or_default();
+        #[derive(Deserialize)]
+        struct MovedFrom {
+            id: String,
+            #[serde(default)]
+            group: Option<String>,
+        }
+        let previous: Vec<(String, Option<String>)> = serde_json::from_value::<Vec<MovedFrom>>(previous)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|entry| (entry.id, entry.group))
+            .collect();
+        let names: Vec<Option<String>> = previous.iter().map(|(_, group)| group.clone()).collect();
+        let ids: Vec<String> = previous.iter().map(|(id, _)| id.clone()).collect();
         let general = moves
             .as_array()
             .is_some_and(|items| !items.is_empty() && items.iter().all(|item| item.get("group").and_then(Value::as_str).is_none()));
@@ -2066,6 +2258,7 @@ impl Controller {
             "Moving",
             move |client| {
                 let moved = client.move_entries(&moves)?;
+                let undo_groups = client.group_ids(&names);
                 let entries = entry_count(moved);
                 let message = if !label.is_empty() {
                     crate::native::trn("%1 moved to %2", &[&entries, &crate::native::tr(&label)])
@@ -2074,11 +2267,12 @@ impl Controller {
                 } else {
                     crate::native::tr("Moved").to_owned()
                 };
-                Ok(((), message))
+                Ok((undo_groups, message))
             },
-            move |controller, ()| {
-                if !undo.is_empty() {
-                    controller.pending_undo = Some(Undo::Move(undo.clone()));
+            move |controller, undo_groups| {
+                if !ids.is_empty() {
+                    let undo: Vec<(String, Option<Id>)> = ids.into_iter().zip(undo_groups).collect();
+                    controller.pending_undo = Some(Undo::Move(undo));
                     controller.ui(Update::UndoAvailable(true));
                 }
             },
@@ -2102,12 +2296,13 @@ impl Controller {
             Undo::Move(previous) => {
                 let moves: Vec<Value> = previous
                     .iter()
-                    .map(|(id, group)| serde_json::json!({ "id": id, "group": group }))
+                    .map(|(id, group)| serde_json::json!({ "id": id, "groupId": group.map(|group| group.to_string()) }))
                     .collect();
+                let moves = Value::Array(moves);
                 self.mutate_outcome(
                     "Moving back",
                     move |client| {
-                        let moved = client.move_entries(&Value::Array(moves))?;
+                        let moved = client.move_entries(&moves)?;
                         Ok(((), crate::native::trn("%1 moved back", &[&entry_count(moved)])))
                     },
                     |_, ()| {},
@@ -2149,10 +2344,10 @@ impl Controller {
             }
         }
         if keep {
-            self.mutate(move |client| client.create_hidden_space(&current, &hidden), "Hidden space created");
+            self.mutate_then(move |client| client.create_hidden_space(&current, &hidden), "Hidden space created", |controller| controller.ui(Update::ChangePasswordFinished));
             return;
         }
-        self.mutate(
+        self.mutate_then(
             move |client| {
                 if hidden.is_empty() {
                     client.change_password(&current, &new)
@@ -2161,6 +2356,7 @@ impl Controller {
                 }
             },
             "Master password changed",
+            |controller| controller.ui(Update::ChangePasswordFinished),
         );
     }
 
@@ -2196,7 +2392,12 @@ impl Controller {
                         controller.reading_value = false;
                         controller.unlock_required();
                     }
-                    Err(failure) => controller.mutation_failed(token, failure.message()),
+                    Err(failure) => {
+                        if let Failure::Throttled { seconds, .. } = &failure {
+                            controller.throttle(*seconds);
+                        }
+                        controller.mutation_failed(token, &failure);
+                    }
                 }
             },
         );
@@ -2224,8 +2425,28 @@ impl Controller {
     fn work<T: Send + 'static>(&mut self, job: impl FnOnce() -> T + Send + 'static, then: impl FnOnce(&mut Controller, T) + Send + 'static) {
         self.effects.push(Effect::Work(Box::new(move |deliver: &dyn Fn(Reply)| {
             let result = job();
-            deliver(Box::new(move |controller: &mut Controller| then(controller, result)));
+            deliver(Box::new(move |controller: &mut Controller| {
+                then(controller, result);
+                controller.run_pending_screen();
+            }));
         })));
+    }
+
+    fn queue_screen(&mut self, screen: PendingScreen) {
+        self.pending_screens.retain(|queued| queued != &screen);
+        self.pending_screens.push_back(screen);
+    }
+
+    fn run_pending_screen(&mut self) {
+        if self.locking || self.reading_value || self.loading_entries || !self.client.unlocked() {
+            return;
+        }
+        match self.pending_screens.pop_front() {
+            Some(PendingScreen::Trash) => self.load_trash(),
+            Some(PendingScreen::Health) => self.load_health(),
+            Some(PendingScreen::History(path)) => self.load_history(path),
+            None => {}
+        }
     }
 
     fn later(&mut self, delay: Duration, then: impl FnOnce(&mut Controller) + Send + 'static) {
@@ -2265,6 +2486,8 @@ impl Controller {
         }
         self.details_path.clear();
         self.details_refresh_pending = false;
+        self.details_retry = false;
+        self.pending_details = None;
         let token = self.session_generation;
         self.cancel_pending_value();
         self.loading_entries = false;
@@ -2273,6 +2496,9 @@ impl Controller {
         self.entries_shown = false;
         self.reading_value = false;
         self.locking = true;
+        self.pending_screens.clear();
+        self.preview_generation += 1;
+        self.preview_running = false;
         self.reload_error.clear();
         self.client.cancel();
         self.clear_clipboard();
@@ -2382,6 +2608,7 @@ impl Controller {
         {
             self.edit_entry(path);
         }
+        self.refresh_queued_details();
     }
 
     fn hidden_space(&self) -> bool {
@@ -2468,6 +2695,7 @@ impl Controller {
         self.pending_value = false;
         self.reading_value = false;
         self.ui(Update::Loading(false));
+        self.effects.push(Effect::Soon(Box::new(Controller::refresh_queued_details)));
         if action == "type" && ["password", "totp"].contains(&field) && value.contains(['\t', '\n', '\r']) {
             self.failed("Auto-Type is disabled for password or TOTP values containing Tab or line breaks. Copy the value explicitly.");
             return;
@@ -2502,6 +2730,7 @@ impl Controller {
         } else {
             self.failed(failure.message());
         }
+        self.effects.push(Effect::Soon(Box::new(Controller::refresh_queued_details)));
     }
 
     fn mark_used(&mut self, path: String) {
@@ -2572,6 +2801,7 @@ impl Controller {
             Ok(_) if !self.client.unlocked() => {}
             Ok((mut fields, attachments, totp, valid_until)) => {
                 self.reading_value = false;
+                self.details_retry = false;
                 if silent {
                     self.ui(Update::DetailsTotp { path, totp, valid_until });
                 } else {
@@ -2597,12 +2827,30 @@ impl Controller {
             Err(failure) if failure.locked() => {
                 self.reading_value = false;
                 self.details_refresh_pending = false;
+                self.details_retry = false;
                 self.unlock_required();
             }
             Err(failure) => {
                 self.reading_value = false;
-                self.failed(failure.message());
-                self.effects.push(Effect::Soon(Box::new(Controller::refresh_queued_details)));
+                self.details_refresh_pending = false;
+                if silent {
+                    if !self.details_retry {
+                        self.details_retry = true;
+                        self.details_refresh_pending = true;
+                        self.later(Duration::from_secs(1), |controller| controller.refresh_queued_details());
+                        self.effects.push(Effect::Soon(Box::new(Controller::run_pending_screen)));
+                    } else {
+                        self.details_retry = false;
+                        self.failed(failure.message());
+                        self.effects.push(Effect::Soon(Box::new(Controller::refresh_queued_details)));
+                    }
+                } else {
+                    self.details_retry = false;
+                    self.ui(Update::Loading(false));
+                    let data = serde_json::json!({ "path": path, "error": crate::native::tr(failure.message()) }).to_string();
+                    self.ui(Update::Screen { screen: "detailsError", data });
+                    self.effects.push(Effect::Soon(Box::new(Controller::refresh_queued_details)));
+                }
             }
         }
     }
@@ -2628,6 +2876,12 @@ impl Controller {
     }
 
     fn refresh_queued_details(&mut self) {
+        if !self.reading_value && !self.loading_entries && !self.locking && self.client.unlocked() {
+            if let Some((path, has_totp, period)) = self.pending_details.take() {
+                self.load_details(path, has_totp, false, period);
+                return;
+            }
+        }
         if !self.details_refresh_pending
             || self.reading_value
             || self.loading_entries
@@ -2635,6 +2889,7 @@ impl Controller {
             || !self.client.unlocked()
             || self.details_path.is_empty()
         {
+            self.run_pending_screen();
             return;
         }
         self.details_refresh_pending = false;
@@ -2700,6 +2955,7 @@ impl Controller {
         after: impl FnOnce(&mut Controller) + Send + 'static,
     ) {
         if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+            self.failed("The vault is busy. Try again in a moment.");
             return;
         }
         let token = self.session_generation;
@@ -2723,7 +2979,12 @@ impl Controller {
                         controller.reading_value = false;
                         controller.unlock_required();
                     }
-                    Err(failure) => controller.mutation_failed(token, failure.message()),
+                    Err(failure) => {
+                        if let Failure::Throttled { seconds, .. } = &failure {
+                            controller.throttle(*seconds);
+                        }
+                        controller.mutation_failed(token, &failure);
+                    }
                 }
             },
         );
@@ -2759,7 +3020,12 @@ impl Controller {
                         controller.reading_value = false;
                         controller.unlock_required();
                     }
-                    Err(failure) => controller.mutation_failed(token, failure.message()),
+                    Err(failure) => {
+                        if let Failure::Throttled { seconds, .. } = &failure {
+                            controller.throttle(*seconds);
+                        }
+                        controller.mutation_failed(token, &failure);
+                    }
                 }
             },
         );
@@ -2774,13 +3040,17 @@ impl Controller {
         self.load_entries(true);
     }
 
-    fn mutation_failed(&mut self, token: u64, message: &str) {
+    fn mutation_failed(&mut self, token: u64, failure: &Failure) {
         if token != self.session_generation || self.locking {
             return;
         }
         self.reading_value = false;
-        self.reload_error = message.to_owned();
-        self.ui(Update::Error(message.to_owned()));
+        let message = failure.message().to_owned();
+        self.reload_error = message.clone();
+        self.ui(Update::Error(message));
+        if matches!(failure, Failure::WrongCurrent { .. }) {
+            self.ui(Update::ChangePasswordWrongCurrent);
+        }
         if !self.client.unlocked() {
             self.unlock_required();
             return;
@@ -2789,19 +3059,57 @@ impl Controller {
     }
 
     fn failed(&mut self, message: &str) {
+        self.fail_reset();
+        let message = if message.is_empty() { "Tessera request failed" } else { message };
+        eprintln!("Desktop error: {message}");
+        self.ui(Update::Error(message.to_owned()));
+    }
+
+    fn fail_reset(&mut self) {
+        self.withdraw_copy_offer();
         self.value_generation += 1;
         self.reload_error.clear();
         self.pending_value = false;
         self.loading_entries = false;
         self.refreshing = false;
         self.reading_value = false;
+        self.ui(Update::Loading(false));
         if !self.client.unlocked() {
             self.unlock_required();
         }
-        self.withdraw_copy_offer();
-        let message = if message.is_empty() { "Tessera request failed" } else { message };
-        eprintln!("Desktop error: {message}");
-        self.ui(Update::Error(message.to_owned()));
+    }
+
+    fn throttle(&mut self, seconds: u32) {
+        self.throttle_generation += 1;
+        let generation = self.throttle_generation;
+        self.throttle_until = Some(self.clock.uptime() + Duration::from_secs(u64::from(seconds)));
+        self.ui(Update::Throttled(seconds));
+        self.later(Duration::from_secs(1), move |controller| controller.throttle_tick(generation));
+    }
+
+    fn throttle_tick(&mut self, generation: u64) {
+        if generation != self.throttle_generation {
+            return;
+        }
+        let Some(until) = self.throttle_until else {
+            return;
+        };
+        let now = self.clock.uptime();
+        if now >= until {
+            self.throttle_until = None;
+            self.ui(Update::Throttled(0));
+            return;
+        }
+        let remaining = u32::try_from((until - now).as_millis().div_ceil(1000)).unwrap_or(1).max(1);
+        self.ui(Update::Throttled(remaining));
+        self.later(Duration::from_secs(1), move |controller| controller.throttle_tick(generation));
+    }
+
+    fn clear_throttle(&mut self) {
+        if self.throttle_until.take().is_some() {
+            self.throttle_generation += 1;
+            self.ui(Update::Throttled(0));
+        }
     }
 }
 
@@ -2857,6 +3165,8 @@ struct SearchCandidate {
     username: String,
     urls: Vec<String>,
     group: String,
+    #[serde(default)]
+    notes: String,
     tags: String,
     touched: u64,
     boost: u32,
@@ -2876,6 +3186,7 @@ pub fn search_entries(candidates: &str, query: &str) -> String {
             username: &candidate.username,
             urls: &candidate.urls,
             group: &candidate.group,
+            notes: &candidate.notes,
             tags,
             touched: candidate.touched,
             boost: candidate.boost,
@@ -2891,6 +3202,10 @@ pub fn epoch() -> f64 {
 
 fn next_period(started: f64, period: f64) -> f64 {
     ((started / period).floor() + 1.0) * period
+}
+
+fn busy() -> String {
+    crate::native::tr("Tessera is busy. Try again in a moment.")
 }
 
 fn entry_count(count: usize) -> String {
@@ -2935,6 +3250,15 @@ mod tests {
 
         fn unlocked() -> Self {
             Self::new(Some(Daemon::start()))
+        }
+
+        fn empty_daemon() -> Self {
+            let daemon = Daemon::empty();
+            let cache = tempfile::tempdir().unwrap();
+            let client = Client::new(&daemon.socket);
+            let clock = FakeClock::at(NOW);
+            let controller = Controller::new(Arc::new(client), Arc::new(WebsiteIcons::new(cache.path())), Box::new(clock.clone()));
+            Self { controller, clock, cache, _daemon: Some(daemon) }
         }
 
         fn settle(&mut self) -> Vec<Effect> {
@@ -2988,19 +3312,22 @@ mod tests {
                     Update::EntrySaved { editor, path } => format!("saved {editor} {path}"),
                     Update::EntrySavedOpen { editor, path } => format!("saved open {editor} {path}"),
                     Update::MutationFinished(message) => format!("done {message}"),
+                    Update::ChangePasswordFinished => "change password finished".to_owned(),
+                    Update::ChangePasswordWrongCurrent => "change password wrong current".to_owned(),
                     Update::PasswordGenerated(_) => "password".to_owned(),
                     Update::WebsiteIcon { site, .. } => format!("icon {site}"),
                     Update::Loading(loading) => format!("loading {loading}"),
                     Update::StatusText(status) => format!("text {status}"),
                     Update::StatusError(error) => format!("status error {error}"),
                     Update::UnlockVisible(visible) => format!("unlock visible {visible}"),
-                    Update::ImportPreview(preview) => format!("import preview {}", preview.total),
+                    Update::ImportPreview(preview, request) => format!("import preview {} {request}", preview.total),
                     Update::ImportDone(report) => format!("import done {}", report.added),
-                    Update::ImportFailed { message, kind } => format!("import failed {kind} {message}"),
+                    Update::ImportFailed { message, kind, request } => format!("import failed {kind} {message} {request}"),
+                    Update::ExportFailed { message, kind, request } => format!("export failed {kind} {message} {request}"),
                     Update::ImportOnboarding => "import onboarding".to_owned(),
                     Update::Activity(items) => format!("activity {}", items.len()),
                     Update::UndoPreview(preview) => format!("undo preview {}", preview.entries),
-                    Update::ExportDone(message) => format!("export {message}"),
+                    Update::ExportDone { message, request } => format!("export {message} {request}"),
                     Update::OpenImport(path) => format!("open import {path}"),
                     Update::OpenGenerated => "open generated".to_owned(),
                     Update::OpenEntryMain(path) => format!("open entry main {path}"),
@@ -3009,9 +3336,11 @@ mod tests {
                     Update::SettingsChanged => "settings".to_owned(),
                     Update::StatusChanged => "status changed".to_owned(),
                     Update::Screen { screen, .. } => format!("screen {screen}"),
+                    Update::ScreenFailed { screen } => format!("screen failed {screen}"),
                     Update::ImportRow(details) => format!("import row {details}"),
                     Update::PasswordChecked { ok, message } => format!("password {ok} {message}"),
                     Update::UndoAvailable(available) => format!("undo {available}"),
+                    Update::Throttled(seconds) => format!("throttled {seconds}"),
                 }),
                 _ => None,
             })
@@ -3428,6 +3757,139 @@ mod tests {
     }
 
     #[test]
+    fn a_wrong_password_shows_a_ticking_wait_and_clears_it_when_the_wait_ends() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.take_effects();
+        fixture.controller.lock();
+        fixture.settle();
+        fixture.controller.take_effects();
+        for _ in 0..2 {
+            fixture.controller.unlock(secret("wrong password"));
+            fixture.settle();
+            fixture.controller.take_effects();
+        }
+        fixture.controller.unlock(secret("wrong password"));
+        let mut effects = fixture.settle();
+        let shown = updates(&effects);
+        assert!(shown.contains(&"throttled 5".to_owned()), "{shown:?}");
+        assert!(fixture.controller.throttle_until.is_some());
+        let mut seen = vec![5u32];
+        loop {
+            let replies: Vec<_> = effects.iter().filter_map(|effect| if let Effect::Later(delay, _) = effect { Some(*delay) } else { None }).collect();
+            if replies.is_empty() {
+                break;
+            }
+            assert_eq!(replies, [Duration::from_secs(1)]);
+            fixture.clock.pass(Duration::from_secs(1));
+            for reply in later(std::mem::take(&mut effects)) {
+                reply(&mut fixture.controller);
+            }
+            effects = fixture.controller.take_effects();
+            let values: Vec<u32> = effects
+                .iter()
+                .filter_map(|effect| if let Effect::Ui(Update::Throttled(seconds)) = effect { Some(*seconds) } else { None })
+                .collect();
+            for value in values {
+                assert!(value < *seen.last().unwrap(), "the countdown ticks down: {:?}", seen);
+                seen.push(value);
+            }
+        }
+        assert_eq!(seen, [5, 4, 3, 2, 1, 0]);
+        assert!(fixture.controller.throttle_until.is_none());
+    }
+
+    #[test]
+    fn a_late_preview_answer_for_an_earlier_request_is_dropped() {
+        let mut fixture = Fixture::unlocked();
+        let controller = &mut fixture.controller;
+        controller.take_effects();
+        let xml = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/fixtures/keepassxc.xml");
+        controller.preview_import("/nonexistent/first.kdbx".into(), secret(""), "".into(), 1);
+        controller.preview_import(xml.to_str().unwrap().into(), secret(""), "".into(), 2);
+        let effects = fixture.settle();
+        let shown = updates(&effects);
+        let previews: Vec<&String> = shown.iter().filter(|line| line.starts_with("import preview")).collect();
+        assert_eq!(previews.len(), 1, "{shown:?}");
+        assert!(previews[0].ends_with(" 2"), "{previews:?}");
+        assert!(!shown.iter().any(|line| line.starts_with("import failed")), "{shown:?}");
+    }
+
+    #[test]
+    fn an_export_that_hits_a_locked_vault_asks_to_unlock() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.take_effects();
+        fixture.controller.client.lock_session();
+        fixture.controller.export_file(secret(crate::testing::MASTER), "/tmp/out.tessera".into(), 1);
+        let effects = fixture.settle();
+        let shown = updates(&effects);
+        assert!(shown.contains(&"unlock".to_owned()), "{shown:?}");
+        assert!(!shown.iter().any(|line| line.starts_with("export failed")), "{shown:?}");
+    }
+
+    #[test]
+    fn a_wrong_export_password_starts_the_shared_throttle() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.take_effects();
+        for _ in 0..2 {
+            fixture.controller.export_file(secret("wrong password"), "/tmp/out.tessera".into(), 1);
+            fixture.settle();
+            fixture.controller.take_effects();
+        }
+        fixture.controller.export_file(secret("wrong password"), "/tmp/out.tessera".into(), 1);
+        let effects = fixture.settle();
+        let shown = updates(&effects);
+        assert!(shown.contains(&"throttled 5".to_owned()), "{shown:?}");
+        assert!(shown.iter().any(|line| line.starts_with("export failed throttled") && line.ends_with(" 1")), "{shown:?}");
+        assert!(fixture.controller.throttle_until.is_some());
+    }
+
+    #[test]
+    fn a_preview_or_export_that_cannot_start_now_is_answered() {
+        let mut fixture = Fixture::offline();
+        fixture.controller.take_effects();
+        fixture.controller.reading_value = true;
+        fixture.controller.export_file(secret(crate::testing::MASTER), "/tmp/out.tessera".into(), 7);
+        fixture.controller.preview_import("/tmp/in.csv".into(), secret(""), String::new(), 8);
+        let shown = updates(&fixture.settle());
+        assert!(shown.contains(&"export failed busy Tessera is busy. Try again in a moment. 7".to_owned()), "{shown:?}");
+        assert!(shown.contains(&"import failed busy Tessera is busy. Try again in a moment. 8".to_owned()), "{shown:?}");
+    }
+
+    #[test]
+    fn closing_add_a_device_while_its_listener_starts_still_turns_it_off() {
+        let mut fixture = Fixture::new(Some(Daemon::start_unmanaged()));
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        fixture.controller.client.set_listen(false, Some(port), false).unwrap();
+        fixture.controller.take_effects();
+        fixture.controller.set_listen(true, true);
+        fixture.settle();
+        assert!(fixture.controller.client.listen().unwrap().enabled);
+        fixture.controller.set_listen(false, true);
+        fixture.settle();
+        assert!(!fixture.controller.client.listen().unwrap().enabled);
+        fixture.controller.set_listen(true, true);
+        fixture.controller.set_listen(false, true);
+        let shown = updates(&fixture.settle());
+        assert!(!shown.iter().any(|line| line.starts_with("error")), "{shown:?}");
+        assert!(!fixture.controller.client.listen().unwrap().enabled, "the stop sent while the start was running is not dropped");
+    }
+
+    #[test]
+    fn unlocking_and_typing_reset_the_idle_clock() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.lock();
+        fixture.settle();
+        fixture.controller.take_effects();
+        fixture.clock.pass(Duration::from_secs(5000));
+        fixture.controller.unlock(secret(crate::testing::MASTER));
+        fixture.settle();
+        assert_eq!(fixture.controller.last_activity, fixture.clock.uptime());
+        fixture.clock.pass(Duration::from_secs(30));
+        fixture.controller.touch();
+        assert_eq!(fixture.controller.last_activity, fixture.clock.uptime());
+    }
+
+    #[test]
     fn secrets_and_codes_are_copied_with_the_secret_hint_and_public_values_without() {
         let mut fixture = Fixture::offline();
         let controller = &mut fixture.controller;
@@ -3721,6 +4183,153 @@ mod tests {
     }
 
     #[test]
+    fn a_queued_history_load_runs_when_a_value_read_ends() {
+        let mut fixture = Fixture::unlocked();
+        let client = fixture.controller.client.clone();
+        let path = client
+            .save_entry(&json!({ "kind": "login", "title": "Mail", "values": { "username": "me", "password": "secret" } }))
+            .unwrap();
+        fixture.controller.value_generation = 4;
+        fixture.controller.pending_value = true;
+        fixture.controller.reading_value = true;
+        fixture.controller.load_history(path.clone());
+        assert!(fixture.controller.pending_screens.contains(&PendingScreen::History(path.clone())));
+        fixture.controller.value_failed(4, Failure::from("No value"));
+        let effects = fixture.settle();
+        let shown = updates(&effects);
+        assert!(shown.iter().any(|update| update == "screen history"), "{shown:?}");
+        assert!(fixture.controller.pending_screens.is_empty(), "the queued history request ran");
+    }
+
+    #[test]
+    fn a_details_request_made_during_a_value_read_runs_after_it() {
+        let mut fixture = Fixture::unlocked();
+        let client = fixture.controller.client.clone();
+        let path = client
+            .save_entry(&json!({ "kind": "login", "title": "Mail", "values": { "username": "me", "password": "secret" } }))
+            .unwrap();
+        fixture.controller.value_generation = 7;
+        fixture.controller.pending_value = true;
+        fixture.controller.reading_value = true;
+        fixture.controller.load_details(path.clone(), false, false, 30);
+        assert!(fixture.controller.pending_details.is_some());
+        fixture.controller.value_failed(7, Failure::from("No value"));
+        let effects = fixture.settle();
+        let shown = updates(&effects);
+        assert!(shown.iter().any(|update| update == &format!("details {path}")), "{shown:?}");
+        assert!(fixture.controller.pending_details.is_none());
+    }
+
+    #[test]
+    fn a_details_request_made_while_the_entries_load_runs_after_them() {
+        let mut fixture = Fixture::unlocked();
+        let client = fixture.controller.client.clone();
+        let path = client
+            .save_entry(&json!({ "kind": "login", "title": "Mail", "values": { "username": "me", "password": "secret" } }))
+            .unwrap();
+        fixture.controller.load_entries(false);
+        assert!(fixture.controller.loading_entries);
+        fixture.controller.load_details(path.clone(), false, false, 30);
+        let effects = fixture.settle();
+        let shown = updates(&effects);
+        let entries = shown.iter().position(|update| update.starts_with("entries ")).expect("the entries load");
+        let details = shown.iter().position(|update| update == &format!("details {path}")).expect("the queued details load");
+        assert!(entries < details, "{shown:?}");
+        assert!(fixture.controller.pending_details.is_none());
+    }
+
+    #[test]
+    fn selecting_another_entry_drops_the_queued_history_of_the_previous_one() {
+        let mut fixture = Fixture::offline();
+        let controller = &mut fixture.controller;
+        controller.reading_value = true;
+        controller.load_history("/Work/Old".into());
+        controller.load_history("/Work/New".into());
+        controller.load_details("/Work/New".into(), false, false, 30);
+        assert!(!controller.pending_screens.contains(&PendingScreen::History("/Work/Old".into())), "the old entry's history is not loaded");
+        assert!(controller.pending_screens.contains(&PendingScreen::History("/Work/New".into())), "the shown entry's history still loads");
+    }
+
+    #[test]
+    fn a_failed_history_load_reports_an_error_screen() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.load_history("not a path".into());
+        let effects = fixture.settle();
+        let shown = updates(&effects);
+        assert!(shown.iter().any(|update| update == "screen history"), "{shown:?}");
+        let data = effects
+            .iter()
+            .find_map(|effect| match effect {
+                Effect::Ui(Update::Screen { screen, data }) if *screen == "history" => Some(serde_json::from_str::<Value>(data).unwrap()),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(data["path"], "not a path", "the error names the entry it belongs to: {data}");
+        assert!(data["error"].as_str().is_some_and(|error| !error.is_empty()), "{data}");
+        assert!(shown.iter().all(|update| !update.starts_with("error ")), "the history screen shows the error itself: {shown:?}");
+    }
+
+    #[test]
+    fn a_failed_editor_load_reports_an_error_screen() {
+        let mut fixture = Fixture::offline();
+        fixture.controller.edit_entry("/Work/Missing".into());
+        let effects = fixture.settle();
+        let shown = updates(&effects);
+        assert!(shown.iter().any(|update| update == "screen editorError"), "{shown:?}");
+        assert!(!fixture.controller.reading_value, "the editor read is no longer in flight");
+    }
+
+    #[test]
+    fn a_failed_details_load_reports_an_error_screen() {
+        let mut fixture = Fixture::unlocked();
+        let client = fixture.controller.client.clone();
+        let path = client
+            .save_entry(&json!({ "kind": "note", "title": "Note", "values": { "notes": "text" } }))
+            .unwrap();
+        fixture.controller.load_details(path.clone(), false, false, 30);
+        fixture.settle();
+        let token = fixture.controller.details_generation;
+        fixture.controller.details_answered(token, path.clone(), false, Err(Failure::from("The Tessera daemon is not running")));
+        let effects = fixture.controller.take_effects();
+        let shown = updates(&effects);
+        assert!(shown.iter().any(|update| update == "screen detailsError"), "{shown:?}");
+        assert!(shown.contains(&"loading false".to_owned()), "the failed load stops the busy state: {shown:?}");
+        let data = effects
+            .iter()
+            .find_map(|effect| match effect {
+                Effect::Ui(Update::Screen { screen, data }) if *screen == "detailsError" => Some(data.clone()),
+                _ => None,
+            })
+            .unwrap();
+        assert!(data.contains("The Tessera daemon is not running") && data.contains(&path), "{data}");
+        assert!(!fixture.controller.reading_value);
+    }
+
+    #[test]
+    fn a_failed_code_refresh_retries_once() {
+        let mut fixture = Fixture::unlocked();
+        let client = fixture.controller.client.clone();
+        let path = client
+            .save_entry(&json!({ "kind": "note", "title": "Note", "values": { "notes": "text" } }))
+            .unwrap();
+        fixture.controller.load_details(path.clone(), false, false, 30);
+        fixture.settle();
+        let token = fixture.controller.details_generation;
+        fixture.controller.details_answered(token, path.clone(), true, Err(Failure::from("The Tessera daemon is not running")));
+        let effects = fixture.controller.take_effects();
+        assert!(updates(&effects).iter().all(|update| !update.starts_with("error ")), "{:?}", updates(&effects));
+        assert!(fixture.controller.details_retry && fixture.controller.details_refresh_pending);
+        let replies = later(effects);
+        assert_eq!(replies.len(), 1, "one delayed retry is scheduled");
+        for reply in replies {
+            reply(&mut fixture.controller);
+        }
+        let retried = fixture.settle();
+        assert!(updates(&retried).iter().any(|update| update.starts_with("details totp ")), "{:?}", updates(&retried));
+        assert!(!fixture.controller.details_retry, "the retry happens once");
+    }
+
+    #[test]
     fn the_editor_qr_answer_goes_only_to_the_editor_that_asked() {
         let mut fixture = Fixture::offline();
         let controller = &mut fixture.controller;
@@ -3955,6 +4564,103 @@ mod tests {
     }
 
     #[test]
+    fn undoing_a_group_delete_restores_the_group_and_its_entries() {
+        let mut fixture = Fixture::unlocked();
+        let client = fixture.controller.client.clone();
+        client.create_group("Work").unwrap();
+        let path = client
+            .save_entry(&json!({ "kind": "login", "title": "Mail", "group": "Work", "values": { "username": "me", "password": "secret" } }))
+            .unwrap();
+        fixture.controller.delete_group("Work".into(), serde_json::json!({ "kind": "group" }));
+        fixture.settle();
+        let (entries, groups) = client.entries().unwrap();
+        assert!(groups.is_empty());
+        assert_eq!((&entries[0]["path"], &entries[0]["group"]), (&json!(path), &json!("")));
+        fixture.controller.undo();
+        fixture.settle();
+        let (entries, groups) = client.entries().unwrap();
+        assert_eq!(groups, ["Work"]);
+        assert_eq!((&entries[0]["path"], &entries[0]["group"]), (&json!(path), &json!("Work")));
+    }
+
+    #[test]
+    fn moving_entries_by_group_name_keeps_them_and_undo_returns_them() {
+        let mut fixture = Fixture::unlocked();
+        let client = fixture.controller.client.clone();
+        client.create_group("Personal").unwrap();
+        let path = client
+            .save_entry(&json!({ "kind": "login", "title": "Mail", "values": { "username": "me", "password": "secret" } }))
+            .unwrap();
+        fixture.controller.move_entries(
+            json!([{ "id": path, "group": "Personal" }]),
+            json!([{ "id": path, "group": null }]),
+            "Personal".into(),
+        );
+        let effects = fixture.settle();
+        assert!(updates(&effects).contains(&"done 1 entry moved to Personal".to_owned()), "{:?}", updates(&effects));
+        assert_eq!(client.entries().unwrap().0[0]["group"], "Personal");
+        fixture.controller.undo();
+        fixture.settle();
+        assert_eq!(client.entries().unwrap().0[0]["group"], "");
+    }
+
+    #[test]
+    fn undo_of_a_move_returns_to_the_renamed_group() {
+        let mut fixture = Fixture::unlocked();
+        let client = fixture.controller.client.clone();
+        client.create_group("Personal").unwrap();
+        client.create_group("Work").unwrap();
+        let path = client
+            .save_entry(&json!({ "kind": "login", "title": "Mail", "group": "Personal", "values": { "username": "me", "password": "secret" } }))
+            .unwrap();
+        fixture.controller.move_entries(
+            json!([{ "id": path, "group": "Work" }]),
+            json!([{ "id": path, "group": "Personal" }]),
+            "Work".into(),
+        );
+        fixture.settle();
+        client.rename_group("Personal", "Home").unwrap();
+        fixture.controller.undo();
+        fixture.settle();
+        assert_eq!(client.entries().unwrap().0[0]["group"], "Home");
+    }
+
+    #[test]
+    fn queued_trash_and_health_loads_run_after_the_running_read() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.load_entries(false);
+        fixture.controller.load_trash();
+        fixture.controller.load_health();
+        let effects = fixture.settle();
+        let screens: Vec<String> = effects
+            .iter()
+            .filter_map(|effect| match effect {
+                Effect::Ui(Update::Screen { screen, data }) => Some(format!("{screen} {data}")),
+                _ => None,
+            })
+            .collect();
+        assert!(screens.iter().any(|screen| screen.starts_with("trash ")), "{screens:?}");
+        assert!(screens.iter().any(|screen| screen.starts_with("health ")), "{screens:?}");
+    }
+
+    #[test]
+    fn a_failed_trash_load_shows_its_error_in_the_page_once() {
+        let mut fixture = Fixture::offline();
+        fixture.controller.screen("trash", |_| Err::<Vec<Value>, Failure>(Failure::from("The Tessera daemon is not running")));
+        let effects = fixture.settle();
+        let screens: Vec<String> = effects
+            .iter()
+            .filter_map(|effect| match effect {
+                Effect::Ui(Update::Screen { screen, data }) => Some(format!("{screen} {data}")),
+                _ => None,
+            })
+            .collect();
+        assert!(screens.iter().any(|screen| screen.starts_with("error ") && screen.contains("daemon is not running")), "{screens:?}");
+        let shown = updates(&effects);
+        assert!(!shown.iter().any(|update| update.starts_with("error ")), "{shown:?}");
+    }
+
+    #[test]
     fn a_failed_change_reloads_the_entries_and_keeps_its_error() {
         let mut fixture = Fixture::unlocked();
         fixture.controller.delete_group("Missing".into(), serde_json::json!({}));
@@ -4036,6 +4742,16 @@ mod tests {
         assert_eq!(ranked("work"), [2, 1]);
         assert_eq!(ranked(""), [2, 3, 0, 1]);
         assert_eq!(search_entries("not json", "gm"), "[]");
+
+        let with_notes = json!([
+            { "title": "Trip", "username": "", "urls": [], "group": "", "notes": "# Rome\nBook the Colosseum tour", "tags": "", "touched": 0, "boost": 0 },
+            { "title": "Gmail", "username": "", "urls": [], "group": "", "tags": "", "touched": 0, "boost": 0 },
+        ])
+        .to_string();
+        let found: Vec<usize> = serde_json::from_str(&search_entries(&with_notes, "colosseum")).unwrap();
+        assert_eq!(found, [0], "a word in the note body finds the note");
+        let without: Vec<usize> = serde_json::from_str(&search_entries(&candidates, "gmail")).unwrap();
+        assert_eq!(without, [0], "candidates without the notes field still rank");
     }
 
     #[test]
@@ -4356,6 +5072,29 @@ mod tests {
     }
 
     #[test]
+    fn joining_checks_the_link_before_the_master_password() {
+        let mut fixture = Fixture::offline();
+        fixture.controller.join_vault(Zeroizing::new("not a link".into()), Zeroizing::new(String::new()), "Desk".into());
+        let events = updates(&fixture.controller.take_effects());
+        assert!(events.iter().any(|update| update == "error This is not a Tessera pairing link"), "{events:?}");
+    }
+
+    #[test]
+    fn restoring_a_backup_creates_a_vault_with_the_backup_password() {
+        let mut fixture = Fixture::empty_daemon();
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../core/tests/fixtures/backup.tessera");
+        fixture.controller.restore_backup(path.to_owned(), Zeroizing::new(crate::testing::MASTER.into()), "Desk".into());
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update.starts_with("entries ")), "{events:?}");
+        let status = fixture.controller.client.status().unwrap();
+        assert!(status.unlocked);
+        assert!(status.vault);
+        let (entries, _) = fixture.controller.client.entries().unwrap();
+        assert_eq!(entries.len(), 2);
+        assert!(entries.iter().all(|entry| !entry["title"].as_str().unwrap_or_default().is_empty()));
+    }
+
+    #[test]
     fn locking_forgets_the_last_quick_search() {
         let mut fixture = Fixture::offline();
         let controller = &mut fixture.controller;
@@ -4364,5 +5103,122 @@ mod tests {
         controller.take_effects();
         assert!(controller.last_search.is_empty());
         assert!(controller.last_search_time.is_none());
+    }
+
+    #[test]
+    fn joining_a_vault_opens_it_with_the_master_password() {
+        let host = Daemon::start();
+        host.client().save_entry(&json!({ "kind": "login", "title": "Shared login", "values": { "password": "secret" } })).unwrap();
+        let invite = host.client().invite(Some("Desk")).unwrap();
+        let mut fixture = Fixture::empty_daemon();
+        fixture.controller.join_vault(Zeroizing::new(invite.link.to_string()), Zeroizing::new(crate::testing::MASTER.into()), "Other".into());
+        let events = updates(&fixture.settle());
+        let status = fixture.controller.client.status().unwrap();
+        assert!(status.unlocked && status.vault, "joining leaves the vault open: {events:?}");
+        let (entries, _) = fixture.controller.client.entries().unwrap();
+        assert_eq!(entries.len(), 1, "the joined entry is readable: {events:?}");
+    }
+
+    #[test]
+    fn a_wrong_unlock_password_ends_the_loading_state() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.lock_session(true);
+        fixture.settle();
+        fixture.controller.take_effects();
+        fixture.controller.unlock(Zeroizing::new("not it".into()));
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update == "loading true"), "{events:?}");
+        assert!(events.iter().any(|update| update == "loading false"), "a failed unlock stops the spinner: {events:?}");
+        assert!(events.iter().any(|update| update.starts_with("error ")), "{events:?}");
+    }
+
+    #[test]
+    fn changing_the_master_password_reports_the_finished_dialog() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.change_password(
+            Zeroizing::new(crate::testing::MASTER.into()),
+            Zeroizing::new("second ordinary".into()),
+            Zeroizing::new("second ordinary".into()),
+            Zeroizing::new(String::new()),
+            Zeroizing::new(String::new()),
+        );
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update == "done Master password changed"), "{events:?}");
+        assert!(events.iter().any(|update| update == "change password finished"), "{events:?}");
+        let mut refused = Fixture::unlocked();
+        refused.controller.change_password(
+            Zeroizing::new(crate::testing::MASTER.into()),
+            Zeroizing::new("short".into()),
+            Zeroizing::new("short".into()),
+            Zeroizing::new(String::new()),
+            Zeroizing::new(String::new()),
+        );
+        let events = updates(&refused.controller.take_effects());
+        assert!(!events.iter().any(|update| update == "change password finished"), "a refused change does not close the dialog: {events:?}");
+        refused.controller.change_password(
+            Zeroizing::new("wrong horse battery".into()),
+            Zeroizing::new("second ordinary".into()),
+            Zeroizing::new("second ordinary".into()),
+            Zeroizing::new(String::new()),
+            Zeroizing::new(String::new()),
+        );
+        let events = updates(&refused.settle());
+        assert!(events.iter().any(|update| update == "change password wrong current"), "the wrong current password is flagged: {events:?}");
+        assert!(events.iter().any(|update| update == "error The current password is wrong"), "{events:?}");
+        assert!(!events.iter().any(|update| update == "change password finished"), "a wrong current password does not close the dialog: {events:?}");
+    }
+
+    #[test]
+    fn a_failed_listen_load_reports_the_screen() {
+        let mut fixture = Fixture::offline();
+        fixture.controller.load_listen();
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update == "screen failed listen"), "the failed listen load is reported: {events:?}");
+        assert!(events.iter().any(|update| update == "error The Tessera daemon is not running"), "{events:?}");
+    }
+
+    #[test]
+    fn a_change_while_entries_are_loading_says_the_vault_is_busy() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.loading_entries = true;
+        fixture.controller.change_password(
+            Zeroizing::new(crate::testing::MASTER.into()),
+            Zeroizing::new("second ordinary".into()),
+            Zeroizing::new("second ordinary".into()),
+            Zeroizing::new(String::new()),
+            Zeroizing::new(String::new()),
+        );
+        let events = updates(&fixture.controller.take_effects());
+        assert!(events.iter().any(|update| update.starts_with("error ")), "a busy vault reports why: {events:?}");
+    }
+
+    #[test]
+    fn restoring_a_damaged_or_wrong_backup_opens_no_vault() {
+        let mut fixture = Fixture::empty_daemon();
+        let directory = tempfile::tempdir().unwrap();
+        let not_backup = directory.path().join("not-a-backup.tessera");
+        std::fs::write(&not_backup, b"hello").unwrap();
+        fixture.controller.restore_backup(not_backup.to_string_lossy().into_owned(), Zeroizing::new(crate::testing::MASTER.into()), "Desk".into());
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update.starts_with("error ")), "{events:?}");
+        assert!(!fixture.controller.client.status().unwrap().vault, "a refused restore leaves no vault");
+
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../core/tests/fixtures/backup.tessera");
+        fixture.controller.restore_backup(path.to_owned(), Zeroizing::new("wrong horse battery".into()), "Desk".into());
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update.starts_with("error ")), "{events:?}");
+        assert!(!fixture.controller.client.status().unwrap().vault, "a wrong password leaves no vault");
+    }
+
+    #[test]
+    fn restoring_a_huge_file_is_refused_before_reading_it() {
+        let mut fixture = Fixture::empty_daemon();
+        let directory = tempfile::tempdir().unwrap();
+        let huge = directory.path().join("huge.tessera");
+        let file = std::fs::File::create(&huge).unwrap();
+        file.set_len(25 * 1024 * 1024).unwrap();
+        fixture.controller.restore_backup(huge.to_string_lossy().into_owned(), Zeroizing::new(crate::testing::MASTER.into()), "Desk".into());
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update == "error This file is too big to be a backup"), "{events:?}");
     }
 }

@@ -31,6 +31,23 @@ ApplicationWindow {
     property int clipboardSeconds: 15
     property bool copyOffer: false
     property bool copySecret: false
+    property bool throttled: false
+    property int throttleSeconds: 0
+    property string throttleMessage: ""
+    property var fileExists: null
+    property var nextRequest: null
+
+    function setThrottled(seconds, message) {
+        const active = seconds > 0
+        const showing = statusError && throttleMessage.length > 0 && status === throttleMessage
+        throttled = active
+        throttleSeconds = active ? seconds : 0
+        throttleMessage = active ? message : ""
+        if (showing) {
+            status = throttleMessage
+            statusError = active
+        }
+    }
     property bool vaultExists: true
     property bool undoAvailable: false
     property bool focusFollowsMouse: false
@@ -41,6 +58,7 @@ ApplicationWindow {
     required property var typedShown
     required property var cardFace
     property var totpReplacement: (oldValue, newValue, site) => ""
+    property var fieldProblem: (name, value) => ""
     property var allEntries: []
     property var targetContext: ({})
     property var availableGroups: []
@@ -70,6 +88,8 @@ ApplicationWindow {
     property bool resubmitAfterUnlock: false
     property bool loading: false
     property bool duplicateOpen: false
+    property bool trashDraftOpen: false
+    property string detailsError: ""
     property string duplicatePath: ""
     property string duplicateMessage: ""
     property bool unlockVisible: false
@@ -121,14 +141,14 @@ ApplicationWindow {
     signal setupRequested()
     signal undoRequested()
     signal copyOfferAccepted()
-    signal importPreviewRequested(string path, string password, string keyFile)
+    signal importPreviewRequested(string path, string password, string keyFile, int request)
     signal importRowRequested(string path, string password, string keyFile, string key)
     signal verifyRequested(string password)
     signal importRequested(string path, string password, string keyFile, string placement, string group)
     signal activityRequested()
     signal undoPreviewRequested(string id)
     signal undoImportRequested(string id)
-    signal exportRequested(string password, string path)
+    signal exportRequested(string password, string path, int request)
 
     function translucent(color, opacity) {
         return Qt.rgba(color.r, color.g, color.b, opacity)
@@ -168,6 +188,11 @@ ApplicationWindow {
         ctrlHelpTimer.stop()
         helpVisible = false
         helpPinned = false
+    }
+
+    signal activity()
+    function userActivity() {
+        activity()
     }
 
     function controlHelp(pressed) {
@@ -414,7 +439,10 @@ ApplicationWindow {
         } else if (view === "groups") {
             groupManager.deleteCurrent()
         } else if (view === "details") {
-            entryDetails.deleteRequested(entryDetails.entry.path)
+            const path = entryDetails.entry.path
+            pendingEntryPath = neighbourOf(path)
+            search.text = ""
+            entryDeleteRequested(path)
         }
     }
 
@@ -568,20 +596,6 @@ ApplicationWindow {
         search.focusInput()
     }
 
-    function tagLabel(tag) {
-        switch (tag) {
-        case "note": return qsTr("Note")
-        case "card": return qsTr("Card")
-        case "ssh": return qsTr("SSH key")
-        case "wifi": return qsTr("Wi-Fi")
-        case "app": return qsTr("App")
-        case "totp": return qsTr("2FA")
-        case "passkey": return qsTr("Passkey")
-        case "files": return qsTr("Files")
-        default: return tag
-        }
-    }
-
     function rebuildTags() {
         const counts = {}
         for (const entry of allEntries) {
@@ -595,7 +609,7 @@ ApplicationWindow {
         }
         tagChips = present.map(tag => ({
             "name": tag,
-            "label": tagLabel(tag) + "  " + counts[tag],
+            "label": theme.tagLabel(tag) + "  " + counts[tag],
             "tint": theme.tagTint(tag)
         }))
     }
@@ -972,8 +986,8 @@ ApplicationWindow {
         activityRequested()
     }
 
-    function setImportPreview(preview) {
-        importExportView.setPreview(preview)
+    function setImportPreview(preview, request) {
+        importExportView.setPreview(preview, request)
     }
 
     function setImportRowDetails(details) {
@@ -1011,8 +1025,16 @@ ApplicationWindow {
         activityView.setUndoPreview(preview)
     }
 
-    function exportFinished(message) {
-        importExportView.finishExport(message)
+    function exportFinished(message, request) {
+        importExportView.finishExport(message, request)
+    }
+
+    function importFailed(message, kind, request) {
+        importExportView.openFailed(message, kind, request)
+    }
+
+    function exportFailed(message, kind, request) {
+        importExportView.exportFailed(message, kind, request)
     }
 
     function mutationFinished(message) {
@@ -1049,6 +1071,8 @@ ApplicationWindow {
         entryDetails.fieldsLoaded = false
         entryDetails.ready = false
         entryDetails.loading = true
+        detailsError = ""
+        entryDetails.loadError = ""
         hideHelp()
         view = "details"
         Qt.callLater(focusCurrentField)
@@ -1085,6 +1109,8 @@ ApplicationWindow {
         entryDetails.fields = fields
         entryDetails.attachments = attachments
         entryDetails.fieldsLoaded = true
+        detailsError = ""
+        entryDetails.loadError = ""
         setDetailsTotp(path, totpCode, validUntil)
     }
 
@@ -1097,6 +1123,8 @@ ApplicationWindow {
         entryDetails.totpCode = totpCode
         entryDetails.loading = false
         entryDetails.ready = true
+        detailsError = ""
+        entryDetails.loadError = ""
         entryDetails.updateRemaining()
     }
 
@@ -1109,6 +1137,15 @@ ApplicationWindow {
         entryDetails.rolloverRequested = false
         entryDetails.loading = false
         entryDetails.ready = false
+        detailsError = ""
+    }
+
+    function setDetailsError(path, message) {
+        if (view === "details" && entryDetails.entry.path === path) {
+            detailsError = message
+            entryDetails.loading = false
+            entryDetails.loadError = message
+        }
     }
 
     function validateEditor() {
@@ -1199,6 +1236,53 @@ ApplicationWindow {
         }
         discardEditor()
         notify(qsTr("Draft discarded"))
+    }
+
+    function editorLoadFailed(path) {
+        if (view === "editor" && entryForm.originalPath === path && !entryForm.creating) {
+            entryForm.reset()
+            editorDraftAvailable = false
+            discardArmed = false
+            editFromDetails = false
+            savingEntry = false
+            resubmitAfterUnlock = false
+            loading = false
+            view = "list"
+            reportEditorState()
+            Qt.callLater(focusCurrentField)
+        }
+    }
+
+    function requestTrashEditor() {
+        if (!entryForm.originalPath) {
+            return
+        }
+        if (entryForm.changed()) {
+            trashDraftOpen = true
+            return
+        }
+        trashEditorNow()
+    }
+
+    function trashEditorNow() {
+        const path = entryForm.originalPath
+        trashDraftOpen = false
+        entryForm.reset()
+        discardArmed = false
+        editorDraftAvailable = false
+        editFromDetails = false
+        savingEntry = false
+        resubmitAfterUnlock = false
+        view = "list"
+        status = ""
+        statusError = false
+        reportEditorState()
+        if (path.length > 0) {
+            pendingEntryPath = neighbourOf(path)
+            search.text = ""
+            entryDeleteRequested(path)
+        }
+        Qt.callLater(focusCurrentField)
     }
 
     function setEditorValues(path, values, snapshot, protectedList) {
@@ -1317,7 +1401,7 @@ ApplicationWindow {
     }
 
     function requestUnlock() {
-        if (loading || masterPassword.text.length === 0) {
+        if (loading || masterPassword.text.length === 0 || throttled) {
             return
         }
         const password = masterPassword.text
@@ -1462,13 +1546,17 @@ ApplicationWindow {
                 sources: window.importSources
                 maxHeight: window.fixedHeight - 28
                 Layout.fillWidth: true
+                throttleSeconds: window.throttleSeconds
+                throttleMessage: window.throttleMessage
+                fileExists: window.fileExists
+                nextRequest: window.nextRequest
                 onCloseRequested: window.detailsAction()
                 onNotify: message => window.notify(message)
-                onPreviewRequested: (path, password, keyFile) => window.importPreviewRequested(path, password, keyFile)
+                onPreviewRequested: (path, password, keyFile, request) => window.importPreviewRequested(path, password, keyFile, request)
                 onRowPreviewRequested: (path, password, keyFile, key) => window.importRowRequested(path, password, keyFile, key)
                 onVerifyRequested: password => window.verifyRequested(password)
                 onImportRequested: (path, password, keyFile, placement, group) => window.importRequested(path, password, keyFile, placement, group)
-                onExportRequested: (password, path) => window.exportRequested(password, path)
+                onExportRequested: (password, path, request) => window.exportRequested(password, path, request)
             }
 
             Activity {
@@ -1487,6 +1575,8 @@ ApplicationWindow {
                 objectName: "entryDetails"
                 cardFace: window.cardFace
                 clipboardSeconds: window.clipboardSeconds
+                throttleSeconds: window.throttleSeconds
+                throttleMessage: window.throttleMessage
                 onPasskeyExportRequested: (path, password, file) => window.passkeyExportRequested(path, password, file)
                 visible: window.view === "details" && !window.unlockVisible
                 Layout.fillWidth: true
@@ -1500,12 +1590,8 @@ ApplicationWindow {
                 onWebsiteOpenRequested: url => window.urlOpenRequested(url)
                 onEditRequested: window.startEdit(entry)
                 onOpenInWindowRequested: path => window.openInMainRequested(path)
-                onDeleteRequested: function(path) {
-                    window.pendingEntryPath = window.neighbourOf(path)
-                    search.text = ""
-                    window.entryDeleteRequested(path)
-                }
                 onRefreshRequested: window.detailsRequested(entryDetails.entry.path, entryDetails.entry.hasTotp, true, entryDetails.totpPeriod)
+                onRetryRequested: window.detailsRequested(entryDetails.entry.path, entryDetails.entry.hasTotp, false, entryDetails.totpPeriod)
                 onCopyRequested: function(value, message, validUntil, sensitive) {
                     window.rememberUse(entryDetails.entry.path)
                     window.copyValueRequested(value, message, validUntil, sensitive)
@@ -1518,12 +1604,15 @@ ApplicationWindow {
                 typedValue: window.typedValue
                 typedShown: window.typedShown
                 totpReplacement: window.totpReplacement
+                fieldProblem: window.fieldProblem
+                canTrash: true
                 visible: window.view === "editor" && !window.unlockVisible
                 busy: window.loading
                 sshKeys: window.sshKeys
                 groups: window.groupChoices
                 Layout.fillWidth: true
                 onEdited: window.validateEditor()
+                onTrashRequested: window.requestTrashEditor()
                 onSaveRequested: function(request) {
                     window.savingEntry = true
                     window.saveEntryRequested(request)
@@ -1966,7 +2055,7 @@ ApplicationWindow {
                                             Label {
                                                 id: tagLabel
                                                 anchors.centerIn: parent
-                                                text: window.tagLabel(parent.modelData)
+                                                text: theme.tagLabel(parent.modelData)
                                                 color: parent.tint
                                                 font.pixelSize: theme.fontTiny
                                                 font.weight: Font.DemiBold
@@ -2169,7 +2258,7 @@ ApplicationWindow {
                 visible: window.unlockVisible && window.vaultExists
                 Layout.fillWidth: true
                 Layout.preferredHeight: 32
-                enabled: masterPassword.text.length > 0 && !window.loading
+                enabled: masterPassword.text.length > 0 && !window.loading && !window.throttled
                 onClicked: window.requestUnlock()
 
                 contentItem: Item {
@@ -2296,6 +2385,24 @@ ApplicationWindow {
         rejectObjectName: "duplicateKeepEditing"
         onAccepted: window.openDuplicateSaved()
         onClosed: window.duplicateOpen = false
+    }
+
+    AppDialog {
+        id: trashDraftDialog
+        objectName: "overlayTrashDraftDialog"
+        visible: window.trashDraftOpen
+        x: Math.round(panel.x + (panel.width - width) / 2)
+        y: Math.round(panel.y + Math.max(0, (panel.height - height) / 2))
+        preferredWidth: Math.min(theme.dialogWidth, panel.width - 2 * theme.spaceXxl)
+        title: qsTr("Move to trash?")
+        message: qsTr("Your edits to this entry have not been saved.")
+        acceptText: qsTr("Move to trash")
+        acceptVariant: "danger"
+        rejectText: qsTr("Keep editing")
+        acceptObjectName: "overlayTrashDraftAccept"
+        rejectObjectName: "overlayTrashDraftKeepEditing"
+        onAccepted: window.trashEditorNow()
+        onClosed: window.trashDraftOpen = false
     }
 
     Shortcut {

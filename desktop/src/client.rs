@@ -20,6 +20,7 @@ use tessera_api::{
     Placement, Request, Response, Revealed, Secret, SmsCode, Status, Style, SyncReport, UndoPreviewView, Undone, VersionView, WebsiteIconView,
 };
 use tessera_core::format::{masked_value, shown_value};
+use tessera_core::clock::Stamp;
 use tessera_core::{Id, Kind, Tag};
 use zeroize::Zeroizing;
 
@@ -31,6 +32,7 @@ const RECENT_SECONDS: f64 = 30.0 * 24.0 * 60.0 * 60.0;
 const CUSTOM_PREFIX: &str = "custom.";
 const COMMON_FIELDS: [&str; 2] = ["notes", "totp"];
 pub const SECRET_FIELDS: [&str; 7] = ["password", "totp", "card.number", "card.cvv", "card.pin", "ssh.private", "ssh.passphrase"];
+const MAX_BACKUP_BYTES: u64 = 24 * 1024 * 1024;
 const MULTILINE_FIELDS: [&str; 4] = ["notes", "urls", "ssh.public", "ssh.private"];
 const PASSKEY_FIELDS: [&str; 5] = ["passkey.rp", "passkey.id", "passkey.user", "passkey.name", "passkey.key"];
 const HIDDEN_FIELDS: [&str; 9] = ["title", "totp", "group", "trashed", "passkey.rp", "passkey.id", "passkey.user", "passkey.name", "passkey.key"];
@@ -68,7 +70,11 @@ pub enum Failure {
     Locked(String),
     Conflict(String),
     Duplicate { message: String, path: String },
+    Unreadable(String),
+    TooLarge(String),
+    Throttled { message: String, seconds: u32 },
     Message { message: String, raw: String },
+    WrongCurrent { message: String, raw: String },
 }
 
 impl Failure {
@@ -78,20 +84,30 @@ impl Failure {
 
     pub fn message(&self) -> &str {
         match self {
-            Failure::Locked(message) | Failure::Conflict(message) => message,
-            Failure::Message { message, .. } => message,
+            Failure::Locked(message) | Failure::Conflict(message) | Failure::Unreadable(message) | Failure::TooLarge(message) => message,
+            Failure::Throttled { message, .. } => message,
+            Failure::Message { message, .. } | Failure::WrongCurrent { message, .. } => message,
             Failure::Duplicate { message, .. } => message,
         }
     }
 
     pub fn raw(&self) -> &str {
         match self {
-            Failure::Message { raw, .. } => raw,
+            Failure::Message { raw, .. } | Failure::WrongCurrent { raw, .. } => raw,
             other => other.message(),
         }
     }
 
     pub fn import_kind(&self) -> &'static str {
+        if matches!(self, Failure::Unreadable(_)) {
+            return "unreadable";
+        }
+        if matches!(self, Failure::TooLarge(_)) {
+            return "too-large";
+        }
+        if matches!(self, Failure::Throttled { .. }) {
+            return "throttled";
+        }
         let raw = self.raw();
         if raw.contains("account-restricted") {
             "restricted"
@@ -101,7 +117,7 @@ impl Failure {
             "damaged"
         } else if raw.contains("holds nothing") || raw.contains("no entries") {
             "empty"
-        } else if (raw.contains("is not a") && raw.contains("export")) || raw.contains("the file path") || raw.contains("is not a file") || raw.contains("cannot read") {
+        } else if (raw.contains("is not a") && raw.contains("export")) || raw.contains("the file path") || raw.contains("is not a file") {
             "unsupported"
         } else {
             "generic"
@@ -117,6 +133,10 @@ impl From<&str> for Failure {
 
 impl From<String> for Failure {
     fn from(raw: String) -> Self {
+        if let Some(rest) = raw.strip_prefix("Too many wrong passwords. Try again in ").and_then(|rest| rest.strip_suffix(" s")) {
+            let message = crate::native::trn("Too many wrong passwords. Try again in %1 s", &[rest]);
+            return Failure::Message { message, raw };
+        }
         let message = crate::native::tr(&raw);
         Failure::Message { message, raw }
     }
@@ -128,7 +148,47 @@ impl fmt::Display for Failure {
     }
 }
 
+fn daemon_failure(request: &Request, error: tessera_api::ApiError) -> Failure {
+    let network = "The other device is not reachable. Check that both devices are on the same network and that Tessera is open on the other one.";
+    match error.code {
+        ErrorCode::Network if matches!(request, Request::SetListen { .. }) => Failure::Message {
+            message: crate::native::tr("Tessera could not accept connections on this computer. Another program may be using the port."),
+            raw: error.message,
+        },
+        ErrorCode::Network if matches!(request, Request::Pair { .. }) => Failure::Message {
+            message: crate::native::tr(network),
+            raw: error.message,
+        },
+        ErrorCode::WrongPassword
+            if matches!(request, Request::ChangePassword { .. } | Request::ChangePasswordWithHidden { .. } | Request::CreateHiddenSpace { .. }) =>
+        {
+            Failure::WrongCurrent { message: crate::native::tr("The current password is wrong"), raw: error.message }
+        }
+        ErrorCode::WrongPassword if matches!(request, Request::Unlock { .. } | Request::Recover { .. }) => {
+            Failure::Message { message: crate::native::tr("Wrong password"), raw: error.message }
+        }
+        ErrorCode::Throttled { seconds } => Failure::Throttled {
+            message: crate::native::trn("Too many wrong passwords. Try again in %1 s", &[&seconds.to_string()]),
+            seconds,
+        },
+        _ => {
+            let message = if error.message.is_empty() { "Tessera request failed".to_owned() } else { error.message };
+            Failure::from(message)
+        }
+    }
+}
+
 pub type Outcome<T> = Result<T, Failure>;
+
+fn cannot_write(error: &std::io::Error) -> Failure {
+    let message = match error.kind() {
+        std::io::ErrorKind::PermissionDenied => "The folder is read-only or you cannot write to it",
+        std::io::ErrorKind::NotFound => "The folder does not exist",
+        std::io::ErrorKind::AlreadyExists => "A file with that name already exists",
+        _ => "The file could not be written; check the folder and the free space",
+    };
+    Failure::from(message)
+}
 
 #[derive(Default)]
 pub struct Editable {
@@ -153,7 +213,8 @@ struct Session {
 
 impl Session {
     fn group(&self, name: &str) -> Option<Id> {
-        self.groups.iter().find(|group| group.name == name).map(|group| group.id)
+        let name = name.trim().to_lowercase();
+        self.groups.iter().find(|group| group.name.trim().to_lowercase() == name).map(|group| group.id)
     }
 }
 
@@ -295,7 +356,7 @@ impl Client {
         for name in names.into_iter().filter(|name| !values[*name].is_empty()) {
             let value = &values[name];
             if name == "urls" {
-                fields.extend(value.lines().enumerate().map(|(index, website)| {
+                fields.extend(value.lines().enumerate().filter(|(_, website)| !(wifi && is_settings_app(website))).map(|(index, website)| {
                     if let Some(package) = tessera_core::site::app(website) {
                         let stored = apps.iter().find(|app| app.package == package);
                         let title = stored
@@ -318,18 +379,9 @@ impl Client {
                 }));
                 continue;
             }
-            let label: String = if let Some(custom) = name.strip_prefix(CUSTOM_PREFIX) {
-                custom.to_owned()
-            } else {
-                let raw = match name.as_str() {
-                    "username" if wifi => "Network",
-                    _ => LABELS.iter().find(|(known, _)| known == name).map_or(name.as_str(), |(_, label)| label),
-                };
-                crate::native::tr(raw)
-            };
             fields.push(json!({
                 "name": name,
-                "label": label,
+                "label": field_label(name, wifi),
                 "value": value,
                 "shown": shown_value(name, value),
                 "masked": masked_value(name, value),
@@ -389,30 +441,87 @@ impl Client {
             .truncate(true)
             .mode(0o600)
             .open(file)
-            .map_err(|error| Failure::from(crate::native::trn("Cannot write %1: %2", &[file, &error.to_string()])))?;
-        output.write_all(exported.file.as_bytes()).map_err(|error| Failure::from(crate::native::trn("Cannot write %1: %2", &[file, &error.to_string()])))
+            .map_err(|error| cannot_write(&error))?;
+        output.write_all(exported.file.as_bytes()).map_err(|error| cannot_write(&error))
     }
 
     fn optional_password(password: &str) -> Option<Zeroizing<String>> {
         (!password.is_empty()).then(|| Zeroizing::new(password.to_owned()))
     }
 
+    fn read_import(path: &str) -> Outcome<(String, Zeroizing<String>, Option<Zeroizing<String>>)> {
+        let file = std::path::Path::new(path);
+        let unreadable = || Failure::Unreadable(crate::native::tr("This file cannot be read"));
+        let too_large = || Failure::TooLarge(crate::native::tr("This file is too large"));
+        let limit = tessera_core::import::MAX_FILE as u64;
+        let metadata = fs::metadata(file).map_err(|_| unreadable())?;
+        if metadata.is_dir() {
+            let logins_path = file.join("logins.json");
+            let database_path = file.join("key4.db");
+            for source in [&logins_path, &database_path] {
+                let metadata = fs::metadata(source).map_err(|_| unreadable())?;
+                if metadata.len() > limit {
+                    return Err(too_large());
+                }
+            }
+            let logins = fs::read(&logins_path).map_err(|_| unreadable())?;
+            let database = fs::read(&database_path).map_err(|_| unreadable())?;
+            if logins.len() as u64 > limit || database.len() as u64 > limit {
+                return Err(too_large());
+            }
+            return Ok(("profile".to_owned(), Zeroizing::new(STANDARD.encode(&logins)), Some(Zeroizing::new(STANDARD.encode(&database)))));
+        }
+        if !metadata.is_file() {
+            return Err(unreadable());
+        }
+        if metadata.len() > limit {
+            return Err(too_large());
+        }
+        let bytes = fs::read(file).map_err(|_| unreadable())?;
+        if bytes.len() as u64 > limit {
+            return Err(too_large());
+        }
+        let name = file.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+        Ok((name, Zeroizing::new(STANDARD.encode(&bytes)), None))
+    }
+
+    fn read_key_file(path: &str) -> Outcome<Option<Zeroizing<String>>> {
+        if path.is_empty() {
+            return Ok(None);
+        }
+        let file = std::path::Path::new(path);
+        let metadata = fs::metadata(file).map_err(|_| Failure::Unreadable(crate::native::tr("This file cannot be read")))?;
+        if !metadata.is_file() {
+            return Err(Failure::Unreadable(crate::native::tr("This file cannot be read")));
+        }
+        if metadata.len() > tessera_core::import::MAX_FILE as u64 {
+            return Err(Failure::TooLarge(crate::native::tr("This file is too large")));
+        }
+        let bytes = fs::read(path).map_err(|_| Failure::Unreadable(crate::native::tr("This file cannot be read")))?;
+        if bytes.len() > tessera_core::import::MAX_FILE {
+            return Err(Failure::TooLarge(crate::native::tr("This file is too large")));
+        }
+        Ok(Some(Zeroizing::new(STANDARD.encode(&bytes))))
+    }
+
     pub fn preview_import(&self, path: &str, password: &str, key_file: &str) -> Outcome<ImportPreviewView> {
-        let key_file = (!key_file.is_empty()).then(|| key_file.to_owned());
+        let key_file = Self::read_key_file(key_file)?;
+        let (name, data, database) = Self::read_import(path)?;
         let mut session = guard(&self.session);
         self.call(
             &mut session,
-            &Request::ImportPreview { path: path.to_owned(), password: Self::optional_password(password), key_file },
+            &Request::ImportPreviewData { name, data, database, password: Self::optional_password(password), key_file },
             REQUEST_TIMEOUT,
         )
     }
 
     pub fn preview_import_row(&self, path: &str, password: &str, key_file: &str, key: &str) -> Outcome<ImportRowDetailsView> {
-        let key_file = (!key_file.is_empty()).then(|| key_file.to_owned());
+        let key_file = Self::read_key_file(key_file)?;
+        let (name, data, database) = Self::read_import(path)?;
         let mut session = guard(&self.session);
         self.call(
             &mut session,
-            &Request::ImportRow { path: path.to_owned(), password: Self::optional_password(password), key_file, key: key.to_owned() },
+            &Request::ImportRowData { name, data, database, password: Self::optional_password(password), key_file, key: key.to_owned() },
             REQUEST_TIMEOUT,
         )
     }
@@ -423,12 +532,15 @@ impl Client {
     }
 
     pub fn import_file(&self, path: &str, password: &str, key_file: &str, placement: Placement) -> Outcome<FileImportReport> {
-        let key_file = (!key_file.is_empty()).then(|| key_file.to_owned());
+        let key_file = Self::read_key_file(key_file)?;
+        let (name, data, database) = Self::read_import(path)?;
         let mut session = guard(&self.session);
         self.call(
             &mut session,
-            &Request::ImportFile {
-                path: path.to_owned(),
+            &Request::ImportFileData {
+                name,
+                data,
+                database,
                 password: Self::optional_password(password),
                 key_file,
                 placement,
@@ -456,12 +568,32 @@ impl Client {
     }
 
     pub fn export_file(&self, password: &str, path: &str, overwrite: bool) -> Outcome<ExportedFile> {
-        let mut session = guard(&self.session);
-        self.call(
-            &mut session,
-            &Request::ExportFile { password: Zeroizing::new(password.to_owned()), path: path.to_owned(), overwrite },
-            REQUEST_TIMEOUT,
-        )
+        let exported: tessera_api::Exported = {
+            let mut session = guard(&self.session);
+            self.call(&mut session, &Request::Export { password: Zeroizing::new(password.to_owned()) }, REQUEST_TIMEOUT)?
+        };
+        let bytes = STANDARD.decode(exported.data.as_bytes()).map_err(|_| Failure::from("the backup is not base64"))?;
+        let target = std::path::Path::new(path);
+        if target.is_dir() {
+            return Err(Failure::from("the export path is a directory"));
+        }
+        if target.exists() && !overwrite {
+            return Err(Failure::from("the file already exists; choose overwrite to replace it"));
+        }
+        let parent = target.parent().filter(|parent| parent.is_dir()).ok_or_else(|| Failure::from("the export folder does not exist"))?;
+        let name = target.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_else(|| "export".into());
+        let temporary = parent.join(format!(".{name}.{}.tmp", Id::random().map_err(|error| Failure::from(error.to_string().as_str()))?));
+        let written = (|| -> std::io::Result<()> {
+            let mut file = fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&temporary)?;
+            file.write_all(&bytes)?;
+            file.sync_all()?;
+            fs::rename(&temporary, target)
+        })();
+        if let Err(error) = written {
+            let _ = fs::remove_file(&temporary);
+            return Err(cannot_write(&error));
+        }
+        Ok(ExportedFile { activity: exported.activity })
     }
 
     pub fn import_totp(&self, path: &str, value: &str) -> Outcome<String> {
@@ -768,10 +900,7 @@ impl Client {
         let reply = tessera_api::read_line(&mut reader).map_err(|_| Failure::from("The Tessera daemon did not answer"))?;
         match serde_json::from_slice::<Response>(&reply) {
             Ok(Response::Ok(value)) => serde_json::from_value(value).map_err(|_| Failure::from("The Tessera daemon sent an unreadable reply")),
-            Ok(Response::Error(error)) => {
-                let raw = if error.message.is_empty() { "Tessera request failed".to_owned() } else { error.message };
-                Err(Failure::Message { message: crate::native::tr(&raw), raw })
-            }
+            Ok(Response::Error(error)) => Err(daemon_failure(request, error)),
             Err(_) => Err(Failure::from("The Tessera daemon sent an unreadable reply")),
         }
     }
@@ -792,17 +921,25 @@ impl Client {
         self.alone(&Request::Listen, UNLOCK_TIMEOUT)
     }
 
-    pub fn set_listen(&self, enabled: bool, port: Option<u16>) -> Outcome<ListenView> {
-        self.alone(&Request::SetListen { enabled, port }, REQUEST_TIMEOUT)
+    pub fn set_listen(&self, enabled: bool, port: Option<u16>, temporary: bool) -> Outcome<ListenView> {
+        let request = Request::SetListen { enabled, port, temporary };
+        let mut session = guard(&self.session);
+        if session.connection.is_some() {
+            return self.call(&mut session, &request, REQUEST_TIMEOUT);
+        }
+        drop(session);
+        self.alone(&request, REQUEST_TIMEOUT)
     }
 
-    pub fn init(&self, password: &str) -> Outcome<()> {
-        self.alone::<Value>(&Request::Init { password: Zeroizing::new(password.to_owned()) }, REQUEST_TIMEOUT).map(drop)
+    pub fn init(&self, password: &str, name: &str) -> Outcome<()> {
+        let name = (!name.trim().is_empty()).then(|| name.trim().to_owned());
+        self.alone::<Value>(&Request::Init { password: Zeroizing::new(password.to_owned()), name }, REQUEST_TIMEOUT).map(drop)
     }
 
-    pub fn init_with_hidden(&self, password: &str, hidden: &str) -> Outcome<()> {
+    pub fn init_with_hidden(&self, password: &str, hidden: &str, name: &str) -> Outcome<()> {
+        let name = (!name.trim().is_empty()).then(|| name.trim().to_owned());
         self.alone::<Value>(
-            &Request::InitWithHidden { password: Zeroizing::new(password.to_owned()), hidden: Zeroizing::new(hidden.to_owned()) },
+            &Request::InitWithHidden { password: Zeroizing::new(password.to_owned()), hidden: Zeroizing::new(hidden.to_owned()), name },
             REQUEST_TIMEOUT,
         )
         .map(drop)
@@ -810,6 +947,20 @@ impl Client {
 
     pub fn pair(&self, link: &str, name: &str) -> Outcome<()> {
         self.alone::<Value>(&Request::Pair { link: Zeroizing::new(link.to_owned()), name: name.to_owned() }, REQUEST_TIMEOUT).map(drop)
+    }
+
+    pub fn restore_backup(&self, path: &str, password: &str, name: &str) -> Outcome<()> {
+        let size = fs::metadata(path).map_err(|_| Failure::from("This file cannot be read"))?.len();
+        if size > MAX_BACKUP_BYTES {
+            return Err(Failure::from("This file is too big to be a backup"));
+        }
+        let bytes = fs::read(path).map_err(|_| Failure::from("This file cannot be read"))?;
+        let data = Zeroizing::new(STANDARD.encode(&bytes));
+        self.alone::<Value>(
+            &Request::RestoreBackup { data, password: Zeroizing::new(password.to_owned()), name: name.to_owned() },
+            REQUEST_TIMEOUT,
+        )
+        .map(drop)
     }
 
     pub fn sync_now(&self) -> Outcome<SyncReport> {
@@ -840,6 +991,89 @@ impl Client {
     pub fn history(&self, path: &str) -> Outcome<Vec<VersionView>> {
         let mut session = guard(&self.session);
         self.call(&mut session, &Request::History { id: id(path)? }, REQUEST_TIMEOUT)
+    }
+
+    pub fn history_view(&self, path: &str) -> Outcome<Value> {
+        let versions = self.history(path)?;
+        let mut session = guard(&self.session);
+        let (item, current) = self.values(&mut session, path)?;
+        let wifi = item.entry.tags.contains(&Tag::Wifi);
+        let mut shown = Vec::new();
+        for version in versions {
+            let (fields, differs, protected) = self.version_fields(&mut session, path, &version, &current, wifi, false)?;
+            shown.push(json!({ "version": version.version, "at": version.at, "differs": differs, "fields": fields, "loaded": !protected }));
+        }
+        Ok(json!({ "path": path, "versions": shown }))
+    }
+
+    pub fn history_version(&self, path: &str, version: &str) -> Outcome<Vec<Value>> {
+        let wanted: Stamp = serde_json::from_str(version).map_err(|_| Failure::from("That version is no longer there"))?;
+        let versions = self.history(path)?;
+        let Some(version) = versions.into_iter().find(|version| version.version == wanted) else {
+            return Err(Failure::from("That version is no longer there"));
+        };
+        let mut session = guard(&self.session);
+        let (item, current) = self.values(&mut session, path)?;
+        let wifi = item.entry.tags.contains(&Tag::Wifi);
+        let (fields, _, _) = self.version_fields(&mut session, path, &version, &current, wifi, true)?;
+        Ok(fields)
+    }
+
+    fn version_fields(
+        &self,
+        session: &mut Session,
+        path: &str,
+        version: &VersionView,
+        current: &BTreeMap<String, String>,
+        wifi: bool,
+        expose: bool,
+    ) -> Outcome<(Vec<Value>, Vec<String>, bool)> {
+        let mut values: BTreeMap<String, (Zeroizing<String>, bool)> = BTreeMap::new();
+        for field in version.fields.iter().filter(|field| in_history(&field.name)) {
+            let value = match &field.value {
+                Some(value) => Zeroizing::new(value.clone()),
+                None if field.protected => match self.reveal_at(session, path, &field.name, Some(version.version)) {
+                    Ok(value) => value,
+                    Err(failure) if failure.locked() => return Err(failure),
+                    Err(_) => Zeroizing::new(String::new()),
+                },
+                None => Zeroizing::new(String::new()),
+            };
+            values.insert(field.name.clone(), (value, field.protected));
+        }
+        let mut names: Vec<&String> = values.keys().chain(current.keys().filter(|name| in_history(name))).collect();
+        names.sort_by_key(|name| (name.as_str() != "title", order(name), name.to_string()));
+        names.dedup();
+        let mut differs = Vec::new();
+        let mut fields = Vec::new();
+        let mut hidden = false;
+        for name in names {
+            let now = current.get(name).map_or("", String::as_str);
+            let then = values.get(name).map_or("", |(value, _)| value.as_str());
+            let changed = now.trim_end() != then.trim_end();
+            if changed {
+                differs.push(field_label(name, wifi));
+            }
+            if !changed && then.is_empty() {
+                continue;
+            }
+            let secret = values.get(name).is_some_and(|(_, protected)| *protected) || SECRET_FIELDS.contains(&name.as_str());
+            let exposed = expose || !secret;
+            if secret {
+                hidden = true;
+            }
+            fields.push(json!({
+                "name": name,
+                "label": field_label(name, wifi),
+                "value": if exposed { then.to_owned() } else { String::new() },
+                "shown": if exposed { shown_value(name, then) } else { String::new() },
+                "masked": masked_value(name, then),
+                "secret": secret,
+                "multiline": MULTILINE_FIELDS.contains(&name.as_str()) || then.contains('\n'),
+                "differs": changed,
+            }));
+        }
+        Ok((fields, differs, hidden))
     }
 
     pub fn revert(&self, path: &str, version: &str) -> Outcome<()> {
@@ -926,18 +1160,39 @@ impl Client {
     }
 
     pub fn move_entries(&self, moves: &Value) -> Outcome<usize> {
-        let moves: Vec<MoveRef> = serde_json::from_value(moves.clone()).map_err(|_| Failure::from("Unknown entry"))?;
+        #[derive(serde::Deserialize)]
+        struct NamedMove {
+            id: Id,
+            #[serde(default)]
+            group: Option<String>,
+            #[serde(default, rename = "groupId")]
+            group_id: Option<Id>,
+        }
+        let named: Vec<NamedMove> = serde_json::from_value(moves.clone()).map_err(|_| Failure::from("Unknown entry"))?;
         let mut session = guard(&self.session);
         self.refresh_groups(&mut session)?;
-        for movement in &moves {
-            if let Some(group) = movement.group
-                && !session.groups.iter().any(|known| known.id == group)
-            {
-                return Err(Failure::from("The group no longer exists"));
-            }
+        let mut moves = Vec::with_capacity(named.len());
+        for movement in named {
+            let group = match movement.group_id {
+                Some(group_id) => Some(if session.groups.iter().any(|group| group.id == group_id) {
+                    group_id
+                } else {
+                    return Err(Failure::from("The group no longer exists"));
+                }),
+                None => match movement.group.as_deref().map(str::trim).filter(|name| !name.is_empty()) {
+                    Some(name) => Some(session.group(name).ok_or_else(|| Failure::from("The group no longer exists"))?),
+                    None => None,
+                },
+            };
+            moves.push(MoveRef { id: movement.id, group });
         }
         let moved: Moved = self.call(&mut session, &Request::MoveMany { moves }, REQUEST_TIMEOUT)?;
         Ok(moved.moved)
+    }
+
+    pub fn group_ids(&self, names: &[Option<String>]) -> Vec<Option<Id>> {
+        let session = guard(&self.session);
+        names.iter().map(|name| name.as_deref().and_then(|name| session.group(name))).collect()
     }
 
     fn close(&self, session: &mut Session) {
@@ -990,10 +1245,7 @@ impl Client {
                 ErrorCode::Conflict => Err(Failure::Conflict(
                     crate::native::tr("Entry changed while it was being edited. Reload it and try again."),
                 )),
-                _ => {
-                    let message = if error.message.is_empty() { "Tessera request failed".to_owned() } else { error.message };
-                    Err(Failure::Message { message: crate::native::tr(&message), raw: message })
-                }
+                code => Err(daemon_failure(request, tessera_api::ApiError::new(code, error.message))),
             },
         }
     }
@@ -1022,7 +1274,11 @@ impl Client {
     }
 
     fn reveal(&self, session: &mut Session, path: &str, field: &str) -> Outcome<Secret> {
-        match self.call::<Revealed>(session, &Request::Reveal { id: id(path)?, field: field.to_owned(), version: None }, REQUEST_TIMEOUT) {
+        self.reveal_at(session, path, field, None)
+    }
+
+    fn reveal_at(&self, session: &mut Session, path: &str, field: &str, version: Option<Stamp>) -> Outcome<Secret> {
+        match self.call::<Revealed>(session, &Request::Reveal { id: id(path)?, field: field.to_owned(), version }, REQUEST_TIMEOUT) {
             Ok(revealed) => Ok(revealed.value),
             Err(Failure::Message { raw, .. }) if raw == "no such item" => Ok(Zeroizing::new(String::new())),
             Err(failure) => Err(failure),
@@ -1077,6 +1333,7 @@ fn summary(entry: &Entry, now: f64) -> Value {
         "totpDigits": 6,
         "totpAlgorithm": "SHA1",
         "recent": if now - last < RECENT_SECONDS { last } else { 0.0 },
+        "modified": entry.modified,
         "tags": tags.join(","),
         "ending": "",
     })
@@ -1120,6 +1377,28 @@ fn order(name: &str) -> usize {
         None if name.starts_with(CUSTOM_PREFIX) => DETAIL_ORDER.len() + 1,
         None => DETAIL_ORDER.len(),
     }
+}
+
+fn field_label(name: &str, wifi: bool) -> String {
+    if let Some(custom) = name.strip_prefix(CUSTOM_PREFIX) {
+        return custom.to_owned();
+    }
+    let raw = match name {
+        "username" if wifi => "Network",
+        "title" => "Title",
+        "totp" => "2FA secret",
+        "urls" => "Websites",
+        _ => label(name),
+    };
+    crate::native::tr(raw)
+}
+
+fn in_history(name: &str) -> bool {
+    !matches!(name, "group" | "trashed") && !name.starts_with("passkey.")
+}
+
+fn is_settings_app(website: &str) -> bool {
+    tessera_core::site::app(website).is_some_and(|package| package == "com.android.settings")
 }
 
 fn label(field: &str) -> &str {
@@ -1190,6 +1469,55 @@ mod tests {
     }
 
     #[test]
+    fn history_lists_what_each_version_held_and_what_differs_from_now() {
+        let vault = Vault::new();
+        let path = vault.add("Mail", "", "me", "mail.example.com", "");
+        let first = vault.client.editable(&path).unwrap();
+        vault.save("Mail", "login", "", &path, &first.snapshot, json!({ "username": "me@example.com" })).unwrap();
+        let second = vault.client.editable(&path).unwrap();
+        vault.save("Mail", "login", "", &path, &second.snapshot, json!({ "password": "changed" })).unwrap();
+
+        let history = vault.client.history_view(&path).unwrap();
+        assert_eq!(history["path"], path.as_str());
+        let versions = history["versions"].as_array().unwrap();
+        assert_eq!(versions.len(), 2, "{history}");
+        assert_eq!(versions[0]["differs"], json!(["Password"]));
+        assert_eq!(versions[1]["differs"], json!(["Username", "Password"]));
+        let field = |version: &Value, name: &str| version["fields"].as_array().unwrap().iter().find(|field| field["name"] == name).cloned().unwrap();
+        assert_eq!(field(&versions[1], "username")["value"], "me");
+        assert_eq!(field(&versions[1], "username")["differs"], true);
+        assert_eq!(field(&versions[1], "title")["differs"], false);
+        let password = field(&versions[1], "password");
+        assert_eq!(password["value"], "", "old protected values are not sent until a version is opened");
+        assert_eq!(versions[1]["loaded"], false);
+        assert_eq!(password["secret"], true);
+        assert_eq!(password["masked"], "••••••••••");
+        let opened = vault.client.history_version(&path, &serde_json::to_string(&versions[1]["version"]).unwrap()).unwrap();
+        let opened_password = opened.iter().find(|field| field["name"] == "password").unwrap();
+        assert_eq!(opened_password["value"], "secret-Mail", "an old protected value is revealed when that version is opened");
+        assert_eq!(opened_password["shown"], "secret-Mail");
+        assert_eq!(field(&versions[0], "username")["value"], "me@example.com");
+        assert!(versions.iter().all(|version| version["at"].as_u64().unwrap() > 0 && version["version"]["m"].as_u64().is_some()));
+    }
+
+    #[test]
+    fn a_wifi_entry_hides_the_android_settings_app_and_names_the_network() {
+        let vault = Vault::new();
+        let path = vault.add("Wi-Fi Studio", "", "Studio", "androidapp://com.android.settings", "");
+        let (fields, _) = vault.client.details(&path).unwrap();
+        assert!(fields.iter().all(|field| field["app"].is_null()), "{fields:?}");
+        assert!(fields.iter().any(|field| field["name"] == "username" && field["label"] == "Network"), "{fields:?}");
+    }
+
+    #[test]
+    fn a_port_conflict_while_listening_is_explained_plainly() {
+        let error = tessera_api::ApiError::new(ErrorCode::Network, "cannot listen on port 7700: Address already in use (os error 98)");
+        let failure = daemon_failure(&Request::SetListen { enabled: true, port: None, temporary: false }, error);
+        assert_eq!(failure.message(), "Tessera could not accept connections on this computer. Another program may be using the port.");
+        assert_eq!(failure.raw(), "cannot listen on port 7700: Address already in use (os error 98)");
+    }
+
+    #[test]
     fn entries_untouched_for_a_month_are_not_recent() {
         let now = 2_000_000_000.0;
         let entry = |used: f64, modified: f64| -> Entry {
@@ -1221,7 +1549,7 @@ mod tests {
     #[test]
     fn unlock_needs_the_right_password_and_a_running_daemon() {
         let vault = Vault::new();
-        assert!(Client::new(&vault.daemon.socket).unlock("not it").unwrap_err().message().contains("wrong password"));
+        assert!(Client::new(&vault.daemon.socket).unlock("not it").unwrap_err().message().contains("Wrong password"));
         let missing = vault.daemon.socket.with_file_name("missing.sock");
         assert_eq!(Client::new(missing).unlock(MASTER).unwrap_err().message(), "The Tessera daemon is not running");
     }
@@ -1458,6 +1786,43 @@ mod tests {
         assert!(groups.is_empty());
         assert_eq!((&entries[0]["path"], &entries[0]["group"]), (&json!(path), &json!("")));
         assert!(vault.client.delete_group("Job", false, None).unwrap_err().message().contains("no longer exists"));
+    }
+
+    #[test]
+    fn entries_move_to_the_named_group_and_back_to_general() {
+        let vault = Vault::new();
+        let mail = vault.add("Mail", "", "", "", "");
+        let bank = vault.add("Bank", "", "", "", "");
+        vault.client.create_group("Personal").unwrap();
+        vault.client.create_group("Archive").unwrap();
+        let moved = vault.client.move_entries(&json!([
+            { "id": mail, "group": "Archive" },
+            { "id": bank, "group": "Archive" },
+        ])).unwrap();
+        assert_eq!(moved, 2);
+        let grouped: Vec<(Value, Value)> = vault.entries().into_iter().map(|entry| (entry["title"].clone(), entry["group"].clone())).collect();
+        assert_eq!(grouped, [(json!("Bank"), json!("Archive")), (json!("Mail"), json!("Archive"))]);
+        vault.client.move_entries(&json!([{ "id": mail, "group": "Personal" }])).unwrap();
+        let mail_group = vault.entries().into_iter().find(|entry| entry["path"] == mail).unwrap()["group"].clone();
+        assert_eq!(mail_group, json!("Personal"));
+        vault.client.move_entries(&json!([{ "id": mail, "group": null }])).unwrap();
+        let mail_group = vault.entries().into_iter().find(|entry| entry["path"] == mail).unwrap()["group"].clone();
+        assert_eq!(mail_group, json!(""));
+        assert!(vault.client.move_entries(&json!([{ "id": mail, "group": "Missing" }])).unwrap_err().message().contains("no longer exists"));
+        assert_eq!(vault.entries().into_iter().find(|entry| entry["path"] == mail).unwrap()["group"], json!(""));
+    }
+
+    #[test]
+    fn group_names_are_unique_by_case_and_moves_land_in_the_chosen_group() {
+        let vault = Vault::new();
+        let mail = vault.add("Mail", "", "", "", "");
+        vault.client.create_group("Work").unwrap();
+        assert!(vault.client.create_group("work").unwrap_err().message().contains("already exists"));
+        vault.client.create_group("Home").unwrap();
+        assert!(vault.client.rename_group("Home", "WORK").unwrap_err().message().contains("already exists"));
+        vault.client.move_entries(&json!([{ "id": mail, "group": "work" }])).unwrap();
+        let entries = vault.entries();
+        assert_eq!(entries.iter().find(|entry| entry["path"] == mail).unwrap()["group"], json!("Work"));
     }
 
     #[test]
@@ -1727,6 +2092,93 @@ mod tests {
     }
 
     #[test]
+    fn ssh_keys_are_listed_as_skipped_and_unreadable_or_damaged_files_are_named() {
+        let vault = Vault::new();
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/fixtures");
+        let bitwarden = fixtures.join("bitwarden.json");
+        let preview = vault.client.preview_import(bitwarden.to_str().unwrap(), "", "").unwrap();
+        if features::SSH_KEYS {
+            assert_eq!(preview.ssh, 1);
+        } else {
+            assert_eq!(preview.ssh, 0);
+            assert_eq!(preview.skipped.iter().map(|item| (item.title.as_str(), item.reason.as_str())).collect::<Vec<_>>(), [("My ssh key", "ssh")]);
+        }
+        let report = vault.client.import_file(bitwarden.to_str().unwrap(), "", "", Placement::KeepFolders).unwrap();
+        if features::SSH_KEYS {
+            assert!(report.skipped.is_empty());
+        } else {
+            assert!(report.skipped.iter().any(|item| item.title == "My ssh key" && item.reason == "ssh"));
+            assert!(vault.entries().iter().all(|entry| entry["kind"] != "ssh"));
+        }
+
+        let missing = fixtures.join("there-is-no-such-export.xml");
+        assert_eq!(vault.client.preview_import(missing.to_str().unwrap(), "", "").unwrap_err().import_kind(), "unreadable");
+
+        let folder = tempfile::tempdir().unwrap();
+        let damaged = folder.path().join("damaged.tessera");
+        let kdf = tessera_core::crypto::KdfParams::with_cost(
+            tessera_core::crypto::KdfParams::MIN_MEMORY_KIB,
+            tessera_core::crypto::KdfParams::MIN_ITERATIONS,
+            1,
+        )
+        .unwrap();
+        let sealed = tessera_core::backup::seal(&tessera_core::backup::Backup::default(), b"correct horse", kdf, 42).unwrap();
+        let mut damaged_bytes = sealed.clone();
+        *damaged_bytes.last_mut().unwrap() ^= 1;
+        fs::write(&damaged, &damaged_bytes).unwrap();
+        let failure = vault.client.preview_import(damaged.to_str().unwrap(), "correct horse", "").unwrap_err();
+        assert_eq!(failure.import_kind(), "damaged", "{failure}");
+        assert_eq!(vault.client.preview_import(damaged.to_str().unwrap(), "wrong horse", "").unwrap_err().import_kind(), "wrong-password");
+    }
+
+    #[test]
+    fn an_old_backup_without_the_check_value_reports_damage_as_wrong_password() {
+        let vault = Vault::new();
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/fixtures");
+        let folder = tempfile::tempdir().unwrap();
+        let damaged = folder.path().join("damaged.tessera");
+        let bytes = fs::read(fixtures.join("backup.tessera")).unwrap();
+        fs::write(&damaged, &bytes[..bytes.len() / 2]).unwrap();
+        let failure = vault.client.preview_import(damaged.to_str().unwrap(), "correct horse", "").unwrap_err();
+        assert_eq!(failure.import_kind(), "wrong-password", "backups made before the check value keep the old wording");
+    }
+
+    #[test]
+    fn a_file_larger_than_the_limit_is_refused_before_it_is_read() {
+        let vault = Vault::new();
+        let folder = tempfile::tempdir().unwrap();
+        let large = folder.path().join("large.json");
+        let file = fs::File::create(&large).unwrap();
+        file.set_len(tessera_core::import::MAX_FILE as u64 + 1).unwrap();
+        let failure = vault.client.preview_import(large.to_str().unwrap(), "", "").unwrap_err();
+        assert_eq!(failure.import_kind(), "too-large");
+        assert_eq!(failure.message(), "This file is too large");
+        let data = folder.path().join("data.json");
+        fs::write(&data, b"{}").unwrap();
+        let key = folder.path().join("large.key");
+        let key_file = fs::File::create(&key).unwrap();
+        key_file.set_len(tessera_core::import::MAX_FILE as u64 + 1).unwrap();
+        let failure = vault.client.preview_import(data.to_str().unwrap(), "", key.to_str().unwrap()).unwrap_err();
+        assert_eq!(failure.import_kind(), "too-large");
+    }
+
+    #[test]
+    fn a_firefox_profile_that_misses_a_file_is_unreadable_not_too_large() {
+        let vault = Vault::new();
+        let folder = tempfile::tempdir().unwrap();
+        let profile = folder.path().join("profile.default");
+        fs::create_dir(&profile).unwrap();
+        fs::write(profile.join("logins.json"), b"{\"logins\":[]}").unwrap();
+        let failure = vault.client.preview_import(profile.to_str().unwrap(), "", "").unwrap_err();
+        assert_eq!(failure.import_kind(), "unreadable", "a profile without key4.db says it cannot be read: {failure}");
+        let without_logins = folder.path().join("other.default");
+        fs::create_dir(&without_logins).unwrap();
+        fs::write(without_logins.join("key4.db"), b"").unwrap();
+        let failure = vault.client.preview_import(without_logins.to_str().unwrap(), "", "").unwrap_err();
+        assert_eq!(failure.import_kind(), "unreadable", "a profile without logins.json says it cannot be read: {failure}");
+    }
+
+    #[test]
     fn files_are_previewed_imported_undone_exported_and_logged() {
         let vault = Vault::new();
         let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/fixtures");
@@ -1753,7 +2205,7 @@ mod tests {
         let preview = vault.client.preview_import(pux.to_str().unwrap(), "", "").unwrap();
         assert_eq!(preview.format, tessera_api::ImportFormat::OnePux);
         assert_eq!(preview.source, "1password");
-        assert_eq!(preview.total, 28);
+        assert_eq!(preview.total, if features::SSH_KEYS { 28 } else { 27 });
 
         let chrome = fixtures.join("chrome.csv");
         let preview = vault.client.preview_import(chrome.to_str().unwrap(), "", "").unwrap();

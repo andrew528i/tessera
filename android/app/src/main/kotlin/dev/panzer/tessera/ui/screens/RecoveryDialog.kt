@@ -23,6 +23,7 @@ import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.components.DisabledReason
 import dev.panzer.tessera.ui.components.TesseraTextField
 import dev.panzer.tessera.ui.components.Ungated
+import dev.panzer.tessera.ui.components.rememberThrottle
 import dev.panzer.tessera.ui.components.veiled
 import dev.panzer.tessera.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +39,7 @@ fun RecoveryDialog(onDone: () -> Unit, onMessage: (String) -> Unit) {
     var passwordTouched by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    val throttle = rememberThrottle()
     Ungated {
         AlertDialog(
             onDismissRequest = { if (!busy) onDone() },
@@ -51,13 +53,14 @@ fun RecoveryDialog(onDone: () -> Unit, onMessage: (String) -> Unit) {
                         color = Palette.muted,
                     )
                     TesseraTextField(password, { password = it; passwordTouched = true }, stringResource(R.string.recovery_password), secret = true, tag = "recoveryPassword")
-                    error?.let { Text(it, color = Palette.danger) }
+                    val shown = if (throttle.active) context.getString(R.string.error_throttled, throttle.seconds) else error
+                    shown?.let { Text(it, color = Palette.danger) }
                     DisabledReason(stringResource(R.string.reason_master_password), tag = "recoverReason", show = password.isEmpty() && passwordTouched)
                 }
             },
             confirmButton = {
                 TextButton(
-                    enabled = !busy && password.isNotEmpty(),
+                    enabled = !busy && password.isNotEmpty() && !throttle.active,
                     onClick = {
                         busy = true
                         error = null
@@ -67,7 +70,7 @@ fun RecoveryDialog(onDone: () -> Unit, onMessage: (String) -> Unit) {
                                     onMessage(resources.getQuantityString(R.plurals.recovery_recovered, it, it))
                                     onDone()
                                 }
-                                .onFailure { error = describe(context, it) }
+                                .onFailure { if (!throttle.adopt(it)) error = describe(context, it) }
                             busy = false
                         }
                     },

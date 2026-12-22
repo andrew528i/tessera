@@ -65,6 +65,19 @@ pub fn apply_theme(dark: bool) {
     ffi::apply_theme(dark);
 }
 
+unsafe extern "C" {
+    fn tesseraRememberEngine(engine: *mut std::ffi::c_void);
+    fn tesseraRetranslate();
+}
+
+pub fn remember_engine(engine: *mut std::ffi::c_void) {
+    unsafe { tesseraRememberEngine(engine) }
+}
+
+pub fn retranslate() {
+    unsafe { tesseraRetranslate() }
+}
+
 pub fn trn(text: &str, args: &[&str]) -> String {
     let mut out = tr(text);
     for (index, arg) in args.iter().enumerate() {

@@ -25,29 +25,47 @@ pub struct Daemon {
 
 impl Daemon {
     pub fn start() -> Self {
-        let directory = tempfile::tempdir().unwrap();
-        let socket = directory.path().join("tessera.sock");
-        let process =
-            (0..ATTEMPTS).find_map(|_| Self::launch(&directory, &socket)).unwrap_or_else(|| panic!("tesserad did not start in {ATTEMPTS} attempts"));
-        let daemon = Self { socket, process, _directory: directory };
+        Self::initialized(true)
+    }
+
+    pub fn start_unmanaged() -> Self {
+        Self::initialized(false)
+    }
+
+    pub fn empty() -> Self {
+        Self::launched(true)
+    }
+
+    fn initialized(managed: bool) -> Self {
+        let daemon = Self::launched(managed);
         assert!(daemon.request(&[json!({ "op": "init", "password": MASTER })]).get("ok").is_some());
         daemon
     }
 
-    fn launch(directory: &TempDir, socket: &Path) -> Option<Child> {
-        let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    fn launched(managed: bool) -> Self {
+        let directory = tempfile::tempdir().unwrap();
+        let socket = directory.path().join("tessera.sock");
+        let process = (0..ATTEMPTS)
+            .find_map(|_| Self::launch(&directory, &socket, managed))
+            .unwrap_or_else(|| panic!("tesserad did not start in {ATTEMPTS} attempts"));
+        Self { socket, process, _directory: directory }
+    }
+
+    fn launch(directory: &TempDir, socket: &Path, managed: bool) -> Option<Child> {
         let binary = std::env::var_os("TESSERAD").unwrap_or_else(|| "tesserad".into());
-        let mut process = Command::new(&binary)
+        let mut command = Command::new(&binary);
+        command
             .arg("--state")
             .arg(directory.path().join("state"))
             .arg("--socket")
             .arg(socket)
             .arg("--owner")
-            .arg(directory.path().metadata().unwrap().uid().to_string())
-            .arg("--listen")
-            .arg(format!("127.0.0.1:{port}"))
-            .arg("--advertise")
-            .arg("127.0.0.1")
+            .arg(directory.path().metadata().unwrap().uid().to_string());
+        if managed {
+            let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+            command.arg("--listen").arg(format!("127.0.0.1:{port}")).arg("--advertise").arg("127.0.0.1");
+        }
+        let mut process = command
             .stdout(Stdio::null())
             .spawn()
             .unwrap_or_else(|error| panic!("the tests need tesserad, set TESSERAD or put it on PATH ({}: {error})", binary.to_string_lossy()));

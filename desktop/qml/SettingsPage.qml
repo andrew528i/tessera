@@ -21,7 +21,7 @@ Item {
         case "pending":
             return qsTr("Waiting for your answer in the desktop dialog…")
         case "bound":
-            return main.settings.shortcutManaged ? qsTr("%1, set by your system configuration").arg(main.settings.shortcutActive || shortcut) : main.settings.shortcutActive || shortcut
+            return main.settings.shortcutActive || shortcut
         case "manual":
             return qsTr("Bind %1 in your desktop settings").arg(shortcut)
         case "off":
@@ -41,6 +41,54 @@ Item {
             }
         default:
             return shortcut
+        }
+    }
+
+    readonly property var flick: settingsScroll.contentItem
+
+    function resetScroll() {
+        if (flick && flick.contentY !== undefined) {
+            flick.contentY = 0
+        }
+    }
+
+    function revealFocus() {
+        if (!visible || !flick || !main.activeFocusItem) {
+            return
+        }
+        const item = main.activeFocusItem
+        if (!settingsColumn.contains(settingsColumn.mapFromItem(item, 0, 0))) {
+            return
+        }
+        const pos = item.mapToItem(settingsColumn, 0, 0)
+        const margin = theme.spaceM
+        if (pos.y < flick.contentY + margin) {
+            flick.contentY = Math.max(0, pos.y - margin)
+        } else if (pos.y + item.height > flick.contentY + flick.height - margin) {
+            flick.contentY = Math.min(Math.max(0, flick.contentHeight - flick.height), pos.y + item.height - flick.height + margin)
+        }
+    }
+
+    onVisibleChanged: if (visible) resetScroll()
+
+    Connections {
+        target: settingsRoot.main
+        ignoreUnknownSignals: true
+        function onActiveFocusItemChanged() { settingsRoot.revealFocus() }
+    }
+
+    Keys.onPressed: function(event) {
+        if (!settingsRoot.visible || !settingsRoot.flick) {
+            return
+        }
+        const step = settingsRoot.flick.height * 0.8
+        const limit = Math.max(0, settingsRoot.flick.contentHeight - settingsRoot.flick.height)
+        if (event.key === Qt.Key_PageDown) {
+            settingsRoot.flick.contentY = Math.min(limit, settingsRoot.flick.contentY + step)
+            event.accepted = true
+        } else if (event.key === Qt.Key_PageUp) {
+            settingsRoot.flick.contentY = Math.max(0, settingsRoot.flick.contentY - step)
+            event.accepted = true
         }
     }
 
@@ -64,18 +112,23 @@ Item {
             objectName: "settingsColumn"
             width: Math.min(settingsScroll.availableWidth, theme.pageWidth)
             x: Math.max(0, (settingsScroll.availableWidth - width) / 2)
-            spacing: theme.spaceXl
+            spacing: theme.spaceL
+
+            Label { text: qsTr("Settings"); color: theme.windowText; font.pixelSize: theme.fontTitle; font.weight: Font.DemiBold; Layout.bottomMargin: theme.spaceXs }
 
             Label { text: qsTr("General"); color: theme.windowText; font.pixelSize: theme.fontLarge; font.weight: Font.DemiBold }
             SettingsCard {
                 SettingsRow {
-                    label: qsTr("Open Tessera with")
+                    objectName: "shortcutRow"
+                    icon: "keyboard"
+                    label: qsTr("Shortcut")
+                    subtitle: main.settings.shortcutManaged ? qsTr("Set by your system configuration") : qsTr("Open Tessera from anywhere with this shortcut")
                     Label {
                         objectName: "shortcutValue"
                         Layout.alignment: Qt.AlignVCenter
                         Layout.maximumWidth: 300
                         text: settingsRoot.shortcutText
-                        color: main.recordingShortcut ? theme.highlight : (main.settings.shortcutManaged ? theme.warning : theme.windowText)
+                        color: main.recordingShortcut ? theme.highlight : theme.windowText
                         font.pixelSize: theme.fontBody
                         horizontalAlignment: Text.AlignRight
                         wrapMode: Text.WordWrap
@@ -163,6 +216,7 @@ Item {
                 SettingsDivider { visible: settingsRoot.manualShortcut }
                 SettingsRow {
                     visible: settingsRoot.manualShortcut
+                    icon: "keyboard"
                     label: qsTr("No global shortcut service here. Bind a key to this command in your desktop settings:")
                     Label {
                         objectName: "shortcutCommand"
@@ -184,11 +238,14 @@ Item {
                 }
                 SettingsDivider {}
                 SettingsRow {
-                    label: main.settings.autostartManaged ? qsTr("Start at login: set by your system configuration") : qsTr("Start at login")
+                    icon: "power"
+                    label: qsTr("Start at login")
+                    subtitle: main.settings.autostartManaged ? qsTr("Set by your system configuration") : qsTr("Open Tessera when you log in")
                     ToggleSwitch {
                         objectName: "autostartToggle"
                         Layout.alignment: Qt.AlignVCenter
-                        enabled: !main.settings.autostartManaged
+                        visible: !main.settings.autostartManaged
+                        label: qsTr("Start at login")
                         checked: main.settings.autostart
                         onToggled: main.api.setAutostart(!main.settings.autostart)
                     }
@@ -196,10 +253,12 @@ Item {
                 SettingsDivider { visible: settingsRoot.trayAvailable }
                 SettingsRow {
                     visible: settingsRoot.trayAvailable
+                    icon: "window"
                     label: qsTr("Show icon in the tray")
                     ToggleSwitch {
                         objectName: "trayIconToggle"
                         Layout.alignment: Qt.AlignVCenter
+                        label: qsTr("Show icon in the tray")
                         checked: main.settings.trayIcon
                         onToggled: main.api.setTrayIcon(!main.settings.trayIcon)
                     }
@@ -208,6 +267,7 @@ Item {
                 SettingsActionRow {
                     id: languagePicker
                     objectName: "languagePicker"
+                    iconName: "globe"
                     text: qsTr("Language")
                     value: main.currentLanguageLabel()
                     trailing: "▾"
@@ -216,6 +276,7 @@ Item {
                 SettingsDivider {}
                 SettingsActionRow {
                     objectName: "settingsQuit"
+                    iconName: "quit"
                     text: qsTr("Quit Tessera")
                     trailing: ""
                     onClicked: main.api.quitApp()
@@ -225,6 +286,7 @@ Item {
             Label { text: qsTr("Security"); color: theme.windowText; font.pixelSize: theme.fontLarge; font.weight: Font.DemiBold; Layout.topMargin: theme.spaceS }
             SettingsCard {
                 SettingsChoiceRow {
+                    icon: "lock"
                     compact: main.width < 980
                     label: qsTr("Lock after")
                     options: main.lockChoices
@@ -234,16 +296,19 @@ Item {
                 }
                 SettingsDivider {}
                 SettingsRow {
+                    icon: "lock"
                     label: qsTr("Lock when the screen locks or the computer sleeps")
                     ToggleSwitch {
                         objectName: "lockOnScreenLockToggle"
                         Layout.alignment: Qt.AlignVCenter
+                        label: qsTr("Lock when the screen locks or the computer sleeps")
                         checked: main.settings.lockOnScreenLock
                         onToggled: main.api.setLockOnScreenLock(!main.settings.lockOnScreenLock)
                     }
                 }
                 SettingsDivider {}
                 SettingsChoiceRow {
+                    icon: "copy"
                     compact: main.width < 980
                     label: qsTr("Clear copied passwords after")
                     options: main.clipboardChoices
@@ -254,33 +319,46 @@ Item {
                 SettingsDivider {}
                 SettingsActionRow {
                     objectName: "changePasswordButton"
+                    iconName: "lock"
                     text: qsTr("Change master password")
+                    subtitle: qsTr("The password that locks and unlocks Tessera")
                     onClicked: main.openChangePassword()
                 }
             }
 
             Label { text: qsTr("Sync and devices"); color: theme.windowText; font.pixelSize: theme.fontLarge; font.weight: Font.DemiBold; Layout.topMargin: theme.spaceS }
             SettingsCard {
-                SettingsRow {
-                    label: main.statusSummary()
-                    labelColor: main.status.syncError ? theme.danger : theme.placeholderText
+                SettingsActionRow {
+                    objectName: "syncNowRow"
+                    iconName: "sync"
+                    text: qsTr("Sync now")
+                    subtitle: main.statusSummary()
+                    subtitleColor: main.status.syncError ? theme.danger : theme.placeholderText
+                    enabled: !main.status.syncing
+                    trailing: ""
+                    onClicked: main.api.syncNow()
                 }
                 SettingsDivider {}
                 SettingsRow {
-                    label: main.listen.managed ? qsTr("Let other devices connect to this computer: set by your system configuration") : qsTr("Let other devices connect to this computer")
+                    icon: "devices"
+                    label: qsTr("Let other devices connect to this computer")
+                    subtitle: main.listenFailed ? qsTr("Could not check the connection setting") : !main.listenLoaded ? qsTr("Checking…") : main.listen.managed ? qsTr("Set by your system configuration") : (main.listen.enabled ? qsTr("Other devices can add themselves from Devices → Add a device") : qsTr("Other devices cannot add themselves right now"))
                     ToggleSwitch {
                         objectName: "listenToggle"
                         Layout.alignment: Qt.AlignVCenter
-                        enabled: !main.listen.managed
+                        visible: main.listenLoaded && !main.listen.managed
+                        label: qsTr("Let other devices connect to this computer")
                         checked: main.listen.enabled
-                        onToggled: main.api.setListen(!main.listen.enabled)
+                        onToggled: main.api.setListen(!main.listen.enabled, false)
                     }
+                    OverlayButton { objectName: "listenRetry"; compact: true; Layout.alignment: Qt.AlignVCenter; visible: main.listenFailed; text: qsTr("Retry"); onClicked: main.refreshListen() }
                 }
             }
 
             Label { text: qsTr("Appearance"); color: theme.windowText; font.pixelSize: theme.fontLarge; font.weight: Font.DemiBold; Layout.topMargin: theme.spaceS }
             SettingsCard {
                 SettingsChoiceRow {
+                    icon: "palette"
                     compact: main.width < 980
                     label: qsTr("Theme")
                     options: main.themeChoices
@@ -290,10 +368,13 @@ Item {
                 }
                 SettingsDivider {}
                 SettingsRow {
+                    icon: "globe"
                     label: qsTr("Website icons")
+                    subtitle: qsTr("Shows the icon of the website in the list and the details")
                     ToggleSwitch {
                         objectName: "websiteIconsToggle"
                         Layout.alignment: Qt.AlignVCenter
+                        label: qsTr("Website icons")
                         checked: main.settings.websiteIcons
                         onToggled: main.api.setWebsiteIcons(!main.settings.websiteIcons)
                     }
@@ -303,6 +384,7 @@ Item {
             Label { text: qsTr("Passwords"); color: theme.windowText; font.pixelSize: theme.fontLarge; font.weight: Font.DemiBold; Layout.topMargin: theme.spaceS }
             SettingsCard {
                 SettingsChoiceRow {
+                    icon: "key"
                     compact: main.width < 980
                     label: qsTr("Generator style")
                     options: main.generatorStyles
@@ -312,6 +394,7 @@ Item {
                 }
                 SettingsDivider {}
                 SettingsChoiceRow {
+                    icon: "key"
                     compact: main.width < 980
                     label: qsTr("Length")
                     options: main.generatorLengthOptions()
@@ -326,7 +409,9 @@ Item {
             SettingsCard {
                 SettingsActionRow {
                     objectName: "backupOpen"
+                    iconName: "archive"
                     text: qsTr("Import and export")
+                    subtitle: qsTr("Bring passwords from another manager or save a backup")
                     onClicked: main.selectSection("importExport")
                 }
             }
@@ -344,7 +429,7 @@ Item {
                 text: modelData[1]
                 checkable: true
                 checked: (main.settings.language || "system") === modelData[0]
-                onTriggered: main.api.setLanguage(modelData[0])
+                onTriggered: { languageMenu.close(); main.api.setLanguage(modelData[0]) }
             }
             onObjectAdded: (index, object) => languageMenu.insertItem(index, object)
             onObjectRemoved: (index, object) => languageMenu.removeItem(object)

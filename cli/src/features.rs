@@ -2,7 +2,7 @@ use tessera_api::{Entry, GroupView, ItemView};
 use tessera_core::{Kind, Tag};
 
 pub const FILES: bool = false;
-pub const SSH_KEYS: bool = false;
+pub const SSH_KEYS: bool = tessera_core::SSH_KEYS;
 
 pub fn entries(mut entries: Vec<Entry>) -> Vec<Entry> {
     entries.retain(|entry| SSH_KEYS || entry.kind != Kind::Ssh);
@@ -78,6 +78,7 @@ mod tests {
             attachments: vec![AttachmentView { id: Id([7; 16]), name: "scan.pdf".into(), size: 12 }],
             history: 0,
             revision: String::new(),
+            options: Vec::new(),
         });
         assert_eq!(view.attachments.is_empty(), !FILES);
         assert_eq!(view.entry.tags.contains(&Tag::Files), FILES);

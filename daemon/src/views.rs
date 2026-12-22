@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use tessera_api::{AttachmentView, Entry, FieldView, GroupRef, ItemView, VersionView};
+use tessera_api::{AttachmentView, Entry, FieldView, GroupRef, ItemView, OptionView, VersionView};
 use tessera_core::item::{CUSTOM_PREFIX, Value, Version, field};
 use tessera_core::totp::Totp;
 use tessera_core::{Group, Id, Item, Kind};
@@ -69,6 +69,7 @@ pub fn item(item: &Item, groups: &[Group], used: &BTreeMap<Id, u64>) -> ItemView
             .collect(),
         history: item.history.len(),
         revision: tessera_core::item::revision(item),
+        options: item.options().into_iter().map(|(name, value)| OptionView { name, value }).collect(),
     }
 }
 

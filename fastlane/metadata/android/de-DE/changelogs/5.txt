@@ -1,0 +1,2 @@
+Neu in 1.3:
+- Notizen können in Markdown geschrieben werden: Überschriften, Listen, Checklisten, Tabellen und Links; pro Notiz unter Formatierung (Markdown) abschaltbar

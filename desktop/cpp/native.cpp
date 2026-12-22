@@ -1,6 +1,7 @@
 #include "native.h"
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QDateTime>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
@@ -8,6 +9,7 @@
 #include <QtCore/QLocale>
 #include <QtCore/QMetaObject>
 #include <QtCore/QTranslator>
+#include <QtQml/QQmlEngine>
 #include <QtCore/QMimeData>
 #include <QtCore/QPointer>
 #include <QtCore/QTimer>
@@ -24,6 +26,8 @@
 #include <QtGui/QIcon>
 #include <QtGui/QWindow>
 #include <QtGui/QPainter>
+#include <QtQml/QQmlEngine>
+#include <QtQml/qqml.h>
 #include <QtGui/QPixmap>
 #include <QtQuick/QQuickWindow>
 #include <QtWidgets/QApplication>
@@ -33,6 +37,16 @@
 #include <atomic>
 #include <cstdio>
 #include "tessera-desktop/src/native.cxxqt.h"
+
+static QQmlEngine* mainEngine = nullptr;
+
+extern "C" void tesseraRememberEngine(void* engine) { mainEngine = static_cast<QQmlEngine*>(engine); }
+extern "C" void tesseraRetranslate()
+{
+    if (mainEngine) {
+        mainEngine->retranslate();
+    }
+}
 
 namespace tessera {
 
@@ -51,6 +65,20 @@ protected:
             for (QWindow* window : QGuiApplication::topLevelWindows()) {
                 if (window->isVisible() && window->objectName() == QStringLiteral("overlayWindow")) {
                     QMetaObject::invokeMethod(window, "controlHelp", QVariant(type == QEvent::KeyPress));
+                }
+            }
+        }
+        const bool input = type == QEvent::KeyPress || type == QEvent::MouseButtonPress || type == QEvent::MouseButtonRelease
+            || type == QEvent::MouseMove || type == QEvent::Wheel || type == QEvent::TouchBegin || type == QEvent::HoverMove;
+        if (input) {
+            static qint64 last = 0;
+            const qint64 now = QDateTime::currentMSecsSinceEpoch();
+            if (now - last >= 250) {
+                last = now;
+                for (QWindow* window : QGuiApplication::topLevelWindows()) {
+                    if (window->isVisible() && window->metaObject()->indexOfMethod("userActivity()") >= 0) {
+                        QMetaObject::invokeMethod(window, "userActivity");
+                    }
                 }
             }
         }
@@ -455,6 +483,19 @@ void quit()
     QCoreApplication::quit();
 }
 
+namespace {
+
+void retranslateWindows()
+{
+    for (QWindow* window : QGuiApplication::topLevelWindows()) {
+        if (auto* engine = qmlEngine(window)) {
+            engine->retranslate();
+        }
+    }
+}
+
+}
+
 bool applyLanguage(const QString& language)
 {
     if (translator) {
@@ -470,10 +511,12 @@ bool applyLanguage(const QString& language)
         const QString languagePart = locale.language() == QLocale::Portuguese ? QStringLiteral("pt_BR") : QLocale(locale.language()).name();
         code = languagePart;
         if (code == QStringLiteral("en")) {
+            retranslateWindows();
             return false;
         }
     }
     if (code == QStringLiteral("en")) {
+        retranslateWindows();
         return false;
     }
     if (code == QStringLiteral("pt")) {
@@ -484,10 +527,12 @@ bool applyLanguage(const QString& language)
     const bool found = loaded->load(QStringLiteral(":/qt/qml/dev/panzer/tessera/desktop/translations/%1.qm").arg(code));
     if (!found) {
         delete loaded;
+        retranslateWindows();
         return false;
     }
     translator = loaded;
     QCoreApplication::installTranslator(translator);
+    retranslateWindows();
     return true;
 }
 

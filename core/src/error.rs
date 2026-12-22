@@ -10,6 +10,8 @@ pub enum Error {
     Corrupt,
     #[error("the data comes from a newer Tessera")]
     Newer,
+    #[error("Too many wrong passwords. Try again in {seconds} s")]
+    Throttled { seconds: u32 },
     #[error("no such item")]
     NotFound,
     #[error("this entry already exists")]

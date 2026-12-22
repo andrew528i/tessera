@@ -279,6 +279,8 @@
     <string name="import_skipped_title">Übersprungen</string>
     <string name="import_skipped_recycle">im Papierkorb</string>
     <string name="import_skipped_passkey">der Passkey-Schlüssel konnte nicht umgewandelt werden</string>
+    <string name="import_skipped_ssh">SSH-Schlüssel werden in dieser Version nicht unterstützt</string>
+    <string name="import_skipped_item">„%1$s“ wurde nicht importiert: %2$s</string>
     <string name="import_warnings_title">Wird nicht importiert</string>
     <string name="import_warning_expired">abgelaufen</string>
     <string name="import_warning_totp">Einmalcode gespeichert</string>
@@ -367,6 +369,8 @@
     <string name="import_skipped_user">%1$d von Ihnen übersprungen</string>
     <string name="import_recycle_left">%1$d im Papierkorb belassen</string>
     <string name="activity_undo_restored">%1$d ersetzte Einträge kehren zu ihrer vorherigen Version zurück</string>
+    <string name="activity_undo_group">Die vom Import angelegte Gruppe %1$s wird entfernt, das Wiederherstellen ihrer Einträge bringt sie zurück</string>
+    <string name="activity_undo_groups">Die vom Import angelegten Gruppen %1$s werden entfernt, das Wiederherstellen ihrer Einträge bringt sie zurück</string>
     <string name="log_share">Journal teilen</string>
     <string name="import_source_bitwarden">Bitwarden</string>
     <string name="import_pick_bitwarden">Wählen Sie einen Bitwarden-Export</string>

@@ -45,6 +45,7 @@ On first start, create a new vault (optionally with a hidden space, see below), 
 ## Organize
 
 - Tags such as 2FA, Passkey, Wi-Fi, App, Note and Card, with a filter that appears while you search.
+- Notes in Markdown: headings, lists, checklists, tables and links, rendered with nothing loaded from the network; links open only when you tap them. A note that looks like Markdown is detected and turned on, and Formatting (Markdown) in the editor always wins. Search finds notes by words in their body.
 - Groups: rename, reorder, and delete. Deleting a group asks whether its entries move to another group or to the trash; an empty group gets a plain confirmation. An Undo snackbar recreates the group and its entries.
 - Multi-select: hold an entry, choose Select, then tap others. The selection bar offers Select all, Move to group and Move to trash, one synced change with Undo.
 - Trash keeps entries for 30 days; restore one or empty the trash.

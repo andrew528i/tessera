@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="markdown_copy">Kopiuj Markdown</string>
+    <string name="markdown_copy_formatted">Kopiuj tekst</string>
+    <string name="markdown_plain_too_large">Ta notatka jest zbyt długa do sformatowania i jest wyświetlana jako zwykły tekst.</string>
+    <string name="markdown_rendered_note">Notatka</string>
+    <string name="markdown_link_title">Link</string>
+    <string name="markdown_link_open_title">Otworzyć link?</string>
+    <string name="markdown_link_copy">Kopiuj</string>
+    <string name="markdown_image">Obraz: %1$s</string>
+    <string name="markdown_image_unnamed">Obraz</string>
+    <string name="markdown_done">Gotowe</string>
+    <string name="markdown_todo">Do zrobienia</string>
+    <string name="edit_options">Opcje</string>
+    <string name="edit_preview">Podgląd</string>
+    <string name="edit_hide_preview">Ukryj podgląd</string>
+    <string name="edit_preview_empty">Nie ma jeszcze nic do podglądu.</string>
+    <string name="option_markdown">Formatowanie (Markdown)</string>
+    <string name="option_markdown_hint">Pokazuje nagłówki, listy i linki.</string>
+    <string name="option_markdown_detected">Wykryto</string>
+</resources>

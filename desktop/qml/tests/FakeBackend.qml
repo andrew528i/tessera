@@ -48,6 +48,7 @@ QtObject {
         "now": 2000000000000
     })
     property var calls: []
+    property var existingFiles: []
     signal importRowReady(string details)
     signal passwordChecked(bool ok, string message)
     property bool tray: true
@@ -85,6 +86,34 @@ QtObject {
     }
     function typedValue(name, text) { return text }
     function typedShown(name, value) { return value }
+    function fieldProblem(name, value) {
+        const text = value.trim()
+        if (!text) {
+            return ""
+        }
+        if (name === "card.number") {
+            if (/[^\d\s-]/.test(text)) {
+                return "Card numbers contain only digits."
+            }
+            const digits = text.replace(/\D/g, "").length
+            if (digits < 12 || digits > 19) {
+                return "Card numbers have 12 to 19 digits."
+            }
+        }
+        if (name === "card.expiry" && !/^(0[1-9]|1[0-2])\/?\d{2}$/.test(text)) {
+            return "Enter the month and year, for example 08/29."
+        }
+        if (name === "urls") {
+            const lines = text.split("\n").map(line => line.trim()).filter(line => line.length > 0)
+            if (lines.some(line => /\s/.test(line))) {
+                return "A website cannot contain spaces."
+            }
+            if (lines.some(line => line.indexOf("://") >= 0 && line.split("://").slice(1).join("://").replace(/\//g, "").length === 0)) {
+                return "A website address needs a name, for example github.com."
+            }
+        }
+        return ""
+    }
     function totpReplacement(oldValue, newValue, site) { fake.record("totpReplacement", [oldValue, newValue, site]); return fake.nextTotpReplacement }
     function cardFace(number, url, tile) { return "{\"label\":\"VISA\",\"start\":\"#1a2a6c\",\"end\":\"#2f55c4\"}" }
     function qrMatrix(text) {
@@ -99,6 +128,7 @@ QtObject {
     function loadListen() { record("loadListen") }
     function loadDevices() { record("loadDevices") }
     function loadHistory(path) { record("loadHistory", [path]) }
+    function loadHistoryVersion(path, version) { record("loadHistoryVersion", [path, version]) }
     function loadGenerated() {}
     function loadCodes() {}
     function loadPhrases(text) { record("loadPhrases", [text]) }
@@ -133,7 +163,7 @@ QtObject {
     function setTheme(theme) { prefs.theme = theme; record("setTheme", [theme]); commit() }
     function applyThemeDark(dark) { appliedThemeDark = dark; record("applyThemeDark", [dark]) }
     function dismissSetup() { prefs.setupDone = true; record("dismissSetup"); commit() }
-    function setListen(enabled) { record("setListen", [enabled]) }
+    function setListen(enabled, temporary) { record("setListen", [enabled, !!temporary]) }
     function addDevice(name) { record("addDevice", [name]) }
     function renameDevice(fingerprint, name) { record("renameDevice", [fingerprint, name]) }
     function removeDevice(fingerprint) { record("removeDevice", [fingerprint]) }
@@ -149,11 +179,12 @@ QtObject {
     function editEntry(path) { record("editEntry", [path]) }
     function saveEntry(request) { record("saveEntry", [request]) }
     function saveEntryFrom(editor, request) { record("saveEntryFrom", [editor, request]); fake.saveEntry(request) }
-    function revertVersion(path, version) { record("revertVersion", [path, version]) }
+    function revertVersion(path, version, message) { record("revertVersion", [path, version, message]) }
     function changePassword(current, fresh, confirm, hidden, hiddenConfirm) { record("changePassword", [current, fresh, confirm, hidden, hiddenConfirm]) }
     function recover(password) { record("recover", [password]) }
     function initVault(password, confirm, name, importAfter, hidden, hiddenConfirm) { record("initVault", [password, confirm, name, importAfter, hidden, hiddenConfirm]) }
     function joinVault(link, password, name) { record("joinVault", [link, password, name]) }
+    function restoreBackup(path, password, name) { record("restoreBackup", [path, password, name]) }
     function finishOnboarding() {
         info = Object.assign({}, info, { "vault": true, "unlocked": true })
         mainSection = "importExport"
@@ -174,17 +205,22 @@ QtObject {
     function reofferTotp(uri) { record("reofferTotp", [uri]) }
     function previewImport(path, password, keyFile) { record("previewImport", [path, password, keyFile]) }
     function previewImportRow(path, password, keyFile, key) { record("previewImportRow", [path, password, keyFile, key]) }
+    function fileExists(path) { return (!fake.existingFiles ? [] : fake.existingFiles).indexOf(path) >= 0 }
     function verifyPassword(password) { record("verifyPassword", [password]) }
     function answerRow(details) { importRowReady(JSON.stringify(details)) }
     function answerPassword(ok, message) { passwordChecked(ok, message) }
     function importFile(path, password, keyFile, placement, group) { record("importFile", [path, password, keyFile, placement, group]) }
-    function exportFile(password, path) {}
+    function exportFile(password, path, request) { record("exportFile", [password, path, request]) }
     function undoPreview(id) {}
     function undoImport(id) {}
+    function touch() { record("touch") }
 
     signal settingsChanged()
     signal statusChanged()
     signal screenReady(string screen, string data)
+    signal screenFailed(string screen)
+    signal changePasswordDone()
+    signal changePasswordWrongCurrent()
     signal websiteIconReady(string site, string icon, int quality)
     signal duplicateEntry(string path, string message)
     signal importOnboarding()

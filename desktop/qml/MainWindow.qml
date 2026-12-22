@@ -31,14 +31,50 @@ Window {
     property var detailsAttachments: []
     property bool detailsLoading: false
     property bool detailsLoaded: false
+    property string detailsError: ""
     property var detailsTotp: ""
     property double detailsExpires: 0
     property int detailsPeriod: 30
     property string detailsTab: "details"
     property var historyVersions: []
+    property string historyError: ""
+    property string shownLanguage: ""
     property var devices: []
+    property bool devicesLoaded: false
+    property bool devicesFailed: false
+    property bool listenLoaded: false
+    property bool listenFailed: false
     property var trash: []
     property var health: ({ "reused": [], "weak": [] })
+    property var screenLoading: ({})
+    property var screenLoaded: ({})
+    property var screenErrors: ({})
+    readonly property bool trashLoading: screenLoading["trash"] === true
+    readonly property bool healthLoading: screenLoading["health"] === true
+    function setScreenLoading(name, loading) {
+        const next = Object.assign({}, screenLoading)
+        next[name] = loading
+        screenLoading = next
+        if (loading) {
+            const errors = Object.assign({}, screenErrors)
+            delete errors[name]
+            screenErrors = errors
+        }
+    }
+    function setScreenError(name, message) {
+        const errors = Object.assign({}, screenErrors)
+        errors[name] = message
+        screenErrors = errors
+        setScreenLoading(name, false)
+    }
+    function setScreenLoaded(name) {
+        const loaded = Object.assign({}, screenLoaded)
+        loaded[name] = true
+        screenLoaded = loaded
+        const errors = Object.assign({}, screenErrors)
+        delete errors[name]
+        screenErrors = errors
+    }
     property var listen: ({ "enabled": false, "managed": false, "address": "", "port": 7700 })
     property var invite: null
     property var baselineDevices: []
@@ -67,26 +103,34 @@ Window {
             detailsExpires = 0
             detailsLoading = false
             detailsLoaded = false
+            detailsError = ""
             detailsTab = "details"
             historyVersions = []
+            historyError = ""
         }
     }
     property string dialogName: ""
     property string renameDeviceFingerprint: ""
     property bool renameDeviceOpen: false
     property string removeDeviceFingerprint: ""
+    property string removeDeviceName: ""
     property bool removeDeviceOpen: false
     property bool emptyTrashOpen: false
     property string purgePath: ""
     property bool purgeOpen: false
     property bool changePasswordOpen: false
     property bool changeHiddenOpen: false
+    property bool changePasswordWrongCurrent: false
     property bool recordingShortcut: false
     property string recordedShortcut: ""
     onRecordingShortcutChanged: if (api) { api.grabShortcutKeys(recordingShortcut) }
     onActiveChanged: if (!active) { recordingShortcut = false }
     onVisibleChanged: if (!visible) { recordingShortcut = false }
     property string lastError: ""
+    property bool throttled: false
+    property int throttleSeconds: 0
+    property string throttleMessage: ""
+    property var nextRequest: null
     property bool recoverOpen: false
     property string recoverError: ""
     property bool newerFormatOpen: false
@@ -102,7 +146,9 @@ Window {
     property string pendingImportPath: ""
     property bool pendingEditorReload: false
     property bool wasUnlocked: false
+    property bool loading: false
     signal unlockedNow()
+    signal historyReloaded()
     property string pendingShowPath: ""
     property var importSources: []
     readonly property string ungrouped: "\u0000general"
@@ -155,6 +201,9 @@ Window {
         function onMainSectionChanged() { if (main.api && main.section !== main.api.mainSection) main.section = main.api.mainSection }
         function onMainShown() { main.present() }
         function onOpenEntryRequested(path) { main.showEntry(path) }
+        function onScreenFailed(screen) { main.handleScreenFailed(screen) }
+        function onChangePasswordDone() { main.changePasswordFinished() }
+        function onChangePasswordWrongCurrent() { main.changePasswordWrongCurrent = true }
     }
 
     Connections {
@@ -192,6 +241,7 @@ Window {
 
     onClosing: function(close) {
         close.accepted = false
+        if (main.addDeviceOpen) main.closeAddDevice()
         geometry.setValue("x", main.x)
         geometry.setValue("y", main.y)
         geometry.setValue("width", main.width)
@@ -240,6 +290,15 @@ Window {
         }
         settings = JSON.parse(api.settingsJson())
         applyTheme()
+        const language = settings.language || "system"
+        const switched = shownLanguage.length > 0 && shownLanguage !== language
+        shownLanguage = language
+        if (switched && selectedPath.length > 0 && !editing && !creatingEntry && section === "passwords") {
+            api.loadDetails(selectedPath, !!detailsEntry.hasTotp, false, detailsEntry.totpPeriod || 30)
+            if (detailsTab === "history") {
+                api.loadHistory(selectedPath)
+            }
+        }
         if (status.known === undefined) {
             reloadStatus()
         }
@@ -251,8 +310,11 @@ Window {
         }
         status = JSON.parse(api.statusJson())
         const unlocked = !!(status.known && status.vault && status.unlocked)
-        if (unlocked && !wasUnlocked && (editing || creatingEntry)) {
-            unlockedNow()
+        if (unlocked && !wasUnlocked) {
+            if (editing || creatingEntry) {
+                unlockedNow()
+            }
+            openSection(section)
         }
         wasUnlocked = unlocked
         reloadSources()
@@ -281,7 +343,11 @@ Window {
         } else if (name === "activity") {
             api.loadActivity()
         } else if (name === "settings") {
-            api.loadListen()
+            if (listenFailed || !listenLoaded) {
+                refreshListen()
+            } else {
+                api.loadListen()
+            }
         } else if (name === "importExport") {
             reloadSources()
         } else if (name === "passwords") {
@@ -297,22 +363,28 @@ Window {
         journalPage.view.setUndoPreview(preview)
     }
 
-    function setImportPreview(preview) {
-        importExportPage.view.setPreview(preview)
+    function setImportPreview(preview, request) {
+        importExportPage.view.setPreview(preview, request)
     }
 
     function setImportReport(report) {
         importExportPage.view.setReport(report)
     }
 
-    function importFailed(message, kind) {
+    function importFailed(message, kind, request) {
         wizardBusy = false
         lastError = ""
-        importExportPage.view.openFailed(message, kind)
+        importExportPage.view.openFailed(message, kind, request)
     }
 
-    function exportFinished(message) {
-        importExportPage.view.finishExport(message)
+    function exportFinished(message, request) {
+        importExportPage.view.finishExport(message, request)
+    }
+
+    function exportFailed(message, kind, request) {
+        wizardBusy = false
+        lastError = ""
+        importExportPage.view.exportFailed(message, kind, request)
     }
 
     function showMessage(text, error) {
@@ -346,14 +418,25 @@ Window {
         detailsExpires = 0
         detailsLoaded = false
         detailsLoading = false
+        detailsError = ""
         selectedPath = ""
         selectedPaths = []
         entries = []
         groupPaths = []
         historyVersions = []
+        historyError = ""
         devices = []
+        devicesLoaded = false
+        devicesFailed = false
+        listenLoaded = false
+        listenFailed = false
         trash = []
         health = ({ "reused": [], "weak": [] })
+        screenLoading = ({})
+        screenLoaded = ({})
+        screenErrors = ({})
+        pendingGroupSelect = ""
+        groupDialogOpen = false
         listen = ({ "enabled": false, "managed": false, "address": "", "port": 7700 })
         invite = null
         pendingImportPath = ""
@@ -369,7 +452,8 @@ Window {
         recoverDialog.password = ""
         changePasswordOpen = false
         changeHiddenOpen = false
-        changePasswordDialog.clearFields()
+        changePasswordWrongCurrent = false
+        changePasswordDialog.resetForm()
         unlock.clearPassword()
         welcome.clearPasswords()
         importExportPage.view.reset()
@@ -377,12 +461,25 @@ Window {
         lastError = ""
         messageText = ""
         messageUntil = 0
+        if (addDeviceOpen) {
+            addDeviceOpen = false
+            temporaryListen = false
+            invite = null
+            joiningResult = ""
+            pollTimer.stop()
+            countdownTimer.stop()
+            showMessage(qsTr("The vault locked, so other devices can no longer connect."), true)
+        }
     }
 
     function selectSection(name) {
+        const same = section === name
         section = name
         lastError = ""
         api.openMain(name)
+        if (same) {
+            openSection(name)
+        }
     }
 
     function openImport(path) {
@@ -407,14 +504,23 @@ Window {
         entries = list.map(entry => Object.assign({ "tags": "", "sites": "", "iconQuality": 0 }, entry))
         groupPaths = groups !== undefined && groups !== null ? groups : []
         const built = Groups.buildGroups(entries, groupPaths, ungrouped)
+        if (pendingGroupSelect.length > 0 && built.groups.indexOf(pendingGroupSelect) >= 0) {
+            currentGroup = pendingGroupSelect
+            pendingGroupSelect = ""
+        }
         if (currentGroup && currentGroup !== ungrouped && built.groups.indexOf(currentGroup) < 0) {
             currentGroup = ""
         }
-        if (detailsEntry.path && !entries.some(entry => entry.path === detailsEntry.path) && !editing) {
-            detailsEntry = ({})
+        if (detailsEntry.path) {
+            const fresh = entries.find(entry => entry.path === detailsEntry.path)
+            if (fresh) {
+                detailsEntry = Object.assign({}, detailsEntry, fresh)
+            } else if (!editing) {
+                detailsEntry = ({})
+            }
         }
-        if (main.selectedPath.length > 0 && main.detailsLoading && !editing && !creatingEntry) {
-            selectEntry(main.selectedPath)
+        if (currentGroup.length > 0 || searchText.trim().length > 0) {
+            pruneSelection()
         }
         if (pendingShowPath.length > 0 && itemById(pendingShowPath).path) {
             const path = pendingShowPath
@@ -441,8 +547,28 @@ Window {
     }
 
     function filtered() {
-        return Groups.filterEntries(entries, searchText, (candidates, query) => rankSearch(candidates, query), currentGroup, ungrouped, "")
+        const searching = searchText.trim().length > 0
+        return Groups.filterEntries(entries, searchText, (candidates, query) => rankSearch(candidates, query), searching ? "" : currentGroup, ungrouped, "")
     }
+
+    function pruneSelection() {
+        if (!api) {
+            return
+        }
+        const visible = filtered()
+        if (selectedPath.length > 0 && !visible.some(entry => entry.path === selectedPath)) {
+            selectedPath = ""
+        }
+        if (selectedPaths.length > 0) {
+            const kept = selectedPaths.filter(path => visible.some(entry => entry.path === path))
+            if (kept.length !== selectedPaths.length) {
+                selectedPaths = kept
+            }
+        }
+    }
+
+    onSearchTextChanged: pruneSelection()
+    onCurrentGroupChanged: pruneSelection()
 
     function groupList() {
         return Groups.buildGroups(entries, groupPaths, ungrouped).groups
@@ -453,10 +579,25 @@ Window {
         detailsEntry = entries.find(entry => entry.path === path) || ({})
         detailsTab = "details"
         detailsFields = []
+        detailsAttachments = []
+        detailsTotp = ""
+        detailsExpires = 0
+        detailsError = ""
+        historyVersions = []
+        historyError = ""
         detailsLoading = true
         detailsLoaded = false
         lastError = ""
         api.loadDetails(path, !!detailsEntry.hasTotp, false, detailsEntry.totpPeriod || 30)
+    }
+
+    function retryDetails() {
+        if (selectedPath.length === 0 || detailsLoading) {
+            return
+        }
+        detailsError = ""
+        detailsLoading = true
+        api.loadDetails(selectedPath, !!detailsEntry.hasTotp, false, detailsEntry.totpPeriod || 30)
     }
 
     function setDetails(path, fields, attachments, totp, validUntil) {
@@ -465,6 +606,7 @@ Window {
         }
         detailsFields = fields
         detailsAttachments = attachments || []
+        detailsError = ""
         detailsLoaded = true
         detailsLoading = false
         detailsTotp = totp || ""
@@ -472,6 +614,15 @@ Window {
         if (messageText.length === 0 || !messageError) {
             lastError = ""
         }
+    }
+
+    function setDetailsError(path, message) {
+        if (path !== selectedPath) {
+            return
+        }
+        detailsError = message
+        detailsLoaded = false
+        detailsLoading = false
     }
 
     function selectAllVisible() {
@@ -632,11 +783,22 @@ Window {
     }
 
     function openChangePassword() {
+        lastError = ""
+        changePasswordWrongCurrent = false
         changePasswordOpen = true
         changePasswordDialog.open()
     }
 
+    function changePasswordFinished() {
+        if (!changePasswordDialog.opened) {
+            return
+        }
+        changePasswordDialog.busy = false
+        changePasswordDialog.accept()
+    }
+
     function openRecovery() {
+        lastError = ""
         recoverError = ""
         recoverOpen = true
     }
@@ -657,6 +819,8 @@ Window {
         detailsTab = "details"
         detailsLoaded = false
         detailsLoading = true
+        detailsError = ""
+        historyError = ""
         duplicateOpen = false
         main.editorResetRequested()
         reportEditorState()
@@ -668,13 +832,52 @@ Window {
         } else if (screen === "invite") {
             main.showInvite(data)
         } else if (screen === "listen") {
+            const wasEnabled = main.listen.enabled
             main.listen = data
+            main.listenLoaded = true
+            main.listenFailed = false
+            if (main.addDeviceOpen && main.temporaryListen && wasEnabled && !data.enabled) {
+                main.temporaryListen = false
+                main.closeAddDevice(true)
+                main.showMessage(qsTr("The vault locked, so other devices can no longer connect."), true)
+            }
         } else if (screen === "trash") {
             main.trash = data
+            main.setScreenLoaded("trash")
         } else if (screen === "health") {
             main.health = data
+            main.setScreenLoaded("health")
+        } else if (screen === "loading") {
+            main.setScreenLoading(data.screen, data.loading)
+        } else if (screen === "error") {
+            main.setScreenError(data.screen, data.message)
         } else if (screen === "history") {
-            main.historyVersions = data
+            if (!data || data.path !== main.selectedPath) {
+                return
+            }
+            if (data.error) {
+                main.historyVersions = []
+                main.historyError = data.error
+            } else {
+                main.historyError = ""
+                main.historyVersions = data
+                main.historyReloaded()
+            }
+        } else if (screen === "historyVersion") {
+            if (data && data.path === main.selectedPath) {
+                main.updateHistoryVersion(data.version, data.error ? { "loadError": data.error } : { "fields": data.fields, "loaded": true })
+            }
+        } else if (screen === "detailsError") {
+            if (data) {
+                main.setDetailsError(data.path || "", data.error || "")
+            }
+        } else if (screen === "editorError") {
+            if (data && ((creatingEntry && (data.path || "") === "") || pendingEditorPath === (data.path || ""))) {
+                editing = false
+                creatingEntry = false
+                main.editorResetRequested()
+                reportEditorState()
+            }
         }
     }
 
@@ -779,52 +982,77 @@ Window {
         const previous = []
         for (const path of paths) {
             const entry = itemById(path)
-            moves.push({ "id": path, "group": groupId(group) })
-            previous.push({ "id": path, "group": groupId(entry.group || "") })
+            moves.push({ "id": path, "group": group ? group : null })
+            previous.push({ "id": path, "group": entry.group ? entry.group : null })
         }
         api.moveEntries(JSON.stringify(moves), JSON.stringify(previous), group || "")
         selectedPaths = []
     }
 
-    function groupId(name) {
-        if (!name) {
-            return null
-        }
-        const path = name.split(" / ").join("/")
-        const found = groupIds[path]
-        return found !== undefined ? found : null
-    }
-    property var groupIds: ({})
-
     function createGroupFromMenu() {
         groupDialogTitle = qsTr("New group")
         groupDialogEdit = false
         groupDialogName = ""
+        groupDialogTarget = ""
+        groupDialogError = ""
         groupDialogOpen = true
     }
     property string groupDialogTitle: "New group"
     property bool groupDialogEdit: false
     property bool groupDialogOpen: false
     property string groupDialogName: ""
+    property string groupDialogTarget: ""
+    property string groupDialogError: ""
+    property string pendingGroupSelect: ""
+    onGroupDialogNameChanged: if (groupDialogError.length > 0) { groupDialogError = "" }
 
     function renameGroupFromMenu(name) {
         groupDialogTitle = qsTr("Rename group")
         groupDialogEdit = true
         groupDialogName = name
+        groupDialogTarget = name
+        groupDialogError = ""
         groupDialogOpen = true
     }
 
     function submitGroupDialog() {
         const name = groupDialogName.trim()
         if (!name) {
-            return
+            groupDialogError = qsTr("Enter a name for the group.")
+            return false
         }
+        if (name.indexOf("/") >= 0) {
+            groupDialogError = qsTr("Choose a group name without /")
+            return false
+        }
+        if (Array.from(name).length > 64) {
+            groupDialogError = qsTr("Group names are limited to 64 characters")
+            return false
+        }
+        const existing = groupList().find(group => group.toLowerCase() === name.toLowerCase())
         if (groupDialogEdit) {
-            api.renameGroup(currentMenuGroup, name)
+            if (name === groupDialogTarget) {
+                groupDialogOpen = false
+                return true
+            }
+            if (existing && existing !== groupDialogTarget) {
+                groupDialogError = qsTr("This group already exists")
+                return false
+            }
+            if (currentGroup === groupDialogTarget) {
+                pendingGroupSelect = name
+            }
+            api.renameGroup(groupDialogTarget, name)
         } else {
+            if (existing) {
+                groupDialogError = qsTr("This group already exists")
+                return false
+            }
+            pendingGroupSelect = name
             api.createGroup(name)
         }
         groupDialogOpen = false
+        return true
     }
 
     function deleteGroupFromMenu(name) {
@@ -908,8 +1136,8 @@ Window {
             const was = member(entry)
             const ticked = !!chooseTicked[entry.path]
             if (ticked !== was) {
-                moves.push({ "id": entry.path, "group": ticked ? groupId(chooseGroup) : null })
-                previous.push({ "id": entry.path, "group": groupId(entry.group || "") })
+                moves.push({ "id": entry.path, "group": ticked ? chooseGroup : null })
+                previous.push({ "id": entry.path, "group": entry.group ? entry.group : null })
             }
         }
         if (moves.length > 0) {
@@ -918,8 +1146,28 @@ Window {
         chooseEntriesOpen = false
     }
 
+    function refreshListen() {
+        listenFailed = false
+        listenLoaded = false
+        lastError = ""
+        api.loadListen()
+    }
+
     function refreshDevices() {
+        devicesFailed = false
+        devicesLoaded = false
+        lastError = ""
         api.loadDevices()
+    }
+
+    function handleScreenFailed(screen) {
+        if (screen === "devices") {
+            devicesLoaded = true
+            devicesFailed = true
+        } else if (screen === "listen") {
+            listenLoaded = false
+            listenFailed = true
+        }
     }
 
     function refreshDevicesIfJoining() {
@@ -930,6 +1178,11 @@ Window {
 
     function setDevices(list) {
         devices = list || []
+        if (devicesFailed) {
+            lastError = ""
+        }
+        devicesLoaded = true
+        devicesFailed = false
         if (invite !== null && baselineDevices.length >= 0) {
             const known = baselineDevices.map(device => device.fingerprint)
             const joined = devices.find(device => !device.this && known.indexOf(device.fingerprint) < 0)
@@ -940,15 +1193,19 @@ Window {
         }
     }
 
+    function userActivity() { if (api && api.touch) api.touch() }
+    property bool temporaryListen: false
     function openAddDevice() {
+        temporaryListen = false
         baselineDevices = devices.slice()
         invite = null
         joiningName = ""
         joiningResult = ""
-        api.loadListen()
+        refreshListen()
         addDeviceOpen = true
     }
     property bool addDeviceOpen: false
+    readonly property bool screenErrorInline: (section === "devices" && devicesFailed) || (listenFailed && (section === "settings" || addDeviceOpen))
 
     function showInvite(data) {
         inviteNow = main.status.now ? Number(main.status.now) : Date.now()
@@ -960,13 +1217,17 @@ Window {
         countdownTimer.restart()
     }
 
-    function closeAddDevice() {
+    function closeAddDevice(quiet) {
         addDeviceOpen = false
         invite = null
         joiningResult = ""
         pollTimer.stop()
         countdownTimer.stop()
-        api.loadDevices()
+        if (temporaryListen) {
+            temporaryListen = false
+            if (!quiet) api.setListen(false, true)
+        }
+        if (!quiet) api.loadDevices()
     }
 
     function startRenameDevice(device) {
@@ -977,6 +1238,7 @@ Window {
 
     function startRemoveDevice(device) {
         removeDeviceFingerprint = device.fingerprint
+        removeDeviceName = device.name
         removeDeviceOpen = true
     }
 
@@ -984,8 +1246,9 @@ Window {
         api.restoreEntries(JSON.stringify([path]))
     }
 
-    function timeAgo(millis) {
-        return Groups.ago(Math.max(0, Math.floor(((main.status.now ? Number(main.status.now) : Date.now()) - millis) / 1000)))
+    function timeAgo(millis, now) {
+        const at = now !== undefined && now !== null ? Number(now) : (main.status.now ? Number(main.status.now) : Date.now())
+        return Groups.ago(Math.max(0, Math.floor((at - millis) / 1000)))
     }
 
     function currentLanguageLabel() {
@@ -999,12 +1262,46 @@ Window {
     }
 
     function openHistory() {
+        historyVersions = []
+        historyError = ""
         detailsTab = "history"
         api.loadHistory(selectedPath)
     }
 
-    function restoreVersion(version) {
-        api.revertVersion(selectedPath, JSON.stringify(version))
+    function versionKey(version) {
+        let value = version
+        if (typeof value === "string") {
+            try {
+                value = JSON.parse(value)
+            } catch (error) {
+                return value
+            }
+        }
+        if (!value || typeof value !== "object") {
+            return String(value || "")
+        }
+        return JSON.stringify(Object.keys(value).sort().map(key => [key, value[key]]))
+    }
+
+    function loadHistoryVersion(version) {
+        if (selectedPath.length === 0) {
+            return
+        }
+        updateHistoryVersion(version, { "loadError": "" })
+        api.loadHistoryVersion(selectedPath, JSON.stringify(version))
+    }
+
+    function updateHistoryVersion(version, change) {
+        if (!historyVersions || historyVersions.path !== selectedPath) {
+            return
+        }
+        const key = versionKey(version)
+        const versions = historyVersions.versions.map(shown => versionKey(shown.version) === key ? Object.assign({}, shown, change) : shown)
+        historyVersions = Object.assign({}, historyVersions, { "versions": versions })
+    }
+
+    function restoreVersion(version, message) {
+        api.revertVersion(selectedPath, JSON.stringify(version), message || "")
         detailsTab = "details"
     }
 
@@ -1106,6 +1403,13 @@ Window {
     Shortcut { sequence: "F5"; enabled: main.shortcutsEnabled; onActivated: main.api.syncNow() }
     Shortcut { sequence: "Ctrl+L"; enabled: main.shortcutsEnabled; onActivated: main.api.lock() }
     Shortcut { sequence: "Ctrl+W"; enabled: main.shortcutsEnabled; onActivated: main.close() }
+    Shortcut { sequence: "Ctrl+1"; enabled: main.shortcutsEnabled && main.sectionNames.length > 0; onActivated: main.selectSection(main.sectionNames[0][0]) }
+    Shortcut { sequence: "Ctrl+2"; enabled: main.shortcutsEnabled && main.sectionNames.length > 1; onActivated: main.selectSection(main.sectionNames[1][0]) }
+    Shortcut { sequence: "Ctrl+3"; enabled: main.shortcutsEnabled && main.sectionNames.length > 2; onActivated: main.selectSection(main.sectionNames[2][0]) }
+    Shortcut { sequence: "Ctrl+4"; enabled: main.shortcutsEnabled && main.sectionNames.length > 3; onActivated: main.selectSection(main.sectionNames[3][0]) }
+    Shortcut { sequence: "Ctrl+5"; enabled: main.shortcutsEnabled && main.sectionNames.length > 4; onActivated: main.selectSection(main.sectionNames[4][0]) }
+    Shortcut { sequence: "Ctrl+6"; enabled: main.shortcutsEnabled && main.sectionNames.length > 5; onActivated: main.selectSection(main.sectionNames[5][0]) }
+    Shortcut { sequence: "Ctrl+7"; enabled: main.shortcutsEnabled && main.sectionNames.length > 6; onActivated: main.selectSection(main.sectionNames[6][0]) }
     Shortcut { sequence: "Escape"; enabled: main.visible && main.recordingShortcut; onActivated: main.recordingShortcut = false }
 
     Rectangle {
@@ -1122,7 +1426,7 @@ Window {
             id: sidebar
             objectName: "sidebar"
             main: main
-            visible: main.status.known && !!main.status.vault && !(main.section === "importExport" && importExportPage.view.onboarding)
+            visible: main.status.known && !!main.status.vault && main.status.unlocked === true && !(main.section === "importExport" && importExportPage.view.onboarding)
             Layout.preferredWidth: main.width < 980 ? 144 : 228
             Layout.minimumWidth: main.width < 980 ? 144 : 228
             Layout.maximumWidth: 228
@@ -1152,7 +1456,7 @@ Window {
 
                 Banner {
                     Layout.fillWidth: true
-                    text: main.lastError
+                    text: main.status.known && main.status.vault && main.status.unlocked && !main.changePasswordOpen && !main.screenErrorInline ? main.lastError : ""
                     error: true
                     textObjectName: "errorText"
                     onCloseRequested: main.lastError = ""
@@ -1234,10 +1538,6 @@ Window {
             }
 
         }
-    }
-
-    function showUnlockPanel() {
-        section = section
     }
 
     function generatorLengthOptions() {

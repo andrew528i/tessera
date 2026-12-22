@@ -174,6 +174,27 @@ TestCase {
         }
     }
 
+    function test_long_group_strips_reveal_the_selected_chip_and_offer_scrolling() {
+        main.width = 800
+        const groups = ["One", "Two", "Three", "Four", "Five", "Six", "A very long group name here"]
+        main.setEntries(entries(), groups)
+        const longName = groups[groups.length - 1]
+        main.currentGroup = longName
+        settle()
+        const list = named("maingroupList")
+        tryVerify(() => named("maingroup:" + longName) !== null, 3000, "the long chip is shown")
+        const chip = named("maingroup:" + longName)
+        tryVerify(() => {
+            const start = chip.mapToItem(list, 0, 0).x
+            return start >= -1 && start + chip.width <= list.width + 1
+        }, 3000, "the selected long chip is scrolled into the strip")
+        verify(list.contentWidth > list.width, "more chips scroll instead of hiding under the buttons")
+        tryVerify(() => named("maingroupFadeStart").visible || named("maingroupFadeEnd").visible, 3000, "a fade shows there are more chips")
+        mouseClick(chip, 12, 12)
+        settle()
+        compare(main.currentGroup, longName)
+    }
+
     function test_button_menus_open_under_their_button() {
         main.selectSection("settings")
         settle()
@@ -192,9 +213,11 @@ TestCase {
         more.clicked()
         const groupMenu = findChild(main, "groupMenu")
         tryVerify(() => groupMenu.opened, 3000, "the group menu opens")
-        const moreStart = more.mapToItem(main.contentItem, 0, more.height)
+        const moreStart = more.mapToItem(main.contentItem, more.width, more.height)
         const groupStart = groupMenu.background.mapToItem(main.contentItem, 0, 0)
-        verify(Math.abs(groupStart.x - moreStart.x) <= 1 && Math.abs(groupStart.y - moreStart.y) <= 1, "the group menu opens under its button")
+        const groupEnd = groupMenu.background.mapToItem(main.contentItem, groupMenu.background.width, 0)
+        verify(Math.abs(groupEnd.x - moreStart.x) <= 1 && Math.abs(groupStart.y - moreStart.y) <= 1, "the group menu opens under its button")
+        verify(groupStart.x >= 0 && groupEnd.x <= main.width + 0.5, "the group menu stays inside the window")
         groupMenu.close()
     }
 
@@ -278,7 +301,7 @@ TestCase {
         verify(named("changeHidden").visible)
         named("changeHidden").field.text = "quiet hidden"
         named("changeHiddenRepeat").field.text = "quiet hidden"
-        dialog.accept()
+        press("changePasswordAccept")
         settle()
         compare(fake.last("changePassword"), ["changePassword", "correct horse", "second ordinary", "second ordinary", "quiet hidden", "quiet hidden"])
         dialog.close()
@@ -300,7 +323,7 @@ TestCase {
         verify(named("changeKeepHint").visible)
         named("changeHidden").field.text = "quiet hidden"
         named("changeHiddenRepeat").field.text = "quiet hidden"
-        dialog.accept()
+        press("changePasswordAccept")
         settle()
         compare(fake.last("changePassword"), ["changePassword", "correct horse", "", "", "quiet hidden", "quiet hidden"])
         dialog.close()
@@ -357,6 +380,132 @@ TestCase {
         settle()
         compare(main.pendingEditorPath, "/Work/GitHub")
         main.cancelEditor()
+    }
+
+    function test_escape_in_the_editor_asks_before_throwing_edits_away() {
+        main.selectEntry("/Work/GitHub")
+        main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "", 0)
+        settle()
+        main.startEdit()
+        main.setEditorValues("/Work/GitHub", { "username": "octocat", "password": "secret", "urls": "", "notes": "", "totp": "" }, "snap", [])
+        settle()
+        const username = named("entryUsernameField")
+        username.forceActiveFocus()
+        keyClick(Qt.Key_Escape)
+        settle()
+        verify(!main.editing, "an untouched editor closes at once")
+        main.startEdit()
+        main.setEditorValues("/Work/GitHub", { "username": "octocat", "password": "secret", "urls": "", "notes": "", "totp": "" }, "snap", [])
+        settle()
+        named("entryUsernameField").text = "changed"
+        named("entryUsernameField").forceActiveFocus()
+        keyClick(Qt.Key_Escape)
+        settle()
+        verify(main.editing, "Escape alone never drops an edit")
+        tryVerify(() => effectivelyVisible(named("discardKeepEditing")), 3000)
+        press("discardKeepEditing")
+        settle()
+        verify(main.editing)
+        compare(named("entryUsernameField").text, "changed", "keep editing keeps what was typed")
+        press("laterButton")
+        settle()
+        press("discardAccept")
+        settle()
+        verify(!main.editing)
+    }
+
+    function test_a_new_entry_starts_without_the_last_entrys_icon() {
+        main.setWebsiteIcon("github.com", "data:image/png;base64,AAAA", 3)
+        main.entries = main.entries.map(entry => entry.path === "/Work/GitHub" ? Object.assign({}, entry, { "icon": "data:image/png;base64,AAAA" }) : entry)
+        main.selectEntry("/Work/GitHub")
+        settle()
+        main.startNew("")
+        main.setEditorValues("", { "username": "", "password": "", "urls": "", "notes": "", "totp": "" }, "", [])
+        settle()
+        compare(named("mainEditor").iconSource, "")
+        main.cancelEditor()
+    }
+
+    function test_invalid_card_values_warn_at_the_field_and_never_block_saving() {
+        main.startNew("")
+        main.setEditorValues("", {}, "", [])
+        settle()
+        named("mainEditor").chooseKind("card")
+        named("entryTitleField").text = "Visa"
+        settle()
+        const save = named("saveEntryButton")
+        verify(save.enabled)
+        named("entryCardNumberField").text = "12ab34"
+        settle()
+        verify(save.enabled, "a warning does not block saving")
+        verify(effectivelyVisible(named("entryNumberProblem")), "the reason is shown at the field")
+        compare(named("entryNumberProblem").text, "Card numbers contain only digits.")
+        named("entryCardNumberField").text = "4111 1111 1111 1111"
+        named("entryCardExpiryField").text = "13/99"
+        settle()
+        verify(save.enabled)
+        verify(effectivelyVisible(named("entryExpiryProblem")))
+        compare(named("entryExpiryProblem").text, "Enter the month and year, for example 08/29.")
+        named("entryCardExpiryField").text = "08/29"
+        named("entryUrlField").text = "https://"
+        settle()
+        verify(save.enabled)
+        verify(effectivelyVisible(named("entryWebsiteProblem")))
+        compare(named("entryWebsiteProblem").text, "A website address needs a name, for example github.com.")
+        named("entryUrlField").text = "my bank"
+        settle()
+        compare(named("entryWebsiteProblem").text, "A website cannot contain spaces.")
+        named("entryTitleField").forceActiveFocus()
+        fake.calls = []
+        keyClick(Qt.Key_Return, Qt.ControlModifier)
+        settle()
+        verify(fake.last("saveEntryFrom") !== null, "Ctrl+Enter still saves with the warning shown")
+        verify(fake.last("saveEntryFrom")[2].indexOf("\"card.number\":\"4111 1111 1111 1111\"") >= 0)
+        main.cancelEditor()
+    }
+
+    function test_an_old_card_with_odd_values_can_still_be_edited() {
+        const card = { "title": "Old card", "url": "my bank", "username": "", "group": "", "path": "/Old card", "kind": "card", "hasPassword": false, "hasTotp": false, "totpPeriod": 30, "recent": 0, "tags": "card" }
+        main.setEntries(entries().concat([card]), ["Work", "Personal"])
+        main.selectEntry("/Old card")
+        settle()
+        main.startEdit()
+        main.setEditorValues("/Old card", { "card.holder": "J Doe", "card.number": "1234", "card.expiry": "08/29", "card.cvv": "", "card.pin": "", "urls": "my bank", "notes": "", "totp": "" }, "snap", [])
+        settle()
+        verify(effectivelyVisible(named("entryNumberProblem")), "the stored number is named as a warning")
+        verify(effectivelyVisible(named("entryWebsiteProblem")), "the stored website is named as a warning")
+        named("entryTitleField").text = "Old card fixed"
+        settle()
+        const save = named("saveEntryButton")
+        verify(save.enabled, "the old entry stays editable")
+        fake.calls = []
+        click(save)
+        settle()
+        compare(fake.last("saveEntryFrom")[1], "main")
+        verify(JSON.parse(fake.last("saveEntryFrom")[2]).title === "Old card fixed")
+        main.cancelEditor()
+    }
+
+    function test_the_one_time_code_counts_down_and_refreshes_itself() {
+        main.selectEntry("/Work/GitHub")
+        main.detailsEntry = Object.assign({}, main.detailsEntry, { "hasTotp": true, "totpPeriod": 30 })
+        verify(!effectivelyVisible(named("mainDetails")), "nothing of the entry is drawn before its values arrive")
+        main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "482913", Date.now() / 1000 + 60)
+        settle()
+        verify(effectivelyVisible(named("mainDetails")))
+        compare(named("detailsTotpCode").text, "482 913", "the code is there in the first frame")
+        const seconds = named("totpSeconds")
+        const first = Number(seconds.text)
+        verify(first >= 55 && first <= 60, "seconds: " + seconds.text)
+        tryVerify(() => Number(seconds.text) < first, 2500, "the countdown ticks")
+        fake.calls = []
+        main.detailsExpires = Date.now() / 1000 - 1
+        tryVerify(() => named("detailsTotpCode").text === "··· ···", 2000, "an expired code is never shown")
+        tryVerify(() => fake.last("loadDetails") !== null, 2000, "an expired code asks for the next one")
+        main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "551204", Date.now() / 1000 + 30)
+        settle()
+        compare(named("detailsTotpCode").text, "551 204")
+        verify(Number(named("totpSeconds").text) > 25)
     }
 
     function test_a_mutation_refreshes_the_open_entry_details() {
@@ -421,12 +570,13 @@ TestCase {
         }
         press("importSourceKeepass")
         view.pickFile(fixture("keepassxc.xml"))
+        view.openFailed("this file needs the password", "wrong-password")
         wait(40)
         verify(named("importFileName").visible)
         verify(named("importFileNameIcon").source.toString().indexOf("source-keepassxc.svg") >= 0, "the header shows the source logo")
-        verify(!named("chooseImportKeyFile").visible, "the key file stays off the main path")
+        verify(named("chooseImportKeyFile").visible, "the key file is offered before a password fails")
         verify(!named("importKeyFileName").visible, "no key file status line")
-        verify(!named("importIssueTitle").visible && !named("importError").visible)
+        verify(!named("importIssueTitle").visible)
         compare(named("importPasswordLabel").mapToItem(main.contentItem, 0, 0).x, named("importPassword").parent.mapToItem(main.contentItem, 0, 0).x)
         verify(named("importPreviewButton").width < view.width - 20, "the primary action is sized to its content")
         compare(named("importPreviewButton").height, 34, "the primary action has the platform height")
@@ -521,10 +671,14 @@ TestCase {
             compare(view.source, item.source)
             compare(view.stage, "pick")
             view.pickFile(item.file)
-            compare(view.stage, "credentials")
+            if (item.source === "tessera") {
+                compare(view.stage, "credentials")
+                view.password = item.password
+                press("importPreviewButton")
+            } else {
+                compare(view.stage, "pick")
+            }
             compare(view.placement, "folders")
-            view.password = item.password
-            press("importPreviewButton")
             compare(fake.last("previewImport"), ["previewImport", item.file, item.password, ""])
             main.setImportPreview(item.preview)
             settle()
@@ -603,7 +757,10 @@ TestCase {
         wait(0)
         const moved = fake.last("moveEntries")
         compare(moved[3], "Personal")
-        compare(JSON.parse(moved[1]).length, 2)
+        const selectionMoves = JSON.parse(moved[1])
+        compare(selectionMoves.length, 2)
+        verify(selectionMoves.every(move => move.group === "Personal"), JSON.stringify(selectionMoves))
+        compare(JSON.parse(moved[2]).length, 2)
         compare(main.selectedPaths.length, 0)
     }
 
@@ -734,7 +891,8 @@ TestCase {
         const previous = JSON.parse(moved[2])
         compare(moves.length, 2)
         compare(previous.length, 2)
-        compare(moves.find(move => move.id === "/Personal/Mail").group, null)
+        compare(moves.find(move => move.id === "/Work/GitHub").group, null, "an unticked entry goes back to General")
+        compare(moves.find(move => move.id === "/Personal/Mail").group, "Work", "a ticked entry moves to the chosen group")
         verify(!dialog.visible)
     }
 
@@ -780,6 +938,9 @@ TestCase {
         compare(quit.height, change.height, "action rows share one height")
         compare(change.height, backup.height, "action rows share one height")
         compare(quit.width, change.width, "action rows share one width")
+        compare(quit.trailing, "", "Quit Tessera is an action, not navigation")
+        compare(change.iconName, "lock", "Change master password uses a lock")
+        compare(backup.iconName, "archive", "Import and export uses the archive icon")
         compare(named("languagePicker").value, "System default")
         verify(named("shortcutChange").visible)
         verify(!named("shortcutRemove").visible)
@@ -902,7 +1063,8 @@ TestCase {
         fake.commit()
         main.selectSection("settings")
         settle()
-        compare(named("shortcutValue").text, "Meta+Alt+K, set by your system configuration")
+        compare(named("shortcutValue").text, "Meta+Alt+K", "a configured shortcut shows its real state")
+        verify(item(qsTranslate("MainWindow", "Set by your system configuration")) !== null, "and says where it comes from")
         verify(!named("shortcutChange").visible)
         verify(!named("shortcutRemove").visible)
         fake.prefs = Object.assign({}, fake.prefs, { "shortcutState": "off", "shortcutReason": "conflict", "shortcutActive": "" })
@@ -926,15 +1088,15 @@ TestCase {
             { "fingerprint": "phone1", "name": "Pixel 9", "kind": "mobile", "this": false, "added": 1, "seen": 1999990000000, "addresses": [] }
         ])
         settle()
-        verify(named("deviceRow:Desk") !== null)
-        verify(named("deviceRow:Pixel 9") !== null)
+        tryVerify(() => named("deviceRow:Desk") !== null, 3000, "the list shows this computer")
+        tryVerify(() => named("deviceRow:Pixel 9") !== null, 3000, "the list shows the other device")
         press("addDeviceButton")
         verify(findChild(main, "addDeviceDialog").visible)
         verify(fake.last("loadListen") !== null)
         main.handleScreen("listen", { "enabled": false, "managed": false, "address": "", "port": 7700 })
         settle()
         press("addDeviceListenToggle")
-        compare(fake.last("setListen"), ["setListen", true])
+        compare(fake.last("setListen"), ["setListen", true, true])
         main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
         settle()
         named("addDeviceName").field.text = "New phone"
@@ -957,6 +1119,70 @@ TestCase {
         compare(main.joiningResult, "Pixel 9 joined the vault and is syncing now.")
         press("cancelAddDevice")
         verify(!findChild(main, "addDeviceDialog").visible)
+        compare(fake.last("setListen"), ["setListen", false, true], "cancelling releases only the listener it turned on")
+    }
+
+    function test_auto_lock_while_add_a_device_is_open_closes_it_with_a_message() {
+        main.selectSection("devices")
+        settle()
+        press("addDeviceButton")
+        main.handleScreen("listen", { "enabled": false, "managed": false, "address": "", "port": 7700 })
+        settle()
+        press("addDeviceListenToggle")
+        main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
+        settle()
+        verify(findChild(main, "addDeviceDialog").visible)
+        main.clearSecrets()
+        settle()
+        verify(!findChild(main, "addDeviceDialog").visible, "the dialog closes when the vault locks")
+        verify(main.messageText.indexOf("locked") >= 0, "the user is told why: " + main.messageText)
+    }
+
+    function test_a_temporary_listener_that_ends_closes_add_a_device_with_a_message() {
+        main.selectSection("devices")
+        settle()
+        press("addDeviceButton")
+        main.handleScreen("listen", { "enabled": false, "managed": false, "address": "", "port": 7700 })
+        settle()
+        press("addDeviceListenToggle")
+        main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
+        settle()
+        main.handleScreen("listen", { "enabled": false, "managed": false, "address": "", "port": 7700 })
+        settle()
+        verify(!findChild(main, "addDeviceDialog").visible, "the dialog closes when its listener ends")
+        verify(main.messageText.indexOf("locked") >= 0, "the user is told why: " + main.messageText)
+    }
+
+    function test_master_password_forms_show_the_throttle_wait_and_disable_submit() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": false })
+        main.reloadStatus()
+        settle()
+        main.throttled = true
+        main.throttleSeconds = 5
+        main.throttleMessage = "Too many wrong passwords. Try again in 5 s"
+        named("mainUnlockPassword").field.text = "master"
+        settle()
+        verify(!named("mainUnlockButton").enabled, "Unlock is disabled during the wait")
+        verify(named("mainUnlockThrottle").visible)
+        compare(named("mainUnlockThrottle").text, "Too many wrong passwords. Try again in 5 s")
+        fake.info = Object.assign({}, fake.info, { "unlocked": true })
+        main.reloadStatus()
+        settle()
+        main.selectSection("importExport")
+        settle()
+        press("exportTesseraButton")
+        main.throttleSeconds = 5
+        main.throttleMessage = "Too many wrong passwords. Try again in 5 s"
+        settle()
+        const view = named("mainImportExport")
+        view.password = "master"
+        settle()
+        verify(!named("exportChooseButton").enabled, "Choose file and export is disabled during the wait")
+        main.throttleSeconds = 0
+        main.throttleMessage = ""
+        main.throttled = false
+        settle()
+        verify(named("exportChooseButton").enabled)
     }
 
     function test_trash_restores_and_deletes_forever_with_confirmation() {
@@ -968,7 +1194,10 @@ TestCase {
         ])
         settle()
         verify(named("trashRow:One") !== null)
-        verify(named("restoreTrash:One") !== null)
+        tryVerify(() => named("restoreTrash:One") !== null, 3000, "the first row offers Restore")
+        tryVerify(() => named("purgeTrash:Two") !== null, 3000, "the second row offers Delete forever")
+        compare(named("restoreTrash:One").iconName, "restore", "Restore is marked by an icon, not only by colour")
+        compare(named("purgeTrash:Two").iconName, "trash", "Delete forever is marked by an icon, not only by colour")
         press("restoreTrash:One")
         compare(fake.last("restoreEntries"), ["restoreEntries", "[\"/old/One\"]"])
         press("purgeTrash:Two")
@@ -982,21 +1211,265 @@ TestCase {
         compare(main.trash.length, 0)
     }
 
-    function test_history_lists_versions_and_restores_a_confirmed_one() {
+    function historyForTest(path) {
+        return { "path": path, "versions": [
+            { "version": { "m": 2000, "c": 1, "d": "00000000000000000000000000000000" }, "at": 2000000000000 - 600000, "differs": [], "fields": [
+                { "name": "username", "label": "Username", "value": "octocat", "shown": "octocat", "masked": "••••••••••", "secret": false, "multiline": false, "differs": false }
+            ] },
+            { "version": { "m": 1000, "c": 1, "d": "00000000000000000000000000000000" }, "at": 2000000000000 - 3600000, "differs": ["Username", "Password"], "fields": [
+                { "name": "username", "label": "Username", "value": "old-cat", "shown": "old-cat", "masked": "••••••••••", "secret": false, "multiline": false, "differs": true },
+                { "name": "password", "label": "Password", "value": "hunter2", "shown": "hunter2", "masked": "••••••••••", "secret": true, "multiline": false, "differs": true }
+            ] }
+        ] }
+    }
+
+    function test_history_shows_what_changed_and_restores_a_confirmed_version() {
         main.selectEntry("/Work/GitHub")
+        main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "", 0)
         settle()
         press("historyTab")
+        compare(main.detailsTab, "history")
         compare(fake.last("loadHistory"), ["loadHistory", "/Work/GitHub"])
-        main.handleScreen("history", [
-            { "version": { "m": 1000, "c": 1, "d": "00000000000000000000000000000000" }, "at": 2000000000000 - 3600000, "fields": [{ "name": "password", "value": null, "protected": true }] }
-        ])
+        verify(effectivelyVisible(item("Loading history…")), "the list never claims to be empty before it loads")
+        verify(!effectivelyVisible(named("historyEmpty")))
+        main.handleScreen("history", historyForTest("/Work/GitHub"))
         settle()
-        compare(main.historyVersions.length, 1)
-        tryVerify(() => named("restoreVersion:1000") !== null, 3000, "the version is listed")
+        tryVerify(() => named("versionSummary:1") !== null, 3000, "the versions are listed")
+        compare(named("versionSummary:0").text, "Same as now")
+        compare(named("versionSummary:1").text, "Different from now: Username, Password")
+        verify(named("versionDate:1").text.length > 0)
+        verify(named("restoreVersion:1000") === null || !effectivelyVisible(named("restoreVersion:1000")), "a closed version shows no actions")
+        press("version:1")
+        settle()
+        compare(named("versionValue:username").text, "old-cat")
+        compare(named("versionValue:password").text, "••••••••••")
+        press("versionShow:password")
+        compare(named("versionValue:password").text, "hunter2")
+        press("versionCopy:password")
+        compare(fake.last("copyValue").slice(1, 2), ["hunter2"])
         press("restoreVersion:1000")
-        verify(main.visible)
-        main.restoreVersion(main.historyVersions[0].version)
-        compare(fake.last("revertVersion"), ["revertVersion", "/Work/GitHub", JSON.stringify({ "m": 1000, "c": 1, "d": "00000000000000000000000000000000" })])
+        settle()
+        press("restoreVersionAccept")
+        const restored = fake.last("revertVersion")
+        compare(restored.slice(0, 2), ["revertVersion", "/Work/GitHub"])
+        compare(JSON.parse(restored[2]), { "m": 1000, "c": 1, "d": "00000000000000000000000000000000" })
+        verify(restored[3].indexOf("GitHub") >= 0, "the message names the restored entry: " + restored[3])
+        compare(main.detailsTab, "details")
+    }
+
+    function test_history_never_shows_another_entrys_versions() {
+        main.selectEntry("/Work/GitHub")
+        settle()
+        main.openHistory()
+        main.selectEntry("/Work/GitLab")
+        main.openHistory()
+        main.handleScreen("history", historyForTest("/Work/GitHub"))
+        settle()
+        verify(!effectivelyVisible(named("historyList")), "a late reply for GitHub is not shown under GitLab")
+        verify(named("restoreVersion:1000") === null || !effectivelyVisible(named("restoreVersion:1000")))
+        main.handleScreen("history", { "path": "/Work/GitLab", "versions": [] })
+        settle()
+        verify(effectivelyVisible(named("historyEmpty")))
+    }
+
+    function test_a_failed_history_load_shows_an_error_with_retry() {
+        main.selectEntry("/Work/GitHub")
+        main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "", 0)
+        settle()
+        main.openHistory()
+        main.handleScreen("history", { "path": "/Work/GitLab", "error": "The Tessera daemon is not running" })
+        settle()
+        verify(!effectivelyVisible(named("historyErrorState")), "a late failure for another entry is not shown here")
+        main.handleScreen("history", { "path": "/Work/GitHub", "error": "The Tessera daemon is not running" })
+        settle()
+        verify(effectivelyVisible(named("historyErrorState")), "history shows an error instead of loading forever")
+        verify(item("Loading history…") === null, "history shows an error instead of loading forever")
+        compare(item("The Tessera daemon is not running").text, "The Tessera daemon is not running")
+        fake.calls = []
+        press("historyRetryButton")
+        compare(fake.last("loadHistory"), ["loadHistory", "/Work/GitHub"])
+        main.handleScreen("history", { "path": "/Work/GitHub", "versions": [] })
+        settle()
+        verify(!effectivelyVisible(named("historyErrorState")))
+        verify(effectivelyVisible(named("historyEmpty")))
+    }
+
+    function test_history_version_values_load_only_when_the_version_opens() {
+        main.selectEntry("/Work/GitHub")
+        main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "", 0)
+        settle()
+        main.openHistory()
+        const version = { "m": 3000, "c": 1, "d": "00000000000000000000000000000000" }
+        main.handleScreen("history", { "path": "/Work/GitHub", "versions": [{
+            "version": version, "at": 2000000000000 - 60, "differs": ["Password"], "loaded": false,
+            "fields": [{ "name": "password", "label": "Password", "value": "", "shown": "", "masked": "••••••••••", "secret": true, "multiline": false, "differs": true }]
+        }] })
+        settle()
+        fake.calls = []
+        press("version:0")
+        settle()
+        const sent = fake.last("loadHistoryVersion")
+        compare(sent[1], "/Work/GitHub")
+        const sentVersion = JSON.parse(sent[2])
+        compare(sentVersion.m, version.m)
+        compare(sentVersion.c, version.c)
+        compare(sentVersion.d, version.d)
+        compare(main.versionKey(main.historyVersions.versions[0].version), main.versionKey(sent[2]))
+        verify(effectivelyVisible(named("versionLoading:0")), "the opened version says it is loading")
+        verify(named("versionValue:password") === null)
+        main.handleScreen("historyVersion", { "path": "/Work/GitHub", "version": sent[2], "fields": [
+            { "name": "password", "label": "Password", "value": "old-secret", "shown": "old-secret", "masked": "••••••••••", "secret": true, "multiline": false, "differs": true }
+        ] })
+        settle()
+        verify(!effectivelyVisible(named("versionLoading:0")))
+        compare(named("versionValue:password").text, "••••••••••")
+        press("versionShow:password")
+        compare(named("versionValue:password").text, "old-secret")
+    }
+
+    function test_a_failed_details_load_shows_an_error_with_retry() {
+        main.selectEntry("/Work/GitHub")
+        settle()
+        main.handleScreen("detailsError", { "path": "/Work/GitHub", "error": "The Tessera daemon is not running" })
+        settle()
+        verify(effectivelyVisible(named("detailsErrorState")), "details show an error instead of loading forever")
+        verify(!effectivelyVisible(named("detailsLoading")))
+        compare(item("The Tessera daemon is not running").text, "The Tessera daemon is not running")
+        fake.calls = []
+        press("detailsRetryButton")
+        compare(fake.last("loadDetails"), ["loadDetails", "/Work/GitHub"])
+        main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "", 0)
+        settle()
+        verify(effectivelyVisible(named("mainDetails")))
+        verify(!effectivelyVisible(named("detailsErrorState")))
+    }
+
+    function openPendingHistoryVersion() {
+        main.selectEntry("/Work/GitHub")
+        main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "", 0)
+        settle()
+        main.openHistory()
+        const versions = [{
+            "version": { "m": 3000, "c": 1, "d": "00000000000000000000000000000000" }, "at": 2000000000000 - 60, "differs": ["Password"], "loaded": false,
+            "fields": [{ "name": "password", "label": "Password", "value": "", "shown": "", "masked": "••••••••••", "secret": true, "multiline": false, "differs": true }]
+        }, {
+            "version": { "m": 2000, "c": 1, "d": "00000000000000000000000000000000" }, "at": 2000000000000 - 120, "differs": [], "loaded": true,
+            "fields": [{ "name": "title", "label": "Title", "value": "GitHub", "shown": "GitHub", "masked": "", "secret": false, "multiline": false, "differs": false }]
+        }]
+        main.handleScreen("history", { "path": "/Work/GitHub", "versions": versions })
+        settle()
+        fake.calls = []
+        press("version:0")
+        settle()
+        compare(fake.count("loadHistoryVersion"), 1)
+        return versions
+    }
+
+    function test_an_open_history_version_loads_again_after_a_language_switch() {
+        const versions = openPendingHistoryVersion()
+        const sent = fake.last("loadHistoryVersion")
+        main.handleScreen("historyVersion", { "path": "/Work/GitHub", "version": sent[2], "fields": [
+            { "name": "password", "label": "Password", "value": "old-secret", "shown": "old-secret", "masked": "••••••••••", "secret": true, "multiline": false, "differs": true }
+        ] })
+        settle()
+        fake.calls = []
+        fake.setLanguage("ru")
+        settle()
+        compare(fake.count("loadHistory"), 1)
+        main.handleScreen("history", { "path": "/Work/GitHub", "versions": versions })
+        settle()
+        compare(fake.count("loadHistoryVersion"), 1, "the open version asks for its values again")
+        verify(effectivelyVisible(named("versionLoading:0")))
+        main.handleScreen("historyVersion", { "path": "/Work/GitHub", "version": fake.last("loadHistoryVersion")[2], "fields": [
+            { "name": "password", "label": "Пароль", "value": "old-secret", "shown": "old-secret", "masked": "••••••••••", "secret": true, "multiline": false, "differs": true }
+        ] })
+        settle()
+        verify(!effectivelyVisible(named("versionLoading:0")))
+        verify(effectivelyVisible(named("versionValue:password")))
+    }
+
+    function test_a_failed_history_version_keeps_the_other_versions() {
+        openPendingHistoryVersion()
+        main.handleScreen("historyVersion", { "path": "/Work/GitHub", "version": fake.last("loadHistoryVersion")[2], "error": "That version is no longer there" })
+        settle()
+        verify(effectivelyVisible(named("historyList")), "the other versions stay listed")
+        verify(!effectivelyVisible(named("historyErrorState")))
+        verify(named("version:1") !== null)
+        verify(effectivelyVisible(named("versionError:0")))
+        verify(!effectivelyVisible(named("versionLoading:0")))
+        compare(item("That version is no longer there").text, "That version is no longer there")
+        fake.calls = []
+        press("versionRetry:0")
+        settle()
+        compare(fake.count("loadHistoryVersion"), 1, "Try again asks for this version only")
+        compare(fake.count("loadHistory"), 0)
+        verify(effectivelyVisible(named("versionLoading:0")))
+        verify(!effectivelyVisible(named("versionError:0")))
+    }
+
+    function test_move_to_trash_in_the_editor_asks_before_dropping_edits() {
+        main.selectEntry("/Work/GitHub")
+        main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "", 0)
+        settle()
+        main.startEdit()
+        main.setEditorValues("/Work/GitHub", { "username": "octocat", "password": "secret", "urls": "https://github.com", "notes": "", "totp": "" }, "1", [])
+        settle()
+        named("entryTitleField").text = "Changed title"
+        settle()
+        fake.calls = []
+        click(named("entryTrashButton"))
+        settle()
+        compare(fake.last("deleteEntries"), null, "nothing is trashed before the answer")
+        verify(findChild(main, "trashDraftDialog").opened)
+        press("trashDraftKeepEditing")
+        settle()
+        verify(main.editing, "keeping editing keeps the editor open")
+        compare(named("entryTitleField").text, "Changed title")
+        fake.calls = []
+        click(named("entryTrashButton"))
+        settle()
+        press("trashDraftAccept")
+        settle()
+        compare(fake.last("deleteEntries"), ["deleteEntries", JSON.stringify(["/Work/GitHub"])])
+        verify(!main.editing)
+    }
+
+    function test_many_groups_keep_the_editor_compact_and_the_group_visible() {
+        const groups = []
+        for (let index = 0; index < 14; ++index) {
+            groups.push("Group " + String(index).padStart(2, "0"))
+        }
+        groups.push("A very long group name that does not fit anywhere in the editor picker")
+        const entry = Object.assign({}, entries()[0], { "title": "Last group", "path": "/Group 13/Last group", "group": "Group 13" })
+        main.setEntries([entry], groups)
+        main.selectEntry("/Group 13/Last group")
+        settle()
+        main.startEdit()
+        main.setEditorValues("/Group 13/Last group", { "username": "octocat", "password": "secret", "urls": "", "notes": "", "totp": "" }, "1", [])
+        settle()
+        const scroller = named("groupScroller")
+        verify(scroller.height <= 2 * 32 + 6 + 0.5, "the group picker uses at most two rows: " + scroller.height)
+        tryVerify(() => scroller.contentY > 0, 2000, "the selected group scrolls into view")
+        const selected = named("groupChoice:Group 13")
+        const top = selected.mapToItem(scroller, 0, 0).y
+        verify(top >= 0 && top + selected.height <= scroller.height + 0.5, "the selected group is visible: " + top)
+        const longPill = named("groupChoice:A very long group name that does not fit anywhere in the editor picker")
+        verify(longPill.width <= scroller.width + 0.5, "a long group name stays inside the picker: " + longPill.width)
+        main.cancelEditor()
+    }
+
+    function test_details_tag_pills_use_the_shared_labels() {
+        const tagged = Object.assign({}, entries()[0], { "tags": "card,note,ssh,files,wifi,app,totp,passkey" })
+        main.setEntries([tagged], ["Work"])
+        main.selectEntry("/Work/GitHub")
+        main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "", 0)
+        settle()
+        for (const [tag, label] of [["card", "Card"], ["note", "Note"], ["ssh", "SSH key"], ["files", "Files"], ["wifi", "Wi-Fi"], ["app", "App"], ["totp", "2FA"], ["passkey", "Passkey"]]) {
+            const pill = named("detailsTag:" + tag)
+            verify(pill !== null && effectivelyVisible(pill), tag)
+            const text = descendants(pill).find(node => node.text === label)
+            verify(text !== null, "the " + tag + " tag shows its label")
+        }
     }
 
     function test_password_health_groups_and_opens_entries() {
@@ -1304,12 +1777,11 @@ TestCase {
         compare(main.selectedPath, "")
         compare(main.detailsLoading, false)
         verify(effectivelyVisible(named("detailsEmpty")))
-        verify(!effectivelyVisible(named("detailsTabs")))
         verify(!effectivelyVisible(named("detailsTab")))
         verify(!effectivelyVisible(named("historyTab")))
         verify(!effectivelyVisible(named("mainDetails")))
         verify(!effectivelyVisible(named("detailsEditButton")))
-        verify(!effectivelyVisible(named("detailsDeleteButton")))
+        verify(named("detailsDeleteButton") === null, "the details view has no Move to trash")
         verify(named("detailsIcon") === null || !effectivelyVisible(named("detailsIcon")))
         main.selectEntry("/Work/GitHub")
         main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "482913", 2000000030)
@@ -1319,37 +1791,43 @@ TestCase {
         main.selectedPath = ""
         settle()
         verify(effectivelyVisible(named("detailsEmpty")))
-        verify(!effectivelyVisible(named("detailsTabs")))
         verify(!effectivelyVisible(named("mainDetails")))
         compare(main.detailsLoading, false)
         compare(main.detailsLoaded, false)
         compare(Object.keys(main.detailsEntry).length, 0)
     }
 
-    function test_details_actions_stay_on_one_row_at_the_minimum_window_width() {
+    function test_edit_is_a_header_action_and_move_to_trash_lives_in_the_editor() {
         main.width = 720
         main.height = 480
         settle()
         main.selectEntry("/Work/GitHub")
         main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "482913", 2000000030)
         settle()
-        verify(named("detailsOpenButton") === null)
         const edit = named("detailsEditButton")
-        const trash = named("detailsDeleteButton")
-        const pane = named("detailsPane")
-        verify(edit && trash && pane)
-        verify(edit.visible && trash.visible)
-        verify(named("detailsActionSeparator") === null, "the action row has no separator")
-        const editY = edit.mapToItem(main.contentItem, 0, 0).y
-        compare(trash.mapToItem(main.contentItem, 0, 0).y, editY)
-        const left = pane.mapToItem(main.contentItem, 0, 0).x
-        const right = left + pane.width
-        verify(edit.mapToItem(main.contentItem, 0, 0).x >= left)
-        verify(trash.mapToItem(main.contentItem, trash.width, 0).x <= right + 0.5)
+        const title = named("detailsTitle")
         const column = named("detailsColumn")
-        verify(column !== null)
-        const contentRight = column.mapToItem(main.contentItem, column.width, 0).x
-        verify(trash.mapToItem(main.contentItem, trash.width, 0).x <= contentRight + 0.5, "the actions stay inside the padded details content")
+        verify(effectivelyVisible(edit))
+        verify(named("detailsDeleteButton") === null, "the details view has no Move to trash")
+        verify(Math.abs(edit.mapToItem(main.contentItem, 0, 0).y - title.mapToItem(main.contentItem, 0, 0).y) < 4, "Edit sits in the header next to the title")
+        verify(edit.mapToItem(main.contentItem, edit.width, 0).x <= column.mapToItem(main.contentItem, column.width, 0).x + 0.5)
+        click(edit)
+        compare(fake.last("editEntry"), ["editEntry", "/Work/GitHub"])
+        main.setEditorValues("/Work/GitHub", { "username": "octocat", "password": "secret", "urls": "https://github.com", "notes": "", "totp": "" }, "1", [])
+        settle()
+        const trash = named("entryTrashButton")
+        const pane = named("detailsPane")
+        verify(effectivelyVisible(trash))
+        const bottom = pane.mapToItem(main.contentItem, 0, pane.height).y
+        const right = pane.mapToItem(main.contentItem, pane.width, 0).x
+        verify(trash.mapToItem(main.contentItem, 0, trash.height).y <= bottom + 0.5, "Move to trash is inside the pane")
+        verify(trash.mapToItem(main.contentItem, 0, trash.height).y >= bottom - 40, "Move to trash sits at the bottom")
+        verify(trash.mapToItem(main.contentItem, trash.width, 0).x >= right - 40, "Move to trash sits at the right")
+        const save = named("saveEntryButton")
+        verify(save.mapToItem(main.contentItem, 0, save.height).y <= pane.mapToItem(main.contentItem, 0, 0).y + 80, "Save is in the editor header")
+        click(trash)
+        compare(fake.last("deleteEntries"), ["deleteEntries", JSON.stringify(["/Work/GitHub"])])
+        verify(!main.editing)
     }
 
     function test_narrow_window_keeps_the_long_label_wrapped_and_actions_fitting() {
@@ -1377,21 +1855,18 @@ TestCase {
         settle()
         verify(named("detailsOpenButton") === null)
         const edit = named("detailsEditButton")
-        const trash = named("detailsDeleteButton")
         const pane = named("detailsPane")
-        verify(edit && trash && pane)
-        verify(edit.visible && trash.visible)
+        verify(edit && pane)
+        verify(effectivelyVisible(edit))
         const left = pane.mapToItem(main.contentItem, 0, 0).x
         verify(edit.mapToItem(main.contentItem, 0, 0).x >= left - 0.5)
-        verify(trash.mapToItem(main.contentItem, trash.width, 0).x <= left + pane.width + 0.5, "both actions fit in the details pane")
-        const editY = edit.mapToItem(main.contentItem, 0, 0).y
-        compare(trash.mapToItem(main.contentItem, 0, 0).y, editY)
+        verify(edit.mapToItem(main.contentItem, edit.width, 0).x <= left + pane.width + 0.5, "Edit fits in the details pane")
     }
 
     function test_every_settings_label_starts_on_the_same_x() {
         main.selectSection("settings")
         settle()
-        const labels = ["Open Tessera with", "Start at login", "Show icon in the tray", "Language", "Quit Tessera", "Lock after", "Lock when the screen locks or the computer sleeps", "Clear copied passwords after", "Change master password"]
+        const labels = ["Shortcut", "Start at login", "Show icon in the tray", "Language", "Quit Tessera", "Lock after", "Lock when the screen locks or the computer sleeps", "Clear copied passwords after", "Change master password"]
         let expected = -1
         for (const text of labels) {
             let found = null
@@ -1427,7 +1902,7 @@ TestCase {
         const labelPos = label.mapToItem(main.contentItem, 0, 0)
         const valuePos = value.mapToItem(main.contentItem, 0, 0)
         const chevronPos = chevron.mapToItem(main.contentItem, 0, 0)
-        verify(labelPos.x <= row.x + 20, "the language label starts at the row's left edge")
+        verify(labelPos.x <= row.x + 48, "the language label starts at the row's content edge")
         verify(valuePos.x > row.x + picker.width / 2, "the current language sits on the right")
         verify(chevronPos.x >= valuePos.x + value.width - 0.5, "the chevron follows the value")
         verify(chevronPos.x + chevron.width <= row.x + picker.width - 10, "the selector shares the right edge with other controls")
@@ -1667,5 +2142,774 @@ TestCase {
         }
         settle()
         compare(main.selectedPath, "/Personal/Mail")
+    }
+
+    function test_group_rename_and_create_validate_and_select_the_group() {
+        main.currentGroup = "Work"
+        settle()
+        main.renameGroupFromMenu("Work")
+        const dialog = findChild(main, "groupNameDialog")
+        tryVerify(() => dialog.opened, 3000, "the rename dialog opens")
+        main.groupDialogName = "Personal"
+        press("groupDialogAccept")
+        verify(dialog.opened, "a duplicate name keeps the dialog open")
+        verify(item("This group already exists") !== null, "the duplicate name explains itself")
+        compare(fake.last("renameGroup"), null)
+        main.groupDialogName = "Job"
+        settle()
+        verify(item("This group already exists") === null, "the error disappears once the name is fixed")
+        press("groupDialogAccept")
+        compare(fake.last("renameGroup"), ["renameGroup", "Work", "Job"])
+        tryVerify(() => !dialog.opened, 3000, "a valid rename closes the dialog")
+        const renamed = entries().map(entry => Object.assign({}, entry, { "group": entry.group === "Work" ? "Job" : entry.group, "path": entry.path.replace("/Work/", "/Job/") }))
+        main.setEntries(renamed, ["Job", "Personal"])
+        settle()
+        compare(main.currentGroup, "Job", "the renamed group stays selected")
+
+        main.createGroupFromMenu()
+        tryVerify(() => dialog.opened, 3000, "the create dialog opens")
+        main.groupDialogName = "Archive"
+        press("groupDialogAccept")
+        compare(fake.last("createGroup"), ["createGroup", "Archive"])
+        tryVerify(() => !dialog.opened, 3000, "a valid create closes the dialog")
+        main.setEntries(renamed, ["Personal", "Archive", "Job"])
+        settle()
+        compare(main.currentGroup, "Archive", "a new group is selected and brought into view")
+        verify(main.pendingGroupSelect === "")
+
+        main.createGroupFromMenu()
+        tryVerify(() => dialog.opened, 3000, "the create dialog opens again")
+        main.groupDialogName = "x".repeat(65)
+        press("groupDialogAccept")
+        verify(dialog.opened, "an over-long name keeps the dialog open")
+        verify(item("Group names are limited to 64 characters") !== null, "the over-long name explains itself")
+        compare(fake.last("createGroup"), ["createGroup", "Archive"], "the over-long name is not sent")
+        main.groupDialogName = "x".repeat(64)
+        press("groupDialogAccept")
+        compare(fake.last("createGroup"), ["createGroup", "x".repeat(64)])
+        tryVerify(() => !dialog.opened, 3000, "a 64-character name is accepted")
+    }
+
+    function test_search_and_group_changes_drop_a_hidden_selection() {
+        main.selectEntry("/Work/GitHub")
+        settle()
+        main.searchText = "Mail"
+        settle()
+        compare(main.selectedPath, "", "an entry hidden by the search is no longer selected")
+        main.searchText = ""
+        main.selectEntry("/Work/GitHub")
+        settle()
+        main.currentGroup = "Personal"
+        settle()
+        compare(main.selectedPath, "", "an entry in another group is no longer selected")
+        main.searchText = "GitHub"
+        settle()
+        compare(main.filtered().length, 1, "search inside a group looks through every group")
+        compare(main.filtered()[0].path, "/Work/GitHub")
+        main.searchText = "zzzz"
+        settle()
+        verify(named("mainEmptyState").visible)
+        compare(named("mainEmptyState").title, "Nothing matches “zzzz”")
+        verify(named("mainEmptyState").actionText === "", "a search with no matches offers no group action")
+    }
+
+    function test_enter_shows_the_selected_entry_and_list_focus_is_visible() {
+        main.selectEntry("/Work/GitHub")
+        settle()
+        const list = named("mainEntryList")
+        list.forceActiveFocus()
+        settle()
+        verify(named("entryListFocus").visible, "the focused list draws a focus ring")
+        keyClick(Qt.Key_Return)
+        settle()
+        compare(main.editing, false, "Enter opens the entry details, not the editor")
+        compare(fake.last("editEntry"), null)
+        compare(main.selectedPath, "/Work/GitHub")
+    }
+
+    function test_search_can_be_cleared_by_escape_and_its_clear_button_is_focusable() {
+        const input = named("searchInput")
+        verify(input.activeFocusOnTab, "Tab reaches the search field")
+        input.forceActiveFocus()
+        input.text = "git"
+        settle()
+        keyClick(Qt.Key_Escape)
+        compare(input.text, "", "Escape clears the search field")
+        compare(main.searchText, "")
+        input.forceActiveFocus()
+        input.text = "git"
+        settle()
+        keyClick(Qt.Key_Tab)
+        tryVerify(() => named("clearSearchControl").activeFocus, 3000, "Tab reaches the clear button")
+        keyClick(Qt.Key_Space)
+        compare(input.text, "", "the clear button clears the search from the keyboard")
+    }
+
+    function test_clicking_a_group_chip_filters_the_list() {
+        settle()
+        mouseClick(named("maingroup:Work"), 12, 12)
+        settle()
+        compare(main.currentGroup, "Work")
+        compare(main.filtered().length, 2)
+        compare(main.filtered().every(entry => entry.group === "Work"), true)
+        mouseClick(named("maingroup:Personal"), 12, 12)
+        settle()
+        compare(main.currentGroup, "Personal")
+        compare(main.filtered().length, 1)
+    }
+
+    function test_narrow_passwords_keeps_a_usable_list_and_a_single_row_selection_bar() {
+        main.width = 800
+        main.height = 600
+        main.selectedPaths = ["/Work/GitHub", "/Work/GitLab"]
+        settle()
+        verify(named("mainEntryList").width >= 250, "the list stays wide at 800: " + named("mainEntryList").width)
+        verify(named("detailsPane").width >= 240, "the details pane stays usable: " + named("detailsPane").width)
+        const bar = named("selectionBar")
+        verify(bar.height <= 40, "the selection bar fits one row: " + bar.height)
+        for (const controlName of ["selectionCount", "selectionSelectAll", "selectionMove", "selectionTrash", "selectionClear"]) {
+            const control = named(controlName)
+            verify(effectivelyVisible(control), controlName + " is visible")
+            verify(control.mapToItem(bar, control.width, 0).x <= bar.width + 0.5, controlName + " stays inside the bar")
+        }
+    }
+
+    function test_trash_and_health_load_again_after_a_lock() {
+        for (const [section, call] of [["trash", "loadTrash"], ["health", "loadHealth"]]) {
+            main.selectSection(section)
+            settle()
+            const loads = fake.count(call)
+            fake.info = Object.assign({}, fake.info, { "unlocked": false })
+            main.reloadStatus()
+            main.clearSecrets()
+            settle()
+            fake.info = Object.assign({}, fake.info, { "unlocked": true })
+            main.reloadStatus()
+            settle()
+            compare(fake.count(call), loads + 1, section + " loads again after the unlock")
+            verify(named(section + "Loading").visible, section + " waits for its data")
+            main.handleScreen(section, section === "trash" ? [] : { "reused": [], "weak": [] })
+            settle()
+            verify(!named(section + "Loading").visible, section + " leaves its loading state")
+        }
+    }
+
+    function test_trash_and_health_have_loading_loaded_and_error_states() {
+        main.selectSection("trash")
+        settle()
+        verify(named("trashLoading").visible, "trash shows a loading state before its data arrives")
+        verify(!named("trashEmpty").visible, "trash does not claim to be empty while loading")
+        main.handleScreen("error", { "screen": "trash", "message": "The Tessera daemon is not running" })
+        settle()
+        verify(named("trashError").visible)
+        verify(item("The Tessera daemon is not running") !== null)
+        press("trashRetry")
+        verify(fake.count("loadTrash") >= 2, "Try again reloads the trash")
+        main.handleScreen("loading", { "screen": "trash", "loading": true })
+        main.handleScreen("loading", { "screen": "trash", "loading": false })
+        main.handleScreen("trash", [])
+        settle()
+        verify(named("trashEmpty").visible)
+        verify(!named("trashLoading").visible)
+        verify(!named("trashError").visible)
+
+        main.selectSection("health")
+        settle()
+        verify(named("healthLoading").visible, "password check shows a loading state before its result")
+        verify(!named("healthEmpty").visible, "password check does not say all is good while loading")
+        main.handleScreen("health", { "reused": [], "weak": [] })
+        settle()
+        verify(named("healthEmpty").visible)
+        verify(named("healthEmpty").iconName === "check")
+        verify(!named("healthLoading").visible)
+    }
+
+    function test_entries_show_their_kind_tags_and_keep_accessible_names() {
+        const note = { "title": "Wi-Fi", "url": "", "username": "home", "group": "Personal", "path": "/Personal/Wi-Fi", "kind": "note", "hasPassword": false, "hasTotp": false, "totpPeriod": 30, "recent": 0, "tags": "wifi" }
+        const tagged = { "title": "All tags", "url": "", "username": "", "group": "Personal", "path": "/Personal/All tags", "kind": "login", "hasPassword": true, "hasTotp": true, "totpPeriod": 30, "recent": 0, "tags": "note,card,ssh,wifi,app,totp,passkey,files" }
+        main.width = 800
+        main.setEntries(entries().slice(0, 2).concat([note, tagged]), ["Work", "Personal"])
+        settle()
+        verify(named("entryTag:wifi") !== null && named("entryTag:wifi").visible, "the Wi-Fi entry carries its tag")
+        compare(named("entryRow:GitHub").Accessible.name, "GitHub, octocat")
+        compare(named("entryRow:GitHub").Accessible.role, Accessible.Button)
+        verify(named("entryRow:Wi-Fi").Accessible.name.indexOf("Wi-Fi") >= 0, "the tag is in the accessible name: " + named("entryRow:Wi-Fi").Accessible.name)
+        const paletteComponent = Qt.createComponent(Qt.resolvedUrl("../TesseraPalette.qml"))
+        verify(paletteComponent.status === Component.Ready, paletteComponent.errorString())
+        const palette = paletteComponent.createObject(null)
+        const cardPill = named("entryRow:All tags")
+        const cardTag = descendants(cardPill).find(child => child.objectName === "entryTag:card")
+        verify(cardTag !== undefined, "the card tag is drawn")
+        const cardLabel = descendants(cardTag).find(child => child.text === "Card")
+        verify(cardLabel !== undefined, "the card tag is labelled")
+        compare(cardLabel.color.toString().toLowerCase(), String(palette.tagTint("card")).toLowerCase(), "the list uses the shared tag tints")
+        const tint = cardLabel.color
+        verify(Math.abs(cardTag.color.r - tint.r) < 0.01 && Math.abs(cardTag.color.g - tint.g) < 0.01 && Math.abs(cardTag.color.a - 0.14) < 0.01, "the tag chip is filled with its own tint: " + cardTag.color)
+        palette.destroy()
+        const tagRow = named("entryTagRow")
+        const taggedRow = named("entryRow:All tags")
+        verify(taggedRow !== null && tagRow !== null)
+        verify(tagRow.mapToItem(taggedRow, tagRow.width, 0).x <= taggedRow.width - 8 + 1, "the tags stay inside the row: " + tagRow.mapToItem(taggedRow, tagRow.width, 0).x + " vs " + (taggedRow.width - 8))
+        verify(named("entryTitle").width > 10, "the title keeps room next to the tags: " + named("entryTitle").width)
+        main.chooseEntriesFor("Work")
+        settle()
+        compare(named("chooseRow:GitHub").Accessible.role, Accessible.CheckBox)
+        compare(named("chooseRow:GitHub").Accessible.checked, true)
+        main.chooseEntriesOpen = false
+    }
+
+    function test_choose_entries_fits_a_small_window_without_overlapping_the_footer() {
+        main.width = 800
+        main.height = 600
+        main.chooseEntriesFor("Work")
+        settle()
+        const dialog = findChild(main, "chooseEntriesDialog")
+        tryVerify(() => dialog.opened, 3000, "the choose dialog opens")
+        const list = named("chooseList")
+        const save = named("chooseSave")
+        verify(dialog.height <= main.height, "the dialog fits the window: " + dialog.height)
+        const listBottom = list.mapToItem(dialog.contentItem, 0, list.height).y
+        const footerTop = save.mapToItem(dialog.contentItem, 0, 0).y
+        verify(listBottom <= footerTop + 0.5, "the list ends above the buttons: " + listBottom + " vs " + footerTop)
+        const row = named("chooseRow:GitHub")
+        const title = descendants(row).find(child => child.text === "GitHub" && child.font && child.font.pixelSize > 0)
+        const mark = descendants(row).find(child => child.objectName === "" && child.radius === child.width / 2 && child.width === 20)
+        verify(title !== undefined, "the row shows its title")
+        verify(mark !== undefined, "the row draws its selection mark")
+        verify(title.mapToItem(row, 0, 0).x >= mark.mapToItem(row, mark.width, 0).x, "the title starts after the selection mark")
+        verify(row.Accessible.role === Accessible.CheckBox && row.Accessible.name === "GitHub")
+        main.chooseEntriesOpen = false
+    }
+
+    function test_saved_entry_refreshes_the_details_pane_title() {
+        main.selectEntry("/Work/GitHub")
+        settle()
+        compare(main.detailsEntry.title, "GitHub")
+        main.editorSaved("/Work/GitHub")
+        const renamed = entries().map(entry => entry.path === "/Work/GitHub" ? Object.assign({}, entry, { "title": "GitHub renamed" }) : entry)
+        main.setEntries(renamed, ["Work", "Personal"])
+        settle()
+        compare(main.detailsEntry.title, "GitHub renamed")
+    }
+
+    function test_header_spans_the_page_and_the_group_menu_stays_inside() {
+        main.selectedPaths = ["/Work/GitHub", "/Work/GitLab"]
+        settle()
+        const page = named("passwordsView")
+        const bar = named("selectionBar")
+        const search = named("mainSearch")
+        const menuButton = named("groupMenuButton")
+        compare(search.width, bar.width, "the search field spans the page like the selection bar")
+        const barRight = bar.mapToItem(page, bar.width, 0).x
+        const buttonRight = menuButton.mapToItem(page, menuButton.width, 0).x
+        verify(Math.abs(buttonRight - barRight) <= 1, "the chip buttons end at the page edge")
+        verify(search.mapToItem(page, 0, 0).x === bar.mapToItem(page, 0, 0).x, "the header starts at the page left edge")
+    }
+
+    function test_group_menu_keeps_inapplicable_actions_visible_with_a_reason() {
+        main.currentGroup = main.ungrouped
+        settle()
+        press("groupMenuButton")
+        const menu = findChild(main, "groupMenu")
+        tryVerify(() => menu.opened, 3000, "the group menu opens")
+        const rename = findChild(main, "groupRename")
+        const deleteGroup = findChild(main, "groupDelete")
+        const choose = findChild(main, "groupChooseEntries")
+        verify(rename.visible && choose.visible && deleteGroup.visible, "the actions stay in the menu")
+        verify(!rename.enabled && !choose.enabled && !deleteGroup.enabled, "they are disabled when General is chosen")
+        const moveUp = findChild(main, "groupMoveUp")
+        verify(moveUp.visible && !moveUp.enabled, "Move up stays visible but disabled at the top")
+        main.currentGroup = "Work"
+        settle()
+        verify(rename.enabled && choose.enabled && deleteGroup.enabled, "the actions work on a real group")
+        menu.close()
+    }
+
+    function test_partially_visible_group_chips_elide_inside_the_strip() {
+        main.width = 800
+        const groups = []
+        for (let index = 0; index < 10; ++index) {
+            groups.push("Group " + index)
+        }
+        main.setEntries(entries(), groups)
+        settle()
+        const list = named("maingroupList")
+        let partial = null
+        for (let index = 0; index < list.count; ++index) {
+            const chip = list.itemAtIndex(index)
+            if (chip && (chip.x < list.contentX || chip.x + chip.width > list.contentX + list.width)) {
+                partial = chip
+                break
+            }
+        }
+        verify(partial !== null, "a chip is cut by the viewport edge")
+        const labels = descendants(partial).filter(child => child.truncated !== undefined && child.text === partial.label)
+        compare(labels.length, 1)
+        verify(labels[0].truncated, "the cut chip ends with an ellipsis instead of a broken word")
+        verify(labels[0].mapToItem(list, labels[0].width, 0).x <= list.width + 1, "the elided text stays inside the strip")
+    }
+
+    function test_search_marks_all_chips_and_picking_a_group_clears_the_search() {
+        main.currentGroup = "Personal"
+        settle()
+        main.searchText = "Git"
+        settle()
+        verify(!named("maingroup:Personal").selected, "a group chip is not active while search covers all groups")
+        verify(named("maingroup:").selected, "All is active while searching")
+        mouseClick(named("maingroup:Work"), 12, 12)
+        settle()
+        compare(main.searchText, "", "picking a group leaves the search")
+        compare(main.currentGroup, "Work")
+        verify(named("maingroup:Work").selected, "the picked group is active again")
+    }
+
+    function test_choose_entries_is_keyboard_operable_and_titles_elide_before_the_group() {
+        main.width = 800
+        main.height = 600
+        const long = { "title": "An extremely long entry title that keeps going", "url": "", "username": "person", "group": "Personal", "path": "/Personal/Long", "kind": "login", "hasPassword": true, "hasTotp": false, "totpPeriod": 30, "recent": 0, "tags": "" }
+        main.setEntries(entries().concat([long]), ["Work", "Personal"])
+        settle()
+        main.chooseEntriesFor("Work")
+        settle()
+        const dialog = findChild(main, "chooseEntriesDialog")
+        tryVerify(() => dialog.opened, 3000, "the choose dialog opens")
+        const search = named("chooseSearch")
+        search.forceActiveFocus()
+        settle()
+        keyClick(Qt.Key_Tab)
+        settle()
+        verify(named("chooseList").activeFocus, "Tab reaches the entries list")
+        keyClick(Qt.Key_Down)
+        settle()
+        keyClick(Qt.Key_Space)
+        settle()
+        verify(main.chooseTicked["/Work/GitLab"] === undefined, "Space unticks the focused entry")
+        const row = named("chooseRow:An extremely long entry title that keeps going")
+        verify(row !== null, "the long entry is listed")
+        const titleLabel = descendants(row).find(child => child.text === "An extremely long entry title that keeps going")
+        const groupLabel = descendants(row).find(child => child.text === "Personal")
+        verify(titleLabel !== undefined && groupLabel !== undefined, "the row shows its title and group")
+        verify(titleLabel.mapToItem(row, titleLabel.width, 0).x <= groupLabel.mapToItem(row, 0, 0).x + 0.5, "the title ends before the group name")
+        main.chooseEntriesOpen = false
+    }
+
+    function test_language_switch_reloads_the_open_entry_labels() {
+        main.selectEntry("/Work/GitHub")
+        settle()
+        main.openHistory()
+        settle()
+        const detailsBefore = fake.count("loadDetails")
+        const historyBefore = fake.count("loadHistory")
+        fake.setLanguage("ru")
+        settle()
+        compare(fake.count("loadDetails"), detailsBefore + 1, "the open entry is reloaded with the new language")
+        compare(fake.count("loadHistory"), historyBefore + 1, "the open history is reloaded with the new language")
+        compare(fake.last("loadDetails")[1], "/Work/GitHub")
+        compare(fake.last("loadHistory")[1], "/Work/GitHub")
+    }
+
+    function test_user_activity_reaches_the_backend() {
+        main.userActivity()
+        compare(fake.last("touch") !== null, true, "the main window reports input to the backend")
+    }
+
+    function test_locked_screen_is_a_calm_centred_unlock_with_enter_and_a_show_toggle() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": false })
+        main.reloadStatus()
+        settle()
+        verify(!named("sidebar").visible, "the sidebar stays hidden while locked")
+        verify(named("mainUnlock").visible)
+        verify(named("unlockMark").visible, "the Tessera mark is shown")
+        const field = named("mainUnlockPassword").field
+        tryVerify(() => field.activeFocus, 3000, "the password field has the focus")
+        const unlock = named("mainUnlockButton")
+        verify(!unlock.enabled, "Unlock is disabled without a password")
+        verify(item(qsTranslate("MainWindow", "Enter your master password")) !== null, "the disabled Unlock says why")
+        verify(unlock.width >= named("mainUnlockPassword").width - 1, "the Unlock button spans the form like on Android")
+        field.text = "correct horse"
+        settle()
+        verify(unlock.enabled)
+        compare(field.echoMode, TextInput.Password)
+        press("mainUnlockPasswordReveal")
+        settle()
+        compare(field.echoMode, TextInput.Normal, "the reveal toggle shows the password")
+        main.lastError = "Wrong password"
+        settle()
+        verify(named("unlockHint").visible === false, "the hint is hidden while an error shows")
+        main.clearSecrets()
+        settle()
+        compare(named("mainUnlockPassword").field.echoMode, TextInput.Password, "a reopened field is masked again")
+        named("mainUnlockPassword").field.text = "correct horse"
+        settle()
+        named("mainUnlockPassword").field.forceActiveFocus()
+        settle()
+        keyClick(Qt.Key_Return)
+        settle()
+        compare(fake.last("unlock"), ["unlock", "correct horse"], "Enter in the field unlocks")
+    }
+
+    function test_welcome_forms_explain_a_disabled_action_and_restore_a_backup() {
+        fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })
+        main.reloadStatus()
+        main.welcomeMode = "choices"
+        settle()
+        verify(named("welcomeRestoreButton").visible, "the welcome screen offers to restore a backup")
+        verify(named("welcomeLanguage") !== null, "a language choice exists before a vault does")
+        press("welcomeCreateButton")
+        settle()
+        const create = named("createSubmit")
+        verify(!create.enabled, "Create vault is disabled while empty")
+        verify(named("createHint").visible && named("createHint").text.length > 0, "the disabled Create vault says why")
+        named("createPassword").field.text = "short"
+        named("createRepeat").field.text = "other"
+        settle()
+        compare(named("createRepeat").issue, "The passwords do not match")
+        verify(named("createHint").text.indexOf("do not match") < 0, "the mismatch is shown once, at the field")
+        named("createPassword").field.text = "correct horse"
+        named("createRepeat").field.text = "correct horse"
+        named("createName").field.text = "Desk"
+        settle()
+        verify(create.enabled)
+        named("createPassword").field.forceActiveFocus()
+        settle()
+        keyClick(Qt.Key_Return)
+        compare(fake.last("initVault"), ["initVault", "correct horse", "correct horse", "Desk", false, "", ""], "Enter creates the vault")
+        main.welcomeMode = "choices"
+        press("welcomeRestoreButton")
+        settle()
+        verify(!named("restoreSubmit").enabled)
+        verify(named("restoreHint").visible, "the disabled Restore says why")
+        named("restorePassword").field.text = "correct horse"
+        main.welcomeMode = "restore"
+        const welcome = named("welcome")
+        welcome.restorePath = "/tmp/backup.tessera"
+        settle()
+        verify(named("restoreSubmit").enabled)
+        press("restoreSubmit")
+        compare(fake.last("restoreBackup"), ["restoreBackup", "/tmp/backup.tessera", "correct horse", ""])
+    }
+
+    function test_turning_the_hidden_space_off_clears_its_validation() {
+        fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })
+        main.reloadStatus()
+        main.welcomeMode = "choices"
+        settle()
+        press("welcomeCreateButton")
+        settle()
+        named("createPassword").field.text = "correct horse"
+        named("createRepeat").field.text = "correct horse"
+        named("createName").field.text = "Desk"
+        press("createHiddenToggle")
+        settle()
+        named("createHiddenPassword").field.text = "abc"
+        named("createHiddenRepeat").field.text = "def"
+        settle()
+        verify(!named("createSubmit").enabled, "the short hidden password disables Create vault")
+        press("createHiddenToggle")
+        settle()
+        verify(named("createSubmit").enabled, "turning the hidden space off lets the vault be created")
+        verify(!named("createHiddenPassword").visible)
+        press("createHiddenToggle")
+        settle()
+        compare(named("createHiddenPassword").field.text, "", "the hidden fields start empty when turned back on")
+        compare(named("createHint").text, "Type a hidden password or turn the hidden space off", "the disabled action still says why")
+        press("createHiddenToggle")
+        settle()
+        press("createSubmit")
+        compare(fake.last("initVault"), ["initVault", "correct horse", "correct horse", "Desk", false, "", ""])
+        main.welcomeMode = "choices"
+        settle()
+    }
+
+    function test_change_master_password_keeps_the_input_and_shows_the_error() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        main.selectSection("settings")
+        settle()
+        press("changePasswordButton")
+        settle()
+        const dialog = findChild(main, "changePasswordDialog")
+        tryVerify(() => dialog.opened, 3000, "the dialog opens")
+        const accept = named("changePasswordAccept")
+        verify(!accept.enabled, "Change password is disabled while empty")
+        verify(dialog.acceptHint.length > 0, "the disabled action says why")
+        named("changeCurrent").field.text = "correct horse"
+        named("changeNew").field.text = "second ordinary"
+        named("changeRepeat").field.text = "second ordinary"
+        settle()
+        verify(accept.enabled)
+        press("changePasswordAccept")
+        settle()
+        compare(fake.last("changePassword"), ["changePassword", "correct horse", "second ordinary", "second ordinary", "", ""])
+        verify(named("changePasswordAccept").enabled === false, "the dialog shows its busy state")
+        main.lastError = "The current password is wrong"
+        fake.changePasswordWrongCurrent()
+        settle()
+        verify(dialog.opened, "an error keeps the dialog open")
+        compare(named("changeCurrent").field.text, "correct horse", "the input is kept")
+        compare(named("changeCurrent").error, "The current password is wrong", "the error is next to Current password")
+        compare(dialog.error, "", "the error is shown once")
+        compare(named("errorText").text, "", "no error banner behind the dialog")
+        verify(named("changePasswordAccept").enabled, "the busy state resets after an error")
+        main.changePasswordFinished()
+        settle()
+        verify(!dialog.opened, "the change password result closes it")
+        main.changePasswordOpen = false
+        dialog.close()
+        settle()
+    }
+
+    function test_change_master_password_stays_disabled_with_one_reason_for_invalid_input() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        main.selectSection("settings")
+        settle()
+        press("changePasswordButton")
+        settle()
+        const dialog = findChild(main, "changePasswordDialog")
+        tryVerify(() => dialog.opened, 3000, "the dialog opens")
+        const accept = named("changePasswordAccept")
+        const before = fake.count("changePassword")
+        named("changeCurrent").field.text = "correct horse"
+        named("changeNew").field.text = "short"
+        named("changeRepeat").field.text = "short"
+        settle()
+        verify(!accept.enabled, "a short new password keeps Change password disabled")
+        compare(named("changeNew").issue, "The master password needs at least 8 characters")
+        compare(dialog.acceptHint, "", "the field issue is the only reason shown")
+        named("changeNew").field.text = "second ordinary"
+        named("changeRepeat").field.text = "different ordinary"
+        settle()
+        verify(!accept.enabled, "a mismatching repeat keeps Change password disabled")
+        compare(named("changeRepeat").issue, "The passwords do not match")
+        compare(descendants(dialog.contentItem).filter(item => item.text === "The passwords do not match" && item.visible).length, 1, "the mismatch is shown once")
+        named("changeRepeat").field.text = ""
+        settle()
+        verify(!accept.enabled, "an empty repeat keeps Change password disabled")
+        compare(dialog.acceptHint, "Repeat the new password", "the disabled action says what is missing")
+        named("changeRepeat").field.text = "second ordinary"
+        press("changeHiddenToggle")
+        settle()
+        named("changeHidden").field.text = "short"
+        named("changeHiddenRepeat").field.text = "short"
+        settle()
+        verify(!accept.enabled, "a short hidden password keeps Change password disabled")
+        compare(named("changeHidden").issue, "The hidden password needs at least 8 characters")
+        compare(before, fake.count("changePassword"), "no request was sent for invalid input")
+        named("changeHiddenRepeat").field.text = ""
+        settle()
+        compare(dialog.acceptHint, "Repeat the hidden password", "the missing hidden repeat is named")
+        named("changeHidden").field.text = "quiet hidden"
+        named("changeHiddenRepeat").field.text = "quiet hidden"
+        settle()
+        verify(accept.enabled, "a complete form enables Change password")
+        press("changePasswordCancel")
+        settle()
+    }
+
+    function test_show_password_state_resets_when_a_form_closes_or_reopens() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        main.selectSection("settings")
+        settle()
+        press("changePasswordButton")
+        settle()
+        const dialog = findChild(main, "changePasswordDialog")
+        tryVerify(() => dialog.opened, 3000, "the dialog opens")
+        named("changeCurrent").field.text = "correct horse"
+        press("changeCurrentReveal")
+        settle()
+        compare(named("changeCurrent").field.echoMode, TextInput.Normal)
+        press("changePasswordCancel")
+        settle()
+        press("changePasswordButton")
+        settle()
+        compare(named("changeCurrent").field.echoMode, TextInput.Password, "the reopened dialog masks the field again")
+        main.changePasswordOpen = false
+        dialog.close()
+        settle()
+
+        fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })
+        main.reloadStatus()
+        main.welcomeMode = "choices"
+        settle()
+        press("welcomeCreateButton")
+        settle()
+        named("createPassword").field.text = "correct horse"
+        press("createPasswordReveal")
+        settle()
+        compare(named("createPassword").field.echoMode, TextInput.Normal)
+        press("createBack")
+        settle()
+        compare(named("createPassword").field.text, "", "going back clears the typed password")
+        compare(named("createPassword").field.echoMode, TextInput.Password, "going back masks the field again")
+    }
+
+    function test_keyboard_can_focus_a_button_and_press_enter() {
+        main.selectSection("devices")
+        settle()
+        const add = named("addDeviceButton")
+        add.forceActiveFocus()
+        settle()
+        verify(add.activeFocus, "a button takes keyboard focus")
+        keyClick(Qt.Key_Return)
+        settle()
+        verify(findChild(main, "addDeviceDialog").visible, "Enter presses the focused button")
+        main.closeAddDevice()
+        settle()
+    }
+
+    function test_clicking_a_button_leaves_no_focus_ring() {
+        main.selectSection("passwords")
+        settle()
+        const sync = named("sidebarSyncButton")
+        click(sync)
+        settle()
+        verify(!sync.activeFocus, "a mouse click does not leave a focus ring on the sync button")
+        compare(sync.focusPolicy, Qt.TabFocus, "the button is still reachable with Tab")
+    }
+
+    function test_clicking_a_sidebar_section_clears_the_previous_focus_ring() {
+        main.selectSection("passwords")
+        settle()
+        const settings = named("section:settings")
+        settings.forceActiveFocus()
+        settle()
+        verify(settings.activeFocus, "a sidebar section takes keyboard focus")
+        mouseClick(named("section:devices"), 20, 10)
+        settle()
+        compare(main.section, "devices")
+        verify(!settings.activeFocus, "clicking another section does not leave the ring behind")
+    }
+
+    function test_devices_wait_for_the_list_before_saying_empty() {
+        main.selectSection("devices")
+        settle()
+        main.clearSecrets()
+        settle()
+        verify(!main.devicesLoaded)
+        verify(!named("devicesCount").visible, "no count while loading")
+        verify(named("devicesLoading").visible, "a loading state is shown")
+        main.handleScreen("devices", [{ "fingerprint": "self", "name": "Desk", "kind": "desktop", "this": true, "added": 1, "seen": 2000000000000, "addresses": [] }])
+        settle()
+        verify(main.devicesLoaded)
+        verify(!named("devicesLoading").visible)
+        compare(named("devicesCount").text, "1 device in this vault")
+        compare(named("deviceStatus:Desk").text, "This computer", "this computer has a subtitle")
+        verify(named("renameDevice:Desk") !== null)
+        const row = named("deviceRow:Desk")
+        const rename = named("renameDevice:Desk")
+        const renameEnd = rename.mapToItem(row, rename.width, 0).x
+        verify(row.width - renameEnd <= 32, "Rename sits at the card's right edge: " + (row.width - renameEnd))
+    }
+
+    function test_devices_show_an_error_with_retry_after_a_failed_load() {
+        main.selectSection("devices")
+        settle()
+        main.clearSecrets()
+        settle()
+        fake.screenFailed("devices")
+        main.lastError = "The Tessera daemon is not running"
+        settle()
+        verify(!named("devicesLoading").visible, "the spinner stops on a failed load")
+        verify(named("devicesError").visible, "the error is shown on the page")
+        verify(named("devicesRetry").visible, "the page offers Retry")
+        compare(named("errorText").text, "", "the error appears once, not in the banner too")
+        press("devicesRetry")
+        compare(fake.last("loadDevices"), ["loadDevices"])
+        verify(named("devicesLoading").visible, "Retry shows the loading state again")
+        compare(named("errorText").text, "", "Retry clears the stale error")
+
+        fake.info = Object.assign({}, fake.info, { "unlocked": false })
+        main.reloadStatus()
+        settle()
+        fake.info = Object.assign({}, fake.info, { "unlocked": true })
+        main.reloadStatus()
+        settle()
+        verify(fake.count("loadDevices") >= 2, "unlocking on Devices loads the list again")
+    }
+
+    function test_device_status_does_not_claim_online_without_recent_contact() {
+        const now = 2000000000000
+        fake.info = Object.assign({}, fake.info, { "now": now })
+        main.reloadStatus()
+        main.selectSection("devices")
+        settle()
+        main.handleScreen("devices", [
+            { "fingerprint": "self", "name": "Desk", "kind": "desktop", "this": true, "added": 1, "seen": now, "addresses": [] },
+            { "fingerprint": "phone", "name": "Old phone", "kind": "mobile", "this": false, "added": 1, "seen": now - 5 * 60 * 1000 - 1, "addresses": ["10.0.0.9:7700"] },
+            { "fingerprint": "tablet", "name": "Tablet", "kind": "mobile", "this": false, "added": 1, "seen": now - 5 * 60 * 1000 + 1, "addresses": [] }
+        ])
+        settle()
+        tryVerify(() => named("deviceStatus:Old phone") !== null, 3000, "the device rows are shown")
+        compare(named("deviceStatus:Old phone").text.indexOf("Synced") === 0, true, "a stale address is not shown as online")
+        compare(named("deviceStatus:Tablet").text, "Online now", "a contact inside five minutes is online")
+    }
+
+    function test_a_failed_listen_load_shows_an_error_with_retry() {
+        main.clearSecrets()
+        main.selectSection("settings")
+        settle()
+        fake.screenFailed("listen")
+        main.lastError = "The Tessera daemon is not running"
+        settle()
+        verify(!named("listenToggle").visible, "no switch is shown before listen is known")
+        verify(named("listenRetry").visible, "Settings offers Retry after a failed listen load")
+        verify(item(qsTranslate("MainWindow", "Could not check the connection setting")) !== null, "the row says the check failed")
+        compare(named("errorText").text, "", "the error appears once, not in the banner too")
+        press("listenRetry")
+        settle()
+        verify(!named("listenRetry").visible, "Retry goes back to the checking state")
+        verify(item(qsTranslate("MainWindow", "Checking…")) !== null, "the row says it is checking again")
+        main.handleScreen("listen", { "enabled": false, "managed": false, "address": "", "port": 7700 })
+        settle()
+        verify(named("listenToggle").visible, "the switch appears once listen is loaded")
+        compare(named("errorText").text, "", "a successful load leaves no error")
+
+        press("addDeviceButton")
+        settle()
+        fake.screenFailed("listen")
+        main.lastError = "The Tessera daemon is not running"
+        settle()
+        verify(named("addDeviceListenError").visible, "the Add a device dialog shows the error")
+        compare(named("addDeviceListenError").text, "The Tessera daemon is not running")
+        verify(named("addDeviceListenRetry").visible, "the dialog offers Retry")
+        verify(!named("showCodeHint").visible, "the dialog no longer says Checking")
+        verify(!named("showCodeButton").enabled, "Show code stays disabled until listen is known")
+        press("addDeviceListenRetry")
+        settle()
+        verify(!named("addDeviceListenError").visible, "Retry clears the error")
+        main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
+        settle()
+        verify(named("showCodeButton").enabled, "Show code works again after Retry")
+        main.closeAddDevice()
+        settle()
+    }
+
+    function test_system_managed_settings_are_plain_lines_not_controls() {
+        fake.prefs = Object.assign({}, fake.prefs, { "autostartManaged": true, "shortcutManaged": true })
+        fake.commit()
+        main.handleScreen("listen", { "enabled": true, "managed": true, "address": "", "port": 7700 })
+        main.selectSection("settings")
+        settle()
+        verify(!named("autostartToggle").visible, "a managed start at login has no switch")
+        verify(!named("listenToggle").visible, "a managed listen has no switch")
+        verify(item(qsTranslate("MainWindow", "Set by your system configuration")) !== null, "the managed state is a plain line")
+        const option = named("lockAfter:1440")
+        verify(option.Accessible.checked, "the chosen option exposes its state")
+        verify(named("lockAfter:240").Accessible.checked === false)
+    }
+
+    function test_sidebar_sections_are_focusable_and_expose_their_state() {
+        main.selectSection("devices")
+        settle()
+        const section = named("section:devices")
+        verify(section !== null)
+        verify(section.activeFocusOnTab, "sidebar sections take part in Tab")
+        verify(section.Accessible.checked, "the current section reports it is selected")
+        verify(!named("section:settings").Accessible.checked)
+        const status = named("statusLine")
+        const link = descendants(named("sidebar")).find(current => current.Accessible && current.Accessible.role === Accessible.Link && current.Accessible.name === status.text)
+        verify(link === undefined || link.Accessible.ignored, "the status is not exposed twice")
     }
 }

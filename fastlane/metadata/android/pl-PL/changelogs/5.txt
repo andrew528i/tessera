@@ -1,0 +1,2 @@
+Nowości w 1.3:
+- Notatki można pisać w Markdown: nagłówki, listy, listy zadań, tabele i linki; wyłączane dla każdej notatki w Formatowanie (Markdown)

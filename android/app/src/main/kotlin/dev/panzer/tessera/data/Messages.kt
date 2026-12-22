@@ -14,6 +14,7 @@ fun describe(context: Context, error: Throwable): String = when (error) {
     is TesseraException.Invalid -> CoreMessages.describe(context, error.detail)
     is TesseraException.Network -> context.getString(R.string.error_network)
     is TesseraException.Corrupt -> context.getString(R.string.error_corrupt)
+    is TesseraException.Throttled -> context.getString(R.string.error_throttled, error.seconds.toInt())
     is TesseraException.Internal -> CoreMessages.describe(context, error.detail)
     is NoPeers -> context.getString(R.string.error_no_peers)
     is FingerprintsChanged -> context.getString(error.reason)
@@ -118,12 +119,14 @@ object CoreMessages {
         "Argon2 salt has a wrong length",
         "bad",
         "broken percent escape",
+        "unknown value for {}",
         "cannot move the entries into the group being deleted",
         "cannot read {}: {}",
         "cannot write {}: {}",
         "codes have 4 to 10 digits",
         "file chunks are mixed up",
         "groups are created with create_group",
+        "options belong to notes",
         "not an id: {}",
         "passphrases have {} to {} words",
         "passwords have {} to {} characters",

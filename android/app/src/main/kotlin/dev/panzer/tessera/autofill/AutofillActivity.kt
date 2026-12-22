@@ -107,6 +107,7 @@ import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.TesseraTextField
 import dev.panzer.tessera.ui.components.Veil
 import dev.panzer.tessera.ui.components.groupFilter
+import dev.panzer.tessera.ui.rememberSearch
 import dev.panzer.tessera.ui.screens.NewGroupDialog
 import dev.panzer.tessera.ui.components.rememberGroupFling
 import dev.panzer.tessera.ui.components.rememberGroupTabs
@@ -1377,10 +1378,8 @@ class AutofillActivity : SheetActivity() {
         val logins = entries.filter { it.kind == Kind.LOGIN }
         val matches = remember(logins) { Matcher.hinted(logins, form.target) { pkg -> Matcher.verifiedHosts(this@AutofillActivity, pkg) } }
         val tabs = rememberGroupTabs(groups, group) { group = it }
-        fun shown(key: String): List<Entry> {
-            if (query.isNotBlank()) return Search.filter(logins, query, GroupFilter.All, label = { Tags.label(this@AutofillActivity, it) })
-            val inGroup = Search.filter(logins, "", groupFilter(key))
-            return matches.filter { it in inGroup } + inGroup.filter { it !in matches }
+        fun report(error: Throwable) {
+            Toast.makeText(this@AutofillActivity, describe(this@AutofillActivity, error), Toast.LENGTH_SHORT).show()
         }
         Column(Modifier.heightIn(max = 560.dp)) {
             Text(
@@ -1395,7 +1394,18 @@ class AutofillActivity : SheetActivity() {
                 stringResource(R.string.autofill_search),
                 modifier = Modifier.padding(horizontal = 20.dp),
                 imeAction = ImeAction.Search,
-                onDone = { shown(tabs.key(tabs.pager.currentPage)).firstOrNull()?.let { onPick(it.id) } },
+                onDone = {
+                    val key = tabs.key(tabs.pager.currentPage)
+                    val filter = if (query.isNotBlank()) GroupFilter.All else groupFilter(key)
+                    lifecycleScope.launch(Dispatchers.Main.immediate) {
+                        runCatching { Search.filter(vault, logins, query, filter, label = { Tags.label(this@AutofillActivity, it) }) }
+                            .onSuccess { list ->
+                                val found = if (query.isNotBlank()) list else matches.filter { it in list } + list.filter { it !in matches }
+                                found.firstOrNull()?.let { onPick(it.id) }
+                            }
+                            .onFailure { report(it) }
+                    }
+                },
                 tag = "autofillSearch",
             )
             Text(
@@ -1412,7 +1422,16 @@ class AutofillActivity : SheetActivity() {
                 key = { tabs.order.getOrElse(it) { "" } },
                 verticalAlignment = Alignment.Top,
             ) { page ->
-                val found = shown(tabs.key(page))
+                val key = tabs.key(page)
+                val narrowed = rememberSearch(
+                    vault,
+                    logins,
+                    query,
+                    if (query.isNotBlank()) GroupFilter.All else groupFilter(key),
+                    label = { Tags.label(this@AutofillActivity, it) },
+                    onError = { report(it) },
+                )
+                val found = if (query.isNotBlank()) narrowed else matches.filter { it in narrowed } + narrowed.filter { it !in matches }
                 LazyColumn(Modifier.padding(top = 8.dp)) {
                     if (found.isEmpty()) {
                         item {

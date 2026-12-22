@@ -69,6 +69,8 @@ mod tests {
         assert_eq!(name("Private-Key"), field::SSH_PRIVATE);
         assert_eq!(name(field::CARD_PIN), field::CARD_PIN);
         assert_eq!(name("Recovery codes"), "custom.Recovery codes");
+        assert_eq!(name("option.markdown"), "custom.option.markdown", "a foreign option field is never hidden metadata");
+        assert_eq!(name("option.future"), "custom.option.future");
         assert_eq!(label("custom.Recovery codes"), "Recovery codes");
         assert_eq!(label(field::TOTP), "One-time code");
     }

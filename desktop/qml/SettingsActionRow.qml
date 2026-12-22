@@ -5,7 +5,11 @@ import QtQuick.Layouts
 OverlayButton {
     id: actionRow
     property string value: ""
+    property string subtitle: ""
+    property string iconName: ""
     property string trailing: "›"
+    property color labelColor: theme.windowText
+    property color subtitleColor: theme.placeholderText
     Layout.fillWidth: true
     Layout.preferredHeight: 44
     implicitHeight: 44
@@ -16,7 +20,9 @@ OverlayButton {
     bottomPadding: 0
     variant: "quiet"
     background: Rectangle {
-        radius: 0
+        radius: theme.radiusM
+        border.width: actionRow.activeFocus ? 2 : 0
+        border.color: theme.highlight
         color: actionRow.activeFocus ? theme.selection : actionRow.hovered ? theme.midlight : "transparent"
     }
     contentItem: Item {
@@ -25,15 +31,34 @@ OverlayButton {
             anchors.fill: parent
             anchors.leftMargin: theme.spaceXl
             anchors.rightMargin: theme.spaceXl
-            spacing: theme.spaceS
-            Label {
+            spacing: theme.spaceXl
+            Icon {
+                visible: actionRow.iconName.length > 0
+                name: actionRow.iconName
+                color: theme.placeholderText
+                size: 16
+                Layout.alignment: Qt.AlignVCenter
+            }
+            ColumnLayout {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 80
                 Layout.alignment: Qt.AlignVCenter
-                text: actionRow.text
-                color: theme.windowText
-                font.pixelSize: theme.fontBody
-                elide: Text.ElideRight
+                spacing: theme.spaceXxs
+                Label {
+                    Layout.fillWidth: true
+                    text: actionRow.text
+                    color: actionRow.labelColor
+                    font.pixelSize: theme.fontBody
+                    elide: Text.ElideRight
+                }
+                Label {
+                    Layout.fillWidth: true
+                    visible: actionRow.subtitle.length > 0
+                    text: actionRow.subtitle
+                    color: actionRow.subtitleColor
+                    font.pixelSize: theme.fontSmall
+                    elide: Text.ElideRight
+                }
             }
             Label {
                 Layout.alignment: Qt.AlignVCenter
@@ -54,6 +79,7 @@ OverlayButton {
         }
     }
     Accessible.name: actionRow.text
+    Accessible.description: actionRow.subtitle
 
     TesseraPalette { id: theme }
 }

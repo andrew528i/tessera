@@ -5,7 +5,6 @@ import glob, json, pathlib, re, subprocess, sys, xml.etree.ElementTree as ET
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 HERE = ROOT / 'translations'
 LANGUAGES = ['de', 'en', 'es', 'fr', 'it', 'ja', 'pl', 'pt_BR', 'ru']
-PLURAL_FORMS = {'ja': 1, 'pl': 3, 'ru': 3}
 IGNORE_LITERALS = {'Tessera', 'PIN', 'CVV', 'SMS', 'MM/YY', 'X', '', ' '}
 # Strings that read the same in a translation as in English without being untranslated.
 IDENTICAL_ALLOWED = {
@@ -88,12 +87,17 @@ def check_current():
                     continue
                 seen_in.setdefault(src, set()).add(ctx_name)
                 translation = msg.find('translation')
-                forms = [form.text or '' for form in translation.findall('numerusform')] if translation is not None else []
-                text = ' '.join(forms) if forms else (translation.text if translation is not None else '') or ''
+                text = (translation.text if translation is not None else '') or ''
+                if translation is not None and msg.get('numerus') == 'yes':
+                    forms = translation.findall('numerusform')
+                    forms_expected = {'ja': 1, 'pl': 3, 'ru': 3}.get(lang, 2)
+                    if len(forms) != forms_expected:
+                        problems.append(f'{lang}.ts: {src!r} needs {forms_expected} plural forms, has {len(forms)}')
+                    if any(not (form.text or '').strip() for form in forms):
+                        problems.append(f'{lang}.ts: no translation for {src!r}')
+                    text = ' '.join(form.text or '' for form in forms)
                 if translation is not None and translation.attrib.get('type') in ('obsolete', 'unfinished', 'vanished') or not text.strip():
                     problems.append(f'{lang}.ts: no translation for {src!r}')
-                elif msg.attrib.get('numerus') == 'yes' and (len(forms) != PLURAL_FORMS.get(lang, 2) or not all(form.strip() for form in forms)):
-                    problems.append(f'{lang}.ts: {PLURAL_FORMS.get(lang, 2)} plural forms needed for {src!r}: {forms!r}')
                 else:
                     if lang != 'en' and text.strip() == src.strip() and re.search(r'[A-Za-z]{2,}', src):
                         if src not in IDENTICAL_ALLOWED:

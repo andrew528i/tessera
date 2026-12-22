@@ -5,7 +5,8 @@ Tessera is a password manager for Android and Linux. Every device keeps a full e
 ## Entries
 
 - Logins with one or more websites, secure notes, and cards that show their last four digits in the list and the number in groups of four
-- Notes in Markdown: headings, lists, checklists, tables and links, rendered on the phone and the computer with nothing loaded from the network. Markdown in a note is detected and turned on, and the switch under Formatting (Markdown) always wins
+- An optional billing address on a card: name on the bill if it is not the card holder, email, phone, two address lines, city, region, postal code and country, folded away while empty
+- Notes in Markdown: headings, lists, checklists, tables and links, rendered on the phone and the computer with nothing loaded from the network. Markdown in a note is detected and turned on, and the switch under Formatting (Markdown) always wins. Ticking a checklist box in the rendered note saves the change as an edit, with History
 - Search finds notes by words in their body on Android and Tessera Desktop, and finds a title despite a typo or skipped letters; protected notes are never searched
 - TOTP codes with a live countdown, and passkeys stored in the entry
 - Tags computed on the fly (2FA, Passkey, Wi-Fi, App, Note, Card) with a filter that appears only while you search
@@ -26,6 +27,7 @@ Tessera is a password manager for Android and Linux. Every device keeps a full e
 - Save prompts for new and changed logins, and for Wi-Fi passwords typed in Settings, named after the network. A change or reset page updates the existing login, with the old password kept in History
 - Passkeys and passwords for apps through Credential Manager on Android 14 and newer
 - One-time codes split across separate boxes are filled one character per box
+- Cards fill payment forms, and their billing address fills the billing fields of a checkout form
 - Saving while locked: a login saved before the next unlock waits in the inbox and is applied when you unlock Tessera
 - A hint when Chrome is set to its own autofill instead of Tessera, naming Chrome's "Autofill using another service" setting
 - Codes from SMS and from notifications are available in the GitHub build only, see [android.md](android.md)

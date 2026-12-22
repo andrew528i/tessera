@@ -21,6 +21,7 @@ Adding, renaming and removing devices are statements signed with the vault's ML-
 - Every change to an entry keeps the earlier version in History.
 - Deleted entries move to the trash and wait 30 days before they are purged on the next open after that.
 - Groups, tags and website icons sync the same way. Website icons are small records outside the entry list.
+- A card with a billing address is stored in a newer entry format. A device still on 1.2 keeps such a card untouched, without showing or changing it, and asks to update; every other entry stays usable there.
 
 ## Locked devices and background sync
 

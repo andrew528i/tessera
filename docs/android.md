@@ -30,6 +30,7 @@ On first start, create a new vault (optionally with a hidden space, see below), 
 - The save sheet puts a new login into a group of your choice, and the save sheet and the login editor list recently generated passwords, so one made for a form you left can still be used.
 - Passkeys and passwords for apps work through Credential Manager on Android 14 and newer.
 - One-time codes shown in separate boxes are filled one character per box, in order.
+- Picking a card in a payment form fills the number, the holder, the expiry and the security code. In a checkout form the card's billing address fills the billing fields: name, email, phone, address lines, city, region, postal code and country, lists included; shipping fields are left alone.
 - When Chrome has its own autofill turned on instead of Tessera, one plain sentence names Chrome's setting "Autofill using another service" and opens it when the browser allows. It can be hidden for good; a row in Settings → Autofill keeps the state.
 - While the vault is locked, filling asks for the master password only after you pick a login or entry. A save made while locked waits in the inbox and is applied when you unlock Tessera.
 
@@ -47,7 +48,8 @@ On first start, create a new vault (optionally with a hidden space, see below), 
 ## Organize
 
 - Tags such as 2FA, Passkey, Wi-Fi, App, Note and Card, with a filter that appears while you search.
-- Notes in Markdown: headings, lists, checklists, tables and links, rendered with nothing loaded from the network; links open only when you tap them. A note that looks like Markdown is detected and turned on, and Formatting (Markdown) in the editor always wins. Search finds notes by words in their body, and a title despite a typo or skipped letters.
+- Notes in Markdown: headings, lists, checklists, tables and links, rendered with nothing loaded from the network; links open only when you tap them. A note that looks like Markdown is detected and turned on, and Formatting (Markdown) in the editor always wins. Search finds notes by words in their body, and a title despite a typo or skipped letters. Tapping a checklist box ticks the item in the note text, as an edit with History and Undo.
+- Cards take an optional Billing address in the editor, for checkout forms; the details show it only when it has something in it.
 - Groups: rename, reorder, and delete. Deleting a group asks whether its entries move to another group or to the trash; an empty group gets a plain confirmation. An Undo snackbar recreates the group and its entries.
 - Multi-select: hold an entry, choose Select, then tap others. The selection bar offers Select all, Move to group and Move to trash, one synced change with Undo.
 - Trash keeps entries for 30 days; restore one or empty the trash.

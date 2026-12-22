@@ -26,7 +26,10 @@ async fn choose_async(kind: &str, title: &str, suggested: &str) -> Result<Option
         Err(error) => return Err(error.to_string()),
     };
     match selected {
-        Ok(files) => Ok(files.uris().first().and_then(|uri| uri_to_path(uri.as_str()))),
+        Ok(files) => match files.uris().first() {
+            Some(uri) => uri_to_path(uri.as_str()).map(Some).ok_or_else(|| format!("{uri} is not a local file")),
+            None => Ok(None),
+        },
         Err(ashpd::Error::Response(ashpd::desktop::ResponseError::Cancelled)) => Ok(None),
         Err(ashpd::Error::Portal(ashpd::PortalError::Cancelled(_))) => Ok(None),
         Err(error) => Err(error.to_string()),

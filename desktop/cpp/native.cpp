@@ -1,14 +1,21 @@
 #include "native.h"
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QDir>
+#include <QtCore/QFile>
+#include <QtCore/QFileInfo>
+#include <QtCore/QSettings>
 #include <QtCore/QLocale>
 #include <QtCore/QMetaObject>
 #include <QtCore/QTranslator>
 #include <QtCore/QMimeData>
+#include <QtCore/QPointer>
+#include <QtCore/QTimer>
 #include <QtCore/QUrl>
 #include <QtCore/QVariant>
 #include <QtGui/QAction>
 #include <QtGui/QClipboard>
+#include <QtGui/qguiapplication_platform.h>
 #include <QtGui/QPalette>
 #include <QtGui/QDesktopServices>
 #include <QtGui/QGuiApplication>
@@ -20,6 +27,9 @@
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QSystemTrayIcon>
+#include <dlfcn.h>
+#include <atomic>
+#include <cstdio>
 #include "tessera-desktop/src/native.cxxqt.h"
 
 namespace tessera {
@@ -265,6 +275,14 @@ void copyText(const QString& text, bool secret)
 
 void applyTheme(bool dark)
 {
+    g_dark.store(dark);
+    if (QGuiApplication::instance()) {
+        for (QWindow* window : QGuiApplication::topLevelWindows()) {
+            if (window->handle()) {
+                applyWindowClass(window);
+            }
+        }
+    }
     QPalette palette;
     if (dark) {
         palette.setColor(QPalette::Window, QColor(QStringLiteral("#141619")));
@@ -310,12 +328,19 @@ void prepareApplication()
     if (!QCoreApplication::instance()) {
         new QApplication(argc, argv);
     }
-    QCoreApplication::setApplicationName(QStringLiteral("tessera-desktop"));
+    QCoreApplication::setApplicationName(QStringLiteral("Tessera"));
     QCoreApplication::setOrganizationName(QStringLiteral("tessera-desktop"));
     QCoreApplication::setOrganizationDomain(QStringLiteral("panzer.dev"));
+    const QString window = QSettings().fileName();
+    const QString older = QFileInfo(window).dir().filePath(QStringLiteral("tessera-desktop.conf"));
+    if (!QFile::exists(window) && QFile::exists(older)) {
+        QFile::rename(older, window);
+    }
     QApplication::setApplicationDisplayName(QStringLiteral("Tessera"));
     QGuiApplication::setDesktopFileName(QStringLiteral("dev.panzer.tessera.Desktop"));
     QApplication::setQuitOnLastWindowClosed(false);
+    auto* watcher = new WindowWatcher(QCoreApplication::instance());
+    QCoreApplication::instance()->installEventFilter(watcher);
 }
 
 int execApplication()

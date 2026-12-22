@@ -124,13 +124,40 @@ TestCase {
         kwin.handlers.added(dialog)
         compare(kwin.workspace.activeWindow, dialog)
         kwin.workspace.activeWindow = main
+        kwin.handlers.activated(main)
+        compare(kwin.workspace.activeWindow, dialog, "Tessera's window taking the focus back before the dialog had it raises the dialog again")
+        kwin.handlers.activated(dialog)
+        kwin.workspace.activeWindow = main
         const impostor = kwinWindow("impostor", "Remote Control Requested", "xdg-desktop-portal-kde", 555)
         kwin.handlers.added(impostor)
         compare(kwin.workspace.activeWindow, main, "a window that only calls itself a portal is left alone")
         const browser = kwinWindow("browser", "GitHub", "firefox")
         kwin.workspace.activeWindow = browser
-        kwin.handlers.added(kwinWindow("other", "Remote Control Requested", "xdg-desktop-portal-kde", 777))
+        const early = kwinWindow("early", "Global Shortcuts Requested", "xdg-desktop-portal-kde", 777)
+        kwin.handlers.added(early)
         compare(kwin.workspace.activeWindow, browser, "a dialog while another app is active is left alone")
+        kwin.workspace.activeWindow = main
+        kwin.handlers.activated(main)
+        compare(kwin.workspace.activeWindow, early, "a dialog that came before Tessera's window is raised once Tessera is active")
+        kwin.handlers.activated(early)
+        kwin.workspace.activeWindow = main
+        kwin.handlers.activated(main)
+        compare(kwin.workspace.activeWindow, main, "a dialog that had the focus once is not raised again")
+        const focused = kwinWindow("focused", "Global Shortcuts Requested", "xdg-desktop-portal-kde", 777)
+        kwin.handlers.activated(focused)
+        kwin.workspace.activeWindow = focused
+        kwin.handlers.added(focused)
+        kwin.workspace.activeWindow = main
+        kwin.handlers.activated(main)
+        compare(kwin.workspace.activeWindow, focused, "a dialog that had the focus before Tessera's window took it is given it back")
+        kwin.handlers.activated(focused)
+        const answered = kwinWindow("answered", "Remote Control Requested", "xdg-desktop-portal-kde", 777)
+        kwin.workspace.activeWindow = browser
+        kwin.handlers.added(answered)
+        kwin.handlers.removed(answered)
+        kwin.workspace.activeWindow = main
+        kwin.handlers.activated(main)
+        compare(kwin.workspace.activeWindow, main, "a dialog already closed is never activated")
     }
 
     function test_only_the_quick_window_is_anchored_and_kept_out_of_the_taskbar() {

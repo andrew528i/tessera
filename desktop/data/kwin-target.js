@@ -4,10 +4,13 @@ var PORTAL = "org.freedesktop.impl.portal.desktop.kde"
 var ABOVE_CENTER = 240
 var MARGIN = 24
 var CLICK_TO_FOCUS = 0
+var DIALOG_WAIT = 10000
 
 var active = null
 var quick = null
 var quickBelow = null
+var dialog = null
+var dialogAdded = 0
 
 function send(...call) {
     callDBus("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner", TESSERA, function(running) {
@@ -68,6 +71,11 @@ function activated(window) {
         }
         send("quickDeactivated")
     }
+    if (window && window === dialog) {
+        dialog = null
+    } else if (window && window.pid === OWN_PID && raiseDialog()) {
+        return
+    }
     track(window)
 }
 
@@ -105,12 +113,23 @@ function ownWindowActive() {
     return workspace.activeWindow && workspace.activeWindow.pid === OWN_PID
 }
 
+function raiseDialog() {
+    if (!dialog || !ownWindowActive() || Date.now() - dialogAdded >= DIALOG_WAIT) {
+        return false
+    }
+    workspace.activeWindow = dialog
+    return true
+}
+
 function added(window) {
-    if (window && ownWindowActive()) {
+    if (window) {
         callDBus("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetConnectionUnixProcessID", PORTAL, function(pid) {
-            if (window.pid === pid && ownWindowActive()) {
-                workspace.activeWindow = window
+            if (window.pid !== pid) {
+                return
             }
+            dialog = window
+            dialogAdded = Date.now()
+            raiseDialog()
         })
     }
     watch(window)
@@ -120,6 +139,9 @@ workspace.windowActivated.connect(activated)
 workspace.windowRemoved.connect(function(window) {
     if (window === active) {
         active = null
+    }
+    if (window === dialog) {
+        dialog = null
     }
     if (window === quick) {
         quick = null

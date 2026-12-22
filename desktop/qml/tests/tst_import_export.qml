@@ -284,7 +284,6 @@ OverlayTestCase {
         view.pickFile("/tmp/first.kdbx")
         const first = view.previewCurrent
         click(child("importExportBack"))
-        click(child("importButton"))
         click(child("importSourceKeepass"))
         view.pickFile("/tmp/second.kdbx")
         const second = view.previewCurrent
@@ -727,8 +726,8 @@ OverlayTestCase {
         settle()
         compare(view.stage, "summary")
         compare(child("importSummaryText").text, "4 entries imported")
-        compare(child("importCountsText").text, "2 new · 1 updated · 1 renamed · 2 skipped")
-        compare(child("importGroupsText").text, "In groups: Work, Home (new: Home)")
+        compare(child("importCountsText").text, "2 new · 1 updated · 1 renamed")
+        compare(child("importGroupsText").text, "In the group Work · New group: Home")
         compare(child("importResultNotice").text, "“Old note” was not imported: too large")
         compare(child("importResultList").count, 4)
         click(child("importResultRow:id1"))

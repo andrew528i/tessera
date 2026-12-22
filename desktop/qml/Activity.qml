@@ -208,105 +208,120 @@ ColumnLayout {
 
         Rectangle {
             visible: activity.items.length > 0
-            anchors.fill: parent
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            height: Math.min(activityList.contentHeight + 2, parent.height)
             radius: theme.radiusM
             color: theme.base
             border.width: 1
             border.color: theme.mid
             clip: true
 
-            ListView {
+            Flickable {
                 id: activityList
                 objectName: "activityList"
                 anchors.fill: parent
                 anchors.margins: 1
                 clip: true
-                spacing: 0
-                model: activity.items
+                contentWidth: width
+                contentHeight: activityColumn.implicitHeight
+                boundsBehavior: Flickable.StopAtBounds
                 ScrollBar.vertical: TesseraScrollBar {}
-                delegate: Item {
-                    id: activityRow
-                    required property var modelData
-                    required property int index
+
+                Column {
+                    id: activityColumn
                     width: activityList.width
-                    implicitHeight: rowColumn.implicitHeight
-                    height: implicitHeight
+                    spacing: 0
 
-                    ColumnLayout {
-                        id: rowColumn
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.leftMargin: theme.spaceXxl
-                        anchors.rightMargin: theme.spaceXl
-                        spacing: theme.spaceXxs
+                    Repeater {
+                        model: activity.items
 
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Layout.topMargin: theme.spaceL
-                            spacing: theme.spaceM
-                            Label {
-                                objectName: "activityAction:" + activityRow.modelData.id
-                                Layout.fillWidth: true
-                                text: activity.actionText(activityRow.modelData)
-                                color: theme.windowText
-                                font.pixelSize: theme.fontBody
-                                font.weight: Font.DemiBold
-                                elide: Text.ElideRight
+                        Item {
+                            id: activityRow
+                            required property var modelData
+                            required property int index
+                            width: activityColumn.width
+                            implicitHeight: rowColumn.implicitHeight
+                            height: implicitHeight
+
+                            ColumnLayout {
+                                id: rowColumn
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.leftMargin: theme.spaceXxl
+                                anchors.rightMargin: theme.spaceXl
+                                spacing: theme.spaceXxs
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Layout.topMargin: theme.spaceL
+                                    spacing: theme.spaceM
+                                    Label {
+                                        objectName: "activityAction:" + activityRow.modelData.id
+                                        Layout.fillWidth: true
+                                        text: activity.actionText(activityRow.modelData)
+                                        color: theme.windowText
+                                        font.pixelSize: theme.fontBody
+                                        font.weight: Font.DemiBold
+                                        elide: Text.ElideRight
+                                    }
+                                    Label {
+                                        objectName: "activityTime:" + activityRow.modelData.id
+                                        Layout.alignment: Qt.AlignVCenter
+                                        text: activity.whenText(activityRow.modelData.time)
+                                        color: theme.placeholderText
+                                        font.pixelSize: theme.fontCaption
+                                    }
+                                }
+                                Label {
+                                    objectName: "activityDevice:" + activityRow.modelData.id
+                                    visible: activity.showDevice(activityRow.modelData)
+                                    Layout.fillWidth: true
+                                    text: activityRow.modelData.device || ""
+                                    color: theme.placeholderText
+                                    font.pixelSize: theme.fontCaption
+                                    elide: Text.ElideRight
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    text: activity.outcomeText(activityRow.modelData)
+                                    color: theme.placeholderText
+                                    font.pixelSize: theme.fontSmall
+                                }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Layout.bottomMargin: theme.spaceM
+                                    spacing: theme.spaceM
+                                    OverlayButton {
+                                        objectName: "undoActivity:" + activityRow.modelData.id
+                                        visible: (activityRow.modelData.action === "import" || activityRow.modelData.action === "inbox") && (activityRow.modelData.undone === null || activityRow.modelData.undone === undefined)
+                                        variant: "quiet"
+                                        flush: true
+                                        compact: true
+                                        alignLeft: true
+                                        fontSize: theme.fontSmall
+                                        text: qsTr("Undo")
+                                        enabled: !activity.busy
+                                        onClicked: activity.requestUndo(activityRow.modelData.id)
+                                    }
+                                    Label {
+                                        objectName: "undoneActivity:" + activityRow.modelData.id
+                                        visible: activityRow.modelData.undone !== null && activityRow.modelData.undone !== undefined
+                                        text: qsTr("Undone")
+                                        color: theme.placeholderText
+                                        font.pixelSize: theme.fontCaption
+                                    }
+                                    Item { Layout.fillWidth: true }
+                                }
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 1
+                                    color: theme.mid
+                                    visible: activityRow.index < activity.items.length - 1
+                                }
                             }
-                            Label {
-                                objectName: "activityTime:" + activityRow.modelData.id
-                                Layout.alignment: Qt.AlignVCenter
-                                text: activity.whenText(activityRow.modelData.time)
-                                color: theme.placeholderText
-                                font.pixelSize: theme.fontCaption
-                            }
-                        }
-                        Label {
-                            objectName: "activityDevice:" + activityRow.modelData.id
-                            visible: activity.showDevice(activityRow.modelData)
-                            Layout.fillWidth: true
-                            text: activityRow.modelData.device || ""
-                            color: theme.placeholderText
-                            font.pixelSize: theme.fontCaption
-                            elide: Text.ElideRight
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            wrapMode: Text.WordWrap
-                            text: activity.outcomeText(activityRow.modelData)
-                            color: theme.placeholderText
-                            font.pixelSize: theme.fontSmall
-                        }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Layout.bottomMargin: theme.spaceM
-                            spacing: theme.spaceM
-                            OverlayButton {
-                                objectName: "undoActivity:" + activityRow.modelData.id
-                                visible: (activityRow.modelData.action === "import" || activityRow.modelData.action === "inbox") && (activityRow.modelData.undone === null || activityRow.modelData.undone === undefined)
-                                variant: "quiet"
-                                flush: true
-                                compact: true
-                                alignLeft: true
-                                fontSize: theme.fontSmall
-                                text: qsTr("Undo")
-                                enabled: !activity.busy
-                                onClicked: activity.requestUndo(activityRow.modelData.id)
-                            }
-                            Label {
-                                objectName: "undoneActivity:" + activityRow.modelData.id
-                                visible: activityRow.modelData.undone !== null && activityRow.modelData.undone !== undefined
-                                text: qsTr("Undone")
-                                color: theme.placeholderText
-                                font.pixelSize: theme.fontCaption
-                            }
-                            Item { Layout.fillWidth: true }
-                        }
-                        Rectangle {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 1
-                            color: theme.mid
-                            visible: activityRow.index < activity.items.length - 1
                         }
                     }
                 }

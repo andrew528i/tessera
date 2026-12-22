@@ -2156,7 +2156,8 @@ TestCase {
         verify(top <= 8, "header stays at the top in the pick stage: " + top)
         const choose = named("chooseImportFile")
         const chooseTop = choose.mapToItem(view, 0, 0).y
-        verify(chooseTop > top + back.height && chooseTop < 140, "the pick content follows the header: " + chooseTop)
+        verify(chooseTop > top + back.height, "the pick content follows the header: " + chooseTop)
+        verify(chooseTop > view.height / 3 && chooseTop < view.height * 2 / 3, "the pick content sits in the middle of the page: " + chooseTop)
     }
 
 }

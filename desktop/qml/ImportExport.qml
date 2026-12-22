@@ -1007,7 +1007,7 @@ ColumnLayout {
         if (added > 0) parts.push(qsTr("%1 new").arg(added))
         if (updated > 0) parts.push(qsTr("%1 updated").arg(updated))
         if (renamed > 0) parts.push(qsTr("%1 renamed").arg(renamed))
-        if (skipped > 0) parts.push(qsTr("%1 skipped").arg(skipped))
+        if (skipped > 0 && parts.length === 0) parts.push(qsTr("%1 skipped").arg(skipped))
         return parts.join(" · ")
     }
 
@@ -1059,7 +1059,15 @@ ColumnLayout {
             return names.length === 1 ? qsTr("New group: %1").arg(names[0]) : qsTr("New groups: %1").arg(names.join(", "))
         }
         if (created.length > 0) {
-            return qsTr("In groups: %1 (new: %2)").arg(names.join(", ")).arg(created.join(", "))
+            const existing = names.filter(function (name) { return created.indexOf(name) < 0 })
+            const parts = []
+            if (existing.length === 1) {
+                parts.push(qsTr("In the group %1").arg(existing[0]))
+            } else if (existing.length > 1) {
+                parts.push(qsTr("In groups: %1").arg(existing.join(", ")))
+            }
+            parts.push(created.length === 1 ? qsTr("New group: %1").arg(created[0]) : qsTr("New groups: %1").arg(created.join(", ")))
+            return parts.join(" · ")
         }
         return names.length === 1 ? qsTr("In the group %1").arg(names[0]) : qsTr("In groups: %1").arg(names.join(", "))
     }
@@ -1412,188 +1420,194 @@ ColumnLayout {
         }
     }
 
-    ColumnLayout {
-        Layout.fillHeight: true
+    Item {
         visible: importExport.stage === "source"
         Layout.fillWidth: true
-        spacing: theme.spaceM
-        Label {
-            text: qsTr("Where do your passwords come from?")
-            color: theme.windowText
-            font.pixelSize: theme.fontBody
-        }
-        ScrollView {
-            id: sourceScroll
-            Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(sourcePanel.implicitHeight, Math.max(80, importExport.availableHeight - 32))
-            clip: true
-            contentWidth: availableWidth
-            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-            ScrollBar.vertical: TesseraScrollBar {
-                parent: sourceScroll
-                x: sourceScroll.mirrored ? 0 : sourceScroll.width - width
-                y: sourceScroll.topPadding
-                height: sourceScroll.availableHeight
+        Layout.preferredHeight: importExport.availableHeight
+
+        ColumnLayout {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: theme.spaceM
+            Label {
+                text: qsTr("Where do your passwords come from?")
+                color: theme.windowText
+                font.pixelSize: theme.fontBody
             }
-            ColumnLayout {
-                width: sourceScroll.availableWidth
-                spacing: 0
-                Rectangle {
-                    id: sourcePanel
-                    Layout.fillWidth: true
-                    Layout.maximumWidth: 600
-                    Layout.alignment: Qt.AlignLeft
-                    implicitHeight: panelColumn.implicitHeight
-                    radius: theme.radiusM
-                    color: theme.base
-                    border.width: 1
-                    border.color: theme.mid
-                    clip: true
-                    ColumnLayout {
-                        id: panelColumn
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.top: parent.top
-                        spacing: 0
-                        Label {
-                            visible: importExport.installedSources.length > 0
-                            Layout.leftMargin: theme.spaceXl
-                            Layout.topMargin: theme.spaceM
-                            Layout.bottomMargin: theme.spaceXs
-                            text: qsTr("Installed on this computer")
-                            color: theme.placeholderText
-                            font.pixelSize: theme.fontCaption
-                        }
-                        Repeater {
-                            model: importExport.installedSources
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 0
-                                Rectangle {
-                                    visible: index > 0
-                                    Layout.fillWidth: true
-                                    Layout.leftMargin: theme.spaceXl
-                                    Layout.rightMargin: theme.spaceXl
-                                    height: 1
-                                    color: theme.mid
-                                }
-                                SourceRow {
-                                    source: modelData
-                                    text: importExport.sourceTitle(modelData.id)
-                                    enabled: !importExport.busy
-                                    onClicked: importExport.pickSource(modelData)
-                                }
-                            }
-                        }
-                        Label {
-                            visible: importExport.installedSources.length > 0
-                            Layout.leftMargin: theme.spaceXl
-                            Layout.topMargin: theme.spaceM
-                            Layout.bottomMargin: theme.spaceXs
-                            text: qsTr("Other")
-                            color: theme.placeholderText
-                            font.pixelSize: theme.fontCaption
-                        }
-                        Repeater {
-                            model: importExport.toolSources
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 0
-                                Rectangle {
-                                    visible: index > 0
-                                    Layout.fillWidth: true
-                                    Layout.leftMargin: theme.spaceXl
-                                    Layout.rightMargin: theme.spaceXl
-                                    height: 1
-                                    color: theme.mid
-                                }
-                                SourceRow {
-                                    source: modelData
-                                    text: importExport.sourceTitle(modelData.id)
-                                    enabled: !importExport.busy
-                                    onClicked: importExport.pickSource(modelData)
-                                }
-                            }
-                        }
+            ScrollView {
+                id: sourceScroll
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(sourcePanel.implicitHeight, Math.max(80, importExport.availableHeight - 32))
+                clip: true
+                contentWidth: availableWidth
+                ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                ScrollBar.vertical: TesseraScrollBar {
+                    parent: sourceScroll
+                    x: sourceScroll.mirrored ? 0 : sourceScroll.width - width
+                    y: sourceScroll.topPadding
+                    height: sourceScroll.availableHeight
+                }
+                ColumnLayout {
+                    width: sourceScroll.availableWidth
+                    spacing: 0
+                    Rectangle {
+                        id: sourcePanel
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 600
+                        Layout.alignment: Qt.AlignLeft
+                        implicitHeight: panelColumn.implicitHeight
+                        radius: theme.radiusM
+                        color: theme.base
+                        border.width: 1
+                        border.color: theme.mid
+                        clip: true
                         ColumnLayout {
-                            visible: importExport.hiddenBrowserSources.length > 0
-                            Layout.fillWidth: true
+                            id: panelColumn
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
                             spacing: 0
-                            Rectangle {
-                                visible: importExport.toolSources.length > 0
-                                Layout.fillWidth: true
+                            Label {
+                                visible: importExport.installedSources.length > 0
                                 Layout.leftMargin: theme.spaceXl
-                                Layout.rightMargin: theme.spaceXl
-                                height: 1
-                                color: theme.mid
+                                Layout.topMargin: theme.spaceM
+                                Layout.bottomMargin: theme.spaceXs
+                                text: qsTr("Installed on this computer")
+                                color: theme.placeholderText
+                                font.pixelSize: theme.fontCaption
                             }
-                            Button {
-                                id: otherBrowsersButton
-                                objectName: "importOtherBrowsers"
-                                Layout.fillWidth: true
-                                implicitHeight: 44
-                                padding: 0
-                                hoverEnabled: true
-                                focusPolicy: Qt.StrongFocus
-                                Accessible.role: Accessible.Button
-                                Accessible.name: qsTr("Other browsers")
-                                text: qsTr("Other browsers")
-                                background: Rectangle {
-                                    color: otherBrowsersButton.activeFocus ? theme.selection : otherBrowsersButton.hovered ? theme.midlight : "transparent"
-                                }
-                                contentItem: Item {
-                                    implicitHeight: 44
-                                    RowLayout {
-                                        anchors.fill: parent
-                                        anchors.leftMargin: theme.spaceXl
-                                        anchors.rightMargin: theme.spaceXl
-                                        spacing: theme.spaceL
-                                        EntryIcon {
-                                            Layout.alignment: Qt.AlignVCenter
-                                            logo: true
-                                            size: 32
-                                            title: otherBrowsersButton.text
-                                            source: Qt.resolvedUrl("icons/source-browser.svg")
-                                        }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            Layout.alignment: Qt.AlignVCenter
-                                            text: otherBrowsersButton.text
-                                            color: theme.windowText
-                                            font.pixelSize: theme.fontBody
-                                        }
-                                        Label {
-                                            Layout.alignment: Qt.AlignVCenter
-                                            text: "›"
-                                            color: theme.placeholderText
-                                            font.pixelSize: theme.fontTitle
-                                            rotation: importExport.browsersExpanded ? 90 : 0
-                                        }
+                            Repeater {
+                                model: importExport.installedSources
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 0
+                                    Rectangle {
+                                        visible: index > 0
+                                        Layout.fillWidth: true
+                                        Layout.leftMargin: theme.spaceXl
+                                        Layout.rightMargin: theme.spaceXl
+                                        height: 1
+                                        color: theme.mid
+                                    }
+                                    SourceRow {
+                                        source: modelData
+                                        text: importExport.sourceTitle(modelData.id)
+                                        enabled: !importExport.busy
+                                        onClicked: importExport.pickSource(modelData)
                                     }
                                 }
-                                onClicked: importExport.browsersExpanded = !importExport.browsersExpanded
-                                ToolTip.text: qsTr("Other browsers")
-                                ToolTip.delay: 500
                             }
-                        }
-                        Repeater {
-                            model: importExport.hiddenBrowserSources
+                            Label {
+                                visible: importExport.installedSources.length > 0
+                                Layout.leftMargin: theme.spaceXl
+                                Layout.topMargin: theme.spaceM
+                                Layout.bottomMargin: theme.spaceXs
+                                text: qsTr("Other")
+                                color: theme.placeholderText
+                                font.pixelSize: theme.fontCaption
+                            }
+                            Repeater {
+                                model: importExport.toolSources
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 0
+                                    Rectangle {
+                                        visible: index > 0
+                                        Layout.fillWidth: true
+                                        Layout.leftMargin: theme.spaceXl
+                                        Layout.rightMargin: theme.spaceXl
+                                        height: 1
+                                        color: theme.mid
+                                    }
+                                    SourceRow {
+                                        source: modelData
+                                        text: importExport.sourceTitle(modelData.id)
+                                        enabled: !importExport.busy
+                                        onClicked: importExport.pickSource(modelData)
+                                    }
+                                }
+                            }
                             ColumnLayout {
-                                visible: importExport.browsersExpanded
+                                visible: importExport.hiddenBrowserSources.length > 0
                                 Layout.fillWidth: true
                                 spacing: 0
                                 Rectangle {
+                                    visible: importExport.toolSources.length > 0
                                     Layout.fillWidth: true
                                     Layout.leftMargin: theme.spaceXl
                                     Layout.rightMargin: theme.spaceXl
                                     height: 1
                                     color: theme.mid
                                 }
-                                SourceRow {
-                                    source: modelData
-                                    text: importExport.sourceTitle(modelData.id)
-                                    enabled: !importExport.busy
-                                    onClicked: importExport.pickSource(modelData)
+                                Button {
+                                    id: otherBrowsersButton
+                                    objectName: "importOtherBrowsers"
+                                    Layout.fillWidth: true
+                                    implicitHeight: 44
+                                    padding: 0
+                                    hoverEnabled: true
+                                    focusPolicy: Qt.StrongFocus
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: qsTr("Other browsers")
+                                    text: qsTr("Other browsers")
+                                    background: Rectangle {
+                                        color: otherBrowsersButton.activeFocus ? theme.selection : otherBrowsersButton.hovered ? theme.midlight : "transparent"
+                                    }
+                                    contentItem: Item {
+                                        implicitHeight: 44
+                                        RowLayout {
+                                            anchors.fill: parent
+                                            anchors.leftMargin: theme.spaceXl
+                                            anchors.rightMargin: theme.spaceXl
+                                            spacing: theme.spaceL
+                                            EntryIcon {
+                                                Layout.alignment: Qt.AlignVCenter
+                                                logo: true
+                                                size: 32
+                                                title: otherBrowsersButton.text
+                                                source: Qt.resolvedUrl("icons/source-browser.svg")
+                                            }
+                                            Label {
+                                                Layout.fillWidth: true
+                                                Layout.alignment: Qt.AlignVCenter
+                                                text: otherBrowsersButton.text
+                                                color: theme.windowText
+                                                font.pixelSize: theme.fontBody
+                                            }
+                                            Label {
+                                                Layout.alignment: Qt.AlignVCenter
+                                                text: "›"
+                                                color: theme.placeholderText
+                                                font.pixelSize: theme.fontTitle
+                                                rotation: importExport.browsersExpanded ? 90 : 0
+                                            }
+                                        }
+                                    }
+                                    onClicked: importExport.browsersExpanded = !importExport.browsersExpanded
+                                    ToolTip.text: qsTr("Other browsers")
+                                    ToolTip.delay: 500
+                                }
+                            }
+                            Repeater {
+                                model: importExport.hiddenBrowserSources
+                                ColumnLayout {
+                                    visible: importExport.browsersExpanded
+                                    Layout.fillWidth: true
+                                    spacing: 0
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        Layout.leftMargin: theme.spaceXl
+                                        Layout.rightMargin: theme.spaceXl
+                                        height: 1
+                                        color: theme.mid
+                                    }
+                                    SourceRow {
+                                        source: modelData
+                                        text: importExport.sourceTitle(modelData.id)
+                                        enabled: !importExport.busy
+                                        onClicked: importExport.pickSource(modelData)
+                                    }
                                 }
                             }
                         }
@@ -1601,255 +1615,269 @@ ColumnLayout {
                 }
             }
         }
-        Item { Layout.fillHeight: true }
     }
 
-    ColumnLayout {
-        Layout.fillHeight: true
+    Item {
         visible: importExport.stage === "profile"
         Layout.fillWidth: true
-        spacing: theme.spaceM
-        Label {
-            text: importExport.sourceTitle(importExport.source)
-            color: theme.windowText
-            font.pixelSize: theme.fontBody
-            font.weight: Font.DemiBold
-        }
-        Label {
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            text: qsTr("Choose a profile")
-            color: theme.placeholderText
-            font.pixelSize: theme.fontCaption
-        }
-        ScrollView {
-            id: profileScroll
-            Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(profileButtons.implicitHeight, Math.max(80, importExport.availableHeight - 48))
-            clip: true
-            contentWidth: availableWidth
-            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-            ScrollBar.vertical: TesseraScrollBar {
-                parent: profileScroll
-                x: profileScroll.mirrored ? 0 : profileScroll.width - width
-                y: profileScroll.topPadding
-                height: profileScroll.availableHeight
-            }
-            ColumnLayout {
-                id: profileButtons
-                width: parent.width
-                spacing: theme.spaceM
-                Repeater {
-                    model: importExport.profiles
-                    OverlayButton {
-                        objectName: "importProfile_" + index
-                        Layout.fillWidth: true
-                        text: modelData.name
-                        enabled: !importExport.busy
-                        onClicked: importExport.chooseProfile(modelData)
-                    }
-                }
-            }
-        }
-        Item { Layout.fillHeight: true }
-    }
+        Layout.preferredHeight: importExport.availableHeight
 
-    ColumnLayout {
-        Layout.fillHeight: true
-        visible: importExport.stage === "pick"
-        Layout.fillWidth: true
-        spacing: theme.spaceM
-        IssueBlock {
-            prefix: "importPick"
-            visible: importExport.issueTitle.length > 0 || importExport.issueLine.length > 0
-            titleText: importExport.issueTitle
-            lineText: importExport.issueLine
-            steps: importExport.issueSteps
-            expanded: importExport.issueHow
-            onToggled: importExport.issueHow = !importExport.issueHow
-        }
-        OverlayButton {
-            objectName: "importChooseAnother"
-            visible: importExport.issueTitle.length > 0 || importExport.issueLine.length > 0
-            variant: "primary"
-            Layout.alignment: Qt.AlignLeft
-            Layout.fillWidth: false
-            text: qsTr("Choose another file")
-            enabled: !importExport.busy
-            onClicked: importExport.pickImportFile()
-        }
-        Label {
-            objectName: "importPickLabel"
-            visible: importExport.issueTitle.length === 0 && importExport.issueLine.length === 0
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            text: importExport.pickLabel(importExport.source)
-            color: theme.windowText
-            font.pixelSize: theme.fontBody
-        }
-        Label {
-            objectName: "importSourceHint"
-            visible: importExport.issueTitle.length === 0 && importExport.issueLine.length === 0 && importExport.sourceHelpText(importExport.sourceHelpKey).length > 0 && importExport.browserOf(importExport.source) !== ""
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            text: importExport.sourceHelpText(importExport.sourceHelpKey)
-            color: theme.placeholderText
-            font.pixelSize: theme.fontCaption
-        }
-        Label {
-            objectName: "importDeviceHint"
-            visible: importExport.issueTitle.length === 0 && importExport.issueLine.length === 0 && importExport.source.endsWith("-device") && !["firefox-device", "librewolf-device"].includes(importExport.source)
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            text: qsTr("%1 keeps your passwords locked on this computer. Export them to a file in %1, then choose it here.").arg(importExport.sourceTitle(importExport.source))
-            color: theme.placeholderText
-            font.pixelSize: theme.fontCaption
-        }
-        RowLayout {
-            visible: importExport.fileName !== "" && importExport.issueTitle.length === 0 && importExport.issueLine.length === 0
-            spacing: theme.spaceL
-            Image {
-                source: importExport.fileIcon(importExport.source)
-                sourceSize.width: 26
-                sourceSize.height: 26
-                Layout.preferredWidth: 26
-                Layout.preferredHeight: 26
-                fillMode: Image.PreserveAspectFit
-                smooth: true
-            }
+        ColumnLayout {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: theme.spaceM
             Label {
-                objectName: "importPickedFile"
-                Layout.fillWidth: true
-                elide: Text.ElideMiddle
-                text: importExport.fileName
+                text: importExport.sourceTitle(importExport.source)
                 color: theme.windowText
                 font.pixelSize: theme.fontBody
                 font.weight: Font.DemiBold
             }
-        }
-        OverlayButton {
-            objectName: "chooseImportFile"
-            visible: importExport.issueTitle.length === 0 && importExport.issueLine.length === 0
-            variant: "primary"
-            Layout.alignment: Qt.AlignLeft
-            Layout.fillWidth: false
-            text: importExport.fileName ? qsTr("Choose another file") : qsTr("Choose file…")
-            enabled: !importExport.busy
-            onClicked: importExport.pickImportFile()
-        }
-        Item { Layout.fillHeight: true }
-    }
-
-    ColumnLayout {
-        Layout.fillHeight: true
-        visible: importExport.stage === "credentials"
-        Layout.fillWidth: true
-        spacing: theme.spaceM
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: theme.spaceL
-            Image {
-                objectName: "importFileNameIcon"
-                source: importExport.fileIcon(importExport.source)
-                sourceSize.width: 26
-                sourceSize.height: 26
-                Layout.preferredWidth: 26
-                Layout.preferredHeight: 26
-                fillMode: Image.PreserveAspectFit
-                smooth: true
-            }
             Label {
-                objectName: "importFileName"
                 Layout.fillWidth: true
-                elide: Text.ElideMiddle
-                text: importExport.fileName
-                color: theme.windowText
-                font.pixelSize: theme.fontBody
-                font.weight: Font.DemiBold
-            }
-        }
-        Label {
-            objectName: "importPasswordLabel"
-            text: qsTr("Password for the file")
-            color: theme.placeholderText
-            font.pixelSize: theme.fontCaption
-        }
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 34
-            radius: theme.radiusM
-            color: theme.base
-            border.width: 1
-            border.color: importPassword.activeFocus ? theme.highlight : theme.mid
-            TextInput {
-                id: importPassword
-                objectName: "importPassword"
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.leftMargin: theme.spaceL
-                anchors.rightMargin: theme.spaceL
-                anchors.verticalCenter: parent.verticalCenter
-                color: theme.windowText
-                selectionColor: theme.highlight
-                selectedTextColor: theme.highlightedText
-                font.pixelSize: theme.fontBody
-                echoMode: TextInput.Password
-                text: importExport.password
-                onTextChanged: importExport.password = text
-                onAccepted: importExport.requestPreview()
-            }
-        }
-        IssueBlock {
-            visible: importExport.issueTitle.length > 0 || importExport.issueLine.length > 0
-            titleText: importExport.issueTitle
-            lineText: importExport.issueLine
-            steps: importExport.issueSteps
-            expanded: importExport.issueHow
-            onToggled: importExport.issueHow = !importExport.issueHow
-        }
-        RowLayout {
-            visible: importExport.source === "keepass" && importExport.keyFilePath !== ""
-            Layout.fillWidth: true
-            spacing: theme.spaceL
-            Label {
-                objectName: "importKeyFileName"
-                Layout.fillWidth: true
-                elide: Text.ElideMiddle
-                text: qsTr("Key file: %1").arg(importExport.baseName(importExport.keyFilePath))
+                wrapMode: Text.WordWrap
+                text: qsTr("Choose a profile")
                 color: theme.placeholderText
                 font.pixelSize: theme.fontCaption
             }
+            ScrollView {
+                id: profileScroll
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(profileButtons.implicitHeight, Math.max(80, importExport.availableHeight - 48))
+                clip: true
+                contentWidth: availableWidth
+                ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                ScrollBar.vertical: TesseraScrollBar {
+                    parent: profileScroll
+                    x: profileScroll.mirrored ? 0 : profileScroll.width - width
+                    y: profileScroll.topPadding
+                    height: profileScroll.availableHeight
+                }
+                ColumnLayout {
+                    id: profileButtons
+                    width: parent.width
+                    spacing: theme.spaceM
+                    Repeater {
+                        model: importExport.profiles
+                        OverlayButton {
+                            objectName: "importProfile_" + index
+                            Layout.fillWidth: true
+                            text: modelData.name
+                            enabled: !importExport.busy
+                            onClicked: importExport.chooseProfile(modelData)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Item {
+        visible: importExport.stage === "pick"
+        Layout.fillWidth: true
+        Layout.preferredHeight: importExport.availableHeight
+
+        ColumnLayout {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: theme.spaceM
+            IssueBlock {
+                prefix: "importPick"
+                visible: importExport.issueTitle.length > 0 || importExport.issueLine.length > 0
+                titleText: importExport.issueTitle
+                lineText: importExport.issueLine
+                steps: importExport.issueSteps
+                expanded: importExport.issueHow
+                onToggled: importExport.issueHow = !importExport.issueHow
+            }
             OverlayButton {
-                objectName: "removeImportKeyFile"
+                objectName: "importChooseAnother"
+                visible: importExport.issueTitle.length > 0 || importExport.issueLine.length > 0
+                variant: "primary"
+                Layout.alignment: Qt.AlignLeft
+                Layout.fillWidth: false
+                text: qsTr("Choose another file")
+                enabled: !importExport.busy
+                onClicked: importExport.pickImportFile()
+            }
+            Label {
+                objectName: "importPickLabel"
+                visible: importExport.issueTitle.length === 0 && importExport.issueLine.length === 0
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: importExport.pickLabel(importExport.source)
+                color: theme.windowText
+                font.pixelSize: theme.fontBody
+            }
+            Label {
+                objectName: "importSourceHint"
+                visible: importExport.issueTitle.length === 0 && importExport.issueLine.length === 0 && importExport.sourceHelpText(importExport.sourceHelpKey).length > 0 && importExport.browserOf(importExport.source) !== ""
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: importExport.sourceHelpText(importExport.sourceHelpKey)
+                color: theme.placeholderText
+                font.pixelSize: theme.fontCaption
+            }
+            Label {
+                objectName: "importDeviceHint"
+                visible: importExport.issueTitle.length === 0 && importExport.issueLine.length === 0 && importExport.source.endsWith("-device") && !["firefox-device", "librewolf-device"].includes(importExport.source)
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: qsTr("%1 keeps your passwords locked on this computer. Export them to a file in %1, then choose it here.").arg(importExport.sourceTitle(importExport.source))
+                color: theme.placeholderText
+                font.pixelSize: theme.fontCaption
+            }
+            RowLayout {
+                visible: importExport.fileName !== "" && importExport.issueTitle.length === 0 && importExport.issueLine.length === 0
+                spacing: theme.spaceL
+                Image {
+                    source: importExport.fileIcon(importExport.source)
+                    sourceSize.width: 26
+                    sourceSize.height: 26
+                    Layout.preferredWidth: 26
+                    Layout.preferredHeight: 26
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
+                }
+                Label {
+                    objectName: "importPickedFile"
+                    Layout.fillWidth: true
+                    elide: Text.ElideMiddle
+                    text: importExport.fileName
+                    color: theme.windowText
+                    font.pixelSize: theme.fontBody
+                    font.weight: Font.DemiBold
+                }
+            }
+            OverlayButton {
+                objectName: "chooseImportFile"
+                visible: importExport.issueTitle.length === 0 && importExport.issueLine.length === 0
+                variant: "primary"
+                Layout.alignment: Qt.AlignLeft
+                Layout.fillWidth: false
+                text: importExport.fileName ? qsTr("Choose another file") : qsTr("Choose file…")
+                enabled: !importExport.busy
+                onClicked: importExport.pickImportFile()
+            }
+        }
+    }
+
+    Item {
+        visible: importExport.stage === "credentials"
+        Layout.fillWidth: true
+        Layout.preferredHeight: importExport.availableHeight
+
+        ColumnLayout {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: theme.spaceM
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: theme.spaceL
+                Image {
+                    objectName: "importFileNameIcon"
+                    source: importExport.fileIcon(importExport.source)
+                    sourceSize.width: 26
+                    sourceSize.height: 26
+                    Layout.preferredWidth: 26
+                    Layout.preferredHeight: 26
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
+                }
+                Label {
+                    objectName: "importFileName"
+                    Layout.fillWidth: true
+                    elide: Text.ElideMiddle
+                    text: importExport.fileName
+                    color: theme.windowText
+                    font.pixelSize: theme.fontBody
+                    font.weight: Font.DemiBold
+                }
+            }
+            Label {
+                objectName: "importPasswordLabel"
+                text: qsTr("Password for the file")
+                color: theme.placeholderText
+                font.pixelSize: theme.fontCaption
+            }
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 34
+                radius: theme.radiusM
+                color: theme.base
+                border.width: 1
+                border.color: importPassword.activeFocus ? theme.highlight : theme.mid
+                TextInput {
+                    id: importPassword
+                    objectName: "importPassword"
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.leftMargin: theme.spaceL
+                    anchors.rightMargin: theme.spaceL
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: theme.windowText
+                    selectionColor: theme.highlight
+                    selectedTextColor: theme.highlightedText
+                    font.pixelSize: theme.fontBody
+                    echoMode: TextInput.Password
+                    text: importExport.password
+                    onTextChanged: importExport.password = text
+                    onAccepted: importExport.requestPreview()
+                }
+            }
+            IssueBlock {
+                visible: importExport.issueTitle.length > 0 || importExport.issueLine.length > 0
+                titleText: importExport.issueTitle
+                lineText: importExport.issueLine
+                steps: importExport.issueSteps
+                expanded: importExport.issueHow
+                onToggled: importExport.issueHow = !importExport.issueHow
+            }
+            RowLayout {
+                visible: importExport.source === "keepass" && importExport.keyFilePath !== ""
+                Layout.fillWidth: true
+                spacing: theme.spaceL
+                Label {
+                    objectName: "importKeyFileName"
+                    Layout.fillWidth: true
+                    elide: Text.ElideMiddle
+                    text: qsTr("Key file: %1").arg(importExport.baseName(importExport.keyFilePath))
+                    color: theme.placeholderText
+                    font.pixelSize: theme.fontCaption
+                }
+                OverlayButton {
+                    objectName: "removeImportKeyFile"
+                    variant: "quiet"
+                    flush: true
+                    fontSize: theme.fontSmall
+                    text: qsTr("Remove")
+                    enabled: !importExport.busy
+                    onClicked: importExport.removeKeyFile()
+                }
+            }
+            OverlayButton {
+                visible: importExport.source === "keepass" && importExport.keyFilePath === "" && importExport.keyHint
+                objectName: "chooseImportKeyFile"
                 variant: "quiet"
                 flush: true
                 fontSize: theme.fontSmall
-                text: qsTr("Remove")
+                Layout.alignment: Qt.AlignLeft
+                text: qsTr("Choose key file")
                 enabled: !importExport.busy
-                onClicked: importExport.removeKeyFile()
+                onClicked: importExport.pickKeyFileDialog()
+            }
+            OverlayButton {
+                objectName: "importPreviewButton"
+                variant: "primary"
+                Layout.alignment: Qt.AlignLeft
+                Layout.fillWidth: false
+                text: importExport.onboarding ? qsTr("Continue") : qsTr("Preview")
+                enabled: !importExport.busy && importExport.filePath !== ""
+                onClicked: importExport.requestPreview()
             }
         }
-        OverlayButton {
-            visible: importExport.source === "keepass" && importExport.keyFilePath === "" && importExport.keyHint
-            objectName: "chooseImportKeyFile"
-            variant: "quiet"
-            flush: true
-            fontSize: theme.fontSmall
-            Layout.alignment: Qt.AlignLeft
-            text: qsTr("Choose key file")
-            enabled: !importExport.busy
-            onClicked: importExport.pickKeyFileDialog()
-        }
-        OverlayButton {
-            objectName: "importPreviewButton"
-            variant: "primary"
-            Layout.alignment: Qt.AlignLeft
-            Layout.fillWidth: false
-            text: importExport.onboarding ? qsTr("Continue") : qsTr("Preview")
-            enabled: !importExport.busy && importExport.filePath !== ""
-            onClicked: importExport.requestPreview()
-        }
-        Item { Layout.fillHeight: true }
     }
 
     Item {
@@ -1978,56 +2006,61 @@ ColumnLayout {
         }
     }
 
-    ColumnLayout {
-        Layout.fillHeight: true
+    Item {
         visible: importExport.stage === "placement"
         Layout.fillWidth: true
-        spacing: theme.spaceS
-        Label {
-            text: qsTr("Where should the entries go?")
-            color: theme.windowText
-            font.pixelSize: theme.fontBody
-            font.weight: Font.DemiBold
+        Layout.preferredHeight: importExport.availableHeight
+
+        ColumnLayout {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: theme.spaceS
+            Label {
+                text: qsTr("Where should the entries go?")
+                color: theme.windowText
+                font.pixelSize: theme.fontBody
+                font.weight: Font.DemiBold
+            }
+            TesseraRadio {
+                objectName: "importPlaceFolders"
+                text: qsTr("Keep folders as groups")
+                checked: importExport.placement === "folders"
+                enabled: !importExport.busy
+                onClicked: importExport.placement = "folders"
+            }
+            TesseraRadio {
+                objectName: "importPlaceGroup"
+                text: qsTr("Put everything in one group")
+                checked: importExport.placement === "group"
+                enabled: !importExport.busy
+                onClicked: importExport.placement = "group"
+            }
+            TesseraTextField {
+                objectName: "importGroupName"
+                label: qsTr("Group name")
+                Layout.fillWidth: true
+                visible: importExport.placement === "group"
+                text: importExport.groupName
+                onTextChanged: importExport.groupName = text
+            }
+            TesseraRadio {
+                objectName: "importPlaceNone"
+                text: qsTr("No group")
+                checked: importExport.placement === "none"
+                enabled: !importExport.busy
+                onClicked: importExport.placement = "none"
+            }
+            OverlayButton {
+                objectName: "importConfirmButton"
+                variant: "primary"
+                Layout.alignment: Qt.AlignLeft
+                Layout.fillWidth: false
+                text: qsTr("Import")
+                enabled: !importExport.busy
+                onClicked: importExport.requestImport()
+            }
         }
-        TesseraRadio {
-            objectName: "importPlaceFolders"
-            text: qsTr("Keep folders as groups")
-            checked: importExport.placement === "folders"
-            enabled: !importExport.busy
-            onClicked: importExport.placement = "folders"
-        }
-        TesseraRadio {
-            objectName: "importPlaceGroup"
-            text: qsTr("Put everything in one group")
-            checked: importExport.placement === "group"
-            enabled: !importExport.busy
-            onClicked: importExport.placement = "group"
-        }
-        TesseraTextField {
-            objectName: "importGroupName"
-            label: qsTr("Group name")
-            Layout.fillWidth: true
-            visible: importExport.placement === "group"
-            text: importExport.groupName
-            onTextChanged: importExport.groupName = text
-        }
-        TesseraRadio {
-            objectName: "importPlaceNone"
-            text: qsTr("No group")
-            checked: importExport.placement === "none"
-            enabled: !importExport.busy
-            onClicked: importExport.placement = "none"
-        }
-        OverlayButton {
-            objectName: "importConfirmButton"
-            variant: "primary"
-            Layout.alignment: Qt.AlignLeft
-            Layout.fillWidth: false
-            text: qsTr("Import")
-            enabled: !importExport.busy
-            onClicked: importExport.requestImport()
-        }
-        Item { Layout.fillHeight: true }
     }
 
     Item {
@@ -2108,7 +2141,7 @@ ColumnLayout {
                     Rectangle {
                         visible: importExport.importedRows().length > 0
                         Layout.fillWidth: true
-                        Layout.preferredHeight: Math.min(resultList.contentHeight, 264) + 2
+                        Layout.preferredHeight: Math.min(resultList.contentHeight, 352) + 2
                         radius: theme.radiusM
                         color: theme.base
                         border.width: 1
@@ -2207,55 +2240,60 @@ ColumnLayout {
         }
     }
 
-    ColumnLayout {
-        Layout.fillHeight: true
+    Item {
         visible: importExport.stage === "exportCredentials"
         Layout.fillWidth: true
-        spacing: theme.spaceS
-        Label {
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            text: qsTr("Everything in the vault, including attachments and earlier versions. Encrypted with your master password.")
-            color: theme.placeholderText
-            font.pixelSize: theme.fontSmall
+        Layout.preferredHeight: importExport.availableHeight
+
+        ColumnLayout {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: theme.spaceS
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: qsTr("Everything in the vault, including attachments and earlier versions. Encrypted with your master password.")
+                color: theme.placeholderText
+                font.pixelSize: theme.fontSmall
+            }
+            TesseraTextField {
+                objectName: "exportPassword"
+                label: qsTr("Master password")
+                Layout.fillWidth: true
+                echoMode: TextInput.Password
+                text: importExport.password
+                onTextChanged: importExport.password = text
+                onAccepted: importExport.openExportDialog()
+            }
+            Label {
+                objectName: "exportPasswordHint"
+                visible: importExport.password.length === 0 && importExport.issueTitle.length === 0 && importExport.issueLine.length === 0
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: qsTr("Enter your master password to export.")
+                color: theme.placeholderText
+                font.pixelSize: theme.fontCaption
+            }
+            IssueBlock {
+                prefix: "export"
+                visible: importExport.issueTitle.length > 0 || importExport.issueLine.length > 0
+                titleText: importExport.issueTitle
+                lineText: importExport.exportThrottled && importExport.throttleSeconds > 0 ? importExport.throttleMessage : importExport.issueLine
+                steps: importExport.issueSteps
+                expanded: importExport.issueHow
+                onToggled: importExport.issueHow = !importExport.issueHow
+            }
+            OverlayButton {
+                objectName: "exportChooseButton"
+                variant: "primary"
+                Layout.alignment: Qt.AlignLeft
+                Layout.fillWidth: false
+                text: qsTr("Choose file and export…")
+                enabled: !importExport.busy && importExport.password.length > 0 && importExport.throttleSeconds === 0
+                onClicked: importExport.openExportDialog()
+            }
         }
-        TesseraTextField {
-            objectName: "exportPassword"
-            label: qsTr("Master password")
-            Layout.fillWidth: true
-            echoMode: TextInput.Password
-            text: importExport.password
-            onTextChanged: importExport.password = text
-            onAccepted: importExport.openExportDialog()
-        }
-        Label {
-            objectName: "exportPasswordHint"
-            visible: importExport.password.length === 0 && importExport.issueTitle.length === 0 && importExport.issueLine.length === 0
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            text: qsTr("Enter your master password to export.")
-            color: theme.placeholderText
-            font.pixelSize: theme.fontCaption
-        }
-        IssueBlock {
-            prefix: "export"
-            visible: importExport.issueTitle.length > 0 || importExport.issueLine.length > 0
-            titleText: importExport.issueTitle
-            lineText: importExport.exportThrottled && importExport.throttleSeconds > 0 ? importExport.throttleMessage : importExport.issueLine
-            steps: importExport.issueSteps
-            expanded: importExport.issueHow
-            onToggled: importExport.issueHow = !importExport.issueHow
-        }
-        OverlayButton {
-            objectName: "exportChooseButton"
-            variant: "primary"
-            Layout.alignment: Qt.AlignLeft
-            Layout.fillWidth: false
-            text: qsTr("Choose file and export…")
-            enabled: !importExport.busy && importExport.password.length > 0 && importExport.throttleSeconds === 0
-            onClicked: importExport.openExportDialog()
-        }
-        Item { Layout.fillHeight: true }
     }
 
     FileDialog {

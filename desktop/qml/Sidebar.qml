@@ -97,7 +97,13 @@ Rectangle {
                     id: sectionMouse
                     anchors.fill: parent
                     hoverEnabled: true
-                    onClicked: main.selectSection(sectionRow.modelData[0])
+                    onClicked: {
+                        main.selectSection(sectionRow.modelData[0])
+                        const focused = sectionRow.Window.activeFocusItem
+                        if (focused) {
+                            focused.focus = false
+                        }
+                    }
                 }
             }
         }

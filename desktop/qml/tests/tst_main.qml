@@ -1838,6 +1838,19 @@ TestCase {
         compare(sync.focusPolicy, Qt.TabFocus, "the button is still reachable with Tab")
     }
 
+    function test_clicking_a_sidebar_section_clears_the_previous_focus_ring() {
+        main.selectSection("passwords")
+        settle()
+        const settings = named("section:settings")
+        settings.forceActiveFocus()
+        settle()
+        verify(settings.activeFocus, "a sidebar section takes keyboard focus")
+        mouseClick(named("section:devices"), 20, 10)
+        settle()
+        compare(main.section, "devices")
+        verify(!settings.activeFocus, "clicking another section does not leave the ring behind")
+    }
+
     function test_devices_wait_for_the_list_before_saying_empty() {
         main.selectSection("devices")
         settle()

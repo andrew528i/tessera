@@ -15,7 +15,7 @@ Rectangle {
     visible: text.length > 0
     implicitHeight: visible ? row.implicitHeight + 2 * theme.spaceXxs : 0
     radius: theme.radiusM
-    color: error ? Qt.rgba(theme.danger.r, theme.danger.g, theme.danger.b, 0.12) : theme.base
+    color: error ? Qt.tint(theme.base, Qt.rgba(theme.danger.r, theme.danger.g, theme.danger.b, 0.12)) : theme.base
     border.width: 1
     border.color: error ? Qt.rgba(theme.danger.r, theme.danger.g, theme.danger.b, 0.4) : theme.mid
     Accessible.role: Accessible.AlertMessage

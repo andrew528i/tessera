@@ -2858,6 +2858,26 @@ TestCase {
         compare(fake.last("touch") !== null, true, "the main window reports input to the backend")
     }
 
+    function test_a_message_floats_over_the_page_without_moving_it() {
+        const page = named("passwordsView")
+        const top = page.mapToItem(main.contentItem, 0, 0).y
+        main.showMessage("Moved to the trash: GitHub")
+        main.lastError = "The Tessera daemon is not running"
+        settle()
+        const message = named("messageText")
+        const error = named("errorText")
+        verify(effectivelyVisible(message) && effectivelyVisible(error))
+        compare(page.mapToItem(main.contentItem, 0, 0).y, top, "the page does not move down when a message appears")
+        const banners = named("messageBanners")
+        verify(banners.mapToItem(main.contentItem, 0, banners.height).y <= main.height, "the messages stay inside the window")
+        click(named("messageTextClose"))
+        click(named("errorTextClose"))
+        settle()
+        compare(main.messageText, "")
+        compare(main.lastError, "")
+        compare(page.mapToItem(main.contentItem, 0, 0).y, top, "nor up when it goes away")
+    }
+
     function test_locked_screen_is_a_calm_centred_unlock_with_enter_and_a_show_toggle() {
         fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": false })
         main.reloadStatus()

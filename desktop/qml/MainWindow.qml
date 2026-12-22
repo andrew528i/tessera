@@ -1486,26 +1486,6 @@ Window {
                 anchors.margins: main.width < 980 ? theme.spaceS : theme.spaceXxl
                 spacing: theme.spaceL
 
-                Banner {
-                    id: messageBar
-                    Layout.fillWidth: true
-                    text: main.messageText
-                    error: main.messageError
-                    textObjectName: "messageText"
-                    actionText: main.api && main.api.undoAvailable ? qsTr("Undo") : ""
-                    actionObjectName: "undoButton"
-                    onActionTriggered: main.api.undo()
-                    onCloseRequested: main.messageText = ""
-                }
-
-                Banner {
-                    Layout.fillWidth: true
-                    text: main.status.known && main.status.vault && main.status.unlocked && !main.changePasswordOpen && !main.screenErrorInline ? main.lastError : ""
-                    error: true
-                    textObjectName: "errorText"
-                    onCloseRequested: main.lastError = ""
-                }
-
                 WelcomePage {
                     id: welcome
                     main: main
@@ -1581,6 +1561,35 @@ Window {
                 }
             }
 
+            ColumnLayout {
+                objectName: "messageBanners"
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 2 * theme.spaceXxl
+                width: Math.min(parent.width - 2 * theme.spaceXxl, theme.pageWidth)
+                spacing: theme.spaceS
+                z: 1
+
+                Banner {
+                    id: messageBar
+                    Layout.fillWidth: true
+                    text: main.messageText
+                    error: main.messageError
+                    textObjectName: "messageText"
+                    actionText: main.api && main.api.undoAvailable ? qsTr("Undo") : ""
+                    actionObjectName: "undoButton"
+                    onActionTriggered: main.api.undo()
+                    onCloseRequested: main.messageText = ""
+                }
+
+                Banner {
+                    Layout.fillWidth: true
+                    text: main.status.known && main.status.vault && main.status.unlocked && !main.changePasswordOpen && !main.screenErrorInline ? main.lastError : ""
+                    error: true
+                    textObjectName: "errorText"
+                    onCloseRequested: main.lastError = ""
+                }
+            }
         }
     }
 

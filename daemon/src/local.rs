@@ -26,7 +26,7 @@ use tessera_core::item::field;
 use tessera_core::totp::Totp;
 use tessera_core::members::{Claim, DeviceKind};
 use tessera_core::sync::{self, Replica};
-use tessera_core::{Change, Error, Item, Vault, backup};
+use tessera_core::{Change, Error, Item, Vault, backup, search};
 use tessera_net::invites::INVITE_MILLIS;
 use tessera_net::{Invite, PeerClient};
 use zeroize::Zeroizing;
@@ -463,6 +463,27 @@ impl Session {
                 let exported = vault.export(password.as_bytes(), KdfParams::recommended()?, &self.shared.name(), now_millis())?;
                 write_export(&target, &exported.data)?;
                 ok(ExportedFile { activity: exported.activity })
+            }
+            Request::Search { query, candidates } => {
+                let searching = !query.trim().is_empty();
+                if searching {
+                    vault.refresh()?;
+                }
+                let vault = &*vault;
+                let found: Vec<search::Candidate> = candidates
+                    .iter()
+                    .map(|candidate| search::Candidate {
+                        title: &candidate.title,
+                        username: &candidate.username,
+                        urls: &candidate.urls,
+                        group: &candidate.group,
+                        notes: candidate.id.filter(|_| searching).and_then(|id| vault.peek(id)).map(Item::search_notes).unwrap_or_default(),
+                        tags: &candidate.tags,
+                        touched: candidate.touched,
+                        boost: candidate.boost,
+                    })
+                    .collect();
+                ok(search::rank(&found, &query, &[], now_millis()))
             }
             Request::Status
             | Request::Init { .. }

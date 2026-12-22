@@ -59,6 +59,10 @@ ApplicationWindow {
     required property var cardFace
     property var totpReplacement: (oldValue, newValue, site) => ""
     property var fieldProblem: (name, value) => ""
+    property var renderMarkdown: (text, link, code) => ({ "blocks": [], "links": [], "head": "", "plain": text, "tooLarge": false })
+    property var looksMarkdown: text => false
+    property var searchBusy: () => false
+    property int searchRevision: 0
     property var allEntries: []
     property var targetContext: ({})
     property var availableGroups: []
@@ -149,6 +153,7 @@ ApplicationWindow {
     signal undoPreviewRequested(string id)
     signal undoImportRequested(string id)
     signal exportRequested(string password, string path, int request)
+    signal fileChooseRequested(string kind, string title, string name, int request)
 
     function translucent(color, opacity) {
         return Qt.rgba(color.r, color.g, color.b, opacity)
@@ -447,7 +452,7 @@ ApplicationWindow {
     }
 
     function elsewhere() {
-        const found = ranked(allEntries, search.text, false).length
+        const found = (_ => ranked(allEntries, search.text, false).length)(searchRevision)
         return found > 0 ? (found === 1 ? qsTr("%1 match in All groups").arg(found) : qsTr("%1 matches in All groups").arg(found)) : qsTr("Nothing in the other groups either")
     }
 
@@ -788,6 +793,7 @@ ApplicationWindow {
     function ranked(list, query, byRecent) {
         const context = Search.windowContext(targetContext)
         const candidates = list.map(entry => ({
+            "path": entry.path || "",
             "title": entry.title || "",
             "username": entry.username || "",
             "urls": (entry.urls || entry.url || "").split("\n").filter(url => url.length > 0),
@@ -797,6 +803,13 @@ ApplicationWindow {
             "boost": Search.contextScore(entry, context)
         }))
         return searchEntries(candidates, query).map(index => list[index])
+    }
+
+    function searchFinished() {
+        searchRevision++
+        if (search.text.trim().length > 0) {
+            reloadModel()
+        }
     }
 
     function reloadModel() {
@@ -946,7 +959,7 @@ ApplicationWindow {
     }
 
     function showImportExport() {
-        if (loading || unlockVisible || view !== "list") {
+        if (loading || unlockVisible || (view !== "list" && view !== "activity")) {
             return
         }
         hideHelp()
@@ -955,6 +968,13 @@ ApplicationWindow {
         importExportView.reset()
         view = "importExport"
         Qt.callLater(focusCurrentField)
+    }
+
+    function showImportSources() {
+        showImportExport()
+        if (view === "importExport") {
+            importExportView.chooseSource()
+        }
     }
 
     function openImport(path) {
@@ -1017,12 +1037,27 @@ ApplicationWindow {
         importExportView.setReport(report)
     }
 
-    function setActivity(items) {
-        activityView.setItems(items)
+    function setActivity(items, device) {
+        activityView.setItems(items, device)
     }
 
-    function setUndoPreview(preview) {
-        activityView.setUndoPreview(preview)
+    function setImportUndone(id) {
+        importExportView.setImportUndone(id)
+    }
+
+    function activityFailed(id, message) {
+        const journal = activityView.setFailed(id, message)
+        const result = importExportView.setActivityFailed(id, message)
+        return journal || result
+    }
+
+    function setFileChosen(request, path, error) {
+        importExportView.setFileChosen(request, path, error)
+    }
+
+    function setUndoPreview(id, preview) {
+        activityView.setUndoPreview(id, preview)
+        importExportView.setUndoPreview(id, preview)
     }
 
     function exportFinished(message, request) {
@@ -1285,12 +1320,12 @@ ApplicationWindow {
         Qt.callLater(focusCurrentField)
     }
 
-    function setEditorValues(path, values, snapshot, protectedList) {
+    function setEditorValues(path, values, snapshot, protectedList, options) {
         loading = false
         if (view === "editor" && entryForm.originalPath === path) {
             if (pendingEditorReload) {
                 pendingEditorReload = false
-                entryForm.reloadValues(values, snapshot, protectedList || [])
+                entryForm.reloadValues(values, snapshot, protectedList || [], options || ({}))
                 if (pendingEditorSave) {
                     pendingEditorSave = false
                     Qt.callLater(entryForm.submit)
@@ -1300,7 +1335,7 @@ ApplicationWindow {
                 }
                 return
             }
-            entryForm.setValues(values, snapshot, protectedList || [])
+            entryForm.setValues(values, snapshot, protectedList || [], options || ({}))
             reportEditorState()
         }
     }
@@ -1428,7 +1463,7 @@ ApplicationWindow {
     }
 
     function focusLost() {
-        if (!hadFocus || !visible || loading || savingEntry || (view === "details" && entryDetails.passkeyExporting)) {
+        if (!hadFocus || !visible || loading || savingEntry || (view === "details" && entryDetails.passkeyExporting) || (view === "importExport" && importExportView.fileDialogRequest !== 0)) {
             return
         }
         if (unlockVisible) {
@@ -1557,6 +1592,10 @@ ApplicationWindow {
                 onVerifyRequested: password => window.verifyRequested(password)
                 onImportRequested: (path, password, keyFile, placement, group) => window.importRequested(path, password, keyFile, placement, group)
                 onExportRequested: (password, path, request) => window.exportRequested(password, path, request)
+                onUndoPreviewRequested: id => window.undoPreviewRequested(id)
+                onUndoImportRequested: id => window.undoImportRequested(id)
+                onEntryRequested: path => window.openInMainRequested(path)
+                onFileChooseRequested: (kind, title, name, request) => window.fileChooseRequested(kind, title, name, request)
             }
 
             Activity {
@@ -1564,8 +1603,11 @@ ApplicationWindow {
                 objectName: "activity"
                 visible: window.view === "activity" && !window.unlockVisible
                 busy: window.loading
+                maxHeight: window.fixedHeight - 28
                 Layout.fillWidth: true
                 onCloseRequested: window.detailsAction()
+                onImportRequested: window.showImportSources()
+                onActivityRequested: window.activityRequested()
                 onUndoPreviewRequested: id => window.undoPreviewRequested(id)
                 onUndoImportRequested: id => window.undoImportRequested(id)
             }
@@ -1574,6 +1616,7 @@ ApplicationWindow {
                 id: entryDetails
                 objectName: "entryDetails"
                 cardFace: window.cardFace
+                renderMarkdown: window.renderMarkdown
                 clipboardSeconds: window.clipboardSeconds
                 throttleSeconds: window.throttleSeconds
                 throttleMessage: window.throttleMessage
@@ -1602,6 +1645,10 @@ ApplicationWindow {
                 id: entryForm
                 objectName: "entryForm"
                 typedValue: window.typedValue
+                renderMarkdown: window.renderMarkdown
+                looksMarkdown: window.looksMarkdown
+                onLinkOpenRequested: url => window.urlOpenRequested(url)
+                onCopyValueRequested: (value, message, sensitive) => window.copyValueRequested(value, message, 0, sensitive)
                 typedShown: window.typedShown
                 totpReplacement: window.totpReplacement
                 fieldProblem: window.fieldProblem
@@ -2085,7 +2132,9 @@ ApplicationWindow {
 
             Item {
                 id: emptyState
+                objectName: "quickEmptyState"
                 visible: window.view === "list" && !window.unlockVisible && !window.loading && entries.count === 0
+                    && !(_ => search.text.length > 0 && window.searchBusy())(window.searchRevision)
                 Layout.fillWidth: true
                 Layout.preferredHeight: visible ? 64 : 0
 

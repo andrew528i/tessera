@@ -125,6 +125,7 @@ pub enum Request {
     ImportRow { path: String, #[serde(default)] password: Option<Secret>, #[serde(default)] key_file: Option<String>, key: String },
     Activity,
     ExportFile { password: Secret, path: String, #[serde(default)] overwrite: bool },
+    Search { query: String, candidates: Vec<SearchCandidate> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -481,6 +482,14 @@ fn lost_kind(what: tessera_core::import::Lost) -> &'static str {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImportedEntryView {
+    pub id: Id,
+    pub title: String,
+    pub group: String,
+    pub outcome: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileImportReport {
     pub activity: Id,
     /// New entries created.
@@ -508,6 +517,12 @@ pub struct FileImportReport {
     /// Imported logins whose password is also used by another live login.
     pub reused: usize,
     pub skipped: Vec<SkippedView>,
+    #[serde(default)]
+    pub imported: Vec<ImportedEntryView>,
+    #[serde(default)]
+    pub group_names: Vec<String>,
+    #[serde(default)]
+    pub created_group_names: Vec<String>,
 }
 
 impl FileImportReport {
@@ -527,6 +542,13 @@ impl FileImportReport {
             weak: report.weak,
             reused: report.reused,
             skipped: report.skipped.iter().map(|skipped| SkippedView { title: skipped.title.clone(), reason: skipped_reason(skipped.reason) }).collect(),
+            imported: report
+                .imported
+                .iter()
+                .map(|entry| ImportedEntryView { id: entry.id, title: entry.title.clone(), group: entry.group.clone(), outcome: entry.outcome.clone() })
+                .collect(),
+            group_names: report.group_names,
+            created_group_names: report.created_group_names,
         }
     }
 }
@@ -686,6 +708,27 @@ pub struct ItemView {
     pub revision: String,
     #[serde(default)]
     pub options: Vec<OptionView>,
+    #[serde(default)]
+    pub markdown: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SearchCandidate {
+    #[serde(default)]
+    pub id: Option<Id>,
+    pub title: String,
+    #[serde(default)]
+    pub username: String,
+    #[serde(default)]
+    pub urls: Vec<String>,
+    #[serde(default)]
+    pub group: String,
+    #[serde(default)]
+    pub tags: Vec<Tag>,
+    #[serde(default)]
+    pub touched: u64,
+    #[serde(default)]
+    pub boost: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -984,6 +1027,43 @@ mod tests {
         let json = serde_json::to_value(&duplicate).unwrap();
         assert_eq!(json["code"]["duplicate"]["id"], Id([3; 16]).to_string());
         assert_eq!(serde_json::from_value::<ApiError>(json).unwrap(), duplicate);
+    }
+
+    #[test]
+    fn an_import_report_keeps_the_keys_the_desktop_result_screen_reads() {
+        let report = FileImportReport {
+            activity: Id([4; 16]),
+            added: 1,
+            replaced: 0,
+            copied: 1,
+            updated: 0,
+            skipped_user: 2,
+            skipped_copies: 3,
+            skipped_recycle: 4,
+            duplicates: 3,
+            renamed: 1,
+            groups: 1,
+            weak: 0,
+            reused: 0,
+            skipped: Vec::new(),
+            imported: vec![ImportedEntryView { id: Id([5; 16]), title: "Mail".into(), group: "Work".into(), outcome: "new".into() }],
+            group_names: vec!["Work".into()],
+            created_group_names: vec!["Work".into()],
+        };
+        let json = serde_json::to_value(&report).unwrap();
+        assert_eq!(json["activity"], Id([4; 16]).to_string());
+        for (key, value) in [("added", 1), ("copied", 1), ("skipped_user", 2), ("skipped_copies", 3), ("skipped_recycle", 4)] {
+            assert_eq!(json[key], value, "{key}");
+        }
+        assert_eq!(json["imported"][0], serde_json::json!({ "id": Id([5; 16]).to_string(), "title": "Mail", "group": "Work", "outcome": "new" }));
+        assert_eq!(json["group_names"], serde_json::json!(["Work"]));
+        assert_eq!(json["created_group_names"], serde_json::json!(["Work"]));
+        let mut older = json;
+        for key in ["imported", "group_names", "created_group_names"] {
+            older.as_object_mut().unwrap().remove(key);
+        }
+        let parsed: FileImportReport = serde_json::from_value(older).unwrap();
+        assert!(parsed.imported.is_empty() && parsed.group_names.is_empty(), "a report from an older daemon still reads");
     }
 
     #[test]

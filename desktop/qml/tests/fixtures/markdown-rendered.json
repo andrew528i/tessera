@@ -1,0 +1,97 @@
+{
+  "document": {
+    "blocks": [
+      {
+        "html": "Rome, May",
+        "kind": "heading",
+        "level": 1,
+        "text": "Rome, May"
+      },
+      {
+        "html": "Book the <b>Colosseum</b> tour &lt;script&gt;alert(1)&lt;/script&gt;",
+        "kind": "paragraph",
+        "text": "Book the Colosseum tour <script>alert(1)</script>"
+      },
+      {
+        "items": [
+          {
+            "checked": true,
+            "html": "Passport",
+            "level": 0,
+            "marker": "•",
+            "text": "Passport"
+          },
+          {
+            "checked": false,
+            "html": "Tickets",
+            "level": 0,
+            "marker": "•",
+            "text": "Tickets"
+          },
+          {
+            "checked": null,
+            "html": "Vatican",
+            "level": 1,
+            "marker": "•",
+            "text": "Vatican"
+          }
+        ],
+        "kind": "list"
+      },
+      {
+        "items": [
+          {
+            "checked": null,
+            "html": "Fly",
+            "level": 0,
+            "marker": "1.",
+            "text": "Fly"
+          }
+        ],
+        "kind": "list"
+      },
+      {
+        "headers": [
+          "Day",
+          "Plan"
+        ],
+        "kind": "table",
+        "rows": [
+          [
+            "Mon",
+            "Old town"
+          ]
+        ],
+        "widths": [
+          6,
+          8
+        ]
+      },
+      {
+        "kind": "code",
+        "text": "metro B"
+      },
+      {
+        "html": "<a href=\"0\" style=\"color:#3d8bfd;text-decoration:underline\">Rome tours</a> and <a href=\"1\" style=\"color:#3d8bfd;text-decoration:underline\">mail us</a>",
+        "kind": "paragraph",
+        "text": "Rome tours (https://tours.example.com/rome) and mail us (mailto:trips@example.com)"
+      }
+    ],
+    "head": "",
+    "links": [
+      {
+        "open": true,
+        "shown": "https://tours.example.com/rome",
+        "target": "https://tours.example.com/rome"
+      },
+      {
+        "open": false,
+        "shown": "mailto:trips@example.com",
+        "target": "mailto:trips@example.com"
+      }
+    ],
+    "plain": "Rome, May\n\nBook the Colosseum tour <script>alert(1)</script>\n\n☑ Passport\n☐ Tickets\n  • Vatican\n\n1. Fly\n\nDay  Plan\nMon  Old town\n\nmetro B\n\nRome tours (https://tours.example.com/rome) and mail us (mailto:trips@example.com)",
+    "tooLarge": false
+  },
+  "source": "# Rome, May\nBook the **Colosseum** tour <script>alert(1)</script>\n\n- [x] Passport\n- [ ] Tickets\n  - Vatican\n1. Fly\n\n| Day | Plan |\n|---|---|\n| Mon | Old town |\n\n```\nmetro B\n```\n\n[Rome tours](https://tours.example.com/rome) and [mail us](mailto:trips@example.com)"
+}

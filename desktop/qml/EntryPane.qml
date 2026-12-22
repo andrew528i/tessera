@@ -78,12 +78,12 @@ Rectangle {
             const entry = path && path.length > 0 ? main.itemById(path) : {}
             if (main.pendingEditorReload) {
                 main.pendingEditorReload = false
-                editorForm.reloadValues(main.pendingEditorValues, main.pendingEditorSnapshot, main.pendingEditorProtected)
+                editorForm.reloadValues(main.pendingEditorValues, main.pendingEditorSnapshot, main.pendingEditorProtected, main.pendingEditorOptions)
                 main.reportEditorState()
                 return
             }
             editorForm.start(entry && entry.path ? entry : {}, !(path && path.length > 0))
-            editorForm.setValues(main.pendingEditorValues, main.pendingEditorSnapshot, main.pendingEditorProtected)
+            editorForm.setValues(main.pendingEditorValues, main.pendingEditorSnapshot, main.pendingEditorProtected, main.pendingEditorOptions)
             if (path && path.length > 0) {
                 editorForm.originalPath = path
                 editorForm.creating = false
@@ -139,6 +139,7 @@ Rectangle {
             totpPeriod: main.detailsEntry.totpPeriod || 30
             editedText: main.detailsEntry.modified ? qsTr("Edited %1").arg(main.timeAgo(main.detailsEntry.modified, pane.editedClock)) : ""
             cardFace: (number, url, tile) => JSON.parse(main.api.cardFace(number, url, tile))
+            renderMarkdown: (text, link, code) => JSON.parse(main.api.markdown(text, link, code))
             onCopyRequested: function(value, message, validUntil, sensitive) { main.api.copyValue(value, message, validUntil, sensitive) }
             onWebsiteOpenRequested: url => main.api.openUrl(url)
             onOpenRequested: main.api.openUrl(main.detailsEntry.url || "")
@@ -503,6 +504,10 @@ Rectangle {
         iconSource: main.creatingEntry ? "" : main.detailsEntry.icon || ""
         typedValue: (name, text) => main.api.typedValue(name, text)
         typedShown: (name, value) => main.api.typedShown(name, value)
+        renderMarkdown: (text, link, code) => JSON.parse(main.api.markdown(text, link, code))
+        looksMarkdown: text => main.api.looksMarkdown(text)
+        onLinkOpenRequested: url => main.api.openUrl(url)
+        onCopyValueRequested: (value, message, sensitive) => main.api.copyValue(value, message, 0, sensitive)
         totpReplacement: (oldValue, newValue, site) => main.api ? main.api.totpReplacement(oldValue, newValue, site) : ""
         fieldProblem: (name, value) => main.api ? main.api.fieldProblem(name, value) : ""
         canTrash: true

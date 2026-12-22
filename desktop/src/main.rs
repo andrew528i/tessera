@@ -5,6 +5,7 @@ mod controller;
 mod scenario;
 mod features;
 mod icons;
+mod markdown;
 mod native;
 mod platform;
 mod qr;

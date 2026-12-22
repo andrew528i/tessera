@@ -24,6 +24,7 @@ use crate::tray::{TrayModel, TrayState};
 use crate::{qr, totp};
 
 const SEARCH_MEMORY: Duration = Duration::from_secs(300);
+const SEARCHES_KEPT: usize = 8;
 const TOTP_MARGIN: f64 = 4.0;
 const TYPING_DELAY: Duration = Duration::from_millis(200);
 const CAPTURE_DELAY: Duration = Duration::from_millis(200);
@@ -69,9 +70,12 @@ pub enum Update {
     ImportFailed { message: String, kind: String, request: i32 },
     ExportFailed { message: String, kind: String, request: i32 },
     ImportOnboarding,
-    Activity(Vec<ActivityView>),
-    UndoPreview(UndoPreviewView),
+    Activity { items: Vec<ActivityView>, device: String },
+    ActivityFailed { id: String, message: String },
+    UndoPreview { id: String, preview: UndoPreviewView },
+    ImportUndone(String),
     ExportDone { message: String, request: i32 },
+    FileChosen { request: i32, path: String, error: String },
     OpenImport(String),
     OpenGenerated,
     OpenEntryMain(String),
@@ -85,6 +89,7 @@ pub enum Update {
     TypingFailed { message: String, offer_copy: bool, secret: bool },
     WithdrawCopy,
     Throttled(u32),
+    SearchReady,
 }
 
 pub enum Effect {
@@ -255,6 +260,11 @@ pub struct Controller {
     preview_running: bool,
     listen_running: bool,
     listen_next: Option<(bool, bool)>,
+    searches: Vec<SearchAnswer>,
+    search_next: Option<(String, String, String)>,
+    search_running: bool,
+    search_generation: u64,
+    search_failed: bool,
 }
 
 impl Controller {
@@ -340,6 +350,11 @@ impl Controller {
             preview_running: false,
             listen_running: false,
             listen_next: None,
+            searches: Vec::new(),
+            search_next: None,
+            search_running: false,
+            search_generation: 0,
+            search_failed: false,
         }
     }
 
@@ -429,6 +444,111 @@ impl Controller {
         let tile = u32::from_str_radix(tile.trim_start_matches('#'), 16).unwrap_or_default();
         let [start, end] = format::card_colors(network, self.icons.pixels(&icons::site(url)).as_deref(), tile);
         serde_json::json!({ "label": network.map(CardNetwork::label).unwrap_or_default(), "start": format!("#{start:06x}"), "end": format!("#{end:06x}") }).to_string()
+    }
+
+    pub fn search_entries(&mut self, candidates: String, query: String) -> String {
+        let key = format!("{query}\n{candidates}");
+        if let Some(answer) = self.searches.iter().find(|answer| answer.key == key) {
+            let ranked = Value::from(answer.ranked.clone()).to_string();
+            if answer.generation != self.search_generation {
+                self.ask_search(key, candidates, query);
+            }
+            return ranked;
+        }
+        let ranked = match self.searches.iter().rev().find(|answer| answer.query == query) {
+            Some(answer) => {
+                let paths: Vec<String> = serde_json::from_str::<Vec<SearchCandidate>>(&candidates).unwrap_or_default().into_iter().map(|candidate| candidate.path).collect();
+                let mut order: Vec<usize> = answer.paths.iter().filter_map(|path| paths.iter().position(|known| known == path)).collect();
+                let local: Vec<usize> = serde_json::from_str(&search_entries(&candidates, &query)).unwrap_or_default();
+                order.extend(local.into_iter().filter(|index| !order.contains(index)).collect::<Vec<_>>());
+                Value::from(order).to_string()
+            }
+            None => search_entries(&candidates, &query),
+        };
+        self.ask_search(key, candidates, query);
+        ranked
+    }
+
+    fn ask_search(&mut self, key: String, candidates: String, query: String) {
+        if !query.trim().is_empty() && self.client.unlocked() {
+            self.search_next = Some((key, candidates, query));
+            self.run_search();
+        }
+    }
+
+    fn run_search(&mut self) {
+        if self.search_running {
+            return;
+        }
+        let Some((key, candidates, query)) = self.search_next.take() else {
+            return;
+        };
+        let local: Vec<usize> = serde_json::from_str(&search_entries(&candidates, &query)).unwrap_or_default();
+        let parsed: Vec<SearchCandidate> = serde_json::from_str(&candidates).unwrap_or_default();
+        let paths: Vec<String> = parsed.iter().map(|candidate| candidate.path.clone()).collect();
+        let candidates: Vec<tessera_api::SearchCandidate> = parsed
+            .into_iter()
+            .map(|candidate| tessera_api::SearchCandidate {
+                id: candidate.path.parse().ok(),
+                tags: candidate.tags.split(',').filter_map(|tag| serde_json::from_value(Value::String(tag.to_owned())).ok()).collect(),
+                title: candidate.title,
+                username: candidate.username,
+                urls: candidate.urls,
+                group: candidate.group,
+                touched: candidate.touched,
+                boost: candidate.boost,
+            })
+            .collect();
+        self.search_running = true;
+        let (client, session, generation, asked) = (self.client.clone(), self.session_generation, self.search_generation, query.clone());
+        self.work(
+            move || client.search(&asked, candidates),
+            move |controller, ranked| {
+                controller.search_running = false;
+                if session == controller.session_generation {
+                    controller.search_answered(SearchAnswer { key, query, paths, ranked: local, generation }, ranked);
+                }
+                controller.run_search();
+            },
+        );
+    }
+
+    pub fn search_busy(&self) -> bool {
+        self.search_running || self.search_next.is_some()
+    }
+
+    fn search_answered(&mut self, mut answer: SearchAnswer, ranked: Outcome<Vec<usize>>) {
+        match ranked {
+            Ok(ranked) => {
+                self.search_failed = false;
+                answer.ranked = ranked;
+            }
+            Err(failure) if failure.locked() => {
+                self.unlock_required();
+                return;
+            }
+            Err(failure) => {
+                eprintln!("Cannot search the notes: {failure}");
+                if !self.search_failed {
+                    self.search_failed = true;
+                    self.ui(Update::Error("Notes could not be searched. Titles, usernames and websites are still searched.".to_owned()));
+                }
+            }
+        }
+        answer.paths = answer.ranked.iter().filter_map(|index| answer.paths.get(*index).cloned()).collect();
+        self.searches.retain(|known| known.key != answer.key);
+        if self.searches.len() >= SEARCHES_KEPT {
+            self.searches.remove(0);
+        }
+        self.searches.push(answer);
+        self.ui(Update::SearchReady);
+    }
+
+    fn forget_searches(&mut self) {
+        self.search_generation += 1;
+        self.search_failed = false;
+        self.searches.clear();
+        self.search_next = None;
     }
 
     pub fn remember_search(&mut self, text: String) {
@@ -1095,8 +1215,33 @@ impl Controller {
         );
     }
 
-    pub fn load_activity(&mut self) {
+    fn activity_failed(&mut self, failure: crate::client::Failure, id: String) {
+        if failure.locked() {
+            self.unlock_required();
+        } else {
+            if let Failure::Throttled { seconds, .. } = &failure {
+                self.throttle(*seconds);
+            }
+            self.ui(Update::ActivityFailed { id, message: failure.message().to_owned() });
+        }
+    }
+
+    fn activity_busy(&mut self, id: String) -> bool {
         if self.locking || self.reading_value || self.loading_entries {
+            self.ui(Update::ActivityFailed { id, message: busy() });
+            return true;
+        }
+        false
+    }
+
+    fn journal(client: &Client) -> Outcome<(Vec<ActivityView>, String)> {
+        let items = client.activity()?;
+        let device = client.devices().ok().and_then(|devices| devices.into_iter().find(|device| device.this)).map(|device| device.name).unwrap_or_default();
+        Ok((items, device))
+    }
+
+    pub fn load_activity(&mut self) {
+        if self.activity_busy(String::new()) {
             return;
         }
         let token = self.session_generation;
@@ -1106,7 +1251,7 @@ impl Controller {
         self.ui(Update::StatusText("Loading the journal…".into()));
         let client = self.client.clone();
         self.work(
-            move || client.activity(),
+            move || Self::journal(&client),
             move |controller, activity| {
                 if token != controller.session_generation {
                     return;
@@ -1114,18 +1259,21 @@ impl Controller {
                 controller.reading_value = false;
                 controller.ui(Update::Loading(false));
                 match activity {
-                    Ok(items) => {
+                    Ok((items, device)) => {
                         controller.ui(Update::StatusText(String::new()));
-                        controller.ui(Update::Activity(items));
+                        controller.ui(Update::Activity { items, device });
                     }
-                    Err(failure) => controller.import_failed(failure, -1),
+                    Err(failure) => {
+                        controller.ui(Update::StatusText(String::new()));
+                        controller.activity_failed(failure, String::new());
+                    }
                 }
             },
         );
     }
 
     pub fn undo_preview(&mut self, id: String) {
-        if self.locking || self.reading_value || self.loading_entries {
+        if self.activity_busy(id.clone()) {
             return;
         }
         let token = self.session_generation;
@@ -1134,27 +1282,26 @@ impl Controller {
         self.ui(Update::StatusError(false));
         self.ui(Update::StatusText("Checking what will move to the trash…".into()));
         let client = self.client.clone();
+        let asked = id.clone();
         self.work(
-            move || client.undo_preview(&id),
+            move || client.undo_preview(&asked),
             move |controller, preview| {
                 if token != controller.session_generation {
                     return;
                 }
                 controller.reading_value = false;
                 controller.ui(Update::Loading(false));
+                controller.ui(Update::StatusText(String::new()));
                 match preview {
-                    Ok(preview) => {
-                        controller.ui(Update::StatusText(String::new()));
-                        controller.ui(Update::UndoPreview(preview));
-                    }
-                    Err(failure) => controller.import_failed(failure, -1),
+                    Ok(preview) => controller.ui(Update::UndoPreview { id, preview }),
+                    Err(failure) => controller.activity_failed(failure, id),
                 }
             },
         );
     }
 
     pub fn undo_import(&mut self, id: String) {
-        if self.locking || self.reading_value || self.loading_entries {
+        if self.activity_busy(id.clone()) {
             return;
         }
         let token = self.session_generation;
@@ -1163,32 +1310,38 @@ impl Controller {
         self.ui(Update::StatusError(false));
         self.ui(Update::StatusText("Undoing the import…".into()));
         let client = self.client.clone();
+        let asked = id.clone();
         self.work(
             move || {
-                let undone = client.undo_import(&id)?;
-                let activity = client.activity()?;
-                Ok((undone, activity))
+                let undone = client.undo_import(&asked)?;
+                Ok((undone, Self::journal(&client).ok()))
             },
-            move |controller, done: Outcome<(tessera_api::Undone, Vec<ActivityView>)>| {
+            move |controller, done: Outcome<(tessera_api::Undone, Option<(Vec<ActivityView>, String)>)>| {
                 if token != controller.session_generation {
                     return;
                 }
                 controller.reading_value = false;
                 controller.ui(Update::Loading(false));
+                controller.ui(Update::StatusText(String::new()));
                 match done {
-                    Ok((undone, activity)) => {
-                        controller.ui(Update::Activity(activity));
-                        let moved = if undone.trashed == 1 { crate::native::tr("1 entry") } else { crate::native::trn("%1 entries", &[&undone.trashed.to_string()]) };
-                        controller.ui(Update::Status(crate::native::trn("Moved %1 to the trash; they can be restored for 30 days", &[&moved])));
+                    Ok((undone, journal)) => {
+                        controller.ui(Update::ImportUndone(id));
+                        if let Some((items, device)) = journal {
+                            controller.ui(Update::Activity { items, device });
+                        }
+                        if undone.trashed > 0 {
+                            let moved = if undone.trashed == 1 { crate::native::tr("1 entry") } else { crate::native::trn("%1 entries", &[&undone.trashed.to_string()]) };
+                            controller.ui(Update::Status(crate::native::trn("Moved %1 to the trash; they can be restored for 30 days", &[&moved])));
+                        } else {
+                            controller.ui(Update::Status("Undone".into()));
+                        }
                         controller.load_entries(true);
                     }
-                    Err(failure) => controller.import_failed(failure, -1),
+                    Err(failure) => controller.activity_failed(failure, id),
                 }
             },
         );
     }
-
-
 
     pub fn export_file(&mut self, password: Zeroizing<String>, path: String, request: i32) {
         if self.locking || self.reading_value || self.loading_entries || self.typing_active {
@@ -1226,6 +1379,20 @@ impl Controller {
                             request,
                         });
                     }
+                }
+            },
+        );
+    }
+
+    pub fn choose_file(&mut self, kind: String, title: String, name: String, request: i32) {
+        self.work(
+            move || crate::platform::file_dialog::choose(&kind, &title, &name),
+            move |controller, result| match result {
+                Ok(Some(path)) => controller.ui(Update::FileChosen { request, path, error: String::new() }),
+                Ok(None) => controller.ui(Update::FileChosen { request, path: String::new(), error: String::new() }),
+                Err(error) => {
+                    eprintln!("The file chooser portal failed, the Qt dialog opens instead: {error}");
+                    controller.ui(Update::FileChosen { request, path: String::new(), error });
                 }
             },
         );
@@ -2481,6 +2648,7 @@ impl Controller {
         self.pending_edit = None;
         self.last_search.clear();
         self.last_search_time = None;
+        self.forget_searches();
         if let Some(pending) = self.pending_totp.take() {
             self.pending_capture = Some(PendingCapture { editor: String::new(), path: String::new(), uri: pending.uri });
         }
@@ -2547,6 +2715,7 @@ impl Controller {
         self.loading_entries = false;
         self.refreshing = false;
         self.entries_shown = true;
+        self.search_generation += 1;
         self.ui(Update::UnlockVisible(false));
         eprintln!("Tessera returned {} entries", entries.len());
         let mut wanted = BTreeSet::new();
@@ -3159,20 +3328,28 @@ pub fn generator_lengths() -> String {
     Value::Object(lengths).to_string()
 }
 
+struct SearchAnswer {
+    key: String,
+    query: String,
+    paths: Vec<String>,
+    ranked: Vec<usize>,
+    generation: u64,
+}
+
 #[derive(Deserialize)]
 struct SearchCandidate {
+    #[serde(default)]
+    path: String,
     title: String,
     username: String,
     urls: Vec<String>,
     group: String,
-    #[serde(default)]
-    notes: String,
     tags: String,
     touched: u64,
     boost: u32,
 }
 
-pub fn search_entries(candidates: &str, query: &str) -> String {
+fn search_entries(candidates: &str, query: &str) -> String {
     let candidates: Vec<SearchCandidate> = serde_json::from_str(candidates).unwrap_or_default();
     let tags: Vec<Vec<Tag>> = candidates
         .iter()
@@ -3186,7 +3363,7 @@ pub fn search_entries(candidates: &str, query: &str) -> String {
             username: &candidate.username,
             urls: &candidate.urls,
             group: &candidate.group,
-            notes: &candidate.notes,
+            notes: "",
             tags,
             touched: candidate.touched,
             boost: candidate.boost,
@@ -3325,9 +3502,12 @@ mod tests {
                     Update::ImportFailed { message, kind, request } => format!("import failed {kind} {message} {request}"),
                     Update::ExportFailed { message, kind, request } => format!("export failed {kind} {message} {request}"),
                     Update::ImportOnboarding => "import onboarding".to_owned(),
-                    Update::Activity(items) => format!("activity {}", items.len()),
-                    Update::UndoPreview(preview) => format!("undo preview {}", preview.entries),
+                    Update::Activity { items, device } => format!("activity {} {device}", items.len()),
+                    Update::ActivityFailed { id, message } => format!("activity failed {id} {message}"),
+                    Update::UndoPreview { id, preview } => format!("undo preview {id} {} {} {}", preview.entries, preview.restored, preview.undone),
+                    Update::ImportUndone(id) => format!("import undone {id}"),
                     Update::ExportDone { message, request } => format!("export {message} {request}"),
+                    Update::FileChosen { request, path, error } => format!("file chosen {request} {path} {error}"),
                     Update::OpenImport(path) => format!("open import {path}"),
                     Update::OpenGenerated => "open generated".to_owned(),
                     Update::OpenEntryMain(path) => format!("open entry main {path}"),
@@ -3341,6 +3521,7 @@ mod tests {
                     Update::PasswordChecked { ok, message } => format!("password {ok} {message}"),
                     Update::UndoAvailable(available) => format!("undo {available}"),
                     Update::Throttled(seconds) => format!("throttled {seconds}"),
+                    Update::SearchReady => "search ready".to_owned(),
                 }),
                 _ => None,
             })
@@ -3853,6 +4034,48 @@ mod tests {
         let shown = updates(&fixture.settle());
         assert!(shown.contains(&"export failed busy Tessera is busy. Try again in a moment. 7".to_owned()), "{shown:?}");
         assert!(shown.contains(&"import failed busy Tessera is busy. Try again in a moment. 8".to_owned()), "{shown:?}");
+    }
+
+    #[test]
+    fn an_import_undo_names_its_import_and_every_refusal_is_answered() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.take_effects();
+        let xml = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/fixtures/keepassxc.xml");
+        fixture.controller.import_file(xml.to_str().unwrap().into(), secret(""), String::new(), "folders".into(), String::new());
+        let id = fixture
+            .settle()
+            .into_iter()
+            .find_map(|effect| if let Effect::Ui(Update::ImportDone(report)) = effect { Some(report.activity.to_string()) } else { None })
+            .expect("the import finishes");
+        let busy_line = |id: &str| format!("activity failed {id} {}", busy());
+
+        fixture.controller.reading_value = true;
+        fixture.controller.load_activity();
+        fixture.controller.undo_preview(id.clone());
+        fixture.controller.undo_import(id.clone());
+        let shown = updates(&fixture.settle());
+        assert_eq!(shown, [busy_line(""), busy_line(&id), busy_line(&id)]);
+        fixture.controller.reading_value = false;
+
+        fixture.controller.undo_preview(id.clone());
+        let shown = updates(&fixture.settle());
+        assert!(shown.iter().any(|line| line.starts_with(&format!("undo preview {id} ")) && line.ends_with(" 0 false")), "{shown:?}");
+
+        fixture.controller.undo_import(id.clone());
+        let shown = updates(&fixture.settle());
+        let undone = shown.iter().position(|line| *line == format!("import undone {id}")).expect("the undo names its import");
+        let journal = shown.iter().position(|line| line.starts_with("activity ") && !line.starts_with("activity failed")).expect("the journal is reloaded");
+        assert!(undone < journal, "{shown:?}");
+        assert!(shown.iter().any(|line| line.starts_with("status Moved ")), "{shown:?}");
+
+        fixture.controller.undo_preview(id.clone());
+        let shown = updates(&fixture.settle());
+        assert!(shown.contains(&format!("undo preview {id} 0 0 true")), "{shown:?}");
+
+        fixture.controller.undo_preview("not-an-import".into());
+        let shown = updates(&fixture.settle());
+        assert!(shown.iter().any(|line| line.starts_with("activity failed not-an-import ")), "{shown:?}");
+        assert!(!shown.iter().any(|line| line.starts_with("import failed")), "{shown:?}");
     }
 
     #[test]
@@ -4742,16 +4965,6 @@ mod tests {
         assert_eq!(ranked("work"), [2, 1]);
         assert_eq!(ranked(""), [2, 3, 0, 1]);
         assert_eq!(search_entries("not json", "gm"), "[]");
-
-        let with_notes = json!([
-            { "title": "Trip", "username": "", "urls": [], "group": "", "notes": "# Rome\nBook the Colosseum tour", "tags": "", "touched": 0, "boost": 0 },
-            { "title": "Gmail", "username": "", "urls": [], "group": "", "tags": "", "touched": 0, "boost": 0 },
-        ])
-        .to_string();
-        let found: Vec<usize> = serde_json::from_str(&search_entries(&with_notes, "colosseum")).unwrap();
-        assert_eq!(found, [0], "a word in the note body finds the note");
-        let without: Vec<usize> = serde_json::from_str(&search_entries(&candidates, "gmail")).unwrap();
-        assert_eq!(without, [0], "candidates without the notes field still rank");
     }
 
     #[test]
@@ -4761,6 +4974,96 @@ mod tests {
         let events = updates(&fixture.settle());
         assert!(events.iter().any(|event| event == "editor "), "{events:?}");
         assert!(!events.iter().any(|event| event.starts_with("error")), "{events:?}");
+    }
+
+    #[test]
+    fn a_note_keeps_its_formatting_choice_and_its_protection_through_the_editor() {
+        let fixture = Fixture::unlocked();
+        let client = fixture.controller.client.clone();
+        let path = client.save_entry(&json!({ "kind": "note", "title": "Trip", "values": { "notes": "# Rome\n- Colosseum" } })).unwrap();
+        let editable = client.editable(&path).unwrap();
+        assert_eq!((editable.markdown.as_str(), editable.formatted), ("auto", true), "the core turns Markdown on when the note is saved");
+        let (fields, _) = client.details(&path).unwrap();
+        assert_eq!(fields.iter().find(|field| field["name"] == "notes").unwrap()["markdown"], true);
+
+        let off = json!({ "originalPath": path, "kind": "note", "title": "Trip", "values": {}, "markdown": "off", "snapshot": editable.snapshot });
+        client.save_entry(&off).unwrap();
+        let editable = client.editable(&path).unwrap();
+        assert_eq!((editable.markdown.as_str(), editable.formatted), ("off", false), "plain text chosen in the editor is stored");
+        let more = json!({ "originalPath": path, "kind": "note", "title": "Trip", "values": { "notes": "# Rome\n- **Vatican**" }, "markdown": "maybe", "snapshot": editable.snapshot });
+        client.save_entry(&more).unwrap();
+        let editable = client.editable(&path).unwrap();
+        assert_eq!((editable.markdown.as_str(), editable.formatted), ("off", false), "later Markdown never overrides the choice");
+        let (fields, _) = client.details(&path).unwrap();
+        assert_eq!(fields.iter().find(|field| field["name"] == "notes").unwrap()["markdown"], false);
+
+        let login = client.save_entry(&json!({ "kind": "login", "title": "Mail", "values": { "username": "me", "password": "secret" }, "markdown": "on" })).unwrap();
+        assert_eq!(client.editable(&login).unwrap().markdown, "", "only notes take the option");
+
+        let diary = client.save_entry(&json!({ "kind": "note", "title": "Diary", "values": { "notes": "first" }, "protected": ["notes"] })).unwrap();
+        let snapshot = client.editable(&diary).unwrap().snapshot;
+        client.save_entry(&json!({ "originalPath": diary, "kind": "note", "title": "Diary", "values": { "notes": "# second" }, "snapshot": snapshot })).unwrap();
+        let editable = client.editable(&diary).unwrap();
+        assert_eq!(editable.values["notes"], "# second");
+        assert_eq!(editable.protected, ["notes"], "editing a protected note keeps it protected");
+    }
+
+    #[test]
+    fn note_text_is_searched_in_the_background_and_the_answer_is_kept_until_the_list_changes() {
+        let mut fixture = Fixture::unlocked();
+        let client = fixture.controller.client.clone();
+        let trip = client.save_entry(&json!({ "kind": "note", "title": "Trip", "values": { "notes": "# Rome\nBook the Colosseum tour" } })).unwrap();
+        let diary = client.save_entry(&json!({ "kind": "note", "title": "Diary", "values": { "notes": "Colosseum at night" }, "protected": ["notes"] })).unwrap();
+        let mail = client.save_entry(&json!({ "kind": "login", "title": "Mail", "values": { "username": "me", "password": "secret" } })).unwrap();
+        let candidate = |path: &str, title: &str| json!({ "path": path, "title": title, "username": "", "urls": [], "group": "", "tags": "", "touched": 0, "boost": 0 });
+        let candidates = json!([candidate(&mail, "Mail"), candidate(&diary, "Diary"), candidate(&trip, "Trip")]).to_string();
+        let search = |fixture: &mut Fixture, query: &str| fixture.controller.search_entries(candidates.clone(), query.to_owned());
+
+        assert_eq!(search(&mut fixture, "colosseum"), "[]", "the titles answer at once");
+        assert_eq!(search(&mut fixture, "rome"), "[]");
+        let effects = fixture.settle();
+        assert_eq!(updates(&effects), ["search ready", "search ready"], "both searches are answered, one after the other");
+        assert_eq!(search(&mut fixture, "colosseum"), "[2]", "the note text is found, the protected note is not");
+        assert_eq!(search(&mut fixture, "rome"), "[2]");
+        assert!(fixture.controller.take_effects().is_empty(), "a known answer asks the daemon nothing");
+        assert_eq!(search(&mut fixture, "mail"), "[0]");
+        assert_eq!(updates(&fixture.settle()), ["search ready"], "a new query asks the daemon");
+        assert_eq!(search(&mut fixture, "  "), search_entries(&candidates, "  "));
+        assert!(fixture.controller.take_effects().is_empty(), "an empty search reads no notes");
+
+        fixture.controller.load_entries(true);
+        fixture.settle();
+        assert_eq!(search(&mut fixture, "colosseum"), "[2]", "the last answer stays while the new list is searched");
+        assert_eq!(updates(&fixture.settle()), ["search ready"], "new entries are searched again");
+        assert_eq!(search(&mut fixture, "colosseum"), "[2]");
+        assert!(fixture.controller.take_effects().is_empty(), "the new answer is kept");
+        let edited = json!([candidate(&mail, "Mail"), candidate(&diary, "Diary"), candidate(&trip, "Trip in May")]).to_string();
+        assert_eq!(fixture.controller.search_entries(edited.clone(), "colosseum".into()), "[2]", "an edited entry keeps its place while it is searched again");
+        assert_eq!(updates(&fixture.settle()), ["search ready"]);
+        fixture.controller.lock();
+        fixture.settle();
+        assert_eq!(search(&mut fixture, "colosseum"), "[]", "locking forgets the answers");
+        assert!(fixture.controller.take_effects().is_empty(), "a locked window asks nothing");
+    }
+
+    #[test]
+    fn a_failed_note_search_is_said_once_in_plain_words_and_not_asked_again() {
+        let mut fixture = Fixture::unlocked();
+        let candidates = json!([{ "path": "", "title": "Mail", "username": "", "urls": [], "group": "", "tags": "", "touched": 0, "boost": 0 }]).to_string();
+        let failed = |fixture: &mut Fixture, query: &str| {
+            let generation = fixture.controller.search_generation;
+            let answer = SearchAnswer { key: format!("{query}\n{candidates}"), query: query.to_owned(), paths: vec![String::new()], ranked: vec![0], generation };
+            fixture.controller.search_answered(answer, Err(Failure::from("unknown variant `search`, expected one of `status`, `init`")));
+            updates(&fixture.settle())
+        };
+        let first = failed(&mut fixture, "mail");
+        assert!(first.iter().any(|update| update.contains("Notes could not be searched")), "{first:?}");
+        assert!(!first.iter().any(|update| update.contains("unknown variant")), "no raw daemon text: {first:?}");
+        assert!(first.contains(&"search ready".to_owned()), "the window shows the title matches it already has");
+        assert_eq!(failed(&mut fixture, "mai"), ["search ready"], "the next query does not repeat the message");
+        assert_eq!(fixture.controller.search_entries(candidates.clone(), "mail".into()), "[0]");
+        assert!(fixture.controller.take_effects().is_empty(), "a failed query is not asked again");
+        assert!(!fixture.controller.search_busy());
     }
 
     #[test]

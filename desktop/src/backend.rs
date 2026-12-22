@@ -85,7 +85,7 @@ pub mod qobject {
         fn details_totp_ready(self: Pin<&mut Backend>, path: QString, totp: QString, valid_until: f64);
         #[qsignal]
         #[cxx_name = "editorValuesReady"]
-        fn editor_values_ready(self: Pin<&mut Backend>, path: QString, values: QString, protected_list: QString, snapshot: QString);
+        fn editor_values_ready(self: Pin<&mut Backend>, path: QString, values: QString, protected_list: QString, snapshot: QString, options: QString);
         #[qsignal]
         #[cxx_name = "editorTotpReady"]
         fn editor_totp_ready(
@@ -163,13 +163,22 @@ pub mod qobject {
         fn import_onboarding(self: Pin<&mut Backend>);
         #[qsignal]
         #[cxx_name = "activityReady"]
-        fn activity_ready(self: Pin<&mut Backend>, activity: QString);
+        fn activity_ready(self: Pin<&mut Backend>, activity: QString, device: QString);
+        #[qsignal]
+        #[cxx_name = "activityFailed"]
+        fn activity_failed(self: Pin<&mut Backend>, id: QString, message: QString);
         #[qsignal]
         #[cxx_name = "undoPreviewReady"]
-        fn undo_preview_ready(self: Pin<&mut Backend>, preview: QString);
+        fn undo_preview_ready(self: Pin<&mut Backend>, id: QString, preview: QString);
+        #[qsignal]
+        #[cxx_name = "importUndone"]
+        fn import_undone(self: Pin<&mut Backend>, id: QString);
         #[qsignal]
         #[cxx_name = "exportDone"]
         fn export_done(self: Pin<&mut Backend>, message: QString, request: i32);
+        #[qsignal]
+        #[cxx_name = "fileChosen"]
+        fn file_chosen(self: Pin<&mut Backend>, request: i32, path: QString, error: QString);
         #[qsignal]
         #[cxx_name = "openImport"]
         fn open_import_action(self: Pin<&mut Backend>, path: QString);
@@ -197,6 +206,9 @@ pub mod qobject {
         #[qsignal]
         #[cxx_name = "screenFailed"]
         fn screen_failed(self: Pin<&mut Backend>, screen: QString);
+        #[qsignal]
+        #[cxx_name = "searchReady"]
+        fn search_ready(self: Pin<&mut Backend>);
 
         #[qinvokable]
         fn unlock(self: Pin<&mut Backend>, password: &QString);
@@ -206,7 +218,16 @@ pub mod qobject {
         fn close(self: Pin<&mut Backend>);
         #[qinvokable]
         #[cxx_name = "searchEntries"]
-        fn search_entries(self: &Backend, candidates: &QString, query: &QString) -> QString;
+        fn search_entries(self: Pin<&mut Backend>, candidates: &QString, query: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "searchBusy"]
+        fn search_busy(self: &Backend) -> bool;
+        #[qinvokable]
+        #[cxx_name = "markdown"]
+        fn markdown(self: &Backend, text: &QString, link_color: &QString, code_color: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "looksMarkdown"]
+        fn looks_markdown(self: &Backend, text: &QString) -> bool;
         #[qinvokable]
         #[cxx_name = "cardFace"]
         fn card_face(self: &Backend, number: &QString, url: &QString, tile: &QString) -> QString;
@@ -291,6 +312,9 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "exportFile"]
         fn export_file(self: Pin<&mut Backend>, password: &QString, path: &QString, request: i32);
+        #[qinvokable]
+        #[cxx_name = "chooseFile"]
+        fn choose_file(self: Pin<&mut Backend>, kind: &QString, title: &QString, name: &QString, request: i32);
         #[qinvokable]
         #[cxx_name = "createGroup"]
         fn create_group(self: Pin<&mut Backend>, name: &QString);
@@ -794,7 +818,8 @@ impl Backend {
             Update::EditorValues { path, editable } => {
                 let values = serde_json::to_value(&editable.values).unwrap_or_default();
                 let guarded = serde_json::to_value(&editable.protected).unwrap_or_default();
-                self.editor_values_ready(text(&path), json(&values), json(&guarded), text(&editable.snapshot));
+                let options = serde_json::json!({ "markdown": editable.markdown, "formatted": editable.formatted });
+                self.editor_values_ready(text(&path), json(&values), json(&guarded), text(&editable.snapshot), json(&options));
             }
             Update::EditorTotp { editor, path, uri, replace, old_account, new_account, site } => {
                 self.editor_totp_ready(text(&editor), text(&path), text(&uri), replace, text(&old_account), text(&new_account), text(&site));
@@ -825,15 +850,18 @@ impl Backend {
             Update::ImportFailed { message, kind, request } => self.import_failed(text(&message), text(&kind), request),
             Update::ExportFailed { message, kind, request } => self.export_failed(text(&message), text(&kind), request),
             Update::ImportOnboarding => self.as_mut().import_onboarding(),
-            Update::Activity(items) => {
+            Update::Activity { items, device } => {
                 let value = serde_json::to_value(&items).unwrap_or_default();
-                self.activity_ready(json(&value));
+                self.activity_ready(json(&value), text(&device));
             }
-            Update::UndoPreview(preview) => {
+            Update::ActivityFailed { id, message } => self.activity_failed(text(&id), text(&message)),
+            Update::UndoPreview { id, preview } => {
                 let value = serde_json::to_value(preview).unwrap_or_default();
-                self.undo_preview_ready(json(&value));
+                self.undo_preview_ready(text(&id), json(&value));
             }
+            Update::ImportUndone(id) => self.import_undone(text(&id)),
             Update::ExportDone { message, request } => self.export_done(text(&crate::native::tr(&message)), request),
+            Update::FileChosen { request, path, error } => self.file_chosen(request, text(&path), text(&error)),
             Update::OpenImport(path) => self.open_import_action(text(&path)),
             Update::OpenGenerated => self.open_generated(),
             Update::OpenEntryMain(path) => self.open_entry_requested(text(&path)),
@@ -860,6 +888,7 @@ impl Backend {
                 let message = if seconds > 0 { crate::native::trn("Too many wrong passwords. Try again in %1 s", &[&seconds.to_string()]) } else { String::new() };
                 self.as_mut().throttled_assigned(seconds.try_into().unwrap_or(i32::MAX), text(&message));
             }
+            Update::SearchReady => self.search_ready(),
         }
     }
 
@@ -932,8 +961,26 @@ impl qobject::Backend {
         self.drive(Controller::close);
     }
 
-    pub fn search_entries(&self, candidates: &QString, query: &QString) -> QString {
-        QString::from(controller::search_entries(&candidates.to_string(), &query.to_string()).as_str())
+    pub fn search_entries(mut self: Pin<&mut Self>, candidates: &QString, query: &QString) -> QString {
+        let mut state = self.as_mut().rust_mut();
+        let ranked = state.controller.search_entries(candidates.to_string(), query.to_string());
+        let effects = state.controller.take_effects();
+        for effect in effects {
+            self.as_mut().perform(effect);
+        }
+        QString::from(ranked.as_str())
+    }
+
+    pub fn search_busy(&self) -> bool {
+        self.rust().controller.search_busy()
+    }
+
+    pub fn markdown(&self, text: &QString, link_color: &QString, code_color: &QString) -> QString {
+        QString::from(&crate::markdown::render(&text.to_string(), &link_color.to_string(), &code_color.to_string()).to_string())
+    }
+
+    pub fn looks_markdown(&self, text: &QString) -> bool {
+        tessera_core::markdown::looks(&text.to_string())
     }
 
     pub fn card_face(&self, number: &QString, url: &QString, tile: &QString) -> QString {
@@ -1082,6 +1129,11 @@ impl qobject::Backend {
     pub fn export_file(self: Pin<&mut Self>, password: &QString, path: &QString, request: i32) {
         let (password, path) = (Zeroizing::new(password.to_string()), path.to_string());
         self.drive(move |controller| controller.export_file(password, path, request));
+    }
+
+    pub fn choose_file(self: Pin<&mut Self>, kind: &QString, title: &QString, name: &QString, request: i32) {
+        let (kind, title, name) = (kind.to_string(), title.to_string(), name.to_string());
+        self.drive(move |controller| controller.choose_file(kind, title, name, request));
     }
 
     pub fn delete_entry(self: Pin<&mut Self>, path: &QString) {

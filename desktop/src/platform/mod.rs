@@ -3,6 +3,8 @@ pub mod atspi;
 #[cfg(target_os = "linux")]
 pub mod autostart;
 #[cfg(target_os = "linux")]
+pub mod file_dialog;
+#[cfg(target_os = "linux")]
 pub mod guard;
 #[cfg(target_os = "linux")]
 mod keymap;

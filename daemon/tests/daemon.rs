@@ -7,7 +7,7 @@ use serde_json::Value;
 use tempfile::TempDir;
 use tessera_api::{
     ApiError, Client, Code, Created, DeviceView, Entry, EntryRef, ErrorCode, Exported, ExportedPasskey, FieldInput, Generated, GeneratedView, GroupView, HealthView,
-    ImportReport, InviteView, ItemView, ListenView, MoveRef, Moved, Request, Revealed, SmsCode, Status, Style, SyncReport,
+    ImportReport, InviteView, ItemView, ListenView, MoveRef, Moved, Request, Revealed, SearchCandidate, SmsCode, Status, Style, SyncReport,
 };
 use tessera_core::Kind;
 use tessera_core::members::DeviceKind;
@@ -858,6 +858,37 @@ fn the_device_name_typed_when_creating_a_vault_is_kept() {
     assert!(!exported.data.is_empty());
     let activity: Vec<tessera_api::ActivityView> = client.call(&Request::Activity).unwrap();
     assert_eq!(activity[0].device, "Desk by the window", "the journal keeps the chosen name");
+}
+
+#[test]
+fn notes_are_found_by_their_text_and_say_whether_they_are_formatted() {
+    let daemon = Daemon::start(None);
+    let mut client = daemon.client();
+    client.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
+    let create = |client: &mut Client, kind: Kind, fields: Vec<FieldInput>| client.call::<Created>(&Request::Create { kind, fields, group: None }).unwrap().id;
+    let trip = create(&mut client, Kind::Note, vec![input(field::TITLE, "Trip"), input(field::NOTES, "# Rome\n- Book the Colosseum tour")]);
+    let diary = create(&mut client, Kind::Note, vec![input(field::TITLE, "Diary"), FieldInput { name: field::NOTES.into(), value: Some(secret("Colosseum at night")), protected: true }]);
+    let plain = create(&mut client, Kind::Note, vec![input(field::TITLE, "Shopping"), input(field::NOTES, "milk and bread")]);
+    let mail = create(&mut client, Kind::Login, vec![input(field::TITLE, "Rome mail"), input(field::USERNAME, "me@example.com")]);
+
+    let view: ItemView = client.call(&Request::Item { id: trip }).unwrap();
+    assert!(view.markdown, "a note written in Markdown is shown formatted");
+    let view: ItemView = client.call(&Request::Item { id: plain }).unwrap();
+    assert!(!view.markdown, "a plain note stays plain");
+
+    let candidate = |id, title: &str| SearchCandidate { id: Some(id), title: title.into(), ..SearchCandidate::default() };
+    let candidates = vec![candidate(mail, "Rome mail"), candidate(diary, "Diary"), candidate(trip, "Trip"), candidate(plain, "Shopping")];
+    let search = |client: &mut Client, query: &str| client.call::<Vec<usize>>(&Request::Search { query: query.into(), candidates: candidates.clone() }).unwrap();
+    assert_eq!(search(&mut client, "colosseum"), [2], "the note text is searched, a protected note is not");
+    assert_eq!(search(&mut client, "rome colosseum"), [2], "every word of the query is found in the same entry");
+    assert_eq!(search(&mut client, "rome").len(), 2, "a title match and a note text match are both found");
+    assert!(search(&mut client, "night").is_empty(), "words of a protected note never show up in search");
+    let blank = SearchCandidate { title: "Trip".into(), ..SearchCandidate::default() };
+    let found: Vec<usize> = client.call(&Request::Search { query: "colosseum".into(), candidates: vec![blank] }).unwrap();
+    assert!(found.is_empty(), "a candidate without an id ranks by what it carries");
+
+    let mut stranger = daemon.client();
+    assert_eq!(stranger.call::<Vec<usize>>(&Request::Search { query: "rome".into(), candidates }).unwrap_err().code, ErrorCode::Locked);
 }
 
 #[test]

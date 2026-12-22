@@ -49,6 +49,7 @@ Tessera is a password manager for Android and Linux. Every device keeps a full e
 
 - A full mesh: every device syncs with every other one it can reach, found by its key over mDNS, without fixed host names
 - Pairing by QR code or link, valid for five minutes and for one device
+- The device list shows each device's version and last sync, and marks a device that needs an update or has not been seen for 30 days
 - Entries merge field by field when two devices edit the same entry at the same time; entries are never overwritten as a whole
 - Encrypted backups to a single `.tessera` file, restore on a fresh device, merge into a vault in use, and a reset of Tessera on a device that takes it out of the vault and clears only Tessera's own data
 - A locked device still relays encrypted changes and decrypts them on the next unlock. See [sync.md](sync.md)

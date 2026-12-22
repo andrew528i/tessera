@@ -36,6 +36,7 @@ Sync is between devices that are still in the vault. An encrypted `.tessera` bac
 ## Devices and reset
 
 - Settings → Devices (or `tessera device list`) shows the devices of the vault; rename or remove one there.
+- In the apps each device shows its version ("Older version" for one from before 1.3) and when the vault last heard from it, directly or through another device. A device that needs an update, or has not been seen for 30 days, is marked and can be removed right from its row.
 - Settings → Sync now, or `tessera sync`, syncs at once.
 - Settings → This phone → Reset Tessera takes the phone out of the vault and clears only Tessera's own data. Your other devices keep their copies.
 - If the master password was changed on two devices at the same moment, some changes on one device may have been saved under the other password; `tessera recover` brings them back.

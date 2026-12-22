@@ -2496,6 +2496,10 @@ impl Controller {
     }
 
     fn unlock_required(&mut self) {
+        if self.entries_shown && !self.locking && !self.client.unlocked() {
+            self.lock_session(true);
+            return;
+        }
         self.clear_clipboard();
         self.ui(Update::ShowUnlock);
     }
@@ -5233,6 +5237,18 @@ mod tests {
         assert!(!fixture.controller.client.unlocked());
         let refused = fixture._daemon.as_ref().unwrap().request(&[json!({ "op": "unlock", "password": HIDDEN })]);
         assert_eq!(refused["error"]["code"], json!("wrong-password"), "{refused}");
+    }
+
+    #[test]
+    fn a_hidden_space_deleted_on_another_device_locks_silently() {
+        let mut fixture = hidden_fixture();
+        let deleted = fixture._daemon.as_ref().unwrap().unlocked(&[json!({ "op": "delete-hidden-space", "password": HIDDEN })]);
+        assert_eq!(deleted["ok"]["closed"], json!(false), "{deleted}");
+        fixture.controller.load_entries(true);
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update == "clear secrets") && events.iter().any(|update| update == "unlock"), "{events:?}");
+        assert!(!events.iter().any(|update| update.starts_with("error ")), "no password message: {events:?}");
+        assert!(!fixture.controller.client.unlocked());
     }
 
     #[test]

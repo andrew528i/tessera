@@ -346,26 +346,6 @@
         <translation>新しいパスワードを繰り返します</translation>
     </message>
     <message>
-        <location line="+1" />
-        <source>Create a hidden space</source>
-        <translation>隠しスペースを作成</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Leave the new password empty to keep the current one.</source>
-        <translation>現在のパスワードを使い続ける場合は、新しいパスワードを空のままにしてください。</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Hidden password (at least 8 characters)</source>
-        <translation>隠しパスワード（8文字以上）</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Repeat the hidden password</source>
-        <translation>隠しパスワードを再入力</translation>
-    </message>
-    <message>
         <source>Enter your current master password</source>
         <translation>現在のマスターパスワードを入力してください</translation>
     </message>
@@ -382,28 +362,8 @@
         <translation>パスワードが一致しません</translation>
     </message>
     <message>
-        <source>Enter a hidden password</source>
-        <translation>隠しパスワードを入力してください</translation>
-    </message>
-    <message>
-        <source>The hidden password needs at least 8 characters</source>
-        <translation>隠しパスワードは 8 文字以上にしてください</translation>
-    </message>
-    <message>
-        <source>The hidden password must be different from the ordinary one</source>
-        <translation>隠しパスワードは通常のパスワードと異なる必要があります</translation>
-    </message>
-    <message>
-        <source>Creating…</source>
-        <translation>作成中…</translation>
-    </message>
-    <message>
         <source>Changing…</source>
         <translation>変更中…</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation>作成</translation>
     </message>
     <message>
         <source>Every device needs the new password before it can open the vault again.</source>
@@ -557,6 +517,11 @@
     <message>
         <source>Retry</source>
         <translation>再試行</translation>
+    </message>
+    <message>
+        <location filename="../qml/DevicesPage.qml" line="47" />
+        <source>Open the vault with the master password to add a device</source>
+        <translation>端末を追加するには、マスターパスワードで保管庫を開いてください</translation>
     </message>
 </context>
 <context>
@@ -1835,6 +1800,129 @@
     </message>
 </context>
 <context>
+    <name>HiddenSpacesPage</name>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="15" />
+        <source>Enter the hidden password</source>
+        <translation>隠しパスワードを入力してください</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="16" />
+        <source>Repeat the hidden password</source>
+        <translation>隠しパスワードを再入力</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="19" />
+        <source>Enter the hidden space password</source>
+        <translation>隠しスペースのパスワードを入力してください</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="129" />
+        <source>Back</source>
+        <translation>戻る</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="137" />
+        <source>Hidden spaces</source>
+        <translation>隠しスペース</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="150" />
+        <source>You are in this hidden space. Enter its password to delete it. To create another hidden space, unlock the ordinary vault with your master password.</source>
+        <translation>この隠しスペースを開いています。削除するにはパスワードを入力してください。別の隠しスペースを作るには、マスターパスワードで通常の保管庫のロックを解除してください。</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="151" />
+        <source>A hidden space is a separate set of entries with its own password. You can make more than one. Nothing in the ordinary vault points to them.</source>
+        <translation>隠しスペースは独自のパスワードを持つ別のエントリーの集まりです。複数作成できます。通常の保管庫にはそれらを指し示すものは何もありません。</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="162" />
+        <source>Update your other devices to change this hidden space.</source>
+        <translation>この隠しスペースを変更するには、他の端末を更新してください。</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="163" />
+        <source>This hidden space is getting large. Someone who studies your vault could suspect it is there.</source>
+        <translation>この隠しスペースは大きくなっています。保管庫を詳しく調べる人は存在を疑うかもしれません。</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="171" />
+        <source>Create a hidden space</source>
+        <translation>隠しスペースを作成</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="188" />
+        <source>The hidden password needs at least 8 characters</source>
+        <translation>隠しパスワードは 8 文字以上にしてください</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="197" />
+        <source>The passwords do not match</source>
+        <translation>パスワードが一致しません</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="214" />
+        <source>Creating…</source>
+        <translation>作成中…</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="214" />
+        <source>Create</source>
+        <translation>作成</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="231" />
+        <source>Delete this hidden space</source>
+        <translation>この隠しスペースを削除</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="231" />
+        <source>Delete a hidden space</source>
+        <translation>隠しスペースを削除</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="246" />
+        <source>Enter the password of the hidden space you want to delete.</source>
+        <translation>削除する隠しスペースのパスワードを入力してください。</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="253" />
+        <source>Hidden space password</source>
+        <translation>隠しスペースのパスワード</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="272" />
+        <source>Deleting…</source>
+        <translation>削除中…</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="272" />
+        <source>Delete hidden space</source>
+        <translation>隠しスペースを削除</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="294" />
+        <source>Delete hidden space?</source>
+        <translation>隠しスペースを削除しますか？</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="295" />
+        <source>This deletes the hidden space and its entries on this computer. Other devices delete it when they next sync. Copies made earlier, such as backups or devices that have not synced yet, can still open it with its password.</source>
+        <translation>この操作でこのコンピュータから隠しスペースとそのエントリーを削除します。他の端末は次に同期するときに削除します。以前に作られたコピー（バックアップやまだ同期していない端末）は、そのパスワードで開くことができます。</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="299" />
+        <source>Cancel</source>
+        <translation>キャンセル</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="186" />
+        <source>Hidden password (at least 8 characters)</source>
+        <translation>隠しパスワード（8文字以上）</translation>
+    </message>
+</context>
+<context>
     <name>ImportExport</name>
     <message>
         <location filename="../qml/ImportExport.qml" line="+905" />
@@ -2804,6 +2892,11 @@
         <source>Checking what will move to the trash…</source>
         <translation>ごみ箱に移動する内容を確認しています…</translation>
     </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="2581" />
+        <source>Enter this space&apos;s password to show hidden fields</source>
+        <translation>非表示のフィールドを表示するには、このスペースのパスワードを入力してください</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -3185,16 +3278,6 @@
         <location line="+0" />
         <source>Dark</source>
         <translation>ダーク</translation>
-    </message>
-    <message>
-        <location line="+1250" />
-        <source>Deniability is weaker: not every device understands the hidden space yet</source>
-        <translation>否認可能性が弱まります：まだすべての端末が隠しスペースに対応していません</translation>
-    </message>
-    <message>
-        <location line="+3" />
-        <source>Deniability is weaker: the hidden space is larger than its target</source>
-        <translation>否認可能性が弱まります：隠しスペースが目標サイズを超えています</translation>
     </message>
     <message>
         <source>Enter a name for the group.</source>
@@ -4121,6 +4204,16 @@
         <source>The shortcut is off. Turn it on to open Tessera from anywhere.</source>
         <translation>ショートカットはオフです。オンにすると、どこからでも Tessera を開けます。</translation>
     </message>
+    <message>
+        <location filename="../qml/PasswordsPage.qml" line="140" />
+        <source>Update your other devices to change this hidden space.</source>
+        <translation>この隠しスペースを変更するには、他の端末を更新してください。</translation>
+    </message>
+    <message>
+        <location filename="../qml/PasswordsPage.qml" line="141" />
+        <source>This hidden space is getting large. Someone who studies your vault could suspect it is there.</source>
+        <translation>この隠しスペースは大きくなっています。保管庫を詳しく調べる人は存在を疑うかもしれません。</translation>
+    </message>
 </context>
 <context>
     <name>PurgeDialog</name>
@@ -4551,6 +4644,11 @@
         <source>%1, set by your system configuration</source>
         <translation>%1 (システム構成によって設定)</translation>
     </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="375" />
+        <source>Open the vault with the master password to change it</source>
+        <translation>変更するには、マスターパスワードで保管庫を開いてください</translation>
+    </message>
 </context>
 <context>
     <name>Sidebar</name>
@@ -4960,6 +5058,11 @@
         <source>Enter the password you set when the backup was made</source>
         <translation>バックアップ作成時に設定したパスワードを入力してください</translation>
     </message>
+    <message>
+        <location filename="../qml/WelcomePage.qml" line="164" />
+        <source>A hidden space is a separate set of entries with its own password. You can make more than one. Nothing in the ordinary vault points to them.</source>
+        <translation>隠しスペースは独自のパスワードを持つ別のエントリーの集まりです。複数作成できます。通常の保管庫にはそれらを指し示すものは何もありません。</translation>
+    </message>
 </context>
 <context>
     <name>rust</name>
@@ -5167,11 +5270,6 @@
         <location line="+1" />
         <source>Lock</source>
         <translation>ロック</translation>
-    </message>
-    <message>
-        <location line="-6" />
-        <source>Hidden space created</source>
-        <translation>隠しスペースを作成しました</translation>
     </message>
     <message>
         <location line="-40" />
@@ -6215,6 +6313,46 @@
     <message>
         <source>Caps Lock is on and could not be turned off for Auto-Type. Copy the value instead.</source>
         <translation>Caps Lock がオンで、Auto-Type のためにオフにできませんでした。代わりに値をコピーしてください。</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="39" />
+        <source>Enter the hidden space password</source>
+        <translation>隠しスペースのパスワードを入力してください</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="59" />
+        <source>Hidden space created. Unlock with the hidden password to open it.</source>
+        <translation>隠しスペースを作成しました。開くには隠しパスワードでロックを解除してください。</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="60" />
+        <source>Hidden space deleted</source>
+        <translation>隠しスペースを削除しました</translation>
+    </message>
+    <message>
+        <location filename="daemon.cpp" line="52" />
+        <source>the hidden password needs at least 8 characters</source>
+        <translation>隠しパスワードは 8 文字以上にしてください</translation>
+    </message>
+    <message>
+        <location filename="daemon.cpp" line="53" />
+        <source>the hidden password must be different from the ordinary one</source>
+        <translation>隠しパスワードは通常のパスワードと異なる必要があります</translation>
+    </message>
+    <message>
+        <location filename="daemon.cpp" line="54" />
+        <source>this vault already has a hidden space with that password</source>
+        <translation>そのパスワードは別の隠しスペースで使われています</translation>
+    </message>
+    <message>
+        <location filename="daemon.cpp" line="55" />
+        <source>every device needs to update before the hidden space can change</source>
+        <translation>隠しスペースを変更する前に、他のすべての端末を更新してください</translation>
+    </message>
+    <message>
+        <location filename="daemon.cpp" line="56" />
+        <source>Open the vault with the master password to add a device</source>
+        <translation>端末を追加するには、マスターパスワードで保管庫を開いてください</translation>
     </message>
     <message>
         <source>Image</source>

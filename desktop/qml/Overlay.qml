@@ -48,6 +48,7 @@ ApplicationWindow {
             statusError = active
         }
     }
+    property bool hiddenSpace: false
     property bool vaultExists: true
     property bool undoAvailable: false
     property bool focusFollowsMouse: false
@@ -1576,6 +1577,7 @@ ApplicationWindow {
             ImportExport {
                 id: importExportView
                 objectName: "importExport"
+                hiddenSpace: window.hiddenSpace
                 visible: window.view === "importExport" && !window.unlockVisible
                 busy: window.loading
                 sources: window.importSources

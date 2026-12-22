@@ -119,7 +119,6 @@ Window {
     property string purgePath: ""
     property bool purgeOpen: false
     property bool changePasswordOpen: false
-    property bool changeHiddenOpen: false
     property bool changePasswordWrongCurrent: false
     property bool recordingShortcut: false
     property string recordedShortcut: ""
@@ -477,7 +476,6 @@ Window {
         recoverError = ""
         recoverDialog.password = ""
         changePasswordOpen = false
-        changeHiddenOpen = false
         changePasswordWrongCurrent = false
         changePasswordDialog.resetForm()
         unlock.clearPassword()
@@ -1631,14 +1629,6 @@ Window {
         }
         if (status.syncError && status.syncError.length > 0) {
             return qsTr("Sync failed - %1").arg(status.syncError)
-        }
-        if (status.hidden && status.hiddenStatus) {
-            if (status.hiddenStatus.waitingForDevices) {
-                return qsTr("Deniability is weaker: not every device understands the hidden space yet")
-            }
-            if (status.hiddenStatus.weakerDeniability) {
-                return qsTr("Deniability is weaker: the hidden space is larger than its target")
-            }
         }
         if (status.recovery) {
             return qsTr("Recovery needed")

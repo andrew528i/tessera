@@ -82,6 +82,7 @@ Item {
     function applyStatus() {
         const status = JSON.parse(backend.statusJson())
         overlay.vaultExists = !status.known || status.vault
+        overlay.hiddenSpace = status.hidden === true
         overlay.undoAvailable = backend.undoAvailable
         mainWindow.reloadStatus()
         mainWindow.reloadSettings()

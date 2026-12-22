@@ -52,6 +52,7 @@ QtObject {
     signal importRowReady(string details)
     signal searchReady()
     signal passwordChecked(bool ok, string message)
+    signal hiddenSpaceFinished(bool ok, string message)
     property bool tray: true
     property string nextTotpReplacement: ""
     property var sources: [
@@ -206,7 +207,9 @@ QtObject {
     function saveEntry(request) { record("saveEntry", [request]) }
     function saveEntryFrom(editor, request) { record("saveEntryFrom", [editor, request]); fake.saveEntry(request) }
     function revertVersion(path, version, message) { record("revertVersion", [path, version, message]) }
-    function changePassword(current, fresh, confirm, hidden, hiddenConfirm) { record("changePassword", [current, fresh, confirm, hidden, hiddenConfirm]) }
+    function changePassword(current, fresh, confirm) { record("changePassword", [current, fresh, confirm]) }
+    function createHiddenSpace(hidden, confirm) { record("createHiddenSpace", [hidden, confirm]) }
+    function deleteHiddenSpace(password) { record("deleteHiddenSpace", [password]) }
     function recover(password) { record("recover", [password]) }
     function initVault(password, confirm, name, importAfter, hidden, hiddenConfirm) { record("initVault", [password, confirm, name, importAfter, hidden, hiddenConfirm]) }
     function joinVault(link, password, name) { record("joinVault", [link, password, name]) }

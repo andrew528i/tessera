@@ -67,6 +67,7 @@ pub enum Update {
     ImportRow(String),
     ImportDone(FileImportReport, i32),
     PasswordChecked { ok: bool, message: String },
+    HiddenSpaceFinished { ok: bool, message: String },
     ImportFailed { message: String, kind: String, request: i32 },
     ExportFailed { message: String, kind: String, request: i32 },
     ImportOnboarding,
@@ -1777,6 +1778,10 @@ impl Controller {
                     return;
                 }
                 match status {
+                    Ok(status) if controller.session_ended() => {
+                        controller.status = Some(status);
+                        controller.lock_session(true);
+                    }
                     Ok(status) => controller.status_loaded(status),
                     Err(_) => {
                         controller.status = None;
@@ -2486,44 +2491,73 @@ impl Controller {
         }
     }
 
-    pub fn change_password(&mut self, current: Zeroizing<String>, new: Zeroizing<String>, confirm: Zeroizing<String>, hidden: Zeroizing<String>, hidden_confirm: Zeroizing<String>) {
-        let keep = !hidden.is_empty() && new.is_empty() && confirm.is_empty();
-        if !keep && new.chars().count() < 8 {
+    pub fn change_password(&mut self, current: Zeroizing<String>, new: Zeroizing<String>, confirm: Zeroizing<String>) {
+        if new.chars().count() < 8 {
             self.failed("The master password needs at least 8 characters");
             return;
         }
-        if !keep && new.as_str() != confirm.as_str() {
+        if new.as_str() != confirm.as_str() {
             self.failed("The passwords do not match");
             return;
         }
-        if !hidden.is_empty() {
-            if hidden.chars().count() < 8 {
-                self.failed("The hidden password needs at least 8 characters");
-                return;
-            }
-            if hidden.as_str() != hidden_confirm.as_str() {
-                self.failed("The passwords do not match");
-                return;
-            }
-            if hidden.as_str() == current.as_str() || hidden.as_str() == new.as_str() {
-                self.failed("The hidden password must be different from the ordinary one");
-                return;
-            }
-        }
-        if keep {
-            self.mutate_then(move |client| client.create_hidden_space(&current, &hidden), "Hidden space created", |controller| controller.ui(Update::ChangePasswordFinished));
+        self.mutate_then(move |client| client.change_password(&current, &new), "Master password changed", |controller| controller.ui(Update::ChangePasswordFinished));
+    }
+
+    pub fn create_hidden_space(&mut self, hidden: Zeroizing<String>, confirm: Zeroizing<String>) {
+        if hidden.chars().count() < 8 {
+            self.ui(Update::HiddenSpaceFinished { ok: false, message: crate::native::tr("The hidden password needs at least 8 characters") });
             return;
         }
-        self.mutate_then(
-            move |client| {
-                if hidden.is_empty() {
-                    client.change_password(&current, &new)
-                } else {
-                    client.change_password_with_hidden(&current, &new, &hidden)
+        if hidden.as_str() != confirm.as_str() {
+            self.ui(Update::HiddenSpaceFinished { ok: false, message: crate::native::tr("The passwords do not match") });
+            return;
+        }
+        self.hidden_space_work(move |client| client.create_hidden_space_open(&hidden).map(|()| false), "Hidden space created. Unlock with the hidden password to open it.");
+    }
+
+    pub fn delete_hidden_space(&mut self, password: Zeroizing<String>) {
+        if password.is_empty() {
+            self.ui(Update::HiddenSpaceFinished { ok: false, message: crate::native::tr("Enter the hidden space password") });
+            return;
+        }
+        self.hidden_space_work(move |client| client.delete_hidden_space(&password), "Hidden space deleted");
+    }
+
+    fn hidden_space_work(&mut self, operation: impl FnOnce(&Client) -> Outcome<bool> + Send + 'static, message: &'static str) {
+        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+            self.ui(Update::HiddenSpaceFinished { ok: false, message: busy() });
+            return;
+        }
+        let token = self.session_generation;
+        self.reading_value = true;
+        let client = self.client.clone();
+        self.work(
+            move || operation(&client),
+            move |controller, done| {
+                if token != controller.session_generation {
+                    return;
+                }
+                controller.reading_value = false;
+                match done {
+                    Ok(true) => controller.lock_session(true),
+                    Ok(false) => {
+                        controller.clear_throttle();
+                        controller.ui(Update::HiddenSpaceFinished { ok: true, message: String::new() });
+                        controller.ui(Update::MutationFinished(message.to_owned()));
+                        controller.refresh_status();
+                    }
+                    Err(failure) if failure.locked() => {
+                        controller.reading_value = false;
+                        controller.unlock_required();
+                    }
+                    Err(failure) => {
+                        if let Failure::Throttled { seconds, .. } = &failure {
+                            controller.throttle(*seconds);
+                        }
+                        controller.ui(Update::HiddenSpaceFinished { ok: false, message: failure.message().to_owned() });
+                    }
                 }
             },
-            "Master password changed",
-            |controller| controller.ui(Update::ChangePasswordFinished),
         );
     }
 
@@ -2635,7 +2669,15 @@ impl Controller {
         }
     }
 
+    fn session_ended(&self) -> bool {
+        !self.locking && self.client.ended()
+    }
+
     fn unlock_required(&mut self) {
+        if self.session_ended() {
+            self.lock_session(true);
+            return;
+        }
         self.clear_clipboard();
         self.ui(Update::ShowUnlock);
     }
@@ -2658,12 +2700,16 @@ impl Controller {
         self.pending_details = None;
         let token = self.session_generation;
         self.cancel_pending_value();
+        let spinning = self.loading_entries || self.reading_value;
         self.loading_entries = false;
         self.refreshing = false;
         self.refresh_again = false;
         self.entries_shown = false;
         self.reading_value = false;
         self.locking = true;
+        if spinning {
+            self.ui(Update::Loading(false));
+        }
         self.pending_screens.clear();
         self.preview_generation += 1;
         self.preview_running = false;
@@ -2717,7 +2763,6 @@ impl Controller {
         self.entries_shown = true;
         self.search_generation += 1;
         self.ui(Update::UnlockVisible(false));
-        eprintln!("Tessera returned {} entries", entries.len());
         let mut wanted = BTreeSet::new();
         let hidden = self.hidden_space();
         let icons_shown = self.settings.website_icons && !hidden;
@@ -3519,6 +3564,7 @@ mod tests {
                     Update::ScreenFailed { screen } => format!("screen failed {screen}"),
                     Update::ImportRow(details) => format!("import row {details}"),
                     Update::PasswordChecked { ok, message } => format!("password {ok} {message}"),
+                    Update::HiddenSpaceFinished { ok, message } => format!("hidden space {ok} {message}"),
                     Update::UndoAvailable(available) => format!("undo {available}"),
                     Update::Throttled(seconds) => format!("throttled {seconds}"),
                     Update::SearchReady => "search ready".to_owned(),
@@ -3934,7 +3980,7 @@ mod tests {
         fixture.clock.pass(Duration::from_secs(1));
         fixture.controller.check_inactivity();
         assert!(fixture.controller.locking);
-        assert_eq!(updates(&fixture.controller.take_effects()), ["clear secrets", "hide", "status changed"]);
+        assert_eq!(updates(&fixture.controller.take_effects()), ["loading false", "clear secrets", "hide", "status changed"], "the unlock still in flight stops its spinner");
     }
 
     #[test]
@@ -4388,7 +4434,7 @@ mod tests {
         controller.lock();
         let effects = controller.take_effects();
         assert_eq!(cleared(&effects), ["secret"]);
-        assert_eq!(updates(&effects), ["clear secrets", "unlock", "status changed"]);
+        assert_eq!(updates(&effects), ["loading false", "clear secrets", "unlock", "status changed"], "the edit still loading stops its spinner");
         assert!(controller.locking);
         for effect in edit {
             if let Effect::Work(work) = effect {
@@ -5352,7 +5398,7 @@ mod tests {
     fn hidden_space_unlocks_with_its_password_and_lock_returns_to_unlock() {
         let daemon = Daemon::start();
         let client = daemon.client();
-        client.change_password_with_hidden(crate::testing::MASTER, "second ordinary", "quiet hidden").unwrap();
+        client.create_hidden_space_open("quiet hidden").unwrap();
         client.lock_session();
         assert!(client.unlock("quiet hidden").is_ok());
         let status = client.status().unwrap();
@@ -5362,7 +5408,7 @@ mod tests {
         client.save_entry(&json!({ "kind": "login", "title": "Hidden entry", "values": { "password": "secret" } })).unwrap();
         assert_eq!(client.status().unwrap().hidden_status.unwrap().entries, 1);
         client.lock_session();
-        assert!(client.unlock("second ordinary").is_ok(), "the ordinary password opens the ordinary vault again");
+        assert!(client.unlock(crate::testing::MASTER).is_ok(), "the ordinary password opens the ordinary vault again");
         assert!(!client.status().unwrap().hidden);
         let listed = format!("{:?}", client.entries().unwrap());
         assert!(!listed.contains("Hidden entry"));
@@ -5371,20 +5417,6 @@ mod tests {
         assert!(format!("{:?}", client.entries().unwrap()).contains("Hidden entry"));
         client.lock_session();
         assert!(client.unlock("wrong password").is_err());
-    }
-
-    #[test]
-    fn a_hidden_space_created_later_keeps_the_master_password() {
-        let daemon = Daemon::start();
-        let client = daemon.client();
-        assert!(client.create_hidden_space("wrong password", "quiet hidden").is_err());
-        client.create_hidden_space(crate::testing::MASTER, "quiet hidden").unwrap();
-        client.lock_session();
-        assert!(client.unlock("quiet hidden").is_ok());
-        assert!(client.status().unwrap().hidden);
-        client.lock_session();
-        assert!(client.unlock(crate::testing::MASTER).is_ok(), "the master password still opens the ordinary vault");
-        assert!(!client.status().unwrap().hidden);
     }
 
     #[test]
@@ -5455,8 +5487,6 @@ mod tests {
             Zeroizing::new(crate::testing::MASTER.into()),
             Zeroizing::new("second ordinary".into()),
             Zeroizing::new("second ordinary".into()),
-            Zeroizing::new(String::new()),
-            Zeroizing::new(String::new()),
         );
         let events = updates(&fixture.settle());
         assert!(events.iter().any(|update| update == "done Master password changed"), "{events:?}");
@@ -5466,8 +5496,6 @@ mod tests {
             Zeroizing::new(crate::testing::MASTER.into()),
             Zeroizing::new("short".into()),
             Zeroizing::new("short".into()),
-            Zeroizing::new(String::new()),
-            Zeroizing::new(String::new()),
         );
         let events = updates(&refused.controller.take_effects());
         assert!(!events.iter().any(|update| update == "change password finished"), "a refused change does not close the dialog: {events:?}");
@@ -5475,13 +5503,128 @@ mod tests {
             Zeroizing::new("wrong horse battery".into()),
             Zeroizing::new("second ordinary".into()),
             Zeroizing::new("second ordinary".into()),
-            Zeroizing::new(String::new()),
-            Zeroizing::new(String::new()),
         );
         let events = updates(&refused.settle());
         assert!(events.iter().any(|update| update == "change password wrong current"), "the wrong current password is flagged: {events:?}");
         assert!(events.iter().any(|update| update == "error The current password is wrong"), "{events:?}");
         assert!(!events.iter().any(|update| update == "change password finished"), "a wrong current password does not close the dialog: {events:?}");
+    }
+
+    fn hidden_fixture() -> Fixture {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.create_hidden_space(Zeroizing::new(HIDDEN.into()), Zeroizing::new(HIDDEN.into()));
+        fixture.settle();
+        fixture.controller.lock_session(true);
+        fixture.settle();
+        fixture.controller.unlock(Zeroizing::new(HIDDEN.into()));
+        fixture.settle();
+        assert!(fixture.controller.client.unlocked() && fixture.controller.hidden_space(), "the hidden password opens the new space");
+        fixture.controller.take_effects();
+        fixture
+    }
+
+    const HIDDEN: &str = "quiet hidden room";
+
+    #[test]
+    fn a_hidden_space_is_created_and_deleted_from_the_ordinary_vault_without_the_master_password() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.create_hidden_space(Zeroizing::new("short".into()), Zeroizing::new("short".into()));
+        assert_eq!(updates(&fixture.settle()), ["hidden space false The hidden password needs at least 8 characters"]);
+        fixture.controller.create_hidden_space(Zeroizing::new(HIDDEN.into()), Zeroizing::new("quiet hidden rooms".into()));
+        assert_eq!(updates(&fixture.settle()), ["hidden space false The passwords do not match"]);
+        fixture.controller.create_hidden_space(Zeroizing::new(crate::testing::MASTER.into()), Zeroizing::new(crate::testing::MASTER.into()));
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update.starts_with("hidden space false ") && update.contains("different")), "{events:?}");
+        fixture.controller.create_hidden_space(Zeroizing::new(HIDDEN.into()), Zeroizing::new(HIDDEN.into()));
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update == "hidden space true "), "{events:?}");
+        assert!(events.iter().any(|update| update == "done Hidden space created. Unlock with the hidden password to open it."), "{events:?}");
+        let opened = fixture._daemon.as_ref().unwrap().request(&[json!({ "op": "unlock", "password": HIDDEN }), json!({ "op": "status" })]);
+        assert_eq!(opened["ok"]["hidden"], json!(true), "{opened}");
+
+        fixture.controller.delete_hidden_space(Zeroizing::new("not the space".into()));
+        assert_eq!(updates(&fixture.settle()), ["hidden space false Wrong password"]);
+        fixture.controller.delete_hidden_space(Zeroizing::new(HIDDEN.into()));
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update == "hidden space true "), "{events:?}");
+        assert!(events.iter().any(|update| update == "done Hidden space deleted"), "{events:?}");
+        assert!(!events.iter().any(|update| update == "clear secrets"), "the ordinary vault stays open: {events:?}");
+        assert!(fixture.controller.client.unlocked());
+        let refused = fixture._daemon.as_ref().unwrap().request(&[json!({ "op": "unlock", "password": HIDDEN })]);
+        assert_eq!(refused["error"]["code"], json!("wrong-password"), "{refused}");
+    }
+
+    #[test]
+    fn deleting_the_open_hidden_space_locks_silently() {
+        let mut fixture = hidden_fixture();
+        fixture.controller.delete_hidden_space(Zeroizing::new(crate::testing::MASTER.into()));
+        assert_eq!(updates(&fixture.settle()), ["hidden space false Wrong password"]);
+        assert!(fixture.controller.client.unlocked(), "a wrong password keeps the space open");
+        fixture.controller.delete_hidden_space(Zeroizing::new(HIDDEN.into()));
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update == "clear secrets") && events.iter().any(|update| update == "unlock"), "{events:?}");
+        assert!(!events.iter().any(|update| update.starts_with("error ") || update.starts_with("done ") || update.starts_with("hidden space ")), "the lock says nothing: {events:?}");
+        assert!(!fixture.controller.client.unlocked());
+        let refused = fixture._daemon.as_ref().unwrap().request(&[json!({ "op": "unlock", "password": HIDDEN })]);
+        assert_eq!(refused["error"]["code"], json!("wrong-password"), "{refused}");
+    }
+
+    #[test]
+    fn a_hidden_space_deleted_on_another_device_locks_silently() {
+        let mut fixture = hidden_fixture();
+        let deleted = fixture._daemon.as_ref().unwrap().unlocked(&[json!({ "op": "delete-hidden-space", "password": HIDDEN })]);
+        assert_eq!(deleted["ok"]["closed"], json!(false), "{deleted}");
+        fixture.controller.load_entries(true);
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update == "clear secrets") && events.iter().any(|update| update == "unlock"), "{events:?}");
+        assert!(!events.iter().any(|update| update.starts_with("error ")), "no password message: {events:?}");
+        assert!(!fixture.controller.client.unlocked());
+    }
+
+    #[test]
+    fn a_status_check_locks_silently_when_the_open_hidden_space_was_deleted_elsewhere() {
+        let mut fixture = hidden_fixture();
+        let deleted = fixture._daemon.as_ref().unwrap().unlocked(&[json!({ "op": "delete-hidden-space", "password": HIDDEN })]);
+        assert_eq!(deleted["ok"]["closed"], json!(false), "{deleted}");
+        fixture.controller.refresh_status();
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update == "clear secrets") && events.iter().any(|update| update == "unlock"), "no open but empty space: {events:?}");
+        assert!(!events.iter().any(|update| update.starts_with("error ")), "{events:?}");
+        assert!(!fixture.controller.client.unlocked());
+    }
+
+    #[test]
+    fn a_session_the_daemon_ends_before_the_list_shows_still_locks_fully() {
+        let mut fixture = Fixture::unlocked();
+        let changed = fixture._daemon.as_ref().unwrap().unlocked(&[json!({ "op": "change-password", "current": crate::testing::MASTER, "new": "a new long password" })]);
+        assert!(changed.get("ok").is_some(), "{changed}");
+        fixture.controller.load_entries(true);
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update == "clear secrets") && events.iter().any(|update| update == "unlock"), "{events:?}");
+        assert!(!fixture.controller.reading_value && !fixture.controller.loading_entries);
+    }
+
+    #[test]
+    fn showing_hidden_fields_inside_a_hidden_space_takes_that_space_password() {
+        let mut fixture = hidden_fixture();
+        fixture.controller.verify_password(Zeroizing::new(crate::testing::MASTER.into()));
+        assert_eq!(updates(&fixture.settle()), ["password false Wrong password"], "the master password does not open this space's fields");
+        fixture.controller.verify_password(Zeroizing::new(HIDDEN.into()));
+        assert_eq!(updates(&fixture.settle()), ["password true "]);
+    }
+
+    #[test]
+    fn locking_while_a_change_runs_stops_the_spinner() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.change_password(
+            Zeroizing::new(crate::testing::MASTER.into()),
+            Zeroizing::new("second ordinary".into()),
+            Zeroizing::new("second ordinary".into()),
+        );
+        fixture.controller.lock_session(true);
+        let events = updates(&fixture.settle());
+        let spinner = events.iter().rev().find(|update| update.starts_with("loading "));
+        assert_eq!(spinner.map(String::as_str), Some("loading false"), "the unlock screen must not stay on Unlocking…: {events:?}");
     }
 
     #[test]
@@ -5501,8 +5644,6 @@ mod tests {
             Zeroizing::new(crate::testing::MASTER.into()),
             Zeroizing::new("second ordinary".into()),
             Zeroizing::new("second ordinary".into()),
-            Zeroizing::new(String::new()),
-            Zeroizing::new(String::new()),
         );
         let events = updates(&fixture.controller.take_effects());
         assert!(events.iter().any(|update| update.starts_with("error ")), "a busy vault reports why: {events:?}");

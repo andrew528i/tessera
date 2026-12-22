@@ -62,6 +62,8 @@ pub enum Request {
     ChangePassword { current: Secret, new: Secret },
     ChangePasswordWithHidden { current: Secret, new: Secret, hidden: Secret },
     CreateHiddenSpace { current: Secret, hidden: Secret },
+    CreateHiddenSpaceOpen { hidden: Secret },
+    DeleteHiddenSpace { password: Secret },
     Sync,
     Devices,
     Invite { #[serde(default)] name: Option<String> },
@@ -640,6 +642,11 @@ pub struct MoveRef {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Moved {
     pub moved: usize,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HiddenDeleted {
+    pub closed: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

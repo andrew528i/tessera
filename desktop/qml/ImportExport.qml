@@ -45,6 +45,7 @@ ColumnLayout {
     property var rowDetails: ({})
     property bool rowRevealed: false
     property bool rowAsking: false
+    property bool hiddenSpace: false
     property bool rowChecking: false
     property string rowPassword: ""
     property string rowCheckError: ""
@@ -2596,7 +2597,7 @@ ColumnLayout {
                     objectName: "importPreviewQuickText"
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
-                    text: qsTr("Enter the master password to show hidden fields")
+                    text: importExport.hiddenSpace ? qsTr("Enter this space's password to show hidden fields") : qsTr("Enter the master password to show hidden fields")
                     color: theme.placeholderText
                     font.pixelSize: theme.fontCaption
                 }
@@ -2605,7 +2606,7 @@ ColumnLayout {
                     spacing: theme.spaceS
                     TesseraTextField {
                         objectName: "importPreviewCheckPassword"
-                        label: qsTr("Master password")
+                        label: importExport.hiddenSpace ? qsTr("Password") : qsTr("Master password")
                         Layout.fillWidth: true
                         echoMode: TextInput.Password
                         text: importExport.rowPassword

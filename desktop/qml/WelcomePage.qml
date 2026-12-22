@@ -161,6 +161,7 @@ Item {
                 }
             }
         }
+        Label { objectName: "createHiddenIntro"; visible: welcomeRoot.createHidden; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("A hidden space is a separate set of entries with its own password. You can make more than one. Nothing in the ordinary vault points to them."); color: theme.placeholderText; font.pixelSize: theme.fontSmall }
         LabeledField { visible: welcomeRoot.createHidden; id: createHiddenPassword; objectName: "createHiddenPassword"; label: qsTr("Hidden password (at least 8 characters)"); secret: true; issue: text.length > 0 && text.length < 8 ? qsTr("The hidden password needs at least 8 characters") : (text.length > 0 && text === createPassword.text ? qsTr("The hidden password must be different from the ordinary one") : ""); onAccepted: welcomeRoot.submitCreate() }
         LabeledField { visible: welcomeRoot.createHidden; id: createHiddenRepeat; objectName: "createHiddenRepeat"; label: qsTr("Repeat the hidden password"); secret: true; issue: text.length > 0 && text !== createHiddenPassword.text ? qsTr("The passwords do not match") : ""; onAccepted: welcomeRoot.submitCreate() }
         Label { objectName: "createError"; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.wizardError; color: theme.danger; font.pixelSize: theme.fontSmall }

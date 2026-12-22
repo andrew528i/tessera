@@ -346,26 +346,6 @@
         <translation>Повторите новый пароль</translation>
     </message>
     <message>
-        <location line="+1" />
-        <source>Create a hidden space</source>
-        <translation>Создать скрытое пространство</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Leave the new password empty to keep the current one.</source>
-        <translation>Оставьте новый пароль пустым, чтобы сохранить текущий.</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Hidden password (at least 8 characters)</source>
-        <translation>Скрытый пароль (не менее 8 символов)</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Repeat the hidden password</source>
-        <translation>Повторите скрытый пароль</translation>
-    </message>
-    <message>
         <source>Enter your current master password</source>
         <translation>Введите текущий мастер-пароль</translation>
     </message>
@@ -382,28 +362,8 @@
         <translation>Пароли не совпадают</translation>
     </message>
     <message>
-        <source>Enter a hidden password</source>
-        <translation>Введите скрытый пароль</translation>
-    </message>
-    <message>
-        <source>The hidden password needs at least 8 characters</source>
-        <translation>Скрытый пароль должен содержать не менее 8 символов</translation>
-    </message>
-    <message>
-        <source>The hidden password must be different from the ordinary one</source>
-        <translation>Скрытый пароль должен отличаться от обычного</translation>
-    </message>
-    <message>
-        <source>Creating…</source>
-        <translation>Создание…</translation>
-    </message>
-    <message>
         <source>Changing…</source>
         <translation>Изменение…</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation>Создать</translation>
     </message>
     <message>
         <source>Every device needs the new password before it can open the vault again.</source>
@@ -557,6 +517,11 @@
     <message>
         <source>Retry</source>
         <translation>Повторить</translation>
+    </message>
+    <message>
+        <location filename="../qml/DevicesPage.qml" line="47" />
+        <source>Open the vault with the master password to add a device</source>
+        <translation>Чтобы добавить устройство, откройте хранилище мастер-паролем</translation>
     </message>
 </context>
 <context>
@@ -1841,6 +1806,129 @@
     </message>
 </context>
 <context>
+    <name>HiddenSpacesPage</name>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="15" />
+        <source>Enter the hidden password</source>
+        <translation>Введите скрытый пароль</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="16" />
+        <source>Repeat the hidden password</source>
+        <translation>Повторите скрытый пароль</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="19" />
+        <source>Enter the hidden space password</source>
+        <translation>Введите пароль скрытого пространства</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="129" />
+        <source>Back</source>
+        <translation>Назад</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="137" />
+        <source>Hidden spaces</source>
+        <translation>Скрытые пространства</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="150" />
+        <source>You are in this hidden space. Enter its password to delete it. To create another hidden space, unlock the ordinary vault with your master password.</source>
+        <translation>Вы находитесь в этом скрытом пространстве. Введите его пароль, чтобы удалить. Чтобы создать ещё одно, разблокируйте обычное хранилище мастер-паролем.</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="151" />
+        <source>A hidden space is a separate set of entries with its own password. You can make more than one. Nothing in the ordinary vault points to them.</source>
+        <translation>В скрытом пространстве хранится отдельный набор записей со своим паролем. Их может быть несколько. В обычном хранилище ничто на них не указывает.</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="162" />
+        <source>Update your other devices to change this hidden space.</source>
+        <translation>Обновите остальные устройства, чтобы изменить это скрытое пространство.</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="163" />
+        <source>This hidden space is getting large. Someone who studies your vault could suspect it is there.</source>
+        <translation>Скрытое пространство растёт. Тот, кто внимательно изучит хранилище, может заподозрить его существование.</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="171" />
+        <source>Create a hidden space</source>
+        <translation>Создать скрытое пространство</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="188" />
+        <source>The hidden password needs at least 8 characters</source>
+        <translation>Скрытый пароль должен содержать не менее 8 символов</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="197" />
+        <source>The passwords do not match</source>
+        <translation>Пароли не совпадают</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="214" />
+        <source>Creating…</source>
+        <translation>Создание…</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="214" />
+        <source>Create</source>
+        <translation>Создать</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="231" />
+        <source>Delete this hidden space</source>
+        <translation>Удалить это скрытое пространство</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="231" />
+        <source>Delete a hidden space</source>
+        <translation>Удалить скрытое пространство</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="246" />
+        <source>Enter the password of the hidden space you want to delete.</source>
+        <translation>Введите пароль скрытого пространства, которое хотите удалить.</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="253" />
+        <source>Hidden space password</source>
+        <translation>Пароль скрытого пространства</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="272" />
+        <source>Deleting…</source>
+        <translation>Удаление…</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="272" />
+        <source>Delete hidden space</source>
+        <translation>Удалить скрытое пространство</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="294" />
+        <source>Delete hidden space?</source>
+        <translation>Удалить скрытое пространство?</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="295" />
+        <source>This deletes the hidden space and its entries on this computer. Other devices delete it when they next sync. Copies made earlier, such as backups or devices that have not synced yet, can still open it with its password.</source>
+        <translation>Скрытое пространство и его записи удаляются с этого компьютера. Остальные устройства удалят его при следующей синхронизации. В более ранних копиях (резервных копиях или на устройствах, которые ещё не синхронизировались) его всё ещё можно открыть по паролю.</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="299" />
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="186" />
+        <source>Hidden password (at least 8 characters)</source>
+        <translation>Скрытый пароль (не менее 8 символов)</translation>
+    </message>
+</context>
+<context>
     <name>ImportExport</name>
     <message>
         <location filename="../qml/ImportExport.qml" line="+905" />
@@ -2810,6 +2898,11 @@
         <source>Checking what will move to the trash…</source>
         <translation>Проверяем, что перейдёт в корзину…</translation>
     </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="2581" />
+        <source>Enter this space&apos;s password to show hidden fields</source>
+        <translation>Чтобы показать скрытые поля, введите пароль этого пространства</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -3191,16 +3284,6 @@
         <location line="+0" />
         <source>Dark</source>
         <translation>Тёмная</translation>
-    </message>
-    <message>
-        <location line="+1250" />
-        <source>Deniability is weaker: not every device understands the hidden space yet</source>
-        <translation>Правдоподобное отрицание слабее: пока не все устройства понимают скрытое пространство</translation>
-    </message>
-    <message>
-        <location line="+3" />
-        <source>Deniability is weaker: the hidden space is larger than its target</source>
-        <translation>Правдоподобное отрицание слабее: скрытое пространство больше целевого размера</translation>
     </message>
     <message>
         <source>Enter a name for the group.</source>
@@ -4129,6 +4212,16 @@
         <source>The shortcut is off. Turn it on to open Tessera from anywhere.</source>
         <translation>Сочетание клавиш выключено. Включите его, чтобы открывать Tessera из любого места.</translation>
     </message>
+    <message>
+        <location filename="../qml/PasswordsPage.qml" line="140" />
+        <source>Update your other devices to change this hidden space.</source>
+        <translation>Обновите остальные устройства, чтобы изменить это скрытое пространство.</translation>
+    </message>
+    <message>
+        <location filename="../qml/PasswordsPage.qml" line="141" />
+        <source>This hidden space is getting large. Someone who studies your vault could suspect it is there.</source>
+        <translation>Скрытое пространство растёт. Тот, кто внимательно изучит хранилище, может заподозрить его существование.</translation>
+    </message>
 </context>
 <context>
     <name>PurgeDialog</name>
@@ -4559,6 +4652,11 @@
         <source>%1, set by your system configuration</source>
         <translation>%1, задано системной конфигурацией</translation>
     </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="375" />
+        <source>Open the vault with the master password to change it</source>
+        <translation>Чтобы изменить его, откройте хранилище мастер-паролем</translation>
+    </message>
 </context>
 <context>
     <name>Sidebar</name>
@@ -4970,6 +5068,11 @@
         <source>Enter the password you set when the backup was made</source>
         <translation>Введите пароль, заданный при создании резервной копии</translation>
     </message>
+    <message>
+        <location filename="../qml/WelcomePage.qml" line="164" />
+        <source>A hidden space is a separate set of entries with its own password. You can make more than one. Nothing in the ordinary vault points to them.</source>
+        <translation>В скрытом пространстве хранится отдельный набор записей со своим паролем. Их может быть несколько. В обычном хранилище ничто на них не указывает.</translation>
+    </message>
 </context>
 <context>
     <name>rust</name>
@@ -5177,11 +5280,6 @@
         <location line="+1" />
         <source>Lock</source>
         <translation>Заблокировать</translation>
-    </message>
-    <message>
-        <location line="-6" />
-        <source>Hidden space created</source>
-        <translation>Скрытое пространство создано</translation>
     </message>
     <message>
         <location line="-40" />
@@ -6225,6 +6323,46 @@
     <message>
         <source>Caps Lock is on and could not be turned off for Auto-Type. Copy the value instead.</source>
         <translation>Включён Caps Lock, и его не удалось выключить для Auto-Type. Скопируйте значение вместо этого.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="39" />
+        <source>Enter the hidden space password</source>
+        <translation>Введите пароль скрытого пространства</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="59" />
+        <source>Hidden space created. Unlock with the hidden password to open it.</source>
+        <translation>Скрытое пространство создано. Чтобы открыть его, разблокируйте Tessera скрытым паролем.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="60" />
+        <source>Hidden space deleted</source>
+        <translation>Скрытое пространство удалено</translation>
+    </message>
+    <message>
+        <location filename="daemon.cpp" line="52" />
+        <source>the hidden password needs at least 8 characters</source>
+        <translation>Скрытый пароль должен содержать не менее 8 символов</translation>
+    </message>
+    <message>
+        <location filename="daemon.cpp" line="53" />
+        <source>the hidden password must be different from the ordinary one</source>
+        <translation>Скрытый пароль должен отличаться от обычного</translation>
+    </message>
+    <message>
+        <location filename="daemon.cpp" line="54" />
+        <source>this vault already has a hidden space with that password</source>
+        <translation>Этот пароль уже используется другим скрытым пространством</translation>
+    </message>
+    <message>
+        <location filename="daemon.cpp" line="55" />
+        <source>every device needs to update before the hidden space can change</source>
+        <translation>Обновите все остальные устройства, прежде чем менять скрытое пространство</translation>
+    </message>
+    <message>
+        <location filename="daemon.cpp" line="56" />
+        <source>Open the vault with the master password to add a device</source>
+        <translation>Чтобы добавить устройство, откройте хранилище мастер-паролем</translation>
     </message>
     <message>
         <source>Image</source>

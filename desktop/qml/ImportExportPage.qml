@@ -11,6 +11,7 @@ Item {
         id: importExportView
         maxHeight: parent.height
         objectName: "mainImportExport"
+        hiddenSpace: main.status.hidden === true
         width: Math.min(importExportView.onboarding ? importExportView.columnWidth : theme.pageWidth, parent.width - (importExportView.onboarding ? 32 : 0))
         height: parent.height
         x: Math.round((parent.width - width) / 2)

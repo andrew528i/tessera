@@ -133,7 +133,7 @@ class CredentialActivity : SheetActivity() {
             val json = WebAuthn.authenticate(option.requestJson, caller, passkey)
             TesseraApplication.of(this).vault.markUsed(id)
             TesseraApplication.of(this).vault.touchSession(fillTarget())
-            Diagnostics.log("passkey", "signed in to ${passkey.rpId} for ${caller.origin}")
+            Diagnostics.log("passkey", "signed in with a passkey")
             Intent().also { PendingIntentHandler.setGetCredentialResponse(it, GetCredentialResponse(PublicKeyCredential(json))) }
         } catch (refused: WebAuthnException) {
             Diagnostics.log("passkey", "refused a sign-in: ${refused.message}")
@@ -150,7 +150,7 @@ class CredentialActivity : SheetActivity() {
             val (passkey, json) = WebAuthn.register(created.requestJson, caller, Passkeys.stored(vault.entries.value))
             val title = Passkeys.save(vault, passkey)
             vault.touchSession(fillTarget())
-            Diagnostics.log("passkey", "saved a new passkey for ${passkey.rpId} from ${caller.origin} in the entry $title")
+            Diagnostics.log("passkey", "saved a new passkey")
             Toast.makeText(this, getString(R.string.credentials_passkey_saved, title), Toast.LENGTH_SHORT).show()
             Intent().also { PendingIntentHandler.setCreateCredentialResponse(it, CreatePublicKeyCredentialResponse(json)) }
         } catch (refused: WebAuthnException) {

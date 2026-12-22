@@ -22,7 +22,8 @@ OverlayTestCase {
         details.expiresAt = now() - 1
         root.copyDetailsTotp()
         compare(detailRequests[detailRequests.length - 1], ["/Work/GitHub", true, true])
-        compare(details.totpCode, "")
+        compare(item("detailsTotpCode").text, "··· ···", "an expired code is never shown")
+        verify(!item("detailsTotpCopyButton").enabled)
         compare(copiedValues, [])
         root.setDetailsTotp("/Work/GitHub", "654321", now() + 30)
         compare(details.totpCode, "654321")
@@ -55,13 +56,16 @@ OverlayTestCase {
         click(item("detailsCopyButton:password"))
         click(child("detailsTotpCopyButton"))
         compare(copiedValues, [
-            ["octocat", "Username copied for 15 seconds."],
-            ["https://github.com", "Website copied for 15 seconds."],
-            ["secret", "Password copied for 15 seconds."],
-            ["123456", "Code copied for 15 seconds."]
+            ["octocat", "Username copied"],
+            ["https://github.com", "Website copied"],
+            ["secret", "Password copied. The clipboard clears in 15 seconds."],
+            ["123456", "Code copied. The clipboard clears in 15 seconds."]
         ])
         compare(copyMetadata.map(([, sensitive]) => sensitive), [false, false, true, true])
         verify(copyMetadata[copyMetadata.length - 1][0] > now())
+        child("entryDetails").clipboardSeconds = 60
+        click(item("detailsCopyButton:password"))
+        compare(copiedValues[copiedValues.length - 1], ["secret", "Password copied. The clipboard clears in 60 seconds."], "the message follows the setting")
     }
 
     function test_a_card_copies_what_is_tapped_and_turns_over() {
@@ -86,21 +90,58 @@ OverlayTestCase {
         compare(detailsText("notes"), "Travel card", "the other fields stay under the card")
         compare(findItem("detailsField:card.number"), null, "card values are not listed twice")
         mouseClick(findChild(card, "cardValue:card.number"))
-        compare(copiedValues[copiedValues.length - 1], ["4111111111111111", "Card number copied for 15 seconds."])
+        compare(copiedValues[copiedValues.length - 1], ["4111111111111111", "Card number copied. The clipboard clears in 15 seconds."])
         click(item("detailsCopyCvv"))
-        compare(copiedValues[copiedValues.length - 1], ["123", "CVV copied for 15 seconds."])
+        compare(copiedValues[copiedValues.length - 1], ["123", "CVV copied. The clipboard clears in 15 seconds."])
         click(item("detailsCopyPin"))
-        compare(copiedValues[copiedValues.length - 1], ["4321", "PIN copied for 15 seconds."])
+        compare(copiedValues[copiedValues.length - 1], ["4321", "PIN copied. The clipboard clears in 15 seconds."])
         mouseClick(findChild(card, "cardReveal"))
         compare(findChild(card, "cardValue:card.number").text, "4111 1111 1111 1111")
         verify(!card.back)
         click(item("detailsCardTurn"))
         verify(card.back)
-        compare(findChild(card, "cardValue:card.cvv").text, "123", "the back shows what the front revealed")
+        compare(findChild(card, "cardValue:card.cvv").text, "•••", "revealing the number keeps the CVV hidden")
+        findChild(card, "cardRevealBack").clicked()
+        compare(findChild(card, "cardValue:card.cvv").text, "123")
+        click(item("detailsCardTurn"))
+        compare(findChild(card, "cardValue:card.number").text, "4111 1111 1111 1111")
+        findChild(card, "cardReveal").clicked()
+        compare(findChild(card, "cardValue:card.number").text, "•••• •••• •••• 1111", "hiding the number leaves the back as it is")
+        verify(card.backShown)
         click(item("detailsFieldsView"))
         settle()
         verify(!card.visible)
         compare(detailsText("card.number"), "•••• •••• •••• 1111")
+        verify(item("detailsCardView").Accessible.checkable, "the view tabs are toggles")
+        verify(!item("detailsCardTurn").Accessible.checkable, "an action pill is not a toggle")
+        const details = child("entryDetails")
+        details.entry = Object.assign({}, details.entry)
+        wait(0)
+        settle()
+        verify(!card.back && !card.numberShown && !card.backShown, "a refreshed entry hides the revealed card again")
+    }
+
+    function test_the_countdown_is_read_once_and_an_expired_code_says_it_refreshes() {
+        root.showDetails()
+        root.setDetails("/Work/GitHub", githubFields(), [], "123456", now() + 30)
+        settle()
+        verify(item("totpSeconds").Accessible.ignored, "the seconds are not read twice")
+        compare(item("detailsTotpCode").Accessible.name, "123 456")
+        root.setDetails("/Work/GitHub", githubFields(), [], "123456", now() - 1)
+        settle()
+        compare(item("detailsTotpCode").Accessible.name, "Refreshing the code")
+    }
+
+    function test_a_failed_details_load_shows_an_error_with_retry() {
+        root.showDetails()
+        root.setDetailsError("/Work/GitHub", "The Tessera daemon is not running")
+        settle()
+        verify(child("detailsLoadError").visible, "the overlay details show the error")
+        compare(child("detailsLoadError").text, "The Tessera daemon is not running")
+        verify(child("detailsPanelRetryButton").visible)
+        detailRequests = []
+        click(child("detailsPanelRetryButton"))
+        compare(detailRequests, [["/Work/GitHub", true, false]])
     }
 
     function test_a_passkey_folds_its_details_and_exports_with_the_master_password() {
@@ -117,7 +158,7 @@ OverlayTestCase {
         click(item("detailsPasskeyMore"))
         settle()
         compare(detailsText("passkey.id"), "AAEC")
-        click(item("detailsPasskeyExport"))
+        item("detailsPasskeyExport").clicked()
         verify(item("passkeyExportPanel").visible)
         verify(!item("passkeyExportConfirm").enabled, "no export without the master password")
         item("passkeyExportPassword").text = "correct horse battery"
@@ -158,13 +199,13 @@ OverlayTestCase {
         compare(detailsText("card.number"), "4111 1111 1111 1111")
         compare(detailsText("notes"), "line one\nline two")
         compare(detailsText("custom.Bank phone"), "+1 555")
-        verify(!item("detailsShowButton:card.holder").visible)
+        compare(findItem("detailsShowButton:card.holder"), null, "a plain value has no show button")
         const modifiers = Qt.ControlModifier | Qt.AltModifier
         keyClick(Qt.Key_C, modifiers)
         click(item("detailsCopyButton:custom.Bank phone"))
         compare(copiedValues, [
-            ["4111111111111111", "Card number copied for 15 seconds."],
-            ["+1 555", "Bank phone copied for 15 seconds."]
+            ["4111111111111111", "Card number copied. The clipboard clears in 15 seconds."],
+            ["+1 555", "Bank phone copied"]
         ])
         compare(copyMetadata.map(([, sensitive]) => sensitive), [true, false])
 
@@ -174,7 +215,7 @@ OverlayTestCase {
         root.setDetails("/Wi-Fi", [field("notes", "Notes", "router: ASUS", false, true)], [], "123456", now() + 30)
         settle()
         keyClick(Qt.Key_C, modifiers)
-        compare(copiedValues[copiedValues.length - 1], ["router: ASUS", "Notes copied for 15 seconds."])
+        compare(copiedValues[copiedValues.length - 1], ["router: ASUS", "Notes copied"])
         compare(copyMetadata[copyMetadata.length - 1][1], false)
     }
 
@@ -191,11 +232,28 @@ OverlayTestCase {
         compare(root.currentEntry().path, "/Personal/Mail")
     }
 
-    function test_moving_to_trash_needs_no_confirmation() {
+    function test_trash_moves_to_the_editor_and_asks_when_edited() {
         root.showDetails()
-        compare(item("detailsDeleteButton").text, "Move to trash")
-        click(item("detailsDeleteButton"))
+        verify(findItem("detailsDeleteButton") === null, "the details view has no Move to trash")
+        root.startEdit(entries[0])
+        loadEditor(entries[0])
+        const trash = item("entryTrashButton")
+        verify(trash.visible)
+        child("entryTitleField").text = "Changed"
+        click(trash)
+        settle()
+        compare(deletedEntries, [], "nothing is trashed before the answer")
+        verify(child("overlayTrashDraftDialog").visible)
+        click(child("overlayTrashDraftKeepEditing"))
+        settle()
+        compare(root.view, "editor")
+        compare(child("entryTitleField").text, "Changed")
+        click(trash)
+        settle()
+        click(child("overlayTrashDraftAccept"))
+        settle()
         compare(deletedEntries, ["/Work/GitHub"])
+        compare(root.view, "list")
     }
 
     function test_the_details_open_in_window_action() {
@@ -249,7 +307,8 @@ OverlayTestCase {
             })
         ]), [], "123456", now() + 30)
         settle()
-        compare(item("detailsAppsLabel").text, "APPS")
+        compare(item("detailsAppsLabel").text, "Apps")
+        compare(item("detailsAppsLabel").font.capitalization, Font.AllUppercase)
         const icon = item("detailsAppIcon:website:2")
         verify(icon.visible, "the app row has an icon tile")
         tryVerify(() => icon.hasImage, 5000, "the synced app icon is drawn")
@@ -273,7 +332,8 @@ OverlayTestCase {
             })
         ]), [], "123456", now() + 30)
         settle()
-        compare(item("detailsAppsLabel").text, "APPS")
+        compare(item("detailsAppsLabel").text, "Apps")
+        compare(item("detailsAppsLabel").font.capitalization, Font.AllUppercase)
         compare(detailsText("website:2"), "Slack")
         compare(item("detailsSecondary:website:2").text, "com.slack")
         compare(detailsText("website:3"), "Viber")

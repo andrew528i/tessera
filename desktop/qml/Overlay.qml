@@ -28,6 +28,9 @@ ApplicationWindow {
 
     property string status: ""
     property bool statusError: false
+    property int clipboardSeconds: 15
+    property bool copyOffer: false
+    property bool copySecret: false
     property bool throttled: false
     property int throttleSeconds: 0
     property string throttleMessage: ""
@@ -55,6 +58,7 @@ ApplicationWindow {
     required property var typedShown
     required property var cardFace
     property var totpReplacement: (oldValue, newValue, site) => ""
+    property var fieldProblem: (name, value) => ""
     property var allEntries: []
     property var targetContext: ({})
     property var availableGroups: []
@@ -84,6 +88,8 @@ ApplicationWindow {
     property bool resubmitAfterUnlock: false
     property bool loading: false
     property bool duplicateOpen: false
+    property bool trashDraftOpen: false
+    property string detailsError: ""
     property string duplicatePath: ""
     property string duplicateMessage: ""
     property bool unlockVisible: false
@@ -134,6 +140,7 @@ ApplicationWindow {
     signal closeRequested()
     signal setupRequested()
     signal undoRequested()
+    signal copyOfferAccepted()
     signal importPreviewRequested(string path, string password, string keyFile, int request)
     signal importRowRequested(string path, string password, string keyFile, string key)
     signal verifyRequested(string password)
@@ -284,12 +291,12 @@ ApplicationWindow {
             { "keys": "Ctrl+3", "label": qsTr("CVV"), "action": "slot-3" },
             { "keys": "Ctrl+4", "label": qsTr("Card holder"), "action": "slot-4" },
             { "keys": "Ctrl+5", "label": qsTr("PIN"), "action": "slot-5" },
-            { "keys": "Ctrl+Alt+1…5", "label": qsTr("Copy instead"), "action": "" }
+            { "keys": "Ctrl+Alt+1…5", "label": qsTr("Copy"), "action": "" }
         ] : [
             { "keys": "Ctrl+1", "label": qsTr("Username"), "action": "username" },
             { "keys": "Ctrl+2", "label": qsTr("Password"), "action": "password" },
             { "keys": "Ctrl+3", "label": qsTr("TOTP"), "action": "totp" },
-            { "keys": "Ctrl+Alt+1…3", "label": qsTr("Copy instead"), "action": "copy-password" }
+            { "keys": "Ctrl+Alt+1…3", "label": qsTr("Copy"), "action": "copy-password" }
         ]).concat([
             { "keys": "Ctrl+0", "label": qsTr("Code"), "action": "sms" },
             { "keys": "Ctrl+Enter", "label": qsTr("Open URL"), "action": "open" },
@@ -433,7 +440,10 @@ ApplicationWindow {
         } else if (view === "groups") {
             groupManager.deleteCurrent()
         } else if (view === "details") {
-            entryDetails.deleteRequested(entryDetails.entry.path)
+            const path = entryDetails.entry.path
+            pendingEntryPath = neighbourOf(path)
+            search.text = ""
+            entryDeleteRequested(path)
         }
     }
 
@@ -587,20 +597,6 @@ ApplicationWindow {
         search.focusInput()
     }
 
-    function tagLabel(tag) {
-        switch (tag) {
-        case "note": return qsTr("Note")
-        case "card": return qsTr("Card")
-        case "ssh": return qsTr("SSH key")
-        case "wifi": return qsTr("Wi-Fi")
-        case "app": return qsTr("App")
-        case "totp": return qsTr("2FA")
-        case "passkey": return qsTr("Passkey")
-        case "files": return qsTr("Files")
-        default: return tag
-        }
-    }
-
     function rebuildTags() {
         const counts = {}
         for (const entry of allEntries) {
@@ -614,7 +610,7 @@ ApplicationWindow {
         }
         tagChips = present.map(tag => ({
             "name": tag,
-            "label": tagLabel(tag) + "  " + counts[tag],
+            "label": theme.tagLabel(tag) + "  " + counts[tag],
             "tint": theme.tagTint(tag)
         }))
     }
@@ -754,6 +750,26 @@ ApplicationWindow {
         showMasterPassword = false
         masterPassword.clear()
         Qt.callLater(focusCurrentField)
+    }
+
+    onStatusChanged: copyOffer = false
+
+    function offerCopy(message, offered, secret) {
+        showError(message)
+        copyOffer = offered
+        copySecret = secret
+        if (offered) {
+            Qt.callLater(() => copyInsteadButton.forceActiveFocus())
+        }
+    }
+
+    function acceptCopy() {
+        if (!copyOffer) {
+            return
+        }
+        const secret = copySecret
+        copyOfferAccepted()
+        showStatus(secret ? qsTr("Copied. The clipboard clears in %n seconds.", "", clipboardSeconds) : qsTr("Copied"))
     }
 
     function showError(message) {
@@ -1078,6 +1094,8 @@ ApplicationWindow {
         entryDetails.fieldsLoaded = false
         entryDetails.ready = false
         entryDetails.loading = true
+        detailsError = ""
+        entryDetails.loadError = ""
         hideHelp()
         view = "details"
         Qt.callLater(focusCurrentField)
@@ -1114,6 +1132,8 @@ ApplicationWindow {
         entryDetails.fields = fields
         entryDetails.attachments = attachments
         entryDetails.fieldsLoaded = true
+        detailsError = ""
+        entryDetails.loadError = ""
         setDetailsTotp(path, totpCode, validUntil)
     }
 
@@ -1126,6 +1146,8 @@ ApplicationWindow {
         entryDetails.totpCode = totpCode
         entryDetails.loading = false
         entryDetails.ready = true
+        detailsError = ""
+        entryDetails.loadError = ""
         entryDetails.updateRemaining()
     }
 
@@ -1138,6 +1160,15 @@ ApplicationWindow {
         entryDetails.rolloverRequested = false
         entryDetails.loading = false
         entryDetails.ready = false
+        detailsError = ""
+    }
+
+    function setDetailsError(path, message) {
+        if (view === "details" && entryDetails.entry.path === path) {
+            detailsError = message
+            entryDetails.loading = false
+            entryDetails.loadError = message
+        }
     }
 
     function validateEditor() {
@@ -1228,6 +1259,53 @@ ApplicationWindow {
         }
         discardEditor()
         notify(qsTr("Draft discarded"))
+    }
+
+    function editorLoadFailed(path) {
+        if (view === "editor" && entryForm.originalPath === path && !entryForm.creating) {
+            entryForm.reset()
+            editorDraftAvailable = false
+            discardArmed = false
+            editFromDetails = false
+            savingEntry = false
+            resubmitAfterUnlock = false
+            loading = false
+            view = "list"
+            reportEditorState()
+            Qt.callLater(focusCurrentField)
+        }
+    }
+
+    function requestTrashEditor() {
+        if (!entryForm.originalPath) {
+            return
+        }
+        if (entryForm.changed()) {
+            trashDraftOpen = true
+            return
+        }
+        trashEditorNow()
+    }
+
+    function trashEditorNow() {
+        const path = entryForm.originalPath
+        trashDraftOpen = false
+        entryForm.reset()
+        discardArmed = false
+        editorDraftAvailable = false
+        editFromDetails = false
+        savingEntry = false
+        resubmitAfterUnlock = false
+        view = "list"
+        status = ""
+        statusError = false
+        reportEditorState()
+        if (path.length > 0) {
+            pendingEntryPath = neighbourOf(path)
+            search.text = ""
+            entryDeleteRequested(path)
+        }
+        Qt.callLater(focusCurrentField)
     }
 
     function setEditorValues(path, values, snapshot, protectedList) {
@@ -1526,6 +1604,7 @@ ApplicationWindow {
                 id: entryDetails
                 objectName: "entryDetails"
                 cardFace: window.cardFace
+                clipboardSeconds: window.clipboardSeconds
                 throttleSeconds: window.throttleSeconds
                 throttleMessage: window.throttleMessage
                 onPasskeyExportRequested: (path, password, file) => window.passkeyExportRequested(path, password, file)
@@ -1541,12 +1620,8 @@ ApplicationWindow {
                 onWebsiteOpenRequested: url => window.urlOpenRequested(url)
                 onEditRequested: window.startEdit(entry)
                 onOpenInWindowRequested: path => window.openInMainRequested(path)
-                onDeleteRequested: function(path) {
-                    window.pendingEntryPath = window.neighbourOf(path)
-                    search.text = ""
-                    window.entryDeleteRequested(path)
-                }
                 onRefreshRequested: window.detailsRequested(entryDetails.entry.path, entryDetails.entry.hasTotp, true, entryDetails.totpPeriod)
+                onRetryRequested: window.detailsRequested(entryDetails.entry.path, entryDetails.entry.hasTotp, false, entryDetails.totpPeriod)
                 onCopyRequested: function(value, message, validUntil, sensitive) {
                     window.rememberUse(entryDetails.entry.path)
                     window.copyValueRequested(value, message, validUntil, sensitive)
@@ -1559,12 +1634,15 @@ ApplicationWindow {
                 typedValue: window.typedValue
                 typedShown: window.typedShown
                 totpReplacement: window.totpReplacement
+                fieldProblem: window.fieldProblem
+                canTrash: true
                 visible: window.view === "editor" && !window.unlockVisible
                 busy: window.loading
                 sshKeys: window.sshKeys
                 groups: window.groupChoices
                 Layout.fillWidth: true
                 onEdited: window.validateEditor()
+                onTrashRequested: window.requestTrashEditor()
                 onSaveRequested: function(request) {
                     window.savingEntry = true
                     window.saveEntryRequested(request)
@@ -2007,7 +2085,7 @@ ApplicationWindow {
                                             Label {
                                                 id: tagLabel
                                                 anchors.centerIn: parent
-                                                text: window.tagLabel(parent.modelData)
+                                                text: theme.tagLabel(parent.modelData)
                                                 color: parent.tint
                                                 font.pixelSize: theme.fontTiny
                                                 font.weight: Font.DemiBold
@@ -2099,7 +2177,7 @@ ApplicationWindow {
                 Label {
                     id: statusText
                     anchors.left: parent.left
-                    anchors.right: undoButton.left
+                    anchors.right: copyInsteadButton.visible ? copyInsteadButton.left : undoButton.left
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.leftMargin: theme.spaceL
                     anchors.rightMargin: theme.spaceM
@@ -2120,6 +2198,20 @@ ApplicationWindow {
                     fontSize: theme.fontTiny
                     text: qsTr("Undo")
                     onClicked: window.undoRequested()
+                }
+                OverlayButton {
+                    id: copyInsteadButton
+                    objectName: "copyInsteadButton"
+                    visible: window.copyOffer
+                    anchors.right: undoButton.visible ? undoButton.left : parent.right
+                    anchors.rightMargin: theme.spaceXs
+                    anchors.verticalCenter: parent.verticalCenter
+                    variant: "primary"
+                    compact: true
+                    text: qsTr("Copy instead")
+                    Keys.onReturnPressed: clicked()
+                    Keys.onEnterPressed: clicked()
+                    onClicked: window.acceptCopy()
                 }
             }
 
@@ -2266,8 +2358,8 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+D"; onActivated: window.detailsAction() }
     Shortcut { sequence: "Ctrl+E"; enabled: window.view === "details" || window.view === "list"; onActivated: window.view === "details" ? window.editDetails() : window.startEdit(window.currentEntry()) }
     Shortcut { sequence: "Ctrl+Shift+O"; enabled: window.view === "details"; onActivated: window.openInMain() }
-    Shortcut { sequence: "Return"; enabled: window.view === "details"; onActivated: window.detailsEnter() }
-    Shortcut { sequence: "Enter"; enabled: window.view === "details"; onActivated: window.detailsEnter() }
+    Shortcut { sequence: "Return"; enabled: window.view === "details" && !copyInsteadButton.activeFocus; onActivated: window.detailsEnter() }
+    Shortcut { sequence: "Enter"; enabled: window.view === "details" && !copyInsteadButton.activeFocus; onActivated: window.detailsEnter() }
     Shortcut { sequence: "Return"; enabled: window.view === "groups" && !groupManager.creatingNew && !groupManager.editingPath; onActivated: groupManager.activate() }
     Shortcut { sequence: "Enter"; enabled: window.view === "groups" && !groupManager.creatingNew && !groupManager.editingPath; onActivated: groupManager.activate() }
     Shortcut { sequence: "PgDown"; enabled: window.view === "details"; onActivated: entryDetails.scrollBy(1) }
@@ -2285,14 +2377,15 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+W"; enabled: window.view === "editor"; onActivated: window.requestDiscard() }
     Shortcut { sequence: "Ctrl+H"; enabled: window.unlockVisible; onActivated: window.showMasterPassword = !window.showMasterPassword }
     Shortcut { sequence: "Ctrl+L"; onActivated: window.lockRequested() }
+    Shortcut { sequence: "Ctrl+C"; enabled: copyInsteadButton.visible; onActivated: window.acceptCopy() }
     Shortcut { sequence: "Delete"; onActivated: window.deleteAction() }
     Shortcut { sequence: "Ctrl+P"; enabled: window.view === "list"; onActivated: window.showGenerated() }
     Shortcut { sequence: "Ctrl+I"; enabled: window.view === "list"; onActivated: window.showImportExport() }
     Shortcut { sequence: "Ctrl+Shift+A"; enabled: window.view === "list"; onActivated: window.showActivity() }
     Shortcut { sequence: "Ctrl+R"; enabled: window.view === "generated"; onActivated: window.requestFreshPassword() }
     Shortcut { sequence: "Ctrl+S"; enabled: window.view === "generated"; onActivated: generatedView.save() }
-    Shortcut { sequence: "Return"; enabled: window.view === "generated"; onActivated: generatedView.deleteId ? generatedView.deleteCurrent() : generatedView.use("type") }
-    Shortcut { sequence: "Enter"; enabled: window.view === "generated"; onActivated: generatedView.deleteId ? generatedView.deleteCurrent() : generatedView.use("type") }
+    Shortcut { sequence: "Return"; enabled: window.view === "generated" && !copyInsteadButton.activeFocus; onActivated: generatedView.deleteId ? generatedView.deleteCurrent() : generatedView.use("type") }
+    Shortcut { sequence: "Enter"; enabled: window.view === "generated" && !copyInsteadButton.activeFocus; onActivated: generatedView.deleteId ? generatedView.deleteCurrent() : generatedView.use("type") }
     Shortcut { sequence: "Ctrl+H"; enabled: window.view === "generated"; onActivated: generatedView.revealed = !generatedView.revealed }
     Shortcut { sequence: "Up"; enabled: window.view === "generated"; onActivated: generatedView.moveSelection(-1) }
     Shortcut { sequence: "Down"; enabled: window.view === "generated"; onActivated: generatedView.moveSelection(1) }
@@ -2322,6 +2415,24 @@ ApplicationWindow {
         rejectObjectName: "duplicateKeepEditing"
         onAccepted: window.openDuplicateSaved()
         onClosed: window.duplicateOpen = false
+    }
+
+    AppDialog {
+        id: trashDraftDialog
+        objectName: "overlayTrashDraftDialog"
+        visible: window.trashDraftOpen
+        x: Math.round(panel.x + (panel.width - width) / 2)
+        y: Math.round(panel.y + Math.max(0, (panel.height - height) / 2))
+        preferredWidth: Math.min(theme.dialogWidth, panel.width - 2 * theme.spaceXxl)
+        title: qsTr("Move to trash?")
+        message: qsTr("Your edits to this entry have not been saved.")
+        acceptText: qsTr("Move to trash")
+        acceptVariant: "danger"
+        rejectText: qsTr("Keep editing")
+        acceptObjectName: "overlayTrashDraftAccept"
+        rejectObjectName: "overlayTrashDraftKeepEditing"
+        onAccepted: window.trashEditorNow()
+        onClosed: window.trashDraftOpen = false
     }
 
     Shortcut {

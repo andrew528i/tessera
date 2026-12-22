@@ -127,6 +127,9 @@ Item {
                     enabled: strip.enabled
                     onClicked: strip.extraPicked()
                 }
+                Accessible.role: Accessible.Button
+                Accessible.name: strip.extra
+                Accessible.onPressAction: strip.extraPicked()
             }
         }
 
@@ -138,6 +141,8 @@ Item {
             readonly property string label: modelData.label !== undefined ? modelData.label : name
             readonly property bool selected: strip.current === name
             readonly property color tint: modelData.tint !== undefined ? modelData.tint : theme.windowText
+            readonly property real viewLeft: Math.max(0, list.contentX - chip.x)
+            readonly property real viewWidth: Math.max(0, Math.min(chip.width, list.contentX + list.width - chip.x) - chip.viewLeft)
             objectName: strip.prefix + ":" + name
             width: Math.min(180, chipText.implicitWidth + 2 * theme.chipPaddingH)
             height: 28
@@ -150,6 +155,7 @@ Item {
             Accessible.name: chip.label
             Accessible.checkable: true
             Accessible.checked: chip.selected
+            Accessible.onPressAction: strip.picked(chip.name)
             property bool canReorder: strip.reorderable && chip.name !== ""
             Drag.active: chipMouse.dragging
             Drag.dragType: Drag.Automatic
@@ -185,11 +191,12 @@ Item {
 
             Label {
                 id: chipText
-                anchors.fill: parent
-                anchors.leftMargin: theme.chipPaddingH
-                anchors.rightMargin: theme.chipPaddingH
+                x: chip.viewLeft + (chip.viewWidth - width) / 2
+                y: 0
+                width: Math.max(0, Math.min(chip.width - 2 * theme.chipPaddingH, chip.viewWidth - 2 * theme.chipPaddingH))
+                height: chip.height
                 text: chip.label
-                elide: Text.ElideRight
+                elide: chip.viewLeft > 0.5 ? Text.ElideLeft : Text.ElideRight
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
                 color: chip.selected ? theme.window : chip.tint

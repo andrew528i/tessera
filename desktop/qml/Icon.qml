@@ -11,6 +11,7 @@ Item {
 
     implicitWidth: size
     implicitHeight: size
+    layer.enabled: true
     Accessible.ignored: true
 
     Shape {

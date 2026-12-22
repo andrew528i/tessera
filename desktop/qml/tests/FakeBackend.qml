@@ -10,9 +10,13 @@ QtObject {
     property bool sshKeys: false
     property string generatorLengths: "{\"strong\":{\"from\":8,\"to\":64,\"initial\":20},\"words\":{\"from\":4,\"to\":8,\"initial\":4},\"pin\":{\"from\":4,\"to\":12,\"initial\":6},\"letters\":{\"from\":8,\"to\":64,\"initial\":20},\"symbols\":{\"from\":8,\"to\":64,\"initial\":20}}"
     property var prefs: ({
-        "shortcut": "Super+P",
+        "shortcut": "Super+Shift+P",
         "shortcutManaged": false,
         "shortcutBackend": "portal",
+        "shortcutState": "bound",
+        "shortcutActive": "Super+Shift+P",
+        "shortcutReason": "",
+        "shortcutConfigurable": false,
         "autostart": false,
         "autostartManaged": false,
         "trayIcon": true,
@@ -82,6 +86,34 @@ QtObject {
     }
     function typedValue(name, text) { return text }
     function typedShown(name, value) { return value }
+    function fieldProblem(name, value) {
+        const text = value.trim()
+        if (!text) {
+            return ""
+        }
+        if (name === "card.number") {
+            if (/[^\d\s-]/.test(text)) {
+                return "Card numbers contain only digits."
+            }
+            const digits = text.replace(/\D/g, "").length
+            if (digits < 12 || digits > 19) {
+                return "Card numbers have 12 to 19 digits."
+            }
+        }
+        if (name === "card.expiry" && !/^(0[1-9]|1[0-2])\/?\d{2}$/.test(text)) {
+            return "Enter the month and year, for example 08/29."
+        }
+        if (name === "urls") {
+            const lines = text.split("\n").map(line => line.trim()).filter(line => line.length > 0)
+            if (lines.some(line => /\s/.test(line))) {
+                return "A website cannot contain spaces."
+            }
+            if (lines.some(line => line.indexOf("://") >= 0 && line.split("://").slice(1).join("://").replace(/\//g, "").length === 0)) {
+                return "A website address needs a name, for example github.com."
+            }
+        }
+        return ""
+    }
     function totpReplacement(oldValue, newValue, site) { fake.record("totpReplacement", [oldValue, newValue, site]); return fake.nextTotpReplacement }
     function cardFace(number, url, tile) { return "{\"label\":\"VISA\",\"start\":\"#1a2a6c\",\"end\":\"#2f55c4\"}" }
     function qrMatrix(text) {
@@ -96,6 +128,7 @@ QtObject {
     function loadListen() { record("loadListen") }
     function loadDevices() { record("loadDevices") }
     function loadHistory(path) { record("loadHistory", [path]) }
+    function loadHistoryVersion(path, version) { record("loadHistoryVersion", [path, version]) }
     function loadGenerated() {}
     function loadCodes() {}
     function loadPhrases(text) { record("loadPhrases", [text]) }
@@ -108,8 +141,17 @@ QtObject {
     function unlock(password) { record("unlock", [password]) }
     function syncNow() { record("syncNow") }
     function quitApp() { record("quitApp") }
-    function setShortcut(text) { prefs.shortcut = text; record("setShortcut", [text]); commit() }
+    function setShortcut(text) {
+        prefs.shortcut = text
+        prefs.shortcutState = text.length > 0 ? "pending" : "none"
+        prefs.shortcutActive = ""
+        prefs.shortcutReason = ""
+        record("setShortcut", [text])
+        commit()
+    }
+    function grabShortcutKeys(grab) { record("grabShortcutKeys", [grab]); return true }
     function configureShortcut() { record("configureShortcut") }
+    function acceptCopyOffer() { record("acceptCopyOffer") }
     function setAutostart(enabled) { prefs.autostart = enabled; record("setAutostart", [enabled]); commit() }
     function setTrayIcon(enabled) { prefs.trayIcon = enabled; record("setTrayIcon", [enabled]); commit() }
     function setLanguage(code) { prefs.language = code; record("setLanguage", [code]); commit() }
@@ -137,7 +179,7 @@ QtObject {
     function editEntry(path) { record("editEntry", [path]) }
     function saveEntry(request) { record("saveEntry", [request]) }
     function saveEntryFrom(editor, request) { record("saveEntryFrom", [editor, request]); fake.saveEntry(request) }
-    function revertVersion(path, version) { record("revertVersion", [path, version]) }
+    function revertVersion(path, version, message) { record("revertVersion", [path, version, message]) }
     function changePassword(current, fresh, confirm, hidden, hiddenConfirm) { record("changePassword", [current, fresh, confirm, hidden, hiddenConfirm]) }
     function recover(password) { record("recover", [password]) }
     function initVault(password, confirm, name, importAfter, hidden, hiddenConfirm) { record("initVault", [password, confirm, name, importAfter, hidden, hiddenConfirm]) }

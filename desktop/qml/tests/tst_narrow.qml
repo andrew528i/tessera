@@ -117,22 +117,16 @@ TestCase {
         wait(20)
         verify(named("detailsOpenButton") === null)
         const edit = named("detailsEditButton")
-        const trash = named("detailsDeleteButton")
         const pane = named("detailsPane")
-        verify(edit && trash && pane)
-        verify(edit.visible && trash.visible)
-        verify(named("detailsActionSeparator") === null, "the action row has no separator")
+        verify(edit && pane)
+        verify(edit.visible)
         const editPos = edit.mapToItem(main.contentItem, 0, 0)
-        const trashPos = trash.mapToItem(main.contentItem, 0, 0)
-        compare(trashPos.y, editPos.y)
         const left = pane.mapToItem(main.contentItem, 0, 0).x
-        const right = left + pane.width
         verify(editPos.x >= left - 0.5)
-        verify(trashPos.x + trash.width <= right + 0.5, "all actions fit inside the details pane at 720 px")
         const column = named("detailsColumn")
         verify(column !== null)
         const contentRight = column.mapToItem(main.contentItem, column.width, 0).x
-        verify(trashPos.x + trash.width <= contentRight + 0.5, "all actions fit inside the padded details content at 720 px")
+        verify(editPos.x + edit.width <= contentRight + 0.5, "Edit fits inside the padded details content at 720 px")
     }
 
     function test_status_lines_stay_on_one_line_at_the_minimum_width() {

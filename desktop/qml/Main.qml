@@ -74,6 +74,9 @@ Item {
         if (overlay.generatorLength !== settings.generatorLength) {
             overlay.generatorLength = settings.generatorLength
         }
+        if (overlay.clipboardSeconds !== settings.clipboardSeconds) {
+            overlay.clipboardSeconds = settings.clipboardSeconds
+        }
     }
 
     function applyStatus() {
@@ -108,10 +111,22 @@ Item {
             root.applyStatus()
         }
         function onScreenReady(screen, data) {
-            mainWindow.handleScreen(screen, JSON.parse(data))
+            const parsed = JSON.parse(data)
+            if (screen === "detailsError") {
+                overlay.setDetailsError(parsed.path || "", parsed.error || "")
+            } else if (screen === "editorError") {
+                overlay.editorLoadFailed(parsed.path || "")
+            }
+            mainWindow.handleScreen(screen, parsed)
         }
         function onUndoAvailableChanged() {
             overlay.undoAvailable = backend.undoAvailable
+        }
+        function onTypingFailed(message, offerCopy, secret) {
+            overlay.offerCopy(message, offerCopy, secret)
+        }
+        function onCopyWithdrawn() {
+            overlay.copyOffer = false
         }
         function onErrorShown(message) {
             mainWindow.wizardBusy = false
@@ -185,6 +200,7 @@ Item {
         typedValue: (name, text) => backend.typedValue(name, text)
         typedShown: (name, value) => backend.typedShown(name, value)
         totpReplacement: (oldValue, newValue, site) => backend.totpReplacement(oldValue, newValue, site)
+        fieldProblem: (name, value) => backend.fieldProblem(name, value)
         cardFace: (number, url, tile) => JSON.parse(backend.cardFace(number, url, tile))
         fileExists: path => backend.fileExists(path)
         nextRequest: () => root.nextRequest()
@@ -197,6 +213,7 @@ Item {
         onCloseRequested: backend.close()
         onSetupRequested: backend.openMain("welcome")
         onUndoRequested: backend.undo()
+        onCopyOfferAccepted: backend.acceptCopyOffer()
         onSearchAccepted: text => backend.rememberSearch(text)
         onSearchEdited: text => backend.rememberSearch(text)
         onValueSelected: (path, field, action, totpPeriod) => backend.selectValue(path, field, action, totpPeriod)
@@ -275,7 +292,7 @@ Item {
         }
         onDetailsTotpReady: (path, totp, validUntil) => {
             overlay.setDetailsTotp(path, totp, validUntil)
-            mainWindow.setDetails(path, mainWindow.detailsFields, [], totp, validUntil)
+            mainWindow.setDetails(path, mainWindow.detailsFields, mainWindow.detailsAttachments, totp, validUntil)
         }
         onEditorValuesReady: (path, values, protectedList, snapshot) => {
             const parsed = JSON.parse(values)

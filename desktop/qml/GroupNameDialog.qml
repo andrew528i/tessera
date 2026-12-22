@@ -12,8 +12,10 @@ AppDialog {
     rejectObjectName: "groupDialogCancel"
     acceptEnabled: main.groupDialogName.trim().length > 0
     acceptHint: qsTr("Enter a name for the group.")
-    onAccepted: main.submitGroupDialog()
-    onClosed: main.groupDialogOpen = false
+    error: main.groupDialogError
+    closeOnAccept: false
+    onAcceptRequested: if (main.submitGroupDialog()) close()
+    onClosed: { main.groupDialogOpen = false; main.groupDialogError = "" }
 
     LabeledField { id: groupDialogField; objectName: "groupDialogField"; label: qsTr("Group name"); text: main.groupDialogName; onEdited: text => main.groupDialogName = text }
 }

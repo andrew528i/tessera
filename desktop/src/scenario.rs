@@ -1196,7 +1196,7 @@ impl Sut {
                         trace.status.push(format!("typed {}", text.as_str()));
                         self.controller.typing_done(Ok(()));
                     }
-                    Effect::CancelTyping | Effect::Quit | Effect::BindShortcut(_) | Effect::ApplyAutostart(_) | Effect::OpenUrl(_) | Effect::HandOver(_) => {}
+                    Effect::CancelTyping | Effect::Quit | Effect::BindShortcut { .. } | Effect::ApplyAutostart(_) | Effect::OpenUrl(_) | Effect::HandOver(_) => {}
                     Effect::Notify(message) => trace.status.push(message),
                 }
             }
@@ -1523,7 +1523,7 @@ impl StateMachineTest for DesktopMachine {
                 assert!(!versions.is_empty(), "model expected history for entry {entry}");
                 let index = (*which as usize) % versions.len();
                 let version = serde_json::to_string(&versions[index].version).expect("version json");
-                sut.controller.revert_version(path, version);
+                sut.controller.revert_version(path, version, "Restored".into());
                 let trace = sut.settle(false);
                 assert!(trace.errors.is_empty(), "restoring a version failed: {:?}", trace.errors);
             }

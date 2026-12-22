@@ -20,6 +20,22 @@ EXCLUDE = {
     'Too many wrong passwords. Try again in ',
     'Tessera (*.tessera)','The file chooser portal failed, the Qt dialog opens instead: {error}','{uri} is not a local file',
     'cannot read','holds nothing','needs the key file','needs the password','no entries','not a readable','the file path','is not a','is not a file',
+    'X11 {what} failed: {error}','Auto-Type stopped: {message}','Remote input is not available: {error}',
+    'Remote input failed: {error}','Remote input was not allowed: {response:?}','Remote input did not answer a key within {KEY_TIMEOUT:?}',
+    'Get','GetAddress','GetChildren','GetState','GetNameOwner','GetConnectionUnixProcessID','Introspect','Name',
+    'connection','flush','keyboard mapping','key','Super','Super+P','Super+Shift+P','Layout','Model','Options','LevelThree','Mod5',
+    'Cannot bind the global shortcut: {}','The global shortcut is not bound: {}','This desktop does not offer shortcut settings',
+    'GNOME window tracking cannot reach the accessibility bus','GNOME window tracking cannot read the accessibility tree',
+    'Ignored a window report that did not come from KWin','The desktop ended the global shortcut session',
+    'Cannot remember the remote input permission: {error}',
+    'Cannot remember the keyboard layout: {error}','Cannot switch the keyboard layout back to the one in use before Auto-Type',
+    'Switched the keyboard layout back after an interrupted Auto-Type','No keyboard layout of this session can type a character of the value',
+    'Cannot switch the keyboard layout back after an interrupted Auto-Type yet','Cannot unload the KWin script: {error}','NameOwnerChanged','No keyboard shows its Caps Lock light, so Auto-Type cannot check Caps Lock','Cannot turn Caps Lock back on after Auto-Type','::capslock','brightness','Caps_Lock','The keyboard layouts of this desktop are unknown, so the value is typed as key symbols',
+    'KWin restarted, its window reports are followed again','KWin restarts cannot be watched, so window reports stop after one: {error}',
+    'Cleared the key an interrupted Auto-Type left in the keyboard map','X11 has no free keycode to type with',
+    'only compiled layouts are tried','No window on the accessibility bus is active','GNOME window tracking cannot read the accessibility tree: {error}','GNOME window tracking got no answer from the accessibility registry within {CALL_TIMEOUT:?}','no answer','The remote input session did not close: {error}','{summary} {body} ({error})','Could not import TOTP',
+    'AEIOUaeiou ','AEIOUYaeiouyCcLlNnRrSsZz ','AEIOUaeiouCcGgHhJjSsWwYy ','ANOanoIiUu ','AaEeIiOoUu','AaEeGgIiOoUu','CcEeGgIZz',
+    'AEIOUaeiouyY ','AaUu','OoUu','CcDdEeLlNnRrSsTtZz','CcGgKkLlNnRrSsTt','AaEeIiUu',
 }
 SKIP = {'PageUp','PageDown','Backspace','Delete','Insert','Home','End','Space','Escape','Tab','Return','Print','Up','Down','Left','Right','Meta','Ctrl','Alt','Shift','Tessera','Username','Password','Notes','Expiry','CVV','PIN','Passphrase','Public key','Private key','Card holder','Card number','Website','Network','Passkey','Key ID','Imported TOTP','General','All'}
 

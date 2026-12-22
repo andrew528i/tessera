@@ -29,6 +29,7 @@ pub(super) fn read(bytes: &[u8], secret: Option<&Unlock>) -> Result<Parsed> {
                 .content()
                 .into_iter()
                 .map(|(name, value)| Change { name, value: Some(value.value.clone()), protected: value.protected })
+                .chain(item.options().into_iter().map(|(name, value)| Change::set(&name, value)))
                 .collect(),
             recycle: item.trashed_at().is_some(),
             expired: false,

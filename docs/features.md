@@ -5,6 +5,8 @@ Tessera is a password manager for Android and Linux. Every device keeps a full e
 ## Entries
 
 - Logins with one or more websites, secure notes, and cards that show their last four digits in the list and the number in groups of four
+- Notes in Markdown: headings, lists, checklists, tables and links, rendered on the phone with nothing loaded from the network. Markdown in a note is detected and turned on, and the switch under Formatting (Markdown) always wins
+- Search finds notes by words in their body on Android; Tessera Desktop does not send note bodies yet
 - TOTP codes with a live countdown, and passkeys stored in the entry
 - Tags computed on the fly (2FA, Passkey, Wi-Fi, App, Note, Card) with a filter that appears only while you search
 - Groups with rename and reorder; deleting a group asks whether its entries move to another group or to the trash, and an empty group gets a plain confirmation
@@ -39,7 +41,7 @@ Tessera is a password manager for Android and Linux. Every device keeps a full e
 
 - `tesserad`, a small daemon packaged as a NixOS module with a hardened systemd sandbox
 - `tessera`, a command line and a terminal UI for everything the phone can do
-- Tessera Desktop, a compact window for Wayland desktops: one shortcut opens it, it types the username, password or TOTP for you, copies any field and shows every website of an entry with the same icons as the phone. On KDE Plasma it also picks the entry from the focused window and stops typing if that window changes. See [desktop.md](desktop.md)
+- Tessera Desktop, a compact window for Linux desktops: one shortcut opens it, it types the username, password or TOTP for you, copies any field and shows every website of an entry with the same icons as the phone. It also picks the entry from the focused window and stops typing if that window changes. See [desktop.md](desktop.md)
 
 ## Sync and devices
 
@@ -52,7 +54,7 @@ Tessera is a password manager for Android and Linux. Every device keeps a full e
 
 ## Hidden space
 
-A second password can open a separate set of entries inside the same vault. There is no settings item; it is created during vault setup or through Settings → Security → Change master password → Create a hidden space, with the new password left empty to keep the current one. It protects against someone who forces the ordinary password, not against everything: [hidden-space.md](hidden-space.md) explains the limits openly.
+A second password can open a separate set of entries inside the same vault, and a vault can hold any number of hidden spaces, each with its own password. There is no settings item: on Android, long-press the Settings title to open the Hidden spaces screen, where you create a space with only the new hidden password twice or delete one after entering its password; a space can also be created during vault setup. It protects against someone who forces the ordinary password, not against everything: [hidden-space.md](hidden-space.md) explains the limits openly.
 
 ## Private by default
 

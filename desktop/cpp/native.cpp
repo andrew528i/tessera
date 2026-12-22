@@ -2,15 +2,22 @@
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDateTime>
+#include <QtCore/QDir>
+#include <QtCore/QFile>
+#include <QtCore/QFileInfo>
+#include <QtCore/QSettings>
 #include <QtCore/QLocale>
 #include <QtCore/QMetaObject>
 #include <QtCore/QTranslator>
 #include <QtQml/QQmlEngine>
 #include <QtCore/QMimeData>
+#include <QtCore/QPointer>
+#include <QtCore/QTimer>
 #include <QtCore/QUrl>
 #include <QtCore/QVariant>
 #include <QtGui/QAction>
 #include <QtGui/QClipboard>
+#include <QtGui/qguiapplication_platform.h>
 #include <QtGui/QPalette>
 #include <QtGui/QDesktopServices>
 #include <QtGui/QGuiApplication>
@@ -19,11 +26,16 @@
 #include <QtGui/QIcon>
 #include <QtGui/QWindow>
 #include <QtGui/QPainter>
+#include <QtQml/QQmlEngine>
+#include <QtQml/qqml.h>
 #include <QtGui/QPixmap>
 #include <QtQuick/QQuickWindow>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QSystemTrayIcon>
+#include <dlfcn.h>
+#include <atomic>
+#include <cstdio>
 #include "tessera-desktop/src/native.cxxqt.h"
 
 static QQmlEngine* mainEngine = nullptr;
@@ -69,6 +81,147 @@ protected:
                     }
                 }
             }
+        }
+        return QObject::eventFilter(watched, event);
+    }
+};
+
+}
+
+namespace {
+
+const char* const APP_ID = "dev.panzer.tessera.Desktop";
+std::atomic<bool> g_anyWindowActive{false};
+QPointer<QWindow> g_keyboardGrab;
+std::atomic<bool> g_dark{true};
+
+void updateActiveWindow()
+{
+    bool active = false;
+    for (QWindow* window : QGuiApplication::topLevelWindows()) {
+        if (window && window->isVisible() && window->isActive()) {
+            active = true;
+            break;
+        }
+    }
+    g_anyWindowActive.store(active);
+}
+
+struct XClassHint {
+    char* res_name;
+    char* res_class;
+};
+
+struct Xlib {
+    int (*setClassHint)(Display*, unsigned long, XClassHint*) = nullptr;
+    int (*flush)(Display*) = nullptr;
+    unsigned long (*internAtom)(Display*, const char*, int) = nullptr;
+    int (*getWindowProperty)(Display*, unsigned long, unsigned long, long, long, int, unsigned long, unsigned long*, int*, unsigned long*, unsigned long*, unsigned char**) = nullptr;
+    int (*free)(void*) = nullptr;
+    int (*unmapWindow)(Display*, unsigned long) = nullptr;
+    int (*changeProperty)(Display*, unsigned long, unsigned long, unsigned long, int, int, const unsigned char*, int) = nullptr;
+    int (*grabKeyboard)(Display*, unsigned long, int, int, int, unsigned long) = nullptr;
+    int (*ungrabKeyboard)(Display*, unsigned long) = nullptr;
+    Display* display = nullptr;
+};
+
+template <typename Function>
+void resolve(void* handle, const char* name, Function& function)
+{
+    function = handle ? reinterpret_cast<Function>(dlsym(handle, name)) : nullptr;
+}
+
+const Xlib* xlib()
+{
+    static const Xlib loaded = [] {
+        Xlib xlib;
+        auto* application = qobject_cast<QGuiApplication*>(QCoreApplication::instance());
+        auto* x11 = application ? application->nativeInterface<QNativeInterface::QX11Application>() : nullptr;
+        if (!x11 || !x11->display()) {
+            return xlib;
+        }
+        void* handle = dlopen("libX11.so.6", RTLD_LAZY | RTLD_LOCAL);
+        resolve(handle, "XSetClassHint", xlib.setClassHint);
+        resolve(handle, "XFlush", xlib.flush);
+        resolve(handle, "XInternAtom", xlib.internAtom);
+        resolve(handle, "XGetWindowProperty", xlib.getWindowProperty);
+        resolve(handle, "XFree", xlib.free);
+        resolve(handle, "XUnmapWindow", xlib.unmapWindow);
+        resolve(handle, "XChangeProperty", xlib.changeProperty);
+        resolve(handle, "XGrabKeyboard", xlib.grabKeyboard);
+        resolve(handle, "XUngrabKeyboard", xlib.ungrabKeyboard);
+        if (xlib.setClassHint && xlib.flush && xlib.internAtom && xlib.getWindowProperty && xlib.free && xlib.unmapWindow && xlib.changeProperty
+            && xlib.grabKeyboard && xlib.ungrabKeyboard) {
+            xlib.display = x11->display();
+        }
+        return xlib;
+    }();
+    return loaded.display ? &loaded : nullptr;
+}
+
+void applyWindowClass(QWindow* window)
+{
+    const Xlib* x = xlib();
+    if (!x || !window || window->objectName() == QStringLiteral("qt-qml-application-leader")) {
+        return;
+    }
+    const unsigned long id = static_cast<unsigned long>(window->winId());
+    XClassHint hint{const_cast<char*>(APP_ID), const_cast<char*>(APP_ID)};
+    x->setClassHint(x->display, id, &hint);
+    const QByteArray variant = g_dark.load() ? QByteArrayLiteral("dark") : QByteArrayLiteral("light");
+    x->changeProperty(x->display, id, x->internAtom(x->display, "_GTK_THEME_VARIANT", 0), x->internAtom(x->display, "UTF8_STRING", 0), 8, 0,
+        reinterpret_cast<const unsigned char*>(variant.constData()), static_cast<int>(variant.size()));
+    const unsigned long leaderAtom = x->internAtom(x->display, "WM_CLIENT_LEADER", 0);
+    unsigned long actualType = 0;
+    int format = 0;
+    unsigned long count = 0;
+    unsigned long remaining = 0;
+    unsigned char* data = nullptr;
+    const int status = x->getWindowProperty(x->display, id, leaderAtom, 0, 1, 0, 33, &actualType, &format, &count, &remaining, &data);
+    if (status == 0 && data && format == 32 && count == 1) {
+        const unsigned long leader = *reinterpret_cast<unsigned long*>(data);
+        if (leader && leader != id) {
+            x->unmapWindow(x->display, leader);
+        }
+    }
+    if (data) {
+        x->free(data);
+    }
+    x->flush(x->display);
+}
+
+void releaseKeyboard()
+{
+    const Xlib* x = xlib();
+    if (!x || !g_keyboardGrab) {
+        return;
+    }
+    g_keyboardGrab = nullptr;
+    x->ungrabKeyboard(x->display, 0);
+    x->flush(x->display);
+}
+
+class WindowWatcher : public QObject {
+public:
+    using QObject::QObject;
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        if (event->type() == QEvent::Show || event->type() == QEvent::PlatformSurface || event->type() == QEvent::WindowActivate) {
+            if (auto* window = qobject_cast<QWindow*>(watched)) {
+                applyWindowClass(window);
+                QTimer::singleShot(0, window, [window] { applyWindowClass(window); });
+                QTimer::singleShot(300, window, [window] { applyWindowClass(window); });
+                QTimer::singleShot(1500, window, [window] { applyWindowClass(window); });
+            }
+        }
+        if (event->type() == QEvent::WindowActivate || event->type() == QEvent::WindowDeactivate || event->type() == QEvent::Show || event->type() == QEvent::Hide) {
+            updateActiveWindow();
+        }
+        if (g_keyboardGrab && watched == g_keyboardGrab.data()
+            && (event->type() == QEvent::Hide || event->type() == QEvent::WindowDeactivate || event->type() == QEvent::Close)) {
+            releaseKeyboard();
         }
         return QObject::eventFilter(watched, event);
     }
@@ -152,6 +305,14 @@ void copyText(const QString& text, bool secret)
 
 void applyTheme(bool dark)
 {
+    g_dark.store(dark);
+    if (QGuiApplication::instance()) {
+        for (QWindow* window : QGuiApplication::topLevelWindows()) {
+            if (window->handle()) {
+                applyWindowClass(window);
+            }
+        }
+    }
     QPalette palette;
     if (dark) {
         palette.setColor(QPalette::Window, QColor(QStringLiteral("#141619")));
@@ -197,12 +358,19 @@ void prepareApplication()
     if (!QCoreApplication::instance()) {
         new QApplication(argc, argv);
     }
-    QCoreApplication::setApplicationName(QStringLiteral("tessera-desktop"));
+    QCoreApplication::setApplicationName(QStringLiteral("Tessera"));
     QCoreApplication::setOrganizationName(QStringLiteral("tessera-desktop"));
     QCoreApplication::setOrganizationDomain(QStringLiteral("panzer.dev"));
+    const QString window = QSettings().fileName();
+    const QString older = QFileInfo(window).dir().filePath(QStringLiteral("tessera-desktop.conf"));
+    if (!QFile::exists(window) && QFile::exists(older)) {
+        QFile::rename(older, window);
+    }
     QApplication::setApplicationDisplayName(QStringLiteral("Tessera"));
     QGuiApplication::setDesktopFileName(QStringLiteral("dev.panzer.tessera.Desktop"));
     QApplication::setQuitOnLastWindowClosed(false);
+    auto* watcher = new WindowWatcher(QCoreApplication::instance());
+    QCoreApplication::instance()->installEventFilter(watcher);
 }
 
 int execApplication()
@@ -261,14 +429,48 @@ void trayHide()
     }
 }
 
-QString clipboardText()
+bool clearClipboardIf(const QString& text)
 {
-    return QGuiApplication::clipboard()->text();
+    auto* clipboard = QGuiApplication::clipboard();
+    const QString current = clipboard->text();
+    if (!current.isEmpty()) {
+        if (current != text) {
+            return false;
+        }
+        clipboard->clear();
+        return true;
+    }
+    if (!clipboard->ownsClipboard()) {
+        return false;
+    }
+    clipboard->clear();
+    return true;
 }
 
-void clearClipboard()
+bool anyWindowActive()
 {
-    QGuiApplication::clipboard()->clear();
+    return g_anyWindowActive.load();
+}
+
+bool grabKeyboard(bool grab)
+{
+    if (!grab) {
+        releaseKeyboard();
+        return true;
+    }
+    const Xlib* x = xlib();
+    QWindow* focused = QGuiApplication::focusWindow();
+    if (!x || !focused) {
+        return false;
+    }
+    const int result = x->grabKeyboard(x->display, static_cast<unsigned long>(focused->winId()), 1, 1, 1, 0);
+    x->flush(x->display);
+    if (result != 0) {
+        fprintf(stderr, "Cannot grab the keyboard while recording the shortcut: %d\n", result);
+        return false;
+    }
+    g_keyboardGrab = focused;
+    return true;
 }
 
 void openUrl(const QString& url)
@@ -279,6 +481,19 @@ void openUrl(const QString& url)
 void quit()
 {
     QCoreApplication::quit();
+}
+
+namespace {
+
+void retranslateWindows()
+{
+    for (QWindow* window : QGuiApplication::topLevelWindows()) {
+        if (auto* engine = qmlEngine(window)) {
+            engine->retranslate();
+        }
+    }
+}
+
 }
 
 bool applyLanguage(const QString& language)
@@ -296,10 +511,12 @@ bool applyLanguage(const QString& language)
         const QString languagePart = locale.language() == QLocale::Portuguese ? QStringLiteral("pt_BR") : QLocale(locale.language()).name();
         code = languagePart;
         if (code == QStringLiteral("en")) {
+            retranslateWindows();
             return false;
         }
     }
     if (code == QStringLiteral("en")) {
+        retranslateWindows();
         return false;
     }
     if (code == QStringLiteral("pt")) {
@@ -310,10 +527,12 @@ bool applyLanguage(const QString& language)
     const bool found = loaded->load(QStringLiteral(":/qt/qml/dev/panzer/tessera/desktop/translations/%1.qm").arg(code));
     if (!found) {
         delete loaded;
+        retranslateWindows();
         return false;
     }
     translator = loaded;
     QCoreApplication::installTranslator(translator);
+    retranslateWindows();
     return true;
 }
 

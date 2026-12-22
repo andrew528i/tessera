@@ -30,7 +30,7 @@ object Diagnostics {
     }
 
     fun log(area: String, message: String, error: Throwable? = null) {
-        val text = if (error == null) message else "$message: ${Log.getStackTraceString(error)}"
+        val text = if (error == null) message else "$message: ${error.javaClass.simpleName}"
         Log.i("Tessera", "$area: $text")
         val _ = runCatching { writer.execute { write(area, text) } }
     }

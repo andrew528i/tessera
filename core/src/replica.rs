@@ -284,6 +284,58 @@ pub(crate) fn check_version(version: &Version) -> Result<()> {
     Ok(())
 }
 
+fn delete_version(db: &Connection, id: Id, hash: &[u8]) -> Result<()> {
+    db.execute("DELETE FROM versions WHERE id = ?1 AND hash = ?2", params![id, hash])?;
+    Ok(())
+}
+
+pub(crate) fn ids_since(db: &Connection, since: u64) -> Result<BTreeSet<Id>> {
+    let mut statement = db.prepare("SELECT DISTINCT id FROM versions WHERE seq > ?1")?;
+    let rows = statement.query_map([since as i64], |row| row.get(0))?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+pub(crate) fn count_since(db: &Connection, since: u64) -> Result<usize> {
+    let count: i64 = db.query_row("SELECT COUNT(*) FROM versions WHERE seq > ?1", [since as i64], |row| row.get(0))?;
+    Ok(count as usize)
+}
+
+pub(crate) fn shuffle_since(db: &Connection, since: u64) -> Result<()> {
+    let rows: Vec<(Id, Vec<u8>, i64)> = {
+        let mut statement = db.prepare("SELECT id, hash, seq FROM versions WHERE seq > ?1")?;
+        let rows = statement.query_map([since as i64], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
+        rows.collect::<rusqlite::Result<_>>()?
+    };
+    let mut seqs: Vec<i64> = rows.iter().map(|(_, _, seq)| *seq).collect();
+    for index in (1..seqs.len()).rev() {
+        seqs.swap(index, crate::hidden::random_below(index + 1)?);
+    }
+    for (id, hash, seq) in &rows {
+        db.execute("UPDATE versions SET seq = ?3 WHERE id = ?1 AND hash = ?2", params![id, hash, -seq])?;
+    }
+    for ((id, hash, _), seq) in rows.iter().zip(seqs) {
+        db.execute("UPDATE versions SET seq = ?3 WHERE id = ?1 AND hash = ?2", params![id, hash, seq])?;
+    }
+    Ok(())
+}
+
+pub(crate) fn collapse_copies(db: &Connection, outer: &crate::crypto::Key, id: Id) -> Result<()> {
+    let rows = siblings(db, id)?;
+    if rows.len() < 2 {
+        return Ok(());
+    }
+    let mut kept: Vec<zeroize::Zeroizing<Vec<u8>>> = Vec::new();
+    for row in rows {
+        let Ok(inner) = crate::hidden::outer_open(outer, row.epoch, row.id, &row.blob) else { continue };
+        if kept.iter().any(|known| known.as_slice() == inner.as_slice()) {
+            delete_version(db, id, &row.hash)?;
+        } else {
+            kept.push(inner);
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn store_version(db: &Connection, version: &Version, source: Option<&str>) -> Result<bool> {
     check_version(version)?;
     let incoming = hash(&version.blob);
@@ -452,12 +504,22 @@ pub(crate) fn check_page(page: &Page) -> Result<()> {
 
 pub(crate) fn apply_page(db: &Connection, page: &Page, source: &str) -> Result<Applied> {
     let mut applied = Applied::default();
+    let outer = header(db)?.map(|header| crate::hidden::outer_key_for(&header)).transpose()?;
+    let mut stored = BTreeSet::new();
     for version in &page.versions {
         match store_version(db, version, Some(source)) {
-            Ok(true) => applied.versions += 1,
+            Ok(true) => {
+                applied.versions += 1;
+                stored.insert(version.id);
+            }
             Ok(false) => {}
             Err(Error::Invalid(message)) => applied.rejected.push(message),
             Err(error) => return Err(error),
+        }
+    }
+    if let Some(outer) = outer {
+        for id in stored {
+            collapse_copies(db, &outer, id)?;
         }
     }
     for state in &page.blobs {

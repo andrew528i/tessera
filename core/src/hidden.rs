@@ -7,12 +7,21 @@ use crate::error::{Error, Result, invalid};
 use crate::id::{ID_LEN, Id};
 use crate::item::Item;
 use crate::keys::{HIDDEN_ATTACHMENT_PURPOSE, HIDDEN_ITEM_PURPOSE, HIDDEN_LABEL, HIDDEN_ROOT_LABEL, Keys, OUTER_PURPOSE, aad};
+use crate::vector::Vector;
 
 pub const FLOOR: usize = 64;
 pub const MIN_RATIO: f64 = 0.5;
 pub const MAX_RATIO: f64 = 1.5;
 pub const DAILY_CAP: usize = 5;
 pub const REWRAP_PER_WRITE: usize = 3;
+pub const PAIR_MIN: f64 = 0.2;
+pub const PAIR_SHARE: f64 = 0.6;
+pub const LATE_PAIRS: f64 = 0.4;
+pub const SWEEP_CHANCE: f64 = 1.0 / 32.0;
+pub const SWEEP_MIN: usize = 4;
+pub const SWEEP_MAX: usize = 96;
+pub const RECORD_BUCKET: usize = 12288;
+pub const RECORD_CHANCE: f64 = 1.0 / 16.0;
 
 const BUCKETS: [usize; 24] = [
     1024, 1536, 2048, 3072, 4096, 6144, 8192, 12288, 16384, 24576, 32768, 49152, 65536, 98304, 131072, 196608, 262144, 393216,
@@ -86,6 +95,16 @@ impl HiddenKeys {
         let attachment = master.derive(HIDDEN_ATTACHMENT_PURPOSE)?;
         let root = hidden_root_id(&master)?;
         Ok(Self { master, item, attachment, root })
+    }
+
+    pub fn moved_id(&self, from: Id, created: crate::clock::Stamp) -> Result<Id> {
+        let mut purpose = b"tessera/hidden/moved/v1".to_vec();
+        purpose.extend_from_slice(from.as_bytes());
+        purpose.extend_from_slice(&created.millis.to_be_bytes());
+        purpose.extend_from_slice(&created.counter.to_be_bytes());
+        purpose.extend_from_slice(created.device.as_bytes());
+        let key = self.master.derive(&purpose)?;
+        Id::from_slice(&key.as_bytes()[..ID_LEN])
     }
 
     pub fn seal_item(&self, epoch: u32, item: &Item) -> Result<Vec<u8>> {
@@ -179,6 +198,7 @@ pub const AUX_ORD: &str = "custom.ord";
 pub const AUX_DAY: &str = "custom.day";
 pub const AUX_DAY_COUNT: &str = "custom.daycount";
 pub const AUX_WEEK: &str = "custom.week";
+pub const AUX_PAIRED: &str = "custom.paired";
 
 pub const DAY_MILLIS: u64 = 24 * 60 * 60 * 1000;
 pub const WEEK_MILLIS: u64 = 7 * DAY_MILLIS;
@@ -220,6 +240,7 @@ pub struct ChaffState {
     pub day: u64,
     pub day_count: usize,
     pub week: u64,
+    pub paired: u64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -416,6 +437,124 @@ pub fn ordinary_bytes_of(rows: &[(Id, u32, Vec<u8>)], keys: &Keys, space: Space,
 
 pub fn invalid_password() -> Error {
     invalid("the hidden password must be different from the ordinary one")
+}
+
+pub const TOMBSTONE: &str = "custom.deleted";
+pub const ROOT: &str = "custom.hidden";
+pub const TARGET: &str = "custom.of";
+pub const DEAD: &str = "custom.dead";
+
+pub fn space_tag(root: crate::clock::Stamp) -> Result<String> {
+    serde_json::to_string(&root).map_err(|_| Error::Corrupt)
+}
+
+pub fn dead_tags(item: &Item) -> Vec<String> {
+    item.value(DEAD).and_then(|value| serde_json::from_str(value).ok()).unwrap_or_default()
+}
+
+pub fn tombstone_target(item: &Item) -> Option<crate::clock::Stamp> {
+    item.value(TARGET).and_then(|value| serde_json::from_str(value).ok())
+}
+
+pub fn is_tombstone(item: &Item) -> bool {
+    item.kind == crate::item::Kind::InboxKey && item.value(TOMBSTONE).is_some()
+}
+
+pub fn is_root(item: &Item) -> bool {
+    item.kind == crate::item::Kind::InboxKey && item.value(ROOT).is_some()
+}
+
+impl HiddenKeys {
+    pub fn seal_tombstone(&self, outer: &Key, epoch: u32, id: Id, plain_len: usize, root: bool, target: Option<crate::clock::Stamp>, dead: &[String], stamp: crate::clock::Stamp) -> Result<Vec<u8>> {
+        let mut item = Item::new(id, crate::item::Kind::InboxKey, stamp);
+        item.set(TOMBSTONE, Some("1".into()), false, stamp);
+        if !dead.is_empty() {
+            item.set(DEAD, Some(serde_json::to_string(dead).map_err(|_| Error::Corrupt)?), false, stamp);
+        }
+        if let Some(target) = target {
+            item.set(TARGET, Some(serde_json::to_string(&target).map_err(|_| Error::Corrupt)?), false, stamp);
+        }
+        if root {
+            item.set(ROOT, Some("1".into()), false, stamp);
+        }
+        self.seal_sized(outer, epoch, &item, plain_len)
+    }
+
+    pub fn seal_sized(&self, outer: &Key, epoch: u32, item: &Item, plain_len: usize) -> Result<Vec<u8>> {
+        let mut plain = Zeroizing::new(serde_json::to_vec(item).map_err(|_| Error::Corrupt)?);
+        let target = bucket_len(plain_len.max(plain.len()));
+        plain.resize(target, b' ');
+        let inner = Zeroizing::new(self.item.seal(&aad(HIDDEN_ITEM_PURPOSE, epoch, &item.id), &plain)?);
+        outer_seal(outer, epoch, item.id, &inner)
+    }
+}
+
+pub fn lineage() -> Result<Vector> {
+    let mut vector = Vector::default();
+    vector.set(Id::random()?, 1);
+    Ok(vector)
+}
+
+pub fn fresh(device: Id) -> Result<Vector> {
+    derive([&lineage()?], device)
+}
+
+pub fn ticker(device: Id) -> Id {
+    let digest = digest::digest(&digest::SHA256, &[b"tessera/opaque/ticker/v1".as_slice(), device.as_bytes()].concat());
+    let mut id = Id::default();
+    id.0.copy_from_slice(&digest.as_ref()[..ID_LEN]);
+    id
+}
+
+pub fn derive<'a>(replaced: impl IntoIterator<Item = &'a Vector>, device: Id) -> Result<Vector> {
+    let mut vector = Vector::joined(replaced);
+    vector.advance(ticker(device))?;
+    Ok(vector)
+}
+
+pub fn random_below(bound: usize) -> Result<usize> {
+    if bound == 0 {
+        return Ok(0);
+    }
+    let bound = bound as u64;
+    let zone = u64::MAX - u64::MAX % bound;
+    loop {
+        let mut bytes = [0u8; 8];
+        crate::crypto::fill_random(&mut bytes)?;
+        let value = u64::from_be_bytes(bytes);
+        if value < zone {
+            return Ok((value % bound) as usize);
+        }
+    }
+}
+
+pub fn random_unit() -> Result<f64> {
+    let mut bytes = [0u8; 8];
+    crate::crypto::fill_random(&mut bytes)?;
+    Ok((u64::from_be_bytes(bytes) >> 11) as f64 / (1u64 << 53) as f64)
+}
+
+pub fn is_pristine(vector: &Vector) -> bool {
+    let bytes = vector.to_bytes();
+    vector.len() == 1 && bytes[ID_LEN..] == 1u64.to_be_bytes()
+}
+
+pub fn pair_warning(opaque_ids: usize, pristine_ids: usize, pristine_pairs: usize) -> usize {
+    let model = pair_cap(opaque_ids);
+    if pristine_ids < FLOOR / 2 {
+        return model;
+    }
+    let share = pristine_pairs as f64 / pristine_ids as f64;
+    let total = opaque_ids as f64;
+    let estimate = (share * total + 2.0 * (share * (1.0 - share) * total).sqrt()).floor() as usize;
+    model.min(estimate)
+}
+
+pub fn pair_cap(opaque_ids: usize) -> usize {
+    let seeded = opaque_ids.min(FLOOR) as f64;
+    let later = opaque_ids.saturating_sub(FLOOR) as f64;
+    let spread = 2.0 * (LATE_PAIRS * (1.0 - LATE_PAIRS) * later).sqrt();
+    (PAIR_SHARE * seeded + LATE_PAIRS * later + spread).floor() as usize
 }
 
 #[cfg(test)]

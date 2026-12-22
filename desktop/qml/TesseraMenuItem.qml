@@ -3,6 +3,7 @@ import QtQuick.Controls.Basic
 
 MenuItem {
     id: item
+    property bool danger: false
     readonly property TesseraPalette theme: TesseraPalette {}
 
     implicitWidth: Math.max(160, implicitContentWidth + leftPadding + rightPadding)
@@ -15,7 +16,7 @@ MenuItem {
         leftPadding: item.checkable ? item.indicator.width + item.spacing : 0
         rightPadding: item.subMenu ? item.arrow.width + item.spacing : 0
         text: item.text
-        color: item.enabled ? item.theme.windowText : item.theme.faint
+        color: !item.enabled ? item.theme.faint : item.danger ? item.theme.danger : item.theme.windowText
         font.pixelSize: item.theme.fontBody
         elide: Text.ElideRight
         verticalAlignment: Text.AlignVCenter

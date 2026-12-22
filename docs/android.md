@@ -45,6 +45,7 @@ On first start, create a new vault (optionally with a hidden space, see below), 
 ## Organize
 
 - Tags such as 2FA, Passkey, Wi-Fi, App, Note and Card, with a filter that appears while you search.
+- Notes in Markdown: headings, lists, checklists, tables and links, rendered with nothing loaded from the network; links open only when you tap them. A note that looks like Markdown is detected and turned on, and Formatting (Markdown) in the editor always wins. Search finds notes by words in their body.
 - Groups: rename, reorder, and delete. Deleting a group asks whether its entries move to another group or to the trash; an empty group gets a plain confirmation. An Undo snackbar recreates the group and its entries.
 - Multi-select: hold an entry, choose Select, then tap others. The selection bar offers Select all, Move to group and Move to trash, one synced change with Undo.
 - Trash keeps entries for 30 days; restore one or empty the trash.
@@ -54,7 +55,7 @@ On first start, create a new vault (optionally with a hidden space, see below), 
 
 ## Hidden space
 
-Create it with one quiet line under the master password step when making a vault, or later through Settings → Security → Change master password → Create a hidden space, leaving the new password empty to keep the current one. The hidden password must differ from the ordinary one and is never stored for biometric unlock. Only one space is open at a time; locking returns to the unlock screen. The hidden space tells only its own user when deniability gets weaker. Read [hidden-space.md](hidden-space.md) for what it protects against and its limits.
+Create one with one quiet line under the master password step when making a vault, or later by long-pressing the Settings title, which opens the Hidden spaces screen (it is not in the Settings list, so it does not advertise itself). There you create any number of spaces with only the new hidden password twice, and delete one after entering its password and confirming. Inside a hidden space the same screen deletes that space and returns to the unlock screen. Each hidden password must differ from the ordinary one and from the other hidden passwords, and is never stored for biometric unlock. Only one space is open at a time; locking returns to the unlock screen. Deleting takes effect on this phone at once, other devices drop the space when they next sync, and copies made earlier (backups, devices that have not synced yet) can still open it with its password. The hidden space tells only its own user when deniability gets weaker. Read [hidden-space.md](hidden-space.md) for what it protects against and its limits.
 
 ## Backup, reset and privacy
 

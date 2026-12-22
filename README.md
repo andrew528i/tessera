@@ -58,11 +58,12 @@ Full instructions for each platform are in [Computer](docs/desktop.md) and [Andr
 ## Features
 
 - Autofill in apps and browsers, a strong password on every sign-up, save prompts for logins and Wi-Fi passwords, passkeys through Credential Manager
-- Logins, notes, cards, TOTP codes, groups, multi-select, History, Trash, password check and a password generator
+- Logins, notes (Markdown with headings, lists, checklists, tables and links), cards, TOTP codes, groups, multi-select, History, Trash, password check and a password generator
+- Search goes through note bodies on the phone; the core the desktop uses accepts note text, but Tessera Desktop does not send note bodies yet
 - Encrypted backups, import from other password managers with a review before anything changes and source logos on every list
 - Sync directly between your devices, with post-quantum cryptography end to end; a locked device still relays encrypted changes
 - Light and dark themes, one lock setting for every surface, nine interface languages
-- An optional hidden space: a second password opens a separate set of entries inside the same vault
+- Any number of hidden spaces: each has its own password and opens a separate set of entries inside the same vault; on Android long-press the Settings title to create or delete one
 
 ## Documentation
 

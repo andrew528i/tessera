@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -42,6 +44,8 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -92,7 +96,13 @@ import dev.panzer.tessera.ui.CARD_CVV
 import dev.panzer.tessera.ui.CARD_FIELDS
 import dev.panzer.tessera.ui.CARD_NUMBER
 import dev.panzer.tessera.ui.CARD_PIN
+import dev.panzer.tessera.ui.NOTES
 import dev.panzer.tessera.ui.FieldSpec
+import dev.panzer.tessera.ui.MarkdownLinkDialog
+import dev.panzer.tessera.ui.MarkdownView
+import dev.panzer.tessera.ui.markdownPlainText
+import dev.panzer.tessera.ui.markdownTooLarge
+import dev.panzer.tessera.ui.openWebLink
 import dev.panzer.tessera.ui.PASSKEY
 import dev.panzer.tessera.ui.PASSKEY_ID
 import dev.panzer.tessera.ui.PASSKEY_NAME
@@ -140,7 +150,7 @@ import uniffi.tessera.maskedValue
 import uniffi.tessera.shownValue
 import uniffi.tessera.wifiQrPayload
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: () -> Unit, onMessage: (String) -> Unit) {
     val context = LocalContext.current
@@ -159,6 +169,8 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
     var sharing by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
     var passkeyOpen by rememberSaveable(id) { mutableStateOf(false) }
+    var pendingLink by rememberSaveable(id) { mutableStateOf<String?>(null) }
+    var noteRevealed by remember(id) { mutableStateOf(false) }
     var exported by remember { mutableStateOf<String?>(null) }
     val pages = rememberPagerState { 2 }
     var back by rememberSaveable(id) { mutableStateOf(false) }
@@ -270,7 +282,9 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
     val apps = current.entry.urls.mapNotNull(Search::app).filterNot { Tag.WIFI in current.entry.tags && it == Networks.SETTINGS }
     val network = Networks.named(current.entry).takeIf { Tag.WIFI in current.entry.tags }
     val card = kind == Kind.CARD && values[CARD_NUMBER] != null
-    val listed = if (card) ordered.filter { it.first.name !in CARD_FIELDS } else ordered
+    val noteMarkdown = kind == Kind.NOTE && !values[NOTES]?.value.isNullOrBlank() && current.markdown
+    val noteProtected = kind == Kind.NOTE && values[NOTES]?.protected == true
+    val listed = if (card) ordered.filter { it.first.name !in CARD_FIELDS } else ordered.filter { !(noteMarkdown && it.first.name == NOTES) }
     val labels = ordered.associate { (spec, _) -> spec.name to stringResource(spec.label) }
 
     @Composable
@@ -355,6 +369,76 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
                         if (code == null && totpBroken) {
                             if (listed.isNotEmpty()) Divider()
                             FieldRow(stringResource(R.string.item_one_time_code), stringResource(R.string.item_totp_broken), protected = false, onCopy = null, modifier = Modifier.testTag("totpBroken"))
+                        }
+                    }
+                }
+            }
+            if (noteMarkdown) {
+                val raw = values[NOTES]?.value.orEmpty()
+                val sensitive = noteProtected
+                val noteLabel = resources.getString(R.string.field_note)
+                val visible = !sensitive || noteRevealed
+                Panel(Modifier.testTag("noteMarkdown")) {
+                    Column {
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 18.dp, end = 6.dp, top = 12.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(noteLabel, style = MaterialTheme.typography.labelMedium, color = Palette.muted, modifier = Modifier.weight(1f))
+                            if (sensitive) {
+                                IconButton(onClick = { noteRevealed = !noteRevealed }, modifier = Modifier.testTag("noteMarkdownReveal")) {
+                                    Icon(
+                                        if (visible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                        contentDescription = if (visible) stringResource(R.string.field_hide_named, noteLabel) else stringResource(R.string.field_show_named, noteLabel),
+                                        tint = Palette.muted,
+                                    )
+                                }
+                            }
+                            IconButton(onClick = { copy(noteLabel, markdownPlainText(raw), sensitive) }, modifier = Modifier.testTag("mdCopyIcon")) {
+                                Icon(
+                                    Icons.Rounded.ContentCopy,
+                                    contentDescription = stringResource(R.string.field_copy_named, noteLabel),
+                                    tint = Palette.accent,
+                                )
+                            }
+                        }
+                        if (!visible) {
+                            Text(
+                                "••••••••••••",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = Palette.text,
+                                modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 16.dp).testTag("noteMarkdownMasked"),
+                            )
+                        } else {
+                            MarkdownView(
+                                raw,
+                                onLink = { pendingLink = it },
+                                modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 14.dp),
+                            )
+                        }
+                        if (markdownTooLarge(raw)) {
+                            Text(
+                                stringResource(R.string.markdown_plain_too_large),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Palette.muted,
+                                modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 12.dp).testTag("mdTooLarge"),
+                            )
+                        }
+                        Divider()
+                        FlowRow(
+                            Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            QuietButton(
+                                stringResource(R.string.markdown_copy_formatted),
+                                onClick = { copy(resources.getString(R.string.markdown_rendered_note), markdownPlainText(raw), sensitive) },
+                                tag = "mdCopyRendered",
+                            )
+                            QuietButton(
+                                stringResource(R.string.markdown_copy),
+                                onClick = { copy(noteLabel, raw, sensitive) },
+                                tag = "mdCopyRaw",
+                            )
                         }
                     }
                 }
@@ -538,6 +622,18 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
             }
         }
     }
+
+    MarkdownLinkDialog(
+        pendingLink,
+        onDismiss = { pendingLink = null },
+        onOpen = { url ->
+            if (!openWebLink(context, url)) onMessage(resources.getString(R.string.item_no_app_for_link, url))
+        },
+        onCopy = { target ->
+            Clipboard.copy(context, target, noteProtected)
+            onMessage(Clipboard.copied(context, resources.getString(R.string.markdown_link_title), noteProtected))
+        },
+    )
 
     removing?.let { file ->
         Ungated {

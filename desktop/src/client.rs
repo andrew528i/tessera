@@ -20,6 +20,7 @@ use tessera_api::{
     Placement, Request, Response, Revealed, Secret, SmsCode, Status, Style, SyncReport, UndoPreviewView, Undone, VersionView, WebsiteIconView,
 };
 use tessera_core::format::{masked_value, shown_value};
+use tessera_core::clock::Stamp;
 use tessera_core::{Id, Kind, Tag};
 use zeroize::Zeroizing;
 
@@ -212,7 +213,8 @@ struct Session {
 
 impl Session {
     fn group(&self, name: &str) -> Option<Id> {
-        self.groups.iter().find(|group| group.name == name).map(|group| group.id)
+        let name = name.trim().to_lowercase();
+        self.groups.iter().find(|group| group.name.trim().to_lowercase() == name).map(|group| group.id)
     }
 }
 
@@ -354,7 +356,7 @@ impl Client {
         for name in names.into_iter().filter(|name| !values[*name].is_empty()) {
             let value = &values[name];
             if name == "urls" {
-                fields.extend(value.lines().enumerate().map(|(index, website)| {
+                fields.extend(value.lines().enumerate().filter(|(_, website)| !(wifi && is_settings_app(website))).map(|(index, website)| {
                     if let Some(package) = tessera_core::site::app(website) {
                         let stored = apps.iter().find(|app| app.package == package);
                         let title = stored
@@ -377,18 +379,9 @@ impl Client {
                 }));
                 continue;
             }
-            let label: String = if let Some(custom) = name.strip_prefix(CUSTOM_PREFIX) {
-                custom.to_owned()
-            } else {
-                let raw = match name.as_str() {
-                    "username" if wifi => "Network",
-                    _ => LABELS.iter().find(|(known, _)| known == name).map_or(name.as_str(), |(_, label)| label),
-                };
-                crate::native::tr(raw)
-            };
             fields.push(json!({
                 "name": name,
-                "label": label,
+                "label": field_label(name, wifi),
                 "value": value,
                 "shown": shown_value(name, value),
                 "masked": masked_value(name, value),
@@ -1000,6 +993,89 @@ impl Client {
         self.call(&mut session, &Request::History { id: id(path)? }, REQUEST_TIMEOUT)
     }
 
+    pub fn history_view(&self, path: &str) -> Outcome<Value> {
+        let versions = self.history(path)?;
+        let mut session = guard(&self.session);
+        let (item, current) = self.values(&mut session, path)?;
+        let wifi = item.entry.tags.contains(&Tag::Wifi);
+        let mut shown = Vec::new();
+        for version in versions {
+            let (fields, differs, protected) = self.version_fields(&mut session, path, &version, &current, wifi, false)?;
+            shown.push(json!({ "version": version.version, "at": version.at, "differs": differs, "fields": fields, "loaded": !protected }));
+        }
+        Ok(json!({ "path": path, "versions": shown }))
+    }
+
+    pub fn history_version(&self, path: &str, version: &str) -> Outcome<Vec<Value>> {
+        let wanted: Stamp = serde_json::from_str(version).map_err(|_| Failure::from("That version is no longer there"))?;
+        let versions = self.history(path)?;
+        let Some(version) = versions.into_iter().find(|version| version.version == wanted) else {
+            return Err(Failure::from("That version is no longer there"));
+        };
+        let mut session = guard(&self.session);
+        let (item, current) = self.values(&mut session, path)?;
+        let wifi = item.entry.tags.contains(&Tag::Wifi);
+        let (fields, _, _) = self.version_fields(&mut session, path, &version, &current, wifi, true)?;
+        Ok(fields)
+    }
+
+    fn version_fields(
+        &self,
+        session: &mut Session,
+        path: &str,
+        version: &VersionView,
+        current: &BTreeMap<String, String>,
+        wifi: bool,
+        expose: bool,
+    ) -> Outcome<(Vec<Value>, Vec<String>, bool)> {
+        let mut values: BTreeMap<String, (Zeroizing<String>, bool)> = BTreeMap::new();
+        for field in version.fields.iter().filter(|field| in_history(&field.name)) {
+            let value = match &field.value {
+                Some(value) => Zeroizing::new(value.clone()),
+                None if field.protected => match self.reveal_at(session, path, &field.name, Some(version.version)) {
+                    Ok(value) => value,
+                    Err(failure) if failure.locked() => return Err(failure),
+                    Err(_) => Zeroizing::new(String::new()),
+                },
+                None => Zeroizing::new(String::new()),
+            };
+            values.insert(field.name.clone(), (value, field.protected));
+        }
+        let mut names: Vec<&String> = values.keys().chain(current.keys().filter(|name| in_history(name))).collect();
+        names.sort_by_key(|name| (name.as_str() != "title", order(name), name.to_string()));
+        names.dedup();
+        let mut differs = Vec::new();
+        let mut fields = Vec::new();
+        let mut hidden = false;
+        for name in names {
+            let now = current.get(name).map_or("", String::as_str);
+            let then = values.get(name).map_or("", |(value, _)| value.as_str());
+            let changed = now.trim_end() != then.trim_end();
+            if changed {
+                differs.push(field_label(name, wifi));
+            }
+            if !changed && then.is_empty() {
+                continue;
+            }
+            let secret = values.get(name).is_some_and(|(_, protected)| *protected) || SECRET_FIELDS.contains(&name.as_str());
+            let exposed = expose || !secret;
+            if secret {
+                hidden = true;
+            }
+            fields.push(json!({
+                "name": name,
+                "label": field_label(name, wifi),
+                "value": if exposed { then.to_owned() } else { String::new() },
+                "shown": if exposed { shown_value(name, then) } else { String::new() },
+                "masked": masked_value(name, then),
+                "secret": secret,
+                "multiline": MULTILINE_FIELDS.contains(&name.as_str()) || then.contains('\n'),
+                "differs": changed,
+            }));
+        }
+        Ok((fields, differs, hidden))
+    }
+
     pub fn revert(&self, path: &str, version: &str) -> Outcome<()> {
         let version: tessera_core::clock::Stamp = serde_json::from_str(version).map_err(|_| Failure::from("That version is no longer there"))?;
         let mut session = guard(&self.session);
@@ -1084,18 +1160,39 @@ impl Client {
     }
 
     pub fn move_entries(&self, moves: &Value) -> Outcome<usize> {
-        let moves: Vec<MoveRef> = serde_json::from_value(moves.clone()).map_err(|_| Failure::from("Unknown entry"))?;
+        #[derive(serde::Deserialize)]
+        struct NamedMove {
+            id: Id,
+            #[serde(default)]
+            group: Option<String>,
+            #[serde(default, rename = "groupId")]
+            group_id: Option<Id>,
+        }
+        let named: Vec<NamedMove> = serde_json::from_value(moves.clone()).map_err(|_| Failure::from("Unknown entry"))?;
         let mut session = guard(&self.session);
         self.refresh_groups(&mut session)?;
-        for movement in &moves {
-            if let Some(group) = movement.group
-                && !session.groups.iter().any(|known| known.id == group)
-            {
-                return Err(Failure::from("The group no longer exists"));
-            }
+        let mut moves = Vec::with_capacity(named.len());
+        for movement in named {
+            let group = match movement.group_id {
+                Some(group_id) => Some(if session.groups.iter().any(|group| group.id == group_id) {
+                    group_id
+                } else {
+                    return Err(Failure::from("The group no longer exists"));
+                }),
+                None => match movement.group.as_deref().map(str::trim).filter(|name| !name.is_empty()) {
+                    Some(name) => Some(session.group(name).ok_or_else(|| Failure::from("The group no longer exists"))?),
+                    None => None,
+                },
+            };
+            moves.push(MoveRef { id: movement.id, group });
         }
         let moved: Moved = self.call(&mut session, &Request::MoveMany { moves }, REQUEST_TIMEOUT)?;
         Ok(moved.moved)
+    }
+
+    pub fn group_ids(&self, names: &[Option<String>]) -> Vec<Option<Id>> {
+        let session = guard(&self.session);
+        names.iter().map(|name| name.as_deref().and_then(|name| session.group(name))).collect()
     }
 
     fn close(&self, session: &mut Session) {
@@ -1177,7 +1274,11 @@ impl Client {
     }
 
     fn reveal(&self, session: &mut Session, path: &str, field: &str) -> Outcome<Secret> {
-        match self.call::<Revealed>(session, &Request::Reveal { id: id(path)?, field: field.to_owned(), version: None }, REQUEST_TIMEOUT) {
+        self.reveal_at(session, path, field, None)
+    }
+
+    fn reveal_at(&self, session: &mut Session, path: &str, field: &str, version: Option<Stamp>) -> Outcome<Secret> {
+        match self.call::<Revealed>(session, &Request::Reveal { id: id(path)?, field: field.to_owned(), version }, REQUEST_TIMEOUT) {
             Ok(revealed) => Ok(revealed.value),
             Err(Failure::Message { raw, .. }) if raw == "no such item" => Ok(Zeroizing::new(String::new())),
             Err(failure) => Err(failure),
@@ -1232,6 +1333,7 @@ fn summary(entry: &Entry, now: f64) -> Value {
         "totpDigits": 6,
         "totpAlgorithm": "SHA1",
         "recent": if now - last < RECENT_SECONDS { last } else { 0.0 },
+        "modified": entry.modified,
         "tags": tags.join(","),
         "ending": "",
     })
@@ -1275,6 +1377,28 @@ fn order(name: &str) -> usize {
         None if name.starts_with(CUSTOM_PREFIX) => DETAIL_ORDER.len() + 1,
         None => DETAIL_ORDER.len(),
     }
+}
+
+fn field_label(name: &str, wifi: bool) -> String {
+    if let Some(custom) = name.strip_prefix(CUSTOM_PREFIX) {
+        return custom.to_owned();
+    }
+    let raw = match name {
+        "username" if wifi => "Network",
+        "title" => "Title",
+        "totp" => "2FA secret",
+        "urls" => "Websites",
+        _ => label(name),
+    };
+    crate::native::tr(raw)
+}
+
+fn in_history(name: &str) -> bool {
+    !matches!(name, "group" | "trashed") && !name.starts_with("passkey.")
+}
+
+fn is_settings_app(website: &str) -> bool {
+    tessera_core::site::app(website).is_some_and(|package| package == "com.android.settings")
 }
 
 fn label(field: &str) -> &str {
@@ -1342,6 +1466,47 @@ mod tests {
 
     fn titles(entries: &[Value], key: &str) -> Vec<Value> {
         entries.iter().map(|entry| entry[key].clone()).collect()
+    }
+
+    #[test]
+    fn history_lists_what_each_version_held_and_what_differs_from_now() {
+        let vault = Vault::new();
+        let path = vault.add("Mail", "", "me", "mail.example.com", "");
+        let first = vault.client.editable(&path).unwrap();
+        vault.save("Mail", "login", "", &path, &first.snapshot, json!({ "username": "me@example.com" })).unwrap();
+        let second = vault.client.editable(&path).unwrap();
+        vault.save("Mail", "login", "", &path, &second.snapshot, json!({ "password": "changed" })).unwrap();
+
+        let history = vault.client.history_view(&path).unwrap();
+        assert_eq!(history["path"], path.as_str());
+        let versions = history["versions"].as_array().unwrap();
+        assert_eq!(versions.len(), 2, "{history}");
+        assert_eq!(versions[0]["differs"], json!(["Password"]));
+        assert_eq!(versions[1]["differs"], json!(["Username", "Password"]));
+        let field = |version: &Value, name: &str| version["fields"].as_array().unwrap().iter().find(|field| field["name"] == name).cloned().unwrap();
+        assert_eq!(field(&versions[1], "username")["value"], "me");
+        assert_eq!(field(&versions[1], "username")["differs"], true);
+        assert_eq!(field(&versions[1], "title")["differs"], false);
+        let password = field(&versions[1], "password");
+        assert_eq!(password["value"], "", "old protected values are not sent until a version is opened");
+        assert_eq!(versions[1]["loaded"], false);
+        assert_eq!(password["secret"], true);
+        assert_eq!(password["masked"], "••••••••••");
+        let opened = vault.client.history_version(&path, &serde_json::to_string(&versions[1]["version"]).unwrap()).unwrap();
+        let opened_password = opened.iter().find(|field| field["name"] == "password").unwrap();
+        assert_eq!(opened_password["value"], "secret-Mail", "an old protected value is revealed when that version is opened");
+        assert_eq!(opened_password["shown"], "secret-Mail");
+        assert_eq!(field(&versions[0], "username")["value"], "me@example.com");
+        assert!(versions.iter().all(|version| version["at"].as_u64().unwrap() > 0 && version["version"]["m"].as_u64().is_some()));
+    }
+
+    #[test]
+    fn a_wifi_entry_hides_the_android_settings_app_and_names_the_network() {
+        let vault = Vault::new();
+        let path = vault.add("Wi-Fi Studio", "", "Studio", "androidapp://com.android.settings", "");
+        let (fields, _) = vault.client.details(&path).unwrap();
+        assert!(fields.iter().all(|field| field["app"].is_null()), "{fields:?}");
+        assert!(fields.iter().any(|field| field["name"] == "username" && field["label"] == "Network"), "{fields:?}");
     }
 
     #[test]
@@ -1621,6 +1786,43 @@ mod tests {
         assert!(groups.is_empty());
         assert_eq!((&entries[0]["path"], &entries[0]["group"]), (&json!(path), &json!("")));
         assert!(vault.client.delete_group("Job", false, None).unwrap_err().message().contains("no longer exists"));
+    }
+
+    #[test]
+    fn entries_move_to_the_named_group_and_back_to_general() {
+        let vault = Vault::new();
+        let mail = vault.add("Mail", "", "", "", "");
+        let bank = vault.add("Bank", "", "", "", "");
+        vault.client.create_group("Personal").unwrap();
+        vault.client.create_group("Archive").unwrap();
+        let moved = vault.client.move_entries(&json!([
+            { "id": mail, "group": "Archive" },
+            { "id": bank, "group": "Archive" },
+        ])).unwrap();
+        assert_eq!(moved, 2);
+        let grouped: Vec<(Value, Value)> = vault.entries().into_iter().map(|entry| (entry["title"].clone(), entry["group"].clone())).collect();
+        assert_eq!(grouped, [(json!("Bank"), json!("Archive")), (json!("Mail"), json!("Archive"))]);
+        vault.client.move_entries(&json!([{ "id": mail, "group": "Personal" }])).unwrap();
+        let mail_group = vault.entries().into_iter().find(|entry| entry["path"] == mail).unwrap()["group"].clone();
+        assert_eq!(mail_group, json!("Personal"));
+        vault.client.move_entries(&json!([{ "id": mail, "group": null }])).unwrap();
+        let mail_group = vault.entries().into_iter().find(|entry| entry["path"] == mail).unwrap()["group"].clone();
+        assert_eq!(mail_group, json!(""));
+        assert!(vault.client.move_entries(&json!([{ "id": mail, "group": "Missing" }])).unwrap_err().message().contains("no longer exists"));
+        assert_eq!(vault.entries().into_iter().find(|entry| entry["path"] == mail).unwrap()["group"], json!(""));
+    }
+
+    #[test]
+    fn group_names_are_unique_by_case_and_moves_land_in_the_chosen_group() {
+        let vault = Vault::new();
+        let mail = vault.add("Mail", "", "", "", "");
+        vault.client.create_group("Work").unwrap();
+        assert!(vault.client.create_group("work").unwrap_err().message().contains("already exists"));
+        vault.client.create_group("Home").unwrap();
+        assert!(vault.client.rename_group("Home", "WORK").unwrap_err().message().contains("already exists"));
+        vault.client.move_entries(&json!([{ "id": mail, "group": "work" }])).unwrap();
+        let entries = vault.entries();
+        assert_eq!(entries.iter().find(|entry| entry["path"] == mail).unwrap()["group"], json!("Work"));
     }
 
     #[test]

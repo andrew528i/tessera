@@ -1,0 +1,4 @@
+Novità della 1.3:
+- Le note si possono scrivere in Markdown: titoli, elenchi, checklist, tabelle e link; disattivabile per nota in Formattazione (Markdown)
+- Qualsiasi numero di spazi nascosti, ognuno con la propria password; tieni premuto il titolo Impostazioni per crearne o eliminarne uno
+- Eliminare uno spazio nascosto ha effetto subito su questo telefono e sugli altri dispositivi alla prossima sincronizzazione

@@ -107,6 +107,7 @@ import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.TesseraTextField
 import dev.panzer.tessera.ui.components.Veil
 import dev.panzer.tessera.ui.components.groupFilter
+import dev.panzer.tessera.ui.rememberSearch
 import dev.panzer.tessera.ui.screens.NewGroupDialog
 import dev.panzer.tessera.ui.components.rememberGroupFling
 import dev.panzer.tessera.ui.components.rememberGroupTabs
@@ -392,16 +393,16 @@ class AutofillActivity : SheetActivity() {
             runCatching {
                 val entry = vault.entries.value.firstOrNull { it.id == id } ?: return@runCatching
                 if (!Matcher.linkable(entry, target)) {
-                    Diagnostics.log("autofill", if (vault.isHidden() || vault.isHiddenLastSpace()) "not linking the app, it belongs to another site" else "not linking $packageName to ${entry.title}, it belongs to another site")
+                    Diagnostics.log("autofill", "not linking the app, it belongs to another site")
                     return@runCatching
                 }
                 val urls = vault.item(id).fields.firstOrNull { it.name == URLS }?.value.orEmpty()
                 val address = "androidapp://$packageName"
                 if (urls.lines().none { it.trim().equals(address, ignoreCase = true) }) {
                     vault.update(id, listOf(FieldValue(URLS, (urls.lines().filter { it.isNotBlank() } + address).joinToString("\n"), false)), entry.groupId)
-                    Diagnostics.log("autofill", if (vault.isHidden() || vault.isHiddenLastSpace()) "linked the app" else "linked $packageName to ${entry.title}")
+                    Diagnostics.log("autofill", "linked the app")
                 }
-            }.onFailure { Diagnostics.log("autofill", "could not link $packageName", it) }
+            }.onFailure { Diagnostics.log("autofill", "could not link the app", it) }
         }
     }
 
@@ -427,10 +428,9 @@ class AutofillActivity : SheetActivity() {
                 }.onSuccess {
                     savedInInbox = true
                     if (!app.vault.isHidden() && !app.vault.isHiddenLastSpace()) ConfirmedSaves.note(form.target, name, password)
-                    Diagnostics.log("autofill", if (app.vault.isHidden() || app.vault.isHiddenLastSpace()) "kept a generated password in the inbox" else "kept the generated password of ${form.target.domain ?: form.target.packageName} in the inbox")
                 }.onFailure { Diagnostics.log("autofill", "could not keep the generated password in the inbox", it) }
             }
-            Diagnostics.log("autofill", if (app.vault.isHidden() || app.vault.isHiddenLastSpace()) "saved a generated password" else "saved the generated password for ${form.target.domain ?: form.target.packageName} username=${name != null} from=${guess.source}")
+            Diagnostics.log("autofill", "saved a generated password")
             PendingGenerated.note(form.target, form, name, password, savedInInbox, changing, signup)
             name?.let { RecentLogins.remember(form.target, it) }
             val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next(getString(R.string.autofill_strong_password), "Tessera")
@@ -494,14 +494,13 @@ class AutofillActivity : SheetActivity() {
                         viaApp = form.target.viaApp,
                     )
                     if (!vault.isHidden() && !vault.isHiddenLastSpace()) ConfirmedSaves.note(form.target, name, password)
-                    Diagnostics.log("autofill", if (vault.isHidden() || vault.isHiddenLastSpace()) "saved the login in the inbox" else "saved: ${getString(R.string.autofill_saved, site)}")
                     val updated = destination is SaveDestination.Update
                     val shown = (destination as? SaveDestination.Update)?.title ?: site
                     val shownName = if (updated) known.firstOrNull { it.id == update }?.username ?: name else name
                     Confirmation(shown, shownName, if (updated) SaveResult.UPDATED_PASSWORD else SaveResult.CREATED, record = record, destination = destination)
                 } else if (form.network != null) {
                     val saved = TesseraAutofillService.saveNetwork(this@AutofillActivity, form.target, form.network!!, password)
-                    Diagnostics.log("autofill", if (vault.isHidden() || vault.isHiddenLastSpace()) "saved a login" else "saved: ${TesseraAutofillService.savedMessage(this@AutofillActivity, saved)}")
+                    Diagnostics.log("autofill", "saved a login")
                     Confirmation(saved.title.ifEmpty { site }, null, saved.result, saved = saved)
                 } else {
                     val match = TesseraAutofillService.match(this@AutofillActivity, form.target, name, password, form.current, form.registration, changing, RecentLogins.recall(form.target)?.entryId)
@@ -540,7 +539,7 @@ class AutofillActivity : SheetActivity() {
                         update,
                         group,
                     )
-                    Diagnostics.log("autofill", if (vault.isHidden() || vault.isHiddenLastSpace()) "saved a login" else "saved: ${TesseraAutofillService.savedMessage(this@AutofillActivity, saved)}")
+                    Diagnostics.log("autofill", "saved a login")
                     val shownName = if (SavedOutcomes.updated(saved.result)) vault.entries.value.firstOrNull { it.id == saved.id }?.username ?: name else name
                     Confirmation(saved.title.ifEmpty { site }, shownName, saved.result, saved = saved, snapshot = snapshot, destination = destination)
                 }
@@ -655,7 +654,7 @@ class AutofillActivity : SheetActivity() {
     private suspend fun undoBeforeSave(app: TesseraApplication, saved: Confirmation, destination: SaveDestination?) {
         val vault = app.vault
         if (saved.record != null) {
-            app.locked.remove(listOf(saved.record), emptyMap())
+            app.locked.remove(listOf(saved.record.substringBefore(':')), emptyMap())
             runCatching { vault.discardLocked(saved.record) }.onFailure { Diagnostics.log("autofill", "could not discard the locked save", it) }
             return
         }
@@ -683,7 +682,7 @@ class AutofillActivity : SheetActivity() {
         lifecycleScope.launch(Dispatchers.Main.immediate) {
             val app = TesseraApplication.of(this@AutofillActivity)
             runCatching { undoBeforeSave(app, saved, null) }
-                .onSuccess { Diagnostics.log("autofill", if (app.vault.isHidden() || app.vault.isHiddenLastSpace()) "undid the save" else "undid the save for ${form.target.domain ?: form.target.packageName}") }
+                .onSuccess { Diagnostics.log("autofill", "undid the save") }
                 .onFailure { Diagnostics.log("autofill", "could not undo the save", it) }
             finish()
         }
@@ -1162,7 +1161,7 @@ class AutofillActivity : SheetActivity() {
         val group = (destination as? SaveDestination.New)?.groupId
         val asNew = destination is SaveDestination.New
         val site = form.network?.let { if (it.isEmpty()) getString(R.string.autofill_save_wifi) else getString(R.string.autofill_save_wifi_named, it) } ?: Matcher.title(this@AutofillActivity, form.target)
-        Diagnostics.log("autofill", if (vault.isHidden() || vault.isHiddenLastSpace()) "confirmed the save in the sheet locked=$locked" else "confirmed the save for ${form.target.domain ?: form.target.packageName} username=${name != null} source=$loginSource new=$asNew update=${update != null} group=${group != null} in the sheet locked=$locked")
+        Diagnostics.log("autofill", "confirmed the save in the sheet locked=$locked")
         val pending = confirmation?.takeIf { adjusting }
         lifecycleScope.launch(Dispatchers.Main.immediate) {
             runCatching {
@@ -1173,7 +1172,6 @@ class AutofillActivity : SheetActivity() {
                     val origin = withContext(Dispatchers.IO) { app.generated.load().firstOrNull { it.password == password } }
                     val record = vault.saveLocked(form.target.domain, form.target.packageName, title, name, password, Matcher.url(form.target), origin, update, group, asNew, viaApp = form.target.viaApp)
                     if (!vault.isHidden() && !vault.isHiddenLastSpace()) ConfirmedSaves.note(form.target, name, password)
-                    Diagnostics.log("autofill", if (vault.isHidden() || vault.isHiddenLastSpace()) "saved the login in the inbox" else "saved: ${getString(R.string.autofill_saved, title)}")
                     val updated = destination is SaveDestination.Update
                     val shown = (destination as? SaveDestination.Update)?.title ?: title
                     val shownName = if (updated) known.firstOrNull { it.id == update }?.username ?: name else name
@@ -1202,7 +1200,7 @@ class AutofillActivity : SheetActivity() {
                             group,
                         )
                     }
-                    Diagnostics.log("autofill", if (vault.isHidden() || vault.isHiddenLastSpace()) "saved a login" else "saved: ${TesseraAutofillService.savedMessage(this@AutofillActivity, saved)}")
+                    Diagnostics.log("autofill", "saved a login")
                     val shownName = if (SavedOutcomes.updated(saved.result)) vault.entries.value.firstOrNull { it.id == saved.id }?.username ?: name else if (form.network != null) null else name
                     Confirmation(saved.title.ifEmpty { site }, shownName, saved.result, saved = saved, snapshot = snapshot, destination = destination)
                 }
@@ -1359,7 +1357,7 @@ class AutofillActivity : SheetActivity() {
         HoldMenu(
             actionLabel = stringResource(R.string.autofill_which_field),
             choices = {
-                found = runCatching { choices(entry) }.onFailure { Diagnostics.log("autofill", if (TesseraApplication.of(this@AutofillActivity).vault.isHidden() || TesseraApplication.of(this@AutofillActivity).vault.isHiddenLastSpace()) "could not list the fields of an entry" else "could not list the fields of ${entry.title}", it) }.getOrDefault(emptyList())
+                found = runCatching { choices(entry) }.onFailure { Diagnostics.log("autofill", "could not list the fields of an entry", it) }.getOrDefault(emptyList())
                 found.map { HoldChoice(it.label, it.shown, it.part != Part.Username, "fill:${it.part.name.lowercase()}", it.expiresAt, it.period) }
             },
             onChoose = { index -> found.getOrNull(index)?.let { fillOne(entry, it) } },
@@ -1377,10 +1375,8 @@ class AutofillActivity : SheetActivity() {
         val logins = entries.filter { it.kind == Kind.LOGIN }
         val matches = remember(logins) { Matcher.hinted(logins, form.target) { pkg -> Matcher.verifiedHosts(this@AutofillActivity, pkg) } }
         val tabs = rememberGroupTabs(groups, group) { group = it }
-        fun shown(key: String): List<Entry> {
-            if (query.isNotBlank()) return Search.filter(logins, query, GroupFilter.All, label = { Tags.label(this@AutofillActivity, it) })
-            val inGroup = Search.filter(logins, "", groupFilter(key))
-            return matches.filter { it in inGroup } + inGroup.filter { it !in matches }
+        fun report(error: Throwable) {
+            Toast.makeText(this@AutofillActivity, describe(this@AutofillActivity, error), Toast.LENGTH_SHORT).show()
         }
         Column(Modifier.heightIn(max = 560.dp)) {
             Text(
@@ -1395,7 +1391,18 @@ class AutofillActivity : SheetActivity() {
                 stringResource(R.string.autofill_search),
                 modifier = Modifier.padding(horizontal = 20.dp),
                 imeAction = ImeAction.Search,
-                onDone = { shown(tabs.key(tabs.pager.currentPage)).firstOrNull()?.let { onPick(it.id) } },
+                onDone = {
+                    val key = tabs.key(tabs.pager.currentPage)
+                    val filter = if (query.isNotBlank()) GroupFilter.All else groupFilter(key)
+                    lifecycleScope.launch(Dispatchers.Main.immediate) {
+                        runCatching { Search.filter(vault, logins, query, filter, label = { Tags.label(this@AutofillActivity, it) }) }
+                            .onSuccess { list ->
+                                val found = if (query.isNotBlank()) list else matches.filter { it in list } + list.filter { it !in matches }
+                                found.firstOrNull()?.let { onPick(it.id) }
+                            }
+                            .onFailure { report(it) }
+                    }
+                },
                 tag = "autofillSearch",
             )
             Text(
@@ -1412,7 +1419,16 @@ class AutofillActivity : SheetActivity() {
                 key = { tabs.order.getOrElse(it) { "" } },
                 verticalAlignment = Alignment.Top,
             ) { page ->
-                val found = shown(tabs.key(page))
+                val key = tabs.key(page)
+                val narrowed = rememberSearch(
+                    vault,
+                    logins,
+                    query,
+                    if (query.isNotBlank()) GroupFilter.All else groupFilter(key),
+                    label = { Tags.label(this@AutofillActivity, it) },
+                    onError = { report(it) },
+                )
+                val found = if (query.isNotBlank()) narrowed else matches.filter { it in narrowed } + narrowed.filter { it !in matches }
                 LazyColumn(Modifier.padding(top = 8.dp)) {
                     if (found.isEmpty()) {
                         item {

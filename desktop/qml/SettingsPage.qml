@@ -5,8 +5,45 @@ import QtQuick.Layouts
 Item {
     id: settingsRoot
     required property var main
-    readonly property bool manualShortcut: !main.settings.shortcutManaged && main.settings.shortcutBackend === "manual" && main.settings.shortcut.length > 0
+    readonly property bool manualShortcut: main.settings.shortcutBackend === "manual" && main.settings.shortcut.length > 0
     readonly property bool trayAvailable: main.api && main.api.trayAvailable()
+    readonly property string shortcutCommand: "tessera-desktop --quick"
+    readonly property string shortcutState: main.settings.shortcutState || ""
+    readonly property string shortcutText: {
+        const shortcut = main.settings.shortcut || ""
+        if (main.recordingShortcut) {
+            return main.recordedShortcut.length > 0 ? main.recordedShortcut : qsTr("Press the keys, Enter to keep, Esc to cancel")
+        }
+        if (shortcut.length === 0) {
+            return qsTr("No shortcut")
+        }
+        switch (shortcutState) {
+        case "pending":
+            return qsTr("Waiting for your answer in the desktop dialog…")
+        case "bound":
+            return main.settings.shortcutActive || shortcut
+        case "manual":
+            return qsTr("Bind %1 in your desktop settings").arg(shortcut)
+        case "off":
+            switch (main.settings.shortcutReason) {
+            case "declined":
+                return qsTr("%1 is off: the permission was declined").arg(shortcut)
+            case "conflict":
+                return qsTr("%1 is off: another program uses it").arg(shortcut)
+            case "unanswered":
+                return qsTr("%1 is off: the permission request was not answered").arg(shortcut)
+            case "nokeys":
+                return qsTr("%1 is off: the desktop keeps this shortcut without keys").arg(shortcut)
+            case "stopped":
+                return qsTr("%1 is off: the desktop stopped it").arg(shortcut)
+            default:
+                return qsTr("%1 is off: the desktop could not set it up").arg(shortcut)
+            }
+        default:
+            return shortcut
+        }
+    }
+
     readonly property var flick: settingsScroll.contentItem
 
     function resetScroll() {
@@ -90,8 +127,7 @@ Item {
                         objectName: "shortcutValue"
                         Layout.alignment: Qt.AlignVCenter
                         Layout.maximumWidth: 300
-                        visible: !main.settings.shortcutManaged
-                        text: main.recordingShortcut ? (main.recordedShortcut.length > 0 ? main.recordedShortcut : qsTr("Press the keys, Enter to keep, Esc to cancel")) : (main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : qsTr("No shortcut"))
+                        text: settingsRoot.shortcutText
                         color: main.recordingShortcut ? theme.highlight : theme.windowText
                         font.pixelSize: theme.fontBody
                         horizontalAlignment: Text.AlignRight
@@ -101,7 +137,7 @@ Item {
                     OverlayButton {
                         objectName: "shortcutChange"
                         Layout.alignment: Qt.AlignVCenter
-                        visible: !main.recordingShortcut && !main.settings.shortcutManaged
+                        visible: !main.recordingShortcut && !main.settings.shortcutManaged && settingsRoot.shortcutState !== "pending"
                         compact: true
                         text: qsTr("Change")
                         onClicked: { main.recordedShortcut = ""; main.recordingShortcut = true; Qt.callLater(() => shortcutRecorder.forceActiveFocus()) }
@@ -131,13 +167,6 @@ Item {
                         onClicked: { main.recordingShortcut = false; main.api.setShortcut("") }
                     }
                     OverlayButton {
-                        objectName: "shortcutConfigure"
-                        visible: main.settings.shortcutBackend === "portal" && main.settings.shortcut.length > 0 && !main.settings.shortcutManaged
-                        compact: true
-                        text: qsTr("Desktop shortcut settings")
-                        onClicked: { main.recordingShortcut = false; main.api.configureShortcut() }
-                    }
-                    OverlayButton {
                         objectName: "shortcutCancel"
                         variant: "quiet"
                         compact: true
@@ -152,7 +181,37 @@ Item {
                     focus: main.recordingShortcut
                     Layout.preferredWidth: 1
                     Layout.preferredHeight: 1
+                    Accessible.role: Accessible.EditableText
+                    Accessible.name: settingsRoot.shortcutText
                     Keys.onPressed: function(event) { main.settingsShortcutKeys(event) }
+                }
+                Flow {
+                    id: shortcutActions
+                    readonly property bool retry: settingsRoot.shortcutState === "off" && main.settings.shortcutBackend !== "manual"
+                    readonly property bool configure: main.settings.shortcutBackend === "portal" && main.settings.shortcutConfigurable
+                        && (settingsRoot.shortcutState === "bound" || settingsRoot.shortcutState === "off")
+                    visible: !main.recordingShortcut && main.settings.shortcut.length > 0 && (retry || configure)
+                    Layout.fillWidth: true
+                    Layout.leftMargin: theme.spaceXl
+                    Layout.rightMargin: theme.spaceXl
+                    Layout.bottomMargin: theme.rowPaddingV
+                    layoutDirection: Qt.RightToLeft
+                    spacing: theme.spaceS
+                    OverlayButton {
+                        objectName: "shortcutRetry"
+                        visible: shortcutActions.retry
+                        compact: true
+                        text: qsTr("Try again")
+                        onClicked: main.api.setShortcut(main.settings.shortcut)
+                    }
+                    OverlayButton {
+                        objectName: "shortcutConfigure"
+                        visible: shortcutActions.configure
+                        variant: "quiet"
+                        compact: true
+                        text: qsTr("Desktop shortcut settings")
+                        onClicked: main.api.configureShortcut()
+                    }
                 }
                 SettingsDivider { visible: settingsRoot.manualShortcut }
                 SettingsRow {
@@ -163,7 +222,7 @@ Item {
                         objectName: "shortcutCommand"
                         Layout.alignment: Qt.AlignVCenter
                         Layout.maximumWidth: 180
-                        text: "tessera-desktop"
+                        text: settingsRoot.shortcutCommand
                         color: theme.windowText
                         font.pixelSize: theme.fontSmall
                         font.family: "monospace"
@@ -174,7 +233,7 @@ Item {
                         Layout.alignment: Qt.AlignVCenter
                         compact: true
                         text: qsTr("Copy")
-                        onClicked: main.copy("tessera-desktop", qsTr("Command copied"))
+                        onClicked: main.copy(settingsRoot.shortcutCommand, qsTr("Command copied"))
                     }
                 }
                 SettingsDivider {}

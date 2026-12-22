@@ -340,7 +340,7 @@ OverlayTestCase {
         })
         settle()
         compare(view.stage, "preview")
-        compare(child("importPreviewCounts").text, "Nothing here can be imported")
+        compare(child("importPreviewCounts").text, "The file holds nothing new")
         compare(child("importPreviewNotice").text, "“My ssh key”: SSH keys are not supported in this version")
         verify(!child("importNextButton").visible, "no dead Continue when nothing can be imported")
         verify(child("importPreviewNothingBack").visible, "Back is offered when nothing can be imported")

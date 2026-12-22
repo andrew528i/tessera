@@ -78,6 +78,7 @@ mod tests {
             attachments: vec![AttachmentView { id: Id([7; 16]), name: "scan.pdf".into(), size: 12 }],
             history: 0,
             revision: String::new(),
+            options: Vec::new(),
         });
         assert_eq!(view.attachments.is_empty(), !FILES);
         assert_eq!(view.entry.tags.contains(&Tag::Files), FILES);

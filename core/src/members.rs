@@ -45,6 +45,7 @@ pub enum Claim {
 pub const APP_VERSION: u32 = 2;
 pub const REPORT_MILLIS: u64 = crate::hidden::DAY_MILLIS;
 pub const SILENT_DAYS: u64 = 30;
+pub const MAX_SKEW_MILLIS: u64 = 10 * 60 * 1000;
 const MAX_RELEASE: usize = 32;
 
 fn release_parts(release: &str) -> Vec<u64> {
@@ -299,11 +300,17 @@ fn rank(claim: &Claim) -> u8 {
 
 impl Members {
     pub fn compute(header: Option<&Header>, statements: &[Vec<u8>]) -> Members {
+        Self::compute_at(header, statements, crate::clock::now_millis())
+    }
+
+    pub fn compute_at(header: Option<&Header>, statements: &[Vec<u8>], now: u64) -> Members {
         let Some(header) = header else {
             return Members::default();
         };
+        let future = |statement: &Statement| !statement.by_vault && statement.at > now.saturating_add(MAX_SKEW_MILLIS);
+        let order = |statement: &Statement| if future(statement) { 0 } else { statement.at };
         let mut valid: Vec<Statement> = statements.iter().filter_map(|statement| read(statement, header)).collect();
-        valid.sort_by(|left, right| (left.at, rank(&left.claim), &left.digest).cmp(&(right.at, rank(&right.claim), &right.digest)));
+        valid.sort_by(|left, right| (order(left), rank(&left.claim), &left.digest).cmp(&(order(right), rank(&right.claim), &right.digest)));
         let mut members = Members::default();
         let mut latest: BTreeMap<(String, u8), Vec<u8>> = BTreeMap::new();
         for statement in valid.iter().filter(|statement| statement.by_vault) {
@@ -358,7 +365,7 @@ impl Members {
                 member.push = push.clone();
                 member.version = *version;
                 member.release = release.clone();
-                member.reported = Some(statement.at);
+                member.reported = (!future(statement)).then_some(statement.at);
                 latest.insert((fingerprint.clone(), 3), statement.digest.clone());
             }
         }
@@ -556,6 +563,28 @@ mod tests {
         assert!(laptop.silent(None, 50 * day), "silence counts from the day it was added");
         let names: Vec<&str> = members.behind().into_iter().map(|member| member.name.as_str()).collect();
         assert_eq!(names, ["desk", "Old laptop"], "every device without a current profile blocks the hidden space, sorted by name");
+    }
+
+    #[test]
+    fn a_profile_from_a_clock_far_ahead_keeps_its_versions_but_neither_its_time_nor_its_place() {
+        let (header, keys) = Header::create(b"pw", test_kdf()).unwrap();
+        let phone = Device::new();
+        let now = 100 * REPORT_MILLIS;
+        let add = add(&phone, "Pixel", 10, &header, &keys);
+        let ahead = phone.profile(now + 365 * REPORT_MILLIS, &["10.0.0.2:7700"], None);
+        let members = Members::compute_at(Some(&header), &[add.clone(), ahead.clone()], now);
+        let pixel = members.get(&phone.fingerprint()).unwrap();
+        assert_eq!((pixel.version, pixel.release.as_deref(), pixel.reported), (APP_VERSION, Some(RELEASE), None), "the versions count, the time does not");
+        assert!(!pixel.behind());
+        assert!(pixel.silent(None, now), "a device that only ever reported from the future is silent like one that never reported");
+        let skewed = phone.profile(now + MAX_SKEW_MILLIS, &[], None);
+        assert_eq!(Members::compute_at(Some(&header), &[add.clone(), skewed], now).get(&phone.fingerprint()).unwrap().reported, Some(now + MAX_SKEW_MILLIS), "a small skew is fine");
+
+        let corrected = phone.profile(now - 1, &["10.0.0.3:7700"], None);
+        let members = Members::compute_at(Some(&header), &[add, ahead.clone(), corrected.clone()], now);
+        let pixel = members.get(&phone.fingerprint()).unwrap();
+        assert_eq!((pixel.addresses.as_slice(), pixel.reported), (&["10.0.0.3:7700".to_owned()][..], Some(now - 1)), "the profile signed after the clock was fixed wins");
+        assert!(members.keep.contains(&crate::replica::hash(&corrected)) && !members.keep.contains(&crate::replica::hash(&ahead)), "the future profile is collected");
     }
 
     #[test]

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QtCore/QString>
+#include <cstdint>
 
 namespace tessera {
 
@@ -12,6 +13,7 @@ void copyText(const QString& text, bool secret);
 bool clearClipboardIf(const QString& text);
 bool anyWindowActive();
 bool grabKeyboard(bool grab);
+std::uint64_t focusWindowXid();
 void openUrl(const QString& url);
 void quit();
 int execApplication();

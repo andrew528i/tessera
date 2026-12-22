@@ -1101,7 +1101,8 @@ impl qobject::Backend {
 
     pub fn choose_file(self: Pin<&mut Self>, kind: &QString, title: &QString, name: &QString, request: i32) {
         let (kind, title, name) = (kind.to_string(), title.to_string(), name.to_string());
-        self.drive(move |controller| controller.choose_file(kind, title, name, request));
+        let parent = crate::native::ffi::focus_window_xid();
+        self.drive(move |controller| controller.choose_file(kind, title, name, parent, request));
     }
 
     pub fn delete_entry(self: Pin<&mut Self>, path: &QString) {

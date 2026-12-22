@@ -1267,9 +1267,9 @@ impl Controller {
         );
     }
 
-    pub fn choose_file(&mut self, kind: String, title: String, name: String, request: i32) {
+    pub fn choose_file(&mut self, kind: String, title: String, name: String, parent: u64, request: i32) {
         self.work(
-            move || crate::platform::file_dialog::choose(&kind, &title, &name),
+            move || crate::platform::file_dialog::choose(&kind, &title, &name, parent),
             move |controller, result| match result {
                 Ok(Some(path)) => controller.ui(Update::FileChosen { request, path, error: String::new() }),
                 Ok(None) => controller.ui(Update::FileChosen { request, path: String::new(), error: String::new() }),

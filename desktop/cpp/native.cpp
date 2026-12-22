@@ -473,6 +473,16 @@ bool grabKeyboard(bool grab)
     return true;
 }
 
+std::uint64_t focusWindowXid()
+{
+    auto* application = qobject_cast<QGuiApplication*>(QCoreApplication::instance());
+    QWindow* focused = QGuiApplication::focusWindow();
+    if (!application || !focused || !application->nativeInterface<QNativeInterface::QX11Application>()) {
+        return 0;
+    }
+    return focused->winId();
+}
+
 void openUrl(const QString& url)
 {
     QDesktopServices::openUrl(QUrl::fromUserInput(url));

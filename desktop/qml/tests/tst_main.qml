@@ -1658,6 +1658,38 @@ TestCase {
         compare(fake.last("restoreBackup"), ["restoreBackup", "/tmp/backup.tessera", "correct horse", ""])
     }
 
+    function test_turning_the_hidden_space_off_clears_its_validation() {
+        fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })
+        main.reloadStatus()
+        main.welcomeMode = "choices"
+        settle()
+        press("welcomeCreateButton")
+        settle()
+        named("createPassword").field.text = "correct horse"
+        named("createRepeat").field.text = "correct horse"
+        named("createName").field.text = "Desk"
+        press("createHiddenToggle")
+        settle()
+        named("createHiddenPassword").field.text = "abc"
+        named("createHiddenRepeat").field.text = "def"
+        settle()
+        verify(!named("createSubmit").enabled, "the short hidden password disables Create vault")
+        press("createHiddenToggle")
+        settle()
+        verify(named("createSubmit").enabled, "turning the hidden space off lets the vault be created")
+        verify(!named("createHiddenPassword").visible)
+        press("createHiddenToggle")
+        settle()
+        compare(named("createHiddenPassword").field.text, "", "the hidden fields start empty when turned back on")
+        compare(named("createHint").text, "Type a hidden password or turn the hidden space off", "the disabled action still says why")
+        press("createHiddenToggle")
+        settle()
+        press("createSubmit")
+        compare(fake.last("initVault"), ["initVault", "correct horse", "correct horse", "Desk", false, "", ""])
+        main.welcomeMode = "choices"
+        settle()
+    }
+
     function test_change_master_password_keeps_the_input_and_shows_the_error() {
         fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
         main.reloadStatus()

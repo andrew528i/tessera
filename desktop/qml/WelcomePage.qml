@@ -58,7 +58,7 @@ Item {
         : createHidden && createHiddenPassword.text.length === 0 ? qsTr("Type a hidden password or turn the hidden space off")
         : createHidden && createHiddenRepeat.text.length === 0 ? qsTr("Type the hidden password again to confirm it")
         : ""
-    readonly property bool createReady: !main.wizardBusy && createReason.length === 0 && createPassword.issue.length === 0 && createRepeat.issue.length === 0 && createHiddenPassword.issue.length === 0 && createHiddenRepeat.issue.length === 0
+    readonly property bool createReady: !main.wizardBusy && createReason.length === 0 && createPassword.issue.length === 0 && createRepeat.issue.length === 0 && (!createHidden || (createHiddenPassword.issue.length === 0 && createHiddenRepeat.issue.length === 0))
     readonly property string joinReason: joinLink.text.length === 0 ? qsTr("Paste the pairing link from the other device")
         : joinPassword.text.length === 0 ? qsTr("Enter the master password to join the vault")
         : ""
@@ -147,7 +147,20 @@ Item {
         LabeledField { id: createPassword; objectName: "createPassword"; label: qsTr("Master password (at least 8 characters)"); secret: true; issue: text.length > 0 && text.length < 8 ? qsTr("The master password needs at least 8 characters") : ""; onAccepted: welcomeRoot.submitCreate() }
         LabeledField { id: createRepeat; objectName: "createRepeat"; label: qsTr("Repeat the password"); secret: true; issue: text.length > 0 && text !== createPassword.text ? qsTr("The passwords do not match") : ""; onAccepted: welcomeRoot.submitCreate() }
         LabeledField { id: createName; objectName: "createName"; label: qsTr("Device name"); onAccepted: welcomeRoot.submitCreate() }
-        OverlayButton { objectName: "createHiddenToggle"; variant: "quiet"; flush: true; Layout.alignment: Qt.AlignLeft; text: qsTr("Add a hidden space (optional)"); onClicked: welcomeRoot.createHidden = !welcomeRoot.createHidden }
+        OverlayButton {
+            objectName: "createHiddenToggle"
+            variant: "quiet"
+            flush: true
+            Layout.alignment: Qt.AlignLeft
+            text: qsTr("Add a hidden space (optional)")
+            onClicked: {
+                welcomeRoot.createHidden = !welcomeRoot.createHidden
+                if (!welcomeRoot.createHidden) {
+                    createHiddenPassword.text = ""
+                    createHiddenRepeat.text = ""
+                }
+            }
+        }
         LabeledField { visible: welcomeRoot.createHidden; id: createHiddenPassword; objectName: "createHiddenPassword"; label: qsTr("Hidden password (at least 8 characters)"); secret: true; issue: text.length > 0 && text.length < 8 ? qsTr("The hidden password needs at least 8 characters") : (text.length > 0 && text === createPassword.text ? qsTr("The hidden password must be different from the ordinary one") : ""); onAccepted: welcomeRoot.submitCreate() }
         LabeledField { visible: welcomeRoot.createHidden; id: createHiddenRepeat; objectName: "createHiddenRepeat"; label: qsTr("Repeat the hidden password"); secret: true; issue: text.length > 0 && text !== createHiddenPassword.text ? qsTr("The passwords do not match") : ""; onAccepted: welcomeRoot.submitCreate() }
         Label { objectName: "createError"; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.wizardError; color: theme.danger; font.pixelSize: theme.fontSmall }

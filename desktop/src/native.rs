@@ -18,7 +18,7 @@ pub mod ffi {
         #[rust_name = "watch_control_key"]
         fn watchControlKey();
         #[rust_name = "copy_text"]
-        fn copyText(text: &QString, secret: bool);
+        fn copyText(text: &QString);
         #[rust_name = "clear_clipboard_if"]
         fn clearClipboardIf(text: &QString) -> bool;
         #[rust_name = "any_window_active"]

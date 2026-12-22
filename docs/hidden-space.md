@@ -95,7 +95,7 @@ A hidden record is applied only when the hidden space itself is unlocked; the or
 - a journal exported from a hidden session is deleted from the app's cache when the session ends;
 - hidden entries use letter tiles or icons already cached for ordinary entries; no website icon is fetched for a hidden entry;
 - Recent, search history, notifications, quick tiles, shortcuts and widgets see only the open space;
-- the clipboard is cleared as usual, every copy made in a hidden space is marked sensitive and cleared, and secure fields disable keyboard learning;
+- every copy, in every space and on every platform, is marked sensitive, so keyboards and clipboard managers that honour the mark keep no history of it (Android `EXTRA_IS_SENSITIVE`, the `x-kde-passwordManagerHint` on Desktop); secrets are cleared as usual, every copy made in a hidden space on Android is cleared too, and secure fields disable keyboard learning;
 - Android backup is disabled for the app, and `FLAG_SECURE` stays on while the hidden space is open;
 - the devices list and the inbox do not expose hidden saves: hidden saves are opaque inbox records applied only by the hidden space, with no diagnostics lines;
 - on Desktop, the tray, the quick window's history and portal tokens see only the open space; the app log never counts entries, and errors from the Hidden spaces screen are not logged.

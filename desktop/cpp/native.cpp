@@ -5,6 +5,7 @@
 #include <QtCore/QLocale>
 #include <QtCore/QMetaObject>
 #include <QtCore/QTranslator>
+#include <QtQml/QQmlEngine>
 #include <QtCore/QMimeData>
 #include <QtCore/QUrl>
 #include <QtCore/QVariant>
@@ -24,6 +25,16 @@
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QSystemTrayIcon>
 #include "tessera-desktop/src/native.cxxqt.h"
+
+static QQmlEngine* mainEngine = nullptr;
+
+extern "C" void tesseraRememberEngine(void* engine) { mainEngine = static_cast<QQmlEngine*>(engine); }
+extern "C" void tesseraRetranslate()
+{
+    if (mainEngine) {
+        mainEngine->retranslate();
+    }
+}
 
 namespace tessera {
 

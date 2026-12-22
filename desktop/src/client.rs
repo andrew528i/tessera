@@ -31,6 +31,7 @@ const RECENT_SECONDS: f64 = 30.0 * 24.0 * 60.0 * 60.0;
 const CUSTOM_PREFIX: &str = "custom.";
 const COMMON_FIELDS: [&str; 2] = ["notes", "totp"];
 pub const SECRET_FIELDS: [&str; 7] = ["password", "totp", "card.number", "card.cvv", "card.pin", "ssh.private", "ssh.passphrase"];
+const MAX_BACKUP_BYTES: u64 = 24 * 1024 * 1024;
 const MULTILINE_FIELDS: [&str; 4] = ["notes", "urls", "ssh.public", "ssh.private"];
 const PASSKEY_FIELDS: [&str; 5] = ["passkey.rp", "passkey.id", "passkey.user", "passkey.name", "passkey.key"];
 const HIDDEN_FIELDS: [&str; 9] = ["title", "totp", "group", "trashed", "passkey.rp", "passkey.id", "passkey.user", "passkey.name", "passkey.key"];
@@ -72,6 +73,7 @@ pub enum Failure {
     TooLarge(String),
     Throttled { message: String, seconds: u32 },
     Message { message: String, raw: String },
+    WrongCurrent { message: String, raw: String },
 }
 
 impl Failure {
@@ -83,14 +85,14 @@ impl Failure {
         match self {
             Failure::Locked(message) | Failure::Conflict(message) | Failure::Unreadable(message) | Failure::TooLarge(message) => message,
             Failure::Throttled { message, .. } => message,
-            Failure::Message { message, .. } => message,
+            Failure::Message { message, .. } | Failure::WrongCurrent { message, .. } => message,
             Failure::Duplicate { message, .. } => message,
         }
     }
 
     pub fn raw(&self) -> &str {
         match self {
-            Failure::Message { raw, .. } => raw,
+            Failure::Message { raw, .. } | Failure::WrongCurrent { raw, .. } => raw,
             other => other.message(),
         }
     }
@@ -142,6 +144,36 @@ impl From<String> for Failure {
 impl fmt::Display for Failure {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.message())
+    }
+}
+
+fn daemon_failure(request: &Request, error: tessera_api::ApiError) -> Failure {
+    let network = "The other device is not reachable. Check that both devices are on the same network and that Tessera is open on the other one.";
+    match error.code {
+        ErrorCode::Network if matches!(request, Request::SetListen { .. }) => Failure::Message {
+            message: crate::native::tr("Tessera could not accept connections on this computer. Another program may be using the port."),
+            raw: error.message,
+        },
+        ErrorCode::Network if matches!(request, Request::Pair { .. }) => Failure::Message {
+            message: crate::native::tr(network),
+            raw: error.message,
+        },
+        ErrorCode::WrongPassword
+            if matches!(request, Request::ChangePassword { .. } | Request::ChangePasswordWithHidden { .. } | Request::CreateHiddenSpace { .. }) =>
+        {
+            Failure::WrongCurrent { message: crate::native::tr("The current password is wrong"), raw: error.message }
+        }
+        ErrorCode::WrongPassword if matches!(request, Request::Unlock { .. } | Request::Recover { .. }) => {
+            Failure::Message { message: crate::native::tr("Wrong password"), raw: error.message }
+        }
+        ErrorCode::Throttled { seconds } => Failure::Throttled {
+            message: crate::native::trn("Too many wrong passwords. Try again in %1 s", &[&seconds.to_string()]),
+            seconds,
+        },
+        _ => {
+            let message = if error.message.is_empty() { "Tessera request failed".to_owned() } else { error.message };
+            Failure::from(message)
+        }
     }
 }
 
@@ -875,10 +907,7 @@ impl Client {
         let reply = tessera_api::read_line(&mut reader).map_err(|_| Failure::from("The Tessera daemon did not answer"))?;
         match serde_json::from_slice::<Response>(&reply) {
             Ok(Response::Ok(value)) => serde_json::from_value(value).map_err(|_| Failure::from("The Tessera daemon sent an unreadable reply")),
-            Ok(Response::Error(error)) => {
-                let raw = if error.message.is_empty() { "Tessera request failed".to_owned() } else { error.message };
-                Err(Failure::from(raw))
-            }
+            Ok(Response::Error(error)) => Err(daemon_failure(request, error)),
             Err(_) => Err(Failure::from("The Tessera daemon sent an unreadable reply")),
         }
     }
@@ -925,6 +954,20 @@ impl Client {
 
     pub fn pair(&self, link: &str, name: &str) -> Outcome<()> {
         self.alone::<Value>(&Request::Pair { link: Zeroizing::new(link.to_owned()), name: name.to_owned() }, REQUEST_TIMEOUT).map(drop)
+    }
+
+    pub fn restore_backup(&self, path: &str, password: &str, name: &str) -> Outcome<()> {
+        let size = fs::metadata(path).map_err(|_| Failure::from("This file cannot be read"))?.len();
+        if size > MAX_BACKUP_BYTES {
+            return Err(Failure::from("This file is too big to be a backup"));
+        }
+        let bytes = fs::read(path).map_err(|_| Failure::from("This file cannot be read"))?;
+        let data = Zeroizing::new(STANDARD.encode(&bytes));
+        self.alone::<Value>(
+            &Request::RestoreBackup { data, password: Zeroizing::new(password.to_owned()), name: name.to_owned() },
+            REQUEST_TIMEOUT,
+        )
+        .map(drop)
     }
 
     pub fn sync_now(&self) -> Outcome<SyncReport> {
@@ -1105,14 +1148,7 @@ impl Client {
                 ErrorCode::Conflict => Err(Failure::Conflict(
                     crate::native::tr("Entry changed while it was being edited. Reload it and try again."),
                 )),
-                ErrorCode::Throttled { seconds } => Err(Failure::Throttled {
-                    message: crate::native::trn("Too many wrong passwords. Try again in %1 s", &[&seconds.to_string()]),
-                    seconds,
-                }),
-                _ => {
-                    let message = if error.message.is_empty() { "Tessera request failed".to_owned() } else { error.message };
-                    Err(Failure::from(message))
-                }
+                code => Err(daemon_failure(request, tessera_api::ApiError::new(code, error.message))),
             },
         }
     }
@@ -1309,6 +1345,14 @@ mod tests {
     }
 
     #[test]
+    fn a_port_conflict_while_listening_is_explained_plainly() {
+        let error = tessera_api::ApiError::new(ErrorCode::Network, "cannot listen on port 7700: Address already in use (os error 98)");
+        let failure = daemon_failure(&Request::SetListen { enabled: true, port: None, temporary: false }, error);
+        assert_eq!(failure.message(), "Tessera could not accept connections on this computer. Another program may be using the port.");
+        assert_eq!(failure.raw(), "cannot listen on port 7700: Address already in use (os error 98)");
+    }
+
+    #[test]
     fn entries_untouched_for_a_month_are_not_recent() {
         let now = 2_000_000_000.0;
         let entry = |used: f64, modified: f64| -> Entry {
@@ -1340,7 +1384,7 @@ mod tests {
     #[test]
     fn unlock_needs_the_right_password_and_a_running_daemon() {
         let vault = Vault::new();
-        assert!(Client::new(&vault.daemon.socket).unlock("not it").unwrap_err().message().contains("wrong password"));
+        assert!(Client::new(&vault.daemon.socket).unlock("not it").unwrap_err().message().contains("Wrong password"));
         let missing = vault.daemon.socket.with_file_name("missing.sock");
         assert_eq!(Client::new(missing).unlock(MASTER).unwrap_err().message(), "The Tessera daemon is not running");
     }

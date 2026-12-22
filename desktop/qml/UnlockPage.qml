@@ -6,26 +6,75 @@ Item {
     id: page
     required property var main
     function clearPassword() { mainUnlockPassword.text = "" }
+    function focusField() {
+        mainUnlockPassword.field.forceActiveFocus()
+    }
+    onVisibleChanged: if (visible) Qt.callLater(focusField)
+    Connections {
+        target: page.main
+        ignoreUnknownSignals: true
+        function onStatusChanged() {
+            if (page.visible) {
+                Qt.callLater(page.focusField)
+            }
+        }
+    }
 
     TesseraPalette { id: theme }
 
     ColumnLayout {
-        anchors.left: parent.left
-        anchors.top: parent.top
-        anchors.topMargin: theme.spaceXxl
-        width: Math.min(360, parent.width)
+        anchors.centerIn: parent
+        width: Math.min(380, parent.width - 2 * theme.spaceHuge)
         spacing: theme.spaceL
-        Label { text: qsTr("Unlock Tessera"); color: theme.windowText; font.pixelSize: theme.fontTitle; font.weight: Font.DemiBold }
-        LabeledField { id: mainUnlockPassword; objectName: "mainUnlockPassword"; label: qsTr("Master password"); secret: true; function submit() { if (!main.throttled) main.api.unlock(mainUnlockPassword.text) } }
+        Mark {
+            objectName: "unlockMark"
+            Layout.alignment: Qt.AlignHCenter
+            size: 56
+        }
+        Label {
+            objectName: "unlockTitle"
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
+            text: qsTr("Unlock Tessera")
+            color: theme.windowText
+            font.pixelSize: theme.fontTitle
+            font.weight: Font.DemiBold
+        }
+        Item { Layout.preferredHeight: theme.spaceXs }
+        LabeledField {
+            id: mainUnlockPassword
+            objectName: "mainUnlockPassword"
+            Layout.fillWidth: true
+            label: qsTr("Master password")
+            secret: true
+            error: main.status.vault && !main.status.unlocked ? main.lastError : ""
+            function submit() { page.submit() }
+            onAccepted: page.submit()
+            onEdited: if (main.lastError.length > 0) main.lastError = ""
+        }
+        Label {
+            objectName: "unlockHint"
+            Layout.fillWidth: true
+            visible: mainUnlockPassword.text.length === 0 && mainUnlockPassword.error.length === 0 && main.throttleSeconds === 0
+            text: qsTr("Enter your master password")
+            color: theme.placeholderText
+            font.pixelSize: theme.fontSmall
+        }
         Label { objectName: "mainUnlockThrottle"; visible: main.throttleSeconds > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.throttleMessage; color: theme.danger; font.pixelSize: theme.fontSmall }
         OverlayButton {
             objectName: "mainUnlockButton"
             variant: "primary"
             Layout.fillWidth: true
-            Layout.preferredHeight: 36
-            text: qsTr("Unlock")
-            enabled: mainUnlockPassword.text.length > 0 && !main.throttled
-            onClicked: main.api.unlock(mainUnlockPassword.text)
+            text: main.loading ? qsTr("Unlocking…") : qsTr("Unlock")
+            enabled: mainUnlockPassword.text.length > 0 && !main.loading && !main.throttled
+            onClicked: page.submit()
+        }
+    }
+
+    function submit() {
+        if (mainUnlockPassword.text.length > 0 && !main.loading && !main.throttled) {
+            main.lastError = ""
+            main.api.unlock(mainUnlockPassword.text)
         }
     }
 }

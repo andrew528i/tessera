@@ -54,6 +54,8 @@ pub enum Update {
     EntrySavedOpen { editor: String, path: String },
     Duplicate { path: String, message: String },
     MutationFinished(String),
+    ChangePasswordFinished,
+    ChangePasswordWrongCurrent,
     PasswordGenerated(Zeroizing<String>),
     WebsiteIcon { site: String, url: String, quality: u32 },
     Loading(bool),
@@ -78,6 +80,7 @@ pub enum Update {
     SettingsChanged,
     StatusChanged,
     Screen { screen: &'static str, data: String },
+    ScreenFailed { screen: &'static str },
     UndoAvailable(bool),
     Throttled(u32),
 }
@@ -754,7 +757,7 @@ impl Controller {
                     }
                     Err(failure) => {
                         controller.pending_totp = Some(keep);
-                        controller.mutation_failed(token, failure.message());
+                        controller.mutation_failed(token, &failure);
                     }
                 }
             },
@@ -1316,7 +1319,7 @@ impl Controller {
                         controller.ui(Update::Duplicate { path, message: crate::native::tr(&message) });
                         controller.load_entries(false);
                     }
-                    Err(failure) => controller.mutation_failed(token, failure.message()),
+                    Err(failure) => controller.mutation_failed(token, &failure),
                 }
             },
         );
@@ -1770,8 +1773,17 @@ impl Controller {
         if self.locking || self.reading_value || self.loading_entries || self.typing_active {
             return;
         }
-        if link.trim().is_empty() {
+        let link = link.trim().to_owned();
+        if link.is_empty() {
             self.failed("Paste the pairing link from the other device");
+            return;
+        }
+        if !link.starts_with("tessera://pair?") {
+            self.failed("This is not a Tessera pairing link");
+            return;
+        }
+        if password.is_empty() {
+            self.failed("Enter the master password");
             return;
         }
         if password.chars().count() < 8 {
@@ -1780,7 +1792,28 @@ impl Controller {
         }
         self.onboarding(
             move |client| {
-                client.pair(link.trim(), &name)?;
+                client.pair(&link, &name)?;
+                client.unlock(&password)
+            },
+            false,
+        );
+    }
+
+    pub fn restore_backup(&mut self, path: String, password: Zeroizing<String>, name: String) {
+        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+            return;
+        }
+        if path.trim().is_empty() {
+            self.failed("Choose the backup file");
+            return;
+        }
+        if password.is_empty() {
+            self.failed("Enter the master password of the backup");
+            return;
+        }
+        self.onboarding(
+            move |client| {
+                client.restore_backup(&path, &password, &name)?;
                 client.unlock(&password)
             },
             false,
@@ -1855,7 +1888,10 @@ impl Controller {
                         controller.ui(Update::Screen { screen, data });
                     }
                     Err(failure) if failure.locked() => controller.unlock_required(),
-                    Err(failure) => controller.failed(failure.message()),
+                    Err(failure) => {
+                        controller.ui(Update::ScreenFailed { screen });
+                        controller.failed(failure.message());
+                    }
                 }
             },
         );
@@ -1871,11 +1907,11 @@ impl Controller {
     }
 
     pub fn rename_device(&mut self, fingerprint: String, name: String) {
-        self.mutate(move |client| client.rename_device(&fingerprint, &name), "Device renamed");
+        self.mutate_then(move |client| client.rename_device(&fingerprint, &name), "Device renamed", |controller| controller.load_devices());
     }
 
     pub fn remove_device(&mut self, fingerprint: String) {
-        self.mutate(move |client| client.remove_device(&fingerprint), "Device removed");
+        self.mutate_then(move |client| client.remove_device(&fingerprint), "Device removed", |controller| controller.load_devices());
     }
 
     pub fn invite(&mut self, name: String) {
@@ -2077,10 +2113,10 @@ impl Controller {
             }
         }
         if keep {
-            self.mutate(move |client| client.create_hidden_space(&current, &hidden), "Hidden space created");
+            self.mutate_then(move |client| client.create_hidden_space(&current, &hidden), "Hidden space created", |controller| controller.ui(Update::ChangePasswordFinished));
             return;
         }
-        self.mutate(
+        self.mutate_then(
             move |client| {
                 if hidden.is_empty() {
                     client.change_password(&current, &new)
@@ -2089,6 +2125,7 @@ impl Controller {
                 }
             },
             "Master password changed",
+            |controller| controller.ui(Update::ChangePasswordFinished),
         );
     }
 
@@ -2124,14 +2161,12 @@ impl Controller {
                         controller.reading_value = false;
                         controller.unlock_required();
                     }
-                    Err(failure) if matches!(failure, Failure::Throttled { .. }) => {
-                        if let Failure::Throttled { seconds, message } = failure {
-                            controller.reading_value = false;
-                            controller.throttle(seconds);
-                            controller.mutation_failed(token, &message);
+                    Err(failure) => {
+                        if let Failure::Throttled { seconds, .. } = &failure {
+                            controller.throttle(*seconds);
                         }
+                        controller.mutation_failed(token, &failure);
                     }
-                    Err(failure) => controller.mutation_failed(token, failure.message()),
                 }
             },
         );
@@ -2628,6 +2663,7 @@ impl Controller {
         after: impl FnOnce(&mut Controller) + Send + 'static,
     ) {
         if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+            self.failed("The vault is busy. Try again in a moment.");
             return;
         }
         let token = self.session_generation;
@@ -2651,14 +2687,12 @@ impl Controller {
                         controller.reading_value = false;
                         controller.unlock_required();
                     }
-                    Err(failure) if matches!(failure, Failure::Throttled { .. }) => {
-                        if let Failure::Throttled { seconds, message } = failure {
-                            controller.reading_value = false;
-                            controller.throttle(seconds);
-                            controller.mutation_failed(token, &message);
+                    Err(failure) => {
+                        if let Failure::Throttled { seconds, .. } = &failure {
+                            controller.throttle(*seconds);
                         }
+                        controller.mutation_failed(token, &failure);
                     }
-                    Err(failure) => controller.mutation_failed(token, failure.message()),
                 }
             },
         );
@@ -2694,14 +2728,12 @@ impl Controller {
                         controller.reading_value = false;
                         controller.unlock_required();
                     }
-                    Err(failure) if matches!(failure, Failure::Throttled { .. }) => {
-                        if let Failure::Throttled { seconds, message } = failure {
-                            controller.reading_value = false;
-                            controller.throttle(seconds);
-                            controller.mutation_failed(token, &message);
+                    Err(failure) => {
+                        if let Failure::Throttled { seconds, .. } = &failure {
+                            controller.throttle(*seconds);
                         }
+                        controller.mutation_failed(token, &failure);
                     }
-                    Err(failure) => controller.mutation_failed(token, failure.message()),
                 }
             },
         );
@@ -2716,13 +2748,17 @@ impl Controller {
         self.load_entries(true);
     }
 
-    fn mutation_failed(&mut self, token: u64, message: &str) {
+    fn mutation_failed(&mut self, token: u64, failure: &Failure) {
         if token != self.session_generation || self.locking {
             return;
         }
         self.reading_value = false;
-        self.reload_error = message.to_owned();
-        self.ui(Update::Error(message.to_owned()));
+        let message = failure.message().to_owned();
+        self.reload_error = message.clone();
+        self.ui(Update::Error(message));
+        if matches!(failure, Failure::WrongCurrent { .. }) {
+            self.ui(Update::ChangePasswordWrongCurrent);
+        }
         if !self.client.unlocked() {
             self.unlock_required();
             return;
@@ -2744,6 +2780,7 @@ impl Controller {
         self.loading_entries = false;
         self.refreshing = false;
         self.reading_value = false;
+        self.ui(Update::Loading(false));
         if !self.client.unlocked() {
             self.unlock_required();
         }
@@ -2919,6 +2956,15 @@ mod tests {
             Self::new(Some(Daemon::start()))
         }
 
+        fn empty_daemon() -> Self {
+            let daemon = Daemon::empty();
+            let cache = tempfile::tempdir().unwrap();
+            let client = Client::new(&daemon.socket);
+            let clock = FakeClock::at(NOW);
+            let controller = Controller::new(Arc::new(client), Arc::new(WebsiteIcons::new(cache.path())), Box::new(clock.clone()));
+            Self { controller, clock, cache, _daemon: Some(daemon) }
+        }
+
         fn settle(&mut self) -> Vec<Effect> {
             let mut seen = Vec::new();
             loop {
@@ -2968,6 +3014,8 @@ mod tests {
                     Update::EntrySaved { editor, path } => format!("saved {editor} {path}"),
                     Update::EntrySavedOpen { editor, path } => format!("saved open {editor} {path}"),
                     Update::MutationFinished(message) => format!("done {message}"),
+                    Update::ChangePasswordFinished => "change password finished".to_owned(),
+                    Update::ChangePasswordWrongCurrent => "change password wrong current".to_owned(),
                     Update::PasswordGenerated(_) => "password".to_owned(),
                     Update::WebsiteIcon { site, .. } => format!("icon {site}"),
                     Update::Loading(loading) => format!("loading {loading}"),
@@ -2990,6 +3038,7 @@ mod tests {
                     Update::SettingsChanged => "settings".to_owned(),
                     Update::StatusChanged => "status changed".to_owned(),
                     Update::Screen { screen, .. } => format!("screen {screen}"),
+                    Update::ScreenFailed { screen } => format!("screen failed {screen}"),
                     Update::ImportRow(details) => format!("import row {details}"),
                     Update::PasswordChecked { ok, message } => format!("password {ok} {message}"),
                     Update::UndoAvailable(available) => format!("undo {available}"),
@@ -3825,7 +3874,7 @@ mod tests {
         assert!(!controller.typing_active);
         assert_eq!(
             updates(&controller.take_effects()),
-            ["loading false", "text ", "unlock", "error Window changed during Auto-Type. Typing stopped."]
+            ["loading false", "text ", "loading false", "unlock", "error Window changed during Auto-Type. Typing stopped."]
         );
     }
 
@@ -4257,6 +4306,29 @@ mod tests {
     }
 
     #[test]
+    fn joining_checks_the_link_before_the_master_password() {
+        let mut fixture = Fixture::offline();
+        fixture.controller.join_vault(Zeroizing::new("not a link".into()), Zeroizing::new(String::new()), "Desk".into());
+        let events = updates(&fixture.controller.take_effects());
+        assert!(events.iter().any(|update| update == "error This is not a Tessera pairing link"), "{events:?}");
+    }
+
+    #[test]
+    fn restoring_a_backup_creates_a_vault_with_the_backup_password() {
+        let mut fixture = Fixture::empty_daemon();
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../core/tests/fixtures/backup.tessera");
+        fixture.controller.restore_backup(path.to_owned(), Zeroizing::new(crate::testing::MASTER.into()), "Desk".into());
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update.starts_with("entries ")), "{events:?}");
+        let status = fixture.controller.client.status().unwrap();
+        assert!(status.unlocked);
+        assert!(status.vault);
+        let (entries, _) = fixture.controller.client.entries().unwrap();
+        assert_eq!(entries.len(), 2);
+        assert!(entries.iter().all(|entry| !entry["title"].as_str().unwrap_or_default().is_empty()));
+    }
+
+    #[test]
     fn locking_forgets_the_last_quick_search() {
         let mut fixture = Fixture::offline();
         let controller = &mut fixture.controller;
@@ -4265,5 +4337,122 @@ mod tests {
         controller.take_effects();
         assert!(controller.last_search.is_empty());
         assert!(controller.last_search_time.is_none());
+    }
+
+    #[test]
+    fn joining_a_vault_opens_it_with_the_master_password() {
+        let host = Daemon::start();
+        host.client().save_entry(&json!({ "kind": "login", "title": "Shared login", "values": { "password": "secret" } })).unwrap();
+        let invite = host.client().invite(Some("Desk")).unwrap();
+        let mut fixture = Fixture::empty_daemon();
+        fixture.controller.join_vault(Zeroizing::new(invite.link.to_string()), Zeroizing::new(crate::testing::MASTER.into()), "Other".into());
+        let events = updates(&fixture.settle());
+        let status = fixture.controller.client.status().unwrap();
+        assert!(status.unlocked && status.vault, "joining leaves the vault open: {events:?}");
+        let (entries, _) = fixture.controller.client.entries().unwrap();
+        assert_eq!(entries.len(), 1, "the joined entry is readable: {events:?}");
+    }
+
+    #[test]
+    fn a_wrong_unlock_password_ends_the_loading_state() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.lock_session(true);
+        fixture.settle();
+        fixture.controller.take_effects();
+        fixture.controller.unlock(Zeroizing::new("not it".into()));
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update == "loading true"), "{events:?}");
+        assert!(events.iter().any(|update| update == "loading false"), "a failed unlock stops the spinner: {events:?}");
+        assert!(events.iter().any(|update| update.starts_with("error ")), "{events:?}");
+    }
+
+    #[test]
+    fn changing_the_master_password_reports_the_finished_dialog() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.change_password(
+            Zeroizing::new(crate::testing::MASTER.into()),
+            Zeroizing::new("second ordinary".into()),
+            Zeroizing::new("second ordinary".into()),
+            Zeroizing::new(String::new()),
+            Zeroizing::new(String::new()),
+        );
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update == "done Master password changed"), "{events:?}");
+        assert!(events.iter().any(|update| update == "change password finished"), "{events:?}");
+        let mut refused = Fixture::unlocked();
+        refused.controller.change_password(
+            Zeroizing::new(crate::testing::MASTER.into()),
+            Zeroizing::new("short".into()),
+            Zeroizing::new("short".into()),
+            Zeroizing::new(String::new()),
+            Zeroizing::new(String::new()),
+        );
+        let events = updates(&refused.controller.take_effects());
+        assert!(!events.iter().any(|update| update == "change password finished"), "a refused change does not close the dialog: {events:?}");
+        refused.controller.change_password(
+            Zeroizing::new("wrong horse battery".into()),
+            Zeroizing::new("second ordinary".into()),
+            Zeroizing::new("second ordinary".into()),
+            Zeroizing::new(String::new()),
+            Zeroizing::new(String::new()),
+        );
+        let events = updates(&refused.settle());
+        assert!(events.iter().any(|update| update == "change password wrong current"), "the wrong current password is flagged: {events:?}");
+        assert!(events.iter().any(|update| update == "error The current password is wrong"), "{events:?}");
+        assert!(!events.iter().any(|update| update == "change password finished"), "a wrong current password does not close the dialog: {events:?}");
+    }
+
+    #[test]
+    fn a_failed_listen_load_reports_the_screen() {
+        let mut fixture = Fixture::offline();
+        fixture.controller.load_listen();
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update == "screen failed listen"), "the failed listen load is reported: {events:?}");
+        assert!(events.iter().any(|update| update == "error The Tessera daemon is not running"), "{events:?}");
+    }
+
+    #[test]
+    fn a_change_while_entries_are_loading_says_the_vault_is_busy() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.loading_entries = true;
+        fixture.controller.change_password(
+            Zeroizing::new(crate::testing::MASTER.into()),
+            Zeroizing::new("second ordinary".into()),
+            Zeroizing::new("second ordinary".into()),
+            Zeroizing::new(String::new()),
+            Zeroizing::new(String::new()),
+        );
+        let events = updates(&fixture.controller.take_effects());
+        assert!(events.iter().any(|update| update.starts_with("error ")), "a busy vault reports why: {events:?}");
+    }
+
+    #[test]
+    fn restoring_a_damaged_or_wrong_backup_opens_no_vault() {
+        let mut fixture = Fixture::empty_daemon();
+        let directory = tempfile::tempdir().unwrap();
+        let not_backup = directory.path().join("not-a-backup.tessera");
+        std::fs::write(&not_backup, b"hello").unwrap();
+        fixture.controller.restore_backup(not_backup.to_string_lossy().into_owned(), Zeroizing::new(crate::testing::MASTER.into()), "Desk".into());
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update.starts_with("error ")), "{events:?}");
+        assert!(!fixture.controller.client.status().unwrap().vault, "a refused restore leaves no vault");
+
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../core/tests/fixtures/backup.tessera");
+        fixture.controller.restore_backup(path.to_owned(), Zeroizing::new("wrong horse battery".into()), "Desk".into());
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update.starts_with("error ")), "{events:?}");
+        assert!(!fixture.controller.client.status().unwrap().vault, "a wrong password leaves no vault");
+    }
+
+    #[test]
+    fn restoring_a_huge_file_is_refused_before_reading_it() {
+        let mut fixture = Fixture::empty_daemon();
+        let directory = tempfile::tempdir().unwrap();
+        let huge = directory.path().join("huge.tessera");
+        let file = std::fs::File::create(&huge).unwrap();
+        file.set_len(25 * 1024 * 1024).unwrap();
+        fixture.controller.restore_backup(huge.to_string_lossy().into_owned(), Zeroizing::new(crate::testing::MASTER.into()), "Desk".into());
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update == "error This file is too big to be a backup"), "{events:?}");
     }
 }

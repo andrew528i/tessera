@@ -142,6 +142,7 @@ QtObject {
     function recover(password) { record("recover", [password]) }
     function initVault(password, confirm, name, importAfter, hidden, hiddenConfirm) { record("initVault", [password, confirm, name, importAfter, hidden, hiddenConfirm]) }
     function joinVault(link, password, name) { record("joinVault", [link, password, name]) }
+    function restoreBackup(path, password, name) { record("restoreBackup", [path, password, name]) }
     function finishOnboarding() {
         info = Object.assign({}, info, { "vault": true, "unlocked": true })
         mainSection = "importExport"
@@ -175,6 +176,9 @@ QtObject {
     signal settingsChanged()
     signal statusChanged()
     signal screenReady(string screen, string data)
+    signal screenFailed(string screen)
+    signal changePasswordDone()
+    signal changePasswordWrongCurrent()
     signal websiteIconReady(string site, string icon, int quality)
     signal duplicateEntry(string path, string message)
     signal importOnboarding()

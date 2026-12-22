@@ -37,7 +37,16 @@ Item {
             Layout.fillWidth: true
             spacing: theme.spaceM
             Label { text: qsTr("Devices"); color: theme.windowText; font.pixelSize: theme.fontTitle; font.weight: Font.DemiBold; Layout.fillWidth: true }
-            OverlayButton { objectName: "addDeviceButton"; variant: "primary"; iconName: "plus"; text: qsTr("Add a device"); onClicked: main.openAddDevice() }
+            OverlayButton { objectName: "addDeviceButton"; variant: "primary"; iconName: "plus"; text: qsTr("Add a device"); enabled: main.status.hidden !== true; onClicked: main.openAddDevice() }
+        }
+        Label {
+            objectName: "addDeviceReason"
+            visible: main.status.hidden === true
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: qsTr("Open the vault with the master password to add a device")
+            color: theme.placeholderText
+            font.pixelSize: theme.fontSmall
         }
         Label {
             Layout.fillWidth: true

@@ -87,7 +87,7 @@ FocusScope {
             focusFirstField()
         }
     }
-    Keys.onEscapePressed: closeRequested()
+    Keys.onEscapePressed: if (!busy) closeRequested()
 
     Connections {
         target: hiddenRoot.main.api
@@ -158,11 +158,11 @@ FocusScope {
                 Layout.fillWidth: true
                 visible: text.length > 0
                 wrapMode: Text.WordWrap
-                text: !hiddenRoot.hiddenStatus ? ""
-                    : hiddenRoot.hiddenStatus.waitingForDevices ? qsTr("Update your other devices to change this hidden space.")
-                    : hiddenRoot.hiddenStatus.weakerDeniability ? qsTr("This hidden space is getting large. Someone who studies your vault could suspect it is there.")
-                    : ""
-                color: theme.warning
+                text: !hiddenRoot.hiddenStatus ? "" : [
+                    hiddenRoot.hiddenStatus.waitingForDevices ? qsTr("Update your other devices to change this hidden space.") : "",
+                    hiddenRoot.hiddenStatus.weakerDeniability ? qsTr("This hidden space is getting large. Someone who studies your vault could suspect it is there.") : ""
+                ].filter(line => line.length > 0).join("\n")
+                color: theme.warningText
                 font.pixelSize: theme.fontBody
             }
 
@@ -183,7 +183,7 @@ FocusScope {
                     LabeledField {
                         id: newPassword
                         objectName: "hiddenNewPassword"
-                        label: qsTr("Hidden password, at least 8 characters")
+                        label: qsTr("Hidden password (at least 8 characters)")
                         secret: true
                         issue: text.length > 0 && text.length < 8 ? qsTr("The hidden password needs at least 8 characters") : ""
                         onEdited: hiddenRoot.createError = ""

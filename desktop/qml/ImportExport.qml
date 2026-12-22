@@ -49,6 +49,7 @@ ColumnLayout {
     property var rowDetails: ({})
     property bool rowRevealed: false
     property bool rowAsking: false
+    property bool hiddenSpace: false
     property bool rowChecking: false
     property string rowPassword: ""
     property string rowCheckError: ""
@@ -1943,7 +1944,7 @@ ColumnLayout {
                     objectName: "importPreviewQuickText"
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
-                    text: qsTr("Enter the master password to show hidden fields")
+                    text: importExport.hiddenSpace ? qsTr("Hidden fields cannot be shown in this space yet") : qsTr("Enter the master password to show hidden fields")
                     color: theme.placeholderText
                     font.pixelSize: theme.fontCaption
                 }
@@ -1952,6 +1953,7 @@ ColumnLayout {
                     spacing: theme.spaceS
                     TesseraTextField {
                         objectName: "importPreviewCheckPassword"
+                        visible: !importExport.hiddenSpace
                         label: qsTr("Master password")
                         Layout.fillWidth: true
                         echoMode: TextInput.Password
@@ -1964,6 +1966,7 @@ ColumnLayout {
                         objectName: "importPreviewCheckConfirm"
                         variant: "primary"
                         text: qsTr("Show")
+                        visible: !importExport.hiddenSpace
                         enabled: !importExport.rowChecking && importExport.rowPassword.length > 0 && importExport.throttleSeconds === 0
                         onClicked: importExport.submitCheck()
                     }

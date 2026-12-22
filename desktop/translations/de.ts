@@ -547,6 +547,11 @@
         <source>Retry</source>
         <translation>Erneut versuchen</translation>
     </message>
+    <message>
+        <location filename="../qml/DevicesPage.qml" line="47" />
+        <source>Open the vault with the master password to add a device</source>
+        <translation>Öffnen Sie den Tresor mit dem Master-Passwort, um ein Gerät hinzuzufügen</translation>
+    </message>
 </context>
 <context>
     <name>DuplicateDialog</name>
@@ -1835,11 +1840,6 @@
         <translation>Versteckten Bereich erstellen</translation>
     </message>
     <message>
-        <location filename="../qml/HiddenSpacesPage.qml" line="186" />
-        <source>Hidden password, at least 8 characters</source>
-        <translation>Verstecktes Passwort, mindestens 8 Zeichen</translation>
-    </message>
-    <message>
         <location filename="../qml/HiddenSpacesPage.qml" line="188" />
         <source>The hidden password needs at least 8 characters</source>
         <translation>Das versteckte Passwort muss mindestens 8 Zeichen haben</translation>
@@ -1903,6 +1903,11 @@
         <location filename="../qml/HiddenSpacesPage.qml" line="299" />
         <source>Cancel</source>
         <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="186" />
+        <source>Hidden password (at least 8 characters)</source>
+        <translation>Verstecktes Passwort (mindestens 8 Zeichen)</translation>
     </message>
 </context>
 <context>
@@ -2739,6 +2744,11 @@
     <message>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1947" />
+        <source>Hidden fields cannot be shown in this space yet</source>
+        <translation>Versteckte Felder können in diesem Bereich noch nicht angezeigt werden</translation>
     </message>
 </context>
 <context>
@@ -4488,6 +4498,11 @@
         <source>%1, set by your system configuration</source>
         <translation>%1, durch Ihre Systemkonfiguration festgelegt</translation>
     </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="375" />
+        <source>Open the vault with the master password to change it</source>
+        <translation>Öffnen Sie den Tresor mit dem Master-Passwort, um es zu ändern</translation>
+    </message>
 </context>
 <context>
     <name>Sidebar</name>
@@ -6177,7 +6192,7 @@
     <message>
         <location filename="daemon.cpp" line="53" />
         <source>the hidden password must be different from the ordinary one</source>
-        <translation>Das versteckte Passwort muss sich vom normalen Passwort unterscheiden</translation>
+        <translation>Das versteckte Passwort muss sich vom normalen unterscheiden</translation>
     </message>
     <message>
         <location filename="daemon.cpp" line="54" />
@@ -6188,6 +6203,11 @@
         <location filename="daemon.cpp" line="55" />
         <source>every device needs to update before the hidden space can change</source>
         <translation>Aktualisieren Sie alle anderen Geräte, bevor Sie einen versteckten Bereich ändern</translation>
+    </message>
+    <message>
+        <location filename="daemon.cpp" line="56" />
+        <source>Open the vault with the master password to add a device</source>
+        <translation>Öffnen Sie den Tresor mit dem Master-Passwort, um ein Gerät hinzuzufügen</translation>
     </message>
 </context>
 <context>

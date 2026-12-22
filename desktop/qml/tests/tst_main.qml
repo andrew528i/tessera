@@ -481,6 +481,79 @@ TestCase {
         compare(named("hiddenDelete").text, "Delete this hidden space")
     }
 
+    function test_both_private_warnings_show_when_both_apply() {
+        fake.info = Object.assign({}, fake.info, {
+            "vault": true, "unlocked": true, "hidden": true,
+            "hiddenStatus": { "waitingForDevices": true, "weakerDeniability": true, "entries": 80, "opaqueRows": 64 }
+        })
+        main.reloadStatus()
+        main.selectSection("passwords")
+        settle()
+        compare(named("listHiddenWarning").text, "Update your other devices to change this hidden space.\nThis hidden space is getting large. Someone who studies your vault could suspect it is there.")
+        openHiddenSpaces()
+        compare(named("hiddenWarning").text, named("listHiddenWarning").text)
+    }
+
+    function test_holding_space_or_enter_on_the_focused_settings_title_opens_hidden_spaces_quietly() {
+        main.selectSection("settings")
+        settle()
+        const title = named("settingsTitle")
+        verify(title.activeFocusOnTab, "the title is reachable with Tab")
+        title.forceActiveFocus()
+        keyPress(Qt.Key_Space)
+        wait(200)
+        keyRelease(Qt.Key_Space)
+        wait(700)
+        verify(!named("hiddenSpacesView").visible, "a short press does nothing")
+        keyPress(Qt.Key_Return)
+        tryVerify(() => named("hiddenSpacesView").visible, 3000, "holding Enter opens Hidden spaces")
+        keyRelease(Qt.Key_Return)
+        verify(named("hiddenNewPasswordField").activeFocus)
+    }
+
+    function test_escape_while_creating_keeps_the_screen_and_shows_the_answer() {
+        openHiddenSpaces()
+        named("hiddenNewPassword").field.text = "quiet hidden"
+        named("hiddenRepeatPassword").field.text = "quiet hidden"
+        press("hiddenCreate")
+        keyClick(Qt.Key_Escape)
+        settle()
+        verify(named("hiddenSpacesView").visible, "Escape waits for the running create")
+        fake.hiddenSpaceFinished(false, "That password is already used by another hidden space")
+        settle()
+        compare(named("hiddenCreateError").text, "That password is already used by another hidden space")
+        keyClick(Qt.Key_Escape)
+        settle()
+        verify(!named("hiddenSpacesView").visible)
+    }
+
+    function test_inside_a_hidden_space_master_password_actions_explain_why_they_are_off() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true, "hidden": true, "hiddenStatus": null })
+        main.reloadStatus()
+        main.selectSection("settings")
+        settle()
+        verify(!named("changePasswordButton").enabled, "the master password cannot change from a hidden space")
+        compare(named("changePasswordButton").subtitle, "Open the vault with the master password to change it")
+        main.selectSection("devices")
+        settle()
+        verify(!named("addDeviceButton").enabled)
+        verify(named("addDeviceReason").visible)
+        compare(named("addDeviceReason").text, "Open the vault with the master password to add a device")
+        main.selectSection("importExport")
+        settle()
+        const view = named("mainImportExport")
+        verify(view.hiddenSpace)
+        compare(findChild(main, "importPreviewQuickText").text, "Hidden fields cannot be shown in this space yet", "no master password is asked inside a hidden space")
+        fake.info = Object.assign({}, fake.info, { "hidden": false })
+        main.reloadStatus()
+        settle()
+        compare(findChild(main, "importPreviewQuickText").text, "Enter the master password to show hidden fields")
+        main.selectSection("settings")
+        settle()
+        verify(named("changePasswordButton").enabled)
+        verify(!named("addDeviceReason").visible)
+    }
+
     function centerOf(name) {
         const node = named(name)
         const point = node.mapToItem(main.contentItem, 0, 0)

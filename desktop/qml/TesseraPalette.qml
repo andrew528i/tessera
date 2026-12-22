@@ -17,6 +17,7 @@ QtObject {
     readonly property color selection: dark ? "#262c35" : "#e6e9ef"
     readonly property color danger: dark ? "#f05252" : "#d93a3a"
     readonly property color warning: dark ? "#f5b544" : "#b0730a"
+    readonly property color warningText: dark ? "#f5b544" : "#8a5a00"
     readonly property color synced: dark ? "#6fc28b" : "#2a8a52"
     readonly property color letter: "#edeff2"
     readonly property color logoTile: "#f2f3f5"

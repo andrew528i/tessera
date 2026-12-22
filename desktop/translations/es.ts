@@ -547,6 +547,11 @@
         <source>Retry</source>
         <translation>Reintentar</translation>
     </message>
+    <message>
+        <location filename="../qml/DevicesPage.qml" line="47" />
+        <source>Open the vault with the master password to add a device</source>
+        <translation>Abre la bóveda con la contraseña maestra para añadir un dispositivo</translation>
+    </message>
 </context>
 <context>
     <name>DuplicateDialog</name>
@@ -1835,11 +1840,6 @@
         <translation>Crear un espacio oculto</translation>
     </message>
     <message>
-        <location filename="../qml/HiddenSpacesPage.qml" line="186" />
-        <source>Hidden password, at least 8 characters</source>
-        <translation>Contraseña oculta, mínimo 8 caracteres</translation>
-    </message>
-    <message>
         <location filename="../qml/HiddenSpacesPage.qml" line="188" />
         <source>The hidden password needs at least 8 characters</source>
         <translation>La contraseña oculta debe tener al menos 8 caracteres</translation>
@@ -1903,6 +1903,11 @@
         <location filename="../qml/HiddenSpacesPage.qml" line="299" />
         <source>Cancel</source>
         <translation>Cancelar</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="186" />
+        <source>Hidden password (at least 8 characters)</source>
+        <translation>Contraseña oculta (al menos 8 caracteres)</translation>
     </message>
 </context>
 <context>
@@ -2739,6 +2744,11 @@
     <message>
         <source>Cancel</source>
         <translation>Cancelar</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1947" />
+        <source>Hidden fields cannot be shown in this space yet</source>
+        <translation>Los campos ocultos aún no se pueden mostrar en este espacio</translation>
     </message>
 </context>
 <context>
@@ -4488,6 +4498,11 @@
         <source>%1, set by your system configuration</source>
         <translation>%1, establecido por la configuración de su sistema</translation>
     </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="375" />
+        <source>Open the vault with the master password to change it</source>
+        <translation>Abre la bóveda con la contraseña maestra para cambiarla</translation>
+    </message>
 </context>
 <context>
     <name>Sidebar</name>
@@ -6177,7 +6192,7 @@
     <message>
         <location filename="daemon.cpp" line="53" />
         <source>the hidden password must be different from the ordinary one</source>
-        <translation>La contraseña oculta debe ser diferente de la contraseña normal</translation>
+        <translation>La contraseña oculta debe ser diferente de la normal</translation>
     </message>
     <message>
         <location filename="daemon.cpp" line="54" />
@@ -6188,6 +6203,11 @@
         <location filename="daemon.cpp" line="55" />
         <source>every device needs to update before the hidden space can change</source>
         <translation>Actualiza los demás dispositivos antes de cambiar un espacio oculto</translation>
+    </message>
+    <message>
+        <location filename="daemon.cpp" line="56" />
+        <source>Open the vault with the master password to add a device</source>
+        <translation>Abre la bóveda con la contraseña maestra para añadir un dispositivo</translation>
     </message>
 </context>
 <context>

@@ -547,6 +547,11 @@
         <source>Retry</source>
         <translation>Riprova</translation>
     </message>
+    <message>
+        <location filename="../qml/DevicesPage.qml" line="47" />
+        <source>Open the vault with the master password to add a device</source>
+        <translation>Apri la cassaforte con la password principale per aggiungere un dispositivo</translation>
+    </message>
 </context>
 <context>
     <name>DuplicateDialog</name>
@@ -1835,11 +1840,6 @@
         <translation>Crea uno spazio nascosto</translation>
     </message>
     <message>
-        <location filename="../qml/HiddenSpacesPage.qml" line="186" />
-        <source>Hidden password, at least 8 characters</source>
-        <translation>Password nascosta, almeno 8 caratteri</translation>
-    </message>
-    <message>
         <location filename="../qml/HiddenSpacesPage.qml" line="188" />
         <source>The hidden password needs at least 8 characters</source>
         <translation>La password nascosta deve avere almeno 8 caratteri</translation>
@@ -1903,6 +1903,11 @@
         <location filename="../qml/HiddenSpacesPage.qml" line="299" />
         <source>Cancel</source>
         <translation>Annulla</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="186" />
+        <source>Hidden password (at least 8 characters)</source>
+        <translation>Password nascosta (almeno 8 caratteri)</translation>
     </message>
 </context>
 <context>
@@ -2739,6 +2744,11 @@
     <message>
         <source>Cancel</source>
         <translation>Annulla</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1947" />
+        <source>Hidden fields cannot be shown in this space yet</source>
+        <translation>I campi nascosti non possono ancora essere mostrati in questo spazio</translation>
     </message>
 </context>
 <context>
@@ -4488,6 +4498,11 @@
         <source>%1, set by your system configuration</source>
         <translation>%1, impostato dalla configurazione del sistema</translation>
     </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="375" />
+        <source>Open the vault with the master password to change it</source>
+        <translation>Apri la cassaforte con la password principale per cambiarla</translation>
+    </message>
 </context>
 <context>
     <name>Sidebar</name>
@@ -6177,7 +6192,7 @@
     <message>
         <location filename="daemon.cpp" line="53" />
         <source>the hidden password must be different from the ordinary one</source>
-        <translation>La password nascosta deve essere diversa dalla password normale</translation>
+        <translation>La password nascosta deve essere diversa da quella normale</translation>
     </message>
     <message>
         <location filename="daemon.cpp" line="54" />
@@ -6188,6 +6203,11 @@
         <location filename="daemon.cpp" line="55" />
         <source>every device needs to update before the hidden space can change</source>
         <translation>Aggiorna gli altri dispositivi prima di modificare uno spazio nascosto</translation>
+    </message>
+    <message>
+        <location filename="daemon.cpp" line="56" />
+        <source>Open the vault with the master password to add a device</source>
+        <translation>Apri la cassaforte con la password principale per aggiungere un dispositivo</translation>
     </message>
 </context>
 <context>

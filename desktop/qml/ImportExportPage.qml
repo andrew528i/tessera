@@ -9,6 +9,7 @@ Item {
         id: importExportView
         maxHeight: parent.height
         objectName: "mainImportExport"
+        hiddenSpace: main.status.hidden === true
         width: importExportView.onboarding || importExportView.embedded ? Math.min(importExportView.columnWidth, parent.width - (importExportView.onboarding ? 32 : 0)) : parent.width
         height: implicitHeight
         x: importExportView.onboarding || importExportView.embedded ? Math.round((parent.width - width) / 2) : 0

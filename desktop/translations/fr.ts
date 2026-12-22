@@ -547,6 +547,11 @@
         <source>Retry</source>
         <translation>Réessayer</translation>
     </message>
+    <message>
+        <location filename="../qml/DevicesPage.qml" line="47" />
+        <source>Open the vault with the master password to add a device</source>
+        <translation>Ouvrez le coffre-fort avec le mot de passe principal pour ajouter un appareil</translation>
+    </message>
 </context>
 <context>
     <name>DuplicateDialog</name>
@@ -1835,11 +1840,6 @@
         <translation>Créer un espace caché</translation>
     </message>
     <message>
-        <location filename="../qml/HiddenSpacesPage.qml" line="186" />
-        <source>Hidden password, at least 8 characters</source>
-        <translation>Mot de passe caché, au moins 8 caractères</translation>
-    </message>
-    <message>
         <location filename="../qml/HiddenSpacesPage.qml" line="188" />
         <source>The hidden password needs at least 8 characters</source>
         <translation>Le mot de passe caché doit comporter au moins 8 caractères</translation>
@@ -1903,6 +1903,11 @@
         <location filename="../qml/HiddenSpacesPage.qml" line="299" />
         <source>Cancel</source>
         <translation>Annuler</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="186" />
+        <source>Hidden password (at least 8 characters)</source>
+        <translation>Mot de passe caché (8 caractères minimum)</translation>
     </message>
 </context>
 <context>
@@ -2739,6 +2744,11 @@
     <message>
         <source>Cancel</source>
         <translation>Annuler</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1947" />
+        <source>Hidden fields cannot be shown in this space yet</source>
+        <translation>Les champs masqués ne peuvent pas encore être affichés dans cet espace</translation>
     </message>
 </context>
 <context>
@@ -4488,6 +4498,11 @@
         <source>%1, set by your system configuration</source>
         <translation>%1, défini par la configuration de votre système</translation>
     </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="375" />
+        <source>Open the vault with the master password to change it</source>
+        <translation>Ouvrez le coffre-fort avec le mot de passe principal pour le modifier</translation>
+    </message>
 </context>
 <context>
     <name>Sidebar</name>
@@ -6188,6 +6203,11 @@
         <location filename="daemon.cpp" line="55" />
         <source>every device needs to update before the hidden space can change</source>
         <translation>Mettez à jour les autres appareils avant de modifier un espace caché</translation>
+    </message>
+    <message>
+        <location filename="daemon.cpp" line="56" />
+        <source>Open the vault with the master password to add a device</source>
+        <translation>Ouvrez le coffre-fort avec le mot de passe principal pour ajouter un appareil</translation>
     </message>
 </context>
 <context>

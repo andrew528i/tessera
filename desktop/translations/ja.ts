@@ -547,6 +547,11 @@
         <source>Retry</source>
         <translation>再試行</translation>
     </message>
+    <message>
+        <location filename="../qml/DevicesPage.qml" line="47" />
+        <source>Open the vault with the master password to add a device</source>
+        <translation>端末を追加するには、マスターパスワードで保管庫を開いてください</translation>
+    </message>
 </context>
 <context>
     <name>DuplicateDialog</name>
@@ -1832,11 +1837,6 @@
         <translation>隠しスペースを作成</translation>
     </message>
     <message>
-        <location filename="../qml/HiddenSpacesPage.qml" line="186" />
-        <source>Hidden password, at least 8 characters</source>
-        <translation>隠しパスワード（8文字以上）</translation>
-    </message>
-    <message>
         <location filename="../qml/HiddenSpacesPage.qml" line="188" />
         <source>The hidden password needs at least 8 characters</source>
         <translation>隠しパスワードは 8 文字以上にしてください</translation>
@@ -1900,6 +1900,11 @@
         <location filename="../qml/HiddenSpacesPage.qml" line="299" />
         <source>Cancel</source>
         <translation>キャンセル</translation>
+    </message>
+    <message>
+        <location filename="../qml/HiddenSpacesPage.qml" line="186" />
+        <source>Hidden password (at least 8 characters)</source>
+        <translation>隠しパスワード（8文字以上）</translation>
     </message>
 </context>
 <context>
@@ -2736,6 +2741,11 @@
     <message>
         <source>Cancel</source>
         <translation>キャンセル</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1947" />
+        <source>Hidden fields cannot be shown in this space yet</source>
+        <translation>このスペースではまだ非表示のフィールドを表示できません</translation>
     </message>
 </context>
 <context>
@@ -4484,6 +4494,11 @@
         <source>%1, set by your system configuration</source>
         <translation>%1 (システム構成によって設定)</translation>
     </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="375" />
+        <source>Open the vault with the master password to change it</source>
+        <translation>変更するには、マスターパスワードで保管庫を開いてください</translation>
+    </message>
 </context>
 <context>
     <name>Sidebar</name>
@@ -6183,6 +6198,11 @@
         <location filename="daemon.cpp" line="55" />
         <source>every device needs to update before the hidden space can change</source>
         <translation>隠しスペースを変更する前に、他のすべての端末を更新してください</translation>
+    </message>
+    <message>
+        <location filename="daemon.cpp" line="56" />
+        <source>Open the vault with the master password to add a device</source>
+        <translation>端末を追加するには、マスターパスワードで保管庫を開いてください</translation>
     </message>
 </context>
 <context>

@@ -128,6 +128,37 @@ Item {
                 font.pixelSize: theme.fontTitle
                 font.weight: Font.DemiBold
                 Layout.bottomMargin: theme.spaceXs
+                activeFocusOnTab: true
+                Keys.onPressed: function(event) {
+                    if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                        if (!event.isAutoRepeat) {
+                            titleHold.restart()
+                        }
+                        event.accepted = true
+                    }
+                }
+                Keys.onReleased: function(event) {
+                    if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                        if (!event.isAutoRepeat) {
+                            titleHold.stop()
+                        }
+                        event.accepted = true
+                    }
+                }
+                onActiveFocusChanged: if (!activeFocus) titleHold.stop()
+                Timer {
+                    id: titleHold
+                    interval: 600
+                    onTriggered: settingsRoot.hiddenOpen = true
+                }
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.bottom
+                    height: 2
+                    visible: parent.activeFocus
+                    color: theme.highlight
+                }
                 MouseArea {
                     anchors.fill: parent
                     pressAndHoldInterval: 600
@@ -340,7 +371,8 @@ Item {
                     objectName: "changePasswordButton"
                     iconName: "lock"
                     text: qsTr("Change master password")
-                    subtitle: qsTr("The password that locks and unlocks Tessera")
+                    subtitle: main.status.hidden === true ? qsTr("Open the vault with the master password to change it") : qsTr("The password that locks and unlocks Tessera")
+                    enabled: main.status.hidden !== true
                     onClicked: main.openChangePassword()
                 }
             }

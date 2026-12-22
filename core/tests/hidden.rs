@@ -2340,3 +2340,62 @@ fn backups_and_imports_carry_no_hidden_space_marks() {
     assert!(other.entries().unwrap().iter().all(|item| item.value(field::SPACE).is_none() && item.value(field::SOURCE).is_none()), "an import drops the marks");
     drop(other_fixture);
 }
+
+#[test]
+fn decoys_stay_within_a_daily_budget_shared_with_hidden_saves() {
+    let (fixture, mut vault) = fixture(Some(HIDDEN));
+    let (pair, key, fingerprint) = new_device();
+    with_member(&mut vault, &pair, &key, &fingerprint);
+    drop(vault);
+    let public = Vault::unlock(&fixture.path, HIDDEN).unwrap().hidden_inbox_public().unwrap().unwrap();
+    let rows = || tessera_core::sync::Replica::open(&fixture.path).unwrap().version_count().unwrap();
+    let start = shape(&fixture.path, 0);
+    inbox::save_locked_hidden(&fixture.path, &locked_payload("One", "a@example.com", "pass-1", "one.example"), &public, key.clone(), |message| sign_with(&pair, message)).unwrap();
+    inbox::save_locked_hidden(&fixture.path, &locked_payload("Two", "b@example.com", "pass-2", "two.example"), &public, key.clone(), |message| sign_with(&pair, message)).unwrap();
+    let before = rows();
+    let mut written = 0;
+    for _ in 0..20 {
+        written += usize::from(inbox::maybe_decoy(&fixture.path, 1.0).unwrap());
+    }
+    assert_eq!(written, hidden::DAILY_CAP - 2, "hidden saves and decoys draw from one daily budget");
+    assert_eq!(rows(), before + written);
+    let after = shape(&fixture.path, 0);
+    assert_eq!(after.opaque_ids, start.opaque_ids, "decoys never take a fresh id");
+    let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    assert_eq!(hidden.apply_inbox(3_000, "Desk").unwrap().iter().filter(|result| result.applied).count(), 2, "the budget never refuses a real save");
+}
+
+#[test]
+fn a_decoy_needs_a_free_row_and_room_under_the_byte_ceiling() {
+    let (bare, mut vault) = fixture(None);
+    let (pair, key, fingerprint) = new_device();
+    with_member(&mut vault, &pair, &key, &fingerprint);
+    let header = vault.header().unwrap();
+    drop(vault);
+    let singles: Vec<tessera_core::Id> = opaque_buckets(&bare.path).into_iter().filter(|(_, sizes)| sizes.len() == 1).map(|(id, _)| id).collect();
+    let db = rusqlite::Connection::open(&bare.path).unwrap();
+    for id in &singles {
+        db.execute("DELETE FROM versions WHERE id = ?1", [id]).unwrap();
+    }
+    drop(db);
+    let before = shape(&bare.path, 0);
+    assert!(!inbox::maybe_decoy(&bare.path, 1.0).unwrap(), "no free single, no decoy");
+    assert_eq!(shape(&bare.path, 0).opaque_ids, before.opaque_ids);
+
+    let (roomy, vault) = fixture(None);
+    let mut vault = vault;
+    with_member(&mut vault, &pair, &key, &fingerprint);
+    let header_roomy = vault.header().unwrap();
+    let device = vault.device().unwrap();
+    drop(vault);
+    let outer = hidden::outer_key_for(&header_roomy).unwrap();
+    for _ in 0..400 {
+        let id = tessera_core::Id::random().unwrap();
+        let blob = hidden::seal_chaff(&outer, header_roomy.epoch, id, hidden::RECORD_BUCKET).unwrap();
+        insert_raw(&roomy.path, id, &[(device, 1)].into_iter().collect(), header_roomy.epoch, &blob);
+    }
+    let rows = tessera_core::sync::Replica::open(&roomy.path).unwrap().version_count().unwrap();
+    assert!(!inbox::maybe_decoy(&roomy.path, 1.0).unwrap(), "no decoy once opaque bytes reach the ceiling");
+    assert_eq!(tessera_core::sync::Replica::open(&roomy.path).unwrap().version_count().unwrap(), rows);
+    let _ = header;
+}

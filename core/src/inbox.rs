@@ -383,6 +383,7 @@ pub fn save_locked_hidden_row(
         return Err(invalid("the hidden inbox key is malformed"));
     }
     let outer = hidden::outer_key_for(&header)?;
+    spend_budget(&tx)?;
     let record = free_single(&tx, &outer)?;
     let payload = LockedLogin { device: replica::device(&tx)?, ..payload.clone() }.normalize();
     payload.check()?;
@@ -424,6 +425,13 @@ pub fn save_locked_hidden_row(
 }
 
 fn free_single(db: &rusqlite::Connection, outer: &Key) -> Result<Id> {
+    match pick_single(db, outer)? {
+        Some(id) => Ok(id),
+        None => Id::random(),
+    }
+}
+
+fn pick_single(db: &rusqlite::Connection, outer: &Key) -> Result<Option<Id>> {
     let mut counts: std::collections::BTreeMap<Id, (usize, bool)> = std::collections::BTreeMap::new();
     for row in replica::all_rows(db)? {
         let free = hidden::bucket_of_blob(row.blob.len()).is_some() && hidden::outer_open(outer, row.epoch, row.id, &row.blob).is_ok();
@@ -433,9 +441,30 @@ fn free_single(db: &rusqlite::Connection, outer: &Key) -> Result<Id> {
     }
     let singles: Vec<Id> = counts.into_iter().filter(|(_, (rows, free))| *rows == 1 && *free).map(|(id, _)| id).collect();
     if singles.is_empty() {
-        return Id::random();
+        return Ok(None);
     }
-    Ok(singles[hidden::random_below(singles.len())?])
+    Ok(Some(singles[hidden::random_below(singles.len())?]))
+}
+
+fn spend_budget(db: &rusqlite::Connection) -> Result<bool> {
+    let day = crate::clock::now_millis() / hidden::DAY_MILLIS;
+    let spent = if replica::number(db, "decoy.day")? == day { replica::number(db, "decoy.count")? } else { 0 };
+    replica::set_number(db, "decoy.day", day)?;
+    replica::set_number(db, "decoy.count", spent + 1)?;
+    Ok(spent < hidden::DAILY_CAP as u64)
+}
+
+fn within_ceiling(db: &rusqlite::Connection, outer: &Key, adding: usize) -> Result<bool> {
+    let mut ordinary = 0usize;
+    let mut opaque = 0usize;
+    for row in replica::all_rows(db)? {
+        if hidden::outer_open(outer, row.epoch, row.id, &row.blob).is_ok() {
+            opaque += row.blob.len();
+        } else {
+            ordinary += row.blob.len();
+        }
+    }
+    Ok(opaque.saturating_add(adding) <= ordinary.saturating_mul(2).saturating_add(4 * 1024 * 1024))
 }
 
 pub fn open_any_hidden_record(pairs: &[KeyPair], vault: Id, record: Id, inner: &[u8]) -> Result<HiddenRecord> {
@@ -512,21 +541,26 @@ pub fn save_locked_row(path: &Path, payload: &LockedLogin, signer: Vec<u8>, sign
     replica::store_version(&tx, &Version { id: record, vector, epoch: header.epoch, blob }, None)?;
     if members.devices.values().all(|member| member.version >= members::APP_VERSION) {
         let payload_json = serde_json::to_vec(&payload.clone().normalize()).map_err(|_| Error::Corrupt)?;
-        row = write_decoy(&tx, &header, hidden_bucket(payload_json.len(), signer_len, keys::SIGNATURE_LEN))?;
+        if let Some(decoy) = write_decoy(&tx, &header, hidden_bucket(payload_json.len(), signer_len, keys::SIGNATURE_LEN))? {
+            row = decoy;
+        }
     }
     tx.commit()?;
     Ok((record, row))
 }
 
-fn write_decoy(db: &rusqlite::Connection, header: &keys::Header, bucket: usize) -> Result<Vec<u8>> {
+fn write_decoy(db: &rusqlite::Connection, header: &keys::Header, bucket: usize) -> Result<Option<Vec<u8>>> {
     let outer = hidden::outer_key_for(header)?;
-    let decoy = free_single(db, &outer)?;
+    if !spend_budget(db)? || !within_ceiling(db, &outer, bucket + 2 * SEAL_OVERHEAD)? {
+        return Ok(None);
+    }
+    let Some(decoy) = pick_single(db, &outer)? else { return Ok(None) };
     let mut noise = Zeroizing::new(vec![0u8; bucket + SEAL_OVERHEAD]);
     crate::crypto::fill_random(&mut noise)?;
     let row = replica::hash(&noise);
     let blob = hidden::outer_seal(&outer, header.epoch, decoy, &noise)?;
     replica::store_version(db, &Version { id: decoy, vector: hidden::lineage()?, epoch: header.epoch, blob }, None)?;
-    Ok(row)
+    Ok(Some(row))
 }
 
 pub fn maybe_decoys(path: &Path, chance: f64) -> Result<usize> {
@@ -548,7 +582,7 @@ pub fn maybe_decoy(path: &Path, chance: f64) -> Result<bool> {
     if members.inbox.is_none() || !members.devices.values().all(|member| member.version >= members::APP_VERSION) {
         return Ok(false);
     }
-    write_decoy(&tx, &header, hidden::RECORD_BUCKET)?;
+    let written = write_decoy(&tx, &header, hidden::RECORD_BUCKET)?.is_some();
     tx.commit()?;
-    Ok(true)
+    Ok(written)
 }

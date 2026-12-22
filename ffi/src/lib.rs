@@ -3237,13 +3237,15 @@ mod tests {
         let directory = tempfile::TempDir::new().unwrap();
         let tessera = Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
         tessera.create_vault("correct horse battery".into(), "Pixel".into()).unwrap();
-        tessera.lock();
         let rows = || Replica::open(&tessera.replica).unwrap().version_count().unwrap();
         let before = rows();
+        tessera.lock();
         for _ in 0..40 {
             tessera.locked_use();
         }
-        assert!(rows() >= before + 3, "a plain phone used while locked writes several decoys, like several hidden saves would");
+        let written = rows() - before;
+        assert!(written >= 3, "a plain phone used while locked writes several decoys, like several hidden saves would");
+        assert!(written <= tessera_core::hidden::DAILY_CAP, "decoys stay within the daily budget: {written}");
     }
 
     #[test]

@@ -233,14 +233,48 @@ void trayHide()
     }
 }
 
-QString clipboardText()
+bool clearClipboardIf(const QString& text)
 {
-    return QGuiApplication::clipboard()->text();
+    auto* clipboard = QGuiApplication::clipboard();
+    const QString current = clipboard->text();
+    if (!current.isEmpty()) {
+        if (current != text) {
+            return false;
+        }
+        clipboard->clear();
+        return true;
+    }
+    if (!clipboard->ownsClipboard()) {
+        return false;
+    }
+    clipboard->clear();
+    return true;
 }
 
-void clearClipboard()
+bool anyWindowActive()
 {
-    QGuiApplication::clipboard()->clear();
+    return g_anyWindowActive.load();
+}
+
+bool grabKeyboard(bool grab)
+{
+    if (!grab) {
+        releaseKeyboard();
+        return true;
+    }
+    const Xlib* x = xlib();
+    QWindow* focused = QGuiApplication::focusWindow();
+    if (!x || !focused) {
+        return false;
+    }
+    const int result = x->grabKeyboard(x->display, static_cast<unsigned long>(focused->winId()), 1, 1, 1, 0);
+    x->flush(x->display);
+    if (result != 0) {
+        fprintf(stderr, "Cannot grab the keyboard while recording the shortcut: %d\n", result);
+        return false;
+    }
+    g_keyboardGrab = focused;
+    return true;
 }
 
 void openUrl(const QString& url)

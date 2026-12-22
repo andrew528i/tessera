@@ -542,10 +542,8 @@ impl Default for BackendRust {
 
 impl Drop for BackendRust {
     fn drop(&mut self) {
-        if let Some(value) = self.controller.clipboard()
-            && native::clipboard_text().to_string() == **value
-        {
-            native::clear_clipboard();
+        if let Some(value) = self.controller.clipboard() {
+            native::clear_clipboard_if(&QString::from(value.as_str()));
         }
     }
 }
@@ -657,9 +655,7 @@ impl Backend {
             }
             Effect::Copy { value, secret } => native::copy_text(&QString::from(value.as_str()), secret),
             Effect::ClearClipboard(value) => {
-                if native::clipboard_text().to_string() == *value {
-                    native::clear_clipboard();
-                }
+                native::clear_clipboard_if(&QString::from(value.as_str()));
             }
             Effect::Type { text, expected, valid_until } => self.type_text(text, expected, valid_until),
             Effect::CancelTyping => self.rust().typer.cancel(),

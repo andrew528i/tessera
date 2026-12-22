@@ -1453,6 +1453,7 @@ ApplicationWindow {
                 id: entryDetails
                 objectName: "entryDetails"
                 cardFace: window.cardFace
+                clipboardSeconds: window.clipboardSeconds
                 onPasskeyExportRequested: (path, password, file) => window.passkeyExportRequested(path, password, file)
                 visible: window.view === "details" && !window.unlockVisible
                 Layout.fillWidth: true

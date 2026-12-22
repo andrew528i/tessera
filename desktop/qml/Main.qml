@@ -65,6 +65,9 @@ Item {
         if (overlay.generatorLength !== settings.generatorLength) {
             overlay.generatorLength = settings.generatorLength
         }
+        if (overlay.clipboardSeconds !== settings.clipboardSeconds) {
+            overlay.clipboardSeconds = settings.clipboardSeconds
+        }
     }
 
     function applyStatus() {

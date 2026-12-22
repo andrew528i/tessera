@@ -15,10 +15,12 @@ pub mod ffi {
         fn watchControlKey();
         #[rust_name = "copy_text"]
         fn copyText(text: &QString, secret: bool);
-        #[rust_name = "clipboard_text"]
-        fn clipboardText() -> QString;
-        #[rust_name = "clear_clipboard"]
-        fn clearClipboard();
+        #[rust_name = "clear_clipboard_if"]
+        fn clearClipboardIf(text: &QString) -> bool;
+        #[rust_name = "any_window_active"]
+        fn anyWindowActive() -> bool;
+        #[rust_name = "grab_keyboard"]
+        fn grabKeyboard(grab: bool) -> bool;
         #[rust_name = "open_url"]
         fn openUrl(url: &QString);
         fn quit();

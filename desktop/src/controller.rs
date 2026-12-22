@@ -2392,8 +2392,12 @@ impl Controller {
             return;
         }
         self.effects.push(Effect::Copy { value: value.clone(), secret });
-        self.clipboard_value = Some(value);
         self.clipboard_generation += 1;
+        if !secret {
+            self.clipboard_value = None;
+            return;
+        }
+        self.clipboard_value = Some(value);
         let generation = self.clipboard_generation;
         let lifetime = Duration::from_secs(u64::from(self.settings.clipboard_seconds.max(1)));
         self.later(lifetime, move |controller| {

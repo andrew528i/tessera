@@ -65,6 +65,7 @@ Rectangle {
         EntryDetails {
             id: detailsPanel
             objectName: "mainDetails"
+            clipboardSeconds: main.settings.clipboardSeconds || 15
             visible: main.detailsTab === "details" && main.selectedPath.length > 0
             Layout.fillWidth: true
             Layout.fillHeight: false

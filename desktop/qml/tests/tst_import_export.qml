@@ -168,6 +168,32 @@ OverlayTestCase {
         compare(child("importError").text, "Enter the password this file was made with.")
     }
 
+    function test_an_import_answer_reaches_only_the_flow_that_started_it() {
+        root.showImportExport()
+        const view = child("importExport")
+        click(child("importButton"))
+        click(child("importSourceBitwarden"))
+        view.pickFile("/tmp/bitwarden.json")
+        root.setImportPreview({ "format": "bitwarden-json", "source": "bitwarden", "needsPassword": false, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [], "rows": [] }, importPreviewRequestIds[0])
+        click(child("importNextButton"))
+        click(child("importConfirmButton"))
+        compare(importRequests.length, 1)
+        const mine = importRequestIds[0]
+        verify(mine > 0)
+        const other = mine + 100
+        root.importFinished({ "activity": "elsewhere", "added": 7, "skipped": [] }, other)
+        compare(view.stage, "placement", "an import finished in the main window leaves this flow alone")
+        compare(view.report, ({}))
+        root.importFailed("Wrong password", "wrong-password", other)
+        compare(view.stage, "placement", "a failure of another window's import leaves this flow alone")
+        verify(!child("importError").visible)
+        root.importFinished({ "activity": "mine", "added": 1, "imported": [{ "id": "id1", "title": "Mail", "group": "", "outcome": "new" }], "skipped": [] }, mine)
+        compare(view.stage, "summary")
+        compare(view.report.activity, "mine")
+        root.importFinished({ "activity": "late", "added": 2, "skipped": [] }, mine)
+        compare(view.report.activity, "mine", "an answer is used once")
+    }
+
     function test_unsupported_damaged_and_empty_files_are_calm() {
         root.showImportExport()
         const view = child("importExport")

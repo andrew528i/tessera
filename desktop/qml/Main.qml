@@ -241,7 +241,7 @@ Item {
         onImportPreviewRequested: (path, password, keyFile, request) => backend.previewImport(path, password, keyFile, request)
         onImportRowRequested: (path, password, keyFile, key) => backend.previewImportRow(path, password, keyFile, key)
         onVerifyRequested: password => backend.verifyPassword(password)
-        onImportRequested: (path, password, keyFile, placement, group) => backend.importFile(path, password, keyFile, placement, group)
+        onImportRequested: (path, password, keyFile, placement, group, request) => backend.importFile(path, password, keyFile, placement, group, request)
         onActivityRequested: backend.loadActivity()
         onUndoPreviewRequested: id => backend.undoPreview(id)
         onUndoImportRequested: id => backend.undoImport(id)
@@ -335,10 +335,10 @@ Item {
             overlay.setImportPreview(parsed, request)
             mainWindow.setImportPreview(parsed, request)
         }
-        onImportFinished: report => {
+        onImportFinished: (report, request) => {
             const parsed = JSON.parse(report)
-            overlay.importFinished(parsed)
-            mainWindow.setImportReport(parsed)
+            overlay.importFinished(parsed, request)
+            mainWindow.setImportReport(parsed, request)
         }
         onImportFailed: (message, kind, request) => {
             mainWindow.importFailed(message, kind, request)

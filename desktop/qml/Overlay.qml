@@ -144,7 +144,7 @@ ApplicationWindow {
     signal importPreviewRequested(string path, string password, string keyFile, int request)
     signal importRowRequested(string path, string password, string keyFile, string key)
     signal verifyRequested(string password)
-    signal importRequested(string path, string password, string keyFile, string placement, string group)
+    signal importRequested(string path, string password, string keyFile, string placement, string group, int request)
     signal activityRequested()
     signal undoPreviewRequested(string id)
     signal undoImportRequested(string id)
@@ -1021,8 +1021,8 @@ ApplicationWindow {
         return JSON.stringify({ "kind": "group" })
     }
 
-    function importFinished(report) {
-        importExportView.setReport(report)
+    function importFinished(report, request) {
+        importExportView.setReport(report, request)
     }
 
     function setActivity(items, device) {
@@ -1578,7 +1578,7 @@ ApplicationWindow {
                 onPreviewRequested: (path, password, keyFile, request) => window.importPreviewRequested(path, password, keyFile, request)
                 onRowPreviewRequested: (path, password, keyFile, key) => window.importRowRequested(path, password, keyFile, key)
                 onVerifyRequested: password => window.verifyRequested(password)
-                onImportRequested: (path, password, keyFile, placement, group) => window.importRequested(path, password, keyFile, placement, group)
+                onImportRequested: (path, password, keyFile, placement, group, request) => window.importRequested(path, password, keyFile, placement, group, request)
                 onExportRequested: (password, path, request) => window.exportRequested(password, path, request)
                 onUndoPreviewRequested: id => window.undoPreviewRequested(id)
                 onUndoImportRequested: id => window.undoImportRequested(id)

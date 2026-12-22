@@ -209,7 +209,7 @@ QtObject {
     function verifyPassword(password) { record("verifyPassword", [password]) }
     function answerRow(details) { importRowReady(JSON.stringify(details)) }
     function answerPassword(ok, message) { passwordChecked(ok, message) }
-    function importFile(path, password, keyFile, placement, group) { record("importFile", [path, password, keyFile, placement, group]) }
+    function importFile(path, password, keyFile, placement, group, request) { record("importFile", [path, password, keyFile, placement, group, request]) }
     function exportFile(password, path, request) { record("exportFile", [password, path, request]) }
     function chooseFile(kind, title, name, request) { record("chooseFile", [kind, title, name, request]) }
     function undoPreview(id) { record("undoPreview", [id]) }

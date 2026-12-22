@@ -4084,6 +4084,7 @@ dependencies = [
  "flate2",
  "image",
  "keepass",
+ "libc",
  "pollster",
  "proptest",
  "proptest-state-machine",

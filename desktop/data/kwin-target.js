@@ -1,17 +1,24 @@
 var OWN_PID = __TESSERA_PID__
-var SERVICE = "dev.panzer.tessera.Desktop"
+var TESSERA = "dev.panzer.tessera.Desktop"
+var PORTAL = "org.freedesktop.impl.portal.desktop.kde"
+var ABOVE_CENTER = 240
+var MARGIN = 24
+var CLICK_TO_FOCUS = 0
+
 var active = null
+var quick = null
+var quickBelow = null
 
 function report() {
     if (!active) {
-        callDBus(SERVICE, "/Desktop", SERVICE, "targetChanged", "", "", "", "", false)
+        callDBus(TESSERA, "/Desktop", TESSERA, "targetChanged", "", "", "", "", false)
         return
     }
-    callDBus(SERVICE, "/Desktop", SERVICE, "targetChanged", active.internalId.toString(), (active.caption || "").toString(),
+    callDBus(TESSERA, "/Desktop", TESSERA, "targetChanged", active.internalId.toString(), (active.caption || "").toString(),
              (active.resourceClass || "").toString(), (active.desktopFileName || "").toString(), active.normalWindow && active.pid !== OWN_PID)
 }
 
-function activated(window) {
+function track(window) {
     if (active) {
         active.captionChanged.disconnect(report)
     }
@@ -22,30 +29,47 @@ function activated(window) {
     report()
 }
 
-function portalDialog(window) {
-    var names = [(window.resourceClass || "").toString(), (window.desktopFileName || "").toString()]
-    return names.some(function(name) { return name.indexOf("xdg-desktop-portal") === 0 || name.indexOf("org.freedesktop.impl.portal") === 0 })
+function focusFollowsMouse() {
+    return options.focusPolicy !== CLICK_TO_FOCUS
 }
 
-workspace.windowActivated.connect(activated)
-workspace.windowRemoved.connect(function(window) {
-    if (window === active) {
-        active = null
-    }
-})
-workspace.windowAdded.connect(function(window) {
-    if (window && portalDialog(window) && workspace.activeWindow && workspace.activeWindow.pid === OWN_PID) {
-        workspace.activeWindow = window
-    }
-})
-activated(workspace.activeWindow)
+function reportFocusPolicy() {
+    callDBus(TESSERA, "/Desktop", TESSERA, "focusFollowsMouse", focusFollowsMouse())
+}
 
-var TESSERA = "dev.panzer.tessera.Desktop"
-var ABOVE_CENTER = 240
-var MARGIN = 24
+function topWindow() {
+    var order = workspace.stackingOrder
+    for (var index = order.length - 1; index >= 0; --index) {
+        if (order[index] !== quick && order[index].normalWindow) {
+            return order[index]
+        }
+    }
+    return null
+}
+
+function underPointer(window) {
+    var pointer = workspace.cursorPos
+    var frame = window.frameGeometry
+    return pointer.x >= frame.x && pointer.x < frame.x + frame.width && pointer.y >= frame.y && pointer.y < frame.y + frame.height
+}
+
+function activated(window) {
+    if (quick && window && window !== quick && focusFollowsMouse()) {
+        if (topWindow() === quickBelow && underPointer(window)) {
+            workspace.activeWindow = quick
+            return
+        }
+        callDBus(TESSERA, "/Desktop", TESSERA, "quickDeactivated")
+    }
+    track(window)
+}
+
+function isQuick(window) {
+    return window.normalWindow && window.desktopFileName === TESSERA && window.minSize.width === window.maxSize.width
+}
 
 function anchor(window) {
-    if (window.fullScreen || window.move || window.resize) {
+    if (window.move || window.resize) {
         return
     }
     var area = workspace.clientArea(KWin.PlacementArea, window)
@@ -58,14 +82,45 @@ function anchor(window) {
 }
 
 function watch(window) {
-    if (window && window.desktopFileName === TESSERA) {
+    if (window && isQuick(window)) {
+        quick = window
+        quickBelow = topWindow()
+        window.skipTaskbar = true
+        window.skipSwitcher = true
+        window.skipPager = true
+        window.keepAbove = true
         window.frameGeometryChanged.connect(function() { anchor(window) })
-        if (window.fullScreenChanged) {
-            window.fullScreenChanged.connect(function() { anchor(window) })
-        }
         anchor(window)
     }
 }
 
-workspace.windowAdded.connect(watch)
+function ownWindowActive() {
+    return workspace.activeWindow && workspace.activeWindow.pid === OWN_PID
+}
+
+function added(window) {
+    if (window && ownWindowActive()) {
+        callDBus("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetConnectionUnixProcessID", PORTAL, function(pid) {
+            if (window.pid === pid && ownWindowActive()) {
+                workspace.activeWindow = window
+            }
+        })
+    }
+    watch(window)
+}
+
+workspace.windowActivated.connect(activated)
+workspace.windowRemoved.connect(function(window) {
+    if (window === active) {
+        active = null
+    }
+    if (window === quick) {
+        quick = null
+        quickBelow = null
+    }
+})
+workspace.windowAdded.connect(added)
 workspace.windowList().forEach(watch)
+options.configChanged.connect(reportFocusPolicy)
+reportFocusPolicy()
+track(workspace.activeWindow)

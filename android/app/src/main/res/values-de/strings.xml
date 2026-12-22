@@ -7,18 +7,18 @@
 
     <string name="error_wrong_password">Falsches Passwort</string>
     <string name="error_locked">Der Tresor ist gesperrt</string>
-    <string name="error_rekeyed">Das Master-Passwort wurde auf einem anderen Gerät geändert. Entsperre mit dem neuen.</string>
+    <string name="error_rekeyed">Das Master-Passwort wurde auf einem anderen Gerät geändert. Entsperren Sie mit dem neuen.</string>
     <string name="error_not_found">Das gibt es nicht mehr</string>
     <string name="error_duplicate">Dieser Eintrag existiert bereits</string>
     <string name="edit_conflict">Der Eintrag wurde während der Bearbeitung geändert. Laden Sie es neu und versuchen Sie es erneut.</string>
-    <string name="error_network">Deine anderen Geräte sind nicht erreichbar. Alles bleibt auf dem Smartphone und wird zu Hause synchronisiert.</string>
+    <string name="error_network">Ihre anderen Geräte sind nicht erreichbar. Alles bleibt auf dem Smartphone und wird zu Hause synchronisiert.</string>
     <string name="error_corrupt">Die Tresordaten sind beschädigt</string>
-    <string name="error_no_peers">Nicht in deinem Heimnetz. Alles bleibt auf dem Smartphone und wird zu Hause synchronisiert.</string>
-    <string name="error_new_biometric">Auf dem Smartphone wurden neue biometrische Daten hinzugefügt. Entsperre einmal mit dem Master-Passwort.</string>
-    <string name="error_broken_biometric_key">Das Smartphone hat den biometrischen Schlüssel verloren. Entsperre einmal mit dem Master-Passwort, um ihn neu einzurichten.</string>
+    <string name="error_no_peers">Nicht in Ihrem Heimnetz. Alles bleibt auf dem Smartphone und wird zu Hause synchronisiert.</string>
+    <string name="error_new_biometric">Auf dem Smartphone wurden neue biometrische Daten hinzugefügt. Entsperren Sie einmal mit dem Master-Passwort.</string>
+    <string name="error_broken_biometric_key">Das Smartphone hat den biometrischen Schlüssel verloren. Entsperren Sie einmal mit dem Master-Passwort, um ihn neu einzurichten.</string>
 
     <string name="core_device_name_taken">Ein anderes Gerät heißt bereits %1$s</string>
-    <string name="core_connect_wifi_first">Verbinde das Smartphone zuerst mit demselben WLAN wie das neue Gerät</string>
+    <string name="core_connect_wifi_first">Verbinden Sie das Smartphone zuerst mit demselben WLAN wie das neue Gerät</string>
     <string name="core_totp_hotp">Zählerbasierte HOTP-Codes werden nicht unterstützt, nur zeitbasierte TOTP-Codes</string>
     <string name="core_device_name_length">Gerätenamen haben 1 bis %1$s druckbare Zeichen</string>
     <string name="core_file_limit">Dateien dürfen höchstens %1$s MiB groß sein</string>
@@ -26,11 +26,11 @@
     <string name="core_group_name_slash">Gruppennamen dürfen kein / enthalten</string>
     <string name="core_neither_holds_vault">Keines der beiden Geräte hat bisher einen Tresor</string>
     <string name="core_totp_time_based">Nur zeitbasierte TOTP-Codes werden unterstützt</string>
-    <string name="core_remove_from_another">Entferne dieses Smartphone von einem anderen Gerät aus</string>
+    <string name="core_remove_from_another">Entfernen Sie dieses Smartphone von einem anderen Gerät aus</string>
     <string name="core_different_vault">Dieses Gerät hat einen anderen Tresor</string>
     <string name="core_device_list_full">Die Geräteliste ist voll</string>
     <string name="core_export_no_secret">Der Export enthält keinen Schlüssel</string>
-    <string name="core_file_not_downloaded">Die Datei ist noch nicht heruntergeladen. Synchronisiere dieses Gerät mit einem anderen</string>
+    <string name="core_file_not_downloaded">Die Datei ist noch nicht heruntergeladen. Synchronisieren Sie dieses Gerät mit einem anderen</string>
     <string name="core_file_too_large">Die Datei ist zu groß</string>
     <string name="core_file_needs_name">Die Datei braucht einen Namen</string>
     <string name="core_authenticator_export_empty">Der Google Authenticator-Export enthält keine Daten</string>
@@ -41,7 +41,7 @@
     <string name="core_unknown_device">Das andere Gerät kennt dieses nicht</string>
     <string name="core_not_rekeyed">Das andere Gerät gehört nicht zum Tresor mit dem neuen Master-Passwort</string>
     <string name="core_pairing_code_wrong">Der Kopplungscode ist falsch oder abgelaufen</string>
-    <string name="core_history_restarted">Das sendende Gerät hat seinen Verlauf neu begonnen. Synchronisiere erneut</string>
+    <string name="core_history_restarted">Das sendende Gerät hat seinen Verlauf neu begonnen. Synchronisieren Sie erneut</string>
     <string name="core_totp_no_secret">Der 2FA-Code hat keinen Schlüssel</string>
     <string name="core_totp_link_encoding">Der 2FA-Link ist nicht in UTF-8</string>
     <string name="core_totp_period_range">Der 2FA-Zeitraum muss 1 bis 300 Sekunden betragen</string>
@@ -56,9 +56,9 @@
     <string name="core_phone_holds_vault">Dieses Smartphone hat bereits einen Tresor</string>
     <string name="core_totp_digits_range">2FA-Codes haben 6 bis 8 Ziffern</string>
     <string name="core_totp_digits_number">Die 2FA-Ziffernzahl muss eine Zahl sein</string>
-    <string name="core_unlock_to_sign">Entsperre einmal mit dem Master-Passwort, um für den Tresor zu signieren</string>
-    <string name="core_unlock_to_add_device">Entsperre mit dem Master-Passwort, um ein Gerät hinzuzufügen</string>
-    <string name="core_unlock_to_manage_devices">Entsperre mit dem Master-Passwort, um Geräte zu verwalten</string>
+    <string name="core_unlock_to_sign">Entsperren Sie einmal mit dem Master-Passwort, um für den Tresor zu signieren</string>
+    <string name="core_unlock_to_add_device">Entsperren Sie mit dem Master-Passwort, um ein Gerät hinzuzufügen</string>
+    <string name="core_unlock_to_manage_devices">Entsperren Sie mit dem Master-Passwort, um Geräte zu verwalten</string>
     <string name="core_totp_algorithm">Nicht unterstützter 2FA-Algorithmus</string>
     <string name="core_totp_algorithm_named">Nicht unterstützter 2FA-Algorithmus %1$s</string>
 
@@ -88,13 +88,13 @@
     <string name="core_import_not_csv">Das ist kein KeePassXC-CSV-Export</string>
     <string name="core_import_html_broken">Das ist kein lesbares KeePassXC-HTML</string>
     <string name="core_import_passkey_broken">Das ist keine lesbare Passkey-Datei</string>
-    <string name="core_import_changed">Die Datei hat sich seit dem Lesen geändert; lies sie erneut</string>
+    <string name="core_import_changed">Die Datei hat sich seit dem Lesen geändert; lesen Sie sie erneut</string>
     <string name="core_import_not_conflict">Eintrag %1$s ist kein Konflikt</string>
-    <string name="core_import_bitwarden_restricted">Dieser Bitwarden-Export ist kontogeschützt und kann nur vom erstellen Bitwarden-Konto geöffnet werden. Exportiere ihn erneut aus Bitwarden als unverschlüsseltes JSON oder als passwortgeschütztes JSON</string>
+    <string name="core_import_bitwarden_restricted">Dieser Bitwarden-Export ist kontogeschützt und kann nur vom erstellen Bitwarden-Konto geöffnet werden. Exportieren Sie ihn erneut aus Bitwarden als unverschlüsseltes JSON oder als passwortgeschütztes JSON</string>
     <string name="core_import_bitwarden_kdf">Die Bitwarden-KDF-Einstellungen in dieser Datei werden nicht unterstützt</string>
     <string name="core_entry_limit">Einträge dürfen höchstens 1 MiB groß sein</string>
     <string name="core_field_limit">Felder dürfen höchstens 64 KB groß sein</string>
-    <string name="core_import_firefox_primary_password">Dieses Firefox-Profil hat ein Hauptpasswort. Exportiere die Anmeldedaten stattdessen aus Firefox in eine Datei</string>
+    <string name="core_import_firefox_primary_password">Dieses Firefox-Profil hat ein Hauptpasswort. Exportieren Sie die Anmeldedaten stattdessen aus Firefox in eine Datei</string>
     <string name="core_hidden_password_short">Das versteckte Passwort muss mindestens 8 Zeichen haben</string>
     <string name="core_hidden_password_same">Das versteckte Passwort muss sich vom normalen unterscheiden</string>
     <string name="core_hidden_already_exists">Dieser Tresor hat bereits einen versteckten Bereich mit diesem Passwort</string>

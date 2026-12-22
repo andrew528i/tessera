@@ -6,6 +6,7 @@ Item {
     property var model: []
     property string current: ""
     property string prefix: "chip"
+    property string label: qsTr("Groups")
     property string extra: ""
     property color background: theme.window
     property color chipColor: theme.base
@@ -68,7 +69,7 @@ Item {
         highlightMoveDuration: 0
         activeFocusOnTab: true
         Accessible.role: Accessible.PageTabList
-        Accessible.name: qsTr("Groups")
+        Accessible.name: strip.label
         Keys.onLeftPressed: event => {
             if (list.currentIndex > 0) {
                 list.currentIndex -= 1
@@ -147,6 +148,8 @@ Item {
             opacity: chipMouse.dragging ? 0.5 : 1
             Accessible.role: Accessible.Button
             Accessible.name: chip.label
+            Accessible.checkable: true
+            Accessible.checked: chip.selected
             property bool canReorder: strip.reorderable && chip.name !== ""
             Drag.active: chipMouse.dragging
             Drag.dragType: Drag.Automatic

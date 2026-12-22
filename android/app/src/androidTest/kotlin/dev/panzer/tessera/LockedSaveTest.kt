@@ -97,6 +97,19 @@ class LockedSaveTest {
         }
     }
 
+    private fun tap(node: () -> UiObject2) {
+        val deadline = System.currentTimeMillis() + 10_000
+        while (true) {
+            try {
+                node().click()
+                return
+            } catch (stale: androidx.test.uiautomator.StaleObjectException) {
+                if (System.currentTimeMillis() >= deadline) throw stale
+                Thread.sleep(150)
+            }
+        }
+    }
+
     private fun waitFor(what: String, check: () -> Boolean) {
         val deadline = System.currentTimeMillis() + 15_000
         while (!check()) {
@@ -168,6 +181,77 @@ class LockedSaveTest {
     }
 
     @Test
+    fun aLockedSaveNeverShowsRecentGeneratedPasswords() {
+        val made = listOf("locked-secret-1", "locked-fresh-1")
+        try {
+            runBlocking {
+                app.locked.clear()
+                if (app.vault.stage.value != Stage.Unlocked) {
+                    app.vault.unlock(arguments.getString("password")!!)
+                    app.vault.enter()
+                }
+                app.vault.keepGenerated(made[0], "github.com", null, "someone@example.com")
+            }
+            runBlocking { app.vault.lock() }
+            assertTrue("the recent list is forgotten when the vault locks", app.generated.items.value.none { it.password == made[0] })
+            form()
+            type("Username", "lockedrecent@example.com")
+            type("Password", "locked-pass-4")
+            submit()
+            confirmation()
+            pick(app.getString(R.string.autofill_change)).click()
+            sheet()
+            assertEquals("no generated passwords link while locked", null, device.findObject(By.text(app.getString(R.string.generated_title)).pkg(app.packageName)))
+            runBlocking {
+                app.vault.keepGenerated(made[1], null, target, null)
+                assertTrue("a locked generation keeps the history out of memory", app.generated.items.value.isEmpty())
+                assertTrue("the locked generation is still kept on disk", app.generated.load().any { it.password == made[1] })
+            }
+            assertEquals("still no generated passwords link after a locked generation", null, device.findObject(By.text(app.getString(R.string.generated_title)).pkg(app.packageName)))
+            device.pressBack()
+        } finally {
+            runBlocking {
+                if (app.vault.stage.value != Stage.Unlocked) {
+                    app.vault.unlock(arguments.getString("password")!!)
+                    app.vault.enter()
+                }
+                app.generated.load().filter { it.password in made }.forEach { runCatching { app.vault.forgetGenerated(it.id) } }
+            }
+        }
+    }
+
+    @Test
+    fun aCoreLockForgetsTheGeneratedPasswordsInMemory() {
+        val made = listOf("core-lock-secret-1", "core-lock-fresh-1")
+        try {
+            runBlocking {
+                app.vault.lock()
+                app.vault.unlock(arguments.getString("password")!!)
+                app.vault.enter()
+                app.vault.keepGenerated(made[0], "github.com", null, "one@example.com")
+                assertTrue("the recent list is published while unlocked", app.generated.items.value.any { it.password == made[0] })
+            }
+            runBlocking {
+                app.vault.lockCoreForTest()
+                runCatching { app.vault.reload() }
+                assertEquals("a core Locked error closes the unlocked session", Stage.Locked, app.vault.stage.value)
+                assertTrue("the recent list is forgotten when the core closes", app.generated.items.value.isEmpty())
+                app.vault.keepGenerated(made[1], null, target, null)
+                assertTrue("a generation after the core lock stays out of memory", app.generated.items.value.isEmpty())
+                assertTrue("the generation is still kept on disk", app.generated.load().any { it.password == made[1] })
+            }
+        } finally {
+            runBlocking {
+                if (app.vault.stage.value != Stage.Unlocked) {
+                    app.vault.unlock(arguments.getString("password")!!)
+                    app.vault.enter()
+                }
+                app.generated.load().filter { it.password in made }.forEach { runCatching { app.vault.forgetGenerated(it.id) } }
+            }
+        }
+    }
+
+    @Test
     fun anUnlockedSaveStaysTheSame() {
         runBlocking {
             app.locked.clear()
@@ -225,9 +309,9 @@ class LockedSaveTest {
         sheet()
         pick(update).click()
         pick(app.getString(R.string.autofill_picker_update, title))
-        pick(app.getString(R.string.autofill_destination_new))
-        lowest("Locked Work").click()
-        val chosen = app.getString(R.string.autofill_destination_new_group, "Locked Work")
+        tap { pick(app.getString(R.string.autofill_destination_new)) }
+        tap { lowest("Locked Work") }
+        val chosen = app.getString(R.string.autofill_destination_new)
         pick(chosen)
         assertEquals("a new group cannot be made while locked", null, device.findObject(By.text(app.getString(R.string.edit_new_group_pill))))
         device.wait(Until.findObject(By.text("Save").pkg(app.packageName)), 5_000).click()

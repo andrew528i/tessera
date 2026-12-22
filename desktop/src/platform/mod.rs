@@ -17,8 +17,8 @@ pub mod x11;
 
 #[cfg(target_os = "linux")]
 pub use linux::{
-    Desktop, hand_over, import_totp, newer_install, notify, on_vpn, open_running, quick_running, register_app, running, screenshot, show_running,
-    still_active, tray_action,
+    Desktop, hand_over, import_totp, newer_install, notify, on_vpn, open_running, quick_running, raise_on_kwin, raise_running, register_app, running,
+    screenshot, show_running, still_active, tray_action,
 };
 #[cfg(target_os = "linux")]
 pub use typing::Typer;
@@ -49,6 +49,9 @@ pub enum Event {
     Locked,
     Tray(String),
     ShortcutStatus(u64, shortcut::Status),
+    Open(String),
+    FocusFollowsMouse(bool),
+    QuickDeactivated,
 }
 
 pub fn tray_available() -> bool {

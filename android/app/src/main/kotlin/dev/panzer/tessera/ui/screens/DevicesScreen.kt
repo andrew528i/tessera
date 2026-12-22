@@ -5,6 +5,7 @@ import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -45,16 +46,20 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.Addresses
+import dev.panzer.tessera.data.AppSettings
 import dev.panzer.tessera.data.Clipboard
 import dev.panzer.tessera.data.describe
+import dev.panzer.tessera.ui.components.DisabledReason
 import dev.panzer.tessera.ui.components.Divider
 import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.Panel
@@ -76,11 +81,13 @@ import uniffi.tessera.InviteInfo
 import uniffi.tessera.PeerInfo
 
 @Composable
-fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> Unit) {
+fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> Unit, onRemoved: (String) -> Unit, onChangePassword: () -> Unit) {
     val context = LocalContext.current
     val resources = LocalResources.current
-    val vault = TesseraApplication.of(context).vault
+    val app = TesseraApplication.of(context)
+    val vault = app.vault
     val scope = rememberCoroutineScope()
+    val settings by app.settings.values.collectAsStateWithLifecycle(AppSettings())
     var devices by remember { mutableStateOf<List<PeerInfo>?>(null) }
     var chosen by remember { mutableStateOf<PeerInfo?>(null) }
     var revision by remember { mutableIntStateOf(0) }
@@ -120,6 +127,15 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
                 style = MaterialTheme.typography.bodyMedium,
                 color = Palette.muted,
             )
+            if (settings.deviceRemoved) Panel(Modifier.testTag("removedDeviceNote")) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.devices_removed_note), color = Palette.text, style = MaterialTheme.typography.bodyMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        QuietButton(stringResource(R.string.settings_change_password), onClick = onChangePassword, tag = "changePasswordFromDevices")
+                        QuietButton(stringResource(R.string.devices_dismiss), onClick = { scope.launch(Dispatchers.Main.immediate) { app.settings.setDeviceRemoved(false) } }, tag = "dismissRemovedDevice")
+                    }
+                }
+            }
             PrimaryButton(text = stringResource(R.string.devices_add), onClick = onAdd, tag = "addDevice")
             Column {
                 SectionLabel(devices?.let { stringResource(R.string.devices_in_vault_count, it.size) } ?: stringResource(R.string.devices_in_vault))
@@ -139,12 +155,13 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
 
     chosen?.let { device ->
         var name by remember(device.fingerprint) { mutableStateOf(device.name) }
+        var renameTouched by remember(device.fingerprint) { mutableStateOf(false) }
         var removing by remember(device.fingerprint) { mutableStateOf(false) }
         fun confirm() {
             scope.launch(Dispatchers.Main.immediate) {
                 runCatching { if (removing) vault.removeDevice(device.fingerprint) else vault.renameDevice(device.fingerprint, name.trim()) }
                     .onSuccess {
-                        onMessage(if (removing) resources.getString(R.string.devices_removed, device.name) else resources.getString(R.string.devices_renamed, name.trim()))
+                        if (removing) onRemoved(device.name) else onMessage(resources.getString(R.string.devices_renamed, name.trim()))
                         chosen = null
                         revision++
                     }
@@ -161,7 +178,10 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
                     if (removing) {
                         Text(stringResource(R.string.devices_remove_text), color = Palette.muted)
                     } else {
-                        TesseraTextField(name, { name = it }, stringResource(R.string.devices_name), imeAction = ImeAction.Done, onDone = { if (name.isNotBlank()) confirm() }, tag = "deviceRename")
+                        Column {
+                            TesseraTextField(name, { name = it; renameTouched = true }, stringResource(R.string.devices_name), imeAction = ImeAction.Done, onDone = { if (name.isNotBlank()) confirm() }, tag = "deviceRename")
+                            DisabledReason(stringResource(R.string.reason_device_name), modifier = Modifier.padding(top = 8.dp), tag = "deviceNameReason", show = name.isBlank() && renameTouched)
+                        }
                     }
                 },
                 confirmButton = {
@@ -303,11 +323,16 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
                 if (current != null) Text(stringResource(R.string.devices_invite_expired), color = Palette.warning, style = MaterialTheme.typography.bodyMedium)
                 PrimaryButton(text = if (current == null) stringResource(R.string.devices_show_code) else stringResource(R.string.devices_show_new_code), onClick = { create() }, busy = busy, tag = "showInvite")
             } else {
-                QrCode(current.link, stringResource(R.string.devices_pairing_code), modifier = Modifier.size(260.dp).align(Alignment.CenterHorizontally), tag = "inviteCode")
+                BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    val side = minOf(maxWidth, 300.dp)
+                    QrCode(current.link, stringResource(R.string.devices_pairing_code), modifier = Modifier.padding(vertical = 8.dp).size(side), tag = "inviteCode")
+                }
                 Text(
                     stringResource(R.string.devices_invite_scan),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Palette.muted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
                     "tessera pair '${current.link}'",

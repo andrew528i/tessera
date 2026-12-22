@@ -523,6 +523,18 @@
         <source>Open the vault with the master password to add a device</source>
         <translation>Öffnen Sie den Tresor mit dem Master-Passwort, um ein Gerät hinzuzufügen</translation>
     </message>
+    <message>
+        <source>Needs an update</source>
+        <translation>Braucht ein Update</translation>
+    </message>
+    <message>
+        <source>Version %1</source>
+        <translation>Version %1</translation>
+    </message>
+    <message>
+        <source>Older version</source>
+        <translation>Ältere Version</translation>
+    </message>
 </context>
 <context>
     <name>DuplicateDialog</name>
@@ -3330,6 +3342,14 @@
     <message>
         <source>The vault locked, so other devices can no longer connect.</source>
         <translation>Der Tresor wurde gesperrt, daher können sich andere Geräte nicht mehr verbinden.</translation>
+    </message>
+    <message>
+        <source>Update these devices to change this hidden space: %1</source>
+        <translation>Aktualisieren Sie diese Geräte, um diesen versteckten Bereich zu ändern: %1</translation>
+    </message>
+    <message>
+        <source>Update your other devices to change this hidden space.</source>
+        <translation>Aktualisieren Sie Ihre anderen Geräte, um diesen versteckten Bereich zu ändern.</translation>
     </message>
 </context>
 <context>
@@ -6378,11 +6398,6 @@
         <translation>Dieses Passwort wird bereits von einem anderen versteckten Bereich verwendet</translation>
     </message>
     <message>
-        <location filename="daemon.cpp" line="55" />
-        <source>every device needs to update before the hidden space can change</source>
-        <translation>Aktualisieren Sie alle anderen Geräte, bevor Sie einen versteckten Bereich ändern</translation>
-    </message>
-    <message>
         <location filename="daemon.cpp" line="56" />
         <source>Open the vault with the master password to add a device</source>
         <translation>Öffnen Sie den Tresor mit dem Master-Passwort, um ein Gerät hinzuzufügen</translation>
@@ -6411,6 +6426,10 @@
     <message>
         <source>This Wi-Fi network is already saved. Change its name to keep both, or open the saved one instead.</source>
         <translation>Dieses WLAN ist bereits gespeichert. Ändern Sie den Namen, um beide zu behalten, oder öffnen Sie das gespeicherte.</translation>
+    </message>
+    <message>
+        <source>Update these devices to change this hidden space: %1</source>
+        <translation>Aktualisieren Sie diese Geräte, um diesen versteckten Bereich zu ändern: %1</translation>
     </message>
 </context>
 <context>

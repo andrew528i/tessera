@@ -523,6 +523,18 @@
         <source>Open the vault with the master password to add a device</source>
         <translation>端末を追加するには、マスターパスワードで保管庫を開いてください</translation>
     </message>
+    <message>
+        <source>Needs an update</source>
+        <translation>更新が必要</translation>
+    </message>
+    <message>
+        <source>Version %1</source>
+        <translation>バージョン %1</translation>
+    </message>
+    <message>
+        <source>Older version</source>
+        <translation>古いバージョン</translation>
+    </message>
 </context>
 <context>
     <name>DuplicateDialog</name>
@@ -3327,6 +3339,14 @@
     <message>
         <source>The vault locked, so other devices can no longer connect.</source>
         <translation>金庫がロックされたため、他のデバイスは接続できなくなりました。</translation>
+    </message>
+    <message>
+        <source>Update these devices to change this hidden space: %1</source>
+        <translation>この隠しスペースを変更するには、次の端末を更新してください: %1</translation>
+    </message>
+    <message>
+        <source>Update your other devices to change this hidden space.</source>
+        <translation>この隠しスペースを変更するには、他の端末を更新してください。</translation>
     </message>
 </context>
 <context>
@@ -6373,11 +6393,6 @@
         <translation>そのパスワードは別の隠しスペースで使われています</translation>
     </message>
     <message>
-        <location filename="daemon.cpp" line="55" />
-        <source>every device needs to update before the hidden space can change</source>
-        <translation>隠しスペースを変更する前に、他のすべての端末を更新してください</translation>
-    </message>
-    <message>
         <location filename="daemon.cpp" line="56" />
         <source>Open the vault with the master password to add a device</source>
         <translation>端末を追加するには、マスターパスワードで保管庫を開いてください</translation>
@@ -6406,6 +6421,10 @@
     <message>
         <source>This Wi-Fi network is already saved. Change its name to keep both, or open the saved one instead.</source>
         <translation>このWi-Fiネットワークはすでに保存されています。両方を残すには名前を変更するか、保存済みのものを開いてください。</translation>
+    </message>
+    <message>
+        <source>Update these devices to change this hidden space: %1</source>
+        <translation>この隠しスペースを変更するには、次の端末を更新してください: %1</translation>
     </message>
 </context>
 <context>

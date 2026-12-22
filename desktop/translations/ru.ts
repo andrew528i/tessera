@@ -523,6 +523,18 @@
         <source>Open the vault with the master password to add a device</source>
         <translation>Чтобы добавить устройство, откройте хранилище мастер-паролем</translation>
     </message>
+    <message>
+        <source>Needs an update</source>
+        <translation>Нужно обновить</translation>
+    </message>
+    <message>
+        <source>Version %1</source>
+        <translation>Версия %1</translation>
+    </message>
+    <message>
+        <source>Older version</source>
+        <translation>Старая версия</translation>
+    </message>
 </context>
 <context>
     <name>DuplicateDialog</name>
@@ -3333,6 +3345,14 @@
     <message>
         <source>The vault locked, so other devices can no longer connect.</source>
         <translation>Хранилище заблокировано, поэтому другие устройства больше не могут подключиться.</translation>
+    </message>
+    <message>
+        <source>Update these devices to change this hidden space: %1</source>
+        <translation>Обновите эти устройства, чтобы изменить это скрытое пространство: %1</translation>
+    </message>
+    <message>
+        <source>Update your other devices to change this hidden space.</source>
+        <translation>Обновите остальные устройства, чтобы изменить это скрытое пространство.</translation>
     </message>
 </context>
 <context>
@@ -6383,11 +6403,6 @@
         <translation>Этот пароль уже используется другим скрытым пространством</translation>
     </message>
     <message>
-        <location filename="daemon.cpp" line="55" />
-        <source>every device needs to update before the hidden space can change</source>
-        <translation>Обновите все остальные устройства, прежде чем менять скрытое пространство</translation>
-    </message>
-    <message>
         <location filename="daemon.cpp" line="56" />
         <source>Open the vault with the master password to add a device</source>
         <translation>Чтобы добавить устройство, откройте хранилище мастер-паролем</translation>
@@ -6416,6 +6431,10 @@
     <message>
         <source>This Wi-Fi network is already saved. Change its name to keep both, or open the saved one instead.</source>
         <translation>Эта сеть Wi-Fi уже сохранена. Измените имя, чтобы оставить обе, или откройте сохранённую.</translation>
+    </message>
+    <message>
+        <source>Update these devices to change this hidden space: %1</source>
+        <translation>Обновите эти устройства, чтобы изменить это скрытое пространство: %1</translation>
     </message>
 </context>
 <context>

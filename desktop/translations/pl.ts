@@ -523,6 +523,18 @@
         <source>Open the vault with the master password to add a device</source>
         <translation>Otwórz sejf hasłem głównym, aby dodać urządzenie</translation>
     </message>
+    <message>
+        <source>Needs an update</source>
+        <translation>Wymaga aktualizacji</translation>
+    </message>
+    <message>
+        <source>Version %1</source>
+        <translation>Wersja %1</translation>
+    </message>
+    <message>
+        <source>Older version</source>
+        <translation>Starsza wersja</translation>
+    </message>
 </context>
 <context>
     <name>DuplicateDialog</name>
@@ -3333,6 +3345,14 @@
     <message>
         <source>The vault locked, so other devices can no longer connect.</source>
         <translation>Skarbiec został zablokowany, więc inne urządzenia nie mogą się już połączyć.</translation>
+    </message>
+    <message>
+        <source>Update these devices to change this hidden space: %1</source>
+        <translation>Zaktualizuj te urządzenia, aby zmienić tę ukrytą przestrzeń: %1</translation>
+    </message>
+    <message>
+        <source>Update your other devices to change this hidden space.</source>
+        <translation>Zaktualizuj inne urządzenia, aby zmienić tę ukrytą przestrzeń.</translation>
     </message>
 </context>
 <context>
@@ -6383,11 +6403,6 @@
         <translation>To hasło jest już używane przez inną ukrytą przestrzeń</translation>
     </message>
     <message>
-        <location filename="daemon.cpp" line="55" />
-        <source>every device needs to update before the hidden space can change</source>
-        <translation>Zaktualizuj wszystkie inne urządzenia, zanim zmienisz ukrytą przestrzeń</translation>
-    </message>
-    <message>
         <location filename="daemon.cpp" line="56" />
         <source>Open the vault with the master password to add a device</source>
         <translation>Otwórz sejf hasłem głównym, aby dodać urządzenie</translation>
@@ -6416,6 +6431,10 @@
     <message>
         <source>This Wi-Fi network is already saved. Change its name to keep both, or open the saved one instead.</source>
         <translation>Ta sieć Wi-Fi jest już zapisana. Zmień jej nazwę, aby zachować obie, albo otwórz zapisaną.</translation>
+    </message>
+    <message>
+        <source>Update these devices to change this hidden space: %1</source>
+        <translation>Zaktualizuj te urządzenia, aby zmienić tę ukrytą przestrzeń: %1</translation>
     </message>
 </context>
 <context>

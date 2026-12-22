@@ -139,6 +139,10 @@ impl From<String> for Failure {
             let message = crate::native::trn("Too many wrong passwords. Try again in %1 s", &[rest]);
             return Failure::Message { message, raw };
         }
+        if let Some(names) = raw.strip_prefix("devices to update before the hidden space can change: ") {
+            let message = crate::native::trn("Update these devices to change this hidden space: %1", &[names]);
+            return Failure::Message { message, raw };
+        }
         let message = crate::native::tr(&raw);
         Failure::Message { message, raw }
     }
@@ -1572,6 +1576,14 @@ mod tests {
             }
             other => panic!("expected a duplicate, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn a_hidden_space_waiting_for_devices_names_them() {
+        let error = tessera_api::ApiError::new(ErrorCode::Invalid, "devices to update before the hidden space can change: Old laptop, Pixel 7");
+        let failure = daemon_failure(&Request::Sync, error);
+        assert_eq!(failure.message(), "Update these devices to change this hidden space: Old laptop, Pixel 7");
+        assert_eq!(failure.raw(), "devices to update before the hidden space can change: Old laptop, Pixel 7");
     }
 
     #[test]

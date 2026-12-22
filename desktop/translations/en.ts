@@ -523,6 +523,18 @@
         <source>Open the vault with the master password to add a device</source>
         <translation>Open the vault with the master password to add a device</translation>
     </message>
+    <message>
+        <source>Needs an update</source>
+        <translation>Needs an update</translation>
+    </message>
+    <message>
+        <source>Version %1</source>
+        <translation>Version %1</translation>
+    </message>
+    <message>
+        <source>Older version</source>
+        <translation>Older version</translation>
+    </message>
 </context>
 <context>
     <name>DuplicateDialog</name>
@@ -3330,6 +3342,14 @@
     <message>
         <source>The vault locked, so other devices can no longer connect.</source>
         <translation>The vault locked, so other devices can no longer connect.</translation>
+    </message>
+    <message>
+        <source>Update these devices to change this hidden space: %1</source>
+        <translation>Update these devices to change this hidden space: %1</translation>
+    </message>
+    <message>
+        <source>Update your other devices to change this hidden space.</source>
+        <translation>Update your other devices to change this hidden space.</translation>
     </message>
 </context>
 <context>
@@ -6378,11 +6398,6 @@
         <translation>That password is already used by another hidden space</translation>
     </message>
     <message>
-        <location filename="daemon.cpp" line="55" />
-        <source>every device needs to update before the hidden space can change</source>
-        <translation>Update every other device before you change a hidden space</translation>
-    </message>
-    <message>
         <location filename="daemon.cpp" line="56" />
         <source>Open the vault with the master password to add a device</source>
         <translation>Open the vault with the master password to add a device</translation>
@@ -6411,6 +6426,10 @@
     <message>
         <source>This Wi-Fi network is already saved. Change its name to keep both, or open the saved one instead.</source>
         <translation>This Wi-Fi network is already saved. Change its name to keep both, or open the saved one instead.</translation>
+    </message>
+    <message>
+        <source>Update these devices to change this hidden space: %1</source>
+        <translation>Update these devices to change this hidden space: %1</translation>
     </message>
 </context>
 <context>

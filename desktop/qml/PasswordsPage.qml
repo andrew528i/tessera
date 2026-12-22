@@ -137,7 +137,7 @@ Item {
             visible: text.length > 0
             wrapMode: Text.WordWrap
             text: !main.status.hidden || !main.status.hiddenStatus ? "" : [
-                main.status.hiddenStatus.waitingForDevices ? qsTr("Update your other devices to change this hidden space.") : "",
+                main.status.hiddenStatus.waitingForDevices ? main.waitingText(main.status.hiddenStatus.waitingFor) : "",
                 main.status.hiddenStatus.weakerDeniability ? qsTr("This hidden space is getting large. Someone who studies your vault could suspect it is there.") : ""
             ].filter(line => line.length > 0).join("\n")
             color: theme.warningText

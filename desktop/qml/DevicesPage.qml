@@ -14,17 +14,28 @@ Item {
         const now = main.status.now ? Number(main.status.now) : Date.now()
         return now - Number(device.seen) <= 5 * 60 * 1000
     }
-    function deviceStatus(device) {
+    function lastContact(device) {
         if (device.this) {
             return qsTr("This computer")
         }
         if (page.recentlySeen(device)) {
             return qsTr("Online now")
         }
-        if (device.seen) {
-            return qsTr("Synced %1").arg(main.timeAgo(device.seen))
+        const heard = device.last_seen || device.seen
+        if (heard) {
+            return qsTr("Synced %1").arg(main.timeAgo(heard))
         }
         return qsTr("Not synced with this computer yet")
+    }
+    function deviceStatus(device) {
+        return [
+            device.behind ? qsTr("Needs an update") : "",
+            page.lastContact(device),
+            device.release ? qsTr("Version %1").arg(device.release) : qsTr("Older version")
+        ].filter(part => part.length > 0).join("  ·  ")
+    }
+    function needsAttention(device) {
+        return !device.this && (!!device.behind || !!device.silent)
     }
 
     ColumnLayout {
@@ -126,7 +137,7 @@ Item {
                                         Layout.fillWidth: true
                                         elide: Text.ElideRight
                                         text: page.deviceStatus(modelData)
-                                        color: !modelData.this && page.recentlySeen(modelData) ? theme.synced : theme.placeholderText
+                                        color: page.needsAttention(modelData) ? theme.warningText : !modelData.this && page.recentlySeen(modelData) ? theme.synced : theme.placeholderText
                                         font.pixelSize: theme.fontSmall
                                     }
                                 }

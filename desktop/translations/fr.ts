@@ -523,6 +523,18 @@
         <source>Open the vault with the master password to add a device</source>
         <translation>Ouvrez le coffre-fort avec le mot de passe principal pour ajouter un appareil</translation>
     </message>
+    <message>
+        <source>Needs an update</source>
+        <translation>Doit être mis à jour</translation>
+    </message>
+    <message>
+        <source>Version %1</source>
+        <translation>Version %1</translation>
+    </message>
+    <message>
+        <source>Older version</source>
+        <translation>Ancienne version</translation>
+    </message>
 </context>
 <context>
     <name>DuplicateDialog</name>
@@ -3330,6 +3342,14 @@
     <message>
         <source>The vault locked, so other devices can no longer connect.</source>
         <translation>Le coffre-fort s&apos;est verrouillé, les autres appareils ne peuvent donc plus se connecter.</translation>
+    </message>
+    <message>
+        <source>Update these devices to change this hidden space: %1</source>
+        <translation>Mettez à jour ces appareils pour modifier cet espace caché : %1</translation>
+    </message>
+    <message>
+        <source>Update your other devices to change this hidden space.</source>
+        <translation>Mettez à jour vos autres appareils pour modifier cet espace caché.</translation>
     </message>
 </context>
 <context>
@@ -6378,11 +6398,6 @@
         <translation>Ce mot de passe est déjà utilisé par un autre espace caché</translation>
     </message>
     <message>
-        <location filename="daemon.cpp" line="55" />
-        <source>every device needs to update before the hidden space can change</source>
-        <translation>Mettez à jour les autres appareils avant de modifier un espace caché</translation>
-    </message>
-    <message>
         <location filename="daemon.cpp" line="56" />
         <source>Open the vault with the master password to add a device</source>
         <translation>Ouvrez le coffre-fort avec le mot de passe principal pour ajouter un appareil</translation>
@@ -6411,6 +6426,10 @@
     <message>
         <source>This Wi-Fi network is already saved. Change its name to keep both, or open the saved one instead.</source>
         <translation>Ce réseau Wi-Fi est déjà enregistré. Changez son nom pour garder les deux, ou ouvrez celui qui est enregistré.</translation>
+    </message>
+    <message>
+        <source>Update these devices to change this hidden space: %1</source>
+        <translation>Mettez à jour ces appareils pour modifier cet espace caché : %1</translation>
     </message>
 </context>
 <context>

@@ -1195,6 +1195,10 @@ Window {
         api.loadListen()
     }
 
+    function waitingText(names) {
+        return names && names.length > 0 ? qsTr("Update these devices to change this hidden space: %1").arg(names.join(", ")) : qsTr("Update your other devices to change this hidden space.")
+    }
+
     function refreshDevices() {
         devicesFailed = false
         devicesLoaded = false

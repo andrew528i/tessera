@@ -159,7 +159,7 @@ FocusScope {
                 visible: text.length > 0
                 wrapMode: Text.WordWrap
                 text: !hiddenRoot.hiddenStatus ? "" : [
-                    hiddenRoot.hiddenStatus.waitingForDevices ? qsTr("Update your other devices to change this hidden space.") : "",
+                    hiddenRoot.hiddenStatus.waitingForDevices ? hiddenRoot.main.waitingText(hiddenRoot.hiddenStatus.waitingFor) : "",
                     hiddenRoot.hiddenStatus.weakerDeniability ? qsTr("This hidden space is getting large. Someone who studies your vault could suspect it is there.") : ""
                 ].filter(line => line.length > 0).join("\n")
                 color: theme.warningText

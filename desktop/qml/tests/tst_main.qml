@@ -361,7 +361,9 @@ TestCase {
     }
 
     function test_creating_a_hidden_space_needs_no_master_password_and_explains_every_disabled_step() {
+        const loads = fake.count("loadDevices")
         openHiddenSpaces()
+        compare(fake.count("loadDevices"), loads, "the ordinary vault's hidden space screen says nothing about devices")
         compare(named("hiddenIntro").text, "A hidden space is a separate set of entries with its own password. You can make more than one. Nothing in the ordinary vault points to them.")
         verify(!named("hiddenWarning").visible, "the ordinary vault shows no private warning")
         const create = named("hiddenCreate")
@@ -481,13 +483,15 @@ TestCase {
     function test_inside_a_hidden_space_only_deleting_it_is_offered_with_its_private_warning() {
         fake.info = Object.assign({}, fake.info, {
             "vault": true, "unlocked": true, "hidden": true,
-            "hiddenStatus": { "waitingForDevices": true, "weakerDeniability": false, "entries": 1, "opaqueRows": 64 }
+            "hiddenStatus": { "waitingForDevices": true, "waitingFor": ["Old laptop", "Pixel 7"], "weakerDeniability": false, "entries": 1, "opaqueRows": 64 }
         })
         main.reloadStatus()
+        const loads = fake.count("loadDevices")
         openHiddenSpaces()
         verify(!named("hiddenCreate").visible && !named("hiddenNewPassword").visible, "a space is created from the ordinary vault")
         compare(named("hiddenIntro").text, "You are in this hidden space. Enter its password to delete it. To create another hidden space, unlock the ordinary vault with your master password.")
-        compare(named("hiddenWarning").text, "Update your other devices to change this hidden space.")
+        compare(named("hiddenWarning").text, "Update these devices to change this hidden space: Old laptop, Pixel 7")
+        compare(fake.count("loadDevices"), loads, "the hidden space screen does not look at the devices")
         verify(named("hiddenDeletePasswordField").activeFocus, "the password field is focused")
         compare(named("hiddenDelete").text, "Delete this hidden space")
     }
@@ -3128,7 +3132,7 @@ TestCase {
         verify(main.devicesLoaded)
         verify(!named("devicesLoading").visible)
         compare(named("devicesCount").text, "1 device in this vault")
-        compare(named("deviceStatus:Desk").text, "This computer", "this computer has a subtitle")
+        compare(named("deviceStatus:Desk").text, "This computer  ·  Older version", "this computer has a subtitle")
         verify(named("renameDevice:Desk") !== null)
         const row = named("deviceRow:Desk")
         const rename = named("renameDevice:Desk")
@@ -3176,7 +3180,33 @@ TestCase {
         settle()
         tryVerify(() => named("deviceStatus:Old phone") !== null, 3000, "the device rows are shown")
         compare(named("deviceStatus:Old phone").text.indexOf("Synced") === 0, true, "a stale address is not shown as online")
-        compare(named("deviceStatus:Tablet").text, "Online now", "a contact inside five minutes is online")
+        compare(named("deviceStatus:Tablet").text, "Online now  ·  Older version", "a contact inside five minutes is online")
+    }
+
+    function test_devices_show_their_version_and_stand_out_when_behind_or_long_silent() {
+        const now = 2000000000000
+        const day = 24 * 60 * 60 * 1000
+        fake.info = Object.assign({}, fake.info, { "now": now })
+        main.reloadStatus()
+        main.selectSection("devices")
+        settle()
+        main.handleScreen("devices", [
+            { "fingerprint": "self", "name": "Desk", "kind": "desktop", "this": true, "added": 1, "seen": now, "addresses": [], "release": "1.3.0", "protocol": 2, "last_seen": now, "behind": false, "outdated": false, "silent": false },
+            { "fingerprint": "phone", "name": "Pixel 7", "kind": "mobile", "this": false, "added": 1, "seen": now - 2 * day, "addresses": [], "release": null, "protocol": 1, "last_seen": now - 2 * day, "behind": true, "outdated": true, "silent": false },
+            { "fingerprint": "laptop", "name": "Old laptop", "kind": "desktop", "this": false, "added": 1, "seen": null, "addresses": [], "release": "1.3.0", "protocol": 2, "last_seen": now - 45 * day, "behind": false, "outdated": false, "silent": true },
+            { "fingerprint": "tablet", "name": "Tablet", "kind": "mobile", "this": false, "added": 1, "seen": now - 3 * 60 * 60 * 1000, "addresses": [], "release": "1.2.9", "protocol": 2, "last_seen": now - 60 * 60 * 1000, "behind": false, "outdated": true, "silent": false }
+        ])
+        settle()
+        tryVerify(() => named("deviceStatus:Pixel 7") !== null, 3000, "the device rows are shown")
+        compare(named("deviceStatus:Desk").text, "This computer  ·  Version 1.3.0")
+        compare(named("deviceStatus:Pixel 7").text, "Needs an update  ·  Synced 2\u00a0d\u00a0ago  ·  Older version")
+        compare(named("deviceStatus:Old laptop").text, "Synced 45\u00a0d\u00a0ago  ·  Version 1.3.0", "the last contact counts even without a direct exchange")
+        compare(named("deviceStatus:Tablet").text, "Synced 1\u00a0h\u00a0ago  ·  Version 1.2.9", "the newest contact is shown")
+        const warning = named("deviceStatus:Pixel 7").color
+        verify(Qt.colorEqual(named("deviceStatus:Old laptop").color, warning), "a long silent device stands out like one that is behind")
+        verify(!Qt.colorEqual(named("deviceStatus:Tablet").color, warning), "an older but working device does not")
+        verify(!Qt.colorEqual(named("deviceStatus:Desk").color, warning))
+        verify(named("removeDevice:Pixel 7").visible && named("removeDevice:Old laptop").visible, "both can be removed from their row")
     }
 
     function test_a_failed_listen_load_shows_an_error_with_retry() {

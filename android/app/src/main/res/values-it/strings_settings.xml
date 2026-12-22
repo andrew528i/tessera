@@ -472,4 +472,8 @@
     <string name="import_source_vanadium_subtitle">Vanadium → Impostazioni → Gestione password → Esporta</string>
     <string name="import_pick_browser">Scegli il file delle password esportato</string>
     <string name="import_wrong_source_browser">Scegli un\'esportazione di password (.csv)</string>
+    <string name="space_password">Password di questo spazio</string>
+    <string name="reason_space_password">Inserisci la password di questo spazio</string>
+    <string name="settings_change_password_ordinary">Apri la cassaforte con la password principale per cambiarla</string>
+    <string name="core_add_device_ordinary">Apri la cassaforte con la password principale per aggiungere un dispositivo</string>
 </resources>

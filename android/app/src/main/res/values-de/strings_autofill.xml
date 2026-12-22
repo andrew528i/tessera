@@ -86,4 +86,7 @@
     <string name="mail_channel_description">Zum Kopieren eines Codes, sobald er in einer Benachrichtigung ankommt</string>
     <string name="code_chip">Code %1$s</string>
     <string name="code_chip_from">von %1$s</string>
+    <string name="held_question">Die Anmeldung für %1$s behalten, die gespeichert wurde, während Tessera gesperrt war?</string>
+    <string name="held_keep">Behalten</string>
+    <string name="held_discard">Verwerfen</string>
 </resources>

@@ -472,4 +472,8 @@
     <string name="import_source_vanadium_subtitle">Vanadium → Ajustes → Gerenciador de senhas → Exportar</string>
     <string name="import_pick_browser">Escolha o arquivo de senhas exportado</string>
     <string name="import_wrong_source_browser">Escolha uma exportação de senhas (.csv)</string>
+    <string name="space_password">Senha deste espaço</string>
+    <string name="reason_space_password">Digite a senha deste espaço</string>
+    <string name="settings_change_password_ordinary">Abra o cofre com a senha mestra para alterá-la</string>
+    <string name="core_add_device_ordinary">Abra o cofre com a senha mestra para adicionar um dispositivo</string>
 </resources>

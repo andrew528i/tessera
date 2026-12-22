@@ -1486,14 +1486,14 @@ impl Tessera {
     }
 
     pub fn invite(&self, name: Option<String>) -> Outcome<InviteInfo> {
-        let address = lock(&self.serving).as_ref().map(|serving| serving.address.clone()).ok_or_else(|| TesseraError::Invalid {
-            detail: "Connect the phone to the same Wi-Fi as the new device first".into(),
-        })?;
         let (header, keys) = {
             let guard = lock(&self.vault);
             let vault = guard.as_ref().ok_or(TesseraError::Locked)?;
-            (vault.header()?, vault.keys().clone())
+            vault.invite_keys()?
         };
+        let address = lock(&self.serving).as_ref().map(|serving| serving.address.clone()).ok_or_else(|| TesseraError::Invalid {
+            detail: "Connect the phone to the same Wi-Fi as the new device first".into(),
+        })?;
         if !keys.can_sign() {
             return Err(TesseraError::Invalid { detail: "Unlock with the master password to add a device".into() });
         }

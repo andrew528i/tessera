@@ -90,4 +90,7 @@
     <string name="mail_channel_description">Pozwala skopiować kod, gdy tylko pojawi się w powiadomieniu</string>
     <string name="code_chip">Kod %1$s</string>
     <string name="code_chip_from">od %1$s</string>
+    <string name="held_question">Zachować dane logowania do %1$s zapisane, gdy Tessera była zablokowana?</string>
+    <string name="held_keep">Zachowaj</string>
+    <string name="held_discard">Odrzuć</string>
 </resources>

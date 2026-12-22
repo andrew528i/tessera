@@ -385,7 +385,11 @@ fun SettingsScreen(
                             trailing = { Toggle(settings.secureScreen, { scope.launch(Dispatchers.Main.immediate) { app.settings.setSecureScreen(it) } }, tag = "secureToggle") },
                         )
                         Divider()
-                        SettingRow(stringResource(R.string.settings_change_password), stringResource(R.string.settings_change_password_subtitle), onClick = { changing = true }, tag = "changePassword")
+                        if (vault.isHidden()) {
+                            SettingRow(stringResource(R.string.settings_change_password), stringResource(R.string.settings_change_password_ordinary), onClick = null, tag = "changePassword", color = Palette.muted)
+                        } else {
+                            SettingRow(stringResource(R.string.settings_change_password), stringResource(R.string.settings_change_password_subtitle), onClick = { changing = true }, tag = "changePassword")
+                        }
                         Divider()
                         SettingRow(stringResource(R.string.settings_lock_now), null, onClick = { vault.lock() }, tag = "lockNow")
                     }

@@ -88,4 +88,7 @@
     <string name="mail_channel_description">Permet de copier un code dès qu’il arrive dans une notification</string>
     <string name="code_chip">Code %1$s</string>
     <string name="code_chip_from">de %1$s</string>
+    <string name="held_question">Garder l’identifiant pour %1$s enregistré pendant que Tessera était verrouillé ?</string>
+    <string name="held_keep">Garder</string>
+    <string name="held_discard">Supprimer</string>
 </resources>

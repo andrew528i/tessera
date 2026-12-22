@@ -460,4 +460,8 @@
     <string name="import_source_vanadium_subtitle">Vanadium → Einstellungen → Passwort-Manager → Exportieren</string>
     <string name="import_pick_browser">Wählen Sie die exportierte Passwortdatei</string>
     <string name="import_wrong_source_browser">Wählen Sie einen Passwort-Export (.csv)</string>
+    <string name="space_password">Passwort dieses Bereichs</string>
+    <string name="reason_space_password">Passwort dieses Bereichs eingeben</string>
+    <string name="settings_change_password_ordinary">Zum Ändern den Tresor mit dem Master-Passwort öffnen</string>
+    <string name="core_add_device_ordinary">Zum Hinzufügen eines Geräts den Tresor mit dem Master-Passwort öffnen</string>
 </resources>

@@ -32,7 +32,7 @@ class Nearby(context: Context) {
             override fun onServiceRegistered(info: NsdServiceInfo) = Unit
 
             override fun onRegistrationFailed(info: NsdServiceInfo, error: Int) {
-                Diagnostics.log("nearby", "could not announce this phone, error $error")
+                Diagnostics.logAnySpace("nearby", "could not announce this phone, error $error")
             }
 
             override fun onServiceUnregistered(info: NsdServiceInfo) = Unit
@@ -41,7 +41,7 @@ class Nearby(context: Context) {
         }
         runCatching { manager.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener) }
             .onSuccess { announced = listener }
-            .onFailure { Diagnostics.log("nearby", "could not announce this phone", it) }
+            .onFailure { Diagnostics.logAnySpace("nearby", "could not announce this phone", it) }
     }
 
     @Synchronized
@@ -89,7 +89,7 @@ class Nearby(context: Context) {
             override fun onDiscoveryStopped(type: String) = Unit
 
             override fun onStartDiscoveryFailed(type: String, error: Int) {
-                Diagnostics.log("nearby", "could not look for devices, error $error")
+                Diagnostics.logAnySpace("nearby", "could not look for devices, error $error")
                 close()
             }
 

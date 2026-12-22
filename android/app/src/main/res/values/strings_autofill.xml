@@ -86,4 +86,7 @@
     <string name="mail_channel_description">Lets you copy a code as soon as it arrives in a notification</string>
     <string name="code_chip">Code %1$s</string>
     <string name="code_chip_from">from %1$s</string>
+    <string name="held_question">Keep the login for %1$s you saved while Tessera was locked?</string>
+    <string name="held_keep">Keep</string>
+    <string name="held_discard">Discard</string>
 </resources>

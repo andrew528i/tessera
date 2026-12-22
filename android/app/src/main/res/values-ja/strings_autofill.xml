@@ -84,4 +84,7 @@
     <string name="mail_channel_description">通知でコードが届くとすぐにコピーできます</string>
     <string name="code_chip">コード %1$s</string>
     <string name="code_chip_from">%1$s から</string>
+    <string name="held_question">Tessera のロック中に保存した %1$s のログインを残しますか？</string>
+    <string name="held_keep">残す</string>
+    <string name="held_discard">破棄</string>
 </resources>

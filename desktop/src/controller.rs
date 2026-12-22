@@ -2521,12 +2521,16 @@ impl Controller {
         self.pending_details = None;
         let token = self.session_generation;
         self.cancel_pending_value();
+        let spinning = self.loading_entries || self.reading_value;
         self.loading_entries = false;
         self.refreshing = false;
         self.refresh_again = false;
         self.entries_shown = false;
         self.reading_value = false;
         self.locking = true;
+        if spinning {
+            self.ui(Update::Loading(false));
+        }
         self.pending_screens.clear();
         self.preview_generation += 1;
         self.preview_running = false;
@@ -3784,7 +3788,7 @@ mod tests {
         fixture.clock.pass(Duration::from_secs(1));
         fixture.controller.check_inactivity();
         assert!(fixture.controller.locking);
-        assert_eq!(updates(&fixture.controller.take_effects()), ["clear secrets", "hide", "status changed"]);
+        assert_eq!(updates(&fixture.controller.take_effects()), ["loading false", "clear secrets", "hide", "status changed"], "the unlock still in flight stops its spinner");
     }
 
     #[test]
@@ -4183,7 +4187,7 @@ mod tests {
         controller.lock();
         let effects = controller.take_effects();
         assert_eq!(cleared(&effects), ["secret"]);
-        assert_eq!(updates(&effects), ["clear secrets", "unlock", "status changed"]);
+        assert_eq!(updates(&effects), ["loading false", "clear secrets", "unlock", "status changed"], "the edit still loading stops its spinner");
         assert!(controller.locking);
         for effect in edit {
             if let Effect::Work(work) = effect {
@@ -5248,6 +5252,20 @@ mod tests {
         assert!(events.iter().any(|update| update == "clear secrets") && events.iter().any(|update| update == "unlock"), "{events:?}");
         assert!(!events.iter().any(|update| update.starts_with("error ")), "no password message: {events:?}");
         assert!(!fixture.controller.client.unlocked());
+    }
+
+    #[test]
+    fn locking_while_a_change_runs_stops_the_spinner() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.change_password(
+            Zeroizing::new(crate::testing::MASTER.into()),
+            Zeroizing::new("second ordinary".into()),
+            Zeroizing::new("second ordinary".into()),
+        );
+        fixture.controller.lock_session(true);
+        let events = updates(&fixture.settle());
+        let spinner = events.iter().rev().find(|update| update.starts_with("loading "));
+        assert_eq!(spinner.map(String::as_str), Some("loading false"), "the unlock screen must not stay on Unlocking…: {events:?}");
     }
 
     #[test]

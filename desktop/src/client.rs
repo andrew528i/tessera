@@ -163,7 +163,7 @@ fn daemon_failure(request: &Request, error: tessera_api::ApiError) -> Failure {
         ErrorCode::WrongPassword if matches!(request, Request::ChangePassword { .. }) => {
             Failure::WrongCurrent { message: crate::native::tr("The current password is wrong"), raw: error.message }
         }
-        ErrorCode::WrongPassword if matches!(request, Request::Unlock { .. } | Request::Recover { .. } | Request::DeleteHiddenSpace { .. }) => {
+        ErrorCode::WrongPassword if matches!(request, Request::Unlock { .. } | Request::Recover { .. } | Request::DeleteHiddenSpace { .. } | Request::VerifyPassword { .. }) => {
             Failure::Message { message: crate::native::tr("Wrong password"), raw: error.message }
         }
         ErrorCode::Throttled { seconds } => Failure::Throttled {

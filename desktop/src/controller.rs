@@ -5605,6 +5605,15 @@ mod tests {
     }
 
     #[test]
+    fn showing_hidden_fields_inside_a_hidden_space_takes_that_space_password() {
+        let mut fixture = hidden_fixture();
+        fixture.controller.verify_password(Zeroizing::new(crate::testing::MASTER.into()));
+        assert_eq!(updates(&fixture.settle()), ["password false Wrong password"], "the master password does not open this space's fields");
+        fixture.controller.verify_password(Zeroizing::new(HIDDEN.into()));
+        assert_eq!(updates(&fixture.settle()), ["password true "]);
+    }
+
+    #[test]
     fn locking_while_a_change_runs_stops_the_spinner() {
         let mut fixture = Fixture::unlocked();
         fixture.controller.change_password(

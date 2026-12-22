@@ -70,6 +70,7 @@ pub fn item(item: &Item, groups: &[Group], used: &BTreeMap<Id, u64>) -> ItemView
         history: item.history.len(),
         revision: tessera_core::item::revision(item),
         options: item.options().into_iter().map(|(name, value)| OptionView { name, value }).collect(),
+        markdown: item.markdown(),
     }
 }
 

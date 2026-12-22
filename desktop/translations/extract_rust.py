@@ -36,6 +36,8 @@ EXCLUDE = {
     'only compiled layouts are tried','No window on the accessibility bus is active','GNOME window tracking cannot read the accessibility tree: {error}','GNOME window tracking got no answer from the accessibility registry within {CALL_TIMEOUT:?}','no answer','The remote input session did not close: {error}','{summary} {body} ({error})','Could not import TOTP',
     'AEIOUaeiou ','AEIOUYaeiouyCcLlNnRrSsZz ','AEIOUaeiouCcGgHhJjSsWwYy ','ANOanoIiUu ','AaEeIiOoUu','AaEeGgIiOoUu','CcEeGgIZz',
     'AEIOUaeiouyY ','AaUu','OoUu','CcDdEeLlNnRrSsTtZz','CcGgKkLlNnRrSsTt','AaEeIiUu',
+    'Cannot search the notes: {failure}','{label} ({url})',
+    '<a href=\\"{index}\\" style=\\"color:{};text-decoration:underline\\">{label}</a>','<span style=\\"font-family:monospace;background-color:{}\\">{}</span>',
 }
 SKIP = {'PageUp','PageDown','Backspace','Delete','Insert','Home','End','Space','Escape','Tab','Return','Print','Up','Down','Left','Right','Meta','Ctrl','Alt','Shift','Tessera','Username','Password','Notes','Expiry','CVV','PIN','Passphrase','Public key','Private key','Card holder','Card number','Website','Network','Passkey','Key ID','Imported TOTP','General','All'}
 

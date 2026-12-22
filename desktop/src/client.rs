@@ -17,10 +17,11 @@ use serde_json::{Value, json};
 use tessera_api::{
     ActivityView, AppView, Code, Created, DeviceView, Entry, ErrorCode, ExportedFile, ExportedPasskey, FieldInput, FileImportReport, Generated,
     GeneratedView, GroupView, HealthView, ImportChoices, ImportPreviewView, ImportRowDetailsView, InviteView, ItemView, ListenView, Moved, MoveRef,
-    Placement, Request, Response, Revealed, Secret, SmsCode, Status, Style, SyncReport, UndoPreviewView, Undone, VersionView, WebsiteIconView,
+    Placement, Request, Response, Revealed, SearchCandidate, Secret, SmsCode, Status, Style, SyncReport, UndoPreviewView, Undone, VersionView, WebsiteIconView,
 };
 use tessera_core::format::{masked_value, shown_value};
 use tessera_core::clock::Stamp;
+use tessera_core::item::option;
 use tessera_core::{Id, Kind, Tag};
 use zeroize::Zeroizing;
 
@@ -195,6 +196,8 @@ pub struct Editable {
     pub values: BTreeMap<String, String>,
     pub protected: Vec<String>,
     pub snapshot: String,
+    pub markdown: String,
+    pub formatted: bool,
 }
 
 pub struct Client {
@@ -387,6 +390,7 @@ impl Client {
                 "masked": masked_value(name, value),
                 "secret": SECRET_FIELDS.contains(&name.as_str()) || protected.contains(&name.as_str()),
                 "multiline": MULTILINE_FIELDS.contains(&name.as_str()) || value.contains('\n'),
+                "markdown": name.as_str() == "notes" && item.markdown,
             }));
         }
         if let Some(line) = passkey_line(&values) {
@@ -427,7 +431,8 @@ impl Client {
         if let Some(line) = passkey_line(&values) {
             editor.insert("passkey".into(), line);
         }
-        Ok(Editable { values: editor, protected, snapshot: item.revision.clone() })
+        let markdown = item.options.iter().find(|stored| stored.name == option::MARKDOWN).map(|stored| stored.value.clone()).unwrap_or_default();
+        Ok(Editable { values: editor, protected, snapshot: item.revision.clone(), markdown, formatted: item.markdown })
     }
 
     pub fn export_passkey(&self, path: &str, password: &str, file: &str) -> Outcome<()> {
@@ -553,6 +558,11 @@ impl Client {
     pub fn activity(&self) -> Outcome<Vec<ActivityView>> {
         let mut session = guard(&self.session);
         self.call(&mut session, &Request::Activity, REQUEST_TIMEOUT)
+    }
+
+    pub fn search(&self, query: &str, candidates: Vec<SearchCandidate>) -> Outcome<Vec<usize>> {
+        let mut session = guard(&self.session);
+        self.call(&mut session, &Request::Search { query: query.to_owned(), candidates }, REQUEST_TIMEOUT)
     }
 
     pub fn undo_preview(&self, activity: &str) -> Outcome<UndoPreviewView> {
@@ -726,6 +736,11 @@ impl Client {
         if request.get("removePasskey").and_then(Value::as_bool) == Some(true) {
             fields.extend(PASSKEY_FIELDS.map(|name| FieldInput { name: name.into(), value: None, protected: false }));
         }
+        if kind == Kind::Note
+            && let Some(choice) = request.get("markdown").and_then(Value::as_str).filter(|choice| [option::ON, option::OFF].contains(choice))
+        {
+            fields.push(FieldInput { name: option::MARKDOWN.into(), value: Some(Zeroizing::new(choice.to_owned())), protected: false });
+        }
         let mut session = guard(&self.session);
         let group = self.group_id(&mut session, &group, true)?;
         if original.is_empty() {
@@ -750,6 +765,9 @@ impl Client {
         let expected = text("snapshot");
         if expected.is_empty() {
             return Err(Failure::from("The entry was not loaded completely. Reload it and try again."));
+        }
+        for input in fields.iter_mut().filter(|input| !input.name.starts_with(CUSTOM_PREFIX)) {
+            input.protected |= input.value.is_some() && item.fields.iter().any(|field| field.protected && field.name == input.name);
         }
         if title != item.entry.title {
             fields.insert(0, FieldInput { name: "title".into(), value: Some(Zeroizing::new(title)), protected: false });

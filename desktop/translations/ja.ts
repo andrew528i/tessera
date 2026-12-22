@@ -841,6 +841,10 @@
             <numerusform>コードをコピーしました。クリップボードは %n 秒後に消去されます。</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Link</source>
+        <translation>リンク</translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>
@@ -1273,6 +1277,46 @@
     <message>
         <source>Discard</source>
         <translation>破棄</translation>
+    </message>
+    <message>
+        <source>Hide preview</source>
+        <translation>プレビューを隠す</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>プレビュー</translation>
+    </message>
+    <message>
+        <source>Nothing to preview yet.</source>
+        <translation>プレビューする内容はまだありません。</translation>
+    </message>
+    <message>
+        <source>Options</source>
+        <translation>オプション</translation>
+    </message>
+    <message>
+        <source>Formatting (Markdown)</source>
+        <translation>書式 (Markdown)</translation>
+    </message>
+    <message>
+        <source>Shows headings, lists and links.</source>
+        <translation>見出し、リスト、リンクを表示します。</translation>
+    </message>
+    <message>
+        <source>Detected</source>
+        <translation>自動検出</translation>
+    </message>
+    <message>
+        <source>%1 copied</source>
+        <translation>%1 をコピーしました</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>リンク</translation>
+    </message>
+    <message>
+        <source>This note is too long to format and is shown as plain text.</source>
+        <translation>このメモは長すぎるため書式なしのテキストで表示しています。</translation>
     </message>
 </context>
 <context>
@@ -6173,6 +6217,18 @@
         <translation>Caps Lock がオンで、Auto-Type のためにオフにできませんでした。代わりに値をコピーしてください。</translation>
     </message>
     <message>
+        <source>Image</source>
+        <translation>画像</translation>
+    </message>
+    <message>
+        <source>Image: %1</source>
+        <translation>画像: %1</translation>
+    </message>
+    <message>
+        <source>Notes could not be searched. Titles, usernames and websites are still searched.</source>
+        <translation>メモを検索できませんでした。タイトル、ユーザー名、ウェブサイトは引き続き検索されます。</translation>
+    </message>
+    <message>
         <location filename="rust.cpp"/>
         <source>Undone</source>
         <translation>元に戻しました</translation>
@@ -6187,6 +6243,67 @@
     <message>
         <source>Show password</source>
         <translation>パスワードを表示</translation>
+    </message>
+</context>
+<context>
+    <name>MarkdownView</name>
+    <message>
+        <source>Done</source>
+        <translation>完了</translation>
+    </message>
+    <message>
+        <source>To do</source>
+        <translation>未完了</translation>
+    </message>
+</context>
+<context>
+    <name>MarkdownLinkDialog</name>
+    <message>
+        <source>Open link?</source>
+        <translation>リンクを開きますか？</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>リンク</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>開く</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>コピー</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>キャンセル</translation>
+    </message>
+</context>
+<context>
+    <name>MarkdownNote</name>
+    <message>
+        <source>Hide %1</source>
+        <translation>%1を非表示</translation>
+    </message>
+    <message>
+        <source>Show %1</source>
+        <translation>%1を表示</translation>
+    </message>
+    <message>
+        <source>Copy %1</source>
+        <translation>%1をコピー</translation>
+    </message>
+    <message>
+        <source>This note is too long to format and is shown as plain text.</source>
+        <translation>このメモは長すぎるため書式なしのテキストで表示しています。</translation>
+    </message>
+    <message>
+        <source>Copy text</source>
+        <translation>テキストをコピー</translation>
+    </message>
+    <message>
+        <source>Copy Markdown</source>
+        <translation>Markdownをコピー</translation>
     </message>
 </context>
 <context>

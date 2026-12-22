@@ -50,6 +50,7 @@ QtObject {
     property var calls: []
     property var existingFiles: []
     signal importRowReady(string details)
+    signal searchReady()
     signal passwordChecked(bool ok, string message)
     property bool tray: true
     property string nextTotpReplacement: ""
@@ -81,9 +82,34 @@ QtObject {
     function statusJson() { return JSON.stringify(fake.info) }
     function importSources() { return JSON.stringify(fake.sources) }
     function trayAvailable() { return fake.tray }
+    property var noteMatches: []
+    property bool searchPending: false
+    function searchBusy() { return fake.searchPending }
     function searchEntries(candidates, query) {
-        return JSON.stringify(JSON.parse(candidates).map((entry, index) => index).filter(index => JSON.parse(candidates)[index].title.toLowerCase().indexOf(query.toLowerCase()) >= 0))
+        const parsed = JSON.parse(candidates)
+        record("searchEntries", [query, parsed.map(entry => entry.path)])
+        return JSON.stringify(parsed.map((entry, index) => index).filter(index => parsed[index].title.toLowerCase().indexOf(query.toLowerCase()) >= 0 || fake.noteMatches.indexOf(parsed[index].path) >= 0))
     }
+    function markdown(text, link, code) {
+        record("markdown", [text, link, code])
+        const links = []
+        const blocks = text.split("\n").filter(line => line.trim().length > 0).map(line => {
+            const found = /^(.*)\[(.+)\]\((.+)\)(.*)$/.exec(line)
+            if (found) {
+                links.push({ "target": found[3], "shown": found[3], "open": /^https?:\/\//.test(found[3]) })
+                return { "kind": "paragraph", "html": found[1] + "<a href=\"" + (links.length - 1) + "\">" + found[2] + "</a>" + found[4], "text": line }
+            }
+            if (line.startsWith("# ")) {
+                return { "kind": "heading", "level": 1, "html": line.slice(2), "text": line.slice(2) }
+            }
+            if (line.startsWith("- [")) {
+                return { "kind": "list", "items": [{ "html": line.slice(6), "text": line.slice(6), "checked": line[3] === "x", "level": 0, "marker": "" }] }
+            }
+            return { "kind": "paragraph", "html": line, "text": line }
+        })
+        return JSON.stringify({ "blocks": blocks, "links": links, "plain": text.replace(/[#*]/g, "").trim(), "tooLarge": text.length > 60000 })
+    }
+    function looksMarkdown(text) { return /^(# |- )|\*\*/m.test(text) }
     function typedValue(name, text) { return text }
     function typedShown(name, value) { return value }
     function fieldProblem(name, value) {

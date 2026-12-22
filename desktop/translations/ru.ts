@@ -845,6 +845,10 @@
             <numerusform>Код скопирован. Буфер обмена очистится через %n секунд.</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Link</source>
+        <translation>Ссылка</translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>
@@ -1279,6 +1283,46 @@
     <message>
         <source>Discard</source>
         <translation>Не сохранять</translation>
+    </message>
+    <message>
+        <source>Hide preview</source>
+        <translation>Скрыть просмотр</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>Просмотр</translation>
+    </message>
+    <message>
+        <source>Nothing to preview yet.</source>
+        <translation>Пока нечего показать.</translation>
+    </message>
+    <message>
+        <source>Options</source>
+        <translation>Параметры</translation>
+    </message>
+    <message>
+        <source>Formatting (Markdown)</source>
+        <translation>Форматирование (Markdown)</translation>
+    </message>
+    <message>
+        <source>Shows headings, lists and links.</source>
+        <translation>Показать заголовки, списки и ссылки.</translation>
+    </message>
+    <message>
+        <source>Detected</source>
+        <translation>Определено</translation>
+    </message>
+    <message>
+        <source>%1 copied</source>
+        <translation>Скопировано: %1</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>Ссылка</translation>
+    </message>
+    <message>
+        <source>This note is too long to format and is shown as plain text.</source>
+        <translation>Слишком длинная заметка, показана без форматирования.</translation>
     </message>
 </context>
 <context>
@@ -6183,6 +6227,18 @@
         <translation>Включён Caps Lock, и его не удалось выключить для Auto-Type. Скопируйте значение вместо этого.</translation>
     </message>
     <message>
+        <source>Image</source>
+        <translation>Изображение</translation>
+    </message>
+    <message>
+        <source>Image: %1</source>
+        <translation>Изображение: %1</translation>
+    </message>
+    <message>
+        <source>Notes could not be searched. Titles, usernames and websites are still searched.</source>
+        <translation>Не удалось найти по тексту заметок. Поиск по названиям, именам пользователей и сайтам работает.</translation>
+    </message>
+    <message>
         <location filename="rust.cpp"/>
         <source>Undone</source>
         <translation>Отменено</translation>
@@ -6197,6 +6253,67 @@
     <message>
         <source>Show password</source>
         <translation>Показать пароль</translation>
+    </message>
+</context>
+<context>
+    <name>MarkdownView</name>
+    <message>
+        <source>Done</source>
+        <translation>Готово</translation>
+    </message>
+    <message>
+        <source>To do</source>
+        <translation>Не сделано</translation>
+    </message>
+</context>
+<context>
+    <name>MarkdownLinkDialog</name>
+    <message>
+        <source>Open link?</source>
+        <translation>Открыть ссылку?</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>Ссылка</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Открыть</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Копировать</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+</context>
+<context>
+    <name>MarkdownNote</name>
+    <message>
+        <source>Hide %1</source>
+        <translation>Скрыть: %1</translation>
+    </message>
+    <message>
+        <source>Show %1</source>
+        <translation>Показать: %1</translation>
+    </message>
+    <message>
+        <source>Copy %1</source>
+        <translation>Копировать: %1</translation>
+    </message>
+    <message>
+        <source>This note is too long to format and is shown as plain text.</source>
+        <translation>Слишком длинная заметка, показана без форматирования.</translation>
+    </message>
+    <message>
+        <source>Copy text</source>
+        <translation>Копировать текст</translation>
+    </message>
+    <message>
+        <source>Copy Markdown</source>
+        <translation>Копировать Markdown</translation>
     </message>
 </context>
 <context>

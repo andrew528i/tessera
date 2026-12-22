@@ -12,3 +12,4 @@ android/local.properties
 android/.cache/
 android/signing/
 android/google-services.json
+__pycache__/

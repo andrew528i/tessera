@@ -23,6 +23,7 @@ ColumnLayout {
     property bool fieldsLoaded: false
     property int maxFieldsHeight: 360
     property var cardFace: (number, url, tile) => ({ "label": "", "start": "#23262b", "end": "#454b55" })
+    property var renderMarkdown: (text, link, code) => ({ "blocks": [], "links": [], "head": "", "plain": text, "tooLarge": false })
     property bool cardView: true
     property bool passkeyOpen: false
     property bool passkeyExporting: false
@@ -45,7 +46,8 @@ ColumnLayout {
         ? fields.filter(item => !(isCard && cardView && item.name.startsWith("card.")) && (passkeyOpen || !item.passkeyDetail)) : []
     readonly property var regularFields: fieldsLoaded ? listedFields.filter(item => !item.app) : []
     readonly property var appFields: fieldsLoaded ? listedFields.filter(item => !!item.app) : []
-    readonly property var mainFields: regularFields.filter(item => !item.name.startsWith("website:") && !item.name.startsWith("custom."))
+    readonly property var formattedNote: fieldsLoaded ? fields.find(item => item.name === "notes" && !!item.markdown && (item.value || "").trim().length > 0) || null : null
+    readonly property var mainFields: regularFields.filter(item => !item.name.startsWith("website:") && !item.name.startsWith("custom.") && item !== formattedNote)
     readonly property var websiteFields: regularFields.filter(item => item.name.startsWith("website:"))
     readonly property var customFields: regularFields.filter(item => item.name.startsWith("custom."))
     readonly property var tags: (entry.tags || "").split(",").filter(tag => theme.tagOrder.indexOf(tag) >= 0)
@@ -76,6 +78,7 @@ ColumnLayout {
         bankCard.back = false
         bankCard.numberShown = false
         bankCard.backShown = false
+        markdownNote.shown = false
         rolloverRequested = false
         now = Date.now() / 1000
     }
@@ -111,7 +114,8 @@ ColumnLayout {
 
     function copyPrimary() {
         if (fieldsLoaded) {
-            copyField(primaryField())
+            const item = primaryField()
+            copyField(item && item === formattedNote ? Object.assign({}, item, { "value": markdownNote.document.plain }) : item)
         }
     }
 
@@ -578,6 +582,18 @@ ColumnLayout {
                 }
             }
 
+            MarkdownNote {
+                id: markdownNote
+                visible: !!details.formattedNote
+                label: details.formattedNote ? details.formattedNote.label : ""
+                source: details.formattedNote ? details.formattedNote.value : ""
+                secret: !!details.formattedNote && details.formattedNote.secret
+                embedded: details.embedded
+                renderMarkdown: details.renderMarkdown
+                onCopyRequested: (value, label) => details.copyField({ "label": label, "value": value, "secret": secret })
+                onLinkRequested: link => markdownLink.show(link)
+            }
+
             ColumnLayout {
                 visible: details.websiteFields.length > 0
                 Layout.fillWidth: true
@@ -757,6 +773,13 @@ ColumnLayout {
                 onClicked: passkeyFile.open()
             }
         }
+    }
+
+    MarkdownLinkDialog {
+        id: markdownLink
+        objectName: "detailsLinkDialog"
+        onOpenRequested: target => details.websiteOpenRequested(target)
+        onCopyRequested: target => details.copyField({ "label": qsTr("Link"), "value": target, "secret": markdownNote.secret })
     }
 
     FileDialog {

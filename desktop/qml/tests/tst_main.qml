@@ -1764,6 +1764,118 @@ TestCase {
         verify(handle.rotation === 45, "the handle points down and to the right")
     }
 
+    function test_note_text_matches_arrive_after_typing_and_show_in_the_list() {
+        main.selectSection("passwords")
+        fake.searchPending = true
+        main.searchText = "colosseum"
+        settle()
+        const list = named("mainEntryList")
+        compare(list.count, 0)
+        verify(!effectivelyVisible(named("mainEmptyState")), "nothing is called missing while the notes are still searched")
+        const asked = fake.last("searchEntries")
+        compare(asked[2].slice().sort(), ["/Personal/Mail", "/Work/GitHub", "/Work/GitLab"], "the search names every entry so the note text can be read")
+        fake.noteMatches = ["/Personal/Mail"]
+        fake.searchPending = false
+        fake.searchReady()
+        settle()
+        compare(list.count, 1, "a match in the note text shows without typing again")
+        compare(main.filtered().map(entry => entry.path), ["/Personal/Mail"])
+        fake.noteMatches = []
+        fake.searchReady()
+        settle()
+        verify(effectivelyVisible(named("mainEmptyState")), "once the answer is in, an empty result says so")
+        main.searchText = ""
+    }
+
+    function test_typing_a_word_from_the_open_note_keeps_it_open() {
+        main.selectSection("passwords")
+        main.selectEntry("/Personal/Mail")
+        settle()
+        fake.searchPending = true
+        main.searchText = "colosseum"
+        settle()
+        compare(main.selectedPath, "/Personal/Mail", "the open entry stays while its note text is searched")
+        fake.noteMatches = ["/Personal/Mail"]
+        fake.searchPending = false
+        fake.searchReady()
+        settle()
+        compare(main.selectedPath, "/Personal/Mail")
+        compare(named("mainEntryList").count, 1)
+        fake.noteMatches = []
+        fake.searchReady()
+        settle()
+        compare(main.selectedPath, "", "an entry that no longer matches is closed when the answer comes")
+        main.searchText = ""
+    }
+
+    function test_a_formatted_note_reads_copies_and_asks_before_opening_a_link() {
+        const note = { "title": "Trip", "url": "", "username": "", "group": "", "path": "/Trip", "kind": "note", "hasPassword": false, "hasTotp": false, "totpPeriod": 30, "recent": 0, "tags": "note" }
+        main.setEntries(entries().concat([note]), ["Work", "Personal"])
+        main.selectSection("passwords")
+        main.selectEntry("/Trip")
+        const source = "# Rome\n- [x] Passport\nBook [the tour](https://tours.example.com)\n[Mail me](mailto:me@example.com)"
+        main.setDetails("/Trip", [{ "name": "notes", "label": "Notes", "value": source, "shown": source, "masked": "••••••••••", "secret": false, "multiline": true, "markdown": true }], [], "", 0)
+        settle()
+        const panel = named("detailsMarkdownNote")
+        tryVerify(() => panel !== null && effectivelyVisible(panel), 3000, "the formatted note is shown")
+        verify(named("detailsValue:notes") === null, "the raw note row is replaced")
+        const rendered = fake.last("markdown")
+        verify(/^#[0-9a-f]{6}$/.test(rendered[2]) && /^#[0-9a-f]{6}$/.test(rendered[3]), "the theme colours go to the renderer")
+        const heading = findChild(panel, "markdownHeading")
+        verify(heading !== null && heading.text.indexOf("Rome") >= 0)
+        verify(findChild(panel, "markdownChecked") !== null, "a done item shows its mark")
+        press("detailsMarkdownCopyText")
+        compare(fake.last("copyValue")[2], "Notes copied")
+        compare(fake.last("copyValue")[1], source.replace(/[#*]/g, "").trim(), "Copy text copies the text without Markdown")
+        press("detailsMarkdownCopySource")
+        compare(fake.last("copyValue")[1], source, "Copy Markdown copies the source")
+
+        const paragraphs = []
+        const stack = [panel]
+        while (stack.length > 0) {
+            const current = stack.pop()
+            if (current.objectName === "markdownParagraph") paragraphs.push(current)
+            stack.push(...current.children)
+        }
+        const web = paragraphs.find(paragraph => paragraph.text.indexOf("tour") >= 0)
+        web.linkActivated("0")
+        const dialog = findChild(main, "detailsLinkDialog")
+        tryVerify(() => dialog.opened, 3000, "a link asks first")
+        compare(findChild(dialog, "markdownLinkTarget").text, "https://tours.example.com")
+        verify(fake.last("openUrl") === null, "nothing opens before the answer")
+        findChild(dialog, "markdownLinkOpen").clicked()
+        compare(fake.last("openUrl"), ["openUrl", "https://tours.example.com"])
+        const mail = paragraphs.find(paragraph => paragraph.text.indexOf("Mail me") >= 0)
+        mail.linkActivated("1")
+        tryVerify(() => dialog.opened, 3000, "a mail link asks too")
+        verify(findChild(dialog, "markdownLinkOpen") === null || !findChild(dialog, "markdownLinkOpen").visible, "only web links open")
+        findChild(dialog, "markdownLinkCopy").clicked()
+        compare(fake.last("copyValue")[1], "mailto:me@example.com")
+        compare(fake.last("copyValue")[2], "Link copied")
+        compare(fake.count("openUrl"), 1)
+    }
+
+    function test_a_protected_formatted_note_stays_masked_until_shown() {
+        const note = { "title": "Diary", "url": "", "username": "", "group": "", "path": "/Diary", "kind": "note", "hasPassword": false, "hasTotp": false, "totpPeriod": 30, "recent": 0, "tags": "note" }
+        main.setEntries(entries().concat([note]), ["Work", "Personal"])
+        main.selectSection("passwords")
+        main.selectEntry("/Diary")
+        main.setDetails("/Diary", [{ "name": "notes", "label": "Notes", "value": "# Secret plan", "shown": "# Secret plan", "masked": "••••••••••", "secret": true, "multiline": true, "markdown": true }], [], "", 0)
+        settle()
+        tryVerify(() => named("detailsMarkdownMasked") !== null && effectivelyVisible(named("detailsMarkdownMasked")), 3000, "the protected note is masked")
+        verify(!effectivelyVisible(named("detailsMarkdown")), "nothing of the note is shown")
+        press("detailsMarkdownShow")
+        verify(effectivelyVisible(named("detailsMarkdown")))
+        verify(!effectivelyVisible(named("detailsMarkdownMasked")))
+        press("detailsMarkdownCopySource")
+        compare(fake.last("copyValue")[2], "Notes copied. The clipboard clears in 15 seconds.", "a protected note is copied as a secret")
+        main.selectEntry("/Work/GitHub")
+        main.selectEntry("/Diary")
+        main.setDetails("/Diary", [{ "name": "notes", "label": "Notes", "value": "# Secret plan", "shown": "# Secret plan", "masked": "••••••••••", "secret": true, "multiline": true, "markdown": true }], [], "", 0)
+        settle()
+        verify(effectivelyVisible(named("detailsMarkdownMasked")), "another entry hides it again")
+    }
+
     function detailsFieldsForTest() {
         return [
             { "name": "username", "label": "Username", "value": "octocat", "shown": "octocat", "masked": "octocat", "secret": false, "multiline": false },

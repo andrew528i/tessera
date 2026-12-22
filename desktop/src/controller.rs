@@ -24,6 +24,7 @@ use crate::tray::{TrayModel, TrayState};
 use crate::{qr, totp};
 
 const SEARCH_MEMORY: Duration = Duration::from_secs(300);
+const SEARCHES_KEPT: usize = 8;
 const TOTP_MARGIN: f64 = 4.0;
 const TYPING_DELAY: Duration = Duration::from_millis(200);
 const CAPTURE_DELAY: Duration = Duration::from_millis(200);
@@ -88,6 +89,7 @@ pub enum Update {
     TypingFailed { message: String, offer_copy: bool, secret: bool },
     WithdrawCopy,
     Throttled(u32),
+    SearchReady,
 }
 
 pub enum Effect {
@@ -258,6 +260,11 @@ pub struct Controller {
     preview_running: bool,
     listen_running: bool,
     listen_next: Option<(bool, bool)>,
+    searches: Vec<SearchAnswer>,
+    search_next: Option<(String, String, String)>,
+    search_running: bool,
+    search_generation: u64,
+    search_failed: bool,
 }
 
 impl Controller {
@@ -343,6 +350,11 @@ impl Controller {
             preview_running: false,
             listen_running: false,
             listen_next: None,
+            searches: Vec::new(),
+            search_next: None,
+            search_running: false,
+            search_generation: 0,
+            search_failed: false,
         }
     }
 
@@ -432,6 +444,111 @@ impl Controller {
         let tile = u32::from_str_radix(tile.trim_start_matches('#'), 16).unwrap_or_default();
         let [start, end] = format::card_colors(network, self.icons.pixels(&icons::site(url)).as_deref(), tile);
         serde_json::json!({ "label": network.map(CardNetwork::label).unwrap_or_default(), "start": format!("#{start:06x}"), "end": format!("#{end:06x}") }).to_string()
+    }
+
+    pub fn search_entries(&mut self, candidates: String, query: String) -> String {
+        let key = format!("{query}\n{candidates}");
+        if let Some(answer) = self.searches.iter().find(|answer| answer.key == key) {
+            let ranked = Value::from(answer.ranked.clone()).to_string();
+            if answer.generation != self.search_generation {
+                self.ask_search(key, candidates, query);
+            }
+            return ranked;
+        }
+        let ranked = match self.searches.iter().rev().find(|answer| answer.query == query) {
+            Some(answer) => {
+                let paths: Vec<String> = serde_json::from_str::<Vec<SearchCandidate>>(&candidates).unwrap_or_default().into_iter().map(|candidate| candidate.path).collect();
+                let mut order: Vec<usize> = answer.paths.iter().filter_map(|path| paths.iter().position(|known| known == path)).collect();
+                let local: Vec<usize> = serde_json::from_str(&search_entries(&candidates, &query)).unwrap_or_default();
+                order.extend(local.into_iter().filter(|index| !order.contains(index)).collect::<Vec<_>>());
+                Value::from(order).to_string()
+            }
+            None => search_entries(&candidates, &query),
+        };
+        self.ask_search(key, candidates, query);
+        ranked
+    }
+
+    fn ask_search(&mut self, key: String, candidates: String, query: String) {
+        if !query.trim().is_empty() && self.client.unlocked() {
+            self.search_next = Some((key, candidates, query));
+            self.run_search();
+        }
+    }
+
+    fn run_search(&mut self) {
+        if self.search_running {
+            return;
+        }
+        let Some((key, candidates, query)) = self.search_next.take() else {
+            return;
+        };
+        let local: Vec<usize> = serde_json::from_str(&search_entries(&candidates, &query)).unwrap_or_default();
+        let parsed: Vec<SearchCandidate> = serde_json::from_str(&candidates).unwrap_or_default();
+        let paths: Vec<String> = parsed.iter().map(|candidate| candidate.path.clone()).collect();
+        let candidates: Vec<tessera_api::SearchCandidate> = parsed
+            .into_iter()
+            .map(|candidate| tessera_api::SearchCandidate {
+                id: candidate.path.parse().ok(),
+                tags: candidate.tags.split(',').filter_map(|tag| serde_json::from_value(Value::String(tag.to_owned())).ok()).collect(),
+                title: candidate.title,
+                username: candidate.username,
+                urls: candidate.urls,
+                group: candidate.group,
+                touched: candidate.touched,
+                boost: candidate.boost,
+            })
+            .collect();
+        self.search_running = true;
+        let (client, session, generation, asked) = (self.client.clone(), self.session_generation, self.search_generation, query.clone());
+        self.work(
+            move || client.search(&asked, candidates),
+            move |controller, ranked| {
+                controller.search_running = false;
+                if session == controller.session_generation {
+                    controller.search_answered(SearchAnswer { key, query, paths, ranked: local, generation }, ranked);
+                }
+                controller.run_search();
+            },
+        );
+    }
+
+    pub fn search_busy(&self) -> bool {
+        self.search_running || self.search_next.is_some()
+    }
+
+    fn search_answered(&mut self, mut answer: SearchAnswer, ranked: Outcome<Vec<usize>>) {
+        match ranked {
+            Ok(ranked) => {
+                self.search_failed = false;
+                answer.ranked = ranked;
+            }
+            Err(failure) if failure.locked() => {
+                self.unlock_required();
+                return;
+            }
+            Err(failure) => {
+                eprintln!("Cannot search the notes: {failure}");
+                if !self.search_failed {
+                    self.search_failed = true;
+                    self.ui(Update::Error("Notes could not be searched. Titles, usernames and websites are still searched.".to_owned()));
+                }
+            }
+        }
+        answer.paths = answer.ranked.iter().filter_map(|index| answer.paths.get(*index).cloned()).collect();
+        self.searches.retain(|known| known.key != answer.key);
+        if self.searches.len() >= SEARCHES_KEPT {
+            self.searches.remove(0);
+        }
+        self.searches.push(answer);
+        self.ui(Update::SearchReady);
+    }
+
+    fn forget_searches(&mut self) {
+        self.search_generation += 1;
+        self.search_failed = false;
+        self.searches.clear();
+        self.search_next = None;
     }
 
     pub fn remember_search(&mut self, text: String) {
@@ -2531,6 +2648,7 @@ impl Controller {
         self.pending_edit = None;
         self.last_search.clear();
         self.last_search_time = None;
+        self.forget_searches();
         if let Some(pending) = self.pending_totp.take() {
             self.pending_capture = Some(PendingCapture { editor: String::new(), path: String::new(), uri: pending.uri });
         }
@@ -2597,6 +2715,7 @@ impl Controller {
         self.loading_entries = false;
         self.refreshing = false;
         self.entries_shown = true;
+        self.search_generation += 1;
         self.ui(Update::UnlockVisible(false));
         eprintln!("Tessera returned {} entries", entries.len());
         let mut wanted = BTreeSet::new();
@@ -3209,20 +3328,28 @@ pub fn generator_lengths() -> String {
     Value::Object(lengths).to_string()
 }
 
+struct SearchAnswer {
+    key: String,
+    query: String,
+    paths: Vec<String>,
+    ranked: Vec<usize>,
+    generation: u64,
+}
+
 #[derive(Deserialize)]
 struct SearchCandidate {
+    #[serde(default)]
+    path: String,
     title: String,
     username: String,
     urls: Vec<String>,
     group: String,
-    #[serde(default)]
-    notes: String,
     tags: String,
     touched: u64,
     boost: u32,
 }
 
-pub fn search_entries(candidates: &str, query: &str) -> String {
+fn search_entries(candidates: &str, query: &str) -> String {
     let candidates: Vec<SearchCandidate> = serde_json::from_str(candidates).unwrap_or_default();
     let tags: Vec<Vec<Tag>> = candidates
         .iter()
@@ -3236,7 +3363,7 @@ pub fn search_entries(candidates: &str, query: &str) -> String {
             username: &candidate.username,
             urls: &candidate.urls,
             group: &candidate.group,
-            notes: &candidate.notes,
+            notes: "",
             tags,
             touched: candidate.touched,
             boost: candidate.boost,
@@ -3394,6 +3521,7 @@ mod tests {
                     Update::PasswordChecked { ok, message } => format!("password {ok} {message}"),
                     Update::UndoAvailable(available) => format!("undo {available}"),
                     Update::Throttled(seconds) => format!("throttled {seconds}"),
+                    Update::SearchReady => "search ready".to_owned(),
                 }),
                 _ => None,
             })
@@ -4837,16 +4965,6 @@ mod tests {
         assert_eq!(ranked("work"), [2, 1]);
         assert_eq!(ranked(""), [2, 3, 0, 1]);
         assert_eq!(search_entries("not json", "gm"), "[]");
-
-        let with_notes = json!([
-            { "title": "Trip", "username": "", "urls": [], "group": "", "notes": "# Rome\nBook the Colosseum tour", "tags": "", "touched": 0, "boost": 0 },
-            { "title": "Gmail", "username": "", "urls": [], "group": "", "tags": "", "touched": 0, "boost": 0 },
-        ])
-        .to_string();
-        let found: Vec<usize> = serde_json::from_str(&search_entries(&with_notes, "colosseum")).unwrap();
-        assert_eq!(found, [0], "a word in the note body finds the note");
-        let without: Vec<usize> = serde_json::from_str(&search_entries(&candidates, "gmail")).unwrap();
-        assert_eq!(without, [0], "candidates without the notes field still rank");
     }
 
     #[test]
@@ -4856,6 +4974,96 @@ mod tests {
         let events = updates(&fixture.settle());
         assert!(events.iter().any(|event| event == "editor "), "{events:?}");
         assert!(!events.iter().any(|event| event.starts_with("error")), "{events:?}");
+    }
+
+    #[test]
+    fn a_note_keeps_its_formatting_choice_and_its_protection_through_the_editor() {
+        let fixture = Fixture::unlocked();
+        let client = fixture.controller.client.clone();
+        let path = client.save_entry(&json!({ "kind": "note", "title": "Trip", "values": { "notes": "# Rome\n- Colosseum" } })).unwrap();
+        let editable = client.editable(&path).unwrap();
+        assert_eq!((editable.markdown.as_str(), editable.formatted), ("auto", true), "the core turns Markdown on when the note is saved");
+        let (fields, _) = client.details(&path).unwrap();
+        assert_eq!(fields.iter().find(|field| field["name"] == "notes").unwrap()["markdown"], true);
+
+        let off = json!({ "originalPath": path, "kind": "note", "title": "Trip", "values": {}, "markdown": "off", "snapshot": editable.snapshot });
+        client.save_entry(&off).unwrap();
+        let editable = client.editable(&path).unwrap();
+        assert_eq!((editable.markdown.as_str(), editable.formatted), ("off", false), "plain text chosen in the editor is stored");
+        let more = json!({ "originalPath": path, "kind": "note", "title": "Trip", "values": { "notes": "# Rome\n- **Vatican**" }, "markdown": "maybe", "snapshot": editable.snapshot });
+        client.save_entry(&more).unwrap();
+        let editable = client.editable(&path).unwrap();
+        assert_eq!((editable.markdown.as_str(), editable.formatted), ("off", false), "later Markdown never overrides the choice");
+        let (fields, _) = client.details(&path).unwrap();
+        assert_eq!(fields.iter().find(|field| field["name"] == "notes").unwrap()["markdown"], false);
+
+        let login = client.save_entry(&json!({ "kind": "login", "title": "Mail", "values": { "username": "me", "password": "secret" }, "markdown": "on" })).unwrap();
+        assert_eq!(client.editable(&login).unwrap().markdown, "", "only notes take the option");
+
+        let diary = client.save_entry(&json!({ "kind": "note", "title": "Diary", "values": { "notes": "first" }, "protected": ["notes"] })).unwrap();
+        let snapshot = client.editable(&diary).unwrap().snapshot;
+        client.save_entry(&json!({ "originalPath": diary, "kind": "note", "title": "Diary", "values": { "notes": "# second" }, "snapshot": snapshot })).unwrap();
+        let editable = client.editable(&diary).unwrap();
+        assert_eq!(editable.values["notes"], "# second");
+        assert_eq!(editable.protected, ["notes"], "editing a protected note keeps it protected");
+    }
+
+    #[test]
+    fn note_text_is_searched_in_the_background_and_the_answer_is_kept_until_the_list_changes() {
+        let mut fixture = Fixture::unlocked();
+        let client = fixture.controller.client.clone();
+        let trip = client.save_entry(&json!({ "kind": "note", "title": "Trip", "values": { "notes": "# Rome\nBook the Colosseum tour" } })).unwrap();
+        let diary = client.save_entry(&json!({ "kind": "note", "title": "Diary", "values": { "notes": "Colosseum at night" }, "protected": ["notes"] })).unwrap();
+        let mail = client.save_entry(&json!({ "kind": "login", "title": "Mail", "values": { "username": "me", "password": "secret" } })).unwrap();
+        let candidate = |path: &str, title: &str| json!({ "path": path, "title": title, "username": "", "urls": [], "group": "", "tags": "", "touched": 0, "boost": 0 });
+        let candidates = json!([candidate(&mail, "Mail"), candidate(&diary, "Diary"), candidate(&trip, "Trip")]).to_string();
+        let search = |fixture: &mut Fixture, query: &str| fixture.controller.search_entries(candidates.clone(), query.to_owned());
+
+        assert_eq!(search(&mut fixture, "colosseum"), "[]", "the titles answer at once");
+        assert_eq!(search(&mut fixture, "rome"), "[]");
+        let effects = fixture.settle();
+        assert_eq!(updates(&effects), ["search ready", "search ready"], "both searches are answered, one after the other");
+        assert_eq!(search(&mut fixture, "colosseum"), "[2]", "the note text is found, the protected note is not");
+        assert_eq!(search(&mut fixture, "rome"), "[2]");
+        assert!(fixture.controller.take_effects().is_empty(), "a known answer asks the daemon nothing");
+        assert_eq!(search(&mut fixture, "mail"), "[0]");
+        assert_eq!(updates(&fixture.settle()), ["search ready"], "a new query asks the daemon");
+        assert_eq!(search(&mut fixture, "  "), search_entries(&candidates, "  "));
+        assert!(fixture.controller.take_effects().is_empty(), "an empty search reads no notes");
+
+        fixture.controller.load_entries(true);
+        fixture.settle();
+        assert_eq!(search(&mut fixture, "colosseum"), "[2]", "the last answer stays while the new list is searched");
+        assert_eq!(updates(&fixture.settle()), ["search ready"], "new entries are searched again");
+        assert_eq!(search(&mut fixture, "colosseum"), "[2]");
+        assert!(fixture.controller.take_effects().is_empty(), "the new answer is kept");
+        let edited = json!([candidate(&mail, "Mail"), candidate(&diary, "Diary"), candidate(&trip, "Trip in May")]).to_string();
+        assert_eq!(fixture.controller.search_entries(edited.clone(), "colosseum".into()), "[2]", "an edited entry keeps its place while it is searched again");
+        assert_eq!(updates(&fixture.settle()), ["search ready"]);
+        fixture.controller.lock();
+        fixture.settle();
+        assert_eq!(search(&mut fixture, "colosseum"), "[]", "locking forgets the answers");
+        assert!(fixture.controller.take_effects().is_empty(), "a locked window asks nothing");
+    }
+
+    #[test]
+    fn a_failed_note_search_is_said_once_in_plain_words_and_not_asked_again() {
+        let mut fixture = Fixture::unlocked();
+        let candidates = json!([{ "path": "", "title": "Mail", "username": "", "urls": [], "group": "", "tags": "", "touched": 0, "boost": 0 }]).to_string();
+        let failed = |fixture: &mut Fixture, query: &str| {
+            let generation = fixture.controller.search_generation;
+            let answer = SearchAnswer { key: format!("{query}\n{candidates}"), query: query.to_owned(), paths: vec![String::new()], ranked: vec![0], generation };
+            fixture.controller.search_answered(answer, Err(Failure::from("unknown variant `search`, expected one of `status`, `init`")));
+            updates(&fixture.settle())
+        };
+        let first = failed(&mut fixture, "mail");
+        assert!(first.iter().any(|update| update.contains("Notes could not be searched")), "{first:?}");
+        assert!(!first.iter().any(|update| update.contains("unknown variant")), "no raw daemon text: {first:?}");
+        assert!(first.contains(&"search ready".to_owned()), "the window shows the title matches it already has");
+        assert_eq!(failed(&mut fixture, "mai"), ["search ready"], "the next query does not repeat the message");
+        assert_eq!(fixture.controller.search_entries(candidates.clone(), "mail".into()), "[0]");
+        assert!(fixture.controller.take_effects().is_empty(), "a failed query is not asked again");
+        assert!(!fixture.controller.search_busy());
     }
 
     #[test]

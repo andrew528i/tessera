@@ -22,3 +22,9 @@ paths = ['''(core/tests/fixtures|android/app/src/androidTest/assets/fixtures)/ke
 [[allowlists]]
 description = "Made-up demo credentials the screenshot tests put into the emulator vault"
 paths = ['''android/app/src/androidTest/kotlin/dev/panzer/tessera/UiAuditShotsTest\.kt''']
+
+[[allowlists]]
+description = "The public key that fixes the Chromium extension id, public by design"
+condition = "AND"
+paths = ['''extension/browser/manifest\.chromium\.json''']
+regexes = ['''^MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlhUwOkkaU''']

@@ -6,7 +6,7 @@ Tessera is a password manager for Android and Linux. Every device keeps a full e
 
 - Logins with one or more websites, secure notes, and cards that show their last four digits in the list and the number in groups of four
 - Notes in Markdown: headings, lists, checklists, tables and links, rendered on the phone and the computer with nothing loaded from the network. Markdown in a note is detected and turned on, and the switch under Formatting (Markdown) always wins
-- Search finds notes by words in their body on Android and Tessera Desktop; protected notes are never searched
+- Search finds notes by words in their body on Android and Tessera Desktop, and finds a title despite a typo or skipped letters; protected notes are never searched
 - TOTP codes with a live countdown, and passkeys stored in the entry
 - Tags computed on the fly (2FA, Passkey, Wi-Fi, App, Note, Card) with a filter that appears only while you search
 - Groups with rename and reorder; deleting a group asks whether its entries move to another group or to the trash, and an empty group gets a plain confirmation
@@ -36,12 +36,14 @@ Tessera is a password manager for Android and Linux. Every device keeps a full e
 - One lock setting on Android: When I leave Tessera, After 1, 3, 5 or 15 minutes, After 1 hour, When the screen turns off, or Only when the phone restarts. After 3 minutes by default. A fill session after you fill a field lasts up to a minute idle and five minutes in total
 - Fingerprint unlock, auto-lock, screenshots blocked and a blurred preview in recent apps
 - Clipboard clears itself after a short time: 30 seconds on Android, 15 seconds by default on Desktop
+- Wrong master passwords slow down: after two wrong tries each further try waits longer, up to 5 minutes, and restarting the app or the daemon does not clear the wait
 
 ## Computer
 
 - `tesserad`, a small daemon packaged as a NixOS module with a hardened systemd sandbox
 - `tessera`, a command line and a terminal UI for everything the phone can do
-- Tessera Desktop, a compact window for Linux desktops: one shortcut opens it, it types the username, password or TOTP for you, copies any field and shows every website of an entry with the same icons as the phone. It also picks the entry from the focused window and stops typing if that window changes. See [desktop.md](desktop.md)
+- Tessera Desktop for KDE Plasma and GNOME on Wayland and X11 desktops such as Cinnamon. One shortcut opens a small quick window (`tessera-desktop --quick` opens it from a key you bind yourself); it picks the entry from the focused window and types the username, password or TOTP into it with the exact characters under any of your keyboard layouts, or copies any field. It stops typing if that window changes
+- The main window holds the same vault as the phone: groups, cards, Markdown notes, History, Trash, password check, devices, import and export, and hidden spaces. See [desktop.md](desktop.md)
 
 ## Sync and devices
 
@@ -64,3 +66,9 @@ No ads, no analytics, no tracking. No Tessera account and no Tessera server. See
 
 - An optional relay that keeps encrypted changes for devices that are never on the same network, without ever seeing a password
 - Tessera Desktop on macOS
+
+## In progress
+
+Not in a release yet, listed so nobody looks for it in the apps:
+
+- A browser extension for Firefox and Brave that fills saved logins and cards on websites through Tessera on the same computer

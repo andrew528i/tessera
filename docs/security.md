@@ -15,6 +15,8 @@ Tessera guards passwords, so security reports get priority over everything else.
 
 No RSA or elliptic curves anywhere in the protocol.
 
+Wrong master passwords slow down: after two wrong tries each further try waits longer, from 5 seconds up to 5 minutes. The wait is kept next to the vault, so restarting the app or the daemon does not clear it, and it covers unlocking, changing the master password, exporting and hidden space operations.
+
 ## One core everywhere
 
 The vault, the sync protocol and the cryptography live in one Rust workspace. The phone links it through UniFFI, the computer runs it as `tesserad`, and the CLI, TUI and Tessera Desktop talk to the daemon over a Unix socket that only its owner can open. Form judgement and field reading for autofill, the lock and fill-session rules, import and the hidden space live in the same core, so the clients only present the rules.

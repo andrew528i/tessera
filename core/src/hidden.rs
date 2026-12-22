@@ -442,6 +442,15 @@ pub fn invalid_password() -> Error {
 pub const TOMBSTONE: &str = "custom.deleted";
 pub const ROOT: &str = "custom.hidden";
 pub const TARGET: &str = "custom.of";
+pub const DEAD: &str = "custom.dead";
+
+pub fn space_tag(root: crate::clock::Stamp) -> Result<String> {
+    serde_json::to_string(&root).map_err(|_| Error::Corrupt)
+}
+
+pub fn dead_tags(item: &Item) -> Vec<String> {
+    item.value(DEAD).and_then(|value| serde_json::from_str(value).ok()).unwrap_or_default()
+}
 
 pub fn tombstone_target(item: &Item) -> Option<crate::clock::Stamp> {
     item.value(TARGET).and_then(|value| serde_json::from_str(value).ok())
@@ -456,9 +465,12 @@ pub fn is_root(item: &Item) -> bool {
 }
 
 impl HiddenKeys {
-    pub fn seal_tombstone(&self, outer: &Key, epoch: u32, id: Id, plain_len: usize, root: bool, target: Option<crate::clock::Stamp>, stamp: crate::clock::Stamp) -> Result<Vec<u8>> {
+    pub fn seal_tombstone(&self, outer: &Key, epoch: u32, id: Id, plain_len: usize, root: bool, target: Option<crate::clock::Stamp>, dead: &[String], stamp: crate::clock::Stamp) -> Result<Vec<u8>> {
         let mut item = Item::new(id, crate::item::Kind::InboxKey, stamp);
         item.set(TOMBSTONE, Some("1".into()), false, stamp);
+        if !dead.is_empty() {
+            item.set(DEAD, Some(serde_json::to_string(dead).map_err(|_| Error::Corrupt)?), false, stamp);
+        }
         if let Some(target) = target {
             item.set(TARGET, Some(serde_json::to_string(&target).map_err(|_| Error::Corrupt)?), false, stamp);
         }

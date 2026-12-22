@@ -2228,3 +2228,61 @@ fn a_moved_entry_keeps_what_points_at_it() {
         assert_eq!(inbox.entries, vec![saved], "the activity of the moved entry points at its new id");
     }
 }
+
+#[test]
+fn a_hidden_import_takes_free_rows_and_a_second_import_still_dedupes() {
+    let (source_fixture, mut source) = fixture(None);
+    let group = source.create_group("Work").unwrap();
+    for index in 0..5 {
+        let id = source.create_item(Kind::Login, &[Change::set(field::TITLE, format!("Imported {index}")), Change::secret(field::PASSWORD, format!("pw-{index}"))]).unwrap();
+        if index < 2 {
+            source.move_to(id, Some(group)).unwrap();
+        }
+    }
+    let bytes = source.backup(ORDINARY, kdf(), 42).unwrap();
+    drop(source);
+    drop(source_fixture);
+    let (_, opened) = tessera_core::backup::open(&bytes, ORDINARY).unwrap();
+
+    let (fixture, vault) = fixture(Some(HIDDEN));
+    drop(vault);
+    let before = shape(&fixture.path, 0);
+    let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    let first = hidden.import(&opened).unwrap();
+    assert_eq!(first.added, 5);
+    assert_eq!(titles(&mut hidden), (0..5).map(|index| format!("Imported {index}")).collect::<Vec<_>>());
+    let grouped = hidden.entries().unwrap().into_iter().filter(|item| item.value(field::TITLE).is_some_and(|title| title == "Imported 0" || title == "Imported 1")).map(|item| item.id).collect::<Vec<_>>();
+    for id in grouped {
+        assert_eq!(hidden.group_of(id).unwrap().map(|group| group.name).as_deref(), Some("Work"), "imported entries keep their imported group");
+    }
+    let imported_ids: BTreeSet<tessera_core::Id> = hidden.entries().unwrap().into_iter().map(|item| item.id).collect();
+    assert!(opened.items.iter().all(|item| !imported_ids.contains(&item.id)), "hidden entries never take the source vault's ids");
+    let second = hidden.import(&opened).unwrap();
+    assert_eq!(second.added, 0, "importing the same backup again adds nothing");
+    assert_eq!(titles(&mut hidden).len(), 5);
+    drop(hidden);
+    let after = shape(&fixture.path, 0);
+    assert_eq!(after.opaque_ids, before.opaque_ids, "a hidden import takes free rows and adds no opaque id");
+    assert!(after.widest <= 2);
+}
+
+#[test]
+fn a_device_that_closed_a_deleted_space_never_brings_its_entries_into_the_recreated_one() {
+    let (fixture, vault) = roomy_fixture(Some(HIDDEN));
+    drop(vault);
+    let (_dir, other) = second_device(&fixture.path);
+    Vault::unlock(&fixture.path, HIDDEN).unwrap().create_item(Kind::Login, &[Change::set(field::TITLE, "Before")]).unwrap();
+    sync_pair(&other, "other", &fixture.path, "first");
+    Vault::unlock(&other, HIDDEN).unwrap().create_item(Kind::Login, &[Change::set(field::TITLE, "Offline")]).unwrap();
+    Vault::unlock(&fixture.path, HIDDEN).unwrap().delete_hidden_space().unwrap();
+    let mut ordinary = Vault::unlock(&fixture.path, ORDINARY).unwrap();
+    ordinary.create_hidden_space_open(HIDDEN).unwrap();
+    drop(ordinary);
+    Vault::unlock(&fixture.path, HIDDEN).unwrap().create_item(Kind::Login, &[Change::set(field::TITLE, "New life")]).unwrap();
+    sync_pair(&other, "other", &fixture.path, "first");
+    assert_eq!(hidden_titles(&other, HIDDEN), ["New life"], "the closed device drops what it wrote into the deleted space");
+    sync_pair(&other, "other", &fixture.path, "first");
+    for path in [&fixture.path, &other] {
+        assert_eq!(hidden_titles(path, HIDDEN), ["New life"]);
+    }
+}

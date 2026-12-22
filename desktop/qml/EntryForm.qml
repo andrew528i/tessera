@@ -1474,7 +1474,7 @@ ColumnLayout {
 
             OverlayButton {
                 objectName: "addTotpButton"
-                visible: !form.totpVisible
+                visible: !form.totpVisible && form.kind !== "wifi"
                 variant: "quiet"
                 Layout.alignment: Qt.AlignLeft
                 compact: true

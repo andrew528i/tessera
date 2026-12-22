@@ -27,6 +27,7 @@ AppDialog {
         font.weight: Font.DemiBold
     }
     QrCode {
+        id: shareCode
         Layout.alignment: Qt.AlignHCenter
         Layout.topMargin: theme.spaceS
         Layout.bottomMargin: theme.spaceS
@@ -36,7 +37,8 @@ AppDialog {
         limit: Math.min(280, Math.max(160, (dialog.parent ? dialog.parent.height : 600) - 300))
     }
     Label {
-        Layout.fillWidth: true
+        Layout.alignment: Qt.AlignHCenter
+        Layout.maximumWidth: shareCode.implicitWidth
         text: qsTr("Scan this code with the camera of another phone to join the network")
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap

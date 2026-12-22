@@ -518,6 +518,7 @@ OverlayTestCase {
         verify(item("entryKindButton:wifi").selected)
         verify(!child("entryUrlField").visible, "a Wi-Fi network has no websites")
         verify(!child("entryTotpField").visible)
+        verify(!child("addTotpButton").visible, "a Wi-Fi network has no one-time code")
         compare(child("entryUsernameField").Accessible.name, "Network")
         verify(!child("saveEntryButton").enabled)
         compare(item("entrySaveHint").text, "Add the network name to save this Wi-Fi network.", "the disabled Save says why")

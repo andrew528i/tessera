@@ -9,7 +9,7 @@ void prepareApplication();
 bool useSoftwareWithoutOpenGL();
 void useActivationToken(const QString& token);
 void watchControlKey();
-void copyText(const QString& text, bool secret);
+void copyText(const QString& text);
 bool clearClipboardIf(const QString& text);
 bool anyWindowActive();
 bool grabKeyboard(bool grab);

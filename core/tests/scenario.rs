@@ -3434,6 +3434,7 @@ fn rule9_member(vault: &mut Vault, pair: &aws_lc_rs::signature::PqdsaKeyPair, ke
         addresses: Vec::new(),
         push: None,
         version: APP_VERSION,
+        release: None,
     };
     let profile = members::sign_device(claim, u64::from(APP_VERSION), key, |message| rule9_sign(pair, message))
         .map_err(|error| error.to_string())?;

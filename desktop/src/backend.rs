@@ -752,7 +752,7 @@ impl Backend {
                     }
                 });
             }
-            Effect::Copy { value, secret } => native::copy_text(&QString::from(value.as_str()), secret),
+            Effect::Copy { value, .. } => native::copy_text(&QString::from(value.as_str())),
             Effect::ClearClipboard(value) => {
                 native::clear_clipboard_if(&QString::from(value.as_str()));
             }
@@ -1274,8 +1274,9 @@ impl qobject::Backend {
             "recovery": status.is_some_and(|status| status.recovery),
             "newerFormat": status.is_some_and(|status| status.newer_format),
             "hidden": status.is_some_and(|status| status.hidden),
-            "hiddenStatus": status.and_then(|status| status.hidden_status.map(|hidden| serde_json::json!({
+            "hiddenStatus": status.and_then(|status| status.hidden_status.as_ref().map(|hidden| serde_json::json!({
                 "waitingForDevices": hidden.waiting_for_devices,
+                "waitingFor": hidden.waiting_for,
                 "weakerDeniability": hidden.weaker_deniability,
                 "entries": hidden.entries,
                 "opaqueRows": hidden.opaque_rows,

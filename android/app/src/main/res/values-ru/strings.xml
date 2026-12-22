@@ -98,8 +98,8 @@
     <string name="core_hidden_password_short">Скрытый пароль должен содержать не менее 8 символов</string>
     <string name="core_hidden_password_same">Скрытый пароль должен отличаться от пароля обычного хранилища</string>
     <string name="core_hidden_already_exists">Этот пароль уже используется другим скрытым пространством</string>
-    <string name="core_hidden_waiting_for_change">Обновите все остальные устройства, прежде чем менять скрытое пространство</string>
-    <string name="core_hidden_waiting_for_save">Чтобы сохранить этот логин, сначала обновите все устройства</string>
+    <string name="core_hidden_waiting_for_change">Обновите эти устройства, прежде чем менять скрытое пространство: %1$s</string>
+    <string name="core_hidden_waiting_for_save">Разблокируйте Tessera и сохраните этот логин ещё раз</string>
     <string name="core_biometrics_ordinary_only">Биометрия открывает только обычное пространство</string>
     <string name="core_hidden_delete_inside">Откройте скрытое пространство, чтобы удалить его</string>
 </resources>

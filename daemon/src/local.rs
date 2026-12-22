@@ -157,9 +157,14 @@ impl Session {
 
     fn unlocked(&mut self, request: Request) -> Reply {
         let mutates = mutates(&request);
+        let hidden = self.vault.as_ref().is_some_and(|vault| vault.space() == tessera_core::Space::Hidden);
         let reply = self.query(request);
         if mutates && reply.is_ok() {
             self.changed();
+        }
+        if hidden && reply.as_ref().is_err_and(|error| error.code == ErrorCode::Rekeyed) {
+            self.lock();
+            return Err(locked());
         }
         reply
     }

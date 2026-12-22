@@ -357,6 +357,24 @@ fn deleting_the_open_hidden_space_locks_the_session_without_a_message() {
 }
 
 #[test]
+fn a_hidden_space_deleted_from_another_session_locks_the_open_one_as_locked_not_rekeyed() {
+    let daemon = Daemon::start(None);
+    let mut inside = daemon.client();
+    let mut outside = daemon.client();
+    inside.call::<()>(&Request::InitWithHidden { password: secret("correct horse battery"), hidden: secret("quiet hidden room"), name: None }).unwrap();
+    inside.call::<()>(&Request::Lock).unwrap();
+    unlock(&mut inside, "quiet hidden room").unwrap();
+    inside.call::<Created>(&Request::Create { kind: Kind::Login, fields: vec![input(field::TITLE, "Quiet")], group: None }).unwrap();
+    unlock(&mut outside, "correct horse battery").unwrap();
+
+    assert_eq!(outside.call::<HiddenDeleted>(&Request::DeleteHiddenSpace { password: secret("quiet hidden room") }).unwrap(), HiddenDeleted { closed: false });
+    let closed = inside.call::<Vec<Entry>>(&Request::List).unwrap_err();
+    assert_eq!(closed.code, ErrorCode::Locked, "{}", closed.message);
+    assert!(!closed.message.contains("password"), "{}", closed.message);
+    assert!(!inside.call::<Status>(&Request::Status).unwrap().unlocked);
+}
+
+#[test]
 fn wrong_hidden_space_passwords_on_delete_are_throttled_like_every_password_check() {
     let daemon = Daemon::start(None);
     let mut desk = daemon.client();

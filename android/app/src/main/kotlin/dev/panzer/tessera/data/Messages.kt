@@ -169,6 +169,8 @@ object CoreMessages {
         "the ordinary master password is changed from the ordinary space",
         "the hidden inbox key is malformed",
         "the signature is wrong",
+        "the entry has no Markdown note",
+        "the line is not a checklist item",
     )
 
     private val patterns: List<Pair<Regex, Int>> = translated.map { (template, message) ->

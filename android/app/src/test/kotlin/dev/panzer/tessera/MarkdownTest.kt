@@ -130,7 +130,7 @@ class MarkdownTest {
         val block = parseMarkdown("- first line\n  second line\n- next").single() as MarkdownBlock.ListBlock
         assertEquals(2, block.items.size)
         assertEquals("first line\nsecond line", (block.items[0].spans.single() as MarkdownSpan.Text).text)
-        assertEquals(MarkdownItem(listOf(MarkdownSpan.Text("next")), null), block.items[1])
+        assertEquals(MarkdownItem(listOf(MarkdownSpan.Text("next")), null, line = 2), block.items[1])
     }
 
     @Test

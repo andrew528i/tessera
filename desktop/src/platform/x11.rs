@@ -33,7 +33,7 @@ fn display() -> String {
 
 fn failure(what: &str, error: impl std::fmt::Display) -> TypeFailure {
     eprintln!("X11 {what} failed: {error}");
-    TypeFailure::stop(crate::native::tr("The desktop stopped accepting keys. Auto-Type stopped."))
+    TypeFailure::offer(crate::native::tr("The desktop stopped accepting keys. Auto-Type stopped."))
 }
 
 fn spare(keysyms: &[u32], per: usize, first: u8) -> Option<u8> {

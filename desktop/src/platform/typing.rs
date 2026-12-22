@@ -212,15 +212,15 @@ pub fn focused_blocking(live: &impl Fn() -> bool, allowed: &impl Fn() -> bool) -
 }
 
 pub fn window_changed() -> TypeFailure {
-    TypeFailure::stop(crate::native::tr("Window changed during Auto-Type. Typing stopped."))
+    TypeFailure::offer(crate::native::tr("Window changed during Auto-Type. Typing stopped."))
 }
 
 fn keys_refused() -> TypeFailure {
-    TypeFailure::stop(crate::native::tr("The desktop stopped accepting keys. Auto-Type stopped."))
+    TypeFailure::offer(crate::native::tr("The desktop stopped accepting keys. Auto-Type stopped."))
 }
 
 fn layout_refused() -> TypeFailure {
-    TypeFailure::stop(crate::native::tr("The keyboard layout could not be switched. Auto-Type stopped."))
+    TypeFailure::offer(crate::native::tr("The keyboard layout could not be switched. Auto-Type stopped."))
 }
 
 fn unavailable(error: &str) -> TypeFailure {
@@ -385,7 +385,7 @@ enum Switch {
 struct Keyboard {
     tables: Vec<Option<Table>>,
     original: usize,
-    active: usize,
+    active: Option<usize>,
     switch: Option<Switch>,
 }
 
@@ -397,17 +397,20 @@ impl Keyboard {
         if let Some(keyboard) = Self::gnome() {
             return keyboard;
         }
-        Self { tables: Vec::new(), original: 0, active: 0, switch: None }
+        Self { tables: Vec::new(), original: 0, active: Some(0), switch: None }
     }
 
     async fn kde() -> Option<Self> {
         let connection = Connection::session().await.ok()?;
         let layouts = kde_layouts(&connection).await?;
         let original = kde_layout(&connection).await? as usize;
+        if original >= layouts.len() {
+            return None;
+        }
         let (model, options) = kxkb_settings();
         let tables = layouts.iter().map(|layout| Table::compile(layout, &model, &options)).collect();
         let layouts = layouts.iter().map(|layout| format!("{}({})", layout.name, layout.variant)).collect::<Vec<_>>().join(",");
-        Some(Self { tables, original, active: original, switch: Some(Switch::Kde { connection, layouts }) })
+        Some(Self { tables, original, active: Some(original), switch: Some(Switch::Kde { connection, layouts }) })
     }
 
     fn gnome() -> Option<Self> {
@@ -429,20 +432,21 @@ impl Keyboard {
             })
             .collect();
         let original = gnome_current(&ids).unwrap_or(0);
-        let chord = tables[original].as_ref().and_then(|table| {
+        let chord = tables[original].as_ref().or_else(|| tables.iter().flatten().next()).and_then(|table| {
             quoted(&gsettings("org.gnome.desktop.wm.keybindings", "switch-input-source").unwrap_or_default())
                 .iter()
                 .find_map(|accelerator| chord(accelerator, table))
         });
-        Some(Self { tables, original, active: original, switch: Some(Switch::Gnome { ids, chord }) })
+        Some(Self { tables, original, active: Some(original), switch: Some(Switch::Gnome { ids, chord }) })
     }
 
     fn plan(&self, text: &str) -> Result<Option<Vec<Step>>, TypeFailure> {
         if self.switch.is_none() {
+            eprintln!("The keyboard layouts of this desktop are unknown, so the value is typed as key symbols");
             return Ok(None);
         }
-        keymap::plan(text, &self.tables, self.original).map(Some).map_err(|character| {
-            eprintln!("No keyboard layout of this session can type U+{:04X}", character as u32);
+        keymap::plan(text, &self.tables, self.original).map(Some).map_err(|_| {
+            eprintln!("No keyboard layout of this session can type a character of the value");
             TypeFailure::offer(crate::native::tr("Your keyboard layouts cannot type every character of this value. Copy it instead."))
         })
     }
@@ -452,12 +456,12 @@ impl Keyboard {
         P: Fn(u32, KeyState) -> F,
         F: Future<Output = Result<(), ashpd::Error>>,
     {
-        if index == self.active {
+        if self.active == Some(index) {
             return Ok(());
         }
         let switched = match &self.switch {
             Some(Switch::Kde { connection, layouts }) => {
-                if self.active == self.original {
+                if self.active == Some(self.original) {
                     remember_layout(self.original, layouts);
                 }
                 kde_switch(connection, index).await
@@ -466,9 +470,10 @@ impl Keyboard {
             None => false,
         };
         if !switched {
+            self.active = None;
             return Err(layout_refused());
         }
-        self.active = index;
+        self.active = Some(index);
         if index == self.original {
             forget_layout();
         }
@@ -480,7 +485,7 @@ impl Keyboard {
         P: Fn(u32, KeyState) -> F,
         F: Future<Output = Result<(), ashpd::Error>>,
     {
-        if self.active != self.original && self.switch(self.original, keys).await.is_err() {
+        if self.active != Some(self.original) && self.switch(self.original, keys).await.is_err() {
             eprintln!("Cannot switch the keyboard layout back to the one in use before Auto-Type");
         }
     }
@@ -567,9 +572,9 @@ pub fn repair_layout() {
     let Ok(text) = fs::read_to_string(&path) else {
         return;
     };
-    let _ = fs::remove_file(&path);
     let mut lines = text.lines();
     let (Some(Ok(original)), Some(saved)) = (lines.next().map(str::parse::<usize>), lines.next()) else {
+        forget_layout();
         return;
     };
     let repaired = future::block_on(async {
@@ -579,10 +584,15 @@ pub fn repair_layout() {
         if current != saved || kde_layout(&connection).await? as usize == original {
             return Some(false);
         }
-        Some(kde_switch(&connection, original).await)
+        kde_switch(&connection, original).await.then_some(true)
     });
-    if repaired == Some(true) {
-        eprintln!("Switched the keyboard layout back after an interrupted Auto-Type");
+    match repaired {
+        Some(true) => {
+            forget_layout();
+            eprintln!("Switched the keyboard layout back after an interrupted Auto-Type");
+        }
+        Some(false) => forget_layout(),
+        None => eprintln!("Cannot switch the keyboard layout back after an interrupted Auto-Type yet"),
     }
 }
 
@@ -716,7 +726,7 @@ mod tests {
     }
 
     fn plain_keyboard() -> Keyboard {
-        Keyboard { tables: Vec::new(), original: 0, active: 0, switch: None }
+        Keyboard { tables: Vec::new(), original: 0, active: Some(0), switch: None }
     }
 
     #[test]
@@ -761,9 +771,21 @@ mod tests {
         let started = Instant::now();
         let result = future::block_on(run(&[shifted(3)], &mut plain_keyboard(), &mut keys, &|| true, &|| true));
         future::block_on(keys.release_all());
-        assert_eq!(result.map_err(|failure| failure.offer_copy), Err(false));
+        assert_eq!(result.map_err(|failure| failure.offer_copy), Err(true), "the value can still be copied");
         assert!(started.elapsed() < KEY_TIMEOUT * 2);
         assert!(still_down(&log.take()).is_empty());
+    }
+
+    #[test]
+    fn a_switch_that_was_not_confirmed_is_switched_back_afterwards() {
+        let log = RefCell::new(Vec::new());
+        let press = logged(&log, None);
+        let mut keys = Keys::new(&press);
+        let mut keyboard = plain_keyboard();
+        assert_eq!(future::block_on(keyboard.switch(1, &mut keys)), Err(layout_refused()));
+        assert!(layout_refused().offer_copy);
+        assert_eq!(keyboard.active, None, "the live layout is unknown, so restore switches back");
+        assert_eq!(future::block_on(keyboard.switch(0, &mut keys)), Err(layout_refused()), "the original layout is asked for again");
     }
 
     #[test]

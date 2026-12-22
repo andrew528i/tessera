@@ -92,6 +92,7 @@ import dev.panzer.tessera.ui.theme.TesseraTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import uniffi.tessera.Kind
 
@@ -227,15 +228,20 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
             }
         }
     }
-    val openFresh: (String) -> Unit = { id ->
-        scope.launch {
-            runCatching { app.vault.preloadItem(id) }
-            mainHandler.post {
+    val freshOpen = remember(navigation) {
+        FreshOpen(
+            scope = scope,
+            post = { action -> mainHandler.post(action) },
+            currentRoute = { navigation.currentBackStackEntry?.destination?.route },
+            active = { scope.isActive },
+            preload = { id -> app.vault.preloadItem(id) },
+            navigate = { id ->
                 navigation.popBackStack()
                 navigation.navigate("item/$id")
-            }
-        }
+            },
+        )
     }
+    val openFresh: (String) -> Unit = { id -> freshOpen.start(id) }
     val pending = app.pendingRoute
     LaunchedEffect(pending) {
         if (pending != null) {

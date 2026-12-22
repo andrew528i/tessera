@@ -90,4 +90,7 @@
     <string name="mail_channel_description">Позволяет скопировать код сразу после его получения в уведомлении</string>
     <string name="code_chip">Код %1$s</string>
     <string name="code_chip_from">от %1$s</string>
+    <string name="held_question">Оставить вход для %1$s, сохранённый, пока Tessera была заблокирована?</string>
+    <string name="held_keep">Оставить</string>
+    <string name="held_discard">Удалить</string>
 </resources>

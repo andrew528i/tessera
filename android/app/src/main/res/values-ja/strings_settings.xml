@@ -447,4 +447,8 @@
     <string name="import_source_vanadium_subtitle">Vanadium → 設定 → パスワードマネージャー → エクスポート</string>
     <string name="import_pick_browser">エクスポートしたパスワードファイルを選択</string>
     <string name="import_wrong_source_browser">パスワードのエクスポート（.csv）を選択してください</string>
+    <string name="space_password">このスペースのパスワード</string>
+    <string name="reason_space_password">このスペースのパスワードを入力してください</string>
+    <string name="settings_change_password_ordinary">変更するにはマスターパスワードで保管庫を開いてください</string>
+    <string name="core_add_device_ordinary">デバイスを追加するにはマスターパスワードで保管庫を開いてください</string>
 </resources>

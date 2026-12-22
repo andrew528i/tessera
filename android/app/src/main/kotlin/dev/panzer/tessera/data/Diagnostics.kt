@@ -11,6 +11,7 @@ import uniffi.tessera.Journal
 import uniffi.tessera.JournalRecord
 
 object Diagnostics {
+    const val SHARED = "shared"
     private const val DRAIN_MILLIS = 500L
     private val writer = Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "diagnostics").apply { isDaemon = true } }
 
@@ -33,7 +34,10 @@ object Diagnostics {
     }
 
     fun log(area: String, message: String, error: Throwable? = null) {
-        if (hiddenOpen) return
+        if (!hiddenOpen) logAnySpace(area, message, error)
+    }
+
+    fun logAnySpace(area: String, message: String, error: Throwable? = null) {
         val text = if (error == null) message else "$message: ${error.javaClass.simpleName}"
         Log.i("Tessera", "$area: $text")
         val _ = runCatching { writer.execute { write(area, text) } }

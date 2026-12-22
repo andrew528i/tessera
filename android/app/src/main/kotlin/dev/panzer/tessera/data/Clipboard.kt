@@ -13,6 +13,7 @@ import androidx.work.Worker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import dev.panzer.tessera.R
+import dev.panzer.tessera.TesseraApplication
 import java.util.concurrent.TimeUnit
 
 object Clipboard {
@@ -28,11 +29,12 @@ object Clipboard {
         val manager = context.getSystemService(ClipboardManager::class.java)
         val label = "$LABEL ${SystemClock.elapsedRealtimeNanos()}"
         val clip = ClipData.newPlainText(label, text)
-        if (sensitive) {
+        val cleared = sensitive || TesseraApplication.of(context).vault.isHidden()
+        if (cleared) {
             clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
         }
         manager.setPrimaryClip(clip)
-        if (sensitive) {
+        if (cleared) {
             WorkManager.getInstance(context).enqueueUniqueWork(
                 CLEARING,
                 ExistingWorkPolicy.REPLACE,

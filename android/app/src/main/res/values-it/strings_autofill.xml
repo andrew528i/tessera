@@ -88,4 +88,7 @@
     <string name="mail_channel_description">Ti permette di copiare un codice appena arriva in una notifica</string>
     <string name="code_chip">Codice %1$s</string>
     <string name="code_chip_from">da %1$s</string>
+    <string name="held_question">Conservare l’accesso per %1$s salvato mentre Tessera era bloccato?</string>
+    <string name="held_keep">Conserva</string>
+    <string name="held_discard">Elimina</string>
 </resources>

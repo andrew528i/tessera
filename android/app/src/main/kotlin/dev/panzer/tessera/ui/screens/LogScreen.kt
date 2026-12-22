@@ -197,7 +197,7 @@ fun JournalScreen(onBack: () -> Unit, onMessage: (String) -> Unit, initialArea: 
                 if (!records.isNullOrEmpty() || actions.isNotEmpty()) {
                     IconAction(Icons.Rounded.Share, share, {
                         scope.launch {
-                            val file = withContext(Dispatchers.IO) { Diagnostics.export(File(context.cacheDir, "shared"), actions) }
+                            val file = withContext(Dispatchers.IO) { Diagnostics.export(File(context.cacheDir, Diagnostics.SHARED), actions) }
                             val send = Intent(Intent.ACTION_SEND)
                                 .setType("text/plain")
                                 .putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(context, "${context.packageName}.files", file))

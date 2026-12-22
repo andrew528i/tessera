@@ -23,6 +23,17 @@ class GeneratedPasswords(context: Context) {
     private val _items = MutableStateFlow<List<GeneratedPassword>>(emptyList())
     val items: StateFlow<List<GeneratedPassword>> = _items.asStateFlow()
     @Volatile private var memoryAllowed = false
+    @Volatile private var unsaved: List<GeneratedPassword>? = null
+
+    @Synchronized
+    fun keepUnsaved() {
+        if (unsaved == null) unsaved = emptyList()
+    }
+
+    @Synchronized
+    fun keepSaved() {
+        unsaved = null
+    }
 
     @Synchronized
     fun allowMemory() {
@@ -31,7 +42,7 @@ class GeneratedPasswords(context: Context) {
 
     @Synchronized
     fun load(now: Long = System.currentTimeMillis()): List<GeneratedPassword> {
-        val stored = runCatching {
+        val stored = unsaved ?: runCatching {
             val json = JSONArray(sealed.read() ?: "[]")
             (0 until json.length()).map { index ->
                 val item = json.getJSONObject(index)
@@ -71,6 +82,11 @@ class GeneratedPasswords(context: Context) {
     @Synchronized
     fun replace(items: List<GeneratedPassword>) {
         val kept = items.take(MAX_ITEMS)
+        if (unsaved != null) {
+            unsaved = kept
+            if (memoryAllowed) _items.value = kept
+            return
+        }
         val json = JSONArray()
         kept.forEach { item ->
             json.put(
@@ -101,11 +117,13 @@ class GeneratedPasswords(context: Context) {
     fun forgetMemory() {
         memoryAllowed = false
         _items.value = emptyList()
+        if (unsaved != null) unsaved = emptyList()
     }
 
     @Synchronized
     fun clear() {
         sealed.clear()
+        unsaved = null
         memoryAllowed = false
         _items.value = emptyList()
     }

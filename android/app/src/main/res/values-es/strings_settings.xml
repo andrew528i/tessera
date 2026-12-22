@@ -472,4 +472,8 @@
     <string name="import_source_vanadium_subtitle">Vanadium → Ajustes → Gestor de contraseñas → Exportar</string>
     <string name="import_pick_browser">Elige el archivo de contraseñas exportado</string>
     <string name="import_wrong_source_browser">Elige una exportación de contraseñas (.csv)</string>
+    <string name="space_password">Contraseña de este espacio</string>
+    <string name="reason_space_password">Introduce la contraseña de este espacio</string>
+    <string name="settings_change_password_ordinary">Abre la bóveda con la contraseña maestra para cambiarla</string>
+    <string name="core_add_device_ordinary">Abre la bóveda con la contraseña maestra para añadir un dispositivo</string>
 </resources>

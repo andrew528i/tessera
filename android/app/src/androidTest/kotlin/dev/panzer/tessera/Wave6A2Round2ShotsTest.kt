@@ -33,6 +33,9 @@ class Wave6A2Round2ShotsTest {
     private val app = instrumentation.targetContext.applicationContext as TesseraApplication
     private val target = instrumentation.context.packageName
     private val root = "/sdcard/Download/wave-6-a2-round2-shots"
+    private var previousService = ""
+    private var previousLocales = ""
+    private var generatedBefore: Set<String> = emptySet()
 
     private fun shell(command: String) = device.executeShellCommand(command)
 
@@ -116,7 +119,9 @@ class Wave6A2Round2ShotsTest {
                 app.vault.unlock(password!!)
                 app.vault.enter()
             }
-            app.generated.load().forEach { runCatching { app.vault.forgetGenerated(it.id) } }
+            previousService = shell("settings get secure autofill_service").trim()
+            previousLocales = shell("cmd locale get-app-locales ${app.packageName}").trim().substringAfter("are [", "").substringBeforeLast("]")
+            generatedBefore = app.generated.load().map { it.id }.toSet()
             app.vault.keepGenerated("qesZi4-vywjeq-gedgex", "github.com", null, "alex.morgan")
         }
         RecentLogins.forget(Target(null, target))
@@ -126,12 +131,13 @@ class Wave6A2Round2ShotsTest {
 
     @After
     fun restore() {
-        shell("cmd locale set-app-locales ${app.packageName} --locales \"\"")
+        shell("cmd locale set-app-locales ${app.packageName} --locales \"$previousLocales\"")
         shell("am force-stop $target")
         RecentLogins.forget(Target(null, target))
-        shell("settings delete secure autofill_service")
+        if (previousService.isEmpty() || previousService == "null") shell("settings delete secure autofill_service")
+        else shell("settings put secure autofill_service $previousService")
         runBlocking {
-            app.generated.load().forEach { runCatching { app.vault.forgetGenerated(it.id) } }
+            app.generated.load().filter { it.id !in generatedBefore }.forEach { runCatching { app.vault.forgetGenerated(it.id) } }
             runCatching { app.settings.setTheme(ThemeMode.SYSTEM) }
         }
     }

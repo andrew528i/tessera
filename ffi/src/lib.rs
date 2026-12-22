@@ -1605,27 +1605,31 @@ impl Tessera {
         self.with(|vault| {
             let tags: Vec<Vec<CoreTag>> = entries.iter().map(|entry| entry.tags.iter().copied().map(CoreTag::from).collect()).collect();
             let labels: Vec<(CoreTag, String)> = labels.into_iter().map(|label| (label.tag.into(), label.label)).collect();
-            let notes: Vec<String> = entries
-                .iter()
-                .map(|entry| {
-                    id(&entry.id)
-                        .ok()
-                        .and_then(|target| vault.item(target).ok())
-                        .map(|item| item.search_notes().to_owned())
-                        .unwrap_or_default()
-                })
-                .collect();
+            let notes: Vec<String> = if query.trim().is_empty() {
+                Vec::new()
+            } else {
+                vault.refresh()?;
+                entries
+                    .iter()
+                    .map(|entry| {
+                        id(&entry.id)
+                            .ok()
+                            .and_then(|target| vault.peek(target))
+                            .map(|item| item.search_notes().to_owned())
+                            .unwrap_or_default()
+                    })
+                    .collect()
+            };
             let candidates: Vec<Candidate> = entries
                 .iter()
-                .zip(&tags)
-                .zip(&notes)
-                .map(|((entry, tags), notes)| Candidate {
+                .enumerate()
+                .map(|(index, entry)| Candidate {
                     title: &entry.title,
                     username: entry.username.as_deref().unwrap_or_default(),
                     urls: &entry.urls,
                     group: entry.group_name.as_deref().unwrap_or_default(),
-                    notes,
-                    tags,
+                    notes: notes.get(index).map(String::as_str).unwrap_or_default(),
+                    tags: &tags[index],
                     touched: entry.used.unwrap_or_default().max(entry.modified),
                     boost: 0,
                 })
@@ -2969,7 +2973,8 @@ mod tests {
             )
             .unwrap();
         let entries = tessera.entries().unwrap();
-        assert!(entries.iter().all(|entry| entry.title != note || entry.kind == Kind::Note));
+        let note_entry = entries.iter().find(|entry| entry.id == note).expect("the new note is listed");
+        assert_eq!((note_entry.kind, note_entry.title.as_str()), (Kind::Note, "Trip"));
         let found = tessera.search_entries(entries.clone(), "colosseum".into(), vec![], 10_000).unwrap();
         assert_eq!(found.iter().map(|entry| entry.title.as_str()).collect::<Vec<_>>(), ["Trip"], "a word in the note body finds the note");
         let hidden = tessera.search_entries(entries.clone(), "hiddenword".into(), vec![], 10_000).unwrap();

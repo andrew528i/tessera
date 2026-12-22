@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Sign in</title>
+</head>
+<body>
+  <h1>Sign in</h1>
+  <form onsubmit="return false">
+    <input type="text" id="trap" name="login" autocomplete="username" style="display: none">
+    <input type="password" id="trap-password" name="pass" style="position: absolute; left: -9999px">
+    <label>Email <input type="email" id="username" name="email" autocomplete="username"></label>
+    <label>Password <input type="password" id="password" name="password" autocomplete="current-password"></label>
+    <button type="submit">Sign in</button>
+  </form>
+  <iframe id="frame" title="Other site"></iframe>
+  <script>
+    document.getElementById("frame").src = "http://localhost:" + location.port + "/frame.html";
+    for (const input of document.querySelectorAll("input")) {
+      input.addEventListener("input", () => { input.dataset.typed = "yes"; });
+    }
+  </script>
+</body>
+</html>

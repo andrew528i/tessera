@@ -931,7 +931,7 @@ ApplicationWindow {
     }
 
     function showImportExport() {
-        if (loading || unlockVisible || view !== "list") {
+        if (loading || unlockVisible || (view !== "list" && view !== "activity")) {
             return
         }
         hideHelp()
@@ -1498,6 +1498,7 @@ ApplicationWindow {
                 maxHeight: window.fixedHeight - 28
                 Layout.fillWidth: true
                 onCloseRequested: window.detailsAction()
+                onImportRequested: window.showImportExport()
                 onUndoPreviewRequested: id => window.undoPreviewRequested(id)
                 onUndoImportRequested: id => window.undoImportRequested(id)
             }

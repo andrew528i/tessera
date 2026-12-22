@@ -24,6 +24,7 @@ Item {
         currentDevice: page.currentDeviceName()
         dateLocale: Qt.locale(main.settings.language && main.settings.language !== "system" ? main.settings.language : Qt.locale().name)
         onCloseRequested: main.selectSection("passwords")
+        onImportRequested: main.selectSection("importExport")
         onUndoPreviewRequested: id => main.api.undoPreview(id)
         onUndoImportRequested: id => main.api.undoImport(id)
     }

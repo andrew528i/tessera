@@ -128,4 +128,14 @@ OverlayTestCase {
         view.forceActiveFocus()
         keyClick(Qt.Key_Escape)
     }
+    function test_empty_journal_offers_to_import_a_file() {
+        root.showActivity()
+        root.setActivity([])
+        settle()
+        const button = child("journalEmptyImport")
+        verify(button !== null && button.visible)
+        click(button)
+        compare(root.view, "importExport")
+    }
+
 }

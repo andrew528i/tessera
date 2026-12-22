@@ -19,6 +19,7 @@ ColumnLayout {
 
     signal closeRequested()
     signal activityRequested()
+    signal importRequested()
     signal undoPreviewRequested(string id)
     signal undoImportRequested(string id)
 
@@ -204,6 +205,9 @@ ColumnLayout {
             titleObjectName: "activityEmptyTitle"
             title: qsTr("Nothing here yet")
             text: qsTr("Imports, exports and saves made while locked appear here.")
+            actionText: qsTr("Import from a file…")
+            actionObjectName: "journalEmptyImport"
+            onActionTriggered: activity.importRequested()
         }
 
         Rectangle {

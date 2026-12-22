@@ -67,6 +67,14 @@ pub enum Placement {
     General,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ImportedEntry {
+    pub id: Id,
+    pub title: String,
+    pub group: String,
+    pub outcome: String,
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct ImportReport {
     pub activity: Id,
@@ -83,6 +91,9 @@ pub struct ImportReport {
     pub weak: usize,
     pub reused: usize,
     pub skipped: Vec<import::Skipped>,
+    pub imported: Vec<ImportedEntry>,
+    pub group_names: Vec<String>,
+    pub created_group_names: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -1874,6 +1885,7 @@ impl Vault {
         let mut created_entries: Vec<Id> = Vec::new();
         let mut used_groups: BTreeSet<Id> = BTreeSet::new();
         let mut imported_entries: BTreeSet<Id> = BTreeSet::new();
+        let mut imported_log: Vec<(Id, &'static str)> = Vec::new();
         let mut restores: Vec<(Id, Stamp)> = Vec::new();
         let mut added = 0usize;
         let mut replaced = 0usize;
@@ -1942,6 +1954,7 @@ impl Vault {
                             added += 1;
                             created_entries.push(id);
                             imported_entries.insert(id);
+                            imported_log.push((id, "new"));
                         } else {
                             let changes = normalize(&draft.changes)?;
                             let mut item = Item::new(Id::random()?, draft.kind, batch.stamp);
@@ -1961,6 +1974,7 @@ impl Vault {
                             added += 1;
                             created_entries.push(id);
                             imported_entries.insert(id);
+                            imported_log.push((id, "new"));
                         }
                     }
                     RowStatus::Copy => {
@@ -1980,6 +1994,7 @@ impl Vault {
                         copied += 1;
                         created_entries.push(id);
                         imported_entries.insert(id);
+                        imported_log.push((id, "copied"));
                     }
                     RowStatus::Conflict { existing_id, .. } => {
                         let choice = choices.conflicts.get(&row.key).copied().unwrap_or(choices.default_conflict);
@@ -1990,6 +2005,7 @@ impl Vault {
                                 replaced += 1;
                                 imported_entries.insert(*existing_id);
                                 present.insert(digest);
+                                imported_log.push((*existing_id, "updated"));
                             }
                             ConflictChoice::KeepBoth => {
                                 let changes = normalize(&draft.changes)?;
@@ -2008,6 +2024,7 @@ impl Vault {
                                 copied += 1;
                                 created_entries.push(id);
                                 imported_entries.insert(id);
+                                imported_log.push((id, "renamed"));
                             }
                         }
                     }
@@ -2016,6 +2033,7 @@ impl Vault {
                             replace_entry(batch, *existing_id, &fields, &mut restores)?;
                             replaced += 1;
                             imported_entries.insert(*existing_id);
+                            imported_log.push((*existing_id, "updated"));
                             continue;
                         };
                         let current = batch.load(*existing_id)?;
@@ -2038,6 +2056,7 @@ impl Vault {
                         batch.save(merged)?;
                         updated += 1;
                         imported_entries.insert(*existing_id);
+                        imported_log.push((*existing_id, "updated"));
                         present.insert(digest);
                     }
                 }
@@ -2058,6 +2077,28 @@ impl Vault {
         let health = self.health()?;
         let weak = health.weak.iter().filter(|entry| imported_entries.contains(&entry.id)).count();
         let reused = health.reused.iter().flatten().filter(|entry| imported_entries.contains(&entry.id)).count();
+        let group_name = |id: &Id| -> String {
+            self.cache.get(id).and_then(|group| group.value(field::TITLE)).map(str::to_owned).unwrap_or_default()
+        };
+        let imported: Vec<ImportedEntry> = imported_log
+            .iter()
+            .filter_map(|(id, outcome)| {
+                let item = self.cache.get(id)?;
+                let group = item.value(field::GROUP).and_then(|value| value.parse::<Id>().ok()).map(|group| group_name(&group)).unwrap_or_default();
+                Some(ImportedEntry {
+                    id: *id,
+                    title: item.value(field::TITLE).unwrap_or_default().to_owned(),
+                    group,
+                    outcome: (*outcome).to_owned(),
+                })
+            })
+            .collect();
+        let mut group_names: Vec<String> = used_groups.iter().map(group_name).collect();
+        group_names.sort();
+        group_names.dedup();
+        let mut created_group_names: Vec<String> = created_groups.iter().map(group_name).collect();
+        created_group_names.sort();
+        created_group_names.dedup();
         Ok(ImportReport {
             activity: activity_id,
             added,
@@ -2073,6 +2114,9 @@ impl Vault {
             weak,
             reused,
             skipped: std::mem::take(&mut skipped),
+            imported,
+            group_names,
+            created_group_names,
         })
     }
 

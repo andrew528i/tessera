@@ -481,6 +481,14 @@ fn lost_kind(what: tessera_core::import::Lost) -> &'static str {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImportedEntryView {
+    pub id: Id,
+    pub title: String,
+    pub group: String,
+    pub outcome: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileImportReport {
     pub activity: Id,
     /// New entries created.
@@ -508,6 +516,12 @@ pub struct FileImportReport {
     /// Imported logins whose password is also used by another live login.
     pub reused: usize,
     pub skipped: Vec<SkippedView>,
+    #[serde(default)]
+    pub imported: Vec<ImportedEntryView>,
+    #[serde(default)]
+    pub group_names: Vec<String>,
+    #[serde(default)]
+    pub created_group_names: Vec<String>,
 }
 
 impl FileImportReport {
@@ -527,6 +541,13 @@ impl FileImportReport {
             weak: report.weak,
             reused: report.reused,
             skipped: report.skipped.iter().map(|skipped| SkippedView { title: skipped.title.clone(), reason: skipped_reason(skipped.reason) }).collect(),
+            imported: report
+                .imported
+                .iter()
+                .map(|entry| ImportedEntryView { id: entry.id, title: entry.title.clone(), group: entry.group.clone(), outcome: entry.outcome.clone() })
+                .collect(),
+            group_names: report.group_names,
+            created_group_names: report.created_group_names,
         }
     }
 }

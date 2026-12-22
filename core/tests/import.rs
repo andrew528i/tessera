@@ -381,6 +381,35 @@ fn import_report_counts_weak_and_reused_imported_passwords() {
 }
 
 #[test]
+fn import_report_names_the_imported_entries_and_the_groups() {
+    let (_dir, mut vault) = new_vault();
+    let input = parsed(
+        Format::KeePassXml,
+        vec![
+            draft(Kind::Login, Some("Work"), "Mail", "me@example.com", "G7!vQ2#mZ9@kL4$pX8&rT1"),
+            draft(Kind::Login, Some("Home"), "Bank", "person", "G7!vQ2#mZ9@kL4$pX8&rT2"),
+        ],
+    );
+    let report = vault.import_drafts(&input, &Placement::KeepFolders, "phone", NOW).unwrap();
+    assert_eq!(report.imported.len(), 2);
+    let mut entries: Vec<(&str, &str, &str)> = report.imported.iter().map(|entry| (entry.title.as_str(), entry.group.as_str(), entry.outcome.as_str())).collect();
+    entries.sort();
+    assert_eq!(entries, vec![("Bank", "Home", "new"), ("Mail", "Work", "new")]);
+    assert_eq!(report.group_names, vec!["Home".to_owned(), "Work".to_owned()]);
+    assert_eq!(report.created_group_names, vec!["Home".to_owned(), "Work".to_owned()]);
+    let stored: Vec<Id> = vault.entries().unwrap().iter().map(|item| item.id).collect();
+    assert!(report.imported.iter().all(|entry| stored.contains(&entry.id)));
+
+    let keys = vec!["test:Mail:me@example.com".to_owned(), "test:Bank:person".to_owned()];
+    let choices = ImportChoices { keys: Some(keys), conflicts: Default::default(), default_conflict: ConflictChoice::KeepBoth };
+    let again = vault.import_choices(&input, &Placement::KeepFolders, "phone", NOW, &choices).unwrap();
+    assert_eq!(again.copied, 2);
+    assert!(again.imported.iter().all(|entry| entry.outcome == "copied"), "{:?}", again.imported);
+    assert!(again.imported.iter().any(|entry| entry.title == "Mail (KeePassXC)"), "{:?}", again.imported);
+    assert!(again.created_group_names.is_empty());
+}
+
+#[test]
 fn a_tessera_backup_is_read_as_drafts_and_keeps_the_backup_for_merging() {
     let directory = TempDir::new().unwrap();
     let mut vault = Vault::create(&directory.path().join("replica.db"), VAULT_WORD, kdf()).unwrap();

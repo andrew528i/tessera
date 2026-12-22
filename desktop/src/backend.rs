@@ -820,7 +820,7 @@ impl Backend {
             }
             Update::ImportRow(details) => self.import_row_ready(text(&details)),
             Update::PasswordChecked { ok, message } => self.password_checked(ok, text(&message)),
-            Update::HiddenSpaceFinished { ok, message } => self.hidden_space_finished(ok, text(&crate::native::tr(&message))),
+            Update::HiddenSpaceFinished { ok, message } => self.hidden_space_finished(ok, text(&message)),
             Update::ImportDone(report) => {
                 let value = serde_json::to_value(&report).unwrap_or_default();
                 self.import_finished(json(&value));

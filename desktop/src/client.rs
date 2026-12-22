@@ -201,6 +201,7 @@ pub struct Client {
     stream: Mutex<Option<UnixStream>>,
     cancelled: AtomicBool,
     open: AtomicBool,
+    ended: AtomicBool,
 }
 
 #[derive(Default)]
@@ -229,11 +230,16 @@ impl Client {
             stream: Mutex::default(),
             cancelled: AtomicBool::new(false),
             open: AtomicBool::new(false),
+            ended: AtomicBool::new(false),
         }
     }
 
     pub fn unlocked(&self) -> bool {
         self.open.load(Ordering::SeqCst)
+    }
+
+    pub fn ended(&self) -> bool {
+        self.ended.load(Ordering::SeqCst)
     }
 
     pub fn cancel(&self) {
@@ -242,6 +248,7 @@ impl Client {
 
     pub fn lock_session(&self) {
         self.cancel();
+        self.ended.store(false, Ordering::SeqCst);
         self.open.store(false, Ordering::SeqCst);
         if let Some(stream) = guard(&self.stream).as_ref() {
             let _ = stream.shutdown(Shutdown::Both);
@@ -253,6 +260,7 @@ impl Client {
     pub fn unlock(&self, password: &str) -> Outcome<()> {
         let mut session = guard(&self.session);
         self.cancelled.store(false, Ordering::SeqCst);
+        self.ended.store(false, Ordering::SeqCst);
         self.close(&mut session);
         let stream = UnixStream::connect(&self.socket).map_err(|_| Failure::from("The Tessera daemon is not running"))?;
         let (Ok(writer), Ok(watched)) = (stream.try_clone(), stream.try_clone()) else {
@@ -1183,6 +1191,13 @@ impl Client {
         names.iter().map(|name| name.as_deref().and_then(|name| session.group(name))).collect()
     }
 
+    fn end(&self, session: &mut Session) {
+        if self.open.load(Ordering::SeqCst) {
+            self.ended.store(true, Ordering::SeqCst);
+        }
+        self.close(session);
+    }
+
     fn close(&self, session: &mut Session) {
         session.connection = None;
         session.groups.clear();
@@ -1208,7 +1223,7 @@ impl Client {
         let reply = match exchanged {
             Ok(reply) if !reply.is_empty() => reply,
             _ => {
-                self.close(session);
+                self.end(session);
                 return Err(Failure::Locked("The Tessera daemon closed the session; unlock again".into()));
             }
         };
@@ -1222,7 +1237,7 @@ impl Client {
         match response {
             Response::Ok(value) => serde_json::from_value(value).map_err(|_| Failure::from("The Tessera daemon sent an unreadable reply")),
             Response::Error(error) if matches!(error.code, ErrorCode::Locked | ErrorCode::Rekeyed) => {
-                self.close(session);
+                self.end(session);
                 Err(Failure::Locked(crate::native::tr(if error.message.is_empty() { "Unlock the vault" } else { &error.message })))
             }
             Response::Error(error) => match error.code {

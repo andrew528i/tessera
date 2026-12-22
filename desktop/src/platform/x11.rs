@@ -1,0 +1,270 @@
+use std::fs;
+use std::thread;
+use std::time::Duration;
+
+use x11rb::connection::Connection;
+use x11rb::protocol::xproto::{Atom, AtomEnum, ConnectionExt, Window};
+use x11rb::protocol::xtest::ConnectionExt as XtestExt;
+
+use super::TypeFailure;
+use super::keymap::keysym;
+use super::typing::{focused_blocking, runtime_file, window_changed, write_private};
+
+const KEY_PRESS: u8 = 2;
+const KEY_RELEASE: u8 = 3;
+const MAPPING_SETTLE: Duration = Duration::from_millis(30);
+const KEY_SETTLE: Duration = Duration::from_millis(40);
+const KEYCODE_FILE: &str = "x11-keycode";
+const PREFIX: &str = "x11:";
+
+pub fn available() -> bool {
+    let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some_and(|value| !value.is_empty());
+    let x11 = std::env::var_os("DISPLAY").is_some_and(|value| !value.is_empty());
+    x11 && !wayland
+}
+
+fn display() -> String {
+    std::env::var("DISPLAY").unwrap_or_default()
+}
+
+fn failure(what: &str, error: impl std::fmt::Display) -> TypeFailure {
+    eprintln!("X11 {what} failed: {error}");
+    TypeFailure::stop(crate::native::tr("The desktop stopped accepting keys. Auto-Type stopped."))
+}
+
+fn spare(keysyms: &[u32], per: usize, first: u8) -> Option<u8> {
+    keysyms
+        .chunks_exact(per)
+        .position(|row| row.iter().all(|symbol| *symbol == 0))
+        .and_then(|index| u8::try_from(index).ok())
+        .and_then(|index| first.checked_add(index))
+}
+
+fn ours(row: &[u32]) -> bool {
+    let mut symbols = row.iter().filter(|symbol| **symbol != 0);
+    symbols.next().is_some_and(|first| symbols.all(|symbol| symbol == first))
+}
+
+pub fn type_text(text: &str, live: &impl Fn() -> bool, allowed: &impl Fn() -> bool) -> Result<(), TypeFailure> {
+    let (connection, screen_number) = x11rb::connect(None).map_err(|error| failure("connection", error))?;
+    let setup = connection.setup();
+    let root = setup.roots[screen_number].root;
+    let count = setup.max_keycode - setup.min_keycode + 1;
+    let mapping = connection
+        .get_keyboard_mapping(setup.min_keycode, count)
+        .map_err(|error| failure("keyboard mapping", error))?
+        .reply()
+        .map_err(|error| failure("keyboard mapping", error))?;
+    let per = usize::from(mapping.keysyms_per_keycode);
+    let Some(keycode) = (per > 0).then(|| spare(&mapping.keysyms, per, setup.min_keycode)).flatten() else {
+        eprintln!("X11 has no free keycode to type with");
+        return Err(TypeFailure::offer(crate::native::tr("Auto-Type is not available here. Copy the value instead.")));
+    };
+    if !focused_blocking(live, allowed)? {
+        return Ok(());
+    }
+    let blank = vec![0u32; per];
+    if let Some(path) = runtime_file(KEYCODE_FILE) {
+        let _ = write_private(&path, &format!("{}\n{keycode}\n", display()));
+    }
+    let map = |keysyms: &[u32]| -> Result<(), TypeFailure> {
+        connection
+            .change_keyboard_mapping(1, keycode, per as u8, keysyms)
+            .map_err(|error| failure("keyboard mapping", error))?
+            .check()
+            .map_err(|error| failure("keyboard mapping", error))?;
+        connection.flush().map_err(|error| failure("flush", error))
+    };
+    let fake = |kind: u8| -> Result<(), TypeFailure> {
+        connection
+            .xtest_fake_input(kind, keycode, 0, root, 0, 0, 0)
+            .map_err(|error| failure("key", error))?
+            .check()
+            .map_err(|error| failure("key", error))?;
+        connection.flush().map_err(|error| failure("flush", error))
+    };
+    let mut typed = Ok(());
+    for character in text.chars() {
+        if !live() {
+            break;
+        }
+        if !allowed() {
+            typed = Err(window_changed());
+            break;
+        }
+        let symbol = keysym(character);
+        typed = map(&vec![symbol; per]).and_then(|()| {
+            thread::sleep(MAPPING_SETTLE);
+            let pressed = fake(KEY_PRESS);
+            let released = fake(KEY_RELEASE);
+            thread::sleep(KEY_SETTLE);
+            pressed.and(released)
+        });
+        let cleared = map(&blank);
+        if typed.is_ok() {
+            typed = cleared;
+        }
+        if typed.is_err() {
+            break;
+        }
+    }
+    if map(&blank).is_ok()
+        && let Some(path) = runtime_file(KEYCODE_FILE)
+    {
+        let _ = fs::remove_file(path);
+    }
+    typed
+}
+
+pub fn repair_keymap() {
+    let Some(path) = runtime_file(KEYCODE_FILE) else {
+        return;
+    };
+    let Ok(text) = fs::read_to_string(&path) else {
+        return;
+    };
+    let _ = fs::remove_file(&path);
+    let mut lines = text.lines();
+    let (Some(saved), Some(Ok(keycode))) = (lines.next(), lines.next().map(str::parse::<u8>)) else {
+        return;
+    };
+    if saved != display() || !available() {
+        return;
+    }
+    let Ok((connection, _)) = x11rb::connect(None) else {
+        return;
+    };
+    let Some(mapping) = connection.get_keyboard_mapping(keycode, 1).ok().and_then(|cookie| cookie.reply().ok()) else {
+        return;
+    };
+    let per = usize::from(mapping.keysyms_per_keycode);
+    if per == 0 || !ours(&mapping.keysyms) {
+        return;
+    }
+    let blank = vec![0u32; per];
+    if connection.change_keyboard_mapping(1, keycode, per as u8, &blank).ok().and_then(|cookie| cookie.check().ok()).is_some() {
+        let _ = connection.flush();
+        eprintln!("Cleared the key an interrupted Auto-Type left in the keyboard map");
+    }
+}
+
+struct Atoms {
+    active: Atom,
+    net_name: Atom,
+    name: Atom,
+    class: Atom,
+    gtk_id: Atom,
+    desktop: Atom,
+    pid: Atom,
+    utf8: Atom,
+}
+
+impl Atoms {
+    fn intern(connection: &impl Connection) -> Option<Self> {
+        let atom = |name: &str| -> Option<Atom> { connection.intern_atom(false, name.as_bytes()).ok()?.reply().ok().map(|reply| reply.atom) };
+        Some(Self {
+            active: atom("_NET_ACTIVE_WINDOW")?,
+            net_name: atom("_NET_WM_NAME")?,
+            name: atom("WM_NAME")?,
+            class: atom("WM_CLASS")?,
+            gtk_id: atom("_GTK_APPLICATION_ID")?,
+            desktop: atom("_KDE_NET_WM_DESKTOP_FILE")?,
+            pid: atom("_NET_WM_PID")?,
+            utf8: atom("UTF8_STRING")?,
+        })
+    }
+}
+
+fn text_property(connection: &impl Connection, window: Window, atom: Atom, kind: Atom) -> Option<String> {
+    let reply = connection.get_property(false, window, atom, kind, 0, 1024).ok()?.reply().ok()?;
+    let value = String::from_utf8_lossy(&reply.value).trim_matches('\u{0}').trim().to_owned();
+    (!value.is_empty()).then_some(value)
+}
+
+fn number_property(connection: &impl Connection, window: Window, atom: Atom, kind: impl Into<Atom>) -> Option<u32> {
+    connection.get_property(false, window, atom, kind, 0, 1).ok()?.reply().ok()?.value32()?.next()
+}
+
+fn class_name(raw: &[u8]) -> String {
+    let parts: Vec<&[u8]> = raw.split(|byte| *byte == 0).collect();
+    parts.iter().skip(1).find(|part| !part.is_empty()).or_else(|| parts.first()).map(|part| String::from_utf8_lossy(part).into_owned()).unwrap_or_default()
+}
+
+fn active_window(connection: &impl Connection, root: Window, atoms: &Atoms) -> Option<Window> {
+    number_property(connection, root, atoms.active, AtomEnum::WINDOW).filter(|window| *window != 0)
+}
+
+pub fn active_target() -> Option<Option<(String, String, String, String)>> {
+    let (connection, screen_number) = x11rb::connect(None).ok()?;
+    let root = connection.setup().roots[screen_number].root;
+    let atoms = Atoms::intern(&connection)?;
+    let window = active_window(&connection, root, &atoms)?;
+    if number_property(&connection, window, atoms.pid, AtomEnum::CARDINAL) == Some(std::process::id()) {
+        return Some(None);
+    }
+    let caption = text_property(&connection, window, atoms.net_name, atoms.utf8)
+        .or_else(|| text_property(&connection, window, atoms.name, AtomEnum::STRING.into()))
+        .unwrap_or_default();
+    let class = connection
+        .get_property(false, window, atoms.class, AtomEnum::STRING, 0, 1024)
+        .ok()
+        .and_then(|cookie| cookie.reply().ok())
+        .map(|reply| class_name(&reply.value))
+        .unwrap_or_default();
+    let desktop = text_property(&connection, window, atoms.gtk_id, atoms.utf8)
+        .or_else(|| text_property(&connection, window, atoms.gtk_id, AtomEnum::STRING.into()))
+        .or_else(|| text_property(&connection, window, atoms.desktop, AtomEnum::STRING.into()))
+        .unwrap_or_default();
+    Some(Some((format!("{PREFIX}{window}"), caption, class, desktop)))
+}
+
+pub fn is_active(window: &str) -> bool {
+    let Some(expected) = window.strip_prefix(PREFIX).and_then(|id| id.parse::<Window>().ok()) else {
+        return false;
+    };
+    let Ok((connection, screen_number)) = x11rb::connect(None) else {
+        return false;
+    };
+    let root = connection.setup().roots[screen_number].root;
+    let Some(atoms) = Atoms::intern(&connection) else {
+        return false;
+    };
+    active_window(&connection, root, &atoms) == Some(expected)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_an_unused_keycode_is_borrowed_for_typing() {
+        let used = [0x61, 0x41, 0, 0];
+        let free = [0, 0, 0, 0];
+        let keysyms: Vec<u32> = [used, used, free, used].concat();
+        assert_eq!(spare(&keysyms, 4, 8), Some(10));
+        assert_eq!(spare(&[used, used].concat(), 4, 8), None, "a real key is never overwritten");
+        assert_eq!(spare(&[], 4, 8), None);
+    }
+
+    #[test]
+    fn a_key_left_behind_is_recognised_by_its_repeated_symbol() {
+        assert!(ours(&[0x6F0, 0x6F0, 0x6F0, 0x6F0]));
+        assert!(ours(&[0x6F0, 0x6F0, 0x6F0, 0x6F0, 0, 0, 0, 0]), "XKB may report only the first group of the borrowed key");
+        assert!(!ours(&[0x61, 0x41, 0, 0]), "a real key of the layout is left alone");
+        assert!(!ours(&[0, 0, 0, 0]));
+    }
+
+    #[test]
+    fn the_class_part_of_wm_class_names_the_application() {
+        assert_eq!(class_name(b"navigator\0firefox\0"), "firefox");
+        assert_eq!(class_name(b"tessera\0"), "tessera");
+        assert_eq!(class_name(b""), "");
+    }
+
+    #[test]
+    fn x11_is_the_typing_path_only_without_wayland() {
+        if std::env::var_os("WAYLAND_DISPLAY").is_some_and(|value| !value.is_empty()) {
+            assert!(!available());
+        }
+    }
+}

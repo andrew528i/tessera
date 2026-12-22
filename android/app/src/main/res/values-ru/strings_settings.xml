@@ -502,4 +502,8 @@
     <string name="import_source_vanadium_subtitle">Vanadium → Настройки → Менеджер паролей → Экспорт</string>
     <string name="import_pick_browser">Выберите экспортированный файл паролей</string>
     <string name="import_wrong_source_browser">Выберите экспорт паролей (.csv)</string>
+    <string name="space_password">Пароль этого пространства</string>
+    <string name="reason_space_password">Введите пароль этого пространства</string>
+    <string name="settings_change_password_ordinary">Чтобы изменить его, откройте хранилище мастер-паролем</string>
+    <string name="core_add_device_ordinary">Чтобы добавить устройство, откройте хранилище мастер-паролем</string>
 </resources>

@@ -115,11 +115,11 @@ class Background(
         if (foreground && System.currentTimeMillis() - current.lastFetch < CATCH_UP_MILLIS) return 0
         val state = link()
         if (state != Link.Unmetered) {
-            Diagnostics.log("background", "fetch skipped: ${state.name.lowercase()}")
+            Diagnostics.logAnySpace("background", "fetch skipped: ${state.name.lowercase()}")
             return 0
         }
         val changes = vault.fetch()
-        Diagnostics.log("background", "fetched $changes changes")
+        Diagnostics.logAnySpace("background", "fetched $changes changes")
         changes
     }
 

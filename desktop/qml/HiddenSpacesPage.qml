@@ -15,7 +15,7 @@ FocusScope {
     readonly property string createReason: newPassword.text.length === 0 ? qsTr("Enter the hidden password")
         : repeatPassword.text.length === 0 ? qsTr("Repeat the hidden password")
         : ""
-    readonly property bool createReady: !busy && createReason.length === 0 && newPassword.issue.length === 0 && repeatPassword.issue.length === 0
+    readonly property bool createReady: !busy && !throttled && createReason.length === 0 && newPassword.issue.length === 0 && repeatPassword.issue.length === 0
     readonly property string deleteReason: throttled ? "" : deletePassword.text.length === 0 ? qsTr("Enter the hidden space password") : ""
     readonly property bool deleteReady: !busy && !throttled && deletePassword.text.length > 0
     signal closeRequested()
@@ -68,7 +68,7 @@ FocusScope {
         pending = ""
         confirmDialog.close()
         if (action === "create") {
-            createError = ok ? "" : message
+            createError = ok || throttled ? "" : message
             if (ok) {
                 newPassword.text = ""
                 repeatPassword.text = ""
@@ -203,7 +203,7 @@ FocusScope {
                         Layout.fillWidth: true
                         visible: text.length > 0
                         wrapMode: Text.WordWrap
-                        text: hiddenRoot.createError
+                        text: hiddenRoot.throttled ? hiddenRoot.main.throttleMessage : hiddenRoot.createError
                         color: theme.danger
                         font.pixelSize: theme.fontSmall
                     }

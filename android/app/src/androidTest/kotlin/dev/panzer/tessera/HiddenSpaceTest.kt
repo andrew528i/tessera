@@ -1,5 +1,7 @@
 package dev.panzer.tessera
 
+import android.content.ClipDescription
+import android.content.ClipboardManager
 import android.content.pm.ApplicationInfo
 import android.view.WindowManager
 import androidx.compose.ui.semantics.SemanticsActions
@@ -14,6 +16,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -32,8 +35,12 @@ import androidx.test.uiautomator.Until
 import dev.panzer.tessera.autofill.RecentLogins
 import dev.panzer.tessera.autofill.Target
 import dev.panzer.tessera.data.Addresses
+import dev.panzer.tessera.data.Clipboard
 import dev.panzer.tessera.data.Diagnostics
+import dev.panzer.tessera.data.describe
+import dev.panzer.tessera.data.GeneratedPasswords
 import dev.panzer.tessera.data.Stage
+import dev.panzer.tessera.data.Vault
 import dev.panzer.tessera.ui.MainActivity
 import java.io.File
 import kotlinx.coroutines.flow.first
@@ -327,10 +334,12 @@ class HiddenSpaceTest {
         waitFor("password")
 
         fun journalOf(open: String): List<String> {
-            val before = Diagnostics.records().size
+            val before = journalMark()
             runBlocking {
                 app.vault.unlock(open)
                 app.vault.enter()
+                runCatching { app.vault.syncNow() }
+                Diagnostics.log("vault", "a line about the open space")
                 app.vault.lock()
                 app.vault.saveLocked("journal.example", null, "Journal", "journal-user", "journal-pass", "https://journal.example", null)
                 app.vault.unlock(open)
@@ -338,18 +347,21 @@ class HiddenSpaceTest {
                 app.vault.applyPending(notify = false)
                 app.vault.lock()
             }
-            return Diagnostics.records().drop(before).filter { it.area != "sync" && it.area != "background" }.map { "${it.area} ${it.message}" }
+            return journalSince(before, keepSync = true)
         }
         val plainJournal = journalOf(ordinary)
         val hiddenJournal = journalOf(hidden)
-        assertTrue("the session writes journal lines: $plainJournal", plainJournal.isNotEmpty())
-        assertEquals("a hidden session writes exactly the journal lines an ordinary one does", plainJournal, hiddenJournal)
+        assertTrue("an ordinary session writes lines about its content: $plainJournal", plainJournal.any { !spaceIndependent(it) })
+        assertTrue("a hidden session adds only space-independent lines: $hiddenJournal", hiddenJournal.all(::spaceIndependent))
+        assertTrue("a hidden session keeps its sync line, so the journal has no gap: $hiddenJournal", hiddenJournal.any { it.startsWith("sync ") })
         fun journalAfterLockedSave(last: String, discard: Boolean): List<String> {
-            val before = Diagnostics.records().size
             runBlocking {
                 app.vault.unlock(last)
                 app.vault.enter()
                 app.vault.lock()
+            }
+            val before = journalMark()
+            runBlocking {
                 val record = app.vault.saveLocked("mixed.example", null, "Mixed", "mixed-user", "mixed-pass", "https://mixed.example", null)
                 if (discard) app.vault.discardLocked(record)
                 app.vault.unlock(ordinary)
@@ -357,7 +369,7 @@ class HiddenSpaceTest {
                 app.vault.applyPending(notify = false)
                 app.vault.lock()
             }
-            return Diagnostics.records().drop(before).filter { it.area != "sync" && it.area != "background" }.map { "${it.area} ${it.message}" }
+            return journalSince(before)
         }
         assertEquals(
             "a hidden locked save followed by an ordinary unlock reads like an ordinary save that was undone",
@@ -379,6 +391,169 @@ class HiddenSpaceTest {
             assertFalse("the diagnostics journal mentions a hidden value: $journal", journal.contains(marker))
         }
         assertFalse("the diagnostics journal mentions the hidden space: $journal", journal.lowercase().contains("hidden space"))
+        leaveFresh(ordinary)
+    }
+
+    private fun journalMark(): String {
+        val mark = "mark ${System.nanoTime()}"
+        Diagnostics.log("test", mark)
+        compose.waitUntil(5_000) { Diagnostics.records().any { it.area == "test" && it.message == mark } }
+        return mark
+    }
+
+    private fun spaceIndependent(line: String) =
+        line.startsWith("sync ") || line in listOf("vault the fill session ended", "vault the idle time ended", "vault locked by the setting")
+
+    private fun journalSince(mark: String, keepSync: Boolean = false): List<String> {
+        val end = journalMark()
+        return Diagnostics.records()
+            .dropWhile { it.message != end }
+            .drop(1)
+            .takeWhile { it.message != mark }
+            .filter { (keepSync || it.area != "sync") && it.area != "background" && it.area != "nearby" }
+            .map { "${it.area} ${it.message}" }
+            .reversed()
+    }
+
+    private fun clipIsSensitive(): Boolean {
+        var sensitive = false
+        instrumentation.uiAutomation.adoptShellPermissionIdentity("android.permission.READ_CLIPBOARD_IN_BACKGROUND")
+        try {
+            instrumentation.runOnMainSync {
+                val description = app.getSystemService(ClipboardManager::class.java).primaryClipDescription
+                sensitive = description?.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true
+            }
+        } finally {
+            instrumentation.uiAutomation.dropShellPermissionIdentity()
+        }
+        return sensitive
+    }
+
+    private fun login(title: String, username: String, password: String) = listOf(
+        FieldValue("title", title, false),
+        FieldValue("username", username, false),
+        FieldValue("password", password, true),
+        FieldValue("urls", "androidapp://$target", false),
+    )
+
+    @Test
+    fun aHiddenSessionLeavesNothingForTheLockedPhone() {
+        fresh(ordinary)
+        createFromUi(ordinary, "Quiet phone", hidden)
+        val ordinaryTitle = "ordinary-locked-index-73"
+        val hiddenTitle = "hidden-locked-index-73"
+        runBlocking {
+            app.vault.create(Kind.LOGIN, login(ordinaryTitle, "ordinaryuser", "ordinarypass"), null)
+            app.vault.keepGenerated("ordinary-generated-73", "ordinary-generated.example", null, null)
+            app.vault.lock()
+            app.vault.unlock(hidden)
+            app.vault.enter()
+            app.vault.create(Kind.LOGIN, login(hiddenTitle, "hiddenuser", "hiddenpass"), null)
+            app.vault.keepGenerated("hidden-generated-73", "hidden-generated.example", null, null)
+            assertTrue("the hidden space lists its own generated password", app.generated.load().any { it.password == "hidden-generated-73" })
+        }
+        instrumentation.runOnMainSync { Clipboard.copy(app, "hiddenuser", sensitive = false) }
+        assertTrue("every copy in a hidden space is marked sensitive and cleared", clipIsSensitive())
+        runBlocking { app.vault.lock() }
+
+        val indexed = app.index.load().map { it.title }
+        assertTrue("the locked autofill index keeps the ordinary entries: $indexed", ordinaryTitle in indexed)
+        assertFalse("the locked autofill index holds no hidden title: $indexed", hiddenTitle in indexed)
+        val stored = GeneratedPasswords(app).load().map { it.password }
+        assertTrue("the generated-password file keeps the ordinary history", "ordinary-generated-73" in stored)
+        assertFalse("the generated-password file never holds a hidden generated password", "hidden-generated-73" in stored)
+        assertTrue("a locked phone keeps no hidden generated password in memory", app.generated.load().none { it.password == "hidden-generated-73" })
+
+        setupAutofill()
+        form()
+        field("Username").click()
+        assertNotNull("a locked fill offers the ordinary login", device.wait(Until.findObject(By.text(ordinaryTitle)), 10_000))
+        assertFalse("a locked fill after a hidden session offers no hidden title", device.hasObject(By.text(hiddenTitle)))
+        device.pressBack()
+        device.pressBack()
+        showMain()
+
+        runBlocking {
+            app.vault.keepGenerated("locked-generated-73", "locked-generated.example", null, null)
+            assertFalse("a password generated while locked after a hidden session stays off the disk", GeneratedPasswords(app).load().any { it.password == "locked-generated-73" })
+            app.vault.unlock(ordinary)
+            app.vault.enter()
+            val ordinaryGenerated = app.generated.load().map { it.password }
+            assertTrue("the ordinary space keeps its generated password", "ordinary-generated-73" in ordinaryGenerated)
+            assertFalse("no hidden generated password reaches the ordinary space: $ordinaryGenerated", "hidden-generated-73" in ordinaryGenerated || "locked-generated-73" in ordinaryGenerated)
+        }
+        leaveFresh(ordinary)
+    }
+
+    private fun keepHeld(title: String) {
+        waitFor("heldSave")
+        compose.onNodeWithText(app.getString(R.string.held_question, title)).assertExists()
+        compose.onNodeWithTag("heldKeep").performClick()
+        compose.waitUntil(15_000) { app.vault.held.value.none { it.title == title } && heldUsers() > 0 }
+    }
+
+    private fun heldUsers(): Int = app.vault.entries.value.count { it.username == "held-user" }
+
+    @Test
+    fun aLockedSaveAfterARestartAsksInWhicheverSpaceOpens() {
+        fresh(ordinary)
+        createFromUi(ordinary, "Restart phone", hidden)
+        compose.onNodeWithTag("lock").performClick()
+        waitFor("password")
+        val restarted = Vault(app, app.settings, app.index, app.generated, app.locked)
+        runBlocking {
+            restarted.saveLocked("held-ordinary.example", null, "Held ordinary", "held-user", "held-pass-1", "https://held-ordinary.example", null)
+            restarted.saveLocked("held-hidden.example", null, "Held hidden", "held-user", "held-pass-2", "https://held-hidden.example", null)
+            val discarded = restarted.saveLocked("held-undone.example", null, "Held undone", "held-user", "held-pass-3", "https://held-undone.example", null)
+            restarted.discardLocked(discarded)
+        }
+        assertEquals("a save made while the last space is unknown is held on the phone", listOf("Held ordinary", "Held hidden"), app.locked.load().filter { it.held }.map { it.title })
+
+        unlockUi(ordinary, hiddenSpace = false)
+        assertEquals("a held save is never applied without asking", 0, heldUsers())
+        keepHeld("Held ordinary")
+        waitFor("heldSave")
+        compose.onNodeWithText(app.getString(R.string.held_question, "Held hidden")).assertExists()
+        assertEquals("the kept save is in the ordinary space", 1, heldUsers())
+        runBlocking { app.vault.lock() }
+        waitFor("password")
+
+        unlockUi(hidden, hiddenSpace = true)
+        assertEquals(0, heldUsers())
+        keepHeld("Held hidden")
+        assertEquals("the hidden space asks the same question and keeps the save", 1, heldUsers())
+        assertTrue("a held save is never kept on the phone once it is decided", app.locked.load().isEmpty())
+        runBlocking {
+            app.vault.lock()
+            app.vault.unlock(ordinary)
+            app.vault.enter()
+        }
+        assertTrue("nothing is held any more", app.vault.held.value.isEmpty())
+        assertEquals("the save kept in the hidden space never reaches the ordinary space", 1, heldUsers())
+        leaveFresh(ordinary)
+    }
+
+    @Test
+    fun insideAHiddenSpacePasswordChecksUseItsOwnPassword() {
+        fresh(ordinary)
+        createFromUi(ordinary, "Checks phone", hidden)
+        compose.onNodeWithTag("lock").performClick()
+        waitFor("password")
+        unlockUi(hidden, hiddenSpace = true)
+        runBlocking {
+            app.vault.checkPassword(hidden)
+            val wrong = runCatching { app.vault.checkPassword(ordinary) }.exceptionOrNull()
+            assertTrue("the master password does not confirm a hidden session: $wrong", wrong is TesseraException.WrongPassword)
+            val invite = runCatching { app.vault.invite(Addresses.wifi(app) ?: "127.0.0.1", null) }.exceptionOrNull()
+            assertEquals("a hidden space refuses to add a device", app.getString(R.string.core_add_device_ordinary), invite?.let { describe(app, it) })
+        }
+        compose.onNodeWithTag("settings").performClick()
+        waitFor("changePassword")
+        compose.onNodeWithText(app.getString(R.string.settings_change_password_ordinary)).assertExists()
+        compose.onNodeWithTag("changePassword").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertFalse("changing the master password does not open inside a hidden space", compose.exists("currentPassword"))
+        systemBack()
         leaveFresh(ordinary)
     }
 

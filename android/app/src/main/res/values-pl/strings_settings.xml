@@ -494,4 +494,8 @@
     <string name="import_source_vanadium_subtitle">Vanadium → Ustawienia → Menedżer haseł → Eksportuj</string>
     <string name="import_pick_browser">Wybierz eksportowany plik haseł</string>
     <string name="import_wrong_source_browser">Wybierz eksport haseł (.csv)</string>
+    <string name="space_password">Hasło tej przestrzeni</string>
+    <string name="reason_space_password">Wpisz hasło tej przestrzeni</string>
+    <string name="settings_change_password_ordinary">Aby je zmienić, otwórz sejf hasłem głównym</string>
+    <string name="core_add_device_ordinary">Aby dodać urządzenie, otwórz sejf hasłem głównym</string>
 </resources>

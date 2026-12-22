@@ -5,8 +5,8 @@ Tessera is a password manager for Android and Linux. Every device keeps a full e
 ## Entries
 
 - Logins with one or more websites, secure notes, and cards that show their last four digits in the list and the number in groups of four
-- Notes in Markdown: headings, lists, checklists, tables and links, rendered on the phone with nothing loaded from the network. Markdown in a note is detected and turned on, and the switch under Formatting (Markdown) always wins
-- Search finds notes by words in their body on Android; Tessera Desktop does not send note bodies yet
+- Notes in Markdown: headings, lists, checklists, tables and links, rendered on the phone and the computer with nothing loaded from the network. Markdown in a note is detected and turned on, and the switch under Formatting (Markdown) always wins
+- Search finds notes by words in their body on Android and Tessera Desktop; protected notes are never searched
 - TOTP codes with a live countdown, and passkeys stored in the entry
 - Tags computed on the fly (2FA, Passkey, Wi-Fi, App, Note, Card) with a filter that appears only while you search
 - Groups with rename and reorder; deleting a group asks whether its entries move to another group or to the trash, and an empty group gets a plain confirmation

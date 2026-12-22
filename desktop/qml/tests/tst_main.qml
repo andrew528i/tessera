@@ -402,6 +402,17 @@ TestCase {
         compare(named("hiddenNewPassword").text, "")
         compare(named("hiddenRepeatPassword").text, "")
         compare(create.text, "Create")
+        named("hiddenNewPassword").field.text = "third hidden room"
+        named("hiddenRepeatPassword").field.text = "third hidden room"
+        main.throttleSeconds = 5
+        main.throttleMessage = "Too many wrong passwords. Try again in 5 s"
+        settle()
+        verify(!create.enabled, "a wrong guess on Create waits like every password check")
+        compare(named("hiddenCreateError").text, "Too many wrong passwords. Try again in 5 s")
+        main.throttleSeconds = 0
+        main.throttleMessage = ""
+        settle()
+        verify(create.enabled)
     }
 
     function test_deleting_a_hidden_space_asks_first_and_shows_a_wrong_password_and_the_wait_in_place() {
@@ -527,7 +538,7 @@ TestCase {
         verify(!named("hiddenSpacesView").visible)
     }
 
-    function test_inside_a_hidden_space_master_password_actions_explain_why_they_are_off() {
+    function test_inside_a_hidden_space_master_password_actions_explain_why_they_are_off_and_hidden_fields_use_its_password() {
         fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true, "hidden": true, "hiddenStatus": null })
         main.reloadStatus()
         main.selectSection("settings")
@@ -543,7 +554,8 @@ TestCase {
         settle()
         const view = named("mainImportExport")
         verify(view.hiddenSpace)
-        compare(findChild(main, "importPreviewQuickText").text, "Hidden fields cannot be shown in this space yet", "no master password is asked inside a hidden space")
+        compare(findChild(main, "importPreviewQuickText").text, "Enter this space's password to show hidden fields", "inside a hidden space its own password shows hidden fields")
+        compare(findChild(main, "importPreviewCheckPassword").label, "Password")
         fake.info = Object.assign({}, fake.info, { "hidden": false })
         main.reloadStatus()
         settle()
@@ -835,7 +847,7 @@ TestCase {
 
     function test_welcome_import_flow_works_for_every_source_with_its_fixture() {
         const cases = [
-            { "button": "importSourceTessera", "source": "tessera", "file": fixture("backup.tessera"), "password": "correct horse", "placement": "folders", "group": "KeePassXC",
+            { "button": "importSourceTessera", "source": "tessera", "file": fixture("backup.tessera"), "password": "correct horse", "placement": "folders", "group": "",
                 "preview": { "format": "tessera-backup", "source": "tessera", "needsPassword": true, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [] } },
             { "button": "importSourceKeepass", "source": "keepass", "file": fixture("keepassxc.xml"), "password": "", "placement": "folders", "group": "KeePassXC",
                 "preview": { "format": "keepass-xml", "source": "keepassxc", "needsPassword": false, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [] } },
@@ -1010,9 +1022,9 @@ TestCase {
         main.importSources = [{ "id": "tessera", "origin": "file", "path": "", "logo": "tessera" }]
         settle()
         const view = named("mainImportExport")
-        compare(named("importPreviewConflicts").text, "▾ Conflicts · 1")
-        compare(named("importPreviewNew").text, "▾ New entries · 1")
-        compare(named("importPreviewAlready").text, "▸ Already in Tessera · 1")
+        compare(named("importPreviewConflicts").text, "Conflicts · 1")
+        compare(named("importPreviewNew").text, "New entries · 1")
+        compare(named("importPreviewAlready").text, "Already in Tessera · 1")
         press("importPreviewRow:k1")
         compare(fake.last("previewImportRow")[4], "k1")
         main.setImportRowDetails({
@@ -1963,6 +1975,118 @@ TestCase {
         verify(handle.rotation === 45, "the handle points down and to the right")
     }
 
+    function test_note_text_matches_arrive_after_typing_and_show_in_the_list() {
+        main.selectSection("passwords")
+        fake.searchPending = true
+        main.searchText = "colosseum"
+        settle()
+        const list = named("mainEntryList")
+        compare(list.count, 0)
+        verify(!effectivelyVisible(named("mainEmptyState")), "nothing is called missing while the notes are still searched")
+        const asked = fake.last("searchEntries")
+        compare(asked[2].slice().sort(), ["/Personal/Mail", "/Work/GitHub", "/Work/GitLab"], "the search names every entry so the note text can be read")
+        fake.noteMatches = ["/Personal/Mail"]
+        fake.searchPending = false
+        fake.searchReady()
+        settle()
+        compare(list.count, 1, "a match in the note text shows without typing again")
+        compare(main.filtered().map(entry => entry.path), ["/Personal/Mail"])
+        fake.noteMatches = []
+        fake.searchReady()
+        settle()
+        verify(effectivelyVisible(named("mainEmptyState")), "once the answer is in, an empty result says so")
+        main.searchText = ""
+    }
+
+    function test_typing_a_word_from_the_open_note_keeps_it_open() {
+        main.selectSection("passwords")
+        main.selectEntry("/Personal/Mail")
+        settle()
+        fake.searchPending = true
+        main.searchText = "colosseum"
+        settle()
+        compare(main.selectedPath, "/Personal/Mail", "the open entry stays while its note text is searched")
+        fake.noteMatches = ["/Personal/Mail"]
+        fake.searchPending = false
+        fake.searchReady()
+        settle()
+        compare(main.selectedPath, "/Personal/Mail")
+        compare(named("mainEntryList").count, 1)
+        fake.noteMatches = []
+        fake.searchReady()
+        settle()
+        compare(main.selectedPath, "", "an entry that no longer matches is closed when the answer comes")
+        main.searchText = ""
+    }
+
+    function test_a_formatted_note_reads_copies_and_asks_before_opening_a_link() {
+        const note = { "title": "Trip", "url": "", "username": "", "group": "", "path": "/Trip", "kind": "note", "hasPassword": false, "hasTotp": false, "totpPeriod": 30, "recent": 0, "tags": "note" }
+        main.setEntries(entries().concat([note]), ["Work", "Personal"])
+        main.selectSection("passwords")
+        main.selectEntry("/Trip")
+        const source = "# Rome\n- [x] Passport\nBook [the tour](https://tours.example.com)\n[Mail me](mailto:me@example.com)"
+        main.setDetails("/Trip", [{ "name": "notes", "label": "Notes", "value": source, "shown": source, "masked": "••••••••••", "secret": false, "multiline": true, "markdown": true }], [], "", 0)
+        settle()
+        const panel = named("detailsMarkdownNote")
+        tryVerify(() => panel !== null && effectivelyVisible(panel), 3000, "the formatted note is shown")
+        verify(named("detailsValue:notes") === null, "the raw note row is replaced")
+        const rendered = fake.last("markdown")
+        verify(/^#[0-9a-f]{6}$/.test(rendered[2]) && /^#[0-9a-f]{6}$/.test(rendered[3]), "the theme colours go to the renderer")
+        const heading = findChild(panel, "markdownHeading")
+        verify(heading !== null && heading.text.indexOf("Rome") >= 0)
+        verify(findChild(panel, "markdownChecked") !== null, "a done item shows its mark")
+        press("detailsMarkdownCopyText")
+        compare(fake.last("copyValue")[2], "Notes copied")
+        compare(fake.last("copyValue")[1], source.replace(/[#*]/g, "").trim(), "Copy text copies the text without Markdown")
+        press("detailsMarkdownCopySource")
+        compare(fake.last("copyValue")[1], source, "Copy Markdown copies the source")
+
+        const paragraphs = []
+        const stack = [panel]
+        while (stack.length > 0) {
+            const current = stack.pop()
+            if (current.objectName === "markdownParagraph") paragraphs.push(current)
+            stack.push(...current.children)
+        }
+        const web = paragraphs.find(paragraph => paragraph.text.indexOf("tour") >= 0)
+        web.linkActivated("0")
+        const dialog = findChild(main, "detailsLinkDialog")
+        tryVerify(() => dialog.opened, 3000, "a link asks first")
+        compare(findChild(dialog, "markdownLinkTarget").text, "https://tours.example.com")
+        verify(fake.last("openUrl") === null, "nothing opens before the answer")
+        findChild(dialog, "markdownLinkOpen").clicked()
+        compare(fake.last("openUrl"), ["openUrl", "https://tours.example.com"])
+        const mail = paragraphs.find(paragraph => paragraph.text.indexOf("Mail me") >= 0)
+        mail.linkActivated("1")
+        tryVerify(() => dialog.opened, 3000, "a mail link asks too")
+        verify(findChild(dialog, "markdownLinkOpen") === null || !findChild(dialog, "markdownLinkOpen").visible, "only web links open")
+        findChild(dialog, "markdownLinkCopy").clicked()
+        compare(fake.last("copyValue")[1], "mailto:me@example.com")
+        compare(fake.last("copyValue")[2], "Link copied")
+        compare(fake.count("openUrl"), 1)
+    }
+
+    function test_a_protected_formatted_note_stays_masked_until_shown() {
+        const note = { "title": "Diary", "url": "", "username": "", "group": "", "path": "/Diary", "kind": "note", "hasPassword": false, "hasTotp": false, "totpPeriod": 30, "recent": 0, "tags": "note" }
+        main.setEntries(entries().concat([note]), ["Work", "Personal"])
+        main.selectSection("passwords")
+        main.selectEntry("/Diary")
+        main.setDetails("/Diary", [{ "name": "notes", "label": "Notes", "value": "# Secret plan", "shown": "# Secret plan", "masked": "••••••••••", "secret": true, "multiline": true, "markdown": true }], [], "", 0)
+        settle()
+        tryVerify(() => named("detailsMarkdownMasked") !== null && effectivelyVisible(named("detailsMarkdownMasked")), 3000, "the protected note is masked")
+        verify(!effectivelyVisible(named("detailsMarkdown")), "nothing of the note is shown")
+        press("detailsMarkdownShow")
+        verify(effectivelyVisible(named("detailsMarkdown")))
+        verify(!effectivelyVisible(named("detailsMarkdownMasked")))
+        press("detailsMarkdownCopySource")
+        compare(fake.last("copyValue")[2], "Notes copied. The clipboard clears in 15 seconds.", "a protected note is copied as a secret")
+        main.selectEntry("/Work/GitHub")
+        main.selectEntry("/Diary")
+        main.setDetails("/Diary", [{ "name": "notes", "label": "Notes", "value": "# Secret plan", "shown": "# Secret plan", "masked": "••••••••••", "secret": true, "multiline": true, "markdown": true }], [], "", 0)
+        settle()
+        verify(effectivelyVisible(named("detailsMarkdownMasked")), "another entry hides it again")
+    }
+
     function detailsFieldsForTest() {
         return [
             { "name": "username", "label": "Username", "value": "octocat", "shown": "octocat", "masked": "octocat", "secret": false, "multiline": false },
@@ -2126,7 +2250,8 @@ TestCase {
         compare(view.stage, "credentials")
         compare(view.source, "tessera")
         compare(view.filePath, "/tmp/opened.tessera")
-        verify(!named("importExportBack").visible, "the embedded import view has no back button")
+        verify(named("importExportBack").visible, "the embedded import flow has a back button")
+        verify(named("importExportCancel").visible, "the embedded import flow has a cancel button")
         main.setImportPreview({ "format": "tessera-backup", "source": "tessera", "needsPassword": true, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [] })
         compare(view.stage, "preview")
         main.setImportReport({ "activity": "a1", "added": 1, "duplicates": 0, "renamed": 0, "skipped": [] })
@@ -2297,9 +2422,9 @@ TestCase {
         compare(main.section, "activity")
         verify(!named("activityBack").visible, "the embedded journal has no back button")
         compare(named("mainActivity").dateLocale.name.substr(0, 2), "ru")
-        verify(item("Saved while locked · Phone") !== null)
+        verify(item("Saved while locked") !== null)
         verify(item("Saved “Mail” to Tessera") !== null)
-        verify(item("Import · Laptop") !== null)
+        verify(item("Import") !== null)
         verify(item("1 entry added") !== null)
     }
 
@@ -3099,4 +3224,151 @@ TestCase {
         const link = descendants(named("sidebar")).find(current => current.Accessible && current.Accessible.role === Accessible.Link && current.Accessible.name === status.text)
         verify(link === undefined || link.Accessible.ignored, "the status is not exposed twice")
     }
+    function test_leaving_import_and_export_resets_the_flow_and_back_works_in_the_main_window() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        main.selectSection("importExport")
+        settle()
+        const view = named("mainImportExport")
+        press("importButton")
+        settle()
+        compare(view.stage, "source")
+        press("importExportBack")
+        settle()
+        compare(view.stage, "home")
+        press("importButton")
+        settle()
+        compare(view.stage, "source")
+        view.forceActiveFocus()
+        keyClick(Qt.Key_Escape)
+        settle()
+        compare(view.stage, "home")
+        press("importButton")
+        settle()
+        compare(view.stage, "source")
+        main.selectSection("passwords")
+        settle()
+        compare(view.stage, "home", "leaving the section resets the flow")
+        main.selectSection("importExport")
+        settle()
+        compare(view.stage, "home")
+        press("importExportBack")
+        settle()
+        compare(main.section, "passwords", "back on the landing page returns to the list")
+    }
+
+    function test_the_import_result_screen_undo_goes_through_the_journal_and_clears_the_summary() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        main.selectSection("importExport")
+        settle()
+        const view = named("mainImportExport")
+        main.setImportReport({
+            "activity": "act-main", "added": 1, "replaced": 0, "copied": 0, "updated": 0, "skipped_user": 0, "skipped_copies": 0, "skipped_recycle": 0,
+            "groups": 1, "weak": 0, "reused": 0, "group_names": ["Work"], "created_group_names": ["Work"],
+            "imported": [{ "id": "id1", "title": "Mail", "group": "Work", "outcome": "new" }], "skipped": []
+        })
+        settle()
+        compare(view.stage, "summary")
+        compare(named("importCountsText").text, "1 new")
+        compare(named("importGroupsText").text, "New group: Work")
+        press("importUndoButton")
+        settle()
+        compare(fake.last("undoPreview"), ["undoPreview", "act-main"])
+        main.setUndoPreview("act-main", { "entries": 1, "edited": 0, "restored": 0, "groups": ["Work"], "undone": false })
+        settle()
+        verify(view.undoConfirmOpen)
+        verify(!named("mainActivity").confirming, "the hidden journal does not open its own dialog")
+        press("importUndoConfirm")
+        compare(fake.last("undoImport"), ["undoImport", "act-main"])
+        main.setImportUndone("act-main")
+        settle()
+        verify(view.reportUndone)
+        verify(named("importUndoneText").visible)
+        verify(!named("importUndoButton").visible)
+        press("importDoneButton")
+        settle()
+        compare(view.stage, "home")
+    }
+
+    function test_opening_an_imported_entry_leaves_the_result_screen() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        main.selectSection("importExport")
+        settle()
+        const view = named("mainImportExport")
+        main.setImportReport({ "activity": "act-row", "added": 1, "imported": [{ "id": "/Work/GitHub", "title": "GitHub", "group": "Work", "outcome": "new" }], "skipped": [] })
+        settle()
+        press("importResultRow:/Work/GitHub")
+        settle()
+        compare(main.section, "passwords")
+        main.selectSection("importExport")
+        settle()
+        compare(view.stage, "home", "coming back starts a fresh import, not the old result")
+    }
+
+    function test_journal_failures_stay_in_the_journal_and_its_import_button_opens_the_apps() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        main.selectSection("passwords")
+        main.selectSection("activity")
+        main.openSection("activity")
+        settle()
+        const journal = named("mainActivity")
+        const view = named("mainImportExport")
+        verify(!named("journalEmptyImport").visible, "no empty claim before the journal loads")
+        verify(main.activityFailed("", "The daemon is not running"))
+        settle()
+        compare(view.stage, "home", "a journal failure does not touch the import flow")
+        compare(view.issueTitle, "")
+        verify(named("activityErrorTitle").visible)
+        main.setActivity([], "Desk")
+        settle()
+        press("journalEmptyImport")
+        settle()
+        compare(main.section, "importExport")
+        compare(view.stage, "source")
+    }
+
+    function test_the_native_file_dialog_result_reaches_the_import_flow() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        main.selectSection("importExport")
+        settle()
+        const view = named("mainImportExport")
+        press("importButton")
+        settle()
+        press("importSourceKeepass")
+        settle()
+        press("chooseImportFile")
+        settle()
+        const request = view.fileDialogRequest
+        verify(request > 0)
+        compare(fake.last("chooseFile")[1], "open")
+        main.setFileChosen(request, "/tmp/picked.kdbx", "")
+        settle()
+        compare(view.filePath, "/tmp/picked.kdbx")
+        main.setFileChosen(request, "/tmp/second.kdbx", "")
+        compare(view.filePath, "/tmp/picked.kdbx", "the same answer is applied once")
+    }
+    function test_pick_stage_keeps_the_header_at_the_top() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        main.selectSection("importExport")
+        settle()
+        const view = named("mainImportExport")
+        press("importButton")
+        settle()
+        press("importSourceBitwarden")
+        settle()
+        compare(view.stage, "pick")
+        const back = named("importExportBack")
+        const top = back.mapToItem(view, 0, 0).y
+        verify(top <= 8, "header stays at the top in the pick stage: " + top)
+        const choose = named("chooseImportFile")
+        tryVerify(() => choose.mapToItem(view, 0, 0).y > top + back.height, 2000, "the pick content follows the header: " + choose.mapToItem(view, 0, 0).y)
+        const chooseTop = choose.mapToItem(view, 0, 0).y
+        verify(chooseTop > view.height / 3 && chooseTop < view.height * 2 / 3, "the pick content sits in the middle of the page: " + chooseTop)
+    }
+
 }

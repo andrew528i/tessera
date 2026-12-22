@@ -190,6 +190,9 @@ Item {
         function onOpenImport(path) {
             mainWindow.openImport(path)
         }
+        function onSearchReady() {
+            overlay.searchFinished()
+        }
     }
 
     Overlay {
@@ -203,6 +206,9 @@ Item {
         totpReplacement: (oldValue, newValue, site) => backend.totpReplacement(oldValue, newValue, site)
         fieldProblem: (name, value) => backend.fieldProblem(name, value)
         cardFace: (number, url, tile) => JSON.parse(backend.cardFace(number, url, tile))
+        renderMarkdown: (text, link, code) => JSON.parse(backend.markdown(text, link, code))
+        looksMarkdown: text => backend.looksMarkdown(text)
+        searchBusy: () => backend.searchBusy()
         fileExists: path => backend.fileExists(path)
         nextRequest: () => root.nextRequest()
         focusFollowsMouse: backend.focusFollowsMouse
@@ -247,6 +253,7 @@ Item {
         onUndoPreviewRequested: id => backend.undoPreview(id)
         onUndoImportRequested: id => backend.undoImport(id)
         onExportRequested: (password, path, request) => backend.exportFile(password, path, request)
+        onFileChooseRequested: (kind, title, name, request) => backend.chooseFile(kind, title, name, request)
         onActivity: backend.touch()
         onGenerateRequested: (style, length) => backend.generatePassword(style, length)
     }
@@ -294,11 +301,12 @@ Item {
             overlay.setDetailsTotp(path, totp, validUntil)
             mainWindow.setDetails(path, mainWindow.detailsFields, mainWindow.detailsAttachments, totp, validUntil)
         }
-        onEditorValuesReady: (path, values, protectedList, snapshot) => {
+        onEditorValuesReady: (path, values, protectedList, snapshot, options) => {
             const parsed = JSON.parse(values)
             const protectedNames = JSON.parse(protectedList)
-            overlay.setEditorValues(path, parsed, snapshot, protectedNames)
-            mainWindow.setEditorValues(path, parsed, snapshot, protectedNames)
+            const parsedOptions = JSON.parse(options)
+            overlay.setEditorValues(path, parsed, snapshot, protectedNames, parsedOptions)
+            mainWindow.setEditorValues(path, parsed, snapshot, protectedNames, parsedOptions)
         }
         onEditorTotpReady: (editor, path, uri, replace, oldAccount, newAccount, site) => {
             if (editor === "main") {
@@ -348,19 +356,39 @@ Item {
             mainWindow.exportFailed(message, kind, request)
             overlay.exportFailed(message, kind, request)
         }
-        onActivityReady: activity => {
+        onActivityReady: (activity, device) => {
             const parsed = JSON.parse(activity)
-            overlay.setActivity(parsed)
-            mainWindow.setActivity(parsed)
+            overlay.setActivity(parsed, device)
+            mainWindow.setActivity(parsed, device)
         }
-        onUndoPreviewReady: preview => {
+        onActivityFailed: (id, message) => {
+            const quick = overlay.activityFailed(id, message)
+            const main = mainWindow.activityFailed(id, message)
+            if (quick || main) {
+                return
+            }
+            if (overlay.visible || !mainWindow.visible) {
+                overlay.showError(message)
+            } else {
+                mainWindow.showMessage(message, true)
+            }
+        }
+        onUndoPreviewReady: (id, preview) => {
             const parsed = JSON.parse(preview)
-            overlay.setUndoPreview(parsed)
-            mainWindow.setUndoPreview(parsed)
+            overlay.setUndoPreview(id, parsed)
+            mainWindow.setUndoPreview(id, parsed)
+        }
+        onImportUndone: id => {
+            overlay.setImportUndone(id)
+            mainWindow.setImportUndone(id)
         }
         onExportDone: (message, request) => {
             overlay.exportFinished(message, request)
             mainWindow.exportFinished(message, request)
+        }
+        onFileChosen: (request, path, error) => {
+            overlay.setFileChosen(request, path, error)
+            mainWindow.setFileChosen(request, path, error)
         }
     }
 

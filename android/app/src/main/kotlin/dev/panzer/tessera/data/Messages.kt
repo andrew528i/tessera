@@ -69,6 +69,7 @@ object CoreMessages {
         "TOTP digits must be a number" to R.string.core_totp_digits_number,
         "unlock with the master password once to sign for the vault" to R.string.core_unlock_to_sign,
         "Unlock with the master password to add a device" to R.string.core_unlock_to_add_device,
+        "Open the vault with the master password to add a device" to R.string.core_add_device_ordinary,
         "Unlock with the master password to manage devices" to R.string.core_unlock_to_manage_devices,
         "unsupported TOTP algorithm" to R.string.core_totp_algorithm,
         "unsupported TOTP algorithm {}" to R.string.core_totp_algorithm_named,

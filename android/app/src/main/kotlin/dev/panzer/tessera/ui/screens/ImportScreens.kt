@@ -104,6 +104,8 @@ import dev.panzer.tessera.ui.components.Ungated
 import dev.panzer.tessera.ui.components.ago
 import dev.panzer.tessera.ui.components.rememberNow
 import dev.panzer.tessera.ui.components.rememberThrottle
+import dev.panzer.tessera.ui.components.spacePasswordLabel
+import dev.panzer.tessera.ui.components.spacePasswordReason
 import dev.panzer.tessera.ui.components.veiled
 import dev.panzer.tessera.ui.CUSTOM
 import dev.panzer.tessera.ui.PASSKEY
@@ -1425,7 +1427,6 @@ private fun ImportRowPreview(
                 askCheck = false
                 if (ok == true) revealed = true
             },
-            label = stringResource(R.string.backup_master_password),
         )
     }
 }
@@ -1570,10 +1571,10 @@ fun ExportDialog(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(R.string.backup_export_text), color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
-                    TesseraTextField(password, { password = it; passwordTouched = true }, stringResource(R.string.backup_master_password), secret = true, imeAction = if (throttle.active) ImeAction.None else ImeAction.Done, onDone = { unlock() }, tag = "exportPassword")
+                    TesseraTextField(password, { password = it; passwordTouched = true }, spacePasswordLabel(), secret = true, imeAction = if (throttle.active) ImeAction.None else ImeAction.Done, onDone = { unlock() }, tag = "exportPassword")
                     val shown = if (throttle.active) context.getString(R.string.error_throttled, throttle.seconds) else error
                     shown?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("exportError")) }
-                    DisabledReason(stringResource(R.string.reason_master_password), tag = "exportReason", show = password.isEmpty() && passwordTouched)
+                    DisabledReason(spacePasswordReason(), tag = "exportReason", show = password.isEmpty() && passwordTouched)
                 }
             },
             confirmButton = {

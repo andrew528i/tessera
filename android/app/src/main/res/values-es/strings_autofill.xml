@@ -88,4 +88,7 @@
     <string name="mail_channel_description">Te permite copiar un código en cuanto llega en una notificación</string>
     <string name="code_chip">Código %1$s</string>
     <string name="code_chip_from">de %1$s</string>
+    <string name="held_question">¿Conservar el inicio de sesión de %1$s que guardaste mientras Tessera estaba bloqueado?</string>
+    <string name="held_keep">Conservar</string>
+    <string name="held_discard">Descartar</string>
 </resources>

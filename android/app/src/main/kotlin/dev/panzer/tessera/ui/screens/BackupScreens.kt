@@ -46,6 +46,8 @@ import dev.panzer.tessera.ui.components.SettingRow
 import dev.panzer.tessera.ui.components.TesseraTextField
 import dev.panzer.tessera.ui.components.Ungated
 import dev.panzer.tessera.ui.components.rememberThrottle
+import dev.panzer.tessera.ui.components.spacePasswordLabel
+import dev.panzer.tessera.ui.components.spacePasswordReason
 import dev.panzer.tessera.ui.components.veiled
 import dev.panzer.tessera.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
@@ -137,7 +139,7 @@ internal fun <T> PasswordDialog(
     tag: String,
     run: suspend (String) -> T,
     onDone: (T?) -> Unit,
-    label: String = stringResource(R.string.backup_master_password),
+    label: String = spacePasswordLabel(),
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -169,7 +171,7 @@ internal fun <T> PasswordDialog(
                     TesseraTextField(password, { password = it; passwordTouched = true }, label, secret = true, imeAction = if (throttle.active) ImeAction.None else ImeAction.Done, onDone = { confirm() }, tag = "${tag}Password")
                     val shown = if (throttle.active) context.getString(R.string.error_throttled, throttle.seconds) else error
                     shown?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("${tag}Error")) }
-                    DisabledReason(stringResource(R.string.reason_master_password), tag = "${tag}Reason", show = password.isEmpty() && passwordTouched)
+                    DisabledReason(spacePasswordReason(), tag = "${tag}Reason", show = password.isEmpty() && passwordTouched)
                 }
             },
             confirmButton = {

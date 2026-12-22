@@ -18,6 +18,7 @@ EXCLUDE = {
     'the tray watcher','the KWin window script','desktop notifications','the screen capture portal','the Desktop service','the X11 shortcut grab',
     'RemoteDesktop','GlobalShortcuts','cargo test for desktop','TESSERA_ISOLATED','XDG_RUNTIME_DIR','DBUS_SESSION_BUS_ADDRESS',
     'Too many wrong passwords. Try again in ',
+    'Tessera (*.tessera)','The file chooser portal failed, the Qt dialog opens instead: {error}','{uri} is not a local file',
     'cannot read','holds nothing','needs the key file','needs the password','no entries','not a readable','the file path','is not a','is not a file',
     'X11 {what} failed: {error}','Auto-Type stopped: {message}','Remote input is not available: {error}',
     'Remote input failed: {error}','Remote input was not allowed: {response:?}','Remote input did not answer a key within {KEY_TIMEOUT:?}',
@@ -35,6 +36,8 @@ EXCLUDE = {
     'only compiled layouts are tried','No window on the accessibility bus is active','GNOME window tracking cannot read the accessibility tree: {error}','GNOME window tracking got no answer from the accessibility registry within {CALL_TIMEOUT:?}','no answer','The remote input session did not close: {error}','{summary} {body} ({error})','Could not import TOTP',
     'AEIOUaeiou ','AEIOUYaeiouyCcLlNnRrSsZz ','AEIOUaeiouCcGgHhJjSsWwYy ','ANOanoIiUu ','AaEeIiOoUu','AaEeGgIiOoUu','CcEeGgIZz',
     'AEIOUaeiouyY ','AaUu','OoUu','CcDdEeLlNnRrSsTtZz','CcGgKkLlNnRrSsTt','AaEeIiUu',
+    'Cannot search the notes: {failure}','{label} ({url})',
+    '<a href=\\"{index}\\" style=\\"color:{};text-decoration:underline\\">{label}</a>','<span style=\\"font-family:monospace;background-color:{}\\">{}</span>',
 }
 SKIP = {'PageUp','PageDown','Backspace','Delete','Insert','Home','End','Space','Escape','Tab','Return','Print','Up','Down','Left','Right','Meta','Ctrl','Alt','Shift','Tessera','Username','Password','Notes','Expiry','CVV','PIN','Passphrase','Public key','Private key','Card holder','Card number','Website','Network','Passkey','Key ID','Imported TOTP','General','All'}
 

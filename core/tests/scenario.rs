@@ -3356,6 +3356,14 @@ struct RawShape {
     odd_opaque: usize,
 }
 
+fn pair_limit(path: &std::path::Path, opaque_ids: usize) -> usize {
+    let replica = Replica::open(path).unwrap();
+    let members = members::Members::compute(replica.header().unwrap().as_ref(), &replica.statements().unwrap());
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64;
+    let device_days = members.devices.values().map(|member| (now.saturating_sub(member.added) / tessera_core::hidden::DAY_MILLIS) as usize + 1).sum();
+    tessera_core::hidden::pair_warning(opaque_ids, device_days)
+}
+
 fn column_profile(path: &PathBuf) -> std::result::Result<RawShape, String> {
     let vault = Replica::open(path).map_err(|error| error.to_string())?.header().map_err(|error| error.to_string())?.ok_or("no header")?.vault;
     let outer = tessera_core::hidden::outer_key_for_vault(vault).map_err(|error| error.to_string())?;
@@ -3796,8 +3804,8 @@ fn run_hidden_seed(seed: u64, size: std::ops::Range<usize>) -> std::result::Resu
                 "rule 9: a hidden locked save pairs with chaff while the plain twin's ordinary save adds its record id, step {step}"
             );
             assert!(
-                hidden_shape.pairs <= tessera_core::hidden::pair_cap(hidden_shape.opaque_ids),
-                "rule 9: the hidden vault shows more paired ids than any plain vault at step {step}: {} of {}",
+                hidden_shape.pairs <= pair_limit(&hidden_path, hidden_shape.opaque_ids),
+                "rule 9: the hidden vault shows more paired ids than a plain vault of its age can at step {step}: {} of {}",
                 hidden_shape.pairs,
                 hidden_shape.opaque_ids
             );

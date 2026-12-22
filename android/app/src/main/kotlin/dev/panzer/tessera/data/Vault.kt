@@ -11,9 +11,11 @@ import dev.panzer.tessera.autofill.ConfirmedSaves
 import dev.panzer.tessera.autofill.PendingGenerated
 import dev.panzer.tessera.autofill.RecentLogins
 import dev.panzer.tessera.autofill.Target as FillTarget
+import dev.panzer.tessera.autofill.TesseraAutofillService
 import dev.panzer.tessera.ui.CARD_NUMBER
 import dev.panzer.tessera.ui.USERNAME
 import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -138,7 +140,12 @@ class Vault(
     private val syncing = Mutex()
     @Volatile internal var beforeSync: (suspend () -> Unit)? = null
     @Volatile private var hiddenOpen = false
+        set(value) {
+            field = value
+            Diagnostics.hiddenOpen = value
+        }
     @Volatile private var lastSpaceHidden = false
+    @Volatile private var lastSpaceKnown = false
     private val openings = java.util.concurrent.ConcurrentHashMap<String, ItemOpening>()
 
     private val _stage = MutableStateFlow(if (core.isSetUp()) Stage.Locked else Stage.Unpaired)
@@ -172,6 +179,9 @@ class Vault(
 
     private val _lockedNotice = MutableStateFlow<List<InboxResult>?>(null)
     val lockedNotice: StateFlow<List<InboxResult>?> = _lockedNotice.asStateFlow()
+
+    private val _held = MutableStateFlow<List<LockedLogin>>(emptyList())
+    val held: StateFlow<List<LockedLogin>> = _held.asStateFlow()
 
     private val _newerFormat = MutableStateFlow(false)
     val newerFormat: StateFlow<Boolean> = _newerFormat.asStateFlow()
@@ -211,14 +221,15 @@ class Vault(
             ConfirmedSaves.clear()
             PendingGenerated.clearAll()
             BrowserDomains.clear()
+            File(context.cacheDir, Diagnostics.SHARED).deleteRecursively()
         }
         _entries.value = emptyList()
         _groups.value = emptyList()
         _loaded.value = false
         _newerFormat.value = false
         _hiddenInfo.value = null
+        _held.value = emptyList()
         hiddenOpen = false
-        lastSpaceHidden = false
         handler.removeCallbacks(lockTimer)
         _session.value = null
         sessionLock.forget()
@@ -345,15 +356,18 @@ class Vault(
     }
 
     private suspend fun opened() {
+        val hiddenBefore = hiddenOpen || lastSpaceHidden
+        hiddenOpen = runCatching { call { it.isHidden() } }.getOrDefault(false)
+        lastSpaceHidden = hiddenOpen
+        lastSpaceKnown = true
+        if (hiddenOpen) history.keepUnsaved() else history.keepSaved()
         history.allowMemory()
         call { it.purgeExpired() }
         applyPending(notify = true)
         nameNetworks()
         reload()
         _hiddenInfo.value = runCatching { call { it.hiddenStatus() } }.getOrNull()
-        val hiddenBefore = hiddenOpen || lastSpaceHidden
-        hiddenOpen = runCatching { call { it.isHidden() } }.getOrDefault(false)
-        lastSpaceHidden = hiddenOpen
+        _held.value = withContext(Dispatchers.IO) { locked.load().filter { it.held } }
         if (!hiddenOpen && hiddenBefore) {
             RecentLogins.clear()
             ConfirmedSaves.clear()
@@ -390,6 +404,11 @@ class Vault(
         viaApp: Boolean = false,
     ): String {
         val created = System.currentTimeMillis()
+        if (!lastSpaceKnown) {
+            val record = HELD + UUID.randomUUID()
+            withContext(Dispatchers.IO) { locked.keep(LockedLogin(record, title, username, password, domain, packageName, url, created, viaApp, held = true)) }
+            return record
+        }
         val hidden = lastSpaceHidden
         val record = withContext(Dispatchers.IO) {
             core.saveLocked(
@@ -453,7 +472,26 @@ class Vault(
         it.saveLogin(domain, packageName, viaApp, title, username, password, current, signup, changing, picked, asNew, update, group, verified)
     }
 
-    suspend fun discardLocked(record: String) = call { it.discardLocked(record) }
+    suspend fun discardLocked(record: String) {
+        if (record.startsWith(HELD)) forgetHeld(record) else call { it.discardLocked(record) }
+    }
+
+    suspend fun keepHeld(draft: LockedLogin): SavedLogin {
+        val saved = TesseraAutofillService.saveResult(context, FillTarget(draft.domain, draft.packageName, draft.viaApp), draft.username, draft.password)
+        withContext(Dispatchers.IO) {
+            locked.remove(listOf(draft.record), if (hiddenOpen) emptyMap() else mapOf(draft.record to saved.id))
+            history.forgetPassword(draft.password)
+        }
+        _held.update { drafts -> drafts.filter { it.record != draft.record } }
+        return saved
+    }
+
+    suspend fun discardHeld(draft: LockedLogin) = forgetHeld(draft.record)
+
+    private suspend fun forgetHeld(record: String) {
+        withContext(Dispatchers.IO) { locked.remove(listOf(record), emptyMap()) }
+        _held.update { drafts -> drafts.filter { it.record != record } }
+    }
 
     suspend fun applyPending(notify: Boolean): Int = handleInbox(call { it.applyInbox() }, notify)
 
@@ -536,7 +574,7 @@ class Vault(
     fun setLockAfter(mode: LockAfter) {
         val end = sessionLock.setLockAfter(mode, clock())
         if (end != LockEnd.None) {
-            Diagnostics.log("vault", if (end == LockEnd.Session) "the fill session ended" else "the idle time ended")
+            Diagnostics.logAnySpace("vault", if (end == LockEnd.Session) "the fill session ended" else "the idle time ended")
             lock()
         }
         scheduleLock()
@@ -546,7 +584,7 @@ class Vault(
     fun touchSession(target: FillTarget? = null) {
         val end = sessionLock.touchSession(target, clock())
         if (end != LockEnd.None) {
-            Diagnostics.log("vault", if (end == LockEnd.Session) "the fill session ended" else "the idle time ended")
+            Diagnostics.logAnySpace("vault", if (end == LockEnd.Session) "the fill session ended" else "the idle time ended")
             lock()
         }
         scheduleLock()
@@ -562,7 +600,7 @@ class Vault(
     fun release() {
         val end = sessionLock.release(clock())
         if (end != LockEnd.None) {
-            Diagnostics.log("vault", if (end == LockEnd.Session) "the fill session ended" else "the idle time ended")
+            Diagnostics.logAnySpace("vault", if (end == LockEnd.Session) "the fill session ended" else "the idle time ended")
             lock()
         }
         if (!sessionLock.isHeld()) {
@@ -578,11 +616,11 @@ class Vault(
     fun checkLock() {
         when (sessionLock.checkLock(clock())) {
             LockEnd.Session -> {
-                Diagnostics.log("vault", "the fill session ended")
+                Diagnostics.logAnySpace("vault", "the fill session ended")
                 lock()
             }
             LockEnd.Idle -> {
-                Diagnostics.log("vault", "the idle time ended")
+                Diagnostics.logAnySpace("vault", "the idle time ended")
                 lock()
             }
             LockEnd.None -> {}
@@ -594,11 +632,11 @@ class Vault(
         val end = sessionLock.event(left, screenOff, manual, restart, opened, clock())
         when (end) {
             LockEnd.Session -> {
-                Diagnostics.log("vault", "the fill session ended")
+                Diagnostics.logAnySpace("vault", "the fill session ended")
                 lock()
             }
             LockEnd.Idle -> {
-                Diagnostics.log("vault", "locked by the setting")
+                Diagnostics.logAnySpace("vault", "locked by the setting")
                 lock()
             }
             LockEnd.None -> {}
@@ -628,8 +666,14 @@ class Vault(
     }
 
     private suspend fun backfillApps(only: String?) {
-        runCatching { Apps.backfill(context, this, _entries.value, only) }
-            .onFailure { Diagnostics.log("vault", "could not remember app names and icons", it) }
+        val quiet = hiddenOpen
+        try {
+            Apps.backfill(context, this, _entries.value, only)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            if (!quiet) Diagnostics.log("vault", "could not remember app names and icons", error)
+        }
     }
 
     suspend fun checkTotp(text: String) = stateless { it.checkTotp(text) }
@@ -655,6 +699,7 @@ class Vault(
     }
 
     suspend fun reload() {
+        val hidden = hiddenOpen
         openings.clear()
         val (entries, groups) = call { it.entries() to it.groups() }
         _newerFormat.value = runCatching { call { it.newerFormat() } }.getOrDefault(false)
@@ -664,10 +709,12 @@ class Vault(
         val shownGroups = visible(groups, entries)
         _groups.value = shownGroups
         _loaded.value = true
-        val endings = shown.filter { it.kind == Kind.CARD && it.trashed == null }.mapNotNull { card ->
-            runCatching { call { it.item(card.id) }.fields.firstOrNull { it.name == CARD_NUMBER }?.value }.getOrNull()?.let { card.id to maskedValue(CARD_NUMBER, it) }
-        }.toMap()
-        withContext(Dispatchers.IO) { runCatching { index.save(shown, shownGroups, endings) } }
+        if (!hidden && !hiddenOpen) {
+            val endings = shown.filter { it.kind == Kind.CARD && it.trashed == null }.mapNotNull { card ->
+                runCatching { call { it.item(card.id) }.fields.firstOrNull { it.name == CARD_NUMBER }?.value }.getOrNull()?.let { card.id to maskedValue(CARD_NUMBER, it) }
+            }.toMap()
+            withContext(Dispatchers.IO) { runCatching { index.save(shown, shownGroups, endings) } }
+        }
         refreshGenerated()
     }
 
@@ -766,11 +813,12 @@ class Vault(
 
     fun markUsed(id: String) {
         if (!isOpen()) return
+        val quiet = hiddenOpen
         scope.launch {
             runCatching {
                 call { it.markUsed(id) }
                 reload()
-            }.onFailure { Diagnostics.log("vault", "could not remember that an entry was used", it) }
+            }.onFailure { if (!quiet) Diagnostics.log("vault", "could not remember that an entry was used", it) }
         }
     }
 
@@ -890,7 +938,7 @@ class Vault(
             beforeSync?.invoke()
             val result = exchange(files = link() == Link.Unmetered)
             if (core.isUnlocked()) handleInbox(result.inbox, notify = false)
-            Diagnostics.log("sync", "with ${result.peers} devices: ${result.received} received, ${result.sent} sent, ${result.files} files, failures=${result.failures}")
+            Diagnostics.logAnySpace("sync", "with ${result.peers} devices: ${result.received} received, ${result.sent} sent, ${result.files} files, failures=${result.failures}")
             val now = System.currentTimeMillis()
             settings.setLastSync(now)
             settings.setLastFetch(now)
@@ -901,8 +949,9 @@ class Vault(
             _sync.update { it.copy(running = false) }
             throw cancelled
         } catch (error: Throwable) {
-            Diagnostics.log("sync", "failed: ${error.message ?: error.javaClass.simpleName}")
             val away = error is NoPeers || error is TesseraException.Network
+            val line = "failed: ${error.message ?: error.javaClass.simpleName}"
+            if (away) Diagnostics.logAnySpace("sync", line) else Diagnostics.log("sync", line)
             _sync.update { it.copy(running = false, error = if (away) null else describe(context, error)) }
             throw error
         }
@@ -934,7 +983,7 @@ class Vault(
             }
         }
         if (result.peers == 0u) {
-            Diagnostics.log("sync", "nobody reachable: ${result.failures}")
+            Diagnostics.logAnySpace("sync", "nobody reachable: ${result.failures}")
             throw NoPeers()
         }
         return result
@@ -948,7 +997,7 @@ class Vault(
         val found = nearby.find(missing.map { it.fingerprint }.toSet())
         val targets = missing.mapNotNull { peer -> found[peer.fingerprint]?.let { Target(peer.fingerprint, peer.name, it) } }
         if (targets.isEmpty()) return first
-        Diagnostics.log("sync", "found ${targets.size} devices nearby at new addresses")
+        Diagnostics.logAnySpace("sync", "found ${targets.size} devices nearby at new addresses")
         val second = network { if (only != null) it.syncFile(targets, only) else it.syncWithFiles(targets, files) }
         return first?.let { it + second } ?: second
     }
@@ -987,6 +1036,9 @@ class Vault(
         val closed = network { it.deleteHiddenSpace(password) }
         if (closed) {
             forget()
+            lastSpaceHidden = false
+            lastSpaceKnown = false
+            history.keepSaved()
             _stage.value = Stage.Locked
         } else {
             reload()
@@ -1018,7 +1070,7 @@ class Vault(
     }
 
     suspend fun invite(host: String, name: String?): InviteInfo {
-        serve(host)
+        if (!hiddenOpen) serve(host)
         return call { it.invite(name) }
     }
 
@@ -1048,6 +1100,7 @@ class Vault(
     fun isPaired(): Boolean = _stage.value != Stage.Unpaired
 
     companion object {
+        private const val HELD = "held-"
         private const val SYNC_DELAY_MILLIS = 1_500L
         private const val RESET_SYNC_MILLIS = 15_000L
         private const val FILE_NOT_DOWNLOADED = "the file is not downloaded yet, sync this device with another one"

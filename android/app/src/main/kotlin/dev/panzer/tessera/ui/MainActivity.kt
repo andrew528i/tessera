@@ -77,6 +77,7 @@ import dev.panzer.tessera.ui.screens.GroupEntriesScreen
 import dev.panzer.tessera.ui.screens.GroupsScreen
 import dev.panzer.tessera.ui.screens.HiddenSpacesScreen
 import dev.panzer.tessera.ui.screens.HealthScreen
+import dev.panzer.tessera.ui.screens.HeldSaveDialog
 import dev.panzer.tessera.ui.screens.ImportFlowScreen
 import dev.panzer.tessera.ui.screens.HistoryScreen
 import dev.panzer.tessera.ui.screens.ItemScreen
@@ -499,6 +500,8 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
         var recovery by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { recovery = runCatching { TesseraApplication.of(activity).vault.needsRecovery() }.getOrDefault(false) }
         if (recovery) RecoveryDialog(onDone = { recovery = false }, onMessage = message)
+        val held by TesseraApplication.of(activity).vault.held.collectAsStateWithLifecycle()
+        held.firstOrNull()?.let { draft -> HeldSaveDialog(draft, onMessage = message) }
         val current by navigation.currentBackStackEntryAsState()
         val route = current?.destination?.route
         BackHandler(enabled = route != null && route != "vault" && route != "setup") { navigation.popBackStack() }

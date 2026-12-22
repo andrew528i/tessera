@@ -67,6 +67,14 @@ pub enum Placement {
     General,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ImportedEntry {
+    pub id: Id,
+    pub title: String,
+    pub group: String,
+    pub outcome: String,
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct ImportReport {
     pub activity: Id,
@@ -83,6 +91,9 @@ pub struct ImportReport {
     pub weak: usize,
     pub reused: usize,
     pub skipped: Vec<import::Skipped>,
+    pub imported: Vec<ImportedEntry>,
+    pub group_names: Vec<String>,
+    pub created_group_names: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -504,7 +515,7 @@ impl Vault {
 
     pub fn verify_password(&self, password: &[u8]) -> Result<()> {
         crate::attempts::check(&self.path)?;
-        match self.header().and_then(|header| header.unlock(password)).map(drop) {
+        match self.password_matches(password) {
             Ok(()) => {
                 crate::attempts::succeed(&self.path);
                 Ok(())
@@ -515,6 +526,21 @@ impl Vault {
             }
             Err(error) => Err(error),
         }
+    }
+
+    fn password_matches(&self, password: &[u8]) -> Result<()> {
+        let header = self.header()?;
+        match self.space {
+            Space::Ordinary => header.unlock(password).map(drop),
+            Space::Hidden => self.confirm_hidden(&HiddenKeys::derive(&header.kdf.stretch(password)?)?),
+        }
+    }
+
+    pub fn invite_keys(&self) -> Result<(Header, Keys)> {
+        if self.space != Space::Ordinary {
+            return Err(invalid("Open the vault with the master password to add a device"));
+        }
+        Ok((self.header()?, self.keys.clone()))
     }
 
     fn unlock_checked(path: &Path, password: &[u8]) -> Result<Self> {
@@ -1133,6 +1159,10 @@ impl Vault {
     }
 
     pub fn hidden_status(&mut self) -> Result<Option<HiddenStatus>> {
+        self.hidden_status_at(now_millis())
+    }
+
+    pub fn hidden_status_at(&mut self, now: u64) -> Result<Option<HiddenStatus>> {
         if self.space != Space::Hidden {
             return Ok(None);
         }
@@ -1141,21 +1171,20 @@ impl Vault {
         let allowed = self.opaque_allowed()?;
         let entries = self.cache.values().filter(|item| Some(item.id) != root && is_entry(item)).count();
         let outer = self.outer.as_ref().ok_or(Error::Corrupt)?;
-        let mut groups: BTreeMap<Id, (usize, bool, bool)> = BTreeMap::new();
+        let mut groups: BTreeMap<Id, (usize, bool)> = BTreeMap::new();
         for row in replica::all_rows(&self.db)? {
             let opaque = hidden::outer_open(outer, row.epoch, row.id, &row.blob).is_ok();
-            let entry = groups.entry(row.id).or_insert((0, true, true));
+            let entry = groups.entry(row.id).or_insert((0, true));
             entry.0 += 1;
             entry.1 &= opaque;
-            entry.2 &= hidden::is_pristine(&row.vector);
         }
-        let opaque_count = groups.values().filter(|(_, opaque, _)| *opaque).count();
-        let pairs = groups.values().filter(|(rows, opaque, _)| *opaque && *rows > 1).count();
-        let pristine = groups.values().filter(|(_, opaque, pristine)| *opaque && *pristine).count();
-        let pristine_pairs = groups.values().filter(|(rows, opaque, pristine)| *opaque && *pristine && *rows > 1).count();
+        let opaque_count = groups.values().filter(|(_, opaque)| *opaque).count();
+        let pairs = groups.values().filter(|(rows, opaque)| *opaque && *rows > 1).count();
+        let members = Members::compute(Some(&self.header()?), &replica::statements(&self.db)?);
+        let device_days: usize = members.devices.values().map(|member| (now.saturating_sub(member.added) / hidden::DAY_MILLIS) as usize + 1).sum();
         let flagged = root.and_then(|root| self.cache.get(&root)).and_then(|item| item.value("custom.over")).is_some_and(|value| value != "0");
         let over_target =
-            flagged || pairs > hidden::pair_warning(opaque_count, pristine, pristine_pairs) || entries.saturating_add(1) > opaque_count.max(hidden::FLOOR);
+            flagged || pairs > hidden::pair_warning(opaque_count, device_days) || entries.saturating_add(1) > opaque_count.max(hidden::FLOOR);
         Ok(Some(HiddenStatus {
             waiting_for_devices: !allowed,
             weaker_deniability: over_target,
@@ -1941,6 +1970,7 @@ impl Vault {
         if let Some(current_password) = current_password {
             self.verify_password(current_password)?;
         }
+        crate::attempts::check(&self.path)?;
         let kek = header.kdf.stretch(hidden_password)?;
         let hidden = HiddenKeys::derive(&kek)?;
         if header.unlock_with(&kek).is_ok() {
@@ -1948,6 +1978,7 @@ impl Vault {
         }
         let outer = self.outer.as_ref().ok_or(Error::Corrupt)?.clone();
         if Self::open_hidden_space(&self.db, &hidden, &outer).is_ok() {
+            crate::attempts::failed(&self.path)?;
             return Err(invalid("this vault already has a hidden space with that password"));
         }
         let now = now_millis();
@@ -2244,6 +2275,7 @@ impl Vault {
         let mut created_entries: Vec<Id> = Vec::new();
         let mut used_groups: BTreeSet<Id> = BTreeSet::new();
         let mut imported_entries: BTreeSet<Id> = BTreeSet::new();
+        let mut imported_log: Vec<(Id, &'static str)> = Vec::new();
         let mut restores: Vec<(Id, Stamp)> = Vec::new();
         let mut added = 0usize;
         let mut replaced = 0usize;
@@ -2316,6 +2348,7 @@ impl Vault {
                             added += 1;
                             created_entries.push(id);
                             imported_entries.insert(id);
+                            imported_log.push((id, "new"));
                         } else {
                             let changes = normalize(&draft_changes)?;
                             let mut item = Item::new(batch.new_id()?, draft.kind, batch.stamp);
@@ -2336,6 +2369,7 @@ impl Vault {
                             added += 1;
                             created_entries.push(id);
                             imported_entries.insert(id);
+                            imported_log.push((id, "new"));
                         }
                     }
                     RowStatus::Copy => {
@@ -2356,6 +2390,7 @@ impl Vault {
                         copied += 1;
                         created_entries.push(id);
                         imported_entries.insert(id);
+                        imported_log.push((id, "copied"));
                     }
                     RowStatus::Conflict { existing_id, .. } => {
                         let choice = choices.conflicts.get(&row.key).copied().unwrap_or(choices.default_conflict);
@@ -2366,6 +2401,7 @@ impl Vault {
                                 replaced += 1;
                                 imported_entries.insert(*existing_id);
                                 present.insert(digest);
+                                imported_log.push((*existing_id, "updated"));
                             }
                             ConflictChoice::KeepBoth => {
                                 let changes = normalize(&draft_changes)?;
@@ -2385,6 +2421,7 @@ impl Vault {
                                 copied += 1;
                                 created_entries.push(id);
                                 imported_entries.insert(id);
+                                imported_log.push((id, "renamed"));
                             }
                         }
                     }
@@ -2393,6 +2430,7 @@ impl Vault {
                             replace_entry(batch, *existing_id, &fields, &options, &mut restores)?;
                             replaced += 1;
                             imported_entries.insert(*existing_id);
+                            imported_log.push((*existing_id, "updated"));
                             continue;
                         };
                         let current = batch.load(*existing_id)?;
@@ -2416,6 +2454,7 @@ impl Vault {
                         batch.save(merged)?;
                         updated += 1;
                         imported_entries.insert(*existing_id);
+                        imported_log.push((*existing_id, "updated"));
                         present.insert(digest);
                     }
                 }
@@ -2436,6 +2475,28 @@ impl Vault {
         let health = self.health()?;
         let weak = health.weak.iter().filter(|entry| imported_entries.contains(&entry.id)).count();
         let reused = health.reused.iter().flatten().filter(|entry| imported_entries.contains(&entry.id)).count();
+        let group_name = |id: &Id| -> String {
+            self.cache.get(id).and_then(|group| group.value(field::TITLE)).map(str::to_owned).unwrap_or_default()
+        };
+        let imported: Vec<ImportedEntry> = imported_log
+            .iter()
+            .filter_map(|(id, outcome)| {
+                let item = self.cache.get(id)?;
+                let group = item.value(field::GROUP).and_then(|value| value.parse::<Id>().ok()).map(|group| group_name(&group)).unwrap_or_default();
+                Some(ImportedEntry {
+                    id: *id,
+                    title: item.value(field::TITLE).unwrap_or_default().to_owned(),
+                    group,
+                    outcome: (*outcome).to_owned(),
+                })
+            })
+            .collect();
+        let mut group_names: Vec<String> = used_groups.iter().map(group_name).collect();
+        group_names.sort();
+        group_names.dedup();
+        let mut created_group_names: Vec<String> = created_groups.iter().map(group_name).collect();
+        created_group_names.sort();
+        created_group_names.dedup();
         Ok(ImportReport {
             activity: activity_id,
             added,
@@ -2451,6 +2512,9 @@ impl Vault {
             weak,
             reused,
             skipped: std::mem::take(&mut skipped),
+            imported,
+            group_names,
+            created_group_names,
         })
     }
 

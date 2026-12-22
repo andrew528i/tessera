@@ -708,6 +708,7 @@ mod tests {
             history: 0,
             revision: String::new(),
             options: Vec::new(),
+            markdown: false,
         });
         let screen = |view: &View| {
             let mut terminal = Terminal::new(TestBackend::new(100, 20)).expect("a test terminal");

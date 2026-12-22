@@ -4,191 +4,218 @@
 <context>
     <name>Activity</name>
     <message>
-        <location filename="../qml/Activity.qml" line="178"/>
+        <location filename="../qml/Activity.qml" line="189"/>
         <source>Journal</source>
         <translation>Журнал</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="175"/>
+        <location filename="../qml/Activity.qml" line="185"/>
+        <location filename="../qml/Activity.qml" line="186"/>
         <source>Back</source>
         <translation>Назад</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="234"/>
+        <location filename="../qml/Activity.qml" line="299"/>
         <source>Undone</source>
         <translation>Отменено</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="240"/>
-        <source>unknown device</source>
-        <translation>неизвестное устройство</translation>
-    </message>
-    <message>
-        <location filename="../qml/Activity.qml" line="254"/>
-        <location filename="../qml/Activity.qml" line="306"/>
+        <location filename="../qml/Activity.qml" line="292"/>
+        <location filename="../qml/Activity.qml" line="325"/>
         <source>Undo</source>
         <translation>Отменить</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="136"/>
+        <location filename="../qml/Activity.qml" line="144"/>
+        <location filename="../qml/Activity.qml" line="328"/>
         <source>This import is already undone</source>
         <translation>Этот импорт уже отменен</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="72"/>
+        <location filename="../qml/Activity.qml" line="75"/>
         <source>Export</source>
         <translation>Экспорт</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="72"/>
+        <location filename="../qml/Activity.qml" line="75"/>
         <source>Saved while locked</source>
         <translation>Сохранено при блокировке</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="72"/>
+        <location filename="../qml/Activity.qml" line="75"/>
         <source>Import</source>
         <translation>Импорт</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="80"/>
+        <location filename="../qml/Activity.qml" line="87"/>
         <source>Saved “%1” to Tessera</source>
         <translation>Сохранено в Tessera: «%1»</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="84"/>
+        <location filename="../qml/Activity.qml" line="91"/>
         <source>Updated the password of “%1”</source>
         <translation>Пароль для «%1» обновлён</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="88"/>
+        <location filename="../qml/Activity.qml" line="95"/>
         <source>Added the login to “%1”</source>
         <translation>Логин добавлен в «%1»</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="92"/>
+        <location filename="../qml/Activity.qml" line="99"/>
         <source>“%1” already has this password</source>
         <translation>У «%1» уже есть этот пароль</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="109"/>
+        <location filename="../qml/Activity.qml" line="122"/>
         <source>1 entry added</source>
         <translation>1 запись добавлена</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="109"/>
+        <location filename="../qml/Activity.qml" line="122"/>
         <source>%1 entries added</source>
         <translation>%1 записей добавлено</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="112"/>
-        <source>replaced %1</source>
-        <translation>заменено %1</translation>
-    </message>
-    <message>
-        <location filename="../qml/Activity.qml" line="115"/>
-        <source>copied %1</source>
-        <translation>скопировано %1</translation>
-    </message>
-    <message>
-        <location filename="../qml/Activity.qml" line="118"/>
-        <source>updated %1</source>
-        <translation>обновлено %1</translation>
-    </message>
-    <message>
-        <location filename="../qml/Activity.qml" line="121"/>
+        <location filename="../qml/Activity.qml" line="131"/>
         <source>%1 skipped by you</source>
         <translation>%1 пропущено вами</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="124"/>
+        <location filename="../qml/Activity.qml" line="134"/>
         <source>1 duplicate skipped</source>
         <translation>1 дубликат пропущен</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="126"/>
+        <location filename="../qml/Activity.qml" line="134"/>
         <source>%1 duplicates skipped</source>
         <translation>%1 дубликатов пропущено</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="129"/>
-        <source>%1 left in the recycle bin</source>
-        <translation>%1 оставлено в корзине</translation>
-    </message>
-    <message>
-        <location filename="../qml/Activity.qml" line="131"/>
+        <location filename="../qml/Activity.qml" line="139"/>
         <source>The file holds nothing new</source>
         <translation>В файле нет ничего нового</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="136"/>
-        <location filename="../qml/Activity.qml" line="145"/>
+        <location filename="../qml/Activity.qml" line="144"/>
+        <location filename="../qml/Activity.qml" line="153"/>
         <source>Nothing will change: the login already has this password</source>
         <translation>Ничего не изменится: у логина уже есть этот пароль</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="140"/>
+        <location filename="../qml/Activity.qml" line="148"/>
         <source>The login will move to the trash. It can be restored for 30 days</source>
         <translation>Логин переместится в корзину. Его можно восстановить в течение 30 дней</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="143"/>
+        <location filename="../qml/Activity.qml" line="151"/>
         <source>The login will go back to its previous version</source>
         <translation>Логин вернётся к предыдущей версии</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="148"/>
+        <location filename="../qml/Activity.qml" line="156"/>
         <source>1 entry will move to the trash</source>
         <translation>1 запись будет перемещена в корзину</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="148"/>
+        <location filename="../qml/Activity.qml" line="156"/>
         <source>%1 entries will move to the trash</source>
         <translation>Записи %1 будут перемещены в корзину.</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="150"/>
+        <location filename="../qml/Activity.qml" line="158"/>
         <source>%1 of them were edited after the import</source>
         <translation>%1 из них были отредактированы после импорта.</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="151"/>
+        <location filename="../qml/Activity.qml" line="159"/>
         <source>. They can be restored for 30 days.</source>
         <translation>. Их можно восстановить в течение 30 дней.</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="149"/>
+        <location filename="../qml/Activity.qml" line="157"/>
         <source>Nothing from this import is left to undo</source>
-        <translation>Из этого импорта не осталось ничего, что можно было бы отменить.</translation>
+        <translation>Из этого импорта не осталось ничего, что можно было бы отменить</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="98"/>
+        <location filename="../qml/Activity.qml" line="105"/>
         <source>Exported entries: %1</source>
         <translation>Экспортировано записей: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="152"/>
+        <location filename="../qml/Activity.qml" line="125"/>
+        <source>1 entry updated</source>
+        <translation>Обновлена 1 запись</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="125"/>
+        <source>%1 entries updated</source>
+        <translation>Обновлено записей: %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="128"/>
+        <source>1 copy added</source>
+        <translation>Добавлена 1 копия</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="128"/>
+        <source>%1 copies added</source>
+        <translation>Добавлено копий: %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="137"/>
+        <source>1 left in the recycle bin</source>
+        <translation>1 в корзине</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="137"/>
+        <source>%1 entries left in the recycle bin</source>
+        <translation>Записей в корзине: %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="160"/>
         <source>%1 replaced entries will go back to their previous version</source>
         <translation>%1 заменённых записей вернутся к предыдущей версии</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="158"/>
+        <location filename="../qml/Activity.qml" line="166"/>
         <source>The group %1 that the import created will be removed, restoring its entries brings it back.</source>
         <translation>Группа %1, созданная импортом, будет удалена, восстановление её записей вернёт её.</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="159"/>
+        <location filename="../qml/Activity.qml" line="167"/>
         <source>The groups %1 that the import created will be removed, restoring their entries brings them back.</source>
         <translation>Группы %1, созданные импортом, будут удалены, восстановление их записей вернёт их.</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="188"/>
+        <location filename="../qml/Activity.qml" line="205"/>
         <source>Nothing here yet</source>
         <translation>Здесь пока ничего нет</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="300"/>
+        <location filename="../qml/Activity.qml" line="206"/>
+        <source>Imports, exports and saves made while locked appear here.</source>
+        <translation>Здесь появятся импорты, экспорты и сохранения при блокировке.</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="321"/>
+        <source>Undo this save?</source>
+        <translation>Отменить это сохранение?</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="321"/>
+        <source>Undo this import?</source>
+        <translation>Отменить этот импорт?</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="326"/>
         <source>Cancel</source>
         <translation>Отмена</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="328"/>
+        <source>Nothing will change</source>
+        <translation>Ничего не изменится</translation>
     </message>
 </context>
 <context>
@@ -1526,846 +1553,973 @@
 <context>
     <name>ImportExport</name>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1108"/>
+        <location filename="../qml/ImportExport.qml" line="1323"/>
         <source>Import and export</source>
         <translation>Импорт и экспорт</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1102"/>
-        <location filename="../qml/ImportExport.qml" line="1103"/>
-        <location filename="../qml/ImportExport.qml" line="1663"/>
+        <location filename="../qml/ImportExport.qml" line="1317"/>
+        <location filename="../qml/ImportExport.qml" line="1318"/>
+        <location filename="../qml/ImportExport.qml" line="1912"/>
         <source>Back</source>
         <translation>Назад</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="123"/>
+        <location filename="../qml/ImportExport.qml" line="131"/>
         <source>How?</source>
         <translation>Как?</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="358"/>
+        <location filename="../qml/ImportExport.qml" line="417"/>
         <source>Chrome</source>
         <translation>Chrome</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="359"/>
+        <location filename="../qml/ImportExport.qml" line="418"/>
         <source>Chromium</source>
         <translation>Chromium</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="360"/>
+        <location filename="../qml/ImportExport.qml" line="419"/>
         <source>Firefox</source>
         <translation>Firefox</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="361"/>
+        <location filename="../qml/ImportExport.qml" line="420"/>
         <source>LibreWolf</source>
         <translation>LibreWolf</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="362"/>
+        <location filename="../qml/ImportExport.qml" line="421"/>
         <source>Brave</source>
         <translation>Brave</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="363"/>
+        <location filename="../qml/ImportExport.qml" line="422"/>
         <source>Vivaldi</source>
         <translation>Vivaldi</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="364"/>
+        <location filename="../qml/ImportExport.qml" line="423"/>
         <source>Edge</source>
         <translation>Edge</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="365"/>
+        <location filename="../qml/ImportExport.qml" line="424"/>
         <source>Opera</source>
         <translation>Opera</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="366"/>
+        <location filename="../qml/ImportExport.qml" line="425"/>
         <source>Samsung Internet</source>
         <translation>Samsung Internet</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="367"/>
+        <location filename="../qml/ImportExport.qml" line="426"/>
         <source>DuckDuckGo</source>
         <translation>DuckDuckGo</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="368"/>
+        <location filename="../qml/ImportExport.qml" line="427"/>
         <source>Vanadium</source>
         <translation>Vanadium</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="378"/>
+        <location filename="../qml/ImportExport.qml" line="437"/>
         <source>Apple Passwords</source>
         <translation>Пароли Apple</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="428"/>
+        <location filename="../qml/ImportExport.qml" line="487"/>
         <source>Settings → Export</source>
         <translation>Настройки → Экспорт</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="429"/>
+        <location filename="../qml/ImportExport.qml" line="488"/>
         <source>KeePassXC → Export, or pick a database</source>
         <translation>KeePassXC → Экспорт или выбор базы</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="430"/>
+        <location filename="../qml/ImportExport.qml" line="489"/>
         <source>1Password → File → Export</source>
         <translation>1Password → Файл → Экспорт</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="431"/>
+        <location filename="../qml/ImportExport.qml" line="490"/>
         <source>Bitwarden → Settings → Export vault</source>
         <translation>Bitwarden → Настройки → Экспорт хранилища</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="432"/>
+        <location filename="../qml/ImportExport.qml" line="491"/>
         <source>Chrome → Password Manager → Export</source>
         <translation>Chrome → Менеджер паролей → Экспорт</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="433"/>
+        <location filename="../qml/ImportExport.qml" line="492"/>
         <source>Chromium → Password Manager → Export</source>
         <translation>Chromium → Менеджер паролей → Экспорт</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="434"/>
+        <location filename="../qml/ImportExport.qml" line="493"/>
         <source>Firefox → Logins → Export</source>
         <translation>Firefox → Логины → Экспорт</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="435"/>
+        <location filename="../qml/ImportExport.qml" line="494"/>
         <source>LibreWolf → Passwords → Export</source>
         <translation>LibreWolf → Пароли → Экспорт</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="436"/>
+        <location filename="../qml/ImportExport.qml" line="495"/>
         <source>Brave → Settings → Passwords → Export</source>
         <translation>Brave → Настройки → Пароли → Экспорт</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="437"/>
+        <location filename="../qml/ImportExport.qml" line="496"/>
         <source>Vivaldi → Settings → Privacy → Passwords → Export</source>
         <translation>Vivaldi → Настройки → Приватность → Пароли → Экспорт</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="438"/>
+        <location filename="../qml/ImportExport.qml" line="497"/>
         <source>Edge → Settings → Passwords → Export</source>
         <translation>Edge → Настройки → Пароли → Экспорт</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="439"/>
+        <location filename="../qml/ImportExport.qml" line="498"/>
         <source>Opera → Settings → Passwords → Export</source>
         <translation>Opera → Настройки → Пароли → Экспорт</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="440"/>
+        <location filename="../qml/ImportExport.qml" line="499"/>
         <source>Samsung Internet → Settings → Privacy → Passwords → Export</source>
         <translation>Samsung Internet → Настройки → Приватность → Пароли → Экспорт</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="441"/>
+        <location filename="../qml/ImportExport.qml" line="500"/>
         <source>DuckDuckGo → Settings → Passwords → Export</source>
         <translation>DuckDuckGo → Настройки → Пароли → Экспорт</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="442"/>
+        <location filename="../qml/ImportExport.qml" line="501"/>
         <source>Vanadium → Settings → Password Manager → Export</source>
         <translation>Vanadium → Настройки → Менеджер паролей → Экспорт</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="443"/>
+        <location filename="../qml/ImportExport.qml" line="502"/>
         <source>On iPhone: Settings → Apps → Safari → Export</source>
         <translation>iPhone: Настройки → Приложения → Safari → Экспорт</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="444"/>
+        <location filename="../qml/ImportExport.qml" line="503"/>
         <source>Reads saved logins from Firefox on this computer</source>
         <translation>Читает сохранённые логины из&#xa0;Firefox на&#xa0;этом компьютере</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="445"/>
+        <location filename="../qml/ImportExport.qml" line="504"/>
         <source>Reads saved logins from LibreWolf on this computer</source>
         <translation>Читает сохранённые логины из&#xa0;LibreWolf на&#xa0;этом компьютере</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="470"/>
+        <location filename="../qml/ImportExport.qml" line="529"/>
         <source>Pick an Apple Passwords export</source>
         <translation>Выберите экспорт Пароли Apple</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="474"/>
+        <location filename="../qml/ImportExport.qml" line="533"/>
         <source>Pick a %1 export</source>
         <translation>Выберите экспорт %1</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="514"/>
+        <location filename="../qml/ImportExport.qml" line="573"/>
         <source>Open Bitwarden → Tools → Export vault</source>
         <translation>Откройте Bitwarden → Инструменты → Экспорт хранилища</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="515"/>
+        <location filename="../qml/ImportExport.qml" line="574"/>
         <source>Choose File format: JSON and “Password protected”</source>
         <translation>Выберите формат файла JSON и&#xa0;«Защищённый&#xa0;паролем»</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="516"/>
+        <location filename="../qml/ImportExport.qml" line="575"/>
         <source>Enter a file password and export</source>
         <translation>Введите пароль файла и&#xa0;экспортируйте</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="531"/>
+        <location filename="../qml/ImportExport.qml" line="587"/>
+        <source>Could not undo the import</source>
+        <translation>Не удалось отменить импорт</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="595"/>
         <source>This file opens only in Bitwarden</source>
         <translation>Этот файл открывается только в&#xa0;Bitwarden</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="531"/>
+        <location filename="../qml/ImportExport.qml" line="595"/>
         <source>Export again and choose “Password protected” JSON</source>
         <translation>Экспортируйте его снова и&#xa0;выберите «Защищённый&#xa0;паролем»&#xa0;JSON</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="537"/>
+        <location filename="../qml/ImportExport.qml" line="601"/>
         <source>This file is not supported</source>
         <translation>Этот файл не&#xa0;поддерживается</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="537"/>
+        <location filename="../qml/ImportExport.qml" line="601"/>
         <source>Choose a file exported from one of the apps above</source>
         <translation>Выберите файл, экспортированный из&#xa0;одного из&#xa0;приложений выше</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="543"/>
+        <location filename="../qml/ImportExport.qml" line="607"/>
         <source>This file is damaged</source>
         <translation>Этот файл повреждён</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="543"/>
-        <location filename="../qml/ImportExport.qml" line="593"/>
+        <location filename="../qml/ImportExport.qml" line="607"/>
+        <location filename="../qml/ImportExport.qml" line="657"/>
         <source>It could not be read. Export it again from the app that made it.</source>
         <translation>Не удалось его прочитать. Экспортируйте его снова из&#xa0;приложения, в&#xa0;котором он создан.</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="549"/>
-        <location filename="../qml/ImportExport.qml" line="705"/>
+        <location filename="../qml/ImportExport.qml" line="613"/>
+        <location filename="../qml/ImportExport.qml" line="769"/>
         <source>Nothing to import</source>
         <translation>Нечего импортировать</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="549"/>
-        <location filename="../qml/ImportExport.qml" line="705"/>
+        <location filename="../qml/ImportExport.qml" line="613"/>
+        <location filename="../qml/ImportExport.qml" line="769"/>
         <source>This file has no entries. Export it again from the app that made it.</source>
         <translation>В&#xa0;этом файле нет записей. Экспортируйте его снова из&#xa0;приложения, в&#xa0;котором он создан.</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="562"/>
-        <location filename="../qml/ImportExport.qml" line="584"/>
+        <location filename="../qml/ImportExport.qml" line="626"/>
+        <location filename="../qml/ImportExport.qml" line="648"/>
         <source>Wrong password, or this file also needs a key file</source>
         <translation>Неверный пароль или этому файлу нужен файл ключа</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="565"/>
-        <location filename="../qml/ImportExport.qml" line="825"/>
-        <location filename="../qml/ImportExport.qml" line="1046"/>
-        <location filename="../qml/ImportExport.qml" line="1067"/>
+        <location filename="../qml/ImportExport.qml" line="629"/>
+        <location filename="../qml/ImportExport.qml" line="887"/>
+        <location filename="../qml/ImportExport.qml" line="1254"/>
+        <location filename="../qml/ImportExport.qml" line="1275"/>
         <source>Wrong password</source>
         <translation>Неверный пароль</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="556"/>
-        <location filename="../qml/ImportExport.qml" line="565"/>
-        <location filename="../qml/ImportExport.qml" line="590"/>
+        <location filename="../qml/ImportExport.qml" line="620"/>
+        <location filename="../qml/ImportExport.qml" line="629"/>
+        <location filename="../qml/ImportExport.qml" line="654"/>
         <source>Enter the password this file was made with.</source>
         <translation>Введите пароль, которым был создан этот файл.</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="590"/>
-        <location filename="../qml/ImportExport.qml" line="593"/>
+        <location filename="../qml/ImportExport.qml" line="654"/>
+        <location filename="../qml/ImportExport.qml" line="657"/>
         <source>Could not open this file</source>
         <translation>Не удалось открыть этот файл</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="690"/>
+        <location filename="../qml/ImportExport.qml" line="754"/>
         <source>1 login</source>
         <translation>логинов: 1</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="690"/>
+        <location filename="../qml/ImportExport.qml" line="754"/>
         <source>%1 logins</source>
         <translation>логинов: %1</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="691"/>
+        <location filename="../qml/ImportExport.qml" line="755"/>
         <source>1 note</source>
         <translation>заметок: 1</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="691"/>
+        <location filename="../qml/ImportExport.qml" line="755"/>
         <source>%1 notes</source>
         <translation>заметок: %1</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="692"/>
+        <location filename="../qml/ImportExport.qml" line="756"/>
         <source>1 card</source>
         <translation>карт: 1</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="692"/>
+        <location filename="../qml/ImportExport.qml" line="756"/>
         <source>%1 cards</source>
         <translation>карт: %1</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="693"/>
+        <location filename="../qml/ImportExport.qml" line="757"/>
         <source>1 SSH key</source>
         <translation>SSH-ключей: 1</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="693"/>
+        <location filename="../qml/ImportExport.qml" line="757"/>
         <source>%1 SSH keys</source>
         <translation>SSH-ключей: %1</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="694"/>
+        <location filename="../qml/ImportExport.qml" line="758"/>
         <source>1 passkey</source>
         <translation>ключей доступа: 1</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="694"/>
+        <location filename="../qml/ImportExport.qml" line="758"/>
         <source>%1 passkeys</source>
         <translation>ключей доступа: %1</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="893"/>
+        <location filename="../qml/ImportExport.qml" line="986"/>
         <source>1 entry imported</source>
         <translation>Импортирована 1 запись</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="893"/>
+        <location filename="../qml/ImportExport.qml" line="986"/>
         <source>%1 entries imported</source>
         <translation>Импортировано %1 записей</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="899"/>
+        <location filename="../qml/ImportExport.qml" line="995"/>
+        <source>%1 new</source>
+        <translation>Новых: %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="996"/>
+        <source>%1 updated</source>
+        <translation>Обновлено: %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="997"/>
+        <source>%1 renamed</source>
+        <translation>Переименовано: %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="998"/>
+        <source>%1 skipped</source>
+        <translation>Пропущено: %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1023"/>
+        <source>1 entry will go back to its previous version.</source>
+        <translation>1 запись вернётся к прежней версии.</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1023"/>
+        <source>%1 entries will go back to their previous version.</source>
+        <translation>Записи %1 вернутся к прежней версии.</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1025"/>
+        <source>Nothing from this import is left to undo</source>
+        <translation>Из этого импорта не осталось ничего, что можно было бы отменить</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1030"/>
+        <source>Updated</source>
+        <translation>Обновлено</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1031"/>
+        <source>Renamed</source>
+        <translation>Переименовано</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1032"/>
+        <source>Copied</source>
+        <translation>Скопировано</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1033"/>
+        <source>New</source>
+        <translation>Новая</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1042"/>
         <source>1 group</source>
         <translation>1 группа</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="899"/>
+        <location filename="../qml/ImportExport.qml" line="1042"/>
         <source>%1 groups</source>
         <translation>Групп: %1</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="906"/>
+        <location filename="../qml/ImportExport.qml" line="1047"/>
+        <source>New group: %1</source>
+        <translation>Новая группа: %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1047"/>
+        <source>New groups: %1</source>
+        <translation>Новые группы: %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1050"/>
+        <source>In groups: %1 (new: %2)</source>
+        <translation>В группах: %1 (новые: %2)</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1052"/>
+        <source>In the group %1</source>
+        <translation>В группе %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1052"/>
+        <source>In groups: %1</source>
+        <translation>В группах: %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1059"/>
         <source>1 weak password</source>
         <translation>1 слабый</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="906"/>
+        <location filename="../qml/ImportExport.qml" line="1059"/>
         <source>%1 weak passwords</source>
         <translation>%1 слабых</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="907"/>
+        <location filename="../qml/ImportExport.qml" line="1060"/>
         <source>1 reused password</source>
         <translation>1 повторяющийся</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="907"/>
+        <location filename="../qml/ImportExport.qml" line="1060"/>
         <source>%1 reused passwords</source>
         <translation>%1 повторяющихся</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="933"/>
+        <location filename="../qml/ImportExport.qml" line="1086"/>
         <source>SSH keys are not supported in this version</source>
         <translation>Ключи SSH не поддерживаются в этой версии</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="937"/>
+        <location filename="../qml/ImportExport.qml" line="1090"/>
         <source>expired</source>
         <translation>истёк срок</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1048"/>
-        <location filename="../qml/ImportExport.qml" line="1071"/>
+        <location filename="../qml/ImportExport.qml" line="1256"/>
+        <location filename="../qml/ImportExport.qml" line="1279"/>
         <source>Could not export the file</source>
         <translation>Не удалось экспортировать файл</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1067"/>
+        <location filename="../qml/ImportExport.qml" line="1275"/>
         <source>Enter your master password and try again.</source>
         <translation>Введите мастер-пароль и повторите попытку.</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1071"/>
+        <location filename="../qml/ImportExport.qml" line="1279"/>
         <source>Check that you can write to the folder and that it has free space.</source>
         <translation>Проверьте, что в папку можно записать и на ней есть свободное место.</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1126"/>
+        <location filename="../qml/ImportExport.qml" line="1354"/>
         <source>Import from a file…</source>
         <translation>Импорт…</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1133"/>
+        <location filename="../qml/ImportExport.qml" line="1361"/>
         <source>Export…</source>
         <translation>Экспорт…</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1140"/>
+        <location filename="../qml/ImportExport.qml" line="1368"/>
         <source>Encrypted with your master password. Everything in the vault is kept, including attachments and earlier versions.</source>
         <translation>Зашифровано вашим главным паролем. В хранилище сохраняется всё, включая вложения и прежние версии.</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1151"/>
+        <location filename="../qml/ImportExport.qml" line="1380"/>
         <source>Where do your passwords come from?</source>
         <translation>Откуда ваши пароли?</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="381"/>
+        <location filename="../qml/ImportExport.qml" line="440"/>
         <source>Tessera backup</source>
         <translation>Резервная копия Tessera</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="375"/>
+        <location filename="../qml/ImportExport.qml" line="434"/>
         <source>KeePassXC</source>
         <translation>KeePassXC</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="376"/>
+        <location filename="../qml/ImportExport.qml" line="435"/>
         <source>1Password</source>
         <translation>1Password</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="377"/>
+        <location filename="../qml/ImportExport.qml" line="436"/>
         <source>Bitwarden</source>
         <translation>Bitwarden</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1403"/>
-        <location filename="../qml/ImportExport.qml" line="1462"/>
-        <location filename="../qml/ImportExport.qml" line="1670"/>
+        <location filename="../qml/ImportExport.qml" line="1632"/>
+        <location filename="../qml/ImportExport.qml" line="1691"/>
+        <location filename="../qml/ImportExport.qml" line="1919"/>
         <source>Choose another file</source>
         <translation>Выберите другой файл</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="467"/>
+        <location filename="../qml/ImportExport.qml" line="526"/>
         <source>Pick a KeePassXC export or database</source>
         <translation>Выберите экспорт или базу KeePassXC</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="468"/>
+        <location filename="../qml/ImportExport.qml" line="527"/>
         <source>Pick a 1Password export</source>
         <translation>Выберите экспорт 1Password</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="469"/>
+        <location filename="../qml/ImportExport.qml" line="528"/>
         <source>Pick a Bitwarden export</source>
         <translation>Выберите экспорт Bitwarden</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="475"/>
+        <location filename="../qml/ImportExport.qml" line="534"/>
         <source>Pick a Tessera backup file</source>
         <translation>Выберите файл резервной копии Tessera</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1766"/>
+        <location filename="../qml/ImportExport.qml" line="2050"/>
+        <source>Undone. The imported entries are in the trash and can be restored for 30 days.</source>
+        <translation>Отменено. Импортированные записи в корзине, их можно восстановить в течение 30 дней.</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="2104"/>
         <source>Review</source>
         <translation>Проверить</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1462"/>
+        <location filename="../qml/ImportExport.qml" line="1691"/>
         <source>Choose file…</source>
         <translation>Выбрать файл…</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1497"/>
+        <location filename="../qml/ImportExport.qml" line="1726"/>
         <source>Password for the file</source>
         <translation>Пароль от файла</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1572"/>
+        <location filename="../qml/ImportExport.qml" line="1801"/>
         <source>Preview</source>
         <translation>Предварительный просмотр</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1583"/>
+        <location filename="../qml/ImportExport.qml" line="1812"/>
         <source>Check what will be imported</source>
         <translation>Проверьте, что будет импортировано</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1594"/>
+        <location filename="../qml/ImportExport.qml" line="980"/>
         <source>The file holds nothing to import</source>
         <translation>В файле нет ничего нового</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="933"/>
+        <location filename="../qml/ImportExport.qml" line="1019"/>
+        <source>1 entry will move to the trash.</source>
+        <translation>1 запись будет перемещена в корзину.</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1019"/>
+        <source>%1 entries will move to the trash.</source>
+        <translation>Записи %1 будут перемещены в корзину.</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1020"/>
+        <source>They can be restored for 30 days.</source>
+        <translation>Их можно восстановить в течение 30 дней.</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1086"/>
         <source>in the KeePassXC recycle bin</source>
         <translation>в мусорной корзине KeePassXC</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="933"/>
+        <location filename="../qml/ImportExport.qml" line="1086"/>
         <source>the passkey key could not be converted</source>
         <translation>не удалось преобразовать ключ passkey</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="937"/>
+        <location filename="../qml/ImportExport.qml" line="1090"/>
         <source>One-time code kept as a custom field</source>
         <translation>одноразовый код сохранён как пользовательское поле</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="937"/>
+        <location filename="../qml/ImportExport.qml" line="1090"/>
         <source>Tags are not imported</source>
         <translation>Теги не импортируются</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="937"/>
+        <location filename="../qml/ImportExport.qml" line="1090"/>
         <source>Earlier versions are not imported</source>
         <translation>Более ранние версии не импортируются</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="937"/>
+        <location filename="../qml/ImportExport.qml" line="1090"/>
         <source>Attachments are not imported</source>
         <translation>Вложения не импортируются</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="937"/>
+        <location filename="../qml/ImportExport.qml" line="1090"/>
         <source>The icon is not imported</source>
         <translation>Значок не импортирован</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="937"/>
+        <location filename="../qml/ImportExport.qml" line="1090"/>
         <source>Favourites are not imported</source>
         <translation>Избранное не импортируется</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="937"/>
+        <location filename="../qml/ImportExport.qml" line="1090"/>
         <source>Only one passkey of this entry is imported</source>
         <translation>Импортируется только один ключ доступа этой записи</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1193"/>
+        <location filename="../qml/ImportExport.qml" line="1422"/>
         <source>Installed on this computer</source>
         <translation>Установлены на&#xa0;этом компьютере</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1223"/>
+        <location filename="../qml/ImportExport.qml" line="1452"/>
         <source>Other</source>
         <translation>Другие</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1269"/>
-        <location filename="../qml/ImportExport.qml" line="1270"/>
-        <location filename="../qml/ImportExport.qml" line="1305"/>
+        <location filename="../qml/ImportExport.qml" line="1498"/>
+        <location filename="../qml/ImportExport.qml" line="1499"/>
+        <location filename="../qml/ImportExport.qml" line="1534"/>
         <source>Other browsers</source>
         <translation>Другие браузеры</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1349"/>
+        <location filename="../qml/ImportExport.qml" line="1578"/>
         <source>Choose a profile</source>
         <translation>Выберите профиль</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1430"/>
+        <location filename="../qml/ImportExport.qml" line="1659"/>
         <source>%1 keeps your passwords locked on this computer. Export them to a file in %1, then choose it here.</source>
         <translation>%1 хранит пароли в&#xa0;защищённом виде на&#xa0;этом компьютере. Экспортируйте их в&#xa0;файл в&#xa0;%1 и&#xa0;выберите его здесь.</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1542"/>
+        <location filename="../qml/ImportExport.qml" line="1771"/>
         <source>Key file: %1</source>
         <translation>Файл ключа: %1</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1551"/>
+        <location filename="../qml/ImportExport.qml" line="1780"/>
         <source>Remove</source>
         <translation>Удалить</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1563"/>
+        <location filename="../qml/ImportExport.qml" line="1792"/>
         <source>Choose key file</source>
         <translation>Выбрать файл ключа</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1572"/>
-        <location filename="../qml/ImportExport.qml" line="1653"/>
+        <location filename="../qml/ImportExport.qml" line="1801"/>
+        <location filename="../qml/ImportExport.qml" line="1902"/>
         <source>Continue</source>
         <translation>Продолжить</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="788"/>
-        <location filename="../qml/ImportExport.qml" line="1622"/>
+        <location filename="../qml/ImportExport.qml" line="850"/>
+        <location filename="../qml/ImportExport.qml" line="1869"/>
         <source>Already in Tessera</source>
         <translation>Уже в&#xa0;Tessera</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="572"/>
+        <location filename="../qml/ImportExport.qml" line="636"/>
         <source>This file cannot be read</source>
         <translation>Не удалось прочитать этот файл</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="572"/>
+        <location filename="../qml/ImportExport.qml" line="636"/>
         <source>Check that you can open it, or choose another file.</source>
         <translation>Проверьте, что файл открывается, или выберите другой.</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="578"/>
+        <location filename="../qml/ImportExport.qml" line="642"/>
         <source>This file is too large</source>
         <translation>Этот файл слишком большой</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="578"/>
+        <location filename="../qml/ImportExport.qml" line="642"/>
         <source>Files can be up to 24 MB.</source>
         <translation>Файлы могут быть до 24 МБ.</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1594"/>
+        <location filename="../qml/ImportExport.qml" line="980"/>
         <source>Nothing here can be imported</source>
         <translation>Отсюда нечего импортировать</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1630"/>
+        <location filename="../qml/ImportExport.qml" line="1877"/>
         <source>From the recycle bin</source>
         <translation>Из&#xa0;корзины</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1683"/>
+        <location filename="../qml/ImportExport.qml" line="1932"/>
         <source>Where should the entries go?</source>
         <translation>Куда разместить записи?</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1690"/>
+        <location filename="../qml/ImportExport.qml" line="1939"/>
         <source>Keep folders as groups</source>
         <translation>Сохранить папки как группы</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1697"/>
+        <location filename="../qml/ImportExport.qml" line="1946"/>
         <source>Put everything in one group</source>
         <translation>Положить всё в одну группу</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1704"/>
+        <location filename="../qml/ImportExport.qml" line="1953"/>
         <source>Group name</source>
         <translation>Название группы</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1712"/>
+        <location filename="../qml/ImportExport.qml" line="1961"/>
         <source>No group</source>
         <translation>Без группы</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1721"/>
+        <location filename="../qml/ImportExport.qml" line="1971"/>
         <source>Import</source>
         <translation>Импортировать</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="892"/>
+        <location filename="../qml/ImportExport.qml" line="985"/>
         <source>The file holds nothing new</source>
         <translation>В файле нет ничего нового</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1778"/>
+        <location filename="../qml/ImportExport.qml" line="2117"/>
         <source>“%1” was not imported: %2</source>
         <translation>«%1» не импортировано: %2</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1786"/>
+        <location filename="../qml/ImportExport.qml" line="2139"/>
+        <location filename="../qml/ImportExport.qml" line="2239"/>
+        <source>Undo import</source>
+        <translation>Отменить импорт</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="2145"/>
         <source>Done</source>
         <translation>Готово</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1802"/>
-        <location filename="../qml/ImportExport.qml" line="1808"/>
-        <location filename="../qml/ImportExport.qml" line="1955"/>
+        <location filename="../qml/ImportExport.qml" line="2161"/>
+        <source>Everything in the vault, including attachments and earlier versions. Encrypted with your master password.</source>
+        <translation>Всё в хранилище, включая вложения и прежние версии. Зашифровано вашим главным паролем.</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="2167"/>
+        <location filename="../qml/ImportExport.qml" line="2343"/>
         <source>Master password</source>
         <translation>Мастер-пароль</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1828"/>
+        <location filename="../qml/ImportExport.qml" line="2179"/>
+        <source>Enter your master password to export.</source>
+        <translation>Введите главный пароль, чтобы экспортировать.</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="2197"/>
         <source>Choose file and export…</source>
         <translation>Экспортировать в файл…</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1843"/>
+        <location filename="../qml/ImportExport.qml" line="1144"/>
+        <location filename="../qml/ImportExport.qml" line="2213"/>
         <source>Key file</source>
         <translation>Ключевой файл</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1796"/>
-        <location filename="../qml/ImportExport.qml" line="1851"/>
+        <location filename="../qml/ImportExport.qml" line="2222"/>
         <source>Export</source>
         <translation>Экспортировать</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="933"/>
-        <location filename="../qml/ImportExport.qml" line="937"/>
+        <location filename="../qml/ImportExport.qml" line="1086"/>
+        <location filename="../qml/ImportExport.qml" line="1090"/>
         <source>too large</source>
         <translation>слишком большая</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1644"/>
+        <location filename="../qml/ImportExport.qml" line="1891"/>
         <source>“%1”: %2</source>
         <translation>«%1»: %2</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1598"/>
+        <location filename="../qml/ImportExport.qml" line="1845"/>
         <source>Conflicts</source>
         <translation>Конфликты</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="789"/>
+        <location filename="../qml/ImportExport.qml" line="851"/>
         <source>Conflicts with “%1”</source>
         <translation>Конфликт с «%1»</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1864"/>
+        <location filename="../qml/ImportExport.qml" line="2235"/>
+        <source>Undo this import?</source>
+        <translation>Отменить этот импорт?</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="2252"/>
         <source>Replace %1?</source>
         <translation>Заменить %1?</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1866"/>
+        <location filename="../qml/ImportExport.qml" line="2254"/>
         <source>%1 already exists in %2. The backup will overwrite it.</source>
         <translation>%1 уже есть в %2. Резервная копия заменит его.</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1868"/>
+        <location filename="../qml/ImportExport.qml" line="2256"/>
         <source>Replace</source>
         <translation>Заменить</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1870"/>
+        <location filename="../qml/ImportExport.qml" line="1335"/>
+        <location filename="../qml/ImportExport.qml" line="2240"/>
+        <location filename="../qml/ImportExport.qml" line="2258"/>
         <source>Cancel</source>
         <translation>Отмена</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1946"/>
+        <location filename="../qml/ImportExport.qml" line="2334"/>
         <source>Enter the master password to show hidden fields</source>
         <translation>Введите мастер-пароль, чтобы показать скрытые поля</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="2012"/>
+        <location filename="../qml/ImportExport.qml" line="2400"/>
         <source>In Tessera</source>
         <translation>В Tessera</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="2018"/>
+        <location filename="../qml/ImportExport.qml" line="2406"/>
         <source>In the file</source>
         <translation>В файле</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1614"/>
+        <location filename="../qml/ImportExport.qml" line="1861"/>
         <source>New entries</source>
         <translation>Новые записи</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1606"/>
+        <location filename="../qml/ImportExport.qml" line="1853"/>
         <source>Updates</source>
         <translation>Обновления</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="790"/>
+        <location filename="../qml/ImportExport.qml" line="852"/>
         <source>Updates “%1”</source>
         <translation>Обновляет «%1»</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="747"/>
+        <location filename="../qml/ImportExport.qml" line="809"/>
         <source>CVV</source>
         <translation>CVV</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="744"/>
+        <location filename="../qml/ImportExport.qml" line="806"/>
         <source>Card holder</source>
         <translation>Владелец карты</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="745"/>
+        <location filename="../qml/ImportExport.qml" line="807"/>
         <source>Card number</source>
         <translation>Номер карты</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="2139"/>
+        <location filename="../qml/ImportExport.qml" line="2475"/>
+        <source>History · %1</source>
+        <translation>История · %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="2527"/>
         <source>Close</source>
         <translation>Закрыть</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="746"/>
+        <location filename="../qml/ImportExport.qml" line="808"/>
         <source>Expiry</source>
         <translation>Срок действия</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1933"/>
+        <location filename="../qml/ImportExport.qml" line="2321"/>
         <source>Hide</source>
         <translation>Скрыть</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="2087"/>
-        <source>History</source>
-        <translation>История</translation>
-    </message>
-    <message>
-        <location filename="../qml/ImportExport.qml" line="1997"/>
+        <location filename="../qml/ImportExport.qml" line="2385"/>
         <source>Loading…</source>
         <translation>Загрузка…</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="791"/>
+        <location filename="../qml/ImportExport.qml" line="853"/>
         <source>New entry</source>
         <translation>Новая запись</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="743"/>
+        <location filename="../qml/ImportExport.qml" line="805"/>
         <source>Notes</source>
         <translation>Заметки</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="742"/>
+        <location filename="../qml/ImportExport.qml" line="804"/>
         <source>One-time code</source>
         <translation>Одноразовый код</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="748"/>
+        <location filename="../qml/ImportExport.qml" line="810"/>
         <source>PIN</source>
         <translation>PIN-код</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="751"/>
+        <location filename="../qml/ImportExport.qml" line="813"/>
         <source>Passphrase</source>
         <translation>Кодовая фраза</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="740"/>
+        <location filename="../qml/ImportExport.qml" line="802"/>
         <source>Password</source>
         <translation>Пароль</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="750"/>
+        <location filename="../qml/ImportExport.qml" line="812"/>
         <source>Private key</source>
         <translation>Закрытый ключ</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="749"/>
+        <location filename="../qml/ImportExport.qml" line="811"/>
         <source>Public key</source>
         <translation>Открытый ключ</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1933"/>
-        <location filename="../qml/ImportExport.qml" line="1966"/>
+        <location filename="../qml/ImportExport.qml" line="2321"/>
+        <location filename="../qml/ImportExport.qml" line="2354"/>
         <source>Show</source>
         <translation>Показать</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="738"/>
+        <location filename="../qml/ImportExport.qml" line="800"/>
         <source>Title</source>
         <translation>Название</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="739"/>
+        <location filename="../qml/ImportExport.qml" line="801"/>
         <source>Username</source>
         <translation>Имя пользователя</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="741"/>
+        <location filename="../qml/ImportExport.qml" line="803"/>
         <source>Websites</source>
         <translation>Сайты</translation>
     </message>
@@ -2373,12 +2527,13 @@
 <context>
     <name>ImportTitle</name>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1110"/>
+        <location filename="../qml/ImportExport.qml" line="1186"/>
+        <location filename="../qml/ImportExport.qml" line="1325"/>
         <source>Export</source>
         <translation>Экспорт</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1111"/>
+        <location filename="../qml/ImportExport.qml" line="1326"/>
         <source>Import</source>
         <translation>Импорт</translation>
     </message>
@@ -2540,7 +2695,7 @@
     </message>
     <message>
         <location filename="../qml/MainWindow.qml" line="118"/>
-        <location filename="../qml/MainWindow.qml" line="1093"/>
+        <location filename="../qml/MainWindow.qml" line="1107"/>
         <source>System default</source>
         <translation>Система по умолчанию</translation>
     </message>
@@ -2655,105 +2810,105 @@
         <translation>Tessera продолжает работать в фоновом режиме. Откройте его с помощью ярлыка или из меню приложения.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="416"/>
-        <location filename="../qml/MainWindow.qml" line="731"/>
+        <location filename="../qml/MainWindow.qml" line="422"/>
+        <location filename="../qml/MainWindow.qml" line="745"/>
         <source>The vault locked, so other devices can no longer connect.</source>
         <translation>Хранилище заблокировано, поэтому другие устройства больше не могут подключиться.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="861"/>
+        <location filename="../qml/MainWindow.qml" line="875"/>
         <source>New group</source>
         <translation>Новая группа</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="872"/>
+        <location filename="../qml/MainWindow.qml" line="886"/>
         <source>Rename group</source>
         <translation>Переименовать группу</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1023"/>
+        <location filename="../qml/MainWindow.qml" line="1037"/>
         <source>%1 joined the vault and is syncing now.</source>
         <translation>Устройство %1 подключено к хранилищу и синхронизируется.</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1117"/>
-        <location filename="../qml/MainWindow.qml" line="1118"/>
+        <location filename="../qml/MainWindow.qml" line="1131"/>
+        <location filename="../qml/MainWindow.qml" line="1132"/>
         <source>Copied</source>
         <translation>Скопировано</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1406"/>
+        <location filename="../qml/MainWindow.qml" line="1420"/>
         <source>Syncing…</source>
         <translation>Синхронизация…</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1248"/>
+        <location filename="../qml/MainWindow.qml" line="1262"/>
         <source>Undo</source>
         <translation>Отменить</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1376"/>
+        <location filename="../qml/MainWindow.qml" line="1390"/>
         <source>No vault on this computer</source>
         <translation>На этом устройстве ещё нет хранилища</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1379"/>
+        <location filename="../qml/MainWindow.qml" line="1393"/>
         <source>Locked</source>
         <translation>Заблокировано</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1382"/>
+        <location filename="../qml/MainWindow.qml" line="1396"/>
         <source>Sync failed - %1</source>
         <translation>Не удалось синхронизировать — %1</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1393"/>
+        <location filename="../qml/MainWindow.qml" line="1407"/>
         <source>Recovery needed</source>
         <translation>Требуется восстановление</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1409"/>
+        <location filename="../qml/MainWindow.qml" line="1423"/>
         <source>Last sync failed - %1</source>
         <translation>Последняя синхронизация не удалась — %1</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1412"/>
+        <location filename="../qml/MainWindow.qml" line="1426"/>
         <source>Last synced %1</source>
         <translation>Последняя синхронизация: %1</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1401"/>
-        <location filename="../qml/MainWindow.qml" line="1414"/>
+        <location filename="../qml/MainWindow.qml" line="1415"/>
+        <location filename="../qml/MainWindow.qml" line="1428"/>
         <source>Not synced yet</source>
         <translation>Ещё не синхронизировано</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1428"/>
+        <location filename="../qml/MainWindow.qml" line="1442"/>
         <source>In this group</source>
         <translation>В этой группе</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1430"/>
+        <location filename="../qml/MainWindow.qml" line="1444"/>
         <source>No entries in this group yet</source>
         <translation>Здесь пока пусто</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1435"/>
+        <location filename="../qml/MainWindow.qml" line="1449"/>
         <source>Other entries</source>
         <translation>Остальные записи</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1449"/>
+        <location filename="../qml/MainWindow.qml" line="1463"/>
         <source>Save · +%1 −%2</source>
         <translation>Сохранить · +%1 −%2</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1396"/>
+        <location filename="../qml/MainWindow.qml" line="1410"/>
         <source>Synced · Update ›</source>
         <translation>Синхронизировано · Обновить ›</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1399"/>
+        <location filename="../qml/MainWindow.qml" line="1413"/>
         <source>Synced · %1</source>
         <translation>Синхронизировано · %1</translation>
     </message>
@@ -2773,12 +2928,12 @@
         <translation>Тёмная</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1386"/>
+        <location filename="../qml/MainWindow.qml" line="1400"/>
         <source>Deniability is weaker: not every device understands the hidden space yet</source>
         <translation>Правдоподобное отрицание слабее: пока не все устройства понимают скрытое пространство</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="1389"/>
+        <location filename="../qml/MainWindow.qml" line="1403"/>
         <source>Deniability is weaker: the hidden space is larger than its target</source>
         <translation>Правдоподобное отрицание слабее: скрытое пространство больше целевого размера</translation>
     </message>
@@ -2819,573 +2974,573 @@
         <translation>Все</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="204"/>
-        <location filename="../qml/Overlay.qml" line="238"/>
+        <location filename="../qml/Overlay.qml" line="205"/>
+        <location filename="../qml/Overlay.qml" line="239"/>
         <source>Hotkeys</source>
         <translation>Горячие клавиши</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="205"/>
-        <location filename="../qml/Overlay.qml" line="239"/>
+        <location filename="../qml/Overlay.qml" line="206"/>
+        <location filename="../qml/Overlay.qml" line="240"/>
         <source>Lock session</source>
         <translation>Заблокировать</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="209"/>
-        <location filename="../qml/Overlay.qml" line="296"/>
+        <location filename="../qml/Overlay.qml" line="210"/>
+        <location filename="../qml/Overlay.qml" line="297"/>
         <source>Edit</source>
         <translation>Изменить</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="211"/>
-        <location filename="../qml/Overlay.qml" line="294"/>
+        <location filename="../qml/Overlay.qml" line="212"/>
+        <location filename="../qml/Overlay.qml" line="295"/>
         <source>Open URL</source>
         <translation>Открыть URL-адрес</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="212"/>
+        <location filename="../qml/Overlay.qml" line="213"/>
         <source>Type password</source>
         <translation>Введите пароль</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="212"/>
+        <location filename="../qml/Overlay.qml" line="213"/>
         <source>Copy %1</source>
         <translation>Копировать: %1</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="212"/>
+        <location filename="../qml/Overlay.qml" line="213"/>
         <source>value</source>
         <translation>ценность</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="214"/>
+        <location filename="../qml/Overlay.qml" line="215"/>
         <source>Type number, expiry, CVV, holder, PIN</source>
         <translation>Номер типа, срок действия, CVV, владелец, PIN-код</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="215"/>
+        <location filename="../qml/Overlay.qml" line="216"/>
         <source>Copy them instead</source>
         <translation>Вместо этого скопируйте их</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="217"/>
+        <location filename="../qml/Overlay.qml" line="218"/>
         <source>Type username</source>
         <translation>Введите имя пользователя</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="218"/>
+        <location filename="../qml/Overlay.qml" line="219"/>
         <source>Type TOTP</source>
         <translation>Тип ТОТП</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="220"/>
+        <location filename="../qml/Overlay.qml" line="221"/>
         <source>Copy secret</source>
         <translation>Копировать секрет</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="221"/>
+        <location filename="../qml/Overlay.qml" line="222"/>
         <source>Copy TOTP</source>
         <translation>Копировать TOTP</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="222"/>
-        <location filename="../qml/Overlay.qml" line="246"/>
+        <location filename="../qml/Overlay.qml" line="223"/>
+        <location filename="../qml/Overlay.qml" line="247"/>
         <source>Delete</source>
         <translation>Удалить</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="223"/>
+        <location filename="../qml/Overlay.qml" line="224"/>
         <source>Scroll</source>
         <translation>Прокрутка</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="224"/>
-        <location filename="../qml/Overlay.qml" line="247"/>
-        <location filename="../qml/Overlay.qml" line="258"/>
-        <location filename="../qml/Overlay.qml" line="263"/>
-        <location filename="../qml/Overlay.qml" line="268"/>
+        <location filename="../qml/Overlay.qml" line="225"/>
+        <location filename="../qml/Overlay.qml" line="248"/>
+        <location filename="../qml/Overlay.qml" line="259"/>
+        <location filename="../qml/Overlay.qml" line="264"/>
+        <location filename="../qml/Overlay.qml" line="269"/>
         <source>Back</source>
         <translation>Назад</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="230"/>
+        <location filename="../qml/Overlay.qml" line="231"/>
         <source>Save</source>
         <translation>Сохранить</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="232"/>
-        <location filename="../qml/Overlay.qml" line="254"/>
+        <location filename="../qml/Overlay.qml" line="233"/>
+        <location filename="../qml/Overlay.qml" line="255"/>
         <source>Generate</source>
         <translation>Сгенерировать</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="234"/>
-        <location filename="../qml/Overlay.qml" line="1672"/>
+        <location filename="../qml/Overlay.qml" line="235"/>
+        <location filename="../qml/Overlay.qml" line="1682"/>
         <source>Entry type</source>
         <translation>Тип записи</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="236"/>
+        <location filename="../qml/Overlay.qml" line="237"/>
         <source>Discard</source>
         <translation>Не сохранять</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="237"/>
+        <location filename="../qml/Overlay.qml" line="238"/>
         <source>Keep draft</source>
         <translation>Продолжить</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="244"/>
+        <location filename="../qml/Overlay.qml" line="245"/>
         <source>New group</source>
         <translation>Новая группа</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="245"/>
+        <location filename="../qml/Overlay.qml" line="246"/>
         <source>Rename</source>
         <translation>Переименовать</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="252"/>
-        <location filename="../qml/Overlay.qml" line="1845"/>
+        <location filename="../qml/Overlay.qml" line="253"/>
+        <location filename="../qml/Overlay.qml" line="1855"/>
         <source>Type</source>
         <translation>Тип</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="253"/>
-        <location filename="../qml/Overlay.qml" line="1854"/>
+        <location filename="../qml/Overlay.qml" line="254"/>
+        <location filename="../qml/Overlay.qml" line="1864"/>
         <source>Copy</source>
         <translation>Копировать</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="255"/>
+        <location filename="../qml/Overlay.qml" line="256"/>
         <source>Generator settings</source>
         <translation>Настройки генератора</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="256"/>
+        <location filename="../qml/Overlay.qml" line="257"/>
         <source>Save as login</source>
         <translation>Сохранить как логин</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="257"/>
+        <location filename="../qml/Overlay.qml" line="258"/>
         <source>Forget</source>
         <translation>Забудь</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="273"/>
+        <location filename="../qml/Overlay.qml" line="274"/>
         <source>Unlock</source>
         <translation>Разблокировать</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="274"/>
+        <location filename="../qml/Overlay.qml" line="275"/>
         <source>Show / hide</source>
         <translation>Показать/скрыть</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="275"/>
-        <location filename="../qml/Overlay.qml" line="304"/>
+        <location filename="../qml/Overlay.qml" line="276"/>
+        <location filename="../qml/Overlay.qml" line="305"/>
         <source>Close</source>
         <translation>Закрыть</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="279"/>
+        <location filename="../qml/Overlay.qml" line="280"/>
         <source>Open</source>
         <translation>Открыть</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="281"/>
+        <location filename="../qml/Overlay.qml" line="282"/>
         <source>Card number</source>
         <translation>Номер карты</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="282"/>
+        <location filename="../qml/Overlay.qml" line="283"/>
         <source>Expiry</source>
         <translation>Срок действия</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="283"/>
+        <location filename="../qml/Overlay.qml" line="284"/>
         <source>CVV</source>
         <translation>CVV</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="284"/>
+        <location filename="../qml/Overlay.qml" line="285"/>
         <source>Card holder</source>
         <translation>Владелец карты</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="285"/>
+        <location filename="../qml/Overlay.qml" line="286"/>
         <source>PIN</source>
         <translation>PIN-код</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="286"/>
-        <location filename="../qml/Overlay.qml" line="291"/>
+        <location filename="../qml/Overlay.qml" line="287"/>
+        <location filename="../qml/Overlay.qml" line="292"/>
         <source>Copy instead</source>
         <translation>Вместо этого скопируйте</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="288"/>
+        <location filename="../qml/Overlay.qml" line="289"/>
         <source>Username</source>
         <translation>Имя пользователя</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="289"/>
+        <location filename="../qml/Overlay.qml" line="290"/>
         <source>Password</source>
         <translation>Пароль</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="290"/>
+        <location filename="../qml/Overlay.qml" line="291"/>
         <source>TOTP</source>
         <translation>ТОТП</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="293"/>
-        <location filename="../qml/Overlay.qml" line="1821"/>
+        <location filename="../qml/Overlay.qml" line="294"/>
+        <location filename="../qml/Overlay.qml" line="1831"/>
         <source>Code</source>
         <translation>Код</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="295"/>
-        <location filename="../qml/Overlay.qml" line="1621"/>
+        <location filename="../qml/Overlay.qml" line="296"/>
+        <location filename="../qml/Overlay.qml" line="1631"/>
         <source>New entry</source>
         <translation>Новая запись</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="297"/>
+        <location filename="../qml/Overlay.qml" line="298"/>
         <source>Details</source>
         <translation>Поля</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="298"/>
+        <location filename="../qml/Overlay.qml" line="299"/>
         <source>Next group</source>
         <translation>Следующая группа</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="299"/>
+        <location filename="../qml/Overlay.qml" line="300"/>
         <source>Page</source>
         <translation>Страница</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="300"/>
+        <location filename="../qml/Overlay.qml" line="301"/>
         <source>Manage groups</source>
         <translation>Группы</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="301"/>
+        <location filename="../qml/Overlay.qml" line="302"/>
         <source>Import and export</source>
         <translation>Импорт и экспорт</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="302"/>
+        <location filename="../qml/Overlay.qml" line="303"/>
         <source>Journal</source>
         <translation>Журнал</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1636"/>
-        <location filename="../qml/Overlay.qml" line="1638"/>
+        <location filename="../qml/Overlay.qml" line="1646"/>
+        <location filename="../qml/Overlay.qml" line="1648"/>
         <source>More actions</source>
         <translation>Другие действия</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1650"/>
+        <location filename="../qml/Overlay.qml" line="1660"/>
         <source>Journal (Ctrl+Shift+A)</source>
         <translation>Журнал (Ctrl+Shift+A)</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="303"/>
+        <location filename="../qml/Overlay.qml" line="304"/>
         <source>Generated passwords</source>
         <translation>Созданные пароли</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="441"/>
+        <location filename="../qml/Overlay.qml" line="442"/>
         <source>%1 match in All groups</source>
         <translation>%1 совпадение во всех группах</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="441"/>
+        <location filename="../qml/Overlay.qml" line="442"/>
         <source>%1 matches in All groups</source>
         <translation>%1 совпадает во всех группах</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="441"/>
+        <location filename="../qml/Overlay.qml" line="442"/>
         <source>Nothing in the other groups either</source>
         <translation>В других группах тоже ничего</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="544"/>
-        <location filename="../qml/Overlay.qml" line="657"/>
+        <location filename="../qml/Overlay.qml" line="545"/>
+        <location filename="../qml/Overlay.qml" line="658"/>
         <source>QR scanned. Select an entry and press Enter to add or replace its TOTP.</source>
         <translation>QR-код отсканирован. Выберите запись и нажмите Enter, чтобы добавить или заменить ее TOTP.</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="690"/>
+        <location filename="../qml/Overlay.qml" line="691"/>
         <source>No code in the last 5 minutes</source>
         <translation>Нет кода за последние 5 минут</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="848"/>
+        <location filename="../qml/Overlay.qml" line="849"/>
         <source>This entry has no TOTP</source>
         <translation>Эта запись не имеет TOTP</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="848"/>
+        <location filename="../qml/Overlay.qml" line="849"/>
         <source>This entry has no %1</source>
         <translation>В этой записи нет %1</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="866"/>
+        <location filename="../qml/Overlay.qml" line="867"/>
         <source>This entry has no URL</source>
         <translation>У этой записи нет URL-адреса</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1129"/>
+        <location filename="../qml/Overlay.qml" line="1135"/>
         <source>Title is required</source>
         <translation>Требуется название</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1131"/>
+        <location filename="../qml/Overlay.qml" line="1137"/>
         <source>Group names cannot contain /</source>
         <translation>Название группы не может содержать /</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1134"/>
+        <location filename="../qml/Overlay.qml" line="1140"/>
         <source>Only otpauth://totp URIs are supported</source>
         <translation>Поддерживаются только коды TOTP на основе времени</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1202"/>
+        <location filename="../qml/Overlay.qml" line="1208"/>
         <source>Press Ctrl+W again to throw this draft away</source>
         <translation>Нажмите Ctrl+W еще раз, чтобы удалить этот черновик.</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1207"/>
+        <location filename="../qml/Overlay.qml" line="1213"/>
         <source>Draft discarded</source>
         <translation>Черновик отклонен</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1310"/>
+        <location filename="../qml/Overlay.qml" line="1316"/>
         <source>Entry saved</source>
         <translation>Запись сохранена.</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1623"/>
+        <location filename="../qml/Overlay.qml" line="1633"/>
         <source>New entry (Ctrl+N)</source>
         <translation>Новая запись (Ctrl+N)</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1645"/>
+        <location filename="../qml/Overlay.qml" line="1655"/>
         <source>Generated passwords (Ctrl+P)</source>
         <translation>Созданные пароли (Ctrl+P)</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1648"/>
+        <location filename="../qml/Overlay.qml" line="1658"/>
         <source>Groups (Ctrl+G)</source>
         <translation>Группы (Ctrl+G)</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1649"/>
+        <location filename="../qml/Overlay.qml" line="1659"/>
         <source>Import and export (Ctrl+I)</source>
         <translation>Импорт и экспорт (Ctrl+I)</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1646"/>
+        <location filename="../qml/Overlay.qml" line="1656"/>
         <source>Shortcuts (F1)</source>
         <translation>Ярлыки (F1)</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1661"/>
+        <location filename="../qml/Overlay.qml" line="1671"/>
         <source>Lock</source>
         <translation>Заблокировать</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1663"/>
+        <location filename="../qml/Overlay.qml" line="1673"/>
         <source>Lock now (Ctrl+L)</source>
         <translation>Заблокировать сейчас (Ctrl+L)</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1699"/>
+        <location filename="../qml/Overlay.qml" line="1709"/>
         <source>This computer has no vault yet</source>
         <translation>На этом компьютере еще нет хранилища</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1714"/>
+        <location filename="../qml/Overlay.qml" line="1724"/>
         <source>Set up Tessera</source>
         <translation>Настройка Tessera</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1744"/>
+        <location filename="../qml/Overlay.qml" line="1754"/>
         <source>Master password</source>
         <translation>Мастер-пароль</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1779"/>
+        <location filename="../qml/Overlay.qml" line="1789"/>
         <source>Hide</source>
         <translation>Скрыть</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1779"/>
+        <location filename="../qml/Overlay.qml" line="1789"/>
         <source>Show</source>
         <translation>Показать</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1838"/>
+        <location filename="../qml/Overlay.qml" line="1848"/>
         <source>%1  ·  %2</source>
         <translation>%1 · %2</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1838"/>
+        <location filename="../qml/Overlay.qml" line="1848"/>
         <source>just now</source>
         <translation>только что</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1838"/>
+        <location filename="../qml/Overlay.qml" line="1848"/>
         <source>%1 min ago</source>
         <translation>%1 мин назад</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1850"/>
+        <location filename="../qml/Overlay.qml" line="1860"/>
         <source>Type the code (Ctrl+0)</source>
         <translation>Введите код (Ctrl+0)</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1859"/>
+        <location filename="../qml/Overlay.qml" line="1869"/>
         <source>Copy the code (Ctrl+Alt+0)</source>
         <translation>Скопируйте код (Ctrl+Alt+0)</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1954"/>
+        <location filename="../qml/Overlay.qml" line="1964"/>
         <source>Untitled</source>
         <translation>Без названия</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="2020"/>
+        <location filename="../qml/Overlay.qml" line="2030"/>
         <source>No entries yet</source>
         <translation>Паролей пока нет</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="2021"/>
+        <location filename="../qml/Overlay.qml" line="2031"/>
         <source>No matching entries</source>
         <translation>Ничего не найдено</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="2022"/>
+        <location filename="../qml/Overlay.qml" line="2032"/>
         <source>Nothing in this group yet</source>
         <translation>Здесь пока пусто</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="2028"/>
+        <location filename="../qml/Overlay.qml" line="2038"/>
         <source>Ctrl+N adds the first one</source>
         <translation>Ctrl+N добавляет первый</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="2030"/>
+        <location filename="../qml/Overlay.qml" line="2040"/>
         <source>Try another search</source>
         <translation>Попробуйте другой поиск</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="2031"/>
+        <location filename="../qml/Overlay.qml" line="2041"/>
         <source>Ctrl+N adds one here</source>
         <translation>Ctrl+N добавляет сюда один</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="2054"/>
+        <location filename="../qml/Overlay.qml" line="2064"/>
         <source>Loading…</source>
         <translation>Загрузка…</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="2091"/>
+        <location filename="../qml/Overlay.qml" line="2101"/>
         <source>Undo</source>
         <translation>Отменить</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="2164"/>
-        <location filename="../qml/Overlay.qml" line="2190"/>
+        <location filename="../qml/Overlay.qml" line="2174"/>
+        <location filename="../qml/Overlay.qml" line="2200"/>
         <source>Unlocking…</source>
         <translation>Разблокировка…</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="2164"/>
-        <location filename="../qml/Overlay.qml" line="2190"/>
+        <location filename="../qml/Overlay.qml" line="2174"/>
+        <location filename="../qml/Overlay.qml" line="2200"/>
         <source>Unlock Tessera</source>
         <translation>Разблокировать Tessera</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="2287"/>
+        <location filename="../qml/Overlay.qml" line="2297"/>
         <source>This entry already exists</source>
         <translation>Такая запись уже есть</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="2288"/>
+        <location filename="../qml/Overlay.qml" line="2298"/>
         <source>An entry with these values already exists in the vault.</source>
         <translation>Такая запись уже есть</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="2290"/>
+        <location filename="../qml/Overlay.qml" line="2300"/>
         <source>Keep editing</source>
         <translation>Продолжить</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="2289"/>
+        <location filename="../qml/Overlay.qml" line="2299"/>
         <source>Open saved</source>
         <translation>Открыть сохранённую</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="210"/>
+        <location filename="../qml/Overlay.qml" line="211"/>
         <source>Open in window</source>
         <translation>Открыть в окне</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1546"/>
+        <location filename="../qml/Overlay.qml" line="1556"/>
         <source>The scanned code was not saved.</source>
         <translation>Отсканированный код не сохранён.</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="591"/>
+        <location filename="../qml/Overlay.qml" line="592"/>
         <source>Note</source>
         <translation>Заметка</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="592"/>
+        <location filename="../qml/Overlay.qml" line="593"/>
         <source>Card</source>
         <translation>Карта</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="593"/>
+        <location filename="../qml/Overlay.qml" line="594"/>
         <source>SSH key</source>
         <translation>SSH-ключ</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="594"/>
+        <location filename="../qml/Overlay.qml" line="595"/>
         <source>Wi-Fi</source>
         <translation>Wi-Fi</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="595"/>
+        <location filename="../qml/Overlay.qml" line="596"/>
         <source>App</source>
         <translation>Приложение</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="596"/>
+        <location filename="../qml/Overlay.qml" line="597"/>
         <source>2FA</source>
         <translation>2FA</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="597"/>
+        <location filename="../qml/Overlay.qml" line="598"/>
         <source>Passkey</source>
         <translation>Ключ доступа</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="598"/>
+        <location filename="../qml/Overlay.qml" line="599"/>
         <source>Files</source>
         <translation>Файлы</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1875"/>
+        <location filename="../qml/Overlay.qml" line="1885"/>
         <source>Entries</source>
         <translation>Записи</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1573"/>
+        <location filename="../qml/Overlay.qml" line="1583"/>
         <source>Search</source>
         <translation>Поиск</translation>
     </message>

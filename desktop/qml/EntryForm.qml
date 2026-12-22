@@ -60,9 +60,12 @@ ColumnLayout {
     property var groupOptions: []
     readonly property string rootGroupLabel: "\u0000general"
     readonly property string rootGroupDisplayLabel: qsTr("General")
-    readonly property var kinds: ["login", "note", "card"].concat(sshKeys ? ["ssh"] : [])
-    readonly property var kindLabels: ({ "login": qsTr("Login"), "note": qsTr("Note"), "card": qsTr("Card"), "ssh": qsTr("SSH key") })
-    readonly property var editLabels: ({ "login": qsTr("Edit login"), "note": qsTr("Edit note"), "card": qsTr("Edit card"), "ssh": qsTr("Edit SSH key") })
+    readonly property var kinds: ["login", "note", "card", "wifi"].concat(sshKeys ? ["ssh"] : [])
+    readonly property var kindLabels: ({ "login": qsTr("Login"), "note": qsTr("Note"), "card": qsTr("Card"), "wifi": qsTr("Wi-Fi"), "ssh": qsTr("SSH key") })
+    readonly property var editLabels: ({ "login": qsTr("Edit login"), "note": qsTr("Edit note"), "card": qsTr("Edit card"), "wifi": qsTr("Edit Wi-Fi network"), "ssh": qsTr("Edit SSH key") })
+    readonly property bool hasPassword: kind === "login" || kind === "wifi"
+    readonly property string network: kind === "wifi" ? usernameField.text.trim() : ""
+    readonly property string networkTitle: network.length > 0 ? "Wi-Fi " + network : ""
     readonly property bool totpVisible: kind === "login" || totpExpanded || totpField.text.length > 0
     property alias group: groupField.editText
     property alias title: titleField.text
@@ -74,9 +77,11 @@ ColumnLayout {
     readonly property string expiryProblem: kind === "card" ? fieldProblem("card.expiry", expiryField.text) : ""
     property int websitesRevision: 0
     readonly property string websiteProblem: ((_, __) => kind === "login" || kind === "card" ? fieldProblem("urls", websites.join("\n")) : "")(websitesRevision, websites)
-    readonly property bool canSave: !busy && !validationError && loaded && titleField.text.trim().length > 0
+    readonly property bool titled: titleField.text.trim().length > 0 ? kind !== "wifi" || network.length > 0 || !creating : network.length > 0
+    readonly property bool canSave: !busy && !validationError && loaded && titled
     readonly property string saveHint: !loaded || busy ? ""
-        : titleField.text.trim().length === 0 ? qsTr("Add a title to save this entry.")
+        : !titled && kind === "wifi" ? qsTr("Add the network name to save this Wi-Fi network.")
+        : !titled ? qsTr("Add a title to save this entry.")
         : validationError !== titleRequiredMessage ? validationError : ""
     spacing: theme.spaceM
 
@@ -271,7 +276,7 @@ ColumnLayout {
     function start(entry, isNew) {
         reset()
         originalPath = isNew ? "" : entry.path
-        kind = entry.kind || "login"
+        kind = entry.kind === "login" && (entry.tags || "").split(",").indexOf("wifi") >= 0 ? "wifi" : entry.kind || "login"
         creating = isNew
         loaded = isNew
         originalValues = ({})
@@ -302,7 +307,7 @@ ColumnLayout {
         const source = loadedValues || ({})
         const lines = (source["urls"] || "").split("\n").map(line => line.trim()).filter(line => line.length > 0)
         const result = { "notes": source["notes"] || "", "totp": (source["totp"] || "").trim() }
-        if (kind === "login") {
+        if (hasPassword) {
             result["username"] = source["username"] || ""
             result["password"] = source["password"] || ""
             result["urls"] = lines.join("\n")
@@ -506,7 +511,7 @@ ColumnLayout {
 
     function values() {
         const result = { "notes": notesField.text, "totp": totpField.text.trim() }
-        if (kind === "login") {
+        if (hasPassword) {
             result["username"] = usernameField.text
             result["password"] = passwordField.text
             result["urls"] = websites.map(line => line.trim()).filter(line => line.length > 0).join("\n")
@@ -698,7 +703,7 @@ ColumnLayout {
 
     function focusable() {
         const fields = [titleField, groupField]
-        if (kind === "login") {
+        if (hasPassword) {
             fields.push(usernameField, passwordField)
         } else if (kind === "card") {
             fields.push(holderField, numberField.input, expiryField, cvvField.input, pinField.input)
@@ -752,7 +757,7 @@ ColumnLayout {
         if (groupField.creating) {
             groupField.finishNew(true)
         }
-        if (!loaded || busy || validationError || !titleField.text.trim()) {
+        if (!loaded || busy || validationError || !titled) {
             return
         }
         const currentTotp = totpField.text.trim()
@@ -780,7 +785,7 @@ ColumnLayout {
             "originalPath": originalPath,
             "kind": kind,
             "group": normalizedGroup(),
-            "title": titleField.text.trim(),
+            "title": titleField.text.trim() || networkTitle,
             "values": changedValues(),
             "period": periodField.value,
             "digits": digitsField.value,
@@ -808,7 +813,7 @@ ColumnLayout {
     }
 
     function generate() {
-        if (kind !== "login") {
+        if (!hasPassword) {
             return
         }
         showPassword = true
@@ -933,7 +938,7 @@ ColumnLayout {
                         id: titleField
                         Accessible.name: qsTr("Title")
                         objectName: "entryTitleField"
-                        placeholderText: qsTr("Title")
+                        placeholderText: form.networkTitle || qsTr("Title")
                         font.pixelSize: theme.fontTitle
                         font.weight: Font.DemiBold
                     }
@@ -1149,12 +1154,17 @@ ColumnLayout {
             }
 
             Card {
-                visible: form.kind === "login"
+                visible: form.hasPassword
 
                 FieldRow {
-                    label: qsTr("Username")
+                    label: form.kind === "wifi" ? qsTr("Network") : qsTr("Username")
                     first: true
-                    PlainField { id: usernameField; objectName: "entryUsernameField"; placeholderText: qsTr("name or email"); Accessible.name: qsTr("Username") }
+                    PlainField {
+                        id: usernameField
+                        objectName: "entryUsernameField"
+                        placeholderText: form.kind === "wifi" ? qsTr("network name") : qsTr("name or email")
+                        Accessible.name: form.kind === "wifi" ? qsTr("Network") : qsTr("Username")
+                    }
                 }
                 FieldRow {
                     label: qsTr("Password")
@@ -1162,7 +1172,7 @@ ColumnLayout {
                         id: passwordField
                         Accessible.name: qsTr("Password")
                         objectName: "entryPasswordField"
-                        placeholderText: qsTr("optional")
+                        placeholderText: form.kind === "wifi" ? qsTr("leave empty for an open network") : qsTr("optional")
                         font.family: "monospace"
                         echoMode: form.showPassword ? TextInput.Normal : TextInput.Password
                     }

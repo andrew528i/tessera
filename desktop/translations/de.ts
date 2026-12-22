@@ -812,6 +812,10 @@
         <source>Link</source>
         <translation>Link</translation>
     </message>
+    <message>
+        <source>Share network</source>
+        <translation>Netzwerk teilen</translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>
@@ -1285,6 +1289,30 @@
     <message>
         <source>This note is too long to format and is shown as plain text.</source>
         <translation>Diese Notiz ist zu lang zum Formatieren und wird als Nur-Text angezeigt.</translation>
+    </message>
+    <message>
+        <source>Wi-Fi</source>
+        <translation>WLAN</translation>
+    </message>
+    <message>
+        <source>Edit Wi-Fi network</source>
+        <translation>WLAN bearbeiten</translation>
+    </message>
+    <message>
+        <source>Add the network name to save this Wi-Fi network.</source>
+        <translation>Geben Sie den Netzwerknamen ein, um dieses WLAN zu speichern.</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Netzwerk</translation>
+    </message>
+    <message>
+        <source>network name</source>
+        <translation>Netzwerkname</translation>
+    </message>
+    <message>
+        <source>leave empty for an open network</source>
+        <translation>Leer lassen bei offenem WLAN</translation>
     </message>
 </context>
 <context>
@@ -6376,6 +6404,14 @@
         <source>Undone</source>
         <translation>Rückgängig gemacht</translation>
     </message>
+    <message>
+        <source>Network name is required</source>
+        <translation>Netzwerkname ist erforderlich</translation>
+    </message>
+    <message>
+        <source>This Wi-Fi network is already saved. Change its name to keep both, or open the saved one instead.</source>
+        <translation>Dieses WLAN ist bereits gespeichert. Ändern Sie den Namen, um beide zu behalten, oder öffnen Sie das gespeicherte.</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>
@@ -6545,6 +6581,21 @@
         <location filename="../qml/UndoImportDialog.qml"/>
         <source>Nothing will change</source>
         <translation>Es ändert sich nichts</translation>
+    </message>
+</context>
+<context>
+    <name>ShareNetworkDialog</name>
+    <message>
+        <source>Share network</source>
+        <translation>Netzwerk teilen</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Schließen</translation>
+    </message>
+    <message>
+        <source>Scan this code with the camera of another phone to join the network</source>
+        <translation>Scannen Sie diesen Code mit der Kamera eines anderen Handys, um dem Netzwerk beizutreten</translation>
     </message>
 </context>
 </TS>

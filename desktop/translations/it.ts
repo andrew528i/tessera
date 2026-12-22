@@ -812,6 +812,10 @@
         <source>Link</source>
         <translation>Link</translation>
     </message>
+    <message>
+        <source>Share network</source>
+        <translation>Condividi rete</translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>
@@ -1285,6 +1289,30 @@
     <message>
         <source>This note is too long to format and is shown as plain text.</source>
         <translation>Questa nota è troppo lunga per la formattazione e viene mostrata come testo semplice.</translation>
+    </message>
+    <message>
+        <source>Wi-Fi</source>
+        <translation>Wi-Fi</translation>
+    </message>
+    <message>
+        <source>Edit Wi-Fi network</source>
+        <translation>Modifica rete Wi-Fi</translation>
+    </message>
+    <message>
+        <source>Add the network name to save this Wi-Fi network.</source>
+        <translation>Aggiungi il nome della rete per salvare questa rete Wi-Fi.</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Rete</translation>
+    </message>
+    <message>
+        <source>network name</source>
+        <translation>Nome della rete</translation>
+    </message>
+    <message>
+        <source>leave empty for an open network</source>
+        <translation>Lascia vuota per una rete aperta</translation>
     </message>
 </context>
 <context>
@@ -6376,6 +6404,14 @@
         <source>Undone</source>
         <translation>Annullato</translation>
     </message>
+    <message>
+        <source>Network name is required</source>
+        <translation>Il nome della rete è obbligatorio</translation>
+    </message>
+    <message>
+        <source>This Wi-Fi network is already saved. Change its name to keep both, or open the saved one instead.</source>
+        <translation>Questa rete Wi-Fi è già salvata. Cambia il nome per tenerle entrambe, oppure apri quella salvata.</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>
@@ -6545,6 +6581,21 @@
         <location filename="../qml/UndoImportDialog.qml"/>
         <source>Nothing will change</source>
         <translation>Nulla cambierà</translation>
+    </message>
+</context>
+<context>
+    <name>ShareNetworkDialog</name>
+    <message>
+        <source>Share network</source>
+        <translation>Condividi rete</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+    <message>
+        <source>Scan this code with the camera of another phone to join the network</source>
+        <translation>Inquadra questo codice con la fotocamera di un altro telefono per unirti alla rete</translation>
     </message>
 </context>
 </TS>

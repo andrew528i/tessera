@@ -23,6 +23,8 @@ ColumnLayout {
     property bool fieldsLoaded: false
     property int maxFieldsHeight: 360
     property var cardFace: (number, url, tile) => ({ "label": "", "start": "#23262b", "end": "#454b55" })
+    property var wifiNetwork: (title, username) => ""
+    property var wifiCode: (network, password) => ""
     property var renderMarkdown: (text, link, code) => ({ "blocks": [], "links": [], "head": "", "plain": text, "tooLarge": false })
     readonly property bool cardView: cardPages.currentIndex === 0
     property bool passkeyOpen: false
@@ -52,6 +54,7 @@ ColumnLayout {
     readonly property var websiteFields: regularFields.filter(item => item.name.startsWith("website:"))
     readonly property var customFields: regularFields.filter(item => item.name.startsWith("custom."))
     readonly property var tags: (entry.tags || "").split(",").filter(tag => theme.tagOrder.indexOf(tag) >= 0)
+    readonly property string network: fieldsLoaded && tags.indexOf("wifi") >= 0 ? wifiNetwork(entry.title || "", field("username") ? field("username").value : "") : ""
     readonly property color dangerColor: theme.danger
     readonly property string totpDisplay: details.totpCode.length === 6 ? details.totpCode.slice(0, 3) + " " + details.totpCode.slice(3) : details.totpCode
     readonly property bool totpShown: !loading && totpCode.length > 0 && !totpExpired
@@ -82,6 +85,7 @@ ColumnLayout {
         bankCard.numberShown = false
         bankCard.backShown = false
         markdownNote.shown = false
+        shareNetworkDialog.close()
         rolloverRequested = false
         now = Date.now() / 1000
     }
@@ -109,6 +113,13 @@ ColumnLayout {
         if (tabFocused) {
             (index === 0 ? cardTab : fieldsTab).forceActiveFocus()
         }
+    }
+
+    function shareNetwork() {
+        const password = field("password")
+        shareNetworkDialog.network = network
+        shareNetworkDialog.code = wifiCode(network, password ? password.value : "")
+        shareNetworkDialog.open()
     }
 
     function scrollCardPages(event) {
@@ -691,6 +702,16 @@ ColumnLayout {
                 onLinkRequested: link => markdownLink.show(link)
             }
 
+            OverlayButton {
+                objectName: "detailsShareNetwork"
+                visible: details.network.length > 0
+                variant: "quiet"
+                compact: true
+                iconName: "qr"
+                text: qsTr("Share network")
+                onClicked: details.shareNetwork()
+            }
+
             ColumnLayout {
                 visible: details.websiteFields.length > 0
                 Layout.fillWidth: true
@@ -870,6 +891,10 @@ ColumnLayout {
                 onClicked: passkeyFile.open()
             }
         }
+    }
+
+    ShareNetworkDialog {
+        id: shareNetworkDialog
     }
 
     MarkdownLinkDialog {

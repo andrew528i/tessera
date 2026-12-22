@@ -499,7 +499,7 @@ OverlayTestCase {
         root.startAdd()
         compare(form.kind, "login")
         compare(findItem("entryKindButton:ssh"), null, "SSH keys cannot be created while they are hidden")
-        keyClick(Qt.Key_4, Qt.AltModifier)
+        keyClick(Qt.Key_5, Qt.AltModifier)
         compare(form.kind, "login")
         click(item("entryKindButton:note"))
         title.text = "Wi-Fi"
@@ -507,6 +507,46 @@ OverlayTestCase {
         click(save)
         compare(savedEntries[savedEntries.length - 1].kind, "note")
         compare(savedEntries[savedEntries.length - 1].values, { "notes": "ASUS\ncorrect horse", "totp": "" })
+    }
+
+    function test_a_wifi_network_needs_only_its_name_and_keeps_its_kind_when_edited() {
+        root.startAdd()
+        settle()
+        const form = child("entryForm")
+        keyClick(Qt.Key_4, Qt.AltModifier)
+        compare(form.kind, "wifi")
+        verify(item("entryKindButton:wifi").selected)
+        verify(!child("entryUrlField").visible, "a Wi-Fi network has no websites")
+        verify(!child("entryTotpField").visible)
+        compare(child("entryUsernameField").Accessible.name, "Network")
+        verify(!child("saveEntryButton").enabled)
+        compare(item("entrySaveHint").text, "Add the network name to save this Wi-Fi network.", "the disabled Save says why")
+        child("entryTitleField").text = "Home"
+        verify(!child("saveEntryButton").enabled, "a title alone does not name the network")
+        child("entryTitleField").text = ""
+        child("entryUsernameField").text = "Home 5G"
+        child("entryPasswordField").text = "correct horse"
+        compare(child("entryTitleField").placeholderText, "Wi-Fi Home 5G", "the title it gets is shown before saving")
+        verify(child("saveEntryButton").enabled)
+        click(child("saveEntryButton"))
+        compare(savedEntries, [{
+            "originalPath": "", "kind": "wifi", "group": "", "title": "Wi-Fi Home 5G",
+            "values": { "notes": "", "totp": "", "username": "Home 5G", "password": "correct horse", "urls": "" },
+            "period": 30, "digits": 6, "algorithm": "SHA1"
+        }])
+        root.discardEditor()
+
+        const wifi = { "title": "Wi-Fi Home 5G", "path": "/Wi-Fi Home 5G", "kind": "login", "username": "Home 5G", "url": "androidapp://com.android.settings",
+                       "group": "", "hasPassword": true, "hasTotp": false, "totpPeriod": 30, "recent": 0, "tags": "wifi" }
+        root.setEntries(entries.concat([wifi]), ["Personal", "Work"])
+        root.startEdit(wifi)
+        compare(form.kind, "wifi")
+        compare(item("entryFormHeading").text, "Edit Wi-Fi network")
+        root.setEditorValues("/Wi-Fi Home 5G", { "username": "Home 5G", "password": "correct horse", "urls": "androidapp://com.android.settings", "notes": "", "totp": "" }, "snapshot wifi")
+        child("entryPasswordField").text = "battery staple"
+        click(child("saveEntryButton"))
+        compare(savedEntries[savedEntries.length - 1].values, { "password": "battery staple" }, "only the change is saved and the entry stays a Wi-Fi network")
+        compare(savedEntries[savedEntries.length - 1].kind, "wifi")
     }
 
     function test_card_fields_are_shown_masked_and_saved_plain() {

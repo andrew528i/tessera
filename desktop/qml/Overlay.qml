@@ -61,6 +61,8 @@ ApplicationWindow {
     property var totpReplacement: (oldValue, newValue, site) => ""
     property var fieldProblem: (name, value) => ""
     property var renderMarkdown: (text, link, code) => ({ "blocks": [], "links": [], "head": "", "plain": text, "tooLarge": false })
+    property var wifiNetwork: (title, username) => ""
+    property var wifiCode: (network, password) => ""
     property var looksMarkdown: text => false
     property var searchBusy: () => false
     property int searchRevision: 0
@@ -238,7 +240,7 @@ ApplicationWindow {
             ]).concat(common)
         }
         if (currentView === "editor") {
-            const login = entryForm.kind === "login"
+            const login = entryForm.hasPassword
             return [
                 { "keys": "Ctrl+Enter", "label": qsTr("Save"), "action": "save" }
             ].concat(login ? [
@@ -1097,7 +1099,8 @@ ApplicationWindow {
             "site": entry.site,
             "hasPassword": entry.hasPassword,
             "hasTotp": entry.hasTotp,
-            "totpPeriod": entry.totpPeriod
+            "totpPeriod": entry.totpPeriod,
+            "tags": entry.tags
         }
         entryDetails.icon = entry.icon
         entryDetails.fields = []
@@ -1190,7 +1193,7 @@ ApplicationWindow {
             return
         }
         const group = entryForm.normalizedGroup()
-        const title = entryForm.title.trim()
+        const title = entryForm.title.trim() || entryForm.networkTitle
         let error = ""
         if (!title) {
             error = qsTr("Title is required")
@@ -1618,6 +1621,8 @@ ApplicationWindow {
                 id: entryDetails
                 objectName: "entryDetails"
                 cardFace: window.cardFace
+                wifiNetwork: window.wifiNetwork
+                wifiCode: window.wifiCode
                 renderMarkdown: window.renderMarkdown
                 clipboardSeconds: window.clipboardSeconds
                 throttleSeconds: window.throttleSeconds
@@ -2389,10 +2394,11 @@ ApplicationWindow {
     Shortcut { sequence: "PgUp"; enabled: window.view === "list"; onActivated: window.moveSelection(-window.pageSize()) }
     Shortcut { sequence: "Ctrl+Home"; enabled: window.view === "list"; onActivated: window.moveSelection(-entries.count) }
     Shortcut { sequence: "Ctrl+End"; enabled: window.view === "list"; onActivated: window.moveSelection(entries.count) }
-    Shortcut { sequence: "Alt+1"; enabled: window.view === "editor"; onActivated: entryForm.chooseKind("login") }
-    Shortcut { sequence: "Alt+2"; enabled: window.view === "editor"; onActivated: entryForm.chooseKind("note") }
-    Shortcut { sequence: "Alt+3"; enabled: window.view === "editor"; onActivated: entryForm.chooseKind("card") }
-    Shortcut { sequence: "Alt+4"; enabled: window.view === "editor"; onActivated: entryForm.chooseKind("ssh") }
+    Shortcut { sequence: "Alt+1"; enabled: window.view === "editor"; onActivated: entryForm.chooseKind(entryForm.kinds[0]) }
+    Shortcut { sequence: "Alt+2"; enabled: window.view === "editor"; onActivated: entryForm.chooseKind(entryForm.kinds[1]) }
+    Shortcut { sequence: "Alt+3"; enabled: window.view === "editor"; onActivated: entryForm.chooseKind(entryForm.kinds[2]) }
+    Shortcut { sequence: "Alt+4"; enabled: window.view === "editor"; onActivated: entryForm.chooseKind(entryForm.kinds[3]) }
+    Shortcut { sequence: "Alt+5"; enabled: window.view === "editor" && entryForm.kinds.length > 4; onActivated: entryForm.chooseKind(entryForm.kinds[4]) }
     Shortcut { sequence: "Ctrl+G"; onActivated: window.generateAction() }
     Shortcut { sequence: "Ctrl+Alt+G"; enabled: window.view === "generated"; onActivated: generatedView.settingsOpen = !generatedView.settingsOpen }
     Shortcut { sequence: "Ctrl+W"; enabled: window.view === "editor"; onActivated: window.requestDiscard() }

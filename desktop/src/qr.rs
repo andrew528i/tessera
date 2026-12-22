@@ -29,6 +29,10 @@ pub fn matrix(text: &str) -> Vec<Vec<bool>> {
     rows
 }
 
+pub fn rows(text: &str) -> String {
+    matrix(text).iter().map(|row| row.iter().map(|cell| if *cell { '1' } else { '0' }).collect::<String>()).collect::<Vec<_>>().join("\n")
+}
+
 fn read(capture: &Path, place: &str) -> Result<String, String> {
     let picture = image::open(capture).map_err(|_| crate::native::tr("The screen capture is empty."))?.to_luma8();
     let mut prepared = rqrr::PreparedImage::prepare(picture);

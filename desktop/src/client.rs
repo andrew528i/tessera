@@ -31,6 +31,7 @@ const UNLOCK_TIMEOUT: Duration = Duration::from_secs(300);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
 const RECENT_SECONDS: f64 = 30.0 * 24.0 * 60.0 * 60.0;
 const CUSTOM_PREFIX: &str = "custom.";
+const SETTINGS_APP: &str = "androidapp://com.android.settings";
 const COMMON_FIELDS: [&str; 2] = ["notes", "totp"];
 pub const SECRET_FIELDS: [&str; 7] = ["password", "totp", "card.number", "card.cvv", "card.pin", "ssh.private", "ssh.passphrase"];
 const MAX_BACKUP_BYTES: u64 = 24 * 1024 * 1024;
@@ -670,8 +671,9 @@ impl Client {
 
     pub fn save_entry(&self, request: &Value) -> Outcome<String> {
         let text = |name: &str| request.get(name).and_then(Value::as_str).unwrap_or_default();
+        let wifi = text("kind") == "wifi";
         let kind = match text("kind") {
-            "" | "login" => Kind::Login,
+            "" | "login" | "wifi" => Kind::Login,
             "note" => Kind::Note,
             "card" => Kind::Card,
             "ssh" if features::SSH_KEYS => Kind::Ssh,
@@ -679,7 +681,6 @@ impl Client {
         };
         let original = text("originalPath");
         let group = text("group").trim().trim_matches('/').to_owned();
-        let title = text("title").trim().to_owned();
         let given = request.get("values");
         let string_value = |value: &Value| match value {
             Value::String(text) => text.clone(),
@@ -696,6 +697,18 @@ impl Client {
                 }
             }
         }
+        if wifi {
+            let network = values.get("username").map(|network| network.trim().to_owned()).unwrap_or_default();
+            if network.is_empty() && original.is_empty() {
+                return Err(Failure::from("Network name is required"));
+            }
+            if let Some(urls) = values.get_mut("urls").filter(|urls| !urls.lines().any(is_settings_app)) {
+                *urls = [SETTINGS_APP, urls.as_str()].join("\n").trim_end().to_owned();
+            } else if original.is_empty() {
+                values.insert("urls".into(), SETTINGS_APP.into());
+            }
+        }
+        let title = text("title").trim().to_owned();
         let protected: Vec<String> = request
             .get("protected")
             .and_then(Value::as_array)
@@ -753,7 +766,9 @@ impl Client {
             fields.insert(0, FieldInput { name: "title".into(), value: Some(Zeroizing::new(title)), protected: false });
             let created: Created = self.call(&mut session, &Request::Create { kind, fields, group }, REQUEST_TIMEOUT).map_err(|failure| match failure {
                 Failure::Duplicate { path, .. } => Failure::Duplicate {
-                    message: crate::native::tr(if kind == Kind::Login {
+                    message: crate::native::tr(if wifi {
+                        "This Wi-Fi network is already saved. Change its name to keep both, or open the saved one instead."
+                    } else if kind == Kind::Login {
                         "An entry with the same title and username is already saved. Change one of them to keep both, or open the saved one instead."
                     } else {
                         "An entry with the same title is already saved. Change the title to keep both, or open the saved one instead."
@@ -1528,6 +1543,35 @@ mod tests {
         let (fields, _) = vault.client.details(&path).unwrap();
         assert!(fields.iter().all(|field| field["app"].is_null()), "{fields:?}");
         assert!(fields.iter().any(|field| field["name"] == "username" && field["label"] == "Network"), "{fields:?}");
+    }
+
+    #[test]
+    fn a_wifi_network_saved_on_the_desktop_is_a_wifi_entry_on_every_device() {
+        let vault = Vault::new();
+        let home = vault.save("Wi-Fi Home 5G", "wifi", "", "", "", json!({ "username": "Home 5G", "password": "correct horse", "urls": "", "notes": "" })).unwrap();
+        let stored = vault.stored(&home);
+        assert_eq!(stored["username"], "Home 5G");
+        assert_eq!(vault.client.value(&home, "password").unwrap().as_str(), "correct horse");
+        assert_eq!(stored["urls"], SETTINGS_APP);
+        let entry = vault.entries().into_iter().find(|entry| entry["path"] == home.as_str()).unwrap();
+        assert_eq!((&entry["kind"], &entry["tags"]), (&json!("login"), &json!("wifi")));
+
+        let cafe = vault.save("Cafe", "wifi", "", "", "", json!({ "username": "Cafe Guest", "urls": "https://cafe.example.com" })).unwrap();
+        assert_eq!(vault.stored(&cafe)["urls"], format!("{SETTINGS_APP}\nhttps://cafe.example.com"));
+        assert_eq!(vault.save("Office", "wifi", "", "", "", json!({ "username": " ", "password": "x" })).unwrap_err().message(), "Network name is required");
+
+        let editable = vault.client.editable(&home).unwrap();
+        vault.save("Wi-Fi Home 5G", "wifi", "", &home, &editable.snapshot, json!({ "password": "battery staple" })).unwrap();
+        assert_eq!(vault.client.value(&home, "password").unwrap().as_str(), "battery staple");
+        assert_eq!(vault.stored(&home)["urls"], SETTINGS_APP, "an edit keeps the entry a Wi-Fi network");
+
+        match vault.save("Wi-Fi Home 5G", "wifi", "", "", "", json!({ "username": "Home 5G", "password": "other" })).unwrap_err() {
+            Failure::Duplicate { path, message } => {
+                assert_eq!(path, home);
+                assert_eq!(message, "This Wi-Fi network is already saved. Change its name to keep both, or open the saved one instead.");
+            }
+            other => panic!("expected a duplicate, got {other:?}"),
+        }
     }
 
     #[test]

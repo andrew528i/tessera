@@ -206,6 +206,8 @@ Item {
         totpReplacement: (oldValue, newValue, site) => backend.totpReplacement(oldValue, newValue, site)
         fieldProblem: (name, value) => backend.fieldProblem(name, value)
         cardFace: (number, url, tile) => JSON.parse(backend.cardFace(number, url, tile))
+        wifiNetwork: (title, username) => backend.wifiNetwork(title, username)
+        wifiCode: (network, password) => backend.wifiCode(network, password)
         renderMarkdown: (text, link, code) => JSON.parse(backend.markdown(text, link, code))
         looksMarkdown: text => backend.looksMarkdown(text)
         searchBusy: () => backend.searchBusy()

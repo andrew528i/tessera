@@ -814,6 +814,10 @@
         <source>Link</source>
         <translation>Link</translation>
     </message>
+    <message>
+        <source>Share network</source>
+        <translation>Udostępnij sieć</translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>
@@ -1288,6 +1292,30 @@
     <message>
         <source>This note is too long to format and is shown as plain text.</source>
         <translation>Ta notatka jest zbyt długa do sformatowania i jest wyświetlana jako zwykły tekst.</translation>
+    </message>
+    <message>
+        <source>Wi-Fi</source>
+        <translation>Wi-Fi</translation>
+    </message>
+    <message>
+        <source>Edit Wi-Fi network</source>
+        <translation>Edytuj sieć Wi-Fi</translation>
+    </message>
+    <message>
+        <source>Add the network name to save this Wi-Fi network.</source>
+        <translation>Dodaj nazwę sieci, aby zapisać tę sieć Wi-Fi.</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Sieć</translation>
+    </message>
+    <message>
+        <source>network name</source>
+        <translation>Nazwa sieci</translation>
+    </message>
+    <message>
+        <source>leave empty for an open network</source>
+        <translation>Zostaw puste dla sieci otwartej</translation>
     </message>
 </context>
 <context>
@@ -6381,6 +6409,14 @@
         <source>Undone</source>
         <translation>Cofnięto</translation>
     </message>
+    <message>
+        <source>Network name is required</source>
+        <translation>Nazwa sieci jest wymagana</translation>
+    </message>
+    <message>
+        <source>This Wi-Fi network is already saved. Change its name to keep both, or open the saved one instead.</source>
+        <translation>Ta sieć Wi-Fi jest już zapisana. Zmień jej nazwę, aby zachować obie, albo otwórz zapisaną.</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>
@@ -6550,6 +6586,21 @@
         <location filename="../qml/UndoImportDialog.qml"/>
         <source>Nothing will change</source>
         <translation>Nic się nie zmieni</translation>
+    </message>
+</context>
+<context>
+    <name>ShareNetworkDialog</name>
+    <message>
+        <source>Share network</source>
+        <translation>Udostępnij sieć</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Zamknij</translation>
+    </message>
+    <message>
+        <source>Scan this code with the camera of another phone to join the network</source>
+        <translation>Zeskanuj ten kod aparatem innego telefonu, aby połączyć się z siecią</translation>
     </message>
 </context>
 </TS>

@@ -173,6 +173,41 @@ OverlayTestCase {
         compare(copiedValues, [], "switching copies nothing")
     }
 
+    function test_a_wifi_network_is_shared_with_a_code() {
+        const wifi = { "title": "Wi-Fi Home 5G", "path": "/Wi-Fi Home 5G", "kind": "login", "username": "Home 5G", "url": "androidapp://com.android.settings",
+                       "group": "", "hasPassword": true, "hasTotp": false, "totpPeriod": 30, "recent": 0, "tags": "wifi" }
+        const codes = []
+        root.wifiNetwork = (title, username) => username
+        root.wifiCode = (network, password) => {
+            codes.push([network, password])
+            return "1010\n0101\n1010\n0101"
+        }
+        root.setEntries(entries.concat([wifi]), ["Personal", "Work"])
+        open("wi-fi home")
+        root.showDetails()
+        compare(child("entryDetails").entry.path, "/Wi-Fi Home 5G")
+        root.setDetails("/Wi-Fi Home 5G", [field("username", "Network", "Home 5G"), field("password", "Password", "correct horse", true)], [], "", 0)
+        settle()
+        compare(codes, [], "the code is made only when asked for")
+        verify(item("detailsShareNetwork").visible)
+        click(item("detailsShareNetwork"))
+        const dialog = findChild(child("entryDetails"), "shareNetworkDialog")
+        tryVerify(() => dialog.opened, 2000, "Share network opens the code")
+        compare(codes, [["Home 5G", "correct horse"]])
+        compare(findChild(dialog.contentItem, "shareNetworkName").text, "Home 5G")
+        const code = findChild(dialog.contentItem, "shareNetworkCode")
+        verify(code.visible && code.width === code.height && code.width > 100, "a square code big enough to scan")
+        compare(copiedValues, [], "sharing copies nothing")
+        keyClick(Qt.Key_Escape)
+        tryVerify(() => !dialog.visible, 2000, "Escape closes it")
+        compare(dialog.code, "", "the code with the password is not kept after closing")
+
+        root.setDetails("/Wi-Fi Home 5G", [field("password", "Password", "correct horse", true)], [], "", 0)
+        root.wifiNetwork = (title, username) => ""
+        settle()
+        verify(!item("detailsShareNetwork").visible, "a network without a name cannot be shared")
+    }
+
     function test_the_countdown_is_read_once_and_an_expired_code_says_it_refreshes() {
         root.showDetails()
         root.setDetails("/Work/GitHub", githubFields(), [], "123456", now() + 30)

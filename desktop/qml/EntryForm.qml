@@ -46,7 +46,7 @@ ColumnLayout {
     signal openSavedRequested(string path)
     signal keepEditingRequested()
     property var groupOptions: []
-    readonly property string rootGroupLabel: "General"
+    readonly property string rootGroupLabel: "\u0000general"
     readonly property string rootGroupDisplayLabel: qsTr("General")
     readonly property var kinds: ["login", "note", "card"].concat(sshKeys ? ["ssh"] : [])
     readonly property var kindLabels: ({ "login": qsTr("Login"), "note": qsTr("Note"), "card": qsTr("Card"), "ssh": qsTr("SSH key") })

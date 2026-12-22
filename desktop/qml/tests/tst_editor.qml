@@ -348,17 +348,40 @@ OverlayTestCase {
         }
         root.startEdit(rootEntry)
         loadEditor(rootEntry)
-        compare(child("entryGroupField").editText, "General")
+        compare(child("entryGroupField").editText, child("entryForm").rootGroupLabel)
         const save = child("saveEntryButton")
         verify(save.enabled)
         click(save)
         compare(savedEntries, [changed("Root entry", { "path": "/Root entry" }, {})])
     }
 
+    function test_an_entry_in_a_group_named_general_stays_there_when_saved() {
+        root.setEntries(entries, ["General", "Personal", "Work"])
+        const entry = {
+            "title": "Office",
+            "url": "",
+            "username": "",
+            "group": "General",
+            "path": "/General/Office",
+            "kind": "login",
+            "hasPassword": true,
+            "hasTotp": false
+        }
+        root.startEdit(entry)
+        loadEditor(entry)
+        const combo = child("entryGroupField")
+        compare(combo.editText, "General")
+        compare(combo.chips.filter(chip => chip.name === "General").length, 1, "the real group has its own chip")
+        verify(combo.chips[0].name !== "General", "the ungrouped chip is not the real group")
+        child("entryTitleField").text = "Office 2"
+        click(child("saveEntryButton"))
+        compare(savedEntries, [changed("Office 2", { "path": "/General/Office", "group": "General" }, {})])
+    }
+
     function test_existing_entry_can_move_to_root() {
         root.startEdit(entries[0])
         loadEditor(entries[0])
-        child("entryGroupField").editText = "General"
+        child("entryGroupField").editText = child("entryForm").rootGroupLabel
         const save = child("saveEntryButton")
         verify(save.enabled)
         click(save)
@@ -372,11 +395,10 @@ OverlayTestCase {
         click(child("addEntryButton"))
         const combo = child("entryGroupField")
         const form = child("entryForm")
-        compare(combo.editText, "General")
-        compare(form.groupOptions, ["General", "Empty", "Personal", "Work"])
-        compare(form.rootGroupLabel, "General", "the group sentinel stays untranslated")
+        compare(combo.editText, form.rootGroupLabel)
+        compare(form.groupOptions, [form.rootGroupLabel, "Empty", "Personal", "Work"])
         compare(form.rootGroupDisplayLabel, qsTranslate("EntryForm", "General"), "the General chip has its own display label")
-        compare(combo.chips[0], { "name": "General", "label": form.rootGroupDisplayLabel })
+        compare(combo.chips[0], { "name": form.rootGroupLabel, "label": form.rootGroupDisplayLabel })
         combo.editText = "Personal"
         child("entryTitleField").text = "Selected group"
         child("entryPasswordField").text = "secret"
@@ -394,7 +416,7 @@ OverlayTestCase {
         child("entryPasswordField").text = "secret"
         compare(form.validationError, "")
         verify(save.enabled)
-        combo.editText = "General"
+        combo.editText = form.rootGroupLabel
         click(save)
         compare(savedEntries, [login("Unique", { "password": "secret" })])
     }

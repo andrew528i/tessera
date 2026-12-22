@@ -58,6 +58,14 @@ Rectangle {
         function onDetailsTabChanged() {
             pane.openVersion = ""
         }
+        function onHistoryReloaded() {
+            const open = main.historyVersions.versions.find(version => pane.versionKey(version.version) === pane.openVersion)
+            if (!open) {
+                pane.openVersion = ""
+            } else if (open.loaded === false) {
+                main.loadHistoryVersion(open.version)
+            }
+        }
         function onEditorResetRequested() { editorForm.reset() }
         function onUnlockedNow() {
             if (editorForm.originalPath.length > 0 && !editorForm.creating && main.status.unlocked) {
@@ -238,6 +246,7 @@ Rectangle {
                 readonly property string key: pane.versionKey(modelData.version)
                 readonly property bool open: pane.openVersion === key
                 readonly property bool pending: modelData.loaded === false
+                readonly property string loadError: modelData.loadError || ""
                 readonly property bool changed: modelData.differs.length > 0
                 width: historyList.width - theme.spaceXl
                 height: versionColumn.implicitHeight
@@ -321,12 +330,36 @@ Rectangle {
 
                     Label {
                         objectName: "versionLoading:" + versionCard.index
-                        visible: versionCard.open && versionCard.pending
+                        visible: versionCard.open && versionCard.pending && versionCard.loadError.length === 0
                         Layout.fillWidth: true
                         Layout.margins: theme.spaceXl
                         text: qsTr("Loading…")
                         color: theme.placeholderText
                         font.pixelSize: theme.fontSmall
+                    }
+
+                    RowLayout {
+                        objectName: "versionError:" + versionCard.index
+                        visible: versionCard.open && versionCard.pending && versionCard.loadError.length > 0
+                        Layout.fillWidth: true
+                        Layout.leftMargin: theme.spaceXl
+                        Layout.rightMargin: theme.spaceM
+                        Layout.bottomMargin: theme.spaceM
+                        spacing: theme.spaceM
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: versionCard.loadError
+                            wrapMode: Text.WordWrap
+                            color: theme.danger
+                            font.pixelSize: theme.fontSmall
+                        }
+                        OverlayButton {
+                            objectName: "versionRetry:" + versionCard.index
+                            variant: "quiet"
+                            text: qsTr("Try again")
+                            onClicked: main.loadHistoryVersion(versionCard.modelData.version)
+                        }
                     }
 
                     Repeater {

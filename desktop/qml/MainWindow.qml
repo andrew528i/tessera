@@ -134,6 +134,7 @@ Window {
     property bool pendingEditorReload: false
     property bool wasUnlocked: false
     signal unlockedNow()
+    signal historyReloaded()
     property string pendingShowPath: ""
     property var importSources: []
     readonly property string ungrouped: "\u0000general"
@@ -292,6 +293,9 @@ Window {
         const unlocked = !!(status.known && status.vault && status.unlocked)
         if (unlocked && !wasUnlocked && (editing || creatingEntry)) {
             unlockedNow()
+        }
+        if (unlocked && !wasUnlocked && section !== "passwords") {
+            openSection(section)
         }
         wasUnlocked = unlocked
         reloadSources()
@@ -470,9 +474,6 @@ Window {
         }
         if (currentGroup.length > 0 || searchText.trim().length > 0) {
             pruneSelection()
-        }
-        if (main.selectedPath.length > 0 && main.detailsLoading && !editing && !creatingEntry) {
-            selectEntry(main.selectedPath)
         }
         if (pendingShowPath.length > 0 && itemById(pendingShowPath).path) {
             const path = pendingShowPath
@@ -788,20 +789,14 @@ Window {
             if (data && data.error) {
                 main.historyVersions = []
                 main.historyError = data.error
-            } else {
+            } else if (data && data.path === main.selectedPath) {
                 main.historyError = ""
                 main.historyVersions = data
+                main.historyReloaded()
             }
         } else if (screen === "historyVersion") {
-            if (data && data.path === main.selectedPath && main.historyVersions && main.historyVersions.path === main.selectedPath) {
-                if (data.error) {
-                    main.historyVersions = []
-                    main.historyError = data.error
-                    return
-                }
-                const versions = main.historyVersions.versions.map(version => main.versionKey(version.version) === main.versionKey(data.version)
-                    ? Object.assign({}, version, { "fields": data.fields, "loaded": true }) : version)
-                main.historyVersions = Object.assign({}, main.historyVersions, { "versions": versions })
+            if (data && data.path === main.selectedPath) {
+                main.updateHistoryVersion(data.version, data.error ? { "loadError": data.error } : { "fields": data.fields, "loaded": true })
             }
         } else if (screen === "detailsError") {
             if (data) {
@@ -1189,7 +1184,17 @@ Window {
         if (selectedPath.length === 0) {
             return
         }
+        updateHistoryVersion(version, { "loadError": "" })
         api.loadHistoryVersion(selectedPath, JSON.stringify(version))
+    }
+
+    function updateHistoryVersion(version, change) {
+        if (!historyVersions || historyVersions.path !== selectedPath) {
+            return
+        }
+        const key = versionKey(version)
+        const versions = historyVersions.versions.map(shown => versionKey(shown.version) === key ? Object.assign({}, shown, change) : shown)
+        historyVersions = Object.assign({}, historyVersions, { "versions": versions })
     }
 
     function restoreVersion(version, message) {

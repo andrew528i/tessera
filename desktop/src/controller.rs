@@ -764,10 +764,10 @@ impl Controller {
             self.pending_screens.retain(|queued| !matches!(queued, PendingScreen::History(queued_path) if queued_path != &path));
             self.details_retry = false;
         }
-        if self.loading_entries || self.locking || (silent && path != self.details_path) {
+        if self.locking || (silent && (self.loading_entries || path != self.details_path)) {
             return;
         }
-        if self.reading_value {
+        if self.reading_value || self.loading_entries {
             if silent && path == self.details_path {
                 self.details_refresh_pending = true;
             } else if !silent {
@@ -2371,7 +2371,7 @@ impl Controller {
         {
             self.edit_entry(path);
         }
-        self.run_pending_screen();
+        self.refresh_queued_details();
     }
 
     fn hidden_space(&self) -> bool {
@@ -3546,6 +3546,36 @@ mod tests {
         let shown = updates(&effects);
         assert!(shown.iter().any(|update| update == &format!("details {path}")), "{shown:?}");
         assert!(fixture.controller.pending_details.is_none());
+    }
+
+    #[test]
+    fn a_details_request_made_while_the_entries_load_runs_after_them() {
+        let mut fixture = Fixture::unlocked();
+        let client = fixture.controller.client.clone();
+        let path = client
+            .save_entry(&json!({ "kind": "login", "title": "Mail", "values": { "username": "me", "password": "secret" } }))
+            .unwrap();
+        fixture.controller.load_entries(false);
+        assert!(fixture.controller.loading_entries);
+        fixture.controller.load_details(path.clone(), false, false, 30);
+        let effects = fixture.settle();
+        let shown = updates(&effects);
+        let entries = shown.iter().position(|update| update.starts_with("entries ")).expect("the entries load");
+        let details = shown.iter().position(|update| update == &format!("details {path}")).expect("the queued details load");
+        assert!(entries < details, "{shown:?}");
+        assert!(fixture.controller.pending_details.is_none());
+    }
+
+    #[test]
+    fn selecting_another_entry_drops_the_queued_history_of_the_previous_one() {
+        let mut fixture = Fixture::offline();
+        let controller = &mut fixture.controller;
+        controller.reading_value = true;
+        controller.load_history("/Work/Old".into());
+        controller.load_history("/Work/New".into());
+        controller.load_details("/Work/New".into(), false, false, 30);
+        assert!(!controller.pending_screens.contains(&PendingScreen::History("/Work/Old".into())), "the old entry's history is not loaded");
+        assert!(controller.pending_screens.contains(&PendingScreen::History("/Work/New".into())), "the shown entry's history still loads");
     }
 
     #[test]

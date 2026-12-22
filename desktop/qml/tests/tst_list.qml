@@ -448,7 +448,7 @@ OverlayTestCase {
         root.selectGroup(general)
         compare(root.currentEntry().path, "/Loose")
         root.startAdd()
-        compare(child("entryGroupField").editText, "General")
+        compare(child("entryGroupField").editText, child("entryForm").rootGroupLabel)
         root.discardEditor()
         root.selectGroup("Work")
         root.startAdd()

@@ -1190,18 +1190,67 @@ TestCase {
         verify(!effectivelyVisible(named("detailsErrorState")))
     }
 
-    function test_switching_language_reloads_the_open_entry_and_history() {
+    function openPendingHistoryVersion() {
         main.selectEntry("/Work/GitHub")
         main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "", 0)
         settle()
         main.openHistory()
+        const versions = [{
+            "version": { "m": 3000, "c": 1, "d": "00000000000000000000000000000000" }, "at": 2000000000000 - 60, "differs": ["Password"], "loaded": false,
+            "fields": [{ "name": "password", "label": "Password", "value": "", "shown": "", "masked": "••••••••••", "secret": true, "multiline": false, "differs": true }]
+        }, {
+            "version": { "m": 2000, "c": 1, "d": "00000000000000000000000000000000" }, "at": 2000000000000 - 120, "differs": [], "loaded": true,
+            "fields": [{ "name": "title", "label": "Title", "value": "GitHub", "shown": "GitHub", "masked": "", "secret": false, "multiline": false, "differs": false }]
+        }]
+        main.handleScreen("history", { "path": "/Work/GitHub", "versions": versions })
         settle()
         fake.calls = []
-        fake.prefs = Object.assign({}, fake.prefs, { "language": "ru" })
-        main.reloadSettings()
-        verify(fake.last("loadDetails") !== null, "the open entry reloads its labels: " + JSON.stringify(fake.calls))
-        compare(fake.last("loadDetails").slice(0, 2), ["loadDetails", "/Work/GitHub"])
-        compare(fake.last("loadHistory"), ["loadHistory", "/Work/GitHub"])
+        press("version:0")
+        settle()
+        compare(fake.count("loadHistoryVersion"), 1)
+        return versions
+    }
+
+    function test_an_open_history_version_loads_again_after_a_language_switch() {
+        const versions = openPendingHistoryVersion()
+        const sent = fake.last("loadHistoryVersion")
+        main.handleScreen("historyVersion", { "path": "/Work/GitHub", "version": sent[2], "fields": [
+            { "name": "password", "label": "Password", "value": "old-secret", "shown": "old-secret", "masked": "••••••••••", "secret": true, "multiline": false, "differs": true }
+        ] })
+        settle()
+        fake.calls = []
+        fake.setLanguage("ru")
+        settle()
+        compare(fake.count("loadHistory"), 1)
+        main.handleScreen("history", { "path": "/Work/GitHub", "versions": versions })
+        settle()
+        compare(fake.count("loadHistoryVersion"), 1, "the open version asks for its values again")
+        verify(effectivelyVisible(named("versionLoading:0")))
+        main.handleScreen("historyVersion", { "path": "/Work/GitHub", "version": fake.last("loadHistoryVersion")[2], "fields": [
+            { "name": "password", "label": "Пароль", "value": "old-secret", "shown": "old-secret", "masked": "••••••••••", "secret": true, "multiline": false, "differs": true }
+        ] })
+        settle()
+        verify(!effectivelyVisible(named("versionLoading:0")))
+        verify(effectivelyVisible(named("versionValue:password")))
+    }
+
+    function test_a_failed_history_version_keeps_the_other_versions() {
+        openPendingHistoryVersion()
+        main.handleScreen("historyVersion", { "path": "/Work/GitHub", "version": fake.last("loadHistoryVersion")[2], "error": "That version is no longer there" })
+        settle()
+        verify(effectivelyVisible(named("historyList")), "the other versions stay listed")
+        verify(!effectivelyVisible(named("historyErrorState")))
+        verify(named("version:1") !== null)
+        verify(effectivelyVisible(named("versionError:0")))
+        verify(!effectivelyVisible(named("versionLoading:0")))
+        compare(item("That version is no longer there").text, "That version is no longer there")
+        fake.calls = []
+        press("versionRetry:0")
+        settle()
+        compare(fake.count("loadHistoryVersion"), 1, "Try again asks for this version only")
+        compare(fake.count("loadHistory"), 0)
+        verify(effectivelyVisible(named("versionLoading:0")))
+        verify(!effectivelyVisible(named("versionError:0")))
     }
 
     function test_move_to_trash_in_the_editor_asks_before_dropping_edits() {
@@ -2055,6 +2104,26 @@ TestCase {
             const control = named(controlName)
             verify(effectivelyVisible(control), controlName + " is visible")
             verify(control.mapToItem(bar, control.width, 0).x <= bar.width + 0.5, controlName + " stays inside the bar")
+        }
+    }
+
+    function test_trash_and_health_load_again_after_a_lock() {
+        for (const [section, call] of [["trash", "loadTrash"], ["health", "loadHealth"]]) {
+            main.selectSection(section)
+            settle()
+            const loads = fake.count(call)
+            fake.info = Object.assign({}, fake.info, { "unlocked": false })
+            main.reloadStatus()
+            main.clearSecrets()
+            settle()
+            fake.info = Object.assign({}, fake.info, { "unlocked": true })
+            main.reloadStatus()
+            settle()
+            compare(fake.count(call), loads + 1, section + " loads again after the unlock")
+            verify(named(section + "Loading").visible, section + " waits for its data")
+            main.handleScreen(section, section === "trash" ? [] : { "reused": [], "weak": [] })
+            settle()
+            verify(!named(section + "Loading").visible, section + " leaves its loading state")
         }
     }
 

@@ -691,6 +691,160 @@ fn a_backup_import_lists_added_ids_and_undoes_only_them() {
 }
 
 #[test]
+fn importing_a_tessera_backup_keeps_note_options() {
+    let (_old, mut source) = new_vault();
+    source.create_item(Kind::Note, &[Change::set(field::TITLE, "Plan"), Change::set(field::NOTES, "# Trip\n- tickets")]).unwrap();
+    let sealed = source.backup(VAULT_WORD, kdf(), NOW).unwrap();
+    let parsed = import::read(Format::TesseraBackup, &sealed, Some(&unlock(Some(VAULT_WORD), None))).unwrap();
+
+    let (_dir, mut fresh) = new_vault();
+    fresh.import_drafts(&parsed, &Placement::KeepFolders, "phone", NOW).unwrap();
+    let imported = fresh.entries().unwrap()[0].id;
+    assert!(fresh.item(imported).unwrap().markdown(), "a new copy from a backup keeps the option");
+
+    let (_dir2, mut existing) = new_vault();
+    let ours = existing
+        .create_item(Kind::Note, &[Change::set(field::TITLE, "Plan"), Change::set(field::NOTES, "different words")])
+        .unwrap();
+    assert!(!existing.item(ours).unwrap().has_option("option.markdown"));
+    let preview = existing.import_preview(&parsed).unwrap();
+    let key = preview.rows.iter().find(|row| matches!(row.status, RowStatus::Conflict { .. })).unwrap().key.clone();
+    let choices = ImportChoices { keys: None, conflicts: [(key, ConflictChoice::KeepBoth)].into_iter().collect(), default_conflict: ConflictChoice::KeepBoth };
+    existing.import_choices(&parsed, &Placement::KeepFolders, "phone", NOW, &choices).unwrap();
+    let copied = existing.entries().unwrap().into_iter().find(|item| item.id != ours).unwrap().id;
+    assert!(existing.item(copied).unwrap().markdown(), "a conflict copy keeps the option");
+
+    let (_dir3, mut replaced) = new_vault();
+    let ours = replaced
+        .create_item(Kind::Note, &[Change::set(field::TITLE, "Plan"), Change::set(field::NOTES, "different words")])
+        .unwrap();
+    let preview = replaced.import_preview(&parsed).unwrap();
+    let key = preview.rows.iter().find(|row| matches!(row.status, RowStatus::Conflict { .. })).unwrap().key.clone();
+    let choices = ImportChoices { keys: None, conflicts: [(key, ConflictChoice::Replace)].into_iter().collect(), default_conflict: ConflictChoice::KeepBoth };
+    replaced.import_choices(&parsed, &Placement::KeepFolders, "phone", NOW, &choices).unwrap();
+    assert!(replaced.item(ours).unwrap().markdown(), "replacing an entry keeps the option from the backup");
+}
+
+#[test]
+fn an_option_on_a_non_note_in_a_backup_is_dropped_without_failing_the_import() {
+    let (_old, mut source) = new_vault();
+    let login = source.create_item(Kind::Login, &[Change::set(field::TITLE, "Mail"), Change::set(field::USERNAME, "me")]).unwrap();
+    let sealed = source.backup(VAULT_WORD, kdf(), NOW).unwrap();
+    let (_, mut opened) = backup::open(&sealed, VAULT_WORD).unwrap();
+    let stamp = tessera_core::clock::Stamp { millis: NOW + 1000, counter: 1, device: Id([9; 16]) };
+    for item in &mut opened.items {
+        if item.id == login {
+            item.options.insert("option.markdown".to_owned(), tessera_core::item::OptionField { value: Some("on".to_owned()), stamp });
+        }
+    }
+    let resealed = backup::seal(&opened, VAULT_WORD, kdf(), NOW + 1000).unwrap();
+    let parsed_backup = import::read(Format::TesseraBackup, &resealed, Some(&unlock(Some(VAULT_WORD), None))).unwrap();
+    let (_dir, mut fresh) = new_vault();
+    let report = fresh.import_drafts(&parsed_backup, &Placement::KeepFolders, "phone", NOW).unwrap();
+    assert_eq!(report.added, 1, "the stray option does not abort the backup import");
+    let imported = fresh.entries().unwrap()[0].id;
+    assert!(fresh.item(imported).unwrap().options().is_empty(), "the option on a login is dropped");
+    assert!(!fresh.item(imported).unwrap().has_option("option.markdown"));
+
+    let drafts = vec![Draft {
+        key: "x".into(),
+        kind: Kind::Login,
+        group: None,
+        changes: vec![Change::set(field::TITLE, "Bank"), Change::set("option.markdown", "on")],
+        recycle: false,
+        expired: false,
+        warnings: Vec::new(),
+    }];
+    let (_dir2, mut other) = new_vault();
+    other.import_drafts(&parsed(Format::KeePassXml, drafts), &Placement::General, "phone", NOW).unwrap();
+    let bank = other.entries().unwrap()[0].id;
+    assert!(other.item(bank).unwrap().options().is_empty(), "an option change on a login draft is ignored");
+}
+
+#[test]
+fn replacing_on_import_clears_a_stale_option_and_undo_restores_it() {
+    let (_old, mut source) = new_vault();
+    source.create_item(Kind::Note, &[Change::set(field::TITLE, "Plan"), Change::set(field::NOTES, "plain backup words")]).unwrap();
+    let sealed = source.backup(VAULT_WORD, kdf(), NOW).unwrap();
+    let parsed = import::read(Format::TesseraBackup, &sealed, Some(&unlock(Some(VAULT_WORD), None))).unwrap();
+
+    let (_dir, mut target) = new_vault();
+    let ours = target
+        .create_item(Kind::Note, &[Change::set(field::TITLE, "Plan"), Change::set(field::NOTES, "# Trip\n- tickets")])
+        .unwrap();
+    target.update(ours, &[Change::set("option.markdown", "on")]).unwrap();
+    assert!(target.item(ours).unwrap().markdown());
+    let preview = target.import_preview(&parsed).unwrap();
+    let key = preview.rows.iter().find(|row| matches!(row.status, RowStatus::Conflict { .. })).unwrap().key.clone();
+    let choices = ImportChoices { keys: None, conflicts: [(key, ConflictChoice::Replace)].into_iter().collect(), default_conflict: ConflictChoice::KeepBoth };
+    let report = target.import_choices(&parsed, &Placement::KeepFolders, "phone", NOW, &choices).unwrap();
+    let replaced = target.item(ours).unwrap();
+    assert_eq!(replaced.value(field::NOTES), Some("plain backup words"));
+    assert!(!replaced.has_option("option.markdown"), "replace does not keep an option the backup does not have");
+    assert!(!replaced.markdown());
+    target.undo_import(report.activity).unwrap();
+    let undone = target.item(ours).unwrap();
+    assert_eq!(undone.value(field::NOTES), Some("# Trip\n- tickets"));
+    assert_eq!(undone.option("option.markdown"), Some("on"), "undo import restores the option exactly as it was");
+    assert!(undone.markdown());
+}
+
+#[test]
+fn importing_detects_markdown_notes_without_an_option() {
+    let (_old, mut source) = new_vault();
+    source.create_item(Kind::Note, &[Change::set(field::TITLE, "Trip"), Change::set(field::NOTES, "plain")]).unwrap();
+    let sealed = source.backup(VAULT_WORD, kdf(), NOW).unwrap();
+    let (_, mut opened) = backup::open(&sealed, VAULT_WORD).unwrap();
+    let stamp = tessera_core::clock::Stamp { millis: NOW + 1000, counter: 1, device: Id([9; 16]) };
+    for item in &mut opened.items {
+        if item.kind == Kind::Note {
+            item.options.clear();
+            item.set(field::NOTES, Some("# Trip\n- tickets".into()), false, stamp);
+        }
+    }
+    let resealed = backup::seal(&opened, VAULT_WORD, kdf(), NOW + 1000).unwrap();
+    let backup_parsed = import::read(Format::TesseraBackup, &resealed, Some(&unlock(Some(VAULT_WORD), None))).unwrap();
+    let (_dir, mut fresh) = new_vault();
+    fresh.import_drafts(&backup_parsed, &Placement::KeepFolders, "phone", NOW).unwrap();
+    let id = fresh.entries().unwrap()[0].id;
+    assert!(fresh.item(id).unwrap().markdown(), "an imported note with Markdown text is detected");
+
+    let drafts = vec![Draft {
+        key: "x".into(),
+        kind: Kind::Note,
+        group: None,
+        changes: vec![Change::set(field::TITLE, "Imported"), Change::set(field::NOTES, "# Heading\n- item")],
+        recycle: false,
+        expired: false,
+        warnings: Vec::new(),
+    }];
+    let (_dir2, mut other) = new_vault();
+    other.import_drafts(&parsed(Format::KeePassXml, drafts), &Placement::General, "phone", NOW).unwrap();
+    let imported = other.entries().unwrap()[0].id;
+    assert!(other.item(imported).unwrap().markdown(), "an external import is detected too");
+}
+
+#[test]
+fn a_foreign_custom_field_named_like_an_option_is_imported_as_custom() {
+    let document = serde_json::json!({
+        "encrypted": false,
+        "folders": [],
+        "items": [{
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "type": 2,
+            "name": "My note",
+            "notes": "plain words",
+            "fields": [{ "name": "option.markdown", "value": "on", "type": 0, "linkedId": null }],
+            "secureNote": { "type": 0 }
+        }]
+    });
+    let parsed = import::read(Format::BitwardenJson, document.to_string().as_bytes(), None).unwrap();
+    let draft = titled(&parsed, "My note");
+    assert_eq!(value(draft, "custom.option.markdown").as_deref(), Some("on"));
+    assert!(value(draft, "option.markdown").is_none(), "a foreign option field is never hidden metadata");
+}
+
+#[test]
 fn activity_rotates_and_stays_out_of_entries_and_backups() {
     let (_dir, mut vault) = new_vault();
     for index in 0..(tessera_core::activity::ACTIVITY_LIMIT as u64 + 2) {

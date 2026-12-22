@@ -1,0 +1,43 @@
+1	# Plan\nbuy milk
+1	## Notes
+1	- one\n- two
+1	* one
+1	+ one
+1	- [ ] task\n- [x] done
+1	1. first\n2. second
+1	> quoted
+1	```\ncode\n```
+1	some **bold** text
+1	some __bold__ text
+1	some *italic* text
+1	some _italic_ text
+1	some `code` text
+1	a [link](https://example.com) here
+1	![logo](https://example.com/logo.png)
+1	~~gone~~
+1	| a | b |\n| --- | --- |\n| 1 | 2 |
+1	a | b\n--- | ---
+1	---
+0	Hello, your Wi-Fi password is on the router.
+0	
+0	Buy milk
+0	5 * 3 = 15
+0	2 * 3 * 4
+0	3*4*5 = 60
+0	a*b*c
+0	file_name_with_underscores
+0	user@example.com
+0	call me at 12:30
+0	line one\nline two
+0	C:\Users\me
+0	https://example.com
+0	a - b
+0	-5 degrees
+0	#hashtag
+0	a | b
+0	| a | b |
+0	[draft] something
+0	[not a link] (here)
+0	`unclosed
+0	cost: $5 * item
+0	under_score_here and more

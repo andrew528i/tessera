@@ -364,12 +364,22 @@ pub struct AttachmentInfo {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct OptionValue {
+    pub name: String,
+    pub value: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct ItemDetails {
     pub entry: Entry,
     pub fields: Vec<Field>,
     pub attachments: Vec<AttachmentInfo>,
     pub history: u32,
     pub revision: String,
+    #[uniffi(default)]
+    pub options: Vec<OptionValue>,
+    #[uniffi(default)]
+    pub markdown: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -1573,6 +1583,43 @@ impl Tessera {
         })
     }
 
+    pub fn search_entries(&self, entries: Vec<Entry>, query: String, labels: Vec<TagLabel>, now: u64) -> Outcome<Vec<Entry>> {
+        self.with(|vault| {
+            let tags: Vec<Vec<CoreTag>> = entries.iter().map(|entry| entry.tags.iter().copied().map(CoreTag::from).collect()).collect();
+            let labels: Vec<(CoreTag, String)> = labels.into_iter().map(|label| (label.tag.into(), label.label)).collect();
+            let notes: Vec<String> = if query.trim().is_empty() {
+                Vec::new()
+            } else {
+                vault.refresh()?;
+                entries
+                    .iter()
+                    .map(|entry| {
+                        id(&entry.id)
+                            .ok()
+                            .and_then(|target| vault.peek(target))
+                            .map(|item| item.search_notes().to_owned())
+                            .unwrap_or_default()
+                    })
+                    .collect()
+            };
+            let candidates: Vec<Candidate> = entries
+                .iter()
+                .enumerate()
+                .map(|(index, entry)| Candidate {
+                    title: &entry.title,
+                    username: entry.username.as_deref().unwrap_or_default(),
+                    urls: &entry.urls,
+                    group: entry.group_name.as_deref().unwrap_or_default(),
+                    notes: notes.get(index).map(String::as_str).unwrap_or_default(),
+                    tags: &tags[index],
+                    touched: entry.used.unwrap_or_default().max(entry.modified),
+                    boost: 0,
+                })
+                .collect();
+            Ok(search::rank(&candidates, &query, &labels, now).into_iter().map(|index| entries[index].clone()).collect())
+        })
+    }
+
     pub fn remember_app(&self, package: String, name: String, icon: Option<Vec<u8>>) -> Outcome<bool> {
         self.with(|vault| Ok(vault.remember_app(&package, &name, icon.as_deref())?))
     }
@@ -1689,6 +1736,8 @@ impl Tessera {
                     .collect(),
                 history: item.history.len() as u32,
                 revision: tessera_core::item::revision(item),
+                options: item.options().into_iter().map(|(name, value)| OptionValue { name, value }).collect(),
+                markdown: item.markdown(),
             })
         })
     }
@@ -2575,26 +2624,6 @@ pub fn fill_same_target(open_domain: Option<String>, open_package: Option<String
     core_lock::same_target(open_domain.as_deref(), open_package.as_deref(), target_domain.as_deref(), target_package.as_deref())
 }
 
-#[uniffi::export]
-pub fn search_entries(entries: Vec<Entry>, query: String, labels: Vec<TagLabel>, now: u64) -> Vec<Entry> {
-    let tags: Vec<Vec<CoreTag>> = entries.iter().map(|entry| entry.tags.iter().copied().map(CoreTag::from).collect()).collect();
-    let labels: Vec<(CoreTag, String)> = labels.into_iter().map(|label| (label.tag.into(), label.label)).collect();
-    let candidates: Vec<Candidate> = entries
-        .iter()
-        .zip(&tags)
-        .map(|(entry, tags)| Candidate {
-            title: &entry.title,
-            username: entry.username.as_deref().unwrap_or_default(),
-            urls: &entry.urls,
-            group: entry.group_name.as_deref().unwrap_or_default(),
-            tags,
-            touched: entry.used.unwrap_or_default().max(entry.modified),
-            boost: 0,
-        })
-        .collect();
-    search::rank(&candidates, &query, &labels, now).into_iter().map(|index| entries[index].clone()).collect()
-}
-
 #[derive(uniffi::Object)]
 pub struct Journal(journal::Journal);
 
@@ -2966,13 +2995,52 @@ mod tests {
             entry("Visa", None, Some("Money"), vec![Tag::Card], None),
             entry("Mail", Some("me"), None, vec![], Some(9_000)),
         ];
+        let directory = tempfile::TempDir::new().unwrap();
+        let tessera = Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
+        tessera.found("correct horse battery", "Pixel", KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap()).unwrap();
         let titles = |query: &str, labels: Vec<TagLabel>| -> Vec<String> {
-            search_entries(entries.clone(), query.into(), labels, 10_000).into_iter().map(|entry| entry.title).collect()
+            tessera.search_entries(entries.clone(), query.into(), labels, 10_000).unwrap().into_iter().map(|entry| entry.title).collect()
         };
         assert_eq!(titles("gm xore", vec![]), ["Gmail"]);
         assert_eq!(titles("money", vec![]), ["Visa"]);
         assert_eq!(titles("карта", vec![TagLabel { tag: Tag::Card, label: "Карта".into() }]), ["Visa"]);
         assert_eq!(titles("", vec![]), ["Mail", "Gmail", "Visa"]);
+    }
+
+    #[test]
+    fn searching_by_the_note_body_reads_the_vault_and_skips_protected_notes() {
+        let directory = tempfile::TempDir::new().unwrap();
+        let tessera = Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
+        tessera.found("correct horse battery", "Pixel", KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap()).unwrap();
+        let note = tessera
+            .create(
+                Kind::Note,
+                vec![
+                    FieldValue { name: "title".into(), value: Some("Trip".into()), protected: false },
+                    FieldValue { name: "notes".into(), value: Some("# Rome\nBook the Colosseum tour".into()), protected: false },
+                ],
+                None,
+            )
+            .unwrap();
+        let _secret = tessera
+            .create(
+                Kind::Note,
+                vec![
+                    FieldValue { name: "title".into(), value: Some("Secret".into()), protected: false },
+                    FieldValue { name: "notes".into(), value: Some("the pantry code is hiddenword".into()), protected: true },
+                ],
+                None,
+            )
+            .unwrap();
+        let entries = tessera.entries().unwrap();
+        let note_entry = entries.iter().find(|entry| entry.id == note).expect("the new note is listed");
+        assert_eq!((note_entry.kind, note_entry.title.as_str()), (Kind::Note, "Trip"));
+        let found = tessera.search_entries(entries.clone(), "colosseum".into(), vec![], 10_000).unwrap();
+        assert_eq!(found.iter().map(|entry| entry.title.as_str()).collect::<Vec<_>>(), ["Trip"], "a word in the note body finds the note");
+        let hidden = tessera.search_entries(entries.clone(), "hiddenword".into(), vec![], 10_000).unwrap();
+        assert!(hidden.is_empty(), "a protected note body is not searchable");
+        let details = tessera.item(note).unwrap();
+        assert!(details.markdown, "the resolved markdown state is exposed");
     }
     #[test]
     fn a_onepassword_export_detects_and_imports_through_the_ffi() {
@@ -3244,6 +3312,34 @@ mod tests {
         assert!(results[0].applied);
         assert_eq!(results[0].record, ordinary_record);
         assert!(tessera.entries().unwrap().iter().any(|entry| entry.title == "Ordinary locked"));
+    }
+
+    #[test]
+    fn entry_options_go_through_the_ffi_and_markdown_is_detected() {
+        let directory = tempfile::TempDir::new().unwrap();
+        let tessera = Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
+        tessera.create_vault("correct horse battery".into(), "Pixel".into()).unwrap();
+        let note = tessera
+            .create(
+                Kind::Note,
+                vec![
+                    FieldValue { name: "title".into(), value: Some("Plan".into()), protected: false },
+                    FieldValue { name: "notes".into(), value: Some("# Trip\n- tickets".into()), protected: false },
+                ],
+                None,
+            )
+            .unwrap();
+        let details = tessera.item(note.clone()).unwrap();
+        assert!(details.options.iter().any(|option| option.name == "option.markdown" && option.value == "auto"));
+        tessera.update(note.clone(), vec![FieldValue { name: "option.markdown".into(), value: Some("off".into()), protected: false }]).unwrap();
+        let details = tessera.item(note.clone()).unwrap();
+        assert!(details.options.iter().any(|option| option.name == "option.markdown" && option.value == "off"));
+        tessera.update(note.clone(), vec![FieldValue { name: "notes".into(), value: Some("# Trip\n**soon**".into()), protected: false }]).unwrap();
+        let details = tessera.item(note).unwrap();
+        assert_eq!(details.options.len(), 1, "an option is not listed as an entry field");
+        assert_eq!(details.options[0].name, "option.markdown");
+        assert_eq!(details.options[0].value, "off");
+        assert!(details.fields.iter().all(|field| field.name != "option.markdown"));
     }
 
     #[test]

@@ -3022,6 +3022,8 @@ struct SearchCandidate {
     username: String,
     urls: Vec<String>,
     group: String,
+    #[serde(default)]
+    notes: String,
     tags: String,
     touched: u64,
     boost: u32,
@@ -3041,6 +3043,7 @@ pub fn search_entries(candidates: &str, query: &str) -> String {
             username: &candidate.username,
             urls: &candidate.urls,
             group: &candidate.group,
+            notes: &candidate.notes,
             tags,
             touched: candidate.touched,
             boost: candidate.boost,
@@ -4380,6 +4383,16 @@ mod tests {
         assert_eq!(ranked("work"), [2, 1]);
         assert_eq!(ranked(""), [2, 3, 0, 1]);
         assert_eq!(search_entries("not json", "gm"), "[]");
+
+        let with_notes = json!([
+            { "title": "Trip", "username": "", "urls": [], "group": "", "notes": "# Rome\nBook the Colosseum tour", "tags": "", "touched": 0, "boost": 0 },
+            { "title": "Gmail", "username": "", "urls": [], "group": "", "tags": "", "touched": 0, "boost": 0 },
+        ])
+        .to_string();
+        let found: Vec<usize> = serde_json::from_str(&search_entries(&with_notes, "colosseum")).unwrap();
+        assert_eq!(found, [0], "a word in the note body finds the note");
+        let without: Vec<usize> = serde_json::from_str(&search_entries(&candidates, "gmail")).unwrap();
+        assert_eq!(without, [0], "candidates without the notes field still rank");
     }
 
     #[test]

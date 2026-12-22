@@ -10,6 +10,22 @@ use crate::id::Id;
 pub const MAX_HISTORY: usize = 10;
 pub const CUSTOM_PREFIX: &str = "custom.";
 
+pub mod option {
+    pub const MARKDOWN: &str = "option.markdown";
+    pub const ON: &str = "on";
+    pub const OFF: &str = "off";
+    pub const DETECTED: &str = "auto";
+    pub const ALL: [&str; 1] = [MARKDOWN];
+
+    pub fn known(name: &str) -> bool {
+        name == MARKDOWN
+    }
+
+    pub fn valid(name: &str, value: &str) -> bool {
+        name == MARKDOWN && matches!(value, ON | OFF | DETECTED)
+    }
+}
+
 pub mod field {
     pub const TITLE: &str = "title";
     pub const USERNAME: &str = "username";
@@ -132,10 +148,21 @@ pub struct Value {
     pub protected: bool,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Zeroize, ZeroizeOnDrop)]
+pub struct OptionField {
+    #[serde(rename = "v", default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<String>,
+    #[zeroize(skip)]
+    #[serde(rename = "s")]
+    pub stamp: Stamp,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Version {
     pub stamp: Stamp,
     pub fields: BTreeMap<String, Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub options: Option<BTreeMap<String, String>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -157,6 +184,8 @@ pub struct Item {
     #[serde(default)]
     pub fields: BTreeMap<String, Field>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub options: BTreeMap<String, OptionField>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub attachments: BTreeMap<Id, Attachment>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub history: Vec<Version>,
@@ -172,6 +201,7 @@ impl Item {
             kind,
             created,
             fields: BTreeMap::new(),
+            options: BTreeMap::new(),
             attachments: BTreeMap::new(),
             history: Vec::new(),
             purged: None,
@@ -192,6 +222,105 @@ impl Item {
 
     pub fn group(&self) -> Option<Id> {
         self.value(field::GROUP).and_then(|id| id.parse().ok())
+    }
+
+    pub fn option(&self, name: &str) -> Option<&str> {
+        if self.kind != Kind::Note || !option::known(name) {
+            return None;
+        }
+        self.options
+            .get(name)
+            .and_then(|field| field.value.as_deref())
+            .filter(|value| option::valid(name, value))
+    }
+
+    pub fn options(&self) -> BTreeMap<String, String> {
+        if self.kind != Kind::Note {
+            return BTreeMap::new();
+        }
+        self.options
+            .iter()
+            .filter_map(|(name, field)| {
+                let value = field.value.as_deref()?;
+                option::valid(name, value).then(|| (name.clone(), value.to_owned()))
+            })
+            .collect()
+    }
+
+    pub fn keep_options_for_kind(&mut self) {
+        if self.kind != Kind::Note {
+            self.options.clear();
+        }
+    }
+
+    pub fn has_option(&self, name: &str) -> bool {
+        self.option(name).is_some()
+    }
+
+    pub fn set_option(&mut self, name: &str, value: Option<String>, stamp: Stamp) {
+        if self.is_purged() || self.kind != Kind::Note || !option::known(name) {
+            return;
+        }
+        if let Some(value) = value.as_deref()
+            && !option::valid(name, value)
+        {
+            return;
+        }
+        let value = value.filter(|value| option::valid(name, value));
+        match self.options.get(name) {
+            Some(current) if current.stamp >= stamp => {}
+            None if value.is_none() => {}
+            _ => {
+                self.options.insert(name.to_owned(), OptionField { value, stamp });
+            }
+        }
+    }
+
+    fn auto_valid(&self) -> bool {
+        let Some(field) = self.options.get(option::MARKDOWN) else {
+            return false;
+        };
+        self.fields.get(field::NOTES).is_some_and(|notes| notes.stamp <= field.stamp)
+    }
+
+    pub fn search_notes(&self) -> &str {
+        if self.kind != Kind::Note {
+            return "";
+        }
+        self.fields
+            .get(field::NOTES)
+            .filter(|notes| !notes.protected)
+            .and_then(|notes| notes.value.as_deref())
+            .unwrap_or("")
+    }
+
+    pub fn markdown(&self) -> bool {
+        if self.kind != Kind::Note {
+            return false;
+        }
+        match self.option(option::MARKDOWN) {
+            Some(option::ON) => true,
+            Some(option::DETECTED) => self.auto_valid(),
+            _ => false,
+        }
+    }
+
+    pub fn detect_markdown(&mut self, stamp: Stamp) {
+        if self.kind != Kind::Note {
+            return;
+        }
+        let current = self.options.get(option::MARKDOWN).and_then(|field| field.value.as_deref());
+        if matches!(current, Some(option::ON) | Some(option::OFF)) {
+            return;
+        }
+        if self.value(field::NOTES).is_some_and(crate::markdown::looks) {
+            if current != Some(option::DETECTED) || !self.auto_valid() {
+                let stamp = self.fields.get(field::NOTES).map(|notes| notes.stamp.max(stamp)).unwrap_or(stamp);
+                self.set_option(option::MARKDOWN, Some(option::DETECTED.to_owned()), stamp);
+            }
+        } else if current.is_some() {
+            self.set_option(option::MARKDOWN, None, stamp);
+        }
     }
 
     pub fn live_attachments(&self) -> impl Iterator<Item = (&Id, &Attachment)> {
@@ -219,6 +348,10 @@ impl Item {
 
     pub fn set(&mut self, name: &str, value: Option<String>, protected: bool, stamp: Stamp) {
         if self.is_purged() {
+            return;
+        }
+        if option::known(name) {
+            self.set_option(name, value, stamp);
             return;
         }
         let value = value.filter(|value| !value.is_empty());
@@ -250,15 +383,20 @@ impl Item {
             return;
         }
         let fields = self.content();
-        if fields.is_empty() || self.history.iter().any(|version| version.fields == fields) {
+        if fields.is_empty() {
             return;
         }
-        self.history.push(Version { stamp, fields });
+        let options = self.options();
+        if self.history.iter().any(|version| version.fields == fields && version.options.as_ref() == Some(&options)) {
+            return;
+        }
+        self.history.push(Version { stamp, fields, options: Some(options) });
         self.trim_history();
     }
 
     pub fn purge(&mut self, stamp: Stamp) {
         self.fields.clear();
+        self.options.clear();
         self.attachments.clear();
         self.history.clear();
         self.purged = Some(match self.purged {
@@ -284,6 +422,15 @@ impl Item {
                 self.fields.insert(name.clone(), theirs.clone());
             }
         }
+        if self.kind == Kind::Note {
+            for (name, theirs) in &other.options {
+                if self.options.get(name).is_none_or(|ours| option_wins(theirs, ours)) {
+                    self.options.insert(name.clone(), theirs.clone());
+                }
+            }
+        } else {
+            self.options.clear();
+        }
         for (id, theirs) in &other.attachments {
             let merged = match self.attachments.get(id) {
                 None => theirs.clone(),
@@ -299,12 +446,12 @@ impl Item {
         Ok(())
     }
 
-    fn push_sides(&mut self, sides: Vec<(BTreeMap<String, Value>, BTreeMap<String, Field>)>) {
+    fn push_sides(&mut self, sides: Vec<(BTreeMap<String, Value>, BTreeMap<String, Field>, BTreeMap<String, String>)>) {
         if self.kind == Kind::Group {
             return;
         }
         let merged = self.content();
-        for (content, fields) in sides {
+        for (content, fields, options) in sides {
             if content.is_empty() || content == merged {
                 continue;
             }
@@ -315,18 +462,19 @@ impl Item {
                 .map(|(_, field)| field.stamp)
                 .max();
             if let Some(stamp) = replaced {
-                self.history.push(Version { stamp, fields: content });
+                self.history.push(Version { stamp, fields: content, options: Some(options) });
             }
         }
     }
 
     fn finish_history(&mut self) {
         self.history.sort();
-        let mut kept: Vec<BTreeMap<String, Value>> = Vec::new();
+        let mut kept: Vec<(BTreeMap<String, Value>, Option<BTreeMap<String, String>>)> = Vec::new();
         self.history.retain(|version| {
-            let fresh = !kept.contains(&version.fields);
+            let key = (version.fields.clone(), version.options.clone());
+            let fresh = !kept.contains(&key);
             if fresh {
-                kept.push(version.fields.clone());
+                kept.push(key);
             }
             fresh
         });
@@ -337,7 +485,10 @@ impl Item {
         if self.id != other.id || self.kind != other.kind {
             return Err(Error::Corrupt);
         }
-        let sides = vec![(self.content(), self.fields.clone()), (other.content(), other.fields.clone())];
+        let sides = vec![
+            (self.content(), self.fields.clone(), self.options()),
+            (other.content(), other.fields.clone(), other.options()),
+        ];
         self.merge_body(other)?;
         if self.is_purged() {
             return Ok(());
@@ -365,9 +516,9 @@ impl Item {
             }
             return Ok(merged);
         }
-        let mut sides = vec![(merged.content(), merged.fields.clone())];
+        let mut sides = vec![(merged.content(), merged.fields.clone(), merged.options())];
         for other in &others {
-            sides.push((other.content(), other.fields.clone()));
+            sides.push((other.content(), other.fields.clone(), other.options()));
             merged.history.extend(other.history.iter().cloned());
             merged.merge_body(other)?;
         }
@@ -385,6 +536,15 @@ impl Item {
 
 fn newer<T: Ord>(theirs_stamp: &Stamp, theirs: &T, ours_stamp: &Stamp, ours: &T) -> bool {
     (theirs_stamp, theirs) > (ours_stamp, ours)
+}
+
+fn option_wins(theirs: &OptionField, ours: &OptionField) -> bool {
+    let explicit = |value: Option<&str>| matches!(value, Some(option::ON) | Some(option::OFF));
+    match (explicit(theirs.value.as_deref()), explicit(ours.value.as_deref())) {
+        (true, false) => true,
+        (false, true) => false,
+        _ => newer(&theirs.stamp, theirs, &ours.stamp, ours),
+    }
 }
 
 pub fn revision(item: &Item) -> String {
@@ -621,5 +781,211 @@ mod tests {
         assert!(is_known_field("custom.Recovery codes"));
         assert!(!is_known_field("custom. "));
         assert!(!is_known_field("color"));
+        assert!(!is_known_field(option::MARKDOWN));
+        assert!(!is_known_field("option.future"));
+        assert!(option::known(option::MARKDOWN));
+        assert!(!option::known("option.future"));
+        assert!(option::valid(option::MARKDOWN, option::ON));
+        assert!(option::valid(option::MARKDOWN, option::OFF));
+        assert!(option::valid(option::MARKDOWN, option::DETECTED));
+        assert!(!option::valid(option::MARKDOWN, "maybe"));
+        assert!(!is_secret_field(option::MARKDOWN));
+    }
+
+    #[derive(Serialize, Deserialize)]
+    struct OldVersion {
+        stamp: Stamp,
+        fields: BTreeMap<String, Value>,
+    }
+
+    #[derive(Serialize, Deserialize)]
+    struct OldItem {
+        format: u32,
+        id: Id,
+        kind: Kind,
+        created: Stamp,
+        #[serde(default)]
+        fields: BTreeMap<String, Field>,
+        #[serde(default)]
+        attachments: BTreeMap<Id, Attachment>,
+        #[serde(default)]
+        history: Vec<OldVersion>,
+        #[serde(default)]
+        purged: Option<Stamp>,
+    }
+
+    #[test]
+    fn options_round_trip_outside_fields_and_an_old_client_saves_without_them() {
+        let mut note = Item::new(Id([5; 16]), Kind::Note, stamp(1, 1));
+        note.set(field::NOTES, Some("# Plan\n- one".into()), false, stamp(2, 1));
+        note.set(option::MARKDOWN, Some(option::ON.into()), false, stamp(3, 1));
+        let json = serde_json::to_string(&note).unwrap();
+        assert!(!json.contains("\"fields\":{\"option"), "options are not entry fields");
+        let parsed: Item = serde_json::from_str(&json).unwrap();
+        assert_eq!(parsed, note);
+        assert!(parsed.markdown());
+        assert_eq!(parsed.options().get(option::MARKDOWN).map(String::as_str), Some(option::ON));
+        assert!(parsed.has_option(option::MARKDOWN));
+        assert!(!parsed.content().contains_key(option::MARKDOWN), "an option is not shown as an entry field");
+        let mut remembered = note.clone();
+        remembered.remember(stamp(4, 1));
+        assert!(!remembered.history[0].fields.contains_key(option::MARKDOWN), "an option change is not History");
+        assert_eq!(remembered.history[0].options.as_ref().and_then(|map| map.get(option::MARKDOWN)).map(String::as_str), Some(option::ON));
+
+        let old: OldItem = serde_json::from_str(&json).unwrap();
+        assert!(!old.fields.keys().any(|name| name.contains("option")), "an old client sees no raw option field");
+        let old_json = serde_json::to_string(&old).unwrap();
+        assert!(!old_json.contains("\"options\""));
+        let reloaded: Item = serde_json::from_str(&old_json).unwrap();
+        assert_eq!(reloaded.value(field::NOTES), Some("# Plan\n- one"));
+        assert!(!reloaded.has_option(option::MARKDOWN), "an old client save drops what it does not know");
+        assert!(!reloaded.markdown());
+
+        let legacy: Item = serde_json::from_str(
+            r##"{"format":1,"id":"00000000000000000000000000000005","kind":"note","created":{"m":1,"c":0,"d":"11111111111111111111111111111111"},"fields":{"notes":{"v":"# Old","s":{"m":1,"c":0,"d":"11111111111111111111111111111111"}}}}"##,
+        )
+        .unwrap();
+        assert!(!legacy.has_option(option::MARKDOWN), "notes saved before options stay plain");
+        assert!(!legacy.markdown());
+        assert!(legacy.options().is_empty());
+
+        let mut future = parsed.clone();
+        future.set_option("option.future", Some("value".into()), stamp(5, 1));
+        assert_eq!(future.options().len(), 1, "the option namespace is closed");
+        let mut bad = parsed.clone();
+        bad.set_option(option::MARKDOWN, Some("maybe".into()), stamp(5, 1));
+        assert_eq!(bad.option(option::MARKDOWN), Some(option::ON), "an unknown value is ignored");
+        let mut stored: Item = serde_json::from_str(&json.replace("\"v\":\"on\"", "\"v\":\"maybe\"")).unwrap();
+        assert_eq!(stored.option(option::MARKDOWN), None);
+        assert!(!stored.markdown(), "an unknown stored value never counts as on");
+        stored.set(field::NOTES, Some("plain".into()), false, stamp(9, 1));
+        stored.detect_markdown(stamp(9, 1));
+        assert_eq!(stored.option(option::MARKDOWN), None, "an unknown stored value does not disable detection");
+    }
+
+    #[test]
+    fn options_merge_per_option_by_stamp_and_detected_on_goes_stale() {
+        let mut loaded = Item::new(Id([6; 16]), Kind::Note, stamp(1, 1));
+        loaded.set(field::NOTES, Some("# Plan\n- one".into()), false, stamp(2, 1));
+        loaded.set(option::MARKDOWN, Some(option::ON.into()), false, stamp(3, 1));
+
+        let mut off = loaded.clone();
+        off.set(option::MARKDOWN, Some(option::OFF.into()), false, stamp(6, 2));
+        let mut left = loaded.clone();
+        left.merge(&off).unwrap();
+        let mut right = off.clone();
+        right.merge(&loaded).unwrap();
+        assert_eq!(left, right, "both devices agree after the sync merge");
+        assert!(!left.markdown());
+        assert_eq!(left.option(option::MARKDOWN), Some(option::OFF));
+        let mut older = left.clone();
+        older.set(option::MARKDOWN, Some(option::ON.into()), false, stamp(4, 1));
+        assert!(!older.markdown(), "an older write never brings the option back");
+
+        let mut peer = loaded.clone();
+        let mut unaware: Item = serde_json::from_str(&serde_json::to_string(&loaded).unwrap()).unwrap();
+        unaware.options.clear();
+        unaware.set(field::NOTES, Some("# Plan\n- more".into()), false, stamp(8, 3));
+        let mut merged = peer.clone();
+        merged.merge(&unaware).unwrap();
+        assert!(merged.markdown(), "a peer that does not know the option keeps it");
+        assert_eq!(merged.value(field::NOTES), Some("# Plan\n- more"));
+
+        let mut detected = Item::new(Id([7; 16]), Kind::Note, stamp(1, 1));
+        detected.set(field::NOTES, Some("# Plan\n- one".into()), false, stamp(10, 1));
+        detected.detect_markdown(stamp(10, 1));
+        assert!(detected.markdown());
+        let mut plain = detected.clone();
+        plain.set(field::NOTES, Some("plain words now".into()), false, stamp(20, 2));
+        assert!(!plain.markdown(), "a detected on is stale after a newer plain text");
+        let mut synced = detected.clone();
+        synced.merge(&plain).unwrap();
+        assert_eq!(synced.value(field::NOTES), Some("plain words now"));
+        assert!(!synced.markdown(), "a detected on never beats a newer plain edit on another device");
+        let mut reverse = plain.clone();
+        reverse.merge(&detected).unwrap();
+        assert!(!reverse.markdown());
+        assert_eq!(synced.value(field::NOTES), reverse.value(field::NOTES));
+        peer = detected.clone();
+        peer.set(option::MARKDOWN, Some(option::ON.into()), false, stamp(12, 1));
+        let mut kept = peer.clone();
+        kept.merge(&plain).unwrap();
+        assert!(kept.markdown(), "an explicit on is the user's choice and stays");
+    }
+
+    #[test]
+    fn explicit_choices_beat_a_newer_detection_from_another_device() {
+        let mut phone = Item::new(Id([8; 16]), Kind::Note, stamp(1, 1));
+        phone.set(field::NOTES, Some("# Plan\n- one".into()), false, stamp(2, 1));
+        phone.detect_markdown(stamp(2, 1));
+        phone.set(option::MARKDOWN, Some(option::OFF.into()), false, stamp(3, 1));
+
+        let mut tablet = Item::new(Id([8; 16]), Kind::Note, stamp(1, 1));
+        tablet.set(field::NOTES, Some("# Plan\n- one".into()), false, stamp(2, 1));
+        tablet.detect_markdown(stamp(2, 1));
+        tablet.set(field::NOTES, Some("# Plan\n- two".into()), false, stamp(5, 2));
+        tablet.detect_markdown(stamp(5, 2));
+        assert_eq!(tablet.option(option::MARKDOWN), Some(option::DETECTED));
+
+        let mut left = phone.clone();
+        left.merge(&tablet).unwrap();
+        let mut right = tablet.clone();
+        right.merge(&phone).unwrap();
+        assert_eq!(left, right, "both devices agree after the sync merge");
+        assert_eq!(left.option(option::MARKDOWN), Some(option::OFF), "an explicit choice beats a newer detected on");
+        assert!(!left.markdown());
+        assert_eq!(left.value(field::NOTES), Some("# Plan\n- two"));
+
+        let mut plain_tablet = Item::new(Id([9; 16]), Kind::Note, stamp(1, 1));
+        plain_tablet.set(field::NOTES, Some("# Start\n- one".into()), false, stamp(2, 1));
+        plain_tablet.detect_markdown(stamp(2, 1));
+        let mut chosen = plain_tablet.clone();
+        chosen.set(option::MARKDOWN, Some(option::ON.into()), false, stamp(3, 1));
+        let mut cleared = plain_tablet.clone();
+        cleared.set(field::NOTES, Some("plain words".into()), false, stamp(6, 2));
+        cleared.detect_markdown(stamp(6, 2));
+        assert_eq!(cleared.options.get(option::MARKDOWN).and_then(|field| field.value.clone()), None);
+        let mut forward = chosen.clone();
+        forward.merge(&cleared).unwrap();
+        let mut backward = cleared.clone();
+        backward.merge(&chosen).unwrap();
+        assert_eq!(forward, backward);
+        assert_eq!(forward.option(option::MARKDOWN), Some(option::ON), "an explicit on beats a newer detection clear");
+        assert!(forward.markdown());
+        assert_eq!(forward.value(field::NOTES), Some("plain words"));
+    }
+
+    #[test]
+    fn options_belong_only_to_notes_and_protected_notes_are_not_searchable() {
+        let mut login = Item::new(Id([10; 16]), Kind::Login, stamp(1, 1));
+        login.set(field::NOTES, Some("- not a note".into()), false, stamp(2, 1));
+        login.set(option::MARKDOWN, Some(option::ON.into()), false, stamp(3, 1));
+        assert!(!login.has_option(option::MARKDOWN), "a login never takes a note option");
+        assert!(!login.markdown());
+        assert!(login.options().is_empty());
+
+        let mut note = Item::new(Id([11; 16]), Kind::Note, stamp(1, 1));
+        note.set(field::NOTES, Some("# Trip\ncolosseum".into()), false, stamp(2, 1));
+        assert_eq!(note.search_notes(), "# Trip\ncolosseum");
+        note.set(field::NOTES, Some("# Trip\ncolosseum".into()), true, stamp(3, 1));
+        assert_eq!(note.search_notes(), "", "a protected note body is not searchable");
+        assert_eq!(login.search_notes(), "", "only notes have searchable note text");
+    }
+
+    #[test]
+    fn an_option_on_a_non_note_is_ignored_and_dropped_by_merge() {
+        let mut ours = login();
+        let mut theirs = login();
+        theirs.options.insert(option::MARKDOWN.to_owned(), OptionField { value: Some(option::ON.to_owned()), stamp: stamp(5, 2) });
+        assert_eq!(theirs.option(option::MARKDOWN), None);
+        assert!(theirs.options().is_empty());
+        let mut left = ours.clone();
+        left.merge(&theirs).unwrap();
+        assert!(left.options.is_empty(), "a login never keeps an incoming note option");
+        assert!(!left.has_option(option::MARKDOWN));
+        let mut right = theirs.clone();
+        right.merge(&ours).unwrap();
+        assert!(right.options.is_empty(), "a stored stray option is dropped on merge");
+        assert_eq!(left, right);
     }
 }

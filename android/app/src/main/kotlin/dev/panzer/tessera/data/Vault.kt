@@ -63,6 +63,7 @@ import uniffi.tessera.PeerInfo
 import uniffi.tessera.Style
 import uniffi.tessera.SyncResult
 import uniffi.tessera.Tag
+import uniffi.tessera.TagLabel
 import uniffi.tessera.Target
 import uniffi.tessera.Tessera
 import uniffi.tessera.TesseraException
@@ -145,6 +146,7 @@ class Vault(
     val session: StateFlow<FillTarget?> = _session.asStateFlow()
 
     internal var clock: () -> Long = SystemClock::elapsedRealtime
+    @Volatile internal var searchHook: (() -> Unit)? = null
     private val sessionLock = VaultLock { clock() }
     internal var lockAfter: LockAfter
         get() = sessionLock.lockAfter
@@ -723,6 +725,21 @@ class Vault(
         val entry = visible(listOf(item.entry)).singleOrNull() ?: throw TesseraException.NotFound()
         return item.copy(entry = entry)
     }
+
+    suspend fun search(entries: List<Entry>, query: String, labels: List<TagLabel>, now: Long): List<Entry> =
+        try {
+            call {
+                searchHook?.invoke()
+                it.searchEntries(entries, query, labels, now.toULong())
+            }
+        } catch (error: TesseraException.Locked) {
+            throw error
+        } catch (error: TesseraException.Rekeyed) {
+            throw error
+        } catch (error: Throwable) {
+            Diagnostics.log("vault", "could not search the entries", error)
+            throw error
+        }
 
     suspend fun app(packageName: String): uniffi.tessera.AppInfo? =
         if (!isOpen()) null else runCatching { call { it.app(packageName) } }.getOrNull()

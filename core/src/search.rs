@@ -6,6 +6,7 @@ const TITLE: i32 = 100;
 const USERNAME: i32 = 72;
 const WEBSITE: i32 = 58;
 const GROUP: i32 = 40;
+const NOTES: i32 = 24;
 const TAG: i32 = 30;
 const WHOLE_TITLE: i32 = 800;
 const SEPARATORS: [char; 8] = ['-', '_', '.', ':', '/', '\\', '@', '('];
@@ -16,6 +17,7 @@ pub struct Candidate<'a> {
     pub username: &'a str,
     pub urls: &'a [String],
     pub group: &'a str,
+    pub notes: &'a str,
     pub tags: &'a [Tag],
     pub touched: u64,
     pub boost: u32,
@@ -51,6 +53,7 @@ fn score(candidate: &Candidate, tokens: &[Vec<char>], labels: &[(Tag, String)]) 
     let username: Vec<char> = candidate.username.to_lowercase().chars().collect();
     let websites: Vec<char> = candidate.urls.iter().map(|url| website(url)).collect::<Vec<_>>().join(" ").chars().collect();
     let group: Vec<char> = candidate.group.to_lowercase().chars().collect();
+    let notes: Vec<char> = candidate.notes.to_lowercase().chars().collect();
     let tags = tag_words(candidate.tags, labels);
     let mut total = 0;
     for token in tokens {
@@ -59,6 +62,7 @@ fn score(candidate: &Candidate, tokens: &[Vec<char>], labels: &[(Tag, String)]) 
             text(&username, token, USERNAME),
             text(&websites, token, WEBSITE),
             text(&group, token, GROUP),
+            text(&notes, token, NOTES),
             (token.len() >= 2 && tags.iter().any(|word| word.starts_with(token.as_slice()))).then_some(TAG * 10),
         ]
         .into_iter()
@@ -187,6 +191,7 @@ mod tests {
         username: &'static str,
         urls: Vec<String>,
         group: &'static str,
+        notes: &'static str,
         tags: Vec<Tag>,
         touched: u64,
         boost: u32,
@@ -194,7 +199,7 @@ mod tests {
 
     fn fixture(title: &'static str, username: &'static str, url: &str, group: &'static str) -> Fixture {
         let urls = if url.is_empty() { Vec::new() } else { vec![url.to_owned()] };
-        Fixture { title, username, urls, group, tags: Vec::new(), touched: 0, boost: 0 }
+        Fixture { title, username, urls, group, notes: "", tags: Vec::new(), touched: 0, boost: 0 }
     }
 
     fn vault() -> Vec<Fixture> {
@@ -218,6 +223,7 @@ mod tests {
                 username: fixture.username,
                 urls: &fixture.urls,
                 group: fixture.group,
+                notes: fixture.notes,
                 tags: &fixture.tags,
                 touched: fixture.touched,
                 boost: fixture.boost,
@@ -312,5 +318,16 @@ mod tests {
         assert!(!titles(&vault, "c", 0).contains(&"Visa"), "one letter is too little to mean a tag");
         assert_eq!(titles_in(&vault, "карт", &[(Tag::Card, "Карта".to_owned())], 0), ["Visa"]);
         assert_eq!(titles_in(&vault, "код", &[(Tag::Totp, "2FA-код".to_owned())], 0), ["Office"]);
+    }
+
+    #[test]
+    fn words_in_a_note_body_find_the_note() {
+        let mut vault = vault();
+        vault.push(Fixture { notes: "# Trip to Rome\nBook the Colosseum tour on Friday", ..fixture("Trip", "", "", "") });
+        vault.push(fixture("Rome", "", "", ""));
+        assert_eq!(titles(&vault, "colosseum", 0), ["Trip"]);
+        assert_eq!(titles(&vault, "rome friday", 0), ["Trip"]);
+        assert_eq!(titles(&vault, "colosseum nothing", 0), Vec::<&str>::new());
+        assert_eq!(titles(&vault, "rome", 0)[0], "Rome", "a title match still beats a body match on another note");
     }
 }

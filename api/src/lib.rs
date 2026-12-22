@@ -671,6 +671,12 @@ pub struct AttachmentView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OptionView {
+    pub name: String,
+    pub value: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemView {
     pub entry: Entry,
     pub fields: Vec<FieldView>,
@@ -678,6 +684,8 @@ pub struct ItemView {
     pub history: usize,
     #[serde(default)]
     pub revision: String,
+    #[serde(default)]
+    pub options: Vec<OptionView>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

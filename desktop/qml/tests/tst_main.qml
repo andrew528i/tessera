@@ -442,35 +442,28 @@ TestCase {
         compare(named("hiddenDeletePassword").text, "")
     }
 
-    function test_hidden_space_deniability_warning_is_shown_inside_the_hidden_space() {
+    function test_the_private_hidden_space_warning_shows_above_the_list_only_inside_the_space() {
+        main.selectSection("passwords")
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true, "hidden": false, "hiddenStatus": null })
+        main.reloadStatus()
+        settle()
+        verify(!named("listHiddenWarning").visible)
         fake.info = Object.assign({}, fake.info, {
-            "vault": true, "unlocked": true, "hidden": true,
-            "hiddenStatus": { "waitingForDevices": true, "weakerDeniability": false, "entries": 1, "opaqueRows": 64 }
+            "hidden": true,
+            "hiddenStatus": { "waitingForDevices": false, "weakerDeniability": true, "entries": 80, "opaqueRows": 64 }
         })
         main.reloadStatus()
         settle()
-        compare(named("statusLine").text, "Deniability is weaker: not every device understands the hidden space yet")
-        fake.info = Object.assign({}, fake.info, {
-            "hiddenStatus": { "waitingForDevices": false, "weakerDeniability": true, "entries": 65, "opaqueRows": 64 }
-        })
+        verify(named("listHiddenWarning").visible)
+        compare(named("listHiddenWarning").text, "This hidden space is getting large. Someone who studies your vault could suspect it is there.")
+        verify(named("statusLine").text.indexOf("hidden") < 0, "the sync line stays about sync: " + named("statusLine").text)
+        fake.info = Object.assign({}, fake.info, { "hiddenStatus": { "waitingForDevices": false, "weakerDeniability": false, "entries": 1, "opaqueRows": 64 } })
         main.reloadStatus()
         settle()
-        compare(named("statusLine").text, "Deniability is weaker: the hidden space is larger than its target")
-        fake.info = Object.assign({}, fake.info, {
-            "hiddenStatus": { "waitingForDevices": false, "weakerDeniability": false, "entries": 1, "opaqueRows": 64 }
-        })
-        main.reloadStatus()
-        settle()
-        verify(named("statusLine").text.indexOf("Deniability") < 0)
+        verify(!named("listHiddenWarning").visible)
         fake.info = Object.assign({}, fake.info, { "hidden": false, "hiddenStatus": null })
         main.reloadStatus()
         settle()
-    }
-
-    function centerOf(name) {
-        const node = named(name)
-        const point = node.mapToItem(main.contentItem, 0, 0)
-        return { "x": point.x + node.width / 2, "y": point.y + node.height / 2, "width": node.width, "height": node.height }
     }
 
     function test_inside_a_hidden_space_only_deleting_it_is_offered_with_its_private_warning() {

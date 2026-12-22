@@ -37,6 +37,19 @@ OverlayTestCase {
         compare(root.panelHeight - (column.y + button.y + button.height), 14)
     }
 
+    function test_the_locked_quick_window_is_as_narrow_as_its_form() {
+        open("")
+        const wide = root.width
+        root.showUnlock()
+        settle()
+        verify(root.width < wide, root.width + " < " + wide)
+        compare(root.width, 440)
+        compare(root.x, Screen.virtualX + Math.round((root.screenWidth - root.width) / 2), "it stays centred")
+        root.setEntries(entries, ["Personal", "Work"])
+        open("")
+        compare(root.width, wide, "the unlocked quick window gets its width back")
+    }
+
     function test_height_follows_result_count() {
         open("octocat")
         const oneResultHeight = root.panelHeight

@@ -8,7 +8,7 @@ import "Groups.js" as Groups
 ApplicationWindow {
     id: window
     objectName: "overlayWindow"
-    readonly property int panelWidth: 580
+    readonly property int panelWidth: unlockVisible ? 440 : 580
     width: panelWidth
     height: panelHeight
     minimumWidth: panelWidth

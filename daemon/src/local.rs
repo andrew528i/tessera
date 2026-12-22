@@ -560,6 +560,7 @@ impl Session {
             return Err(ApiError::new(ErrorCode::NoVault, "this device holds no vault yet"));
         }
         let mut vault = Vault::unlock(&self.shared.replica, password.as_bytes())?;
+        vault.hidden_inbox_public()?;
         if vault.header()?.is_legacy() && (!self.shared.legacy.is_empty() || self.shared.legacy_peer.is_none()) {
             vault.upgrade_header(password.as_bytes(), &self.shared.legacy_claims())?;
             self.shared.publish_profile()?;

@@ -15,7 +15,7 @@ in
   ];
 
   options.programs.tessera-desktop = {
-    enable = lib.mkEnableOption "Tessera Desktop, a compact window that types and copies passwords and one-time codes on Wayland";
+    enable = lib.mkEnableOption "Tessera Desktop, a compact window that types and copies passwords and one-time codes on Linux desktops";
     package = lib.mkOption {
       type = lib.types.package;
       default = pkgs.callPackage ../desktop/package.nix { tessera = pkgs.callPackage ./package.nix { }; };
@@ -25,7 +25,7 @@ in
     shortcut = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
-      example = "Meta+P";
+      example = "Super+Shift+K";
       description = "Global shortcut of the quick window, managed by this configuration. The app binds it through the desktop and locks the setting in its Settings. null leaves it to the user.";
     };
     autostart = lib.mkOption {

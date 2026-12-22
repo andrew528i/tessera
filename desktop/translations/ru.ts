@@ -854,6 +854,26 @@
         <source>Move to trash</source>
         <translation>Переместить в корзину</translation>
     </message>
+    <message numerus="yes">
+        <source>%1 copied. The clipboard clears in %n seconds.</source>
+        <translation>
+            <numerusform>Скопировано: %1. Буфер обмена очистится через %n секунду.</numerusform>
+            <numerusform>Скопировано: %1. Буфер обмена очистится через %n секунды.</numerusform>
+            <numerusform>Скопировано: %1. Буфер обмена очистится через %n секунд.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1 copied</source>
+        <translation>Скопировано: %1</translation>
+    </message>
+    <message numerus="yes">
+        <source>Code copied. The clipboard clears in %n seconds.</source>
+        <translation>
+            <numerusform>Код скопирован. Буфер обмена очистится через %n секунду.</numerusform>
+            <numerusform>Код скопирован. Буфер обмена очистится через %n секунды.</numerusform>
+            <numerusform>Код скопирован. Буфер обмена очистится через %n секунд.</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>
@@ -3675,6 +3695,18 @@
         <source>Search</source>
         <translation>Поиск</translation>
     </message>
+    <message>
+        <source>Copied</source>
+        <translation>Скопировано</translation>
+    </message>
+    <message numerus="yes">
+        <source>Copied. The clipboard clears in %n seconds.</source>
+        <translation>
+            <numerusform>Скопировано. Буфер обмена очистится через %n секунду.</numerusform>
+            <numerusform>Скопировано. Буфер обмена очистится через %n секунды.</numerusform>
+            <numerusform>Скопировано. Буфер обмена очистится через %n секунд.</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>OverlayButton</name>
@@ -3938,6 +3970,14 @@
         <location filename="../qml/PasswordsPage.qml" line="259"/>
         <source>Already the last group</source>
         <translation>Уже последняя группа</translation>
+    </message>
+    <message>
+        <source>Bind a key to %1 in your desktop settings to open Tessera from anywhere.</source>
+        <translation>Назначьте клавишу для %1 в настройках рабочего стола, чтобы открывать Tessera из любого места.</translation>
+    </message>
+    <message>
+        <source>The shortcut is off. Turn it on to open Tessera from anywhere.</source>
+        <translation>Сочетание клавиш выключено. Включите его, чтобы открывать Tessera из любого места.</translation>
     </message>
 </context>
 <context>
@@ -4328,6 +4368,46 @@
     <message>
         <source>Shows the icon of the website in the list and the details</source>
         <translation>Показывает значок сайта в списке и в подробностях</translation>
+    </message>
+    <message>
+        <source>Waiting for your answer in the desktop dialog…</source>
+        <translation>Ждём вашего ответа в окне рабочего стола…</translation>
+    </message>
+    <message>
+        <source>Bind %1 in your desktop settings</source>
+        <translation>Назначьте %1 в настройках рабочего стола</translation>
+    </message>
+    <message>
+        <source>%1 is off: the permission was declined</source>
+        <translation>%1 выключено: в разрешении отказано</translation>
+    </message>
+    <message>
+        <source>%1 is off: another program uses it</source>
+        <translation>%1 выключено: его использует другая программа</translation>
+    </message>
+    <message>
+        <source>%1 is off: the permission request was not answered</source>
+        <translation>%1 выключено: на запрос разрешения не ответили</translation>
+    </message>
+    <message>
+        <source>%1 is off: the desktop keeps this shortcut without keys</source>
+        <translation>%1 выключено: в рабочем столе этому сочетанию не назначены клавиши</translation>
+    </message>
+    <message>
+        <source>%1 is off: the desktop stopped it</source>
+        <translation>%1 выключено: рабочий стол его остановил</translation>
+    </message>
+    <message>
+        <source>%1 is off: the desktop could not set it up</source>
+        <translation>%1 выключено: рабочий стол не смог его настроить</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Повторить</translation>
+    </message>
+    <message>
+        <source>%1, set by your system configuration</source>
+        <translation>%1, задано системной конфигурацией</translation>
     </message>
 </context>
 <context>
@@ -5959,6 +6039,42 @@
     <message>
         <source>Wrong password</source>
         <translation>Неверный пароль</translation>
+    </message>
+    <message>
+        <source>Auto-Type is not available here. Copy the value instead.</source>
+        <translation>Auto-Type здесь недоступен. Скопируйте значение вместо этого.</translation>
+    </message>
+    <message>
+        <source>Auto-Type was not allowed. Copy the value instead.</source>
+        <translation>Auto-Type не разрешён. Скопируйте значение вместо этого.</translation>
+    </message>
+    <message>
+        <source>The desktop did not answer the Auto-Type permission request. Copy the value instead.</source>
+        <translation>Рабочий стол не ответил на запрос разрешения для Auto-Type. Скопируйте значение вместо этого.</translation>
+    </message>
+    <message>
+        <source>The desktop stopped accepting keys. Auto-Type stopped.</source>
+        <translation>Рабочий стол перестал принимать нажатия клавиш. Auto-Type остановлен.</translation>
+    </message>
+    <message>
+        <source>The keyboard layout could not be switched. Auto-Type stopped.</source>
+        <translation>Не удалось переключить раскладку клавиатуры. Auto-Type остановлен.</translation>
+    </message>
+    <message>
+        <source>The shortcut needs Ctrl, Alt or Super and a key</source>
+        <translation>Сочетание должно содержать Ctrl, Alt или Super и клавишу</translation>
+    </message>
+    <message>
+        <source>Your keyboard layouts cannot type every character of this value. Copy it instead.</source>
+        <translation>Ваши раскладки клавиатуры не могут ввести все символы этого значения. Скопируйте его вместо этого.</translation>
+    </message>
+    <message>
+        <source>The desktop shortcut settings could not be opened.</source>
+        <translation>Не удалось открыть настройки сочетаний клавиш рабочего стола.</translation>
+    </message>
+    <message>
+        <source>Caps Lock is on and could not be turned off for Auto-Type. Copy the value instead.</source>
+        <translation>Включён Caps Lock, и его не удалось выключить для Auto-Type. Скопируйте значение вместо этого.</translation>
     </message>
 </context>
 <context>

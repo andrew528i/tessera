@@ -854,6 +854,24 @@
         <source>Move to trash</source>
         <translation>Mettre à la corbeille</translation>
     </message>
+    <message numerus="yes">
+        <source>%1 copied. The clipboard clears in %n seconds.</source>
+        <translation>
+            <numerusform>Copié : %1. Le presse-papiers sera vidé dans %n seconde.</numerusform>
+            <numerusform>Copié : %1. Le presse-papiers sera vidé dans %n secondes.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1 copied</source>
+        <translation>Copié : %1</translation>
+    </message>
+    <message numerus="yes">
+        <source>Code copied. The clipboard clears in %n seconds.</source>
+        <translation>
+            <numerusform>Code copié. Le presse-papiers sera vidé dans %n seconde.</numerusform>
+            <numerusform>Code copié. Le presse-papiers sera vidé dans %n secondes.</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>
@@ -3674,6 +3692,17 @@
         <source>Search</source>
         <translation>Rechercher</translation>
     </message>
+    <message>
+        <source>Copied</source>
+        <translation>Copié</translation>
+    </message>
+    <message numerus="yes">
+        <source>Copied. The clipboard clears in %n seconds.</source>
+        <translation>
+            <numerusform>Copié. Le presse-papiers sera vidé dans %n seconde.</numerusform>
+            <numerusform>Copié. Le presse-papiers sera vidé dans %n secondes.</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>OverlayButton</name>
@@ -3937,6 +3966,14 @@
         <location filename="../qml/PasswordsPage.qml" line="259"/>
         <source>Already the last group</source>
         <translation>Déjà le dernier groupe</translation>
+    </message>
+    <message>
+        <source>Bind a key to %1 in your desktop settings to open Tessera from anywhere.</source>
+        <translation>Attribuez une touche à %1 dans les paramètres du bureau pour ouvrir Tessera depuis n'importe où.</translation>
+    </message>
+    <message>
+        <source>The shortcut is off. Turn it on to open Tessera from anywhere.</source>
+        <translation>Le raccourci est désactivé. Activez-le pour ouvrir Tessera depuis n'importe où.</translation>
     </message>
 </context>
 <context>
@@ -4327,6 +4364,46 @@
     <message>
         <source>Shows the icon of the website in the list and the details</source>
         <translation>Affiche l&apos;icône du site dans la liste et dans les détails</translation>
+    </message>
+    <message>
+        <source>Waiting for your answer in the desktop dialog…</source>
+        <translation>En attente de votre réponse dans la fenêtre du bureau…</translation>
+    </message>
+    <message>
+        <source>Bind %1 in your desktop settings</source>
+        <translation>Attribuez %1 dans les paramètres du bureau</translation>
+    </message>
+    <message>
+        <source>%1 is off: the permission was declined</source>
+        <translation>%1 est désactivé : l&apos;autorisation a été refusée</translation>
+    </message>
+    <message>
+        <source>%1 is off: another program uses it</source>
+        <translation>%1 est désactivé : un autre programme l&apos;utilise</translation>
+    </message>
+    <message>
+        <source>%1 is off: the permission request was not answered</source>
+        <translation>%1 est désactivé : la demande d&apos;autorisation est restée sans réponse</translation>
+    </message>
+    <message>
+        <source>%1 is off: the desktop keeps this shortcut without keys</source>
+        <translation>%1 est désactivé : le bureau garde ce raccourci sans touches</translation>
+    </message>
+    <message>
+        <source>%1 is off: the desktop stopped it</source>
+        <translation>%1 est désactivé : le bureau l&apos;a arrêté</translation>
+    </message>
+    <message>
+        <source>%1 is off: the desktop could not set it up</source>
+        <translation>%1 est désactivé : le bureau n&apos;a pas pu le configurer</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Réessayer</translation>
+    </message>
+    <message>
+        <source>%1, set by your system configuration</source>
+        <translation>%1, défini par la configuration de votre système</translation>
     </message>
 </context>
 <context>
@@ -5957,6 +6034,42 @@
     <message>
         <source>Wrong password</source>
         <translation>Mot de passe incorrect</translation>
+    </message>
+    <message>
+        <source>Auto-Type is not available here. Copy the value instead.</source>
+        <translation>Auto-Type n&apos;est pas disponible ici. Copiez plutôt la valeur.</translation>
+    </message>
+    <message>
+        <source>Auto-Type was not allowed. Copy the value instead.</source>
+        <translation>Auto-Type n&apos;a pas été autorisé. Copiez plutôt la valeur.</translation>
+    </message>
+    <message>
+        <source>The desktop did not answer the Auto-Type permission request. Copy the value instead.</source>
+        <translation>Le bureau n&apos;a pas répondu à la demande d&apos;autorisation d&apos;Auto-Type. Copiez plutôt la valeur.</translation>
+    </message>
+    <message>
+        <source>The desktop stopped accepting keys. Auto-Type stopped.</source>
+        <translation>Le bureau n&apos;accepte plus les touches. Auto-Type s&apos;est arrêté.</translation>
+    </message>
+    <message>
+        <source>The keyboard layout could not be switched. Auto-Type stopped.</source>
+        <translation>Impossible de changer la disposition du clavier. Auto-Type s&apos;est arrêté.</translation>
+    </message>
+    <message>
+        <source>The shortcut needs Ctrl, Alt or Super and a key</source>
+        <translation>Le raccourci doit contenir Ctrl, Alt ou Super et une touche</translation>
+    </message>
+    <message>
+        <source>Your keyboard layouts cannot type every character of this value. Copy it instead.</source>
+        <translation>Vos dispositions de clavier ne peuvent pas saisir tous les caractères de cette valeur. Copiez-la plutôt.</translation>
+    </message>
+    <message>
+        <source>The desktop shortcut settings could not be opened.</source>
+        <translation>Impossible d'ouvrir les paramètres de raccourcis du bureau.</translation>
+    </message>
+    <message>
+        <source>Caps Lock is on and could not be turned off for Auto-Type. Copy the value instead.</source>
+        <translation>Verr. Maj est activé et n'a pas pu être désactivé pour Auto-Type. Copiez plutôt la valeur.</translation>
     </message>
 </context>
 <context>

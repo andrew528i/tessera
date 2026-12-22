@@ -118,6 +118,7 @@ Rectangle {
         EntryDetails {
             id: detailsPanel
             objectName: "mainDetails"
+            clipboardSeconds: main.settings.clipboardSeconds || 15
             visible: main.detailsLoaded
             Layout.fillWidth: true
             Layout.fillHeight: true

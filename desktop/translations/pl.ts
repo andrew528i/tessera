@@ -854,6 +854,26 @@
         <source>Move to trash</source>
         <translation>Przenieś do kosza</translation>
     </message>
+    <message numerus="yes">
+        <source>%1 copied. The clipboard clears in %n seconds.</source>
+        <translation>
+            <numerusform>Skopiowano: %1. Schowek zostanie wyczyszczony za %n sekundę.</numerusform>
+            <numerusform>Skopiowano: %1. Schowek zostanie wyczyszczony za %n sekundy.</numerusform>
+            <numerusform>Skopiowano: %1. Schowek zostanie wyczyszczony za %n sekund.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1 copied</source>
+        <translation>Skopiowano: %1</translation>
+    </message>
+    <message numerus="yes">
+        <source>Code copied. The clipboard clears in %n seconds.</source>
+        <translation>
+            <numerusform>Kod skopiowany. Schowek zostanie wyczyszczony za %n sekundę.</numerusform>
+            <numerusform>Kod skopiowany. Schowek zostanie wyczyszczony za %n sekundy.</numerusform>
+            <numerusform>Kod skopiowany. Schowek zostanie wyczyszczony za %n sekund.</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>
@@ -3675,6 +3695,18 @@
         <source>Search</source>
         <translation>Szukaj</translation>
     </message>
+    <message>
+        <source>Copied</source>
+        <translation>Skopiowano</translation>
+    </message>
+    <message numerus="yes">
+        <source>Copied. The clipboard clears in %n seconds.</source>
+        <translation>
+            <numerusform>Skopiowano. Schowek zostanie wyczyszczony za %n sekundę.</numerusform>
+            <numerusform>Skopiowano. Schowek zostanie wyczyszczony za %n sekundy.</numerusform>
+            <numerusform>Skopiowano. Schowek zostanie wyczyszczony za %n sekund.</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>OverlayButton</name>
@@ -3938,6 +3970,14 @@
         <location filename="../qml/PasswordsPage.qml" line="259"/>
         <source>Already the last group</source>
         <translation>To już ostatnia grupa</translation>
+    </message>
+    <message>
+        <source>Bind a key to %1 in your desktop settings to open Tessera from anywhere.</source>
+        <translation>Przypisz klawisz do %1 w ustawieniach pulpitu, aby otwierać Tessera z dowolnego miejsca.</translation>
+    </message>
+    <message>
+        <source>The shortcut is off. Turn it on to open Tessera from anywhere.</source>
+        <translation>Skrót jest wyłączony. Włącz go, aby otwierać Tessera z dowolnego miejsca.</translation>
     </message>
 </context>
 <context>
@@ -4328,6 +4368,46 @@
     <message>
         <source>Shows the icon of the website in the list and the details</source>
         <translation>Pokazuje ikonę strony na liście i w szczegółach</translation>
+    </message>
+    <message>
+        <source>Waiting for your answer in the desktop dialog…</source>
+        <translation>Czekam na Twoją odpowiedź w oknie pulpitu…</translation>
+    </message>
+    <message>
+        <source>Bind %1 in your desktop settings</source>
+        <translation>Przypisz %1 w ustawieniach pulpitu</translation>
+    </message>
+    <message>
+        <source>%1 is off: the permission was declined</source>
+        <translation>%1 jest wyłączony: odmówiono zgody</translation>
+    </message>
+    <message>
+        <source>%1 is off: another program uses it</source>
+        <translation>%1 jest wyłączony: używa go inny program</translation>
+    </message>
+    <message>
+        <source>%1 is off: the permission request was not answered</source>
+        <translation>%1 jest wyłączony: prośba o zgodę pozostała bez odpowiedzi</translation>
+    </message>
+    <message>
+        <source>%1 is off: the desktop keeps this shortcut without keys</source>
+        <translation>%1 jest wyłączony: pulpit trzyma ten skrót bez klawiszy</translation>
+    </message>
+    <message>
+        <source>%1 is off: the desktop stopped it</source>
+        <translation>%1 jest wyłączony: pulpit go zatrzymał</translation>
+    </message>
+    <message>
+        <source>%1 is off: the desktop could not set it up</source>
+        <translation>%1 jest wyłączony: pulpit nie mógł go ustawić</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Spróbuj ponownie</translation>
+    </message>
+    <message>
+        <source>%1, set by your system configuration</source>
+        <translation>%1, ustawiane przez konfigurację systemu</translation>
     </message>
 </context>
 <context>
@@ -5959,6 +6039,42 @@
     <message>
         <source>Wrong password</source>
         <translation>Nieprawidłowe hasło</translation>
+    </message>
+    <message>
+        <source>Auto-Type is not available here. Copy the value instead.</source>
+        <translation>Auto-Type nie jest tutaj dostępne. Zamiast tego skopiuj wartość.</translation>
+    </message>
+    <message>
+        <source>Auto-Type was not allowed. Copy the value instead.</source>
+        <translation>Auto-Type nie otrzymało zgody. Zamiast tego skopiuj wartość.</translation>
+    </message>
+    <message>
+        <source>The desktop did not answer the Auto-Type permission request. Copy the value instead.</source>
+        <translation>Pulpit nie odpowiedział na prośbę o zgodę dla Auto-Type. Zamiast tego skopiuj wartość.</translation>
+    </message>
+    <message>
+        <source>The desktop stopped accepting keys. Auto-Type stopped.</source>
+        <translation>Pulpit przestał przyjmować klawisze. Auto-Type zatrzymano.</translation>
+    </message>
+    <message>
+        <source>The keyboard layout could not be switched. Auto-Type stopped.</source>
+        <translation>Nie udało się przełączyć układu klawiatury. Auto-Type zatrzymano.</translation>
+    </message>
+    <message>
+        <source>The shortcut needs Ctrl, Alt or Super and a key</source>
+        <translation>Skrót wymaga klawisza Ctrl, Alt lub Super oraz zwykłego klawisza</translation>
+    </message>
+    <message>
+        <source>Your keyboard layouts cannot type every character of this value. Copy it instead.</source>
+        <translation>Twoje układy klawiatury nie pozwalają wpisać każdego znaku tej wartości. Zamiast tego ją skopiuj.</translation>
+    </message>
+    <message>
+        <source>The desktop shortcut settings could not be opened.</source>
+        <translation>Nie udało się otworzyć ustawień skrótów pulpitu.</translation>
+    </message>
+    <message>
+        <source>Caps Lock is on and could not be turned off for Auto-Type. Copy the value instead.</source>
+        <translation>Caps Lock jest włączony i nie dało się go wyłączyć dla Auto-Type. Skopiuj wartość zamiast tego.</translation>
     </message>
 </context>
 <context>

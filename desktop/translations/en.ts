@@ -854,6 +854,24 @@
         <source>Move to trash</source>
         <translation>Move to trash</translation>
     </message>
+    <message numerus="yes">
+        <source>%1 copied. The clipboard clears in %n seconds.</source>
+        <translation>
+            <numerusform>%1 copied. The clipboard clears in %n second.</numerusform>
+            <numerusform>%1 copied. The clipboard clears in %n seconds.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1 copied</source>
+        <translation>%1 copied</translation>
+    </message>
+    <message numerus="yes">
+        <source>Code copied. The clipboard clears in %n seconds.</source>
+        <translation>
+            <numerusform>Code copied. The clipboard clears in %n second.</numerusform>
+            <numerusform>Code copied. The clipboard clears in %n seconds.</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>
@@ -3674,6 +3692,17 @@
         <source>Search</source>
         <translation>Search</translation>
     </message>
+    <message>
+        <source>Copied</source>
+        <translation>Copied</translation>
+    </message>
+    <message numerus="yes">
+        <source>Copied. The clipboard clears in %n seconds.</source>
+        <translation>
+            <numerusform>Copied. The clipboard clears in %n second.</numerusform>
+            <numerusform>Copied. The clipboard clears in %n seconds.</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>OverlayButton</name>
@@ -3937,6 +3966,14 @@
         <location filename="../qml/PasswordsPage.qml" line="259"/>
         <source>Already the last group</source>
         <translation>Already the last group</translation>
+    </message>
+    <message>
+        <source>Bind a key to %1 in your desktop settings to open Tessera from anywhere.</source>
+        <translation>Bind a key to %1 in your desktop settings to open Tessera from anywhere.</translation>
+    </message>
+    <message>
+        <source>The shortcut is off. Turn it on to open Tessera from anywhere.</source>
+        <translation>The shortcut is off. Turn it on to open Tessera from anywhere.</translation>
     </message>
 </context>
 <context>
@@ -4327,6 +4364,46 @@
     <message>
         <source>Shows the icon of the website in the list and the details</source>
         <translation>Shows the icon of the website in the list and the details</translation>
+    </message>
+    <message>
+        <source>Waiting for your answer in the desktop dialog…</source>
+        <translation>Waiting for your answer in the desktop dialog…</translation>
+    </message>
+    <message>
+        <source>Bind %1 in your desktop settings</source>
+        <translation>Bind %1 in your desktop settings</translation>
+    </message>
+    <message>
+        <source>%1 is off: the permission was declined</source>
+        <translation>%1 is off: the permission was declined</translation>
+    </message>
+    <message>
+        <source>%1 is off: another program uses it</source>
+        <translation>%1 is off: another program uses it</translation>
+    </message>
+    <message>
+        <source>%1 is off: the permission request was not answered</source>
+        <translation>%1 is off: the permission request was not answered</translation>
+    </message>
+    <message>
+        <source>%1 is off: the desktop keeps this shortcut without keys</source>
+        <translation>%1 is off: the desktop keeps this shortcut without keys</translation>
+    </message>
+    <message>
+        <source>%1 is off: the desktop stopped it</source>
+        <translation>%1 is off: the desktop stopped it</translation>
+    </message>
+    <message>
+        <source>%1 is off: the desktop could not set it up</source>
+        <translation>%1 is off: the desktop could not set it up</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Try again</translation>
+    </message>
+    <message>
+        <source>%1, set by your system configuration</source>
+        <translation>%1, set by your system configuration</translation>
     </message>
 </context>
 <context>
@@ -5957,6 +6034,42 @@
     <message>
         <source>Wrong password</source>
         <translation>Wrong password</translation>
+    </message>
+    <message>
+        <source>Auto-Type is not available here. Copy the value instead.</source>
+        <translation>Auto-Type is not available here. Copy the value instead.</translation>
+    </message>
+    <message>
+        <source>Auto-Type was not allowed. Copy the value instead.</source>
+        <translation>Auto-Type was not allowed. Copy the value instead.</translation>
+    </message>
+    <message>
+        <source>The desktop did not answer the Auto-Type permission request. Copy the value instead.</source>
+        <translation>The desktop did not answer the Auto-Type permission request. Copy the value instead.</translation>
+    </message>
+    <message>
+        <source>The desktop stopped accepting keys. Auto-Type stopped.</source>
+        <translation>The desktop stopped accepting keys. Auto-Type stopped.</translation>
+    </message>
+    <message>
+        <source>The keyboard layout could not be switched. Auto-Type stopped.</source>
+        <translation>The keyboard layout could not be switched. Auto-Type stopped.</translation>
+    </message>
+    <message>
+        <source>The shortcut needs Ctrl, Alt or Super and a key</source>
+        <translation>The shortcut needs Ctrl, Alt or Super and a key</translation>
+    </message>
+    <message>
+        <source>Your keyboard layouts cannot type every character of this value. Copy it instead.</source>
+        <translation>Your keyboard layouts cannot type every character of this value. Copy it instead.</translation>
+    </message>
+    <message>
+        <source>The desktop shortcut settings could not be opened.</source>
+        <translation>The desktop shortcut settings could not be opened.</translation>
+    </message>
+    <message>
+        <source>Caps Lock is on and could not be turned off for Auto-Type. Copy the value instead.</source>
+        <translation>Caps Lock is on and could not be turned off for Auto-Type. Copy the value instead.</translation>
     </message>
 </context>
 <context>

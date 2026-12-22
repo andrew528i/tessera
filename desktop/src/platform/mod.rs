@@ -1,27 +1,54 @@
 #[cfg(target_os = "linux")]
+pub mod atspi;
+#[cfg(target_os = "linux")]
 pub mod autostart;
 #[cfg(target_os = "linux")]
 pub mod guard;
 #[cfg(target_os = "linux")]
-mod keys;
+mod keymap;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "linux")]
 pub mod shortcut;
+#[cfg(target_os = "linux")]
+mod typing;
+#[cfg(target_os = "linux")]
+pub mod x11;
 
 #[cfg(target_os = "linux")]
 pub use linux::{
-    Desktop, Typer, hand_over, import_totp, newer_install, notify, on_vpn, open_running, raise_on_kwin, raise_running, register_app, running, screenshot, show_running, tray_action,
+    Desktop, hand_over, import_totp, newer_install, notify, on_vpn, open_running, quick_running, raise_on_kwin, raise_running, register_app, running,
+    screenshot, show_running, still_active, tray_action,
 };
+#[cfg(target_os = "linux")]
+pub use typing::Typer;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TypeFailure {
+    pub message: String,
+    pub offer_copy: bool,
+}
+
+impl TypeFailure {
+    pub fn stop(message: String) -> Self {
+        Self { message, offer_copy: false }
+    }
+
+    pub fn offer(message: String) -> Self {
+        Self { message, offer_copy: true }
+    }
+}
 
 pub enum Event {
     Show,
+    Quick,
     Close,
-    Target { window: String, caption: String, class: String, desktop: String },
+    Target { window: String, caption: String, class: String, desktop: String, external: bool },
     ImportTotp(String),
     OpenFile(String),
     Locked,
     Tray(String),
+    ShortcutStatus(u64, shortcut::Status),
     Open(String),
     FocusFollowsMouse(bool),
     QuickDeactivated,

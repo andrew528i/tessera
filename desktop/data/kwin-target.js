@@ -1,35 +1,40 @@
+var OWN_PID = __TESSERA_PID__
 var TESSERA = "dev.panzer.tessera.Desktop"
+var PORTAL = "org.freedesktop.impl.portal.desktop.kde"
 var ABOVE_CENTER = 240
 var MARGIN = 24
 var CLICK_TO_FOCUS = 0
+var DIALOG_WAIT = 10000
 
-var target = null
-var targetWindow = ""
-var targetCaption = ""
-var targetResourceClass = ""
-var targetDesktopFileName = ""
+var active = null
 var quick = null
 var quickBelow = null
+var dialog = null
+var dialogAdded = 0
 
-function report() {
-    if (target) {
-        targetCaption = (target.caption || "").toString()
-    }
-    if (targetWindow) {
-        callDBus(TESSERA, "/Desktop", TESSERA, "targetChanged", targetWindow, targetCaption, targetResourceClass, targetDesktopFileName)
-    }
+function send(...call) {
+    callDBus("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner", TESSERA, function(running) {
+        if (running) {
+            callDBus(TESSERA, "/Desktop", TESSERA, ...call)
+        }
+    })
 }
 
-function updateTarget(window) {
-    if (window && window !== target && window.normalWindow && window.desktopFileName !== TESSERA) {
-        if (target) {
-            target.captionChanged.disconnect(report)
-        }
-        target = window
-        targetWindow = window.internalId.toString()
-        targetResourceClass = (window.resourceClass || "").toString()
-        targetDesktopFileName = (window.desktopFileName || "").toString()
-        target.captionChanged.connect(report)
+function report() {
+    if (!active) {
+        send("targetChanged", "", "", "", "", false)
+        return
+    }
+    send("targetChanged", active.internalId.toString(), (active.caption || "").toString(), (active.resourceClass || "").toString(), (active.desktopFileName || "").toString(), active.normalWindow && active.pid !== OWN_PID)
+}
+
+function track(window) {
+    if (active) {
+        active.captionChanged.disconnect(report)
+    }
+    active = window
+    if (active) {
+        active.captionChanged.connect(report)
     }
     report()
 }
@@ -39,7 +44,7 @@ function focusFollowsMouse() {
 }
 
 function reportFocusPolicy() {
-    callDBus(TESSERA, "/Desktop", TESSERA, "focusFollowsMouse", focusFollowsMouse())
+    send("focusFollowsMouse", focusFollowsMouse())
 }
 
 function topWindow() {
@@ -64,9 +69,14 @@ function activated(window) {
             workspace.activeWindow = quick
             return
         }
-        callDBus(TESSERA, "/Desktop", TESSERA, "quickDeactivated")
+        send("quickDeactivated")
     }
-    updateTarget(window)
+    if (window && window === dialog) {
+        dialog = null
+    } else if (window && window.pid === OWN_PID && raiseDialog()) {
+        return
+    }
+    track(window)
 }
 
 function isQuick(window) {
@@ -99,18 +109,47 @@ function watch(window) {
     }
 }
 
+function ownWindowActive() {
+    return workspace.activeWindow && workspace.activeWindow.pid === OWN_PID
+}
+
+function raiseDialog() {
+    if (!dialog || !ownWindowActive() || Date.now() - dialogAdded >= DIALOG_WAIT) {
+        return false
+    }
+    workspace.activeWindow = dialog
+    return true
+}
+
+function added(window) {
+    if (window) {
+        callDBus("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetConnectionUnixProcessID", PORTAL, function(pid) {
+            if (window.pid !== pid) {
+                return
+            }
+            dialog = window
+            dialogAdded = Date.now()
+            raiseDialog()
+        })
+    }
+    watch(window)
+}
+
 workspace.windowActivated.connect(activated)
 workspace.windowRemoved.connect(function(window) {
-    if (window === target) {
-        target = null
+    if (window === active) {
+        active = null
+    }
+    if (window === dialog) {
+        dialog = null
     }
     if (window === quick) {
         quick = null
         quickBelow = null
     }
 })
-workspace.windowAdded.connect(watch)
+workspace.windowAdded.connect(added)
 workspace.windowList().forEach(watch)
 options.configChanged.connect(reportFocusPolicy)
 reportFocusPolicy()
-updateTarget(workspace.activeWindow)
+track(workspace.activeWindow)

@@ -20,7 +20,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use cxx_qt_lib::{QQmlApplicationEngine, QUrl};
 
 const MAIN: &str = "qrc:/qt/qml/dev/panzer/tessera/desktop/qml/Main.qml";
-const USAGE: &str = "Usage: tessera-desktop [--scan-qr | --service] [FILE]\n\nWithout options it opens Tessera, or shows the copy that already runs.\nFILE  opens Tessera Desktop's import with that file.\n--scan-qr  reads a TOTP QR code from a part of the screen you select and adds it to an entry.\n--service  starts Tessera without opening its window, as D-Bus does on demand.";
+const USAGE: &str = "Usage: tessera-desktop [--quick | --scan-qr | --service] [FILE]\n\nWithout options it opens Tessera, or shows the copy that already runs.\nFILE  opens Tessera Desktop's import with that file.\n--quick  opens the quick overlay.\n--scan-qr  reads a TOTP QR code from a part of the screen you select and adds it to an entry.\n--service  starts Tessera without opening its window, as D-Bus does on demand.";
 
 static BROKEN: AtomicBool = AtomicBool::new(false);
 
@@ -41,6 +41,7 @@ fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     match arguments.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         [] => run(true, None),
+        ["--quick"] => quick(),
         ["--service"] => run(false, None),
         ["--scan-qr"] => scan(),
         ["--help" | "-h"] => {
@@ -80,6 +81,19 @@ fn run(open: bool, file: Option<String>) -> ExitCode {
         *backend::OPEN_FILE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(path);
     }
     backend::OPEN_AT_START.store(open, Ordering::SeqCst);
+    launch()
+}
+
+fn quick() -> ExitCode {
+    if platform::quick_running() || (platform::running() && platform::show_running()) {
+        return ExitCode::SUCCESS;
+    }
+    backend::OPEN_AT_START.store(false, Ordering::SeqCst);
+    backend::OPEN_QUICK_AT_START.store(true, Ordering::SeqCst);
+    launch()
+}
+
+fn launch() -> ExitCode {
     platform::register_app();
     native::ffi::prepare_application();
     if native::ffi::use_software_without_opengl() {
@@ -111,14 +125,14 @@ fn scan() -> ExitCode {
         Ok(Some(uri)) => uri,
         Ok(None) => return ExitCode::SUCCESS,
         Err(error) => {
-            platform::notify(&error);
+            platform::notify(&error, "");
             return ExitCode::FAILURE;
         }
     };
     match platform::import_totp(&uri) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            platform::notify(&format!("Could not import TOTP: {error}"));
+            platform::notify("Could not import TOTP", &error);
             ExitCode::FAILURE
         }
     }

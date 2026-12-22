@@ -200,4 +200,53 @@ OverlayTestCase {
         root.undoAvailable = false
         verify(!child("undoButton").visible)
     }
+
+    function test_a_refused_auto_type_offers_copy_by_button_and_by_keyboard() {
+        var accepted = 0
+        var selected = 0
+        root.copyOfferAccepted.connect(function() { accepted += 1 })
+        root.valueSelected.connect(function() { selected += 1 })
+        const refused = "Auto-Type was not allowed. Copy the value instead."
+        root.offerCopy(refused, true, true)
+        settle()
+        verify(root.visible, "the overlay comes back to explain what happened")
+        compare(root.status, refused)
+        verify(child("copyInsteadButton").visible)
+        tryVerify(() => child("copyInsteadButton").activeFocus, 1000, "the offer has the keyboard focus")
+        keyClick(Qt.Key_Return)
+        compare(accepted, 1)
+        compare(root.status, "Copied. The clipboard clears in 15 seconds.", "the copy is confirmed with the real timeout")
+        verify(!child("copyInsteadButton").visible, "an offer is used once")
+
+        root.offerCopy(refused, true, true)
+        settle()
+        keyClick(Qt.Key_C, Qt.ControlModifier)
+        compare(accepted, 2)
+        root.offerCopy(refused, true, false)
+        settle()
+        click(child("copyInsteadButton"))
+        compare(accepted, 3)
+        compare(root.status, "Copied")
+
+        root.view = "details"
+        root.offerCopy(refused, true, true)
+        settle()
+        tryVerify(() => child("copyInsteadButton").activeFocus, 1000)
+        keyClick(Qt.Key_Return)
+        compare(accepted, 4, "Enter on the offer copies in the details view too")
+        compare(selected, 0, "and never starts Auto-Type again")
+        root.view = "list"
+
+        root.offerCopy(refused, true, true)
+        settle()
+        root.showError("The entry could not be saved.")
+        verify(!child("copyInsteadButton").visible, "the offer goes away with its message")
+        keyClick(Qt.Key_C, Qt.ControlModifier)
+        compare(accepted, 4)
+        root.offerCopy("The TOTP expired. Auto-Type stopped; nothing was copied.", false, false)
+        settle()
+        verify(!child("copyInsteadButton").visible, "an expired code is never offered")
+        keyClick(Qt.Key_C, Qt.ControlModifier)
+        compare(accepted, 4)
+    }
 }

@@ -56,13 +56,16 @@ OverlayTestCase {
         click(item("detailsCopyButton:password"))
         click(child("detailsTotpCopyButton"))
         compare(copiedValues, [
-            ["octocat", "Username copied for 15 seconds."],
-            ["https://github.com", "Website copied for 15 seconds."],
-            ["secret", "Password copied for 15 seconds."],
-            ["123456", "Code copied for 15 seconds."]
+            ["octocat", "Username copied"],
+            ["https://github.com", "Website copied"],
+            ["secret", "Password copied. The clipboard clears in 15 seconds."],
+            ["123456", "Code copied. The clipboard clears in 15 seconds."]
         ])
         compare(copyMetadata.map(([, sensitive]) => sensitive), [false, false, true, true])
         verify(copyMetadata[copyMetadata.length - 1][0] > now())
+        child("entryDetails").clipboardSeconds = 60
+        click(item("detailsCopyButton:password"))
+        compare(copiedValues[copiedValues.length - 1], ["secret", "Password copied. The clipboard clears in 60 seconds."], "the message follows the setting")
     }
 
     function test_a_card_copies_what_is_tapped_and_turns_over() {
@@ -87,11 +90,11 @@ OverlayTestCase {
         compare(detailsText("notes"), "Travel card", "the other fields stay under the card")
         compare(findItem("detailsField:card.number"), null, "card values are not listed twice")
         mouseClick(findChild(card, "cardValue:card.number"))
-        compare(copiedValues[copiedValues.length - 1], ["4111111111111111", "Card number copied for 15 seconds."])
+        compare(copiedValues[copiedValues.length - 1], ["4111111111111111", "Card number copied. The clipboard clears in 15 seconds."])
         click(item("detailsCopyCvv"))
-        compare(copiedValues[copiedValues.length - 1], ["123", "CVV copied for 15 seconds."])
+        compare(copiedValues[copiedValues.length - 1], ["123", "CVV copied. The clipboard clears in 15 seconds."])
         click(item("detailsCopyPin"))
-        compare(copiedValues[copiedValues.length - 1], ["4321", "PIN copied for 15 seconds."])
+        compare(copiedValues[copiedValues.length - 1], ["4321", "PIN copied. The clipboard clears in 15 seconds."])
         mouseClick(findChild(card, "cardReveal"))
         compare(findChild(card, "cardValue:card.number").text, "4111 1111 1111 1111")
         verify(!card.back)
@@ -201,8 +204,8 @@ OverlayTestCase {
         keyClick(Qt.Key_C, modifiers)
         click(item("detailsCopyButton:custom.Bank phone"))
         compare(copiedValues, [
-            ["4111111111111111", "Card number copied for 15 seconds."],
-            ["+1 555", "Bank phone copied for 15 seconds."]
+            ["4111111111111111", "Card number copied. The clipboard clears in 15 seconds."],
+            ["+1 555", "Bank phone copied"]
         ])
         compare(copyMetadata.map(([, sensitive]) => sensitive), [true, false])
 
@@ -212,7 +215,7 @@ OverlayTestCase {
         root.setDetails("/Wi-Fi", [field("notes", "Notes", "router: ASUS", false, true)], [], "123456", now() + 30)
         settle()
         keyClick(Qt.Key_C, modifiers)
-        compare(copiedValues[copiedValues.length - 1], ["router: ASUS", "Notes copied for 15 seconds."])
+        compare(copiedValues[copiedValues.length - 1], ["router: ASUS", "Notes copied"])
         compare(copyMetadata[copyMetadata.length - 1][1], false)
     }
 

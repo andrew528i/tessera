@@ -854,6 +854,24 @@
         <source>Move to trash</source>
         <translation>In den Papierkorb</translation>
     </message>
+    <message numerus="yes">
+        <source>%1 copied. The clipboard clears in %n seconds.</source>
+        <translation>
+            <numerusform>%1 kopiert. Die Zwischenablage wird in %n Sekunde geleert.</numerusform>
+            <numerusform>%1 kopiert. Die Zwischenablage wird in %n Sekunden geleert.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1 copied</source>
+        <translation>%1 kopiert</translation>
+    </message>
+    <message numerus="yes">
+        <source>Code copied. The clipboard clears in %n seconds.</source>
+        <translation>
+            <numerusform>Code kopiert. Die Zwischenablage wird in %n Sekunde geleert.</numerusform>
+            <numerusform>Code kopiert. Die Zwischenablage wird in %n Sekunden geleert.</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>
@@ -3674,6 +3692,17 @@
         <source>Search</source>
         <translation>Suchen</translation>
     </message>
+    <message>
+        <source>Copied</source>
+        <translation>Kopiert</translation>
+    </message>
+    <message numerus="yes">
+        <source>Copied. The clipboard clears in %n seconds.</source>
+        <translation>
+            <numerusform>Kopiert. Die Zwischenablage wird in %n Sekunde geleert.</numerusform>
+            <numerusform>Kopiert. Die Zwischenablage wird in %n Sekunden geleert.</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>OverlayButton</name>
@@ -3937,6 +3966,14 @@
         <location filename="../qml/PasswordsPage.qml" line="259"/>
         <source>Already the last group</source>
         <translation>Bereits die letzte Gruppe</translation>
+    </message>
+    <message>
+        <source>Bind a key to %1 in your desktop settings to open Tessera from anywhere.</source>
+        <translation>Legen Sie in den Desktop-Einstellungen eine Taste für %1 fest, um Tessera von überall zu öffnen.</translation>
+    </message>
+    <message>
+        <source>The shortcut is off. Turn it on to open Tessera from anywhere.</source>
+        <translation>Das Tastenkürzel ist aus. Schalten Sie es ein, um Tessera von überall zu öffnen.</translation>
     </message>
 </context>
 <context>
@@ -4327,6 +4364,46 @@
     <message>
         <source>Shows the icon of the website in the list and the details</source>
         <translation>Zeigt das Symbol der Website in der Liste und in den Details</translation>
+    </message>
+    <message>
+        <source>Waiting for your answer in the desktop dialog…</source>
+        <translation>Wartet auf Ihre Antwort im Dialog des Desktops…</translation>
+    </message>
+    <message>
+        <source>Bind %1 in your desktop settings</source>
+        <translation>Legen Sie %1 in den Desktop-Einstellungen fest</translation>
+    </message>
+    <message>
+        <source>%1 is off: the permission was declined</source>
+        <translation>%1 ist aus: Die Erlaubnis wurde abgelehnt</translation>
+    </message>
+    <message>
+        <source>%1 is off: another program uses it</source>
+        <translation>%1 ist aus: Ein anderes Programm verwendet es</translation>
+    </message>
+    <message>
+        <source>%1 is off: the permission request was not answered</source>
+        <translation>%1 ist aus: Die Anfrage wurde nicht beantwortet</translation>
+    </message>
+    <message>
+        <source>%1 is off: the desktop keeps this shortcut without keys</source>
+        <translation>%1 ist aus: Der Desktop führt dieses Kürzel ohne Tasten</translation>
+    </message>
+    <message>
+        <source>%1 is off: the desktop stopped it</source>
+        <translation>%1 ist aus: Der Desktop hat es beendet</translation>
+    </message>
+    <message>
+        <source>%1 is off: the desktop could not set it up</source>
+        <translation>%1 ist aus: Der Desktop konnte es nicht einrichten</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Erneut versuchen</translation>
+    </message>
+    <message>
+        <source>%1, set by your system configuration</source>
+        <translation>%1, durch Ihre Systemkonfiguration festgelegt</translation>
     </message>
 </context>
 <context>
@@ -5957,6 +6034,42 @@
     <message>
         <source>Wrong password</source>
         <translation>Falsches Passwort</translation>
+    </message>
+    <message>
+        <source>Auto-Type is not available here. Copy the value instead.</source>
+        <translation>Auto-Type ist hier nicht verfügbar. Kopieren Sie den Wert stattdessen.</translation>
+    </message>
+    <message>
+        <source>Auto-Type was not allowed. Copy the value instead.</source>
+        <translation>Auto-Type wurde nicht erlaubt. Kopieren Sie den Wert stattdessen.</translation>
+    </message>
+    <message>
+        <source>The desktop did not answer the Auto-Type permission request. Copy the value instead.</source>
+        <translation>Der Desktop hat die Anfrage für Auto-Type nicht beantwortet. Kopieren Sie den Wert stattdessen.</translation>
+    </message>
+    <message>
+        <source>The desktop stopped accepting keys. Auto-Type stopped.</source>
+        <translation>Der Desktop nimmt keine Tasten mehr an. Auto-Type wurde gestoppt.</translation>
+    </message>
+    <message>
+        <source>The keyboard layout could not be switched. Auto-Type stopped.</source>
+        <translation>Die Tastaturbelegung konnte nicht gewechselt werden. Auto-Type wurde gestoppt.</translation>
+    </message>
+    <message>
+        <source>The shortcut needs Ctrl, Alt or Super and a key</source>
+        <translation>Das Tastenkürzel braucht Strg, Alt oder Super und eine Taste</translation>
+    </message>
+    <message>
+        <source>Your keyboard layouts cannot type every character of this value. Copy it instead.</source>
+        <translation>Ihre Tastaturbelegungen können nicht jedes Zeichen dieses Werts eingeben. Kopieren Sie ihn stattdessen.</translation>
+    </message>
+    <message>
+        <source>The desktop shortcut settings could not be opened.</source>
+        <translation>Die Tastenkürzel-Einstellungen des Desktops konnten nicht geöffnet werden.</translation>
+    </message>
+    <message>
+        <source>Caps Lock is on and could not be turned off for Auto-Type. Copy the value instead.</source>
+        <translation>Die Feststelltaste ist aktiv und konnte für Auto-Type nicht ausgeschaltet werden. Kopieren Sie den Wert stattdessen.</translation>
     </message>
 </context>
 <context>

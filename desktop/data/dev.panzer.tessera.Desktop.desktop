@@ -10,3 +10,17 @@ Categories=Utility;Security;
 Keywords=password;passwords;totp;2fa;vault;
 MimeType=application/vnd.tessera.vault;
 StartupNotify=false
+StartupWMClass=dev.panzer.tessera.Desktop
+Actions=toggle;
+
+[Desktop Action toggle]
+Name=Open the quick window
+Name[de]=Schnellfenster öffnen
+Name[es]=Abrir la ventana rápida
+Name[fr]=Ouvrir la fenêtre rapide
+Name[it]=Apri la finestra rapida
+Name[ja]=クイックウィンドウを開く
+Name[pl]=Otwórz szybkie okno
+Name[pt_BR]=Abrir a janela rápida
+Name[ru]=Открыть быстрое окно
+Exec=@out@/bin/tessera-desktop --quick

@@ -48,7 +48,7 @@ Tessera is a password manager for Android and Linux. Every device keeps a full e
 - Entries merge field by field when two devices edit the same entry at the same time; entries are never overwritten as a whole
 - Encrypted backups to a single `.tessera` file, restore on a fresh device, merge into a vault in use, and a reset of Tessera on a device that takes it out of the vault and clears only Tessera's own data
 - A locked device still relays encrypted changes and decrypts them on the next unlock. See [sync.md](sync.md)
-- On Android, background sync runs on Wi-Fi (an unmetered network), pulls attached files only on Wi-Fi or when you open them, and stays quiet while roaming; there is no relay, so on mobile data the phone waits until it meets another device on a local network
+- On Android, background sync runs over Wi-Fi only (the Settings row says "Over Wi-Fi") and moves attached files only over Wi-Fi, or one file when you open it; it stays quiet on mobile data and while roaming; there is no relay, so on mobile data the phone waits until it meets another device on a local network, and files added on mobile data are uploaded on the next Wi-Fi sync
 
 ## Hidden space
 

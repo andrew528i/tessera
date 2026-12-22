@@ -20,6 +20,7 @@
     </plurals>
     <string name="settings_devices">Urządzenia</string>
     <string name="settings_background_sync">Synchronizacja w tle</string>
+    <string name="settings_background_sync_wifi">Tylko przez Wi-Fi</string>
 
     <string name="settings_autofill_on">Tessera wypełnia hasła</string>
     <string name="settings_autofill_off">Używaj Tessery do autouzupełniania</string>

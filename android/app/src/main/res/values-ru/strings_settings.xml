@@ -20,6 +20,7 @@
     </plurals>
     <string name="settings_devices">Устройства</string>
     <string name="settings_background_sync">Фоновая синхронизация</string>
+    <string name="settings_background_sync_wifi">Только по Wi-Fi</string>
 
     <string name="settings_autofill_on">Tessera заполняет пароли</string>
     <string name="settings_autofill_off">Использовать Tessera для автозаполнения</string>

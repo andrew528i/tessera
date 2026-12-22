@@ -18,6 +18,7 @@
     </plurals>
     <string name="settings_devices">Devices</string>
     <string name="settings_background_sync">Background sync</string>
+    <string name="settings_background_sync_wifi">Over Wi-Fi</string>
 
     <string name="settings_autofill_on">Tessera fills passwords</string>
     <string name="settings_autofill_off">Use Tessera for autofill</string>

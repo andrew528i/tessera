@@ -17,6 +17,7 @@
     </plurals>
     <string name="settings_devices">デバイス</string>
     <string name="settings_background_sync">バックグラウンド同期</string>
+    <string name="settings_background_sync_wifi">Wi-Fi 接続時のみ</string>
 
     <string name="settings_autofill_on">Tessera がパスワードを入力します</string>
     <string name="settings_autofill_off">Tessera で自動入力</string>

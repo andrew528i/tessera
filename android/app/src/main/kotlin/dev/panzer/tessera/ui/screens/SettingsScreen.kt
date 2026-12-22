@@ -209,7 +209,7 @@ fun SettingsScreen(
                         Divider()
                         SettingRow(
                             title = stringResource(R.string.settings_background_sync),
-                            subtitle = null,
+                            subtitle = stringResource(R.string.settings_background_sync_wifi),
                             onClick = null,
                             trailing = {
                                 Toggle(settings.backgroundSync, { scope.launch(Dispatchers.Main.immediate) { app.settings.setBackgroundSync(it) } }, tag = "backgroundSyncToggle")

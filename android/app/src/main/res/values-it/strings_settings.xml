@@ -19,6 +19,7 @@
     </plurals>
     <string name="settings_devices">Dispositivi</string>
     <string name="settings_background_sync">Sincronizzazione in background</string>
+    <string name="settings_background_sync_wifi">Solo su Wi-Fi</string>
 
     <string name="settings_autofill_on">Tessera compila le password</string>
     <string name="settings_autofill_off">Usa Tessera per la compilazione automatica</string>

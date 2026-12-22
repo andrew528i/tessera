@@ -270,7 +270,7 @@ Item {
         onMutationDone: message => overlay.mutationFinished(message)
         onPasswordGenerated: password => overlay.generatedPassword(password)
         onWebsiteIconReady: (site, icon, quality) => overlay.setWebsiteIcon(site, icon, quality)
-        onLoadingAssigned: loading => overlay.loading = loading
+        onLoadingAssigned: loading => { overlay.loading = loading; mainWindow.loading = loading }
         onStatusAssigned: status => overlay.status = status
         onStatusErrorAssigned: error => overlay.statusError = error
         onUnlockVisibleAssigned: visible => overlay.unlockVisible = visible

@@ -37,6 +37,10 @@ Window {
     property string detailsTab: "details"
     property var historyVersions: []
     property var devices: []
+    property bool devicesLoaded: false
+    property bool devicesFailed: false
+    property bool listenLoaded: false
+    property bool listenFailed: false
     property var trash: []
     property var health: ({ "reused": [], "weak": [] })
     property var listen: ({ "enabled": false, "managed": false, "address": "", "port": 7700 })
@@ -75,12 +79,14 @@ Window {
     property string renameDeviceFingerprint: ""
     property bool renameDeviceOpen: false
     property string removeDeviceFingerprint: ""
+    property string removeDeviceName: ""
     property bool removeDeviceOpen: false
     property bool emptyTrashOpen: false
     property string purgePath: ""
     property bool purgeOpen: false
     property bool changePasswordOpen: false
     property bool changeHiddenOpen: false
+    property bool changePasswordWrongCurrent: false
     property bool recordingShortcut: false
     property string recordedShortcut: ""
     property string lastError: ""
@@ -99,6 +105,7 @@ Window {
     property string pendingImportPath: ""
     property bool pendingEditorReload: false
     property bool wasUnlocked: false
+    property bool loading: false
     signal unlockedNow()
     property string pendingShowPath: ""
     property var importSources: []
@@ -152,6 +159,9 @@ Window {
         function onMainSectionChanged() { if (main.api && main.section !== main.api.mainSection) main.section = main.api.mainSection }
         function onMainShown() { main.present() }
         function onOpenEntryRequested(path) { main.showEntry(path) }
+        function onScreenFailed(screen) { main.handleScreenFailed(screen) }
+        function onChangePasswordDone() { main.changePasswordFinished() }
+        function onChangePasswordWrongCurrent() { main.changePasswordWrongCurrent = true }
     }
 
     Connections {
@@ -247,8 +257,11 @@ Window {
         }
         status = JSON.parse(api.statusJson())
         const unlocked = !!(status.known && status.vault && status.unlocked)
-        if (unlocked && !wasUnlocked && (editing || creatingEntry)) {
-            unlockedNow()
+        if (unlocked && !wasUnlocked) {
+            if (editing || creatingEntry) {
+                unlockedNow()
+            }
+            openSection(section)
         }
         wasUnlocked = unlocked
         reloadSources()
@@ -277,7 +290,11 @@ Window {
         } else if (name === "activity") {
             api.loadActivity()
         } else if (name === "settings") {
-            api.loadListen()
+            if (listenFailed || !listenLoaded) {
+                refreshListen()
+            } else {
+                api.loadListen()
+            }
         } else if (name === "importExport") {
             reloadSources()
         } else if (name === "passwords") {
@@ -348,6 +365,10 @@ Window {
         groupPaths = []
         historyVersions = []
         devices = []
+        devicesLoaded = false
+        devicesFailed = false
+        listenLoaded = false
+        listenFailed = false
         trash = []
         health = ({ "reused": [], "weak": [] })
         listen = ({ "enabled": false, "managed": false, "address": "", "port": 7700 })
@@ -365,7 +386,8 @@ Window {
         recoverDialog.password = ""
         changePasswordOpen = false
         changeHiddenOpen = false
-        changePasswordDialog.clearFields()
+        changePasswordWrongCurrent = false
+        changePasswordDialog.resetForm()
         unlock.clearPassword()
         welcome.clearPasswords()
         importExportPage.view.reset()
@@ -376,9 +398,13 @@ Window {
     }
 
     function selectSection(name) {
+        const same = section === name
         section = name
         lastError = ""
         api.openMain(name)
+        if (same) {
+            openSection(name)
+        }
     }
 
     function openImport(path) {
@@ -628,11 +654,22 @@ Window {
     }
 
     function openChangePassword() {
+        lastError = ""
+        changePasswordWrongCurrent = false
         changePasswordOpen = true
         changePasswordDialog.open()
     }
 
+    function changePasswordFinished() {
+        if (!changePasswordDialog.opened) {
+            return
+        }
+        changePasswordDialog.busy = false
+        changePasswordDialog.accept()
+    }
+
     function openRecovery() {
+        lastError = ""
         recoverError = ""
         recoverOpen = true
     }
@@ -665,6 +702,8 @@ Window {
             main.showInvite(data)
         } else if (screen === "listen") {
             main.listen = data
+            main.listenLoaded = true
+            main.listenFailed = false
         } else if (screen === "trash") {
             main.trash = data
         } else if (screen === "health") {
@@ -914,8 +953,28 @@ Window {
         chooseEntriesOpen = false
     }
 
+    function refreshListen() {
+        listenFailed = false
+        listenLoaded = false
+        lastError = ""
+        api.loadListen()
+    }
+
     function refreshDevices() {
+        devicesFailed = false
+        devicesLoaded = false
+        lastError = ""
         api.loadDevices()
+    }
+
+    function handleScreenFailed(screen) {
+        if (screen === "devices") {
+            devicesLoaded = true
+            devicesFailed = true
+        } else if (screen === "listen") {
+            listenLoaded = false
+            listenFailed = true
+        }
     }
 
     function refreshDevicesIfJoining() {
@@ -926,6 +985,11 @@ Window {
 
     function setDevices(list) {
         devices = list || []
+        if (devicesFailed) {
+            lastError = ""
+        }
+        devicesLoaded = true
+        devicesFailed = false
         if (invite !== null && baselineDevices.length >= 0) {
             const known = baselineDevices.map(device => device.fingerprint)
             const joined = devices.find(device => !device.this && known.indexOf(device.fingerprint) < 0)
@@ -941,10 +1005,11 @@ Window {
         invite = null
         joiningName = ""
         joiningResult = ""
-        api.loadListen()
+        refreshListen()
         addDeviceOpen = true
     }
     property bool addDeviceOpen: false
+    readonly property bool screenErrorInline: (section === "devices" && devicesFailed) || (listenFailed && (section === "settings" || addDeviceOpen))
 
     function showInvite(data) {
         inviteNow = main.status.now ? Number(main.status.now) : Date.now()
@@ -973,6 +1038,7 @@ Window {
 
     function startRemoveDevice(device) {
         removeDeviceFingerprint = device.fingerprint
+        removeDeviceName = device.name
         removeDeviceOpen = true
     }
 
@@ -1102,6 +1168,13 @@ Window {
     Shortcut { sequence: "F5"; enabled: main.visible; onActivated: main.api.syncNow() }
     Shortcut { sequence: "Ctrl+L"; enabled: main.visible; onActivated: main.api.lock() }
     Shortcut { sequence: "Ctrl+W"; enabled: main.visible; onActivated: main.close() }
+    Shortcut { sequence: "Ctrl+1"; enabled: main.visible && main.sectionNames.length > 0; onActivated: main.selectSection(main.sectionNames[0][0]) }
+    Shortcut { sequence: "Ctrl+2"; enabled: main.visible && main.sectionNames.length > 1; onActivated: main.selectSection(main.sectionNames[1][0]) }
+    Shortcut { sequence: "Ctrl+3"; enabled: main.visible && main.sectionNames.length > 2; onActivated: main.selectSection(main.sectionNames[2][0]) }
+    Shortcut { sequence: "Ctrl+4"; enabled: main.visible && main.sectionNames.length > 3; onActivated: main.selectSection(main.sectionNames[3][0]) }
+    Shortcut { sequence: "Ctrl+5"; enabled: main.visible && main.sectionNames.length > 4; onActivated: main.selectSection(main.sectionNames[4][0]) }
+    Shortcut { sequence: "Ctrl+6"; enabled: main.visible && main.sectionNames.length > 5; onActivated: main.selectSection(main.sectionNames[5][0]) }
+    Shortcut { sequence: "Ctrl+7"; enabled: main.visible && main.sectionNames.length > 6; onActivated: main.selectSection(main.sectionNames[6][0]) }
 
     Rectangle {
         anchors.fill: parent
@@ -1117,7 +1190,7 @@ Window {
             id: sidebar
             objectName: "sidebar"
             main: main
-            visible: main.status.known && !!main.status.vault && !(main.section === "importExport" && importExportPage.view.onboarding)
+            visible: main.status.known && !!main.status.vault && main.status.unlocked === true && !(main.section === "importExport" && importExportPage.view.onboarding)
             Layout.preferredWidth: main.width < 980 ? 144 : 228
             Layout.minimumWidth: main.width < 980 ? 144 : 228
             Layout.maximumWidth: 228
@@ -1147,7 +1220,7 @@ Window {
 
                 Banner {
                     Layout.fillWidth: true
-                    text: main.lastError
+                    text: main.status.known && main.status.vault && main.status.unlocked && !main.changePasswordOpen && !main.screenErrorInline ? main.lastError : ""
                     error: true
                     textObjectName: "errorText"
                     onCloseRequested: main.lastError = ""
@@ -1229,10 +1302,6 @@ Window {
             }
 
         }
-    }
-
-    function showUnlockPanel() {
-        section = section
     }
 
     function generatorLengthOptions() {

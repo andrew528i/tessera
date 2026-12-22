@@ -5,9 +5,10 @@ import QtQuick.Layouts
 AppDialog {
     id: removeDeviceDialog
     required property var main
+    objectName: "removeDeviceDialog"
     visible: main.removeDeviceOpen
-    title: qsTr("Remove this device?")
-    message: qsTr("The device loses access to the vault and will not receive new changes.")
+    title: main.removeDeviceName.length > 0 ? qsTr("Remove %1?").arg(main.removeDeviceName) : qsTr("Remove this device?")
+    message: qsTr("It stops syncing for good. To use it again, reset Tessera on it and add it as a new device.")
     acceptText: qsTr("Remove device")
     acceptVariant: "danger"
     rejectText: qsTr("Cancel")

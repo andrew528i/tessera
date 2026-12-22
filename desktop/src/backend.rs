@@ -105,6 +105,12 @@ pub mod qobject {
         #[cxx_name = "mutationDone"]
         fn mutation_done(self: Pin<&mut Backend>, message: QString);
         #[qsignal]
+        #[cxx_name = "changePasswordDone"]
+        fn change_password_done(self: Pin<&mut Backend>);
+        #[qsignal]
+        #[cxx_name = "changePasswordWrongCurrent"]
+        fn change_password_wrong_current(self: Pin<&mut Backend>);
+        #[qsignal]
         #[cxx_name = "duplicateEntry"]
         fn duplicate_entry(self: Pin<&mut Backend>, path: QString, message: QString);
         #[qsignal]
@@ -176,6 +182,9 @@ pub mod qobject {
         #[qsignal]
         #[cxx_name = "screenReady"]
         fn screen_ready(self: Pin<&mut Backend>, screen: QString, data: QString);
+        #[qsignal]
+        #[cxx_name = "screenFailed"]
+        fn screen_failed(self: Pin<&mut Backend>, screen: QString);
 
         #[qinvokable]
         fn unlock(self: Pin<&mut Backend>, password: &QString);
@@ -407,6 +416,9 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "joinVault"]
         fn join_vault(self: Pin<&mut Backend>, link: &QString, password: &QString, name: &QString);
+        #[qinvokable]
+        #[cxx_name = "restoreBackup"]
+        fn restore_backup(self: Pin<&mut Backend>, path: &QString, password: &QString, name: &QString);
         #[qinvokable]
         #[cxx_name = "loadDevices"]
         fn load_devices(self: Pin<&mut Backend>);
@@ -743,6 +755,8 @@ impl Backend {
             Update::EntrySavedOpen { editor, path } => self.entry_saved_open(text(&editor), text(&path)),
             Update::Duplicate { path, message } => self.duplicate_entry(text(&path), text(&message)),
             Update::MutationFinished(message) => self.mutation_done(text(&crate::native::tr(&message))),
+            Update::ChangePasswordFinished => self.change_password_done(),
+            Update::ChangePasswordWrongCurrent => self.change_password_wrong_current(),
             Update::PasswordGenerated(password) => self.password_generated(text(password.as_str())),
             Update::WebsiteIcon { site, url, quality } => self.website_icon_ready(text(&site), text(&url), quality.try_into().unwrap_or(i32::MAX)),
             Update::Loading(loading) => self.loading_assigned(loading),
@@ -780,12 +794,15 @@ impl Backend {
             }
             Update::MainHide => self.as_mut().set_main_visible(false),
             Update::SettingsChanged => {
-                crate::native::apply_language(&self.rust().controller.settings.language);
+                if crate::native::apply_language(&self.rust().controller.settings.language) {
+                    crate::native::retranslate();
+                }
                 self.as_mut().settings_changed();
                 self.as_mut().refresh_tray();
             }
             Update::StatusChanged => self.as_mut().status_changed(),
             Update::Screen { screen, data } => self.screen_ready(text(screen), text(&data)),
+            Update::ScreenFailed { screen } => self.screen_failed(text(screen)),
             Update::UndoAvailable(available) => self.as_mut().set_undo_available(available),
         }
     }
@@ -1294,6 +1311,11 @@ impl qobject::Backend {
     pub fn join_vault(self: Pin<&mut Self>, link: &QString, password: &QString, name: &QString) {
         let (link, password, name) = (Zeroizing::new(link.to_string()), Zeroizing::new(password.to_string()), name.to_string());
         self.drive(move |controller| controller.join_vault(link, password, name));
+    }
+
+    pub fn restore_backup(self: Pin<&mut Self>, path: &QString, password: &QString, name: &QString) {
+        let (path, password, name) = (path.to_string(), Zeroizing::new(password.to_string()), name.to_string());
+        self.drive(move |controller| controller.restore_backup(path, password, name));
     }
 
     pub fn load_devices(self: Pin<&mut Self>) {

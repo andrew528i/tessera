@@ -27,17 +27,23 @@ Button {
         : Math.max(compact ? 64 : 72, contentItem.implicitWidth + (compact ? 2 * theme.spaceL : 2 * theme.spaceXl))
     implicitHeight: iconTile ? 40 : compact ? theme.controlHeightCompact : theme.controlHeight
     padding: flush ? 0 : theme.spaceM
-    focusPolicy: Qt.StrongFocus
+    focusPolicy: Qt.TabFocus
     hoverEnabled: true
     Accessible.role: Accessible.Button
     Accessible.name: control.text.length > 0 ? control.text : control.ToolTip.text.length > 0 ? control.ToolTip.text : control.iconLabel()
+    Accessible.checkable: control.selected
+    Accessible.checked: control.selected
     ToolTip.delay: 500
+    Keys.onReturnPressed: if (control.enabled) control.clicked()
+    Keys.onEnterPressed: if (control.enabled) control.clicked()
 
     function iconLabel() {
         const labels = {
             "back": qsTr("Back"),
             "close": qsTr("Close"),
             "copy": qsTr("Copy"),
+            "eye": qsTr("Show password"),
+            "eyeOff": qsTr("Hide password"),
             "lock": qsTr("Lock"),
             "unlock": qsTr("Unlock"),
             "more": qsTr("More actions"),
@@ -103,8 +109,8 @@ Button {
 
     background: Rectangle {
         radius: theme.radiusS
-        border.width: control.activeFocus || control.selected ? 1 : (control.primary || control.quiet ? 0 : 1)
-        border.color: control.activeFocus ? theme.highlight
+        border.width: control.activeFocus ? 2 : control.selected ? 1 : (control.primary || control.quiet ? 0 : 1)
+        border.color: control.activeFocus ? (control.primary ? theme.highlightedText : theme.highlight)
             : control.selected ? theme.highlight
             : control.danger ? Qt.rgba(control.dangerColor.r, control.dangerColor.g, control.dangerColor.b, 0.42)
             : theme.mid

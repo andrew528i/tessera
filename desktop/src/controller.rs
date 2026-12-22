@@ -72,6 +72,7 @@ pub enum Update {
     Activity(Vec<ActivityView>),
     UndoPreview(UndoPreviewView),
     ExportDone { message: String, request: i32 },
+    FileChosen { request: i32, path: String, error: String },
     OpenImport(String),
     OpenGenerated,
     OpenEntryMain(String),
@@ -1168,6 +1169,17 @@ impl Controller {
                         });
                     }
                 }
+            },
+        );
+    }
+
+    pub fn choose_file(&mut self, kind: String, title: String, name: String, request: i32) {
+        self.work(
+            move || crate::platform::file_dialog::choose(&kind, &title, &name),
+            move |controller, result| match result {
+                Ok(Some(path)) => controller.ui(Update::FileChosen { request, path, error: String::new() }),
+                Ok(None) => controller.ui(Update::FileChosen { request, path: String::new(), error: String::new() }),
+                Err(error) => controller.ui(Update::FileChosen { request, path: String::new(), error }),
             },
         );
     }
@@ -3030,6 +3042,7 @@ mod tests {
                     Update::Activity(items) => format!("activity {}", items.len()),
                     Update::UndoPreview(preview) => format!("undo preview {}", preview.entries),
                     Update::ExportDone { message, request } => format!("export {message} {request}"),
+                    Update::FileChosen { request, path, error } => format!("file chosen {request} {path} {error}"),
                     Update::OpenImport(path) => format!("open import {path}"),
                     Update::OpenGenerated => "open generated".to_owned(),
                     Update::OpenEntryMain(path) => format!("open entry main {path}"),

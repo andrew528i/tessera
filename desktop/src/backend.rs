@@ -165,6 +165,9 @@ pub mod qobject {
         #[cxx_name = "exportDone"]
         fn export_done(self: Pin<&mut Backend>, message: QString, request: i32);
         #[qsignal]
+        #[cxx_name = "fileChosen"]
+        fn file_chosen(self: Pin<&mut Backend>, request: i32, path: QString, error: QString);
+        #[qsignal]
         #[cxx_name = "openImport"]
         fn open_import_action(self: Pin<&mut Backend>, path: QString);
         #[qsignal]
@@ -282,6 +285,9 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "exportFile"]
         fn export_file(self: Pin<&mut Backend>, password: &QString, path: &QString, request: i32);
+        #[qinvokable]
+        #[cxx_name = "chooseFile"]
+        fn choose_file(self: Pin<&mut Backend>, kind: &QString, title: &QString, name: &QString, request: i32);
         #[qinvokable]
         #[cxx_name = "createGroup"]
         fn create_group(self: Pin<&mut Backend>, name: &QString);
@@ -798,6 +804,7 @@ impl Backend {
                 self.undo_preview_ready(json(&value));
             }
             Update::ExportDone { message, request } => self.export_done(text(&crate::native::tr(&message)), request),
+            Update::FileChosen { request, path, error } => self.file_chosen(request, text(&path), text(&error)),
             Update::OpenImport(path) => self.open_import_action(text(&path)),
             Update::OpenGenerated => self.open_generated(),
             Update::OpenEntryMain(path) => self.open_entry_requested(text(&path)),
@@ -1021,6 +1028,11 @@ impl qobject::Backend {
     pub fn export_file(self: Pin<&mut Self>, password: &QString, path: &QString, request: i32) {
         let (password, path) = (Zeroizing::new(password.to_string()), path.to_string());
         self.drive(move |controller| controller.export_file(password, path, request));
+    }
+
+    pub fn choose_file(self: Pin<&mut Self>, kind: &QString, title: &QString, name: &QString, request: i32) {
+        let (kind, title, name) = (kind.to_string(), title.to_string(), name.to_string());
+        self.drive(move |controller| controller.choose_file(kind, title, name, request));
     }
 
     pub fn delete_entry(self: Pin<&mut Self>, path: &QString) {

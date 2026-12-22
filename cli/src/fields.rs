@@ -58,12 +58,12 @@ pub fn label(name: &str) -> String {
         field::BILLING_NAME => "Billing name",
         field::BILLING_EMAIL => "Billing email",
         field::BILLING_PHONE => "Billing phone",
-        field::BILLING_LINE1 => "Billing address line 1",
-        field::BILLING_LINE2 => "Billing address line 2",
-        field::BILLING_CITY => "Billing city",
-        field::BILLING_REGION => "Billing state or region",
-        field::BILLING_POSTAL => "Billing postal code",
-        field::BILLING_COUNTRY => "Billing country",
+        field::BILLING_LINE1 => "Address line 1",
+        field::BILLING_LINE2 => "Address line 2",
+        field::BILLING_CITY => "City",
+        field::BILLING_REGION => "Region",
+        field::BILLING_POSTAL => "Postal code",
+        field::BILLING_COUNTRY => "Country",
         field::SSH_PRIVATE => "Private key",
         field::SSH_PUBLIC => "Public key",
         field::SSH_PASSPHRASE => "Passphrase",
@@ -88,7 +88,7 @@ mod tests {
         assert_eq!(name(field::CARD_PIN), field::CARD_PIN);
         assert_eq!(name("Billing-Postal"), field::BILLING_POSTAL);
         assert_eq!(name(field::BILLING_COUNTRY), field::BILLING_COUNTRY);
-        assert_eq!(label(field::BILLING_LINE1), "Billing address line 1");
+        assert_eq!(label(field::BILLING_LINE1), "Address line 1");
         assert_eq!(name("Recovery codes"), "custom.Recovery codes");
         assert_eq!(name("option.markdown"), "custom.option.markdown", "a foreign option field is never hidden metadata");
         assert_eq!(name("option.future"), "custom.option.future");

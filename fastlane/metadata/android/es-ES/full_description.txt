@@ -1,34 +1,31 @@
 Tessera es un gestor de contraseñas que guarda tu bóveda en tus propios dispositivos y los sincroniza directamente. No necesitas cuenta ni nube: tus contraseñas se quedan contigo.
 
 <b>Tus dispositivos son la bóveda</b>
-Cada móvil y ordenador que añades guarda una copia cifrada completa y se sincroniza con los demás a través de tu propia red. Cualquiera de ellos puede incorporar un dispositivo nuevo con un código QR, aunque todos los demás hayan desaparecido.
+Cada móvil y ordenador que añades guarda una copia cifrada completa y se sincroniza con los demás a través de tu propia red. Cualquiera de ellos puede incorporar un dispositivo nuevo con un código QR, aunque todos los demás hayan desaparecido. La lista de dispositivos muestra la versión de cada uno, su última sincronización y cuáles necesitan actualizarse.
 
 <b>Poscuántico desde el diseño</b>
 Los dispositivos se comunican mediante TLS 1.3 con intercambio de claves ML-KEM-1024 e identidades ML-DSA-87, y la propia bóveda está protegida con Argon2id y AES-256. Tu contraseña maestra nunca sale del dispositivo.
 
 <b>Autocompleta por ti</b>
 • Inicios de sesión sugeridos justo debajo del campo o encima del teclado, en apps y en Chrome, Vanadium y otros navegadores
-• Mejor detección de campos: las sugerencias, los tipos de entrada y las etiquetas se leen con más cuidado, así un número de teléfono, una fecha o un buscador no se confunden con un inicio de sesión, y una contraseña nueva se distingue de la actual
+• Sugerencias solo en campos reales de usuario, contraseña, código y tarjeta, no en chats ni en buscadores
+• Las tarjetas rellenan los formularios de pago, dirección de facturación incluida
 • Una contraseña segura en cada formulario de registro, guardada al instante para que nunca se pierda a medias; si una contraseña cambia o se restablece, se actualiza el inicio de sesión existente y la anterior queda en el historial
 • Un toque para guardar inicios de sesión nuevos y modificados, y contraseñas de Wi-Fi escritas en Ajustes
 • Llaves de acceso y contraseñas para apps mediante Credential Manager en Android 14 y posteriores
 • Códigos de doble factor con cuenta atrás en directo, y casillas separadas que se rellenan carácter a carácter
 
 <b>Todo en un mismo lugar</b>
-Inicios de sesión, notas seguras y tarjetas, con iconos nítidos descargados de los propios sitios web y compartidos entre tus dispositivos. Etiquetas como 2FA, Llave de acceso y Wi-Fi se añaden solas, y un filtro rápido encuentra cualquier cosa en un par de toques. Un icono en Ajustes rápidos y un widget en la pantalla de inicio buscan en la bóveda sin abrir la app.
+Inicios de sesión, tarjetas con su dirección de facturación, redes Wi-Fi y notas en Markdown, con listas de tareas que marcas en la propia nota. Iconos nítidos descargados de los propios sitios web y compartidos entre tus dispositivos. Etiquetas como 2FA, Llave de acceso y Wi-Fi se añaden solas, la búsqueda también mira dentro de las notas y varios elementos pasan a la vez a un grupo o a la papelera, con Deshacer. La importación desde otros gestores muestra cada elemento antes de cambiar nada. Un icono en Ajustes rápidos y un widget en la pantalla de inicio buscan en la bóveda sin abrir la app.
 
-<b>Novedades de la versión 1.2</b>
-• Tema claro o el tema del sistema del móvil; claro y oscuro en Android y en el ordenador
-• Un solo ajuste de bloqueo para todas las pantallas: al salir de Tessera, después de 1, 3, 5 o 15 minutos, después de una hora, al apagar la pantalla o solo al reiniciar el móvil
-• Seleccionar varios elementos a la vez para moverlos a un grupo o a la papelera, con Deshacer; al borrar un grupo Tessera pregunta qué hacer con sus elementos
-• Revisión de importación con vista previa: cada elemento, sus cambios y sus versiones anteriores se ven antes de importar, y las contraseñas quedan ocultas hasta confirmar
-• Un espacio oculto para quien lo conoce: una segunda contraseña opcional abre un espacio aparte en la misma bóveda. Ni el archivo, ni la sincronización, ni la app permiten demostrar que existe, pero un experto con varias copias antiguas y la contraseña normal puede ver indicios, y no protege frente a programas maliciosos ni frente a alguien que mire la pantalla
+<b>Un espacio oculto, contado con honestidad</b>
+Si lo necesitas, una contraseña adicional abre un conjunto aparte de elementos en la misma bóveda, y puedes tener varios. Si alguien te obliga a desbloquear Tessera, la contraseña normal abre una bóveda normal. Un espacio oculto es difícil de detectar en una sola copia de la bóveda, pero no es invisible: copias tomadas en momentos distintos pueden mostrar que se usó uno, y no protege frente a programas maliciosos ni frente a alguien que mire la pantalla.
 
 <b>No se pierde nada</b>
 Los cambios hechos a la vez en distintos dispositivos se combinan campo a campo, las versiones anteriores quedan en el historial de cada elemento, los elementos eliminados esperan 30 días en la papelera y una copia de seguridad cifrada lo recupera todo en un móvil nuevo.
 
 <b>Privado por defecto</b>
-Sin anuncios, sin analíticas, sin rastreo. Desbloqueo con huella, bloqueo automático, capturas de pantalla bloqueadas y vista previa difuminada en aplicaciones recientes.
+Sin anuncios, sin analíticas, sin rastreo. Desbloqueo con huella, bloqueo automático, tema claro y oscuro, capturas de pantalla bloqueadas y vista previa difuminada en aplicaciones recientes.
 
 <b>En tu ordenador</b>
-Tessera también funciona en Linux, con línea de comandos, interfaz de terminal y Tessera Desktop para escritorios Wayland: un atajo lo abre, escribe o copia lo que necesitas, sigue el tema claro u oscuro del sistema y comparte los iconos de los sitios con tu móvil. Es de código abierto: github.com/andrew528i/tessera
+Tessera también funciona en Linux (KDE Plasma, GNOME, Cinnamon), con línea de comandos, interfaz de terminal y Tessera Desktop. Un atajo abre una pequeña ventana rápida que escribe tu usuario, contraseña o código en la app en la que estabas, con cualquier distribución de teclado, y la ventana principal muestra la misma bóveda que el móvil, espacios ocultos incluidos. Es de código abierto: github.com/andrew528i/tessera

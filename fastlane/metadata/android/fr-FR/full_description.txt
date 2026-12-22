@@ -1,34 +1,31 @@
 Tessera est un gestionnaire de mots de passe qui conserve votre coffre-fort sur vos propres appareils et les synchronise directement. Pas besoin de compte ni de cloud, vos mots de passe restent avec vous.
 
 <b>Vos appareils sont le coffre-fort</b>
-Chaque téléphone et ordinateur que vous ajoutez conserve une copie chiffrée complète et se synchronise avec les autres via votre propre réseau. N'importe lequel peut intégrer un nouvel appareil par QR code, même si tous les autres ont disparu.
+Chaque téléphone et ordinateur que vous ajoutez conserve une copie chiffrée complète et se synchronise avec les autres via votre propre réseau. N'importe lequel peut intégrer un nouvel appareil par QR code, même si tous les autres ont disparu. La liste des appareils montre la version de chacun, sa dernière synchronisation et ceux à mettre à jour.
 
 <b>Post-quantique dès la conception</b>
 Les appareils communiquent via TLS 1.3 avec un échange de clés ML-KEM-1024 et des identités ML-DSA-87, et le coffre-fort lui-même est verrouillé avec Argon2id et AES-256. Votre mot de passe principal ne quitte jamais l'appareil.
 
 <b>La saisie automatique s'occupe de tout</b>
 • Identifiants proposés juste sous le champ ou au-dessus du clavier, dans les apps et dans Chrome, Vanadium et d'autres navigateurs
-• Meilleure détection des champs : les indications, les types de saisie et les libellés sont lus avec plus de soin, pour qu'un numéro de téléphone, une date ou une recherche ne passent pas pour un identifiant, et qu'un nouveau mot de passe se distingue de l'actuel
+• Suggestions seulement dans les vrais champs de connexion, de code et de carte, pas dans une messagerie ni une recherche
+• Les cartes remplissent les formulaires de paiement, adresse de facturation comprise
 • Un mot de passe robuste sur chaque formulaire d'inscription, enregistré aussitôt ; un mot de passe modifié ou réinitialisé met à jour l'identifiant existant et l'ancien reste dans l'historique
 • Un seul appui pour enregistrer les identifiants nouveaux ou modifiés et les mots de passe Wi-Fi saisis dans les Paramètres
 • Clés d'accès et mots de passe pour les apps via Credential Manager sur Android 14 et ultérieur
 • Codes de double authentification avec compte à rebours en temps réel, et les champs séparés se remplissent caractère par caractère
 
 <b>Tout au même endroit</b>
-Identifiants, notes sécurisées et cartes, avec des icônes nettes récupérées sur les sites et partagées entre vos appareils. Les étiquettes comme 2FA, Clé d'accès et Wi-Fi s'ajoutent toutes seules, et un filtre rapide retrouve n'importe quoi en quelques touches. Une vignette dans les Réglages rapides et un widget sur l'écran d'accueil cherchent dans le coffre-fort sans ouvrir l'app.
+Identifiants, cartes avec leur adresse de facturation, réseaux Wi-Fi et notes en Markdown, avec des cases à cocher dans la note. Des icônes nettes récupérées sur les sites et partagées entre vos appareils. Les étiquettes comme 2FA, Clé d'accès et Wi-Fi s'ajoutent toutes seules, la recherche regarde aussi dans les notes, et plusieurs éléments passent d'un coup dans un groupe ou la corbeille, avec Annuler. L'import depuis d'autres gestionnaires montre chaque élément avant tout changement. Une vignette dans les Réglages rapides et un widget sur l'écran d'accueil cherchent dans le coffre-fort sans ouvrir l'app.
 
-<b>Nouveautés de la version 1.2</b>
-• Un thème clair ou le thème du système ; clair et sombre sur Android et sur l'ordinateur
-• Un seul réglage de verrouillage : en quittant Tessera, après 1, 3, 5 ou 15 minutes, une heure, à l'extinction de l'écran ou au redémarrage du téléphone
-• Sélectionner plusieurs éléments pour les déplacer dans un groupe ou dans la corbeille, avec Annuler ; supprimer un groupe demande où vont ses éléments
-• Revue d'importation avec aperçu : chaque élément, ses modifications et ses versions précédentes avant l'importation, mots de passe masqués jusqu'à confirmation
-• Un espace caché, pour ceux qui le savent : un second mot de passe facultatif ouvre un espace à part dans le même coffre-fort. Ni le fichier, ni la synchronisation, ni l'app ne prouvent qu'il existe, mais un spécialiste avec plusieurs anciennes copies et le mot de passe ordinaire peut en voir des indices ; il ne protège ni des logiciels malveillants ni d'un regard sur l'écran
+<b>Un espace caché, décrit honnêtement</b>
+Si vous en avez besoin, un mot de passe supplémentaire ouvre des éléments à part dans le même coffre-fort, et vous pouvez en avoir plusieurs. Si quelqu'un vous force à déverrouiller Tessera, le mot de passe ordinaire ouvre un coffre-fort ordinaire. Un espace caché est difficile à repérer dans une seule copie du coffre-fort, mais il n'est pas invisible : des copies prises à différents moments peuvent montrer qu'il a servi, et il ne protège ni des logiciels malveillants ni d'un regard sur l'écran.
 
 <b>Rien ne se perd</b>
 Les modifications simultanées sur différents appareils sont fusionnées champ par champ, les anciennes versions restent dans l'historique, les éléments supprimés attendent 30 jours dans la corbeille, et une sauvegarde chiffrée restaure tout sur un nouveau téléphone.
 
 <b>Privé par défaut</b>
-Ni publicité, ni statistiques, ni pistage. Déverrouillage par empreinte, verrouillage automatique, captures d'écran bloquées et aperçu flouté dans les apps récentes.
+Ni publicité, ni statistiques, ni pistage. Déverrouillage par empreinte, verrouillage automatique, thèmes clair et sombre, captures d'écran bloquées et aperçu flouté dans les apps récentes.
 
 <b>Sur votre ordinateur</b>
-Tessera fonctionne aussi sous Linux, avec une ligne de commande, un terminal et Tessera Desktop pour Wayland : un raccourci l'ouvre, il tape ou copie ce dont vous avez besoin, suit le thème clair ou sombre du système et partage les icônes des sites avec votre téléphone. Le code est open source : github.com/andrew528i/tessera
+Tessera fonctionne aussi sous Linux (KDE Plasma, GNOME, Cinnamon), avec une ligne de commande, un terminal et Tessera Desktop. Un raccourci ouvre une petite fenêtre rapide qui tape votre identifiant, mot de passe ou code dans l'app où vous étiez, quelle que soit la disposition du clavier, et la fenêtre principale montre le même coffre-fort que le téléphone, espaces cachés compris. Le code est open source : github.com/andrew528i/tessera

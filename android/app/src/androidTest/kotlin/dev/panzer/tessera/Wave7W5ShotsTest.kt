@@ -161,7 +161,7 @@ class Wave7W5ShotsTest {
             waitFor("edit:card.billing.name")
             compose.onNodeWithTag("edit:card.billing.name").performScrollTo()
             capture(folder, "card-billing-new-open")
-            device.pressBack()
+            compose.onNodeWithTag("cancel").performClick()
             open("Packing list")
             waitFor("md:unchecked")
             compose.onAllNodes(hasTestTag("md:unchecked"), useUnmergedTree = true)[0].performClick()

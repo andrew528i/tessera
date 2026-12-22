@@ -179,9 +179,13 @@ public class LoginFormActivity extends Activity {
         }
         layout.addView(submit);
         layout.addView(echo);
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(layout);
-        setContentView(fields.contains("bill") ? scroll : layout);
+        if (fields.contains("bill")) {
+            ScrollView scroll = new ScrollView(this);
+            scroll.addView(layout);
+            setContentView(scroll);
+        } else {
+            setContentView(layout);
+        }
     }
 
     private EditText billing(String label, String hint, int variation, boolean hinted) {

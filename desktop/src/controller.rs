@@ -1916,10 +1916,6 @@ impl Controller {
                         controller.ui(Update::Screen { screen, data });
                     }
                     Err(failure) if failure.locked() => controller.unlock_required(),
-                    Err(failure) if screen == "history" => {
-                        let data = serde_json::json!({ "error": crate::native::tr(failure.message()) }).to_string();
-                        controller.ui(Update::Screen { screen, data });
-                    }
                     Err(failure) => {
                         let message = failure.message().to_owned();
                         let data = serde_json::json!({ "screen": screen, "message": message }).to_string();
@@ -2024,7 +2020,10 @@ impl Controller {
             self.queue_screen(PendingScreen::History(path));
             return;
         }
-        self.screen("history", move |client| client.history_view(&path));
+        self.screen("history", move |client| match client.history_view(&path) {
+            Err(failure) if !failure.locked() => Ok(serde_json::json!({ "path": path, "error": failure.message() })),
+            loaded => loaded,
+        });
     }
 
     pub fn load_history_version(&mut self, path: String, version: String) {
@@ -2705,6 +2704,7 @@ impl Controller {
                     }
                 } else {
                     self.details_retry = false;
+                    self.ui(Update::Loading(false));
                     let data = serde_json::json!({ "path": path, "error": crate::native::tr(failure.message()) }).to_string();
                     self.ui(Update::Screen { screen: "detailsError", data });
                     self.effects.push(Effect::Soon(Box::new(Controller::refresh_queued_details)));
@@ -3892,6 +3892,15 @@ mod tests {
         let effects = fixture.settle();
         let shown = updates(&effects);
         assert!(shown.iter().any(|update| update == "screen history"), "{shown:?}");
+        let data = effects
+            .iter()
+            .find_map(|effect| match effect {
+                Effect::Ui(Update::Screen { screen, data }) if *screen == "history" => Some(serde_json::from_str::<Value>(data).unwrap()),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(data["path"], "not a path", "the error names the entry it belongs to: {data}");
+        assert!(data["error"].as_str().is_some_and(|error| !error.is_empty()), "{data}");
         assert!(shown.iter().all(|update| !update.starts_with("error ")), "the history screen shows the error itself: {shown:?}");
     }
 
@@ -3919,6 +3928,7 @@ mod tests {
         let effects = fixture.controller.take_effects();
         let shown = updates(&effects);
         assert!(shown.iter().any(|update| update == "screen detailsError"), "{shown:?}");
+        assert!(shown.contains(&"loading false".to_owned()), "the failed load stops the busy state: {shown:?}");
         let data = effects
             .iter()
             .find_map(|effect| match effect {

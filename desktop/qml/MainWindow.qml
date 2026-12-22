@@ -848,10 +848,13 @@ Window {
         } else if (screen === "error") {
             main.setScreenError(data.screen, data.message)
         } else if (screen === "history") {
-            if (data && data.error) {
+            if (!data || data.path !== main.selectedPath) {
+                return
+            }
+            if (data.error) {
                 main.historyVersions = []
                 main.historyError = data.error
-            } else if (data && data.path === main.selectedPath) {
+            } else {
                 main.historyError = ""
                 main.historyVersions = data
                 main.historyReloaded()

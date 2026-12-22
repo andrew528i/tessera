@@ -256,9 +256,23 @@ Window {
         target: main.activeFocusItem
         ignoreUnknownSignals: true
         function onVisibleChanged() {
-            if (main.activeFocusItem && !main.activeFocusItem.visible) {
-                focusHome.forceActiveFocus()
+            const hidden = main.activeFocusItem
+            if (!hidden || hidden.visible) {
+                return
             }
+            for (let item = hidden; item; item = item.parent) {
+                if (item === focusHome.Overlay.overlay) {
+                    for (let focused = hidden; focused && !focused.visible; focused = main.activeFocusItem) {
+                        focused.focus = false
+                        if (main.activeFocusItem === focused) {
+                            return
+                        }
+                    }
+                    return
+                }
+            }
+            main.focusLeft = hidden
+            focusHome.forceActiveFocus()
         }
     }
 
@@ -1512,15 +1526,20 @@ Window {
     Shortcut { sequence: "Ctrl+7"; enabled: main.shortcutsEnabled && main.sectionNames.length > 6; onActivated: main.selectSection(main.sectionNames[6][0]) }
     Shortcut { sequence: "Escape"; enabled: main.visible && main.recordingShortcut; onActivated: main.recordingShortcut = false }
 
+    property Item focusLeft: null
+
     Item {
         id: focusHome
         objectName: "focusHome"
+        Accessible.role: Accessible.Pane
+        Accessible.name: main.title
         Keys.onTabPressed: main.focusFromHome(true, Qt.TabFocusReason)
         Keys.onBacktabPressed: main.focusFromHome(false, Qt.BacktabFocusReason)
     }
 
     function focusFromHome(forward, reason) {
-        const next = focusHome.nextItemInFocusChain(forward)
+        const next = (focusLeft || focusHome).nextItemInFocusChain(forward)
+        focusLeft = null
         if (next) {
             next.forceActiveFocus(reason)
         }

@@ -160,6 +160,21 @@ ApplicationWindow {
         return Qt.rgba(color.r, color.g, color.b, opacity)
     }
 
+    Connections {
+        target: window.activeFocusItem
+        ignoreUnknownSignals: true
+        function onVisibleChanged() {
+            const hidden = window.activeFocusItem
+            if (!hidden || hidden.visible) {
+                return
+            }
+            window.focusCurrentField()
+            if (window.activeFocusItem === hidden) {
+                hidden.focus = false
+            }
+        }
+    }
+
     function focusCurrentField() {
         if (unlockVisible) {
             masterPassword.forceActiveFocus()

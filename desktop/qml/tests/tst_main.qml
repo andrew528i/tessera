@@ -1145,7 +1145,8 @@ TestCase {
     }
 
     function test_a_settings_switch_left_behind_on_another_page_ignores_the_keyboard() {
-        const switches = { "autostartToggle": "setAutostart", "trayIconToggle": "setTrayIcon", "lockOnScreenLockToggle": "setLockOnScreenLock", "websiteIconsToggle": "setWebsiteIcons" }
+        main.handleScreen("listen", { "enabled": false, "managed": false, "address": "", "port": 7700 })
+        const switches = { "autostartToggle": "setAutostart", "trayIconToggle": "setTrayIcon", "lockOnScreenLockToggle": "setLockOnScreenLock", "websiteIconsToggle": "setWebsiteIcons", "listenToggle": "setListen" }
         for (const name in switches) {
             main.selectSection("settings")
             settle()
@@ -1169,8 +1170,23 @@ TestCase {
             keyClick(Qt.Key_Space)
             settle()
             compare(fake.count(switches[name]), before + 1, name + " still answers Space while it is shown")
-            compare(fake.last(switches[name])[1], toggle.checked, name + " shows the stored value")
+            compare(fake.last(switches[name])[1], name === "listenToggle" ? !main.listen.enabled : toggle.checked, name + " asks for the flipped value")
         }
+    }
+
+    function test_a_control_hidden_inside_an_open_dialog_keeps_the_keyboard_in_the_dialog() {
+        main.openAddDevice()
+        main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
+        settle()
+        const showCode = named("showCodeButton")
+        tryVerify(() => showCode.visible && showCode.enabled, 3000)
+        showCode.forceActiveFocus()
+        verify(showCode.activeFocus)
+        main.handleScreen("invite", { "link": "tessera://PAIR?x=1", "expires": 2000000065000 })
+        settle()
+        verify(!showCode.visible)
+        verify(main.activeFocusItem !== null && main.activeFocusItem.objectName !== "focusHome", "the keyboard stays in the dialog: " + main.activeFocusItem)
+        verify(main.activeFocusItem.visible, "the focus is on something visible: " + main.activeFocusItem)
     }
 
     function test_settings_rows_share_one_style_and_fallback_actions_live_in_the_change_flow() {

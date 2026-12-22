@@ -50,6 +50,23 @@ OverlayTestCase {
         compare(root.width, wide, "the unlocked quick window gets its width back")
     }
 
+    function test_a_control_on_a_view_that_goes_away_loses_the_keyboard() {
+        root.showDetails()
+        root.setDetails("/Work/GitHub", githubFields(), [], "123456", now() + 30)
+        settle()
+        const copy = item("detailsCopyButton:password")
+        copy.forceActiveFocus()
+        verify(copy.activeFocus)
+        const copied = copiedValues.length
+        root.view = "list"
+        settle()
+        verify(!copy.activeFocus, "the hidden copy button gives the keyboard up")
+        verify(root.activeFocusItem && root.activeFocusItem.visible, "the keyboard is on something visible: " + root.activeFocusItem)
+        keyClick(Qt.Key_Space)
+        settle()
+        compare(copiedValues.length, copied, "Space does not copy from the hidden details")
+    }
+
     function test_height_follows_result_count() {
         open("octocat")
         const oneResultHeight = root.panelHeight

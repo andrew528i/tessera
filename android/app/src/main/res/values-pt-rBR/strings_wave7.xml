@@ -24,4 +24,14 @@
     <string name="sample_login">Login de exemplo</string>
     <string name="sample_filled">Preenchido pelo Tessera. Seus logins são preenchidos do mesmo jeito em apps e navegadores.</string>
     <string name="sample_done">Concluído</string>
+    <string name="devices_version">Versão %1$s</string>
+    <string name="devices_version_old">Versão anterior</string>
+    <string name="devices_needs_update">Precisa de atualização</string>
+    <string name="devices_silent_long">Não visto há muito tempo</string>
+    <string name="hidden_warning_waiting_named">Atualize estes dispositivos para alterar este espaço oculto: %1$s.</string>
+    <string name="hidden_warning_remove_unused">Se algum não estiver mais em uso, abra o Tessera com a senha mestra e remova-o em Dispositivos.</string>
+    <plurals name="devices_silent_days">
+        <item quantity="one">Não visto há %d dia</item>
+        <item quantity="other">Não visto há %d dias</item>
+    </plurals>
 </resources>

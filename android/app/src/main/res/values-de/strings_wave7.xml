@@ -24,4 +24,14 @@
     <string name="sample_login">Beispiel-Login</string>
     <string name="sample_filled">Von Tessera ausgefüllt. Ihre Logins werden in Apps und Browsern genauso ausgefüllt.</string>
     <string name="sample_done">Fertig</string>
+    <string name="devices_version">Version %1$s</string>
+    <string name="devices_version_old">Ältere Version</string>
+    <string name="devices_needs_update">Braucht ein Update</string>
+    <string name="devices_silent_long">Lange nicht gesehen</string>
+    <string name="hidden_warning_waiting_named">Diese Geräte aktualisieren, um diesen versteckten Bereich zu ändern: %1$s.</string>
+    <string name="hidden_warning_remove_unused">Wird eines nicht mehr verwendet, Tessera mit dem Master-Passwort öffnen und es unter Geräte entfernen.</string>
+    <plurals name="devices_silent_days">
+        <item quantity="one">Seit %d Tag nicht gesehen</item>
+        <item quantity="other">Seit %d Tagen nicht gesehen</item>
+    </plurals>
 </resources>

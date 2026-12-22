@@ -85,6 +85,7 @@ import dev.panzer.tessera.data.Biometric
 import dev.panzer.tessera.data.Clipboard
 import dev.panzer.tessera.data.key
 import dev.panzer.tessera.data.minutes
+import uniffi.tessera.HiddenInfo
 import uniffi.tessera.LockAfter
 import dev.panzer.tessera.data.WebsiteIcons
 import dev.panzer.tessera.data.describe
@@ -694,7 +695,7 @@ fun HiddenSpacesScreen(activity: FragmentActivity, onBack: () -> Unit, onMessage
             )
             hiddenInfo?.let { info ->
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (info.waitingForDevices) Text(stringResource(R.string.hidden_warning_waiting), color = Palette.warning, style = MaterialTheme.typography.bodyMedium)
+                    if (info.waitingForDevices) Text(hiddenWaiting(info), color = Palette.warning, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("hiddenWaiting"))
                     if (info.weakerDeniability) Text(stringResource(R.string.hidden_warning_size), color = Palette.warning, style = MaterialTheme.typography.bodyMedium)
                 }
             }
@@ -1266,3 +1267,11 @@ private fun lockChoice(mode: LockAfter): String = when (mode) {
         pluralStringResource(R.plurals.settings_lock_minutes, minutes, minutes)
     }
 }
+
+@Composable
+fun hiddenWaiting(info: HiddenInfo): String =
+    if (info.waitingFor.isEmpty()) {
+        stringResource(R.string.hidden_warning_waiting)
+    } else {
+        stringResource(R.string.hidden_warning_waiting_named, info.waitingFor.joinToString(", ")) + " " + stringResource(R.string.hidden_warning_remove_unused)
+    }

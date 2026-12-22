@@ -298,8 +298,9 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
                         layout(placeable.width, placeable.height + shift) { placeable.place(0, shift) }
                     },
             ) {
-                if (hiddenInfo?.waitingForDevices == true) {
-                    Text(stringResource(R.string.hidden_warning_waiting), style = MaterialTheme.typography.bodyMedium, color = Palette.warning, modifier = Modifier.testTag("hiddenWarning"))
+                val waiting = hiddenInfo?.takeIf { it.waitingForDevices }
+                if (waiting != null) {
+                    Text(hiddenWaiting(waiting), style = MaterialTheme.typography.bodyMedium, color = Palette.warning, modifier = Modifier.testTag("hiddenWarning"))
                 } else if (hiddenInfo?.weakerDeniability == true) {
                     Text(stringResource(R.string.hidden_warning_size), style = MaterialTheme.typography.bodyMedium, color = Palette.warning, modifier = Modifier.testTag("hiddenWarning"))
                 }

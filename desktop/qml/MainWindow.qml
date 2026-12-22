@@ -123,6 +123,9 @@ Window {
     property bool changePasswordWrongCurrent: false
     property bool recordingShortcut: false
     property string recordedShortcut: ""
+    onRecordingShortcutChanged: if (api) { api.grabShortcutKeys(recordingShortcut) }
+    onActiveChanged: if (!active) { recordingShortcut = false }
+    onVisibleChanged: if (!visible) { recordingShortcut = false }
     property string lastError: ""
     property bool throttled: false
     property int throttleSeconds: 0
@@ -251,6 +254,7 @@ Window {
     }
 
     onSectionChanged: {
+        recordingShortcut = false
         openSection(section)
         openPendingImport()
     }
@@ -1323,9 +1327,8 @@ Window {
         if (key === Qt.Key_Control || key === Qt.Key_Shift || key === Qt.Key_Alt || key === Qt.Key_Meta || key === Qt.Key_Super_L || key === Qt.Key_Super_R) {
             return
         }
-        const meta = (mods & Qt.MetaModifier) !== 0 || (mods & Qt.ControlModifier) !== 0 && false
         if ((mods & Qt.MetaModifier) !== 0) {
-            modifier += "Meta+"
+            modifier += "Super+"
         }
         if ((mods & Qt.ControlModifier) !== 0) {
             modifier += "Ctrl+"
@@ -1391,21 +1394,23 @@ Window {
     property string pendingEditorTotpOld: ""
     property string pendingEditorTotpNew: ""
     property string pendingEditorTotpSite: ""
-    Shortcut { sequence: "Ctrl+F"; enabled: main.visible; onActivated: { main.section = "passwords"; main.focusSearchRequested() } }
-    Shortcut { sequence: "Ctrl+N"; enabled: main.visible; onActivated: main.startNew("") }
-    Shortcut { sequence: "Ctrl+E"; enabled: main.visible; onActivated: main.startEdit() }
-    Shortcut { sequence: "Delete"; enabled: main.visible && main.section === "passwords" && !main.editing; onActivated: main.deleteSelected() }
-    Shortcut { sequence: "Ctrl+,"; enabled: main.visible; onActivated: main.selectSection("settings") }
-    Shortcut { sequence: "F5"; enabled: main.visible; onActivated: main.api.syncNow() }
-    Shortcut { sequence: "Ctrl+L"; enabled: main.visible; onActivated: main.api.lock() }
-    Shortcut { sequence: "Ctrl+W"; enabled: main.visible; onActivated: main.close() }
-    Shortcut { sequence: "Ctrl+1"; enabled: main.visible && main.sectionNames.length > 0; onActivated: main.selectSection(main.sectionNames[0][0]) }
-    Shortcut { sequence: "Ctrl+2"; enabled: main.visible && main.sectionNames.length > 1; onActivated: main.selectSection(main.sectionNames[1][0]) }
-    Shortcut { sequence: "Ctrl+3"; enabled: main.visible && main.sectionNames.length > 2; onActivated: main.selectSection(main.sectionNames[2][0]) }
-    Shortcut { sequence: "Ctrl+4"; enabled: main.visible && main.sectionNames.length > 3; onActivated: main.selectSection(main.sectionNames[3][0]) }
-    Shortcut { sequence: "Ctrl+5"; enabled: main.visible && main.sectionNames.length > 4; onActivated: main.selectSection(main.sectionNames[4][0]) }
-    Shortcut { sequence: "Ctrl+6"; enabled: main.visible && main.sectionNames.length > 5; onActivated: main.selectSection(main.sectionNames[5][0]) }
-    Shortcut { sequence: "Ctrl+7"; enabled: main.visible && main.sectionNames.length > 6; onActivated: main.selectSection(main.sectionNames[6][0]) }
+    readonly property bool shortcutsEnabled: visible && !recordingShortcut
+    Shortcut { sequence: "Ctrl+F"; enabled: main.shortcutsEnabled; onActivated: { main.section = "passwords"; main.focusSearchRequested() } }
+    Shortcut { sequence: "Ctrl+N"; enabled: main.shortcutsEnabled; onActivated: main.startNew("") }
+    Shortcut { sequence: "Ctrl+E"; enabled: main.shortcutsEnabled; onActivated: main.startEdit() }
+    Shortcut { sequence: "Delete"; enabled: main.shortcutsEnabled && main.section === "passwords" && !main.editing; onActivated: main.deleteSelected() }
+    Shortcut { sequence: "Ctrl+,"; enabled: main.shortcutsEnabled; onActivated: main.selectSection("settings") }
+    Shortcut { sequence: "F5"; enabled: main.shortcutsEnabled; onActivated: main.api.syncNow() }
+    Shortcut { sequence: "Ctrl+L"; enabled: main.shortcutsEnabled; onActivated: main.api.lock() }
+    Shortcut { sequence: "Ctrl+W"; enabled: main.shortcutsEnabled; onActivated: main.close() }
+    Shortcut { sequence: "Ctrl+1"; enabled: main.shortcutsEnabled && main.sectionNames.length > 0; onActivated: main.selectSection(main.sectionNames[0][0]) }
+    Shortcut { sequence: "Ctrl+2"; enabled: main.shortcutsEnabled && main.sectionNames.length > 1; onActivated: main.selectSection(main.sectionNames[1][0]) }
+    Shortcut { sequence: "Ctrl+3"; enabled: main.shortcutsEnabled && main.sectionNames.length > 2; onActivated: main.selectSection(main.sectionNames[2][0]) }
+    Shortcut { sequence: "Ctrl+4"; enabled: main.shortcutsEnabled && main.sectionNames.length > 3; onActivated: main.selectSection(main.sectionNames[3][0]) }
+    Shortcut { sequence: "Ctrl+5"; enabled: main.shortcutsEnabled && main.sectionNames.length > 4; onActivated: main.selectSection(main.sectionNames[4][0]) }
+    Shortcut { sequence: "Ctrl+6"; enabled: main.shortcutsEnabled && main.sectionNames.length > 5; onActivated: main.selectSection(main.sectionNames[5][0]) }
+    Shortcut { sequence: "Ctrl+7"; enabled: main.shortcutsEnabled && main.sectionNames.length > 6; onActivated: main.selectSection(main.sectionNames[6][0]) }
+    Shortcut { sequence: "Escape"; enabled: main.visible && main.recordingShortcut; onActivated: main.recordingShortcut = false }
 
     Rectangle {
         anchors.fill: parent
@@ -1560,6 +1565,9 @@ Window {
             recordingShortcut = false
         } else if (event.key === Qt.Key_Escape) {
             recordingShortcut = false
+        } else if ((event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) && (event.modifiers & ~Qt.ShiftModifier) === 0) {
+            event.accepted = false
+            return
         } else {
             recordShortcutKey(event)
         }

@@ -60,6 +60,12 @@ pub mod qobject {
         #[cxx_name = "errorShown"]
         fn error_shown(self: Pin<&mut Backend>, message: QString);
         #[qsignal]
+        #[cxx_name = "typingFailed"]
+        fn typing_failed(self: Pin<&mut Backend>, message: QString, offer_copy: bool, secret: bool);
+        #[qsignal]
+        #[cxx_name = "copyWithdrawn"]
+        fn copy_withdrawn(self: Pin<&mut Backend>);
+        #[qsignal]
         #[cxx_name = "statusShown"]
         fn status_shown(self: Pin<&mut Backend>, message: QString);
         #[qsignal]
@@ -374,14 +380,20 @@ pub mod qobject {
         #[cxx_name = "notify"]
         fn notify(self: &Backend, message: &QString);
         #[qinvokable]
+        #[cxx_name = "acceptCopyOffer"]
+        fn accept_copy_offer(self: Pin<&mut Backend>);
+        #[qinvokable]
         #[cxx_name = "markBackgroundNotified"]
         fn mark_background_notified(self: Pin<&mut Backend>);
         #[qinvokable]
         #[cxx_name = "setShortcut"]
         fn set_shortcut(self: Pin<&mut Backend>, shortcut: &QString);
         #[qinvokable]
+        #[cxx_name = "grabShortcutKeys"]
+        fn grab_shortcut_keys(self: Pin<&mut Backend>, grab: bool) -> bool;
+        #[qinvokable]
         #[cxx_name = "configureShortcut"]
-        fn configure_shortcut(self: &Backend);
+        fn configure_shortcut(self: Pin<&mut Backend>);
         #[qinvokable]
         #[cxx_name = "setAutostart"]
         fn set_autostart(self: Pin<&mut Backend>, enabled: bool);
@@ -513,6 +525,7 @@ pub mod qobject {
 use qobject::Backend;
 
 pub static OPEN_AT_START: AtomicBool = AtomicBool::new(false);
+pub static OPEN_QUICK_AT_START: AtomicBool = AtomicBool::new(false);
 pub static OPEN_FILE: Mutex<Option<String>> = Mutex::new(None);
 
 pub struct BackendRust {
@@ -530,6 +543,7 @@ pub struct BackendRust {
     events: Arc<dyn Fn(Event) + Send + Sync>,
     phrases: crate::tray::Table,
     shortcut: Option<crate::platform::shortcut::Binding>,
+    recording_shortcut: bool,
 }
 
 struct SystemClock {
@@ -573,16 +587,15 @@ impl Default for BackendRust {
             events,
             phrases: crate::tray::Table::default(),
             shortcut: None,
+            recording_shortcut: false,
         }
     }
 }
 
 impl Drop for BackendRust {
     fn drop(&mut self) {
-        if let Some(value) = self.controller.clipboard()
-            && native::clipboard_text().to_string() == **value
-        {
-            native::clear_clipboard();
+        if let Some(value) = self.controller.clipboard() {
+            native::clear_clipboard_if(&QString::from(value.as_str()));
         }
     }
 }
@@ -601,11 +614,14 @@ impl cxx_qt::Initialize for Backend {
         let started = Desktop::start(move |event| sink(event));
         match started {
             Ok(desktop) => {
+                let events = desktop.events();
                 let mut state = self.as_mut().rust_mut();
                 state.controller.follows_windows = desktop.follows_windows();
+                state.controller.shortcut_backend = crate::platform::shortcut::capabilities().backend;
                 state.desktop = Some(desktop);
-                state.events = events;
+                state.events = events.clone();
                 let open = OPEN_AT_START.load(Ordering::SeqCst);
+                let quick = OPEN_QUICK_AT_START.load(Ordering::SeqCst);
                 let file = OPEN_FILE.lock().unwrap_or_else(PoisonError::into_inner).take();
                 deliver(
                     &self.qt_thread(),
@@ -613,7 +629,7 @@ impl cxx_qt::Initialize for Backend {
                         controller.apply_shortcut();
                         controller.apply_autostart(controller.settings.autostart);
                         controller.refresh_status();
-                        if open {
+                        if open && !quick {
                             match file {
                                 Some(path) => controller.open_import(path),
                                 None => controller.open_main(String::new()),
@@ -621,10 +637,15 @@ impl cxx_qt::Initialize for Backend {
                         }
                     }),
                 );
+                if quick {
+                    events(Event::Quick);
+                }
             }
             Err(error) => {
                 eprintln!("{error}");
-                if OPEN_AT_START.load(Ordering::SeqCst) && platform::show_running() {
+                let quick = OPEN_QUICK_AT_START.load(Ordering::SeqCst);
+                let shown = if quick { platform::quick_running() } else { OPEN_AT_START.load(Ordering::SeqCst) && platform::raise_running() };
+                if shown {
                     eprintln!("Another Tessera took the name first, its window is shown instead");
                 }
                 native::quit();
@@ -635,6 +656,9 @@ impl cxx_qt::Initialize for Backend {
 
 impl Backend {
     fn event(mut self: Pin<&mut Self>, event: Event) {
+        if matches!(event, Event::Show) && self.rust().recording_shortcut {
+            return;
+        }
         match event {
             Event::FocusFollowsMouse(follows) => {
                 self.as_mut().set_focus_follows_mouse(follows);
@@ -650,13 +674,15 @@ impl Backend {
         let opened = matches!(event, Event::Open(_));
         self.as_mut().drive(move |controller| match event {
             Event::Show => controller.show(),
+            Event::Quick => controller.show_unlock(),
             Event::Close => controller.close(),
-            Event::Target { window, caption, class, desktop } => controller.target_changed(window, caption, class, desktop),
+            Event::Target { window, caption, class, desktop, external } => controller.target_changed(window, caption, class, desktop, external),
             Event::ImportTotp(uri) => controller.import_totp(&uri),
             Event::OpenFile(path) => controller.open_import(path),
             Event::Locked => controller.screen_locked(),
             Event::Tray(id) => controller.tray_action(&id),
             Event::Open(_) => controller.open_main(String::new()),
+            Event::ShortcutStatus(token, status) => controller.shortcut_changed(token, status),
             Event::FocusFollowsMouse(_) | Event::QuickDeactivated => {}
         });
         if opened {
@@ -702,9 +728,7 @@ impl Backend {
             }
             Effect::Copy { value, secret } => native::copy_text(&QString::from(value.as_str()), secret),
             Effect::ClearClipboard(value) => {
-                if native::clipboard_text().to_string() == *value {
-                    native::clear_clipboard();
-                }
+                native::clear_clipboard_if(&QString::from(value.as_str()));
             }
             Effect::Type { text, expected, valid_until } => self.type_text(text, expected, valid_until),
             Effect::CancelTyping => self.rust().typer.cancel(),
@@ -714,7 +738,7 @@ impl Backend {
                 eprintln!("A newer Tessera is installed, handing over to {command}");
                 native::quit();
             }
-            Effect::BindShortcut(shortcut) => self.bind_shortcut(shortcut),
+            Effect::BindShortcut { shortcut, token } => self.bind_shortcut(shortcut, token),
             Effect::ApplyAutostart(enabled) => {
                 let program = crate::platform::autostart::program();
                 if let Err(error) = crate::platform::autostart::set(enabled, &program, crate::platform::autostart::ICON) {
@@ -722,9 +746,14 @@ impl Backend {
                 }
             }
             Effect::Notify(message) => {
-                thread::spawn(move || platform::notify(&message));
+                thread::spawn(move || platform::notify(&message, ""));
             }
-            Effect::Quit => native::quit(),
+            Effect::Quit => {
+                if let Some(desktop) = &self.rust().desktop {
+                    desktop.stop();
+                }
+                native::quit();
+            }
         }
     }
 
@@ -732,8 +761,9 @@ impl Backend {
         let target = self.rust().controller.current_target.clone();
         let tracked = self.rust().controller.follows_windows;
         let allowed = move || {
-            (!tracked || *target.lock().unwrap_or_else(PoisonError::into_inner) == expected)
+            (!tracked || (*target.lock().unwrap_or_else(PoisonError::into_inner) == expected && platform::still_active(&expected)))
                 && (valid_until <= 0.0 || controller::epoch() < valid_until)
+                && !native::any_window_active()
         };
         let thread = Mutex::new(self.qt_thread());
         self.rust().typer.type_text(text, allowed, move |typed| {
@@ -824,6 +854,8 @@ impl Backend {
             Update::Screen { screen, data } => self.screen_ready(text(screen), text(&data)),
             Update::ScreenFailed { screen } => self.screen_failed(text(screen)),
             Update::UndoAvailable(available) => self.as_mut().set_undo_available(available),
+            Update::TypingFailed { message, offer_copy, secret } => self.typing_failed(text(&crate::native::tr(&message)), offer_copy, secret),
+            Update::WithdrawCopy => self.copy_withdrawn(),
             Update::Throttled(seconds) => {
                 let message = if seconds > 0 { crate::native::trn("Too many wrong passwords. Try again in %1 s", &[&seconds.to_string()]) } else { String::new() };
                 self.as_mut().throttled_assigned(seconds.try_into().unwrap_or(i32::MAX), text(&message));
@@ -831,7 +863,7 @@ impl Backend {
         }
     }
 
-    fn bind_shortcut(mut self: Pin<&mut Self>, shortcut: Option<String>) {
+    fn bind_shortcut(mut self: Pin<&mut Self>, shortcut: Option<String>, token: u64) {
         if let Some(portal) = self.as_mut().rust_mut().shortcut.take() {
             portal.stop();
         }
@@ -839,9 +871,20 @@ impl Backend {
             return;
         };
         let events = self.as_ref().rust().events.clone();
-        match crate::platform::shortcut::Binding::bind(&shortcut, move || events(Event::Show)) {
+        let activate = {
+            let events = events.clone();
+            move || events(Event::Show)
+        };
+        let status = {
+            let events = events.clone();
+            move |status| events(Event::ShortcutStatus(token, status))
+        };
+        match crate::platform::shortcut::Binding::bind(&shortcut, activate, status.clone()) {
             Ok(binding) => self.as_mut().rust_mut().shortcut = Some(binding),
-            Err(error) => eprintln!("Cannot bind the global shortcut: {error}"),
+            Err(error) => {
+                eprintln!("Cannot bind the global shortcut: {}", error.detail);
+                status(crate::platform::shortcut::Status::Unbound(error.reason));
+            }
         }
     }
 
@@ -1127,14 +1170,19 @@ impl qobject::Backend {
     pub fn settings_json(&self) -> QString {
         let settings = &self.rust().controller.settings;
         let status = self.rust().controller.status.as_ref();
+        let capabilities = crate::platform::shortcut::capabilities();
         let value = serde_json::json!({
             "shortcut": settings.shortcut,
             "shortcutManaged": settings.shortcut_managed,
-            "shortcutBackend": match crate::platform::shortcut::selected() {
+            "shortcutBackend": match capabilities.backend {
                 crate::platform::shortcut::Backend::Portal => "portal",
                 crate::platform::shortcut::Backend::X11 => "x11",
                 crate::platform::shortcut::Backend::Manual => "manual",
             },
+            "shortcutState": self.rust().controller.shortcut_state,
+            "shortcutActive": self.rust().controller.shortcut_active,
+            "shortcutReason": self.rust().controller.shortcut_reason,
+            "shortcutConfigurable": capabilities.configure,
             "autostart": settings.autostart,
             "autostartManaged": settings.autostart_managed,
             "trayIcon": settings.tray_icon,
@@ -1254,7 +1302,11 @@ impl qobject::Backend {
     }
 
     pub fn notify(&self, message: &QString) {
-        platform::notify(&message.to_string());
+        platform::notify(&message.to_string(), "");
+    }
+
+    pub fn accept_copy_offer(self: Pin<&mut Self>) {
+        self.drive(Controller::accept_copy_offer);
     }
 
     pub fn mark_background_notified(self: Pin<&mut Self>) {
@@ -1266,12 +1318,19 @@ impl qobject::Backend {
         self.drive(move |controller| controller.set_shortcut(shortcut));
     }
 
-    pub fn configure_shortcut(&self) {
-        if let Some(portal) = &self.rust().shortcut
-            && let Err(error) = portal.configure()
-        {
-            eprintln!("Cannot open the shortcut settings: {error}");
-        }
+    pub fn configure_shortcut(self: Pin<&mut Self>) {
+        let thread = self.qt_thread();
+        thread::spawn(move || {
+            if let Err(error) = crate::platform::shortcut::configure() {
+                eprintln!("Cannot open the shortcut settings: {error}");
+                deliver(&thread, Box::new(Controller::shortcut_settings_failed));
+            }
+        });
+    }
+
+    pub fn grab_shortcut_keys(mut self: Pin<&mut Self>, grab: bool) -> bool {
+        self.as_mut().rust_mut().recording_shortcut = grab;
+        native::grab_keyboard(grab)
     }
 
     pub fn set_autostart(self: Pin<&mut Self>, enabled: bool) {

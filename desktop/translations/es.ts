@@ -854,6 +854,24 @@
         <source>Move to trash</source>
         <translation>Mover a la papelera</translation>
     </message>
+    <message numerus="yes">
+        <source>%1 copied. The clipboard clears in %n seconds.</source>
+        <translation>
+            <numerusform>Copiado: %1. El portapapeles se vacía en %n segundo.</numerusform>
+            <numerusform>Copiado: %1. El portapapeles se vacía en %n segundos.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1 copied</source>
+        <translation>Copiado: %1</translation>
+    </message>
+    <message numerus="yes">
+        <source>Code copied. The clipboard clears in %n seconds.</source>
+        <translation>
+            <numerusform>Código copiado. El portapapeles se vacía en %n segundo.</numerusform>
+            <numerusform>Código copiado. El portapapeles se vacía en %n segundos.</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>
@@ -3674,6 +3692,17 @@
         <source>Search</source>
         <translation>Buscar</translation>
     </message>
+    <message>
+        <source>Copied</source>
+        <translation>Copiado</translation>
+    </message>
+    <message numerus="yes">
+        <source>Copied. The clipboard clears in %n seconds.</source>
+        <translation>
+            <numerusform>Copiado. El portapapeles se vacía en %n segundo.</numerusform>
+            <numerusform>Copiado. El portapapeles se vacía en %n segundos.</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>OverlayButton</name>
@@ -3937,6 +3966,14 @@
         <location filename="../qml/PasswordsPage.qml" line="259"/>
         <source>Already the last group</source>
         <translation>Ya es el último grupo</translation>
+    </message>
+    <message>
+        <source>Bind a key to %1 in your desktop settings to open Tessera from anywhere.</source>
+        <translation>Asigna una tecla a %1 en la configuración del escritorio para abrir Tessera desde cualquier lugar.</translation>
+    </message>
+    <message>
+        <source>The shortcut is off. Turn it on to open Tessera from anywhere.</source>
+        <translation>El atajo está desactivado. Actívalo para abrir Tessera desde cualquier lugar.</translation>
     </message>
 </context>
 <context>
@@ -4327,6 +4364,46 @@
     <message>
         <source>Shows the icon of the website in the list and the details</source>
         <translation>Muestra el icono del sitio en la lista y en los detalles</translation>
+    </message>
+    <message>
+        <source>Waiting for your answer in the desktop dialog…</source>
+        <translation>Esperando tu respuesta en el diálogo del escritorio…</translation>
+    </message>
+    <message>
+        <source>Bind %1 in your desktop settings</source>
+        <translation>Asigna %1 en la configuración del escritorio</translation>
+    </message>
+    <message>
+        <source>%1 is off: the permission was declined</source>
+        <translation>%1 está desactivado: se rechazó el permiso</translation>
+    </message>
+    <message>
+        <source>%1 is off: another program uses it</source>
+        <translation>%1 está desactivado: otro programa lo usa</translation>
+    </message>
+    <message>
+        <source>%1 is off: the permission request was not answered</source>
+        <translation>%1 está desactivado: la solicitud de permiso no tuvo respuesta</translation>
+    </message>
+    <message>
+        <source>%1 is off: the desktop keeps this shortcut without keys</source>
+        <translation>%1 está desactivado: el escritorio guarda este atajo sin teclas</translation>
+    </message>
+    <message>
+        <source>%1 is off: the desktop stopped it</source>
+        <translation>%1 está desactivado: el escritorio lo detuvo</translation>
+    </message>
+    <message>
+        <source>%1 is off: the desktop could not set it up</source>
+        <translation>%1 está desactivado: el escritorio no pudo configurarlo</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Reintentar</translation>
+    </message>
+    <message>
+        <source>%1, set by your system configuration</source>
+        <translation>%1, establecido por la configuración de su sistema</translation>
     </message>
 </context>
 <context>
@@ -5957,6 +6034,42 @@
     <message>
         <source>Wrong password</source>
         <translation>Contraseña incorrecta</translation>
+    </message>
+    <message>
+        <source>Auto-Type is not available here. Copy the value instead.</source>
+        <translation>Auto-Type no está disponible aquí. Copia el valor en su lugar.</translation>
+    </message>
+    <message>
+        <source>Auto-Type was not allowed. Copy the value instead.</source>
+        <translation>No se permitió Auto-Type. Copia el valor en su lugar.</translation>
+    </message>
+    <message>
+        <source>The desktop did not answer the Auto-Type permission request. Copy the value instead.</source>
+        <translation>El escritorio no respondió a la solicitud de permiso de Auto-Type. Copia el valor en su lugar.</translation>
+    </message>
+    <message>
+        <source>The desktop stopped accepting keys. Auto-Type stopped.</source>
+        <translation>El escritorio dejó de aceptar teclas. Auto-Type se detuvo.</translation>
+    </message>
+    <message>
+        <source>The keyboard layout could not be switched. Auto-Type stopped.</source>
+        <translation>No se pudo cambiar la distribución del teclado. Auto-Type se detuvo.</translation>
+    </message>
+    <message>
+        <source>The shortcut needs Ctrl, Alt or Super and a key</source>
+        <translation>El atajo necesita Ctrl, Alt o Super y una tecla</translation>
+    </message>
+    <message>
+        <source>Your keyboard layouts cannot type every character of this value. Copy it instead.</source>
+        <translation>Tus distribuciones de teclado no pueden escribir todos los caracteres de este valor. Cópialo en su lugar.</translation>
+    </message>
+    <message>
+        <source>The desktop shortcut settings could not be opened.</source>
+        <translation>No se pudo abrir la configuración de atajos del escritorio.</translation>
+    </message>
+    <message>
+        <source>Caps Lock is on and could not be turned off for Auto-Type. Copy the value instead.</source>
+        <translation>Bloq Mayús está activado y no se pudo desactivar para Auto-Type. Copia el valor en su lugar.</translation>
     </message>
 </context>
 <context>

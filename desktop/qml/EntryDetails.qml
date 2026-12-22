@@ -15,6 +15,7 @@ ColumnLayout {
     property double now: Date.now() / 1000
     readonly property int remaining: !!entry.hasTotp && expiresAt > 0 ? Math.max(0, Math.ceil(expiresAt - now)) : 0
     readonly property bool totpExpired: expiresAt > 0 && now >= expiresAt
+    property int clipboardSeconds: 15
     property double expiresAt: 0
     property bool rolloverRequested: false
     property bool loading: false
@@ -103,7 +104,8 @@ ColumnLayout {
 
     function copyField(item) {
         if (item) {
-            copyValue(item.copy || item.value, qsTr("%1 copied for 15 seconds.").arg(item.label), 0, item.secret)
+            const message = item.secret ? qsTr("%1 copied. The clipboard clears in %n seconds.", "", details.clipboardSeconds).arg(item.label) : qsTr("%1 copied").arg(item.label)
+            copyValue(item.copy || item.value, message, 0, item.secret)
         }
     }
 
@@ -125,7 +127,7 @@ ColumnLayout {
         if (loading || !totpCode || (expiresAt > 0 && Date.now() / 1000 >= expiresAt)) {
             return
         }
-        copyValue(totpCode, qsTr("Code copied for 15 seconds."), expiresAt, true)
+        copyValue(totpCode, qsTr("Code copied. The clipboard clears in %n seconds.", "", details.clipboardSeconds), expiresAt, true)
     }
 
     function updateRemaining() {

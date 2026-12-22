@@ -9,7 +9,7 @@ TestCase {
         request.open("GET", Qt.resolvedUrl("../../data/" + name), false)
         request.send()
         compare(request.status, 200, name + " is readable")
-        return request.responseText
+        return request.responseText.replace("__TESSERA_PID__", "4242")
     }
 
     function fakeSignal() {
@@ -21,9 +21,10 @@ TestCase {
         }
     }
 
-    function kwinWindow(id, caption, resourceClass) {
+    function kwinWindow(id, caption, resourceClass, pid) {
         return {
             normalWindow: true,
+            pid: pid || 100,
             internalId: id,
             caption: caption,
             resourceClass: resourceClass,
@@ -36,7 +37,7 @@ TestCase {
     }
 
     function tesseraWindow(id, width, fixed) {
-        const window = kwinWindow(id, "Tessera", "dev.panzer.tessera.Desktop")
+        const window = kwinWindow(id, "Tessera", "dev.panzer.tessera.Desktop", 4242)
         window.frameGeometry = { x: 100, y: 100, width: width, height: 300 }
         if (fixed) {
             window.minSize = { width: width, height: 20 }
@@ -46,7 +47,7 @@ TestCase {
     }
 
     function runScript(windows, focusPolicy) {
-        const kwin = { sent: [], handlers: {}, windows: windows }
+        const kwin = { sent: [], handlers: {}, windows: windows, running: true }
         kwin.workspace = {
             activeWindow: windows[0],
             stackingOrder: windows.slice(),
@@ -59,7 +60,17 @@ TestCase {
         }
         kwin.options = { focusPolicy: focusPolicy, configChanged: fakeSignal() }
         const KWin = { PlacementArea: 0 }
-        const callDBus = (...values) => kwin.sent.push(values.slice(3))
+        const answers = {
+            "GetConnectionUnixProcessID": name => name === "org.freedesktop.impl.portal.desktop.kde" ? 777 : 0,
+            "NameHasOwner": name => kwin.running
+        }
+        const callDBus = (...values) => {
+            if (values[0] === "org.freedesktop.DBus") {
+                values[values.length - 1](answers[values[3]](values[4]))
+                return
+            }
+            kwin.sent.push(values.slice(3))
+        }
         const run = new Function("workspace", "options", "KWin", "callDBus", readScript())
         run(kwin.workspace, kwin.options, KWin, callDBus)
         return kwin
@@ -72,13 +83,13 @@ TestCase {
         const targets = () => kwin.sent.filter(call => call[0] === "targetChanged").map(call => call.slice(1))
 
         compare(kwin.sent[0], ["focusFollowsMouse", false])
-        compare(targets(), [["window-one", "GitHub — Mozilla Firefox", "firefox", "firefox"]])
+        compare(targets(), [["window-one", "GitHub — Mozilla Firefox", "firefox", "firefox", true]])
         first.caption = "GitLab — Mozilla Firefox"
         first.captionChanged.emit()
-        compare(targets().pop(), ["window-one", "GitLab — Mozilla Firefox", "firefox", "firefox"])
+        compare(targets().pop(), ["window-one", "GitLab — Mozilla Firefox", "firefox", "firefox", true])
 
         kwin.handlers.activated(second)
-        compare(targets().pop(), ["window-two", "GitLab", "org.example.Browser", "org.example.Browser"])
+        compare(targets().pop(), ["window-two", "GitLab", "org.example.Browser", "org.example.Browser", true])
         compare(first.captionChanged.handlers.length, 0)
         const count = kwin.sent.length
         first.caption = "Ignored"
@@ -88,10 +99,65 @@ TestCase {
         const quick = tesseraWindow("quick", 580, true)
         kwin.handlers.added(quick)
         kwin.handlers.activated(quick)
-        compare(targets().pop(), ["window-two", "GitLab", "org.example.Browser", "org.example.Browser"], "Tessera is never the target")
+        compare(targets().pop(), ["quick", "Tessera", "dev.panzer.tessera.Desktop", "dev.panzer.tessera.Desktop", false], "Tessera is reported as active but never as the target")
+        const dialog = kwinWindow("dialog", "Remote Desktop", "org.freedesktop.portal.helper")
+        dialog.normalWindow = false
+        kwin.handlers.activated(dialog)
+        compare(targets().pop(), ["dialog", "Remote Desktop", "org.freedesktop.portal.helper", "org.freedesktop.portal.helper", false])
+        const impostor = kwinWindow("impostor", "Remote Control Requested", "xdg-desktop-portal-kde")
+        kwin.handlers.activated(impostor)
+        compare(targets().pop()[0], "impostor", "a window named like a system dialog is still the active window")
         kwin.handlers.removed(second)
         kwin.handlers.activated(null)
-        compare(targets().pop(), ["window-two", "GitLab", "org.example.Browser", "org.example.Browser"])
+        compare(targets().pop(), ["", "", "", "", false])
+
+        kwin.running = false
+        const reports = kwin.sent.length
+        kwin.handlers.activated(first)
+        compare(kwin.sent.length, reports, "a Tessera that quit is never started again by a window report")
+    }
+
+    function test_kwin_script_raises_only_the_portal_service_dialog_hidden_behind_tessera() {
+        const main = tesseraWindow("main", 1280, false)
+        const kwin = runScript([main], 0)
+        const dialog = kwinWindow("dialog", "Global Shortcuts Requested", "xdg-desktop-portal-kde", 777)
+        kwin.handlers.added(dialog)
+        compare(kwin.workspace.activeWindow, dialog)
+        kwin.workspace.activeWindow = main
+        kwin.handlers.activated(main)
+        compare(kwin.workspace.activeWindow, dialog, "Tessera's window taking the focus back before the dialog had it raises the dialog again")
+        kwin.handlers.activated(dialog)
+        kwin.workspace.activeWindow = main
+        const impostor = kwinWindow("impostor", "Remote Control Requested", "xdg-desktop-portal-kde", 555)
+        kwin.handlers.added(impostor)
+        compare(kwin.workspace.activeWindow, main, "a window that only calls itself a portal is left alone")
+        const browser = kwinWindow("browser", "GitHub", "firefox")
+        kwin.workspace.activeWindow = browser
+        const early = kwinWindow("early", "Global Shortcuts Requested", "xdg-desktop-portal-kde", 777)
+        kwin.handlers.added(early)
+        compare(kwin.workspace.activeWindow, browser, "a dialog while another app is active is left alone")
+        kwin.workspace.activeWindow = main
+        kwin.handlers.activated(main)
+        compare(kwin.workspace.activeWindow, early, "a dialog that came before Tessera's window is raised once Tessera is active")
+        kwin.handlers.activated(early)
+        kwin.workspace.activeWindow = main
+        kwin.handlers.activated(main)
+        compare(kwin.workspace.activeWindow, main, "a dialog that had the focus once is not raised again")
+        const focused = kwinWindow("focused", "Global Shortcuts Requested", "xdg-desktop-portal-kde", 777)
+        kwin.handlers.activated(focused)
+        kwin.workspace.activeWindow = focused
+        kwin.handlers.added(focused)
+        kwin.workspace.activeWindow = main
+        kwin.handlers.activated(main)
+        compare(kwin.workspace.activeWindow, focused, "a dialog that had the focus before Tessera's window took it is given it back")
+        kwin.handlers.activated(focused)
+        const answered = kwinWindow("answered", "Remote Control Requested", "xdg-desktop-portal-kde", 777)
+        kwin.workspace.activeWindow = browser
+        kwin.handlers.added(answered)
+        kwin.handlers.removed(answered)
+        kwin.workspace.activeWindow = main
+        kwin.handlers.activated(main)
+        compare(kwin.workspace.activeWindow, main, "a dialog already closed is never activated")
     }
 
     function test_only_the_quick_window_is_anchored_and_kept_out_of_the_taskbar() {
@@ -148,7 +214,7 @@ TestCase {
 
         kwin.workspace.stackingOrder = [browser, editor, quick]
         kwin.handlers.activated(editor)
-        compare(kwin.sent.slice(sent), [["quickDeactivated"], ["targetChanged", "editor", "Notes", "org.example.Editor", "org.example.Editor"]], "a click raises the window and closes the quick window")
+        compare(kwin.sent.slice(sent), [["quickDeactivated"], ["targetChanged", "editor", "Notes", "org.example.Editor", "org.example.Editor", true]], "a click raises the window and closes the quick window")
 
         kwin.handlers.removed(quick)
         kwin.workspace.activeWindow = editor

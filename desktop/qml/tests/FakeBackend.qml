@@ -10,9 +10,13 @@ QtObject {
     property bool sshKeys: false
     property string generatorLengths: "{\"strong\":{\"from\":8,\"to\":64,\"initial\":20},\"words\":{\"from\":4,\"to\":8,\"initial\":4},\"pin\":{\"from\":4,\"to\":12,\"initial\":6},\"letters\":{\"from\":8,\"to\":64,\"initial\":20},\"symbols\":{\"from\":8,\"to\":64,\"initial\":20}}"
     property var prefs: ({
-        "shortcut": "Super+P",
+        "shortcut": "Super+Shift+P",
         "shortcutManaged": false,
         "shortcutBackend": "portal",
+        "shortcutState": "bound",
+        "shortcutActive": "Super+Shift+P",
+        "shortcutReason": "",
+        "shortcutConfigurable": false,
         "autostart": false,
         "autostartManaged": false,
         "trayIcon": true,
@@ -137,8 +141,17 @@ QtObject {
     function unlock(password) { record("unlock", [password]) }
     function syncNow() { record("syncNow") }
     function quitApp() { record("quitApp") }
-    function setShortcut(text) { prefs.shortcut = text; record("setShortcut", [text]); commit() }
+    function setShortcut(text) {
+        prefs.shortcut = text
+        prefs.shortcutState = text.length > 0 ? "pending" : "none"
+        prefs.shortcutActive = ""
+        prefs.shortcutReason = ""
+        record("setShortcut", [text])
+        commit()
+    }
+    function grabShortcutKeys(grab) { record("grabShortcutKeys", [grab]); return true }
     function configureShortcut() { record("configureShortcut") }
+    function acceptCopyOffer() { record("acceptCopyOffer") }
     function setAutostart(enabled) { prefs.autostart = enabled; record("setAutostart", [enabled]); commit() }
     function setTrayIcon(enabled) { prefs.trayIcon = enabled; record("setTrayIcon", [enabled]); commit() }
     function setLanguage(code) { prefs.language = code; record("setLanguage", [code]); commit() }

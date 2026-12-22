@@ -6,6 +6,7 @@
   python3,
   qt6,
   libGL,
+  libxkbcommon,
   tessera,
   dbus,
   xorg-server,
@@ -61,6 +62,7 @@ rustPlatform.buildRustPackage {
   ];
   buildInputs = [
     libGL
+    libxkbcommon
     qt6.qtbase
     qt6.qtdeclarative
     qt6.qtsvg

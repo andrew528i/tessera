@@ -3,21 +3,18 @@ use std::fs;
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError, mpsc};
 use std::thread;
 use std::time::Duration;
 
-use ashpd::desktop::remote_desktop::{DeviceType, KeyState, RemoteDesktop, SelectDevicesOptions, StartOptions};
+use ashpd::desktop::ResponseError;
 use ashpd::desktop::screenshot::Screenshot;
-use ashpd::desktop::{CreateSessionOptions, PersistMode, ResponseError};
 use futures_lite::{StreamExt, future};
-use zbus::message::Type as MessageType;
+use zbus::message::{Header, Type as MessageType};
 use zbus::zvariant::Variant;
 use zbus::{Connection, MatchRule, MessageStream};
-use zeroize::Zeroizing;
 
 use super::Event;
-use super::keys::{keysym, supported};
 
 const SERVICE: &str = "dev.panzer.tessera.Desktop";
 const PATH: &str = "/Desktop";
@@ -26,13 +23,14 @@ const KWIN_SCRIPT: &str = include_str!("../../data/kwin-target.js");
 const KWIN_SCRIPT_NAME: &str = "tessera-desktop-target";
 const KWIN_RAISE: &str = include_str!("../../data/kwin-raise.js");
 const KWIN_RAISE_NAME: &str = "tessera-desktop-raise";
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
-const KEY_PAUSE: Duration = Duration::from_millis(25);
-const SETTLE: Duration = Duration::from_millis(100);
-const LINGER: Duration = Duration::from_millis(500);
+const SNAPSHOT_WAIT: Duration = Duration::from_millis(250);
+const KWIN_RELOAD_TRIES: u32 = 10;
+const KWIN_RELOAD_PAUSE: Duration = Duration::from_millis(500);
 const SCREEN_LOCKS: [&str; 3] = ["org.freedesktop.ScreenSaver", "org.kde.screensaver", "org.gnome.ScreenSaver"];
 
 type Sink = Arc<dyn Fn(Event) + Send + Sync>;
+
+static SNAPSHOTS: AtomicU64 = AtomicU64::new(0);
 
 pub fn register_app() {
     if let Err(error) = super::guard::check("the desktop portal registration") {
@@ -65,6 +63,21 @@ pub fn show_running() -> bool {
             return Ok(false);
         }
         connection.call_method(Some(SERVICE), PATH, Some(SERVICE), "show", &()).await?;
+        zbus::Result::Ok(true)
+    })
+    .unwrap_or(false)
+}
+
+pub fn quick_running() -> bool {
+    if super::guard::check("the running Desktop service").is_err() {
+        return false;
+    }
+    future::block_on(async {
+        let connection = Connection::session().await?;
+        if !owned(&connection).await? {
+            return Ok(false);
+        }
+        connection.call_method(Some(SERVICE), PATH, Some(SERVICE), "quick", &()).await?;
         zbus::Result::Ok(true)
     })
     .unwrap_or(false)
@@ -159,26 +172,26 @@ fn program(service: &str) -> Option<&str> {
         .find_map(|line| line.split_once('=').filter(|(key, _)| key.trim() == "Exec").and_then(|(_, value)| value.split_whitespace().next()))
 }
 
-pub fn notify(message: &str) {
+pub fn notify(summary: &str, body: &str) {
     if let Err(error) = super::guard::check("desktop notifications") {
         eprintln!("{error}");
         return;
     }
     let sent = future::block_on(async {
         let connection = Connection::session().await?;
-        let hints: HashMap<&str, Variant<'_>> = HashMap::new();
+        let hints: HashMap<&str, Variant<'_>> = HashMap::from([("desktop-entry", Variant::from(SERVICE))]);
         connection
             .call_method(
                 Some("org.freedesktop.Notifications"),
                 "/org/freedesktop/Notifications",
                 Some("org.freedesktop.Notifications"),
                 "Notify",
-                &("Tessera", 0u32, SERVICE, "Tessera", message, Vec::<&str>::new(), hints, -1i32),
+                &("Tessera", 0u32, SERVICE, summary, body, Vec::<&str>::new(), hints, -1i32),
             )
             .await
     });
     if let Err(error) = sent {
-        eprintln!("{message} ({error})");
+        eprintln!("{summary} {body} ({error})");
     }
 }
 
@@ -218,30 +231,58 @@ pub fn tray_action(id: &str) {
 }
 
 pub struct Desktop {
-    _connection: Connection,
+    connection: Connection,
     windows: bool,
+    kwin: bool,
+    sink: Sink,
 }
 
 impl Desktop {
     pub fn start(sink: impl Fn(Event) + Send + Sync + 'static) -> Result<Self, String> {
         super::guard::check("the Desktop service")?;
-        let sink: Sink = Arc::new(sink);
-        let service = Service { sink: sink.clone() };
+        let kwin = kwin_running();
+        let snapshots = !kwin && (super::x11::available() || super::atspi::available());
+        let sink: Sink = if snapshots { with_snapshots(Arc::new(sink)) } else { Arc::new(sink) };
+        let reporter = Arc::new(Mutex::new(String::new()));
+        let service = Service { sink: sink.clone(), reporter: reporter.clone() };
         let connection = future::block_on(zbus::connection::Builder::session().name(SERVICE).serve_at(PATH, service).build())
             .map_err(|error| format!("Cannot register the {SERVICE} service: {error}"))?;
         watch_locks(sink.clone());
-        let _ = TRAY_SINK.set(sink);
-        let windows = follow_windows(&connection);
-        Ok(Self { _connection: connection, windows })
+        let _ = TRAY_SINK.set(sink.clone());
+        super::typing::repair_layout();
+        super::x11::repair_keymap();
+        let kwin = kwin && follow_kwin(&connection, &reporter);
+        if kwin {
+            watch_kwin(connection.clone(), reporter, sink.clone());
+        }
+        Ok(Self { connection, windows: snapshots || kwin, kwin, sink })
+    }
+
+    pub fn stop(&self) {
+        if !self.kwin {
+            return;
+        }
+        let unloaded = future::block_on(async {
+            let scripting = zbus::Proxy::new(&self.connection, "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting").await?;
+            scripting.call_method("unloadScript", &(KWIN_SCRIPT_NAME,)).await
+        });
+        if let Err(error) = unloaded {
+            eprintln!("Cannot unload the KWin script: {error}");
+        }
     }
 
     pub fn follows_windows(&self) -> bool {
         self.windows
     }
+
+    pub fn events(&self) -> Arc<dyn Fn(Event) + Send + Sync> {
+        self.sink.clone()
+    }
 }
 
 struct Service {
     sink: Sink,
+    reporter: Arc<Mutex<String>>,
 }
 
 #[zbus::interface(name = "dev.panzer.tessera.Desktop")]
@@ -249,6 +290,11 @@ impl Service {
     #[zbus(name = "show")]
     fn show(&self) {
         (self.sink)(Event::Show);
+    }
+
+    #[zbus(name = "quick")]
+    fn quick(&self) {
+        (self.sink)(Event::Quick);
     }
 
     #[zbus(name = "close")]
@@ -262,8 +308,13 @@ impl Service {
     }
 
     #[zbus(name = "targetChanged")]
-    fn target_changed(&self, window: String, caption: String, class: String, desktop: String) {
-        (self.sink)(Event::Target { window, caption, class, desktop });
+    fn target_changed(&self, #[zbus(header)] header: Header<'_>, window: String, caption: String, class: String, desktop: String, external: bool) {
+        let reporter = self.reporter.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        if reporter.is_empty() || header.sender().map(|sender| sender.as_str()) != Some(reporter.as_str()) {
+            eprintln!("Ignored a window report that did not come from KWin");
+            return;
+        }
+        (self.sink)(Event::Target { window, caption, class, desktop, external });
     }
 
     #[zbus(name = "focusFollowsMouse")]
@@ -316,12 +367,82 @@ fn watch_locks(sink: Sink) {
     });
 }
 
-fn follow_windows(connection: &Connection) -> bool {
-    if let Err(error) = super::guard::check("the KWin window script") {
-        eprintln!("{error}");
+fn with_snapshots(sink: Sink) -> Sink {
+    Arc::new(move |event: Event| {
+        if !matches!(event, Event::Show | Event::Quick | Event::Close) {
+            sink(event);
+            return;
+        }
+        let number = SNAPSHOTS.fetch_add(1, Ordering::SeqCst) + 1;
+        if matches!(event, Event::Close) {
+            sink(event);
+            return;
+        }
+        let sink = sink.clone();
+        thread::spawn(move || {
+            let (sender, receiver) = mpsc::channel();
+            thread::spawn(move || {
+                let _ = sender.send(snapshot());
+            });
+            match receiver.recv_timeout(SNAPSHOT_WAIT) {
+                Ok(target) => {
+                    sink(target);
+                    sink(event);
+                }
+                Err(_) => {
+                    sink(target(None));
+                    sink(event);
+                    if let Ok(target) = receiver.recv()
+                        && SNAPSHOTS.load(Ordering::SeqCst) == number
+                    {
+                        sink(target);
+                    }
+                }
+            }
+        });
+    })
+}
+
+fn target(found: Option<(String, String, String, String)>) -> Event {
+    let (window, caption, class, desktop) = found.unwrap_or_default();
+    Event::Target { window, caption, class, desktop, external: true }
+}
+
+fn snapshot() -> Event {
+    let found = if super::x11::available() {
+        super::x11::active_target()
+    } else {
+        super::atspi::active_target().map(|found| found.map(|(window, caption, class)| (window, caption, class, String::new())))
+    };
+    target(found.flatten())
+}
+
+pub fn still_active(window: &str) -> bool {
+    if window.starts_with("x11:") {
+        super::x11::is_active(window)
+    } else if window.starts_with("atspi:") {
+        super::atspi::is_active(window)
+    } else {
+        true
+    }
+}
+
+fn kwin_running() -> bool {
+    if super::guard::check("the KWin window script").is_err() {
         return false;
     }
-    let script = match write_kwin_script("kwin-target.js", KWIN_SCRIPT) {
+    future::block_on(async { owner(&Connection::session().await?, "org.kde.KWin").await }).is_ok()
+}
+
+async fn owner(connection: &Connection, name: &str) -> zbus::Result<String> {
+    let reply = connection
+        .call_method(Some("org.freedesktop.DBus"), "/org/freedesktop/DBus", Some("org.freedesktop.DBus"), "GetNameOwner", &(name,))
+        .await?;
+    reply.body().deserialize()
+}
+
+fn follow_kwin(connection: &Connection, reporter: &Mutex<String>) -> bool {
+    let script = match write_kwin_script("kwin-target.js", &kwin_script()) {
         Ok(script) => script,
         Err(error) => {
             eprintln!("Cannot prepare the KWin script: {error}");
@@ -329,6 +450,7 @@ fn follow_windows(connection: &Connection) -> bool {
         }
     };
     let loaded = future::block_on(async {
+        *reporter.lock().unwrap_or_else(PoisonError::into_inner) = owner(connection, "org.kde.KWin").await?;
         let scripting = zbus::Proxy::new(connection, "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting").await?;
         scripting.call_method("unloadScript", &(KWIN_SCRIPT_NAME,)).await?;
         scripting.call_method("loadScript", &(script.to_string_lossy().as_ref(), KWIN_SCRIPT_NAME)).await?;
@@ -338,6 +460,49 @@ fn follow_windows(connection: &Connection) -> bool {
         eprintln!("KWin does not report the active window, so search ignores it and Auto-Type cannot check it: {error}");
     }
     loaded.is_ok()
+}
+
+fn watch_kwin(connection: Connection, reporter: Arc<Mutex<String>>, sink: Sink) {
+    thread::spawn(move || {
+        let watched = future::block_on(async {
+            let rule = MatchRule::builder()
+                .msg_type(MessageType::Signal)
+                .sender("org.freedesktop.DBus")
+                .interface("org.freedesktop.DBus")
+                .member("NameOwnerChanged")
+                .add_arg("org.kde.KWin")
+                .build()?;
+            let mut changes = MessageStream::for_match_rule(rule, &connection, None).await?;
+            while let Some(message) = changes.next().await {
+                let Ok((_, _, owner)) = message.and_then(|message| message.body().deserialize::<(String, String, String)>()) else {
+                    continue;
+                };
+                reporter.lock().unwrap_or_else(PoisonError::into_inner).clear();
+                sink(Event::Target { window: String::new(), caption: String::new(), class: String::new(), desktop: String::new(), external: false });
+                if owner.is_empty() {
+                    continue;
+                }
+                let reloaded = (0..KWIN_RELOAD_TRIES).any(|_| {
+                    let loaded = follow_kwin(&connection, &reporter);
+                    if !loaded {
+                        thread::sleep(KWIN_RELOAD_PAUSE);
+                    }
+                    loaded
+                });
+                if reloaded {
+                    eprintln!("KWin restarted, its window reports are followed again");
+                }
+            }
+            zbus::Result::Ok(())
+        });
+        if let Err(error) = watched {
+            eprintln!("KWin restarts cannot be watched, so window reports stop after one: {error}");
+        }
+    });
+}
+
+fn kwin_script() -> String {
+    KWIN_SCRIPT.replace("__TESSERA_PID__", &std::process::id().to_string())
 }
 
 pub fn raise_on_kwin() {
@@ -370,124 +535,15 @@ fn same(left: &Path, right: &Path) -> bool {
     fs::canonicalize(left).ok().zip(fs::canonicalize(right).ok()).is_some_and(|(left, right)| left == right)
 }
 
-#[derive(Clone, Default)]
-pub struct Typer {
-    generation: Arc<AtomicU64>,
-    restore: Arc<Mutex<Option<String>>>,
-}
-
-impl Typer {
-    pub fn cancel(&self) {
-        self.generation.fetch_add(1, Ordering::SeqCst);
-    }
-
-    pub fn type_text(
-        &self,
-        text: Zeroizing<String>,
-        allowed: impl Fn() -> bool + Send + 'static,
-        done: impl FnOnce(Result<(), String>) + Send + 'static,
-    ) {
-        let generation = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
-        let current = self.generation.clone();
-        let restore = self.restore.clone();
-        thread::spawn(move || {
-            let live = || current.load(Ordering::SeqCst) == generation;
-            let typed = future::block_on(type_into_portal(&text, &restore, &live, &allowed));
-            if live() {
-                done(typed);
-            }
-        });
-    }
-}
-
-async fn type_into_portal(text: &str, restore: &Mutex<Option<String>>, live: &impl Fn() -> bool, allowed: &impl Fn() -> bool) -> Result<(), String> {
-    super::guard::check("RemoteDesktop")?;
-    if text.is_empty() {
-        return Err(crate::native::tr("The selected value is empty"));
-    }
-    let portal = RemoteDesktop::new().await.map_err(described)?;
-    let session = limited(portal.create_session(CreateSessionOptions::default())).await?;
-    let typed = async {
-        let token = restore.lock().unwrap_or_else(PoisonError::into_inner).clone();
-        let devices = SelectDevicesOptions::default()
-            .set_devices(DeviceType::KEYBOARD)
-            .set_persist_mode(PersistMode::Application)
-            .set_restore_token(token.as_deref());
-        limited(async { portal.select_devices(&session, devices).await?.response() }).await?;
-        let started = limited(async { portal.start(&session, None, StartOptions::default()).await?.response() }).await?;
-        *restore.lock().unwrap_or_else(PoisonError::into_inner) = started.restore_token().map(str::to_owned);
-        async_io::Timer::after(SETTLE).await;
-        let (portal, session) = (&portal, &session);
-        let press = |symbol, state| async move { portal.notify_keyboard_keysym(session, symbol, state, Default::default()).await.map_err(described) };
-        press_keys(text, live, allowed, press, KEY_PAUSE).await?;
-        async_io::Timer::after(LINGER).await;
-        Ok(())
-    }
-    .await;
-    if let Err(error) = session.close().await {
-        eprintln!("Cannot close the remote input session: {error}");
-    }
-    typed
-}
-
-async fn press_keys<Press, Pressed>(
-    text: &str,
-    live: &impl Fn() -> bool,
-    allowed: &impl Fn() -> bool,
-    press: Press,
-    pause: Duration,
-) -> Result<(), String>
-where
-    Press: Fn(i32, KeyState) -> Pressed,
-    Pressed: Future<Output = Result<(), String>>,
-{
-    if text.chars().any(|character| !supported(character)) {
-        return Err(crate::native::tr("Auto-Type cannot type this value. Copy it instead."));
-    }
-    for character in text.chars() {
-        if !live() {
-            return Ok(());
-        }
-        if !allowed() {
-            return Err(crate::native::tr("Window changed during Auto-Type. Typing stopped."));
-        }
-        let symbol = keysym(character);
-        press(symbol, KeyState::Pressed).await?;
-        press(symbol, KeyState::Released).await?;
-        async_io::Timer::after(pause).await;
-    }
-    Ok(())
-}
-
-async fn limited<T>(request: impl Future<Output = Result<T, ashpd::Error>>) -> Result<T, String> {
-    let deadline = async {
-        async_io::Timer::after(REQUEST_TIMEOUT).await;
-        Err(crate::native::tr("Remote input request timed out"))
-    };
-    future::or(async { request.await.map_err(described) }, deadline).await
-}
-
-fn described(error: ashpd::Error) -> String {
-    match error {
-        ashpd::Error::Response(_) => crate::native::tr("Remote input was not allowed"),
-        error => error.to_string(),
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use std::cell::{Cell, RefCell};
-
     use super::*;
 
-    fn typed(text: &str, live: impl Fn() -> bool, allowed: impl Fn() -> bool) -> (Result<(), String>, Vec<(i32, bool)>) {
-        let pressed = RefCell::new(Vec::new());
-        let press = |symbol, state| {
-            pressed.borrow_mut().push((symbol, state == KeyState::Pressed));
-            async { Ok(()) }
-        };
-        let result = future::block_on(press_keys(text, &live, &allowed, press, Duration::ZERO));
-        (result, pressed.into_inner())
+    #[test]
+    fn the_kwin_script_knows_our_process() {
+        let script = kwin_script();
+        assert!(!script.contains("__TESSERA_PID__"));
+        assert!(script.contains(&format!("var OWN_PID = {}", std::process::id())));
     }
 
     #[test]
@@ -511,46 +567,5 @@ mod tests {
         assert_eq!(program("[D-BUS Service]\nExec = /usr/bin/tessera-desktop\n"), Some("/usr/bin/tessera-desktop"));
         assert_eq!(program("[D-BUS Service]\nName=dev.panzer.tessera.Desktop\n"), None);
         assert_eq!(program("[D-BUS Service]\nExec=\n"), None);
-    }
-
-    #[test]
-    fn every_character_is_pressed_as_its_own_keysym_without_shift() {
-        let (result, pressed) = typed("@\"#$&:<>?Aaz\u{044f}", || true, || true);
-        assert_eq!(result, Ok(()));
-        let expected: Vec<(i32, bool)> = "@\"#$&:<>?Aaz\u{044f}".chars().flat_map(|character| [(keysym(character), true), (keysym(character), false)]).collect();
-        assert_eq!(pressed, expected);
-        assert_eq!(pressed.iter().map(|(symbol, _)| *symbol).collect::<Vec<_>>(), [
-            0x40, 0x40, 0x22, 0x22, 0x23, 0x23, 0x24, 0x24, 0x26, 0x26, 0x3A, 0x3A, 0x3C, 0x3C, 0x3E, 0x3E, 0x3F, 0x3F, 0x41, 0x41, 0x61, 0x61, 0x7A, 0x7A,
-            0x0100_044F, 0x0100_044F
-        ]);
-    }
-
-    #[test]
-    fn an_untypeable_control_character_stops_before_anything_is_pressed() {
-        let (result, pressed) = typed("ab\u{0007}c", || true, || true);
-        assert_eq!(result, Err("Auto-Type cannot type this value. Copy it instead.".to_owned()));
-        assert!(pressed.is_empty());
-    }
-
-    #[test]
-    fn typing_stops_when_the_window_changes() {
-        let checks = Cell::new(0);
-        let (result, pressed) = typed(
-            "ab",
-            || true,
-            || {
-                checks.set(checks.get() + 1);
-                checks.get() == 1
-            },
-        );
-        assert_eq!(result, Err("Window changed during Auto-Type. Typing stopped.".to_owned()));
-        assert_eq!(pressed, [('a' as i32, true), ('a' as i32, false)]);
-    }
-
-    #[test]
-    fn a_cancelled_typing_presses_nothing_more() {
-        let (result, pressed) = typed("secret", || false, || true);
-        assert_eq!(result, Ok(()));
-        assert!(pressed.is_empty());
     }
 }

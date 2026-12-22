@@ -92,12 +92,12 @@ Item {
                     Label { Layout.fillWidth: true; text: qsTr("Finish setting up"); color: theme.windowText; font.pixelSize: theme.fontSmall; font.weight: Font.DemiBold }
                     OverlayButton { objectName: "setupDismiss"; variant: "quiet"; compact: true; iconName: "close"; iconSize: 12; text: qsTr("Dismiss"); onClicked: main.api.dismissSetup() }
                 }
-                Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Open Tessera with %1 from anywhere.").arg(main.settings.shortcut || "Super+P"); color: theme.placeholderText; font.pixelSize: theme.fontCaption }
+                Label { objectName: "setupShortcutHint"; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.settings.shortcutBackend === "manual" ? qsTr("Bind a key to %1 in your desktop settings to open Tessera from anywhere.").arg("tessera-desktop --quick") : ["bound", "pending"].indexOf(main.settings.shortcutState) >= 0 ? qsTr("Open Tessera with %1 from anywhere.").arg(main.settings.shortcut) : qsTr("The shortcut is off. Turn it on to open Tessera from anywhere."); color: theme.placeholderText; font.pixelSize: theme.fontCaption }
                 Flow {
                     Layout.fillWidth: true
                     Layout.preferredHeight: implicitHeight
                     spacing: theme.spaceS
-                    OverlayButton { objectName: "setupUseShortcut"; variant: "primary"; compact: true; text: qsTr("Use %1").arg(main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : "Super+P"); onClicked: main.api.setShortcut(main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : "Super+P") }
+                    OverlayButton { objectName: "setupUseShortcut"; visible: main.settings.shortcutBackend !== "manual" && ["bound", "pending"].indexOf(main.settings.shortcutState) < 0; variant: "primary"; compact: true; text: qsTr("Use %1").arg(main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : "Super+Shift+P"); onClicked: main.api.setShortcut(main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : "Super+Shift+P") }
                     OverlayButton { objectName: "setupAutostart"; variant: "normal"; compact: true; text: qsTr("Start at login"); onClicked: main.api.setAutostart(!main.settings.autostart) }
                 }
             }

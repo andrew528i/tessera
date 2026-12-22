@@ -74,6 +74,9 @@ Item {
         if (overlay.generatorLength !== settings.generatorLength) {
             overlay.generatorLength = settings.generatorLength
         }
+        if (overlay.clipboardSeconds !== settings.clipboardSeconds) {
+            overlay.clipboardSeconds = settings.clipboardSeconds
+        }
     }
 
     function applyStatus() {
@@ -118,6 +121,12 @@ Item {
         }
         function onUndoAvailableChanged() {
             overlay.undoAvailable = backend.undoAvailable
+        }
+        function onTypingFailed(message, offerCopy, secret) {
+            overlay.offerCopy(message, offerCopy, secret)
+        }
+        function onCopyWithdrawn() {
+            overlay.copyOffer = false
         }
         function onErrorShown(message) {
             mainWindow.wizardBusy = false
@@ -204,6 +213,7 @@ Item {
         onCloseRequested: backend.close()
         onSetupRequested: backend.openMain("welcome")
         onUndoRequested: backend.undo()
+        onCopyOfferAccepted: backend.acceptCopyOffer()
         onSearchAccepted: text => backend.rememberSearch(text)
         onSearchEdited: text => backend.rememberSearch(text)
         onValueSelected: (path, field, action, totpPeriod) => backend.selectValue(path, field, action, totpPeriod)

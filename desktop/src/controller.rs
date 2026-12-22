@@ -82,6 +82,8 @@ pub enum Update {
     Screen { screen: &'static str, data: String },
     ScreenFailed { screen: &'static str },
     UndoAvailable(bool),
+    TypingFailed { message: String, offer_copy: bool, secret: bool },
+    WithdrawCopy,
     Throttled(u32),
 }
 
@@ -97,7 +99,7 @@ pub enum Effect {
     CancelTyping,
     OpenUrl(String),
     HandOver(String),
-    BindShortcut(Option<String>),
+    BindShortcut { shortcut: Option<String>, token: u64 },
     ApplyAutostart(bool),
     Notify(String),
     Quit,
@@ -192,6 +194,14 @@ pub struct Controller {
     pub syncing: bool,
     pub follows_windows: bool,
     pub current_target: Arc<Mutex<String>>,
+    pub shortcut_backend: shortcuts::Backend,
+    target: String,
+    own_window_active: bool,
+    pub shortcut_state: String,
+    pub shortcut_active: String,
+    pub shortcut_reason: String,
+    shortcut_requested: String,
+    shortcut_generation: u64,
     client: Arc<Client>,
     icons: Arc<WebsiteIcons>,
     clock: Box<dyn Clock>,
@@ -233,6 +243,8 @@ pub struct Controller {
     reload_error: String,
     clipboard_value: Option<Zeroizing<String>>,
     clipboard_generation: u64,
+    typing_value: Option<(Zeroizing<String>, bool)>,
+    offered: Option<(Zeroizing<String>, bool)>,
     settings_dir: PathBuf,
     pending_undo: Option<Undo>,
     pending_screens: VecDeque<PendingScreen>,
@@ -271,6 +283,14 @@ impl Controller {
             status_generation: 0,
             follows_windows: false,
             current_target: Arc::default(),
+            shortcut_backend: shortcuts::Backend::Manual,
+            target: String::new(),
+            own_window_active: false,
+            shortcut_state: String::new(),
+            shortcut_active: String::new(),
+            shortcut_reason: String::new(),
+            shortcut_requested: String::new(),
+            shortcut_generation: 0,
             client,
             icons,
             clock,
@@ -312,6 +332,8 @@ impl Controller {
             reload_error: String::new(),
             clipboard_value: None,
             clipboard_generation: 0,
+            typing_value: None,
+            offered: None,
             throttle_until: None,
             throttle_generation: 0,
             preview_generation: 0,
@@ -352,6 +374,11 @@ impl Controller {
     fn reveal(&mut self) {
         self.last_activity = self.clock.uptime();
         self.cancel_pending_value();
+        if self.follows_windows && self.own_window_active && !self.window.visible && !self.target.is_empty() {
+            self.target.clear();
+            self.last_search.clear();
+            self.ui(Update::TargetContext { caption: String::new(), class: String::new(), desktop: String::new() });
+        }
         if self.last_search_time.is_none_or(|time| self.clock.uptime().saturating_sub(time) > SEARCH_MEMORY) {
             self.last_search.clear();
         }
@@ -384,13 +411,16 @@ impl Controller {
         }
     }
 
-    pub fn target_changed(&mut self, window: String, caption: String, class: String, desktop: String) {
-        let mut current = self.current_target.lock().unwrap_or_else(PoisonError::into_inner);
-        if *current != window {
-            self.last_search.clear();
+    pub fn target_changed(&mut self, window: String, caption: String, class: String, desktop: String, external: bool) {
+        window.clone_into(&mut self.current_target.lock().unwrap_or_else(PoisonError::into_inner));
+        self.own_window_active = !external;
+        if !external {
+            return;
         }
-        *current = window;
-        drop(current);
+        if self.target != window {
+            self.last_search.clear();
+            self.target = window;
+        }
         self.ui(Update::TargetContext { caption, class, desktop });
     }
 
@@ -469,6 +499,7 @@ impl Controller {
     }
 
     pub fn select_value(&mut self, path: String, field: String, action: String, totp_period: i32) {
+        self.withdraw_copy_offer();
         if self.value_busy(&action) {
             return;
         }
@@ -502,6 +533,7 @@ impl Controller {
     }
 
     pub fn select_sms(&mut self, code: Zeroizing<String>, action: String) {
+        self.withdraw_copy_offer();
         if self.value_busy(&action) {
             return;
         }
@@ -511,6 +543,7 @@ impl Controller {
     }
 
     pub fn use_generated(&mut self, id: String, password: Zeroizing<String>, place: String, action: String) {
+        self.withdraw_copy_offer();
         if self.value_busy(&action) {
             return;
         }
@@ -1440,10 +1473,36 @@ impl Controller {
         }
     }
 
-    pub fn typing_done(&mut self, typed: Result<(), String>) {
+    pub fn typing_done(&mut self, typed: Result<(), crate::platform::TypeFailure>) {
         self.typing_finished();
-        if let Err(message) = typed {
-            self.failed(&message);
+        let value = self.typing_value.take();
+        let Err(failure) = typed else {
+            return;
+        };
+        if failure.message.is_empty() {
+            return;
+        }
+        self.typing_failed(failure.message, failure.offer_copy, value);
+    }
+
+    fn typing_failed(&mut self, message: String, offer_copy: bool, value: Option<(Zeroizing<String>, bool)>) {
+        eprintln!("Auto-Type stopped: {message}");
+        self.offered = value.filter(|_| offer_copy);
+        let secret = self.offered.as_ref().is_some_and(|(_, secret)| *secret);
+        self.ui(Update::TypingFailed { message, offer_copy: self.offered.is_some(), secret });
+    }
+
+    pub fn accept_copy_offer(&mut self) {
+        let Some((value, secret)) = self.offered.take() else {
+            return;
+        };
+        self.ui(Update::WithdrawCopy);
+        self.copy_value(value, secret);
+    }
+
+    fn withdraw_copy_offer(&mut self) {
+        if self.offered.take().is_some() {
+            self.ui(Update::WithdrawCopy);
         }
     }
 
@@ -1646,12 +1705,83 @@ impl Controller {
         self.ui(Update::SettingsChanged);
     }
 
+    fn shortcut_view(&mut self, state: &str, active: &str, reason: &str) {
+        if self.shortcut_state != state || self.shortcut_active != active || self.shortcut_reason != reason {
+            self.shortcut_state = state.to_owned();
+            self.shortcut_active = active.to_owned();
+            self.shortcut_reason = reason.to_owned();
+            self.ui(Update::SettingsChanged);
+        }
+    }
+
     pub fn apply_shortcut(&mut self) {
-        self.effects.push(Effect::BindShortcut((!self.settings.shortcut.is_empty()).then(|| self.settings.shortcut.clone())));
+        let shortcut = self.settings.shortcut.clone();
+        if ["pending", "bound"].contains(&self.shortcut_state.as_str()) && self.shortcut_requested == shortcut {
+            return;
+        }
+        self.shortcut_requested.clone_from(&shortcut);
+        self.shortcut_generation += 1;
+        let token = self.shortcut_generation;
+        let (state, reason, bind) = if shortcut.is_empty() {
+            ("none", "", false)
+        } else {
+            match (self.shortcut_backend, self.settings.shortcut_consent.as_str()) {
+                (shortcuts::Backend::Manual, _) => ("manual", "", false),
+                (shortcuts::Backend::X11, _) | (shortcuts::Backend::Portal, "granted" | "unasked") => ("pending", "", true),
+                (shortcuts::Backend::Portal, "declined") => ("off", shortcuts::Reason::Declined.code(), false),
+                (shortcuts::Backend::Portal, _) => ("off", shortcuts::Reason::NotAnswered.code(), false),
+            }
+        };
+        if bind && self.shortcut_backend == shortcuts::Backend::Portal && self.settings.shortcut_consent == "unasked" {
+            self.settings.shortcut_consent = "asked".to_owned();
+            self.save_settings();
+        }
+        self.effects.push(Effect::BindShortcut { shortcut: bind.then(|| shortcut.clone()), token });
+        self.shortcut_view(state, "", reason);
+    }
+
+    pub fn shortcut_settings_failed(&mut self) {
+        self.ui(Update::Error("The desktop shortcut settings could not be opened.".into()));
+    }
+
+    pub fn shortcut_changed(&mut self, token: u64, status: shortcuts::Status) {
+        if token != self.shortcut_generation {
+            return;
+        }
+        let consent = match status {
+            shortcuts::Status::Pending => {
+                self.shortcut_view("pending", "", "");
+                None
+            }
+            shortcuts::Status::Bound(trigger) => {
+                let shown = shortcuts::display_trigger(&trigger).unwrap_or_else(|| self.settings.shortcut.clone());
+                self.shortcut_view("bound", &shown, "");
+                Some("granted")
+            }
+            shortcuts::Status::Unbound(reason) => {
+                self.shortcut_view("off", "", reason.code());
+                match reason {
+                    shortcuts::Reason::Declined => Some("declined"),
+                    shortcuts::Reason::Conflict | shortcuts::Reason::NoKeys => Some("granted"),
+                    shortcuts::Reason::Failed => Some("unasked"),
+                    _ => None,
+                }
+            }
+        };
+        if let Some(consent) = consent
+            && self.shortcut_backend == shortcuts::Backend::Portal
+            && self.settings.shortcut_consent != consent
+        {
+            self.settings.shortcut_consent = consent.to_owned();
+            self.save_settings();
+        }
     }
 
     pub fn set_shortcut(&mut self, text: String) {
         if self.settings.shortcut_managed {
+            if text == self.settings.shortcut {
+                self.rebind_shortcut();
+            }
             return;
         }
         let shortcut = if text.trim().is_empty() {
@@ -1660,18 +1790,21 @@ impl Controller {
             match shortcuts::normalize(&text) {
                 Some(normalized) => normalized,
                 None => {
-                    self.ui(Update::Error("The shortcut needs Ctrl, Alt or Meta and a key".into()));
+                    self.ui(Update::Error("The shortcut needs Ctrl, Alt or Super and a key".into()));
                     return;
                 }
             }
         };
-        if shortcut == self.settings.shortcut {
-            self.ui(Update::SettingsChanged);
-            return;
-        }
         self.settings.shortcut = shortcut;
-        self.apply_shortcut();
+        self.rebind_shortcut();
+    }
+
+    fn rebind_shortcut(&mut self) {
+        self.settings.shortcut_consent = "unasked".to_owned();
+        self.shortcut_requested.clear();
+        self.shortcut_state.clear();
         self.save_settings();
+        self.apply_shortcut();
     }
 
     pub fn set_autostart(&mut self, enabled: bool) {
@@ -2326,6 +2459,8 @@ impl Controller {
             self.effects.push(Effect::CancelTyping);
             self.typing_finished();
         }
+        self.typing_value = None;
+        self.withdraw_copy_offer();
         if self.pending_value {
             self.pending_value = false;
             self.reading_value = false;
@@ -2573,12 +2708,14 @@ impl Controller {
         if !path.is_empty() {
             self.mark_used(path.to_owned());
         }
+        let secret = SECRET_FIELDS.contains(&field) || field == "sms" || field == "totp";
         if action == "copy" {
-            self.copy_value(value, SECRET_FIELDS.contains(&field) || field == "sms");
+            self.copy_value(value, secret);
             return;
         }
         self.typing_active = true;
-        let expected = self.current_target.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        self.typing_value = Some((value.clone(), secret));
+        let expected = self.target.clone();
         self.later(TYPING_DELAY, move |controller| controller.type_value(token, expected, value, valid_until));
     }
 
@@ -2602,24 +2739,25 @@ impl Controller {
 
     fn type_value(&mut self, token: u64, expected: String, value: Zeroizing<String>, valid_until: f64) {
         if token != self.value_generation {
-            self.typing_active = false;
+            if self.typing_active {
+                self.typing_finished();
+            }
+            self.typing_value = None;
             return;
         }
-        if valid_until > 0.0 && self.clock.wall() >= valid_until {
-            self.typing_active = false;
-            self.ui(Update::Status("The TOTP expired. Auto-Type stopped; nothing was copied.".into()));
-            return;
-        }
-        let current = self.current_target.lock().unwrap_or_else(PoisonError::into_inner).clone();
-        if self.follows_windows && (expected.is_empty() || expected != current) {
-            self.typing_active = false;
-            let message = if expected.is_empty() {
-                crate::native::tr("Target window is unknown. Auto-Type stopped; nothing was copied.")
-            } else {
-                crate::native::tr("Window changed. Auto-Type stopped; nothing was copied.")
-            };
-            eprintln!("Auto-Type stopped: {} expected={expected:?} current={current:?}", if expected.is_empty() { "Target window is unknown." } else { "Window changed." });
-            self.ui(Update::Status(message));
+        let refusal = if valid_until > 0.0 && self.clock.wall() >= valid_until {
+            Some((crate::native::tr("The TOTP expired. Auto-Type stopped; nothing was copied."), false))
+        } else if self.follows_windows && expected.is_empty() {
+            Some((crate::native::tr("Target window is unknown. Auto-Type stopped; nothing was copied."), true))
+        } else if self.follows_windows && expected != self.target {
+            Some((crate::native::tr("Window changed. Auto-Type stopped; nothing was copied."), true))
+        } else {
+            None
+        };
+        if let Some((message, offer_copy)) = refusal {
+            self.typing_finished();
+            let value = self.typing_value.take();
+            self.typing_failed(message, offer_copy, value);
             return;
         }
         self.effects.push(Effect::Type { text: value, expected, valid_until });
@@ -2640,8 +2778,12 @@ impl Controller {
             return;
         }
         self.effects.push(Effect::Copy { value: value.clone(), secret });
-        self.clipboard_value = Some(value);
         self.clipboard_generation += 1;
+        if !secret {
+            self.clipboard_value = None;
+            return;
+        }
+        self.clipboard_value = Some(value);
         let generation = self.clipboard_generation;
         let lifetime = Duration::from_secs(u64::from(self.settings.clipboard_seconds.max(1)));
         self.later(lifetime, move |controller| {
@@ -2924,6 +3066,7 @@ impl Controller {
     }
 
     fn fail_reset(&mut self) {
+        self.withdraw_copy_offer();
         self.value_generation += 1;
         self.reload_error.clear();
         self.pending_value = false;
@@ -3154,6 +3297,8 @@ mod tests {
                     Update::ClearSecrets => "clear secrets".to_owned(),
                     Update::Entries { entries, .. } => format!("entries {}", entries.len()),
                     Update::Error(message) => format!("error {message}"),
+                    Update::TypingFailed { message, offer_copy, secret } => format!("typing failed {offer_copy} {secret} {message}"),
+                    Update::WithdrawCopy => "withdraw copy".to_owned(),
                     Update::Status(message) => format!("status {message}"),
                     Update::Duplicate { path, .. } => format!("duplicate {path}"),
                     Update::SmsCodes(_) => "sms".to_owned(),
@@ -3232,12 +3377,17 @@ mod tests {
         controller.value_generation
     }
 
+    fn bound(effects: &[Effect]) -> Vec<Option<String>> {
+        effects.iter().filter_map(|effect| if let Effect::BindShortcut { shortcut, .. } = effect { Some(shortcut.clone()) } else { None }).collect()
+    }
+
     fn later(effects: Vec<Effect>) -> Vec<Reply> {
         effects.into_iter().filter_map(|effect| if let Effect::Later(_, reply) = effect { Some(reply) } else { None }).collect()
     }
 
-    fn target(controller: &Controller, window: &str) {
-        *controller.current_target.lock().unwrap() = window.to_owned();
+    fn target(controller: &mut Controller, window: &str) {
+        controller.target_changed(window.to_owned(), String::new(), String::new(), String::new(), !window.is_empty());
+        controller.take_effects();
     }
 
     #[test]
@@ -3317,13 +3467,13 @@ mod tests {
         let clock = FakeClock::at(NOW);
         let client = Client::new(cache.path().join("missing.sock"));
         let mut controller = Controller::with_settings(Arc::new(client), Arc::new(WebsiteIcons::new(cache.path())), Box::new(clock), Settings::default(), directory.path().to_path_buf());
-        controller.set_shortcut("Super+Shift+P".into());
-        let effects = controller.take_effects();
-        assert!(effects.iter().any(|effect| matches!(effect, Effect::BindShortcut(Some(shortcut)) if shortcut == "Meta+Shift+P")));
+        controller.shortcut_backend = shortcuts::Backend::X11;
+        controller.set_shortcut("meta+shift+p".into());
+        assert_eq!(bound(&controller.take_effects()), [Some("Super+Shift+P".to_owned())]);
         controller.set_shortcut("P".into());
         let effects = controller.take_effects();
         assert!(updates(&effects).iter().any(|update| update.starts_with("error ")));
-        assert_eq!(controller.settings.shortcut, "Meta+Shift+P", "a refused shortcut is not kept");
+        assert_eq!(controller.settings.shortcut, "Super+Shift+P", "a refused shortcut is not kept");
         controller.set_autostart(true);
         assert!(controller.take_effects().iter().any(|effect| matches!(effect, Effect::ApplyAutostart(true))));
         controller.set_lock_after(30);
@@ -3338,13 +3488,14 @@ mod tests {
         controller.set_theme("light".into());
         controller.set_generator("pin".into(), 8);
         let saved = settings::load(directory.path());
-        assert_eq!((saved.shortcut.as_str(), saved.autostart, saved.lock_after, saved.clipboard_seconds), ("Meta+Shift+P", true, 240, 60));
+        assert_eq!((saved.shortcut.as_str(), saved.autostart, saved.lock_after, saved.clipboard_seconds), ("Super+Shift+P", true, 240, 60));
         assert_eq!((saved.language.as_str(), saved.tray_icon, saved.website_icons), ("ru", false, false));
         assert_eq!((saved.generator_style.as_str(), saved.generator_length), ("pin", 8));
         assert_eq!(saved.theme, "light");
         controller.set_shortcut(String::new());
         assert_eq!(controller.settings.shortcut, "");
-        assert!(controller.take_effects().iter().any(|effect| matches!(effect, Effect::BindShortcut(None))));
+        assert_eq!(bound(&controller.take_effects()), [None]);
+        assert_eq!(controller.shortcut_state, "none");
     }
 
     #[test]
@@ -3455,10 +3606,13 @@ mod tests {
         let controller = &mut fixture.controller;
         target(controller, "window-id");
         controller.remember_search("github".into());
-        controller.target_changed("window-id".into(), "New caption".into(), "browser".into(), "browser.desktop".into());
+        controller.target_changed("window-id".into(), "New caption".into(), "browser".into(), "browser.desktop".into(), true);
         assert_eq!(controller.last_search, "github");
         assert_eq!(updates(&controller.take_effects()), ["context New caption browser browser.desktop"]);
-        controller.target_changed("other-window".into(), "Other".into(), "editor".into(), "editor.desktop".into());
+        controller.target_changed("overlay".into(), "Tessera".into(), "Tessera".into(), "dev.panzer.tessera.Desktop".into(), false);
+        assert_eq!((controller.current_target.lock().unwrap().as_str(), controller.target.as_str(), controller.last_search.as_str()), ("overlay", "window-id", "github"));
+        assert!(updates(&controller.take_effects()).is_empty(), "our own window or a dialog is never the context");
+        controller.target_changed("other-window".into(), "Other".into(), "editor".into(), "editor.desktop".into(), true);
         assert_eq!((controller.current_target.lock().unwrap().as_str(), controller.last_search.as_str()), ("other-window", ""));
         assert_eq!(updates(&controller.take_effects()), ["context Other editor editor.desktop"]);
     }
@@ -3512,12 +3666,12 @@ mod tests {
         controller.type_value(1, "old-window".into(), secret("secret"), 0.0);
         let effects = controller.take_effects();
         assert!(copies(&effects).is_empty() && typed(&effects).is_empty());
-        assert!(updates(&effects).last().unwrap().contains("nothing was copied"));
-        for (expected, current) in [("old-window", ""), ("", "")] {
-            target(controller, current);
+        assert!(updates(&effects).last().unwrap().starts_with("typing failed false false Window changed."));
+        target(controller, "");
+        for expected in ["old-window", ""] {
             controller.type_value(1, expected.into(), secret("secret"), 0.0);
             let effects = controller.take_effects();
-            assert!(copies(&effects).is_empty() && typed(&effects).is_empty(), "{expected:?} {current:?}");
+            assert!(copies(&effects).is_empty() && typed(&effects).is_empty(), "{expected:?}");
         }
         target(controller, "old-window");
         controller.type_value(1, "old-window".into(), secret("secret"), 0.0);
@@ -3777,6 +3931,214 @@ mod tests {
         assert_eq!(cleared(&controller.take_effects()), ["second"]);
         controller.clear_clipboard();
         assert!(cleared(&controller.take_effects()).is_empty());
+    }
+
+    #[test]
+    fn only_secrets_are_cleared_from_the_clipboard() {
+        let mut fixture = Fixture::offline();
+        let controller = &mut fixture.controller;
+        controller.copy_with_message(secret("octocat"), String::new(), 0.0, false);
+        let effects = controller.take_effects();
+        assert_eq!(copies(&effects), [("octocat".to_owned(), false)]);
+        assert!(later(effects).is_empty(), "a username is not cleared after a timeout");
+        assert!(controller.clipboard().is_none());
+        controller.copy_with_message(secret("secret"), String::new(), 0.0, true);
+        let effects = controller.take_effects();
+        assert_eq!(later(effects).len(), 1);
+        assert_eq!(controller.clipboard().map(|value| value.to_string()), Some("secret".to_owned()));
+    }
+
+    #[test]
+    fn a_refused_auto_type_offers_copy_and_copies_only_when_the_user_asks() {
+        let mut fixture = Fixture::offline();
+        let controller = &mut fixture.controller;
+        controller.typing_active = true;
+        controller.typing_value = Some((secret("secret"), true));
+        controller.typing_done(Err(crate::platform::TypeFailure::offer("Auto-Type was not allowed. Copy the value instead.".into())));
+        let effects = controller.take_effects();
+        assert!(copies(&effects).is_empty(), "nothing reaches the clipboard on its own");
+        assert!(!effects.iter().any(|effect| matches!(effect, Effect::Notify(_))));
+        assert_eq!(updates(&effects).last().unwrap(), "typing failed true true Auto-Type was not allowed. Copy the value instead.");
+        controller.accept_copy_offer();
+        let effects = controller.take_effects();
+        assert_eq!(copies(&effects), [("secret".to_owned(), true)]);
+        assert_eq!(updates(&effects), ["withdraw copy"], "the overlay stays to confirm the copy");
+        assert_eq!(later(effects).len(), 1, "the copied secret is cleared like any other");
+        controller.accept_copy_offer();
+        assert!(copies(&controller.take_effects()).is_empty(), "an offer is used once");
+
+        controller.typing_active = true;
+        controller.typing_value = Some((secret("secret"), true));
+        controller.typing_done(Err(crate::platform::TypeFailure::offer("Auto-Type was not allowed. Copy the value instead.".into())));
+        controller.take_effects();
+        controller.lock();
+        assert!(updates(&controller.take_effects()).contains(&"withdraw copy".to_owned()));
+        controller.accept_copy_offer();
+        assert!(copies(&controller.take_effects()).is_empty(), "locking takes the offer back");
+
+        controller.typing_active = true;
+        controller.typing_value = Some((secret("secret"), true));
+        controller.typing_done(Err(crate::platform::TypeFailure::stop("Window changed during Auto-Type. Typing stopped.".into())));
+        let effects = controller.take_effects();
+        assert_eq!(updates(&effects).last().unwrap(), "typing failed false false Window changed during Auto-Type. Typing stopped.");
+        controller.accept_copy_offer();
+        assert!(copies(&controller.take_effects()).is_empty(), "a failure without an offer keeps no secret");
+
+        let offered = |controller: &mut Controller| {
+            controller.typing_active = true;
+            controller.typing_value = Some((secret("old secret"), true));
+            controller.typing_done(Err(crate::platform::TypeFailure::offer("Auto-Type was not allowed. Copy the value instead.".into())));
+            controller.take_effects();
+        };
+        offered(controller);
+        controller.select_sms(secret("123456"), "copy".into());
+        assert!(updates(&controller.take_effects()).contains(&"withdraw copy".to_owned()), "the next value action takes the offer back");
+        controller.accept_copy_offer();
+        assert!(copies(&controller.take_effects()).is_empty());
+        offered(controller);
+        controller.failed("The entry could not be saved.");
+        assert!(updates(&controller.take_effects()).contains(&"withdraw copy".to_owned()), "an unrelated error takes the offer back");
+        controller.accept_copy_offer();
+        assert!(copies(&controller.take_effects()).is_empty(), "the old secret is never copied next to another error");
+        controller.typing_active = true;
+        controller.typing_done(Err(crate::platform::TypeFailure::stop(String::new())));
+        assert!(!updates(&controller.take_effects()).iter().any(|update| update.starts_with("typing failed")), "a cancelled typing says nothing");
+    }
+
+    #[test]
+    fn opening_tessera_over_its_own_window_forgets_the_old_target() {
+        let mut fixture = Fixture::offline();
+        let controller = &mut fixture.controller;
+        controller.follows_windows = true;
+        controller.target_changed("browser".into(), "GitHub".into(), "firefox".into(), "firefox".into(), true);
+        controller.target_changed("main".into(), "Tessera".into(), "tessera".into(), "dev.panzer.tessera.Desktop".into(), false);
+        controller.take_effects();
+        controller.show();
+        let effects = controller.take_effects();
+        assert!(updates(&effects).contains(&"context   ".to_owned()), "{:?}", updates(&effects));
+        controller.value_generation = 1;
+        controller.typing_value = Some((secret("secret"), true));
+        controller.type_value(1, controller.target.clone(), secret("secret"), 0.0);
+        let effects = controller.take_effects();
+        assert!(typed(&effects).is_empty() && copies(&effects).is_empty());
+        assert_eq!(updates(&effects).last().unwrap(), "typing failed true true Target window is unknown. Auto-Type stopped; nothing was copied.");
+
+        controller.window.visible = true;
+        controller.target_changed("browser".into(), "GitHub".into(), "firefox".into(), "firefox".into(), true);
+        controller.target_changed("overlay".into(), "Tessera".into(), "tessera".into(), "dev.panzer.tessera.Desktop".into(), false);
+        controller.show_unlock();
+        assert_eq!(controller.target, "browser", "a shortcut pressed while the overlay is open keeps the target");
+    }
+
+    #[test]
+    fn auto_type_hides_the_overlay_and_never_leaves_it_busy() {
+        let mut fixture = Fixture::offline();
+        let controller = &mut fixture.controller;
+        controller.window.visible = true;
+        controller.follows_windows = true;
+        target(controller, "browser");
+        let token = pending(controller);
+        controller.value_fetched(token, "/Work/GitHub", "password", secret("secret"), "type", 0.0);
+        let effects = controller.take_effects();
+        assert_eq!(updates(&effects), ["loading false", "hide"]);
+        target(controller, "editor");
+        for reply in later(effects) {
+            reply(controller);
+        }
+        let effects = controller.take_effects();
+        assert!(typed(&effects).is_empty());
+        assert!(!controller.typing_active, "a refusal before typing frees the overlay");
+        assert_eq!(updates(&effects), ["loading false", "typing failed true true Window changed. Auto-Type stopped; nothing was copied."]);
+
+        let token = pending(controller);
+        controller.value_fetched(token, "/Work/GitHub", "totp", secret("123456"), "type", fixture.clock.wall() + 30.0);
+        let effects = controller.take_effects();
+        fixture.clock.pass(Duration::from_secs(31));
+        let controller = &mut fixture.controller;
+        for reply in later(effects) {
+            reply(controller);
+        }
+        assert!(!controller.typing_active);
+        assert!(updates(&controller.take_effects()).iter().any(|update| update.starts_with("typing failed false false The TOTP expired.")));
+    }
+
+    #[test]
+    fn a_shortcut_set_by_the_system_configuration_is_bound_but_never_changed() {
+        let directory = tempfile::tempdir().unwrap();
+        let cache = tempfile::tempdir().unwrap();
+        let client = Client::new(cache.path().join("missing.sock"));
+        let settings = Settings { shortcut: "Meta+Alt+K".into(), shortcut_managed: true, ..Settings::default() };
+        let mut controller =
+            Controller::with_settings(Arc::new(client), Arc::new(WebsiteIcons::new(cache.path())), Box::new(FakeClock::at(NOW)), settings, directory.path().to_path_buf());
+        controller.shortcut_backend = shortcuts::Backend::Portal;
+        controller.apply_shortcut();
+        assert_eq!(bound(&controller.take_effects()), [Some("Meta+Alt+K".to_owned())]);
+        controller.shortcut_changed(controller.shortcut_generation, shortcuts::Status::Unbound(shortcuts::Reason::Conflict));
+        assert_eq!((controller.shortcut_state.as_str(), controller.shortcut_reason.as_str()), ("off", "conflict"));
+        controller.set_shortcut("Super+Shift+P".into());
+        assert!(bound(&controller.take_effects()).is_empty(), "the configuration keeps its shortcut");
+        assert_eq!(controller.settings.shortcut, "Meta+Alt+K");
+        controller.set_shortcut("Meta+Alt+K".into());
+        assert_eq!(bound(&controller.take_effects()), [Some("Meta+Alt+K".to_owned())], "Try again binds the configured shortcut once more");
+    }
+
+    #[test]
+    fn a_portal_shortcut_is_asked_once_and_the_answer_is_remembered() {
+        let directory = tempfile::tempdir().unwrap();
+        let cache = tempfile::tempdir().unwrap();
+        let started = |consent: &str| {
+            let client = Client::new(cache.path().join("missing.sock"));
+            let settings = Settings { shortcut_consent: consent.to_owned(), ..Settings::default() };
+            let mut controller =
+                Controller::with_settings(Arc::new(client), Arc::new(WebsiteIcons::new(cache.path())), Box::new(FakeClock::at(NOW)), settings, directory.path().to_path_buf());
+            controller.shortcut_backend = shortcuts::Backend::Portal;
+            controller.apply_shortcut();
+            controller
+        };
+        let status = |controller: &mut Controller, status| controller.shortcut_changed(controller.shortcut_generation, status);
+        let mut controller = started("unasked");
+        assert_eq!(bound(&controller.take_effects()), [Some(settings::DEFAULT_SHORTCUT.to_owned())]);
+        assert_eq!((controller.shortcut_state.as_str(), controller.settings.shortcut_consent.as_str()), ("pending", "asked"));
+        controller.apply_shortcut();
+        assert!(bound(&controller.take_effects()).is_empty(), "no second dialog while the first waits");
+        status(&mut controller, shortcuts::Status::Unbound(shortcuts::Reason::Declined));
+        assert_eq!((controller.shortcut_state.as_str(), controller.shortcut_reason.as_str()), ("off", "declined"));
+        assert_eq!(started(&controller.settings.shortcut_consent).take_effects().iter().filter_map(|effect| if let Effect::BindShortcut { shortcut, .. } = effect { Some(shortcut.clone()) } else { None }).collect::<Vec<_>>(), [None], "a declined shortcut is not asked again on start");
+
+        controller.set_shortcut(settings::DEFAULT_SHORTCUT.into());
+        assert_eq!(bound(&controller.take_effects()), [Some(settings::DEFAULT_SHORTCUT.to_owned())], "asking again is the user's choice");
+        let stale = controller.shortcut_generation - 1;
+        controller.shortcut_changed(stale, shortcuts::Status::Unbound(shortcuts::Reason::Failed));
+        assert_eq!(controller.shortcut_state, "pending", "an answer to an older request is ignored");
+        status(&mut controller, shortcuts::Status::Bound("Press <Shift><Super>p".into()));
+        assert_eq!((controller.shortcut_state.as_str(), controller.shortcut_active.as_str()), ("bound", "Super+Shift+P"), "the desktop's text is shown in our spelling");
+        assert_eq!(controller.settings.shortcut_consent, "granted");
+        assert_eq!(bound(&started("granted").take_effects()), [Some(settings::DEFAULT_SHORTCUT.to_owned())], "a granted shortcut binds quietly on start");
+
+        let mut interrupted = started("asked");
+        assert_eq!(bound(&interrupted.take_effects()), [None], "a dialog left unanswered is not shown again on its own");
+        assert_eq!((interrupted.shortcut_state.as_str(), interrupted.shortcut_reason.as_str()), ("off", "unanswered"));
+        status(&mut controller, shortcuts::Status::Unbound(shortcuts::Reason::NoKeys));
+        assert_eq!((controller.shortcut_state.as_str(), controller.shortcut_reason.as_str(), controller.settings.shortcut_consent.as_str()), ("off", "nokeys", "granted"));
+        status(&mut controller, shortcuts::Status::Unbound(shortcuts::Reason::Failed));
+        assert_eq!(controller.settings.shortcut_consent, "unasked", "a desktop error is not taken for an unanswered dialog");
+        assert_eq!(bound(&started(&controller.settings.shortcut_consent).take_effects()), [Some(settings::DEFAULT_SHORTCUT.to_owned())], "the next start tries again");
+    }
+
+    #[test]
+    fn a_shortcut_without_a_desktop_service_is_shown_as_manual() {
+        let mut fixture = Fixture::offline();
+        let controller = &mut fixture.controller;
+        controller.shortcut_backend = shortcuts::Backend::Manual;
+        controller.apply_shortcut();
+        assert_eq!(bound(&controller.take_effects()), [None]);
+        assert_eq!(controller.shortcut_state, "manual");
+        controller.shortcut_backend = shortcuts::Backend::X11;
+        controller.set_shortcut("Ctrl+Alt+K".into());
+        assert_eq!(bound(&controller.take_effects()), [Some("Ctrl+Alt+K".to_owned())]);
+        controller.shortcut_changed(controller.shortcut_generation, shortcuts::Status::Unbound(shortcuts::Reason::Conflict));
+        assert_eq!((controller.shortcut_state.as_str(), controller.shortcut_reason.as_str()), ("off", "conflict"));
+        assert_eq!(controller.settings.shortcut_consent, "unasked", "X11 grabs need no consent");
     }
 
     #[test]
@@ -4170,12 +4532,9 @@ mod tests {
         let controller = &mut fixture.controller;
         controller.typing_active = true;
         controller.window.status = TYPING_STATUS.into();
-        controller.typing_done(Err("Window changed during Auto-Type. Typing stopped.".into()));
+        controller.typing_done(Err(crate::platform::TypeFailure::stop("Window changed during Auto-Type. Typing stopped.".into())));
         assert!(!controller.typing_active);
-        assert_eq!(
-            updates(&controller.take_effects()),
-            ["loading false", "text ", "loading false", "unlock", "error Window changed during Auto-Type. Typing stopped."]
-        );
+        assert_eq!(updates(&controller.take_effects()), ["loading false", "text ", "typing failed false false Window changed during Auto-Type. Typing stopped."]);
     }
 
     #[test]

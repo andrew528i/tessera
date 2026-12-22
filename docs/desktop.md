@@ -54,14 +54,14 @@ Tessera Desktop is a compact window for Wayland desktops. It comes as a Home Man
   imports = [ tessera.homeModules.default ];
   programs.tessera-desktop.enable = true;
   # optional: let this configuration manage the shortcut and autostart
-  # programs.tessera-desktop.shortcut = "Meta+P";
+  # programs.tessera-desktop.shortcut = "Super+Shift+P";
   # programs.tessera-desktop.autostart = true;
 }
 ```
 
-- **One shortcut opens it:** `Super+P` by default, changeable in Settings and lockable by your configuration. Running `tessera-desktop` again shows the window of the copy that already runs. `tessera-desktop --scan-qr` reads a TOTP QR code from a part of the screen you select and adds it to an entry.
-- **Types and copies for you:** one key press types the username, password or one-time code into the window you were in, through the RemoteDesktop portal that KDE Plasma and GNOME provide. Typing sends each character as its own keysym, so it works with any layout including Cyrillic and symbols, and stops if the focused window changes. Any field can be copied instead; the clipboard clears after 15 seconds by default.
-- **Picks the entry on KDE Plasma:** from the focused window it offers the matching entry, and stops typing if that window changes.
+- **One shortcut opens it:** `Super+Shift+P` by default (`Super+P` belongs to the desktop on KDE, GNOME and Cinnamon), changeable in Settings and lockable by your configuration. The desktop asks once whether Tessera may use it, and Settings shows whether it is active and why not. Running `tessera-desktop` again shows the window of the copy that already runs; `tessera-desktop --quick` opens the quick window, for binding a key yourself. `tessera-desktop --scan-qr` reads a TOTP QR code from a part of the screen you select and adds it to an entry.
+- **Types and copies for you:** one key press types the username, password or one-time code into the window you were in, through the RemoteDesktop portal on KDE Plasma and GNOME and through XTest on X11 desktops such as Cinnamon. The exact characters arrive whatever keyboard layout is active: Tessera presses the keys of whichever of your layouts has the character, switches back afterwards, and refuses a value your layouts cannot type before pressing anything. On X11 each character borrows one unused key for a single press. Typing stops when another window gets the focus. When typing is not possible or not allowed, Tessera says so and offers to copy the value instead; it never copies on its own. Secrets copied to the clipboard are cleared after 15 seconds by default.
+- **Picks the entry:** from the focused window it offers the matching entry, and stops typing if that window changes.
 - **Tray icon:** Open, Generate, Devices, Settings, Sync now, Lock or Unlock, and Quit. Start at login is a switch in Settings.
 - **The same vault:** groups, search, tags, cards shown as on the phone, website icons shared from your other devices, History, Trash, password check, generator, Journal, devices, and an Import and export section with the same review and row preview as the phone. A multi-select of entries reads Ctrl or Shift click, moves to a group or the trash, and asks before trashing more than one entry.
 - **Appearance and language:** System, Light or Dark, and the same nine languages as the phone.

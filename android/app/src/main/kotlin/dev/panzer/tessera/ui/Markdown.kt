@@ -564,7 +564,7 @@ private fun MarkdownBlockView(block: MarkdownBlock, onLink: (String) -> Unit, on
                     verticalAlignment = Alignment.Top,
                     modifier = Modifier
                         .padding(start = (item.level * 16).dp)
-                        .then(if (checked != null && onTask != null) Modifier.toggleable(checked, role = Role.Checkbox) { onTask(item, it) } else Modifier)
+                        .then(if (checked != null && onTask != null) Modifier.toggleable(checked, interactionSource = null, indication = null, role = Role.Checkbox) { onTask(item, it) } else Modifier)
                         .semantics(mergeDescendants = checked != null) {
                             collectionItemInfo = CollectionItemInfo(index, 1, 0, 1)
                             if (checked != null) {

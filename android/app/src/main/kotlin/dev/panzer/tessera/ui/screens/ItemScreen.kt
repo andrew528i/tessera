@@ -266,7 +266,9 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
                 vault.item(id)
             }.onSuccess { fresh ->
                 item = fresh
-                val name = plainSpans(task.spans).trim().let { if (it.length > TASK_NAME_LENGTH) it.take(TASK_NAME_LENGTH - 1).trimEnd() + "\u2026" else it }
+                val name = plainSpans(task.spans).trim().let {
+                    if (it.codePointCount(0, it.length) > TASK_NAME_LENGTH) it.substring(0, it.offsetByCodePoints(0, TASK_NAME_LENGTH - 1)).trimEnd() + "\u2026" else it
+                }
                 val text = when {
                     name.isEmpty() -> resources.getString(if (done) R.string.markdown_task_done_unnamed else R.string.markdown_task_open_unnamed)
                     else -> resources.getString(if (done) R.string.markdown_task_done else R.string.markdown_task_open, name)

@@ -2,6 +2,7 @@ package dev.panzer.tessera
 
 import dev.panzer.tessera.autofill.CardPart
 import dev.panzer.tessera.autofill.Cards
+import dev.panzer.tessera.autofill.Section
 import dev.panzer.tessera.ui.BILLING_CITY
 import dev.panzer.tessera.ui.BILLING_COUNTRY
 import dev.panzer.tessera.ui.BILLING_EMAIL
@@ -133,7 +134,22 @@ class CardsTest {
         assertEquals(CardPart.Country, Cards.billingHinted(emptyList(), "country-name"))
         assertEquals(CardPart.Name, Cards.billingHinted(emptyList(), "billing name"))
         assertEquals(CardPart.Phone, Cards.billingHinted(emptyList(), "tel"))
-        assertNull("a shipping address is not the billing address", Cards.billingHinted(emptyList(), "shipping postal-code"))
+        assertTrue("a shipping address is not the billing address", Cards.shipping("shipping postal-code", "", null))
+        assertTrue(Cards.shipping("", "shipping zip code", null))
+        assertTrue(Cards.shipping("", "lieferadresse straße", null))
+        assertTrue(Cards.shipping("", "адрес доставки", null))
+        assertTrue("a field under a delivery heading belongs to it", Cards.shipping("", "street address", Section.Shipping))
+        assertFalse("a billing field stays billing under any heading", Cards.shipping("billing address-line1", "street address", Section.Shipping))
+        assertFalse(Cards.shipping("", "billing street address", Section.Shipping))
+        assertFalse(Cards.shipping("", "street address", Section.Billing))
+        assertFalse(Cards.shipping("", "street address", null))
+        assertEquals(Section.Shipping, Cards.section("Delivery address"))
+        assertEquals(Section.Shipping, Cards.section("Adresse de livraison"))
+        assertEquals(Section.Billing, Cards.section("Billing address"))
+        assertEquals(Section.Billing, Cards.section("Rechnungsadresse"))
+        assertNull("a choice that names both is no heading", Cards.section("Billing address same as shipping"))
+        assertNull("a long text is no heading", Cards.section("We ship to most countries; delivery takes three to five working days"))
+        assertNull(Cards.section("Payment"))
         assertNull(Cards.billingHinted(listOf("password"), "current-password"))
         assertTrue(Cards.billingSection("section-pay billing postal-code"))
         assertFalse(Cards.billingSection("postal-code"))
@@ -163,6 +179,16 @@ class CardsTest {
         assertNull(Cards.billingWorded("port"))
         assertNull(Cards.billingWorded("shortcut"))
         assertNull(Cards.billingWorded("message"))
+        assertEquals("a postal address is a street, not a code", CardPart.Line1, Cards.billingWorded("postal address"))
+        assertEquals(CardPart.Line1, Cards.billingWorded("adresse postale"))
+        assertEquals(CardPart.Line1, Cards.billingWorded("dirección postal"))
+        assertEquals(CardPart.Postal, Cards.billingWorded("postal code"))
+        assertNull("a dialling code is not a country", Cards.billingWorded("country code"))
+        assertNull(Cards.billingWorded("phone prefix"))
+        assertNull("a bare Nom or Nombre is the family or given name next to Prénom or Apellidos", Cards.billingWorded("nom"))
+        assertNull(Cards.billingWorded("nombre"))
+        assertEquals(CardPart.Name, Cards.billingWorded("nom complet"))
+        assertNull(Cards.billingWorded("prénom"))
     }
 
     @Test

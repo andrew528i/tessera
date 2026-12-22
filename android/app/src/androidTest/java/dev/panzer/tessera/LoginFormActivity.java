@@ -77,6 +77,9 @@ public class LoginFormActivity extends Activity {
         EditText billZip = billing(hinted ? "Postal code" : "ZIP code", View.AUTOFILL_HINT_POSTAL_CODE, 0, hinted);
         EditText billCountry = billing("Country", null, 0, false);
         EditText[] bill = new EditText[] { billName, billEmail, billPhone, billStreet, billSuite, billCity, billState, billZip, billCountry };
+        TextView shipHeading = new TextView(this);
+        shipHeading.setText("Delivery address");
+        EditText[] ship = new EditText[] { billing("Street address", null, InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS, false), billing("City", null, 0, false), billing("ZIP code", null, 0, false) };
         String fields = getIntent().getStringExtra("fields");
         if (fields == null) fields = "username,password";
         EditText[] boxes = new EditText[6];
@@ -111,6 +114,9 @@ public class LoginFormActivity extends Activity {
                 StringBuilder billed = new StringBuilder();
                 for (EditText field : bill) billed.append(billed.length() == 0 ? "" : "|").append(field.getText());
                 String address = billed.toString().replace("|", "").isEmpty() ? "" : " bill=" + billed;
+                StringBuilder shipped = new StringBuilder();
+                for (EditText field : ship) shipped.append(field.getText());
+                if (shipped.length() > 0) address += " ship=" + shipped;
                 echo.setText("filled: " + username.getText() + "/" + password.getText() + "/" + code.getText() + "/" + digits + repeated + old + card + address);
             }
         };
@@ -122,6 +128,7 @@ public class LoginFormActivity extends Activity {
         for (EditText box : boxes) box.addTextChangedListener(watcher);
         for (EditText field : new EditText[] { number, holder, expiry, month, year, cvc }) field.addTextChangedListener(watcher);
         for (EditText field : bill) field.addTextChangedListener(watcher);
+        for (EditText field : ship) field.addTextChangedListener(watcher);
         Button submit = new Button(this);
         submit.setText("Sign in");
         submit.setAllCaps(false);
@@ -175,6 +182,10 @@ public class LoginFormActivity extends Activity {
             layout.addView(cvc);
             if (fields.contains("bill")) {
                 for (EditText field : bill) layout.addView(field);
+            }
+            if (fields.contains("shipwords")) {
+                layout.addView(shipHeading);
+                for (EditText field : ship) layout.addView(field);
             }
         }
         layout.addView(submit);

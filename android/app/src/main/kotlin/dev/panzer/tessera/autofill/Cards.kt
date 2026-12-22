@@ -19,6 +19,10 @@ import uniffi.tessera.CardExpiry
 import uniffi.tessera.ExpiryLayout
 import uniffi.tessera.formatCardExpiry
 
+enum class Section { Shipping, Billing }
+
+private const val SECTION_TEXT = 40
+
 enum class CardPart { Number, Holder, Code, Expiry, Month, Year, Name, Email, Phone, Line1, Line2, City, Region, Postal, Country }
 
 data class CardField(val id: AutofillId, val part: CardPart, val layout: ExpiryLayout? = null, val joined: Boolean = false, val options: List<String>? = null) {
@@ -52,7 +56,7 @@ object Cards {
     private val codeWords = Regex("""(?<![a-z])(cvc|cvv|cvn|csc|cvc2|cvv2)(?![a-z])|security.?code|card.?code|card.?verification|kartenprüfnummer|prüfnummer|sicherheitscode|c[oó]digo de seguridad|cryptogramme|c[oó]digo de seguran[cç]a|codice di sicurezza|kod zabezpieczaj|код безопасности|セキュリティコード""")
     private val expiryWords = Regex("""expir|(?<![a-z])exp(?![a-z])|valid.?(thru|through|until|till)|ablauf|gültig|caducidad|vencimiento|validade|scadenza|ważn|срок действия|действует до|有効期限""")
     private val cardContext = Regex("""(?<![a-z])cc(?![a-z])|card|karte|tarjeta|cart[aãe]|karty|карт|カード""")
-    private val postalWords = Regex("""zip|post.?code|postal|(?<![a-z])plz(?![a-z])|postleitzahl|c[oó]digo postal|code postal|(?<![a-z])cap(?![a-z])|(?<![a-z])cep(?![a-z])|kod pocztowy|индекс|郵便番号""")
+    private val postalWords = Regex("""zip|post.?code|postal.?code|(?<![a-z])plz(?![a-z])|postleitzahl|c[oó]digo postal|code postal|(?<![a-z])cap(?![a-z])|(?<![a-z])cep(?![a-z])|kod pocztowy|индекс|郵便番号""")
     private val emailWords = Regex("""e.?mail|correo|courriel|электронн|эл\. ?почт|メール""")
     private val phoneWords = Regex("""phone|mobile|(?<![a-z])tel(?![a-z])|telefon|tel[eé]fono|t[eé]l[eé]phone|telefone|телефон|電話""")
     private val line2Words = Regex("""address.?(line)?.?2|(?<![a-z])apt(?![a-z])|apartment|suite|adresszusatz|адрес.?2|строка.?2""")
@@ -60,7 +64,10 @@ object Cards {
     private val cityWords = Regex("""city|town|(?<![a-z])(stadt|ort|ciudad|ville|cidade|citt[aà]|miasto|localit[yàé]|locality)(?![a-z])|город|市区町村""")
     private val regionWords = Regex("""(?<![a-z])(state|province|region|county|bundesland|provincia|estado|r[eé]gion|regione|wojew[oó]dztwo)(?![a-z])|област|регион|都道府県""")
     private val countryWords = Regex("""country|(?<![a-z])(land|pa[ií]s|pays|paese|kraj)(?![a-z])|страна|国""")
+    private val countryCodeWords = Regex("""(country|calling|dial|phone).?(code|prefix)|vorwahl|indicatif|prefijo|prefisso|код страны""")
     private val nameWords = Regex("""(?<![a-z])name(?![a-z])|vollst[aä]ndiger name|nombre completo|nom complet|nome completo|imi[eę] i nazwisko|имя и фамилия|фио|氏名""")
+    private val shippingWords = Regex("""shipping|ship.?to|deliver|recipient|liefer|livraison|env[ií]o|entrega|spedizione|consegna|dostaw|доставк|получател|配送|お届け""")
+    private val billingWords = Regex("""billing|bill.?to|invoice|rechnung|factura|fatturazione|cobran[cç]a|rozliczen|płatnik|плат[её]ж|請求""")
     private val partialNameWords = Regex("""first|last|given|family|middle|user|company|vorname|nachname|firma|nombre de usuario|pr[eé]nom""")
     private val monthWords = Regex("""(?<![a-z])(month|mm|monat|mes|mois|mese|miesi[aą]c)(?![a-z])|месяц|(?<![a-zа-я])мм(?![a-zа-я])|月""")
     private val yearWords = Regex("""(?<![a-z])(year|yy|yyyy|jahr|jj|jjjj|a[nñ]o|aa|aaaa|ann[eé]e|anno|rok|rr|rrrr)(?![a-z])|год|(?<![a-zа-я])гг(гг)?(?![a-zа-я])|年""")
@@ -84,7 +91,6 @@ object Cards {
 
     fun billingHinted(hints: List<String>, autocomplete: String): CardPart? {
         val tokens = autocomplete.lowercase().split(' ').filter { it.isNotEmpty() }
-        if ("shipping" in tokens) return null
         return (hints.map { it.lowercase() } + tokens).firstNotNullOfOrNull { token ->
             when (token) {
                 "name", "personname" -> CardPart.Name
@@ -103,7 +109,25 @@ object Cards {
 
     fun billingSection(autocomplete: String): Boolean = "billing" in autocomplete.lowercase().split(' ')
 
+    fun section(text: String): Section? {
+        val lower = text.lowercase()
+        if (lower.length > SECTION_TEXT) return null
+        val shipping = shippingWords.containsMatchIn(lower)
+        val billing = billingWords.containsMatchIn(lower)
+        return when {
+            shipping == billing -> null
+            shipping -> Section.Shipping
+            else -> Section.Billing
+        }
+    }
+
+    fun shipping(autocomplete: String, words: String, section: Section?): Boolean {
+        if (billingSection(autocomplete) || billingWords.containsMatchIn(words)) return false
+        return "shipping" in autocomplete.lowercase().split(' ') || shippingWords.containsMatchIn(words) || section == Section.Shipping
+    }
+
     fun billingWorded(words: String): CardPart? = when {
+        countryCodeWords.containsMatchIn(words) -> null
         postalWords.containsMatchIn(words) -> CardPart.Postal
         emailWords.containsMatchIn(words) -> CardPart.Email
         phoneWords.containsMatchIn(words) -> CardPart.Phone

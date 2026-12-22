@@ -105,6 +105,13 @@ class CardAutofillTest {
             filled("/// card=4111111111111111///08/29/123 bill=$address")
             leave()
 
+            form("cardwords,billwords,shipwords")
+            field("Card number").click()
+            pick("Travel card").click()
+            filled("/// card=4111111111111111///08/29/123 bill=$address")
+            assertTrue("the delivery address stays empty", !device.hasObject(By.textContains(" ship=")))
+            leave()
+
             form("contact,username,password")
             field("Phone").click()
             assertTrue("a login form with a phone field is not a checkout", device.wait(Until.findObject(By.text("Travel card")), 3_000) == null)

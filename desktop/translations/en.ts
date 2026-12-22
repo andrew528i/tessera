@@ -812,6 +812,10 @@
         <source>Link</source>
         <translation>Link</translation>
     </message>
+    <message>
+        <source>Billing address</source>
+        <translation>Billing address</translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>
@@ -1285,6 +1289,50 @@
     <message>
         <source>This note is too long to format and is shown as plain text.</source>
         <translation>This note is too long to format and is shown as plain text.</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>Email</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>Phone</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>Address line 1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>Address line 2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>City</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>State or region</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>Postal code</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>Country</translation>
+    </message>
+    <message>
+        <source>Billing address</source>
+        <translation>Billing address</translation>
+    </message>
+    <message>
+        <source>Add a billing address</source>
+        <translation>Add a billing address</translation>
+    </message>
+    <message>
+        <source>if not the card holder</source>
+        <translation>if not the card holder</translation>
     </message>
 </context>
 <context>
@@ -6375,6 +6423,62 @@
         <location filename="rust.cpp"/>
         <source>Undone</source>
         <translation>Undone</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>Email</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>Phone</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>Address line 1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>Address line 2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>City</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>State or region</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>Postal code</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>Country</translation>
+    </message>
+    <message>
+        <source>Marked “%1” as done</source>
+        <translation>Marked “%1” as done</translation>
+    </message>
+    <message>
+        <source>Marked “%1” as not done</source>
+        <translation>Marked “%1” as not done</translation>
+    </message>
+    <message>
+        <source>Marked an item as done</source>
+        <translation>Marked an item as done</translation>
+    </message>
+    <message>
+        <source>Marked an item as not done</source>
+        <translation>Marked an item as not done</translation>
+    </message>
+    <message>
+        <source>Saving the entry</source>
+        <translation>Saving the entry</translation>
     </message>
 </context>
 <context>

@@ -6,7 +6,9 @@ ColumnLayout {
     id: view
     property var document: ({ "blocks": [], "links": [] })
     property int fontSize: theme.fontBody
+    property bool interactive: false
     signal linkRequested(var link)
+    signal taskToggled(int line, bool done, string text)
     spacing: theme.spaceL
     onDocumentChanged: {
         shownBlocks.clear()
@@ -190,6 +192,14 @@ ColumnLayout {
                             Accessible.checked: task && modelData.checked
                             Accessible.name: modelData.text
                             Accessible.description: task ? (modelData.checked ? qsTr("Done") : qsTr("To do")) : ""
+                            Accessible.onToggleAction: item.toggle()
+                            Accessible.onPressAction: item.toggle()
+
+                            function toggle() {
+                                if (item.task && view.interactive) {
+                                    view.taskToggled(item.modelData.line, !item.modelData.checked, item.modelData.text)
+                                }
+                            }
 
                             Rectangle {
                                 visible: item.task
@@ -208,6 +218,14 @@ ColumnLayout {
                                     name: "check"
                                     color: theme.highlightedText
                                     size: 10
+                                }
+                                MouseArea {
+                                    objectName: "markdownTaskBox"
+                                    anchors.fill: parent
+                                    anchors.margins: -theme.spaceXs
+                                    enabled: view.interactive
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: item.toggle()
                                 }
                             }
                             Label {

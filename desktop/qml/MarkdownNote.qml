@@ -12,8 +12,10 @@ Rectangle {
     property var renderMarkdown: (text, link, code) => ({ "blocks": [], "links": [], "head": "", "plain": text, "tooLarge": false })
     readonly property bool visibleText: !secret || shown
     readonly property var document: source.length > 0 ? renderMarkdown(source, theme.highlight.toString(), theme.mid.toString()) : ({ "blocks": [], "links": [], "head": "", "plain": "", "tooLarge": false })
+    property bool interactive: false
     signal copyRequested(string value, string label)
     signal linkRequested(var link)
+    signal taskToggled(int line, bool done, string text)
     objectName: "detailsMarkdownNote"
     Layout.fillWidth: true
     implicitHeight: noteColumn.implicitHeight
@@ -89,7 +91,9 @@ Rectangle {
             Layout.bottomMargin: theme.spaceXl
             fontSize: note.embedded ? theme.fontBody : theme.fontSmall
             document: note.visibleText ? note.document : ({ "blocks": [], "links": [] })
+            interactive: note.interactive && note.visibleText
             onLinkRequested: link => note.linkRequested(link)
+            onTaskToggled: (line, done, text) => note.taskToggled(line, done, text)
         }
 
         Label {

@@ -149,6 +149,7 @@ Rectangle {
             onRetryRequested: main.retryDetails()
             onHistoryRequested: main.openHistory()
             onPasskeyExportRequested: (path, password, file) => main.api.exportPasskey(path, password, file)
+            onTaskMarkRequested: (path, revision, line, done, label) => main.api.markTask(path, revision, line, done, label)
             onCloseRequested: main.selectedPath = ""
         }
 

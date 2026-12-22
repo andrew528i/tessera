@@ -51,6 +51,7 @@ ApplicationWindow {
     property bool hiddenSpace: false
     property bool vaultExists: true
     property bool undoAvailable: false
+    property bool taskPending: false
     property bool focusFollowsMouse: false
     property bool anotherAppActive: Qt.application.state !== Qt.ApplicationActive
     property bool hadFocus: false
@@ -128,6 +129,7 @@ ApplicationWindow {
     signal entryDeleteRequested(string path)
     signal openInMainRequested(string path)
     signal passkeyExportRequested(string path, string password, string file)
+    signal taskMarkRequested(string path, string revision, int line, bool done, string label)
     signal groupCreateRequested(string path)
     signal groupRenameRequested(string oldPath, string newPath)
     signal groupDeleteRequested(string path, string target)
@@ -778,6 +780,7 @@ ApplicationWindow {
     }
 
     function showError(message) {
+        taskPending = false
         savingEntry = false
         loading = false
         entryDetails.loading = false
@@ -1075,6 +1078,13 @@ ApplicationWindow {
 
     function mutationFinished(message) {
         hideHelp()
+        if (taskPending && view === "details") {
+            taskPending = false
+            notify(message)
+            detailsRequested(entryDetails.entry.path, !!entryDetails.entry.hasTotp, true, entryDetails.totpPeriod)
+            return
+        }
+        taskPending = false
         if (view !== "groups") {
             view = "list"
         }
@@ -1623,6 +1633,10 @@ ApplicationWindow {
                 throttleSeconds: window.throttleSeconds
                 throttleMessage: window.throttleMessage
                 onPasskeyExportRequested: (path, password, file) => window.passkeyExportRequested(path, password, file)
+                onTaskMarkRequested: (path, revision, line, done, label) => {
+                    window.taskPending = true
+                    window.taskMarkRequested(path, revision, line, done, label)
+                }
                 visible: window.view === "details" && !window.unlockVisible
                 Layout.fillWidth: true
                 maxFieldsHeight: Math.max(160, window.fixedHeight - 230)

@@ -454,7 +454,7 @@
     <message>
         <location line="+12" />
         <source>Phone</source>
-        <translation>電話</translation>
+        <translation>電話番号</translation>
     </message>
     <message>
         <location line="+0" />
@@ -809,6 +809,10 @@
     <message>
         <source>Link</source>
         <translation>リンク</translation>
+    </message>
+    <message>
+        <source>Billing address</source>
+        <translation>請求先住所</translation>
     </message>
 </context>
 <context>
@@ -1282,6 +1286,50 @@
     <message>
         <source>This note is too long to format and is shown as plain text.</source>
         <translation>このメモは長すぎるため書式なしのテキストで表示しています。</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>メールアドレス</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>電話番号</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>住所1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>住所2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>市区町村</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>都道府県・州</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>郵便番号</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>国</translation>
+    </message>
+    <message>
+        <source>Billing address</source>
+        <translation>請求先住所</translation>
+    </message>
+    <message>
+        <source>Add a billing address</source>
+        <translation>請求先住所を追加</translation>
+    </message>
+    <message>
+        <source>if not the card holder</source>
+        <translation>カード名義人と異なる場合</translation>
     </message>
 </context>
 <context>
@@ -6370,6 +6418,62 @@
         <location filename="rust.cpp"/>
         <source>Undone</source>
         <translation>元に戻しました</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>氏名</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>メールアドレス</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>電話番号</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>住所1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>住所2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>市区町村</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>都道府県・州</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>郵便番号</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>国</translation>
+    </message>
+    <message>
+        <source>Marked “%1” as done</source>
+        <translation>「%1」を完了にしました</translation>
+    </message>
+    <message>
+        <source>Marked “%1” as not done</source>
+        <translation>「%1」を未完了にしました</translation>
+    </message>
+    <message>
+        <source>Marked an item as done</source>
+        <translation>項目を完了にしました</translation>
+    </message>
+    <message>
+        <source>Marked an item as not done</source>
+        <translation>項目を未完了にしました</translation>
+    </message>
+    <message>
+        <source>Saving the entry</source>
+        <translation>エントリを保存しています</translation>
     </message>
 </context>
 <context>

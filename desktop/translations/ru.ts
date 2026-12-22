@@ -814,6 +814,10 @@
         <source>Link</source>
         <translation>Ссылка</translation>
     </message>
+    <message>
+        <source>Billing address</source>
+        <translation>Платёжный адрес</translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>
@@ -1288,6 +1292,50 @@
     <message>
         <source>This note is too long to format and is shown as plain text.</source>
         <translation>Слишком длинная заметка, показана без форматирования.</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>Эл. почта</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>Телефон</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>Адрес, строка 1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>Адрес, строка 2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>Город</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>Регион</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>Почтовый индекс</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>Страна</translation>
+    </message>
+    <message>
+        <source>Billing address</source>
+        <translation>Платёжный адрес</translation>
+    </message>
+    <message>
+        <source>Add a billing address</source>
+        <translation>Добавить платёжный адрес</translation>
+    </message>
+    <message>
+        <source>if not the card holder</source>
+        <translation>если не владелец карты</translation>
     </message>
 </context>
 <context>
@@ -6380,6 +6428,62 @@
         <location filename="rust.cpp"/>
         <source>Undone</source>
         <translation>Отменено</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Имя</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>Эл. почта</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>Телефон</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>Адрес, строка 1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>Адрес, строка 2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>Город</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>Регион</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>Почтовый индекс</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>Страна</translation>
+    </message>
+    <message>
+        <source>Marked “%1” as done</source>
+        <translation>Отмечено: «%1»</translation>
+    </message>
+    <message>
+        <source>Marked “%1” as not done</source>
+        <translation>Отметка снята: «%1»</translation>
+    </message>
+    <message>
+        <source>Marked an item as done</source>
+        <translation>Пункт отмечен</translation>
+    </message>
+    <message>
+        <source>Marked an item as not done</source>
+        <translation>Отметка снята</translation>
+    </message>
+    <message>
+        <source>Saving the entry</source>
+        <translation>Сохранение записи</translation>
     </message>
 </context>
 <context>

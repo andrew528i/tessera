@@ -17,6 +17,18 @@ ColumnLayout {
     property bool showPrivateKey: false
     property bool totpExpanded: false
     property bool totpOptions: false
+    property bool billingExpanded: false
+    readonly property var billingFields: [
+        { "name": "card.billing.name", "label": qsTr("Name"), "placeholder": qsTr("if not the card holder") },
+        { "name": "card.billing.email", "label": qsTr("Email"), "placeholder": "" },
+        { "name": "card.billing.phone", "label": qsTr("Phone"), "placeholder": "" },
+        { "name": "card.billing.line1", "label": qsTr("Address line 1"), "placeholder": "" },
+        { "name": "card.billing.line2", "label": qsTr("Address line 2"), "placeholder": "" },
+        { "name": "card.billing.city", "label": qsTr("City"), "placeholder": "" },
+        { "name": "card.billing.region", "label": qsTr("State or region"), "placeholder": "" },
+        { "name": "card.billing.postal", "label": qsTr("Postal code"), "placeholder": "" },
+        { "name": "card.billing.country", "label": qsTr("Country"), "placeholder": "" }
+    ]
     property string originalSnapshot: ""
     property string originalTotpUri: ""
     property bool loaded: true
@@ -312,6 +324,9 @@ ColumnLayout {
             result["card.expiry"] = typedValue("card.expiry", source["card.expiry"] || "")
             result["card.cvv"] = typedValue("card.cvv", source["card.cvv"] || "")
             result["card.pin"] = typedValue("card.pin", source["card.pin"] || "")
+            for (const field of billingFields.filter(field => (source[field.name] || "").length > 0)) {
+                result[field.name] = source[field.name]
+            }
             result["urls"] = lines.join("\n")
         } else if (kind === "ssh") {
             result["ssh.public"] = (source["ssh.public"] || "").trim()
@@ -348,6 +363,10 @@ ColumnLayout {
         expiryField.text = masked("card.expiry", loadedValues["card.expiry"])
         cvvField.text = masked("card.cvv", loadedValues["card.cvv"])
         pinField.text = masked("card.pin", loadedValues["card.pin"])
+        for (let index = 0; index < billingRepeater.count; ++index) {
+            billingRepeater.itemAt(index).input.text = loadedValues[billingFields[index].name] || ""
+        }
+        billingExpanded = billingFields.some(field => (loadedValues[field.name] || "").length > 0)
         publicKeyField.text = loadedValues["ssh.public"] || ""
         privateKeyField.text = loadedValues["ssh.private"] || ""
         passphraseField.text = loadedValues["ssh.passphrase"] || ""
@@ -516,6 +535,12 @@ ColumnLayout {
             result["card.expiry"] = typedValue("card.expiry", expiryField.text)
             result["card.cvv"] = typedValue("card.cvv", cvvField.text)
             result["card.pin"] = typedValue("card.pin", pinField.text)
+            for (let index = 0; index < billingRepeater.count; ++index) {
+                const text = billingRepeater.itemAt(index).input.text
+                if (text.length > 0) {
+                    result[billingFields[index].name] = text
+                }
+            }
             result["urls"] = websites.map(line => line.trim()).filter(line => line.length > 0).join("\n")
         } else if (kind === "ssh") {
             result["ssh.public"] = publicKeyField.text.trim()
@@ -636,6 +661,10 @@ ColumnLayout {
         for (const field of [holderField, numberField, expiryField, cvvField, pinField, publicKeyField, privateKeyField, passphraseField, notesField]) {
             field.text = ""
         }
+        for (let index = 0; index < billingRepeater.count; ++index) {
+            billingRepeater.itemAt(index).input.text = ""
+        }
+        billingExpanded = false
         passkey = ""
         dropPasskey = false
         originalMarkdown = ""
@@ -702,6 +731,9 @@ ColumnLayout {
             fields.push(usernameField, passwordField)
         } else if (kind === "card") {
             fields.push(holderField, numberField.input, expiryField, cvvField.input, pinField.input)
+            for (let index = 0; billingExpanded && index < billingRepeater.count; ++index) {
+                fields.push(billingRepeater.itemAt(index).input)
+            }
         }
         if (kind === "login" || kind === "card") {
             const ordered = Object.keys(websiteInputs).map(key => Number(key)).sort((a, b) => a - b)
@@ -1217,6 +1249,55 @@ ColumnLayout {
                 FieldRow {
                     label: qsTr("PIN")
                     SecretField { id: pinField; name: "entryCardPinField"; mask: "card.pin"; label: qsTr("PIN") }
+                }
+            }
+
+            OverlayButton {
+                objectName: "addBillingButton"
+                visible: form.kind === "card" && !form.billingExpanded
+                variant: "quiet"
+                Layout.alignment: Qt.AlignLeft
+                compact: true
+                iconName: "plus"
+                text: qsTr("Add a billing address")
+                onClicked: {
+                    form.billingExpanded = true
+                    Qt.callLater(function() { billingRepeater.itemAt(0).input.forceActiveFocus() })
+                }
+            }
+
+            Card {
+                objectName: "entryBilling"
+                visible: form.kind === "card" && form.billingExpanded
+
+                Label {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: theme.spaceXl
+                    Layout.topMargin: theme.spaceL
+                    Layout.bottomMargin: theme.spaceXs
+                    text: qsTr("Billing address")
+                    color: theme.placeholderText
+                    font.pixelSize: theme.fontCaption
+                }
+                Repeater {
+                    id: billingRepeater
+                    model: form.billingFields
+
+                    FieldRow {
+                        id: billingRow
+                        required property var modelData
+                        required property int index
+                        property alias input: billingInput
+                        label: modelData.label
+                        first: index === 0
+
+                        PlainField {
+                            id: billingInput
+                            objectName: "entryBillingField:" + billingRow.modelData.name
+                            placeholderText: billingRow.modelData.placeholder
+                            Accessible.name: billingRow.modelData.label
+                        }
+                    }
                 }
             }
 

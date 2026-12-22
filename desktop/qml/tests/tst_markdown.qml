@@ -47,6 +47,29 @@ OverlayTestCase {
         return child("entryForm")
     }
 
+    function test_a_box_ticked_in_the_quick_window_is_saved_and_the_note_stays_open() {
+        prepare()
+        root.renderMarkdown = (text, link, code) => ({ "blocks": [{ "kind": "list", "items": [{ "html": "Tickets", "text": "Tickets", "checked": false, "level": 0, "marker": "", "line": 1 }] }], "links": [], "plain": text, "tooLarge": false })
+        root.setEntries(entries.concat([noteEntry()]), ["Personal", "Work"])
+        open("Trip")
+        root.showDetails()
+        root.setDetails("/Trip", [withChanges(field("notes", "Notes", "# Rome\n- [ ] Tickets", false, true), { "markdown": true, "revision": "rev-7" })], [], "", 0)
+        settle()
+        const marks = []
+        root.taskMarkRequested.connect((...values) => marks.push(values))
+        const note = child("detailsMarkdownNote")
+        tryVerify(() => findChild(note, "markdownUnchecked") !== null, 3000)
+        mouseClick(findChild(findChild(note, "markdownUnchecked"), "markdownTaskBox"))
+        compare(marks, [["/Trip", "rev-7", 1, true, "Tickets"]])
+        const before = detailRequests.length
+        root.mutationFinished("Marked “Tickets” as done")
+        compare(root.view, "details", "the quick window stays on the note")
+        compare(detailRequests.length, before + 1, "and shows it again with the saved box")
+        compare(detailRequests[detailRequests.length - 1], ["/Trip", false, true])
+        root.mutationFinished("Saved")
+        compare(root.view, "list", "other changes still return to the list")
+    }
+
     function test_a_new_note_in_markdown_is_detected_and_the_choice_is_saved_only_when_made() {
         prepare()
         root.startAdd()

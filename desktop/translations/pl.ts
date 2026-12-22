@@ -814,6 +814,10 @@
         <source>Link</source>
         <translation>Link</translation>
     </message>
+    <message>
+        <source>Billing address</source>
+        <translation>Adres rozliczeniowy</translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>
@@ -1288,6 +1292,50 @@
     <message>
         <source>This note is too long to format and is shown as plain text.</source>
         <translation>Ta notatka jest zbyt długa do sformatowania i jest wyświetlana jako zwykły tekst.</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>E-mail</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>Telefon</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>Adres, wiersz 1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>Adres, wiersz 2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>Miasto</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>Województwo</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>Kod pocztowy</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>Kraj</translation>
+    </message>
+    <message>
+        <source>Billing address</source>
+        <translation>Adres rozliczeniowy</translation>
+    </message>
+    <message>
+        <source>Add a billing address</source>
+        <translation>Dodaj adres rozliczeniowy</translation>
+    </message>
+    <message>
+        <source>if not the card holder</source>
+        <translation>jeśli inne niż posiadacza karty</translation>
     </message>
 </context>
 <context>
@@ -6380,6 +6428,62 @@
         <location filename="rust.cpp"/>
         <source>Undone</source>
         <translation>Cofnięto</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Imię i nazwisko</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>E-mail</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>Telefon</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>Adres, wiersz 1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>Adres, wiersz 2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>Miasto</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>Województwo</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>Kod pocztowy</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>Kraj</translation>
+    </message>
+    <message>
+        <source>Marked “%1” as done</source>
+        <translation>Oznaczono „%1” jako gotowe</translation>
+    </message>
+    <message>
+        <source>Marked “%1” as not done</source>
+        <translation>Oznaczono „%1” jako do zrobienia</translation>
+    </message>
+    <message>
+        <source>Marked an item as done</source>
+        <translation>Oznaczono pozycję jako gotową</translation>
+    </message>
+    <message>
+        <source>Marked an item as not done</source>
+        <translation>Oznaczono pozycję jako do zrobienia</translation>
+    </message>
+    <message>
+        <source>Saving the entry</source>
+        <translation>Zapisywanie wpisu</translation>
     </message>
 </context>
 <context>

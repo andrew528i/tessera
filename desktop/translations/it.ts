@@ -812,6 +812,10 @@
         <source>Link</source>
         <translation>Link</translation>
     </message>
+    <message>
+        <source>Billing address</source>
+        <translation>Indirizzo di fatturazione</translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>
@@ -1285,6 +1289,50 @@
     <message>
         <source>This note is too long to format and is shown as plain text.</source>
         <translation>Questa nota è troppo lunga per la formattazione e viene mostrata come testo semplice.</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>E-mail</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>Telefono</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>Indirizzo, riga 1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>Indirizzo, riga 2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>Città</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>Provincia</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>CAP</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>Paese</translation>
+    </message>
+    <message>
+        <source>Billing address</source>
+        <translation>Indirizzo di fatturazione</translation>
+    </message>
+    <message>
+        <source>Add a billing address</source>
+        <translation>Aggiungi indirizzo di fatturazione</translation>
+    </message>
+    <message>
+        <source>if not the card holder</source>
+        <translation>se diverso dal titolare</translation>
     </message>
 </context>
 <context>
@@ -6375,6 +6423,62 @@
         <location filename="rust.cpp"/>
         <source>Undone</source>
         <translation>Annullato</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nome</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>E-mail</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>Telefono</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>Indirizzo, riga 1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>Indirizzo, riga 2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>Città</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>Provincia</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>CAP</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>Paese</translation>
+    </message>
+    <message>
+        <source>Marked “%1” as done</source>
+        <translation>«%1» segnato come fatto</translation>
+    </message>
+    <message>
+        <source>Marked “%1” as not done</source>
+        <translation>«%1» segnato come da fare</translation>
+    </message>
+    <message>
+        <source>Marked an item as done</source>
+        <translation>Elemento segnato come fatto</translation>
+    </message>
+    <message>
+        <source>Marked an item as not done</source>
+        <translation>Elemento segnato come da fare</translation>
+    </message>
+    <message>
+        <source>Saving the entry</source>
+        <translation>Salvataggio della voce</translation>
     </message>
 </context>
 <context>

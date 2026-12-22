@@ -2899,6 +2899,11 @@ TestCase {
         compare(page.mapToItem(main.contentItem, 0, 0).y, top, "the page does not move down when a message appears")
         const banners = named("messageBanners")
         verify(banners.mapToItem(main.contentItem, 0, banners.height).y <= main.height, "the messages stay inside the window")
+        const spot = message.mapToItem(main.contentItem, 10, message.height / 2)
+        const selected = main.selectedPath
+        mouseClick(main.contentItem, spot.x, spot.y)
+        settle()
+        compare(main.selectedPath, selected, "a click on the message does not reach the list under it")
         click(named("messageTextClose"))
         click(named("errorTextClose"))
         settle()
@@ -2961,6 +2966,25 @@ TestCase {
         main.lastError = "Wrong password"
         settle()
         verify(button.mapToItem(main.contentItem, 0, button.height).y <= main.height, "an error under the field still fits")
+        main.lastError = ""
+        main.showMessage("The vault locked, so other devices can no longer connect. Pair them again after you unlock the vault.", true)
+        settle()
+        verify(!effectivelyVisible(named("messageBanners")), "no floating message over the unlock form")
+        const hint = named("unlockHint")
+        verify(hint.visible && hint.text.indexOf("The vault locked") === 0, "the message takes the hint line: " + hint.text)
+        verify(hint.mapToItem(main.contentItem, 0, hint.height).y <= button.mapToItem(main.contentItem, 0, 0).y, "the message sits above Unlock")
+        tryCompare(main, "height", main.compactHeight)
+        verify(button.mapToItem(main.contentItem, 0, button.height).y <= main.height, "the wrapped message still fits")
+        const tall = main.height
+        main.messageText = ""
+        settle()
+        tryVerify(() => main.height < tall, 3000, "the window shrinks back when the message goes")
+        compare(main.height, main.compactHeight)
+        fake.info = Object.assign({}, fake.info, { "known": false })
+        main.reloadStatus()
+        settle()
+        compare(main.width, main.compactWidth, "a missed status check keeps the locked window compact")
+        fake.info = Object.assign({}, fake.info, { "known": true })
         fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
         main.reloadStatus()
         settle()

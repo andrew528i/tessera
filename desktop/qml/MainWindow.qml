@@ -146,26 +146,47 @@ Window {
     property bool pendingEditorReload: false
     property bool wasUnlocked: false
     property bool loading: false
-    readonly property bool locked: status.known === true && !!status.vault && status.unlocked !== true
+    property bool locked: false
     readonly property int compactWidth: 380 + 2 * theme.spaceHuge + 2 * theme.spaceS
     readonly property int compactHeight: Math.ceil(unlock.contentHeight) + 4 * theme.spaceHuge + 2 * theme.spaceS
     property int roomyWidth: 0
     property int roomyHeight: 0
+    property int roomyX: 0
+    property int roomyY: 0
+    property int roomyVisibility: Window.Windowed
+    readonly property bool enlarged: visibility === Window.Maximized || visibility === Window.FullScreen
     onLockedChanged: Qt.callLater(fitToLock)
+    onVisibilityChanged: Qt.callLater(fitToLock)
+    onCompactHeightChanged: Qt.callLater(fitToLock)
     function fitToLock() {
-        if (visibility === Window.Maximized || visibility === Window.FullScreen) {
-            return
-        }
         if (locked) {
-            roomyWidth = width
-            roomyHeight = height
+            if (roomyWidth === 0 && enlarged) {
+                roomyVisibility = visibility
+                showNormal()
+                return
+            }
+            if (enlarged) {
+                return
+            }
+            if (roomyWidth === 0) {
+                roomyWidth = width
+                roomyHeight = height
+                roomyX = x
+                roomyY = y
+            }
             width = compactWidth
             height = compactHeight
-        } else if (roomyWidth > 0) {
+        } else if (roomyWidth > 0 && !enlarged) {
             width = roomyWidth
             height = roomyHeight
             roomyWidth = 0
             roomyHeight = 0
+            if (roomyVisibility === Window.Maximized) {
+                showMaximized()
+            } else if (roomyVisibility === Window.FullScreen) {
+                showFullScreen()
+            }
+            roomyVisibility = Window.Windowed
         }
     }
     signal unlockedNow()
@@ -277,8 +298,8 @@ Window {
     onClosing: function(close) {
         close.accepted = false
         if (main.addDeviceOpen) main.closeAddDevice()
-        geometry.setValue("x", main.x)
-        geometry.setValue("y", main.y)
+        geometry.setValue("x", main.roomyWidth > 0 ? main.roomyX : main.x)
+        geometry.setValue("y", main.roomyWidth > 0 ? main.roomyY : main.y)
         geometry.setValue("width", main.roomyWidth > 0 ? main.roomyWidth : main.width)
         geometry.setValue("height", main.roomyHeight > 0 ? main.roomyHeight : main.height)
         main.api.closeMain()
@@ -344,6 +365,9 @@ Window {
             return
         }
         status = JSON.parse(api.statusJson())
+        if (status.known === true) {
+            locked = !!status.vault && status.unlocked !== true
+        }
         const unlocked = !!(status.known && status.vault && status.unlocked)
         if (unlocked && !wasUnlocked) {
             if (editing || creatingEntry) {
@@ -1609,6 +1633,7 @@ Window {
 
             ColumnLayout {
                 objectName: "messageBanners"
+                visible: !main.locked
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 2 * theme.spaceXxl

@@ -15,13 +15,20 @@ Rectangle {
     visible: text.length > 0
     implicitHeight: visible ? row.implicitHeight + 2 * theme.spaceXxs : 0
     radius: theme.radiusM
-    color: error ? Qt.tint(theme.base, Qt.rgba(theme.danger.r, theme.danger.g, theme.danger.b, 0.12)) : theme.base
+    color: theme.base
     border.width: 1
     border.color: error ? Qt.rgba(theme.danger.r, theme.danger.g, theme.danger.b, 0.4) : theme.mid
     Accessible.role: Accessible.AlertMessage
     Accessible.name: text
 
     TesseraPalette { id: theme }
+
+    MouseArea {
+        anchors.fill: parent
+        hoverEnabled: true
+        acceptedButtons: Qt.AllButtons
+        onWheel: wheel => wheel.accepted = true
+    }
 
     RowLayout {
         id: row
@@ -41,6 +48,8 @@ Rectangle {
             color: banner.error ? theme.danger : theme.windowText
             font.pixelSize: theme.fontSmall
             wrapMode: Text.WordWrap
+            maximumLineCount: 3
+            elide: Text.ElideRight
         }
         OverlayButton {
             objectName: banner.actionObjectName

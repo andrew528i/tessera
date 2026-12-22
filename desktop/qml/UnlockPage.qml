@@ -57,10 +57,11 @@ Item {
         Label {
             objectName: "unlockHint"
             Layout.fillWidth: true
-            visible: mainUnlockPassword.text.length === 0 && mainUnlockPassword.error.length === 0 && main.throttleSeconds === 0
-            text: qsTr("Enter your master password")
-            color: theme.placeholderText
+            visible: main.messageText.length > 0 || (mainUnlockPassword.text.length === 0 && mainUnlockPassword.error.length === 0 && main.throttleSeconds === 0)
+            text: main.messageText.length > 0 ? main.messageText : qsTr("Enter your master password")
+            color: main.messageText.length > 0 ? theme.windowText : theme.placeholderText
             font.pixelSize: theme.fontSmall
+            wrapMode: Text.WordWrap
         }
         Label { objectName: "mainUnlockThrottle"; visible: main.throttleSeconds > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.throttleMessage; color: theme.danger; font.pixelSize: theme.fontSmall }
         OverlayButton {

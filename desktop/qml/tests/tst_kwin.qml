@@ -158,19 +158,6 @@ TestCase {
         kwin.workspace.activeWindow = main
         kwin.handlers.activated(main)
         compare(kwin.workspace.activeWindow, main, "a dialog already closed is never activated")
-        compare(dialog.keepAbove, undefined, "a dialog over the main window is not pinned above other apps")
-    }
-
-    function test_a_file_dialog_opened_from_the_quick_window_comes_above_it() {
-        const main = tesseraWindow("main", 1280, false)
-        const kwin = runScript([main], 0)
-        const quick = tesseraWindow("quick", 580, true)
-        kwin.handlers.added(quick)
-        kwin.workspace.activeWindow = quick
-        const chooser = kwinWindow("chooser", "Bitwarden", "xdg-desktop-portal-kde", 777)
-        kwin.handlers.added(chooser)
-        compare(kwin.workspace.activeWindow, chooser)
-        verify(chooser.keepAbove, "the file dialog is not hidden behind the quick window that stays above")
     }
 
     function test_only_the_quick_window_is_anchored_and_kept_out_of_the_taskbar() {

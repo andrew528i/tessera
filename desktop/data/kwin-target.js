@@ -1,40 +1,44 @@
-var target = null
-var targetWindow = ""
-var targetCaption = ""
-var targetResourceClass = ""
-var targetDesktopFileName = ""
+var OWN_PID = __TESSERA_PID__
+var SERVICE = "dev.panzer.tessera.Desktop"
+var active = null
 
 function report() {
-    if (target) {
-        targetCaption = (target.caption || "").toString()
+    if (!active) {
+        callDBus(SERVICE, "/Desktop", SERVICE, "targetChanged", "", "", "", "", false)
+        return
     }
-    if (targetWindow) {
-        callDBus("dev.panzer.tessera.Desktop", "/Desktop", "dev.panzer.tessera.Desktop",
-                 "targetChanged", targetWindow, targetCaption, targetResourceClass, targetDesktopFileName)
-    }
+    callDBus(SERVICE, "/Desktop", SERVICE, "targetChanged", active.internalId.toString(), (active.caption || "").toString(),
+             (active.resourceClass || "").toString(), (active.desktopFileName || "").toString(), active.normalWindow && active.pid !== OWN_PID)
 }
 
-function updateTarget(window) {
-    if (window && window !== target && window.normalWindow && window.desktopFileName !== "dev.panzer.tessera.Desktop") {
-        if (target) {
-            target.captionChanged.disconnect(report)
-        }
-        target = window
-        targetWindow = window.internalId.toString()
-        targetResourceClass = (window.resourceClass || "").toString()
-        targetDesktopFileName = (window.desktopFileName || "").toString()
-        target.captionChanged.connect(report)
+function activated(window) {
+    if (active) {
+        active.captionChanged.disconnect(report)
+    }
+    active = window
+    if (active) {
+        active.captionChanged.connect(report)
     }
     report()
 }
 
-workspace.windowActivated.connect(updateTarget)
+function portalDialog(window) {
+    var names = [(window.resourceClass || "").toString(), (window.desktopFileName || "").toString()]
+    return names.some(function(name) { return name.indexOf("xdg-desktop-portal") === 0 || name.indexOf("org.freedesktop.impl.portal") === 0 })
+}
+
+workspace.windowActivated.connect(activated)
 workspace.windowRemoved.connect(function(window) {
-    if (window === target) {
-        target = null
+    if (window === active) {
+        active = null
     }
 })
-updateTarget(workspace.activeWindow)
+workspace.windowAdded.connect(function(window) {
+    if (window && portalDialog(window) && workspace.activeWindow && workspace.activeWindow.pid === OWN_PID) {
+        workspace.activeWindow = window
+    }
+})
+activated(workspace.activeWindow)
 
 var TESSERA = "dev.panzer.tessera.Desktop"
 var ABOVE_CENTER = 240

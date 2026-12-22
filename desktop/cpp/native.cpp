@@ -50,6 +50,147 @@ protected:
 
 namespace {
 
+const char* const APP_ID = "dev.panzer.tessera.Desktop";
+std::atomic<bool> g_anyWindowActive{false};
+QPointer<QWindow> g_keyboardGrab;
+std::atomic<bool> g_dark{true};
+
+void updateActiveWindow()
+{
+    bool active = false;
+    for (QWindow* window : QGuiApplication::topLevelWindows()) {
+        if (window && window->isVisible() && window->isActive()) {
+            active = true;
+            break;
+        }
+    }
+    g_anyWindowActive.store(active);
+}
+
+struct XClassHint {
+    char* res_name;
+    char* res_class;
+};
+
+struct Xlib {
+    int (*setClassHint)(Display*, unsigned long, XClassHint*) = nullptr;
+    int (*flush)(Display*) = nullptr;
+    unsigned long (*internAtom)(Display*, const char*, int) = nullptr;
+    int (*getWindowProperty)(Display*, unsigned long, unsigned long, long, long, int, unsigned long, unsigned long*, int*, unsigned long*, unsigned long*, unsigned char**) = nullptr;
+    int (*free)(void*) = nullptr;
+    int (*unmapWindow)(Display*, unsigned long) = nullptr;
+    int (*changeProperty)(Display*, unsigned long, unsigned long, unsigned long, int, int, const unsigned char*, int) = nullptr;
+    int (*grabKeyboard)(Display*, unsigned long, int, int, int, unsigned long) = nullptr;
+    int (*ungrabKeyboard)(Display*, unsigned long) = nullptr;
+    Display* display = nullptr;
+};
+
+template <typename Function>
+void resolve(void* handle, const char* name, Function& function)
+{
+    function = handle ? reinterpret_cast<Function>(dlsym(handle, name)) : nullptr;
+}
+
+const Xlib* xlib()
+{
+    static const Xlib loaded = [] {
+        Xlib xlib;
+        auto* application = qobject_cast<QGuiApplication*>(QCoreApplication::instance());
+        auto* x11 = application ? application->nativeInterface<QNativeInterface::QX11Application>() : nullptr;
+        if (!x11 || !x11->display()) {
+            return xlib;
+        }
+        void* handle = dlopen("libX11.so.6", RTLD_LAZY | RTLD_LOCAL);
+        resolve(handle, "XSetClassHint", xlib.setClassHint);
+        resolve(handle, "XFlush", xlib.flush);
+        resolve(handle, "XInternAtom", xlib.internAtom);
+        resolve(handle, "XGetWindowProperty", xlib.getWindowProperty);
+        resolve(handle, "XFree", xlib.free);
+        resolve(handle, "XUnmapWindow", xlib.unmapWindow);
+        resolve(handle, "XChangeProperty", xlib.changeProperty);
+        resolve(handle, "XGrabKeyboard", xlib.grabKeyboard);
+        resolve(handle, "XUngrabKeyboard", xlib.ungrabKeyboard);
+        if (xlib.setClassHint && xlib.flush && xlib.internAtom && xlib.getWindowProperty && xlib.free && xlib.unmapWindow && xlib.changeProperty
+            && xlib.grabKeyboard && xlib.ungrabKeyboard) {
+            xlib.display = x11->display();
+        }
+        return xlib;
+    }();
+    return loaded.display ? &loaded : nullptr;
+}
+
+void applyWindowClass(QWindow* window)
+{
+    const Xlib* x = xlib();
+    if (!x || !window || window->objectName() == QStringLiteral("qt-qml-application-leader")) {
+        return;
+    }
+    const unsigned long id = static_cast<unsigned long>(window->winId());
+    XClassHint hint{const_cast<char*>(APP_ID), const_cast<char*>(APP_ID)};
+    x->setClassHint(x->display, id, &hint);
+    const QByteArray variant = g_dark.load() ? QByteArrayLiteral("dark") : QByteArrayLiteral("light");
+    x->changeProperty(x->display, id, x->internAtom(x->display, "_GTK_THEME_VARIANT", 0), x->internAtom(x->display, "UTF8_STRING", 0), 8, 0,
+        reinterpret_cast<const unsigned char*>(variant.constData()), static_cast<int>(variant.size()));
+    const unsigned long leaderAtom = x->internAtom(x->display, "WM_CLIENT_LEADER", 0);
+    unsigned long actualType = 0;
+    int format = 0;
+    unsigned long count = 0;
+    unsigned long remaining = 0;
+    unsigned char* data = nullptr;
+    const int status = x->getWindowProperty(x->display, id, leaderAtom, 0, 1, 0, 33, &actualType, &format, &count, &remaining, &data);
+    if (status == 0 && data && format == 32 && count == 1) {
+        const unsigned long leader = *reinterpret_cast<unsigned long*>(data);
+        if (leader && leader != id) {
+            x->unmapWindow(x->display, leader);
+        }
+    }
+    if (data) {
+        x->free(data);
+    }
+    x->flush(x->display);
+}
+
+void releaseKeyboard()
+{
+    const Xlib* x = xlib();
+    if (!x || !g_keyboardGrab) {
+        return;
+    }
+    g_keyboardGrab = nullptr;
+    x->ungrabKeyboard(x->display, 0);
+    x->flush(x->display);
+}
+
+class WindowWatcher : public QObject {
+public:
+    using QObject::QObject;
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        if (event->type() == QEvent::Show || event->type() == QEvent::PlatformSurface || event->type() == QEvent::WindowActivate) {
+            if (auto* window = qobject_cast<QWindow*>(watched)) {
+                applyWindowClass(window);
+                QTimer::singleShot(0, window, [window] { applyWindowClass(window); });
+                QTimer::singleShot(300, window, [window] { applyWindowClass(window); });
+                QTimer::singleShot(1500, window, [window] { applyWindowClass(window); });
+            }
+        }
+        if (event->type() == QEvent::WindowActivate || event->type() == QEvent::WindowDeactivate || event->type() == QEvent::Show || event->type() == QEvent::Hide) {
+            updateActiveWindow();
+        }
+        if (g_keyboardGrab && watched == g_keyboardGrab.data()
+            && (event->type() == QEvent::Hide || event->type() == QEvent::WindowDeactivate || event->type() == QEvent::Close)) {
+            releaseKeyboard();
+        }
+        return QObject::eventFilter(watched, event);
+    }
+};
+
+}
+
+namespace {
+
 QSystemTrayIcon* tray = nullptr;
 QTranslator* translator = nullptr;
 QMenu* trayMenu = nullptr;

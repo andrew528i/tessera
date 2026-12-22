@@ -562,11 +562,14 @@ impl cxx_qt::Initialize for Backend {
         let started = Desktop::start(move |event| sink(event));
         match started {
             Ok(desktop) => {
+                let events = desktop.events();
                 let mut state = self.as_mut().rust_mut();
                 state.controller.follows_windows = desktop.follows_windows();
+                state.controller.shortcut_backend = crate::platform::shortcut::capabilities().backend;
                 state.desktop = Some(desktop);
-                state.events = events;
+                state.events = events.clone();
                 let open = OPEN_AT_START.load(Ordering::SeqCst);
+                let quick = OPEN_QUICK_AT_START.load(Ordering::SeqCst);
                 let file = OPEN_FILE.lock().unwrap_or_else(PoisonError::into_inner).take();
                 deliver(
                     &self.qt_thread(),
@@ -598,8 +601,9 @@ impl Backend {
     fn event(self: Pin<&mut Self>, event: Event) {
         self.drive(move |controller| match event {
             Event::Show => controller.show(),
+            Event::Quick => controller.show_unlock(),
             Event::Close => controller.close(),
-            Event::Target { window, caption, class, desktop } => controller.target_changed(window, caption, class, desktop),
+            Event::Target { window, caption, class, desktop, external } => controller.target_changed(window, caption, class, desktop, external),
             Event::ImportTotp(uri) => controller.import_totp(&uri),
             Event::OpenFile(path) => controller.open_import(path),
             Event::Locked => controller.screen_locked(),
@@ -683,8 +687,9 @@ impl Backend {
         let target = self.rust().controller.current_target.clone();
         let tracked = self.rust().controller.follows_windows;
         let allowed = move || {
-            (!tracked || *target.lock().unwrap_or_else(PoisonError::into_inner) == expected)
+            (!tracked || (*target.lock().unwrap_or_else(PoisonError::into_inner) == expected && platform::still_active(&expected)))
                 && (valid_until <= 0.0 || controller::epoch() < valid_until)
+                && !native::any_window_active()
         };
         let thread = Mutex::new(self.qt_thread());
         self.rust().typer.type_text(text, allowed, move |typed| {

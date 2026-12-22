@@ -21,9 +21,10 @@ TestCase {
         }
     }
 
-    function kwinWindow(id, caption, resourceClass) {
+    function kwinWindow(id, caption, resourceClass, pid) {
         return {
             normalWindow: true,
+            pid: pid || 100,
             internalId: id,
             caption: caption,
             resourceClass: resourceClass,
@@ -37,30 +38,32 @@ TestCase {
         let activationHandler = null
         let removalHandler = null
         let additionHandler = null
+        const additionHandlers = []
         const first = kwinWindow("window-one", "GitHub — Mozilla Firefox", "firefox")
         const second = kwinWindow("window-two", "GitLab", "org.example.Browser")
-        const overlay = kwinWindow("overlay", "Tessera", "dev.panzer.tessera.Desktop")
+        const overlay = kwinWindow("overlay", "Tessera", "dev.panzer.tessera.Desktop", 4242)
         overlay.desktopFileName = "dev.panzer.tessera.Desktop"
         const workspace = {
             activeWindow: first,
             windowActivated: { connect: handler => activationHandler = handler },
             windowRemoved: { connect: handler => removalHandler = handler },
-            windowAdded: { connect: handler => additionHandler = handler },
+            windowAdded: { connect: handler => additionHandlers.push(handler) },
             windowList: () => [first, second],
             clientArea: (area, window) => ({ x: 1920, y: 40, width: 2560, height: 1400 })
         }
+        additionHandler = window => additionHandlers.forEach(handler => handler(window))
         const KWin = { PlacementArea: 0 }
-        const callDBus = (...values) => sent.push(values.slice(-4))
-        const run = new Function("workspace", "KWin", "callDBus", readScript())
+        const callDBus = (...values) => sent.push(values.slice(-5))
+        const run = new Function("workspace", "KWin", "callDBus", readScript().replace("__TESSERA_PID__", "4242"))
         run(workspace, KWin, callDBus)
 
-        compare(sent, [["window-one", "GitHub — Mozilla Firefox", "firefox", "firefox"]])
+        compare(sent, [["window-one", "GitHub — Mozilla Firefox", "firefox", "firefox", true]])
         first.caption = "GitLab — Mozilla Firefox"
         first.captionChanged.emit()
-        compare(sent[sent.length - 1], ["window-one", "GitLab — Mozilla Firefox", "firefox", "firefox"])
+        compare(sent[sent.length - 1], ["window-one", "GitLab — Mozilla Firefox", "firefox", "firefox", true])
 
         activationHandler(second)
-        compare(sent[sent.length - 1], ["window-two", "GitLab", "org.example.Browser", "org.example.Browser"])
+        compare(sent[sent.length - 1], ["window-two", "GitLab", "org.example.Browser", "org.example.Browser", true])
         compare(first.captionChanged.handlers.length, 0)
         const count = sent.length
         first.caption = "Ignored"
@@ -97,9 +100,39 @@ TestCase {
         compare(first.frameGeometry, undefined)
 
         activationHandler(overlay)
-        compare(sent[sent.length - 1], ["window-two", "GitLab", "org.example.Browser", "org.example.Browser"])
+        compare(sent[sent.length - 1], ["overlay", "Tessera", "dev.panzer.tessera.Desktop", "dev.panzer.tessera.Desktop", false], "our own window is reported, never as a target")
+        const dialog = kwinWindow("dialog", "Remote Desktop", "org.freedesktop.portal.helper")
+        dialog.normalWindow = false
+        activationHandler(dialog)
+        compare(sent[sent.length - 1], ["dialog", "Remote Desktop", "org.freedesktop.portal.helper", "org.freedesktop.portal.helper", false])
+        const impostor = kwinWindow("impostor", "Remote Control Requested", "xdg-desktop-portal-kde")
+        activationHandler(impostor)
+        compare(sent[sent.length - 1][0], "impostor", "a window named like a system dialog is still the active window")
         removalHandler(second)
         activationHandler(null)
-        compare(sent[sent.length - 1], ["window-two", "GitLab", "org.example.Browser", "org.example.Browser"])
+        compare(sent[sent.length - 1], ["", "", "", "", false])
+    }
+
+    function test_kwin_script_raises_a_permission_dialog_hidden_behind_tessera() {
+        const additionHandlers = []
+        const own = kwinWindow("main", "Tessera", "dev.panzer.tessera.Desktop", 4242)
+        const browser = kwinWindow("browser", "GitHub", "firefox")
+        const workspace = {
+            activeWindow: own,
+            windowActivated: { connect: handler => {} },
+            windowRemoved: { connect: handler => {} },
+            windowAdded: { connect: handler => additionHandlers.push(handler) },
+            windowList: () => [],
+            clientArea: (area, window) => ({ x: 0, y: 0, width: 1440, height: 900 })
+        }
+        const run = new Function("workspace", "KWin", "callDBus", readScript().replace("__TESSERA_PID__", "4242"))
+        run(workspace, { PlacementArea: 0 }, () => {})
+        const dialog = kwinWindow("dialog", "Global Shortcuts Requested", "xdg-desktop-portal-kde")
+        additionHandlers.forEach(handler => handler(dialog))
+        compare(workspace.activeWindow, dialog)
+        workspace.activeWindow = browser
+        const other = kwinWindow("other", "Remote Control Requested", "xdg-desktop-portal-kde")
+        additionHandlers.forEach(handler => handler(other))
+        compare(workspace.activeWindow, browser, "a dialog for another app is left alone")
     }
 }

@@ -59,6 +59,21 @@ pub fn show_running() -> bool {
     .unwrap_or(false)
 }
 
+pub fn quick_running() -> bool {
+    if super::guard::check("the running Desktop service").is_err() {
+        return false;
+    }
+    future::block_on(async {
+        let connection = Connection::session().await?;
+        if !owned(&connection).await? {
+            return Ok(false);
+        }
+        connection.call_method(Some(SERVICE), PATH, Some(SERVICE), "quick", &()).await?;
+        zbus::Result::Ok(true)
+    })
+    .unwrap_or(false)
+}
+
 pub fn open_running(path: &str) -> bool {
     if super::guard::check("the running Desktop service").is_err() {
         return false;
@@ -191,13 +206,17 @@ pub fn tray_action(id: &str) {
 pub struct Desktop {
     _connection: Connection,
     windows: bool,
+    sink: Sink,
 }
 
 impl Desktop {
     pub fn start(sink: impl Fn(Event) + Send + Sync + 'static) -> Result<Self, String> {
         super::guard::check("the Desktop service")?;
-        let sink: Sink = Arc::new(sink);
-        let service = Service { sink: sink.clone() };
+        let kwin = kwin_running();
+        let snapshots = !kwin && (super::x11::available() || super::atspi::available());
+        let sink: Sink = if snapshots { with_snapshots(Arc::new(sink)) } else { Arc::new(sink) };
+        let reporter = Arc::new(Mutex::new(String::new()));
+        let service = Service { sink: sink.clone(), reporter: reporter.clone() };
         let connection = future::block_on(zbus::connection::Builder::session().name(SERVICE).serve_at(PATH, service).build())
             .map_err(|error| format!("Cannot register the {SERVICE} service: {error}"))?;
         watch_locks(sink.clone());
@@ -211,10 +230,15 @@ impl Desktop {
     pub fn follows_windows(&self) -> bool {
         self.windows
     }
+
+    pub fn events(&self) -> Arc<dyn Fn(Event) + Send + Sync> {
+        self.sink.clone()
+    }
 }
 
 struct Service {
     sink: Sink,
+    reporter: Arc<Mutex<String>>,
 }
 
 #[zbus::interface(name = "dev.panzer.tessera.Desktop")]
@@ -224,14 +248,24 @@ impl Service {
         (self.sink)(Event::Show);
     }
 
+    #[zbus(name = "quick")]
+    fn quick(&self) {
+        (self.sink)(Event::Quick);
+    }
+
     #[zbus(name = "close")]
     fn close(&self) {
         (self.sink)(Event::Close);
     }
 
     #[zbus(name = "targetChanged")]
-    fn target_changed(&self, window: String, caption: String, class: String, desktop: String) {
-        (self.sink)(Event::Target { window, caption, class, desktop });
+    fn target_changed(&self, #[zbus(header)] header: Header<'_>, window: String, caption: String, class: String, desktop: String, external: bool) {
+        let reporter = self.reporter.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        if reporter.is_empty() || header.sender().map(|sender| sender.as_str()) != Some(reporter.as_str()) {
+            eprintln!("Ignored a window report that did not come from KWin");
+            return;
+        }
+        (self.sink)(Event::Target { window, caption, class, desktop, external });
     }
 
     #[zbus(name = "importTotp")]
@@ -274,11 +308,61 @@ fn watch_locks(sink: Sink) {
     });
 }
 
-fn follow_windows(connection: &Connection) -> bool {
-    if let Err(error) = super::guard::check("the KWin window script") {
-        eprintln!("{error}");
+fn with_snapshots(sink: Sink) -> Sink {
+    Arc::new(move |event: Event| {
+        if !matches!(event, Event::Show | Event::Quick) {
+            sink(event);
+            return;
+        }
+        let sink = sink.clone();
+        thread::spawn(move || {
+            if let Some(target) = snapshot() {
+                sink(target);
+            }
+            sink(event);
+        });
+    })
+}
+
+fn snapshot() -> Option<Event> {
+    let found = if super::x11::available() {
+        super::x11::active_target()
+    } else {
+        super::atspi::active_target().map(|found| found.map(|(window, caption, class)| (window, caption, class, String::new())))
+    };
+    let (window, caption, class, desktop) = match found {
+        Some(None) => return None,
+        Some(Some(target)) => target,
+        None => Default::default(),
+    };
+    Some(Event::Target { window, caption, class, desktop, external: true })
+}
+
+pub fn still_active(window: &str) -> bool {
+    if window.starts_with("x11:") {
+        super::x11::is_active(window)
+    } else if window.starts_with("atspi:") {
+        super::atspi::is_active(window)
+    } else {
+        true
+    }
+}
+
+fn kwin_running() -> bool {
+    if super::guard::check("the KWin window script").is_err() {
         return false;
     }
+    future::block_on(async { owner(&Connection::session().await?, "org.kde.KWin").await }).is_ok()
+}
+
+async fn owner(connection: &Connection, name: &str) -> zbus::Result<String> {
+    let reply = connection
+        .call_method(Some("org.freedesktop.DBus"), "/org/freedesktop/DBus", Some("org.freedesktop.DBus"), "GetNameOwner", &(name,))
+        .await?;
+    reply.body().deserialize()
+}
+
+fn follow_kwin(connection: &Connection, reporter: &Mutex<String>) -> bool {
     let script = match write_kwin_script() {
         Ok(script) => script,
         Err(error) => {
@@ -287,6 +371,7 @@ fn follow_windows(connection: &Connection) -> bool {
         }
     };
     let loaded = future::block_on(async {
+        *reporter.lock().unwrap_or_else(PoisonError::into_inner) = owner(connection, "org.kde.KWin").await?;
         let scripting = zbus::Proxy::new(connection, "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting").await?;
         scripting.call_method("unloadScript", &(KWIN_SCRIPT_NAME,)).await?;
         scripting.call_method("loadScript", &(script.to_string_lossy().as_ref(), KWIN_SCRIPT_NAME)).await?;
@@ -298,13 +383,17 @@ fn follow_windows(connection: &Connection) -> bool {
     loaded.is_ok()
 }
 
+fn kwin_script() -> String {
+    KWIN_SCRIPT.replace("__TESSERA_PID__", &std::process::id().to_string())
+}
+
 fn write_kwin_script() -> std::io::Result<PathBuf> {
     let runtime = std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, PathBuf::from);
     let directory = runtime.join("tessera-desktop");
     fs::DirBuilder::new().recursive(true).mode(0o700).create(&directory)?;
     fs::set_permissions(&directory, fs::Permissions::from_mode(0o700))?;
     let script = directory.join("kwin-target.js");
-    fs::write(&script, KWIN_SCRIPT)?;
+    fs::write(&script, kwin_script())?;
     Ok(script)
 }
 

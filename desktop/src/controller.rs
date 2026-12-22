@@ -579,7 +579,6 @@ impl Controller {
                     Ok(()) => {
                         controller.clear_throttle();
                         controller.last_activity = controller.clock.uptime();
-                        eprintln!("Vault unlocked. Loading entries…");
                         controller.ui(Update::StatusText("Vault unlocked. Loading entries…".into()));
                         controller.refresh_status();
                         controller.request_entries(token);

@@ -120,14 +120,14 @@ fn scan() -> ExitCode {
         Ok(Some(uri)) => uri,
         Ok(None) => return ExitCode::SUCCESS,
         Err(error) => {
-            platform::notify(&error);
+            platform::notify(&error, "");
             return ExitCode::FAILURE;
         }
     };
     match platform::import_totp(&uri) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            platform::notify(&format!("Could not import TOTP: {error}"));
+            platform::notify("Could not import TOTP", &error);
             ExitCode::FAILURE
         }
     }

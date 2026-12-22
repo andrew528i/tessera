@@ -696,7 +696,7 @@ impl Backend {
                 }
             }
             Effect::Notify(message) => {
-                thread::spawn(move || platform::notify(&message));
+                thread::spawn(move || platform::notify(&message, ""));
             }
             Effect::Quit => native::quit(),
         }

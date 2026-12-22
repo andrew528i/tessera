@@ -145,26 +145,26 @@ fn program(service: &str) -> Option<&str> {
         .find_map(|line| line.split_once('=').filter(|(key, _)| key.trim() == "Exec").and_then(|(_, value)| value.split_whitespace().next()))
 }
 
-pub fn notify(message: &str) {
+pub fn notify(summary: &str, body: &str) {
     if let Err(error) = super::guard::check("desktop notifications") {
         eprintln!("{error}");
         return;
     }
     let sent = future::block_on(async {
         let connection = Connection::session().await?;
-        let hints: HashMap<&str, Variant<'_>> = HashMap::new();
+        let hints: HashMap<&str, Variant<'_>> = HashMap::from([("desktop-entry", Variant::from(SERVICE))]);
         connection
             .call_method(
                 Some("org.freedesktop.Notifications"),
                 "/org/freedesktop/Notifications",
                 Some("org.freedesktop.Notifications"),
                 "Notify",
-                &("Tessera", 0u32, SERVICE, "Tessera", message, Vec::<&str>::new(), hints, -1i32),
+                &("Tessera", 0u32, SERVICE, summary, body, Vec::<&str>::new(), hints, -1i32),
             )
             .await
     });
     if let Err(error) = sent {
-        eprintln!("{message} ({error})");
+        eprintln!("{summary} {body} ({error})");
     }
 }
 

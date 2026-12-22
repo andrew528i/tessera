@@ -6,6 +6,7 @@ mod resolve;
 mod tui;
 
 use std::io::{IsTerminal, Write};
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -135,7 +136,11 @@ enum Command {
     #[command(about = "Bring back changes made on this device while the password was also changed elsewhere")]
     Recover,
     #[command(about = "Export the vault to an encrypted .tessera file")]
-    Export { file: PathBuf },
+    Export {
+        file: PathBuf,
+        #[arg(long, help = "Replace the file if it already exists")]
+        force: bool,
+    },
     #[command(about = "Import a Tessera backup, a KeePassXC export (.kdbx, .xml, .csv, .html, .passkey), a 1Password export (.1pux, .csv, .1pif), a Bitwarden export (.json, .csv), or a Chrome, Firefox or Apple Passwords export (.csv)")]
     Import {
         file: PathBuf,
@@ -386,6 +391,22 @@ fn unlocked(socket: &Path, command: &Command) -> Result<Client, String> {
     Ok(client)
 }
 
+fn write_backup(target: &Path, bytes: &[u8]) -> Outcome {
+    let parent = target.parent().filter(|parent| parent.is_dir()).ok_or("the export folder does not exist")?;
+    let name = target.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_else(|| "export".into());
+    let temporary = parent.join(format!(".{name}.{}.tmp", Id::random().map_err(|error| error.to_string())?));
+    let written = (|| -> std::io::Result<()> {
+        let mut file = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&temporary)?;
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        std::fs::rename(&temporary, target)
+    })();
+    written.map_err(|error| {
+        let _ = std::fs::remove_file(&temporary);
+        format!("cannot write {}: {error}", target.display())
+    })
+}
+
 fn export_extension_warning(file: &std::path::Path) -> Option<String> {
     let tessera = file.extension().and_then(|extension| extension.to_str()).is_some_and(|extension| extension.eq_ignore_ascii_case("tessera"));
     (!tessera).then(|| format!("Warning: {} does not end in .tessera; saving it as you named it", file.display()))
@@ -407,7 +428,7 @@ fn run(cli: Cli) -> Outcome {
             let mut client = ready(socket, &Command::Tui)?;
             if tui::unlock(&mut client)? { tui::run(&mut client) } else { Ok(()) }
         }
-        Command::Export { file } => {
+        Command::Export { file, force } => {
             if let Some(warning) = export_extension_warning(&file) {
                 eprintln!("{warning}");
             }
@@ -416,13 +437,12 @@ fn run(cli: Cli) -> Outcome {
             } else {
                 std::env::current_dir().map_err(|error| error.to_string())?.join(&file)
             };
-            let mut client = ready(socket, &Command::Export { file: file.clone() })?;
+            let mut client = ready(socket, &Command::Export { file: file.clone(), force })?;
             let password = prompt("Master password: ")?;
             call::<()>(&mut client, &Request::Unlock { password: password.clone() })?;
-            let _exported: tessera_api::ExportedFile = call(
-                &mut client,
-                &Request::ExportFile { password, path: target.to_string_lossy().into_owned(), overwrite: false },
-            )?;
+            let exported: tessera_api::Exported = call(&mut client, &Request::Export { password })?;
+            let bytes = STANDARD.decode(exported.data.as_bytes()).map_err(|_| "the backup is not base64".to_owned())?;
+            write_backup(&target, &bytes)?;
             println!("Saved an encrypted file to {}; it opens with the current master password", file.display());
             Ok(())
         }
@@ -439,6 +459,23 @@ fn run(cli: Cli) -> Outcome {
             let mut client = unlocked(socket, &command)?;
             unlocked_command(&mut client, command)
         }
+    }
+}
+
+fn resolve_activity_prefix(id: &str, activity: &[ActivityView]) -> Result<Id, String> {
+    let lowered = id.to_lowercase();
+    if lowered.chars().count() < 4 {
+        return Err(format!("not an activity id: {id}"));
+    }
+    let found: Vec<Id> = activity
+        .iter()
+        .map(|entry| entry.id)
+        .filter(|candidate| candidate.to_string().starts_with(&lowered))
+        .collect();
+    match found.as_slice() {
+        [single] => Ok(*single),
+        [] => Err(format!("not an activity id: {id}")),
+        _ => Err(format!("more than one activity starts with {id}; use a longer id")),
     }
 }
 
@@ -545,7 +582,16 @@ fn unlocked_command(client: &mut Client, command: Command) -> Outcome {
             Ok(())
         }
         Command::UndoImport { id } => {
-            let activity: Id = id.parse().map_err(|_| format!("not an activity id: {id}"))?;
+            let activity: Id = match id.parse() {
+                Ok(activity) => activity,
+                Err(_) => {
+                    if id.to_lowercase().chars().count() < 4 {
+                        return Err(format!("not an activity id: {id}"));
+                    }
+                    let activity: Vec<ActivityView> = call(client, &Request::Activity)?;
+                    resolve_activity_prefix(&id, &activity)?
+                }
+            };
             let preview: tessera_api::UndoPreviewView = call(client, &Request::UndoPreview { activity })?;
             if preview.undone {
                 println!("This import is already undone");
@@ -565,7 +611,12 @@ fn unlocked_command(client: &mut Client, command: Command) -> Outcome {
             } else {
                 String::new()
             };
-            let question = format!("{} will move to the trash{edited}{restored}. They can be restored for 30 days. Continue?", plural(preview.entries, "entry", "entries"));
+            let groups = match preview.groups.as_slice() {
+                [] => String::new(),
+                [group] => format!(" The group {group} that the import created will be removed, restoring its entries brings it back."),
+                groups => format!(" The groups {} that the import created will be removed, restoring their entries brings them back.", groups.join(", ")),
+            };
+            let question = format!("{} will move to the trash{edited}{restored}. They can be restored for 30 days.{groups} Continue?", plural(preview.entries, "entry", "entries"));
             if !confirm(&question)? {
                 println!("Cancelled");
                 return Ok(());
@@ -732,10 +783,30 @@ impl RowKindName for tessera_api::PreviewRowView {
     }
 }
 
-fn import(client: &mut Client, args: &ImportArgs) -> Outcome {
-    let file = &args.file;
+fn read_limited(path: &std::path::Path, shown: &std::path::Path) -> Result<Vec<u8>, String> {
+    let size = std::fs::metadata(path).map_err(|error| format!("cannot read {}: {error}", shown.display()))?.len();
+    if size > core_import::MAX_FILE as u64 {
+        return Err(format!("{} is too large; files can be up to {}", shown.display(), output::size(core_import::MAX_FILE as u64)));
+    }
+    let bytes = std::fs::read(path).map_err(|error| format!("cannot read {}: {error}", shown.display()))?;
+    if bytes.len() > core_import::MAX_FILE {
+        return Err(format!("{} is too large; files can be up to {}", shown.display(), output::size(core_import::MAX_FILE as u64)));
+    }
+    Ok(bytes)
+}
+
+type ImportFile = (String, Vec<u8>, Option<Zeroizing<String>>, core_import::Format);
+
+fn load_import_file(file: &std::path::Path) -> Result<ImportFile, String> {
+    check_import_path(file)?;
     let absolute = std::fs::canonicalize(file).map_err(|error| format!("cannot read {}: {error}", file.display()))?;
-    let bytes = std::fs::read(&absolute).map_err(|error| format!("cannot read {}: {error}", file.display()))?;
+    let metadata = std::fs::metadata(&absolute).map_err(|error| format!("cannot read {}: {error}", file.display()))?;
+    if metadata.is_dir() {
+        let logins = read_limited(&absolute.join("logins.json"), file)?;
+        let key4 = read_limited(&absolute.join("key4.db"), file)?;
+        return Ok(("profile".to_owned(), logins, Some(Zeroizing::new(STANDARD.encode(&key4))), core_import::Format::FirefoxCsv));
+    }
+    let bytes = read_limited(&absolute, file)?;
     let file_name = absolute.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
     let format = core_import::detect(&file_name, &bytes).ok_or_else(|| {
         let names: Vec<&str> = core_import::known_sources()
@@ -745,6 +816,12 @@ fn import(client: &mut Client, args: &ImportArgs) -> Outcome {
             .collect();
         format!("{} is not a {} export", file.display(), names.join(", "))
     })?;
+    Ok((file_name, bytes, None, format))
+}
+
+fn import(client: &mut Client, args: &ImportArgs) -> Outcome {
+    let file = &args.file;
+    let (file_name, bytes, database, format) = load_import_file(file)?;
     let password = match format {
         core_import::Format::TesseraBackup => Some(prompt("Master password the backup was made with: ")?),
         core_import::Format::Kdbx => Some(prompt("Password for the KeePassXC database (empty if you use a key file): ")?),
@@ -752,18 +829,20 @@ fn import(client: &mut Client, args: &ImportArgs) -> Outcome {
         _ => None,
     };
     let key = match &args.key_file {
-        Some(path) => Some(
-            std::fs::canonicalize(path)
-                .map_err(|error| format!("cannot read {}: {error}", path.display()))?
-                .to_string_lossy()
-                .into_owned(),
-        ),
+        Some(path) => Some(Zeroizing::new(STANDARD.encode(&read_limited(path, path)?))),
         None => None,
     };
-    let path = absolute.to_string_lossy().into_owned();
+    let data = Zeroizing::new(STANDARD.encode(&bytes));
+    let name = file_name.clone();
     let preview: ImportPreviewView = call(
         client,
-        &Request::ImportPreview { path: path.clone(), password: password.clone(), key_file: key.clone() },
+        &Request::ImportPreviewData {
+            name: name.clone(),
+            data: Zeroizing::new(data.as_str().to_owned()),
+            database: database.clone(),
+            password: password.clone(),
+            key_file: key.clone(),
+        },
     )?;
     println!(
         "Found {}: {} logins, {} notes, {} cards, {} SSH keys, {} passkeys",
@@ -778,6 +857,7 @@ fn import(client: &mut Client, args: &ImportArgs) -> Outcome {
         let reason = match skipped.reason.as_str() {
             "recycle-bin" => "in the KeePassXC recycle bin",
             "passkey" => "the passkey key could not be converted",
+            "ssh" => "SSH keys are not supported in this version",
             other => other,
         };
         println!("  Skipped \"{}\": {reason}", skipped.title);
@@ -810,7 +890,18 @@ fn import(client: &mut Client, args: &ImportArgs) -> Outcome {
         Placement::KeepFolders
     };
     let choices = ImportChoices { keys: Some(picked.selected.clone()), conflicts: picked.conflicts.clone(), default_conflict: picked.default_conflict };
-    let report: FileImportReport = call(client, &Request::ImportFile { path, password, key_file: key, placement, choices })?;
+    let report: FileImportReport = call(
+        client,
+        &Request::ImportFileData {
+            name,
+            data: Zeroizing::new(data.as_str().to_owned()),
+            database,
+            password,
+            key_file: key,
+            placement,
+            choices,
+        },
+    )?;
     let mut parts = vec![format!("added {}", plural(report.added, "entry", "entries"))];
     if report.replaced > 0 {
         parts.push(format!("replaced {}", report.replaced));
@@ -866,7 +957,7 @@ fn init(socket: &Path) -> Outcome {
     let mut client = connect(socket)?;
     eprintln!("The master password protects everything. There is no way to recover it.");
     let password = prompt_twice("New master password: ")?;
-    call::<()>(&mut client, &Request::Init { password })?;
+    call::<()>(&mut client, &Request::Init { password, name: None })?;
     println!("The vault is ready. Pair other devices with `tessera device add`.");
     Ok(())
 }
@@ -1315,9 +1406,9 @@ fn check(command: &Command) -> Outcome {
             Ok(())
         }
         Command::Save { output: Some(target), .. } if target.exists() => Err(format!("{} already exists", target.display())),
-        Command::Export { file } if file.exists() => Err(format!("{} already exists", file.display())),
+        Command::Export { file, force } if !force && file.exists() => Err(format!("{} already exists; choose --force to replace it", file.display())),
         Command::Import { file, key_file, .. } => {
-            readable(file).map(drop)?;
+            check_import_path(file)?;
             if let Some(key_file) = key_file {
                 readable(key_file).map(drop)?;
             }
@@ -1375,6 +1466,36 @@ fn readable(path: &Path) -> Result<u64, String> {
         return Err(format!("{} is not a file", path.display()));
     }
     Ok(metadata.len())
+}
+
+fn check_import_path(path: &Path) -> Result<(), String> {
+    let metadata = std::fs::metadata(path).map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+    if metadata.is_dir() {
+        for name in ["logins.json", "key4.db"] {
+            let source = path.join(name);
+            let meta = match std::fs::metadata(&source) {
+                Ok(meta) => meta,
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                    return Err(format!("{} is not a Firefox profile: {} is missing", path.display(), name));
+                }
+                Err(error) => return Err(format!("cannot read {}: {error}", source.display())),
+            };
+            if !meta.is_file() {
+                return Err(format!("{} is not a Firefox profile: {} is not a file", path.display(), name));
+            }
+            if meta.len() > core_import::MAX_FILE as u64 {
+                return Err(format!("{} is too large; files can be up to {}", source.display(), output::size(core_import::MAX_FILE as u64)));
+            }
+        }
+        return Ok(());
+    }
+    if !metadata.is_file() {
+        return Err(format!("{} is not a file", path.display()));
+    }
+    if metadata.len() > core_import::MAX_FILE as u64 {
+        return Err(format!("{} is too large; files can be up to {}", path.display(), output::size(core_import::MAX_FILE as u64)));
+    }
+    Ok(())
 }
 
 fn check_totp(value: Option<&str>) -> Outcome {
@@ -1612,5 +1733,77 @@ mod tests {
         let error = checked(&["import", "/nonexistent/export.xml"]).expect_err("the file must exist");
         assert!(error.contains("cannot read"), "{error}");
         assert!(Cli::try_parse_from(["tessera", "import", file, "--group", "Work", "--no-group"]).is_err(), "placements are exclusive");
+    }
+
+    #[test]
+    fn export_refuses_to_overwrite_an_existing_file_without_force() {
+        let directory = tempfile::TempDir::new().unwrap();
+        let existing = directory.path().join("backup.tessera");
+        std::fs::write(&existing, "old backup").unwrap();
+        let path = existing.to_str().unwrap();
+        let error = checked(&["export", path]).expect_err("an existing backup is not replaced");
+        assert!(error.contains("already exists") && error.contains("--force"), "{error}");
+        checked(&["export", path, "--force"]).expect("--force replaces it");
+        assert_eq!(std::fs::read_to_string(&existing).unwrap(), "old backup", "checking runs before anything is written");
+    }
+
+    #[test]
+    fn undo_import_needs_four_characters_of_the_activity_id() {
+        let one = tessera_api::ActivityView {
+            id: Id([0xab; 16]),
+            action: "import".into(),
+            time: 0,
+            device: String::new(),
+            format: String::new(),
+            outcome: String::new(),
+            placement: String::new(),
+            merged: 0,
+            entries: Vec::new(),
+            groups: Vec::new(),
+            edited: None,
+            undone: None,
+        };
+        let activity = vec![one];
+        assert!(resolve_activity_prefix("", &activity).unwrap_err().contains("not an activity id"));
+        assert!(resolve_activity_prefix("aba", &activity).unwrap_err().contains("not an activity id"), "three characters are too short");
+        assert_eq!(resolve_activity_prefix("abab", &activity).unwrap(), Id([0xab; 16]));
+        assert!(resolve_activity_prefix("zzzz", &activity).unwrap_err().contains("not an activity id"));
+    }
+
+    #[test]
+    fn a_firefox_profile_folder_is_read_on_the_client_side() {
+        let profile = Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/fixtures/firefox-profile");
+        let profile_text = profile.to_str().unwrap();
+        checked(&["import", profile_text]).expect("the profile folder passes the pre-password check");
+        let (name, bytes, database, format) = load_import_file(&profile).unwrap();
+        assert_eq!(name, "profile");
+        assert_eq!(format, core_import::Format::FirefoxCsv);
+        assert!(String::from_utf8_lossy(&bytes).contains("logins"));
+        assert!(database.is_some(), "key4.db travels as the database");
+    }
+
+    #[test]
+    fn a_firefox_profile_that_misses_a_file_is_named() {
+        let directory = tempfile::TempDir::new().unwrap();
+        let profile = directory.path().join("abc.default");
+        std::fs::create_dir(&profile).unwrap();
+        std::fs::write(profile.join("logins.json"), "{\"logins\":[]}").unwrap();
+        let error = checked(&["import", profile.to_str().unwrap()]).expect_err("a profile without key4.db is refused");
+        assert!(error.contains("key4.db") && error.contains("missing"), "{error}");
+        assert!(load_import_file(&profile).unwrap_err().contains("key4.db"));
+        std::fs::remove_file(profile.join("logins.json")).unwrap();
+        std::fs::write(profile.join("key4.db"), "").unwrap();
+        let error = checked(&["import", profile.to_str().unwrap()]).expect_err("a profile without logins.json is refused");
+        assert!(error.contains("logins.json") && error.contains("missing"), "{error}");
+    }
+
+    #[test]
+    fn a_file_over_the_limit_is_refused_before_it_is_read() {
+        let directory = tempfile::TempDir::new().unwrap();
+        let large = directory.path().join("large.json");
+        let file = std::fs::File::create(&large).unwrap();
+        file.set_len(core_import::MAX_FILE as u64 + 1).unwrap();
+        let error = load_import_file(&large).unwrap_err();
+        assert!(error.contains("too large"), "{error}");
     }
 }

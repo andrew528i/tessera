@@ -52,7 +52,7 @@ AppDialog {
                 OverlayButton {
                     objectName: "addDeviceListenToggle"
                     text: qsTr("Let other devices connect")
-                    onClicked: main.api.setListen(true)
+                    onClicked: { if (!main.listen.enabled) main.temporaryListen = true; main.api.setListen(true, main.temporaryListen) }
                 }
             }
             Label {

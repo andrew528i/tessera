@@ -290,7 +290,7 @@ Item {
                         visible: main.listenLoaded && !main.listen.managed
                         label: qsTr("Let other devices connect to this computer")
                         checked: main.listen.enabled
-                        onToggled: main.api.setListen(!main.listen.enabled)
+                        onToggled: main.api.setListen(!main.listen.enabled, false)
                     }
                     OverlayButton { objectName: "listenRetry"; compact: true; Layout.alignment: Qt.AlignVCenter; visible: main.listenFailed; text: qsTr("Retry"); onClicked: main.refreshListen() }
                 }

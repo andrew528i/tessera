@@ -267,6 +267,8 @@
     <string name="import_skipped_title">スキップ</string>
     <string name="import_skipped_recycle">ごみ箱にある</string>
     <string name="import_skipped_passkey">パスキーの鍵を変換できませんでした</string>
+    <string name="import_skipped_ssh">このバージョンでは SSH キーはサポートされていません</string>
+    <string name="import_skipped_item">「%1$s」はインポートされませんでした: %2$s</string>
     <string name="import_warnings_title">インポートされないもの</string>
     <string name="import_warning_expired">期限切れ</string>
     <string name="import_warning_totp">ワンタイムコードを保存</string>
@@ -354,6 +356,8 @@
     <string name="import_skipped_user">%1$d件をスキップ</string>
     <string name="import_recycle_left">%1$d件をゴミ箱に残す</string>
     <string name="activity_undo_restored">置き換えた%1$d件は元のバージョンに戻ります</string>
+    <string name="activity_undo_group">インポートで作成されたグループ %1$s は削除されます。エントリを復元すると元に戻ります</string>
+    <string name="activity_undo_groups">インポートで作成されたグループ %1$s は削除されます。エントリを復元すると元に戻ります</string>
     <string name="log_share">ジャーナルを共有</string>
     <string name="import_source_bitwarden">Bitwarden</string>
     <string name="import_pick_bitwarden">Bitwardenのエクスポートを選択</string>

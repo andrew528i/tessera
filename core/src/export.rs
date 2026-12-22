@@ -13,7 +13,7 @@ pub struct Exported {
 
 impl Vault {
     pub fn export(&mut self, password: &[u8], kdf: KdfParams, device_name: &str, now: u64) -> Result<Exported> {
-        self.header()?.unlock(password)?;
+        self.verify_password(password)?;
         let count = self.entries()?.len();
         let old = crate::activity::old_activities(self)?;
         let data = Zeroizing::new(self.backup(password, kdf, now)?);

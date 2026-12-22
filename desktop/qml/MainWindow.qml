@@ -90,6 +90,10 @@ Window {
     property bool recordingShortcut: false
     property string recordedShortcut: ""
     property string lastError: ""
+    property bool throttled: false
+    property int throttleSeconds: 0
+    property string throttleMessage: ""
+    property var nextRequest: null
     property bool recoverOpen: false
     property string recoverError: ""
     property bool newerFormatOpen: false
@@ -199,6 +203,7 @@ Window {
 
     onClosing: function(close) {
         close.accepted = false
+        if (main.addDeviceOpen) main.closeAddDevice()
         geometry.setValue("x", main.x)
         geometry.setValue("y", main.y)
         geometry.setValue("width", main.width)
@@ -310,22 +315,28 @@ Window {
         journalPage.view.setUndoPreview(preview)
     }
 
-    function setImportPreview(preview) {
-        importExportPage.view.setPreview(preview)
+    function setImportPreview(preview, request) {
+        importExportPage.view.setPreview(preview, request)
     }
 
     function setImportReport(report) {
         importExportPage.view.setReport(report)
     }
 
-    function importFailed(message, kind) {
+    function importFailed(message, kind, request) {
         wizardBusy = false
         lastError = ""
-        importExportPage.view.openFailed(message, kind)
+        importExportPage.view.openFailed(message, kind, request)
     }
 
-    function exportFinished(message) {
-        importExportPage.view.finishExport(message)
+    function exportFinished(message, request) {
+        importExportPage.view.finishExport(message, request)
+    }
+
+    function exportFailed(message, kind, request) {
+        wizardBusy = false
+        lastError = ""
+        importExportPage.view.exportFailed(message, kind, request)
     }
 
     function showMessage(text, error) {
@@ -395,6 +406,15 @@ Window {
         lastError = ""
         messageText = ""
         messageUntil = 0
+        if (addDeviceOpen) {
+            addDeviceOpen = false
+            temporaryListen = false
+            invite = null
+            joiningResult = ""
+            pollTimer.stop()
+            countdownTimer.stop()
+            showMessage(qsTr("The vault locked, so other devices can no longer connect."), true)
+        }
     }
 
     function selectSection(name) {
@@ -701,9 +721,15 @@ Window {
         } else if (screen === "invite") {
             main.showInvite(data)
         } else if (screen === "listen") {
+            const wasEnabled = main.listen.enabled
             main.listen = data
             main.listenLoaded = true
             main.listenFailed = false
+            if (main.addDeviceOpen && main.temporaryListen && wasEnabled && !data.enabled) {
+                main.temporaryListen = false
+                main.closeAddDevice(true)
+                main.showMessage(qsTr("The vault locked, so other devices can no longer connect."), true)
+            }
         } else if (screen === "trash") {
             main.trash = data
         } else if (screen === "health") {
@@ -1000,7 +1026,10 @@ Window {
         }
     }
 
+    function userActivity() { if (api && api.touch) api.touch() }
+    property bool temporaryListen: false
     function openAddDevice() {
+        temporaryListen = false
         baselineDevices = devices.slice()
         invite = null
         joiningName = ""
@@ -1021,13 +1050,17 @@ Window {
         countdownTimer.restart()
     }
 
-    function closeAddDevice() {
+    function closeAddDevice(quiet) {
         addDeviceOpen = false
         invite = null
         joiningResult = ""
         pollTimer.stop()
         countdownTimer.stop()
-        api.loadDevices()
+        if (temporaryListen) {
+            temporaryListen = false
+            if (!quiet) api.setListen(false, true)
+        }
+        if (!quiet) api.loadDevices()
     }
 
     function startRenameDevice(device) {

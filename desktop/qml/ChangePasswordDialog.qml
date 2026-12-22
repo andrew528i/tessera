@@ -38,9 +38,9 @@ AppDialog {
     rejectText: qsTr("Cancel")
     acceptObjectName: "changePasswordAccept"
     rejectObjectName: "changePasswordCancel"
-    acceptEnabled: !busy && reason.length === 0 && !fieldIssue
+    acceptEnabled: !busy && reason.length === 0 && !fieldIssue && main.throttleSeconds === 0
     acceptHint: reason
-    error: wrongCurrent ? "" : main.lastError
+    error: wrongCurrent || main.throttleSeconds > 0 ? "" : main.lastError
     closeOnAccept: false
     onOpened: busy = false
     onAcceptRequested: {
@@ -58,6 +58,7 @@ AppDialog {
         ignoreUnknownSignals: true
         function onLastErrorChanged() { if (changePasswordDialog.main.lastError.length > 0) changePasswordDialog.busy = false }
         function onLoadingChanged() { if (!changePasswordDialog.main.loading) changePasswordDialog.busy = false }
+        function onThrottleSecondsChanged() { if (changePasswordDialog.main.throttleSeconds > 0) changePasswordDialog.busy = false }
     }
 
     TesseraPalette { id: theme }
@@ -70,4 +71,5 @@ AppDialog {
     LabeledField { visible: main.changeHiddenOpen; id: changeHidden; objectName: "changeHidden"; label: qsTr("Hidden password (at least 8 characters)"); secret: true; issue: text.length > 0 && text.length < 8 ? qsTr("The hidden password needs at least 8 characters") : (text.length > 0 && (text === changeCurrent.text || text === changeNew.text) ? qsTr("The hidden password must be different from the ordinary one") : "") }
     LabeledField { visible: main.changeHiddenOpen; id: changeHiddenRepeat; objectName: "changeHiddenRepeat"; label: qsTr("Repeat the hidden password"); secret: true; issue: text.length > 0 && text !== changeHidden.text ? qsTr("The passwords do not match") : "" }
     Label { Layout.fillWidth: true; visible: !changePasswordDialog.keepPassword; wrapMode: Text.WordWrap; text: qsTr("Every device needs the new password before it can open the vault again."); color: theme.placeholderText; font.pixelSize: theme.fontSmall }
+    Label { objectName: "changePasswordThrottle"; visible: main.throttleSeconds > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.throttleMessage; color: theme.danger; font.pixelSize: theme.fontSmall }
 }

@@ -9,6 +9,7 @@ ColumnLayout {
     property alias field: field
     property bool secret: false
     property bool echo: false
+    property string hint: ""
     property string error: ""
     property string issue: ""
     signal edited(string text)
@@ -74,6 +75,7 @@ ColumnLayout {
             onClicked: { labeledRoot.echo = !labeledRoot.echo; field.forceActiveFocus() }
         }
     }
+    Label { visible: labeledRoot.hint.length > 0 && field.text.length === 0 && labeledRoot.error.length === 0 && labeledRoot.issue.length === 0; text: labeledRoot.hint; color: theme.placeholderText; font.pixelSize: theme.fontCaption }
     Label {
         Layout.fillWidth: true
         visible: labeledRoot.error.length > 0 || labeledRoot.issue.length > 0

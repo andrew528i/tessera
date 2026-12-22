@@ -44,6 +44,7 @@ QtObject {
         "now": 2000000000000
     })
     property var calls: []
+    property var existingFiles: []
     signal importRowReady(string details)
     signal passwordChecked(bool ok, string message)
     property bool tray: true
@@ -120,7 +121,7 @@ QtObject {
     function setTheme(theme) { prefs.theme = theme; record("setTheme", [theme]); commit() }
     function applyThemeDark(dark) { appliedThemeDark = dark; record("applyThemeDark", [dark]) }
     function dismissSetup() { prefs.setupDone = true; record("dismissSetup"); commit() }
-    function setListen(enabled) { record("setListen", [enabled]) }
+    function setListen(enabled, temporary) { record("setListen", [enabled, !!temporary]) }
     function addDevice(name) { record("addDevice", [name]) }
     function renameDevice(fingerprint, name) { record("renameDevice", [fingerprint, name]) }
     function removeDevice(fingerprint) { record("removeDevice", [fingerprint]) }
@@ -162,13 +163,15 @@ QtObject {
     function reofferTotp(uri) { record("reofferTotp", [uri]) }
     function previewImport(path, password, keyFile) { record("previewImport", [path, password, keyFile]) }
     function previewImportRow(path, password, keyFile, key) { record("previewImportRow", [path, password, keyFile, key]) }
+    function fileExists(path) { return (!fake.existingFiles ? [] : fake.existingFiles).indexOf(path) >= 0 }
     function verifyPassword(password) { record("verifyPassword", [password]) }
     function answerRow(details) { importRowReady(JSON.stringify(details)) }
     function answerPassword(ok, message) { passwordChecked(ok, message) }
     function importFile(path, password, keyFile, placement, group) { record("importFile", [path, password, keyFile, placement, group]) }
-    function exportFile(password, path) {}
+    function exportFile(password, path, request) { record("exportFile", [password, path, request]) }
     function undoPreview(id) {}
     function undoImport(id) {}
+    function touch() { record("touch") }
 
     signal settingsChanged()
     signal statusChanged()

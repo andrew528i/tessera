@@ -146,7 +146,7 @@ Item {
         }
         LabeledField { id: createPassword; objectName: "createPassword"; label: qsTr("Master password (at least 8 characters)"); secret: true; issue: text.length > 0 && text.length < 8 ? qsTr("The master password needs at least 8 characters") : ""; onAccepted: welcomeRoot.submitCreate() }
         LabeledField { id: createRepeat; objectName: "createRepeat"; label: qsTr("Repeat the password"); secret: true; issue: text.length > 0 && text !== createPassword.text ? qsTr("The passwords do not match") : ""; onAccepted: welcomeRoot.submitCreate() }
-        LabeledField { id: createName; objectName: "createName"; label: qsTr("Device name"); onAccepted: welcomeRoot.submitCreate() }
+        LabeledField { id: createName; objectName: "createName"; label: qsTr("Device name"); hint: qsTr("Blank uses this computer's name"); onAccepted: welcomeRoot.submitCreate() }
         OverlayButton {
             objectName: "createHiddenToggle"
             variant: "quiet"
@@ -187,7 +187,7 @@ Item {
         }
         LabeledField { id: joinLink; objectName: "joinLink"; label: qsTr("Pairing link"); onAccepted: welcomeRoot.submitJoin() }
         LabeledField { id: joinPassword; objectName: "joinPassword"; label: qsTr("Master password"); secret: true; issue: text.length > 0 && text.length < 8 ? qsTr("The master password needs at least 8 characters") : ""; onAccepted: welcomeRoot.submitJoin() }
-        LabeledField { id: joinName; objectName: "joinName"; label: qsTr("Device name"); onAccepted: welcomeRoot.submitJoin() }
+        LabeledField { id: joinName; objectName: "joinName"; label: qsTr("Device name"); hint: qsTr("Blank uses this computer's name"); onAccepted: welcomeRoot.submitJoin() }
         Label { objectName: "joinError"; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.wizardError; color: theme.danger; font.pixelSize: theme.fontSmall }
         RowLayout {
             spacing: theme.spaceM

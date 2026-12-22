@@ -21,6 +21,7 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(4);
 const CODES_TIMEOUT: Duration = Duration::from_secs(4);
 pub const DEFAULT_LISTEN_PORT: u16 = 7700;
 const LISTEN_FILE: &str = "listen.json";
+const NAME_FILE: &str = "name";
 
 #[derive(Clone, Debug, Default)]
 pub struct SyncStatus {
@@ -52,6 +53,7 @@ struct ListenState {
     enabled: bool,
     port: u16,
     stop: Option<tokio::sync::oneshot::Sender<()>>,
+    temporary: Option<u64>,
 }
 
 #[derive(serde::Deserialize, serde::Serialize)]
@@ -88,12 +90,26 @@ fn store_listen(state: &Path, enabled: bool, port: u16) {
     }
 }
 
+fn stored_name(state: &Path) -> Option<String> {
+    let name = std::fs::read_to_string(state.join(NAME_FILE)).ok()?;
+    let name = name.trim();
+    tessera_core::members::device_name(name).ok()
+}
+
+fn store_name(state: &Path, name: &str) {
+    if let Err(error) = std::fs::write(state.join(NAME_FILE), name) {
+        eprintln!("tesserad: cannot store the device name: {error}");
+    }
+}
+
 pub struct Shared {
     pub replica: PathBuf,
     pub identity: Arc<Identity>,
     pub me: String,
-    pub name: String,
+    name: Mutex<String>,
     listen: Mutex<ListenState>,
+    listen_change: Mutex<()>,
+    pub next_session: std::sync::atomic::AtomicU64,
     pub changes: broadcast::Sender<Event>,
     pub nearby: Option<Nearby>,
     pub server: Arc<Mutex<Replica>>,
@@ -126,6 +142,7 @@ impl Shared {
         handle: Handle,
     ) -> Result<Self> {
         let replica = state.join("replica.db");
+        let name = stored_name(&state).unwrap_or(name);
         let server = Arc::new(Mutex::new(Replica::open(&replica)?));
         let trust = Arc::new(Trust::new(tessera_net::legacy_fingerprints(&legacy)));
         let stored = stored_listen(&state);
@@ -134,12 +151,15 @@ impl Shared {
             me: identity.fingerprint(),
             replica,
             identity: Arc::new(identity),
-            name,
+            name: Mutex::new(name),
+            next_session: std::sync::atomic::AtomicU64::new(0),
+            listen_change: Mutex::new(()),
             listen: Mutex::new(ListenState {
                 configured: listen,
                 enabled: stored.enabled,
                 port: stored.port,
                 stop: None,
+                temporary: None,
             }),
             changes,
             nearby: None,
@@ -216,42 +236,70 @@ impl Shared {
         ListenView { enabled: self.active_listen().is_some(), managed, address: self.listening(), port: self.listen_port() }
     }
 
-    pub fn set_listen(self: &Arc<Self>, enabled: bool, port: Option<u16>) -> std::result::Result<ListenView, ApiError> {
+    pub fn set_listen(self: &Arc<Self>, enabled: bool, port: Option<u16>, temporary: bool, session: Option<u64>) -> std::result::Result<ListenView, ApiError> {
         if lock(&self.listen).configured.is_some() {
             return Err(ApiError::new(ErrorCode::Invalid, "listening for other devices is set by the system configuration"));
         }
+        self.apply_listen(enabled, port, temporary, session)?;
+        Ok(self.listen_view())
+    }
+
+    fn apply_listen(self: &Arc<Self>, enabled: bool, port: Option<u16>, temporary: bool, session: Option<u64>) -> std::result::Result<(), ApiError> {
+        let _change = lock(&self.listen_change);
         if let Some(port) = port && port != 0 {
             lock(&self.listen).port = port;
         }
-        let current = lock(&self.listen).enabled;
-        if enabled != current {
-            if enabled {
-                let port = lock(&self.listen).port;
-                let bound = self.spawn_listen(Listen { host: None, bind: None, port })?;
-                lock(&self.listen).stop = Some(bound);
-                if let Some(nearby) = &self.nearby {
-                    let _ = nearby.advertise(&self.me, port);
-                }
-            } else {
-                if let Some(stop) = lock(&self.listen).stop.take() {
-                    let _ = stop.send(());
-                }
-                if let Some(nearby) = &self.nearby {
-                    nearby.unadvertise();
-                }
+        let (current, owner) = {
+            let listen = lock(&self.listen);
+            (listen.enabled, listen.temporary)
+        };
+        if temporary && !enabled && owner.is_none_or(|owner| session.is_some_and(|session| session != owner)) {
+            return Ok(());
+        }
+        if enabled == current {
+            if !temporary && enabled && lock(&self.listen).temporary.take().is_some() {
+                let state = self.replica.parent().map(Path::to_path_buf).unwrap_or_default();
+                store_listen(&state, true, self.listen_port());
             }
-            lock(&self.listen).enabled = enabled;
+            return Ok(());
+        }
+        if enabled {
+            let port = lock(&self.listen).port;
+            let bound = self.spawn_listen(Listen { host: None, bind: None, port })?;
+            let mut listen = lock(&self.listen);
+            listen.stop = Some(bound);
+            listen.enabled = true;
+            listen.temporary = if temporary { session } else { None };
+            if let Some(nearby) = &self.nearby {
+                let _ = nearby.advertise(&self.me, port);
+            }
+        } else {
+            let mut listen = lock(&self.listen);
+            if let Some(stop) = listen.stop.take() {
+                let _ = stop.send(());
+            }
+            if let Some(nearby) = &self.nearby {
+                nearby.unadvertise();
+            }
+            listen.enabled = false;
+            listen.temporary = None;
+        }
+        if !temporary {
             let state = self.replica.parent().map(Path::to_path_buf).unwrap_or_default();
             store_listen(&state, enabled, self.listen_port());
-            if let Err(error) = self.publish_profile() {
-                eprintln!("tesserad: cannot publish this device's address: {error}");
-            }
-            let shared = self.clone();
-            self.handle.spawn(async move {
-                let _ = shared.sync_all().await;
-            });
         }
-        Ok(self.listen_view())
+        if let Err(error) = self.publish_profile() {
+            eprintln!("tesserad: cannot publish this device's address: {error}");
+        }
+        let shared = self.clone();
+        self.handle.spawn(async move {
+            let _ = shared.sync_all().await;
+        });
+        Ok(())
+    }
+
+    pub fn release_temporary(self: &Arc<Self>, session: u64) {
+        let _ = self.apply_listen(false, None, true, Some(session));
     }
 
     pub fn start_configured_listen(self: &Arc<Self>) -> std::result::Result<(), ApiError> {
@@ -442,8 +490,19 @@ impl Shared {
         }
     }
 
+    pub fn name(&self) -> String {
+        lock(&self.name).clone()
+    }
+
+    pub fn set_name(&self, name: String) {
+        *lock(&self.name) = name.clone();
+        if let Some(state) = self.replica.parent() {
+            store_name(state, &name);
+        }
+    }
+
     pub fn self_claim(&self) -> Claim {
-        Claim::Add { fingerprint: self.me.clone(), name: self.name.clone(), kind: DeviceKind::Desktop }
+        Claim::Add { fingerprint: self.me.clone(), name: self.name(), kind: DeviceKind::Desktop }
     }
 
     pub fn legacy_claims(&self) -> Vec<Claim> {

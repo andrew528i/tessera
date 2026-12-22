@@ -9,12 +9,15 @@ use crate::item::Item;
 pub(crate) const MAGIC: &[u8; 8] = b"TESSERA\x1a";
 const FORMAT: u8 = 1;
 const PURPOSE: &[u8] = b"tessera backup";
+const CHECK: &[u8] = b"tessera backup check";
 const MAX_HEADER: usize = 4096;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Info {
     pub created: u64,
     pub kdf: KdfParams,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub check: Option<String>,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -66,14 +69,15 @@ impl Backup {
 }
 
 pub fn seal(backup: &Backup, password: &[u8], kdf: KdfParams, created: u64) -> Result<Vec<u8>> {
-    let header = serde_json::to_vec(&Info { created, kdf }).map_err(|_| Error::Corrupt)?;
+    let key = kdf.stretch(password)?.derive(PURPOSE)?;
+    let check = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, key_check(&key)?);
+    let header = serde_json::to_vec(&Info { created, kdf, check: Some(check) }).map_err(|_| Error::Corrupt)?;
     let mut out = Vec::with_capacity(header.len() + 64);
     out.extend_from_slice(MAGIC);
     out.push(FORMAT);
     out.extend_from_slice(&(header.len() as u32).to_le_bytes());
     out.extend_from_slice(&header);
     let plain = Zeroizing::new(serde_json::to_vec(backup).map_err(|_| Error::Corrupt)?);
-    let key = Info::from_slice(&header)?.kdf.stretch(password)?.derive(PURPOSE)?;
     let sealed = key.seal(&out, &plain)?;
     out.extend_from_slice(&sealed);
     Ok(out)
@@ -83,10 +87,27 @@ pub fn info(bytes: &[u8]) -> Result<Info> {
     split(bytes).map(|(info, _, _)| info)
 }
 
+fn key_check(key: &crate::crypto::Key) -> Result<[u8; 16]> {
+    let derived = key.derive(CHECK)?;
+    let mut out = [0u8; 16];
+    out.copy_from_slice(&derived.as_bytes()[..16]);
+    Ok(out)
+}
+
 pub fn open(bytes: &[u8], password: &[u8]) -> Result<(Info, Backup)> {
     let (info, aad, sealed) = split(bytes)?;
     let key = info.kdf.stretch(password)?.derive(PURPOSE)?;
-    let plain = key.open(aad, sealed).map_err(|_| Error::WrongPassword)?;
+    if let Some(check) = &info.check {
+        let expected = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, check).map_err(|_| Error::Corrupt)?;
+        if expected.as_slice() != key_check(&key)?.as_slice() {
+            return Err(Error::WrongPassword);
+        }
+    }
+    let plain = match key.open(aad, sealed) {
+        Ok(plain) => plain,
+        Err(_) if info.check.is_some() => return Err(Error::Corrupt),
+        Err(_) => return Err(Error::WrongPassword),
+    };
     let backup = serde_json::from_slice(&plain).map_err(|_| Error::Corrupt)?;
     Ok((info, backup))
 }
@@ -154,7 +175,9 @@ mod tests {
         let sealed = seal(&sample(), b"correct horse battery", kdf(), 42).unwrap();
         let mut flipped = sealed.clone();
         *flipped.last_mut().unwrap() ^= 1;
-        assert!(matches!(open(&flipped, b"correct horse battery"), Err(Error::WrongPassword)));
+        assert!(matches!(open(&flipped, b"correct horse battery"), Err(Error::Corrupt)));
+        assert!(matches!(open(&flipped, b"wrong horse battery"), Err(Error::WrongPassword)));
+        assert!(matches!(open(&sealed[..sealed.len() - 300], b"correct horse battery"), Err(Error::Corrupt)));
         let mut dated = sealed.clone();
         let at = dated.windows(2).position(|window| window == b"42").unwrap();
         dated[at] = b'7';

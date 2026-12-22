@@ -55,23 +55,24 @@ Item {
         Label {
             objectName: "unlockHint"
             Layout.fillWidth: true
-            visible: mainUnlockPassword.text.length === 0 && mainUnlockPassword.error.length === 0
+            visible: mainUnlockPassword.text.length === 0 && mainUnlockPassword.error.length === 0 && main.throttleSeconds === 0
             text: qsTr("Enter your master password")
             color: theme.placeholderText
             font.pixelSize: theme.fontSmall
         }
+        Label { objectName: "mainUnlockThrottle"; visible: main.throttleSeconds > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.throttleMessage; color: theme.danger; font.pixelSize: theme.fontSmall }
         OverlayButton {
             objectName: "mainUnlockButton"
             variant: "primary"
             Layout.fillWidth: true
             text: main.loading ? qsTr("Unlocking…") : qsTr("Unlock")
-            enabled: mainUnlockPassword.text.length > 0 && !main.loading
+            enabled: mainUnlockPassword.text.length > 0 && !main.loading && !main.throttled
             onClicked: page.submit()
         }
     }
 
     function submit() {
-        if (mainUnlockPassword.text.length > 0 && !main.loading) {
+        if (mainUnlockPassword.text.length > 0 && !main.loading && !main.throttled) {
             main.lastError = ""
             main.api.unlock(mainUnlockPassword.text)
         }

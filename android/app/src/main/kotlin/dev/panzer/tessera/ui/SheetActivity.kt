@@ -65,6 +65,7 @@ import dev.panzer.tessera.ui.components.DisabledReason
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.TesseraTextField
+import dev.panzer.tessera.ui.components.rememberThrottle
 import dev.panzer.tessera.ui.theme.Palette
 import dev.panzer.tessera.ui.theme.TesseraTheme
 import kotlinx.coroutines.Dispatchers
@@ -232,10 +233,11 @@ abstract class SheetActivity : FragmentActivity() {
         val settings by app.settings.values.collectAsStateWithLifecycle(AppSettings())
         val canUseFingerprint = settings.biometric && app.biometric.available && app.biometric.enrolled
         val focus = remember { FocusRequester() }
+        val throttle = rememberThrottle()
         LaunchedEffect(Unit) { focus.requestFocus() }
 
         fun unlock() {
-            if (password.isEmpty() || busy) return
+            if (password.isEmpty() || busy || throttle.active) return
             busy = true
             error = null
             lifecycleScope.launch(Dispatchers.Main.immediate) {
@@ -245,7 +247,7 @@ abstract class SheetActivity : FragmentActivity() {
                         entered()
                         proceed()
                     }
-                    .onFailure { error = describe(this@SheetActivity, it) }
+                    .onFailure { if (!throttle.adopt(it)) error = describe(this@SheetActivity, it) }
                 busy = false
             }
         }
@@ -264,12 +266,13 @@ abstract class SheetActivity : FragmentActivity() {
                 },
                 label = stringResource(R.string.unlock_password),
                 secret = true,
-                imeAction = ImeAction.Go,
+                imeAction = if (throttle.active) ImeAction.None else ImeAction.Go,
                 onDone = { unlock() },
                 tag = "sheetPassword",
                 focusRequester = focus,
             )
-            error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium) }
+            val shownError = if (throttle.active) getString(R.string.error_throttled, throttle.seconds) else error
+            shownError?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium) }
             DisabledReason(stringResource(R.string.reason_master_password), tag = "sheetUnlockReason", show = password.isEmpty() && passwordTouched)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 if (canUseFingerprint) {
@@ -277,7 +280,7 @@ abstract class SheetActivity : FragmentActivity() {
                     QuietButton(stringResource(R.string.unlock_use_biometric), onClick = { lifecycleScope.launch(Dispatchers.Main.immediate) { fingerprint() } })
                     Spacer(Modifier.width(12.dp))
                 }
-                PrimaryButton(text = stringResource(R.string.unlock_button), onClick = { unlock() }, enabled = password.isNotEmpty(), busy = busy, tag = "sheetUnlock")
+                PrimaryButton(text = stringResource(R.string.unlock_button), onClick = { unlock() }, enabled = password.isNotEmpty() && !throttle.active, busy = busy, tag = "sheetUnlock")
             }
         }
     }

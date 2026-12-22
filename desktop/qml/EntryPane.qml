@@ -78,6 +78,8 @@ Rectangle {
             expiresAt: main.detailsExpires
             ready: main.detailsLoaded
             fieldsLoaded: main.detailsLoaded
+            throttleSeconds: main.throttleSeconds
+            throttleMessage: main.throttleMessage
             loading: main.detailsLoading
             totpPeriod: main.detailsEntry.totpPeriod || 30
             cardFace: main.api.cardFace

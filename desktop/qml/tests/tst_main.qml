@@ -421,12 +421,13 @@ TestCase {
         }
         press("importSourceKeepass")
         view.pickFile(fixture("keepassxc.xml"))
+        view.openFailed("this file needs the password", "wrong-password")
         wait(40)
         verify(named("importFileName").visible)
         verify(named("importFileNameIcon").source.toString().indexOf("source-keepassxc.svg") >= 0, "the header shows the source logo")
-        verify(!named("chooseImportKeyFile").visible, "the key file stays off the main path")
+        verify(named("chooseImportKeyFile").visible, "the key file is offered before a password fails")
         verify(!named("importKeyFileName").visible, "no key file status line")
-        verify(!named("importIssueTitle").visible && !named("importError").visible)
+        verify(!named("importIssueTitle").visible)
         compare(named("importPasswordLabel").mapToItem(main.contentItem, 0, 0).x, named("importPassword").parent.mapToItem(main.contentItem, 0, 0).x)
         verify(named("importPreviewButton").width < view.width - 20, "the primary action is sized to its content")
         compare(named("importPreviewButton").height, 34, "the primary action has the platform height")
@@ -521,10 +522,14 @@ TestCase {
             compare(view.source, item.source)
             compare(view.stage, "pick")
             view.pickFile(item.file)
-            compare(view.stage, "credentials")
+            if (item.source === "tessera") {
+                compare(view.stage, "credentials")
+                view.password = item.password
+                press("importPreviewButton")
+            } else {
+                compare(view.stage, "pick")
+            }
             compare(view.placement, "folders")
-            view.password = item.password
-            press("importPreviewButton")
             compare(fake.last("previewImport"), ["previewImport", item.file, item.password, ""])
             main.setImportPreview(item.preview)
             settle()
@@ -860,7 +865,7 @@ TestCase {
         main.handleScreen("listen", { "enabled": false, "managed": false, "address": "", "port": 7700 })
         settle()
         press("addDeviceListenToggle")
-        compare(fake.last("setListen"), ["setListen", true])
+        compare(fake.last("setListen"), ["setListen", true, true])
         main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
         settle()
         named("addDeviceName").field.text = "New phone"
@@ -883,6 +888,70 @@ TestCase {
         compare(main.joiningResult, "Pixel 9 joined the vault and is syncing now.")
         press("cancelAddDevice")
         verify(!findChild(main, "addDeviceDialog").visible)
+        compare(fake.last("setListen"), ["setListen", false, true], "cancelling releases only the listener it turned on")
+    }
+
+    function test_auto_lock_while_add_a_device_is_open_closes_it_with_a_message() {
+        main.selectSection("devices")
+        settle()
+        press("addDeviceButton")
+        main.handleScreen("listen", { "enabled": false, "managed": false, "address": "", "port": 7700 })
+        settle()
+        press("addDeviceListenToggle")
+        main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
+        settle()
+        verify(findChild(main, "addDeviceDialog").visible)
+        main.clearSecrets()
+        settle()
+        verify(!findChild(main, "addDeviceDialog").visible, "the dialog closes when the vault locks")
+        verify(main.messageText.indexOf("locked") >= 0, "the user is told why: " + main.messageText)
+    }
+
+    function test_a_temporary_listener_that_ends_closes_add_a_device_with_a_message() {
+        main.selectSection("devices")
+        settle()
+        press("addDeviceButton")
+        main.handleScreen("listen", { "enabled": false, "managed": false, "address": "", "port": 7700 })
+        settle()
+        press("addDeviceListenToggle")
+        main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
+        settle()
+        main.handleScreen("listen", { "enabled": false, "managed": false, "address": "", "port": 7700 })
+        settle()
+        verify(!findChild(main, "addDeviceDialog").visible, "the dialog closes when its listener ends")
+        verify(main.messageText.indexOf("locked") >= 0, "the user is told why: " + main.messageText)
+    }
+
+    function test_master_password_forms_show_the_throttle_wait_and_disable_submit() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": false })
+        main.reloadStatus()
+        settle()
+        main.throttled = true
+        main.throttleSeconds = 5
+        main.throttleMessage = "Too many wrong passwords. Try again in 5 s"
+        named("mainUnlockPassword").field.text = "master"
+        settle()
+        verify(!named("mainUnlockButton").enabled, "Unlock is disabled during the wait")
+        verify(named("mainUnlockThrottle").visible)
+        compare(named("mainUnlockThrottle").text, "Too many wrong passwords. Try again in 5 s")
+        fake.info = Object.assign({}, fake.info, { "unlocked": true })
+        main.reloadStatus()
+        settle()
+        main.selectSection("importExport")
+        settle()
+        press("exportTesseraButton")
+        main.throttleSeconds = 5
+        main.throttleMessage = "Too many wrong passwords. Try again in 5 s"
+        settle()
+        const view = named("mainImportExport")
+        view.password = "master"
+        settle()
+        verify(!named("exportChooseButton").enabled, "Choose file and export is disabled during the wait")
+        main.throttleSeconds = 0
+        main.throttleMessage = ""
+        main.throttled = false
+        settle()
+        verify(named("exportChooseButton").enabled)
     }
 
     function test_trash_restores_and_deletes_forever_with_confirmation() {
@@ -1580,6 +1649,11 @@ TestCase {
         }
         settle()
         compare(main.selectedPath, "/Personal/Mail")
+    }
+
+    function test_user_activity_reaches_the_backend() {
+        main.userActivity()
+        compare(fake.last("touch") !== null, true, "the main window reports input to the backend")
     }
 
     function test_locked_screen_is_a_calm_centred_unlock_with_enter_and_a_show_toggle() {

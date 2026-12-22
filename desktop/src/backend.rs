@@ -132,8 +132,11 @@ pub mod qobject {
         #[cxx_name = "unlockVisibleAssigned"]
         fn unlock_visible_assigned(self: Pin<&mut Backend>, visible: bool);
         #[qsignal]
+        #[cxx_name = "throttledAssigned"]
+        fn throttled_assigned(self: Pin<&mut Backend>, seconds: i32, message: QString);
+        #[qsignal]
         #[cxx_name = "importPreviewReady"]
-        fn import_preview_ready(self: Pin<&mut Backend>, preview: QString);
+        fn import_preview_ready(self: Pin<&mut Backend>, preview: QString, request: i32);
         #[qsignal]
         #[cxx_name = "importRowReady"]
         fn import_row_ready(self: Pin<&mut Backend>, details: QString);
@@ -145,7 +148,10 @@ pub mod qobject {
         fn import_finished(self: Pin<&mut Backend>, report: QString);
         #[qsignal]
         #[cxx_name = "importFailed"]
-        fn import_failed(self: Pin<&mut Backend>, message: QString, kind: QString);
+        fn import_failed(self: Pin<&mut Backend>, message: QString, kind: QString, request: i32);
+        #[qsignal]
+        #[cxx_name = "exportFailed"]
+        fn export_failed(self: Pin<&mut Backend>, message: QString, kind: QString, request: i32);
         #[qsignal]
         #[cxx_name = "importOnboarding"]
         fn import_onboarding(self: Pin<&mut Backend>);
@@ -157,7 +163,7 @@ pub mod qobject {
         fn undo_preview_ready(self: Pin<&mut Backend>, preview: QString);
         #[qsignal]
         #[cxx_name = "exportDone"]
-        fn export_done(self: Pin<&mut Backend>, message: QString);
+        fn export_done(self: Pin<&mut Backend>, message: QString, request: i32);
         #[qsignal]
         #[cxx_name = "openImport"]
         fn open_import_action(self: Pin<&mut Backend>, path: QString);
@@ -251,10 +257,13 @@ pub mod qobject {
         fn export_passkey(self: Pin<&mut Backend>, path: &QString, password: &QString, file: &QString);
         #[qinvokable]
         #[cxx_name = "previewImport"]
-        fn preview_import(self: Pin<&mut Backend>, path: &QString, password: &QString, key_file: &QString);
+        fn preview_import(self: Pin<&mut Backend>, path: &QString, password: &QString, key_file: &QString, request: i32);
         #[qinvokable]
         #[cxx_name = "previewImportRow"]
         fn preview_import_row(self: Pin<&mut Backend>, path: &QString, password: &QString, key_file: &QString, key: &QString);
+        #[qinvokable]
+        #[cxx_name = "fileExists"]
+        fn file_exists(self: Pin<&mut Backend>, path: &QString) -> bool;
         #[qinvokable]
         #[cxx_name = "verifyPassword"]
         fn verify_password(self: Pin<&mut Backend>, password: &QString);
@@ -272,7 +281,7 @@ pub mod qobject {
         fn undo_import(self: Pin<&mut Backend>, id: &QString);
         #[qinvokable]
         #[cxx_name = "exportFile"]
-        fn export_file(self: Pin<&mut Backend>, password: &QString, path: &QString);
+        fn export_file(self: Pin<&mut Backend>, password: &QString, path: &QString, request: i32);
         #[qinvokable]
         #[cxx_name = "createGroup"]
         fn create_group(self: Pin<&mut Backend>, name: &QString);
@@ -315,6 +324,10 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "checkInactivity"]
         fn check_inactivity(self: Pin<&mut Backend>);
+
+        #[qinvokable]
+        #[cxx_name = "touch"]
+        fn touch(self: Pin<&mut Backend>);
         #[qinvokable]
         #[cxx_name = "handOverToNewerInstall"]
         fn hand_over_to_newer_install(self: Pin<&mut Backend>);
@@ -436,7 +449,7 @@ pub mod qobject {
         fn load_listen(self: Pin<&mut Backend>);
         #[qinvokable]
         #[cxx_name = "setListen"]
-        fn set_listen(self: Pin<&mut Backend>, enabled: bool);
+        fn set_listen(self: Pin<&mut Backend>, enabled: bool, temporary: bool);
         #[qinvokable]
         #[cxx_name = "loadTrash"]
         fn load_trash(self: Pin<&mut Backend>);
@@ -763,9 +776,9 @@ impl Backend {
             Update::StatusText(status) => self.status_assigned(text(&crate::native::tr(&status))),
             Update::StatusError(error) => self.status_error_assigned(error),
             Update::UnlockVisible(visible) => self.unlock_visible_assigned(visible),
-            Update::ImportPreview(preview) => {
+            Update::ImportPreview(preview, request) => {
                 let value = serde_json::to_value(preview).unwrap_or_default();
-                self.import_preview_ready(json(&value));
+                self.import_preview_ready(json(&value), request);
             }
             Update::ImportRow(details) => self.import_row_ready(text(&details)),
             Update::PasswordChecked { ok, message } => self.password_checked(ok, text(&message)),
@@ -773,7 +786,8 @@ impl Backend {
                 let value = serde_json::to_value(&report).unwrap_or_default();
                 self.import_finished(json(&value));
             }
-            Update::ImportFailed { message, kind } => self.import_failed(text(&message), text(&kind)),
+            Update::ImportFailed { message, kind, request } => self.import_failed(text(&message), text(&kind), request),
+            Update::ExportFailed { message, kind, request } => self.export_failed(text(&message), text(&kind), request),
             Update::ImportOnboarding => self.as_mut().import_onboarding(),
             Update::Activity(items) => {
                 let value = serde_json::to_value(&items).unwrap_or_default();
@@ -783,7 +797,7 @@ impl Backend {
                 let value = serde_json::to_value(preview).unwrap_or_default();
                 self.undo_preview_ready(json(&value));
             }
-            Update::ExportDone(message) => self.export_done(text(&crate::native::tr(&message))),
+            Update::ExportDone { message, request } => self.export_done(text(&crate::native::tr(&message)), request),
             Update::OpenImport(path) => self.open_import_action(text(&path)),
             Update::OpenGenerated => self.open_generated(),
             Update::OpenEntryMain(path) => self.open_entry_requested(text(&path)),
@@ -804,6 +818,10 @@ impl Backend {
             Update::Screen { screen, data } => self.screen_ready(text(screen), text(&data)),
             Update::ScreenFailed { screen } => self.screen_failed(text(screen)),
             Update::UndoAvailable(available) => self.as_mut().set_undo_available(available),
+            Update::Throttled(seconds) => {
+                let message = if seconds > 0 { crate::native::trn("Too many wrong passwords. Try again in %1 s", &[&seconds.to_string()]) } else { String::new() };
+                self.as_mut().throttled_assigned(seconds.try_into().unwrap_or(i32::MAX), text(&message));
+            }
         }
     }
 
@@ -956,14 +974,18 @@ impl qobject::Backend {
         self.drive(move |controller| controller.export_passkey(path, password, file));
     }
 
-    pub fn preview_import(self: Pin<&mut Self>, path: &QString, password: &QString, key_file: &QString) {
+    pub fn preview_import(self: Pin<&mut Self>, path: &QString, password: &QString, key_file: &QString, request: i32) {
         let (path, password, key_file) = (path.to_string(), Zeroizing::new(password.to_string()), key_file.to_string());
-        self.drive(move |controller| controller.preview_import(path, password, key_file));
+        self.drive(move |controller| controller.preview_import(path, password, key_file, request));
     }
 
     pub fn preview_import_row(self: Pin<&mut Self>, path: &QString, password: &QString, key_file: &QString, key: &QString) {
         let (path, password, key_file, key) = (path.to_string(), Zeroizing::new(password.to_string()), key_file.to_string(), key.to_string());
         self.drive(move |controller| controller.preview_import_row(path, password, key_file, key));
+    }
+
+    pub fn file_exists(self: Pin<&mut Self>, path: &QString) -> bool {
+        std::path::Path::new(&path.to_string()).exists()
     }
 
     pub fn verify_password(self: Pin<&mut Self>, password: &QString) {
@@ -996,9 +1018,9 @@ impl qobject::Backend {
         self.drive(move |controller| controller.undo_import(id));
     }
 
-    pub fn export_file(self: Pin<&mut Self>, password: &QString, path: &QString) {
+    pub fn export_file(self: Pin<&mut Self>, password: &QString, path: &QString, request: i32) {
         let (password, path) = (Zeroizing::new(password.to_string()), path.to_string());
-        self.drive(move |controller| controller.export_file(password, path));
+        self.drive(move |controller| controller.export_file(password, path, request));
     }
 
     pub fn delete_entry(self: Pin<&mut Self>, path: &QString) {
@@ -1074,6 +1096,10 @@ impl qobject::Backend {
 
     pub fn check_inactivity(self: Pin<&mut Self>) {
         self.drive(Controller::check_inactivity);
+    }
+
+    pub fn touch(mut self: Pin<&mut Self>) {
+        self.as_mut().rust_mut().controller.touch();
     }
 
     pub fn hand_over_to_newer_install(self: Pin<&mut Self>) {
@@ -1341,8 +1367,8 @@ impl qobject::Backend {
         self.drive(Controller::load_listen);
     }
 
-    pub fn set_listen(self: Pin<&mut Self>, enabled: bool) {
-        self.drive(move |controller| controller.set_listen(enabled));
+    pub fn set_listen(self: Pin<&mut Self>, enabled: bool, temporary: bool) {
+        self.drive(move |controller| controller.set_listen(enabled, temporary));
     }
 
     pub fn load_trash(self: Pin<&mut Self>) {
@@ -1428,5 +1454,14 @@ impl qobject::Backend {
             Zeroizing::new(hidden_confirm.to_string()),
         );
         self.drive(move |controller| controller.change_password(current, fresh, confirm, hidden, hidden_confirm));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn touch_is_invokable_from_qml() {
+        let header = include_str!(concat!(env!("OUT_DIR"), "/cxxqtbuild/include/tessera-desktop/src/backend.cxxqt.h"));
+        assert!(header.contains("Q_INVOKABLE void touch() noexcept;"), "backend.touch() from QML needs Q_INVOKABLE");
     }
 }

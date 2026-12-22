@@ -7,7 +7,7 @@ use tessera_api::{ApiError, ErrorCode, ListenView, SyncReport};
 use tessera_core::clock::now_millis;
 use tessera_core::members::{Claim, DeviceKind, Member, Members, sign_device};
 use tessera_core::sync::{self, Replica, Report};
-use tessera_core::{Error, Keys, Result, Vault};
+use tessera_core::{Error, Keys, Result, Space, Vault};
 use tessera_net::{Codes, Event, Identity, Invites, LegacyDevice, PeerClient, PeerService, RelayedCode, Trust, serve};
 use tokio::net::TcpListener;
 use tokio::runtime::Handle;
@@ -32,7 +32,7 @@ pub struct SyncStatus {
 #[derive(Default)]
 struct KeyRing {
     next: u64,
-    sessions: BTreeMap<u64, Keys>,
+    sessions: BTreeMap<u64, (Keys, Space)>,
 }
 
 #[derive(Clone, Debug)]
@@ -182,16 +182,16 @@ impl Shared {
         lock(&self.status).clone()
     }
 
-    pub fn register(&self, keys: Keys) -> u64 {
+    pub fn register(&self, keys: Keys, space: Space) -> u64 {
         let mut ring = lock(&self.keys);
         ring.next += 1;
         let id = ring.next;
-        ring.sessions.insert(id, keys);
+        ring.sessions.insert(id, (keys, space));
         id
     }
 
-    pub fn replace(&self, id: u64, keys: Keys) {
-        lock(&self.keys).sessions.insert(id, keys);
+    pub fn replace(&self, id: u64, keys: Keys, space: Space) {
+        lock(&self.keys).sessions.insert(id, (keys, space));
     }
 
     pub fn unregister(&self, id: u64) {
@@ -199,7 +199,17 @@ impl Shared {
     }
 
     pub fn keys(&self) -> Option<Keys> {
-        lock(&self.keys).sessions.values().max_by_key(|keys| keys.epoch()).cloned()
+        lock(&self.keys).sessions.values().map(|(keys, _)| keys).max_by_key(|keys| keys.epoch()).cloned()
+    }
+
+    pub fn ordinary_keys(&self) -> Option<Keys> {
+        lock(&self.keys)
+            .sessions
+            .values()
+            .filter(|(_, space)| *space == Space::Ordinary)
+            .map(|(keys, _)| keys)
+            .max_by_key(|keys| keys.epoch())
+            .cloned()
     }
 
     pub fn members(&self) -> Result<Members> {

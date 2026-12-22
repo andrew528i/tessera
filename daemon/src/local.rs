@@ -1,3 +1,4 @@
+use std::cmp::Reverse;
 use std::fs;
 use std::io::{BufReader, Write};
 use std::os::fd::AsRawFd;
@@ -15,7 +16,7 @@ use serde_json::Value;
 use tessera_api::{
     ActivityView, ApiError, AppView, Code, Created, DeviceView, EntryRef, ErrorCode, Exported, ExportedFile, ExportedPasskey, FieldInput, WebsiteIconView,
     File, FileImportReport, Generated, GeneratedView, GroupView, HealthView, HiddenDeleted, HiddenView, ImportPreviewView, ImportReport, InviteView,
-    Moved, Request, Response, Revealed, Secret, SmsCode, Status, Style, UndoPreviewView, Undone, WeakView, read_line,
+    Moved, PageLogin, PageSecret, Request, Response, Revealed, Secret, SmsCode, Status, Style, UndoPreviewView, Undone, WeakView, read_line,
 };
 use tessera_core::clock::now_millis;
 use tessera_core::crypto::KdfParams;
@@ -26,7 +27,7 @@ use tessera_core::item::field;
 use tessera_core::totp::Totp;
 use tessera_core::members::{Claim, DeviceKind};
 use tessera_core::sync::{self, Replica};
-use tessera_core::{Change, Error, Item, Vault, backup, search};
+use tessera_core::{Change, Error, Item, Kind, Vault, backup, save, search};
 use tessera_net::invites::INVITE_MILLIS;
 use tessera_net::{Invite, PeerClient};
 use zeroize::Zeroizing;
@@ -151,6 +152,8 @@ impl Session {
             Request::SetListen { enabled, port, temporary } => self.shared.set_listen(enabled, port, temporary, Some(self.id)).and_then(ok),
             Request::Generate { style } => ok(Generated { password: generate(style)? }),
             Request::DeleteHiddenSpace { password } => self.delete_hidden_space(&password),
+            Request::PageLogins { origin } => self.page_logins(&origin),
+            Request::PageFill { origin, id } => self.page_fill(&origin, id),
             request => self.unlocked(request),
         }
     }
@@ -509,7 +512,9 @@ impl Session {
             | Request::Listen
             | Request::SetListen { .. }
             | Request::Generate { .. }
-            | Request::DeleteHiddenSpace { .. } => unreachable!("handled before unlocking"),
+            | Request::DeleteHiddenSpace { .. }
+            | Request::PageLogins { .. }
+            | Request::PageFill { .. } => unreachable!("handled before unlocking"),
         }
     }
 
@@ -554,6 +559,51 @@ impl Session {
             hidden,
             hidden_status,
         })
+    }
+
+    fn page_vault(&self) -> Result<Vault, ApiError> {
+        if !Vault::is_set_up(&self.shared.replica)? {
+            return Err(ApiError::new(ErrorCode::NoVault, "this device holds no vault yet"));
+        }
+        let keys = self.shared.ordinary_keys().ok_or_else(locked)?;
+        Ok(Vault::with_keys(&self.shared.replica, keys)?)
+    }
+
+    fn page_logins(&self, origin: &str) -> Reply {
+        let page = page_origin(origin)?;
+        let mut vault = self.page_vault()?;
+        let used = vault.used()?;
+        let mut found: Vec<(i32, &Item)> = vault
+            .entries()?
+            .into_iter()
+            .filter(|item| item.kind == Kind::Login)
+            .map(|item| (save::score_page(&views::urls(item), &page), item))
+            .filter(|(score, _)| *score > 0)
+            .collect();
+        found.sort_by_cached_key(|(score, item)| {
+            (Reverse(*score), Reverse(used.get(&item.id).copied().unwrap_or(0)), item.value(field::TITLE).unwrap_or_default().to_lowercase())
+        });
+        let logins: Vec<PageLogin> = found
+            .into_iter()
+            .map(|(_, item)| PageLogin {
+                id: item.id,
+                title: item.value(field::TITLE).unwrap_or_default().to_owned(),
+                username: item.value(field::USERNAME).map(str::to_owned),
+            })
+            .collect();
+        ok(logins)
+    }
+
+    fn page_fill(&self, origin: &str, id: tessera_core::Id) -> Reply {
+        let page = page_origin(origin)?;
+        let mut vault = self.page_vault()?;
+        let item = vault
+            .entries()?
+            .into_iter()
+            .find(|item| item.id == id && item.kind == Kind::Login && save::score_page(&views::urls(item), &page) > 0)
+            .ok_or(Error::NotFound)?;
+        let secret = |name: &str| item.value(name).map(|value| Zeroizing::new(value.to_owned()));
+        ok(PageSecret { username: secret(field::USERNAME), password: secret(field::PASSWORD) })
     }
 
     fn init(&mut self, password: &Secret, name: Option<&str>) -> Reply {
@@ -611,7 +661,7 @@ impl Session {
 
     fn opened(&mut self, vault: Vault) {
         self.lock();
-        self.ring = Some(self.shared.register(vault.keys().clone()));
+        self.ring = Some(self.shared.register(vault.keys().clone(), vault.space()));
         self.vault = Some(vault);
     }
 
@@ -727,7 +777,7 @@ impl Session {
                 self.dirty = true;
                 self.shared.wake.notify_one();
                 if let Some(ring) = self.ring {
-                    self.shared.replace(ring, vault.keys().clone());
+                    self.shared.replace(ring, vault.keys().clone(), vault.space());
                 }
                 self.vault = Some(vault);
                 done()
@@ -815,6 +865,10 @@ fn website_icon_view(icon: tessera_core::websites::WebsiteIcon) -> WebsiteIconVi
         good: icon.quality.good(),
         quality: serde_json::to_string(&icon.quality).unwrap_or_default(),
     }
+}
+
+fn page_origin(origin: &str) -> Result<tessera_core::site::Origin, ApiError> {
+    tessera_core::site::origin(origin).ok_or_else(|| ApiError::new(ErrorCode::Invalid, "the page origin is not valid"))
 }
 
 fn mutates(request: &Request) -> bool {

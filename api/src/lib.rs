@@ -128,6 +128,8 @@ pub enum Request {
     Activity,
     ExportFile { password: Secret, path: String, #[serde(default)] overwrite: bool },
     Search { query: String, candidates: Vec<SearchCandidate> },
+    PageLogins { origin: String },
+    PageFill { origin: String, id: Id },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -736,6 +738,19 @@ pub struct SearchCandidate {
     pub touched: u64,
     #[serde(default)]
     pub boost: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PageLogin {
+    pub id: Id,
+    pub title: String,
+    pub username: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PageSecret {
+    pub username: Option<Secret>,
+    pub password: Option<Secret>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -83,6 +83,30 @@ fn a_backup_keeps_an_entry_option() {
 }
 
 #[test]
+fn an_option_on_a_non_note_in_a_backup_is_dropped_without_failing_the_import() {
+    let (_old, mut source) = vault(PASSWORD);
+    let login_id = login(&mut source, "Mail", "me@example.com", "pass");
+    login(&mut source, "Bank", "me", "bank-pass");
+    let sealed = source.backup(PASSWORD, kdf(), NOW).unwrap();
+    let (_, mut opened) = backup::open(&sealed, PASSWORD).unwrap();
+    let stamp = tessera_core::clock::Stamp { millis: NOW + 1000, counter: 1, device: Id([9; 16]) };
+    for item in &mut opened.items {
+        if item.id == login_id {
+            item.options.insert("option.markdown".to_owned(), tessera_core::item::OptionField { value: Some("on".to_owned()), stamp });
+        }
+    }
+    let resealed = backup::seal(&opened, PASSWORD, kdf(), NOW + 1000).unwrap();
+    let (_, opened) = backup::open(&resealed, PASSWORD).unwrap();
+    let (_new, mut restored) = vault(PASSWORD);
+    let imported = restored.import(&opened).unwrap();
+    assert_eq!(imported, Imported { added: 2, merged: 0, skipped: 0 }, "the stray option does not fail the whole backup");
+    assert_eq!(titles(&mut restored), ["Bank", "Mail"]);
+    let mail = restored.item(login_id).unwrap();
+    assert!(mail.options().is_empty(), "the option is dropped on import");
+    assert!(!mail.has_option("option.markdown"));
+}
+
+#[test]
 fn importing_into_a_vault_in_use_joins_groups_skips_copies_and_never_reverts_newer_edits() {
     let (_old, mut source) = vault(PASSWORD);
     let work = source.create_group("Work").unwrap();

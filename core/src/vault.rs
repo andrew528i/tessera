@@ -1043,6 +1043,10 @@ impl Vault {
         self.cache.get(&id).filter(|item| !item.is_purged() && !item.kind.is_record()).ok_or(Error::NotFound)
     }
 
+    pub fn peek(&self, id: Id) -> Option<&Item> {
+        self.cache.get(&id).filter(|item| !item.is_purged() && !item.kind.is_record())
+    }
+
     pub fn export_passkey(&mut self, id: Id, password: &[u8]) -> Result<Zeroizing<String>> {
         self.header()?.unlock(password)?;
         crate::format::passkey_file(self.item(id)?).ok_or(Error::NotFound)
@@ -1835,8 +1839,9 @@ impl Vault {
                     skipped.push(import::Skipped { title: row.title.clone(), reason: import::SkipReason::TooLarge });
                     continue;
                 }
-                let fields = normalized_fields(&draft.changes)?;
-                let options = normalized_options(draft.kind, &draft.changes)?;
+                let draft_changes = without_foreign_options(draft.kind, &draft.changes);
+                let fields = normalized_fields(&draft_changes)?;
+                let options = normalized_options(draft.kind, &draft_changes)?;
                 let digest = fields_content(draft.kind, &fields);
                 let is_backup = format == Format::TesseraBackup;
                 let backup_item = if is_backup { draft.key.parse::<Id>().ok().and_then(|id| backup_items.get(&id).copied()) } else { None };
@@ -1859,6 +1864,7 @@ impl Vault {
                         if let Some(original) = backup_item.filter(|_| is_backup) {
                             let mut item = original.clone();
                             item.format = crate::format::CURRENT;
+                            item.keep_options_for_kind();
                             if let Some(group) = placement_group(batch, placement, draft.group.as_deref(), &mut group_map, &mut created_groups, &mut target)? {
                                 item.set(field::GROUP, Some(group.to_string()), false, batch.stamp);
                                 used_groups.insert(group);
@@ -1875,7 +1881,7 @@ impl Vault {
                             created_entries.push(id);
                             imported_entries.insert(id);
                         } else {
-                            let changes = normalize(&draft.changes)?;
+                            let changes = normalize(&draft_changes)?;
                             let mut item = Item::new(Id::random()?, draft.kind, batch.stamp);
                             apply(&mut item, &changes, batch.stamp);
                             item.detect_markdown(batch.stamp);
@@ -1897,7 +1903,7 @@ impl Vault {
                         }
                     }
                     RowStatus::Copy => {
-                        let changes = normalize(&draft.changes)?;
+                        let changes = normalize(&draft_changes)?;
                         let mut item = Item::new(Id::random()?, draft.kind, batch.stamp);
                         apply(&mut item, &changes, batch.stamp);
                         item.detect_markdown(batch.stamp);
@@ -1926,7 +1932,7 @@ impl Vault {
                                 present.insert(digest);
                             }
                             ConflictChoice::KeepBoth => {
-                                let changes = normalize(&draft.changes)?;
+                                let changes = normalize(&draft_changes)?;
                                 let mut item = Item::new(Id::random()?, draft.kind, batch.stamp);
                                 apply(&mut item, &changes, batch.stamp);
                                 item.detect_markdown(batch.stamp);
@@ -3238,15 +3244,23 @@ fn has_option_change(changes: &[Change]) -> bool {
     changes.iter().any(|change| crate::item::option::known(&change.name))
 }
 
+fn without_foreign_options(kind: Kind, changes: &[Change]) -> Vec<Change> {
+    changes
+        .iter()
+        .filter(|change| kind == Kind::Note || !crate::item::option::known(&change.name))
+        .cloned()
+        .collect()
+}
+
 fn normalized_options(kind: Kind, changes: &[Change]) -> Result<BTreeMap<String, String>> {
     let mut options = BTreeMap::new();
+    if kind != Kind::Note {
+        return Ok(options);
+    }
     for change in normalize(changes)? {
         if crate::item::option::known(&change.name)
             && let Some(value) = change.value.as_deref().filter(|value| !value.is_empty())
         {
-            if kind != Kind::Note {
-                return Err(invalid("options belong to notes"));
-            }
             options.insert(change.name.clone(), value.to_owned());
         }
     }
@@ -3549,6 +3563,8 @@ enum Merge {
 
 fn merge_into(batch: &mut Batch<'_>, item: Item, known: &BTreeSet<Id>) -> Result<Merge> {
     if !known.contains(&item.id) {
+        let mut item = item;
+        item.keep_options_for_kind();
         batch.save(item)?;
         return Ok(Merge::Added);
     }

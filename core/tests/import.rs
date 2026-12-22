@@ -715,6 +715,42 @@ fn importing_a_tessera_backup_keeps_note_options() {
 }
 
 #[test]
+fn an_option_on_a_non_note_in_a_backup_is_dropped_without_failing_the_import() {
+    let (_old, mut source) = new_vault();
+    let login = source.create_item(Kind::Login, &[Change::set(field::TITLE, "Mail"), Change::set(field::USERNAME, "me")]).unwrap();
+    let sealed = source.backup(VAULT_WORD, kdf(), NOW).unwrap();
+    let (_, mut opened) = backup::open(&sealed, VAULT_WORD).unwrap();
+    let stamp = tessera_core::clock::Stamp { millis: NOW + 1000, counter: 1, device: Id([9; 16]) };
+    for item in &mut opened.items {
+        if item.id == login {
+            item.options.insert("option.markdown".to_owned(), tessera_core::item::OptionField { value: Some("on".to_owned()), stamp });
+        }
+    }
+    let resealed = backup::seal(&opened, VAULT_WORD, kdf(), NOW + 1000).unwrap();
+    let parsed_backup = import::read(Format::TesseraBackup, &resealed, Some(&unlock(Some(VAULT_WORD), None))).unwrap();
+    let (_dir, mut fresh) = new_vault();
+    let report = fresh.import_drafts(&parsed_backup, &Placement::KeepFolders, "phone", NOW).unwrap();
+    assert_eq!(report.added, 1, "the stray option does not abort the backup import");
+    let imported = fresh.entries().unwrap()[0].id;
+    assert!(fresh.item(imported).unwrap().options().is_empty(), "the option on a login is dropped");
+    assert!(!fresh.item(imported).unwrap().has_option("option.markdown"));
+
+    let drafts = vec![Draft {
+        key: "x".into(),
+        kind: Kind::Login,
+        group: None,
+        changes: vec![Change::set(field::TITLE, "Bank"), Change::set("option.markdown", "on")],
+        recycle: false,
+        expired: false,
+        warnings: Vec::new(),
+    }];
+    let (_dir2, mut other) = new_vault();
+    other.import_drafts(&parsed(Format::KeePassXml, drafts), &Placement::General, "phone", NOW).unwrap();
+    let bank = other.entries().unwrap()[0].id;
+    assert!(other.item(bank).unwrap().options().is_empty(), "an option change on a login draft is ignored");
+}
+
+#[test]
 fn replacing_on_import_clears_a_stale_option_and_undo_restores_it() {
     let (_old, mut source) = new_vault();
     source.create_item(Kind::Note, &[Change::set(field::TITLE, "Plan"), Change::set(field::NOTES, "plain backup words")]).unwrap();

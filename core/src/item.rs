@@ -225,7 +225,7 @@ impl Item {
     }
 
     pub fn option(&self, name: &str) -> Option<&str> {
-        if !option::known(name) {
+        if self.kind != Kind::Note || !option::known(name) {
             return None;
         }
         self.options
@@ -235,6 +235,9 @@ impl Item {
     }
 
     pub fn options(&self) -> BTreeMap<String, String> {
+        if self.kind != Kind::Note {
+            return BTreeMap::new();
+        }
         self.options
             .iter()
             .filter_map(|(name, field)| {
@@ -242,6 +245,12 @@ impl Item {
                 option::valid(name, value).then(|| (name.clone(), value.to_owned()))
             })
             .collect()
+    }
+
+    pub fn keep_options_for_kind(&mut self) {
+        if self.kind != Kind::Note {
+            self.options.clear();
+        }
     }
 
     pub fn has_option(&self, name: &str) -> bool {
@@ -413,10 +422,14 @@ impl Item {
                 self.fields.insert(name.clone(), theirs.clone());
             }
         }
-        for (name, theirs) in &other.options {
-            if self.options.get(name).is_none_or(|ours| option_wins(theirs, ours)) {
-                self.options.insert(name.clone(), theirs.clone());
+        if self.kind == Kind::Note {
+            for (name, theirs) in &other.options {
+                if self.options.get(name).is_none_or(|ours| option_wins(theirs, ours)) {
+                    self.options.insert(name.clone(), theirs.clone());
+                }
             }
+        } else {
+            self.options.clear();
         }
         for (id, theirs) in &other.attachments {
             let merged = match self.attachments.get(id) {
@@ -957,5 +970,22 @@ mod tests {
         note.set(field::NOTES, Some("# Trip\ncolosseum".into()), true, stamp(3, 1));
         assert_eq!(note.search_notes(), "", "a protected note body is not searchable");
         assert_eq!(login.search_notes(), "", "only notes have searchable note text");
+    }
+
+    #[test]
+    fn an_option_on_a_non_note_is_ignored_and_dropped_by_merge() {
+        let mut ours = login();
+        let mut theirs = login();
+        theirs.options.insert(option::MARKDOWN.to_owned(), OptionField { value: Some(option::ON.to_owned()), stamp: stamp(5, 2) });
+        assert_eq!(theirs.option(option::MARKDOWN), None);
+        assert!(theirs.options().is_empty());
+        let mut left = ours.clone();
+        left.merge(&theirs).unwrap();
+        assert!(left.options.is_empty(), "a login never keeps an incoming note option");
+        assert!(!left.has_option(option::MARKDOWN));
+        let mut right = theirs.clone();
+        right.merge(&ours).unwrap();
+        assert!(right.options.is_empty(), "a stored stray option is dropped on merge");
+        assert_eq!(left, right);
     }
 }

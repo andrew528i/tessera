@@ -32,23 +32,25 @@ ColumnLayout {
     property bool embedded: false
     property string loadError: ""
     property string editedText: ""
+    property bool taskSaving: false
+    onFieldsChanged: taskSaving = false
     readonly property bool isCard: entry.kind === "card" && fieldsLoaded && !!field("card.number")
     readonly property var cardFields: {
         const result = {}
         for (const item of fields) {
-            if (item.name.startsWith("card.")) {
+            if (item.name.startsWith("card.") && !item.name.startsWith("card.billing.")) {
                 result[item.name] = item
             }
         }
         return result
     }
     readonly property var listedFields: fieldsLoaded
-        ? fields.filter(item => !(isCard && cardView && item.name.startsWith("card.") && !item.name.startsWith("card.billing.")) && (passkeyOpen || !item.passkeyDetail)) : []
+        ? fields.filter(item => !item.name.startsWith("card.billing.") && !(isCard && cardView && item.name.startsWith("card.")) && (passkeyOpen || !item.passkeyDetail)) : []
     readonly property var regularFields: fieldsLoaded ? listedFields.filter(item => !item.app) : []
     readonly property var appFields: fieldsLoaded ? listedFields.filter(item => !!item.app) : []
     readonly property var formattedNote: fieldsLoaded ? fields.find(item => item.name === "notes" && !!item.markdown && (item.value || "").trim().length > 0) || null : null
-    readonly property var mainFields: regularFields.filter(item => !item.name.startsWith("website:") && !item.name.startsWith("custom.") && !item.name.startsWith("card.billing.") && item !== formattedNote)
-    readonly property var billingFields: regularFields.filter(item => item.name.startsWith("card.billing."))
+    readonly property var mainFields: regularFields.filter(item => !item.name.startsWith("website:") && !item.name.startsWith("custom.") && item !== formattedNote)
+    readonly property var billingFields: fieldsLoaded ? fields.filter(item => item.name.startsWith("card.billing.")) : []
     readonly property var websiteFields: regularFields.filter(item => item.name.startsWith("website:"))
     readonly property var customFields: regularFields.filter(item => item.name.startsWith("custom."))
     readonly property var tags: (entry.tags || "").split(",").filter(tag => theme.tagOrder.indexOf(tag) >= 0)
@@ -607,10 +609,14 @@ ColumnLayout {
                 secret: !!details.formattedNote && details.formattedNote.secret
                 embedded: details.embedded
                 renderMarkdown: details.renderMarkdown
-                interactive: !!details.formattedNote && !!details.formattedNote.revision
+                interactive: !!details.formattedNote && !!details.formattedNote.revision && !details.taskSaving
                 onCopyRequested: (value, label) => details.copyField({ "label": label, "value": value, "secret": secret })
                 onLinkRequested: link => markdownLink.show(link)
-                onTaskToggled: (line, done, text) => details.taskMarkRequested(details.entry.path, details.formattedNote.revision, line, done, text)
+                onTaskToggled: (line, done, text) => {
+                    details.taskSaving = true
+                    taskSavingTimer.restart()
+                    details.taskMarkRequested(details.entry.path, details.formattedNote.revision, line, done, text)
+                }
             }
 
             ColumnLayout {
@@ -792,6 +798,12 @@ ColumnLayout {
                 onClicked: passkeyFile.open()
             }
         }
+    }
+
+    Timer {
+        id: taskSavingTimer
+        interval: 5000
+        onTriggered: details.taskSaving = false
     }
 
     MarkdownLinkDialog {

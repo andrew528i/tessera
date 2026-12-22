@@ -90,6 +90,8 @@ Window {
     property string chooseGroup: ""
     property var chooseTicked: ({})
     property string messageText: ""
+    property bool taskPending: false
+    property bool taskUndo: false
     property bool messageError: false
     property double messageUntil: 0
     property string welcomeMode: "choices"
@@ -412,14 +414,33 @@ Window {
     }
 
     function showMessage(text, error) {
+        if (error && taskPending) {
+            taskPending = false
+            refreshDetails()
+        }
         messageText = text || ""
         messageError = !!error
         messageUntil = Date.now() + 6000
         messageTimer.restart()
     }
 
+    function markTask(path, revision, line, done, label) {
+        taskPending = true
+        api.markTask(path, revision, line, done, label)
+    }
+
+    function refreshDetails() {
+        api.loadDetails(selectedPath, !!detailsEntry.hasTotp, false, detailsEntry.totpPeriod || 30)
+    }
+
     function mutationFinished(message) {
         showMessage(message, false)
+        taskUndo = taskPending
+        if (taskPending) {
+            taskPending = false
+            refreshDetails()
+            return
+        }
         if (selectedPath.length > 0 && !editing && !creatingEntry && entries.some(entry => entry.path === selectedPath)) {
             selectEntry(selectedPath)
         }
@@ -485,6 +506,7 @@ Window {
         lastError = ""
         messageText = ""
         messageUntil = 0
+        taskPending = false
         if (addDeviceOpen) {
             addDeviceOpen = false
             temporaryListen = false
@@ -1494,7 +1516,10 @@ Window {
                     textObjectName: "messageText"
                     actionText: main.api && main.api.undoAvailable ? qsTr("Undo") : ""
                     actionObjectName: "undoButton"
-                    onActionTriggered: main.api.undo()
+                    onActionTriggered: {
+                        main.taskPending = main.taskUndo
+                        main.api.undo()
+                    }
                     onCloseRequested: main.messageText = ""
                 }
 

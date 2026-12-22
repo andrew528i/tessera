@@ -3197,7 +3197,7 @@ impl Controller {
         self.reading_value = true;
         self.ui(Update::Loading(true));
         self.ui(Update::StatusError(false));
-        self.ui(Update::StatusText(crate::native::trn("%1…", &[message])));
+        self.ui(Update::StatusText(crate::native::trn("%1…", &[&crate::native::tr(message)])));
         let client = self.client.clone();
         self.work(
             move || operation(&client),
@@ -3238,7 +3238,7 @@ impl Controller {
         self.reading_value = true;
         self.ui(Update::Loading(true));
         self.ui(Update::StatusError(false));
-        self.ui(Update::StatusText(crate::native::trn("%1…", &[progress])));
+        self.ui(Update::StatusText(crate::native::trn("%1…", &[&crate::native::tr(progress)])));
         let client = self.client.clone();
         self.work(
             move || operation(&client),

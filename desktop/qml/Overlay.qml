@@ -52,6 +52,7 @@ ApplicationWindow {
     property bool vaultExists: true
     property bool undoAvailable: false
     property bool taskPending: false
+    property bool taskUndo: false
     property bool focusFollowsMouse: false
     property bool anotherAppActive: Qt.application.state !== Qt.ApplicationActive
     property bool hadFocus: false
@@ -780,7 +781,11 @@ ApplicationWindow {
     }
 
     function showError(message) {
+        if (taskPending && view === "details") {
+            detailsRequested(entryDetails.entry.path, !!entryDetails.entry.hasTotp, false, entryDetails.totpPeriod)
+        }
         taskPending = false
+        taskUndo = false
         savingEntry = false
         loading = false
         entryDetails.loading = false
@@ -1080,11 +1085,13 @@ ApplicationWindow {
         hideHelp()
         if (taskPending && view === "details") {
             taskPending = false
+            taskUndo = true
             notify(message)
-            detailsRequested(entryDetails.entry.path, !!entryDetails.entry.hasTotp, true, entryDetails.totpPeriod)
+            detailsRequested(entryDetails.entry.path, !!entryDetails.entry.hasTotp, false, entryDetails.totpPeriod)
             return
         }
         taskPending = false
+        taskUndo = false
         if (view !== "groups") {
             view = "list"
         }
@@ -2232,7 +2239,10 @@ ApplicationWindow {
                     compact: true
                     fontSize: theme.fontTiny
                     text: qsTr("Undo")
-                    onClicked: window.undoRequested()
+                    onClicked: {
+                        window.taskPending = window.taskUndo && window.view === "details"
+                        window.undoRequested()
+                    }
                 }
                 OverlayButton {
                     id: copyInsteadButton

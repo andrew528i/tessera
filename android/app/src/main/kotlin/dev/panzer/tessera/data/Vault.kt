@@ -621,6 +621,11 @@ class Vault(
 
     suspend fun keySecret(): ByteArray = call { it.keySecret() }
 
+    /** Test seam: closes the core behind the vault's back so the Locked forget path can be exercised. */
+    internal fun lockCoreForTest() {
+        core.lock()
+    }
+
     @Synchronized
     fun lock() {
         pendingSync?.cancel()

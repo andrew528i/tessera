@@ -232,9 +232,7 @@ class LockedSaveTest {
                 assertTrue("the recent list is published while unlocked", app.generated.items.value.any { it.password == made[0] })
             }
             runBlocking {
-                val field = app.vault.javaClass.getDeclaredField("core")
-                field.isAccessible = true
-                (field.get(app.vault) as uniffi.tessera.Tessera).lock()
+                app.vault.lockCoreForTest()
                 runCatching { app.vault.reload() }
                 assertEquals("a core Locked error closes the unlocked session", Stage.Locked, app.vault.stage.value)
                 assertTrue("the recent list is forgotten when the core closes", app.generated.items.value.isEmpty())

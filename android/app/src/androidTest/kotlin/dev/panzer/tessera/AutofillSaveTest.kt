@@ -942,6 +942,46 @@ class AutofillSaveTest {
     }
 
     @Test
+    fun aPickedGeneratedPasswordWithoutAUsernameExplainsWhySaveIsOffAndDoneWaits() {
+        val made = "pick-nouser-" + System.nanoTime()
+        runBlocking { app.vault.keepGenerated(made, "github.com", null, "someone@example.com") }
+        app.startActivity(
+            Intent()
+                .setClassName(app.packageName, "dev.panzer.tessera.autofill.AutofillActivity")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra("mode", "Save")
+                .putExtra("domain", "github.com"),
+        )
+        sheetField()
+        pick(app.getString(R.string.generated_title)).click()
+        waitFor("the generated password is listed") { device.findObject(By.text("Github").pkg(app.packageName)) != null }
+        val newest = device.findObjects(By.text(app.getString(R.string.recent_passwords_use)).pkg(app.packageName)).minByOrNull { it.visibleBounds.top }
+            ?: error("no Use button on the recent row, visible: " + visibleTexts())
+        newest.click()
+        waitFor("the sheet names the chosen password") {
+            device.findObject(By.text(app.getString(R.string.recent_passwords_chosen, "Github")).pkg(app.packageName)) != null
+        }
+        pick(app.getString(R.string.reason_save_username))
+        assertTrue("Save does nothing while the username is missing", runCatching { primaryButton().click() }.isSuccess)
+        Thread.sleep(500)
+        assertTrue("no login is saved without a username", app.vault.entries.value.none { secret(it.id) == made })
+        sheetField().click()
+        shell("input keyevent 66")
+        Thread.sleep(700)
+        assertTrue("Done in the username field does not save while the reason is shown", app.vault.entries.value.none { secret(it.id) == made })
+        assertTrue("the reason is still shown", device.findObject(By.text(app.getString(R.string.reason_save_username)).pkg(app.packageName)) != null)
+        shell("input text pickeduser")
+        waitFor("the missing-username reason goes away after typing") {
+            device.findObject(By.text(app.getString(R.string.reason_save_username)).pkg(app.packageName)) == null
+        }
+        shell("input keyevent 66")
+        waitFor("Done saves once the username is there") {
+            app.vault.entries.value.any { it.username == "pickeduser" && secret(it.id) == made }
+        }
+        device.pressBack()
+    }
+
+    @Test
     fun theSaveSheetKeepsTheUsernameTypedOnTheFormInsteadOfAnEarlierLogin() {
         RecentLogins.remember(Target(null, target), "earlier@example.com")
         form("username,password,confirm")

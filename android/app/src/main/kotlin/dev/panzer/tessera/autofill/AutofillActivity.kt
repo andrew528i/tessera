@@ -848,6 +848,7 @@ class AutofillActivity : SheetActivity() {
                     onUse = { item ->
                         chosenRecent = item
                         showingRecent = false
+                        sheetTouched = true
                     },
                     onCopy = { item ->
                         Clipboard.copy(this@AutofillActivity, item.password, sensitive = true)
@@ -865,7 +866,7 @@ class AutofillActivity : SheetActivity() {
                         label = stringResource(R.string.autofill_login_field),
                         keyboardType = KeyboardType.Email,
                         imeAction = ImeAction.Done,
-                        onDone = { if (!uncaptured) save(destination) },
+                        onDone = { if (enabled) save(destination) },
                         tag = "saveLogin",
                     )
                     DestinationButton(destinationText, (destination as? SaveDestination.Update)?.title, onClick = { picking = true })

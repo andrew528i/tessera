@@ -11,9 +11,6 @@
   "commandOpen": {
     "message": "Apri Tessera per compilare un accesso"
   },
-  "loading": {
-    "message": "Ricerca degli accessi…"
-  },
   "filling": {
     "message": "Compilazione di «$VALUE$»…",
     "placeholders": {
@@ -40,13 +37,13 @@
     }
   },
   "emptyBody": {
-    "message": "Aggiungine uno nell'app Tessera con l'indirizzo di questo sito, poi riapri questa finestra."
+    "message": "Cerca qui sopra tra tutti i tuoi accessi o aggiungine uno nell'app Tessera con l'indirizzo di questo sito."
   },
   "unsupportedTitle": {
     "message": "Niente da compilare qui"
   },
   "unsupportedBody": {
-    "message": "Tessera compila gli accessi solo sui siti web."
+    "message": "Tessera compila gli accessi solo sui siti web. Cerca qui sopra per copiarne uno."
   },
   "missingTitle": {
     "message": "Impossibile raggiungere Tessera"
@@ -101,5 +98,113 @@
   },
   "failedBody": {
     "message": "Tessera non ha risposto. Riprova tra un momento."
+  },
+  "stateUnlocked": {
+    "message": "Sbloccato"
+  },
+  "stateLocked": {
+    "message": "Bloccato"
+  },
+  "searchPlaceholder": {
+    "message": "Cerca in tutti gli accessi"
+  },
+  "searchLabel": {
+    "message": "Cerca accessi"
+  },
+  "suggestedFor": {
+    "message": "Suggeriti per $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "results": {
+    "message": "Risultati della ricerca"
+  },
+  "noResultsTitle": {
+    "message": "Nessun risultato per «$VALUE$»",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noResultsBody": {
+    "message": "Prova un'altra parola o aggiungi l'accesso nell'app Tessera."
+  },
+  "fill": {
+    "message": "Compila"
+  },
+  "fillLogin": {
+    "message": "Compila $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "copyUsername": {
+    "message": "Copia nome utente"
+  },
+  "copyPassword": {
+    "message": "Copia password"
+  },
+  "copyCode": {
+    "message": "Copia codice monouso"
+  },
+  "copiedUsername": {
+    "message": "Nome utente copiato."
+  },
+  "copiedPassword": {
+    "message": "Password copiata."
+  },
+  "copiedCode": {
+    "message": "Codice monouso copiato."
+  },
+  "clearsSoon": {
+    "message": "Gli appunti verranno svuotati tra $VALUE$ secondi.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "copyFailed": {
+    "message": "Impossibile copiare. Riprova."
+  },
+  "otherSiteHint": {
+    "message": "Salvato per $VALUE$. Tessera compila un accesso solo sul suo sito; qui puoi copiarlo.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTitle": {
+    "message": "Senza titolo"
+  },
+  "inlineButton": {
+    "message": "Compila con Tessera"
+  },
+  "continueAs": {
+    "message": "Continua come $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "hiddenTitle": {
+    "message": "Non è stato compilato nulla"
+  },
+  "hiddenBody": {
+    "message": "La pagina ha coperto o nascosto questo menu. Riaprilo dal campo."
+  },
+  "insecureTitle": {
+    "message": "Pagina non sicura"
+  },
+  "insecureBody": {
+    "message": "Tessera compila le carte solo su pagine con connessione sicura (https)."
   }
 }

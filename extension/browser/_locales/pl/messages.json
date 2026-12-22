@@ -11,9 +11,6 @@
   "commandOpen": {
     "message": "Otwórz Tesserę, aby wypełnić dane logowania"
   },
-  "loading": {
-    "message": "Szukanie danych logowania…"
-  },
   "filling": {
     "message": "Wypełnianie „$VALUE$”…",
     "placeholders": {
@@ -40,13 +37,13 @@
     }
   },
   "emptyBody": {
-    "message": "Dodaj je w aplikacji Tessera z adresem tej witryny, a potem otwórz to ponownie."
+    "message": "Przeszukaj powyżej wszystkie dane logowania lub dodaj je w aplikacji Tessera z adresem tej witryny."
   },
   "unsupportedTitle": {
     "message": "Tu nie ma czego wypełnić"
   },
   "unsupportedBody": {
-    "message": "Tessera wypełnia dane logowania tylko na stronach internetowych."
+    "message": "Tessera wypełnia dane logowania tylko na stronach internetowych. Wyszukaj powyżej, aby je skopiować."
   },
   "missingTitle": {
     "message": "Nie można połączyć się z Tesserą"
@@ -101,5 +98,113 @@
   },
   "failedBody": {
     "message": "Tessera nie odpowiedziała. Spróbuj ponownie za chwilę."
+  },
+  "stateUnlocked": {
+    "message": "Odblokowana"
+  },
+  "stateLocked": {
+    "message": "Zablokowana"
+  },
+  "searchPlaceholder": {
+    "message": "Szukaj we wszystkich danych logowania"
+  },
+  "searchLabel": {
+    "message": "Szukaj danych logowania"
+  },
+  "suggestedFor": {
+    "message": "Propozycje dla $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "results": {
+    "message": "Wyniki wyszukiwania"
+  },
+  "noResultsTitle": {
+    "message": "Nic nie znaleziono dla „$VALUE$”",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noResultsBody": {
+    "message": "Spróbuj innego słowa lub dodaj dane logowania w aplikacji Tessera."
+  },
+  "fill": {
+    "message": "Wypełnij"
+  },
+  "fillLogin": {
+    "message": "Wypełnij $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "copyUsername": {
+    "message": "Kopiuj nazwę użytkownika"
+  },
+  "copyPassword": {
+    "message": "Kopiuj hasło"
+  },
+  "copyCode": {
+    "message": "Kopiuj kod jednorazowy"
+  },
+  "copiedUsername": {
+    "message": "Skopiowano nazwę użytkownika."
+  },
+  "copiedPassword": {
+    "message": "Skopiowano hasło."
+  },
+  "copiedCode": {
+    "message": "Skopiowano kod jednorazowy."
+  },
+  "clearsSoon": {
+    "message": "Schowek zostanie wyczyszczony za $VALUE$ s.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "copyFailed": {
+    "message": "Nie udało się skopiować. Spróbuj ponownie."
+  },
+  "otherSiteHint": {
+    "message": "Zapisane dla $VALUE$. Tessera wypełnia dane logowania tylko na ich własnej stronie, tutaj możesz je skopiować.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTitle": {
+    "message": "Bez tytułu"
+  },
+  "inlineButton": {
+    "message": "Wypełnij z Tesserą"
+  },
+  "continueAs": {
+    "message": "Kontynuuj jako $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "hiddenTitle": {
+    "message": "Nic nie zostało wypełnione"
+  },
+  "hiddenBody": {
+    "message": "Strona zasłoniła lub ukryła to menu. Otwórz je ponownie z pola."
+  },
+  "insecureTitle": {
+    "message": "Strona nie jest bezpieczna"
+  },
+  "insecureBody": {
+    "message": "Tessera wypełnia karty tylko na stronach z bezpiecznym połączeniem (https)."
   }
 }

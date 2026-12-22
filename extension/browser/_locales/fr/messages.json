@@ -11,9 +11,6 @@
   "commandOpen": {
     "message": "Ouvrir Tessera pour remplir un identifiant"
   },
-  "loading": {
-    "message": "Recherche des identifiants…"
-  },
   "filling": {
     "message": "Remplissage de « $VALUE$ »…",
     "placeholders": {
@@ -40,13 +37,13 @@
     }
   },
   "emptyBody": {
-    "message": "Ajoutez-en un dans l'app Tessera avec l'adresse de ce site, puis rouvrez cette fenêtre."
+    "message": "Recherchez parmi tous vos identifiants ci-dessus, ou ajoutez-en un dans l'app Tessera avec l'adresse de ce site."
   },
   "unsupportedTitle": {
     "message": "Rien à remplir ici"
   },
   "unsupportedBody": {
-    "message": "Tessera remplit les identifiants uniquement sur les sites web."
+    "message": "Tessera remplit les identifiants uniquement sur les sites web. Recherchez ci-dessus pour en copier un."
   },
   "missingTitle": {
     "message": "Tessera est injoignable"
@@ -101,5 +98,113 @@
   },
   "failedBody": {
     "message": "Tessera n'a pas répondu. Réessayez dans un instant."
+  },
+  "stateUnlocked": {
+    "message": "Déverrouillé"
+  },
+  "stateLocked": {
+    "message": "Verrouillé"
+  },
+  "searchPlaceholder": {
+    "message": "Rechercher dans tous les identifiants"
+  },
+  "searchLabel": {
+    "message": "Rechercher des identifiants"
+  },
+  "suggestedFor": {
+    "message": "Suggestions pour $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "results": {
+    "message": "Résultats de recherche"
+  },
+  "noResultsTitle": {
+    "message": "Aucun résultat pour « $VALUE$ »",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noResultsBody": {
+    "message": "Essayez un autre mot ou ajoutez l'identifiant dans l'app Tessera."
+  },
+  "fill": {
+    "message": "Remplir"
+  },
+  "fillLogin": {
+    "message": "Remplir $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "copyUsername": {
+    "message": "Copier le nom d'utilisateur"
+  },
+  "copyPassword": {
+    "message": "Copier le mot de passe"
+  },
+  "copyCode": {
+    "message": "Copier le code à usage unique"
+  },
+  "copiedUsername": {
+    "message": "Nom d'utilisateur copié."
+  },
+  "copiedPassword": {
+    "message": "Mot de passe copié."
+  },
+  "copiedCode": {
+    "message": "Code à usage unique copié."
+  },
+  "clearsSoon": {
+    "message": "Le presse-papiers sera vidé dans $VALUE$ secondes.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "copyFailed": {
+    "message": "Impossible de copier. Réessayez."
+  },
+  "otherSiteHint": {
+    "message": "Enregistré pour $VALUE$. Tessera ne remplit un identifiant que sur son propre site ; ici, vous pouvez le copier.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTitle": {
+    "message": "Sans titre"
+  },
+  "inlineButton": {
+    "message": "Remplir avec Tessera"
+  },
+  "continueAs": {
+    "message": "Continuer en tant que $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "hiddenTitle": {
+    "message": "Rien n'a été rempli"
+  },
+  "hiddenBody": {
+    "message": "La page a masqué ou recouvert ce menu. Rouvrez-le depuis le champ."
+  },
+  "insecureTitle": {
+    "message": "Page non sécurisée"
+  },
+  "insecureBody": {
+    "message": "Tessera remplit les cartes uniquement sur les pages avec une connexion sécurisée (https)."
   }
 }

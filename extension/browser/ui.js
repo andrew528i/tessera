@@ -1,0 +1,92 @@
+"use strict";
+
+const PATHS = {
+  check: "M3.5 8.5l3 3 6-6.5",
+  clock: "M8 2.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11zM8 5v3.2l2.2 1.3",
+  globe: "M8 2a6 6 0 1 0 0 12a6 6 0 1 0 0-12zM2.3 8h11.4M8 2c1.7 1.7 2.5 3.7 2.5 6s-.8 4.3-2.5 6c-1.7-1.7-2.5-3.7-2.5-6s.8-4.3 2.5-6z",
+  key: "M5 5.6a2.4 2.4 0 1 0 0 4.8a2.4 2.4 0 1 0 0-4.8zM7.4 8H14M11.4 8v2.2M13.2 8v1.6",
+  lock: "M5 7h6a1.5 1.5 0 0 1 1.5 1.5V12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 12V8.5A1.5 1.5 0 0 1 5 7zM5.5 7V5.5a2.5 2.5 0 0 1 5 0V7",
+  person: "M8 2.8a2.6 2.6 0 1 0 0 5.2a2.6 2.6 0 1 0 0-5.2zM3 13.5c.7-2.3 2.6-3.6 5-3.6s4.3 1.3 5 3.6",
+  search: "M7 2.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9zM10.5 10.5l3 3",
+  alert: "M8 2.5l6 11H2l6-11zM8 6.5v3.5M8 11.8v0.4",
+  card: "M2.5 4h11a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM1.5 6.5h13M4 9.5h3",
+};
+const TILES = ["#4a6178", "#4f6b5c", "#7a5c45", "#746843", "#46696e", "#5f6670", "#6e504a", "#56664a", "#3f5a73", "#6b6250"];
+const SVG = "http://www.w3.org/2000/svg";
+
+function icon(name) {
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("aria-hidden", "true");
+  svg.classList.add("icon");
+  const path = document.createElementNS(SVG, "path");
+  path.setAttribute("d", PATHS[name]);
+  svg.append(path);
+  return svg;
+}
+
+function tileColor(title) {
+  const words = (title || "").trim().toLowerCase();
+  let hash = 0;
+  for (let index = 0; index < words.length; index += 1) {
+    hash = (Math.imul(31, hash) + words.charCodeAt(index)) | 0;
+  }
+  return TILES[((hash % TILES.length) + TILES.length) % TILES.length];
+}
+
+function tile(login, pictures) {
+  const box = document.createElement("span");
+  box.className = "tile";
+  box.setAttribute("aria-hidden", "true");
+  const picture = login.host && pictures.get(login.host);
+  if (picture) {
+    const image = document.createElement("img");
+    image.src = `data:image/png;base64,${picture}`;
+    image.alt = "";
+    box.classList.add("picture");
+    box.append(image);
+  } else {
+    box.style.background = tileColor(login.title);
+    box.textContent = (login.title.trim()[0] ?? "?").toUpperCase();
+  }
+  return box;
+}
+
+function element(tag, className, content) {
+  const node = document.createElement(tag);
+  if (className) {
+    node.className = className;
+  }
+  if (content !== undefined) {
+    node.textContent = content;
+  }
+  return node;
+}
+
+function translate() {
+  document.documentElement.lang = extension.i18n.getUILanguage();
+  for (const node of document.querySelectorAll("[data-text]")) {
+    node.textContent = text(node.dataset.text);
+  }
+  for (const node of document.querySelectorAll("[data-placeholder]")) {
+    node.placeholder = text(node.dataset.placeholder);
+  }
+  for (const node of document.querySelectorAll("[data-label]")) {
+    node.setAttribute("aria-label", text(node.dataset.label));
+  }
+  for (const node of document.querySelectorAll("[data-icon]")) {
+    node.prepend(icon(node.dataset.icon));
+  }
+}
+
+async function loadPictures(logins, pictures) {
+  const hosts = [...new Set(logins.map((login) => login.host).filter((host) => host && !pictures.has(host)))].slice(0, 50);
+  if (!hosts.length) {
+    return false;
+  }
+  const reply = await ask({ op: "icons", hosts });
+  for (const host of hosts) {
+    pictures.set(host, reply.ok?.[host] ?? null);
+  }
+  return Object.keys(reply.ok ?? {}).length > 0;
+}

@@ -11,9 +11,6 @@
   "commandOpen": {
     "message": "Открыть Tessera, чтобы заполнить логин"
   },
-  "loading": {
-    "message": "Ищем логины…"
-  },
   "filling": {
     "message": "Заполняем «$VALUE$»…",
     "placeholders": {
@@ -40,13 +37,13 @@
     }
   },
   "emptyBody": {
-    "message": "Добавьте логин в приложении Tessera с адресом этого сайта и откройте это окно снова."
+    "message": "Поищите среди всех логинов выше или добавьте логин в приложении Tessera с адресом этого сайта."
   },
   "unsupportedTitle": {
     "message": "Здесь нечего заполнять"
   },
   "unsupportedBody": {
-    "message": "Tessera заполняет логины только на сайтах."
+    "message": "Tessera заполняет логины только на сайтах. Найдите логин выше, чтобы скопировать его."
   },
   "missingTitle": {
     "message": "Не удаётся связаться с Tessera"
@@ -101,5 +98,113 @@
   },
   "failedBody": {
     "message": "Tessera не ответила. Попробуйте ещё раз через минуту."
+  },
+  "stateUnlocked": {
+    "message": "Разблокирована"
+  },
+  "stateLocked": {
+    "message": "Заблокирована"
+  },
+  "searchPlaceholder": {
+    "message": "Искать во всех логинах"
+  },
+  "searchLabel": {
+    "message": "Поиск логинов"
+  },
+  "suggestedFor": {
+    "message": "Подходят для $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "results": {
+    "message": "Результаты поиска"
+  },
+  "noResultsTitle": {
+    "message": "Ничего не найдено по запросу «$VALUE$»",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noResultsBody": {
+    "message": "Попробуйте другое слово или добавьте логин в приложении Tessera."
+  },
+  "fill": {
+    "message": "Заполнить"
+  },
+  "fillLogin": {
+    "message": "Заполнить $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "copyUsername": {
+    "message": "Копировать имя пользователя"
+  },
+  "copyPassword": {
+    "message": "Копировать пароль"
+  },
+  "copyCode": {
+    "message": "Копировать одноразовый код"
+  },
+  "copiedUsername": {
+    "message": "Имя пользователя скопировано."
+  },
+  "copiedPassword": {
+    "message": "Пароль скопирован."
+  },
+  "copiedCode": {
+    "message": "Одноразовый код скопирован."
+  },
+  "clearsSoon": {
+    "message": "Буфер обмена очистится через $VALUE$ с.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "copyFailed": {
+    "message": "Не удалось скопировать. Попробуйте ещё раз."
+  },
+  "otherSiteHint": {
+    "message": "Сохранён для $VALUE$. Tessera заполняет логин только на его сайте, здесь его можно скопировать.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTitle": {
+    "message": "Без названия"
+  },
+  "inlineButton": {
+    "message": "Заполнить с Tessera"
+  },
+  "continueAs": {
+    "message": "Продолжить как $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "hiddenTitle": {
+    "message": "Ничего не заполнено"
+  },
+  "hiddenBody": {
+    "message": "Страница закрыла или скрыла это меню. Откройте его снова из поля."
+  },
+  "insecureTitle": {
+    "message": "Небезопасная страница"
+  },
+  "insecureBody": {
+    "message": "Tessera заполняет карты только на страницах с защищённым соединением (https)."
   }
 }

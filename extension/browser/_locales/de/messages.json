@@ -11,9 +11,6 @@
   "commandOpen": {
     "message": "Tessera öffnen, um eine Anmeldung auszufüllen"
   },
-  "loading": {
-    "message": "Anmeldungen werden gesucht…"
-  },
   "filling": {
     "message": "„$VALUE$“ wird ausgefüllt…",
     "placeholders": {
@@ -40,13 +37,13 @@
     }
   },
   "emptyBody": {
-    "message": "Legen Sie in der Tessera-App eine Anmeldung mit der Adresse dieser Website an und öffnen Sie dies dann erneut."
+    "message": "Durchsuchen Sie oben alle Anmeldungen oder legen Sie in der Tessera-App eine mit der Adresse dieser Website an."
   },
   "unsupportedTitle": {
     "message": "Hier gibt es nichts auszufüllen"
   },
   "unsupportedBody": {
-    "message": "Tessera füllt Anmeldungen nur auf Websites aus."
+    "message": "Tessera füllt Anmeldungen nur auf Websites aus. Suchen Sie oben, um eine Anmeldung zu kopieren."
   },
   "missingTitle": {
     "message": "Tessera ist nicht erreichbar"
@@ -101,5 +98,113 @@
   },
   "failedBody": {
     "message": "Tessera hat nicht geantwortet. Versuchen Sie es gleich noch einmal."
+  },
+  "stateUnlocked": {
+    "message": "Entsperrt"
+  },
+  "stateLocked": {
+    "message": "Gesperrt"
+  },
+  "searchPlaceholder": {
+    "message": "Alle Anmeldungen durchsuchen"
+  },
+  "searchLabel": {
+    "message": "Anmeldungen durchsuchen"
+  },
+  "suggestedFor": {
+    "message": "Vorschläge für $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "results": {
+    "message": "Suchergebnisse"
+  },
+  "noResultsTitle": {
+    "message": "Nichts gefunden für „$VALUE$“",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noResultsBody": {
+    "message": "Versuchen Sie ein anderes Wort oder legen Sie die Anmeldung in der Tessera-App an."
+  },
+  "fill": {
+    "message": "Ausfüllen"
+  },
+  "fillLogin": {
+    "message": "$VALUE$ ausfüllen",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "copyUsername": {
+    "message": "Benutzernamen kopieren"
+  },
+  "copyPassword": {
+    "message": "Passwort kopieren"
+  },
+  "copyCode": {
+    "message": "Einmalcode kopieren"
+  },
+  "copiedUsername": {
+    "message": "Benutzername kopiert."
+  },
+  "copiedPassword": {
+    "message": "Passwort kopiert."
+  },
+  "copiedCode": {
+    "message": "Einmalcode kopiert."
+  },
+  "clearsSoon": {
+    "message": "Die Zwischenablage wird in $VALUE$ Sekunden geleert.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "copyFailed": {
+    "message": "Kopieren fehlgeschlagen. Versuchen Sie es erneut."
+  },
+  "otherSiteHint": {
+    "message": "Gespeichert für $VALUE$. Tessera füllt eine Anmeldung nur auf ihrer eigenen Website aus, hier können Sie sie kopieren.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTitle": {
+    "message": "Ohne Titel"
+  },
+  "inlineButton": {
+    "message": "Mit Tessera ausfüllen"
+  },
+  "continueAs": {
+    "message": "Weiter als $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "hiddenTitle": {
+    "message": "Es wurde nichts ausgefüllt"
+  },
+  "hiddenBody": {
+    "message": "Die Seite hat dieses Menü verdeckt oder ausgeblendet. Öffnen Sie es erneut über das Feld."
+  },
+  "insecureTitle": {
+    "message": "Keine sichere Seite"
+  },
+  "insecureBody": {
+    "message": "Tessera füllt Karten nur auf Seiten mit sicherer Verbindung (https) aus."
   }
 }

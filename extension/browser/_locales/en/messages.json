@@ -11,9 +11,6 @@
   "commandOpen": {
     "message": "Open Tessera to fill a login"
   },
-  "loading": {
-    "message": "Looking for logins…"
-  },
   "filling": {
     "message": "Filling “$VALUE$”…",
     "placeholders": {
@@ -40,13 +37,13 @@
     }
   },
   "emptyBody": {
-    "message": "Add one in the Tessera app with this website's address, then open this again."
+    "message": "Search all your logins above, or add one in the Tessera app with this website's address."
   },
   "unsupportedTitle": {
     "message": "Nothing to fill here"
   },
   "unsupportedBody": {
-    "message": "Tessera fills logins on websites only."
+    "message": "Tessera fills logins on websites only. Search above to copy a login."
   },
   "missingTitle": {
     "message": "Tessera can't be reached"
@@ -101,5 +98,113 @@
   },
   "failedBody": {
     "message": "Tessera couldn't answer. Try again in a moment."
+  },
+  "stateUnlocked": {
+    "message": "Unlocked"
+  },
+  "stateLocked": {
+    "message": "Locked"
+  },
+  "searchPlaceholder": {
+    "message": "Search all logins"
+  },
+  "searchLabel": {
+    "message": "Search logins"
+  },
+  "suggestedFor": {
+    "message": "Suggested for $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "results": {
+    "message": "Search results"
+  },
+  "noResultsTitle": {
+    "message": "Nothing found for “$VALUE$”",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noResultsBody": {
+    "message": "Try another word, or add the login in the Tessera app."
+  },
+  "fill": {
+    "message": "Fill"
+  },
+  "fillLogin": {
+    "message": "Fill $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "copyUsername": {
+    "message": "Copy username"
+  },
+  "copyPassword": {
+    "message": "Copy password"
+  },
+  "copyCode": {
+    "message": "Copy one-time code"
+  },
+  "copiedUsername": {
+    "message": "Username copied."
+  },
+  "copiedPassword": {
+    "message": "Password copied."
+  },
+  "copiedCode": {
+    "message": "One-time code copied."
+  },
+  "clearsSoon": {
+    "message": "The clipboard clears in $VALUE$ seconds.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "copyFailed": {
+    "message": "Couldn't copy. Try again."
+  },
+  "otherSiteHint": {
+    "message": "Saved for $VALUE$. Tessera fills a login only on its own website, so here you can copy it.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTitle": {
+    "message": "Untitled"
+  },
+  "inlineButton": {
+    "message": "Fill with Tessera"
+  },
+  "continueAs": {
+    "message": "Continue as $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "hiddenTitle": {
+    "message": "Nothing was filled"
+  },
+  "hiddenBody": {
+    "message": "This menu was covered or hidden by the page. Open it again from the field."
+  },
+  "insecureTitle": {
+    "message": "Not a secure page"
+  },
+  "insecureBody": {
+    "message": "Tessera fills cards only on pages with a secure connection (https)."
   }
 }

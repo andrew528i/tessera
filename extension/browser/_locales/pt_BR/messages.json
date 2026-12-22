@@ -11,9 +11,6 @@
   "commandOpen": {
     "message": "Abrir o Tessera para preencher um login"
   },
-  "loading": {
-    "message": "Procurando logins…"
-  },
   "filling": {
     "message": "Preenchendo “$VALUE$”…",
     "placeholders": {
@@ -40,13 +37,13 @@
     }
   },
   "emptyBody": {
-    "message": "Adicione um no app Tessera com o endereço deste site e abra isto de novo."
+    "message": "Pesquise acima em todos os seus logins ou adicione um no app Tessera com o endereço deste site."
   },
   "unsupportedTitle": {
     "message": "Nada para preencher aqui"
   },
   "unsupportedBody": {
-    "message": "O Tessera preenche logins apenas em sites."
+    "message": "O Tessera preenche logins apenas em sites. Pesquise acima para copiar um login."
   },
   "missingTitle": {
     "message": "Não foi possível acessar o Tessera"
@@ -101,5 +98,113 @@
   },
   "failedBody": {
     "message": "O Tessera não respondeu. Tente de novo daqui a pouco."
+  },
+  "stateUnlocked": {
+    "message": "Desbloqueado"
+  },
+  "stateLocked": {
+    "message": "Bloqueado"
+  },
+  "searchPlaceholder": {
+    "message": "Pesquisar todos os logins"
+  },
+  "searchLabel": {
+    "message": "Pesquisar logins"
+  },
+  "suggestedFor": {
+    "message": "Sugeridos para $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "results": {
+    "message": "Resultados da pesquisa"
+  },
+  "noResultsTitle": {
+    "message": "Nada encontrado para “$VALUE$”",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noResultsBody": {
+    "message": "Tente outra palavra ou adicione o login no app Tessera."
+  },
+  "fill": {
+    "message": "Preencher"
+  },
+  "fillLogin": {
+    "message": "Preencher $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "copyUsername": {
+    "message": "Copiar nome de usuário"
+  },
+  "copyPassword": {
+    "message": "Copiar senha"
+  },
+  "copyCode": {
+    "message": "Copiar código único"
+  },
+  "copiedUsername": {
+    "message": "Nome de usuário copiado."
+  },
+  "copiedPassword": {
+    "message": "Senha copiada."
+  },
+  "copiedCode": {
+    "message": "Código único copiado."
+  },
+  "clearsSoon": {
+    "message": "A área de transferência será limpa em $VALUE$ segundos.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "copyFailed": {
+    "message": "Não foi possível copiar. Tente de novo."
+  },
+  "otherSiteHint": {
+    "message": "Salvo para $VALUE$. O Tessera preenche um login apenas no próprio site; aqui você pode copiá-lo.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTitle": {
+    "message": "Sem título"
+  },
+  "inlineButton": {
+    "message": "Preencher com o Tessera"
+  },
+  "continueAs": {
+    "message": "Continuar como $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "hiddenTitle": {
+    "message": "Nada foi preenchido"
+  },
+  "hiddenBody": {
+    "message": "A página cobriu ou ocultou este menu. Abra-o de novo pelo campo."
+  },
+  "insecureTitle": {
+    "message": "Página não segura"
+  },
+  "insecureBody": {
+    "message": "O Tessera preenche cartões apenas em páginas com conexão segura (https)."
   }
 }

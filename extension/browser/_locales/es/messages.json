@@ -11,9 +11,6 @@
   "commandOpen": {
     "message": "Abrir Tessera para rellenar un inicio de sesión"
   },
-  "loading": {
-    "message": "Buscando inicios de sesión…"
-  },
   "filling": {
     "message": "Rellenando «$VALUE$»…",
     "placeholders": {
@@ -40,13 +37,13 @@
     }
   },
   "emptyBody": {
-    "message": "Añade uno en la app Tessera con la dirección de este sitio web y vuelve a abrir esto."
+    "message": "Busca arriba en todos tus inicios de sesión o añade uno en la app Tessera con la dirección de este sitio web."
   },
   "unsupportedTitle": {
     "message": "Aquí no hay nada que rellenar"
   },
   "unsupportedBody": {
-    "message": "Tessera solo rellena inicios de sesión en sitios web."
+    "message": "Tessera solo rellena inicios de sesión en sitios web. Busca arriba para copiar uno."
   },
   "missingTitle": {
     "message": "No se puede contactar con Tessera"
@@ -101,5 +98,113 @@
   },
   "failedBody": {
     "message": "Tessera no ha respondido. Inténtalo de nuevo en un momento."
+  },
+  "stateUnlocked": {
+    "message": "Desbloqueado"
+  },
+  "stateLocked": {
+    "message": "Bloqueado"
+  },
+  "searchPlaceholder": {
+    "message": "Buscar en todos los inicios de sesión"
+  },
+  "searchLabel": {
+    "message": "Buscar inicios de sesión"
+  },
+  "suggestedFor": {
+    "message": "Sugeridos para $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "results": {
+    "message": "Resultados de búsqueda"
+  },
+  "noResultsTitle": {
+    "message": "No se encontró nada para «$VALUE$»",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noResultsBody": {
+    "message": "Prueba con otra palabra o añade el inicio de sesión en la app Tessera."
+  },
+  "fill": {
+    "message": "Rellenar"
+  },
+  "fillLogin": {
+    "message": "Rellenar $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "copyUsername": {
+    "message": "Copiar nombre de usuario"
+  },
+  "copyPassword": {
+    "message": "Copiar contraseña"
+  },
+  "copyCode": {
+    "message": "Copiar código de un solo uso"
+  },
+  "copiedUsername": {
+    "message": "Nombre de usuario copiado."
+  },
+  "copiedPassword": {
+    "message": "Contraseña copiada."
+  },
+  "copiedCode": {
+    "message": "Código de un solo uso copiado."
+  },
+  "clearsSoon": {
+    "message": "El portapapeles se vaciará en $VALUE$ segundos.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "copyFailed": {
+    "message": "No se pudo copiar. Inténtalo de nuevo."
+  },
+  "otherSiteHint": {
+    "message": "Guardado para $VALUE$. Tessera solo rellena un inicio de sesión en su propio sitio web; aquí puedes copiarlo.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTitle": {
+    "message": "Sin título"
+  },
+  "inlineButton": {
+    "message": "Rellenar con Tessera"
+  },
+  "continueAs": {
+    "message": "Continuar como $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "hiddenTitle": {
+    "message": "No se ha rellenado nada"
+  },
+  "hiddenBody": {
+    "message": "La página tapó u ocultó este menú. Vuelve a abrirlo desde el campo."
+  },
+  "insecureTitle": {
+    "message": "La página no es segura"
+  },
+  "insecureBody": {
+    "message": "Tessera solo rellena tarjetas en páginas con conexión segura (https)."
   }
 }

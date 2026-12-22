@@ -11,9 +11,6 @@
   "commandOpen": {
     "message": "Tessera を開いてログイン情報を入力"
   },
-  "loading": {
-    "message": "ログイン情報を検索しています…"
-  },
   "filling": {
     "message": "「$VALUE$」を入力しています…",
     "placeholders": {
@@ -40,13 +37,13 @@
     }
   },
   "emptyBody": {
-    "message": "Tessera アプリでこのウェブサイトのアドレスを付けて追加してから、もう一度開いてください。"
+    "message": "上の検索ですべてのログイン情報を探すか、Tessera アプリでこのウェブサイトのアドレスを付けて追加してください。"
   },
   "unsupportedTitle": {
     "message": "ここには入力するものがありません"
   },
   "unsupportedBody": {
-    "message": "Tessera はウェブサイトでのみログイン情報を入力します。"
+    "message": "Tessera はウェブサイトでのみログイン情報を入力します。上で検索するとコピーできます。"
   },
   "missingTitle": {
     "message": "Tessera に接続できません"
@@ -101,5 +98,113 @@
   },
   "failedBody": {
     "message": "Tessera が応答しませんでした。少し待ってからもう一度お試しください。"
+  },
+  "stateUnlocked": {
+    "message": "ロック解除中"
+  },
+  "stateLocked": {
+    "message": "ロック中"
+  },
+  "searchPlaceholder": {
+    "message": "すべてのログイン情報を検索"
+  },
+  "searchLabel": {
+    "message": "ログイン情報を検索"
+  },
+  "suggestedFor": {
+    "message": "$VALUE$ のおすすめ",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "results": {
+    "message": "検索結果"
+  },
+  "noResultsTitle": {
+    "message": "「$VALUE$」は見つかりませんでした",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noResultsBody": {
+    "message": "別の言葉で試すか、Tessera アプリでログイン情報を追加してください。"
+  },
+  "fill": {
+    "message": "入力"
+  },
+  "fillLogin": {
+    "message": "$VALUE$ を入力",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "copyUsername": {
+    "message": "ユーザー名をコピー"
+  },
+  "copyPassword": {
+    "message": "パスワードをコピー"
+  },
+  "copyCode": {
+    "message": "ワンタイムコードをコピー"
+  },
+  "copiedUsername": {
+    "message": "ユーザー名をコピーしました。"
+  },
+  "copiedPassword": {
+    "message": "パスワードをコピーしました。"
+  },
+  "copiedCode": {
+    "message": "ワンタイムコードをコピーしました。"
+  },
+  "clearsSoon": {
+    "message": "$VALUE$ 秒後にクリップボードから消去されます。",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "copyFailed": {
+    "message": "コピーできませんでした。もう一度お試しください。"
+  },
+  "otherSiteHint": {
+    "message": "$VALUE$ 用に保存されています。Tessera はログイン情報を保存先のウェブサイトでのみ入力するため、ここではコピーできます。",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTitle": {
+    "message": "無題"
+  },
+  "inlineButton": {
+    "message": "Tessera で入力"
+  },
+  "continueAs": {
+    "message": "$VALUE$ として続行",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "hiddenTitle": {
+    "message": "何も入力されていません"
+  },
+  "hiddenBody": {
+    "message": "ページがこのメニューを隠すか覆いました。欄からもう一度開いてください。"
+  },
+  "insecureTitle": {
+    "message": "安全なページではありません"
+  },
+  "insecureBody": {
+    "message": "Tessera は安全な接続 (https) のページでのみカード情報を入力します。"
   }
 }

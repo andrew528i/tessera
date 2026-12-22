@@ -53,6 +53,7 @@ pub struct Field {
     pub max_length: i32,
     pub visible: bool,
     pub web: bool,
+    pub multiline: bool,
     pub focused: bool,
 }
 
@@ -380,6 +381,18 @@ fn search_words(raw: &str) -> bool {
     contains_any(raw, &["search", "find", "filter", "query", "поиск", "найти", "фильтр"])
 }
 
+fn message_words(raw: &str) -> bool {
+    contains_any(
+        raw,
+        &[
+            "message", "chat", "reply", "comment", "compose", "caption", "сообщени", "написать", "комментари", "nachricht",
+            "antworten", "kommentar", "mensaje", "responder", "comentario", "répondre", "repondre", "commentaire",
+            "messaggio", "rispondi", "commento", "wiadomoś", "wiadomos", "odpowiedz", "komentarz", "mensagem", "comentário",
+            "メッセージ", "返信", "コメント",
+        ],
+    ) || bounded_any(raw, &["write", "send", "post"], false) || bounded(raw, "чат", true)
+}
+
 fn identifier_words(raw: &str) -> bool {
     bounded_any(raw, &["account", "login", "user", "id", "identifier"], false)
         || contains_any(raw, &["аккаунт", "идентификатор", "логин", "счёт", "счет"])
@@ -605,6 +618,11 @@ impl Field {
             return false;
         }
         true
+    }
+
+    fn lone_login(&self) -> bool {
+        let terminal = self.kind == FieldKind::Empty && !self.web;
+        self.plausible_login() && !self.multiline && !terminal && !message_words(&self.clean_words())
     }
 
     fn marks_current(&self) -> bool {
@@ -946,7 +964,7 @@ pub fn classify(input: &Input) -> Verdict {
     }
     if usernames.is_empty() && passwords.is_empty() && codes.is_empty() && !contact {
         let candidates: Vec<usize> =
-            work.iter().copied().filter(|index| roles[*index] == Role::Other && input.fields[*index].plausible_login()).collect();
+            work.iter().copied().filter(|index| roles[*index] == Role::Other && input.fields[*index].lone_login()).collect();
         let pick = focused.filter(|index| candidates.contains(index)).or_else(|| candidates.first().copied());
         if let Some(index) = pick {
             usernames = vec![index];
@@ -1853,6 +1871,53 @@ mod tests {
             assert!(verdict.usernames.is_empty(), "{name} hint-only field became a username");
             assert_ne!(verdict.roles[0], Role::Username, "{name}");
         }
+    }
+
+    #[test]
+    fn message_boxes_and_terminals_are_not_lone_logins() {
+        let mut slack = field(Some("Message #general"), FieldKind::Text, &[]);
+        slack.id_entry = Some("message_input".into());
+        slack.multiline = true;
+        let mut unnamed_multiline = field(None, FieldKind::Text, &[]);
+        unnamed_multiline.multiline = true;
+        let mut textarea = web("", "", ("", "body"));
+        textarea.multiline = true;
+        let mut terminal = field(None, FieldKind::Empty, &[]);
+        terminal.id_entry = Some("terminal_view".into());
+        let cases = [
+            ("slack composer", slack),
+            ("unnamed multi-line field", unnamed_multiline),
+            ("web textarea", textarea),
+            ("terminal", terminal),
+            ("telegram message", field(Some("Message"), FieldKind::Text, &[])),
+            ("russian chat", field(Some("Написать сообщение…"), FieldKind::Text, &[])),
+            ("comment", field(Some("Add a comment"), FieldKind::Text, &[])),
+            ("reply", field(Some("Reply to Anna"), FieldKind::Text, &[])),
+        ];
+        for (name, mut box_field) in cases {
+            box_field.focused = true;
+            let verdict = classify_fields(vec![box_field]);
+            assert!(verdict.usernames.is_empty(), "{name} became a login");
+            assert_eq!(verdict.roles, vec![Role::Other], "{name}");
+            assert!(verdict.login.is_none(), "{name}");
+        }
+    }
+
+    #[test]
+    fn lone_login_fields_still_offer_logins() {
+        let mut email = field(Some("Email"), FieldKind::Text, &[]);
+        email.multiline = true;
+        let unnamed = field(None, FieldKind::Text, &[]);
+        let mut page = web("text", "", ("", "identifier"));
+        page.kind = FieldKind::Empty;
+        for (name, lone) in [("email", email), ("unnamed single-line", unnamed), ("web field without a type", page)] {
+            let verdict = classify_fields(vec![lone]);
+            assert_eq!(verdict.usernames, vec![0], "{name} is not offered a login");
+        }
+        let mut composer = field(None, FieldKind::Text, &[]);
+        composer.multiline = true;
+        let verdict = classify_fields(vec![composer, password("Password", &["password"])]);
+        assert_eq!(verdict.usernames, vec![0], "a login before a password is still found");
     }
 
     #[test]

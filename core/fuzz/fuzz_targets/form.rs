@@ -159,6 +159,7 @@ struct FuzzField {
     max_length: i32,
     visible: bool,
     web: bool,
+    multiline: bool,
     focused: bool,
 }
 
@@ -213,6 +214,7 @@ fn arbitrary_field(u: &mut Unstructured<'_>) -> ArbitraryResult<FuzzField> {
         max_length: *u.choose(&max_lengths)?,
         visible: u.ratio(4, 5)?,
         web: u.arbitrary()?,
+        multiline: u.arbitrary()?,
         focused: u.arbitrary()?,
     })
 }
@@ -241,6 +243,7 @@ impl FuzzField {
             max_length: self.max_length,
             visible: self.visible,
             web: self.web,
+            multiline: self.multiline,
             focused: self.focused,
         }
     }

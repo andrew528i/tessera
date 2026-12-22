@@ -193,6 +193,8 @@ data class Form(
                 InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
                 InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
             )
+            val multiline = node.htmlInfo?.tag.equals("textarea", true) ||
+                inputClass == InputType.TYPE_CLASS_TEXT && inputType and (InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_IME_MULTI_LINE) != 0
             return AutofillField(
                 key = node.autofillId?.toString().orEmpty(),
                 idEntry = node.idEntry,
@@ -215,6 +217,7 @@ data class Form(
                 maxLength = maxLength(node),
                 visible = true,
                 web = node.htmlInfo != null,
+                multiline = multiline,
                 focused = focused,
             )
         }

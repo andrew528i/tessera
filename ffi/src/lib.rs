@@ -2424,6 +2424,7 @@ pub struct AutofillField {
     pub max_length: i32,
     pub visible: bool,
     pub web: bool,
+    pub multiline: bool,
     pub focused: bool,
 }
 
@@ -2494,6 +2495,7 @@ pub fn classify_form(form: AutofillForm) -> AutofillVerdict {
                 max_length: field.max_length,
                 visible: field.visible,
                 web: field.web,
+                multiline: field.multiline,
                 focused: field.focused,
             })
             .collect(),

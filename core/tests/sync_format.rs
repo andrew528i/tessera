@@ -255,6 +255,24 @@ fn files_wait_for_a_sync_that_allows_them_while_metadata_comes_through() {
 }
 
 #[test]
+fn a_file_added_while_files_wait_is_uploaded_on_the_next_sync_that_allows_them() {
+    let mut desk = Device::founder("desk");
+    let mut phone = Device::join("phone", &desk);
+    phone.unlock();
+    let id = phone.vault().create_item(Kind::Login, &[Change::set(field::TITLE, "Mail")]).unwrap();
+    let file = phone.vault().attach(id, "codes.txt", b"4f2a-91bc").unwrap();
+
+    let report = sync_files(&mut phone, &mut desk, false);
+    assert!(report.sent >= 2, "the entry and the file record are sent");
+    assert_eq!(report.files, 0, "the file itself stays on the phone");
+    assert!(matches!(desk.vault().attachment(id, file), Err(Error::Invalid(message)) if message.contains("not downloaded yet")));
+
+    let report = sync_files(&mut phone, &mut desk, true);
+    assert_eq!(report.files, 1);
+    assert_eq!(desk.vault().attachment(id, file).unwrap().as_slice(), b"4f2a-91bc");
+}
+
+#[test]
 fn opening_one_file_fetches_only_that_file() {
     let mut desk = Device::founder("desk");
     let id = desk.vault().create_item(Kind::Login, &[Change::set(field::TITLE, "Mail")]).unwrap();

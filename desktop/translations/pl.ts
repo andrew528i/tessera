@@ -874,6 +874,10 @@
             <numerusform>Kod skopiowany. Schowek zostanie wyczyszczony za %n sekund.</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Link</source>
+        <translation>Link</translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>
@@ -1308,6 +1312,42 @@
     <message>
         <source>Discard</source>
         <translation>Odrzuć</translation>
+    </message>
+    <message>
+        <source>Hide preview</source>
+        <translation>Ukryj podgląd</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>Podgląd</translation>
+    </message>
+    <message>
+        <source>Nothing to preview yet.</source>
+        <translation>Nie ma jeszcze nic do podglądu.</translation>
+    </message>
+    <message>
+        <source>Options</source>
+        <translation>Opcje</translation>
+    </message>
+    <message>
+        <source>Formatting (Markdown)</source>
+        <translation>Formatowanie (Markdown)</translation>
+    </message>
+    <message>
+        <source>Shows headings, lists and links.</source>
+        <translation>Pokazuje nagłówki, listy i linki.</translation>
+    </message>
+    <message>
+        <source>Detected</source>
+        <translation>Wykryto</translation>
+    </message>
+    <message>
+        <source>%1 copied</source>
+        <translation>Skopiowano: %1</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>Link</translation>
     </message>
 </context>
 <context>
@@ -6076,6 +6116,14 @@
         <source>Caps Lock is on and could not be turned off for Auto-Type. Copy the value instead.</source>
         <translation>Caps Lock jest włączony i nie dało się go wyłączyć dla Auto-Type. Skopiuj wartość zamiast tego.</translation>
     </message>
+    <message>
+        <source>Image</source>
+        <translation>Obraz</translation>
+    </message>
+    <message>
+        <source>Image: %1</source>
+        <translation>Obraz: %1</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>
@@ -6086,6 +6134,67 @@
     <message>
         <source>Show password</source>
         <translation>Pokaż hasło</translation>
+    </message>
+</context>
+<context>
+    <name>MarkdownView</name>
+    <message>
+        <source>Done</source>
+        <translation>Gotowe</translation>
+    </message>
+    <message>
+        <source>To do</source>
+        <translation>Do zrobienia</translation>
+    </message>
+</context>
+<context>
+    <name>MarkdownLinkDialog</name>
+    <message>
+        <source>Open link?</source>
+        <translation>Otworzyć link?</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>Link</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Otwórz</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Kopiuj</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Anuluj</translation>
+    </message>
+</context>
+<context>
+    <name>MarkdownNote</name>
+    <message>
+        <source>Hide %1</source>
+        <translation>Ukryj: %1</translation>
+    </message>
+    <message>
+        <source>Show %1</source>
+        <translation>Pokaż: %1</translation>
+    </message>
+    <message>
+        <source>Copy %1</source>
+        <translation>Kopiuj: %1</translation>
+    </message>
+    <message>
+        <source>This note is too long to format and is shown as plain text.</source>
+        <translation>Ta notatka jest zbyt długa do sformatowania i jest wyświetlana jako zwykły tekst.</translation>
+    </message>
+    <message>
+        <source>Copy text</source>
+        <translation>Kopiuj tekst</translation>
+    </message>
+    <message>
+        <source>Copy Markdown</source>
+        <translation>Kopiuj Markdown</translation>
     </message>
 </context>
 </TS>

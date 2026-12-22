@@ -3407,6 +3407,14 @@
         <source>No matches</source>
         <translation>一致する項目はありません</translation>
     </message>
+    <message>
+        <source>Bind a key to %1 in your desktop settings to open Tessera from anywhere.</source>
+        <translation>デスクトップの設定で %1 にキーを割り当てると、どこからでも Tessera を開けます。</translation>
+    </message>
+    <message>
+        <source>The shortcut is off. Turn it on to open Tessera from anywhere.</source>
+        <translation>ショートカットはオフです。オンにすると、どこからでも Tessera を開けます。</translation>
+    </message>
 </context>
 <context>
     <name>PurgeDialog</name>
@@ -3572,11 +3580,6 @@
         <location filename="../qml/SettingsPage.qml" line="15"/>
         <source>Press the keys, Enter to keep, Esc to cancel</source>
         <translation>キーを押し、Enter キーを押して維持し、Esc キーを押してキャンセルします。</translation>
-    </message>
-    <message>
-        <location filename="../qml/SettingsPage.qml" line="18"/>
-        <source>Set by your system configuration</source>
-        <translation>システム構成によって設定されます</translation>
     </message>
     <message>
         <location filename="../qml/SettingsPage.qml" line="21"/>
@@ -3767,6 +3770,10 @@
         <location filename="../qml/SettingsPage.qml" line="330"/>
         <source>Import and export</source>
         <translation>インポートとエクスポート</translation>
+    </message>
+    <message>
+        <source>%1, set by your system configuration</source>
+        <translation>%1 (システム構成によって設定)</translation>
     </message>
 </context>
 <context>
@@ -5113,6 +5120,10 @@
         <location filename="rust.cpp" line="90"/>
         <source>Set up Tessera…</source>
         <translation>Tessera の設定…</translation>
+    </message>
+    <message>
+        <source>The desktop shortcut settings could not be opened.</source>
+        <translation>デスクトップのショートカット設定を開けませんでした。</translation>
     </message>
 </context>
 </TS>

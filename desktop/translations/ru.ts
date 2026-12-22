@@ -3413,6 +3413,14 @@
         <source>No matches</source>
         <translation>Ничего не найдено</translation>
     </message>
+    <message>
+        <source>Bind a key to %1 in your desktop settings to open Tessera from anywhere.</source>
+        <translation>Назначьте клавишу для %1 в настройках рабочего стола, чтобы открывать Tessera из любого места.</translation>
+    </message>
+    <message>
+        <source>The shortcut is off. Turn it on to open Tessera from anywhere.</source>
+        <translation>Сочетание клавиш выключено. Включите его, чтобы открывать Tessera из любого места.</translation>
+    </message>
 </context>
 <context>
     <name>PurgeDialog</name>
@@ -3578,11 +3586,6 @@
         <location filename="../qml/SettingsPage.qml" line="15"/>
         <source>Press the keys, Enter to keep, Esc to cancel</source>
         <translation>Нажмите клавиши, Enter для сохранения, Esc для отмены.</translation>
-    </message>
-    <message>
-        <location filename="../qml/SettingsPage.qml" line="18"/>
-        <source>Set by your system configuration</source>
-        <translation>Устанавливается конфигурацией вашей системы</translation>
     </message>
     <message>
         <location filename="../qml/SettingsPage.qml" line="21"/>
@@ -3773,6 +3776,10 @@
         <location filename="../qml/SettingsPage.qml" line="330"/>
         <source>Import and export</source>
         <translation>Импорт и экспорт</translation>
+    </message>
+    <message>
+        <source>%1, set by your system configuration</source>
+        <translation>%1, задано системной конфигурацией</translation>
     </message>
 </context>
 <context>
@@ -5119,6 +5126,10 @@
         <location filename="rust.cpp" line="90"/>
         <source>Set up Tessera…</source>
         <translation>Настройка Tessera…</translation>
+    </message>
+    <message>
+        <source>The desktop shortcut settings could not be opened.</source>
+        <translation>Не удалось открыть настройки сочетаний клавиш рабочего стола.</translation>
     </message>
 </context>
 </TS>

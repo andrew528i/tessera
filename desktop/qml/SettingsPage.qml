@@ -5,7 +5,7 @@ import QtQuick.Layouts
 Item {
     id: settingsRoot
     required property var main
-    readonly property bool manualShortcut: !main.settings.shortcutManaged && main.settings.shortcutBackend === "manual" && main.settings.shortcut.length > 0
+    readonly property bool manualShortcut: main.settings.shortcutBackend === "manual" && main.settings.shortcut.length > 0
     readonly property bool trayAvailable: main.api && main.api.trayAvailable()
     readonly property string shortcutCommand: "tessera-desktop --quick"
     readonly property string shortcutState: main.settings.shortcutState || ""
@@ -14,9 +14,6 @@ Item {
         if (main.recordingShortcut) {
             return main.recordedShortcut.length > 0 ? main.recordedShortcut : qsTr("Press the keys, Enter to keep, Esc to cancel")
         }
-        if (main.settings.shortcutManaged) {
-            return qsTr("Set by your system configuration")
-        }
         if (shortcut.length === 0) {
             return qsTr("No shortcut")
         }
@@ -24,7 +21,7 @@ Item {
         case "pending":
             return qsTr("Waiting for your answer in the desktop dialog…")
         case "bound":
-            return main.settings.shortcutActive || shortcut
+            return main.settings.shortcutManaged ? qsTr("%1, set by your system configuration").arg(main.settings.shortcutActive || shortcut) : main.settings.shortcutActive || shortcut
         case "manual":
             return qsTr("Bind %1 in your desktop settings").arg(shortcut)
         case "off":
@@ -131,6 +128,8 @@ Item {
                     focus: main.recordingShortcut
                     Layout.preferredWidth: 1
                     Layout.preferredHeight: 1
+                    Accessible.role: Accessible.EditableText
+                    Accessible.name: settingsRoot.shortcutText
                     Keys.onPressed: function(event) { main.settingsShortcutKeys(event) }
                 }
                 Flow {
@@ -138,7 +137,7 @@ Item {
                     readonly property bool retry: settingsRoot.shortcutState === "off" && main.settings.shortcutBackend !== "manual"
                     readonly property bool configure: main.settings.shortcutBackend === "portal" && main.settings.shortcutConfigurable
                         && (settingsRoot.shortcutState === "bound" || settingsRoot.shortcutState === "off")
-                    visible: !main.recordingShortcut && !main.settings.shortcutManaged && main.settings.shortcut.length > 0 && (retry || configure)
+                    visible: !main.recordingShortcut && main.settings.shortcut.length > 0 && (retry || configure)
                     Layout.fillWidth: true
                     Layout.leftMargin: theme.spaceXl
                     Layout.rightMargin: theme.spaceXl

@@ -71,7 +71,7 @@ Item {
                     anchors.margins: theme.spaceL
                     spacing: theme.spaceS
                     Label { text: qsTr("Finish setting up"); color: theme.windowText; font.pixelSize: theme.fontSmall; font.weight: Font.DemiBold }
-                    Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Open Tessera with %1 from anywhere.").arg(main.settings.shortcut || "Super+Shift+P"); color: theme.placeholderText; font.pixelSize: theme.fontCaption }
+                    Label { objectName: "setupShortcutHint"; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.settings.shortcutBackend === "manual" ? qsTr("Bind a key to %1 in your desktop settings to open Tessera from anywhere.").arg("tessera-desktop --quick") : ["bound", "pending"].indexOf(main.settings.shortcutState) >= 0 ? qsTr("Open Tessera with %1 from anywhere.").arg(main.settings.shortcut) : qsTr("The shortcut is off. Turn it on to open Tessera from anywhere."); color: theme.placeholderText; font.pixelSize: theme.fontCaption }
                     Flow {
                         Layout.fillWidth: true
                         Layout.preferredHeight: implicitHeight

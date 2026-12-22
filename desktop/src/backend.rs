@@ -365,10 +365,10 @@ pub mod qobject {
         fn set_shortcut(self: Pin<&mut Backend>, shortcut: &QString);
         #[qinvokable]
         #[cxx_name = "grabShortcutKeys"]
-        fn grab_shortcut_keys(self: &Backend, grab: bool) -> bool;
+        fn grab_shortcut_keys(self: Pin<&mut Backend>, grab: bool) -> bool;
         #[qinvokable]
         #[cxx_name = "configureShortcut"]
-        fn configure_shortcut(self: &Backend);
+        fn configure_shortcut(self: Pin<&mut Backend>);
         #[qinvokable]
         #[cxx_name = "setAutostart"]
         fn set_autostart(self: Pin<&mut Backend>, enabled: bool);
@@ -512,6 +512,7 @@ pub struct BackendRust {
     events: Arc<dyn Fn(Event) + Send + Sync>,
     phrases: crate::tray::Table,
     shortcut: Option<crate::platform::shortcut::Binding>,
+    recording_shortcut: bool,
 }
 
 struct SystemClock {
@@ -555,6 +556,7 @@ impl Default for BackendRust {
             events,
             phrases: crate::tray::Table::default(),
             shortcut: None,
+            recording_shortcut: false,
         }
     }
 }
@@ -623,6 +625,9 @@ impl cxx_qt::Initialize for Backend {
 
 impl Backend {
     fn event(mut self: Pin<&mut Self>, event: Event) {
+        if matches!(event, Event::Show) && self.rust().recording_shortcut {
+            return;
+        }
         match event {
             Event::FocusFollowsMouse(follows) => {
                 self.as_mut().set_focus_follows_mouse(follows);
@@ -1252,15 +1257,18 @@ impl qobject::Backend {
         self.drive(move |controller| controller.set_shortcut(shortcut));
     }
 
-    pub fn configure_shortcut(&self) {
-        thread::spawn(|| {
+    pub fn configure_shortcut(self: Pin<&mut Self>) {
+        let thread = self.qt_thread();
+        thread::spawn(move || {
             if let Err(error) = crate::platform::shortcut::configure() {
                 eprintln!("Cannot open the shortcut settings: {error}");
+                deliver(&thread, Box::new(Controller::shortcut_settings_failed));
             }
         });
     }
 
-    pub fn grab_shortcut_keys(&self, grab: bool) -> bool {
+    pub fn grab_shortcut_keys(mut self: Pin<&mut Self>, grab: bool) -> bool {
+        self.as_mut().rust_mut().recording_shortcut = grab;
         native::grab_keyboard(grab)
     }
 

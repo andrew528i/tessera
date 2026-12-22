@@ -1265,6 +1265,9 @@ Window {
             recordingShortcut = false
         } else if (event.key === Qt.Key_Escape) {
             recordingShortcut = false
+        } else if ((event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) && (event.modifiers & ~Qt.ShiftModifier) === 0) {
+            event.accepted = false
+            return
         } else {
             recordShortcutKey(event)
         }

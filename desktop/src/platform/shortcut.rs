@@ -7,7 +7,6 @@ use ashpd::desktop::{CreateSessionOptions, ResponseError};
 use futures_lite::StreamExt;
 use std::time::Duration;
 
-pub const SHORTCUT_ID: &str = "toggle";
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(120);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -303,11 +302,19 @@ impl Portal {
     }
 }
 
+fn shortcut_id(trigger: &str) -> String {
+    if parse(crate::settings::DEFAULT_SHORTCUT).is_some_and(|default| default.trigger() == trigger) {
+        return "toggle".to_owned();
+    }
+    format!("open-{}", trigger.to_ascii_lowercase().replace('+', "-"))
+}
+
 async fn run_portal(trigger: &str, running: &AtomicBool, sink: Arc<dyn Fn() + Send + Sync>, status: Arc<dyn Fn(Status) + Send + Sync>) -> Result<(), String> {
     super::guard::check("GlobalShortcuts")?;
     let portal = GlobalShortcuts::new().await.map_err(|error| error.to_string())?;
     let session = portal.create_session(CreateSessionOptions::default()).await.map_err(|error| error.to_string())?;
-    let shortcut = NewShortcut::new(SHORTCUT_ID, "Open Tessera").preferred_trigger(Some(trigger));
+    let id = shortcut_id(trigger);
+    let shortcut = NewShortcut::new(id.as_str(), "Open Tessera").preferred_trigger(Some(trigger));
     let answer = futures_lite::future::or(async { Some(portal.bind_shortcuts(&session, &[shortcut], None, BindShortcutsOptions::default()).await) }, async {
         let started = std::time::Instant::now();
         while running.load(Ordering::SeqCst) && started.elapsed() < ANSWER_TIMEOUT {
@@ -317,7 +324,7 @@ async fn run_portal(trigger: &str, running: &AtomicBool, sink: Arc<dyn Fn() + Se
     })
     .await;
     let bound = match answer.map(|request| request.and_then(|request| request.response())) {
-        Some(Ok(response)) => match response.shortcuts().iter().find(|shortcut| shortcut.id() == SHORTCUT_ID) {
+        Some(Ok(response)) => match response.shortcuts().iter().find(|shortcut| shortcut.id() == id) {
             Some(shortcut) if !shortcut.trigger_description().trim().is_empty() => Ok(shortcut.trigger_description().trim().to_owned()),
             Some(_) => Err(Reason::NoKeys),
             None => Err(Reason::Declined),
@@ -353,7 +360,7 @@ async fn run_portal(trigger: &str, running: &AtomicBool, sink: Arc<dyn Fn() + Se
         })
         .await;
         match next {
-            Some(Some(event)) if event.shortcut_id() == SHORTCUT_ID => sink(),
+            Some(Some(event)) if event.shortcut_id() == id => sink(),
             Some(Some(_)) => {}
             Some(None) => break,
             None => {
@@ -594,6 +601,8 @@ mod tests {
         assert!(combination.meta && combination.shift && combination.key == "P");
         assert_eq!(combination.trigger(), "LOGO+SHIFT+P");
         assert_eq!(parse("Ctrl+Alt+Shift+P").unwrap().trigger(), "CTRL+ALT+SHIFT+P");
+        assert_eq!(shortcut_id("LOGO+SHIFT+P"), "toggle", "the default keeps the id the desktop already knows");
+        assert_eq!(shortcut_id("LOGO+ALT+K"), "open-logo-alt-k", "a changed shortcut is a new desktop shortcut, so the desktop applies the new keys");
     }
 
     #[test]

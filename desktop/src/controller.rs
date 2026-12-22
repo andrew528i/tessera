@@ -184,6 +184,7 @@ pub struct Controller {
     pub current_target: Arc<Mutex<String>>,
     pub shortcut_backend: shortcuts::Backend,
     target: String,
+    own_window_active: bool,
     pub shortcut_state: String,
     pub shortcut_active: String,
     pub shortcut_reason: String,
@@ -262,6 +263,7 @@ impl Controller {
             current_target: Arc::default(),
             shortcut_backend: shortcuts::Backend::Manual,
             target: String::new(),
+            own_window_active: false,
             shortcut_state: String::new(),
             shortcut_active: String::new(),
             shortcut_reason: String::new(),
@@ -1637,9 +1639,7 @@ impl Controller {
         self.shortcut_requested.clone_from(&shortcut);
         self.shortcut_generation += 1;
         let token = self.shortcut_generation;
-        let (state, reason, bind) = if self.settings.shortcut_managed {
-            ("managed", "", false)
-        } else if shortcut.is_empty() {
+        let (state, reason, bind) = if shortcut.is_empty() {
             ("none", "", false)
         } else {
             match (self.shortcut_backend, self.settings.shortcut_consent.as_str()) {
@@ -1655,6 +1655,10 @@ impl Controller {
         }
         self.effects.push(Effect::BindShortcut { shortcut: bind.then(|| shortcut.clone()), token });
         self.shortcut_view(state, "", reason);
+    }
+
+    pub fn shortcut_settings_failed(&mut self) {
+        self.ui(Update::Error("The desktop shortcut settings could not be opened.".into()));
     }
 
     pub fn shortcut_changed(&mut self, token: u64, status: shortcuts::Status) {
@@ -1673,7 +1677,12 @@ impl Controller {
             }
             shortcuts::Status::Unbound(reason) => {
                 self.shortcut_view("off", "", reason.code());
-                (reason == shortcuts::Reason::Declined).then_some("declined")
+                match reason {
+                    shortcuts::Reason::Declined => Some("declined"),
+                    shortcuts::Reason::Conflict | shortcuts::Reason::NoKeys => Some("granted"),
+                    shortcuts::Reason::Failed => Some("unasked"),
+                    _ => None,
+                }
             }
         };
         if let Some(consent) = consent
@@ -1687,6 +1696,9 @@ impl Controller {
 
     pub fn set_shortcut(&mut self, text: String) {
         if self.settings.shortcut_managed {
+            if text == self.settings.shortcut {
+                self.rebind_shortcut();
+            }
             return;
         }
         let shortcut = if text.trim().is_empty() {
@@ -1701,6 +1713,10 @@ impl Controller {
             }
         };
         self.settings.shortcut = shortcut;
+        self.rebind_shortcut();
+    }
+
+    fn rebind_shortcut(&mut self) {
         self.settings.shortcut_consent = "unasked".to_owned();
         self.shortcut_requested.clear();
         self.shortcut_state.clear();
@@ -3581,7 +3597,27 @@ mod tests {
             reply(controller);
         }
         assert!(!controller.typing_active);
-        assert!(updates(&controller.take_effects()).iter().any(|update| update.starts_with("typing failed false The TOTP expired.")));
+        assert!(updates(&controller.take_effects()).iter().any(|update| update.starts_with("typing failed false false The TOTP expired.")));
+    }
+
+    #[test]
+    fn a_shortcut_set_by_the_system_configuration_is_bound_but_never_changed() {
+        let directory = tempfile::tempdir().unwrap();
+        let cache = tempfile::tempdir().unwrap();
+        let client = Client::new(cache.path().join("missing.sock"));
+        let settings = Settings { shortcut: "Meta+Alt+K".into(), shortcut_managed: true, ..Settings::default() };
+        let mut controller =
+            Controller::with_settings(Arc::new(client), Arc::new(WebsiteIcons::new(cache.path())), Box::new(FakeClock::at(NOW)), settings, directory.path().to_path_buf());
+        controller.shortcut_backend = shortcuts::Backend::Portal;
+        controller.apply_shortcut();
+        assert_eq!(bound(&controller.take_effects()), [Some("Meta+Alt+K".to_owned())]);
+        controller.shortcut_changed(controller.shortcut_generation, shortcuts::Status::Unbound(shortcuts::Reason::Conflict));
+        assert_eq!((controller.shortcut_state.as_str(), controller.shortcut_reason.as_str()), ("off", "conflict"));
+        controller.set_shortcut("Super+Shift+P".into());
+        assert!(bound(&controller.take_effects()).is_empty(), "the configuration keeps its shortcut");
+        assert_eq!(controller.settings.shortcut, "Meta+Alt+K");
+        controller.set_shortcut("Meta+Alt+K".into());
+        assert_eq!(bound(&controller.take_effects()), [Some("Meta+Alt+K".to_owned())], "Try again binds the configured shortcut once more");
     }
 
     #[test]
@@ -3622,6 +3658,9 @@ mod tests {
         assert_eq!((interrupted.shortcut_state.as_str(), interrupted.shortcut_reason.as_str()), ("off", "unanswered"));
         status(&mut controller, shortcuts::Status::Unbound(shortcuts::Reason::NoKeys));
         assert_eq!((controller.shortcut_state.as_str(), controller.shortcut_reason.as_str(), controller.settings.shortcut_consent.as_str()), ("off", "nokeys", "granted"));
+        status(&mut controller, shortcuts::Status::Unbound(shortcuts::Reason::Failed));
+        assert_eq!(controller.settings.shortcut_consent, "unasked", "a desktop error is not taken for an unanswered dialog");
+        assert_eq!(bound(&started(&controller.settings.shortcut_consent).take_effects()), [Some(settings::DEFAULT_SHORTCUT.to_owned())], "the next start tries again");
     }
 
     #[test]

@@ -3410,6 +3410,14 @@
         <source>No matches</source>
         <translation>Nada corresponde</translation>
     </message>
+    <message>
+        <source>Bind a key to %1 in your desktop settings to open Tessera from anywhere.</source>
+        <translation>Atribua uma tecla a %1 nas configurações da área de trabalho para abrir o Tessera de qualquer lugar.</translation>
+    </message>
+    <message>
+        <source>The shortcut is off. Turn it on to open Tessera from anywhere.</source>
+        <translation>O atalho está desativado. Ative-o para abrir o Tessera de qualquer lugar.</translation>
+    </message>
 </context>
 <context>
     <name>PurgeDialog</name>
@@ -3575,11 +3583,6 @@
         <location filename="../qml/SettingsPage.qml" line="15"/>
         <source>Press the keys, Enter to keep, Esc to cancel</source>
         <translation>Pressione as teclas Enter para manter, Esc para cancelar</translation>
-    </message>
-    <message>
-        <location filename="../qml/SettingsPage.qml" line="18"/>
-        <source>Set by your system configuration</source>
-        <translation>Definido pela configuração do seu sistema</translation>
     </message>
     <message>
         <location filename="../qml/SettingsPage.qml" line="21"/>
@@ -3770,6 +3773,10 @@
         <location filename="../qml/SettingsPage.qml" line="330"/>
         <source>Import and export</source>
         <translation>Importar e exportar</translation>
+    </message>
+    <message>
+        <source>%1, set by your system configuration</source>
+        <translation>%1, definido pela configuração do seu sistema</translation>
     </message>
 </context>
 <context>
@@ -5116,6 +5123,10 @@
         <location filename="rust.cpp" line="90"/>
         <source>Set up Tessera…</source>
         <translation>Configurar o Tessera…</translation>
+    </message>
+    <message>
+        <source>The desktop shortcut settings could not be opened.</source>
+        <translation>Não foi possível abrir as configurações de atalhos da área de trabalho.</translation>
     </message>
 </context>
 </TS>

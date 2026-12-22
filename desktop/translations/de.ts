@@ -3410,6 +3410,14 @@
         <source>No matches</source>
         <translation>Keine Treffer</translation>
     </message>
+    <message>
+        <source>Bind a key to %1 in your desktop settings to open Tessera from anywhere.</source>
+        <translation>Legen Sie in den Desktop-Einstellungen eine Taste für %1 fest, um Tessera von überall zu öffnen.</translation>
+    </message>
+    <message>
+        <source>The shortcut is off. Turn it on to open Tessera from anywhere.</source>
+        <translation>Das Tastenkürzel ist aus. Schalten Sie es ein, um Tessera von überall zu öffnen.</translation>
+    </message>
 </context>
 <context>
     <name>PurgeDialog</name>
@@ -3575,11 +3583,6 @@
         <location filename="../qml/SettingsPage.qml" line="15"/>
         <source>Press the keys, Enter to keep, Esc to cancel</source>
         <translation>Drücken Sie die Tasten Enter zum Behalten und Esc zum Abbrechen</translation>
-    </message>
-    <message>
-        <location filename="../qml/SettingsPage.qml" line="18"/>
-        <source>Set by your system configuration</source>
-        <translation>Wird durch Ihre Systemkonfiguration festgelegt</translation>
     </message>
     <message>
         <location filename="../qml/SettingsPage.qml" line="21"/>
@@ -3770,6 +3773,10 @@
         <location filename="../qml/SettingsPage.qml" line="330"/>
         <source>Import and export</source>
         <translation>Import und Export</translation>
+    </message>
+    <message>
+        <source>%1, set by your system configuration</source>
+        <translation>%1, durch Ihre Systemkonfiguration festgelegt</translation>
     </message>
 </context>
 <context>
@@ -5116,6 +5123,10 @@
         <location filename="rust.cpp" line="90"/>
         <source>Set up Tessera…</source>
         <translation>Tessera einrichten…</translation>
+    </message>
+    <message>
+        <source>The desktop shortcut settings could not be opened.</source>
+        <translation>Die Tastenkürzel-Einstellungen des Desktops konnten nicht geöffnet werden.</translation>
     </message>
 </context>
 </TS>

@@ -3410,6 +3410,14 @@
         <source>No matches</source>
         <translation>Nessun risultato</translation>
     </message>
+    <message>
+        <source>Bind a key to %1 in your desktop settings to open Tessera from anywhere.</source>
+        <translation>Assegna un tasto a %1 nelle impostazioni del desktop per aprire Tessera da qualsiasi luogo.</translation>
+    </message>
+    <message>
+        <source>The shortcut is off. Turn it on to open Tessera from anywhere.</source>
+        <translation>La scorciatoia è disattivata. Attivala per aprire Tessera da qualsiasi luogo.</translation>
+    </message>
 </context>
 <context>
     <name>PurgeDialog</name>
@@ -3575,11 +3583,6 @@
         <location filename="../qml/SettingsPage.qml" line="15"/>
         <source>Press the keys, Enter to keep, Esc to cancel</source>
         <translation>Premere i tasti Invio per mantenere, Esc per annullare</translation>
-    </message>
-    <message>
-        <location filename="../qml/SettingsPage.qml" line="18"/>
-        <source>Set by your system configuration</source>
-        <translation>Impostato dalla configurazione del sistema</translation>
     </message>
     <message>
         <location filename="../qml/SettingsPage.qml" line="21"/>
@@ -3770,6 +3773,10 @@
         <location filename="../qml/SettingsPage.qml" line="330"/>
         <source>Import and export</source>
         <translation>Importa ed esporta</translation>
+    </message>
+    <message>
+        <source>%1, set by your system configuration</source>
+        <translation>%1, impostato dalla configurazione del sistema</translation>
     </message>
 </context>
 <context>
@@ -5116,6 +5123,10 @@
         <location filename="rust.cpp" line="90"/>
         <source>Set up Tessera…</source>
         <translation>Configura Tessera…</translation>
+    </message>
+    <message>
+        <source>The desktop shortcut settings could not be opened.</source>
+        <translation>Impossibile aprire le impostazioni delle scorciatoie del desktop.</translation>
     </message>
 </context>
 </TS>

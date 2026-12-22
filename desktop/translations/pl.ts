@@ -3413,6 +3413,14 @@
         <source>No matches</source>
         <translation>Brak wyników</translation>
     </message>
+    <message>
+        <source>Bind a key to %1 in your desktop settings to open Tessera from anywhere.</source>
+        <translation>Przypisz klawisz do %1 w ustawieniach pulpitu, aby otwierać Tessera z dowolnego miejsca.</translation>
+    </message>
+    <message>
+        <source>The shortcut is off. Turn it on to open Tessera from anywhere.</source>
+        <translation>Skrót jest wyłączony. Włącz go, aby otwierać Tessera z dowolnego miejsca.</translation>
+    </message>
 </context>
 <context>
     <name>PurgeDialog</name>
@@ -3578,11 +3586,6 @@
         <location filename="../qml/SettingsPage.qml" line="15"/>
         <source>Press the keys, Enter to keep, Esc to cancel</source>
         <translation>Naciśnij klawisze, Enter, aby zachować, Esc, aby anulować</translation>
-    </message>
-    <message>
-        <location filename="../qml/SettingsPage.qml" line="18"/>
-        <source>Set by your system configuration</source>
-        <translation>Ustawiane przez konfigurację systemu</translation>
     </message>
     <message>
         <location filename="../qml/SettingsPage.qml" line="21"/>
@@ -3773,6 +3776,10 @@
         <location filename="../qml/SettingsPage.qml" line="330"/>
         <source>Import and export</source>
         <translation>Import i eksport</translation>
+    </message>
+    <message>
+        <source>%1, set by your system configuration</source>
+        <translation>%1, ustawiane przez konfigurację systemu</translation>
     </message>
 </context>
 <context>
@@ -5119,6 +5126,10 @@
         <location filename="rust.cpp" line="90"/>
         <source>Set up Tessera…</source>
         <translation>Konfiguracja Tessera…</translation>
+    </message>
+    <message>
+        <source>The desktop shortcut settings could not be opened.</source>
+        <translation>Nie udało się otworzyć ustawień skrótów pulpitu.</translation>
     </message>
 </context>
 </TS>

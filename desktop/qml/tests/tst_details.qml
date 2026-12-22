@@ -88,7 +88,8 @@ OverlayTestCase {
         compare(findChild(card, "cardValue:card.holder").text, "J DOE")
         compare(findChild(card, "cardValue:card.expiry").text, "04/29")
         compare(detailsText("notes"), "Travel card", "the other fields stay under the card")
-        compare(findItem("detailsField:card.number"), null, "card values are not listed twice")
+        verify(!item("detailsCardFields").visible, "the card details wait on the second page")
+        compare(findItem("detailsField:card.number", item("detailsBody")), null, "card values are not listed twice")
         mouseClick(findChild(card, "cardValue:card.number"))
         compare(copiedValues[copiedValues.length - 1], ["4111111111111111", "Card number copied. The clipboard clears in 15 seconds."])
         click(item("detailsCopyCvv"))
@@ -110,8 +111,11 @@ OverlayTestCase {
         verify(card.backShown)
         click(item("detailsFieldsView"))
         settle()
-        verify(!card.visible)
+        tryVerify(() => !card.visible, 2000, "the card slides away")
+        verify(item("detailsCardFields").visible)
         compare(detailsText("card.number"), "•••• •••• •••• 1111")
+        compare(findItem("detailsField:card.number", item("detailsBody")), null, "the card details stay out of the list below")
+        compare(detailsText("notes"), "Travel card", "the other fields stay under the card details")
         verify(item("detailsCardView").Accessible.checkable, "the view tabs are toggles")
         verify(!item("detailsCardTurn").Accessible.checkable, "an action pill is not a toggle")
         const details = child("entryDetails")
@@ -119,6 +123,54 @@ OverlayTestCase {
         wait(0)
         settle()
         verify(!card.back && !card.numberShown && !card.backShown, "a refreshed entry hides the revealed card again")
+    }
+
+    function test_a_card_switches_between_its_face_and_its_details_by_keys_drag_and_wheel() {
+        const [, visa] = kindEntries()
+        root.setEntries(entries.concat([visa]), ["Personal", "Work"])
+        open("visa")
+        root.showDetails()
+        root.setDetails("/Visa", [
+            field("card.holder", "Card holder", "J DOE"),
+            field("card.number", "Card number", "4111111111111111", true),
+            field("card.expiry", "Expiry", "04/29"),
+            field("card.cvv", "CVV", "123", true),
+            field("card.pin", "PIN", "4321", true),
+            field("notes", "Notes", "Travel card", false, true)
+        ], [], "", 0)
+        settle()
+        const details = child("entryDetails")
+        const pages = item("detailsCardPages")
+        const height = pages.height
+        const panel = item("detailsCardFields")
+        const rows = descendants(panel).filter(current => current.objectName.startsWith("detailsField:")).sort((left, right) => left.index - right.index)
+        compare(rows.map(row => row.objectName.slice(13)), ["card.holder", "card.number", "card.expiry", "card.cvv", "card.pin"], "the card details hold every card value, in order")
+
+        item("detailsCardView").forceActiveFocus()
+        keyClick(Qt.Key_Right)
+        tryVerify(() => !child("detailsCard").visible, 2000, "Right shows the details")
+        verify(!details.cardView)
+        verify(item("detailsFieldsView").activeFocus, "the focus follows the selected tab")
+        compare(pages.height, height, "switching does not move what is below")
+        keyClick(Qt.Key_Left)
+        tryVerify(() => !panel.visible, 2000, "Left shows the card again")
+        verify(details.cardView && item("detailsCardView").activeFocus)
+
+        mouseDrag(pages, pages.width * 0.8, pages.height / 2, -pages.width * 0.7, 0)
+        tryVerify(() => !details.cardView && pages.offset === 1 && !child("detailsCard").visible, 2000, "a swipe to the left shows the details")
+        mouseDrag(pages, pages.width * 0.2, pages.height / 2, pages.width * 0.7, 0)
+        tryVerify(() => details.cardView && pages.offset === 0 && !panel.visible, 2000, "a swipe to the right shows the card")
+
+        mouseWheel(pages, pages.width / 2, pages.height / 2, 0, -240)
+        wait(300)
+        verify(details.cardView, "scrolling up or down leaves the card where it is")
+        mouseWheel(pages, pages.width / 2, pages.height / 2, -240, 0)
+        tryVerify(() => !details.cardView && !pages.moving, 2000, "a sideways scroll shows the details")
+        compare(pages.offset, 1, "the details slide fully into place")
+        mouseDrag(pages, pages.width * 0.5, pages.height / 2, pages.width * 0.1, 0)
+        tryVerify(() => !pages.moving, 2000)
+        verify(!details.cardView && pages.offset === 1, "a short drag springs back")
+        compare(copiedValues, [], "switching copies nothing")
     }
 
     function test_the_countdown_is_read_once_and_an_expired_code_says_it_refreshes() {
@@ -195,6 +247,8 @@ OverlayTestCase {
         compare(detailsText("card.number"), "•••• •••• •••• 1111")
         compare(detailsText("card.expiry"), "04/29")
         compare(detailsText("card.cvv"), "•••")
+        const pages = item("detailsCardPages")
+        tryVerify(() => !pages.moving && pages.offset === 1, 2000, "the details slide in")
         click(item("detailsShowButton:card.number"))
         compare(detailsText("card.number"), "4111 1111 1111 1111")
         compare(detailsText("notes"), "line one\nline two")

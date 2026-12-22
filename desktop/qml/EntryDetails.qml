@@ -24,7 +24,7 @@ ColumnLayout {
     property int maxFieldsHeight: 360
     property var cardFace: (number, url, tile) => ({ "label": "", "start": "#23262b", "end": "#454b55" })
     property var renderMarkdown: (text, link, code) => ({ "blocks": [], "links": [], "head": "", "plain": text, "tooLarge": false })
-    property bool cardView: true
+    readonly property bool cardView: cardPages.currentIndex === 0
     property bool passkeyOpen: false
     property bool passkeyExporting: false
     property int throttleSeconds: 0
@@ -43,7 +43,8 @@ ColumnLayout {
         return result
     }
     readonly property var listedFields: fieldsLoaded
-        ? fields.filter(item => !(isCard && cardView && item.name.startsWith("card.")) && (passkeyOpen || !item.passkeyDetail)) : []
+        ? fields.filter(item => !(isCard && item.name.startsWith("card.")) && (passkeyOpen || !item.passkeyDetail)) : []
+    readonly property var cardDetailFields: isCard ? fields.filter(item => item.name.startsWith("card.")) : []
     readonly property var regularFields: fieldsLoaded ? listedFields.filter(item => !item.app) : []
     readonly property var appFields: fieldsLoaded ? listedFields.filter(item => !!item.app) : []
     readonly property var formattedNote: fieldsLoaded ? fields.find(item => item.name === "notes" && !!item.markdown && (item.value || "").trim().length > 0) || null : null
@@ -71,7 +72,9 @@ ColumnLayout {
     signal passkeyExportRequested(string path, string password, string file)
 
     onEntryChanged: {
-        cardView = true
+        cardPages.instant = true
+        cardPages.currentIndex = 0
+        cardPages.instant = false
         passkeyOpen = false
         passkeyExporting = false
         passkeyPassword.text = ""
@@ -98,6 +101,28 @@ ColumnLayout {
 
     function primaryField() {
         return fields.find(item => item.secret) || field("notes")
+    }
+
+    function showCardPage(index) {
+        const tabFocused = cardTab.activeFocus || fieldsTab.activeFocus
+        cardPages.currentIndex = index
+        if (tabFocused) {
+            (index === 0 ? cardTab : fieldsTab).forceActiveFocus()
+        }
+    }
+
+    function scrollCardPages(event) {
+        const across = event.pixelDelta.x !== 0 ? event.pixelDelta.x : event.angleDelta.x / 2
+        const down = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y / 2
+        if (Math.abs(across) <= Math.abs(down)) {
+            cardPages.sideways = 0
+            return
+        }
+        cardPages.sideways += across
+        if (Math.abs(cardPages.sideways) >= theme.spaceHuge) {
+            showCardPage(cardPages.sideways < 0 ? 1 : 0)
+            cardPages.sideways = 0
+        }
     }
 
     function scrollBy(pages) {
@@ -384,77 +409,149 @@ ColumnLayout {
     }
 
     RowLayout {
+        objectName: "detailsCardTabs"
         visible: details.isCard
         spacing: theme.spaceM
+        Keys.onLeftPressed: details.showCardPage(0)
+        Keys.onRightPressed: details.showCardPage(1)
 
         Pill {
+            id: cardTab
             objectName: "detailsCardView"
             text: qsTr("Card")
             selected: details.cardView
             toggleable: true
-            Accessible.role: Accessible.PageTab
-            onClicked: details.cardView = true
+            Accessible.role: Accessible.RadioButton
+            Accessible.onToggleAction: details.showCardPage(0)
+            onClicked: details.showCardPage(0)
         }
         Pill {
+            id: fieldsTab
             objectName: "detailsFieldsView"
             text: qsTr("Details")
             selected: !details.cardView
             toggleable: true
-            Accessible.role: Accessible.PageTab
-            onClicked: details.cardView = false
+            Accessible.role: Accessible.RadioButton
+            Accessible.onToggleAction: details.showCardPage(1)
+            onClicked: details.showCardPage(1)
         }
     }
 
-    BankCard {
-        id: bankCard
-        objectName: "detailsCard"
-        visible: details.isCard && details.cardView
+    Item {
+        id: cardPages
+        objectName: "detailsCardPages"
+        property int currentIndex: 0
+        property real sideways: 0
+        property bool instant: false
+        property real dragged: 0
+        readonly property real step: width + theme.spaceXxl
+        readonly property real offset: step > 0 ? -pagesRow.x / step : 0
+        readonly property bool moving: pageDrag.active || slide.running
+        visible: details.isCard
         Layout.fillWidth: true
-        Layout.maximumWidth: 360
-        Layout.preferredHeight: Math.round(width / 1.586)
-        title: details.entry.title || ""
-        fields: details.cardFields
-        face: details.isCard ? details.cardFace(details.field("card.number").value, details.entry.url || "", theme.tile(details.entry.title)) : ({ "label": "", "start": "#23262b", "end": "#454b55" })
-        onCopyRequested: field => details.copyField(field)
-    }
+        Layout.preferredHeight: Math.max(cardPage.implicitHeight, cardFieldsPage.implicitHeight)
+        clip: true
+        Keys.onLeftPressed: details.showCardPage(0)
+        Keys.onRightPressed: details.showCardPage(1)
 
-    ColumnLayout {
-        visible: details.isCard && details.cardView
-        Layout.fillWidth: true
-        spacing: theme.spaceM
-
-        Flow {
-            Layout.fillWidth: true
-            spacing: theme.spaceM
-
-            Pill {
-                objectName: "detailsCardTurn"
-                text: bankCard.back ? qsTr("Front side") : qsTr("Back side")
-                onClicked: bankCard.back = !bankCard.back
-            }
-            Pill {
-                objectName: "detailsCopyCvv"
-                visible: !!details.cardFields["card.cvv"]
-                iconName: "copy"
-                text: qsTr("Copy CVV")
-                onClicked: details.copyField(details.cardFields["card.cvv"])
-            }
-            Pill {
-                objectName: "detailsCopyPin"
-                visible: !!details.cardFields["card.pin"]
-                iconName: "copy"
-                text: qsTr("Copy PIN")
-                onClicked: details.copyField(details.cardFields["card.pin"])
+        DragHandler {
+            id: pageDrag
+            target: null
+            yAxis.enabled: false
+            onActiveTranslationChanged: if (active) cardPages.dragged = activeTranslation.x
+            onActiveChanged: {
+                if (!active && Math.abs(cardPages.dragged) > cardPages.width / 4) {
+                    details.showCardPage(cardPages.dragged < 0 ? 1 : 0)
+                }
+                cardPages.dragged = 0
             }
         }
-        Label {
-            visible: details.embedded
-            Layout.fillWidth: true
-            Layout.leftMargin: theme.spaceXs
-            text: qsTr("Click a value on the card to copy it, or the card itself to turn it over.")
-            wrapMode: Text.WordWrap
-            color: theme.placeholderText
-            font.pixelSize: theme.fontSmall
+        WheelHandler {
+            orientation: Qt.Horizontal
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: event => details.scrollCardPages(event)
+        }
+
+        Item {
+            id: pagesRow
+            x: -cardPages.currentIndex * cardPages.step + Math.max(-cardPages.step, Math.min(cardPages.step, cardPages.dragged))
+            width: cardPages.width + cardPages.step
+            height: cardPages.height
+            Behavior on x {
+                enabled: !pageDrag.active && !cardPages.instant
+                NumberAnimation { id: slide; duration: 250; easing.type: Easing.OutCubic }
+            }
+
+            ColumnLayout {
+                id: cardPage
+                visible: cardPages.offset < 0.999
+                width: cardPages.width
+                spacing: theme.spaceM
+
+                BankCard {
+                    id: bankCard
+                    objectName: "detailsCard"
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: 360
+                    Layout.preferredHeight: Math.round(width / 1.586)
+                    title: details.entry.title || ""
+                    fields: details.cardFields
+                    face: details.isCard ? details.cardFace(details.field("card.number").value, details.entry.url || "", theme.tile(details.entry.title)) : ({ "label": "", "start": "#23262b", "end": "#454b55" })
+                    onCopyRequested: field => details.copyField(field)
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: theme.spaceM
+
+                    Pill {
+                        objectName: "detailsCardTurn"
+                        text: bankCard.back ? qsTr("Front side") : qsTr("Back side")
+                        onClicked: bankCard.back = !bankCard.back
+                    }
+                    Pill {
+                        objectName: "detailsCopyCvv"
+                        visible: !!details.cardFields["card.cvv"]
+                        iconName: "copy"
+                        text: qsTr("Copy CVV")
+                        onClicked: details.copyField(details.cardFields["card.cvv"])
+                    }
+                    Pill {
+                        objectName: "detailsCopyPin"
+                        visible: !!details.cardFields["card.pin"]
+                        iconName: "copy"
+                        text: qsTr("Copy PIN")
+                        onClicked: details.copyField(details.cardFields["card.pin"])
+                    }
+                }
+                Label {
+                    visible: details.embedded
+                    Layout.fillWidth: true
+                    Layout.leftMargin: theme.spaceXs
+                    text: qsTr("Click a value on the card to copy it, or the card itself to turn it over.")
+                    wrapMode: Text.WordWrap
+                    color: theme.placeholderText
+                    font.pixelSize: theme.fontSmall
+                }
+            }
+
+            Item {
+                id: cardFieldsPage
+                visible: cardPages.offset > 0.001
+                x: cardPages.step
+                width: cardPages.width
+                implicitHeight: cardFieldsPanel.implicitHeight
+
+                Panel {
+                    id: cardFieldsPanel
+                    objectName: "detailsCardFields"
+                    width: parent.width
+
+                    Repeater {
+                        model: details.cardDetailFields
+                        FieldRow {}
+                    }
+                }
+            }
         }
     }
 

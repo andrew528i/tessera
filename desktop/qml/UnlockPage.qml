@@ -5,6 +5,7 @@ import QtQuick.Layouts
 Item {
     id: page
     required property var main
+    readonly property real contentHeight: column.implicitHeight
     function clearPassword() { mainUnlockPassword.text = "" }
     function focusField() {
         mainUnlockPassword.field.forceActiveFocus()
@@ -23,6 +24,7 @@ Item {
     TesseraPalette { id: theme }
 
     ColumnLayout {
+        id: column
         anchors.centerIn: parent
         width: Math.min(380, parent.width - 2 * theme.spaceHuge)
         spacing: theme.spaceL

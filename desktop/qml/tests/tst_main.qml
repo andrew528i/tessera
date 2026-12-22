@@ -2942,6 +2942,32 @@ TestCase {
         compare(fake.last("unlock"), ["unlock", "correct horse"], "Enter in the field unlocks")
     }
 
+    function test_the_locked_window_fits_its_form_and_gives_the_size_back_after_unlock() {
+        main.width = 1100
+        main.height = 720
+        settle()
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": false })
+        main.reloadStatus()
+        settle()
+        tryCompare(main, "width", main.compactWidth)
+        tryCompare(main, "height", main.compactHeight)
+        verify(main.width < 600 && main.height < 450, "the locked window is compact: " + main.width + "x" + main.height)
+        const form = named("mainUnlockPassword")
+        const button = named("mainUnlockButton")
+        const mark = named("unlockMark")
+        verify(mark.mapToItem(main.contentItem, 0, 0).y >= 0, "the mark is inside the window")
+        verify(button.mapToItem(main.contentItem, 0, button.height).y <= main.height, "the Unlock button is inside the window")
+        verify(form.mapToItem(main.contentItem, form.width, 0).x <= main.width, "the field is inside the window")
+        main.lastError = "Wrong password"
+        settle()
+        verify(button.mapToItem(main.contentItem, 0, button.height).y <= main.height, "an error under the field still fits")
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        settle()
+        tryCompare(main, "width", 1100)
+        tryCompare(main, "height", 720)
+    }
+
     function test_welcome_forms_explain_a_disabled_action_and_restore_a_backup() {
         fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })
         main.reloadStatus()

@@ -11,8 +11,8 @@ Window {
     objectName: "mainWindow"
     width: 980
     height: 660
-    minimumWidth: 720
-    minimumHeight: 480
+    minimumWidth: locked ? compactWidth : 720
+    minimumHeight: locked ? compactHeight : 480
     visible: api ? api.mainVisible : false
     title: qsTr("Tessera")
     color: theme.window
@@ -146,6 +146,28 @@ Window {
     property bool pendingEditorReload: false
     property bool wasUnlocked: false
     property bool loading: false
+    readonly property bool locked: status.known === true && !!status.vault && status.unlocked !== true
+    readonly property int compactWidth: 380 + 2 * theme.spaceHuge + 2 * theme.spaceS
+    readonly property int compactHeight: Math.ceil(unlock.contentHeight) + 4 * theme.spaceHuge + 2 * theme.spaceS
+    property int roomyWidth: 0
+    property int roomyHeight: 0
+    onLockedChanged: Qt.callLater(fitToLock)
+    function fitToLock() {
+        if (visibility === Window.Maximized || visibility === Window.FullScreen) {
+            return
+        }
+        if (locked) {
+            roomyWidth = width
+            roomyHeight = height
+            width = compactWidth
+            height = compactHeight
+        } else if (roomyWidth > 0) {
+            width = roomyWidth
+            height = roomyHeight
+            roomyWidth = 0
+            roomyHeight = 0
+        }
+    }
     signal unlockedNow()
     signal historyReloaded()
     property string pendingShowPath: ""
@@ -257,8 +279,8 @@ Window {
         if (main.addDeviceOpen) main.closeAddDevice()
         geometry.setValue("x", main.x)
         geometry.setValue("y", main.y)
-        geometry.setValue("width", main.width)
-        geometry.setValue("height", main.height)
+        geometry.setValue("width", main.roomyWidth > 0 ? main.roomyWidth : main.width)
+        geometry.setValue("height", main.roomyHeight > 0 ? main.roomyHeight : main.height)
         main.api.closeMain()
         if ((!main.api.trayAvailable() || !main.settings.trayIcon) && !main.settings.backgroundNotified) {
             main.api.notify(qsTr("Tessera keeps running in the background. Open it with the shortcut or from the application menu."))

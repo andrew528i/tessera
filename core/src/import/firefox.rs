@@ -1,5 +1,7 @@
+use std::io::Write;
 use std::num::NonZeroU32;
-use std::path::Path;
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+use std::path::{Path, PathBuf};
 
 use aws_lc_rs::cipher::{self, DecryptionContext, PaddedBlockDecryptingKey, UnboundCipherKey};
 use aws_lc_rs::digest;
@@ -89,7 +91,44 @@ pub(super) fn profile(directory: &Path, password: Option<&[u8]>) -> Result<Parse
         return Err(invalid(format!("the file is larger than {MAX_FILE} bytes")));
     }
     let logins_bytes = Zeroizing::new(std::fs::read(&logins_file).map_err(|_| corrupt("Firefox profile"))?);
-    let root: Value = serde_json::from_slice(&logins_bytes).map_err(|_| corrupt("Firefox profile"))?;
+    let database_bytes = Zeroizing::new(std::fs::read(&database).map_err(|_| corrupt("Firefox profile"))?);
+    profile_bytes(&logins_bytes, &database_bytes, password)
+}
+
+pub fn profile_bytes(logins_bytes: &[u8], database_bytes: &[u8], password: Option<&[u8]>) -> Result<Parsed> {
+    profile_bytes_in(&std::env::temp_dir(), logins_bytes, database_bytes, password)
+}
+
+fn profile_bytes_in(base: &Path, logins_bytes: &[u8], database_bytes: &[u8], password: Option<&[u8]>) -> Result<Parsed> {
+    if logins_bytes.len() > MAX_FILE || database_bytes.len() > MAX_FILE {
+        return Err(invalid(format!("the file is larger than {MAX_FILE} bytes")));
+    }
+    let directory = base.join(format!("tessera-firefox-{}", crate::Id::random()?));
+    std::fs::DirBuilder::new().mode(0o700).create(&directory).map_err(|_| Error::Crypto)?;
+    let guard = TempDirectory(directory);
+    let database = guard.path().join("key4.db");
+    let mut file = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&database).map_err(|_| Error::Crypto)?;
+    file.write_all(database_bytes).map_err(|_| Error::Crypto)?;
+    drop(file);
+    profile_opened(logins_bytes, &database, password)
+}
+
+struct TempDirectory(PathBuf);
+
+impl TempDirectory {
+    fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for TempDirectory {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn profile_opened(logins_bytes: &[u8], database: &Path, password: Option<&[u8]>) -> Result<Parsed> {
+    let root: Value = serde_json::from_slice(logins_bytes).map_err(|_| corrupt("Firefox profile"))?;
     let logins = root
         .get("logins")
         .and_then(Value::as_array)
@@ -356,4 +395,22 @@ fn der_integer(value: &[u8]) -> Option<usize> {
         number = (number << 8) | *byte as usize;
     }
     Some(number)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_key_database_lives_in_a_private_temp_folder_that_is_always_removed() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/firefox-profile");
+        let logins = std::fs::read(root.join("logins.json")).unwrap();
+        let database = std::fs::read(root.join("key4.db")).unwrap();
+        let temp = tempfile::tempdir().unwrap();
+        let parsed = profile_bytes_in(temp.path(), &logins, &database, None).unwrap();
+        assert!(!parsed.drafts.is_empty());
+        assert_eq!(std::fs::read_dir(temp.path()).unwrap().count(), 0, "the private folder is removed after a good read");
+        assert!(profile_bytes_in(temp.path(), &logins, &database, Some(b"wrong password")).is_err());
+        assert_eq!(std::fs::read_dir(temp.path()).unwrap().count(), 0, "the private folder is removed after a failed read");
+    }
 }

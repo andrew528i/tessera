@@ -5,6 +5,12 @@ import "Theme.js" as ThemeJs
 
 Item {
     id: root
+    property int lastRequest: 0
+
+    function nextRequest() {
+        lastRequest += 1
+        return lastRequest
+    }
 
     function phrases() {
         return {
@@ -120,8 +126,22 @@ Item {
             if (mainWindow.recoverOpen) {
                 mainWindow.recoverError = message
             }
-            if (overlay.visible || !mainWindow.visible) {
+            if (message.length > 0 && (overlay.visible || !mainWindow.visible)) {
                 overlay.showError(message)
+            }
+        }
+        function onThrottledAssigned(seconds, message) {
+            const started = seconds > 0 && !mainWindow.throttled
+            mainWindow.throttled = seconds > 0
+            mainWindow.throttleSeconds = seconds
+            mainWindow.throttleMessage = message
+            overlay.setThrottled(seconds, message)
+            if (started) {
+                mainWindow.wizardBusy = false
+                mainWindow.lastError = ""
+                if (overlay.visible || !mainWindow.visible) {
+                    overlay.showError(message)
+                }
             }
         }
         function onStatusShown(message) {
@@ -173,6 +193,8 @@ Item {
         totpReplacement: (oldValue, newValue, site) => backend.totpReplacement(oldValue, newValue, site)
         fieldProblem: (name, value) => backend.fieldProblem(name, value)
         cardFace: (number, url, tile) => JSON.parse(backend.cardFace(number, url, tile))
+        fileExists: path => backend.fileExists(path)
+        nextRequest: () => root.nextRequest()
         focusFollowsMouse: backend.focusFollowsMouse
 
         onGeneratorStyleChanged: backend.setGenerator(overlay.generatorStyle, overlay.generatorLength)
@@ -206,14 +228,15 @@ Item {
         onFreshPasswordRequested: (style, length) => backend.freshPassword(style, length)
         onGeneratedUseRequested: (id, password, place, action) => backend.useGenerated(id, password, place, action)
         onGeneratedForgetRequested: id => backend.forgetGenerated(id)
-        onImportPreviewRequested: (path, password, keyFile) => backend.previewImport(path, password, keyFile)
+        onImportPreviewRequested: (path, password, keyFile, request) => backend.previewImport(path, password, keyFile, request)
         onImportRowRequested: (path, password, keyFile, key) => backend.previewImportRow(path, password, keyFile, key)
         onVerifyRequested: password => backend.verifyPassword(password)
         onImportRequested: (path, password, keyFile, placement, group) => backend.importFile(path, password, keyFile, placement, group)
         onActivityRequested: backend.loadActivity()
         onUndoPreviewRequested: id => backend.undoPreview(id)
         onUndoImportRequested: id => backend.undoImport(id)
-        onExportRequested: (password, path) => backend.exportFile(password, path)
+        onExportRequested: (password, path, request) => backend.exportFile(password, path, request)
+        onActivity: backend.touch()
         onGenerateRequested: (style, length) => backend.generatePassword(style, length)
     }
 
@@ -221,6 +244,7 @@ Item {
         id: mainWindow
         objectName: "mainWindowObject"
         api: backend
+        nextRequest: () => root.nextRequest()
     }
 
     Backend {
@@ -277,7 +301,7 @@ Item {
         onMutationDone: message => overlay.mutationFinished(message)
         onPasswordGenerated: password => overlay.generatedPassword(password)
         onWebsiteIconReady: (site, icon, quality) => overlay.setWebsiteIcon(site, icon, quality)
-        onLoadingAssigned: loading => overlay.loading = loading
+        onLoadingAssigned: loading => { overlay.loading = loading; mainWindow.loading = loading }
         onStatusAssigned: status => overlay.status = status
         onStatusErrorAssigned: error => overlay.statusError = error
         onUnlockVisibleAssigned: visible => overlay.unlockVisible = visible
@@ -295,17 +319,24 @@ Item {
             overlay.setPasswordChecked(ok, message)
             mainWindow.setPasswordChecked(ok, message)
         }
-        onImportPreviewReady: preview => {
+        onImportPreviewReady: (preview, request) => {
             const parsed = JSON.parse(preview)
-            overlay.setImportPreview(parsed)
-            mainWindow.setImportPreview(parsed)
+            overlay.setImportPreview(parsed, request)
+            mainWindow.setImportPreview(parsed, request)
         }
         onImportFinished: report => {
             const parsed = JSON.parse(report)
             overlay.importFinished(parsed)
             mainWindow.setImportReport(parsed)
         }
-        onImportFailed: (message, kind) => mainWindow.importFailed(message, kind)
+        onImportFailed: (message, kind, request) => {
+            mainWindow.importFailed(message, kind, request)
+            overlay.importFailed(message, kind, request)
+        }
+        onExportFailed: (message, kind, request) => {
+            mainWindow.exportFailed(message, kind, request)
+            overlay.exportFailed(message, kind, request)
+        }
         onActivityReady: activity => {
             const parsed = JSON.parse(activity)
             overlay.setActivity(parsed)
@@ -316,9 +347,9 @@ Item {
             overlay.setUndoPreview(parsed)
             mainWindow.setUndoPreview(parsed)
         }
-        onExportDone: message => {
-            overlay.exportFinished(message)
-            mainWindow.exportFinished(message)
+        onExportDone: (message, request) => {
+            overlay.exportFinished(message, request)
+            mainWindow.exportFinished(message, request)
         }
     }
 

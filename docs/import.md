@@ -33,15 +33,16 @@ Before anything is written, the review shows sections with counts:
 - A conflict offers **Keep both**, **Replace** or **Skip**, one row at a time or for all conflicts. Conflict rows have no checkbox; they count in the import unless you choose Skip.
 - **All conflicts** sets one choice for every conflict. Changed fields are listed in plain words, such as "Changed: Notes, Password, Websites".
 - The placement step keeps the source's folders as groups, puts everything into one group, or puts everything into no group.
-- What cannot be imported is listed before you commit: tags, earlier versions, attachments, icons and favourites, expired entries, a second passkey of the same entry, entries too large to import, or a recycle-bin entry (left unchecked, can be ticked).
+- What cannot be imported is listed before you commit: tags, earlier versions, attachments, icons and favourites, expired entries, a second passkey of the same entry, entries too large to import, SSH keys (skipped for now, named in the review and the result), or a recycle-bin entry (left unchecked, can be ticked).
 
-After the import a summary gives the counts, and the Journal keeps the import so it can be undone: undo moves the imported entries to the trash (entries you edited after the import are named) and they stay restorable for 30 days. On the command line: `tessera import file.tessera --review`, then `tessera activity` and `tessera undo-import <id>`.
+After the import a summary gives the counts, and the Journal keeps the import so it can be undone: undo moves the imported entries to the trash (entries you edited after the import are named) and they stay restorable for 30 days. Groups the import created are removed with it and come back with the entries when you restore them from the trash. On the command line: `tessera import file.tessera --review`, then `tessera activity` and `tessera undo-import <id>`.
 
 An unencrypted export file (a plain CSV or JSON from another manager) is not deleted automatically; Tessera offers to delete it after a successful import, and keeps it if you say no.
 
 ## When a file does not open
 
 - **Wrong password, or a key file is missing:** enter the password the file was made with, and choose the key file for a KeePassXC database.
+- **Too many wrong master passwords:** after two wrong tries each further try waits longer (5 seconds, then doubling up to 5 minutes), shown as a countdown. The wait is kept next to the vault, so restarting the app or the daemon does not clear it. The same wait applies to unlocking, changing the master password, exporting and hidden space operations.
 - **Not supported:** the file is not from one of the sources above. Choose an export from one of them.
 - **An account-restricted Bitwarden JSON:** export again from Bitwarden → Tools → Export vault, format JSON and "Password protected".
-- **Damaged or empty:** export it again from the app that made it. A file with no entries has nothing to import.
+- **Damaged or empty:** export it again from the app that made it. A file with no entries has nothing to import. Backups made before this release do not carry the damage check, so a damaged or truncated old backup still reports a wrong password.

@@ -40,6 +40,10 @@ Window {
     property string historyError: ""
     property string shownLanguage: ""
     property var devices: []
+    property bool devicesLoaded: false
+    property bool devicesFailed: false
+    property bool listenLoaded: false
+    property bool listenFailed: false
     property var trash: []
     property var health: ({ "reused": [], "weak": [] })
     property var screenLoading: ({})
@@ -109,15 +113,21 @@ Window {
     property string renameDeviceFingerprint: ""
     property bool renameDeviceOpen: false
     property string removeDeviceFingerprint: ""
+    property string removeDeviceName: ""
     property bool removeDeviceOpen: false
     property bool emptyTrashOpen: false
     property string purgePath: ""
     property bool purgeOpen: false
     property bool changePasswordOpen: false
     property bool changeHiddenOpen: false
+    property bool changePasswordWrongCurrent: false
     property bool recordingShortcut: false
     property string recordedShortcut: ""
     property string lastError: ""
+    property bool throttled: false
+    property int throttleSeconds: 0
+    property string throttleMessage: ""
+    property var nextRequest: null
     property bool recoverOpen: false
     property string recoverError: ""
     property bool newerFormatOpen: false
@@ -133,6 +143,7 @@ Window {
     property string pendingImportPath: ""
     property bool pendingEditorReload: false
     property bool wasUnlocked: false
+    property bool loading: false
     signal unlockedNow()
     signal historyReloaded()
     property string pendingShowPath: ""
@@ -187,6 +198,9 @@ Window {
         function onMainSectionChanged() { if (main.api && main.section !== main.api.mainSection) main.section = main.api.mainSection }
         function onMainShown() { main.present() }
         function onOpenEntryRequested(path) { main.showEntry(path) }
+        function onScreenFailed(screen) { main.handleScreenFailed(screen) }
+        function onChangePasswordDone() { main.changePasswordFinished() }
+        function onChangePasswordWrongCurrent() { main.changePasswordWrongCurrent = true }
     }
 
     Connections {
@@ -224,6 +238,7 @@ Window {
 
     onClosing: function(close) {
         close.accepted = false
+        if (main.addDeviceOpen) main.closeAddDevice()
         geometry.setValue("x", main.x)
         geometry.setValue("y", main.y)
         geometry.setValue("width", main.width)
@@ -291,10 +306,10 @@ Window {
         }
         status = JSON.parse(api.statusJson())
         const unlocked = !!(status.known && status.vault && status.unlocked)
-        if (unlocked && !wasUnlocked && (editing || creatingEntry)) {
-            unlockedNow()
-        }
-        if (unlocked && !wasUnlocked && section !== "passwords") {
+        if (unlocked && !wasUnlocked) {
+            if (editing || creatingEntry) {
+                unlockedNow()
+            }
             openSection(section)
         }
         wasUnlocked = unlocked
@@ -324,7 +339,11 @@ Window {
         } else if (name === "activity") {
             api.loadActivity()
         } else if (name === "settings") {
-            api.loadListen()
+            if (listenFailed || !listenLoaded) {
+                refreshListen()
+            } else {
+                api.loadListen()
+            }
         } else if (name === "importExport") {
             reloadSources()
         } else if (name === "passwords") {
@@ -340,22 +359,28 @@ Window {
         journalPage.view.setUndoPreview(preview)
     }
 
-    function setImportPreview(preview) {
-        importExportPage.view.setPreview(preview)
+    function setImportPreview(preview, request) {
+        importExportPage.view.setPreview(preview, request)
     }
 
     function setImportReport(report) {
         importExportPage.view.setReport(report)
     }
 
-    function importFailed(message, kind) {
+    function importFailed(message, kind, request) {
         wizardBusy = false
         lastError = ""
-        importExportPage.view.openFailed(message, kind)
+        importExportPage.view.openFailed(message, kind, request)
     }
 
-    function exportFinished(message) {
-        importExportPage.view.finishExport(message)
+    function exportFinished(message, request) {
+        importExportPage.view.finishExport(message, request)
+    }
+
+    function exportFailed(message, kind, request) {
+        wizardBusy = false
+        lastError = ""
+        importExportPage.view.exportFailed(message, kind, request)
     }
 
     function showMessage(text, error) {
@@ -397,6 +422,10 @@ Window {
         historyVersions = []
         historyError = ""
         devices = []
+        devicesLoaded = false
+        devicesFailed = false
+        listenLoaded = false
+        listenFailed = false
         trash = []
         health = ({ "reused": [], "weak": [] })
         screenLoading = ({})
@@ -419,7 +448,8 @@ Window {
         recoverDialog.password = ""
         changePasswordOpen = false
         changeHiddenOpen = false
-        changePasswordDialog.clearFields()
+        changePasswordWrongCurrent = false
+        changePasswordDialog.resetForm()
         unlock.clearPassword()
         welcome.clearPasswords()
         importExportPage.view.reset()
@@ -427,12 +457,25 @@ Window {
         lastError = ""
         messageText = ""
         messageUntil = 0
+        if (addDeviceOpen) {
+            addDeviceOpen = false
+            temporaryListen = false
+            invite = null
+            joiningResult = ""
+            pollTimer.stop()
+            countdownTimer.stop()
+            showMessage(qsTr("The vault locked, so other devices can no longer connect."), true)
+        }
     }
 
     function selectSection(name) {
+        const same = section === name
         section = name
         lastError = ""
         api.openMain(name)
+        if (same) {
+            openSection(name)
+        }
     }
 
     function openImport(path) {
@@ -736,11 +779,22 @@ Window {
     }
 
     function openChangePassword() {
+        lastError = ""
+        changePasswordWrongCurrent = false
         changePasswordOpen = true
         changePasswordDialog.open()
     }
 
+    function changePasswordFinished() {
+        if (!changePasswordDialog.opened) {
+            return
+        }
+        changePasswordDialog.busy = false
+        changePasswordDialog.accept()
+    }
+
     function openRecovery() {
+        lastError = ""
         recoverError = ""
         recoverOpen = true
     }
@@ -774,7 +828,15 @@ Window {
         } else if (screen === "invite") {
             main.showInvite(data)
         } else if (screen === "listen") {
+            const wasEnabled = main.listen.enabled
             main.listen = data
+            main.listenLoaded = true
+            main.listenFailed = false
+            if (main.addDeviceOpen && main.temporaryListen && wasEnabled && !data.enabled) {
+                main.temporaryListen = false
+                main.closeAddDevice(true)
+                main.showMessage(qsTr("The vault locked, so other devices can no longer connect."), true)
+            }
         } else if (screen === "trash") {
             main.trash = data
             main.setScreenLoaded("trash")
@@ -1077,8 +1139,28 @@ Window {
         chooseEntriesOpen = false
     }
 
+    function refreshListen() {
+        listenFailed = false
+        listenLoaded = false
+        lastError = ""
+        api.loadListen()
+    }
+
     function refreshDevices() {
+        devicesFailed = false
+        devicesLoaded = false
+        lastError = ""
         api.loadDevices()
+    }
+
+    function handleScreenFailed(screen) {
+        if (screen === "devices") {
+            devicesLoaded = true
+            devicesFailed = true
+        } else if (screen === "listen") {
+            listenLoaded = false
+            listenFailed = true
+        }
     }
 
     function refreshDevicesIfJoining() {
@@ -1089,6 +1171,11 @@ Window {
 
     function setDevices(list) {
         devices = list || []
+        if (devicesFailed) {
+            lastError = ""
+        }
+        devicesLoaded = true
+        devicesFailed = false
         if (invite !== null && baselineDevices.length >= 0) {
             const known = baselineDevices.map(device => device.fingerprint)
             const joined = devices.find(device => !device.this && known.indexOf(device.fingerprint) < 0)
@@ -1099,15 +1186,19 @@ Window {
         }
     }
 
+    function userActivity() { if (api && api.touch) api.touch() }
+    property bool temporaryListen: false
     function openAddDevice() {
+        temporaryListen = false
         baselineDevices = devices.slice()
         invite = null
         joiningName = ""
         joiningResult = ""
-        api.loadListen()
+        refreshListen()
         addDeviceOpen = true
     }
     property bool addDeviceOpen: false
+    readonly property bool screenErrorInline: (section === "devices" && devicesFailed) || (listenFailed && (section === "settings" || addDeviceOpen))
 
     function showInvite(data) {
         inviteNow = main.status.now ? Number(main.status.now) : Date.now()
@@ -1119,13 +1210,17 @@ Window {
         countdownTimer.restart()
     }
 
-    function closeAddDevice() {
+    function closeAddDevice(quiet) {
         addDeviceOpen = false
         invite = null
         joiningResult = ""
         pollTimer.stop()
         countdownTimer.stop()
-        api.loadDevices()
+        if (temporaryListen) {
+            temporaryListen = false
+            if (!quiet) api.setListen(false, true)
+        }
+        if (!quiet) api.loadDevices()
     }
 
     function startRenameDevice(device) {
@@ -1136,6 +1231,7 @@ Window {
 
     function startRemoveDevice(device) {
         removeDeviceFingerprint = device.fingerprint
+        removeDeviceName = device.name
         removeDeviceOpen = true
     }
 
@@ -1300,6 +1396,13 @@ Window {
     Shortcut { sequence: "F5"; enabled: main.visible; onActivated: main.api.syncNow() }
     Shortcut { sequence: "Ctrl+L"; enabled: main.visible; onActivated: main.api.lock() }
     Shortcut { sequence: "Ctrl+W"; enabled: main.visible; onActivated: main.close() }
+    Shortcut { sequence: "Ctrl+1"; enabled: main.visible && main.sectionNames.length > 0; onActivated: main.selectSection(main.sectionNames[0][0]) }
+    Shortcut { sequence: "Ctrl+2"; enabled: main.visible && main.sectionNames.length > 1; onActivated: main.selectSection(main.sectionNames[1][0]) }
+    Shortcut { sequence: "Ctrl+3"; enabled: main.visible && main.sectionNames.length > 2; onActivated: main.selectSection(main.sectionNames[2][0]) }
+    Shortcut { sequence: "Ctrl+4"; enabled: main.visible && main.sectionNames.length > 3; onActivated: main.selectSection(main.sectionNames[3][0]) }
+    Shortcut { sequence: "Ctrl+5"; enabled: main.visible && main.sectionNames.length > 4; onActivated: main.selectSection(main.sectionNames[4][0]) }
+    Shortcut { sequence: "Ctrl+6"; enabled: main.visible && main.sectionNames.length > 5; onActivated: main.selectSection(main.sectionNames[5][0]) }
+    Shortcut { sequence: "Ctrl+7"; enabled: main.visible && main.sectionNames.length > 6; onActivated: main.selectSection(main.sectionNames[6][0]) }
 
     Rectangle {
         anchors.fill: parent
@@ -1315,7 +1418,7 @@ Window {
             id: sidebar
             objectName: "sidebar"
             main: main
-            visible: main.status.known && !!main.status.vault && !(main.section === "importExport" && importExportPage.view.onboarding)
+            visible: main.status.known && !!main.status.vault && main.status.unlocked === true && !(main.section === "importExport" && importExportPage.view.onboarding)
             Layout.preferredWidth: main.width < 980 ? 144 : 228
             Layout.minimumWidth: main.width < 980 ? 144 : 228
             Layout.maximumWidth: 228
@@ -1345,7 +1448,7 @@ Window {
 
                 Banner {
                     Layout.fillWidth: true
-                    text: main.lastError
+                    text: main.status.known && main.status.vault && main.status.unlocked && !main.changePasswordOpen && !main.screenErrorInline ? main.lastError : ""
                     error: true
                     textObjectName: "errorText"
                     onCloseRequested: main.lastError = ""
@@ -1427,10 +1530,6 @@ Window {
             }
 
         }
-    }
-
-    function showUnlockPanel() {
-        section = section
     }
 
     function generatorLengthOptions() {

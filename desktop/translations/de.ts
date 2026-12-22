@@ -180,6 +180,14 @@
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
+    <message>
+        <source>The group %1 that the import created will be removed, restoring its entries brings it back.</source>
+        <translation>Die vom Import angelegte Gruppe %1 wird entfernt, das Wiederherstellen ihrer Einträge bringt sie zurück.</translation>
+    </message>
+    <message>
+        <source>The groups %1 that the import created will be removed, restoring their entries brings them back.</source>
+        <translation>Die vom Import angelegten Gruppen %1 werden entfernt, das Wiederherstellen ihrer Einträge bringt sie zurück.</translation>
+    </message>
 </context>
 <context>
     <name>AddDeviceDialog</name>
@@ -240,6 +248,42 @@
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
+    <message>
+        <source>Other devices cannot add themselves until this computer accepts connections.</source>
+        <translation>Andere Geräte können sich nicht hinzufügen, solange dieser Computer keine Verbindungen annimmt.</translation>
+    </message>
+    <message>
+        <source>Other devices cannot add themselves: set by your system configuration</source>
+        <translation>Andere Geräte können sich nicht hinzufügen: durch Ihre Systemkonfiguration festgelegt</translation>
+    </message>
+    <message>
+        <source>Could not check the connection setting</source>
+        <translation>Die Verbindungseinstellung konnte nicht geprüft werden</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Erneut versuchen</translation>
+    </message>
+    <message>
+        <source>Allow other devices to connect first</source>
+        <translation>Erlauben Sie zuerst die Verbindung anderer Geräte</translation>
+    </message>
+    <message>
+        <source>Pairing code</source>
+        <translation>Kopplungscode</translation>
+    </message>
+    <message>
+        <source>Scan it in Tessera on another device. On another computer run this while Tessera stays open here:</source>
+        <translation>Scannen Sie ihn in Tessera auf einem anderen Gerät. Führen Sie dies auf einem anderen Computer aus, während Tessera hier geöffnet bleibt:</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Fertig</translation>
+    </message>
+    <message>
+        <source>The new device has to be on the same network as this computer. It copies your whole vault from this computer, even if your other devices are off.</source>
+        <translation>Das neue Gerät muss im selben Netzwerk wie dieser Computer sein. Es kopiert Ihren gesamten Tresor von diesem Computer, auch wenn Ihre anderen Geräte ausgeschaltet sind.</translation>
+    </message>
 </context>
 <context>
     <name>BankCard</name>
@@ -280,6 +324,14 @@
         <location line="+22" />
         <source>PIN</source>
         <translation>PIN</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>Ausblenden</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Anzeigen</translation>
     </message>
 </context>
 <context>
@@ -341,6 +393,50 @@
         <location line="+1" />
         <source>Repeat the hidden password</source>
         <translation>Verstecktes Passwort wiederholen</translation>
+    </message>
+    <message>
+        <source>Enter your current master password</source>
+        <translation>Geben Sie Ihr aktuelles Master-Passwort ein</translation>
+    </message>
+    <message>
+        <source>Enter a new master password</source>
+        <translation>Geben Sie ein neues Master-Passwort ein</translation>
+    </message>
+    <message>
+        <source>The master password needs at least 8 characters</source>
+        <translation>Das Master-Passwort muss mindestens 8 Zeichen haben</translation>
+    </message>
+    <message>
+        <source>The passwords do not match</source>
+        <translation>Die Passwörter stimmen nicht überein</translation>
+    </message>
+    <message>
+        <source>Enter a hidden password</source>
+        <translation>Geben Sie ein verstecktes Passwort ein</translation>
+    </message>
+    <message>
+        <source>The hidden password needs at least 8 characters</source>
+        <translation>Das versteckte Passwort muss mindestens 8 Zeichen haben</translation>
+    </message>
+    <message>
+        <source>The hidden password must be different from the ordinary one</source>
+        <translation>Das versteckte Passwort muss sich vom normalen unterscheiden</translation>
+    </message>
+    <message>
+        <source>Creating…</source>
+        <translation>Wird erstellt…</translation>
+    </message>
+    <message>
+        <source>Changing…</source>
+        <translation>Wird geändert…</translation>
+    </message>
+    <message>
+        <source>Create</source>
+        <translation>Erstellen</translation>
+    </message>
+    <message>
+        <source>Every device needs the new password before it can open the vault again.</source>
+        <translation>Jedes Gerät braucht das neue Passwort, bevor es den Tresor wieder öffnen kann.</translation>
     </message>
 </context>
 <context>
@@ -458,6 +554,38 @@
         <location line="+20" />
         <source>No devices yet</source>
         <translation>Noch keine Geräte</translation>
+    </message>
+    <message>
+        <source>Online now</source>
+        <translation>Jetzt online</translation>
+    </message>
+    <message>
+        <source>Synced %1</source>
+        <translation>Synchronisiert %1</translation>
+    </message>
+    <message>
+        <source>Not synced with this computer yet</source>
+        <translation>Noch nicht mit diesem Computer synchronisiert</translation>
+    </message>
+    <message>
+        <source>Every device keeps a full encrypted copy of the vault and syncs with the others. Any device can add a new one, even if all the others are lost.</source>
+        <translation>Jedes Gerät hat eine vollständige verschlüsselte Kopie des Tresors und synchronisiert sie mit den anderen. Jedes Gerät kann ein neues hinzufügen, auch wenn alle anderen verloren sind.</translation>
+    </message>
+    <message>
+        <source>1 device in this vault</source>
+        <translation>1 Gerät in diesem Tresor</translation>
+    </message>
+    <message>
+        <source>%1 devices in this vault</source>
+        <translation>%1 Geräte in diesem Tresor</translation>
+    </message>
+    <message>
+        <source>The device list could not be loaded</source>
+        <translation>Die Geräteliste konnte nicht geladen werden</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Erneut versuchen</translation>
     </message>
 </context>
 <context>
@@ -656,7 +784,7 @@
     <message>
         <location line="+139" />
         <source>The file holds the passkey itself. Anyone who gets it can sign in as you, so import it into the other password manager right away and then delete the file.</source>
-        <translation>Die Datei enthält den Passkey selbst. Wer sie bekommt, kann sich als du anmelden. Importiere sie also sofort in den anderen Passwortmanager und lösche die Datei dann.</translation>
+        <translation>Die Datei enthält den Passkey selbst. Wer sie bekommt, kann sich als Sie anmelden. Importieren Sie sie also sofort in den anderen Passwortmanager und löschen Sie die Datei dann.</translation>
     </message>
     <message>
         <location line="+12" />
@@ -697,6 +825,34 @@
         <location line="+80" />
         <source>Open in window</source>
         <translation>Im Fenster öffnen</translation>
+    </message>
+    <message>
+        <source>Fields</source>
+        <translation>Felder</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>Ausblenden</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Anzeigen</translation>
+    </message>
+    <message>
+        <source>Open </source>
+        <translation>Öffnen</translation>
+    </message>
+    <message>
+        <source>%1 s</source>
+        <translation>%1 s</translation>
+    </message>
+    <message>
+        <source>Copy code</source>
+        <translation>Code kopieren</translation>
+    </message>
+    <message>
+        <source>Move to trash</source>
+        <translation>In den Papierkorb</translation>
     </message>
 </context>
 <context>
@@ -887,7 +1043,7 @@
     <message>
         <location line="+15" />
         <source>Removed when you save. The site still lists this passkey until you remove it there too.</source>
-        <translation>Wird beim Speichern entfernt. Die Website führt den Passkey weiter, bis du ihn auch dort entfernst.</translation>
+        <translation>Wird beim Speichern entfernt. Die Website führt den Passkey weiter, bis Sie ihn auch dort entfernen.</translation>
     </message>
     <message>
         <location line="+15" />
@@ -1108,6 +1264,30 @@
         <source>Keep the old one</source>
         <translation>Den alten behalten</translation>
     </message>
+    <message>
+        <source>+ New group</source>
+        <translation>+ Neue Gruppe</translation>
+    </message>
+    <message>
+        <source>Hidden · </source>
+        <translation>Versteckt · </translation>
+    </message>
+    <message>
+        <source> lines</source>
+        <translation> Linien</translation>
+    </message>
+    <message>
+        <source>+  Add a one-time code</source>
+        <translation>+ Fügen Sie einen Einmalcode hinzu</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Fertig</translation>
+    </message>
+    <message>
+        <source>Discard</source>
+        <translation>Verwerfen</translation>
+    </message>
 </context>
 <context>
     <name>EntryPane</name>
@@ -1255,6 +1435,22 @@
         <location line="+2" />
         <source>Move to trash</source>
         <translation>In den Papierkorb</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>Details</translation>
+    </message>
+    <message>
+        <source>History</source>
+        <translation>Verlauf</translation>
+    </message>
+    <message>
+        <source>Restore</source>
+        <translation>Wiederherstellen</translation>
+    </message>
+    <message>
+        <source>No older versions yet</source>
+        <translation>Noch keine älteren Versionen</translation>
     </message>
 </context>
 <context>
@@ -1779,12 +1975,12 @@
     <message>
         <location line="+25" />
         <source>Pick an Apple Passwords export</source>
-        <translation>Wähle einen Apple-Passwörter-Export</translation>
+        <translation>Wählen Sie einen Apple-Passwörter-Export</translation>
     </message>
     <message>
         <location line="+4" />
         <source>Pick a %1 export</source>
-        <translation>Wähle einen %1-Export</translation>
+        <translation>Wählen Sie einen %1-Export</translation>
     </message>
     <message>
         <location line="+35" />
@@ -1809,7 +2005,7 @@
     <message>
         <location line="+0" />
         <source>Export again and choose “Password protected” JSON</source>
-        <translation>Exportiere sie erneut und wähle „Passwortgeschütztes“ JSON</translation>
+        <translation>Exportieren Sie sie erneut und wählen Sie „Passwortgeschütztes“ JSON</translation>
     </message>
     <message>
         <location line="+6" />
@@ -1819,7 +2015,7 @@
     <message>
         <location line="+0" />
         <source>Choose a file exported from one of the apps above</source>
-        <translation>Wähle eine Datei, die aus einer der oben genannten Apps exportiert wurde</translation>
+        <translation>Wählen Sie eine Datei, die aus einer der oben genannten Apps exportiert wurde</translation>
     </message>
     <message>
         <location line="+6" />
@@ -1830,7 +2026,7 @@
         <location line="+0" />
         <location line="+32" />
         <source>It could not be read. Export it again from the app that made it.</source>
-        <translation>Sie konnte nicht gelesen werden. Exportiere sie erneut aus der App, mit der sie erstellt wurde.</translation>
+        <translation>Sie konnte nicht gelesen werden. Exportieren Sie sie erneut aus der App, mit der sie erstellt wurde.</translation>
     </message>
     <message>
         <location line="-26" />
@@ -1842,7 +2038,7 @@
         <location line="-136" />
         <location line="+136" />
         <source>This file has no entries. Export it again from the app that made it.</source>
-        <translation>Diese Datei enthält keine Einträge. Exportiere sie erneut aus der App, mit der sie erstellt wurde.</translation>
+        <translation>Diese Datei enthält keine Einträge. Exportieren Sie sie erneut aus der App, mit der sie erstellt wurde.</translation>
     </message>
     <message>
         <location line="-129" />
@@ -1860,7 +2056,7 @@
         <location line="-245" />
         <location line="+13" />
         <source>Enter the password this file was made with.</source>
-        <translation>Gib das Passwort ein, mit dem diese Datei erstellt wurde.</translation>
+        <translation>Geben Sie das Passwort ein, mit dem diese Datei erstellt wurde.</translation>
     </message>
     <message>
         <location line="+0" />
@@ -1976,17 +2172,17 @@
     <message>
         <location line="+7" />
         <source>Encrypted with your master password. Everything in the vault is kept, including attachments and earlier versions.</source>
-        <translation>Mit deinem Master-Passwort verschlüsselt. Alles im Tresor bleibt erhalten, einschließlich Anhängen und früheren Versionen.</translation>
+        <translation>Mit Ihrem Master-Passwort verschlüsselt. Alles im Tresor bleibt erhalten, einschließlich Anhängen und früheren Versionen.</translation>
     </message>
     <message>
         <location line="+11" />
         <source>Where do your passwords come from?</source>
-        <translation>Woher kommen deine Passwörter?</translation>
+        <translation>Woher kommen Ihre Passwörter?</translation>
     </message>
     <message>
         <location line="-619" />
         <source>Tessera backup</source>
-        <translation>Tessera-Sicherung</translation>
+        <translation>Tessera-Backup</translation>
     </message>
     <message>
         <location line="-6" />
@@ -2012,22 +2208,22 @@
     <message>
         <location line="-844" />
         <source>Pick a KeePassXC export or database</source>
-        <translation>Wähle einen KeePassXC-Export oder eine Datenbank</translation>
+        <translation>Wählen Sie einen KeePassXC-Export oder eine Datenbank</translation>
     </message>
     <message>
         <location line="+1" />
         <source>Pick a 1Password export</source>
-        <translation>Wähle einen 1Password-Export</translation>
+        <translation>Wählen Sie einen 1Password-Export</translation>
     </message>
     <message>
         <location line="+1" />
         <source>Pick a Bitwarden export</source>
-        <translation>Wähle einen Bitwarden-Export</translation>
+        <translation>Wählen Sie einen Bitwarden-Export</translation>
     </message>
     <message>
         <location line="+6" />
         <source>Pick a Tessera backup file</source>
-        <translation>Wähle eine Tessera-Sicherungsdatei</translation>
+        <translation>Wählen Sie eine Tessera-Backupdatei</translation>
     </message>
     <message>
         <location line="+1120" />
@@ -2052,7 +2248,7 @@
     <message>
         <location line="+11" />
         <source>Check what will be imported</source>
-        <translation>Prüfe, was importiert wird</translation>
+        <translation>Prüfen Sie, was importiert wird</translation>
     </message>
     <message>
         <location line="+11" />
@@ -2382,6 +2578,66 @@
         <location line="+2" />
         <source>Websites</source>
         <translation>Websites</translation>
+    </message>
+    <message>
+        <source>SSH keys are not supported in this version</source>
+        <translation>SSH-Schlüssel werden in dieser Version nicht unterstützt</translation>
+    </message>
+    <message>
+        <source>expired</source>
+        <translation>abgelaufen</translation>
+    </message>
+    <message>
+        <source>Could not export the file</source>
+        <translation>Die Datei konnte nicht exportiert werden</translation>
+    </message>
+    <message>
+        <source>Enter your master password and try again.</source>
+        <translation>Geben Sie Ihr Master-Passwort ein und versuchen Sie es erneut.</translation>
+    </message>
+    <message>
+        <source>Check that you can write to the folder and that it has free space.</source>
+        <translation>Prüfen Sie, ob Sie in den Ordner schreiben können und genug Speicherplatz frei ist.</translation>
+    </message>
+    <message>
+        <source>This file cannot be read</source>
+        <translation>Diese Datei kann nicht gelesen werden</translation>
+    </message>
+    <message>
+        <source>Check that you can open it, or choose another file.</source>
+        <translation>Prüfen Sie, ob Sie sie öffnen können, oder wählen Sie eine andere Datei.</translation>
+    </message>
+    <message>
+        <source>This file is too large</source>
+        <translation>Diese Datei ist zu groß</translation>
+    </message>
+    <message>
+        <source>Files can be up to 24 MB.</source>
+        <translation>Dateien dürfen bis zu 24 MB groß sein.</translation>
+    </message>
+    <message>
+        <source>Nothing here can be imported</source>
+        <translation>Nichts davon kann importiert werden</translation>
+    </message>
+    <message>
+        <source>“%1” was not imported: %2</source>
+        <translation>„%1“ wurde nicht importiert: %2</translation>
+    </message>
+    <message>
+        <source>Replace %1?</source>
+        <translation>%1 ersetzen?</translation>
+    </message>
+    <message>
+        <source>%1 already exists in %2. The backup will overwrite it.</source>
+        <translation>%1 ist in %2 bereits vorhanden. Die Sicherung überschreibt die Datei.</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>Ersetzen</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
     </message>
 </context>
 <context>
@@ -2791,6 +3047,10 @@
         <location filename="../qml/MainWindow.qml" line="907"/>
         <source>Group names are limited to 64 characters</source>
         <translation>Gruppennamen sind auf 64 Zeichen begrenzt</translation>
+    </message>
+    <message>
+        <source>The vault locked, so other devices can no longer connect.</source>
+        <translation>Der Tresor wurde gesperrt, daher können sich andere Geräte nicht mehr verbinden.</translation>
     </message>
 </context>
 <context>
@@ -3467,6 +3727,14 @@
         <source>Sync now</source>
         <translation>Jetzt synchronisieren</translation>
     </message>
+    <message>
+        <source>Show password</source>
+        <translation>Passwort anzeigen</translation>
+    </message>
+    <message>
+        <source>Hide password</source>
+        <translation>Passwort verbergen</translation>
+    </message>
 </context>
 <context>
     <name>PasswordsPage</name>
@@ -3759,6 +4027,14 @@
         <source>Change master password</source>
         <translation>Master-Passwort ändern</translation>
     </message>
+    <message>
+        <source>Remove %1?</source>
+        <translation>%1 entfernen?</translation>
+    </message>
+    <message>
+        <source>It stops syncing for good. To use it again, reset Tessera on it and add it as a new device.</source>
+        <translation>Das Gerät synchronisiert dann nie mehr. Um es wieder zu nutzen, setze Tessera darauf zurück und füge es als neues Gerät hinzu.</translation>
+    </message>
 </context>
 <context>
     <name>RenameDeviceDialog</name>
@@ -3819,6 +4095,10 @@
         <location line="+0" />
         <source>The entry</source>
         <translation>Der Eintrag</translation>
+    </message>
+    <message>
+        <source>The current values stay in the history.</source>
+        <translation>Die aktuellen Werte bleiben im Verlauf.</translation>
     </message>
 </context>
 <context>
@@ -3995,6 +4275,58 @@
         <location line="+4" />
         <source>Import and export</source>
         <translation>Import und Export</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Einstellungen</translation>
+    </message>
+    <message>
+        <source>Shortcut</source>
+        <translation>Tastenkombination</translation>
+    </message>
+    <message>
+        <source>Open Tessera from anywhere with this shortcut</source>
+        <translation>Öffnet Tessera von überall mit dieser Tastenkombination</translation>
+    </message>
+    <message>
+        <source>The password that locks and unlocks Tessera</source>
+        <translation>Das Passwort, mit dem Tessera gesperrt und entsperrt wird</translation>
+    </message>
+    <message>
+        <source>Sync now</source>
+        <translation>Jetzt synchronisieren</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Wird geprüft…</translation>
+    </message>
+    <message>
+        <source>Bring passwords from another manager or save a backup</source>
+        <translation>Passwörter aus einem anderen Manager übernehmen oder eine Sicherung speichern</translation>
+    </message>
+    <message>
+        <source>Open Tessera when you log in</source>
+        <translation>Tessera bei der Anmeldung öffnen</translation>
+    </message>
+    <message>
+        <source>Other devices can add themselves from Devices → Add a device</source>
+        <translation>Andere Geräte lassen sich über Geräte → Gerät hinzufügen verbinden</translation>
+    </message>
+    <message>
+        <source>Other devices cannot add themselves right now</source>
+        <translation>Andere Geräte können sich gerade nicht hinzufügen</translation>
+    </message>
+    <message>
+        <source>Could not check the connection setting</source>
+        <translation>Die Verbindungseinstellung konnte nicht geprüft werden</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Erneut versuchen</translation>
+    </message>
+    <message>
+        <source>Shows the icon of the website in the list and the details</source>
+        <translation>Zeigt das Symbol der Website in der Liste und in den Details</translation>
     </message>
 </context>
 <context>
@@ -4188,6 +4520,14 @@
         <source>Unlock</source>
         <translation>Entsperren</translation>
     </message>
+    <message>
+        <source>Enter your master password</source>
+        <translation>Geben Sie Ihr Master-Passwort ein</translation>
+    </message>
+    <message>
+        <source>Unlocking…</source>
+        <translation>Wird entsperrt…</translation>
+    </message>
 </context>
 <context>
     <name>WelcomePage</name>
@@ -4199,7 +4539,7 @@
     <message>
         <location line="+10" />
         <source>Your passwords live encrypted on your own devices and sync between them directly</source>
-        <translation>Deine Passwörter liegen verschlüsselt auf deinen eigenen Geräten und werden direkt zwischen ihnen synchronisiert</translation>
+        <translation>Ihre Passwörter liegen verschlüsselt auf Ihren eigenen Geräten und werden direkt untereinander synchronisiert</translation>
     </message>
     <message>
         <location line="+11" />
@@ -4267,7 +4607,7 @@
     <message>
         <location line="-15" />
         <source>Join your vault from another device</source>
-        <translation>Ich nutze Tessera schon auf einem anderen Gerät</translation>
+        <translation>Tresor von einem anderen Gerät übernehmen</translation>
     </message>
     <message>
         <location line="+6" />
@@ -4293,6 +4633,110 @@
         <location line="+0" />
         <source>Join the vault</source>
         <translation>Tresor beitreten</translation>
+    </message>
+    <message>
+        <source>The master password needs at least 8 characters</source>
+        <translation>Das Master-Passwort muss mindestens 8 Zeichen haben</translation>
+    </message>
+    <message>
+        <source>The passwords do not match</source>
+        <translation>Die Passwörter stimmen nicht überein</translation>
+    </message>
+    <message>
+        <source>The hidden password needs at least 8 characters</source>
+        <translation>Das versteckte Passwort muss mindestens 8 Zeichen haben</translation>
+    </message>
+    <message>
+        <source>The hidden password must be different from the ordinary one</source>
+        <translation>Das versteckte Passwort muss sich vom normalen unterscheiden</translation>
+    </message>
+    <message>
+        <source>Paste the pairing link from the other device</source>
+        <translation>Fügen Sie den Kopplungslink vom anderen Gerät ein</translation>
+    </message>
+    <message>
+        <source>Choose the backup file</source>
+        <translation>Backup-Datei auswählen</translation>
+    </message>
+    <message>
+        <source>Restore from a backup</source>
+        <translation>Aus einem Backup wiederherstellen</translation>
+    </message>
+    <message>
+        <source>After creating the vault you choose what to import from your other password manager.</source>
+        <translation>Danach wählen Sie, was Sie aus Ihrem anderen Passwortmanager importieren.</translation>
+    </message>
+    <message>
+        <source>Choose a master password. It opens the vault on every device, and nobody can recover it if it is lost, so keep it somewhere safe</source>
+        <translation>Wählen Sie ein Master-Passwort. Es öffnet den Tresor auf jedem Gerät, und niemand kann es wiederherstellen, wenn es verloren geht. Bewahren Sie es also sicher auf</translation>
+    </message>
+    <message>
+        <source>Blank uses this computer&apos;s name</source>
+        <translation>Leer: Name dieses Computers</translation>
+    </message>
+    <message>
+        <source>On the other device open Devices → Add a device and copy the pairing link here.</source>
+        <translation>Öffnen Sie auf dem anderen Gerät Geräte → Gerät hinzufügen und kopieren Sie den Kopplungslink hierher.</translation>
+    </message>
+    <message>
+        <source>Bring back a vault from a Tessera backup file. It starts here as a new vault, and you can add your other devices to it afterwards</source>
+        <translation>Stellen Sie einen Tresor aus einer Tessera-Backup-Datei wieder her. Er beginnt hier als neuer Tresor, und Sie können danach Ihre anderen Geräte hinzufügen</translation>
+    </message>
+    <message>
+        <source>Choose another file</source>
+        <translation>Andere Datei auswählen</translation>
+    </message>
+    <message>
+        <source>Master password of the backup</source>
+        <translation>Master-Passwort des Backups</translation>
+    </message>
+    <message>
+        <source>Restoring…</source>
+        <translation>Wird wiederhergestellt…</translation>
+    </message>
+    <message>
+        <source>Restore the vault</source>
+        <translation>Tresor wiederherstellen</translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation>Sprache</translation>
+    </message>
+    <message>
+        <source>Tessera backup</source>
+        <translation>Tessera-Backup</translation>
+    </message>
+    <message>
+        <source>All files</source>
+        <translation>Alle Dateien</translation>
+    </message>
+    <message>
+        <source>Type a master password to create the vault</source>
+        <translation>Geben Sie ein Master-Passwort ein, um den Tresor zu erstellen</translation>
+    </message>
+    <message>
+        <source>Type the master password again to confirm it</source>
+        <translation>Geben Sie das Master-Passwort zur Bestätigung erneut ein</translation>
+    </message>
+    <message>
+        <source>Type a hidden password or turn the hidden space off</source>
+        <translation>Geben Sie ein verstecktes Passwort ein oder schalten Sie den versteckten Bereich aus</translation>
+    </message>
+    <message>
+        <source>Type the hidden password again to confirm it</source>
+        <translation>Geben Sie das versteckte Passwort zur Bestätigung erneut ein</translation>
+    </message>
+    <message>
+        <source>Enter the master password to join the vault</source>
+        <translation>Geben Sie das Master-Passwort ein, um dem Tresor beizutreten</translation>
+    </message>
+    <message>
+        <source>Choose a Tessera backup file to restore</source>
+        <translation>Wählen Sie eine Tessera-Backup-Datei zum Wiederherstellen</translation>
+    </message>
+    <message>
+        <source>Enter the password you set when the backup was made</source>
+        <translation>Geben Sie das Passwort ein, das beim Erstellen des Backups gesetzt wurde</translation>
     </message>
 </context>
 <context>
@@ -4330,12 +4774,12 @@
     <message>
         <location line="+1" />
         <source>An entry with the same title and username is already saved. Change one of them to keep both, or open the saved one instead.</source>
-        <translation>Ein Eintrag mit demselben Titel und Benutzernamen ist schon gespeichert. Ändere eins davon, um beide zu behalten, oder öffne stattdessen den gespeicherten.</translation>
+        <translation>Ein Eintrag mit demselben Titel und Benutzernamen ist schon gespeichert. Ändern Sie eins davon, um beide zu behalten, oder öffnen Sie stattdessen den gespeicherten.</translation>
     </message>
     <message>
         <location line="+1" />
         <source>An entry with the same title is already saved. Change the title to keep both, or open the saved one instead.</source>
-        <translation>Ein Eintrag mit demselben Titel ist schon gespeichert. Ändere den Titel, um beide zu behalten, oder öffne stattdessen den gespeicherten.</translation>
+        <translation>Ein Eintrag mit demselben Titel ist schon gespeichert. Ändern Sie den Titel, um beide zu behalten, oder öffnen Sie stattdessen den gespeicherten.</translation>
     </message>
     <message>
         <location line="+1" />
@@ -4960,7 +5404,7 @@
     <message>
         <location line="+1" />
         <source>Unlock the vault</source>
-        <translation>Öffne den Tresor</translation>
+        <translation>Entsperren Sie den Tresor</translation>
     </message>
     <message>
         <location line="+1" />
@@ -5255,7 +5699,7 @@
     <message>
         <location line="+5" />
         <source>this Firefox profile has a primary password; export the logins from Firefox to a file</source>
-        <translation>Dieses Firefox-Profil hat ein Hauptpasswort. Exportiere die Anmeldedaten stattdessen aus Firefox in eine Datei</translation>
+        <translation>Dieses Firefox-Profil hat ein Hauptpasswort. Exportieren Sie die Anmeldedaten stattdessen aus Firefox in eine Datei</translation>
     </message>
     <message>
         <location filename="rust.cpp" line="+1" />
@@ -5301,7 +5745,7 @@
     <message>
         <location line="-77" />
         <source>Auto-Type cannot type this value. Copy it instead.</source>
-        <translation>Auto-Type kann diesen Wert nicht tippen. Kopiere ihn stattdessen.</translation>
+        <translation>Auto-Type kann diesen Wert nicht tippen. Kopieren Sie ihn stattdessen.</translation>
     </message>
     <message>
         <location line="-14" />
@@ -5437,6 +5881,93 @@
         <location filename="rust.cpp" line="90"/>
         <source>Set up Tessera…</source>
         <translation>Tessera einrichten…</translation>
+    </message>
+    <message>
+        <source>A file with that name already exists</source>
+        <translation>Eine Datei mit diesem Namen gibt es schon</translation>
+    </message>
+    <message>
+        <source>Choose the backup file</source>
+        <translation>Backup-Datei auswählen</translation>
+    </message>
+    <message>
+        <source>Enter the master password</source>
+        <translation>Geben Sie das Master-Passwort ein</translation>
+    </message>
+    <message>
+        <source>Enter the master password of the backup</source>
+        <translation>Geben Sie das Master-Passwort des Backups ein</translation>
+    </message>
+    <message>
+        <source>Tessera could not accept connections on this computer. Another program may be using the port.</source>
+        <translation>Tessera konnte keine Verbindungen auf diesem Computer annehmen. Möglicherweise verwendet ein anderes Programm den Port.</translation>
+    </message>
+    <message>
+        <source>Tessera is busy. Try again in a moment.</source>
+        <translation>Tessera ist beschäftigt. Versuchen Sie es gleich noch einmal.</translation>
+    </message>
+    <message>
+        <source>The current password is wrong</source>
+        <translation>Das aktuelle Passwort ist falsch</translation>
+    </message>
+    <message>
+        <source>The file could not be written; check the folder and the free space</source>
+        <translation>Die Datei konnte nicht geschrieben werden; prüfen Sie den Ordner und den freien Speicherplatz</translation>
+    </message>
+    <message>
+        <source>The folder does not exist</source>
+        <translation>Der Ordner existiert nicht</translation>
+    </message>
+    <message>
+        <source>The folder is read-only or you cannot write to it</source>
+        <translation>Der Ordner ist schreibgeschützt oder Sie können nicht hineinschreiben</translation>
+    </message>
+    <message>
+        <source>The other device is not reachable. Check that both devices are on the same network and that Tessera is open on the other one.</source>
+        <translation>Das andere Gerät ist nicht erreichbar. Prüfen Sie, ob beide Geräte im selben Netzwerk und Tessera auf dem anderen geöffnet ist.</translation>
+    </message>
+    <message>
+        <source>The vault is busy. Try again in a moment.</source>
+        <translation>Der Tresor ist beschäftigt. Versuchen Sie es gleich noch einmal.</translation>
+    </message>
+    <message>
+        <source>This file cannot be read</source>
+        <translation>Diese Datei kann nicht gelesen werden</translation>
+    </message>
+    <message>
+        <source>This file is too big to be a backup</source>
+        <translation>Diese Datei ist zu groß für ein Backup</translation>
+    </message>
+    <message>
+        <source>This file is too large</source>
+        <translation>Diese Datei ist zu groß</translation>
+    </message>
+    <message>
+        <source>This is not a Tessera pairing link</source>
+        <translation>Das ist kein Tessera-Kopplungslink</translation>
+    </message>
+    <message>
+        <source>Too many wrong passwords. Try again in %1 s</source>
+        <translation>Zu viele falsche Passwörter. Versuchen Sie es in %1 s erneut</translation>
+    </message>
+    <message>
+        <source>Version restored</source>
+        <translation>Wiederhergestellt</translation>
+    </message>
+    <message>
+        <source>Wrong password</source>
+        <translation>Falsches Passwort</translation>
+    </message>
+</context>
+<context>
+    <name>LabeledField</name>
+    <message>
+        <source>Hide password</source>
+        <translation>Passwort verbergen</translation>
+    </message>
+    <message>
+        <source>Show password</source>
+        <translation>Passwort anzeigen</translation>
     </message>
 </context>
 </TS>

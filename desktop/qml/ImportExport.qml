@@ -1,3 +1,4 @@
+import QtCore
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Dialogs
@@ -56,14 +57,28 @@ ColumnLayout {
     property bool keyHint: false
     property var preview: ({})
     property var report: ({})
+    property bool previewPending: false
+    property int requestCounter: 0
+    property var nextRequest: null
+    property int previewCurrent: 0
+    property int throttleSeconds: 0
+    property string throttleMessage: ""
+    property bool exportPending: false
+    property int exportCurrent: 0
+    property int exportAbandoned: 0
+    property bool exportThrottled: false
+    property bool rowThrottled: false
+    property string pendingExportPath: ""
+    property bool replaceOpen: false
+    property var fileExists: null
     spacing: theme.spaceM
 
     signal closeRequested()
-    signal previewRequested(string path, string password, string keyFile)
+    signal previewRequested(string path, string password, string keyFile, int request)
     signal rowPreviewRequested(string path, string password, string keyFile, string key)
     signal verifyRequested(string password)
     signal importRequested(string path, string password, string keyFile, string placement, string group)
-    signal exportRequested(string password, string path)
+    signal exportRequested(string password, string path, int request)
     signal healthRequested()
     signal notify(string message)
 
@@ -227,9 +242,13 @@ ColumnLayout {
     function back() {
         clearIssue()
         keyHint = false
+        abandonPreview()
         if (stage === "home") {
             closeRequested()
         } else if (stage === "source" || stage === "summary" || stage === "exportCredentials") {
+            if (stage === "exportCredentials") {
+                abandonExport()
+            }
             if (importExport.onboarding) {
                 finishOnboarding()
             } else {
@@ -242,13 +261,38 @@ ColumnLayout {
         } else if (stage === "credentials") {
             stage = "pick"
         } else if (stage === "preview") {
-            stage = "credentials"
+            stage = password === "" && keyFilePath === "" ? "pick" : "credentials"
         } else if (stage === "placement") {
             stage = "preview"
         }
     }
 
+    function abandonPreview() {
+        if (previewPending) {
+            previewPending = false
+            previewCurrent = 0
+        }
+    }
+
+    function newRequest() {
+        if (nextRequest) {
+            return nextRequest()
+        }
+        requestCounter += 1
+        return requestCounter
+    }
+
+    function abandonExport() {
+        if (exportPending) {
+            exportPending = false
+            exportAbandoned = exportCurrent
+            exportCurrent = 0
+        }
+    }
+
     function reset() {
+        abandonPreview()
+        abandonExport()
         stage = "home"
         onboarding = false
         source = ""
@@ -280,6 +324,14 @@ ColumnLayout {
         newExpanded = true
         closeRow()
         keyHint = false
+        previewCurrent = 0
+        previewPending = false
+        exportPending = false
+        exportCurrent = 0
+        exportThrottled = false
+        rowThrottled = false
+        pendingExportPath = ""
+        replaceOpen = false
         clearIssue()
     }
 
@@ -452,6 +504,11 @@ ColumnLayout {
         return parts[parts.length - 1]
     }
 
+    function folderName(path) {
+        const index = path.lastIndexOf("/")
+        return index > 0 ? path.slice(0, index) : "/"
+    }
+
     function restrictedSteps() {
         return [
             qsTr("Open Bitwarden → Tools → Export vault"),
@@ -460,7 +517,16 @@ ColumnLayout {
         ]
     }
 
-    function openFailed(message, kind) {
+    function openFailed(message, kind, request) {
+        if (request !== undefined && request >= 0 && request !== previewCurrent) {
+            return
+        }
+        previewCurrent = 0
+        previewPending = false
+        if (kind === "busy") {
+            showIssue("", message, [])
+            return
+        }
         if (kind === "restricted") {
             showIssue(qsTr("This file opens only in Bitwarden"), qsTr("Export again and choose “Password protected” JSON"), restrictedSteps())
             keyHint = false
@@ -486,14 +552,32 @@ ColumnLayout {
             return
         }
         if (kind === "wrong-password") {
+            if (password.length === 0) {
+                showIssue("", qsTr("Enter the password this file was made with."), [])
+                keyHint = source === "keepass"
+                stage = "credentials"
+                return
+            }
             if (source === "keepass" && keyFilePath === "") {
                 showIssue("", qsTr("Wrong password, or this file also needs a key file"), [])
                 keyHint = true
             } else {
                 showIssue(qsTr("Wrong password"), qsTr("Enter the password this file was made with."), [])
-                keyHint = false
+                keyHint = source === "keepass"
             }
             stage = "credentials"
+            return
+        }
+        if (kind === "unreadable") {
+            showIssue(qsTr("This file cannot be read"), qsTr("Check that you can open it, or choose another file."), [])
+            keyHint = false
+            stage = "pick"
+            return
+        }
+        if (kind === "too-large") {
+            showIssue(qsTr("This file is too large"), qsTr("Files can be up to 24 MB."), [])
+            keyHint = false
+            if (stage !== "credentials") stage = "pick"
             return
         }
         if (source === "keepass" && keyFilePath === "") {
@@ -513,6 +597,7 @@ ColumnLayout {
     }
 
     function startImport(kind, helpKey) {
+        abandonPreview()
         source = kind === "keepassxc" ? "keepass" : kind === "1password" ? "onepassword" : kind
         filePath = ""
         fileName = ""
@@ -530,6 +615,7 @@ ColumnLayout {
     }
 
     function pickSource(item) {
+        abandonPreview()
         if ((item.id === "firefox-device" || item.id === "librewolf-device") && item.path) {
             source = item.id
             filePath = item.path
@@ -570,13 +656,10 @@ ColumnLayout {
         fileName = baseName(path)
         keyFilePath = ""
         password = ""
-        keyHint = false
+        keyHint = source === "keepass"
         clearIssue()
-        if (passwordlessSource()) {
-            requestPreview()
-        } else {
-            stage = "credentials"
-        }
+        stage = source === "tessera" ? "credentials" : "pick"
+        if (source !== "tessera") requestPreview()
     }
 
     function pickKeyFile(path) {
@@ -587,19 +670,17 @@ ColumnLayout {
 
     function removeKeyFile() {
         keyFilePath = ""
-        keyHint = false
+        keyHint = source === "keepass"
         clearIssue()
     }
 
     function requestPreview() {
         if (busy || !filePath) return
-        if (source === "tessera" && password.length === 0) {
-            showIssue("", qsTr("Enter the password the backup was made with"), [])
-            return
-        }
         clearIssue()
         keyHint = false
-        previewRequested(filePath, password, keyFilePath)
+        previewPending = true
+        previewCurrent = newRequest()
+        previewRequested(filePath, password, keyFilePath, previewCurrent)
     }
 
     function previewCounts(value) {
@@ -614,8 +695,13 @@ ColumnLayout {
         return parts.join(" · ")
     }
 
-    function setPreview(value) {
-        if (!value || !(value.total > 0)) {
+    function setPreview(value, request) {
+        if (request !== undefined && request >= 0 && request !== previewCurrent) {
+            return
+        }
+        previewCurrent = 0
+        previewPending = false
+        if (!value || !(value.total > 0 || (value.skipped || []).length > 0)) {
             showIssue(qsTr("Nothing to import"), qsTr("This file has no entries. Export it again from the app that made it."), [])
             preview = ({})
             previewCountsText = ""
@@ -733,9 +819,14 @@ ColumnLayout {
             rowRevealed = true
             rowAsking = false
             rowCheckError = ""
+            rowThrottled = false
             rowPassword = ""
         } else {
             rowCheckError = message || qsTr("Wrong password")
+            if (throttleSeconds > 0) {
+                rowThrottled = true
+                rowCheckError = throttleMessage || rowCheckError
+            }
         }
     }
 
@@ -748,10 +839,11 @@ ColumnLayout {
         rowChecking = false
         rowPassword = ""
         rowCheckError = ""
+        rowThrottled = false
     }
 
     function submitCheck() {
-        if (rowPassword.length === 0 || rowChecking) return
+        if (rowPassword.length === 0 || rowChecking || throttleSeconds > 0) return
         rowChecking = true
         rowCheckError = ""
         verifyRequested(rowPassword)
@@ -766,6 +858,7 @@ ColumnLayout {
         rowChecking = false
         rowPassword = ""
         rowCheckError = ""
+        rowThrottled = false
     }
 
     function continueToPlacement() {
@@ -818,6 +911,10 @@ ColumnLayout {
     function startExport() {
         password = ""
         exportPath = ""
+        exportPending = false
+        exportCurrent = 0
+        exportThrottled = false
+        pendingExportPath = ""
         clearIssue()
         stage = "exportCredentials"
     }
@@ -827,15 +924,17 @@ ColumnLayout {
         source = "tessera"
         filePath = path
         fileName = baseName(path)
-        stage = "credentials"
+        keyHint = false
+        stage = /\.tessera$/i.test(path) ? "credentials" : "pick"
+        if (stage !== "credentials") requestPreview()
     }
 
     function skipReasonText(reason) {
-        return reason === "recycle-bin" ? qsTr("in the KeePassXC recycle bin") : reason === "passkey" ? qsTr("the passkey key could not be converted") : reason === "too-large" ? qsTr("too large") : reason
+        return reason === "recycle-bin" ? qsTr("in the KeePassXC recycle bin") : reason === "passkey" ? qsTr("the passkey key could not be converted") : reason === "too-large" ? qsTr("too large") : reason === "ssh" ? qsTr("SSH keys are not supported in this version") : reason
     }
 
     function warningReasonText(kind) {
-        return kind === "expired" ? qsTr("Expired") : kind === "totp" ? qsTr("One-time code kept as a custom field") : kind === "lost-tags" ? qsTr("Tags are not imported") : kind === "lost-history" ? qsTr("Earlier versions are not imported") : kind === "lost-attachments" ? qsTr("Attachments are not imported") : kind === "lost-icons" ? qsTr("The icon is not imported") : kind === "lost-favorites" ? qsTr("Favourites are not imported") : kind === "lost-passkeys" ? qsTr("Only one passkey of this entry is imported") : kind === "too-large" ? qsTr("too large") : kind
+        return kind === "expired" ? qsTr("expired") : kind === "totp" ? qsTr("One-time code kept as a custom field") : kind === "lost-tags" ? qsTr("Tags are not imported") : kind === "lost-history" ? qsTr("Earlier versions are not imported") : kind === "lost-attachments" ? qsTr("Attachments are not imported") : kind === "lost-icons" ? qsTr("The icon is not imported") : kind === "lost-favorites" ? qsTr("Favourites are not imported") : kind === "lost-passkeys" ? qsTr("Only one passkey of this entry is imported") : kind === "too-large" ? qsTr("too large") : kind
     }
 
     function importNotices() {
@@ -868,18 +967,122 @@ ColumnLayout {
         return /\.tessera$/i.test(path) ? path : path + ".tessera"
     }
 
-    function chooseExportFile(path) {
-        if (!busy && exportPath === "" && password.length > 0) {
-            const target = tesseraPath(path)
-            exportPath = target
-            exportRequested(password, target)
+    function prepareExportDialog() {
+        const folder = String(exportSaveDialog.currentFolder).replace(/\/+$/, "")
+        exportSaveDialog.selectedFile = folder + "/" + exportDefaultName()
+    }
+
+    function openExportDialog() {
+        if (exportPath === "" && password.length > 0) {
+            prepareExportDialog()
+            exportSaveDialog.open()
         }
     }
 
-    function finishExport(message) {
-        reset()
+    function chooseExportFile(path) {
+        if (!busy && exportPath === "" && password.length > 0) {
+            const target = tesseraPath(path)
+            const exists = importExport.fileExists ? importExport.fileExists(target) : false
+            if (exists) {
+                pendingExportPath = target
+                replaceOpen = true
+                return
+            }
+            sendExport(target)
+        }
+    }
+
+    function sendExport(target) {
+        exportPath = target
+        exportPending = true
+        exportCurrent = newRequest()
+        exportThrottled = false
+        exportRequested(password, target, exportCurrent)
+    }
+
+    function exportAnswer(request) {
+        const unnamed = request === undefined || request < 0
+        if (exportPending && (unnamed || request === exportCurrent)) {
+            return "current"
+        }
+        if (exportAbandoned !== 0 && (unnamed || request === exportAbandoned)) {
+            exportAbandoned = 0
+            return "abandoned"
+        }
+        return unnamed ? "current" : ""
+    }
+
+    function confirmReplaceExport() {
+        if (pendingExportPath === "") {
+            return
+        }
+        const target = pendingExportPath
+        pendingExportPath = ""
+        replaceOpen = false
+        sendExport(target)
+    }
+
+    function cancelReplaceExport() {
+        pendingExportPath = ""
+        replaceOpen = false
+    }
+
+    function finishExport(message, request) {
+        const answer = exportAnswer(request)
+        if (answer === "") {
+            return
+        }
+        if (answer === "current") {
+            exportPending = false
+            exportCurrent = 0
+            reset()
+        }
         if (message) {
             notify(message)
+        }
+    }
+
+    function exportFailureLine(message, kind) {
+        if (kind === "wrong-password") return qsTr("Wrong password")
+        if (kind === "throttled") return message
+        return message || qsTr("Could not export the file")
+    }
+
+    function exportFailed(message, kind, request) {
+        const answer = exportAnswer(request)
+        if (answer === "abandoned") {
+            notify(exportFailureLine(message, kind))
+            return
+        }
+        if (answer === "") {
+            return
+        }
+        exportPending = false
+        exportCurrent = 0
+        exportPath = ""
+        exportThrottled = kind === "throttled"
+        if (kind === "busy") {
+            showIssue("", message, [])
+        } else if (kind === "wrong-password") {
+            showIssue(qsTr("Wrong password"), qsTr("Enter your master password and try again."), [])
+        } else if (kind === "throttled") {
+            showIssue("", message, [])
+        } else {
+            showIssue(qsTr("Could not export the file"), message || qsTr("Check that you can write to the folder and that it has free space."), [])
+        }
+        stage = "exportCredentials"
+    }
+
+    onThrottleSecondsChanged: {
+        if (throttleSeconds === 0) {
+            if (exportThrottled) {
+                exportThrottled = false
+                clearIssue()
+            }
+            if (rowThrottled) {
+                rowThrottled = false
+                rowCheckError = ""
+            }
         }
     }
 
@@ -1388,7 +1591,7 @@ ColumnLayout {
             wrapMode: Text.WordWrap
             color: theme.windowText
             font.pixelSize: theme.fontSmall
-            text: importExport.previewCountsText.length > 0 ? importExport.previewCountsText : qsTr("The file holds nothing to import")
+            text: importExport.previewCountsText.length > 0 ? importExport.previewCountsText : (importExport.preview.total > 0 ? qsTr("The file holds nothing to import") : qsTr("Nothing here can be imported"))
         }
         PreviewDifference {
             prefix: "importPreviewConflicts"
@@ -1443,12 +1646,32 @@ ColumnLayout {
         }
         OverlayButton {
             objectName: "importNextButton"
+            visible: importExport.preview.total > 0
             variant: importExport.onboarding ? "primary" : "normal"
             Layout.alignment: Qt.AlignLeft
             Layout.fillWidth: false
             text: qsTr("Continue")
-            enabled: !importExport.busy && (importExport.preview.total > 0 || (importExport.preview.skipped || []).length > 0)
+            enabled: !importExport.busy
             onClicked: importExport.continueToPlacement()
+        }
+        RowLayout {
+            visible: !(importExport.preview.total > 0)
+            Layout.fillWidth: true
+            spacing: theme.spaceM
+            OverlayButton {
+                objectName: "importPreviewNothingBack"
+                text: qsTr("Back")
+                Layout.alignment: Qt.AlignLeft
+                Layout.fillWidth: false
+                onClicked: importExport.back()
+            }
+            OverlayButton {
+                objectName: "importPreviewNothingChoose"
+                text: qsTr("Choose another file")
+                Layout.alignment: Qt.AlignLeft
+                Layout.fillWidth: false
+                onClicked: importFileDialog.open()
+            }
         }
     }
 
@@ -1544,6 +1767,17 @@ ColumnLayout {
                 onClicked: importExport.healthRequested()
             }
         }
+        Repeater {
+            model: importExport.report.skipped || []
+            Label {
+                objectName: "importResultNotice"
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                color: theme.placeholderText
+                font.pixelSize: theme.fontCaption
+                text: qsTr("“%1” was not imported: %2").arg(modelData.title).arg(importExport.skipReasonText(modelData.reason))
+            }
+        }
         OverlayButton {
             objectName: "importDoneButton"
             variant: importExport.onboarding ? "primary" : "normal"
@@ -1576,15 +1810,24 @@ ColumnLayout {
             echoMode: TextInput.Password
             text: importExport.password
             onTextChanged: importExport.password = text
-            onAccepted: exportSaveDialog.open()
+            onAccepted: importExport.openExportDialog()
+        }
+        IssueBlock {
+            prefix: "export"
+            visible: importExport.issueTitle.length > 0 || importExport.issueLine.length > 0
+            titleText: importExport.issueTitle
+            lineText: importExport.exportThrottled && importExport.throttleSeconds > 0 ? importExport.throttleMessage : importExport.issueLine
+            steps: importExport.issueSteps
+            expanded: importExport.issueHow
+            onToggled: importExport.issueHow = !importExport.issueHow
         }
         OverlayButton {
             objectName: "exportChooseButton"
             Layout.alignment: Qt.AlignLeft
             Layout.fillWidth: false
             text: qsTr("Choose file and export…")
-            enabled: !importExport.busy && importExport.password.length > 0
-            onClicked: exportSaveDialog.open()
+            enabled: !importExport.busy && importExport.password.length > 0 && importExport.throttleSeconds === 0
+            onClicked: importExport.openExportDialog()
         }
     }
 
@@ -1604,12 +1847,31 @@ ColumnLayout {
 
     FileDialog {
         id: exportSaveDialog
+        objectName: "exportSaveDialog"
         title: qsTr("Export")
         fileMode: FileDialog.SaveFile
         defaultSuffix: "tessera"
         nameFilters: ["Tessera (*.tessera)"]
-        selectedFile: currentFolder + "/" + importExport.exportDefaultName()
+        options: FileDialog.DontConfirmOverwrite
+        currentFolder: StandardPaths.writableLocation(StandardPaths.HomeLocation)
         onAccepted: importExport.chooseExportFile(importExport.localPath(selectedFile))
+    }
+
+    AppDialog {
+        id: replaceExportDialog
+        objectName: "exportReplaceDialog"
+        visible: importExport.replaceOpen
+        title: qsTr("Replace %1?").arg(importExport.baseName(importExport.pendingExportPath))
+        titleObjectName: "exportReplaceTitle"
+        message: qsTr("%1 already exists in %2. The backup will overwrite it.").arg(importExport.baseName(importExport.pendingExportPath)).arg(importExport.folderName(importExport.pendingExportPath))
+        messageObjectName: "exportReplaceText"
+        acceptText: qsTr("Replace")
+        acceptVariant: "danger"
+        rejectText: qsTr("Cancel")
+        acceptObjectName: "exportReplaceConfirm"
+        rejectObjectName: "exportReplaceCancel"
+        onAccepted: importExport.confirmReplaceExport()
+        onClosed: if (importExport.replaceOpen) importExport.cancelReplaceExport()
     }
 
     Dialog {
@@ -1702,7 +1964,7 @@ ColumnLayout {
                         objectName: "importPreviewCheckConfirm"
                         variant: "primary"
                         text: qsTr("Show")
-                        enabled: !importExport.rowChecking && importExport.rowPassword.length > 0
+                        enabled: !importExport.rowChecking && importExport.rowPassword.length > 0 && importExport.throttleSeconds === 0
                         onClicked: importExport.submitCheck()
                     }
                 }
@@ -1710,7 +1972,7 @@ ColumnLayout {
                     objectName: "importPreviewCheckError"
                     Layout.fillWidth: true
                     visible: text.length > 0
-                    text: importExport.rowCheckError
+                    text: importExport.rowThrottled && importExport.throttleSeconds > 0 ? importExport.throttleMessage : importExport.rowCheckError
                     color: theme.danger
                     font.pixelSize: theme.fontCaption
                     wrapMode: Text.WordWrap

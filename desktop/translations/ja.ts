@@ -180,6 +180,14 @@
         <source>Cancel</source>
         <translation>キャンセル</translation>
     </message>
+    <message>
+        <source>The group %1 that the import created will be removed, restoring its entries brings it back.</source>
+        <translation>インポートで作成されたグループ %1 は削除されます。エントリを復元すると元に戻ります。</translation>
+    </message>
+    <message>
+        <source>The groups %1 that the import created will be removed, restoring their entries brings them back.</source>
+        <translation>インポートで作成されたグループ %1 は削除されます。エントリを復元すると元に戻ります。</translation>
+    </message>
 </context>
 <context>
     <name>AddDeviceDialog</name>
@@ -240,6 +248,42 @@
         <source>Cancel</source>
         <translation>キャンセル</translation>
     </message>
+    <message>
+        <source>Other devices cannot add themselves until this computer accepts connections.</source>
+        <translation>このコンピューターが接続を許可するまで、他のデバイスは追加できません。</translation>
+    </message>
+    <message>
+        <source>Other devices cannot add themselves: set by your system configuration</source>
+        <translation>他のデバイスは追加できません: システム構成によって設定されています</translation>
+    </message>
+    <message>
+        <source>Could not check the connection setting</source>
+        <translation>接続設定を確認できませんでした</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>再試行</translation>
+    </message>
+    <message>
+        <source>Allow other devices to connect first</source>
+        <translation>先に他のデバイスの接続を許可してください</translation>
+    </message>
+    <message>
+        <source>Pairing code</source>
+        <translation>ペアリングコード</translation>
+    </message>
+    <message>
+        <source>Scan it in Tessera on another device. On another computer run this while Tessera stays open here:</source>
+        <translation>もう一方のデバイスの Tessera でスキャンします。別のコンピューターでは、ここで Tessera を開いたまま次のコマンドを実行します:</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>完了</translation>
+    </message>
+    <message>
+        <source>The new device has to be on the same network as this computer. It copies your whole vault from this computer, even if your other devices are off.</source>
+        <translation>新しいデバイスはこのコンピューターと同じネットワークにある必要があります。他のデバイスの電源が切れていても、このコンピューターから保管庫全体をコピーします。</translation>
+    </message>
 </context>
 <context>
     <name>BankCard</name>
@@ -280,6 +324,14 @@
         <location line="+22" />
         <source>PIN</source>
         <translation>PIN</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>非表示</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>表示</translation>
     </message>
 </context>
 <context>
@@ -341,6 +393,50 @@
         <location line="+1" />
         <source>Repeat the hidden password</source>
         <translation>隠しパスワードを再入力</translation>
+    </message>
+    <message>
+        <source>Enter your current master password</source>
+        <translation>現在のマスターパスワードを入力してください</translation>
+    </message>
+    <message>
+        <source>Enter a new master password</source>
+        <translation>新しいマスターパスワードを入力してください</translation>
+    </message>
+    <message>
+        <source>The master password needs at least 8 characters</source>
+        <translation>マスターパスワードは 8 文字以上にしてください</translation>
+    </message>
+    <message>
+        <source>The passwords do not match</source>
+        <translation>パスワードが一致しません</translation>
+    </message>
+    <message>
+        <source>Enter a hidden password</source>
+        <translation>隠しパスワードを入力してください</translation>
+    </message>
+    <message>
+        <source>The hidden password needs at least 8 characters</source>
+        <translation>隠しパスワードは 8 文字以上にしてください</translation>
+    </message>
+    <message>
+        <source>The hidden password must be different from the ordinary one</source>
+        <translation>隠しパスワードは通常のパスワードと異なる必要があります</translation>
+    </message>
+    <message>
+        <source>Creating…</source>
+        <translation>作成中…</translation>
+    </message>
+    <message>
+        <source>Changing…</source>
+        <translation>変更中…</translation>
+    </message>
+    <message>
+        <source>Create</source>
+        <translation>作成</translation>
+    </message>
+    <message>
+        <source>Every device needs the new password before it can open the vault again.</source>
+        <translation>保管庫を再び開くには、すべてのデバイスで新しいパスワードが必要です。</translation>
     </message>
 </context>
 <context>
@@ -458,6 +554,38 @@
         <location line="+20" />
         <source>No devices yet</source>
         <translation>まだデバイスがありません</translation>
+    </message>
+    <message>
+        <source>Online now</source>
+        <translation>オンライン</translation>
+    </message>
+    <message>
+        <source>Synced %1</source>
+        <translation>同期済み %1</translation>
+    </message>
+    <message>
+        <source>Not synced with this computer yet</source>
+        <translation>このコンピューターとはまだ同期されていません</translation>
+    </message>
+    <message>
+        <source>Every device keeps a full encrypted copy of the vault and syncs with the others. Any device can add a new one, even if all the others are lost.</source>
+        <translation>各デバイスは保管庫の暗号化された完全なコピーを保持し、他のデバイスと同期します。他のすべてのデバイスを失っても、どのデバイスからでも新しいデバイスを追加できます。</translation>
+    </message>
+    <message>
+        <source>1 device in this vault</source>
+        <translation>この保管庫のデバイス 1 台</translation>
+    </message>
+    <message>
+        <source>%1 devices in this vault</source>
+        <translation>この保管庫のデバイス %1 台</translation>
+    </message>
+    <message>
+        <source>The device list could not be loaded</source>
+        <translation>デバイス一覧を読み込めませんでした</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>再試行</translation>
     </message>
 </context>
 <context>
@@ -697,6 +825,34 @@
         <location line="+80" />
         <source>Open in window</source>
         <translation>ウィンドウで開く</translation>
+    </message>
+    <message>
+        <source>Fields</source>
+        <translation>フィールド</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>非表示</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>表示</translation>
+    </message>
+    <message>
+        <source>Open </source>
+        <translation>開く</translation>
+    </message>
+    <message>
+        <source>%1 s</source>
+        <translation>%1 秒</translation>
+    </message>
+    <message>
+        <source>Copy code</source>
+        <translation>コードをコピーする</translation>
+    </message>
+    <message>
+        <source>Move to trash</source>
+        <translation>ゴミ箱に移動</translation>
     </message>
 </context>
 <context>
@@ -1107,6 +1263,30 @@
         <source>Keep the old one</source>
         <translation>古い方を残す</translation>
     </message>
+    <message>
+        <source>+ New group</source>
+        <translation>+ 新しいグループ</translation>
+    </message>
+    <message>
+        <source>Hidden · </source>
+        <translation>隠し · </translation>
+    </message>
+    <message>
+        <source> lines</source>
+        <translation> 行</translation>
+    </message>
+    <message>
+        <source>+  Add a one-time code</source>
+        <translation>+ ワンタイムコードを追加</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>完了</translation>
+    </message>
+    <message>
+        <source>Discard</source>
+        <translation>破棄</translation>
+    </message>
 </context>
 <context>
     <name>EntryPane</name>
@@ -1254,6 +1434,22 @@
         <location line="+2" />
         <source>Move to trash</source>
         <translation>ゴミ箱に移動</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>詳細</translation>
+    </message>
+    <message>
+        <source>History</source>
+        <translation>履歴</translation>
+    </message>
+    <message>
+        <source>Restore</source>
+        <translation>復元</translation>
+    </message>
+    <message>
+        <source>No older versions yet</source>
+        <translation>古いバージョンはまだありません</translation>
     </message>
 </context>
 <context>
@@ -2382,6 +2578,66 @@
         <source>Websites</source>
         <translation>ウェブサイト</translation>
     </message>
+    <message>
+        <source>SSH keys are not supported in this version</source>
+        <translation>このバージョンでは SSH キーはサポートされていません</translation>
+    </message>
+    <message>
+        <source>expired</source>
+        <translation>期限切れ</translation>
+    </message>
+    <message>
+        <source>Could not export the file</source>
+        <translation>ファイルをエクスポートできませんでした</translation>
+    </message>
+    <message>
+        <source>Enter your master password and try again.</source>
+        <translation>マスターパスワードを入力して、もう一度お試しください</translation>
+    </message>
+    <message>
+        <source>Check that you can write to the folder and that it has free space.</source>
+        <translation>フォルダーに書き込めることと、空き容量があることを確認してください</translation>
+    </message>
+    <message>
+        <source>This file cannot be read</source>
+        <translation>このファイルを読み込めません</translation>
+    </message>
+    <message>
+        <source>Check that you can open it, or choose another file.</source>
+        <translation>開けるか確認するか、別のファイルを選んでください。</translation>
+    </message>
+    <message>
+        <source>This file is too large</source>
+        <translation>このファイルは大きすぎます</translation>
+    </message>
+    <message>
+        <source>Files can be up to 24 MB.</source>
+        <translation>ファイルは 24 MB までです。</translation>
+    </message>
+    <message>
+        <source>Nothing here can be imported</source>
+        <translation>インポートできる項目はありません</translation>
+    </message>
+    <message>
+        <source>“%1” was not imported: %2</source>
+        <translation>「%1」はインポートされませんでした: %2</translation>
+    </message>
+    <message>
+        <source>Replace %1?</source>
+        <translation>%1 を置き換えますか？</translation>
+    </message>
+    <message>
+        <source>%1 already exists in %2. The backup will overwrite it.</source>
+        <translation>%1 は %2 に既にあります。バックアップで上書きされます。</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>置き換える</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>キャンセル</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -2790,6 +3046,10 @@
         <location filename="../qml/MainWindow.qml" line="907"/>
         <source>Group names are limited to 64 characters</source>
         <translation>グループ名は64文字までです</translation>
+    </message>
+    <message>
+        <source>The vault locked, so other devices can no longer connect.</source>
+        <translation>金庫がロックされたため、他のデバイスは接続できなくなりました。</translation>
     </message>
 </context>
 <context>
@@ -3466,6 +3726,14 @@
         <source>Sync now</source>
         <translation>今すぐ同期</translation>
     </message>
+    <message>
+        <source>Show password</source>
+        <translation>パスワードを表示</translation>
+    </message>
+    <message>
+        <source>Hide password</source>
+        <translation>パスワードを隠す</translation>
+    </message>
 </context>
 <context>
     <name>PasswordsPage</name>
@@ -3758,6 +4026,14 @@
         <source>Change master password</source>
         <translation>マスターパスワードを変更</translation>
     </message>
+    <message>
+        <source>Remove %1?</source>
+        <translation>%1 を削除しますか？</translation>
+    </message>
+    <message>
+        <source>It stops syncing for good. To use it again, reset Tessera on it and add it as a new device.</source>
+        <translation>このデバイスとは今後同期されません。再び使うには、そのデバイスで Tessera をリセットし、新しいデバイスとして追加してください。</translation>
+    </message>
 </context>
 <context>
     <name>RenameDeviceDialog</name>
@@ -3818,6 +4094,10 @@
         <location line="+0" />
         <source>The entry</source>
         <translation>項目</translation>
+    </message>
+    <message>
+        <source>The current values stay in the history.</source>
+        <translation>現在の値は履歴に残ります。</translation>
     </message>
 </context>
 <context>
@@ -3994,6 +4274,58 @@
         <location line="+4" />
         <source>Import and export</source>
         <translation>インポートとエクスポート</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>設定</translation>
+    </message>
+    <message>
+        <source>Shortcut</source>
+        <translation>ショートカット</translation>
+    </message>
+    <message>
+        <source>Open Tessera from anywhere with this shortcut</source>
+        <translation>このショートカットでどこからでも Tessera を開きます</translation>
+    </message>
+    <message>
+        <source>The password that locks and unlocks Tessera</source>
+        <translation>Tessera をロックおよびロック解除するパスワード</translation>
+    </message>
+    <message>
+        <source>Sync now</source>
+        <translation>今すぐ同期</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>確認中…</translation>
+    </message>
+    <message>
+        <source>Bring passwords from another manager or save a backup</source>
+        <translation>他の管理アプリからパスワードを取り込むか、バックアップを保存します</translation>
+    </message>
+    <message>
+        <source>Open Tessera when you log in</source>
+        <translation>ログイン時に Tessera を開く</translation>
+    </message>
+    <message>
+        <source>Other devices can add themselves from Devices → Add a device</source>
+        <translation>他のデバイスは デバイス → デバイスを追加 から追加できます</translation>
+    </message>
+    <message>
+        <source>Other devices cannot add themselves right now</source>
+        <translation>今は他のデバイスを追加できません</translation>
+    </message>
+    <message>
+        <source>Could not check the connection setting</source>
+        <translation>接続設定を確認できませんでした</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>再試行</translation>
+    </message>
+    <message>
+        <source>Shows the icon of the website in the list and the details</source>
+        <translation>一覧と詳細にウェブサイトのアイコンを表示します</translation>
     </message>
 </context>
 <context>
@@ -4186,6 +4518,14 @@
         <source>Unlock</source>
         <translation>ロック解除</translation>
     </message>
+    <message>
+        <source>Enter your master password</source>
+        <translation>マスターパスワードを入力してください</translation>
+    </message>
+    <message>
+        <source>Unlocking…</source>
+        <translation>ロック解除中…</translation>
+    </message>
 </context>
 <context>
     <name>WelcomePage</name>
@@ -4291,6 +4631,110 @@
         <location line="+0" />
         <source>Join the vault</source>
         <translation>ボールトに参加する</translation>
+    </message>
+    <message>
+        <source>The master password needs at least 8 characters</source>
+        <translation>マスターパスワードは 8 文字以上にしてください</translation>
+    </message>
+    <message>
+        <source>The passwords do not match</source>
+        <translation>パスワードが一致しません</translation>
+    </message>
+    <message>
+        <source>The hidden password needs at least 8 characters</source>
+        <translation>隠しパスワードは 8 文字以上にしてください</translation>
+    </message>
+    <message>
+        <source>The hidden password must be different from the ordinary one</source>
+        <translation>隠しパスワードは通常のパスワードと異なる必要があります</translation>
+    </message>
+    <message>
+        <source>Paste the pairing link from the other device</source>
+        <translation>他のデバイスからペアリングリンクを貼り付けます</translation>
+    </message>
+    <message>
+        <source>Choose the backup file</source>
+        <translation>バックアップファイルを選択</translation>
+    </message>
+    <message>
+        <source>Restore from a backup</source>
+        <translation>バックアップから復元</translation>
+    </message>
+    <message>
+        <source>After creating the vault you choose what to import from your other password manager.</source>
+        <translation>保管庫を作成したあとに、他のパスワード管理アプリから何を取り込むか選びます。</translation>
+    </message>
+    <message>
+        <source>Choose a master password. It opens the vault on every device, and nobody can recover it if it is lost, so keep it somewhere safe</source>
+        <translation>マスターパスワードを決めてください。すべてのデバイスで保管庫を開くのに使います。忘れると誰にも復元できないため、安全な場所に控えておいてください</translation>
+    </message>
+    <message>
+        <source>Blank uses this computer&apos;s name</source>
+        <translation>空欄ではこのコンピューターの名前</translation>
+    </message>
+    <message>
+        <source>On the other device open Devices → Add a device and copy the pairing link here.</source>
+        <translation>もう一方のデバイスで デバイス → デバイスを追加 を開き、ペアリングリンクをここにコピーします。</translation>
+    </message>
+    <message>
+        <source>Bring back a vault from a Tessera backup file. It starts here as a new vault, and you can add your other devices to it afterwards</source>
+        <translation>Tessera のバックアップファイルから保管庫を復元します。ここでは新しい保管庫として始まり、後から他のデバイスを追加できます</translation>
+    </message>
+    <message>
+        <source>Choose another file</source>
+        <translation>別のファイルを選択</translation>
+    </message>
+    <message>
+        <source>Master password of the backup</source>
+        <translation>バックアップのマスターパスワード</translation>
+    </message>
+    <message>
+        <source>Restoring…</source>
+        <translation>復元中…</translation>
+    </message>
+    <message>
+        <source>Restore the vault</source>
+        <translation>保管庫を復元</translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation>言語</translation>
+    </message>
+    <message>
+        <source>Tessera backup</source>
+        <translation>Tesseraのバックアップ</translation>
+    </message>
+    <message>
+        <source>All files</source>
+        <translation>すべてのファイル</translation>
+    </message>
+    <message>
+        <source>Type a master password to create the vault</source>
+        <translation>保管庫を作成するにはマスターパスワードを入力してください</translation>
+    </message>
+    <message>
+        <source>Type the master password again to confirm it</source>
+        <translation>確認のためマスターパスワードをもう一度入力してください</translation>
+    </message>
+    <message>
+        <source>Type a hidden password or turn the hidden space off</source>
+        <translation>隠しパスワードを入力するか、隠しスペースをオフにしてください</translation>
+    </message>
+    <message>
+        <source>Type the hidden password again to confirm it</source>
+        <translation>確認のため隠しパスワードをもう一度入力してください</translation>
+    </message>
+    <message>
+        <source>Enter the master password to join the vault</source>
+        <translation>保管庫に参加するにはマスターパスワードを入力してください</translation>
+    </message>
+    <message>
+        <source>Choose a Tessera backup file to restore</source>
+        <translation>復元する Tessera のバックアップファイルを選択してください</translation>
+    </message>
+    <message>
+        <source>Enter the password you set when the backup was made</source>
+        <translation>バックアップ作成時に設定したパスワードを入力してください</translation>
     </message>
 </context>
 <context>
@@ -5435,6 +5879,93 @@
         <location filename="rust.cpp" line="90"/>
         <source>Set up Tessera…</source>
         <translation>Tessera の設定…</translation>
+    </message>
+    <message>
+        <source>A file with that name already exists</source>
+        <translation>その名前のファイルはすでにあります</translation>
+    </message>
+    <message>
+        <source>Choose the backup file</source>
+        <translation>バックアップファイルを選択</translation>
+    </message>
+    <message>
+        <source>Enter the master password</source>
+        <translation>マスターパスワードを入力してください</translation>
+    </message>
+    <message>
+        <source>Enter the master password of the backup</source>
+        <translation>バックアップのマスターパスワードを入力してください</translation>
+    </message>
+    <message>
+        <source>Tessera could not accept connections on this computer. Another program may be using the port.</source>
+        <translation>Tessera はこのコンピューターで接続を受け付けられませんでした。別のプログラムがポートを使用している可能性があります。</translation>
+    </message>
+    <message>
+        <source>Tessera is busy. Try again in a moment.</source>
+        <translation>Tessera は処理中です。少し待ってからもう一度お試しください。</translation>
+    </message>
+    <message>
+        <source>The current password is wrong</source>
+        <translation>現在のパスワードが違います</translation>
+    </message>
+    <message>
+        <source>The file could not be written; check the folder and the free space</source>
+        <translation>ファイルを書き込めませんでした。フォルダーと空き容量を確認してください</translation>
+    </message>
+    <message>
+        <source>The folder does not exist</source>
+        <translation>フォルダーが存在しません</translation>
+    </message>
+    <message>
+        <source>The folder is read-only or you cannot write to it</source>
+        <translation>フォルダーが読み取り専用か、書き込めません</translation>
+    </message>
+    <message>
+        <source>The other device is not reachable. Check that both devices are on the same network and that Tessera is open on the other one.</source>
+        <translation>もう一方のデバイスに接続できません。両方のデバイスが同じネットワークにあり、もう一方で Tessera が開いているか確認してください。</translation>
+    </message>
+    <message>
+        <source>The vault is busy. Try again in a moment.</source>
+        <translation>保管庫は使用中です。しばらくしてからもう一度お試しください。</translation>
+    </message>
+    <message>
+        <source>This file cannot be read</source>
+        <translation>このファイルを読み込めません</translation>
+    </message>
+    <message>
+        <source>This file is too big to be a backup</source>
+        <translation>このファイルはバックアップとしては大きすぎます</translation>
+    </message>
+    <message>
+        <source>This file is too large</source>
+        <translation>このファイルは大きすぎます</translation>
+    </message>
+    <message>
+        <source>This is not a Tessera pairing link</source>
+        <translation>Tessera のペアリングリンクではありません</translation>
+    </message>
+    <message>
+        <source>Too many wrong passwords. Try again in %1 s</source>
+        <translation>間違ったパスワードが多すぎます。%1 秒後にもう一度お試しください</translation>
+    </message>
+    <message>
+        <source>Version restored</source>
+        <translation>復元しました</translation>
+    </message>
+    <message>
+        <source>Wrong password</source>
+        <translation>パスワードが違います</translation>
+    </message>
+</context>
+<context>
+    <name>LabeledField</name>
+    <message>
+        <source>Hide password</source>
+        <translation>パスワードを隠す</translation>
+    </message>
+    <message>
+        <source>Show password</source>
+        <translation>パスワードを表示</translation>
     </message>
 </context>
 </TS>

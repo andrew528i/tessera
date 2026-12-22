@@ -6,6 +6,7 @@
     <string name="widget_search_hint">Passwörter suchen</string>
 
     <string name="error_wrong_password">Falsches Passwort</string>
+    <string name="error_throttled">Zu viele falsche Passwörter. Erneut versuchen in %1$d s</string>
     <string name="error_locked">Der Tresor ist gesperrt</string>
     <string name="error_rekeyed">Das Master-Passwort wurde auf einem anderen Gerät geändert. Entsperren Sie mit dem neuen.</string>
     <string name="error_not_found">Das gibt es nicht mehr</string>

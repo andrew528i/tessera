@@ -1,9 +1,11 @@
 #include "native.h"
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QDateTime>
 #include <QtCore/QLocale>
 #include <QtCore/QMetaObject>
 #include <QtCore/QTranslator>
+#include <QtQml/QQmlEngine>
 #include <QtCore/QMimeData>
 #include <QtCore/QUrl>
 #include <QtCore/QVariant>
@@ -26,6 +28,16 @@
 #include <QtWidgets/QSystemTrayIcon>
 #include "tessera-desktop/src/native.cxxqt.h"
 
+static QQmlEngine* mainEngine = nullptr;
+
+extern "C" void tesseraRememberEngine(void* engine) { mainEngine = static_cast<QQmlEngine*>(engine); }
+extern "C" void tesseraRetranslate()
+{
+    if (mainEngine) {
+        mainEngine->retranslate();
+    }
+}
+
 namespace tessera {
 
 namespace {
@@ -43,6 +55,20 @@ protected:
             for (QWindow* window : QGuiApplication::topLevelWindows()) {
                 if (window->isVisible() && window->objectName() == QStringLiteral("overlayWindow")) {
                     QMetaObject::invokeMethod(window, "controlHelp", QVariant(type == QEvent::KeyPress));
+                }
+            }
+        }
+        const bool input = type == QEvent::KeyPress || type == QEvent::MouseButtonPress || type == QEvent::MouseButtonRelease
+            || type == QEvent::MouseMove || type == QEvent::Wheel || type == QEvent::TouchBegin || type == QEvent::HoverMove;
+        if (input) {
+            static qint64 last = 0;
+            const qint64 now = QDateTime::currentMSecsSinceEpoch();
+            if (now - last >= 250) {
+                last = now;
+                for (QWindow* window : QGuiApplication::topLevelWindows()) {
+                    if (window->isVisible() && window->metaObject()->indexOfMethod("userActivity()") >= 0) {
+                        QMetaObject::invokeMethod(window, "userActivity");
+                    }
                 }
             }
         }

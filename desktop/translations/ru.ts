@@ -180,6 +180,14 @@
         <source>Cancel</source>
         <translation>Отмена</translation>
     </message>
+    <message>
+        <source>The group %1 that the import created will be removed, restoring its entries brings it back.</source>
+        <translation>Группа %1, созданная импортом, будет удалена, восстановление её записей вернёт её.</translation>
+    </message>
+    <message>
+        <source>The groups %1 that the import created will be removed, restoring their entries brings them back.</source>
+        <translation>Группы %1, созданные импортом, будут удалены, восстановление их записей вернёт их.</translation>
+    </message>
 </context>
 <context>
     <name>AddDeviceDialog</name>
@@ -240,6 +248,42 @@
         <source>Cancel</source>
         <translation>Отмена</translation>
     </message>
+    <message>
+        <source>Other devices cannot add themselves until this computer accepts connections.</source>
+        <translation>Другие устройства не могут добавиться, пока этот компьютер не принимает подключения.</translation>
+    </message>
+    <message>
+        <source>Other devices cannot add themselves: set by your system configuration</source>
+        <translation>Другие устройства не могут добавиться: так задано в конфигурации системы</translation>
+    </message>
+    <message>
+        <source>Could not check the connection setting</source>
+        <translation>Не удалось проверить настройку подключения</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Повторить</translation>
+    </message>
+    <message>
+        <source>Allow other devices to connect first</source>
+        <translation>Сначала разрешите подключение других устройств</translation>
+    </message>
+    <message>
+        <source>Pairing code</source>
+        <translation>Код подключения</translation>
+    </message>
+    <message>
+        <source>Scan it in Tessera on another device. On another computer run this while Tessera stays open here:</source>
+        <translation>Отсканируйте его в Tessera на другом устройстве. На другом компьютере выполните это, пока Tessera здесь открыта:</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Готово</translation>
+    </message>
+    <message>
+        <source>The new device has to be on the same network as this computer. It copies your whole vault from this computer, even if your other devices are off.</source>
+        <translation>Новое устройство должно быть в&#xa0;той же сети, что и&#xa0;этот компьютер. Оно копирует всё хранилище с&#xa0;этого компьютера, даже если другие устройства выключены.</translation>
+    </message>
 </context>
 <context>
     <name>BankCard</name>
@@ -280,6 +324,14 @@
         <location line="+22" />
         <source>PIN</source>
         <translation>PIN-код</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>Скрыть</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Показать</translation>
     </message>
 </context>
 <context>
@@ -341,6 +393,50 @@
         <location line="+1" />
         <source>Repeat the hidden password</source>
         <translation>Повторите скрытый пароль</translation>
+    </message>
+    <message>
+        <source>Enter your current master password</source>
+        <translation>Введите текущий мастер-пароль</translation>
+    </message>
+    <message>
+        <source>Enter a new master password</source>
+        <translation>Введите новый мастер-пароль</translation>
+    </message>
+    <message>
+        <source>The master password needs at least 8 characters</source>
+        <translation>Мастер-пароль должен содержать не менее 8 символов</translation>
+    </message>
+    <message>
+        <source>The passwords do not match</source>
+        <translation>Пароли не совпадают</translation>
+    </message>
+    <message>
+        <source>Enter a hidden password</source>
+        <translation>Введите скрытый пароль</translation>
+    </message>
+    <message>
+        <source>The hidden password needs at least 8 characters</source>
+        <translation>Скрытый пароль должен содержать не менее 8 символов</translation>
+    </message>
+    <message>
+        <source>The hidden password must be different from the ordinary one</source>
+        <translation>Скрытый пароль должен отличаться от обычного</translation>
+    </message>
+    <message>
+        <source>Creating…</source>
+        <translation>Создание…</translation>
+    </message>
+    <message>
+        <source>Changing…</source>
+        <translation>Изменение…</translation>
+    </message>
+    <message>
+        <source>Create</source>
+        <translation>Создать</translation>
+    </message>
+    <message>
+        <source>Every device needs the new password before it can open the vault again.</source>
+        <translation>Каждому устройству понадобится новый пароль, прежде чем оно снова откроет хранилище.</translation>
     </message>
 </context>
 <context>
@@ -458,6 +554,38 @@
         <location line="+20" />
         <source>No devices yet</source>
         <translation>Устройств пока нет</translation>
+    </message>
+    <message>
+        <source>Online now</source>
+        <translation>Сейчас в сети</translation>
+    </message>
+    <message>
+        <source>Synced %1</source>
+        <translation>Синхронизировано %1</translation>
+    </message>
+    <message>
+        <source>Not synced with this computer yet</source>
+        <translation>Ещё не синхронизировано с этим компьютером</translation>
+    </message>
+    <message>
+        <source>Every device keeps a full encrypted copy of the vault and syncs with the others. Any device can add a new one, even if all the others are lost.</source>
+        <translation>Каждое устройство хранит полную зашифрованную копию хранилища и&#xa0;синхронизируется с&#xa0;остальными. Любое устройство может добавить новое, даже если все остальные потеряны.</translation>
+    </message>
+    <message>
+        <source>1 device in this vault</source>
+        <translation>1 устройство в&#xa0;этом хранилище</translation>
+    </message>
+    <message>
+        <source>%1 devices in this vault</source>
+        <translation>Устройств в&#xa0;этом хранилище: %1</translation>
+    </message>
+    <message>
+        <source>The device list could not be loaded</source>
+        <translation>Не удалось загрузить список устройств</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Повторить</translation>
     </message>
 </context>
 <context>
@@ -697,6 +825,34 @@
         <location line="+80" />
         <source>Open in window</source>
         <translation>Открыть в окне</translation>
+    </message>
+    <message>
+        <source>Fields</source>
+        <translation>Поля</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>Скрыть</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Показать</translation>
+    </message>
+    <message>
+        <source>Open </source>
+        <translation>Открыть</translation>
+    </message>
+    <message>
+        <source>%1 s</source>
+        <translation>%1 с</translation>
+    </message>
+    <message>
+        <source>Copy code</source>
+        <translation>Скопировать код</translation>
+    </message>
+    <message>
+        <source>Move to trash</source>
+        <translation>Переместить в корзину</translation>
     </message>
 </context>
 <context>
@@ -1109,6 +1265,30 @@
         <source>Keep the old one</source>
         <translation>Оставить старый</translation>
     </message>
+    <message>
+        <source>+ New group</source>
+        <translation>+ Новая группа</translation>
+    </message>
+    <message>
+        <source>Hidden · </source>
+        <translation>Скрытый · </translation>
+    </message>
+    <message>
+        <source> lines</source>
+        <translation> линии</translation>
+    </message>
+    <message>
+        <source>+  Add a one-time code</source>
+        <translation>+ Добавить одноразовый код</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Готово</translation>
+    </message>
+    <message>
+        <source>Discard</source>
+        <translation>Не сохранять</translation>
+    </message>
 </context>
 <context>
     <name>EntryPane</name>
@@ -1256,6 +1436,22 @@
         <location line="+2" />
         <source>Move to trash</source>
         <translation>Переместить в корзину</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>Поля</translation>
+    </message>
+    <message>
+        <source>History</source>
+        <translation>История</translation>
+    </message>
+    <message>
+        <source>Restore</source>
+        <translation>Восстановить</translation>
+    </message>
+    <message>
+        <source>No older versions yet</source>
+        <translation>Старых версий пока нет</translation>
     </message>
 </context>
 <context>
@@ -2384,6 +2580,66 @@
         <source>Websites</source>
         <translation>Сайты</translation>
     </message>
+    <message>
+        <source>SSH keys are not supported in this version</source>
+        <translation>Ключи SSH не поддерживаются в этой версии</translation>
+    </message>
+    <message>
+        <source>expired</source>
+        <translation>истёк срок</translation>
+    </message>
+    <message>
+        <source>Could not export the file</source>
+        <translation>Не удалось экспортировать файл</translation>
+    </message>
+    <message>
+        <source>Enter your master password and try again.</source>
+        <translation>Введите мастер-пароль и повторите попытку.</translation>
+    </message>
+    <message>
+        <source>Check that you can write to the folder and that it has free space.</source>
+        <translation>Проверьте, что в папку можно записать и на ней есть свободное место.</translation>
+    </message>
+    <message>
+        <source>This file cannot be read</source>
+        <translation>Не удалось прочитать этот файл</translation>
+    </message>
+    <message>
+        <source>Check that you can open it, or choose another file.</source>
+        <translation>Проверьте, что файл открывается, или выберите другой.</translation>
+    </message>
+    <message>
+        <source>This file is too large</source>
+        <translation>Этот файл слишком большой</translation>
+    </message>
+    <message>
+        <source>Files can be up to 24 MB.</source>
+        <translation>Файлы могут быть до 24 МБ.</translation>
+    </message>
+    <message>
+        <source>Nothing here can be imported</source>
+        <translation>Отсюда нечего импортировать</translation>
+    </message>
+    <message>
+        <source>“%1” was not imported: %2</source>
+        <translation>«%1» не импортировано: %2</translation>
+    </message>
+    <message>
+        <source>Replace %1?</source>
+        <translation>Заменить %1?</translation>
+    </message>
+    <message>
+        <source>%1 already exists in %2. The backup will overwrite it.</source>
+        <translation>%1 уже есть в %2. Резервная копия заменит его.</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>Заменить</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -2792,6 +3048,10 @@
         <location filename="../qml/MainWindow.qml" line="907"/>
         <source>Group names are limited to 64 characters</source>
         <translation>Название группы — не длиннее 64 символов</translation>
+    </message>
+    <message>
+        <source>The vault locked, so other devices can no longer connect.</source>
+        <translation>Хранилище заблокировано, поэтому другие устройства больше не могут подключиться.</translation>
     </message>
 </context>
 <context>
@@ -3468,6 +3728,14 @@
         <source>Sync now</source>
         <translation>Синхронизировать</translation>
     </message>
+    <message>
+        <source>Show password</source>
+        <translation>Показать пароль</translation>
+    </message>
+    <message>
+        <source>Hide password</source>
+        <translation>Скрыть пароль</translation>
+    </message>
 </context>
 <context>
     <name>PasswordsPage</name>
@@ -3760,6 +4028,14 @@
         <source>Change master password</source>
         <translation>Изменить мастер-пароль</translation>
     </message>
+    <message>
+        <source>Remove %1?</source>
+        <translation>Удалить %1?</translation>
+    </message>
+    <message>
+        <source>It stops syncing for good. To use it again, reset Tessera on it and add it as a new device.</source>
+        <translation>Устройство перестанет синхронизироваться навсегда. Чтобы снова использовать его, сбросьте на нём Tessera и добавьте как новое устройство.</translation>
+    </message>
 </context>
 <context>
     <name>RenameDeviceDialog</name>
@@ -3820,6 +4096,10 @@
         <location line="+0" />
         <source>The entry</source>
         <translation>Запись</translation>
+    </message>
+    <message>
+        <source>The current values stay in the history.</source>
+        <translation>Текущие значения останутся в&#xa0;истории.</translation>
     </message>
 </context>
 <context>
@@ -3996,6 +4276,58 @@
         <location line="+4" />
         <source>Import and export</source>
         <translation>Импорт и экспорт</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Настройки</translation>
+    </message>
+    <message>
+        <source>Shortcut</source>
+        <translation>Сочетание клавиш</translation>
+    </message>
+    <message>
+        <source>Open Tessera from anywhere with this shortcut</source>
+        <translation>Открывает Tessera из любого места по этому сочетанию клавиш</translation>
+    </message>
+    <message>
+        <source>The password that locks and unlocks Tessera</source>
+        <translation>Пароль, который блокирует и&#xa0;разблокирует Tessera</translation>
+    </message>
+    <message>
+        <source>Sync now</source>
+        <translation>Синхронизировать</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Проверка…</translation>
+    </message>
+    <message>
+        <source>Bring passwords from another manager or save a backup</source>
+        <translation>Перенести пароли из другого менеджера или сохранить резервную копию</translation>
+    </message>
+    <message>
+        <source>Open Tessera when you log in</source>
+        <translation>Открывать Tessera при входе в систему</translation>
+    </message>
+    <message>
+        <source>Other devices can add themselves from Devices → Add a device</source>
+        <translation>Другие устройства могут добавиться через «Устройства → Добавить устройство»</translation>
+    </message>
+    <message>
+        <source>Other devices cannot add themselves right now</source>
+        <translation>Сейчас другие устройства не могут добавиться</translation>
+    </message>
+    <message>
+        <source>Could not check the connection setting</source>
+        <translation>Не удалось проверить настройку подключения</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Повторить</translation>
+    </message>
+    <message>
+        <source>Shows the icon of the website in the list and the details</source>
+        <translation>Показывает значок сайта в списке и в подробностях</translation>
     </message>
 </context>
 <context>
@@ -4190,6 +4522,14 @@
         <source>Unlock</source>
         <translation>Разблокировать</translation>
     </message>
+    <message>
+        <source>Enter your master password</source>
+        <translation>Введите мастер-пароль</translation>
+    </message>
+    <message>
+        <source>Unlocking…</source>
+        <translation>Разблокировка…</translation>
+    </message>
 </context>
 <context>
     <name>WelcomePage</name>
@@ -4295,6 +4635,110 @@
         <location line="+0" />
         <source>Join the vault</source>
         <translation>Присоединиться к хранилищу</translation>
+    </message>
+    <message>
+        <source>The master password needs at least 8 characters</source>
+        <translation>Мастер-пароль должен содержать не менее 8 символов</translation>
+    </message>
+    <message>
+        <source>The passwords do not match</source>
+        <translation>Пароли не совпадают</translation>
+    </message>
+    <message>
+        <source>The hidden password needs at least 8 characters</source>
+        <translation>Скрытый пароль должен содержать не менее 8 символов</translation>
+    </message>
+    <message>
+        <source>The hidden password must be different from the ordinary one</source>
+        <translation>Скрытый пароль должен отличаться от обычного</translation>
+    </message>
+    <message>
+        <source>Paste the pairing link from the other device</source>
+        <translation>Вставьте ссылку на сопряжение с другого устройства.</translation>
+    </message>
+    <message>
+        <source>Choose the backup file</source>
+        <translation>Выбрать файл резервной копии</translation>
+    </message>
+    <message>
+        <source>Restore from a backup</source>
+        <translation>Восстановить из резервной копии</translation>
+    </message>
+    <message>
+        <source>After creating the vault you choose what to import from your other password manager.</source>
+        <translation>После создания хранилища вы выберете, что импортировать из другого менеджера паролей.</translation>
+    </message>
+    <message>
+        <source>Choose a master password. It opens the vault on every device, and nobody can recover it if it is lost, so keep it somewhere safe</source>
+        <translation>Придумайте мастер-пароль. Он открывает хранилище на&#xa0;всех устройствах, и&#xa0;восстановить его в&#xa0;случае потери никто не&#xa0;сможет, поэтому храните его в&#xa0;надёжном месте</translation>
+    </message>
+    <message>
+        <source>Blank uses this computer&apos;s name</source>
+        <translation>Пусто — имя этого компьютера</translation>
+    </message>
+    <message>
+        <source>On the other device open Devices → Add a device and copy the pairing link here.</source>
+        <translation>На другом устройстве откройте «Устройства → Добавить устройство» и скопируйте ссылку для подключения сюда.</translation>
+    </message>
+    <message>
+        <source>Bring back a vault from a Tessera backup file. It starts here as a new vault, and you can add your other devices to it afterwards</source>
+        <translation>Восстановите хранилище из&#xa0;резервной копии Tessera. Здесь оно начнётся как новое хранилище, а&#xa0;другие устройства можно добавить позже</translation>
+    </message>
+    <message>
+        <source>Choose another file</source>
+        <translation>Выбрать другой файл</translation>
+    </message>
+    <message>
+        <source>Master password of the backup</source>
+        <translation>Мастер-пароль резервной копии</translation>
+    </message>
+    <message>
+        <source>Restoring…</source>
+        <translation>Восстановление…</translation>
+    </message>
+    <message>
+        <source>Restore the vault</source>
+        <translation>Восстановить хранилище</translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation>Язык</translation>
+    </message>
+    <message>
+        <source>Tessera backup</source>
+        <translation>Резервная копия Tessera</translation>
+    </message>
+    <message>
+        <source>All files</source>
+        <translation>Все файлы</translation>
+    </message>
+    <message>
+        <source>Type a master password to create the vault</source>
+        <translation>Введите мастер-пароль, чтобы создать хранилище</translation>
+    </message>
+    <message>
+        <source>Type the master password again to confirm it</source>
+        <translation>Введите мастер-пароль ещё раз для подтверждения</translation>
+    </message>
+    <message>
+        <source>Type a hidden password or turn the hidden space off</source>
+        <translation>Введите скрытый пароль или отключите скрытое пространство</translation>
+    </message>
+    <message>
+        <source>Type the hidden password again to confirm it</source>
+        <translation>Введите скрытый пароль ещё раз для подтверждения</translation>
+    </message>
+    <message>
+        <source>Enter the master password to join the vault</source>
+        <translation>Введите мастер-пароль, чтобы присоединиться к&#xa0;хранилищу</translation>
+    </message>
+    <message>
+        <source>Choose a Tessera backup file to restore</source>
+        <translation>Выберите резервную копию Tessera для восстановления</translation>
+    </message>
+    <message>
+        <source>Enter the password you set when the backup was made</source>
+        <translation>Введите пароль, заданный при создании резервной копии</translation>
     </message>
 </context>
 <context>
@@ -5439,6 +5883,93 @@
         <location filename="rust.cpp" line="90"/>
         <source>Set up Tessera…</source>
         <translation>Настройка Tessera…</translation>
+    </message>
+    <message>
+        <source>A file with that name already exists</source>
+        <translation>Файл с таким именем уже существует</translation>
+    </message>
+    <message>
+        <source>Choose the backup file</source>
+        <translation>Выбрать файл резервной копии</translation>
+    </message>
+    <message>
+        <source>Enter the master password</source>
+        <translation>Введите мастер-пароль</translation>
+    </message>
+    <message>
+        <source>Enter the master password of the backup</source>
+        <translation>Введите мастер-пароль резервной копии</translation>
+    </message>
+    <message>
+        <source>Tessera could not accept connections on this computer. Another program may be using the port.</source>
+        <translation>Tessera не удалось принимать подключения на этом компьютере. Возможно, порт использует другая программа.</translation>
+    </message>
+    <message>
+        <source>Tessera is busy. Try again in a moment.</source>
+        <translation>Tessera занята. Повторите попытку чуть позже.</translation>
+    </message>
+    <message>
+        <source>The current password is wrong</source>
+        <translation>Текущий пароль неверный</translation>
+    </message>
+    <message>
+        <source>The file could not be written; check the folder and the free space</source>
+        <translation>Не удалось записать файл; проверьте папку и свободное место</translation>
+    </message>
+    <message>
+        <source>The folder does not exist</source>
+        <translation>Папки не существует</translation>
+    </message>
+    <message>
+        <source>The folder is read-only or you cannot write to it</source>
+        <translation>Папка доступна только для чтения или в неё нельзя записать</translation>
+    </message>
+    <message>
+        <source>The other device is not reachable. Check that both devices are on the same network and that Tessera is open on the other one.</source>
+        <translation>Другое устройство недоступно. Проверьте, что оба устройства в одной сети и Tessera открыта на другом.</translation>
+    </message>
+    <message>
+        <source>The vault is busy. Try again in a moment.</source>
+        <translation>Хранилище занято. Попробуйте ещё раз через мгновение.</translation>
+    </message>
+    <message>
+        <source>This file cannot be read</source>
+        <translation>Не удалось прочитать этот файл</translation>
+    </message>
+    <message>
+        <source>This file is too big to be a backup</source>
+        <translation>Этот файл слишком большой для резервной копии</translation>
+    </message>
+    <message>
+        <source>This file is too large</source>
+        <translation>Этот файл слишком большой</translation>
+    </message>
+    <message>
+        <source>This is not a Tessera pairing link</source>
+        <translation>Это не ссылка для подключения к Tessera</translation>
+    </message>
+    <message>
+        <source>Too many wrong passwords. Try again in %1 s</source>
+        <translation>Слишком много неверных паролей. Повторите через %1 с</translation>
+    </message>
+    <message>
+        <source>Version restored</source>
+        <translation>Восстановлено</translation>
+    </message>
+    <message>
+        <source>Wrong password</source>
+        <translation>Неверный пароль</translation>
+    </message>
+</context>
+<context>
+    <name>LabeledField</name>
+    <message>
+        <source>Hide password</source>
+        <translation>Скрыть пароль</translation>
+    </message>
+    <message>
+        <source>Show password</source>
+        <translation>Показать пароль</translation>
     </message>
 </context>
 </TS>

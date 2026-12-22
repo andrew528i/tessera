@@ -28,6 +28,23 @@ ApplicationWindow {
 
     property string status: ""
     property bool statusError: false
+    property bool throttled: false
+    property int throttleSeconds: 0
+    property string throttleMessage: ""
+    property var fileExists: null
+    property var nextRequest: null
+
+    function setThrottled(seconds, message) {
+        const active = seconds > 0
+        const showing = statusError && throttleMessage.length > 0 && status === throttleMessage
+        throttled = active
+        throttleSeconds = active ? seconds : 0
+        throttleMessage = active ? message : ""
+        if (showing) {
+            status = throttleMessage
+            statusError = active
+        }
+    }
     property bool vaultExists: true
     property bool undoAvailable: false
     property bool focusFollowsMouse: false
@@ -120,14 +137,14 @@ ApplicationWindow {
     signal closeRequested()
     signal setupRequested()
     signal undoRequested()
-    signal importPreviewRequested(string path, string password, string keyFile)
+    signal importPreviewRequested(string path, string password, string keyFile, int request)
     signal importRowRequested(string path, string password, string keyFile, string key)
     signal verifyRequested(string password)
     signal importRequested(string path, string password, string keyFile, string placement, string group)
     signal activityRequested()
     signal undoPreviewRequested(string id)
     signal undoImportRequested(string id)
-    signal exportRequested(string password, string path)
+    signal exportRequested(string password, string path, int request)
 
     function translucent(color, opacity) {
         return Qt.rgba(color.r, color.g, color.b, opacity)
@@ -167,6 +184,11 @@ ApplicationWindow {
         ctrlHelpTimer.stop()
         helpVisible = false
         helpPinned = false
+    }
+
+    signal activity()
+    function userActivity() {
+        activity()
     }
 
     function controlHelp(pressed) {
@@ -940,8 +962,8 @@ ApplicationWindow {
         activityRequested()
     }
 
-    function setImportPreview(preview) {
-        importExportView.setPreview(preview)
+    function setImportPreview(preview, request) {
+        importExportView.setPreview(preview, request)
     }
 
     function setImportRowDetails(details) {
@@ -979,8 +1001,16 @@ ApplicationWindow {
         activityView.setUndoPreview(preview)
     }
 
-    function exportFinished(message) {
-        importExportView.finishExport(message)
+    function exportFinished(message, request) {
+        importExportView.finishExport(message, request)
+    }
+
+    function importFailed(message, kind, request) {
+        importExportView.openFailed(message, kind, request)
+    }
+
+    function exportFailed(message, kind, request) {
+        importExportView.exportFailed(message, kind, request)
     }
 
     function mutationFinished(message) {
@@ -1347,7 +1377,7 @@ ApplicationWindow {
     }
 
     function requestUnlock() {
-        if (loading || masterPassword.text.length === 0) {
+        if (loading || masterPassword.text.length === 0 || throttled) {
             return
         }
         const password = masterPassword.text
@@ -1492,13 +1522,17 @@ ApplicationWindow {
                 sources: window.importSources
                 maxHeight: window.fixedHeight - 28
                 Layout.fillWidth: true
+                throttleSeconds: window.throttleSeconds
+                throttleMessage: window.throttleMessage
+                fileExists: window.fileExists
+                nextRequest: window.nextRequest
                 onCloseRequested: window.detailsAction()
                 onNotify: message => window.notify(message)
-                onPreviewRequested: (path, password, keyFile) => window.importPreviewRequested(path, password, keyFile)
+                onPreviewRequested: (path, password, keyFile, request) => window.importPreviewRequested(path, password, keyFile, request)
                 onRowPreviewRequested: (path, password, keyFile, key) => window.importRowRequested(path, password, keyFile, key)
                 onVerifyRequested: password => window.verifyRequested(password)
                 onImportRequested: (path, password, keyFile, placement, group) => window.importRequested(path, password, keyFile, placement, group)
-                onExportRequested: (password, path) => window.exportRequested(password, path)
+                onExportRequested: (password, path, request) => window.exportRequested(password, path, request)
             }
 
             Activity {
@@ -1516,6 +1550,8 @@ ApplicationWindow {
                 id: entryDetails
                 objectName: "entryDetails"
                 cardFace: window.cardFace
+                throttleSeconds: window.throttleSeconds
+                throttleMessage: window.throttleMessage
                 onPasskeyExportRequested: (path, password, file) => window.passkeyExportRequested(path, password, file)
                 visible: window.view === "details" && !window.unlockVisible
                 Layout.fillWidth: true
@@ -2183,7 +2219,7 @@ ApplicationWindow {
                 visible: window.unlockVisible && window.vaultExists
                 Layout.fillWidth: true
                 Layout.preferredHeight: 32
-                enabled: masterPassword.text.length > 0 && !window.loading
+                enabled: masterPassword.text.length > 0 && !window.loading && !window.throttled
                 onClicked: window.requestUnlock()
 
                 contentItem: Item {

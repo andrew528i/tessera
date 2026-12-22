@@ -4,23 +4,25 @@ Rectangle {
     id: toggle
     objectName: "toggle"
     property bool checked: false
-    property string label: parent && parent.label !== undefined ? parent.label : ""
+    property string label: ""
     signal toggled()
-    function clicked() { toggle.toggled() }
+    function clicked() { if (toggle.enabled) toggle.toggled() }
     width: 40
     height: 22
     radius: height / 2
+    opacity: enabled ? 1 : 0.45
     color: checked ? theme.highlight : theme.mid
-    border.width: 1
+    border.width: activeFocus ? 2 : 1
     border.color: activeFocus ? theme.windowText : (checked ? theme.highlight : theme.faint)
     Accessible.role: Accessible.CheckBox
     Accessible.name: label
     Accessible.checkable: true
     Accessible.checked: checked
+    Accessible.onPressAction: toggle.clicked()
     activeFocusOnTab: true
-    Keys.onSpacePressed: toggle.toggled()
-    Keys.onReturnPressed: toggle.toggled()
-    Keys.onEnterPressed: toggle.toggled()
+    Keys.onSpacePressed: toggle.clicked()
+    Keys.onReturnPressed: toggle.clicked()
+    Keys.onEnterPressed: toggle.clicked()
 
     TesseraPalette { id: theme }
 
@@ -35,6 +37,6 @@ Rectangle {
     }
     MouseArea {
         anchors.fill: parent
-        onClicked: toggle.toggled()
+        onClicked: toggle.clicked()
     }
 }

@@ -6,6 +6,7 @@
     <string name="widget_search_hint">パスワードを検索</string>
 
     <string name="error_wrong_password">パスワードが違います</string>
+    <string name="error_throttled">パスワードの誤りが多すぎます。%1$d 秒後にもう一度お試しください</string>
     <string name="error_locked">保管庫はロックされています</string>
     <string name="error_rekeyed">マスターパスワードが別のデバイスで変更されました。新しいパスワードでロック解除してください。</string>
     <string name="error_not_found">すでに存在しません</string>

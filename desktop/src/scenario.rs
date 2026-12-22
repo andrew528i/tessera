@@ -1053,6 +1053,8 @@ struct Trace {
     editor_values: Vec<(String, String)>,
     totp_offer: Option<String>,
     mutation: Vec<String>,
+    change_password_finished: bool,
+    change_password_wrong_current: bool,
     status: Vec<String>,
     cleared_secrets: bool,
     unlock_shown: bool,
@@ -1157,6 +1159,8 @@ impl Sut {
                         }
                         Update::TotpOffer(payload) => trace.totp_offer = Some(payload),
                         Update::MutationFinished(message) => trace.mutation.push(message),
+                        Update::ChangePasswordFinished => trace.change_password_finished = true,
+                        Update::ChangePasswordWrongCurrent => trace.change_password_wrong_current = true,
                         Update::ImportDone(_) => trace.import_done = true,
                         Update::StatusChanged => trace.status_changed = true,
                         Update::Status(message) | Update::StatusText(message) => trace.status.push(message),

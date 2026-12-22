@@ -180,6 +180,14 @@
         <source>Cancel</source>
         <translation>Cancelar</translation>
     </message>
+    <message>
+        <source>The group %1 that the import created will be removed, restoring its entries brings it back.</source>
+        <translation>O grupo %1 criado pela importação será removido; restaurar suas entradas o traz de volta.</translation>
+    </message>
+    <message>
+        <source>The groups %1 that the import created will be removed, restoring their entries brings them back.</source>
+        <translation>Os grupos %1 criados pela importação serão removidos; restaurar suas entradas os traz de volta.</translation>
+    </message>
 </context>
 <context>
     <name>AddDeviceDialog</name>
@@ -240,6 +248,42 @@
         <source>Cancel</source>
         <translation>Cancelar</translation>
     </message>
+    <message>
+        <source>Other devices cannot add themselves until this computer accepts connections.</source>
+        <translation>Os outros dispositivos não podem se adicionar enquanto este computador não aceitar conexões.</translation>
+    </message>
+    <message>
+        <source>Other devices cannot add themselves: set by your system configuration</source>
+        <translation>Os outros dispositivos não podem se adicionar: definido pela configuração do sistema</translation>
+    </message>
+    <message>
+        <source>Could not check the connection setting</source>
+        <translation>Não foi possível verificar a configuração de conexão</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Tentar novamente</translation>
+    </message>
+    <message>
+        <source>Allow other devices to connect first</source>
+        <translation>Permita primeiro que outros dispositivos se conectem</translation>
+    </message>
+    <message>
+        <source>Pairing code</source>
+        <translation>Código de vinculação</translation>
+    </message>
+    <message>
+        <source>Scan it in Tessera on another device. On another computer run this while Tessera stays open here:</source>
+        <translation>Escaneie no Tessera em outro dispositivo. Em outro computador execute isto enquanto o Tessera continua aberto aqui:</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Concluir</translation>
+    </message>
+    <message>
+        <source>The new device has to be on the same network as this computer. It copies your whole vault from this computer, even if your other devices are off.</source>
+        <translation>O novo dispositivo precisa estar na mesma rede deste computador. Ele copia o cofre inteiro deste computador, mesmo que seus outros dispositivos estejam desligados.</translation>
+    </message>
 </context>
 <context>
     <name>BankCard</name>
@@ -280,6 +324,14 @@
         <location line="+22" />
         <source>PIN</source>
         <translation>PIN</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>Ocultar</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Mostrar</translation>
     </message>
 </context>
 <context>
@@ -341,6 +393,50 @@
         <location line="+1" />
         <source>Repeat the hidden password</source>
         <translation>Repita a senha oculta</translation>
+    </message>
+    <message>
+        <source>Enter your current master password</source>
+        <translation>Digite sua senha mestra atual</translation>
+    </message>
+    <message>
+        <source>Enter a new master password</source>
+        <translation>Digite uma nova senha mestra</translation>
+    </message>
+    <message>
+        <source>The master password needs at least 8 characters</source>
+        <translation>A senha mestra precisa ter pelo menos 8 caracteres</translation>
+    </message>
+    <message>
+        <source>The passwords do not match</source>
+        <translation>As senhas não coincidem</translation>
+    </message>
+    <message>
+        <source>Enter a hidden password</source>
+        <translation>Digite uma senha oculta</translation>
+    </message>
+    <message>
+        <source>The hidden password needs at least 8 characters</source>
+        <translation>A senha oculta precisa ter pelo menos 8 caracteres</translation>
+    </message>
+    <message>
+        <source>The hidden password must be different from the ordinary one</source>
+        <translation>A senha oculta deve ser diferente da comum</translation>
+    </message>
+    <message>
+        <source>Creating…</source>
+        <translation>Criando…</translation>
+    </message>
+    <message>
+        <source>Changing…</source>
+        <translation>Alterando…</translation>
+    </message>
+    <message>
+        <source>Create</source>
+        <translation>Criar</translation>
+    </message>
+    <message>
+        <source>Every device needs the new password before it can open the vault again.</source>
+        <translation>Cada dispositivo precisa da nova senha antes de abrir o cofre de novo.</translation>
     </message>
 </context>
 <context>
@@ -458,6 +554,38 @@
         <location line="+20" />
         <source>No devices yet</source>
         <translation>Nenhum dispositivo ainda</translation>
+    </message>
+    <message>
+        <source>Online now</source>
+        <translation>On-line agora</translation>
+    </message>
+    <message>
+        <source>Synced %1</source>
+        <translation>Sincronizado %1</translation>
+    </message>
+    <message>
+        <source>Not synced with this computer yet</source>
+        <translation>Ainda não sincronizado com este computador</translation>
+    </message>
+    <message>
+        <source>Every device keeps a full encrypted copy of the vault and syncs with the others. Any device can add a new one, even if all the others are lost.</source>
+        <translation>Cada dispositivo guarda uma cópia criptografada completa do cofre e sincroniza com os outros. Qualquer dispositivo pode adicionar um novo, mesmo que todos os outros sejam perdidos.</translation>
+    </message>
+    <message>
+        <source>1 device in this vault</source>
+        <translation>1 dispositivo neste cofre</translation>
+    </message>
+    <message>
+        <source>%1 devices in this vault</source>
+        <translation>%1 dispositivos neste cofre</translation>
+    </message>
+    <message>
+        <source>The device list could not be loaded</source>
+        <translation>Não foi possível carregar a lista de dispositivos</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Tentar novamente</translation>
     </message>
 </context>
 <context>
@@ -697,6 +825,34 @@
         <location line="+80" />
         <source>Open in window</source>
         <translation>Abrir na janela</translation>
+    </message>
+    <message>
+        <source>Fields</source>
+        <translation>Campos</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>Ocultar</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Mostrar</translation>
+    </message>
+    <message>
+        <source>Open </source>
+        <translation>Abrir</translation>
+    </message>
+    <message>
+        <source>%1 s</source>
+        <translation>%1 s</translation>
+    </message>
+    <message>
+        <source>Copy code</source>
+        <translation>Copiar código</translation>
+    </message>
+    <message>
+        <source>Move to trash</source>
+        <translation>Mover para a lixeira</translation>
     </message>
 </context>
 <context>
@@ -1108,6 +1264,30 @@
         <source>Keep the old one</source>
         <translation>Manter o antigo</translation>
     </message>
+    <message>
+        <source>+ New group</source>
+        <translation>+ Novo grupo</translation>
+    </message>
+    <message>
+        <source>Hidden · </source>
+        <translation>Oculto · </translation>
+    </message>
+    <message>
+        <source> lines</source>
+        <translation> linhas</translation>
+    </message>
+    <message>
+        <source>+  Add a one-time code</source>
+        <translation>+ Adicione um código único</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Concluído</translation>
+    </message>
+    <message>
+        <source>Discard</source>
+        <translation>Descartar</translation>
+    </message>
 </context>
 <context>
     <name>EntryPane</name>
@@ -1255,6 +1435,22 @@
         <location line="+2" />
         <source>Move to trash</source>
         <translation>Mover para a lixeira</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>Detalhes</translation>
+    </message>
+    <message>
+        <source>History</source>
+        <translation>Histórico</translation>
+    </message>
+    <message>
+        <source>Restore</source>
+        <translation>Restaurar</translation>
+    </message>
+    <message>
+        <source>No older versions yet</source>
+        <translation>Ainda não há versões mais antigas</translation>
     </message>
 </context>
 <context>
@@ -2383,6 +2579,66 @@
         <source>Websites</source>
         <translation>Sites</translation>
     </message>
+    <message>
+        <source>SSH keys are not supported in this version</source>
+        <translation>As chaves SSH não são compatíveis com esta versão</translation>
+    </message>
+    <message>
+        <source>expired</source>
+        <translation>expirado</translation>
+    </message>
+    <message>
+        <source>Could not export the file</source>
+        <translation>Não foi possível exportar o arquivo</translation>
+    </message>
+    <message>
+        <source>Enter your master password and try again.</source>
+        <translation>Digite sua senha mestra e tente novamente.</translation>
+    </message>
+    <message>
+        <source>Check that you can write to the folder and that it has free space.</source>
+        <translation>Verifique se você pode gravar na pasta e se há espaço livre.</translation>
+    </message>
+    <message>
+        <source>This file cannot be read</source>
+        <translation>Não é possível ler este arquivo</translation>
+    </message>
+    <message>
+        <source>Check that you can open it, or choose another file.</source>
+        <translation>Verifique se consegue abri-lo ou escolha outro arquivo.</translation>
+    </message>
+    <message>
+        <source>This file is too large</source>
+        <translation>Este arquivo é grande demais</translation>
+    </message>
+    <message>
+        <source>Files can be up to 24 MB.</source>
+        <translation>Os arquivos podem ter até 24 MB.</translation>
+    </message>
+    <message>
+        <source>Nothing here can be imported</source>
+        <translation>Nada aqui pode ser importado</translation>
+    </message>
+    <message>
+        <source>“%1” was not imported: %2</source>
+        <translation>“%1” não foi importado: %2</translation>
+    </message>
+    <message>
+        <source>Replace %1?</source>
+        <translation>Substituir %1?</translation>
+    </message>
+    <message>
+        <source>%1 already exists in %2. The backup will overwrite it.</source>
+        <translation>%1 já existe em %2. O backup vai substituí-lo.</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>Substituir</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -2791,6 +3047,10 @@
         <location filename="../qml/MainWindow.qml" line="907"/>
         <source>Group names are limited to 64 characters</source>
         <translation>Os nomes de grupo têm no máximo 64 caracteres</translation>
+    </message>
+    <message>
+        <source>The vault locked, so other devices can no longer connect.</source>
+        <translation>O cofre foi bloqueado, então outros dispositivos não podem mais se conectar.</translation>
     </message>
 </context>
 <context>
@@ -3467,6 +3727,14 @@
         <source>Sync now</source>
         <translation>Sincronizar agora</translation>
     </message>
+    <message>
+        <source>Show password</source>
+        <translation>Mostrar senha</translation>
+    </message>
+    <message>
+        <source>Hide password</source>
+        <translation>Ocultar senha</translation>
+    </message>
 </context>
 <context>
     <name>PasswordsPage</name>
@@ -3759,6 +4027,14 @@
         <source>Change master password</source>
         <translation>Alterar senha mestra</translation>
     </message>
+    <message>
+        <source>Remove %1?</source>
+        <translation>Remover %1?</translation>
+    </message>
+    <message>
+        <source>It stops syncing for good. To use it again, reset Tessera on it and add it as a new device.</source>
+        <translation>Ele para de sincronizar de vez. Para usá-lo de novo, redefina o Tessera nele e adicione-o como um novo dispositivo.</translation>
+    </message>
 </context>
 <context>
     <name>RenameDeviceDialog</name>
@@ -3819,6 +4095,10 @@
         <location line="+0" />
         <source>The entry</source>
         <translation>O item</translation>
+    </message>
+    <message>
+        <source>The current values stay in the history.</source>
+        <translation>Os valores atuais ficam no histórico.</translation>
     </message>
 </context>
 <context>
@@ -3995,6 +4275,58 @@
         <location line="+4" />
         <source>Import and export</source>
         <translation>Importar e exportar</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Configurações</translation>
+    </message>
+    <message>
+        <source>Shortcut</source>
+        <translation>Atalho</translation>
+    </message>
+    <message>
+        <source>Open Tessera from anywhere with this shortcut</source>
+        <translation>Abre o Tessera de qualquer lugar com este atalho</translation>
+    </message>
+    <message>
+        <source>The password that locks and unlocks Tessera</source>
+        <translation>A senha que bloqueia e desbloqueia o Tessera</translation>
+    </message>
+    <message>
+        <source>Sync now</source>
+        <translation>Sincronizar agora</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Verificando…</translation>
+    </message>
+    <message>
+        <source>Bring passwords from another manager or save a backup</source>
+        <translation>Trazer senhas de outro gerenciador ou salvar um backup</translation>
+    </message>
+    <message>
+        <source>Open Tessera when you log in</source>
+        <translation>Abrir o Tessera ao entrar</translation>
+    </message>
+    <message>
+        <source>Other devices can add themselves from Devices → Add a device</source>
+        <translation>Os outros dispositivos podem se adicionar em Dispositivos → Adicionar um dispositivo</translation>
+    </message>
+    <message>
+        <source>Other devices cannot add themselves right now</source>
+        <translation>No momento os outros dispositivos não podem se adicionar</translation>
+    </message>
+    <message>
+        <source>Could not check the connection setting</source>
+        <translation>Não foi possível verificar a configuração de conexão</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Tentar novamente</translation>
+    </message>
+    <message>
+        <source>Shows the icon of the website in the list and the details</source>
+        <translation>Mostra o ícone do site na lista e nos detalhes</translation>
     </message>
 </context>
 <context>
@@ -4188,6 +4520,14 @@
         <source>Unlock</source>
         <translation>Desbloquear</translation>
     </message>
+    <message>
+        <source>Enter your master password</source>
+        <translation>Digite sua senha mestra</translation>
+    </message>
+    <message>
+        <source>Unlocking…</source>
+        <translation>Desbloqueando…</translation>
+    </message>
 </context>
 <context>
     <name>WelcomePage</name>
@@ -4293,6 +4633,110 @@
         <location line="+0" />
         <source>Join the vault</source>
         <translation>Junte-se ao cofre</translation>
+    </message>
+    <message>
+        <source>The master password needs at least 8 characters</source>
+        <translation>A senha mestra precisa ter pelo menos 8 caracteres</translation>
+    </message>
+    <message>
+        <source>The passwords do not match</source>
+        <translation>As senhas não coincidem</translation>
+    </message>
+    <message>
+        <source>The hidden password needs at least 8 characters</source>
+        <translation>A senha oculta precisa ter pelo menos 8 caracteres</translation>
+    </message>
+    <message>
+        <source>The hidden password must be different from the ordinary one</source>
+        <translation>A senha oculta deve ser diferente da comum</translation>
+    </message>
+    <message>
+        <source>Paste the pairing link from the other device</source>
+        <translation>Cole o link de emparelhamento do outro dispositivo</translation>
+    </message>
+    <message>
+        <source>Choose the backup file</source>
+        <translation>Escolher o arquivo de backup</translation>
+    </message>
+    <message>
+        <source>Restore from a backup</source>
+        <translation>Restaurar de um backup</translation>
+    </message>
+    <message>
+        <source>After creating the vault you choose what to import from your other password manager.</source>
+        <translation>Depois de criar o cofre, você escolhe o que importar do seu outro gerenciador de senhas.</translation>
+    </message>
+    <message>
+        <source>Choose a master password. It opens the vault on every device, and nobody can recover it if it is lost, so keep it somewhere safe</source>
+        <translation>Escolha uma senha mestra. Ela abre o cofre em todos os dispositivos, e ninguém consegue recuperá-la se ela for perdida, então guarde-a em um lugar seguro</translation>
+    </message>
+    <message>
+        <source>Blank uses this computer&apos;s name</source>
+        <translation>Vazio: nome deste computador</translation>
+    </message>
+    <message>
+        <source>On the other device open Devices → Add a device and copy the pairing link here.</source>
+        <translation>No outro dispositivo abra Dispositivos → Adicionar um dispositivo e copie o link de vinculação aqui.</translation>
+    </message>
+    <message>
+        <source>Bring back a vault from a Tessera backup file. It starts here as a new vault, and you can add your other devices to it afterwards</source>
+        <translation>Traga de volta um cofre de um arquivo de backup do Tessera. Ele começa aqui como um cofre novo e você pode adicionar seus outros dispositivos depois</translation>
+    </message>
+    <message>
+        <source>Choose another file</source>
+        <translation>Escolher outro arquivo</translation>
+    </message>
+    <message>
+        <source>Master password of the backup</source>
+        <translation>Senha mestra do backup</translation>
+    </message>
+    <message>
+        <source>Restoring…</source>
+        <translation>Restaurando…</translation>
+    </message>
+    <message>
+        <source>Restore the vault</source>
+        <translation>Restaurar o cofre</translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation>Idioma</translation>
+    </message>
+    <message>
+        <source>Tessera backup</source>
+        <translation>Backup do Tessera</translation>
+    </message>
+    <message>
+        <source>All files</source>
+        <translation>Todos os arquivos</translation>
+    </message>
+    <message>
+        <source>Type a master password to create the vault</source>
+        <translation>Digite uma senha mestra para criar o cofre</translation>
+    </message>
+    <message>
+        <source>Type the master password again to confirm it</source>
+        <translation>Digite a senha mestra novamente para confirmar</translation>
+    </message>
+    <message>
+        <source>Type a hidden password or turn the hidden space off</source>
+        <translation>Digite uma senha oculta ou desative o espaço oculto</translation>
+    </message>
+    <message>
+        <source>Type the hidden password again to confirm it</source>
+        <translation>Digite a senha oculta novamente para confirmar</translation>
+    </message>
+    <message>
+        <source>Enter the master password to join the vault</source>
+        <translation>Digite a senha mestra para entrar no cofre</translation>
+    </message>
+    <message>
+        <source>Choose a Tessera backup file to restore</source>
+        <translation>Escolha um arquivo de backup do Tessera para restaurar</translation>
+    </message>
+    <message>
+        <source>Enter the password you set when the backup was made</source>
+        <translation>Digite a senha que você definiu ao criar o backup</translation>
     </message>
 </context>
 <context>
@@ -5437,6 +5881,93 @@
         <location filename="rust.cpp" line="90"/>
         <source>Set up Tessera…</source>
         <translation>Configurar o Tessera…</translation>
+    </message>
+    <message>
+        <source>A file with that name already exists</source>
+        <translation>Já existe um arquivo com esse nome</translation>
+    </message>
+    <message>
+        <source>Choose the backup file</source>
+        <translation>Escolher o arquivo de backup</translation>
+    </message>
+    <message>
+        <source>Enter the master password</source>
+        <translation>Digite a senha mestra</translation>
+    </message>
+    <message>
+        <source>Enter the master password of the backup</source>
+        <translation>Digite a senha mestra do backup</translation>
+    </message>
+    <message>
+        <source>Tessera could not accept connections on this computer. Another program may be using the port.</source>
+        <translation>O Tessera não conseguiu aceitar conexões neste computador. Outro programa pode estar usando a porta.</translation>
+    </message>
+    <message>
+        <source>Tessera is busy. Try again in a moment.</source>
+        <translation>O Tessera está ocupado. Tente novamente em instantes.</translation>
+    </message>
+    <message>
+        <source>The current password is wrong</source>
+        <translation>A senha atual está incorreta</translation>
+    </message>
+    <message>
+        <source>The file could not be written; check the folder and the free space</source>
+        <translation>Não foi possível gravar o arquivo; verifique a pasta e o espaço livre</translation>
+    </message>
+    <message>
+        <source>The folder does not exist</source>
+        <translation>A pasta não existe</translation>
+    </message>
+    <message>
+        <source>The folder is read-only or you cannot write to it</source>
+        <translation>A pasta é somente leitura ou você não pode gravar nela</translation>
+    </message>
+    <message>
+        <source>The other device is not reachable. Check that both devices are on the same network and that Tessera is open on the other one.</source>
+        <translation>O outro dispositivo não está acessível. Verifique se os dois dispositivos estão na mesma rede e se o Tessera está aberto no outro.</translation>
+    </message>
+    <message>
+        <source>The vault is busy. Try again in a moment.</source>
+        <translation>O cofre está ocupado. Tente novamente em um instante.</translation>
+    </message>
+    <message>
+        <source>This file cannot be read</source>
+        <translation>Não é possível ler este arquivo</translation>
+    </message>
+    <message>
+        <source>This file is too big to be a backup</source>
+        <translation>Este arquivo é grande demais para ser um backup</translation>
+    </message>
+    <message>
+        <source>This file is too large</source>
+        <translation>Este arquivo é grande demais</translation>
+    </message>
+    <message>
+        <source>This is not a Tessera pairing link</source>
+        <translation>Isto não é um link de vinculação do Tessera</translation>
+    </message>
+    <message>
+        <source>Too many wrong passwords. Try again in %1 s</source>
+        <translation>Muitas senhas incorretas. Tente novamente em %1 s</translation>
+    </message>
+    <message>
+        <source>Version restored</source>
+        <translation>Restaurado</translation>
+    </message>
+    <message>
+        <source>Wrong password</source>
+        <translation>Senha incorreta</translation>
+    </message>
+</context>
+<context>
+    <name>LabeledField</name>
+    <message>
+        <source>Hide password</source>
+        <translation>Ocultar senha</translation>
+    </message>
+    <message>
+        <source>Show password</source>
+        <translation>Mostrar senha</translation>
     </message>
 </context>
 </TS>

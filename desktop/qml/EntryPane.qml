@@ -130,6 +130,8 @@ Rectangle {
             expiresAt: main.detailsExpires
             ready: main.detailsLoaded
             fieldsLoaded: main.detailsLoaded
+            throttleSeconds: main.throttleSeconds
+            throttleMessage: main.throttleMessage
             loading: main.detailsLoading
             loadError: main.detailsError
             pageActive: main.section === "passwords" && main.visible

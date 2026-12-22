@@ -1273,8 +1273,9 @@ impl qobject::Backend {
             "recovery": status.is_some_and(|status| status.recovery),
             "newerFormat": status.is_some_and(|status| status.newer_format),
             "hidden": status.is_some_and(|status| status.hidden),
-            "hiddenStatus": status.and_then(|status| status.hidden_status.map(|hidden| serde_json::json!({
+            "hiddenStatus": status.and_then(|status| status.hidden_status.as_ref().map(|hidden| serde_json::json!({
                 "waitingForDevices": hidden.waiting_for_devices,
+                "waitingFor": hidden.waiting_for,
                 "weakerDeniability": hidden.weaker_deniability,
                 "entries": hidden.entries,
                 "opaqueRows": hidden.opaque_rows,

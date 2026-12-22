@@ -40,7 +40,7 @@ fn titles(vault: &mut Vault) -> Vec<String> {
 }
 
 fn profile_statement(pair: &aws_lc_rs::signature::PqdsaKeyPair, key: &[u8], fingerprint: &str, version: u32) -> Vec<u8> {
-    let claim = Claim::Profile { fingerprint: fingerprint.to_owned(), kind: DeviceKind::Mobile, addresses: Vec::new(), push: None, version };
+    let claim = Claim::Profile { fingerprint: fingerprint.to_owned(), kind: DeviceKind::Mobile, addresses: Vec::new(), push: None, version, release: None };
     members::sign_device(claim, u64::from(version), key, |message| {
         let mut signature = vec![0; 4627];
         let length = pair.sign(message, &mut signature).map_err(|_| Error::Crypto)?;
@@ -260,12 +260,15 @@ fn a_hidden_space_waits_for_every_device_before_writing() {
     let before = opaque_ids(&fixture.path).len();
     let status = hidden.hidden_status().unwrap().unwrap();
     assert!(status.waiting_for_devices, "the hidden space tells its user it is waiting");
-    assert!(hidden.create_item(Kind::Login, &[Change::set(field::TITLE, "Secret")]).is_err(), "nothing opaque is written while a device is old");
+    assert_eq!(status.waiting_for, ["Old phone"], "the hidden space names the device it waits for");
+    let refused = hidden.create_item(Kind::Login, &[Change::set(field::TITLE, "Secret")]).unwrap_err();
+    assert_eq!(refused.to_string(), "devices to update before the hidden space can change: Old phone", "nothing opaque is written while a device is old");
     assert_eq!(opaque_ids(&fixture.path).len(), before, "a refused hidden write leaves no row behind");
     let profile = profile_statement(&pair, &key, &fingerprint, APP_VERSION);
     vault.add_statements(&[profile]).unwrap();
     let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
-    assert!(!hidden.hidden_status().unwrap().unwrap().waiting_for_devices, "the warning goes away when the last device updates");
+    let status = hidden.hidden_status().unwrap().unwrap();
+    assert!(!status.waiting_for_devices && status.waiting_for.is_empty(), "the warning goes away when the last device updates");
     hidden.create_item(Kind::Login, &[Change::set(field::TITLE, "Secret")]).unwrap();
     assert_eq!(titles(&mut hidden), vec!["Secret"]);
 }

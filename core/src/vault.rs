@@ -194,9 +194,10 @@ pub struct RowDetails {
     pub existing: Option<RowExisting>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HiddenStatus {
     pub waiting_for_devices: bool,
+    pub waiting_for: Vec<String>,
     pub weaker_deniability: bool,
     pub entries: usize,
     pub opaque_rows: usize,
@@ -371,9 +372,12 @@ fn statements_digest(statements: &[Vec<u8>]) -> Vec<u8> {
     context.finish().as_ref().to_vec()
 }
 
+fn waiting_for(header: &Header, statements: &[Vec<u8>]) -> Vec<String> {
+    Members::compute(Some(header), statements).behind().into_iter().map(|member| member.name.clone()).collect()
+}
+
 fn allowed_value(header: &Header, statements: &[Vec<u8>]) -> bool {
-    let members = Members::compute(Some(header), statements);
-    members.devices.is_empty() || members.devices.values().all(|member| member.version >= crate::members::APP_VERSION)
+    waiting_for(header, statements).is_empty()
 }
 
 fn merge_rows(keys: &Keys, rows: Vec<Row>) -> Merged {
@@ -1187,6 +1191,7 @@ impl Vault {
             flagged || pairs > hidden::pair_warning(opaque_count, device_days) || entries.saturating_add(1) > opaque_count.max(hidden::FLOOR);
         Ok(Some(HiddenStatus {
             waiting_for_devices: !allowed,
+            waiting_for: if allowed { Vec::new() } else { waiting_for(&self.header()?, &replica::statements(&self.db)?) },
             weaker_deniability: over_target,
             entries,
             opaque_rows: opaque_count,
@@ -3333,7 +3338,8 @@ impl Vault {
     pub(crate) fn write<T>(&mut self, work: impl FnOnce(&mut Batch<'_>) -> Result<T>) -> Result<T> {
         self.refresh()?;
         if self.space == Space::Hidden && !self.opaque_allowed()? {
-            return Err(invalid("every device needs to update before the hidden space can change"));
+            let names = waiting_for(&self.header()?, &replica::statements(&self.db)?);
+            return Err(invalid(format!("devices to update before the hidden space can change: {}", names.join(", "))));
         }
         let tx = self.db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let header = replica::header(&tx)?.ok_or(Error::Corrupt)?;

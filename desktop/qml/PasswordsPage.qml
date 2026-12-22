@@ -469,18 +469,19 @@ Item {
                                             model: maskRow.entryTags
                                             Rectangle {
                                                 required property var modelData
+                                                readonly property color tint: modelData.tint
                                                 objectName: "entryTag:" + modelData.key
                                                 width: tagLabel.implicitWidth + 2 * theme.spaceS
                                                 height: 18
                                                 radius: height / 2
-                                                color: Qt.rgba(modelData.tint.r, modelData.tint.g, modelData.tint.b, 0.14)
+                                                color: Qt.rgba(tint.r, tint.g, tint.b, 0.14)
                                                 border.width: 1
-                                                border.color: Qt.rgba(modelData.tint.r, modelData.tint.g, modelData.tint.b, 0.28)
+                                                border.color: Qt.rgba(tint.r, tint.g, tint.b, 0.28)
                                                 Label {
                                                     id: tagLabel
                                                     anchors.centerIn: parent
                                                     text: modelData.label
-                                                    color: modelData.tint
+                                                    color: parent.tint
                                                     font.pixelSize: theme.fontTiny
                                                 }
                                             }

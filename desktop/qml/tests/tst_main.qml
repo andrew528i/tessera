@@ -2252,6 +2252,8 @@ TestCase {
         const cardLabel = descendants(cardTag).find(child => child.text === "Card")
         verify(cardLabel !== undefined, "the card tag is labelled")
         compare(cardLabel.color.toString().toLowerCase(), String(palette.tagTint("card")).toLowerCase(), "the list uses the shared tag tints")
+        const tint = cardLabel.color
+        verify(Math.abs(cardTag.color.r - tint.r) < 0.01 && Math.abs(cardTag.color.g - tint.g) < 0.01 && Math.abs(cardTag.color.a - 0.14) < 0.01, "the tag chip is filled with its own tint: " + cardTag.color)
         palette.destroy()
         const tagRow = named("entryTagRow")
         const taggedRow = named("entryRow:All tags")

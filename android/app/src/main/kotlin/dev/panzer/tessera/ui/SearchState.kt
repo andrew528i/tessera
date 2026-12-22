@@ -17,7 +17,9 @@ import uniffi.tessera.TesseraException
 
 const val SEARCH_DEBOUNCE_MILLIS = 120L
 
-private class SearchSnapshot(val entries: List<Entry>, val group: GroupFilter, val tag: Tag?, val found: List<Entry>)
+private class SearchSnapshot(val entries: List<Entry>, val group: GroupFilter, val tag: Tag?, val found: List<Entry>, val searched: Boolean)
+
+class Found(val entries: List<Entry>, val searched: Boolean, val current: Boolean)
 
 @Composable
 fun rememberSearch(
@@ -28,21 +30,40 @@ fun rememberSearch(
     tag: Tag? = null,
     label: (Tag) -> String? = { null },
     onError: (Throwable) -> Unit = {},
-): List<Entry> {
+): List<Entry> = rememberFound(vault, entries, query, group, tag, label, onError).entries
+
+@Composable
+fun rememberFound(
+    vault: Vault,
+    entries: List<Entry>,
+    query: String,
+    group: GroupFilter = GroupFilter.All,
+    tag: Tag? = null,
+    label: (Tag) -> String? = { null },
+    onError: (Throwable) -> Unit = {},
+): Found {
     val narrowed = remember(entries, group, tag) { Search.narrow(entries, group, tag) }
-    var snapshot by remember { mutableStateOf(SearchSnapshot(entries, group, tag, narrowed)) }
+    var snapshot by remember { mutableStateOf(SearchSnapshot(entries, group, tag, narrowed, searched = false)) }
     val currentLabel by rememberUpdatedState(label)
     val currentError by rememberUpdatedState(onError)
     LaunchedEffect(vault, entries, query, group, tag) {
         if (query.isNotBlank()) delay(SEARCH_DEBOUNCE_MILLIS)
         try {
             val found = Search.filter(vault, entries, query, group, tag, label = { currentLabel(it) })
-            snapshot = SearchSnapshot(entries, group, tag, found)
+            snapshot = SearchSnapshot(entries, group, tag, found, searched = true)
         } catch (_: TesseraException.Locked) {
         } catch (_: TesseraException.Rekeyed) {
         } catch (error: Throwable) {
             currentError(error)
         }
     }
-    return if (snapshot.entries === entries && snapshot.group == group && snapshot.tag == tag) snapshot.found else narrowed
+    val current = snapshot.searched && snapshot.entries === entries && snapshot.group == group && snapshot.tag == tag
+    return when {
+        current -> Found(snapshot.found, searched = true, current = true)
+        snapshot.searched && snapshot.group == group && snapshot.tag == tag -> {
+            val byId = narrowed.associateBy { it.id }
+            Found(snapshot.found.mapNotNull { byId[it.id] }, searched = true, current = false)
+        }
+        else -> Found(narrowed, searched = false, current = false)
+    }
 }

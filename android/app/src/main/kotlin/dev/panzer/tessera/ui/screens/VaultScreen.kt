@@ -114,6 +114,7 @@ import dev.panzer.tessera.ui.components.Panel
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.SearchField
+import dev.panzer.tessera.ui.rememberFound
 import dev.panzer.tessera.ui.rememberSearch
 import dev.panzer.tessera.ui.components.SelectableRow
 import dev.panzer.tessera.ui.components.StatusMark
@@ -330,7 +331,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
                     modifier = Modifier.fillMaxSize(),
                 ) { page ->
                     val key = tabs.key(page)
-                    val visible = rememberSearch(
+                    val found = rememberFound(
                         vault,
                         entries,
                         query,
@@ -340,9 +341,9 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
                         onError = { onMessage(describe(context, it)) },
                     )
                     val named = groups.firstOrNull { it.id == key }?.name
-                    val rows = if (loaded) visible else emptyList()
+                    val rows = if (loaded) found.entries else emptyList()
                     val empty: EmptyState? = when {
-                        rows.isNotEmpty() || !loaded -> null
+                        rows.isNotEmpty() || !loaded || !found.current -> null
                         query.isNotBlank() -> EmptyState.NoMatches(query.trim())
                         tag != null -> EmptyState.Tagged(Tags.label(context, tag))
                         named != null -> EmptyState.Group
@@ -355,7 +356,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
                     if (page == tabs.pager.currentPage) {
                         LaunchedEffect(list) { snapshotFlow { list.canScrollBackward }.collect { if (!it) header.show() } }
                     }
-                    LazyColumn(
+                    if (found.searched) LazyColumn(
                         state = list,
                         modifier = Modifier.fillMaxSize().nestedScroll(connection).testTag(if (page == tabs.pager.currentPage) "entries" else "entries:$key"),
                         contentPadding = PaddingValues(bottom = if (rows.isEmpty() || selecting) 0.dp else 120.dp),

@@ -16,6 +16,7 @@ import dev.panzer.tessera.ui.CARD_NUMBER
 import dev.panzer.tessera.ui.USERNAME
 import java.io.File
 import java.util.UUID
+import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -153,6 +154,9 @@ class Vault(
 
     private val _session = MutableStateFlow<FillTarget?>(null)
     val session: StateFlow<FillTarget?> = _session.asStateFlow()
+
+    private val _unlock = MutableStateFlow(Random.nextLong())
+    val unlock: StateFlow<Long> = _unlock.asStateFlow()
 
     internal var clock: () -> Long = SystemClock::elapsedRealtime
     @Volatile internal var searchHook: (() -> Unit)? = null
@@ -525,6 +529,7 @@ class Vault(
     fun enter() {
         if (!core.isUnlocked()) return
         val now = clock()
+        if (_stage.value != Stage.Unlocked) _unlock.value = Random.nextLong()
         sessionLock.enter(now)
         _session.value = null
         _stage.value = Stage.Unlocked

@@ -55,7 +55,7 @@ OverlayButton {
                     Layout.fillWidth: true
                     visible: actionRow.subtitle.length > 0
                     text: actionRow.subtitle
-                    color: actionRow.enabled ? actionRow.subtitleColor : theme.placeholderText
+                    color: actionRow.subtitleColor
                     font.pixelSize: theme.fontSmall
                     elide: Text.ElideRight
                 }

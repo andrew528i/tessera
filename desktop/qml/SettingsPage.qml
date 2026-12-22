@@ -276,7 +276,7 @@ Item {
                     subtitle: main.statusSummary()
                     subtitleColor: main.status.syncError ? theme.danger : theme.placeholderText
                     enabled: !main.status.syncing
-                    trailing: main.status.syncing ? "" : "›"
+                    trailing: ""
                     onClicked: main.api.syncNow()
                 }
                 SettingsDivider {}

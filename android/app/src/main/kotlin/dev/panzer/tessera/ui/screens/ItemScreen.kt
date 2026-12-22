@@ -99,10 +99,12 @@ import dev.panzer.tessera.ui.CARD_NUMBER
 import dev.panzer.tessera.ui.CARD_PIN
 import dev.panzer.tessera.ui.NOTES
 import dev.panzer.tessera.ui.FieldSpec
+import dev.panzer.tessera.ui.MarkdownItem
 import dev.panzer.tessera.ui.MarkdownLinkDialog
 import dev.panzer.tessera.ui.MarkdownView
 import dev.panzer.tessera.ui.markdownPlainText
 import dev.panzer.tessera.ui.markdownTooLarge
+import dev.panzer.tessera.ui.plainSpans
 import dev.panzer.tessera.ui.openWebLink
 import dev.panzer.tessera.ui.PASSKEY
 import dev.panzer.tessera.ui.PASSKEY_ID
@@ -153,7 +155,7 @@ import uniffi.tessera.wifiQrPayload
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: () -> Unit, onMessage: (String) -> Unit) {
+fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: () -> Unit, onMessage: (String) -> Unit, onUndoable: (String, suspend () -> Unit) -> Unit) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val view = androidx.compose.ui.platform.LocalView.current
@@ -172,6 +174,7 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
     var passkeyOpen by rememberSaveable(id) { mutableStateOf(false) }
     var pendingLink by rememberSaveable(id) { mutableStateOf<String?>(null) }
     var noteRevealed by remember(id) { mutableStateOf(false) }
+    var marking by remember(id) { mutableStateOf(false) }
     var exported by remember { mutableStateOf<String?>(null) }
     val pages = rememberPagerState { 2 }
     var back by rememberSaveable(id) { mutableStateOf(false) }
@@ -250,6 +253,33 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
                 }.onSuccess { onMessage(resources.getString(R.string.item_attached_file, it)) }.onFailure { onMessage(describe(context, it)) }
                 attaching = false
             }
+        }
+    }
+
+    fun markTask(task: MarkdownItem, done: Boolean) {
+        val loaded = item ?: return
+        if (marking) return
+        marking = true
+        scope.launch(Dispatchers.Main.immediate) {
+            runCatching {
+                vault.markTask(id, loaded.revision, task.line, done)
+                vault.item(id)
+            }.onSuccess { fresh ->
+                item = fresh
+                val name = plainSpans(task.spans).trim().let { if (it.length > TASK_NAME_LENGTH) it.take(TASK_NAME_LENGTH - 1).trimEnd() + "\u2026" else it }
+                val text = when {
+                    name.isEmpty() -> resources.getString(if (done) R.string.markdown_task_done_unnamed else R.string.markdown_task_open_unnamed)
+                    else -> resources.getString(if (done) R.string.markdown_task_done else R.string.markdown_task_open, name)
+                }
+                onUndoable(text) {
+                    vault.markTask(id, fresh.revision, task.line, !done)
+                    item = vault.item(id)
+                }
+            }.onFailure { failure ->
+                runCatching { vault.item(id) }.onSuccess { item = it }
+                onMessage(describe(context, failure))
+            }
+            marking = false
         }
     }
 
@@ -423,6 +453,7 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
                                 raw,
                                 onLink = { pendingLink = it },
                                 modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 14.dp),
+                                onTask = ::markTask,
                             )
                         }
                         if (markdownTooLarge(raw)) {
@@ -832,3 +863,5 @@ private fun formatSize(context: Context, bytes: ULong): String = when {
     bytes < 1_048_576u -> context.getString(R.string.item_size_kib, bytes.toDouble() / 1024)
     else -> context.getString(R.string.item_size_mib, bytes.toDouble() / 1_048_576)
 }
+
+private const val TASK_NAME_LENGTH = 40

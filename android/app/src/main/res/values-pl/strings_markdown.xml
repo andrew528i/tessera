@@ -11,6 +11,10 @@
     <string name="markdown_image_unnamed">Obraz</string>
     <string name="markdown_done">Gotowe</string>
     <string name="markdown_todo">Do zrobienia</string>
+    <string name="markdown_task_done">Oznaczono „%1$s” jako gotowe</string>
+    <string name="markdown_task_open">Oznaczono „%1$s” jako do zrobienia</string>
+    <string name="markdown_task_done_unnamed">Oznaczono pozycję jako gotową</string>
+    <string name="markdown_task_open_unnamed">Oznaczono pozycję jako do zrobienia</string>
     <string name="edit_options">Opcje</string>
     <string name="edit_preview">Podgląd</string>
     <string name="edit_hide_preview">Ukryj podgląd</string>

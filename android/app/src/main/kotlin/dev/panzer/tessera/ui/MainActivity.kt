@@ -315,6 +315,7 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
                         onEdit = { navigation.navigate("edit/$id") },
                         onHistory = { navigation.navigate("history/$id") },
                         onMessage = message,
+                        onUndoable = undoable,
                     )
                 }
             }

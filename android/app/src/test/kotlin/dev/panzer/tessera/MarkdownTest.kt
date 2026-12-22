@@ -151,6 +151,24 @@ class MarkdownTest {
     }
 
     @Test
+    fun checklistBoxesCarryTheSourceLineTheCoreMarks() {
+        val file = listOf(
+            File("../../core/tests/fixtures/markdown_tasks.txt"),
+            File("../core/tests/fixtures/markdown_tasks.txt"),
+            File(System.getProperty("user.dir") ?: ".", "../../core/tests/fixtures/markdown_tasks.txt"),
+        ).firstOrNull { it.exists() }
+        assertTrue("fixture file not found", file != null)
+        val cases = file!!.readLines().filter { it.isNotBlank() }
+        assertTrue(cases.size >= 5)
+        for (case in cases) {
+            val expected = case.substringBefore('\t').split(',').filter { it.isNotEmpty() }.map { it.toInt() }
+            val text = case.substringAfter('\t').replace("\\r", "\r").replace("\\n", "\n")
+            val lines = parseMarkdown(text).filterIsInstance<MarkdownBlock.ListBlock>().flatMap { it.items }.filter { it.checked != null }.map { it.line }
+            assertEquals(text, expected, lines)
+        }
+    }
+
+    @Test
     fun theSharedFixtureSetMatchesTheCoreRule() {
         val file = listOf(
             File("../../core/tests/fixtures/markdown_looks.txt"),

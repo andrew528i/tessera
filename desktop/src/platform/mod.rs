@@ -11,7 +11,7 @@ pub mod shortcut;
 
 #[cfg(target_os = "linux")]
 pub use linux::{
-    Desktop, Typer, hand_over, import_totp, newer_install, notify, on_vpn, open_running, register_app, running, screenshot, show_running, tray_action,
+    Desktop, Typer, hand_over, import_totp, newer_install, notify, on_vpn, open_running, raise_on_kwin, raise_running, register_app, running, screenshot, show_running, tray_action,
 };
 
 pub enum Event {
@@ -22,6 +22,9 @@ pub enum Event {
     OpenFile(String),
     Locked,
     Tray(String),
+    Open(String),
+    FocusFollowsMouse(bool),
+    QuickDeactivated,
 }
 
 pub fn tray_available() -> bool {

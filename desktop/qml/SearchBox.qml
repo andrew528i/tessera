@@ -79,8 +79,7 @@ Rectangle {
         color: theme.placeholderText
         font.pixelSize: theme.fontBody
         elide: Text.ElideRight
-        Accessible.role: Accessible.StaticText
-        Accessible.name: field.placeholder
+        Accessible.ignored: true
     }
 
     TextInput {

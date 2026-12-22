@@ -9,12 +9,14 @@ Item {
     function phrases() {
         return {
             "tray.locked": qsTr("Tessera is locked"),
+            "tray.no-vault": qsTr("This computer has no vault yet"),
             "tray.unlocked": qsTr("Unlocked"),
             "tray.synced": qsTr("Unlocked · synced {ago}"),
             "tray.never-synced": qsTr("Unlocked · not synced yet"),
             "tray.sync-failed": qsTr("Sync failed - {reason}"),
             "tray.recovery": qsTr("Action needed - recover your changes"),
             "tray.tooltip-locked": qsTr("Tessera - locked"),
+            "tray.tooltip-no-vault": qsTr("Tessera - not set up yet"),
             "tray.tooltip-unlocked": qsTr("Tessera - unlocked"),
             "tray.tooltip-synced": qsTr("Tessera - unlocked · synced {ago}"),
             "tray.tooltip-sync-failed": qsTr("Tessera - sync failed: {reason}"),
@@ -24,6 +26,7 @@ Item {
             "tray.sync": qsTr("Sync now"),
             "tray.lock": qsTr("Lock"),
             "tray.unlock": qsTr("Unlock…"),
+            "tray.setup": qsTr("Set up Tessera…"),
             "tray.devices": qsTr("Devices…"),
             "tray.settings": qsTr("Settings…"),
             "tray.quit": qsTr("Quit Tessera"),
@@ -91,6 +94,7 @@ Item {
     Connections {
         target: backend
         function onSettingsChanged() {
+            backend.loadPhrases(JSON.stringify(root.phrases()))
             root.applySettings()
             mainWindow.reloadSettings()
         }
@@ -162,7 +166,7 @@ Item {
         typedShown: (name, value) => backend.typedShown(name, value)
         totpReplacement: (oldValue, newValue, site) => backend.totpReplacement(oldValue, newValue, site)
         cardFace: (number, url, tile) => JSON.parse(backend.cardFace(number, url, tile))
-        holdFocus: backend.mainVisible
+        focusFollowsMouse: backend.focusFollowsMouse
 
         onGeneratorStyleChanged: backend.setGenerator(overlay.generatorStyle, overlay.generatorLength)
         onGeneratorLengthChanged: backend.setGenerator(overlay.generatorStyle, overlay.generatorLength)
@@ -218,6 +222,7 @@ Item {
         windowStatus: overlay.status
 
         onHideRequested: overlay.hide()
+        onQuickDeactivated: overlay.focusLost()
         onOpenRequested: search => overlay.openOverlay(search)
         onTargetContextChanged: (caption, resourceClass, desktopFileName) => overlay.setTargetContext(caption, resourceClass, desktopFileName)
         onUnlockShown: {

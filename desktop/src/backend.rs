@@ -33,6 +33,7 @@ pub mod qobject {
         #[qproperty(bool, main_visible, cxx_name = "mainVisible")]
         #[qproperty(QString, main_section, cxx_name = "mainSection")]
         #[qproperty(bool, undo_available, cxx_name = "undoAvailable")]
+        #[qproperty(bool, focus_follows_mouse, cxx_name = "focusFollowsMouse")]
         #[qproperty(bool, ssh_keys, cxx_name = "sshKeys", READ, CONSTANT)]
         #[qproperty(QString, generator_lengths, cxx_name = "generatorLengths", READ, CONSTANT)]
         type Backend = super::BackendRust;
@@ -160,6 +161,9 @@ pub mod qobject {
         #[qsignal]
         #[cxx_name = "mainShown"]
         fn main_shown(self: Pin<&mut Backend>);
+        #[qsignal]
+        #[cxx_name = "quickDeactivated"]
+        fn quick_deactivated(self: Pin<&mut Backend>);
         #[qsignal]
         #[cxx_name = "openEntryRequested"]
         fn open_entry_requested(self: Pin<&mut Backend>, path: QString);
@@ -486,6 +490,7 @@ pub struct BackendRust {
     main_visible: bool,
     main_section: QString,
     undo_available: bool,
+    focus_follows_mouse: bool,
     ssh_keys: bool,
     generator_lengths: QString,
     controller: Controller,
@@ -528,6 +533,7 @@ impl Default for BackendRust {
             main_visible: false,
             main_section: QString::default(),
             undo_available: false,
+            focus_follows_mouse: false,
             ssh_keys: features::SSH_KEYS,
             generator_lengths: QString::from(controller::generator_lengths().as_str()),
             controller: Controller::with_settings(Arc::new(Client::new(socket)), Arc::new(WebsiteIcons::new(&cache)), clock, preferences, directory),
@@ -597,27 +603,35 @@ impl cxx_qt::Initialize for Backend {
 }
 
 impl Backend {
-    fn event(self: Pin<&mut Self>, event: Event) {
-        self.drive(move |controller| match event {
+    fn event(mut self: Pin<&mut Self>, event: Event) {
+        match event {
+            Event::FocusFollowsMouse(follows) => {
+                self.as_mut().set_focus_follows_mouse(follows);
+                return;
+            }
+            Event::QuickDeactivated => {
+                self.as_mut().quick_deactivated();
+                return;
+            }
+            Event::Open(ref token) if !token.is_empty() => native::use_activation_token(&QString::from(token.as_str())),
+            _ => {}
+        }
+        let opened = matches!(event, Event::Open(_));
+        self.as_mut().drive(move |controller| match event {
             Event::Show => controller.show(),
             Event::Close => controller.close(),
             Event::Target { window, caption, class, desktop } => controller.target_changed(window, caption, class, desktop),
             Event::ImportTotp(uri) => controller.import_totp(&uri),
             Event::OpenFile(path) => controller.open_import(path),
             Event::Locked => controller.screen_locked(),
-            Event::Tray(id) => match id.as_str() {
-                "toggle" => controller.show(),
-                "open" => controller.open_main(String::new()),
-                "generate" => controller.open_generated(),
-                "sync" => controller.sync_now(),
-                "lock" if controller.client().unlocked() => controller.lock(),
-                "lock" => controller.show_unlock(),
-                "devices" => controller.open_main("devices".into()),
-                "settings" => controller.open_main("settings".into()),
-                "quit" => controller.quit(),
-                _ => {}
-            },
+            Event::Tray(id) => controller.tray_action(&id),
+            Event::Open(_) => controller.open_main(String::new()),
+            Event::FocusFollowsMouse(_) | Event::QuickDeactivated => {}
         });
+        if opened {
+            native::use_activation_token(&QString::default());
+            platform::raise_on_kwin();
+        }
     }
 
     fn drive(mut self: Pin<&mut Self>, action: impl FnOnce(&mut Controller)) {

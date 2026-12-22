@@ -83,6 +83,9 @@ Window {
     property bool changeHiddenOpen: false
     property bool recordingShortcut: false
     property string recordedShortcut: ""
+    onRecordingShortcutChanged: if (api) { api.grabShortcutKeys(recordingShortcut) }
+    onActiveChanged: if (!active) { recordingShortcut = false }
+    onVisibleChanged: if (!visible) { recordingShortcut = false }
     property string lastError: ""
     property bool recoverOpen: false
     property string recoverError: ""
@@ -199,6 +202,7 @@ Window {
     }
 
     onSectionChanged: {
+        recordingShortcut = false
         openSection(section)
         openPendingImport()
     }
@@ -1024,9 +1028,8 @@ Window {
         if (key === Qt.Key_Control || key === Qt.Key_Shift || key === Qt.Key_Alt || key === Qt.Key_Meta || key === Qt.Key_Super_L || key === Qt.Key_Super_R) {
             return
         }
-        const meta = (mods & Qt.MetaModifier) !== 0 || (mods & Qt.ControlModifier) !== 0 && false
         if ((mods & Qt.MetaModifier) !== 0) {
-            modifier += "Meta+"
+            modifier += "Super+"
         }
         if ((mods & Qt.ControlModifier) !== 0) {
             modifier += "Ctrl+"
@@ -1092,14 +1095,16 @@ Window {
     property string pendingEditorTotpOld: ""
     property string pendingEditorTotpNew: ""
     property string pendingEditorTotpSite: ""
-    Shortcut { sequence: "Ctrl+F"; enabled: main.visible; onActivated: { main.section = "passwords"; main.focusSearchRequested() } }
-    Shortcut { sequence: "Ctrl+N"; enabled: main.visible; onActivated: main.startNew("") }
-    Shortcut { sequence: "Ctrl+E"; enabled: main.visible; onActivated: main.startEdit() }
-    Shortcut { sequence: "Delete"; enabled: main.visible && main.section === "passwords" && !main.editing; onActivated: main.deleteSelected() }
-    Shortcut { sequence: "Ctrl+,"; enabled: main.visible; onActivated: main.selectSection("settings") }
-    Shortcut { sequence: "F5"; enabled: main.visible; onActivated: main.api.syncNow() }
-    Shortcut { sequence: "Ctrl+L"; enabled: main.visible; onActivated: main.api.lock() }
-    Shortcut { sequence: "Ctrl+W"; enabled: main.visible; onActivated: main.close() }
+    readonly property bool shortcutsEnabled: visible && !recordingShortcut
+    Shortcut { sequence: "Ctrl+F"; enabled: main.shortcutsEnabled; onActivated: { main.section = "passwords"; main.focusSearchRequested() } }
+    Shortcut { sequence: "Ctrl+N"; enabled: main.shortcutsEnabled; onActivated: main.startNew("") }
+    Shortcut { sequence: "Ctrl+E"; enabled: main.shortcutsEnabled; onActivated: main.startEdit() }
+    Shortcut { sequence: "Delete"; enabled: main.shortcutsEnabled && main.section === "passwords" && !main.editing; onActivated: main.deleteSelected() }
+    Shortcut { sequence: "Ctrl+,"; enabled: main.shortcutsEnabled; onActivated: main.selectSection("settings") }
+    Shortcut { sequence: "F5"; enabled: main.shortcutsEnabled; onActivated: main.api.syncNow() }
+    Shortcut { sequence: "Ctrl+L"; enabled: main.shortcutsEnabled; onActivated: main.api.lock() }
+    Shortcut { sequence: "Ctrl+W"; enabled: main.shortcutsEnabled; onActivated: main.close() }
+    Shortcut { sequence: "Escape"; enabled: main.visible && main.recordingShortcut; onActivated: main.recordingShortcut = false }
 
     Rectangle {
         anchors.fill: parent

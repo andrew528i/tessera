@@ -71,12 +71,12 @@ Item {
                     anchors.margins: theme.spaceL
                     spacing: theme.spaceS
                     Label { text: qsTr("Finish setting up"); color: theme.windowText; font.pixelSize: theme.fontSmall; font.weight: Font.DemiBold }
-                    Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Open Tessera with %1 from anywhere.").arg(main.settings.shortcut || "Super+P"); color: theme.placeholderText; font.pixelSize: theme.fontCaption }
+                    Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Open Tessera with %1 from anywhere.").arg(main.settings.shortcut || "Super+Shift+P"); color: theme.placeholderText; font.pixelSize: theme.fontCaption }
                     Flow {
                         Layout.fillWidth: true
                         Layout.preferredHeight: implicitHeight
                         spacing: theme.spaceS
-                        OverlayButton { objectName: "setupUseShortcut"; variant: "quiet"; compact: true; text: qsTr("Use %1").arg(main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : "Super+P"); onClicked: main.api.setShortcut(main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : "Super+P") }
+                        OverlayButton { objectName: "setupUseShortcut"; visible: main.settings.shortcutBackend !== "manual" && ["bound", "pending"].indexOf(main.settings.shortcutState) < 0; variant: "quiet"; compact: true; text: qsTr("Use %1").arg(main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : "Super+Shift+P"); onClicked: main.api.setShortcut(main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : "Super+Shift+P") }
                         OverlayButton { objectName: "setupAutostart"; variant: main.settings.autostart ? "primary" : "normal"; compact: true; text: qsTr("Start at login"); onClicked: main.api.setAutostart(!main.settings.autostart) }
                         OverlayButton { objectName: "setupDismiss"; variant: "quiet"; compact: true; text: qsTr("Dismiss"); onClicked: main.api.dismissSetup() }
                     }

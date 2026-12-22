@@ -783,38 +783,103 @@ TestCase {
         compare(named("languagePicker").value, "System default")
         verify(named("shortcutChange").visible)
         verify(!named("shortcutRemove").visible)
-        verify(!named("shortcutConfigure").visible)
-        press("shortcutChange")
+        verify(!named("shortcutConfigure").visible, "a portal without shortcut settings offers none")
+        fake.prefs = Object.assign({}, fake.prefs, { "shortcutConfigurable": true })
+        fake.commit()
+        main.reloadSettings()
         settle()
-        verify(named("shortcutRemove").visible)
         verify(named("shortcutConfigure").visible)
         press("shortcutConfigure")
         compare(fake.last("configureShortcut"), ["configureShortcut"])
+        press("shortcutChange")
+        settle()
+        verify(named("shortcutRemove").visible)
+        verify(!named("shortcutConfigure").visible, "recording shows only its own actions")
+        press("shortcutCancel")
         verify(!main.recordingShortcut)
         verify(!named("shortcutRemove").visible)
         verify(named("shortcutChange").visible)
+    }
+
+    function test_every_shortcut_state_is_one_readable_sentence_with_the_right_action() {
+        main.selectSection("settings")
+        const show = (changes) => {
+            fake.prefs = Object.assign({}, fake.prefs, { "shortcut": "Super+Shift+P", "shortcutManaged": false, "shortcutBackend": "portal", "shortcutConfigurable": true, "shortcutActive": "", "shortcutReason": "" }, changes)
+            fake.commit()
+            main.reloadSettings()
+            settle()
+            return named("shortcutValue").text
+        }
+        compare(show({ "shortcutState": "bound", "shortcutActive": "Super+Shift+P" }), "Super+Shift+P")
+        verify(!named("shortcutRetry").visible)
+        verify(named("shortcutConfigure").visible)
+        compare(show({ "shortcutState": "pending" }), "Waiting for your answer in the desktop dialog…")
+        verify(!named("shortcutChange").visible, "no second dialog while one waits")
+        verify(!named("shortcutRetry").visible && !named("shortcutConfigure").visible)
+        const reasons = {
+            "declined": "Super+Shift+P is off: the permission was declined",
+            "conflict": "Super+Shift+P is off: another program uses it",
+            "unanswered": "Super+Shift+P is off: the permission request was not answered",
+            "nokeys": "Super+Shift+P is off: the desktop keeps this shortcut without keys",
+            "stopped": "Super+Shift+P is off: the desktop stopped it",
+            "failed": "Super+Shift+P is off: the desktop could not set it up"
+        }
+        for (const reason in reasons) {
+            compare(show({ "shortcutState": "off", "shortcutReason": reason }), reasons[reason])
+            verify(named("shortcutRetry").visible && named("shortcutConfigure").visible && named("shortcutChange").visible, reason)
+        }
+        press("shortcutRetry")
+        compare(fake.last("setShortcut"), ["setShortcut", "Super+Shift+P"])
+        compare(show({ "shortcutState": "manual", "shortcutBackend": "manual" }), "Bind Super+Shift+P in your desktop settings")
+        verify(!named("shortcutRetry").visible, "without a shortcut service there is nothing to retry")
+        compare(named("shortcutCommand").text, "tessera-desktop --quick")
+        compare(show({ "shortcutState": "off", "shortcutReason": "conflict", "shortcutBackend": "x11", "shortcutConfigurable": false }), "Super+Shift+P is off: another program uses it")
+        verify(named("shortcutRetry").visible && !named("shortcutConfigure").visible)
+    }
+
+    function test_recording_a_shortcut_never_keeps_the_keyboard() {
+        main.selectSection("settings")
+        settle()
+        press("shortcutChange")
+        verify(main.recordingShortcut)
+        compare(fake.last("grabShortcutKeys"), ["grabShortcutKeys", true])
+        main.selectSection("passwords")
+        verify(!main.recordingShortcut, "leaving Settings ends the recording")
+        compare(fake.last("grabShortcutKeys"), ["grabShortcutKeys", false])
+        main.selectSection("settings")
+        settle()
+        press("shortcutChange")
+        main.close()
+        verify(!main.recordingShortcut, "hiding the window ends the recording")
+        compare(fake.last("grabShortcutKeys"), ["grabShortcutKeys", false])
     }
 
     function test_the_shortcut_recorder_records_keeps_and_cancels() {
         settle()
         main.selectSection("settings")
         settle()
-        compare(named("shortcutValue").text, "Super+P")
+        compare(named("shortcutValue").text, "Super+Shift+P")
         verify(named("shortcutChange").visible)
         verify(!named("shortcutRemove").visible)
-        verify(!named("shortcutConfigure").visible)
         press("shortcutChange")
         verify(main.recordingShortcut)
         verify(!named("shortcutChange").visible)
         verify(named("shortcutRemove").visible, "Remove lives inside the Change flow")
-        verify(named("shortcutConfigure").visible, "the desktop-settings fallback lives inside the Change flow")
         verify(named("shortcutCancel").visible)
         settle()
         named("shortcutRecorder").forceActiveFocus()
+        keyClick(Qt.Key_W, Qt.ControlModifier)
+        verify(main.visible, "the window's own shortcuts wait while a shortcut is recorded")
+        keyClick(Qt.Key_P, Qt.ControlModifier | Qt.MetaModifier)
+        compare(named("shortcutValue").text, "Super+Ctrl+P", "the recorder spells the logo key Super")
         keyClick(Qt.Key_P, Qt.ControlModifier)
         keyClick(Qt.Key_Enter)
         compare(fake.last("setShortcut"), ["setShortcut", "Ctrl+P"])
         verify(!main.recordingShortcut)
+        fake.prefs = Object.assign({}, fake.prefs, { "shortcutState": "bound", "shortcutActive": "Ctrl+P" })
+        fake.commit()
+        main.reloadSettings()
+        settle()
         verify(named("shortcutChange").visible)
         verify(!named("shortcutRemove").visible)
         press("shortcutChange")
@@ -948,10 +1013,14 @@ TestCase {
     }
 
     function test_finish_setup_card_offers_the_shortcut_and_autostart_once() {
-        fake.prefs = Object.assign({}, fake.prefs, { "setupDone": false })
+        fake.prefs = Object.assign({}, fake.prefs, { "setupDone": false, "shortcutState": "off", "shortcutReason": "unanswered" })
         fake.commit()
         settle()
         verify(named("setupUseShortcut").visible, "the finish setup card is offered " + JSON.stringify(main.settings))
+        fake.prefs = Object.assign({}, fake.prefs, { "shortcutState": "bound", "shortcutActive": "Super+Shift+P" })
+        fake.commit()
+        settle()
+        verify(!named("setupUseShortcut").visible, "a working shortcut is not offered again")
         press("setupAutostart")
         compare(fake.last("setAutostart"), ["setAutostart", true])
         press("setupDismiss")

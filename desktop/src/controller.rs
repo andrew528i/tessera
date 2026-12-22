@@ -3569,7 +3569,7 @@ mod tests {
         assert!(!controller.typing_active);
         assert_eq!(
             updates(&controller.take_effects()),
-            ["loading false", "text ", "unlock", "error Window changed during Auto-Type. Typing stopped."]
+            ["loading false", "text ", "loading false", "unlock", "error Window changed during Auto-Type. Typing stopped."]
         );
     }
 
@@ -4052,6 +4052,7 @@ mod tests {
     fn a_wrong_unlock_password_ends_the_loading_state() {
         let mut fixture = Fixture::unlocked();
         fixture.controller.lock_session(true);
+        fixture.settle();
         fixture.controller.take_effects();
         fixture.controller.unlock(Zeroizing::new("not it".into()));
         let events = updates(&fixture.settle());

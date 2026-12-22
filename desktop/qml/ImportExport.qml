@@ -1413,6 +1413,7 @@ ColumnLayout {
     }
 
     ColumnLayout {
+        Layout.fillHeight: true
         visible: importExport.stage === "source"
         Layout.fillWidth: true
         spacing: theme.spaceM
@@ -1600,9 +1601,11 @@ ColumnLayout {
                 }
             }
         }
+        Item { Layout.fillHeight: true }
     }
 
     ColumnLayout {
+        Layout.fillHeight: true
         visible: importExport.stage === "profile"
         Layout.fillWidth: true
         spacing: theme.spaceM
@@ -1648,9 +1651,11 @@ ColumnLayout {
                 }
             }
         }
+        Item { Layout.fillHeight: true }
     }
 
     ColumnLayout {
+        Layout.fillHeight: true
         visible: importExport.stage === "pick"
         Layout.fillWidth: true
         spacing: theme.spaceM
@@ -1732,9 +1737,11 @@ ColumnLayout {
             enabled: !importExport.busy
             onClicked: importExport.pickImportFile()
         }
+        Item { Layout.fillHeight: true }
     }
 
     ColumnLayout {
+        Layout.fillHeight: true
         visible: importExport.stage === "credentials"
         Layout.fillWidth: true
         spacing: theme.spaceM
@@ -1842,6 +1849,7 @@ ColumnLayout {
             enabled: !importExport.busy && importExport.filePath !== ""
             onClicked: importExport.requestPreview()
         }
+        Item { Layout.fillHeight: true }
     }
 
     Item {
@@ -1971,6 +1979,7 @@ ColumnLayout {
     }
 
     ColumnLayout {
+        Layout.fillHeight: true
         visible: importExport.stage === "placement"
         Layout.fillWidth: true
         spacing: theme.spaceS
@@ -2018,6 +2027,7 @@ ColumnLayout {
             enabled: !importExport.busy
             onClicked: importExport.requestImport()
         }
+        Item { Layout.fillHeight: true }
     }
 
     Item {
@@ -2198,6 +2208,7 @@ ColumnLayout {
     }
 
     ColumnLayout {
+        Layout.fillHeight: true
         visible: importExport.stage === "exportCredentials"
         Layout.fillWidth: true
         spacing: theme.spaceS
@@ -2244,6 +2255,7 @@ ColumnLayout {
             enabled: !importExport.busy && importExport.password.length > 0 && importExport.throttleSeconds === 0
             onClicked: importExport.openExportDialog()
         }
+        Item { Layout.fillHeight: true }
     }
 
     FileDialog {

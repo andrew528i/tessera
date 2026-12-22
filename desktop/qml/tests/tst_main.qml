@@ -2140,4 +2140,23 @@ TestCase {
         main.setFileChosen(request, "/tmp/second.kdbx", "")
         compare(view.filePath, "/tmp/picked.kdbx", "the same answer is applied once")
     }
+    function test_pick_stage_keeps_the_header_at_the_top() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        main.selectSection("importExport")
+        settle()
+        const view = named("mainImportExport")
+        press("importButton")
+        settle()
+        press("importSourceBitwarden")
+        settle()
+        compare(view.stage, "pick")
+        const back = named("importExportBack")
+        const top = back.mapToItem(view, 0, 0).y
+        verify(top <= 8, "header stays at the top in the pick stage: " + top)
+        const choose = named("chooseImportFile")
+        const chooseTop = choose.mapToItem(view, 0, 0).y
+        verify(chooseTop > top + back.height && chooseTop < 140, "the pick content follows the header: " + chooseTop)
+    }
+
 }

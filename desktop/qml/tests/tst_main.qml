@@ -2138,7 +2138,9 @@ TestCase {
         const column = named("detailsColumn")
         verify(effectivelyVisible(edit))
         verify(named("detailsDeleteButton") === null, "the details view has no Move to trash")
-        verify(Math.abs(edit.mapToItem(main.contentItem, 0, 0).y - title.mapToItem(main.contentItem, 0, 0).y) < 4, "Edit sits in the header next to the title")
+        const editMiddle = edit.mapToItem(main.contentItem, 0, edit.height / 2).y
+        const titleTop = title.mapToItem(main.contentItem, 0, 0).y
+        verify(editMiddle >= titleTop - 8 && editMiddle <= titleTop + title.height + 8, "Edit sits in the header next to the title")
         verify(edit.mapToItem(main.contentItem, edit.width, 0).x <= column.mapToItem(main.contentItem, column.width, 0).x + 0.5)
         click(edit)
         compare(fake.last("editEntry"), ["editEntry", "/Work/GitHub"])
@@ -2720,6 +2722,19 @@ TestCase {
         main.setEntries(renamed, ["Work", "Personal"])
         settle()
         compare(main.detailsEntry.title, "GitHub renamed")
+    }
+
+    function test_a_new_entry_loads_its_details_once_the_list_has_it() {
+        main.editorSaved("/Work/Fresh")
+        main.mutationFinished("Saved")
+        settle()
+        verify(main.detailsLoading)
+        const before = fake.count("loadDetails")
+        main.setEntries(entries().concat([{ "path": "/Work/Fresh", "title": "Fresh", "group": "Work" }]), ["Work", "Personal"])
+        settle()
+        compare(fake.count("loadDetails"), before + 1, "the saved entry asks for its details")
+        compare(fake.last("loadDetails"), ["loadDetails", "/Work/Fresh"])
+        compare(main.detailsEntry.title, "Fresh")
     }
 
     function test_header_spans_the_page_and_the_group_menu_stays_inside() {

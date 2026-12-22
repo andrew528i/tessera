@@ -863,6 +863,7 @@ Window {
         detailsError = ""
         historyError = ""
         duplicateOpen = false
+        pendingShowPath = itemById(path).path ? "" : path
         main.editorResetRequested()
         reportEditorState()
     }

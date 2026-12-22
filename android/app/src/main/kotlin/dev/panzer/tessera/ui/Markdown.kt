@@ -95,17 +95,21 @@ sealed interface MarkdownBlock {
 
 private data class ListMarker(val ordered: Boolean, val content: String, val level: Int, val number: Int?)
 
-private const val MAX_RENDER_CHARS = 80_000
+private const val MAX_RENDER_BYTES = 60 * 1024
 private const val MAX_INLINE_DEPTH = 8
 private const val MAX_INLINE_STEPS = 20_000
 
-fun markdownTooLarge(source: String): Boolean = source.length > MAX_RENDER_CHARS
+fun markdownTooLarge(source: String): Boolean {
+    if (source.length > MAX_RENDER_BYTES) return true
+    if (source.length <= MAX_RENDER_BYTES / 4) return false
+    return source.toByteArray(Charsets.UTF_8).size > MAX_RENDER_BYTES
+}
 
 private val TASK = Regex("""^\[([ xX])](?:\s+(.*))?$""", RegexOption.DOT_MATCHES_ALL)
 private val WHITESPACE = Regex("\\s+")
 
 fun parseMarkdown(source: String): List<MarkdownBlock> {
-    if (source.length > MAX_RENDER_CHARS) return listOf(MarkdownBlock.Paragraph(listOf(MarkdownSpan.Text(source))))
+    if (markdownTooLarge(source)) return listOf(MarkdownBlock.Paragraph(listOf(MarkdownSpan.Text(source))))
     val lines = source.replace("\r\n", "\n").replace('\r', '\n').split('\n')
     val blocks = mutableListOf<MarkdownBlock>()
     var index = 0
@@ -643,11 +647,17 @@ fun fitTableWidths(content: List<Dp>, available: Dp): List<Dp> {
     return content.map { it * scale }
 }
 
+private val LINK_SCHEME = Regex("^([A-Za-z][A-Za-z0-9+.-]*):(.*)$")
+private val LINK_PORT = Regex("^[0-9]+([/?#].*)?$")
+
 fun linkTarget(raw: String): String? {
     val target = raw.trim()
     if (target.isEmpty()) return null
-    val hasScheme = Regex("^[A-Za-z][A-Za-z0-9+.-]*:(//|[^0-9])").containsMatchIn(target)
-    return if (hasScheme) target else "https://$target"
+    val scheme = LINK_SCHEME.matchEntire(target) ?: return "https://$target"
+    val name = scheme.groupValues[1].lowercase()
+    val rest = scheme.groupValues[2]
+    val hostPort = !rest.startsWith("//") && LINK_PORT.matches(rest) && ('.' in name || name == "localhost")
+    return if (hostPort) "https://$target" else target
 }
 
 fun canOpenLink(target: String): Boolean = target.trim().lowercase().let { it.startsWith("http://") || it.startsWith("https://") }

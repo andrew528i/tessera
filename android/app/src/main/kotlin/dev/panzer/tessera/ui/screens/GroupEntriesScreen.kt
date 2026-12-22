@@ -35,6 +35,7 @@ import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.GroupSelection
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.SearchField
+import dev.panzer.tessera.ui.rememberSearch
 import dev.panzer.tessera.ui.components.SectionLabel
 import dev.panzer.tessera.ui.components.SelectableRow
 import dev.panzer.tessera.ui.splitByGroup
@@ -55,9 +56,8 @@ fun GroupEntriesScreen(group: String, onBack: () -> Unit, onMessage: (String) ->
     var query by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val name = groups.firstOrNull { it.id == group }?.name.orEmpty()
-    val (inside, outside) = remember(entries, query, group) {
-        splitByGroup(Search.filter(vault, entries, query, GroupFilter.All, label = { Tags.label(context, it) }), group)
-    }
+    val found = rememberSearch(vault, entries, query, GroupFilter.All, label = { Tags.label(context, it) }, onError = { onMessage(describe(context, it)) })
+    val (inside, outside) = remember(found, group) { splitByGroup(found, group) }
     val moves = selection.moves(entries)
     val added = moves.values.count { it != null }
     val removed = moves.values.count { it == null }

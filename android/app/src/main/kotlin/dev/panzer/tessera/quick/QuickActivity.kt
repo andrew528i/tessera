@@ -3,6 +3,7 @@ package dev.panzer.tessera.quick
 import android.content.Context
 import android.content.Intent
 import android.view.HapticFeedbackConstants
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -54,6 +55,7 @@ import dev.panzer.tessera.ui.components.EntryChoice
 import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.TesseraTextField
 import dev.panzer.tessera.ui.quickFields
+import dev.panzer.tessera.ui.rememberSearch
 import dev.panzer.tessera.ui.spacedCode
 import dev.panzer.tessera.ui.theme.Mono
 import dev.panzer.tessera.ui.theme.Palette
@@ -105,7 +107,14 @@ class QuickActivity : SheetActivity() {
         var query by remember { mutableStateOf("") }
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) { focus.requestFocus() }
-        val found = Search.filter(vault, entries.filter { quickFields(it.kind).isNotEmpty() || it.hasTotp }, query, GroupFilter.All, label = { Tags.label(this, it) })
+        val found = rememberSearch(
+            vault,
+            entries.filter { quickFields(it.kind).isNotEmpty() || it.hasTotp },
+            query,
+            GroupFilter.All,
+            label = { Tags.label(this, it) },
+            onError = { Toast.makeText(this@QuickActivity, describe(this@QuickActivity, it), Toast.LENGTH_SHORT).show() },
+        )
         TesseraTextField(
             query,
             { query = it },

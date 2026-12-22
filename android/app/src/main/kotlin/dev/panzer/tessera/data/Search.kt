@@ -13,7 +13,7 @@ sealed interface GroupFilter {
 object Search {
     private const val APP_SCHEME = "androidapp://"
 
-    fun filter(
+    suspend fun filter(
         vault: Vault,
         entries: List<Entry>,
         query: String,

@@ -149,9 +149,9 @@ internal object EditRules {
                 else -> draft.baseline[spec.name].orEmpty().trim()
             }
             if (id == null) {
-                if (now.isNotEmpty() || draft.original.containsKey(spec.name)) add(FieldValue(spec.name, now.ifEmpty { null }, spec.secret))
+                if (now.isNotEmpty() || draft.original.containsKey(spec.name)) add(FieldValue(spec.name, now.ifEmpty { null }, spec.secret || (spec.name == NOTES && draft.notesProtected)))
             } else if (now != was) {
-                add(FieldValue(spec.name, now.ifEmpty { null }, spec.secret))
+                add(FieldValue(spec.name, now.ifEmpty { null }, spec.secret || (spec.name == NOTES && draft.notesProtected)))
             }
         }
         val kept = draft.custom.filter { it.name.isNotBlank() }.map { CUSTOM + it.name.trim() }.toSet()

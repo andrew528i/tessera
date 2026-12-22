@@ -165,7 +165,7 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
     var exporting by remember { mutableStateOf(false) }
     var passkeyOpen by rememberSaveable(id) { mutableStateOf(false) }
     var pendingLink by rememberSaveable(id) { mutableStateOf<String?>(null) }
-    var noteRevealed by rememberSaveable(id) { mutableStateOf(false) }
+    var noteRevealed by remember(id) { mutableStateOf(false) }
     var exported by remember { mutableStateOf<String?>(null) }
     val pages = rememberPagerState { 2 }
     var back by rememberSaveable(id) { mutableStateOf(false) }

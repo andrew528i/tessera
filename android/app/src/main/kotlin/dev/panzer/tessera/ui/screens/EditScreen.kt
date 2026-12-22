@@ -39,10 +39,13 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -207,6 +210,7 @@ fun EditScreen(
     var markdownResolved by remember { mutableStateOf(restored?.markdownResolved ?: false) }
     var notesProtected by remember { mutableStateOf(restored?.notesProtected ?: false) }
     var preview by rememberSaveable { mutableStateOf(false) }
+    var previewRevealed by remember(notesProtected) { mutableStateOf(false) }
     var pendingLink by rememberSaveable { mutableStateOf<String?>(null) }
     val titleFocus = remember { FocusRequester() }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -470,7 +474,7 @@ fun EditScreen(
                     value = values[spec.name].orEmpty(),
                     onValueChange = { values[spec.name] = it },
                     label = stringResource(spec.label),
-                    secret = spec.secret && !spec.multiline,
+                    secret = (spec.secret && !spec.multiline) || (spec.name == NOTES && notesProtected),
                     singleLine = !spec.multiline,
                     monospace = spec.monospace,
                     keyboardType = spec.keyboard,
@@ -503,7 +507,21 @@ fun EditScreen(
                 if (preview) {
                     Panel(Modifier.testTag("mdPreview")) {
                         Column(Modifier.padding(18.dp)) {
-                            if (notes.isBlank()) {
+                            if (notesProtected) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(stringResource(R.string.field_note), style = MaterialTheme.typography.labelMedium, color = Palette.muted, modifier = Modifier.weight(1f))
+                                    IconButton(onClick = { previewRevealed = !previewRevealed }, modifier = Modifier.testTag("mdPreviewReveal")) {
+                                        Icon(
+                                            if (previewRevealed) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                            contentDescription = if (previewRevealed) stringResource(R.string.field_hide_named, stringResource(R.string.field_note)) else stringResource(R.string.field_show_named, stringResource(R.string.field_note)),
+                                            tint = Palette.muted,
+                                        )
+                                    }
+                                }
+                            }
+                            if (notesProtected && !previewRevealed) {
+                                Text("••••••••••••", style = MaterialTheme.typography.bodyLarge, color = Palette.text, modifier = Modifier.testTag("mdPreviewMasked"))
+                            } else if (notes.isBlank()) {
                                 Text(stringResource(R.string.edit_preview_empty), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
                             } else if (markdownOn) {
                                 MarkdownView(notes, onLink = { pendingLink = it })

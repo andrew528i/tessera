@@ -734,13 +734,14 @@ fn devices(shared: &Shared) -> Reply {
 }
 
 fn invite(shared: &Shared, vault: &Vault, name: Option<&str>) -> Reply {
+    let (header, keys) = vault.invite_keys()?;
     if !shared.listens() {
         return Err(ApiError::new(ErrorCode::Invalid, "this device does not listen for other devices, turn on letting devices connect in Settings or the services.tessera.listen option"));
     }
     let (host, port) = shared
         .reachable_at()
         .ok_or_else(|| ApiError::new(ErrorCode::Invalid, "this device has no network address the others can reach, connect it to the network first"))?;
-    let token = shared.invites.create(name, vault.header()?, vault.keys().clone())?;
+    let token = shared.invites.create(name, header, keys)?;
     let invite = Invite { host, port, peer: shared.me.clone(), token };
     ok(InviteView { link: Zeroizing::new(invite.uri()), expires: now_millis() + INVITE_MILLIS })
 }

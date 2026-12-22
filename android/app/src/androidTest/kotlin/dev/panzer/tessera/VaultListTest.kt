@@ -478,6 +478,31 @@ class VaultListTest {
     }
 
     @Test
+    fun openingTheSavedLoginFromAnEditedEntryDoesNotLeaveTheEditScreenBehind() {
+        login("Edit target", "target@example.com", "target-Secret-1")
+        login("Edit source", "source@example.com", "source-Secret-1")
+        waitFor("entry:Edit source")
+        compose.onNodeWithTag("entry:Edit source").performClick()
+        waitFor("edit")
+        compose.onNodeWithTag("edit").performClick()
+        waitFor("edit:title")
+        compose.onNodeWithTag("edit:title").performTextClearance()
+        compose.onNodeWithTag("edit:title").performTextInput("Edit target")
+        compose.onNodeWithTag("edit:username").performTextClearance()
+        compose.onNodeWithTag("edit:username").performTextInput("target@example.com")
+        compose.onNodeWithTag("save").performScrollTo().performClick()
+        waitFor("openExisting")
+        compose.onNodeWithTag("openExisting").performClick()
+        waitFor("title")
+        assertEquals("Edit target", text("title"))
+        waitGone("save")
+        compose.onNodeWithTag("back").performClick()
+        waitFor("edit")
+        assertTrue("the edit screen of the duplicate is gone from the back stack", !compose.exists("save"))
+        assertEquals("Edit source", text("title"))
+    }
+
+    @Test
     fun groupsAreReorderedByDraggingTheHandleInSettings() {
         val alpha = runBlocking { app.vault.createGroup("Alpha") }
         val beta = runBlocking { app.vault.createGroup("Beta") }

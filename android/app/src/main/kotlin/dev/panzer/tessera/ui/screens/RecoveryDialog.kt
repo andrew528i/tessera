@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.describe
+import dev.panzer.tessera.ui.components.DisabledReason
 import dev.panzer.tessera.ui.components.TesseraTextField
 import dev.panzer.tessera.ui.components.Ungated
 import dev.panzer.tessera.ui.components.veiled
@@ -34,6 +35,7 @@ fun RecoveryDialog(onDone: () -> Unit, onMessage: (String) -> Unit) {
     val vault = TesseraApplication.of(context).vault
     val scope = rememberCoroutineScope()
     var password by remember { mutableStateOf("") }
+    var passwordTouched by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     Ungated {
@@ -48,8 +50,9 @@ fun RecoveryDialog(onDone: () -> Unit, onMessage: (String) -> Unit) {
                         stringResource(R.string.recovery_text),
                         color = Palette.muted,
                     )
-                    TesseraTextField(password, { password = it }, stringResource(R.string.recovery_password), secret = true, tag = "recoveryPassword")
+                    TesseraTextField(password, { password = it; passwordTouched = true }, stringResource(R.string.recovery_password), secret = true, tag = "recoveryPassword")
                     error?.let { Text(it, color = Palette.danger) }
+                    DisabledReason(stringResource(R.string.reason_master_password), tag = "recoverReason", show = password.isEmpty() && passwordTouched)
                 }
             },
             confirmButton = {

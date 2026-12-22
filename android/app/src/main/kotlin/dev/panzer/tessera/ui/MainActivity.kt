@@ -92,6 +92,7 @@ import dev.panzer.tessera.ui.theme.TesseraTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import uniffi.tessera.Kind
 
@@ -218,6 +219,31 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
     val navigation = rememberNavController()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val mainHandler = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
+    val openItem: (String) -> Unit = { id ->
+        if (app.vault.cachedOpening(id) != null) {
+            navigation.navigate("item/$id")
+        } else {
+            scope.launch {
+                runCatching { app.vault.preloadItem(id) }
+                mainHandler.post { navigation.navigate("item/$id") }
+            }
+        }
+    }
+    val freshOpen = remember(navigation) {
+        FreshOpen(
+            scope = scope,
+            post = { action -> mainHandler.post(action) },
+            currentRoute = { navigation.currentBackStackEntry?.destination?.route },
+            active = { scope.isActive },
+            preload = { id -> app.vault.preloadItem(id) },
+            navigate = { id ->
+                navigation.popBackStack()
+                navigation.navigate("item/$id")
+            },
+        )
+    }
+    val openFresh: (String) -> Unit = { id -> freshOpen.start(id) }
     val pending = app.pendingRoute
     LaunchedEffect(pending) {
         if (pending != null) {
@@ -257,7 +283,7 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
             composable("vault") {
                 Screen {
                     VaultScreen(
-                        onOpen = { navigation.navigate("item/$it") },
+                        onOpen = openItem,
                         onCreate = { kind, group -> navigation.navigate("new/${kind.name}" + (group?.let { "?group=${Uri.encode(it)}" } ?: "")) },
                         onChooseEntries = { navigation.navigate("groupEntries/$it") },
                         onSettings = { navigation.navigate("settings") },
@@ -312,17 +338,28 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
                         id = null,
                         newKind = kind,
                         onDone = { id ->
-                            navigation.popBackStack()
-                            navigation.navigate("item/$id")
+                            scope.launch {
+                                runCatching { app.vault.preloadItem(id) }
+                                mainHandler.post {
+                                    navigation.popBackStack()
+                                    navigation.navigate("item/$id")
+                                }
+                            }
                         },
                         onCancel = { navigation.popBackStack() },
                         onTrashed = { navigation.popBackStack("vault", inclusive = false) },
                         onMessage = message,
                         onUndoable = undoable,
                         onOpen = { id ->
-                            navigation.popBackStack()
-                            navigation.navigate("item/$id")
+                            scope.launch {
+                                runCatching { app.vault.preloadItem(id) }
+                                mainHandler.post {
+                                    navigation.popBackStack()
+                                    navigation.navigate("item/$id")
+                                }
+                            }
                         },
+                        onGenerated = { navigation.navigate("generated") },
                         generatedId = entry.arguments?.getString("generated"),
                         newGroupId = entry.arguments?.getString("group"),
                     )
@@ -333,15 +370,18 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
                     EditScreen(
                         id = entry.arguments?.getString("id"),
                         newKind = Kind.LOGIN,
-                        onDone = { navigation.popBackStack() },
+                        onDone = { id ->
+                            scope.launch {
+                                runCatching { app.vault.preloadItem(id) }
+                                mainHandler.post { navigation.popBackStack() }
+                            }
+                        },
                         onCancel = { navigation.popBackStack() },
                         onTrashed = { navigation.popBackStack("vault", inclusive = false) },
                         onMessage = message,
                         onUndoable = undoable,
-                        onOpen = { id ->
-                            navigation.popBackStack()
-                            navigation.navigate("item/$id")
-                        },
+                        onOpen = openFresh,
+                        onGenerated = { navigation.navigate("generated") },
                     )
                 }
             }
@@ -407,7 +447,7 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
                     )
                 }
             }
-            composable("generator") { Screen { GeneratorScreen(onBack = { navigation.popBackStack() }) } }
+            composable("generator") { Screen { GeneratorScreen(onBack = { navigation.popBackStack() }, onGenerated = { navigation.navigate("generated") }) } }
             composable("permissions") { Screen { PermissionsScreen(activity, onBack = { navigation.popBackStack() }) } }
             composable("journal") { Screen { JournalScreen(onBack = { navigation.popBackStack() }, onMessage = message) } }
             composable(
@@ -429,7 +469,7 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
                 }
             }
             composable("health") {
-                Screen { HealthScreen(onBack = { navigation.popBackStack() }, onOpen = { navigation.navigate("item/$it") }, onMessage = message) }
+                Screen { HealthScreen(onBack = { navigation.popBackStack() }, onOpen = openItem, onMessage = message) }
             }
             composable("trash") { Screen { TrashScreen(onBack = { navigation.popBackStack() }, onMessage = message) } }
         }
@@ -438,6 +478,7 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
         }
         LaunchedEffect(opening) {
             opening?.let {
+                if (it.startsWith("item/")) runCatching { app.vault.preloadItem(it.removePrefix("item/")) }
                 navigation.navigate(it) { popUpTo("vault") }
                 onOpened()
             }

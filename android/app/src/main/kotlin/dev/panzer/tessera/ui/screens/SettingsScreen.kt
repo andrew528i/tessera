@@ -77,6 +77,7 @@ import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.LOCK_CHOICES
 import dev.panzer.tessera.data.AppSettings
 import dev.panzer.tessera.data.Biometric
+import dev.panzer.tessera.data.Clipboard
 import dev.panzer.tessera.data.key
 import dev.panzer.tessera.data.minutes
 import uniffi.tessera.LockAfter
@@ -868,17 +869,19 @@ private fun generatorSummary(style: Style, length: Int): String {
 }
 
 @Composable
-fun GeneratorScreen(onBack: () -> Unit) {
+fun GeneratorScreen(onBack: () -> Unit, onGenerated: () -> Unit = {}) {
     val context = LocalContext.current
     val app = TesseraApplication.of(context)
     val settings by app.settings.values.collectAsStateWithLifecycle(null)
     val scope = rememberCoroutineScope()
     val (style, length) = settings?.generator() ?: return
     var sample by remember { mutableStateOf("") }
+    val recent by app.generated.items.collectAsStateWithLifecycle()
     LaunchedEffect(style, length) {
         val generated = runCatching { app.vault.generate(style, length) }.getOrDefault("")
         withContext(Dispatchers.Main.immediate) { sample = generated }
     }
+    LaunchedEffect(Unit) { app.vault.refreshGeneratedList() }
     fun choose(option: Style, size: Int) {
         scope.launch(Dispatchers.Main.immediate) { app.settings.setGenerator(option, size) }
     }
@@ -937,6 +940,15 @@ fun GeneratorScreen(onBack: () -> Unit) {
                         )
                     }
                 }
+            }
+            if (recent.isNotEmpty()) {
+                RecentPasswordsSection(
+                    items = recent,
+                    onUse = null,
+                    onCopy = { item -> Clipboard.copy(context, item.password, sensitive = true) },
+                    limit = 5,
+                    onAll = onGenerated,
+                )
             }
         }
     }

@@ -22,6 +22,12 @@ class GeneratedPasswords(context: Context) {
     private val sealed = SealedFile(context, "generated-passwords.bin", "tessera.generated-passwords")
     private val _items = MutableStateFlow<List<GeneratedPassword>>(emptyList())
     val items: StateFlow<List<GeneratedPassword>> = _items.asStateFlow()
+    @Volatile private var memoryAllowed = false
+
+    @Synchronized
+    fun allowMemory() {
+        memoryAllowed = true
+    }
 
     @Synchronized
     fun load(now: Long = System.currentTimeMillis()): List<GeneratedPassword> {
@@ -41,7 +47,7 @@ class GeneratedPasswords(context: Context) {
             }
         }.getOrDefault(emptyList())
         val kept = stored.filter { now - it.created < KEEP_MILLIS }.take(MAX_ITEMS)
-        _items.value = kept
+        if (memoryAllowed) _items.value = kept
         return kept
     }
 
@@ -79,7 +85,7 @@ class GeneratedPasswords(context: Context) {
             )
         }
         sealed.write(json.toString())
-        _items.value = kept
+        if (memoryAllowed) _items.value = kept
     }
 
     @Synchronized
@@ -93,12 +99,14 @@ class GeneratedPasswords(context: Context) {
 
     @Synchronized
     fun forgetMemory() {
+        memoryAllowed = false
         _items.value = emptyList()
     }
 
     @Synchronized
     fun clear() {
         sealed.clear()
+        memoryAllowed = false
         _items.value = emptyList()
     }
 

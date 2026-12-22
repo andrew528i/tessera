@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recent_passwords_use">Usar</string>
+    <string name="recent_passwords_use_named">Usar a senha de %1$s</string>
+    <string name="recent_passwords_copy_named">Copiar a senha de %1$s</string>
+    <string name="recent_passwords_show_named">Mostrar a senha de %1$s</string>
+    <string name="recent_passwords_hide_named">Ocultar a senha de %1$s</string>
+    <string name="recent_passwords_chosen">Salva a senha gerada de %1$s</string>
+    <string name="recent_passwords_all">Todas as senhas geradas</string>
+    <string name="recent_passwords_empty">Nenhuma senha gerada ainda</string>
+    <string name="reason_master_password">Digite sua senha mestra</string>
+    <string name="reason_at_least_8">Use pelo menos 8 caracteres</string>
+    <string name="reason_repeat_password">Repita a senha para conferir</string>
+    <string name="reason_pair_link">Cole o link de pareamento ou escaneie o código</string>
+    <string name="reason_choose_entries">Selecione entradas para adicionar ou remover</string>
+    <string name="reason_device_name">Digite um nome para o dispositivo</string>
+    <string name="reason_group_name">Digite um nome para o grupo</string>
+    <string name="reason_group_unchanged">Altere o nome para salvar</string>
+    <string name="reason_field_name">Digite um nome para o campo</string>
+    <string name="reason_import_select">Selecione pelo menos um item para importar</string>
+    <string name="reason_save_destination">Escolha onde salvar este login</string>
+    <string name="reason_save_username">Digite um nome de usuário</string>
+    <string name="reason_save_password">Nenhuma senha foi capturada. Escolha uma senha gerada ou toque em Agora não.</string>
+</resources>

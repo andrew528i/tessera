@@ -7,6 +7,7 @@
     <string name="recent_passwords_hide_named">Ukryj hasło dla %1$s</string>
     <string name="recent_passwords_chosen">Zapisze wygenerowane hasło dla %1$s</string>
     <string name="recent_passwords_all">Wszystkie wygenerowane hasła</string>
+    <string name="recent_passwords_empty">Brak wygenerowanych haseł</string>
     <string name="reason_master_password">Wpisz hasło główne</string>
     <string name="reason_at_least_8">Użyj co najmniej 8 znaków</string>
     <string name="reason_repeat_password">Powtórz to samo hasło</string>
@@ -19,5 +20,5 @@
     <string name="reason_import_select">Wybierz co najmniej jedną pozycję do importu</string>
     <string name="reason_save_destination">Wybierz, gdzie zapisać ten login</string>
     <string name="reason_save_username">Wpisz nazwę użytkownika</string>
-    <string name="reason_save_password">Nie wykryto hasła do zapisania</string>
+    <string name="reason_save_password">Nie wykryto hasła. Wybierz wygenerowane hasło lub dotknij Nie teraz.</string>
 </resources>

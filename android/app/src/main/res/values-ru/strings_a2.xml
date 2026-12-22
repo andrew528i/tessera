@@ -7,6 +7,7 @@
     <string name="recent_passwords_hide_named">Скрыть пароль для %1$s</string>
     <string name="recent_passwords_chosen">Сохранит сгенерированный пароль для %1$s</string>
     <string name="recent_passwords_all">Все сгенерированные пароли</string>
+    <string name="recent_passwords_empty">Сгенерированных паролей пока нет</string>
     <string name="reason_master_password">Введите мастер-пароль</string>
     <string name="reason_at_least_8">Используйте не менее 8 символов</string>
     <string name="reason_repeat_password">Повторите пароль, чтобы он совпал</string>
@@ -19,5 +20,5 @@
     <string name="reason_import_select">Выберите хотя бы один элемент для импорта</string>
     <string name="reason_save_destination">Выберите, куда сохранить этот вход</string>
     <string name="reason_save_username">Введите имя пользователя</string>
-    <string name="reason_save_password">Пароль для сохранения не получен</string>
+    <string name="reason_save_password">Пароль для сохранения не получен. Выберите сгенерированный пароль или нажмите «Не сейчас».</string>
 </resources>

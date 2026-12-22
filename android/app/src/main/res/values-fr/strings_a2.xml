@@ -7,6 +7,7 @@
     <string name="recent_passwords_hide_named">Masquer le mot de passe de %1$s</string>
     <string name="recent_passwords_chosen">Enregistre le mot de passe généré pour %1$s</string>
     <string name="recent_passwords_all">Tous les mots de passe générés</string>
+    <string name="recent_passwords_empty">Aucun mot de passe généré pour l\'instant</string>
     <string name="reason_master_password">Saisissez votre mot de passe maître</string>
     <string name="reason_at_least_8">Utilisez au moins 8 caractères</string>
     <string name="reason_repeat_password">Répétez le mot de passe à l\'identique</string>
@@ -19,5 +20,5 @@
     <string name="reason_import_select">Sélectionnez au moins un élément à importer</string>
     <string name="reason_save_destination">Choisissez où enregistrer cette connexion</string>
     <string name="reason_save_username">Saisissez un nom d\'utilisateur</string>
-    <string name="reason_save_password">Aucun mot de passe n\'a été capturé à enregistrer</string>
+    <string name="reason_save_password">Aucun mot de passe n\'a été capturé. Choisissez un mot de passe généré ou touchez Pas maintenant.</string>
 </resources>

@@ -55,8 +55,9 @@ internal fun RecentPasswordsSection(
     onAll: (() -> Unit)? = null,
 ) {
     val shown = if (limit > 0) items.take(limit) else items
+    if (items.isEmpty()) return
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionLabel(stringResource(R.string.generated_title))
+        SectionLabel(stringResource(R.string.generated_title), Modifier.testTag("recentSectionHeading"))
         shown.forEach { item ->
             Panel(Modifier.testTag("recent:${item.id}")) {
                 RecentPasswordBody(item, onUse, onCopy)
@@ -149,10 +150,19 @@ internal fun RecentPasswordsList(
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionLabel(stringResource(R.string.generated_title), Modifier.testTag("recentHeading"))
-        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(items, key = { it.id }) { item ->
-                Panel(Modifier.testTag("recent:${item.id}")) {
-                    RecentPasswordBody(item, onUse, onCopy)
+        if (items.isEmpty()) {
+            Text(
+                stringResource(R.string.recent_passwords_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Palette.muted,
+                modifier = Modifier.testTag("recentEmpty"),
+            )
+        } else {
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(items, key = { it.id }) { item ->
+                    Panel(Modifier.testTag("recent:${item.id}")) {
+                        RecentPasswordBody(item, onUse, onCopy)
+                    }
                 }
             }
         }

@@ -7,6 +7,7 @@
     <string name="recent_passwords_hide_named">Das Passwort für %1$s ausblenden</string>
     <string name="recent_passwords_chosen">Speichert das erzeugte Passwort für %1$s</string>
     <string name="recent_passwords_all">Alle erzeugten Passwörter</string>
+    <string name="recent_passwords_empty">Noch keine erzeugten Passwörter</string>
     <string name="reason_master_password">Geben Sie Ihr Master-Passwort ein</string>
     <string name="reason_at_least_8">Mindestens 8 Zeichen verwenden</string>
     <string name="reason_repeat_password">Wiederholen Sie das Passwort zur Bestätigung</string>
@@ -19,5 +20,5 @@
     <string name="reason_import_select">Wählen Sie mindestens einen Eintrag zum Importieren aus</string>
     <string name="reason_save_destination">Wählen Sie, wo der Login gespeichert wird</string>
     <string name="reason_save_username">Geben Sie einen Benutzernamen ein</string>
-    <string name="reason_save_password">Es wurde kein Passwort zum Speichern erfasst</string>
+    <string name="reason_save_password">Es wurde kein Passwort erfasst. Wählen Sie ein erzeugtes Passwort oder tippen Sie auf „Nicht jetzt“.</string>
 </resources>

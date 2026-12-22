@@ -7,6 +7,7 @@
     <string name="recent_passwords_hide_named">Nascondi la password per %1$s</string>
     <string name="recent_passwords_chosen">Salva la password generata per %1$s</string>
     <string name="recent_passwords_all">Tutte le password generate</string>
+    <string name="recent_passwords_empty">Ancora nessuna password generata</string>
     <string name="reason_master_password">Inserisci la password principale</string>
     <string name="reason_at_least_8">Usa almeno 8 caratteri</string>
     <string name="reason_repeat_password">Ripeti la stessa password</string>
@@ -19,5 +20,5 @@
     <string name="reason_import_select">Seleziona almeno un elemento da importare</string>
     <string name="reason_save_destination">Scegli dove salvare questo accesso</string>
     <string name="reason_save_username">Inserisci un nome utente</string>
-    <string name="reason_save_password">Nessuna password è stata rilevata da salvare</string>
+    <string name="reason_save_password">Nessuna password è stata rilevata. Scegli una password generata o tocca Non ora.</string>
 </resources>

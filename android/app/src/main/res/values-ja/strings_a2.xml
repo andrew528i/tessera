@@ -7,6 +7,7 @@
     <string name="recent_passwords_hide_named">%1$s のパスワードを隠す</string>
     <string name="recent_passwords_chosen">%1$s の生成したパスワードを保存します</string>
     <string name="recent_passwords_all">すべての生成したパスワード</string>
+    <string name="recent_passwords_empty">生成したパスワードはまだありません</string>
     <string name="reason_master_password">マスターパスワードを入力してください</string>
     <string name="reason_at_least_8">8文字以上にしてください</string>
     <string name="reason_repeat_password">同じパスワードをもう一度入力してください</string>
@@ -19,5 +20,5 @@
     <string name="reason_import_select">インポートする項目を1つ以上選んでください</string>
     <string name="reason_save_destination">このログインの保存先を選んでください</string>
     <string name="reason_save_username">ユーザー名を入力してください</string>
-    <string name="reason_save_password">保存するパスワードが取得されませんでした</string>
+    <string name="reason_save_password">保存するパスワードが取得されませんでした。生成したパスワードを選ぶか、「後で」をタップしてください。</string>
 </resources>

@@ -7,6 +7,7 @@
     <string name="recent_passwords_hide_named">Hide the password for %1$s</string>
     <string name="recent_passwords_chosen">Saves the generated password for %1$s</string>
     <string name="recent_passwords_all">All generated passwords</string>
+    <string name="recent_passwords_empty">No generated passwords yet</string>
     <string name="reason_master_password">Enter your master password</string>
     <string name="reason_at_least_8">Use at least 8 characters</string>
     <string name="reason_repeat_password">Repeat the password to match it</string>
@@ -19,5 +20,5 @@
     <string name="reason_import_select">Select at least one item to import</string>
     <string name="reason_save_destination">Choose where to save this login</string>
     <string name="reason_save_username">Enter a username</string>
-    <string name="reason_save_password">No password was captured to save</string>
+    <string name="reason_save_password">No password was captured. Choose a generated password or tap Not now.</string>
 </resources>

@@ -5092,6 +5092,11 @@
         <translation>ウェブサイトのアドレスには名前が必要です（例：github.com）。</translation>
     </message>
     <message>
+        <location line="+1" />
+        <source>Enter a full website address, for example github.com.</source>
+        <translation>完全なウェブサイトのアドレスを入力してください（例：github.com）。</translation>
+    </message>
+    <message>
         <location line="+2" />
         <source>Action needed - recover your changes</source>
         <translation>アクションが必要です - 変更を復元します</translation>
@@ -5558,8 +5563,8 @@
     </message>
     <message>
         <location line="+1" />
-        <source>The TOTP secret must be valid Base32</source>
-        <translation>TOTP シークレットは有効な Base32 である必要があります</translation>
+        <source>This doesn&apos;t look like a 2FA key. Copy the setup key from the website, or scan its QR code.</source>
+        <translation>2FA キーではないようです。ウェブサイトのセットアップキーをコピーするか、その QR コードをスキャンしてください。</translation>
     </message>
     <message>
         <location line="+1" />

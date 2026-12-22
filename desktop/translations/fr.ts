@@ -5097,6 +5097,11 @@
         <translation>Une adresse web a besoin d’un nom, par exemple github.com.</translation>
     </message>
     <message>
+        <location line="+1" />
+        <source>Enter a full website address, for example github.com.</source>
+        <translation>Saisissez une adresse web complète, par exemple github.com.</translation>
+    </message>
+    <message>
         <location line="+2" />
         <source>Action needed - recover your changes</source>
         <translation>Action nécessaire : récupérez vos modifications</translation>
@@ -5563,8 +5568,8 @@
     </message>
     <message>
         <location line="+1" />
-        <source>The TOTP secret must be valid Base32</source>
-        <translation>Le secret TOTP doit être valide en Base32</translation>
+        <source>This doesn&apos;t look like a 2FA key. Copy the setup key from the website, or scan its QR code.</source>
+        <translation>Cela ne ressemble pas à une clé 2FA. Copiez la clé de configuration depuis le site web ou scannez son code QR.</translation>
     </message>
     <message>
         <location line="+1" />

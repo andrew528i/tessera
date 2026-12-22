@@ -309,8 +309,13 @@ fn rgb(hue: f32, saturation: f32, value: f32) -> u32 {
 pub fn typed_value(name: &str, text: &str) -> Option<String> {
     let digits: String = text.chars().filter(char::is_ascii_digit).collect();
     let limited = |limit: usize| digits.chars().take(limit).collect::<String>();
+    let stray = |separators: &str| {
+        text.chars().any(|character| !character.is_ascii_digit() && !character.is_whitespace() && !separators.contains(character))
+    };
     match name {
-        field::CARD_NUMBER => Some(limited(19)),
+        field::CARD_NUMBER if stray("-") => Some(text.to_owned()),
+        field::CARD_NUMBER => Some(digits),
+        field::CARD_EXPIRY if stray("/-.") => Some(text.to_owned()),
         field::CARD_EXPIRY => {
             let month_first = digits.chars().next().is_some_and(|first| first > '1');
             Some(if month_first { format!("0{}", digits).chars().take(4).collect() } else { limited(4) })
@@ -322,6 +327,9 @@ pub fn typed_value(name: &str, text: &str) -> Option<String> {
 }
 
 pub fn typed_shown(name: &str, value: &str) -> String {
+    if !value.chars().all(|character| character.is_ascii_digit()) {
+        return value.to_owned();
+    }
     match name {
         field::CARD_NUMBER => grouped(value, CardNetwork::of(value)),
         field::CARD_EXPIRY if value.chars().count() > 2 => format!("{}/{}", &value[..2], &value[2..]),
@@ -366,6 +374,7 @@ pub enum Problem {
     Expiry,
     WebsiteSpaces,
     WebsiteAddress,
+    WebsiteDomain,
 }
 
 pub fn field_problem(name: &str, value: &str) -> Option<Problem> {
@@ -390,12 +399,20 @@ pub fn field_problem(name: &str, value: &str) -> Option<Problem> {
                 Some(Problem::WebsiteSpaces)
             } else if lines.iter().any(|line| line.split_once("://").is_some_and(|(_, rest)| rest.trim_matches('/').is_empty())) {
                 Some(Problem::WebsiteAddress)
+            } else if lines.iter().any(|line| !line.contains("://") && !line.to_lowercase().starts_with("androidapp:") && !domain_like(line)) {
+                Some(Problem::WebsiteDomain)
             } else {
                 None
             }
         }
         _ => None,
     }
+}
+
+fn domain_like(line: &str) -> bool {
+    let host = line.split(['/', '?', '#']).next().unwrap_or_default();
+    let host = host.rsplit_once(':').filter(|(_, port)| port.chars().all(|character| character.is_ascii_digit())).map_or(host, |(name, _)| name);
+    host.starts_with('[') || host.eq_ignore_ascii_case("localhost") || host.split('.').filter(|label| !label.is_empty()).count() >= 2
 }
 
 pub fn websites(text: &str) -> String {
@@ -434,6 +451,11 @@ mod tests {
         assert_eq!(field_problem(field::URLS, "not a url at all"), Some(Problem::WebsiteSpaces));
         assert_eq!(field_problem(field::URLS, "https://"), Some(Problem::WebsiteAddress));
         assert_eq!(field_problem(field::URLS, "my bank"), Some(Problem::WebsiteSpaces));
+        assert_eq!(field_problem(field::URLS, "mybank"), Some(Problem::WebsiteDomain));
+        assert_eq!(field_problem(field::URLS, "github.com\nhello"), Some(Problem::WebsiteDomain));
+        assert_eq!(field_problem(field::URLS, "github."), Some(Problem::WebsiteDomain));
+        assert_eq!(field_problem(field::URLS, "localhost:8080/admin\n192.168.1.1\n[::1]:443\nrouter.local:80\nhttp://router"), None);
+        assert_eq!(field_problem(field::URLS, "androidapp:com.example"), None);
         assert_eq!(field_problem(field::USERNAME, "any thing at all"), None);
         assert_eq!(field_problem(field::CARD_NUMBER, "  "), None);
     }
@@ -474,7 +496,16 @@ mod tests {
 
     #[test]
     fn card_input_keeps_digits_and_shows_them_like_the_card() {
-        assert_eq!(typed_value(field::CARD_NUMBER, "4111 1111-1111 1111 2222 9"), Some("4111111111111111222".into()));
+        assert_eq!(typed_value(field::CARD_NUMBER, "4111 1111-1111 1111 2222 9"), Some("411111111111111122229".into()), "no digit is cut off");
+        assert_eq!(field_problem(field::CARD_NUMBER, "411111111111111122229"), Some(Problem::CardNumber));
+        assert_eq!(typed_value(field::CARD_NUMBER, "abcd 1234"), Some("abcd 1234".into()), "letters are kept for the warning, never dropped");
+        assert_eq!(field_problem(field::CARD_NUMBER, "abcd 1234"), Some(Problem::CardNumberCharacters));
+        assert_eq!(typed_shown(field::CARD_NUMBER, "abcd 1234"), "abcd 1234");
+        assert_eq!(typed_value(field::CARD_EXPIRY, "13/99"), Some("1399".into()));
+        assert_eq!(field_problem(field::CARD_EXPIRY, &typed_shown(field::CARD_EXPIRY, "1399")), Some(Problem::Expiry));
+        assert_eq!(typed_value(field::CARD_EXPIRY, "ab/cd"), Some("ab/cd".into()));
+        assert_eq!(typed_shown(field::CARD_EXPIRY, "ab/cd"), "ab/cd");
+        assert_eq!(field_problem(field::CARD_EXPIRY, "ab/cd"), Some(Problem::Expiry));
         assert_eq!(typed_shown(field::CARD_NUMBER, "41111"), "4111 1");
         assert_eq!(typed_shown(field::CARD_NUMBER, "3782822"), "3782 822", "Amex groups show while typing");
         assert_eq!(typed_shown(field::CARD_NUMBER, "37828224631"), "3782 822463 1");

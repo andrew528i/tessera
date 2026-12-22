@@ -1867,7 +1867,7 @@ mod tests {
             assert!(!vault.client.value(&path, "totp").unwrap().is_empty(), "{value}");
         }
         let broken = vault.save("Broken", "login", "", "", "", json!({ "password": "secret", "totp": "otpauth://totp/x?secret=not!base32" }));
-        assert!(broken.unwrap_err().message().contains("Base32"));
+        assert!(broken.unwrap_err().message().contains("2FA key"));
     }
 
     #[test]

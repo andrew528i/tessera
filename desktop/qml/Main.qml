@@ -229,6 +229,7 @@ Item {
         onUndoPreviewRequested: id => backend.undoPreview(id)
         onUndoImportRequested: id => backend.undoImport(id)
         onExportRequested: (password, path, request) => backend.exportFile(password, path, request)
+        onFileChooseRequested: (kind, title, name, request) => backend.chooseFile(kind, title, name, request)
         onActivity: backend.touch()
         onGenerateRequested: (style, length) => backend.generatePassword(style, length)
     }
@@ -343,6 +344,10 @@ Item {
         onExportDone: (message, request) => {
             overlay.exportFinished(message, request)
             mainWindow.exportFinished(message, request)
+        }
+        onFileChosen: (request, path, error) => {
+            overlay.setFileChosen(request, path, error)
+            mainWindow.setFileChosen(request, path, error)
         }
     }
 

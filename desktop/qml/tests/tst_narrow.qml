@@ -162,7 +162,7 @@ TestCase {
         wait(40)
         const importView = named("mainImportExport")
         verify(importView !== null, "import view exists")
-        verify(importView.width <= 421, "import view keeps a form width: " + importView.width)
+        verify(importView.width <= 681, "import view uses the section page width: " + importView.width)
 
         main.selectSection("passwords")
         main.selectEntry("/Work/GitHub")

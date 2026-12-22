@@ -5,7 +5,7 @@ OverlayTestCase {
     name: "OverlayActivity"
 
     function named(name) {
-        return descendants(root.contentItem).find(current => current.objectName === name) || null
+        return child(name)
     }
 
     function test_activity_shows_imports_and_exports_and_undoes_an_import() {
@@ -36,8 +36,8 @@ OverlayTestCase {
             { "id": "act2", "action": "export", "time": 1797456600000, "device": "Laptop", "format": "tessera backup", "outcome": "3 entries exported", "placement": "", "merged": 0, "entries": [], "groups": [], "edited": null, "undone": null }
         ])
         compare(named("undoActivity:act1").visible, false, "an undone import shows no undo button")
-        const labels = descendants(root.contentItem).map(item => item.text || "")
-        verify(labels.includes("Undone"))
+        verify(named("undoneActivity:act1").visible)
+        verify(named("undoneActivity:act1").text === "Undone")
         view.forceActiveFocus()
         keyClick(Qt.Key_Escape)
         compare(root.view, "list")
@@ -63,7 +63,7 @@ OverlayTestCase {
         root.setUndoPreview({ "entries": 0, "edited": 0, "undone": true })
         verify(named("undoConfirmText").text.includes("already undone"))
         verify(!named("undoConfirm").enabled)
-        keyClick(Qt.Key_Escape)
+        named("undoCancel").clicked()
         verify(!view.confirming)
         view.forceActiveFocus()
         keyClick(Qt.Key_Escape)
@@ -75,10 +75,26 @@ OverlayTestCase {
         const view = child("activity")
         view.dateLocale = Qt.locale("ru_RU")
         const russian = view.whenText(1797456561000)
-        verify(/\d{2}\.\d{2}\.\d{4}/.test(russian), "Russian date format: " + russian)
+        verify(/дек/.test(russian) && /2026/.test(russian), "Russian date format: " + russian)
+        verify(!/\d{2} \d{2} \d{4}/.test(russian), "no bare numeric date: " + russian)
         view.dateLocale = Qt.locale("de_DE")
         const german = view.whenText(1797456561000)
-        verify(/\d{2}\.\d{2}\.\d{2,4}/.test(german), "German date format: " + german)
+        verify(/Dez/.test(german) && /:/.test(german), "German date format: " + german)
+    }
+
+    function test_device_is_shown_only_when_it_is_another_device() {
+        root.showActivity()
+        const view = child("activity")
+        view.currentDevice = "Phone"
+        root.setActivity([
+            { "id": "act-inbox", "action": "inbox", "time": 1797456700000, "device": "Phone", "format": "", "outcome": "Saved \"Mail\"", "placement": "", "merged": 0, "entries": [], "groups": [], "edited": null, "undone": null },
+            { "id": "act-import", "action": "import", "time": 1797456600000, "device": "Laptop", "format": "keepass-xml", "outcome": "1 added, 0 replaced, 0 copied, 0 updated, 0 skipped, 0 copies skipped, 0 left in recycle bin", "placement": "", "merged": 0, "entries": [], "groups": [], "edited": null, "undone": null }
+        ])
+        verify(!named("activityDevice:act-inbox").visible, "this device is not repeated")
+        verify(named("activityDevice:act-import").visible)
+        compare(named("activityDevice:act-import").text, "Laptop")
+        compare(named("activityAction:act-import").text, "Import")
+        compare(named("activityAction:act-inbox").text, "Saved while locked")
     }
 
     function test_the_journal_shows_locked_saves_and_plain_words() {
@@ -89,10 +105,10 @@ OverlayTestCase {
             { "id": "act4", "action": "import", "time": 1797456600000, "device": "Laptop", "format": "keepass-xml", "outcome": "1 added, 1 replaced, 0 copied, 0 updated, 2 skipped, 1 copies skipped, 1 left in recycle bin", "placement": "", "merged": 0, "entries": [], "groups": [], "edited": null, "undone": null }
         ])
         const labels = descendants(root.contentItem).map(item => item.text || "")
-        verify(labels.includes("Saved while locked · Phone"))
-        verify(labels.includes("Import · Laptop"))
+        verify(labels.includes("Saved while locked"))
+        verify(labels.includes("Import"))
         verify(labels.includes("Saved “Mail” to Tessera"))
-        verify(labels.includes("1 entry added · replaced 1 · 2 skipped by you · 1 duplicate skipped · 1 left in the recycle bin"))
+        verify(labels.includes("1 entry added · 1 entry updated · 2 skipped by you · 1 duplicate skipped · 1 left in the recycle bin"))
         verify(named("undoActivity:act3") !== null, "locked saves can be undone")
         root.setActivity([{ "id": "act5", "action": "import", "time": 1797456600000, "device": "Laptop", "format": "keepass-xml", "outcome": "0 added, 0 replaced, 0 copied, 0 updated, 0 skipped, 2 copies skipped, 0 left in recycle bin", "placement": "", "merged": 0, "entries": [], "groups": [], "edited": null, "undone": null }])
         verify(descendants(root.contentItem).map(item => item.text || "").includes("2 duplicates skipped"))

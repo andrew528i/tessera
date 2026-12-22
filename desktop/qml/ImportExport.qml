@@ -30,10 +30,6 @@ ColumnLayout {
     property real maxHeight: 100000
     property string issueTitle: ""
     property string issueLine: ""
-    property string summaryText: ""
-    property string groupsText: ""
-    property string healthCounts: ""
-    property string previewCountsText: ""
     property var previewAlreadyRows: []
     property var previewRecycleRows: []
     property var previewConflictRows: []
@@ -71,6 +67,15 @@ ColumnLayout {
     property string pendingExportPath: ""
     property bool replaceOpen: false
     property var fileExists: null
+    property var activityItems: []
+    property bool reportUndone: false
+    property bool undoPending: false
+    property bool undoConfirmOpen: false
+    property string resultError: ""
+    property int fileDialogRequest: 0
+    property string fileDialogPurpose: ""
+    readonly property real boundHeight: embedded ? height : maxHeight
+    readonly property real availableHeight: Math.max(160, boundHeight - headerRow.implicitHeight - spacing)
     spacing: theme.spaceM
 
     signal closeRequested()
@@ -81,6 +86,9 @@ ColumnLayout {
     signal exportRequested(string password, string path, int request)
     signal healthRequested()
     signal notify(string message)
+    signal undoImportRequested(string id)
+    signal entryRequested(string path)
+    signal fileChooseRequested(string kind, string title, string name, int request)
 
     TesseraPalette { id: theme }
 
@@ -147,20 +155,18 @@ ColumnLayout {
         signal toggled()
         Layout.fillWidth: true
         spacing: theme.spaceXxs
-        Item {
+        OverlayButton {
+            objectName: differenceRoot.prefix
+            variant: "quiet"
+            flush: true
+            alignLeft: true
+            compact: true
+            fontSize: theme.fontSmall
             Layout.fillWidth: true
-            implicitHeight: differenceLabel.implicitHeight
-            Label {
-                id: differenceLabel
-                objectName: differenceRoot.prefix
-                text: (differenceRoot.open ? "▾ " : "▸ ") + differenceRoot.caption + " · " + differenceRoot.rows.length
-                color: theme.placeholderText
-                font.pixelSize: theme.fontSmall
-            }
-            MouseArea {
-                anchors.fill: parent
-                onClicked: differenceRoot.toggled()
-            }
+            iconName: differenceRoot.open ? "chevronDown" : "chevronRight"
+            iconSize: 12
+            text: differenceRoot.caption + " · " + differenceRoot.rows.length
+            onClicked: differenceRoot.toggled()
         }
         Repeater {
             model: differenceRoot.open ? differenceRoot.rows : []
@@ -172,7 +178,7 @@ ColumnLayout {
                 alignLeft: true
                 compact: true
                 Layout.fillWidth: true
-                Layout.leftMargin: theme.spaceXl
+                Layout.leftMargin: theme.spaceXxl
                 Layout.alignment: Qt.AlignLeft
                 text: modelData.title
                 onClicked: importExport.openRow(modelData)
@@ -225,6 +231,46 @@ ColumnLayout {
         ToolTip.delay: 500
     }
 
+    component ResultRow: Button {
+        id: resultRow
+        property var entry: null
+        objectName: "importResultRow:" + (entry ? entry.id : "")
+        Layout.fillWidth: true
+        implicitHeight: 44
+        padding: 0
+        hoverEnabled: true
+        focusPolicy: Qt.StrongFocus
+        Accessible.role: Accessible.Button
+        Accessible.name: (entry ? entry.title : "") + ", " + importExport.outcomeText(entry ? entry.outcome : "")
+        background: Rectangle {
+            color: resultRow.activeFocus ? theme.selection : resultRow.hovered ? theme.midlight : "transparent"
+        }
+        contentItem: Item {
+            implicitHeight: 44
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: theme.spaceXl
+                anchors.rightMargin: theme.spaceXl
+                spacing: theme.spaceL
+                Label {
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignVCenter
+                    text: resultRow.entry ? resultRow.entry.title : ""
+                    color: theme.windowText
+                    font.pixelSize: theme.fontBody
+                    elide: Text.ElideRight
+                }
+                Label {
+                    Layout.alignment: Qt.AlignVCenter
+                    text: importExport.outcomeText(resultRow.entry ? resultRow.entry.outcome : "")
+                    color: theme.placeholderText
+                    font.pixelSize: theme.fontCaption
+                }
+            }
+        }
+        onClicked: importExport.entryRequested(resultRow.entry ? resultRow.entry.id : "")
+    }
+
     function clearIssue() {
         issueTitle = ""
         issueLine = ""
@@ -239,7 +285,29 @@ ColumnLayout {
         issueHow = false
     }
 
+    function cancel() {
+        clearIssue()
+        keyHint = false
+        if (importExport.onboarding) {
+            finishOnboarding()
+        } else {
+            reset()
+        }
+    }
+
     function back() {
+        if (undoConfirmOpen) {
+            undoConfirmOpen = false
+            return
+        }
+        if (replaceOpen) {
+            cancelReplaceExport()
+            return
+        }
+        if (rowOpen) {
+            closeRow()
+            return
+        }
         clearIssue()
         keyHint = false
         abandonPreview()
@@ -308,10 +376,6 @@ ColumnLayout {
         browsersExpanded = false
         preview = ({})
         report = ({})
-        summaryText = ""
-        groupsText = ""
-        healthCounts = ""
-        previewCountsText = ""
         previewAlreadyRows = []
         previewRecycleRows = []
         previewConflictRows = []
@@ -332,6 +396,13 @@ ColumnLayout {
         rowThrottled = false
         pendingExportPath = ""
         replaceOpen = false
+        fileDialogRequest = 0
+        fileDialogPurpose = ""
+        activityItems = []
+        reportUndone = false
+        undoPending = false
+        undoConfirmOpen = false
+        resultError = ""
         clearIssue()
     }
 
@@ -523,6 +594,11 @@ ColumnLayout {
         }
         previewCurrent = 0
         previewPending = false
+        if (stage === "summary" && (request === undefined || request < 0)) {
+            undoPending = false
+            resultError = message || qsTr("Could not undo the import")
+            return
+        }
         if (kind === "busy") {
             showIssue("", message, [])
             return
@@ -704,7 +780,6 @@ ColumnLayout {
         if (!value || !(value.total > 0 || (value.skipped || []).length > 0)) {
             showIssue(qsTr("Nothing to import"), qsTr("This file has no entries. Export it again from the app that made it."), [])
             preview = ({})
-            previewCountsText = ""
             previewAlreadyRows = []
             previewRecycleRows = []
             previewConflictRows = []
@@ -718,7 +793,6 @@ ColumnLayout {
         clearIssue()
         preview = value
         const rows = value.rows || []
-        previewCountsText = previewCounts(value)
         previewConflictRows = rows.filter(row => !row.in_recycle_bin && row.status && row.status.kind === "conflict")
         previewUpdateRows = rows.filter(row => !row.in_recycle_bin && row.status && row.status.kind === "update")
         previewNewRows = rows.filter(row => !row.in_recycle_bin && (!row.status || row.status.kind === "new"))
@@ -875,16 +949,47 @@ ColumnLayout {
         }
     }
 
+    function setActivity(list) {
+        activityItems = list || []
+        if (!undoPending || !report.activity) {
+            return
+        }
+        const item = activityItems.find(function (entry) { return entry && entry.id === report.activity })
+        if (item && item.undone !== null && item.undone !== undefined) {
+            undoPending = false
+            reportUndone = true
+            resultError = ""
+        }
+    }
+
+    function confirmUndoImport() {
+        if (undoPending || !report.activity) {
+            return
+        }
+        undoConfirmOpen = false
+        undoPending = true
+        resultError = ""
+        undoImportRequested(report.activity)
+    }
+
     function setReport(value) {
-        report = value
+        report = value || ({})
+        preview = ({})
         password = ""
         keyFilePath = ""
         keyHint = false
         clearIssue()
-        summaryText = reportLine()
-        groupsText = groupsLine()
-        healthCounts = healthText()
+        reportUndone = false
+        undoPending = false
+        undoConfirmOpen = false
+        resultError = ""
         stage = "summary"
+    }
+
+    function previewSummaryText() {
+        const counts = previewCounts(preview)
+        if (counts.length > 0) return counts
+        return preview.total > 0 ? qsTr("The file holds nothing to import") : qsTr("Nothing here can be imported")
     }
 
     function reportLine() {
@@ -893,10 +998,70 @@ ColumnLayout {
         return total === 1 ? qsTr("1 entry imported") : qsTr("%1 entries imported").arg(total)
     }
 
+    function countsLine() {
+        const added = Number(report.added || 0)
+        const updated = Number(report.replaced || 0) + Number(report.updated || 0)
+        const renamed = Number(report.copied || 0)
+        const skipped = Number(report.skipped_user || 0) + Number(report.skipped_copies || 0) + Number(report.skipped_recycle || 0)
+        const parts = []
+        if (added > 0) parts.push(qsTr("%1 new").arg(added))
+        if (updated > 0) parts.push(qsTr("%1 updated").arg(updated))
+        if (renamed > 0) parts.push(qsTr("%1 renamed").arg(renamed))
+        if (skipped > 0) parts.push(qsTr("%1 skipped").arg(skipped))
+        return parts.join(" · ")
+    }
+
+    function importedRows() {
+        return report.imported || []
+    }
+
+    function hasUndo() {
+        if (!report.activity || reportUndone) {
+            return false
+        }
+        const total = Number(report.added || 0) + Number(report.replaced || 0) + Number(report.copied || 0) + Number(report.updated || 0)
+        return total > 0 || importedRows().length > 0
+    }
+
+    function undoConfirmMessage() {
+        const created = Number(report.added || 0) + Number(report.copied || 0)
+        const replaced = Number(report.replaced || 0) + Number(report.updated || 0)
+        const parts = []
+        if (created > 0) {
+            parts.push(created === 1 ? qsTr("1 entry will move to the trash.") : qsTr("%1 entries will move to the trash.").arg(created))
+            parts.push(qsTr("They can be restored for 30 days."))
+        }
+        if (replaced > 0) {
+            parts.push(replaced === 1 ? qsTr("1 entry will go back to its previous version.") : qsTr("%1 entries will go back to their previous version.").arg(replaced))
+        }
+        return parts.length > 0 ? parts.join(" ") : qsTr("Nothing from this import is left to undo")
+    }
+
+    function outcomeText(outcome) {
+        switch (outcome) {
+        case "updated": return qsTr("Updated")
+        case "renamed": return qsTr("Renamed")
+        case "copied": return qsTr("Copied")
+        default: return qsTr("New")
+        }
+    }
+
     function groupsLine() {
-        const groups = report.groups || 0
-        if (groups <= 0) return ""
-        return groups === 1 ? qsTr("1 group") : qsTr("%1 groups").arg(groups)
+        const names = report.group_names || []
+        if (names.length === 0) {
+            const groups = report.groups || 0
+            if (groups <= 0) return ""
+            return groups === 1 ? qsTr("1 group") : qsTr("%1 groups").arg(groups)
+        }
+        const created = report.created_group_names || []
+        const allNew = names.every(function (name) { return created.indexOf(name) >= 0 })
+        if (allNew) {
+            return names.length === 1 ? qsTr("New group: %1").arg(names[0]) : qsTr("New groups: %1").arg(names.join(", "))
+        }
+        if (created.length > 0) {
+            return qsTr("In groups: %1 (new: %2)").arg(names.join(", ")).arg(created.join(", "))
+        }
+        return names.length === 1 ? qsTr("In the group %1").arg(names[0]) : qsTr("In groups: %1").arg(names.join(", "))
     }
 
     function healthText() {
@@ -968,14 +1133,69 @@ ColumnLayout {
     }
 
     function prepareExportDialog() {
-        const folder = String(exportSaveDialog.currentFolder).replace(/\/+$/, "")
-        exportSaveDialog.selectedFile = folder + "/" + exportDefaultName()
+        const home = homeFolder()
+        exportSaveDialog.currentFolder = home
+        exportSaveDialog.selectedFile = home.replace(/\/+$/, "") + "/" + exportDefaultName()
+    }
+
+    function homeFolder() {
+        return StandardPaths.writableLocation(StandardPaths.HomeLocation)
+    }
+
+    function requestFile(kind, title, name, purpose) {
+        fileDialogRequest = newRequest()
+        fileDialogPurpose = purpose
+        fileChooseRequested(kind, title, name, fileDialogRequest)
+    }
+
+    function pickImportFile() {
+        requestFile("open", pickLabel(source), "", "import")
+    }
+
+    function pickKeyFileDialog() {
+        requestFile("open", qsTr("Key file"), "", "key")
+    }
+
+    function openFallbackDialog(purpose) {
+        const home = homeFolder()
+        if (purpose === "export") {
+            prepareExportDialog()
+            exportSaveDialog.open()
+        } else if (purpose === "key") {
+            importKeyDialog.currentFolder = home
+            importKeyDialog.open()
+        } else if (purpose === "import") {
+            importFileDialog.currentFolder = home
+            importFileDialog.open()
+        }
+    }
+
+    function setFileChosen(request, path, error) {
+        if (request !== fileDialogRequest || fileDialogPurpose === "") {
+            return
+        }
+        const purpose = fileDialogPurpose
+        fileDialogRequest = 0
+        fileDialogPurpose = ""
+        if (error && error.length > 0) {
+            openFallbackDialog(purpose)
+            return
+        }
+        if (!path) {
+            return
+        }
+        if (purpose === "import") {
+            pickFile(path)
+        } else if (purpose === "key") {
+            pickKeyFile(path)
+        } else if (purpose === "export") {
+            chooseExportFile(path)
+        }
     }
 
     function openExportDialog() {
-        if (exportPath === "" && password.length > 0) {
-            prepareExportDialog()
-            exportSaveDialog.open()
+        if (exportPath === "" && password.length > 0 && !busy) {
+            requestFile("save", qsTranslate("ImportTitle", "Export"), exportDefaultName(), "export")
         }
     }
 
@@ -1088,12 +1308,19 @@ ColumnLayout {
 
     focus: true
 
+    Keys.onPressed: function(event) {
+        if (event.key === Qt.Key_Escape) {
+            importExport.back()
+            event.accepted = true
+        }
+    }
+
     RowLayout {
+        id: headerRow
         Layout.fillWidth: true
         spacing: theme.spaceM
         OverlayButton {
             objectName: "importExportBack"
-            visible: !importExport.embedded || importExport.onboarding
             iconName: "back"
             Layout.preferredWidth: 40
             enabled: !importExport.busy
@@ -1114,32 +1341,74 @@ ColumnLayout {
             font.weight: Font.DemiBold
         }
         Item { Layout.fillWidth: true }
+        OverlayButton {
+            objectName: "importExportCancel"
+            visible: importExport.stage !== "home" && importExport.stage !== "summary"
+            text: qsTr("Cancel")
+            enabled: !importExport.busy
+            onClicked: importExport.cancel()
+        }
     }
 
-    ColumnLayout {
+    Item {
         visible: importExport.stage === "home"
         Layout.fillWidth: true
-        spacing: theme.spaceM
-        OverlayButton {
-            objectName: "importButton"
-            Layout.alignment: Qt.AlignLeft
-            text: qsTr("Import from a file…")
-            enabled: !importExport.busy
-            onClicked: importExport.stage = "source"
-        }
-        OverlayButton {
-            objectName: "exportTesseraButton"
-            Layout.alignment: Qt.AlignLeft
-            text: qsTr("Export…")
-            enabled: !importExport.busy
-            onClicked: importExport.startExport()
-        }
-        Label {
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            text: qsTr("Encrypted with your master password. Everything in the vault is kept, including attachments and earlier versions.")
-            color: theme.placeholderText
-            font.pixelSize: theme.fontCaption
+        Layout.preferredHeight: importExport.availableHeight
+
+        ColumnLayout {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: theme.spaceM
+
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: homeColumn.implicitHeight
+                radius: theme.radiusM
+                color: theme.base
+                border.width: 1
+                border.color: theme.mid
+                clip: true
+
+                ColumnLayout {
+                    id: homeColumn
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    spacing: 0
+
+                    SettingsActionRow {
+                        objectName: "importButton"
+                        iconName: "plus"
+                        text: qsTr("Import from a file…")
+                        enabled: !importExport.busy
+                        onClicked: importExport.stage = "source"
+                    }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: theme.spaceXl
+                        Layout.rightMargin: theme.spaceXl
+                        Layout.preferredHeight: 1
+                        color: theme.mid
+                    }
+
+                    SettingsActionRow {
+                        objectName: "exportTesseraButton"
+                        iconName: "open"
+                        text: qsTr("Export…")
+                        enabled: !importExport.busy
+                        onClicked: importExport.startExport()
+                    }
+                }
+            }
+
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: qsTr("Encrypted with your master password. Everything in the vault is kept, including attachments and earlier versions.")
+                color: theme.placeholderText
+                font.pixelSize: theme.fontCaption
+            }
         }
     }
 
@@ -1155,7 +1424,7 @@ ColumnLayout {
         ScrollView {
             id: sourceScroll
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(sourcePanel.implicitHeight, Math.max(64, importExport.maxHeight - 56))
+            Layout.preferredHeight: Math.min(sourcePanel.implicitHeight, Math.max(80, importExport.availableHeight - 32))
             clip: true
             contentWidth: availableWidth
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
@@ -1353,7 +1622,7 @@ ColumnLayout {
         ScrollView {
             id: profileScroll
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(profileButtons.implicitHeight, Math.max(64, importExport.maxHeight - 168))
+            Layout.preferredHeight: Math.min(profileButtons.implicitHeight, Math.max(80, importExport.availableHeight - 48))
             clip: true
             contentWidth: availableWidth
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
@@ -1397,12 +1666,12 @@ ColumnLayout {
         OverlayButton {
             objectName: "importChooseAnother"
             visible: importExport.issueTitle.length > 0 || importExport.issueLine.length > 0
-            variant: importExport.onboarding ? "primary" : "normal"
+            variant: "primary"
             Layout.alignment: Qt.AlignLeft
             Layout.fillWidth: false
             text: qsTr("Choose another file")
             enabled: !importExport.busy
-            onClicked: importFileDialog.open()
+            onClicked: importExport.pickImportFile()
         }
         Label {
             objectName: "importPickLabel"
@@ -1456,12 +1725,12 @@ ColumnLayout {
         OverlayButton {
             objectName: "chooseImportFile"
             visible: importExport.issueTitle.length === 0 && importExport.issueLine.length === 0
-            variant: importExport.onboarding ? "primary" : "normal"
+            variant: "primary"
             Layout.alignment: Qt.AlignLeft
             Layout.fillWidth: false
             text: importExport.fileName ? qsTr("Choose another file") : qsTr("Choose file…")
             enabled: !importExport.busy
-            onClicked: importFileDialog.open()
+            onClicked: importExport.pickImportFile()
         }
     }
 
@@ -1562,11 +1831,11 @@ ColumnLayout {
             Layout.alignment: Qt.AlignLeft
             text: qsTr("Choose key file")
             enabled: !importExport.busy
-            onClicked: importKeyDialog.open()
+            onClicked: importExport.pickKeyFileDialog()
         }
         OverlayButton {
             objectName: "importPreviewButton"
-            variant: importExport.onboarding ? "primary" : "normal"
+            variant: "primary"
             Layout.alignment: Qt.AlignLeft
             Layout.fillWidth: false
             text: importExport.onboarding ? qsTr("Continue") : qsTr("Preview")
@@ -1575,9 +1844,13 @@ ColumnLayout {
         }
     }
 
-    ColumnLayout {
+    Item {
         visible: importExport.stage === "preview" && !importExport.busy
         Layout.fillWidth: true
+        Layout.preferredHeight: importExport.availableHeight
+
+        ColumnLayout {
+        anchors.fill: parent
         spacing: theme.spaceS
         Label {
             text: qsTr("Check what will be imported")
@@ -1591,63 +1864,84 @@ ColumnLayout {
             wrapMode: Text.WordWrap
             color: theme.windowText
             font.pixelSize: theme.fontSmall
-            text: importExport.previewCountsText.length > 0 ? importExport.previewCountsText : (importExport.preview.total > 0 ? qsTr("The file holds nothing to import") : qsTr("Nothing here can be imported"))
+            text: importExport.previewSummaryText()
         }
-        PreviewDifference {
-            prefix: "importPreviewConflicts"
-            caption: qsTr("Conflicts")
-            rows: importExport.previewConflictRows
-            open: importExport.conflictsExpanded
-            visible: importExport.previewConflictRows.length > 0
-            onToggled: importExport.conflictsExpanded = !importExport.conflictsExpanded
-        }
-        PreviewDifference {
-            prefix: "importPreviewUpdates"
-            caption: qsTr("Updates")
-            rows: importExport.previewUpdateRows
-            open: importExport.updatesExpanded
-            visible: importExport.previewUpdateRows.length > 0
-            onToggled: importExport.updatesExpanded = !importExport.updatesExpanded
-        }
-        PreviewDifference {
-            prefix: "importPreviewNew"
-            caption: qsTr("New entries")
-            rows: importExport.previewNewRows
-            open: importExport.newExpanded
-            visible: importExport.previewNewRows.length > 0
-            onToggled: importExport.newExpanded = !importExport.newExpanded
-        }
-        PreviewDifference {
-            prefix: "importPreviewAlready"
-            caption: qsTr("Already in Tessera")
-            rows: importExport.previewAlreadyRows
-            open: importExport.alreadyExpanded
-            visible: importExport.previewAlreadyRows.length > 0
-            onToggled: importExport.alreadyExpanded = !importExport.alreadyExpanded
-        }
-        PreviewDifference {
-            prefix: "importPreviewRecycle"
-            caption: qsTr("From the recycle bin")
-            rows: importExport.previewRecycleRows
-            open: importExport.recycleExpanded
-            visible: importExport.previewRecycleRows.length > 0
-            onToggled: importExport.recycleExpanded = !importExport.recycleExpanded
-        }
-        Repeater {
-            model: importExport.importNotices()
-            Label {
-                objectName: "importPreviewNotice"
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                color: theme.placeholderText
-                font.pixelSize: theme.fontCaption
-                text: qsTr("“%1”: %2").arg(modelData.title).arg(modelData.reason)
+        ScrollView {
+            id: previewScroll
+            objectName: "importPreviewScroll"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.minimumHeight: 80
+            clip: true
+            contentWidth: availableWidth
+            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            ScrollBar.vertical: TesseraScrollBar {
+                parent: previewScroll
+                x: previewScroll.mirrored ? 0 : previewScroll.width - width
+                y: previewScroll.topPadding
+                height: previewScroll.availableHeight
+            }
+            ColumnLayout {
+                id: previewColumn
+                width: previewScroll.availableWidth
+                spacing: theme.spaceS
+                PreviewDifference {
+                    prefix: "importPreviewConflicts"
+                    caption: qsTr("Conflicts")
+                    rows: importExport.previewConflictRows
+                    open: importExport.conflictsExpanded
+                    visible: importExport.previewConflictRows.length > 0
+                    onToggled: importExport.conflictsExpanded = !importExport.conflictsExpanded
+                }
+                PreviewDifference {
+                    prefix: "importPreviewUpdates"
+                    caption: qsTr("Updates")
+                    rows: importExport.previewUpdateRows
+                    open: importExport.updatesExpanded
+                    visible: importExport.previewUpdateRows.length > 0
+                    onToggled: importExport.updatesExpanded = !importExport.updatesExpanded
+                }
+                PreviewDifference {
+                    prefix: "importPreviewNew"
+                    caption: qsTr("New entries")
+                    rows: importExport.previewNewRows
+                    open: importExport.newExpanded
+                    visible: importExport.previewNewRows.length > 0
+                    onToggled: importExport.newExpanded = !importExport.newExpanded
+                }
+                PreviewDifference {
+                    prefix: "importPreviewAlready"
+                    caption: qsTr("Already in Tessera")
+                    rows: importExport.previewAlreadyRows
+                    open: importExport.alreadyExpanded
+                    visible: importExport.previewAlreadyRows.length > 0
+                    onToggled: importExport.alreadyExpanded = !importExport.alreadyExpanded
+                }
+                PreviewDifference {
+                    prefix: "importPreviewRecycle"
+                    caption: qsTr("From the recycle bin")
+                    rows: importExport.previewRecycleRows
+                    open: importExport.recycleExpanded
+                    visible: importExport.previewRecycleRows.length > 0
+                    onToggled: importExport.recycleExpanded = !importExport.recycleExpanded
+                }
+                Repeater {
+                    model: importExport.importNotices()
+                    Label {
+                        objectName: "importPreviewNotice"
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: theme.placeholderText
+                        font.pixelSize: theme.fontCaption
+                        text: qsTr("“%1”: %2").arg(modelData.title).arg(modelData.reason)
+                    }
+                }
             }
         }
         OverlayButton {
             objectName: "importNextButton"
             visible: importExport.preview.total > 0
-            variant: importExport.onboarding ? "primary" : "normal"
+            variant: "primary"
             Layout.alignment: Qt.AlignLeft
             Layout.fillWidth: false
             text: qsTr("Continue")
@@ -1670,8 +1964,9 @@ ColumnLayout {
                 text: qsTr("Choose another file")
                 Layout.alignment: Qt.AlignLeft
                 Layout.fillWidth: false
-                onClicked: importFileDialog.open()
+                onClicked: importExport.pickImportFile()
             }
+        }
         }
     }
 
@@ -1716,6 +2011,7 @@ ColumnLayout {
         }
         OverlayButton {
             objectName: "importConfirmButton"
+            variant: "primary"
             Layout.alignment: Qt.AlignLeft
             Layout.fillWidth: false
             text: qsTr("Import")
@@ -1724,67 +2020,180 @@ ColumnLayout {
         }
     }
 
-    ColumnLayout {
+    Item {
         visible: importExport.stage === "summary"
         Layout.fillWidth: true
-        spacing: theme.spaceS
-        Label {
-            objectName: "importSummaryText"
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            color: theme.windowText
-            font.pixelSize: theme.fontBody
-            font.weight: Font.DemiBold
-            text: importExport.summaryText
-        }
-        Label {
-            objectName: "importGroupsText"
-            visible: importExport.groupsText.length > 0
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            color: theme.placeholderText
-            font.pixelSize: theme.fontSmall
-            text: importExport.groupsText
-        }
-        RowLayout {
-            visible: importExport.healthCounts.length > 0
-            Layout.fillWidth: true
-            spacing: theme.spaceM
-            Label {
-                objectName: "importHealthCounts"
-                Layout.alignment: Qt.AlignVCenter
-                color: theme.placeholderText
-                font.pixelSize: theme.fontSmall
-                text: importExport.healthCounts
+        Layout.preferredHeight: importExport.availableHeight
+
+        ScrollView {
+            id: summaryScroll
+            anchors.fill: parent
+            clip: true
+            contentWidth: availableWidth
+            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            ScrollBar.vertical: TesseraScrollBar {
+                parent: summaryScroll
+                x: summaryScroll.mirrored ? 0 : summaryScroll.width - width
+                y: summaryScroll.topPadding
+                height: summaryScroll.availableHeight
             }
-            OverlayButton {
-                objectName: "openHealth"
-                variant: "quiet"
-                flush: true
-                fontSize: theme.fontSmall
-                Layout.alignment: Qt.AlignVCenter
-                text: qsTr("Review")
-                onClicked: importExport.healthRequested()
+
+            Item {
+                width: summaryScroll.availableWidth
+                height: Math.max(summaryScroll.availableHeight, summaryColumn.implicitHeight)
+
+                ColumnLayout {
+                    id: summaryColumn
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(Math.max(120, parent.width - 2 * theme.spaceXxl), 520)
+                    spacing: theme.spaceM
+
+                    Rectangle {
+                        Layout.alignment: Qt.AlignHCenter
+                        Layout.topMargin: theme.spaceS
+                        width: 56
+                        height: 56
+                        radius: 28
+                        color: theme.base
+                        border.width: 1
+                        border.color: theme.mid
+                        Icon {
+                            anchors.centerIn: parent
+                            name: importExport.reportUndone ? "minus" : "check"
+                            color: importExport.reportUndone ? theme.placeholderText : theme.synced
+                            size: 28
+                        }
+                    }
+                    Label {
+                        objectName: "importSummaryText"
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WordWrap
+                        color: theme.windowText
+                        font.pixelSize: theme.fontTitle
+                        font.weight: Font.DemiBold
+                        text: importExport.reportLine()
+                    }
+                    Label {
+                        objectName: "importCountsText"
+                        visible: text.length > 0
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WordWrap
+                        color: theme.placeholderText
+                        font.pixelSize: theme.fontSmall
+                        text: importExport.countsLine()
+                    }
+                    Label {
+                        objectName: "importUndoneText"
+                        visible: importExport.reportUndone
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WordWrap
+                        color: theme.placeholderText
+                        font.pixelSize: theme.fontSmall
+                        text: qsTr("Undone. The imported entries are in the trash and can be restored for 30 days.")
+                    }
+                    Rectangle {
+                        visible: importExport.importedRows().length > 0
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Math.min(resultList.contentHeight, 264) + 2
+                        radius: theme.radiusM
+                        color: theme.base
+                        border.width: 1
+                        border.color: theme.mid
+                        clip: true
+
+                        ListView {
+                            id: resultList
+                            objectName: "importResultList"
+                            anchors.fill: parent
+                            anchors.margins: 1
+                            clip: true
+                            spacing: 0
+                            model: importExport.importedRows()
+                            ScrollBar.vertical: TesseraScrollBar {}
+                            delegate: ResultRow {
+                                width: resultList.width
+                                entry: modelData
+                            }
+                        }
+                    }
+                    Label {
+                        objectName: "importGroupsText"
+                        visible: text.length > 0
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WordWrap
+                        color: theme.placeholderText
+                        font.pixelSize: theme.fontSmall
+                        text: importExport.groupsLine()
+                    }
+                    RowLayout {
+                        visible: importExport.healthText().length > 0
+                        Layout.alignment: Qt.AlignHCenter
+                        spacing: theme.spaceM
+                        Label {
+                            objectName: "importHealthCounts"
+                            Layout.alignment: Qt.AlignVCenter
+                            color: theme.placeholderText
+                            font.pixelSize: theme.fontSmall
+                            text: importExport.healthText()
+                        }
+                        OverlayButton {
+                            objectName: "openHealth"
+                            variant: "quiet"
+                            flush: true
+                            fontSize: theme.fontSmall
+                            Layout.alignment: Qt.AlignVCenter
+                            text: qsTr("Review")
+                            onClicked: importExport.healthRequested()
+                        }
+                    }
+                    Repeater {
+                        model: importExport.report.skipped || []
+                        Label {
+                            objectName: "importResultNotice"
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.WordWrap
+                            color: theme.placeholderText
+                            font.pixelSize: theme.fontCaption
+                            text: qsTr("“%1” was not imported: %2").arg(modelData.title).arg(importExport.skipReasonText(modelData.reason))
+                        }
+                    }
+                    Label {
+                        objectName: "importResultError"
+                        visible: text.length > 0
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WordWrap
+                        color: theme.danger
+                        font.pixelSize: theme.fontCaption
+                        text: importExport.resultError
+                    }
+                    RowLayout {
+                        Layout.alignment: Qt.AlignHCenter
+                        Layout.topMargin: theme.spaceXs
+                        Layout.bottomMargin: theme.spaceS
+                        spacing: theme.spaceM
+                        OverlayButton {
+                            objectName: "importUndoButton"
+                            visible: importExport.hasUndo() && !importExport.undoPending
+                            enabled: !importExport.busy
+                            text: qsTr("Undo import")
+                            onClicked: importExport.undoConfirmOpen = true
+                        }
+                        OverlayButton {
+                            objectName: "importDoneButton"
+                            variant: "primary"
+                            text: qsTr("Done")
+                            onClicked: importExport.onboarding ? importExport.finishOnboarding() : importExport.reset()
+                        }
+                    }
+                }
             }
-        }
-        Repeater {
-            model: importExport.report.skipped || []
-            Label {
-                objectName: "importResultNotice"
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                color: theme.placeholderText
-                font.pixelSize: theme.fontCaption
-                text: qsTr("“%1” was not imported: %2").arg(modelData.title).arg(importExport.skipReasonText(modelData.reason))
-            }
-        }
-        OverlayButton {
-            objectName: "importDoneButton"
-            variant: importExport.onboarding ? "primary" : "normal"
-            Layout.alignment: Qt.AlignLeft
-            Layout.fillWidth: false
-            text: qsTr("Done")
-            onClicked: importExport.onboarding ? importExport.finishOnboarding() : importExport.reset()
         }
     }
 
@@ -1793,15 +2202,11 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: theme.spaceS
         Label {
-            text: qsTr("Export")
-            color: theme.windowText
-            font.pixelSize: theme.fontBody
-            font.weight: Font.DemiBold
-        }
-        Label {
-            text: qsTr("Master password")
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: qsTr("Everything in the vault, including attachments and earlier versions. Encrypted with your master password.")
             color: theme.placeholderText
-            font.pixelSize: theme.fontCaption
+            font.pixelSize: theme.fontSmall
         }
         TesseraTextField {
             objectName: "exportPassword"
@@ -1811,6 +2216,15 @@ ColumnLayout {
             text: importExport.password
             onTextChanged: importExport.password = text
             onAccepted: importExport.openExportDialog()
+        }
+        Label {
+            objectName: "exportPasswordHint"
+            visible: importExport.password.length === 0 && importExport.issueTitle.length === 0 && importExport.issueLine.length === 0
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: qsTr("Enter your master password to export.")
+            color: theme.placeholderText
+            font.pixelSize: theme.fontCaption
         }
         IssueBlock {
             prefix: "export"
@@ -1823,6 +2237,7 @@ ColumnLayout {
         }
         OverlayButton {
             objectName: "exportChooseButton"
+            variant: "primary"
             Layout.alignment: Qt.AlignLeft
             Layout.fillWidth: false
             text: qsTr("Choose file and export…")
@@ -1835,6 +2250,7 @@ ColumnLayout {
         id: importFileDialog
         title: importExport.sourceTitle(importExport.source)
         fileMode: FileDialog.OpenFile
+        currentFolder: importExport.homeFolder()
         onAccepted: importExport.pickFile(importExport.localPath(selectedFile))
     }
 
@@ -1842,6 +2258,7 @@ ColumnLayout {
         id: importKeyDialog
         title: qsTr("Key file")
         fileMode: FileDialog.OpenFile
+        currentFolder: importExport.homeFolder()
         onAccepted: importExport.pickKeyFile(importExport.localPath(selectedFile))
     }
 
@@ -1853,8 +2270,25 @@ ColumnLayout {
         defaultSuffix: "tessera"
         nameFilters: ["Tessera (*.tessera)"]
         options: FileDialog.DontConfirmOverwrite
-        currentFolder: StandardPaths.writableLocation(StandardPaths.HomeLocation)
+        currentFolder: importExport.homeFolder()
         onAccepted: importExport.chooseExportFile(importExport.localPath(selectedFile))
+    }
+
+    AppDialog {
+        id: undoImportDialog
+        objectName: "importUndoDialog"
+        visible: importExport.undoConfirmOpen
+        title: qsTr("Undo this import?")
+        titleObjectName: "importUndoTitle"
+        message: importExport.undoConfirmMessage()
+        messageObjectName: "importUndoText"
+        acceptText: qsTr("Undo import")
+        rejectText: qsTr("Cancel")
+        acceptEnabled: importExport.hasUndo()
+        acceptObjectName: "importUndoConfirm"
+        rejectObjectName: "importUndoCancel"
+        onAccepted: importExport.confirmUndoImport()
+        onClosed: importExport.undoConfirmOpen = false
     }
 
     AppDialog {
@@ -2084,7 +2518,7 @@ ColumnLayout {
                         spacing: theme.spaceS
                         Label {
                             objectName: "importPreviewHistory"
-                            text: qsTr("History") + " · " + ((importExport.rowDetails.history || []).length)
+                            text: qsTr("History · %1").arg((importExport.rowDetails.history || []).length)
                             color: theme.windowText
                             font.pixelSize: theme.fontBody
                             font.weight: Font.DemiBold

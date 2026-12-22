@@ -294,6 +294,7 @@ Window {
             api.loadHealth()
         } else if (name === "activity") {
             api.loadActivity()
+            api.loadDevices()
         } else if (name === "settings") {
             if (listenFailed || !listenLoaded) {
                 refreshListen()
@@ -309,6 +310,7 @@ Window {
 
     function setActivity(list) {
         journalPage.view.setItems(list)
+        importExportPage.view.setActivity(list)
     }
 
     function setUndoPreview(preview) {
@@ -337,6 +339,10 @@ Window {
         wizardBusy = false
         lastError = ""
         importExportPage.view.exportFailed(message, kind, request)
+    }
+
+    function setFileChosen(request, path, error) {
+        importExportPage.view.setFileChosen(request, path, error)
     }
 
     function showMessage(text, error) {
@@ -421,6 +427,14 @@ Window {
         const same = section === name
         section = name
         lastError = ""
+        if (!same) {
+            if (name !== "importExport") {
+                importExportPage.view.reset()
+            }
+            if (name !== "activity") {
+                journalPage.view.cancelUndo()
+            }
+        }
         api.openMain(name)
         if (same) {
             openSection(name)

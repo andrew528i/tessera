@@ -7,12 +7,15 @@ ColumnLayout {
     property bool busy: false
     property bool embedded: false
     property var dateLocale: Qt.locale()
+    property string currentDevice: ""
     property var items: []
     property string pendingId: ""
     property string pendingAction: ""
     property bool confirming: false
     property var undoPreview: ({})
-    spacing: theme.spaceM
+    property real maxHeight: 100000
+    readonly property real contentHeight: embedded ? Math.max(120, height - headerRow.implicitHeight - spacing) : Math.max(120, maxHeight - headerRow.implicitHeight - spacing)
+    spacing: theme.spaceL
 
     signal closeRequested()
     signal activityRequested()
@@ -31,9 +34,9 @@ ColumnLayout {
 
     function setItems(list) {
         items = list || []
-        confirming = false
         pendingId = ""
         pendingAction = ""
+        confirming = false
         undoPreview = ({})
     }
 
@@ -65,11 +68,15 @@ ColumnLayout {
     }
 
     function whenText(time) {
-        return new Date(time).toLocaleString(activity.dateLocale, Locale.ShortFormat)
+        return new Date(time).toLocaleString(activity.dateLocale, "d MMM yyyy, HH:mm")
     }
 
     function actionText(item) {
         return item.action === "export" ? qsTr("Export") : item.action === "inbox" ? qsTr("Saved while locked") : qsTr("Import")
+    }
+
+    function showDevice(item) {
+        return activity.currentDevice.length > 0 && item.device && item.device.length > 0 && item.device !== activity.currentDevice
     }
 
     function outcomeText(item) {
@@ -104,29 +111,30 @@ ColumnLayout {
                 counts[match[2]] = parseInt(match[1], 10)
             }
         }
+        const added = counts["added"] || 0
+        const changed = (counts["replaced"] || 0) + (counts["updated"] || 0)
+        const copies = counts["copied"] || 0
+        const skipped = counts["skipped"] || 0
+        const duplicates = counts["copies skipped"] || 0
+        const recycle = counts["left in recycle bin"] || 0
         const parts = []
-        if ((counts["added"] || 0) > 0) {
-            parts.push(counts["added"] === 1 ? qsTr("1 entry added") : qsTr("%1 entries added").arg(counts["added"]))
+        if (added > 0) {
+            parts.push(added === 1 ? qsTr("1 entry added") : qsTr("%1 entries added").arg(added))
         }
-        if ((counts["replaced"] || 0) > 0) {
-            parts.push(qsTr("replaced %1").arg(counts["replaced"]))
+        if (changed > 0) {
+            parts.push(changed === 1 ? qsTr("1 entry updated") : qsTr("%1 entries updated").arg(changed))
         }
-        if ((counts["copied"] || 0) > 0) {
-            parts.push(qsTr("copied %1").arg(counts["copied"]))
+        if (copies > 0) {
+            parts.push(copies === 1 ? qsTr("1 copy added") : qsTr("%1 copies added").arg(copies))
         }
-        if ((counts["updated"] || 0) > 0) {
-            parts.push(qsTr("updated %1").arg(counts["updated"]))
+        if (skipped > 0) {
+            parts.push(qsTr("%1 skipped by you").arg(skipped))
         }
-        if ((counts["skipped"] || 0) > 0) {
-            parts.push(qsTr("%1 skipped by you").arg(counts["skipped"]))
+        if (duplicates > 0) {
+            parts.push(duplicates === 1 ? qsTr("1 duplicate skipped") : qsTr("%1 duplicates skipped").arg(duplicates))
         }
-        if (counts["copies skipped"] === 1) {
-            parts.push(qsTr("1 duplicate skipped"))
-        } else if ((counts["copies skipped"] || 0) > 1) {
-            parts.push(qsTr("%1 duplicates skipped").arg(counts["copies skipped"]))
-        }
-        if ((counts["left in recycle bin"] || 0) > 0) {
-            parts.push(qsTr("%1 left in the recycle bin").arg(counts["left in recycle bin"]))
+        if (recycle > 0) {
+            parts.push(recycle === 1 ? qsTr("1 left in the recycle bin") : qsTr("%1 entries left in the recycle bin").arg(recycle))
         }
         return parts.length > 0 ? parts.join(" · ") : qsTr("The file holds nothing new")
     }
@@ -163,7 +171,9 @@ ColumnLayout {
     focus: true
 
     RowLayout {
+        id: headerRow
         Layout.fillWidth: true
+        spacing: theme.spaceM
         OverlayButton {
             objectName: "activityBack"
             visible: !activity.embedded
@@ -173,141 +183,153 @@ ColumnLayout {
             onClicked: activity.closeRequested()
             ToolTip.visible: hovered
             ToolTip.text: qsTr("Back")
+            Accessible.name: qsTr("Back")
         }
         Label {
             text: qsTr("Journal")
             color: theme.windowText
-            font.pixelSize: theme.fontLarge
+            font.pixelSize: theme.fontTitle
             font.weight: Font.DemiBold
         }
         Item { Layout.fillWidth: true }
     }
 
-    Label {
-        visible: activity.items.length === 0
-        text: qsTr("Nothing here yet")
-        color: theme.placeholderText
-        font.pixelSize: theme.fontSmall
-    }
-
-    Rectangle {
-        visible: activity.items.length > 0
+    Item {
         Layout.fillWidth: true
-        implicitHeight: entriesColumn.implicitHeight
-        radius: theme.radiusM
-        color: theme.base
-        border.width: 1
-        border.color: theme.mid
-        clip: true
+        Layout.preferredHeight: activity.contentHeight
 
-        ColumnLayout {
-            id: entriesColumn
-            width: parent.width
-            spacing: 0
+        EmptyState {
+            anchors.fill: parent
+            visible: activity.items.length === 0
+            titleObjectName: "activityEmptyTitle"
+            title: qsTr("Nothing here yet")
+            text: qsTr("Imports, exports and saves made while locked appear here.")
+        }
 
-            Repeater {
+        Rectangle {
+            visible: activity.items.length > 0
+            anchors.fill: parent
+            radius: theme.radiusM
+            color: theme.base
+            border.width: 1
+            border.color: theme.mid
+            clip: true
+
+            ListView {
+                id: activityList
+                objectName: "activityList"
+                anchors.fill: parent
+                anchors.margins: 1
+                clip: true
+                spacing: 0
                 model: activity.items
-                delegate: ColumnLayout {
+                ScrollBar.vertical: TesseraScrollBar {}
+                delegate: Item {
                     id: activityRow
                     required property var modelData
                     required property int index
-                    Layout.fillWidth: true
-                    spacing: 0
+                    width: activityList.width
+                    implicitHeight: rowColumn.implicitHeight
+                    height: implicitHeight
 
                     ColumnLayout {
-                        Layout.fillWidth: true
-                        Layout.leftMargin: theme.spaceXl
-                        Layout.rightMargin: theme.spaceXl
-                        Layout.topMargin: theme.spaceL
-                        Layout.bottomMargin: theme.spaceM
+                        id: rowColumn
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.leftMargin: theme.spaceXxl
+                        anchors.rightMargin: theme.spaceXl
                         spacing: theme.spaceXxs
+
                         RowLayout {
                             Layout.fillWidth: true
+                            Layout.topMargin: theme.spaceL
+                            spacing: theme.spaceM
                             Label {
-                                text: activity.whenText(activityRow.modelData.time)
+                                objectName: "activityAction:" + activityRow.modelData.id
+                                Layout.fillWidth: true
+                                text: activity.actionText(activityRow.modelData)
                                 color: theme.windowText
-                                font.pixelSize: theme.fontSmall
+                                font.pixelSize: theme.fontBody
                                 font.weight: Font.DemiBold
+                                elide: Text.ElideRight
                             }
-                            Item { Layout.fillWidth: true }
                             Label {
-                                text: activityRow.modelData.undone !== null && activityRow.modelData.undone !== undefined ? qsTr("Undone") : ""
+                                objectName: "activityTime:" + activityRow.modelData.id
+                                Layout.alignment: Qt.AlignVCenter
+                                text: activity.whenText(activityRow.modelData.time)
                                 color: theme.placeholderText
                                 font.pixelSize: theme.fontCaption
                             }
                         }
                         Label {
-                            text: activity.actionText(activityRow.modelData) + " · " + (activityRow.modelData.device || qsTr("unknown device"))
-                            color: theme.windowText
-                            font.pixelSize: theme.fontSmall
+                            objectName: "activityDevice:" + activityRow.modelData.id
+                            visible: activity.showDevice(activityRow.modelData)
+                            Layout.fillWidth: true
+                            text: activityRow.modelData.device || ""
+                            color: theme.placeholderText
+                            font.pixelSize: theme.fontCaption
+                            elide: Text.ElideRight
                         }
                         Label {
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
                             text: activity.outcomeText(activityRow.modelData)
                             color: theme.placeholderText
-                            font.pixelSize: theme.fontCaption
+                            font.pixelSize: theme.fontSmall
                         }
-                        OverlayButton {
-                            objectName: "undoActivity:" + activityRow.modelData.id
-                            visible: (activityRow.modelData.action === "import" || activityRow.modelData.action === "inbox") && (activityRow.modelData.undone === null || activityRow.modelData.undone === undefined)
-                            text: qsTr("Undo")
-                            enabled: !activity.busy
-                            onClicked: activity.requestUndo(activityRow.modelData.id)
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.bottomMargin: theme.spaceM
+                            spacing: theme.spaceM
+                            OverlayButton {
+                                objectName: "undoActivity:" + activityRow.modelData.id
+                                visible: (activityRow.modelData.action === "import" || activityRow.modelData.action === "inbox") && (activityRow.modelData.undone === null || activityRow.modelData.undone === undefined)
+                                variant: "quiet"
+                                flush: true
+                                compact: true
+                                alignLeft: true
+                                fontSize: theme.fontSmall
+                                text: qsTr("Undo")
+                                enabled: !activity.busy
+                                onClicked: activity.requestUndo(activityRow.modelData.id)
+                            }
+                            Label {
+                                objectName: "undoneActivity:" + activityRow.modelData.id
+                                visible: activityRow.modelData.undone !== null && activityRow.modelData.undone !== undefined
+                                text: qsTr("Undone")
+                                color: theme.placeholderText
+                                font.pixelSize: theme.fontCaption
+                            }
+                            Item { Layout.fillWidth: true }
                         }
-                    }
-
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.leftMargin: theme.spaceXl
-                        Layout.rightMargin: theme.spaceXl
-                        Layout.preferredHeight: 1
-                        color: theme.mid
-                        visible: activityRow.index < activity.items.length - 1
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 1
+                            color: theme.mid
+                            visible: activityRow.index < activity.items.length - 1
+                        }
                     }
                 }
             }
         }
     }
 
-    Rectangle {
+    AppDialog {
+        id: undoDialog
+        objectName: "undoDialog"
         visible: activity.confirming
-        Layout.fillWidth: true
-        implicitHeight: confirmColumn.implicitHeight + 16
-        radius: theme.radiusM
-        color: theme.base
-        border.width: 1
-        border.color: theme.highlight
-
-        ColumnLayout {
-            id: confirmColumn
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.margins: theme.spaceM
-            spacing: theme.spaceS
-            Label {
-                objectName: "undoConfirmText"
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                color: theme.windowText
-                font.pixelSize: theme.fontSmall
-                text: activity.confirmText()
-            }
-            RowLayout {
-                OverlayButton {
-                    objectName: "undoCancel"
-                    text: qsTr("Cancel")
-                    enabled: !activity.busy
-                    onClicked: activity.cancelUndo()
-                }
-                OverlayButton {
-                    objectName: "undoConfirm"
-                    text: qsTr("Undo")
-                    enabled: !activity.busy && !activity.undoPreview.undone && (activity.undoPreview.entries > 0 || activity.undoPreview.restored > 0)
-                    onClicked: activity.confirmUndo()
-                }
-            }
-        }
+        title: activity.pendingAction === "inbox" ? qsTr("Undo this save?") : qsTr("Undo this import?")
+        titleObjectName: "undoDialogTitle"
+        message: activity.confirmText()
+        messageObjectName: "undoConfirmText"
+        acceptText: qsTr("Undo")
+        rejectText: qsTr("Cancel")
+        acceptEnabled: !activity.busy && !activity.undoPreview.undone && (activity.undoPreview.entries > 0 || activity.undoPreview.restored > 0)
+        acceptHint: activity.busy ? "" : activity.undoPreview.undone ? qsTr("This import is already undone") : qsTr("Nothing will change")
+        acceptObjectName: "undoConfirm"
+        rejectObjectName: "undoCancel"
+        onAccepted: activity.confirmUndo()
+        onRejected: activity.cancelUndo()
+        onClosed: if (activity.confirming) activity.cancelUndo()
     }
 }

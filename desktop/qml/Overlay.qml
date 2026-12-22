@@ -142,6 +142,7 @@ ApplicationWindow {
     signal undoPreviewRequested(string id)
     signal undoImportRequested(string id)
     signal exportRequested(string password, string path, int request)
+    signal fileChooseRequested(string kind, string title, string name, int request)
 
     function translucent(color, opacity) {
         return Qt.rgba(color.r, color.g, color.b, opacity)
@@ -1003,6 +1004,11 @@ ApplicationWindow {
 
     function setActivity(items) {
         activityView.setItems(items)
+        importExportView.setActivity(items)
+    }
+
+    function setFileChosen(request, path, error) {
+        importExportView.setFileChosen(request, path, error)
     }
 
     function setUndoPreview(preview) {
@@ -1479,6 +1485,9 @@ ApplicationWindow {
                 onVerifyRequested: password => window.verifyRequested(password)
                 onImportRequested: (path, password, keyFile, placement, group) => window.importRequested(path, password, keyFile, placement, group)
                 onExportRequested: (password, path, request) => window.exportRequested(password, path, request)
+                onUndoImportRequested: id => window.undoImportRequested(id)
+                onEntryRequested: path => window.openInMainRequested(path)
+                onFileChooseRequested: (kind, title, name, request) => window.fileChooseRequested(kind, title, name, request)
             }
 
             Activity {
@@ -1486,6 +1495,7 @@ ApplicationWindow {
                 objectName: "activity"
                 visible: window.view === "activity" && !window.unlockVisible
                 busy: window.loading
+                maxHeight: window.fixedHeight - 28
                 Layout.fillWidth: true
                 onCloseRequested: window.detailsAction()
                 onUndoPreviewRequested: id => window.undoPreviewRequested(id)

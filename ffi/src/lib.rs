@@ -1619,7 +1619,13 @@ impl Tessera {
     pub fn lock(&self) {
         let open = lock(&self.vault).take().is_some();
         if open {
-            let _ = inbox::maybe_decoy(&self.replica, DECOY_CHANCE);
+            let _ = inbox::maybe_decoys(&self.replica, LOCK_DECOY_CHANCE);
+        }
+    }
+
+    pub fn locked_use(&self) {
+        if lock(&self.vault).is_none() {
+            let _ = inbox::maybe_decoy(&self.replica, LOCK_DECOY_CHANCE);
         }
     }
 
@@ -2713,6 +2719,7 @@ fn check_password(password: &str) -> Outcome<()> {
 }
 
 const DECOY_CHANCE: f64 = 1.0 / 3.0;
+const LOCK_DECOY_CHANCE: f64 = 1.0 / 2.0;
 
 const CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(4);
 
@@ -3223,6 +3230,20 @@ mod tests {
         assert!(results[0].applied);
         assert!(ordinary_record.starts_with(&results[0].record));
         assert!(tessera.entries().unwrap().iter().any(|entry| entry.title == "Ordinary locked"));
+    }
+
+    #[test]
+    fn locked_autofill_use_writes_decoys_with_no_visible_record() {
+        let directory = tempfile::TempDir::new().unwrap();
+        let tessera = Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
+        tessera.create_vault("correct horse battery".into(), "Pixel".into()).unwrap();
+        tessera.lock();
+        let rows = || Replica::open(&tessera.replica).unwrap().version_count().unwrap();
+        let before = rows();
+        for _ in 0..40 {
+            tessera.locked_use();
+        }
+        assert!(rows() >= before + 3, "a plain phone used while locked writes several decoys, like several hidden saves would");
     }
 
     #[test]

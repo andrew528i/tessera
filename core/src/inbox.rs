@@ -529,6 +529,14 @@ fn write_decoy(db: &rusqlite::Connection, header: &keys::Header, bucket: usize) 
     Ok(row)
 }
 
+pub fn maybe_decoys(path: &Path, chance: f64) -> Result<usize> {
+    let mut written = 0;
+    while maybe_decoy(path, chance)? {
+        written += 1;
+    }
+    Ok(written)
+}
+
 pub fn maybe_decoy(path: &Path, chance: f64) -> Result<bool> {
     if hidden::random_unit()? >= chance {
         return Ok(false);

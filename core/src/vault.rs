@@ -1201,7 +1201,7 @@ impl Vault {
                 }
             }
             if let Some(item) = merged.item {
-                if self.space == Space::Hidden && hidden::is_root(&item) {
+                if self.space == Space::Hidden && hidden::is_root(&item) && root.and_then(|root| cache.get(&root)).is_none_or(|current: &Item| item.created < current.created) {
                     root = Some(id);
                 }
                 cache.insert(id, item);
@@ -1214,14 +1214,20 @@ impl Vault {
         }
         let born = root.and_then(|root| cache.get(&root)).map(|item: &Item| item.created);
         let mut stale = std::mem::take(&mut self.stale);
-        if let (Some(opened), Some(born)) = (self.born, born)
-            && opened != born
-        {
-            let device = replica::device(&self.db)?;
-            stale.extend(cache.iter().filter(|(id, item)| Some(**id) != root && item.created.device == device).map(|(id, _)| *id));
-        }
         if let Some(root_item) = root.and_then(|root| cache.get(&root)) {
             dead.extend(hidden::dead_tags(root_item));
+        }
+        if let (Some(opened), Some(born)) = (self.born, born)
+            && opened != born
+            && dead.contains(&hidden::space_tag(opened)?)
+        {
+            let device = replica::device(&self.db)?;
+            stale.extend(
+                cache
+                    .iter()
+                    .filter(|(id, item)| Some(**id) != root && item.created.device == device && item.value(field::SPACE).is_none())
+                    .map(|(id, _)| *id),
+            );
         }
         stale.extend(cache.iter().filter(|(_, item)| item.value(field::SPACE).is_some_and(|tag| dead.contains(tag))).map(|(id, _)| *id));
         stale.retain(|id| cache.contains_key(id));
@@ -1747,6 +1753,7 @@ impl Vault {
             .values()
             .filter(|item| !item.is_purged() && !matches!(item.kind, Kind::Usage | Kind::Activity | Kind::Inbox | Kind::InboxKey | Kind::AppIcon | Kind::WebsiteIcon))
             .cloned()
+            .map(without_space_marks)
             .collect();
         let mut files = Vec::new();
         for item in &items {
@@ -3838,6 +3845,12 @@ struct BackupState {
     sources: BTreeMap<Id, Id>,
 }
 
+fn without_space_marks(mut item: Item) -> Item {
+    item.fields.remove(field::SPACE);
+    item.fields.remove(field::SOURCE);
+    item
+}
+
 fn localize(batch: &mut Batch<'_>, state: &BackupState, item: &mut Item) -> Result<()> {
     if batch.space != Space::Hidden || state.known.contains(&item.id) {
         return Ok(());
@@ -3883,7 +3896,7 @@ fn apply_backup(batch: &mut Batch<'_>, backup: &backup::Backup, state: &BackupSt
                 renamed.insert(folder.id.to_string(), *existing);
             }
             _ => {
-                let mut folder = folder.clone();
+                let mut folder = without_space_marks(folder.clone());
                 let original = folder.id;
                 localize(batch, state, &mut folder)?;
                 if folder.id != original {
@@ -3894,7 +3907,7 @@ fn apply_backup(batch: &mut Batch<'_>, backup: &backup::Backup, state: &BackupSt
         }
     }
     for original in items {
-        let mut item = original.clone();
+        let mut item = without_space_marks(original.clone());
         item.format = crate::format::CURRENT;
         if crate::format::check_item(&item).is_err() || !attachments_fit(&item, backup) {
             imported.skipped += 1;

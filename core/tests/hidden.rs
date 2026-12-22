@@ -2286,3 +2286,57 @@ fn a_device_that_closed_a_deleted_space_never_brings_its_entries_into_the_recrea
         assert_eq!(hidden_titles(path, HIDDEN), ["New life"]);
     }
 }
+
+#[test]
+fn the_same_space_created_on_two_devices_before_they_sync_keeps_both_devices_entries() {
+    let (fixture, vault) = roomy_fixture(None);
+    drop(vault);
+    let (_dir, other) = second_device(&fixture.path);
+    sync_pair(&other, "other", &fixture.path, "first");
+    for (path, title) in [(&fixture.path, "Here"), (&other, "There")] {
+        let mut ordinary = Vault::unlock(path, ORDINARY).unwrap();
+        ordinary.create_hidden_space_open(HIDDEN).unwrap();
+        drop(ordinary);
+        let mut hidden = Vault::unlock(path, HIDDEN).unwrap();
+        hidden.create_item(Kind::Login, &[Change::set(field::TITLE, title)]).unwrap();
+        assert_eq!(titles(&mut hidden), [title]);
+    }
+    let mut open_here = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    sync_pair(&other, "other", &fixture.path, "first");
+    assert_eq!(titles(&mut open_here), ["Here", "There"], "an open session keeps its entries when a second root arrives");
+    open_here.settle().unwrap();
+    drop(open_here);
+    sync_pair(&other, "other", &fixture.path, "first");
+    for path in [&fixture.path, &other] {
+        assert_eq!(hidden_titles(path, HIDDEN), ["Here", "There"]);
+    }
+}
+
+#[test]
+fn backups_and_imports_carry_no_hidden_space_marks() {
+    let (source_fixture, mut source) = fixture(None);
+    source.create_item(Kind::Login, &[Change::set(field::TITLE, "Imported")]).unwrap();
+    let bytes = source.backup(ORDINARY, kdf(), 42).unwrap();
+    drop(source);
+    drop(source_fixture);
+    let (_, opened) = tessera_core::backup::open(&bytes, ORDINARY).unwrap();
+    let (hidden_fixture, vault) = fixture(Some(HIDDEN));
+    drop(vault);
+    let mut hidden = Vault::unlock(&hidden_fixture.path, HIDDEN).unwrap();
+    hidden.import(&opened).unwrap();
+    hidden.create_item(Kind::Login, &[Change::set(field::TITLE, "Written here")]).unwrap();
+    assert!(hidden.entries().unwrap().iter().all(|item| item.value(field::SPACE).is_some()), "hidden entries carry their space inside the encryption");
+    let exported = hidden.backup(ORDINARY, kdf(), 43).unwrap();
+    drop(hidden);
+    let (_, exported) = tessera_core::backup::open(&exported, ORDINARY).unwrap();
+    assert!(!exported.items.is_empty());
+    assert!(exported.items.iter().all(|item| item.value(field::SPACE).is_none() && item.value(field::SOURCE).is_none()), "a backup never carries the marks");
+    let mut marked = exported;
+    for item in &mut marked.items {
+        item.fields.insert(field::SPACE.to_owned(), tessera_core::item::Field { value: Some("x".into()), protected: false, stamp: item.created });
+    }
+    let (other_fixture, mut other) = fixture(None);
+    other.import(&marked).unwrap();
+    assert!(other.entries().unwrap().iter().all(|item| item.value(field::SPACE).is_none() && item.value(field::SOURCE).is_none()), "an import drops the marks");
+    drop(other_fixture);
+}

@@ -61,6 +61,29 @@ impl Daemon {
     fn client(&self) -> Client {
         Client::connect(&self.socket).unwrap()
     }
+
+    fn restart(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        let _ = std::fs::remove_file(&self.socket);
+        let _ = std::fs::remove_file(&self.agent);
+        let mut command = Command::new(env!("CARGO_BIN_EXE_tesserad"));
+        command
+            .arg("--state")
+            .arg(self.dir.path().join("state"))
+            .arg("--socket")
+            .arg(&self.socket)
+            .arg("--owner")
+            .arg(unsafe { libc::getuid() }.to_string())
+            .stdout(Stdio::null())
+            .stderr(Stdio::inherit());
+        self.child = command.spawn().unwrap();
+        let started = Instant::now();
+        while Client::connect(&self.socket).is_err() {
+            assert!(started.elapsed() < Duration::from_secs(20), "the daemon did not restart");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
 }
 
 impl Drop for Daemon {
@@ -109,9 +132,9 @@ fn desktops_form_a_mesh_that_survives_the_device_that_started_it() {
     let status: Status = desk.call(&Request::Status).unwrap();
     assert!(!status.vault && !status.unlocked && status.listening.is_some());
     assert_eq!(unlock(&mut desk, "whatever").unwrap_err().code, ErrorCode::NoVault);
-    assert_eq!(desk.call::<()>(&Request::Init { password: secret("short") }).unwrap_err().code, ErrorCode::Invalid);
-    desk.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
-    assert_eq!(desk.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap_err().code, ErrorCode::Invalid);
+    assert_eq!(desk.call::<()>(&Request::Init { password: secret("short"), name: None }).unwrap_err().code, ErrorCode::Invalid);
+    desk.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
+    assert_eq!(desk.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap_err().code, ErrorCode::Invalid);
 
     let created: Created = desk
         .call(&Request::Create {
@@ -260,7 +283,7 @@ fn desktops_form_a_mesh_that_survives_the_device_that_started_it() {
 fn a_hidden_space_is_created_later_without_changing_the_master_password() {
     let daemon = Daemon::start(Some(free_port()));
     let mut desk = daemon.client();
-    desk.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
+    desk.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
     desk.call::<Created>(&Request::Create { kind: Kind::Login, fields: vec![input(field::TITLE, "Mail")], group: None }).unwrap();
     let create = |current: &str, hidden: &str| Request::CreateHiddenSpace { current: secret(current), hidden: secret(hidden) };
 
@@ -288,7 +311,7 @@ fn a_desktop_listens_without_a_host_name_and_offers_only_a_reachable_address() {
     if let Some(listening) = &status.listening {
         assert!(!listening.starts_with("127.") && !listening.starts_with("[::1]"), "{listening} reaches no other device");
     }
-    desk.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
+    desk.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
     match desk.call::<InviteView>(&Request::Invite { name: None }) {
         Ok(invite) => assert!(status.listening.is_some() && !invite.link.is_empty()),
         Err(error) => assert!(status.listening.is_none() && error.message.contains("no network address"), "{}", error.message),
@@ -334,7 +357,7 @@ fn the_ssh_agent_signs_with_vault_keys_only_while_a_session_is_unlocked() {
     std::fs::write(daemon.dir.path().join("message"), "deploy").unwrap();
 
     let mut desk = daemon.client();
-    desk.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
+    desk.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
     desk.call::<Created>(&Request::Create {
         kind: Kind::Ssh,
         fields: vec![input(field::TITLE, "Deploy key"), FieldInput {
@@ -374,7 +397,7 @@ fn the_ssh_agent_signs_with_vault_keys_only_while_a_session_is_unlocked() {
 fn generated_passwords_are_kept_until_a_login_takes_them() {
     let daemon = Daemon::start(Some(free_port()));
     let mut desk = daemon.client();
-    desk.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
+    desk.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
     let shop: Created = desk
         .call(&Request::KeepGenerated { password: secret("shop-secret-1"), place: Some("Firefox — Shop sign up".into()) })
         .unwrap();
@@ -420,7 +443,7 @@ fn generated_passwords_are_kept_until_a_login_takes_them() {
 fn a_backup_from_one_desktop_merges_into_another_once() {
     let first = Daemon::start(None);
     let mut desk = first.client();
-    desk.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
+    desk.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
     desk.call::<Created>(&Request::Create { kind: Kind::Note, fields: vec![input(field::TITLE, "Recovery codes")], group: None }).unwrap();
     let wrong = desk.call::<Exported>(&Request::Export { password: secret("wrong horse battery") }).unwrap_err();
     assert_eq!(wrong.code, ErrorCode::WrongPassword);
@@ -434,7 +457,7 @@ fn a_backup_from_one_desktop_merges_into_another_once() {
 
     let second = Daemon::start(None);
     let mut laptop = second.client();
-    laptop.call::<()>(&Request::Init { password: secret("another master password") }).unwrap();
+    laptop.call::<()>(&Request::Init { password: secret("another master password"), name: None }).unwrap();
     laptop.call::<Created>(&Request::Create { kind: Kind::Note, fields: vec![input(field::TITLE, "Shopping")], group: None }).unwrap();
     let refused = laptop
         .call::<ImportReport>(&Request::Import { data: exported.data.clone(), password: secret("another master password") })
@@ -457,7 +480,7 @@ fn a_keepass_export_imports_exports_and_undoes_through_the_daemon() {
     use tessera_api::{ActivityView, ExportedFile, FileImportReport, ImportChoices, ImportPreviewView, Placement, UndoPreviewView, Undone};
     let daemon = Daemon::start(None);
     let mut client = daemon.client();
-    client.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
+    client.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
     let xml = fs::canonicalize(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/fixtures/keepassxc.xml")).unwrap();
     let xml = xml.to_string_lossy().into_owned();
     let preview: ImportPreviewView = client
@@ -543,7 +566,7 @@ fn a_keepass_export_imports_exports_and_undoes_through_the_daemon() {
 fn import_paths_fail_clearly_for_missing_directories_and_large_files() {
     let daemon = Daemon::start(None);
     let mut client = daemon.client();
-    client.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
+    client.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
     let missing = client
         .call::<tessera_api::ImportPreviewView>(&Request::ImportPreview { path: "/definitely/not/here.xml".into(), password: None, key_file: None })
         .unwrap_err();
@@ -593,7 +616,7 @@ fn import_review_rows_choices_changed_file_and_undo_replace_through_the_daemon()
     };
     let daemon = Daemon::start(None);
     let mut client = daemon.client();
-    client.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
+    client.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
     let mail: Created = client
         .call(&Request::Create {
             kind: Kind::Login,
@@ -680,7 +703,7 @@ fn import_review_rows_choices_changed_file_and_undo_replace_through_the_daemon()
 fn a_laptop_restores_a_backup_as_its_own_vault() {
     let founder = Daemon::start(None);
     let mut desk = founder.client();
-    desk.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
+    desk.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
     desk.call::<Created>(&Request::Create { kind: Kind::Login, fields: vec![input(field::TITLE, "Mail"), input(field::PASSWORD, "hunter22")], group: None }).unwrap();
     let exported: Exported = desk.call(&Request::Export { password: secret("correct horse battery") }).unwrap();
 
@@ -716,12 +739,12 @@ fn listening_can_be_changed_without_a_restart_and_the_flag_wins() {
     let view: ListenView = client.call(&Request::Listen).unwrap();
     assert!(!view.enabled && !view.managed);
     assert_eq!(client.call::<InviteView>(&Request::Invite { name: None }).unwrap_err().code, ErrorCode::Locked);
-    client.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
+    client.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
     let refused = client.call::<InviteView>(&Request::Invite { name: None }).unwrap_err();
     assert_eq!(refused.code, ErrorCode::Invalid, "the daemon does not listen yet");
 
     let port = free_port();
-    let view: ListenView = client.call(&Request::SetListen { enabled: true, port: Some(port) }).unwrap();
+    let view: ListenView = client.call(&Request::SetListen { enabled: true, port: Some(port), temporary: false }).unwrap();
     assert!(view.enabled && !view.managed);
     if let Some(address) = &view.address {
         assert!(address.ends_with(&format!(":{port}")));
@@ -734,7 +757,7 @@ fn listening_can_be_changed_without_a_restart_and_the_flag_wins() {
     let status: Status = client.call(&Request::Status).unwrap();
     assert_eq!(status.listening, view.address);
 
-    let view: ListenView = client.call(&Request::SetListen { enabled: false, port: None }).unwrap();
+    let view: ListenView = client.call(&Request::SetListen { enabled: false, port: None, temporary: false }).unwrap();
     assert!(!view.enabled && view.address.is_none());
     let status: Status = client.call(&Request::Status).unwrap();
     assert!(status.listening.is_none());
@@ -742,7 +765,7 @@ fn listening_can_be_changed_without_a_restart_and_the_flag_wins() {
 
     let started = Instant::now();
     let view: ListenView = loop {
-        match client.call::<ListenView>(&Request::SetListen { enabled: true, port: Some(port) }) {
+        match client.call::<ListenView>(&Request::SetListen { enabled: true, port: Some(port), temporary: false }) {
             Ok(view) => break view,
             Err(error) if started.elapsed() < Duration::from_secs(10) => {
                 assert_eq!(error.code, ErrorCode::Network, "{}", error.message);
@@ -757,7 +780,7 @@ fn listening_can_be_changed_without_a_restart_and_the_flag_wins() {
     let mut client = managed.client();
     let view: ListenView = client.call(&Request::Listen).unwrap();
     assert!(view.enabled && view.managed && view.address.is_some());
-    let refused = client.call::<ListenView>(&Request::SetListen { enabled: false, port: None }).unwrap_err();
+    let refused = client.call::<ListenView>(&Request::SetListen { enabled: false, port: None, temporary: false }).unwrap_err();
     assert_eq!(refused.code, ErrorCode::Invalid);
     let status: Status = client.call(&Request::Status).unwrap();
     assert!(status.listening.is_some());
@@ -767,7 +790,7 @@ fn listening_can_be_changed_without_a_restart_and_the_flag_wins() {
 fn many_entries_move_in_one_request() {
     let daemon = Daemon::start(None);
     let mut client = daemon.client();
-    client.call::<()>(&Request::Init { password: secret("correct horse battery") }).unwrap();
+    client.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
     let group: Created = client.call(&Request::CreateGroup { name: "Work".into() }).unwrap();
     let first: Created = client.call(&Request::Create { kind: Kind::Login, fields: vec![input(field::TITLE, "GitHub")], group: None }).unwrap();
     let second: Created = client.call(&Request::Create { kind: Kind::Login, fields: vec![input(field::TITLE, "GitLab")], group: None }).unwrap();
@@ -790,4 +813,121 @@ fn many_entries_move_in_one_request() {
         .call::<Moved>(&Request::MoveMany { moves: vec![MoveRef { id: second.id, group: Some(tessera_core::Id([9; 16])) }] })
         .unwrap_err();
     assert_eq!(missing.code, ErrorCode::NotFound);
+}
+
+#[test]
+fn the_device_name_typed_when_creating_a_vault_is_kept() {
+    let mut daemon = Daemon::start(None);
+    let mut client = daemon.client();
+    client.call::<()>(&Request::Init { password: secret("correct horse battery"), name: Some("Desk by the window".into()) }).unwrap();
+    let devices: Vec<DeviceView> = client.call(&Request::Devices).unwrap();
+    let me = devices.iter().find(|device| device.this).unwrap();
+    assert_eq!(me.name, "Desk by the window");
+    drop(client);
+
+    daemon.restart();
+    let mut client = daemon.client();
+    client.call::<()>(&Request::Unlock { password: secret("correct horse battery") }).unwrap();
+    let devices: Vec<DeviceView> = client.call(&Request::Devices).unwrap();
+    let me = devices.iter().find(|device| device.this).unwrap();
+    assert_eq!(me.name, "Desk by the window", "the chosen device name survives a daemon restart");
+    let exported: Exported = client.call(&Request::Export { password: secret("correct horse battery") }).unwrap();
+    assert!(!exported.data.is_empty());
+    let activity: Vec<tessera_api::ActivityView> = client.call(&Request::Activity).unwrap();
+    assert_eq!(activity[0].device, "Desk by the window", "the journal keeps the chosen name");
+}
+
+#[test]
+fn a_temporary_listener_belongs_to_the_session_that_started_it() {
+    let daemon = Daemon::start(None);
+    let mut owner = daemon.client();
+    owner.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
+    let mut other = daemon.client();
+    let port = free_port();
+    let view: ListenView = owner.call(&Request::SetListen { enabled: true, port: Some(port), temporary: true }).unwrap();
+    assert!(view.enabled);
+    drop(owner);
+    let started = Instant::now();
+    loop {
+        let view: ListenView = other.call(&Request::Listen).unwrap();
+        if !view.enabled {
+            break;
+        }
+        assert!(started.elapsed() < Duration::from_secs(10), "the temporary listener ends with the dialog's session, not the last one");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+#[test]
+fn a_temporary_request_cannot_take_over_a_permanent_listener() {
+    let daemon = Daemon::start(None);
+    let mut client = daemon.client();
+    client.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
+    let port = free_port();
+    let view: ListenView = client.call(&Request::SetListen { enabled: true, port: Some(port), temporary: false }).unwrap();
+    assert!(view.enabled);
+    let mut guest = daemon.client();
+    let view: ListenView = guest.call(&Request::SetListen { enabled: true, port: Some(port), temporary: true }).unwrap();
+    assert!(view.enabled);
+    drop(guest);
+    std::thread::sleep(Duration::from_millis(200));
+    let view: ListenView = client.call(&Request::Listen).unwrap();
+    assert!(view.enabled, "the user's permanent listener stays on");
+}
+
+#[test]
+fn a_temporary_listener_adopted_as_permanent_outlives_its_release() {
+    let mut daemon = Daemon::start(None);
+    let mut owner = daemon.client();
+    owner.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
+    let port = free_port();
+    let view: ListenView = owner.call(&Request::SetListen { enabled: true, port: Some(port), temporary: true }).unwrap();
+    assert!(view.enabled);
+    let mut settings = daemon.client();
+    let view: ListenView = settings.call(&Request::SetListen { enabled: true, port: Some(port), temporary: false }).unwrap();
+    assert!(view.enabled);
+    let view: ListenView = owner.call(&Request::SetListen { enabled: false, port: None, temporary: true }).unwrap();
+    assert!(view.enabled, "releasing the dialog's listener leaves the one the user turned on");
+    drop(owner);
+    std::thread::sleep(Duration::from_millis(200));
+    let view: ListenView = settings.call(&Request::Listen).unwrap();
+    assert!(view.enabled, "the end of the dialog's session leaves it too");
+    drop(settings);
+    daemon.restart();
+    let mut client = daemon.client();
+    let view: ListenView = client.call(&Request::Listen).unwrap();
+    assert!(view.enabled, "the user's choice is stored");
+}
+
+#[test]
+fn a_temporary_listener_is_not_stored_and_ends_with_the_session() {
+    let mut daemon = Daemon::start(None);
+    let mut client = daemon.client();
+    client.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
+    let port = free_port();
+    let view: ListenView = client.call(&Request::SetListen { enabled: true, port: Some(port), temporary: true }).unwrap();
+    assert!(view.enabled);
+    drop(client);
+    let started = Instant::now();
+    loop {
+        let mut probe = daemon.client();
+        let view: ListenView = probe.call(&Request::Listen).unwrap();
+        if !view.enabled {
+            break;
+        }
+        assert!(started.elapsed() < Duration::from_secs(10), "the temporary listener ends when the session closes");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    daemon.restart();
+    let mut client = daemon.client();
+    let view: ListenView = client.call(&Request::Listen).unwrap();
+    assert!(!view.enabled, "a temporary listener is not stored as the user's setting");
+    let view: ListenView = client.call(&Request::SetListen { enabled: true, port: Some(port), temporary: true }).unwrap();
+    assert!(view.enabled);
+    drop(client);
+    std::thread::sleep(Duration::from_millis(200));
+    daemon.restart();
+    let mut client = daemon.client();
+    let view: ListenView = client.call(&Request::Listen).unwrap();
+    assert!(!view.enabled, "a temporary listener is not left listening after a restart");
 }

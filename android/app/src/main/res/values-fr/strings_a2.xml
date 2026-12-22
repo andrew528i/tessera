@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recent_passwords_use">Utiliser</string>
+    <string name="recent_passwords_use_named">Utiliser le mot de passe de %1$s</string>
+    <string name="recent_passwords_copy_named">Copier le mot de passe de %1$s</string>
+    <string name="recent_passwords_show_named">Afficher le mot de passe de %1$s</string>
+    <string name="recent_passwords_hide_named">Masquer le mot de passe de %1$s</string>
+    <string name="recent_passwords_chosen">Enregistre le mot de passe généré pour %1$s</string>
+    <string name="recent_passwords_all">Tous les mots de passe générés</string>
+    <string name="recent_passwords_empty">Aucun mot de passe généré pour l\'instant</string>
+    <string name="reason_master_password">Saisissez votre mot de passe maître</string>
+    <string name="reason_at_least_8">Utilisez au moins 8 caractères</string>
+    <string name="reason_repeat_password">Répétez le mot de passe à l\'identique</string>
+    <string name="reason_pair_link">Collez le lien d\'appairage ou scannez le code</string>
+    <string name="reason_choose_entries">Sélectionnez des entrées à ajouter ou retirer</string>
+    <string name="reason_device_name">Saisissez un nom d\'appareil</string>
+    <string name="reason_group_name">Saisissez un nom de groupe</string>
+    <string name="reason_group_unchanged">Modifiez le nom pour enregistrer</string>
+    <string name="reason_field_name">Saisissez un nom de champ</string>
+    <string name="reason_import_select">Sélectionnez au moins un élément à importer</string>
+    <string name="reason_save_destination">Choisissez où enregistrer cette connexion</string>
+    <string name="reason_save_username">Saisissez un nom d\'utilisateur</string>
+    <string name="reason_save_password">Aucun mot de passe n\'a été capturé. Choisissez un mot de passe généré ou touchez Pas maintenant.</string>
+</resources>

@@ -264,7 +264,12 @@ fun JournalScreen(onBack: () -> Unit, onMessage: (String) -> Unit, initialArea: 
                     } else {
                         val base = stringResource(R.string.activity_undo_text, shownPreview.entries.toInt(), shownPreview.edited.toInt())
                         val restored = if (shownPreview.restored > 0u) "\n" + stringResource(R.string.activity_undo_restored, shownPreview.restored.toInt()) else ""
-                        base + restored
+                        val groups = when (shownPreview.groups.size) {
+                            0 -> ""
+                            1 -> "\n" + stringResource(R.string.activity_undo_group, shownPreview.groups.first())
+                            else -> "\n" + stringResource(R.string.activity_undo_groups, shownPreview.groups.joinToString(", "))
+                        }
+                        base + restored + groups
                     }
                     Text(
                         text,

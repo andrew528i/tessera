@@ -2,7 +2,7 @@ use tessera_api::{Entry, GroupView, ItemView};
 use tessera_core::{Kind, Tag};
 
 pub const FILES: bool = false;
-pub const SSH_KEYS: bool = false;
+pub const SSH_KEYS: bool = tessera_core::SSH_KEYS;
 
 pub fn entries(mut entries: Vec<Entry>) -> Vec<Entry> {
     entries.retain(|entry| SSH_KEYS || entry.kind != Kind::Ssh);

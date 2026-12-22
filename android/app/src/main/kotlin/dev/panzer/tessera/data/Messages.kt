@@ -14,6 +14,7 @@ fun describe(context: Context, error: Throwable): String = when (error) {
     is TesseraException.Invalid -> CoreMessages.describe(context, error.detail)
     is TesseraException.Network -> context.getString(R.string.error_network)
     is TesseraException.Corrupt -> context.getString(R.string.error_corrupt)
+    is TesseraException.Throttled -> context.getString(R.string.error_throttled, error.seconds.toInt())
     is TesseraException.Internal -> CoreMessages.describe(context, error.detail)
     is NoPeers -> context.getString(R.string.error_no_peers)
     is FingerprintsChanged -> context.getString(error.reason)

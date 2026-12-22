@@ -134,11 +134,12 @@ pub struct ImportPreview {
     pub rows: Vec<PreviewRow>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UndoPreview {
     pub entries: usize,
     pub edited: usize,
     pub restored: usize,
+    pub groups: Vec<String>,
     pub undone: bool,
 }
 
@@ -337,6 +338,7 @@ impl Vault {
         if replica::header(&db)?.is_some() {
             return Err(invalid("this device already holds a vault"));
         }
+        crate::attempts::succeed(path);
         if let Some(hidden_password) = hidden_password
             && hidden_password == password
         {
@@ -367,6 +369,36 @@ impl Vault {
     }
 
     pub fn unlock(path: &Path, password: &[u8]) -> Result<Self> {
+        crate::attempts::check(path)?;
+        match Self::unlock_checked(path, password) {
+            Ok(vault) => {
+                crate::attempts::succeed(path);
+                Ok(vault)
+            }
+            Err(Error::WrongPassword) => {
+                crate::attempts::failed(path)?;
+                Err(Error::WrongPassword)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    pub fn verify_password(&self, password: &[u8]) -> Result<()> {
+        crate::attempts::check(&self.path)?;
+        match self.header().and_then(|header| header.unlock(password)).map(drop) {
+            Ok(()) => {
+                crate::attempts::succeed(&self.path);
+                Ok(())
+            }
+            Err(Error::WrongPassword) => {
+                crate::attempts::failed(&self.path)?;
+                Err(Error::WrongPassword)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    fn unlock_checked(path: &Path, password: &[u8]) -> Result<Self> {
         let db = replica::open(path)?;
         let header = replica::header(&db)?.ok_or_else(|| invalid("this device holds no vault yet"))?;
         let master = header.master(password)?;
@@ -1033,7 +1065,10 @@ impl Vault {
     }
 
     pub fn trashed(&mut self) -> Result<Vec<&Item>> {
-        let mut trashed: Vec<&Item> = self.items()?.filter(|item| item.trashed_at().is_some()).collect();
+        let mut trashed: Vec<&Item> = self
+            .items()?
+            .filter(|item| item.kind != Kind::Group && item.trashed_at().is_some())
+            .collect();
         trashed.sort_by_key(|item| std::cmp::Reverse(item.trashed_at()));
         Ok(trashed)
     }
@@ -1048,7 +1083,7 @@ impl Vault {
     }
 
     pub fn export_passkey(&mut self, id: Id, password: &[u8]) -> Result<Zeroizing<String>> {
-        self.header()?.unlock(password)?;
+        self.verify_password(password)?;
         crate::format::passkey_file(self.item(id)?).ok_or(Error::NotFound)
     }
 
@@ -1313,6 +1348,21 @@ impl Vault {
     }
 
     pub fn restore_many(&mut self, ids: &[Id]) -> Result<usize> {
+        self.refresh()?;
+        let mut removed_groups: BTreeMap<Id, String> = BTreeMap::new();
+        for item in self.cache.values().filter(|item| item.kind == Kind::Activity && !item.is_purged()) {
+            if let Some(activity) = Activity::from_item(item) {
+                for (id, name) in activity.removed_groups {
+                    removed_groups.entry(id).or_insert(name);
+                }
+            }
+        }
+        let mut live_groups: BTreeMap<String, Id> = self
+            .cache
+            .values()
+            .filter(|item| item.kind == Kind::Group && !item.is_purged() && item.trashed_at().is_none())
+            .filter_map(|item| item.value(field::TITLE).map(|name| (name.trim().to_lowercase(), item.id)))
+            .collect();
         let mut taken = self.identities()?;
         self.write(|batch| {
             let mut seen = BTreeSet::new();
@@ -1327,6 +1377,32 @@ impl Vault {
                 }
                 check_unique(&taken, &item)?;
                 taken.push((identity(&item), item.id));
+                if let Some(group) = item.group() {
+                    match batch.load(group) {
+                        Ok(mut target) if target.kind == Kind::Group && target.trashed_at().is_some() => {
+                            target.set(field::TRASHED, None, false, batch.stamp);
+                            batch.save(target)?;
+                        }
+                        Ok(target) if target.kind == Kind::Group => {}
+                        _ => {
+                            if let Some(name) = removed_groups.get(&group) {
+                                let key = name.trim().to_lowercase();
+                                let target = match live_groups.get(&key) {
+                                    Some(existing) => *existing,
+                                    None => {
+                                        let mut created = batch.insert(Kind::Group)?;
+                                        created.set(field::TITLE, Some(name.clone()), false, batch.stamp);
+                                        let created_id = created.id;
+                                        batch.save(created)?;
+                                        live_groups.insert(key, created_id);
+                                        created_id
+                                    }
+                                };
+                                item.set(field::GROUP, Some(target.to_string()), false, batch.stamp);
+                            }
+                        }
+                    }
+                }
                 item.set(field::TRASHED, None, false, batch.stamp);
                 batch.save(item)?;
                 restored += 1;
@@ -1343,9 +1419,11 @@ impl Vault {
     }
 
     pub fn purge_expired(&mut self, now: u64) -> Result<usize> {
+        self.refresh()?;
         let expired: Vec<Id> = self
-            .trashed()?
-            .into_iter()
+            .cache
+            .values()
+            .filter(|item| !item.is_purged() && !item.kind.is_record())
             .filter(|item| item.trashed_at().is_some_and(|at| now.saturating_sub(at) >= TRASH_MILLIS))
             .map(|item| item.id)
             .collect();
@@ -1515,7 +1593,7 @@ impl Vault {
     }
 
     pub fn backup(&mut self, password: &[u8], kdf: KdfParams, now: u64) -> Result<Vec<u8>> {
-        self.header()?.unlock(password)?;
+        self.verify_password(password)?;
         self.refresh()?;
         let items: Vec<Item> = self
             .cache
@@ -1599,7 +1677,7 @@ impl Vault {
             return Err(invalid("the hidden password needs at least 8 characters"));
         }
         let header = self.header()?;
-        let _ = header.unlock(current_password)?;
+        self.verify_password(current_password)?;
         let kek = header.kdf.stretch(hidden_password)?;
         let hidden = HiddenKeys::derive(&kek)?;
         let outer = self.outer.as_ref().ok_or(Error::Corrupt)?.clone();
@@ -2025,18 +2103,15 @@ impl Vault {
             return Err(invalid("only an import can be undone"));
         }
         if action.undone.is_some() {
-            return Ok(UndoPreview { entries: 0, edited: 0, restored: 0, undone: true });
+            return Ok(UndoPreview { entries: 0, edited: 0, restored: 0, groups: Vec::new(), undone: true });
         }
-        let mut entries = 0;
-        let mut edited = 0;
-        for id in &action.entries {
-            if let Some(item) = self.cache.get(id).filter(|item| is_entry(item)) {
-                entries += 1;
-                if newest(item).is_some_and(|stamp| stamp > item.created) {
-                    edited += 1;
-                }
-            }
-        }
+        let to_trash = self.undo_entries(&action);
+        let entries = to_trash.len();
+        let edited = to_trash
+            .iter()
+            .filter(|id| self.cache.get(id).is_some_and(|item| newest(item).is_some_and(|stamp| stamp > item.created)))
+            .count();
+        let groups = self.undo_groups(&action, &to_trash).into_iter().map(|(_, name)| name).collect();
         let restored = action
             .restores
             .iter()
@@ -2047,7 +2122,24 @@ impl Vault {
                     .is_some_and(|item| item.history.iter().any(|version| version.stamp == *stamp))
             })
             .count();
-        Ok(UndoPreview { entries, edited, restored, undone: false })
+        Ok(UndoPreview { entries, edited, restored, groups, undone: false })
+    }
+
+    fn undo_entries(&self, action: &Activity) -> Vec<Id> {
+        action.entries.iter().copied().filter(|id| self.cache.get(id).is_some_and(is_entry)).collect()
+    }
+
+    fn undo_groups(&self, action: &Activity, to_trash: &[Id]) -> Vec<(Id, String)> {
+        action
+            .groups
+            .iter()
+            .copied()
+            .filter_map(|group| {
+                let item = self.cache.get(&group).filter(|item| item.kind == Kind::Group && !item.is_purged())?;
+                let emptied = self.cache.values().filter(|entry| is_entry(entry) && entry.group() == Some(group)).all(|entry| to_trash.contains(&entry.id));
+                emptied.then(|| (group, item.value(field::TITLE).unwrap_or_default().to_owned()))
+            })
+            .collect()
     }
 
     pub fn undo_import(&mut self, activity_id: Id) -> Result<usize> {
@@ -2059,28 +2151,12 @@ impl Vault {
         if action.undone.is_some() {
             return Ok(0);
         }
-        let to_trash: Vec<Id> = action
-            .entries
-            .iter()
-            .copied()
-            .filter(|id| self.cache.get(id).is_some_and(is_entry))
-            .collect();
+        let to_trash = self.undo_entries(&action);
         let edited = to_trash
             .iter()
             .filter(|id| self.cache.get(id).is_some_and(|item| newest(item).is_some_and(|stamp| stamp > item.created)))
             .count();
-        let empty_groups: Vec<Id> = action
-            .groups
-            .iter()
-            .copied()
-            .filter(|group| {
-                let Some(item) = self.cache.get(group).filter(|item| item.kind == Kind::Group && !item.is_purged()) else {
-                    return false;
-                };
-                let _ = item;
-                self.cache.values().filter(|entry| is_entry(entry) && entry.group() == Some(*group)).all(|entry| to_trash.contains(&entry.id))
-            })
-            .collect();
+        let removed_groups = self.undo_groups(&action, &to_trash);
         let restores = action.restores.clone();
         let now = now_millis();
         let trashed = to_trash.len();
@@ -2103,11 +2179,11 @@ impl Vault {
                     batch.save(item)?;
                 }
             }
-            for group in &empty_groups {
+            for (group, _) in &removed_groups {
                 let item = batch.load(*group)?;
                 batch.purge(item)?;
             }
-            activity::mark(batch, activity_id, Some(edited), now)?;
+            activity::mark(batch, activity_id, Some(edited), now, &removed_groups)?;
             Ok(())
         })?;
         Ok(trashed)
@@ -2339,14 +2415,17 @@ impl Vault {
     }
 
     pub fn recover(&mut self, password: &[u8]) -> Result<usize> {
+        crate::attempts::check(&self.path)?;
         self.refresh()?;
         let orphans: Vec<(Header, Keys)> = replica::orphans(&self.db)?
             .into_iter()
             .filter_map(|orphan| orphan.unlock(password).ok().map(|keys| (orphan, keys)))
             .collect();
         if orphans.is_empty() {
+            crate::attempts::failed(&self.path)?;
             return Err(Error::WrongPassword);
         }
+        crate::attempts::succeed(&self.path);
         let foreign: Vec<Id> = self.foreign.iter().copied().collect();
         let tx = self.db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let mut recovered = 0;

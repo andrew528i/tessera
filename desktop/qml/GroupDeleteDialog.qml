@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
-Dialog {
+AppDialog {
     id: dialog
     property string groupName: ""
     property int groupCount: 0
@@ -20,57 +20,37 @@ Dialog {
         open()
     }
 
-    parent: Overlay.overlay
-    modal: true
-    padding: 18
-    width: Math.min(440, parent ? parent.width - 48 : 440)
-    x: parent ? Math.round((parent.width - width) / 2) : 0
-    y: parent ? Math.round((parent.height - height) / 2) : 0
-    header: null
-    footer: null
-    closePolicy: Popup.CloseOnEscape
+    preferredWidth: 440
+    title: qsTr("Delete the group “%1”?").arg(dialog.groupName)
+    titleObjectName: "groupDeleteTitle"
+    acceptText: qsTr("Delete group")
+    acceptVariant: "danger"
+    rejectText: qsTr("Cancel")
+    acceptObjectName: "groupDeleteConfirm"
+    rejectObjectName: "groupDeleteCancel"
+    onAccepted: dialog.confirmed(dialog.groupName, dialog.toTrash, dialog.destination)
 
-    TesseraPalette { id: palette }
+    TesseraPalette { id: theme }
 
-    Overlay.modal: Rectangle {
-        color: Qt.rgba(0, 0, 0, 0.55)
-    }
-
-    background: Rectangle {
-        radius: 12
-        color: palette.window
-        border.width: 1
-        border.color: palette.mid
-    }
-
-    contentItem: ColumnLayout {
+    ColumnLayout {
         objectName: "groupDeleteSheet"
-        spacing: 10
-
-        Label {
-            objectName: "groupDeleteTitle"
-            Layout.fillWidth: true
-            text: qsTr("Delete the group “%1”?").arg(dialog.groupName)
-            color: palette.windowText
-            font.pixelSize: 17
-            font.weight: Font.DemiBold
-            wrapMode: Text.WordWrap
-        }
+        Layout.fillWidth: true
+        spacing: theme.spaceL
 
         Label {
             objectName: "groupDeleteCount"
             Layout.fillWidth: true
             visible: dialog.groupCount > 0
             text: dialog.groupCount === 1 ? qsTr("It has 1 entry.") : qsTr("It has %1 entries.").arg(dialog.groupCount)
-            color: palette.placeholderText
-            font.pixelSize: 12
+            color: theme.placeholderText
+            font.pixelSize: theme.fontSmall
             wrapMode: Text.WordWrap
         }
 
         ColumnLayout {
             visible: dialog.groupCount > 0
             Layout.fillWidth: true
-            spacing: 6
+            spacing: theme.spaceS
 
             TesseraRadio {
                 objectName: "groupDeleteMove"
@@ -82,8 +62,8 @@ Dialog {
             Flow {
                 visible: !dialog.toTrash
                 Layout.fillWidth: true
-                Layout.leftMargin: 24
-                spacing: 6
+                Layout.leftMargin: theme.spaceHuge
+                spacing: theme.spaceS
                 OverlayButton {
                     objectName: "groupDeleteTarget:none"
                     text: qsTr("General")
@@ -111,30 +91,10 @@ Dialog {
 
             Label {
                 visible: dialog.toTrash
-                Layout.leftMargin: 24
+                Layout.leftMargin: theme.spaceHuge
                 text: qsTr("Restorable for 30 days")
-                color: palette.placeholderText
-                font.pixelSize: 11
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 8
-            Item { Layout.fillWidth: true }
-            OverlayButton {
-                objectName: "groupDeleteCancel"
-                text: qsTr("Cancel")
-                onClicked: dialog.reject()
-            }
-            OverlayButton {
-                objectName: "groupDeleteConfirm"
-                variant: "danger"
-                text: qsTr("Delete group")
-                onClicked: {
-                    dialog.confirmed(dialog.groupName, dialog.toTrash, dialog.destination)
-                    dialog.accept()
-                }
+                color: theme.placeholderText
+                font.pixelSize: theme.fontCaption
             }
         }
     }

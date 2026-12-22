@@ -8,11 +8,14 @@ import android.os.Environment
 import android.provider.MediaStore
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -626,6 +629,32 @@ class BackupFlowTest {
         val fresh = compose.onNode(hasText("NEW ENTRIES · 1"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.left
         assertTrue("Already in Tessera starts on the content edge: $summary vs $copies", Math.abs(summary - copies) <= 1f)
         assertTrue("New entries starts on the content edge: $summary vs $fresh", Math.abs(summary - fresh) <= 1f)
+    }
+
+    @Test
+    fun aWaitStartedInOneMasterPasswordFormHoldsInTheOthers() {
+        val password = arguments.getString("password") ?: "correct horse battery"
+        startReviewVault(password)
+        openSettingsRow("exportBackup")
+        waitFor("exportPassword")
+        repeat(3) {
+            type("exportPassword", "not the password")
+            compose.waitUntil(30_000) { compose.onNodeWithTag("exportConfirm").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Disabled) == null }
+            compose.onNodeWithTag("exportConfirm").performClick()
+            waitFor("exportError")
+        }
+        waitForText("Try again in")
+        compose.onNodeWithText(app.getString(R.string.backup_cancel)).performClick()
+        openSettingsRow("changePassword")
+        waitFor("currentPassword")
+        type("currentPassword", password)
+        type("newPassword", "a new password")
+        type("repeatPassword", "a new password")
+        compose.onNodeWithTag("changeError").assertTextContains("Try again in", substring = true)
+        compose.onNodeWithTag("confirmChange").assertIsNotEnabled()
+        compose.waitUntil(15_000) { !compose.exists("changeError") }
+        compose.onNodeWithTag("confirmChange").assertIsEnabled()
+        runBlocking { app.vault.checkPassword(password) }
     }
 
     @Test

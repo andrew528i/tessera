@@ -281,6 +281,13 @@ fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
 }
 
 @Composable
+fun DisabledReason(text: String, modifier: Modifier = Modifier, tag: String = "", show: Boolean = true) {
+    Box(modifier.heightIn(min = 20.dp)) {
+        if (show) Text(text, style = MaterialTheme.typography.bodyMedium, color = Palette.muted, modifier = Modifier.testTag(tag))
+    }
+}
+
+@Composable
 fun TesseraTextField(
     value: String,
     onValueChange: (String) -> Unit,

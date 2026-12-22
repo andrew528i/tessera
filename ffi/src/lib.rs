@@ -49,6 +49,8 @@ pub enum TesseraError {
     Network { detail: String },
     #[error("The vault data is damaged")]
     Corrupt,
+    #[error("Too many wrong passwords. Try again in {seconds} s")]
+    Throttled { seconds: u32 },
     #[error("{detail}")]
     Internal { detail: String },
 }
@@ -65,6 +67,7 @@ impl From<Error> for TesseraError {
             Error::Newer => Self::Invalid { detail: error.to_string() },
             Error::Network(detail) => Self::Network { detail },
             Error::Corrupt => Self::Corrupt,
+            Error::Throttled { seconds } => Self::Throttled { seconds },
             Error::Crypto | Error::Storage(_) => Self::Internal { detail: error.to_string() },
         }
     }
@@ -808,11 +811,12 @@ pub struct FileImportResult {
     pub skipped: Vec<SkippedInfo>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Record)]
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct UndoPreview {
     pub entries: u32,
     pub edited: u32,
     pub restored: u32,
+    pub groups: Vec<String>,
     pub undone: bool,
 }
 
@@ -843,6 +847,7 @@ fn skipped_info(skipped: &core_import::Skipped) -> SkippedInfo {
         core_import::SkipReason::RecycleBin => "recycle-bin",
         core_import::SkipReason::Passkey => "passkey",
         core_import::SkipReason::TooLarge => "too-large",
+        core_import::SkipReason::Ssh => "ssh",
     };
     SkippedInfo { title: skipped.title.clone(), reason: reason.to_owned() }
 }
@@ -1060,6 +1065,12 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 fn id(text: &str) -> Outcome<Id> {
     text.parse().map_err(|_| TesseraError::NotFound)
+}
+
+enum SyncFiles {
+    None,
+    All,
+    Only(Id),
 }
 
 fn fields(content: &std::collections::BTreeMap<String, Value>) -> Vec<Field> {
@@ -1294,7 +1305,7 @@ impl Tessera {
         let activity = id(&activity)?;
         self.with(|vault| {
             let preview = vault.undo_preview(activity)?;
-            Ok(UndoPreview { entries: preview.entries as u32, edited: preview.edited as u32, restored: preview.restored as u32, undone: preview.undone })
+            Ok(UndoPreview { entries: preview.entries as u32, edited: preview.edited as u32, restored: preview.restored as u32, groups: preview.groups, undone: preview.undone })
         })
     }
 
@@ -1408,45 +1419,16 @@ impl Tessera {
     }
 
     pub fn sync(&self, targets: Vec<Target>) -> Outcome<SyncResult> {
-        let _guard = lock(&self.syncing);
-        self.publish_profile()?;
-        let mut result = SyncResult::default();
-        let mut reached = std::collections::BTreeSet::new();
-        for target in targets {
-            if reached.contains(&target.fingerprint) {
-                continue;
-            }
-            let outcome = self.runtime.block_on(async {
-                let mut client = tokio::time::timeout(CONNECT_TIMEOUT, PeerClient::connect(&target.address, &target.fingerprint, &self.identity))
-                    .await
-                    .map_err(|_| Error::Network(format!("{} did not answer", target.name)))??;
-                let mut replica = self.open_replica()?;
-                sync::sync(&mut replica, &target.fingerprint, &mut client).await
-            });
-            match outcome {
-                Ok(report) => {
-                    result.received += report.received as u32;
-                    result.sent += report.sent as u32;
-                    result.files += report.files as u32;
-                    reached.insert(target.fingerprint);
-                }
-                Err(error) => result.failures.push(format!("{}: {error}", target.name)),
-            }
-        }
-        result.peers = reached.len() as u32;
-        result.reached = reached.into_iter().collect();
-        let unlocked = lock(&self.vault).is_some();
-        if unlocked {
-            let mut applied = Vec::new();
-            self.with(|vault| {
-                let device = device_label(&self.identity, vault);
-                applied = inbox_results(vault.apply_inbox(now_millis(), &device)?);
-                vault.tidy()?;
-                Ok(())
-            })?;
-            result.inbox = applied;
-        }
-        Ok(result)
+        self.sync_targets(targets, SyncFiles::All)
+    }
+
+    pub fn sync_with_files(&self, targets: Vec<Target>, files: bool) -> Outcome<SyncResult> {
+        self.sync_targets(targets, if files { SyncFiles::All } else { SyncFiles::None })
+    }
+
+    pub fn sync_file(&self, targets: Vec<Target>, file: String) -> Outcome<SyncResult> {
+        let file = self::id(&file)?;
+        self.sync_targets(targets, SyncFiles::Only(file))
     }
 
     pub fn reachable(&self, target: Target) -> bool {
@@ -1872,10 +1854,11 @@ impl Tessera {
     }
 
     pub fn check_password(&self, password: String) -> Outcome<()> {
-        self.with(|vault| {
-            vault.header()?.unlock(password.as_bytes())?;
-            Ok(())
-        })
+        self.with(|vault| Ok(vault.verify_password(password.as_bytes())?))
+    }
+
+    pub fn throttle_seconds(&self) -> u32 {
+        tessera_core::attempts::seconds_left(&self.replica)
     }
 
     pub fn check_totp(&self, text: String) -> Outcome<()> {
@@ -2156,6 +2139,52 @@ impl Tessera {
 }
 
 impl Tessera {
+    fn sync_targets(&self, targets: Vec<Target>, files: SyncFiles) -> Outcome<SyncResult> {
+        let _guard = lock(&self.syncing);
+        self.publish_profile()?;
+        let mut result = SyncResult::default();
+        let mut reached = std::collections::BTreeSet::new();
+        for target in targets {
+            if reached.contains(&target.fingerprint) {
+                continue;
+            }
+            let outcome = self.runtime.block_on(async {
+                let mut client = tokio::time::timeout(CONNECT_TIMEOUT, PeerClient::connect(&target.address, &target.fingerprint, &self.identity))
+                    .await
+                    .map_err(|_| Error::Network(format!("{} did not answer", target.name)))??;
+                let mut replica = self.open_replica()?;
+                match files {
+                    SyncFiles::All => sync::sync_with(&mut replica, &target.fingerprint, &mut client, true).await,
+                    SyncFiles::None => sync::sync_with(&mut replica, &target.fingerprint, &mut client, false).await,
+                    SyncFiles::Only(file) => sync::sync_file(&mut replica, &target.fingerprint, &mut client, file).await,
+                }
+            });
+            match outcome {
+                Ok(report) => {
+                    result.received += report.received as u32;
+                    result.sent += report.sent as u32;
+                    result.files += report.files as u32;
+                    reached.insert(target.fingerprint);
+                }
+                Err(error) => result.failures.push(format!("{}: {error}", target.name)),
+            }
+        }
+        result.peers = reached.len() as u32;
+        result.reached = reached.into_iter().collect();
+        let unlocked = lock(&self.vault).is_some();
+        if unlocked {
+            let mut applied = Vec::new();
+            self.with(|vault| {
+                let device = device_label(&self.identity, vault);
+                applied = inbox_results(vault.apply_inbox(now_millis(), &device)?);
+                vault.tidy()?;
+                Ok(())
+            })?;
+            result.inbox = applied;
+        }
+        Ok(result)
+    }
+
     fn open_replica(&self) -> tessera_core::Result<Replica> {
         let journal = lock(&self.journal).clone();
         Replica::open_with_logs(&self.replica, journal.as_deref())
@@ -2682,7 +2711,7 @@ pub fn wifi_qr_payload(ssid: String, password: String) -> String {
 
 const REPLICA_FILE: &str = "replica.db";
 const LEGACY_FILE: &str = "peer.json";
-const VAULT_FILES: &[&str] = &[REPLICA_FILE, "replica.db-wal", "replica.db-shm", "replica.db-journal", LEGACY_FILE];
+const VAULT_FILES: &[&str] = &[REPLICA_FILE, "replica.db-wal", "replica.db-shm", "replica.db-journal", "replica.db.attempts", LEGACY_FILE];
 const IDENTITY_FILE: &str = "identity.pk8";
 
 fn check_password(password: &str) -> Outcome<()> {
@@ -2752,6 +2781,37 @@ fn passkey(item: &Item) -> Option<EntryPasskey> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_throttled_unlock_keeps_its_wait_and_does_not_call_the_right_password_wrong() {
+        let directory = tempfile::TempDir::new().unwrap();
+        let tessera = Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
+        let kdf = KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap();
+        drop(Vault::create(&tessera.replica, b"correct horse battery", kdf).unwrap());
+        assert!(matches!(tessera.unlock("wrong".into()), Err(TesseraError::WrongPassword)));
+        assert!(matches!(tessera.unlock("wrong".into()), Err(TesseraError::WrongPassword)));
+        assert!(matches!(tessera.unlock("wrong".into()), Err(TesseraError::Throttled { seconds: 5 })));
+        assert!(
+            matches!(tessera.unlock("correct horse battery".into()), Err(TesseraError::Throttled { seconds }) if seconds == 5),
+            "the correct password during the wait is throttled, not called wrong"
+        );
+    }
+
+    #[test]
+    fn checking_the_master_password_to_reveal_a_field_is_throttled_too() {
+        let directory = tempfile::TempDir::new().unwrap();
+        let tessera = Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
+        let kdf = KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap();
+        drop(Vault::create(&tessera.replica, b"correct horse battery", kdf).unwrap());
+        tessera.unlock("correct horse battery".into()).unwrap();
+        assert!(matches!(tessera.check_password("wrong".into()), Err(TesseraError::WrongPassword)));
+        assert!(matches!(tessera.check_password("wrong".into()), Err(TesseraError::WrongPassword)));
+        assert!(matches!(tessera.check_password("wrong".into()), Err(TesseraError::Throttled { seconds: 5 })));
+        assert!(
+            matches!(tessera.check_password("correct horse battery".into()), Err(TesseraError::Throttled { seconds }) if seconds == 5),
+            "the quick check shares the throttle with unlock"
+        );
+    }
 
     #[test]
     fn serving_starts_and_stops_without_churning_the_profile() {
@@ -2994,12 +3054,14 @@ mod tests {
         assert_eq!(tessera.import_source(ImportFormat::OnePux), "1password");
         assert!(!tessera.needs_password(ImportFormat::OnePux));
         let preview = tessera.preview_import(ImportFormat::OnePux, pux.to_vec(), None, None).unwrap();
-        assert_eq!((preview.format, preview.source.as_str(), preview.total), (ImportFormat::OnePux, "1password", 28));
+        assert_eq!(preview.total, if tessera_core::SSH_KEYS { 28 } else { 27 });
+        assert_eq!((preview.format, preview.source.as_str()), (ImportFormat::OnePux, "1password"));
         assert!(preview.rows.iter().any(|row| row.title == "Archived login" && row.in_recycle_bin && !row.checked_by_default));
         let imported = tessera
             .import_file(ImportFormat::OnePux, pux.to_vec(), None, None, Placement::Group, Some("1Password".into()), ImportChoices::default())
             .unwrap();
-        assert_eq!((imported.added, imported.skipped_recycle), (26, 2));
+        assert_eq!(imported.added, if tessera_core::SSH_KEYS { 26 } else { 25 });
+        assert_eq!(imported.skipped_recycle, 2);
         assert!(tessera.entries().unwrap().iter().all(|entry| entry.group_name.as_deref() == Some("1Password")));
         assert_eq!(tessera.activity().unwrap()[0].format, "1password 1pux");
     }
@@ -3076,12 +3138,22 @@ mod tests {
         assert!(!tessera.needs_password(ImportFormat::BitwardenJson));
         assert!(tessera.needs_password(ImportFormat::BitwardenEncryptedJson));
         let preview = tessera.preview_import(ImportFormat::BitwardenJson, json.to_vec(), None, None).unwrap();
-        assert_eq!((preview.format, preview.source.as_str(), preview.total), (ImportFormat::BitwardenJson, "bitwarden", 10));
+        assert_eq!(preview.total, if tessera_core::SSH_KEYS { 10 } else { 9 });
+        assert_eq!((preview.format, preview.source.as_str()), (ImportFormat::BitwardenJson, "bitwarden"));
         assert_eq!(preview.passkeys, 2);
+        if tessera_core::SSH_KEYS {
+            assert!(preview.skipped.is_empty());
+        } else {
+            assert_eq!(preview.skipped.iter().map(|item| (item.title.as_str(), item.reason.as_str())).collect::<Vec<_>>(), [("My ssh key", "ssh")]);
+        }
         let imported = tessera
             .import_file(ImportFormat::BitwardenJson, json.to_vec(), None, None, Placement::Group, Some("Bitwarden".into()), ImportChoices::default())
             .unwrap();
-        assert_eq!((imported.added, imported.skipped_recycle), (9, 1));
+        assert_eq!(imported.added, if tessera_core::SSH_KEYS { 9 } else { 8 });
+        if !tessera_core::SSH_KEYS {
+            assert_eq!(imported.skipped.iter().map(|item| (item.title.as_str(), item.reason.as_str())).collect::<Vec<_>>(), [("My ssh key", "ssh")]);
+        }
+        assert_eq!(imported.skipped_recycle, 1);
         assert!(tessera.entries().unwrap().iter().any(|entry| entry.title == "Mail — Josué 📧" && entry.passkey.is_some()));
 
         let encrypted = include_bytes!("../../core/tests/fixtures/bitwarden-encrypted-pbkdf2.json");

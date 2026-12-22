@@ -25,7 +25,7 @@ Adding, renaming and removing devices are statements signed with the vault's ML-
 ## Locked devices and background sync
 
 - A locked device still relays encrypted changes for others and stores what it receives; it decrypts them on the next unlock, without the master password.
-- On Android, background sync runs every three hours on Wi-Fi, by default on and can be turned off in Settings. It fetches encrypted changes only.
+- On Android, background sync runs every three hours on Wi-Fi (an unmetered network), by default on and can be turned off in Settings; the row says "Over Wi-Fi". Sync is direct between devices with no relay: on mobile data nothing runs in the background, and the phone catches up when it next meets another device of the vault on the same local network. Opening the app also catches up from a reachable device if the last fetch was a few minutes ago. Attached files move only over Wi-Fi: they are downloaded on the next Wi-Fi sync or when you open one (that fetch brings just that file, if a device that has it is reachable); files added on mobile data stay on the phone and are uploaded on the next Wi-Fi sync, and "Sync now" on mobile data syncs entries only. While roaming, nothing is fetched in the background.
 - Optional push wake-ups: your own computer can wake the phone through Google's Firebase Cloud Messaging when the vault changes. The phone shares its push token only with your computers, and a wake-up message carries no vault data.
 - A save made while the vault is locked waits in the inbox and is applied at the next unlock. The hidden space has its own opaque inbox, described in [hidden-space.md](hidden-space.md).
 

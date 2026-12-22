@@ -1,5 +1,6 @@
 pub mod activity;
 pub mod apps;
+pub mod attempts;
 pub mod backup;
 pub mod clock;
 pub mod code;
@@ -43,3 +44,5 @@ pub use item::{Item, Kind, Tag};
 pub use keys::{Header, Keys};
 pub use hidden::Space;
 pub use vault::{Change, ConflictChoice, Group, GroupTarget, ImportChoices, ImportPreview, ImportReport, Placement, PreviewRow, RowDetails, RowExisting, RowField, RowStatus, RowVersion, UndoPreview, Vault};
+
+pub const SSH_KEYS: bool = false;

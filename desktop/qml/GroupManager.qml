@@ -11,8 +11,8 @@ ColumnLayout {
     property int currentIndex: -1
     property string newGroupError: ""
     property string renamedTo: ""
-    readonly property color dangerColor: palette.danger
-    spacing: 8
+    readonly property color dangerColor: theme.danger
+    spacing: theme.spaceM
 
     signal closeRequested()
     signal createRequested(string path)
@@ -105,14 +105,22 @@ ColumnLayout {
         return ""
     }
 
-    TesseraPalette { id: palette }
+    TesseraPalette { id: theme }
 
     RowLayout {
         Layout.fillWidth: true
+        OverlayButton {
+            objectName: "groupManagerBack"
+            iconName: "back"
+            Layout.preferredWidth: 40
+            onClicked: manager.closeRequested()
+            ToolTip.visible: hovered
+            ToolTip.text: qsTr("Back")
+        }
         Label {
             text: qsTr("Groups")
-            color: palette.windowText
-            font.pixelSize: 15
+            color: theme.windowText
+            font.pixelSize: theme.fontLarge
             font.weight: Font.DemiBold
         }
         Item { Layout.fillWidth: true }
@@ -122,20 +130,12 @@ ColumnLayout {
             enabled: !manager.busy
             onClicked: manager.startNew()
         }
-        OverlayButton {
-            objectName: "groupManagerBack"
-            text: "←"
-            Layout.preferredWidth: 40
-            onClicked: manager.closeRequested()
-            ToolTip.visible: hovered
-            ToolTip.text: qsTr("Back")
-        }
     }
 
     RowLayout {
         visible: manager.creatingNew
         Layout.fillWidth: true
-        TextField {
+        TesseraTextField {
             id: newGroupName
             objectName: "newGroupName"
             Layout.fillWidth: true
@@ -166,16 +166,16 @@ ColumnLayout {
         visible: manager.creatingNew && manager.newGroupError
         text: manager.newGroupError
         color: manager.dangerColor
-        font.pixelSize: 10
+        font.pixelSize: theme.fontTiny
     }
 
     Rectangle {
         Layout.fillWidth: true
         Layout.preferredHeight: Math.min(320, groupModel.count * 52 + (manager.editingPath ? 40 : 0))
-        radius: 8
-        color: palette.base
+        radius: theme.radiusM
+        color: theme.base
         border.width: 1
-        border.color: palette.mid
+        border.color: theme.mid
         clip: true
 
     ListView {
@@ -185,6 +185,7 @@ ColumnLayout {
         model: ListModel { id: groupModel }
         currentIndex: manager.currentIndex
         clip: true
+        ScrollBar.vertical: TesseraScrollBar {}
         spacing: 0
         interactive: contentHeight > height
         boundsBehavior: Flickable.StopAtBounds
@@ -204,36 +205,37 @@ ColumnLayout {
             }
             width: groupList.width
             height: editing ? 90 : 52
-            color: manager.currentIndex === index ? Qt.rgba(palette.highlight.r, palette.highlight.g, palette.highlight.b, 0.14) : "transparent"
+            color: manager.currentIndex === index ? Qt.rgba(theme.highlight.r, theme.highlight.g, theme.highlight.b, 0.14) : "transparent"
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 12
-                anchors.rightMargin: 6
-                anchors.topMargin: 9
-                anchors.bottomMargin: 9
-                spacing: 8
+                anchors.leftMargin: theme.spaceXl
+                anchors.rightMargin: theme.spaceS
+                anchors.topMargin: theme.rowPaddingV
+                anchors.bottomMargin: theme.rowPaddingV
+                spacing: theme.spaceM
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 6
+                    spacing: theme.spaceS
                     Label {
                         Layout.fillWidth: true
                         text: editing && renameField.shownError ? renameField.shownError : path
                         elide: Text.ElideRight
-                        color: editing && renameField.shownError ? manager.dangerColor : palette.windowText
-                        font.pixelSize: 12
+                        color: editing && renameField.shownError ? manager.dangerColor : theme.windowText
+                        font.pixelSize: theme.fontSmall
                         font.weight: Font.DemiBold
                     }
                     Label {
                         visible: !(editing && renameField.shownError)
                         text: count + (count === 1 ? qsTr(" entry") : qsTr(" entries"))
-                        color: palette.placeholderText
-                        font.pixelSize: 11
-                        Layout.rightMargin: 6
+                        color: theme.placeholderText
+                        font.pixelSize: theme.fontCaption
+                        Layout.rightMargin: theme.spaceS
                     }
                     OverlayButton {
                         objectName: "groupRenameButton"
+                        compact: true
                         variant: "quiet"
                         visible: !editing
                         text: qsTr("Rename")
@@ -242,6 +244,7 @@ ColumnLayout {
                     }
                     OverlayButton {
                         objectName: "groupDeleteButton"
+                        compact: true
                         variant: "danger"
                         visible: !editing
                         text: qsTr("Delete")
@@ -253,9 +256,10 @@ ColumnLayout {
                 RowLayout {
                     visible: editing
                     Layout.fillWidth: true
-                    TextField {
+                    TesseraTextField {
                         id: renameField
                         objectName: "groupRenameField"
+                        label: qsTr("Group name")
                         property string renameError: manager.pathError(path, text.trim())
                         readonly property string shownError: text.trim() === path ? "" : renameError
                         Layout.fillWidth: true
@@ -296,10 +300,10 @@ ColumnLayout {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                anchors.leftMargin: 12
-                anchors.rightMargin: 12
+                anchors.leftMargin: theme.spaceXl
+                anchors.rightMargin: theme.spaceXl
                 height: 1
-                color: palette.mid
+                color: theme.mid
                 visible: index < groupModel.count - 1
             }
         }
@@ -309,7 +313,7 @@ ColumnLayout {
     Label {
         visible: manager.groupCount === 0
         text: qsTr("No groups")
-        color: palette.placeholderText
-        font.pixelSize: 11
+        color: theme.placeholderText
+        font.pixelSize: theme.fontCaption
     }
 }

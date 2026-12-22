@@ -41,6 +41,7 @@
           inputsFrom = [ self.packages.${pkgs.stdenv.hostPlatform.system}.tessera ];
           packages = with pkgs; [
             clippy
+            libGL
             rustfmt
             rust-analyzer
           ];

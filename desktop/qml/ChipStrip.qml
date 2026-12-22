@@ -6,6 +6,7 @@ Item {
     property var model: []
     property string current: ""
     property string prefix: "chip"
+    property string label: qsTr("Groups")
     property string extra: ""
     property color background: theme.window
     property color chipColor: theme.base
@@ -62,13 +63,13 @@ Item {
         orientation: ListView.Horizontal
         model: strip.model
         clip: true
-        spacing: 4
+        spacing: theme.spaceXs
         interactive: contentWidth > width
         boundsBehavior: Flickable.StopAtBounds
         highlightMoveDuration: 0
         activeFocusOnTab: true
         Accessible.role: Accessible.PageTabList
-        Accessible.name: qsTr("Groups")
+        Accessible.name: strip.label
         Keys.onLeftPressed: event => {
             if (list.currentIndex > 0) {
                 list.currentIndex -= 1
@@ -107,7 +108,7 @@ Item {
                 x: 4
                 width: extraLabel.implicitWidth + 22
                 height: 28
-                radius: 14
+                radius: height / 2
                 color: extraMouse.containsMouse ? theme.mid : "transparent"
                 border.width: 1
                 border.color: theme.mid
@@ -117,7 +118,7 @@ Item {
                     anchors.centerIn: parent
                     text: strip.extra
                     color: theme.highlight
-                    font.pixelSize: 11
+                    font.pixelSize: theme.fontCaption
                 }
                 MouseArea {
                     id: extraMouse
@@ -126,6 +127,9 @@ Item {
                     enabled: strip.enabled
                     onClicked: strip.extraPicked()
                 }
+                Accessible.role: Accessible.Button
+                Accessible.name: strip.extra
+                Accessible.onPressAction: strip.extraPicked()
             }
         }
 
@@ -137,16 +141,21 @@ Item {
             readonly property string label: modelData.label !== undefined ? modelData.label : name
             readonly property bool selected: strip.current === name
             readonly property color tint: modelData.tint !== undefined ? modelData.tint : theme.windowText
+            readonly property real viewLeft: Math.max(0, list.contentX - chip.x)
+            readonly property real viewWidth: Math.max(0, Math.min(chip.width, list.contentX + list.width - chip.x) - chip.viewLeft)
             objectName: strip.prefix + ":" + name
-            width: Math.min(180, chipText.implicitWidth + 18)
+            width: Math.min(180, chipText.implicitWidth + 2 * theme.chipPaddingH)
             height: 28
-            radius: 14
+            radius: height / 2
             color: selected ? tint : dropArea.containsDrag || (strip.reorderable && dropAreaG.groupDrag && dropAreaG.containsDrag) ? Qt.rgba(theme.highlight.r, theme.highlight.g, theme.highlight.b, 0.3) : chipMouse.containsMouse ? theme.mid : strip.chipColor
             border.width: list.activeFocus && list.currentIndex === chip.index ? 1 : 0
             border.color: theme.highlight
             opacity: chipMouse.dragging ? 0.5 : 1
             Accessible.role: Accessible.Button
             Accessible.name: chip.label
+            Accessible.checkable: true
+            Accessible.checked: chip.selected
+            Accessible.onPressAction: strip.picked(chip.name)
             property bool canReorder: strip.reorderable && chip.name !== ""
             Drag.active: chipMouse.dragging
             Drag.dragType: Drag.Automatic
@@ -182,15 +191,16 @@ Item {
 
             Label {
                 id: chipText
-                anchors.fill: parent
-                anchors.leftMargin: 9
-                anchors.rightMargin: 9
+                x: chip.viewLeft + (chip.viewWidth - width) / 2
+                y: 0
+                width: Math.max(0, Math.min(chip.width - 2 * theme.chipPaddingH, chip.viewWidth - 2 * theme.chipPaddingH))
+                height: chip.height
                 text: chip.label
-                elide: Text.ElideRight
+                elide: chip.viewLeft > 0.5 ? Text.ElideLeft : Text.ElideRight
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
                 color: chip.selected ? theme.window : chip.tint
-                font.pixelSize: 11
+                font.pixelSize: theme.fontCaption
                 font.weight: chip.selected ? Font.DemiBold : Font.Normal
             }
             MouseArea {

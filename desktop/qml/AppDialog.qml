@@ -7,42 +7,100 @@ Dialog {
     property string message: ""
     property string acceptText: ""
     property string rejectText: ""
+    property string titleObjectName: ""
     property string messageObjectName: ""
     property string acceptObjectName: "dialogAccept"
     property string rejectObjectName: "dialogReject"
     property string acceptVariant: "primary"
+    property bool acceptEnabled: true
+    property string acceptHint: ""
+    property string error: ""
+    property bool closeOnAccept: true
+    property int preferredWidth: theme.dialogWidth
+    default property alias content: body.data
+    signal acceptRequested()
+
+    function returnPressed(item) {
+        if (item instanceof AbstractButton) {
+            item.clicked()
+        } else {
+            submit()
+        }
+    }
+
+    function firstInput(item) {
+        if (!item || !item.visible || !item.enabled) {
+            return null
+        }
+        if (item instanceof TextInput || item instanceof TextField) {
+            return item
+        }
+        for (let index = 0; index < item.children.length; ++index) {
+            const found = firstInput(item.children[index])
+            if (found) {
+                return found
+            }
+        }
+        return null
+    }
+
+    function focusFirstInput() {
+        const input = firstInput(body)
+        if (input) {
+            input.forceActiveFocus()
+        } else {
+            contentItem.forceActiveFocus()
+        }
+    }
+
+    function submit() {
+        if (!acceptEnabled || acceptText.length === 0) {
+            return
+        }
+        acceptRequested()
+        if (closeOnAccept) {
+            accept()
+        }
+    }
 
     parent: Overlay.overlay
     modal: true
-    padding: 18
-    width: Math.min(420, parent ? parent.width - 48 : 420)
+    focus: true
+    padding: theme.dialogPadding
+    width: Math.min(preferredWidth, parent ? parent.width - 2 * theme.spaceHuge : preferredWidth)
     x: parent ? Math.round((parent.width - width) / 2) : 0
     y: parent ? Math.round((parent.height - height) / 2) : 0
     header: null
     footer: null
     closePolicy: Popup.CloseOnEscape
+    onOpened: focusFirstInput()
 
     TesseraPalette { id: theme }
 
     Overlay.modal: Rectangle {
-        color: Qt.rgba(0, 0, 0, 0.55)
+        color: theme.scrim
     }
 
     background: Rectangle {
-        radius: 12
+        radius: theme.radiusL
         color: theme.window
         border.width: 1
         border.color: theme.mid
     }
 
     contentItem: ColumnLayout {
-        spacing: 10
+        spacing: theme.spaceL
+        focus: true
+        Keys.onReturnPressed: control.returnPressed(Window.activeFocusItem)
+        Keys.onEnterPressed: control.returnPressed(Window.activeFocusItem)
 
         Label {
+            objectName: control.titleObjectName
             Layout.fillWidth: true
+            visible: text.length > 0
             text: control.title
             color: theme.windowText
-            font.pixelSize: 17
+            font.pixelSize: theme.fontTitle
             font.weight: Font.DemiBold
             wrapMode: Text.WordWrap
         }
@@ -53,25 +111,55 @@ Dialog {
             visible: text.length > 0
             text: control.message
             color: theme.windowText
-            font.pixelSize: 12
+            font.pixelSize: theme.fontSmall
+            wrapMode: Text.WordWrap
+        }
+
+        ColumnLayout {
+            id: body
+            Layout.fillWidth: true
+            visible: children.length > 0
+            spacing: theme.spaceM
+        }
+
+        Label {
+            Layout.fillWidth: true
+            visible: text.length > 0
+            text: control.error
+            color: theme.danger
+            font.pixelSize: theme.fontSmall
+            wrapMode: Text.WordWrap
+        }
+
+        Label {
+            Layout.fillWidth: true
+            visible: !control.acceptEnabled && text.length > 0
+            text: control.acceptHint
+            color: theme.placeholderText
+            font.pixelSize: theme.fontSmall
             wrapMode: Text.WordWrap
         }
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 8
+            Layout.topMargin: theme.spaceXs
+            visible: control.acceptText.length > 0 || control.rejectText.length > 0
+            spacing: theme.spaceM
 
             Item { Layout.fillWidth: true; Layout.minimumWidth: 0 }
             OverlayButton {
                 objectName: control.rejectObjectName
+                visible: control.rejectText.length > 0
                 text: control.rejectText
                 onClicked: control.reject()
             }
             OverlayButton {
                 objectName: control.acceptObjectName
+                visible: control.acceptText.length > 0
+                enabled: control.acceptEnabled
                 variant: control.acceptVariant
                 text: control.acceptText
-                onClicked: control.accept()
+                onClicked: control.submit()
             }
         }
     }

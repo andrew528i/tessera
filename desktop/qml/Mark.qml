@@ -7,10 +7,10 @@ Grid {
     columns: 2
     spacing: gap
 
-    TesseraPalette { id: palette }
+    TesseraPalette { id: theme }
 
     Repeater {
-        model: [palette.windowText, palette.highlight, palette.placeholderText, palette.windowText]
+        model: [theme.windowText, theme.highlight, theme.placeholderText, theme.windowText]
 
         Rectangle {
             required property color modelData

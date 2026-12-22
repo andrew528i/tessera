@@ -2,6 +2,7 @@ package dev.panzer.tessera.ui.screens
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -9,6 +10,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 import android.view.autofill.AutofillManager
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -29,11 +31,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.LockPerson
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Sms
+import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +49,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +67,7 @@ import dev.panzer.tessera.BuildConfig
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.AppSettings
+import dev.panzer.tessera.data.Biometric
 import dev.panzer.tessera.data.BrowserAutofill
 import dev.panzer.tessera.data.CodeListener
 import dev.panzer.tessera.data.CodeNotifications
@@ -70,6 +76,8 @@ import dev.panzer.tessera.data.Permissions
 import dev.panzer.tessera.data.Prompts
 import dev.panzer.tessera.data.SETUP_VERSION
 import dev.panzer.tessera.data.SmsReceiver
+import dev.panzer.tessera.data.describe
+import dev.panzer.tessera.ui.SampleActivity
 import dev.panzer.tessera.ui.components.BrowserHint
 import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.Panel
@@ -174,6 +182,10 @@ fun SetupScreen(activity: FragmentActivity, onDone: () -> Unit) {
         scope.launch(Dispatchers.Main.immediate) { app.settings.setSmsNotification(true) }
     }
     val camera = rememberPermissionRequest(activity, Manifest.permission.CAMERA) {}
+    var tried by rememberSaveable { mutableStateOf(false) }
+    val sample = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) tried = true
+    }
     val network = rememberPermissionRequest(activity, Manifest.permission.ACCESS_LOCAL_NETWORK) {}
     val finish: () -> Unit = {
         scope.launch(Dispatchers.Main.immediate) {
@@ -221,6 +233,37 @@ fun SetupScreen(activity: FragmentActivity, onDone: () -> Unit) {
         )
         if (grants.service && browserHint != null && !settings.browserHintDismissed) {
             BrowserHint(browserHint, onDismiss = { scope.launch(Dispatchers.Main.immediate) { app.settings.setBrowserHintDismissed(true) } })
+        }
+        if (grants.service) {
+            SetupItem(
+                icon = Icons.Rounded.TouchApp,
+                title = stringResource(R.string.setup_try_title),
+                text = stringResource(R.string.setup_try_text),
+                done = tried,
+                action = stringResource(R.string.setup_try_action),
+                onAction = { sample.launch(Intent(activity, SampleActivity::class.java)) },
+                tag = "setupTry",
+            )
+        }
+        if (app.biometric.available && !app.vault.isHidden()) {
+            SetupItem(
+                icon = Icons.Rounded.Fingerprint,
+                title = stringResource(R.string.settings_biometric),
+                text = stringResource(R.string.setup_biometric_text),
+                done = settings.biometric && app.biometric.enrolled,
+                action = stringResource(R.string.setup_turn_on),
+                onAction = {
+                    scope.launch(Dispatchers.Main.immediate) {
+                        runCatching {
+                            val outcome = app.biometric.authenticate(activity, app.biometric.encrypter(), activity.getString(R.string.settings_biometric_turn_on))
+                            if (outcome !is Biometric.Outcome.Passed) return@launch
+                            app.biometric.store(outcome.cipher, app.vault.keySecret())
+                            app.settings.setBiometric(true)
+                        }.onFailure { Toast.makeText(activity, describe(activity, it), Toast.LENGTH_SHORT).show() }
+                    }
+                },
+                tag = "setupBiometric",
+            )
         }
         if (grants.separatePasskeys) {
             SetupItem(

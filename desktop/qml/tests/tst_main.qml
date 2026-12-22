@@ -272,6 +272,7 @@ TestCase {
         named("createName").field.text = "Desk"
         press("createHiddenToggle")
         settle()
+        verify(named("createHiddenIntro").visible, "one line says what a hidden space is")
         verify(named("createHiddenPassword").visible)
         verify(named("createHiddenRepeat").visible)
         named("createHiddenPassword").field.text = "quiet hidden"

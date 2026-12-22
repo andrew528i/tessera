@@ -2,6 +2,15 @@ package dev.panzer.tessera
 
 import dev.panzer.tessera.autofill.CardPart
 import dev.panzer.tessera.autofill.Cards
+import dev.panzer.tessera.ui.BILLING_CITY
+import dev.panzer.tessera.ui.BILLING_COUNTRY
+import dev.panzer.tessera.ui.BILLING_EMAIL
+import dev.panzer.tessera.ui.BILLING_LINE1
+import dev.panzer.tessera.ui.BILLING_LINE2
+import dev.panzer.tessera.ui.BILLING_NAME
+import dev.panzer.tessera.ui.BILLING_PHONE
+import dev.panzer.tessera.ui.BILLING_POSTAL
+import dev.panzer.tessera.ui.BILLING_REGION
 import dev.panzer.tessera.ui.CARD_CVV
 import dev.panzer.tessera.ui.CARD_EXPIRY
 import dev.panzer.tessera.ui.CARD_HOLDER
@@ -99,12 +108,85 @@ class CardsTest {
     @Test
     fun listsPickTheMonthAndYearByNumber() {
         val expiry = CardExpiry(8u, 2029u)
-        assertEquals(8, Cards.option(CardPart.Month, listOf("Month") + (1..12).map { it.toString().padStart(2, '0') }, expiry))
-        assertEquals(7, Cards.option(CardPart.Month, (1..12).map { "$it" }, expiry))
-        assertEquals(4, Cards.option(CardPart.Year, listOf("Year", "2026", "2027", "2028", "2029"), expiry))
-        assertEquals(3, Cards.option(CardPart.Year, listOf("26", "27", "28", "29"), expiry))
-        assertNull(Cards.option(CardPart.Month, listOf("January", "February"), expiry))
-        assertNull(Cards.option(CardPart.Number, listOf("1"), expiry))
-        assertNull(Cards.option(CardPart.Month, listOf("08"), null))
+        assertEquals(8, Cards.option(CardPart.Month, listOf("Month") + (1..12).map { it.toString().padStart(2, '0') }, expiry, card))
+        assertEquals(7, Cards.option(CardPart.Month, (1..12).map { "$it" }, expiry, card))
+        assertEquals(4, Cards.option(CardPart.Year, listOf("Year", "2026", "2027", "2028", "2029"), expiry, card))
+        assertEquals(3, Cards.option(CardPart.Year, listOf("26", "27", "28", "29"), expiry, card))
+        assertNull(Cards.option(CardPart.Month, listOf("January", "February"), expiry, card))
+        assertNull(Cards.option(CardPart.Number, listOf("1"), expiry, card))
+        assertNull(Cards.option(CardPart.Month, listOf("08"), null, card))
+    }
+
+    @Test
+    fun checkoutHintsAndLabelsNameTheBillingAddressFields() {
+        assertEquals(CardPart.Postal, Cards.billingHinted(listOf("postalCode"), ""))
+        assertEquals(CardPart.Email, Cards.billingHinted(listOf("emailAddress"), ""))
+        assertEquals(CardPart.Phone, Cards.billingHinted(listOf("phone"), ""))
+        assertEquals(CardPart.Line1, Cards.billingHinted(listOf("postalAddress"), ""))
+        assertEquals(CardPart.City, Cards.billingHinted(listOf("postalAddressLocality"), ""))
+        assertEquals(CardPart.Country, Cards.billingHinted(listOf("postalAddressCountry"), ""))
+        assertEquals(CardPart.Line1, Cards.billingHinted(emptyList(), "billing address-line1"))
+        assertEquals(CardPart.Line2, Cards.billingHinted(emptyList(), "billing address-line2"))
+        assertEquals(CardPart.City, Cards.billingHinted(emptyList(), "billing address-level2"))
+        assertEquals(CardPart.Region, Cards.billingHinted(emptyList(), "billing address-level1"))
+        assertEquals(CardPart.Postal, Cards.billingHinted(emptyList(), "section-pay billing postal-code"))
+        assertEquals(CardPart.Country, Cards.billingHinted(emptyList(), "country-name"))
+        assertEquals(CardPart.Name, Cards.billingHinted(emptyList(), "billing name"))
+        assertEquals(CardPart.Phone, Cards.billingHinted(emptyList(), "tel"))
+        assertNull("a shipping address is not the billing address", Cards.billingHinted(emptyList(), "shipping postal-code"))
+        assertNull(Cards.billingHinted(listOf("password"), "current-password"))
+        assertTrue(Cards.billingSection("section-pay billing postal-code"))
+        assertFalse(Cards.billingSection("postal-code"))
+
+        assertEquals(CardPart.Postal, Cards.billingWorded("zip code"))
+        assertEquals(CardPart.Postal, Cards.billingWorded("plz"))
+        assertEquals(CardPart.Postal, Cards.billingWorded("почтовый индекс"))
+        assertEquals(CardPart.Email, Cards.billingWorded("e-mail for the receipt"))
+        assertEquals(CardPart.Email, Cards.billingWorded("электронная почта"))
+        assertEquals(CardPart.Line1, Cards.billingWorded("почтовый адрес"))
+        assertEquals(CardPart.Phone, Cards.billingWorded("mobile phone"))
+        assertEquals(CardPart.Phone, Cards.billingWorded("телефон"))
+        assertEquals(CardPart.Line1, Cards.billingWorded("street address"))
+        assertEquals(CardPart.Line1, Cards.billingWorded("straße und hausnummer"))
+        assertEquals(CardPart.Line2, Cards.billingWorded("address line 2"))
+        assertEquals(CardPart.Line2, Cards.billingWorded("apartment, suite"))
+        assertEquals(CardPart.City, Cards.billingWorded("city"))
+        assertEquals(CardPart.City, Cards.billingWorded("ort"))
+        assertEquals(CardPart.Region, Cards.billingWorded("state"))
+        assertEquals(CardPart.Region, Cards.billingWorded("область"))
+        assertEquals(CardPart.Country, Cards.billingWorded("country"))
+        assertEquals(CardPart.Country, Cards.billingWorded("land"))
+        assertEquals(CardPart.Name, Cards.billingWorded("full name"))
+        assertEquals(CardPart.Name, Cards.billingWorded("name"))
+        assertNull("a first name is only part of the name", Cards.billingWorded("first name"))
+        assertNull(Cards.billingWorded("username"))
+        assertNull(Cards.billingWorded("port"))
+        assertNull(Cards.billingWorded("shortcut"))
+        assertNull(Cards.billingWorded("message"))
+    }
+
+    @Test
+    fun billingPartsGetTheCardsAddressAndTheNameFallsBackToTheHolder() {
+        val billed = card + mapOf(
+            BILLING_EMAIL to "jane@example.com",
+            BILLING_PHONE to "+49 30 1234567",
+            BILLING_LINE1 to "Unter den Linden 1",
+            BILLING_LINE2 to " ",
+            BILLING_CITY to "Berlin",
+            BILLING_REGION to "Berlin",
+            BILLING_POSTAL to "10117",
+            BILLING_COUNTRY to "Germany",
+        )
+        assertEquals("Jane Doe", Cards.text(CardPart.Name, null, false, billed))
+        assertEquals("Anna Doe", Cards.text(CardPart.Name, null, false, billed + (BILLING_NAME to "Anna Doe")))
+        assertEquals("jane@example.com", Cards.text(CardPart.Email, null, false, billed))
+        assertEquals("+49 30 1234567", Cards.text(CardPart.Phone, null, false, billed))
+        assertEquals("Unter den Linden 1", Cards.text(CardPart.Line1, null, false, billed))
+        assertNull("a blank line is not filled", Cards.text(CardPart.Line2, null, false, billed))
+        assertEquals("10117", Cards.text(CardPart.Postal, null, false, billed))
+        assertNull(Cards.text(CardPart.Postal, null, false, card))
+        assertEquals(2, Cards.option(CardPart.Country, listOf("Country", "France", " germany "), null, billed))
+        assertNull(Cards.option(CardPart.Country, listOf("DE", "FR"), null, billed))
+        assertNull(Cards.option(CardPart.Region, listOf("Bavaria"), null, billed))
     }
 }

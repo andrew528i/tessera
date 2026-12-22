@@ -1,0 +1,105 @@
+{
+  "extensionName": {
+    "message": "Tessera"
+  },
+  "extensionDescription": {
+    "message": "Füllt Anmeldedaten aus Tessera aus, dem Post-Quanten-Passwortmanager auf diesem Computer."
+  },
+  "actionTitle": {
+    "message": "Tessera: Anmeldung ausfüllen"
+  },
+  "commandOpen": {
+    "message": "Tessera öffnen, um eine Anmeldung auszufüllen"
+  },
+  "loading": {
+    "message": "Anmeldungen werden gesucht…"
+  },
+  "filling": {
+    "message": "„$VALUE$“ wird ausgefüllt…",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noUsername": {
+    "message": "Kein Benutzername"
+  },
+  "lockedTitle": {
+    "message": "Tessera ist gesperrt"
+  },
+  "lockedBody": {
+    "message": "Entsperren Sie Tessera in der Tessera-App auf diesem Computer und öffnen Sie dies dann erneut."
+  },
+  "emptyTitle": {
+    "message": "Keine Anmeldungen für $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "emptyBody": {
+    "message": "Legen Sie in der Tessera-App eine Anmeldung mit der Adresse dieser Website an und öffnen Sie dies dann erneut."
+  },
+  "unsupportedTitle": {
+    "message": "Hier gibt es nichts auszufüllen"
+  },
+  "unsupportedBody": {
+    "message": "Tessera füllt Anmeldungen nur auf Websites aus."
+  },
+  "missingTitle": {
+    "message": "Tessera ist nicht erreichbar"
+  },
+  "missingBody": {
+    "message": "Prüfen Sie, ob der Browser-Helfer von Tessera wie in der Anleitung beschrieben installiert ist, und starten Sie den Browser neu."
+  },
+  "notRunningTitle": {
+    "message": "Tessera läuft nicht"
+  },
+  "notRunningBody": {
+    "message": "Starten Sie den Tessera-Dienst auf diesem Computer und öffnen Sie dies dann erneut."
+  },
+  "noVaultTitle": {
+    "message": "Tessera ist noch nicht eingerichtet"
+  },
+  "noVaultBody": {
+    "message": "Erstellen Sie zuerst in der Tessera-App einen Tresor oder treten Sie einem bei."
+  },
+  "noFormTitle": {
+    "message": "Kein Anmeldeformular auf dieser Seite"
+  },
+  "noFormBody": {
+    "message": "Öffnen Sie die Seite mit dem Anmeldeformular und versuchen Sie es erneut."
+  },
+  "signupTitle": {
+    "message": "Das ist ein Registrierungsformular"
+  },
+  "signupBody": {
+    "message": "Tessera füllt vorerst nur Anmeldeformulare aus."
+  },
+  "nothingSavedTitle": {
+    "message": "Nichts auszufüllen"
+  },
+  "nothingSavedBody": {
+    "message": "Diese Anmeldung hat keinen Benutzernamen und kein Passwort für die Felder auf dieser Seite."
+  },
+  "notFoundTitle": {
+    "message": "Diese Anmeldung gibt es nicht mehr"
+  },
+  "notFoundBody": {
+    "message": "Sie wurde geändert oder gelöscht. Öffnen Sie Tessera erneut, um die aktuellen Anmeldungen zu sehen."
+  },
+  "changedTitle": {
+    "message": "Die Seite hat sich geändert"
+  },
+  "changedBody": {
+    "message": "Es wurde nichts ausgefüllt. Öffnen Sie Tessera erneut, um die Anmeldung auszufüllen."
+  },
+  "failedTitle": {
+    "message": "Etwas ist schiefgelaufen"
+  },
+  "failedBody": {
+    "message": "Tessera hat nicht geantwortet. Versuchen Sie es gleich noch einmal."
+  }
+}

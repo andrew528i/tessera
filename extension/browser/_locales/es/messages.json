@@ -1,0 +1,105 @@
+{
+  "extensionName": {
+    "message": "Tessera"
+  },
+  "extensionDescription": {
+    "message": "Rellena inicios de sesión desde Tessera, el gestor de contraseñas poscuántico de este ordenador."
+  },
+  "actionTitle": {
+    "message": "Tessera: rellenar un inicio de sesión"
+  },
+  "commandOpen": {
+    "message": "Abrir Tessera para rellenar un inicio de sesión"
+  },
+  "loading": {
+    "message": "Buscando inicios de sesión…"
+  },
+  "filling": {
+    "message": "Rellenando «$VALUE$»…",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noUsername": {
+    "message": "Sin nombre de usuario"
+  },
+  "lockedTitle": {
+    "message": "Tessera está bloqueado"
+  },
+  "lockedBody": {
+    "message": "Desbloquéalo en la app Tessera de este ordenador y vuelve a abrir esto."
+  },
+  "emptyTitle": {
+    "message": "No hay inicios de sesión para $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "emptyBody": {
+    "message": "Añade uno en la app Tessera con la dirección de este sitio web y vuelve a abrir esto."
+  },
+  "unsupportedTitle": {
+    "message": "Aquí no hay nada que rellenar"
+  },
+  "unsupportedBody": {
+    "message": "Tessera solo rellena inicios de sesión en sitios web."
+  },
+  "missingTitle": {
+    "message": "No se puede contactar con Tessera"
+  },
+  "missingBody": {
+    "message": "Comprueba que el asistente de navegador de Tessera está instalado como se describe en la guía de Tessera y reinicia el navegador."
+  },
+  "notRunningTitle": {
+    "message": "Tessera no se está ejecutando"
+  },
+  "notRunningBody": {
+    "message": "Inicia el servicio de Tessera en este ordenador y vuelve a abrir esto."
+  },
+  "noVaultTitle": {
+    "message": "Tessera aún no está configurado"
+  },
+  "noVaultBody": {
+    "message": "Primero crea una bóveda o únete a una en la app Tessera."
+  },
+  "noFormTitle": {
+    "message": "No hay formulario de inicio de sesión en esta página"
+  },
+  "noFormBody": {
+    "message": "Abre la página con el formulario de inicio de sesión y vuelve a intentarlo."
+  },
+  "signupTitle": {
+    "message": "Es un formulario de registro"
+  },
+  "signupBody": {
+    "message": "Por ahora Tessera solo rellena formularios de inicio de sesión."
+  },
+  "nothingSavedTitle": {
+    "message": "Nada que rellenar"
+  },
+  "nothingSavedBody": {
+    "message": "Este inicio de sesión no tiene nombre de usuario ni contraseña para los campos de esta página."
+  },
+  "notFoundTitle": {
+    "message": "Este inicio de sesión ya no está"
+  },
+  "notFoundBody": {
+    "message": "Se cambió o se eliminó. Vuelve a abrir Tessera para ver los inicios de sesión actuales."
+  },
+  "changedTitle": {
+    "message": "La página ha cambiado"
+  },
+  "changedBody": {
+    "message": "No se ha rellenado nada. Vuelve a abrir Tessera para rellenar el inicio de sesión."
+  },
+  "failedTitle": {
+    "message": "Algo ha fallado"
+  },
+  "failedBody": {
+    "message": "Tessera no ha respondido. Inténtalo de nuevo en un momento."
+  }
+}

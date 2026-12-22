@@ -1,0 +1,105 @@
+{
+  "extensionName": {
+    "message": "Tessera"
+  },
+  "extensionDescription": {
+    "message": "Заполняет логины из Tessera — постквантового менеджера паролей на этом компьютере."
+  },
+  "actionTitle": {
+    "message": "Tessera: заполнить логин"
+  },
+  "commandOpen": {
+    "message": "Открыть Tessera, чтобы заполнить логин"
+  },
+  "loading": {
+    "message": "Ищем логины…"
+  },
+  "filling": {
+    "message": "Заполняем «$VALUE$»…",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noUsername": {
+    "message": "Без имени пользователя"
+  },
+  "lockedTitle": {
+    "message": "Tessera заблокирована"
+  },
+  "lockedBody": {
+    "message": "Разблокируйте её в приложении Tessera на этом компьютере и откройте это окно снова."
+  },
+  "emptyTitle": {
+    "message": "Нет логинов для $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "emptyBody": {
+    "message": "Добавьте логин в приложении Tessera с адресом этого сайта и откройте это окно снова."
+  },
+  "unsupportedTitle": {
+    "message": "Здесь нечего заполнять"
+  },
+  "unsupportedBody": {
+    "message": "Tessera заполняет логины только на сайтах."
+  },
+  "missingTitle": {
+    "message": "Не удаётся связаться с Tessera"
+  },
+  "missingBody": {
+    "message": "Проверьте, что помощник Tessera для браузера установлен, как описано в руководстве Tessera, и перезапустите браузер."
+  },
+  "notRunningTitle": {
+    "message": "Tessera не запущена"
+  },
+  "notRunningBody": {
+    "message": "Запустите службу Tessera на этом компьютере и откройте это окно снова."
+  },
+  "noVaultTitle": {
+    "message": "Tessera ещё не настроена"
+  },
+  "noVaultBody": {
+    "message": "Сначала создайте хранилище или подключитесь к нему в приложении Tessera."
+  },
+  "noFormTitle": {
+    "message": "На этой странице нет формы входа"
+  },
+  "noFormBody": {
+    "message": "Откройте страницу с формой входа и попробуйте снова."
+  },
+  "signupTitle": {
+    "message": "Это форма регистрации"
+  },
+  "signupBody": {
+    "message": "Пока Tessera заполняет только формы входа."
+  },
+  "nothingSavedTitle": {
+    "message": "Нечего заполнять"
+  },
+  "nothingSavedBody": {
+    "message": "У этого логина нет имени пользователя или пароля для полей на этой странице."
+  },
+  "notFoundTitle": {
+    "message": "Этого логина больше нет"
+  },
+  "notFoundBody": {
+    "message": "Он изменён или удалён. Откройте Tessera снова, чтобы увидеть актуальные логины."
+  },
+  "changedTitle": {
+    "message": "Страница изменилась"
+  },
+  "changedBody": {
+    "message": "Ничего не заполнено. Откройте Tessera снова, чтобы заполнить логин."
+  },
+  "failedTitle": {
+    "message": "Что-то пошло не так"
+  },
+  "failedBody": {
+    "message": "Tessera не ответила. Попробуйте ещё раз через минуту."
+  }
+}

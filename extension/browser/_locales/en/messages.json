@@ -1,0 +1,105 @@
+{
+  "extensionName": {
+    "message": "Tessera"
+  },
+  "extensionDescription": {
+    "message": "Fill logins from Tessera, the post-quantum password manager on this computer."
+  },
+  "actionTitle": {
+    "message": "Tessera: fill a login"
+  },
+  "commandOpen": {
+    "message": "Open Tessera to fill a login"
+  },
+  "loading": {
+    "message": "Looking for logins…"
+  },
+  "filling": {
+    "message": "Filling “$VALUE$”…",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noUsername": {
+    "message": "No username"
+  },
+  "lockedTitle": {
+    "message": "Tessera is locked"
+  },
+  "lockedBody": {
+    "message": "Unlock it in the Tessera app on this computer, then open this again."
+  },
+  "emptyTitle": {
+    "message": "No logins for $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "emptyBody": {
+    "message": "Add one in the Tessera app with this website's address, then open this again."
+  },
+  "unsupportedTitle": {
+    "message": "Nothing to fill here"
+  },
+  "unsupportedBody": {
+    "message": "Tessera fills logins on websites only."
+  },
+  "missingTitle": {
+    "message": "Tessera can't be reached"
+  },
+  "missingBody": {
+    "message": "Make sure Tessera's browser helper is installed as described in Tessera's guide, then restart the browser."
+  },
+  "notRunningTitle": {
+    "message": "Tessera isn't running"
+  },
+  "notRunningBody": {
+    "message": "Start the Tessera service on this computer, then open this again."
+  },
+  "noVaultTitle": {
+    "message": "Tessera isn't set up yet"
+  },
+  "noVaultBody": {
+    "message": "Create or join a vault in the Tessera app first."
+  },
+  "noFormTitle": {
+    "message": "No login form on this page"
+  },
+  "noFormBody": {
+    "message": "Open the page with the sign-in form, then try again."
+  },
+  "signupTitle": {
+    "message": "This is a sign-up form"
+  },
+  "signupBody": {
+    "message": "Tessera fills only sign-in forms for now."
+  },
+  "nothingSavedTitle": {
+    "message": "Nothing to fill"
+  },
+  "nothingSavedBody": {
+    "message": "This login has no username or password for the fields on this page."
+  },
+  "notFoundTitle": {
+    "message": "This login is no longer here"
+  },
+  "notFoundBody": {
+    "message": "It was changed or deleted. Open Tessera again to see the current logins."
+  },
+  "changedTitle": {
+    "message": "The page changed"
+  },
+  "changedBody": {
+    "message": "Nothing was filled. Open Tessera again to fill the login."
+  },
+  "failedTitle": {
+    "message": "Something went wrong"
+  },
+  "failedBody": {
+    "message": "Tessera couldn't answer. Try again in a moment."
+  }
+}

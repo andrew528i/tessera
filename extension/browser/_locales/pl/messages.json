@@ -1,0 +1,105 @@
+{
+  "extensionName": {
+    "message": "Tessera"
+  },
+  "extensionDescription": {
+    "message": "Wypełnia dane logowania z Tessery, postkwantowego menedżera haseł na tym komputerze."
+  },
+  "actionTitle": {
+    "message": "Tessera: wypełnij dane logowania"
+  },
+  "commandOpen": {
+    "message": "Otwórz Tesserę, aby wypełnić dane logowania"
+  },
+  "loading": {
+    "message": "Szukanie danych logowania…"
+  },
+  "filling": {
+    "message": "Wypełnianie „$VALUE$”…",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noUsername": {
+    "message": "Brak nazwy użytkownika"
+  },
+  "lockedTitle": {
+    "message": "Tessera jest zablokowana"
+  },
+  "lockedBody": {
+    "message": "Odblokuj ją w aplikacji Tessera na tym komputerze, a potem otwórz to ponownie."
+  },
+  "emptyTitle": {
+    "message": "Brak danych logowania dla $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "emptyBody": {
+    "message": "Dodaj je w aplikacji Tessera z adresem tej witryny, a potem otwórz to ponownie."
+  },
+  "unsupportedTitle": {
+    "message": "Tu nie ma czego wypełnić"
+  },
+  "unsupportedBody": {
+    "message": "Tessera wypełnia dane logowania tylko na stronach internetowych."
+  },
+  "missingTitle": {
+    "message": "Nie można połączyć się z Tesserą"
+  },
+  "missingBody": {
+    "message": "Sprawdź, czy pomocnik przeglądarki Tessery jest zainstalowany zgodnie z przewodnikiem Tessery, a potem uruchom ponownie przeglądarkę."
+  },
+  "notRunningTitle": {
+    "message": "Tessera nie działa"
+  },
+  "notRunningBody": {
+    "message": "Uruchom usługę Tessera na tym komputerze, a potem otwórz to ponownie."
+  },
+  "noVaultTitle": {
+    "message": "Tessera nie jest jeszcze skonfigurowana"
+  },
+  "noVaultBody": {
+    "message": "Najpierw utwórz sejf lub dołącz do sejfu w aplikacji Tessera."
+  },
+  "noFormTitle": {
+    "message": "Na tej stronie nie ma formularza logowania"
+  },
+  "noFormBody": {
+    "message": "Otwórz stronę z formularzem logowania i spróbuj ponownie."
+  },
+  "signupTitle": {
+    "message": "To formularz rejestracji"
+  },
+  "signupBody": {
+    "message": "Na razie Tessera wypełnia tylko formularze logowania."
+  },
+  "nothingSavedTitle": {
+    "message": "Nie ma czego wypełnić"
+  },
+  "nothingSavedBody": {
+    "message": "Te dane logowania nie mają nazwy użytkownika ani hasła dla pól na tej stronie."
+  },
+  "notFoundTitle": {
+    "message": "Tych danych logowania już nie ma"
+  },
+  "notFoundBody": {
+    "message": "Zostały zmienione lub usunięte. Otwórz Tesserę ponownie, aby zobaczyć aktualne dane logowania."
+  },
+  "changedTitle": {
+    "message": "Strona się zmieniła"
+  },
+  "changedBody": {
+    "message": "Nic nie zostało wypełnione. Otwórz Tesserę ponownie, aby wypełnić dane logowania."
+  },
+  "failedTitle": {
+    "message": "Coś poszło nie tak"
+  },
+  "failedBody": {
+    "message": "Tessera nie odpowiedziała. Spróbuj ponownie za chwilę."
+  }
+}

@@ -1,0 +1,105 @@
+{
+  "extensionName": {
+    "message": "Tessera"
+  },
+  "extensionDescription": {
+    "message": "Preenche logins do Tessera, o gerenciador de senhas pós-quântico deste computador."
+  },
+  "actionTitle": {
+    "message": "Tessera: preencher um login"
+  },
+  "commandOpen": {
+    "message": "Abrir o Tessera para preencher um login"
+  },
+  "loading": {
+    "message": "Procurando logins…"
+  },
+  "filling": {
+    "message": "Preenchendo “$VALUE$”…",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noUsername": {
+    "message": "Sem nome de usuário"
+  },
+  "lockedTitle": {
+    "message": "O Tessera está bloqueado"
+  },
+  "lockedBody": {
+    "message": "Desbloqueie-o no app Tessera neste computador e abra isto de novo."
+  },
+  "emptyTitle": {
+    "message": "Nenhum login para $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "emptyBody": {
+    "message": "Adicione um no app Tessera com o endereço deste site e abra isto de novo."
+  },
+  "unsupportedTitle": {
+    "message": "Nada para preencher aqui"
+  },
+  "unsupportedBody": {
+    "message": "O Tessera preenche logins apenas em sites."
+  },
+  "missingTitle": {
+    "message": "Não foi possível acessar o Tessera"
+  },
+  "missingBody": {
+    "message": "Verifique se o assistente de navegador do Tessera está instalado como descrito no guia do Tessera e reinicie o navegador."
+  },
+  "notRunningTitle": {
+    "message": "O Tessera não está em execução"
+  },
+  "notRunningBody": {
+    "message": "Inicie o serviço do Tessera neste computador e abra isto de novo."
+  },
+  "noVaultTitle": {
+    "message": "O Tessera ainda não está configurado"
+  },
+  "noVaultBody": {
+    "message": "Primeiro crie um cofre ou entre em um no app Tessera."
+  },
+  "noFormTitle": {
+    "message": "Nenhum formulário de login nesta página"
+  },
+  "noFormBody": {
+    "message": "Abra a página com o formulário de login e tente de novo."
+  },
+  "signupTitle": {
+    "message": "Este é um formulário de cadastro"
+  },
+  "signupBody": {
+    "message": "Por enquanto, o Tessera preenche apenas formulários de login."
+  },
+  "nothingSavedTitle": {
+    "message": "Nada para preencher"
+  },
+  "nothingSavedBody": {
+    "message": "Este login não tem nome de usuário nem senha para os campos desta página."
+  },
+  "notFoundTitle": {
+    "message": "Este login não existe mais"
+  },
+  "notFoundBody": {
+    "message": "Ele foi alterado ou excluído. Abra o Tessera de novo para ver os logins atuais."
+  },
+  "changedTitle": {
+    "message": "A página mudou"
+  },
+  "changedBody": {
+    "message": "Nada foi preenchido. Abra o Tessera de novo para preencher o login."
+  },
+  "failedTitle": {
+    "message": "Algo deu errado"
+  },
+  "failedBody": {
+    "message": "O Tessera não respondeu. Tente de novo daqui a pouco."
+  }
+}

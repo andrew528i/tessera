@@ -1,0 +1,105 @@
+{
+  "extensionName": {
+    "message": "Tessera"
+  },
+  "extensionDescription": {
+    "message": "Remplit les identifiants depuis Tessera, le gestionnaire de mots de passe post-quantique de cet ordinateur."
+  },
+  "actionTitle": {
+    "message": "Tessera : remplir un identifiant"
+  },
+  "commandOpen": {
+    "message": "Ouvrir Tessera pour remplir un identifiant"
+  },
+  "loading": {
+    "message": "Recherche des identifiants…"
+  },
+  "filling": {
+    "message": "Remplissage de « $VALUE$ »…",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noUsername": {
+    "message": "Aucun nom d'utilisateur"
+  },
+  "lockedTitle": {
+    "message": "Tessera est verrouillé"
+  },
+  "lockedBody": {
+    "message": "Déverrouillez-le dans l'app Tessera de cet ordinateur, puis rouvrez cette fenêtre."
+  },
+  "emptyTitle": {
+    "message": "Aucun identifiant pour $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "emptyBody": {
+    "message": "Ajoutez-en un dans l'app Tessera avec l'adresse de ce site, puis rouvrez cette fenêtre."
+  },
+  "unsupportedTitle": {
+    "message": "Rien à remplir ici"
+  },
+  "unsupportedBody": {
+    "message": "Tessera remplit les identifiants uniquement sur les sites web."
+  },
+  "missingTitle": {
+    "message": "Tessera est injoignable"
+  },
+  "missingBody": {
+    "message": "Vérifiez que l'assistant de navigateur de Tessera est installé comme indiqué dans le guide de Tessera, puis redémarrez le navigateur."
+  },
+  "notRunningTitle": {
+    "message": "Tessera n'est pas lancé"
+  },
+  "notRunningBody": {
+    "message": "Démarrez le service Tessera sur cet ordinateur, puis rouvrez cette fenêtre."
+  },
+  "noVaultTitle": {
+    "message": "Tessera n'est pas encore configuré"
+  },
+  "noVaultBody": {
+    "message": "Créez ou rejoignez d'abord un coffre-fort dans l'app Tessera."
+  },
+  "noFormTitle": {
+    "message": "Aucun formulaire de connexion sur cette page"
+  },
+  "noFormBody": {
+    "message": "Ouvrez la page du formulaire de connexion, puis réessayez."
+  },
+  "signupTitle": {
+    "message": "C'est un formulaire d'inscription"
+  },
+  "signupBody": {
+    "message": "Pour l'instant, Tessera remplit uniquement les formulaires de connexion."
+  },
+  "nothingSavedTitle": {
+    "message": "Rien à remplir"
+  },
+  "nothingSavedBody": {
+    "message": "Cet identifiant n'a ni nom d'utilisateur ni mot de passe pour les champs de cette page."
+  },
+  "notFoundTitle": {
+    "message": "Cet identifiant n'existe plus"
+  },
+  "notFoundBody": {
+    "message": "Il a été modifié ou supprimé. Rouvrez Tessera pour voir les identifiants actuels."
+  },
+  "changedTitle": {
+    "message": "La page a changé"
+  },
+  "changedBody": {
+    "message": "Rien n'a été rempli. Rouvrez Tessera pour remplir l'identifiant."
+  },
+  "failedTitle": {
+    "message": "Une erreur s'est produite"
+  },
+  "failedBody": {
+    "message": "Tessera n'a pas répondu. Réessayez dans un instant."
+  }
+}

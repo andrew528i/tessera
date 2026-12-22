@@ -1,0 +1,105 @@
+{
+  "extensionName": {
+    "message": "Tessera"
+  },
+  "extensionDescription": {
+    "message": "このコンピューターのポスト量子パスワードマネージャー Tessera からログイン情報を入力します。"
+  },
+  "actionTitle": {
+    "message": "Tessera: ログイン情報を入力"
+  },
+  "commandOpen": {
+    "message": "Tessera を開いてログイン情報を入力"
+  },
+  "loading": {
+    "message": "ログイン情報を検索しています…"
+  },
+  "filling": {
+    "message": "「$VALUE$」を入力しています…",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noUsername": {
+    "message": "ユーザー名なし"
+  },
+  "lockedTitle": {
+    "message": "Tessera はロックされています"
+  },
+  "lockedBody": {
+    "message": "このコンピューターの Tessera アプリでロックを解除してから、もう一度開いてください。"
+  },
+  "emptyTitle": {
+    "message": "$VALUE$ のログイン情報はありません",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "emptyBody": {
+    "message": "Tessera アプリでこのウェブサイトのアドレスを付けて追加してから、もう一度開いてください。"
+  },
+  "unsupportedTitle": {
+    "message": "ここには入力するものがありません"
+  },
+  "unsupportedBody": {
+    "message": "Tessera はウェブサイトでのみログイン情報を入力します。"
+  },
+  "missingTitle": {
+    "message": "Tessera に接続できません"
+  },
+  "missingBody": {
+    "message": "Tessera のガイドに従って Tessera のブラウザーヘルパーがインストールされていることを確認し、ブラウザーを再起動してください。"
+  },
+  "notRunningTitle": {
+    "message": "Tessera が起動していません"
+  },
+  "notRunningBody": {
+    "message": "このコンピューターで Tessera サービスを起動してから、もう一度開いてください。"
+  },
+  "noVaultTitle": {
+    "message": "Tessera はまだ設定されていません"
+  },
+  "noVaultBody": {
+    "message": "まず Tessera アプリで保管庫を作成するか、参加してください。"
+  },
+  "noFormTitle": {
+    "message": "このページにログインフォームがありません"
+  },
+  "noFormBody": {
+    "message": "ログインフォームのあるページを開いてから、もう一度お試しください。"
+  },
+  "signupTitle": {
+    "message": "これは登録フォームです"
+  },
+  "signupBody": {
+    "message": "現在 Tessera はログインフォームにのみ入力します。"
+  },
+  "nothingSavedTitle": {
+    "message": "入力するものがありません"
+  },
+  "nothingSavedBody": {
+    "message": "このログイン情報には、このページの欄に入力できるユーザー名もパスワードもありません。"
+  },
+  "notFoundTitle": {
+    "message": "このログイン情報はもうありません"
+  },
+  "notFoundBody": {
+    "message": "変更または削除されました。Tessera をもう一度開いて現在のログイン情報を確認してください。"
+  },
+  "changedTitle": {
+    "message": "ページが変わりました"
+  },
+  "changedBody": {
+    "message": "何も入力されていません。Tessera をもう一度開いてログイン情報を入力してください。"
+  },
+  "failedTitle": {
+    "message": "問題が発生しました"
+  },
+  "failedBody": {
+    "message": "Tessera が応答しませんでした。少し待ってからもう一度お試しください。"
+  }
+}

@@ -1,0 +1,105 @@
+{
+  "extensionName": {
+    "message": "Tessera"
+  },
+  "extensionDescription": {
+    "message": "Compila gli accessi da Tessera, il gestore di password post-quantistico di questo computer."
+  },
+  "actionTitle": {
+    "message": "Tessera: compila un accesso"
+  },
+  "commandOpen": {
+    "message": "Apri Tessera per compilare un accesso"
+  },
+  "loading": {
+    "message": "Ricerca degli accessi…"
+  },
+  "filling": {
+    "message": "Compilazione di «$VALUE$»…",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noUsername": {
+    "message": "Nessun nome utente"
+  },
+  "lockedTitle": {
+    "message": "Tessera è bloccato"
+  },
+  "lockedBody": {
+    "message": "Sbloccalo nell'app Tessera su questo computer, poi riapri questa finestra."
+  },
+  "emptyTitle": {
+    "message": "Nessun accesso per $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "emptyBody": {
+    "message": "Aggiungine uno nell'app Tessera con l'indirizzo di questo sito, poi riapri questa finestra."
+  },
+  "unsupportedTitle": {
+    "message": "Niente da compilare qui"
+  },
+  "unsupportedBody": {
+    "message": "Tessera compila gli accessi solo sui siti web."
+  },
+  "missingTitle": {
+    "message": "Impossibile raggiungere Tessera"
+  },
+  "missingBody": {
+    "message": "Verifica che l'assistente del browser di Tessera sia installato come descritto nella guida di Tessera, poi riavvia il browser."
+  },
+  "notRunningTitle": {
+    "message": "Tessera non è in esecuzione"
+  },
+  "notRunningBody": {
+    "message": "Avvia il servizio Tessera su questo computer, poi riapri questa finestra."
+  },
+  "noVaultTitle": {
+    "message": "Tessera non è ancora configurato"
+  },
+  "noVaultBody": {
+    "message": "Crea una cassaforte o unisciti a una nell'app Tessera."
+  },
+  "noFormTitle": {
+    "message": "Nessun modulo di accesso in questa pagina"
+  },
+  "noFormBody": {
+    "message": "Apri la pagina con il modulo di accesso, poi riprova."
+  },
+  "signupTitle": {
+    "message": "Questo è un modulo di registrazione"
+  },
+  "signupBody": {
+    "message": "Per ora Tessera compila solo i moduli di accesso."
+  },
+  "nothingSavedTitle": {
+    "message": "Niente da compilare"
+  },
+  "nothingSavedBody": {
+    "message": "Questo accesso non ha nome utente né password per i campi di questa pagina."
+  },
+  "notFoundTitle": {
+    "message": "Questo accesso non c'è più"
+  },
+  "notFoundBody": {
+    "message": "È stato modificato o eliminato. Riapri Tessera per vedere gli accessi attuali."
+  },
+  "changedTitle": {
+    "message": "La pagina è cambiata"
+  },
+  "changedBody": {
+    "message": "Non è stato compilato nulla. Riapri Tessera per compilare l'accesso."
+  },
+  "failedTitle": {
+    "message": "Qualcosa è andato storto"
+  },
+  "failedBody": {
+    "message": "Tessera non ha risposto. Riprova tra un momento."
+  }
+}

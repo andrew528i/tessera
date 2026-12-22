@@ -285,6 +285,14 @@ fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
 }
 
 @Composable
+fun spacePasswordLabel(): String =
+    stringResource(if (TesseraApplication.of(LocalContext.current).vault.isHidden()) R.string.space_password else R.string.backup_master_password)
+
+@Composable
+fun spacePasswordReason(): String =
+    stringResource(if (TesseraApplication.of(LocalContext.current).vault.isHidden()) R.string.reason_space_password else R.string.reason_master_password)
+
+@Composable
 fun DisabledReason(text: String, modifier: Modifier = Modifier, tag: String = "", show: Boolean = true) {
     Box(modifier.heightIn(min = 20.dp)) {
         if (show) Text(text, style = MaterialTheme.typography.bodyMedium, color = Palette.muted, modifier = Modifier.testTag(tag))

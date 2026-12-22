@@ -204,6 +204,10 @@ Window {
         function onScreenFailed(screen) { main.handleScreenFailed(screen) }
         function onChangePasswordDone() { main.changePasswordFinished() }
         function onChangePasswordWrongCurrent() { main.changePasswordWrongCurrent = true }
+        function onSearchReady() {
+            main.searchRevision++
+            main.pruneSelection()
+        }
     }
 
     Connections {
@@ -431,6 +435,7 @@ Window {
         pendingEditorValues = ({})
         pendingEditorSnapshot = ""
         pendingEditorProtected = []
+        pendingEditorOptions = ({})
         pendingEditorTotp = ""
         detailsEntry = ({})
         detailsFields = []
@@ -560,6 +565,7 @@ Window {
 
     function searchCandidates(list) {
         return list.map(entry => ({
+            "path": entry.path || "",
             "title": entry.title || "",
             "username": entry.username || "",
             "urls": (entry.urls || entry.url || "").split("\n").filter(url => url.length > 0),
@@ -571,7 +577,7 @@ Window {
     }
 
     function rankSearch(list, query) {
-        const ranked = api.searchEntries(JSON.stringify(searchCandidates(list)), query)
+        const ranked = (_ => api.searchEntries(JSON.stringify(searchCandidates(list)), query))(searchRevision)
         return typeof ranked === "string" ? JSON.parse(ranked) : ranked
     }
 
@@ -580,11 +586,18 @@ Window {
         return Groups.filterEntries(entries, searchText, (candidates, query) => rankSearch(candidates, query), searching ? "" : currentGroup, ungrouped, "")
     }
 
+    function searchBusy() {
+        return searchText.trim().length > 0 && !!api && !!api.searchBusy && api.searchBusy()
+    }
+
     function pruneSelection() {
         if (!api) {
             return
         }
         const visible = filtered()
+        if (searchBusy()) {
+            return
+        }
         if (selectedPath.length > 0 && !visible.some(entry => entry.path === selectedPath)) {
             selectedPath = ""
         }
@@ -740,7 +753,7 @@ Window {
         api.editEntry(selectedPath)
     }
 
-    function setEditorValues(path, values, snapshot, protectedList) {
+    function setEditorValues(path, values, snapshot, protectedList, options) {
         if ((!editing && !creatingEntry) || (path || "") !== (pendingEditorPath || "")) {
             return
         }
@@ -748,6 +761,7 @@ Window {
         pendingEditorValues = values || ({})
         pendingEditorSnapshot = snapshot || ""
         pendingEditorProtected = protectedList || []
+        pendingEditorOptions = options || ({})
         editorValuesRequested()
         reportEditorState()
         if (editing || creatingEntry) {
@@ -1418,6 +1432,8 @@ Window {
     property var pendingEditorValues: ({})
     property string pendingEditorSnapshot: ""
     property var pendingEditorProtected: []
+    property var pendingEditorOptions: ({})
+    property int searchRevision: 0
     property string pendingEditorTotp: ""
     property bool pendingEditorTotpReplace: false
     property string pendingEditorTotpOld: ""

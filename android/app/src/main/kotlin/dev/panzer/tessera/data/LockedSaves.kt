@@ -15,6 +15,8 @@ data class LockedLogin(
     val packageName: String?,
     val url: String,
     val created: Long,
+    val viaApp: Boolean = false,
+    val held: Boolean = false,
 )
 
 class LockedSaves(context: Context) {
@@ -86,6 +88,8 @@ class LockedSaves(context: Context) {
                     packageName = item.optString("package").takeIf { !item.isNull("package") && it.isNotEmpty() },
                     url = item.optString("url"),
                     created = item.getLong("created"),
+                    viaApp = item.optBoolean("via_app"),
+                    held = item.optBoolean("held"),
                 )
             }
             val resolvedJson = json.optJSONObject("resolved") ?: JSONObject()
@@ -107,7 +111,9 @@ class LockedSaves(context: Context) {
                     .put("domain", draft.domain ?: JSONObject.NULL)
                     .put("package", draft.packageName ?: JSONObject.NULL)
                     .put("url", draft.url)
-                    .put("created", draft.created),
+                    .put("created", draft.created)
+                    .put("via_app", draft.viaApp)
+                    .put("held", draft.held),
             )
         }
         json.put("saves", array)

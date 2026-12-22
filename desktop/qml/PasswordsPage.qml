@@ -323,7 +323,7 @@ Item {
 
         RowLayout {
             id: split
-            visible: main.filtered().length > 0 || main.editing || main.creatingEntry
+            visible: main.filtered().length > 0 || main.editing || main.creatingEntry || main.searchBusy()
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: main.width < 980 ? theme.spaceS : theme.spaceXl

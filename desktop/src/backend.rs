@@ -85,7 +85,7 @@ pub mod qobject {
         fn details_totp_ready(self: Pin<&mut Backend>, path: QString, totp: QString, valid_until: f64);
         #[qsignal]
         #[cxx_name = "editorValuesReady"]
-        fn editor_values_ready(self: Pin<&mut Backend>, path: QString, values: QString, protected_list: QString, snapshot: QString);
+        fn editor_values_ready(self: Pin<&mut Backend>, path: QString, values: QString, protected_list: QString, snapshot: QString, options: QString);
         #[qsignal]
         #[cxx_name = "editorTotpReady"]
         fn editor_totp_ready(
@@ -206,6 +206,9 @@ pub mod qobject {
         #[qsignal]
         #[cxx_name = "screenFailed"]
         fn screen_failed(self: Pin<&mut Backend>, screen: QString);
+        #[qsignal]
+        #[cxx_name = "searchReady"]
+        fn search_ready(self: Pin<&mut Backend>);
 
         #[qinvokable]
         fn unlock(self: Pin<&mut Backend>, password: &QString);
@@ -215,7 +218,16 @@ pub mod qobject {
         fn close(self: Pin<&mut Backend>);
         #[qinvokable]
         #[cxx_name = "searchEntries"]
-        fn search_entries(self: &Backend, candidates: &QString, query: &QString) -> QString;
+        fn search_entries(self: Pin<&mut Backend>, candidates: &QString, query: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "searchBusy"]
+        fn search_busy(self: &Backend) -> bool;
+        #[qinvokable]
+        #[cxx_name = "markdown"]
+        fn markdown(self: &Backend, text: &QString, link_color: &QString, code_color: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "looksMarkdown"]
+        fn looks_markdown(self: &Backend, text: &QString) -> bool;
         #[qinvokable]
         #[cxx_name = "cardFace"]
         fn card_face(self: &Backend, number: &QString, url: &QString, tile: &QString) -> QString;
@@ -806,7 +818,8 @@ impl Backend {
             Update::EditorValues { path, editable } => {
                 let values = serde_json::to_value(&editable.values).unwrap_or_default();
                 let guarded = serde_json::to_value(&editable.protected).unwrap_or_default();
-                self.editor_values_ready(text(&path), json(&values), json(&guarded), text(&editable.snapshot));
+                let options = serde_json::json!({ "markdown": editable.markdown, "formatted": editable.formatted });
+                self.editor_values_ready(text(&path), json(&values), json(&guarded), text(&editable.snapshot), json(&options));
             }
             Update::EditorTotp { editor, path, uri, replace, old_account, new_account, site } => {
                 self.editor_totp_ready(text(&editor), text(&path), text(&uri), replace, text(&old_account), text(&new_account), text(&site));
@@ -875,6 +888,7 @@ impl Backend {
                 let message = if seconds > 0 { crate::native::trn("Too many wrong passwords. Try again in %1 s", &[&seconds.to_string()]) } else { String::new() };
                 self.as_mut().throttled_assigned(seconds.try_into().unwrap_or(i32::MAX), text(&message));
             }
+            Update::SearchReady => self.search_ready(),
         }
     }
 
@@ -947,8 +961,26 @@ impl qobject::Backend {
         self.drive(Controller::close);
     }
 
-    pub fn search_entries(&self, candidates: &QString, query: &QString) -> QString {
-        QString::from(controller::search_entries(&candidates.to_string(), &query.to_string()).as_str())
+    pub fn search_entries(mut self: Pin<&mut Self>, candidates: &QString, query: &QString) -> QString {
+        let mut state = self.as_mut().rust_mut();
+        let ranked = state.controller.search_entries(candidates.to_string(), query.to_string());
+        let effects = state.controller.take_effects();
+        for effect in effects {
+            self.as_mut().perform(effect);
+        }
+        QString::from(ranked.as_str())
+    }
+
+    pub fn search_busy(&self) -> bool {
+        self.rust().controller.search_busy()
+    }
+
+    pub fn markdown(&self, text: &QString, link_color: &QString, code_color: &QString) -> QString {
+        QString::from(&crate::markdown::render(&text.to_string(), &link_color.to_string(), &code_color.to_string()).to_string())
+    }
+
+    pub fn looks_markdown(&self, text: &QString) -> bool {
+        tessera_core::markdown::looks(&text.to_string())
     }
 
     pub fn card_face(&self, number: &QString, url: &QString, tile: &QString) -> QString {

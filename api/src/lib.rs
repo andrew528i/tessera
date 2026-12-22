@@ -125,6 +125,7 @@ pub enum Request {
     ImportRow { path: String, #[serde(default)] password: Option<Secret>, #[serde(default)] key_file: Option<String>, key: String },
     Activity,
     ExportFile { password: Secret, path: String, #[serde(default)] overwrite: bool },
+    Search { query: String, candidates: Vec<SearchCandidate> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -707,6 +708,27 @@ pub struct ItemView {
     pub revision: String,
     #[serde(default)]
     pub options: Vec<OptionView>,
+    #[serde(default)]
+    pub markdown: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SearchCandidate {
+    #[serde(default)]
+    pub id: Option<Id>,
+    pub title: String,
+    #[serde(default)]
+    pub username: String,
+    #[serde(default)]
+    pub urls: Vec<String>,
+    #[serde(default)]
+    pub group: String,
+    #[serde(default)]
+    pub tags: Vec<Tag>,
+    #[serde(default)]
+    pub touched: u64,
+    #[serde(default)]
+    pub boost: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

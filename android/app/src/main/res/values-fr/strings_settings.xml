@@ -472,4 +472,8 @@
     <string name="import_source_vanadium_subtitle">Vanadium → Réglages → Gestionnaire de mots de passe → Exporter</string>
     <string name="import_pick_browser">Choisissez le fichier de mots de passe exporté</string>
     <string name="import_wrong_source_browser">Choisissez un export de mots de passe (.csv)</string>
+    <string name="space_password">Mot de passe de cet espace</string>
+    <string name="reason_space_password">Saisissez le mot de passe de cet espace</string>
+    <string name="settings_change_password_ordinary">Ouvrez le coffre-fort avec le mot de passe principal pour le modifier</string>
+    <string name="core_add_device_ordinary">Ouvrez le coffre-fort avec le mot de passe principal pour ajouter un appareil</string>
 </resources>

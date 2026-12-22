@@ -26,7 +26,7 @@ use tessera_core::item::field;
 use tessera_core::totp::Totp;
 use tessera_core::members::{Claim, DeviceKind};
 use tessera_core::sync::{self, Replica};
-use tessera_core::{Change, Error, Item, Vault, backup};
+use tessera_core::{Change, Error, Item, Vault, backup, search};
 use tessera_net::invites::INVITE_MILLIS;
 use tessera_net::{Invite, PeerClient};
 use zeroize::Zeroizing;
@@ -464,6 +464,27 @@ impl Session {
                 write_export(&target, &exported.data)?;
                 ok(ExportedFile { activity: exported.activity })
             }
+            Request::Search { query, candidates } => {
+                let searching = !query.trim().is_empty();
+                if searching {
+                    vault.refresh()?;
+                }
+                let vault = &*vault;
+                let found: Vec<search::Candidate> = candidates
+                    .iter()
+                    .map(|candidate| search::Candidate {
+                        title: &candidate.title,
+                        username: &candidate.username,
+                        urls: &candidate.urls,
+                        group: &candidate.group,
+                        notes: candidate.id.filter(|_| searching).and_then(|id| vault.peek(id)).map(Item::search_notes).unwrap_or_default(),
+                        tags: &candidate.tags,
+                        touched: candidate.touched,
+                        boost: candidate.boost,
+                    })
+                    .collect();
+                ok(search::rank(&found, &query, &[], now_millis()))
+            }
             Request::Status
             | Request::Init { .. }
             | Request::InitWithHidden { .. }
@@ -734,13 +755,14 @@ fn devices(shared: &Shared) -> Reply {
 }
 
 fn invite(shared: &Shared, vault: &Vault, name: Option<&str>) -> Reply {
+    let (header, keys) = vault.invite_keys()?;
     if !shared.listens() {
         return Err(ApiError::new(ErrorCode::Invalid, "this device does not listen for other devices, turn on letting devices connect in Settings or the services.tessera.listen option"));
     }
     let (host, port) = shared
         .reachable_at()
         .ok_or_else(|| ApiError::new(ErrorCode::Invalid, "this device has no network address the others can reach, connect it to the network first"))?;
-    let token = shared.invites.create(name, vault.header()?, vault.keys().clone())?;
+    let token = shared.invites.create(name, header, keys)?;
     let invite = Invite { host, port, peer: shared.me.clone(), token };
     ok(InviteView { link: Zeroizing::new(invite.uri()), expires: now_millis() + INVITE_MILLIS })
 }

@@ -26,6 +26,18 @@ ColumnLayout {
     property var typedShown: (name, value) => value
     property var totpReplacement: (oldValue, newValue, site) => ""
     property var fieldProblem: (name, value) => ""
+    property var renderMarkdown: (text, link, code) => ({ "blocks": [], "links": [], "head": "", "plain": text, "tooLarge": false })
+    property var looksMarkdown: text => false
+    property string originalMarkdown: ""
+    property bool originalFormatted: false
+    property string markdownChoice: ""
+    property bool previewOpen: false
+    readonly property bool previewFormatted: kind === "note" && previewOpen && markdownOn && notesField.text.trim().length > 0
+    readonly property var previewDocument: previewFormatted ? renderMarkdown(notesField.text, theme.highlight.toString(), theme.mid.toString()) : ({ "blocks": [], "links": [], "head": "", "tooLarge": false })
+    readonly property bool notesChanged: creating || notesField.text.replace(/\s+$/, "") !== (originalValues["notes"] || "").replace(/\s+$/, "")
+    readonly property bool markdownBase: originalMarkdown === "on" || (originalMarkdown !== "off" && (notesChanged ? kind === "note" && looksMarkdown(notesField.text) : originalFormatted))
+    readonly property bool markdownOn: markdownChoice.length > 0 ? markdownChoice === "on" : markdownBase
+    readonly property bool markdownDetected: markdownChoice.length === 0 && originalMarkdown !== "on" && originalMarkdown !== "off" && markdownBase
     property bool canTrash: false
     property string passkey: ""
     property bool dropPasskey: false
@@ -73,6 +85,8 @@ ColumnLayout {
     signal totpCaptureRequested()
     signal edited()
     signal totpDiscarded()
+    signal linkOpenRequested(string url)
+    signal copyValueRequested(string value, string message, bool sensitive)
     signal cancelRequested()
     signal closeRequested()
     signal trashRequested()
@@ -344,21 +358,35 @@ ColumnLayout {
         syncTotpOptions()
     }
 
-    function setValues(loadedValues, snapshot, protectedList) {
+    function setOptions(options) {
+        originalMarkdown = ["on", "off", "auto"].indexOf(options.markdown) >= 0 ? options.markdown : ""
+        originalFormatted = !!options.formatted
+    }
+
+    function toggleMarkdown() {
+        const wanted = !markdownOn
+        markdownChoice = wanted === markdownBase ? "" : wanted ? "on" : "off"
+        edited()
+    }
+
+    function setValues(loadedValues, snapshot, protectedList, options) {
         originalSnapshot = snapshot
         loaded = true
         duplicateOpen = false
+        markdownChoice = ""
+        setOptions(options || ({}))
         applyValues(loadedValues || ({}), protectedList || [])
         originalValues = normalizedBaseline(loadedValues)
         markClean()
         edited()
     }
 
-    function reloadValues(loadedValues, snapshot, protectedList) {
+    function reloadValues(loadedValues, snapshot, protectedList, options) {
         if (!loaded) {
-            setValues(loadedValues, snapshot, protectedList)
+            setValues(loadedValues, snapshot, protectedList, options)
             return
         }
+        setOptions(options || ({ "markdown": originalMarkdown, "formatted": originalFormatted }))
         const dirty = changed()
         const dropped = dropPasskey
         const current = values()
@@ -461,7 +489,7 @@ ColumnLayout {
     }
 
     function state() {
-        return JSON.stringify([kind, titleField.text, groupField.editText, values(), dropPasskey, websites, customFields])
+        return JSON.stringify([kind, titleField.text, groupField.editText, values(), dropPasskey, websites, customFields, markdownChoice])
     }
 
     function markClean() {
@@ -610,6 +638,10 @@ ColumnLayout {
         }
         passkey = ""
         dropPasskey = false
+        originalMarkdown = ""
+        originalFormatted = false
+        markdownChoice = ""
+        previewOpen = false
         websites = [""]
         customFields = []
         protectedFields = []
@@ -687,6 +719,9 @@ ColumnLayout {
         if (totpVisible) {
             fields.push(totpField)
         }
+        if (kind === "note") {
+            fields.push(markdownOption)
+        }
         if (creating) {
             for (let index = 0; index < kindRepeater.count; ++index) {
                 fields.push(kindRepeater.itemAt(index))
@@ -755,11 +790,21 @@ ColumnLayout {
         if (dropPasskey) {
             request["removePasskey"] = true
         }
+        if (kind === "note" && markdownChoice.length > 0 && markdownChoice !== originalMarkdown) {
+            request["markdown"] = markdownChoice
+        }
         const protectedNames = customFields.filter(field => field.hidden && (field.name || "").trim().length > 0).map(field => "custom." + field.name.trim())
         if (protectedNames.length > 0) {
             request["protected"] = protectedNames
         }
         saveRequested(request)
+    }
+
+    MarkdownLinkDialog {
+        id: previewLink
+        objectName: "previewLinkDialog"
+        onOpenRequested: target => form.linkOpenRequested(target)
+        onCopyRequested: target => form.copyValueRequested(target, qsTr("%1 copied").arg(qsTr("Link")), form.protectedFields.indexOf("notes") >= 0)
     }
 
     function generate() {
@@ -1360,6 +1405,64 @@ ColumnLayout {
             }
 
             OverlayButton {
+                objectName: "markdownPreviewButton"
+                visible: form.kind === "note"
+                variant: "quiet"
+                Layout.alignment: Qt.AlignLeft
+                compact: true
+                iconName: form.previewOpen ? "eyeOff" : "eye"
+                text: form.previewOpen ? qsTr("Hide preview") : qsTr("Preview")
+                onClicked: form.previewOpen = !form.previewOpen
+            }
+
+            Card {
+                objectName: "markdownPreview"
+                visible: form.kind === "note" && form.previewOpen
+
+                Label {
+                    objectName: "markdownPreviewEmpty"
+                    visible: notesField.text.trim().length === 0
+                    Layout.fillWidth: true
+                    Layout.margins: theme.spaceXl
+                    text: qsTr("Nothing to preview yet.")
+                    color: theme.placeholderText
+                    font.pixelSize: theme.fontSmall
+                }
+                MarkdownView {
+                    objectName: "markdownPreviewFormatted"
+                    visible: form.previewFormatted && !form.previewDocument.tooLarge
+                    Layout.fillWidth: true
+                    Layout.margins: theme.spaceXl
+                    fontSize: theme.fontSmall
+                    document: visible ? form.previewDocument : ({ "blocks": [], "links": [] })
+                    onLinkRequested: link => previewLink.show(link)
+                }
+                Label {
+                    objectName: "markdownPreviewTooLarge"
+                    visible: form.previewFormatted && !!form.previewDocument.tooLarge
+                    Layout.fillWidth: true
+                    Layout.leftMargin: theme.spaceXl
+                    Layout.rightMargin: theme.spaceXl
+                    Layout.topMargin: theme.spaceXl
+                    text: qsTr("This note is too long to format and is shown as plain text.")
+                    wrapMode: Text.WordWrap
+                    color: theme.placeholderText
+                    font.pixelSize: theme.fontCaption
+                }
+                Label {
+                    objectName: "markdownPreviewPlain"
+                    visible: notesField.text.trim().length > 0 && (!form.markdownOn || !!form.previewDocument.tooLarge)
+                    Layout.fillWidth: true
+                    Layout.margins: theme.spaceXl
+                    text: notesField.text
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                    color: theme.windowText
+                    font.pixelSize: theme.fontSmall
+                }
+            }
+
+            OverlayButton {
                 objectName: "addTotpButton"
                 visible: !form.totpVisible
                 variant: "quiet"
@@ -1619,6 +1722,113 @@ ColumnLayout {
                                 form.newCustomHidden = false
                             }
                         }
+                    }
+                }
+            }
+
+            Label {
+                visible: form.kind === "note"
+                Layout.topMargin: theme.spaceXs
+                Layout.leftMargin: theme.spaceXs
+                text: qsTr("Options")
+                color: theme.placeholderText
+                font.pixelSize: theme.fontCaption
+                font.weight: Font.DemiBold
+                font.letterSpacing: 0.6
+                font.capitalization: Font.AllUppercase
+            }
+            Card {
+                objectName: "optionsCard"
+                visible: form.kind === "note"
+
+                Item {
+                    id: markdownOption
+                    objectName: "optionMarkdown"
+                    Layout.fillWidth: true
+                    implicitHeight: optionLine.implicitHeight + 2 * theme.spaceL
+                    activeFocusOnTab: true
+                    enabled: !form.busy
+                    Accessible.role: Accessible.CheckBox
+                    Accessible.name: qsTr("Formatting (Markdown)")
+                    Accessible.description: qsTr("Shows headings, lists and links.")
+                    Accessible.checkable: true
+                    Accessible.checked: form.markdownOn
+                    Accessible.onPressAction: form.toggleMarkdown()
+                    Accessible.onToggleAction: form.toggleMarkdown()
+                    Keys.onSpacePressed: form.toggleMarkdown()
+                    Keys.onReturnPressed: form.toggleMarkdown()
+                    Keys.onEnterPressed: form.toggleMarkdown()
+                    Keys.onEscapePressed: form.closeRequested()
+
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: 2
+                        radius: theme.radiusM
+                        color: optionMouse.containsMouse ? theme.midlight : "transparent"
+                        border.width: markdownOption.activeFocus ? 1 : 0
+                        border.color: theme.highlight
+                    }
+                    RowLayout {
+                        id: optionLine
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.leftMargin: theme.spaceXl
+                        anchors.rightMargin: theme.spaceXl
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: theme.spaceXl
+
+                        Rectangle {
+                            objectName: "optionMarkdownMark"
+                            Layout.alignment: Qt.AlignVCenter
+                            implicitWidth: 20
+                            implicitHeight: 20
+                            radius: width / 2
+                            color: form.markdownOn ? theme.highlight : "transparent"
+                            border.width: form.markdownOn ? 0 : 1.5
+                            border.color: theme.placeholderText
+
+                            Icon {
+                                anchors.centerIn: parent
+                                visible: form.markdownOn
+                                name: "check"
+                                color: theme.highlightedText
+                                size: 12
+                            }
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: theme.spaceXxs
+
+                            Label {
+                                Layout.fillWidth: true
+                                text: qsTr("Formatting (Markdown)")
+                                wrapMode: Text.WordWrap
+                                color: theme.windowText
+                                font.pixelSize: theme.fontBody
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                text: qsTr("Shows headings, lists and links.")
+                                wrapMode: Text.WordWrap
+                                color: theme.placeholderText
+                                font.pixelSize: theme.fontSmall
+                            }
+                            Label {
+                                objectName: "optionMarkdownDetected"
+                                visible: form.markdownDetected
+                                Layout.fillWidth: true
+                                text: qsTr("Detected")
+                                color: theme.placeholderText
+                                font.pixelSize: theme.fontCaption
+                            }
+                        }
+                    }
+                    MouseArea {
+                        id: optionMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: form.toggleMarkdown()
                     }
                 }
             }

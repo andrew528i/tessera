@@ -460,4 +460,8 @@
     <string name="import_source_vanadium_subtitle">Vanadium → Settings → Password Manager → Export</string>
     <string name="import_pick_browser">Pick the exported passwords file</string>
     <string name="import_wrong_source_browser">Pick a passwords export (.csv)</string>
+    <string name="space_password">Password of this space</string>
+    <string name="reason_space_password">Enter the password of this space</string>
+    <string name="settings_change_password_ordinary">Open the vault with the master password to change it</string>
+    <string name="core_add_device_ordinary">Open the vault with the master password to add a device</string>
 </resources>

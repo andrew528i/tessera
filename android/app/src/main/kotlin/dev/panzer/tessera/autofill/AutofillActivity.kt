@@ -430,7 +430,7 @@ class AutofillActivity : SheetActivity() {
                     if (!app.vault.isHidden() && !app.vault.isHiddenLastSpace()) ConfirmedSaves.note(form.target, name, password)
                 }.onFailure { Diagnostics.log("autofill", "could not keep the generated password in the inbox", it) }
             }
-            Diagnostics.log("autofill", "saved a generated password")
+            Diagnostics.log("autofill", if (unlocked) "saved the generated password for ${form.target.domain ?: form.target.packageName} username=${name != null} from=${guess.source}" else "saved a generated password")
             PendingGenerated.note(form.target, form, name, password, savedInInbox, changing, signup)
             name?.let { RecentLogins.remember(form.target, it) }
             val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next(getString(R.string.autofill_strong_password), "Tessera")
@@ -500,7 +500,7 @@ class AutofillActivity : SheetActivity() {
                     Confirmation(shown, shownName, if (updated) SaveResult.UPDATED_PASSWORD else SaveResult.CREATED, record = record, destination = destination)
                 } else if (form.network != null) {
                     val saved = TesseraAutofillService.saveNetwork(this@AutofillActivity, form.target, form.network!!, password)
-                    Diagnostics.log("autofill", "saved a login")
+                    Diagnostics.log("autofill", "saved: ${TesseraAutofillService.savedMessage(this@AutofillActivity, saved)}")
                     Confirmation(saved.title.ifEmpty { site }, null, saved.result, saved = saved)
                 } else {
                     val match = TesseraAutofillService.match(this@AutofillActivity, form.target, name, password, form.current, form.registration, changing, RecentLogins.recall(form.target)?.entryId)
@@ -522,8 +522,7 @@ class AutofillActivity : SheetActivity() {
                     }
                     Diagnostics.log(
                         "autofill",
-                        if (vault.isHidden() || vault.isHiddenLastSpace()) "confirmed the save from=system locked=false"
-                        else "confirmed the save for ${form.target.domain ?: form.target.packageName} username=${name != null} source=$loginSource new=$asNew update=${update != null} group=${group != null} from=system locked=false",
+                        "confirmed the save for ${form.target.domain ?: form.target.packageName} username=${name != null} source=$loginSource new=$asNew update=${update != null} group=${group != null} from=system locked=false",
                     )
                     val saved = TesseraAutofillService.saveResult(
                         this@AutofillActivity,
@@ -539,7 +538,7 @@ class AutofillActivity : SheetActivity() {
                         update,
                         group,
                     )
-                    Diagnostics.log("autofill", "saved a login")
+                    Diagnostics.log("autofill", "saved: ${TesseraAutofillService.savedMessage(this@AutofillActivity, saved)}")
                     val shownName = if (SavedOutcomes.updated(saved.result)) vault.entries.value.firstOrNull { it.id == saved.id }?.username ?: name else name
                     Confirmation(saved.title.ifEmpty { site }, shownName, saved.result, saved = saved, snapshot = snapshot, destination = destination)
                 }
@@ -1200,7 +1199,7 @@ class AutofillActivity : SheetActivity() {
                             group,
                         )
                     }
-                    Diagnostics.log("autofill", "saved a login")
+                    Diagnostics.log("autofill", "saved: ${TesseraAutofillService.savedMessage(this@AutofillActivity, saved)}")
                     val shownName = if (SavedOutcomes.updated(saved.result)) vault.entries.value.firstOrNull { it.id == saved.id }?.username ?: name else if (form.network != null) null else name
                     Confirmation(saved.title.ifEmpty { site }, shownName, saved.result, saved = saved, snapshot = snapshot, destination = destination)
                 }

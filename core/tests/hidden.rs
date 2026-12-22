@@ -1675,7 +1675,15 @@ fn composition(path: &PathBuf, ranges: &[(i64, i64)]) -> (usize, usize) {
     (inside.len(), inside.iter().filter(|id| counts[**id] > 1).count())
 }
 
-fn lived_in(hidden_size: usize, delete: bool) -> (Shape, bool, (usize, usize)) {
+fn pair_limit(path: &Path, opaque_ids: usize) -> usize {
+    let replica = tessera_core::sync::Replica::open(path).unwrap();
+    let members = members::Members::compute(replica.header().unwrap().as_ref(), &replica.statements().unwrap());
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64;
+    let device_days = members.devices.values().map(|member| (now.saturating_sub(member.added) / hidden::DAY_MILLIS) as usize + 1).sum();
+    hidden::pair_warning(opaque_ids, device_days)
+}
+
+fn lived_in(hidden_size: usize, delete: bool) -> (Shape, bool, (usize, usize), usize) {
     let (fixture, mut vault) = fixture(if hidden_size > 0 { Some(HIDDEN) } else { None });
     let (pair, key, fingerprint) = new_device();
     with_member(&mut vault, &pair, &key, &fingerprint);
@@ -1721,14 +1729,16 @@ fn lived_in(hidden_size: usize, delete: bool) -> (Shape, bool, (usize, usize)) {
         hidden.delete_hidden_space().unwrap();
         sessions.push((from, last_seq(&fixture.path)));
     }
-    (shape(&fixture.path, created), weaker, composition(&fixture.path, &sessions))
+    let shape = shape(&fixture.path, created);
+    let limit = pair_limit(&fixture.path, shape.opaque_ids);
+    (shape, weaker, composition(&fixture.path, &sessions), limit)
 }
 
 #[test]
 fn a_single_copy_of_a_vault_with_hidden_spaces_stays_inside_what_plain_vaults_show() {
     let vaults = 24;
     let plain: Vec<Shape> = (0..vaults).map(|_| lived_in(0, false).0).collect();
-    let runs: Vec<(Shape, bool, (usize, usize))> = (0..vaults).map(|index| lived_in(6, index % 2 == 0)).collect();
+    let runs: Vec<(Shape, bool, (usize, usize), usize)> = (0..vaults).map(|index| lived_in(6, index % 2 == 0)).collect();
     let sessions: (usize, usize) = runs.iter().fold((0, 0), |total, run| (total.0 + run.2.0, total.1 + run.2.1));
     let session_share = sessions.1 as f64 / sessions.0 as f64;
     let vault_share = runs.iter().map(|run| run.0.pairs as f64 / run.0.opaque_ids as f64).sum::<f64>() / runs.len() as f64;
@@ -1737,7 +1747,7 @@ fn a_single_copy_of_a_vault_with_hidden_spaces_stays_inside_what_plain_vaults_sh
         (session_share - vault_share).abs() < 0.12,
         "the rows hidden sessions and deletes write sit on paired ids as often as the vault's rows do: {session_share:.3} vs {vault_share:.3}"
     );
-    let hidden: Vec<(Shape, bool)> = runs.into_iter().map(|run| (run.0, run.1)).collect();
+    let hidden: Vec<(Shape, bool, usize)> = runs.into_iter().map(|run| (run.0, run.1, run.3)).collect();
     let share = |shape: &Shape| shape.pairs as f64 / shape.opaque_ids as f64;
     let plain_ids: BTreeSet<usize> = plain.iter().map(|shape| shape.ids).collect();
     let plain_run = plain.iter().map(|shape| shape.longest_run).max().unwrap();
@@ -1750,7 +1760,7 @@ fn a_single_copy_of_a_vault_with_hidden_spaces_stays_inside_what_plain_vaults_sh
         assert!(shape.widest <= 2 && shape.on_buckets);
         assert!(shape.pairs <= hidden::pair_cap(shape.opaque_ids));
     }
-    for (index, (shape, weaker)) in hidden.iter().enumerate() {
+    for (index, (shape, weaker, limit)) in hidden.iter().enumerate() {
         eprintln!("hidden vault {index}: pair share {:.3}, longest opaque run {}, weaker {weaker}", share(shape), shape.longest_run);
         assert!(shape.widest <= 2, "a hidden entry never adds a third row");
         assert!(shape.on_buckets, "every hidden row sits on a size bucket");
@@ -1761,7 +1771,7 @@ fn a_single_copy_of_a_vault_with_hidden_spaces_stays_inside_what_plain_vaults_sh
             shape.longest_run
         );
         if !weaker {
-            assert!(shape.pairs <= hidden::pair_cap(shape.opaque_ids), "the paired share stays where plain vaults are");
+            assert!(shape.pairs <= *limit, "the paired share stays where plain vaults of this age are");
         }
     }
     let typical = |shape: &Shape| {
@@ -1772,7 +1782,7 @@ fn a_single_copy_of_a_vault_with_hidden_spaces_stays_inside_what_plain_vaults_sh
         })
     };
     assert!(plain.iter().all(typical), "the bound itself holds for plain sweeps");
-    for (index, (shape, _)) in hidden.iter().enumerate() {
+    for (index, (shape, _, _)) in hidden.iter().enumerate() {
         assert!(typical(shape), "hidden vault {index}: a block of opaque rows sits on paired ids more often than plain sweeps do: {:?}, share {:.3}", shape.blocks, share(shape));
     }
 }
@@ -2326,9 +2336,10 @@ fn backups_and_imports_carry_no_hidden_space_marks() {
     hidden.import(&opened).unwrap();
     hidden.create_item(Kind::Login, &[Change::set(field::TITLE, "Written here")]).unwrap();
     assert!(hidden.entries().unwrap().iter().all(|item| item.value(field::SPACE).is_some()), "hidden entries carry their space inside the encryption");
-    let exported = hidden.backup(ORDINARY, kdf(), 43).unwrap();
+    assert!(matches!(hidden.backup(ORDINARY, kdf(), 43), Err(Error::WrongPassword)), "a hidden space is exported with its own password");
+    let exported = hidden.backup(HIDDEN, kdf(), 43).unwrap();
     drop(hidden);
-    let (_, exported) = tessera_core::backup::open(&exported, ORDINARY).unwrap();
+    let (_, exported) = tessera_core::backup::open(&exported, HIDDEN).unwrap();
     assert!(!exported.items.is_empty());
     assert!(exported.items.iter().all(|item| item.value(field::SPACE).is_none() && item.value(field::SOURCE).is_none()), "a backup never carries the marks");
     let mut marked = exported;
@@ -2398,4 +2409,92 @@ fn a_decoy_needs_a_free_row_and_room_under_the_byte_ceiling() {
     assert!(!inbox::maybe_decoy(&roomy.path, 1.0).unwrap(), "no decoy once opaque bytes reach the ceiling");
     assert_eq!(tessera_core::sync::Replica::open(&roomy.path).unwrap().version_count().unwrap(), rows);
     let _ = header;
+}
+
+#[test]
+fn creating_a_space_with_a_taken_password_counts_as_a_failed_attempt() {
+    let (_fixture, mut vault) = fixture(Some(HIDDEN));
+    for _ in 0..2 {
+        assert!(matches!(vault.create_hidden_space_open(HIDDEN), Err(Error::Invalid(_))), "a taken password is refused");
+    }
+    assert!(matches!(vault.create_hidden_space_open(HIDDEN), Err(Error::Throttled { .. })), "the third taken password starts the throttle");
+    assert!(matches!(vault.create_hidden_space_open(b"another quiet password"), Err(Error::Throttled { .. })), "the throttle is checked before the password is stretched");
+}
+
+#[test]
+fn a_hidden_session_checks_its_own_password_and_refuses_new_devices() {
+    let (fixture, vault) = fixture(Some(HIDDEN));
+    drop(vault);
+    let hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    hidden.verify_password(HIDDEN).unwrap();
+    assert!(matches!(hidden.verify_password(ORDINARY), Err(Error::WrongPassword)), "the master password does not confirm a hidden session");
+    assert!(matches!(hidden.invite_keys(), Err(Error::Invalid(message)) if message == "Open the vault with the master password to add a device"));
+    drop(hidden);
+    let ordinary = Vault::unlock(&fixture.path, ORDINARY).unwrap();
+    ordinary.verify_password(ORDINARY).unwrap();
+    assert!(matches!(ordinary.verify_password(HIDDEN), Err(Error::WrongPassword)), "a hidden password does not confirm the ordinary session");
+    assert!(ordinary.invite_keys().is_ok());
+}
+
+#[test]
+fn a_new_space_warns_only_while_the_vault_is_too_young_to_explain_its_pairs() {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64;
+    for count in [16usize, 200] {
+        let (fixture, mut vault) = fixture(None);
+        let (pair, key, fingerprint) = new_device();
+        with_member(&mut vault, &pair, &key, &fingerprint);
+        for index in 0..count {
+            vault.create_item(Kind::Login, &[Change::set(field::TITLE, format!("Plain {index}"))]).unwrap();
+        }
+        vault.create_hidden_space_open(HIDDEN).unwrap();
+        drop(vault);
+        let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+        hidden.hidden_inbox_public().unwrap();
+        let shape = shape(&fixture.path, 0);
+        let today = hidden.hidden_status_at(now).unwrap().unwrap();
+        assert_eq!(
+            today.weaker_deniability,
+            shape.pairs > hidden::pair_cap(shape.opaque_ids) + hidden::DAILY_CAP,
+            "{count} entries: on the first day the warning follows what a plain vault can hold, {} pairs of {} ids",
+            shape.pairs,
+            shape.opaque_ids,
+        );
+        let later = hidden.hidden_status_at(now + 3 * hidden::DAY_MILLIS).unwrap().unwrap();
+        assert!(!later.weaker_deniability, "{count} entries: a new empty space in a vault a few days old stays quiet, {} pairs of {} ids", shape.pairs, shape.opaque_ids);
+    }
+}
+
+#[test]
+fn a_hidden_locked_save_aimed_at_an_ordinary_login_becomes_a_new_hidden_login() {
+    for ordinary_first in [true, false] {
+        let (fixture, mut vault) = fixture(Some(HIDDEN));
+        let (pair, key, fingerprint) = new_device();
+        with_member(&mut vault, &pair, &key, &fingerprint);
+        let ordinary_id = vault
+            .create_item(Kind::Login, &[Change::set(field::TITLE, "Bank"), Change::set(field::USERNAME, "me@example.com"), Change::secret(field::PASSWORD, "ordinary-pass"), Change::set(field::URLS, "https://bank.example")])
+            .unwrap();
+        drop(vault);
+        let public = Vault::unlock(&fixture.path, HIDDEN).unwrap().hidden_inbox_public().unwrap().unwrap();
+        let mut payload = locked_payload("Bank", "me@example.com", "hidden-pass", "bank.example");
+        payload.update = Some(ordinary_id);
+        inbox::save_locked_hidden(&fixture.path, &payload, &public, key.clone(), |message| sign_with(&pair, message)).unwrap();
+        let ordinary_untouched = |path: &Path| {
+            let mut ordinary = Vault::unlock(path, ORDINARY).unwrap();
+            assert!(ordinary.apply_inbox(2_000, "Phone").unwrap().iter().all(|result| !result.applied), "the ordinary space never applies the hidden save");
+            let item = ordinary.item(ordinary_id).unwrap();
+            assert_eq!(item.value(field::PASSWORD), Some("ordinary-pass"), "the ordinary login keeps its password");
+            assert!(ordinary.entries().unwrap().iter().all(|entry| entry.value(field::PASSWORD) != Some("hidden-pass")));
+        };
+        if ordinary_first {
+            ordinary_untouched(&fixture.path);
+        }
+        let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+        assert_eq!(hidden.apply_inbox(3_000, "Phone").unwrap().iter().filter(|result| result.applied).count(), 1, "the hidden space applies its save");
+        let kept: Vec<_> = hidden.entries().unwrap().into_iter().filter(|entry| entry.value(field::PASSWORD) == Some("hidden-pass")).collect();
+        assert_eq!(kept.len(), 1, "the login is kept once in the hidden space");
+        assert_ne!(kept[0].id, ordinary_id, "the hidden login never takes the ordinary id");
+        assert!(hidden.item(ordinary_id).is_err(), "the hidden space never sees the ordinary login");
+        drop(hidden);
+        ordinary_untouched(&fixture.path);
+    }
 }

@@ -843,6 +843,10 @@
             <numerusform>Codice copiato. Gli appunti si svuotano tra %n secondi.</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Link</source>
+        <translation>Link</translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>
@@ -1276,6 +1280,46 @@
     <message>
         <source>Discard</source>
         <translation>Ignora</translation>
+    </message>
+    <message>
+        <source>Hide preview</source>
+        <translation>Nascondi anteprima</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>Anteprima</translation>
+    </message>
+    <message>
+        <source>Nothing to preview yet.</source>
+        <translation>Ancora niente da mostrare.</translation>
+    </message>
+    <message>
+        <source>Options</source>
+        <translation>Opzioni</translation>
+    </message>
+    <message>
+        <source>Formatting (Markdown)</source>
+        <translation>Formattazione (Markdown)</translation>
+    </message>
+    <message>
+        <source>Shows headings, lists and links.</source>
+        <translation>Mostra titoli, elenchi e link.</translation>
+    </message>
+    <message>
+        <source>Detected</source>
+        <translation>Rilevato</translation>
+    </message>
+    <message>
+        <source>%1 copied</source>
+        <translation>Copiato: %1</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>Link</translation>
+    </message>
+    <message>
+        <source>This note is too long to format and is shown as plain text.</source>
+        <translation>Questa nota è troppo lunga per la formattazione e viene mostrata come testo semplice.</translation>
     </message>
 </context>
 <context>
@@ -6178,6 +6222,18 @@
         <translation>Bloc Maiusc è attivo e non è stato possibile disattivarlo per Auto-Type. Copia invece il valore.</translation>
     </message>
     <message>
+        <source>Image</source>
+        <translation>Immagine</translation>
+    </message>
+    <message>
+        <source>Image: %1</source>
+        <translation>Immagine: %1</translation>
+    </message>
+    <message>
+        <source>Notes could not be searched. Titles, usernames and websites are still searched.</source>
+        <translation>Impossibile cercare nelle note. Titoli, nomi utente e siti web vengono ancora cercati.</translation>
+    </message>
+    <message>
         <location filename="rust.cpp"/>
         <source>Undone</source>
         <translation>Annullato</translation>
@@ -6192,6 +6248,67 @@
     <message>
         <source>Show password</source>
         <translation>Mostra password</translation>
+    </message>
+</context>
+<context>
+    <name>MarkdownView</name>
+    <message>
+        <source>Done</source>
+        <translation>Fatto</translation>
+    </message>
+    <message>
+        <source>To do</source>
+        <translation>Da fare</translation>
+    </message>
+</context>
+<context>
+    <name>MarkdownLinkDialog</name>
+    <message>
+        <source>Open link?</source>
+        <translation>Aprire il link?</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>Link</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Apri</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Copia</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+</context>
+<context>
+    <name>MarkdownNote</name>
+    <message>
+        <source>Hide %1</source>
+        <translation>Nascondi %1</translation>
+    </message>
+    <message>
+        <source>Show %1</source>
+        <translation>Mostra %1</translation>
+    </message>
+    <message>
+        <source>Copy %1</source>
+        <translation>Copia %1</translation>
+    </message>
+    <message>
+        <source>This note is too long to format and is shown as plain text.</source>
+        <translation>Questa nota è troppo lunga per la formattazione e viene mostrata come testo semplice.</translation>
+    </message>
+    <message>
+        <source>Copy text</source>
+        <translation>Copia testo</translation>
+    </message>
+    <message>
+        <source>Copy Markdown</source>
+        <translation>Copia Markdown</translation>
     </message>
 </context>
 <context>

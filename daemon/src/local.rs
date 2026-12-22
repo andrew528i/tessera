@@ -14,7 +14,7 @@ use serde::Serialize;
 use serde_json::Value;
 use tessera_api::{
     ActivityView, ApiError, AppView, Code, Created, DeviceView, EntryRef, ErrorCode, Exported, ExportedFile, ExportedPasskey, FieldInput, WebsiteIconView,
-    File, FileImportReport, Generated, GeneratedView, GroupView, HealthView, HiddenView, ImportPreviewView, ImportReport, InviteView,
+    File, FileImportReport, Generated, GeneratedView, GroupView, HealthView, HiddenDeleted, HiddenView, ImportPreviewView, ImportReport, InviteView,
     Moved, Request, Response, Revealed, Secret, SmsCode, Status, Style, UndoPreviewView, Undone, WeakView, read_line,
 };
 use tessera_core::clock::now_millis;
@@ -150,6 +150,7 @@ impl Session {
             Request::Listen => ok(self.shared.listen_view()),
             Request::SetListen { enabled, port, temporary } => self.shared.set_listen(enabled, port, temporary, Some(self.id)).and_then(ok),
             Request::Generate { style } => ok(Generated { password: generate(style)? }),
+            Request::DeleteHiddenSpace { password } => self.delete_hidden_space(&password),
             request => self.unlocked(request),
         }
     }
@@ -158,13 +159,17 @@ impl Session {
         let mutates = mutates(&request);
         let reply = self.query(request);
         if mutates && reply.is_ok() {
-            self.dirty = true;
-            self.shared.wake.notify_one();
-            if let Some(push) = &self.shared.push {
-                push.changed(None);
-            }
+            self.changed();
         }
         reply
+    }
+
+    fn changed(&mut self) {
+        self.dirty = true;
+        self.shared.wake.notify_one();
+        if let Some(push) = &self.shared.push {
+            push.changed(None);
+        }
     }
 
     fn query(&mut self, request: Request) -> Reply {
@@ -339,6 +344,10 @@ impl Session {
             Request::ChangePassword { current, new } => self.change_password(&current, &new),
             Request::ChangePasswordWithHidden { current, new, hidden } => self.change_password_with_hidden(&current, &new, Some(&hidden)),
             Request::CreateHiddenSpace { current, hidden } => self.create_hidden_space(&current, &hidden),
+            Request::CreateHiddenSpaceOpen { hidden } => {
+                vault.create_hidden_space_open(hidden.as_bytes())?;
+                done()
+            }
             Request::Sync => self.shared.handle.block_on(self.shared.sync_all()).and_then(ok),
             Request::Devices => devices(&self.shared),
             Request::Invite { name } => invite(&self.shared, vault, name.as_deref()),
@@ -473,7 +482,8 @@ impl Session {
             | Request::RestoreBackup { .. }
             | Request::Listen
             | Request::SetListen { .. }
-            | Request::Generate { .. } => unreachable!("handled before unlocking"),
+            | Request::Generate { .. }
+            | Request::DeleteHiddenSpace { .. } => unreachable!("handled before unlocking"),
         }
     }
 
@@ -525,7 +535,7 @@ impl Session {
             if hidden.as_bytes() == password.as_bytes() {
                 return Err(ApiError::new(ErrorCode::Invalid, "the hidden password must be different from the ordinary one"));
             }
-            check_password(hidden)?;
+            check_hidden_password(hidden)?;
         }
         let name = match name.map(str::trim).filter(|name| !name.is_empty()) {
             Some(name) => tessera_core::members::device_name(name)?,
@@ -659,7 +669,7 @@ impl Session {
             return Err(error);
         }
         if let Some(hidden) = hidden {
-            if let Err(error) = check_password(hidden) {
+            if let Err(error) = check_hidden_password(hidden) {
                 self.vault = Some(vault);
                 return Err(error);
             }
@@ -698,7 +708,7 @@ impl Session {
     }
 
     fn create_hidden_space(&mut self, current: &Secret, hidden: &Secret) -> Reply {
-        check_password(hidden)?;
+        check_hidden_password(hidden)?;
         if hidden.as_bytes() == current.as_bytes() {
             return Err(ApiError::new(ErrorCode::Invalid, "the hidden password must be different from the ordinary one"));
         }
@@ -708,6 +718,29 @@ impl Session {
         done()
     }
 
+    fn delete_hidden_space(&mut self, password: &Secret) -> Reply {
+        let vault = self.vault.as_mut().ok_or_else(locked)?;
+        if vault.space() == tessera_core::Space::Hidden {
+            tessera_core::attempts::check(&self.shared.replica)?;
+            let header = vault.header()?;
+            let candidate = tessera_core::hidden::HiddenKeys::derive(&header.kdf.stretch(password.as_bytes())?)?;
+            if vault.confirm_hidden(&candidate).is_err() {
+                tessera_core::attempts::failed(&self.shared.replica)?;
+                return Err(Error::WrongPassword.into());
+            }
+            tessera_core::attempts::succeed(&self.shared.replica);
+            vault.delete_hidden_space()?;
+            self.changed();
+            self.lock();
+            return ok(HiddenDeleted { closed: true });
+        }
+        let mut hidden = Vault::open_hidden(&self.shared.replica, password.as_bytes())?;
+        hidden.delete_hidden_space()?;
+        drop(hidden);
+        vault.refresh()?;
+        self.changed();
+        ok(HiddenDeleted { closed: false })
+    }
 }
 
 fn devices(shared: &Shared) -> Reply {
@@ -782,6 +815,7 @@ fn mutates(request: &Request) -> bool {
             | Request::ImportFileData { .. }
             | Request::UndoImport { .. }
             | Request::ExportFile { .. }
+            | Request::CreateHiddenSpaceOpen { .. }
     )
 }
 
@@ -949,6 +983,13 @@ fn changes(fields: &[FieldInput]) -> Vec<Change> {
 fn check_password(password: &Secret) -> Result<(), ApiError> {
     if password.chars().count() < 8 {
         return Err(ApiError::new(ErrorCode::Invalid, "the master password needs at least 8 characters"));
+    }
+    Ok(())
+}
+
+fn check_hidden_password(password: &Secret) -> Result<(), ApiError> {
+    if password.chars().count() < 8 {
+        return Err(ApiError::new(ErrorCode::Invalid, "the hidden password needs at least 8 characters"));
     }
     Ok(())
 }

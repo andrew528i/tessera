@@ -7,7 +7,7 @@ use serde_json::Value;
 use tempfile::TempDir;
 use tessera_api::{
     ApiError, Client, Code, Created, DeviceView, Entry, EntryRef, ErrorCode, Exported, ExportedPasskey, FieldInput, Generated, GeneratedView, GroupView, HealthView,
-    ImportReport, InviteView, ItemView, ListenView, MoveRef, Moved, Request, Revealed, SmsCode, Status, Style, SyncReport,
+    HiddenDeleted, ImportReport, InviteView, ItemView, ListenView, MoveRef, Moved, Request, Revealed, SmsCode, Status, Style, SyncReport,
 };
 use tessera_core::Kind;
 use tessera_core::members::DeviceKind;
@@ -300,6 +300,98 @@ fn a_hidden_space_is_created_later_without_changing_the_master_password() {
     desk.call::<()>(&Request::Lock).unwrap();
     unlock(&mut desk, "correct horse battery").unwrap();
     assert!(!desk.call::<Status>(&Request::Status).unwrap().hidden);
+    assert_eq!(titles(&mut desk), ["Mail"]);
+}
+
+#[test]
+fn a_hidden_space_is_created_and_deleted_from_the_open_vault_without_the_master_password() {
+    let daemon = Daemon::start(None);
+    let mut desk = daemon.client();
+    desk.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
+    desk.call::<Created>(&Request::Create { kind: Kind::Login, fields: vec![input(field::TITLE, "Mail")], group: None }).unwrap();
+    let create = |hidden: &str| Request::CreateHiddenSpaceOpen { hidden: secret(hidden) };
+    let delete = |password: &str| Request::DeleteHiddenSpace { password: secret(password) };
+
+    let short = desk.call::<()>(&create("short")).unwrap_err();
+    assert_eq!(short.code, ErrorCode::Invalid);
+    assert!(short.message.contains("hidden password"), "{}", short.message);
+    assert_eq!(desk.call::<()>(&create("correct horse battery")).unwrap_err().code, ErrorCode::Invalid);
+    desk.call::<()>(&create("quiet hidden room")).unwrap();
+    assert_eq!(desk.call::<()>(&create("quiet hidden room")).unwrap_err().code, ErrorCode::Invalid);
+    desk.call::<()>(&Request::Lock).unwrap();
+    unlock(&mut desk, "quiet hidden room").unwrap();
+    desk.call::<Created>(&Request::Create { kind: Kind::Login, fields: vec![input(field::TITLE, "Quiet")], group: None }).unwrap();
+    desk.call::<()>(&Request::Lock).unwrap();
+    unlock(&mut desk, "correct horse battery").unwrap();
+
+    assert_eq!(desk.call::<HiddenDeleted>(&delete("not the space")).unwrap_err().code, ErrorCode::WrongPassword);
+    assert_eq!(desk.call::<HiddenDeleted>(&delete("correct horse battery")).unwrap_err().code, ErrorCode::WrongPassword);
+    assert_eq!(desk.call::<HiddenDeleted>(&delete("quiet hidden room")).unwrap(), HiddenDeleted { closed: false });
+    let status: Status = desk.call(&Request::Status).unwrap();
+    assert!(status.unlocked && !status.hidden, "the ordinary vault stays open");
+    assert_eq!(titles(&mut desk), ["Mail"]);
+    desk.call::<()>(&Request::Lock).unwrap();
+    assert_eq!(unlock(&mut desk, "quiet hidden room").unwrap_err().code, ErrorCode::WrongPassword);
+}
+
+#[test]
+fn deleting_the_open_hidden_space_locks_the_session_without_a_message() {
+    let daemon = Daemon::start(None);
+    let mut desk = daemon.client();
+    desk.call::<()>(&Request::InitWithHidden { password: secret("correct horse battery"), hidden: secret("quiet hidden room"), name: None }).unwrap();
+    desk.call::<Created>(&Request::Create { kind: Kind::Login, fields: vec![input(field::TITLE, "Mail")], group: None }).unwrap();
+    desk.call::<()>(&Request::Lock).unwrap();
+    unlock(&mut desk, "quiet hidden room").unwrap();
+    desk.call::<Created>(&Request::Create { kind: Kind::Login, fields: vec![input(field::TITLE, "Quiet")], group: None }).unwrap();
+
+    let wrong = desk.call::<HiddenDeleted>(&Request::DeleteHiddenSpace { password: secret("correct horse battery") }).unwrap_err();
+    assert_eq!(wrong.code, ErrorCode::WrongPassword, "only this space's password deletes it");
+    assert_eq!(titles(&mut desk), ["Quiet"], "a wrong password leaves the space open");
+    let deleted = desk.call::<HiddenDeleted>(&Request::DeleteHiddenSpace { password: secret("quiet hidden room") }).unwrap();
+    assert_eq!(deleted, HiddenDeleted { closed: true });
+    assert!(!desk.call::<Status>(&Request::Status).unwrap().unlocked);
+    assert_eq!(desk.call::<Vec<Entry>>(&Request::List).unwrap_err().code, ErrorCode::Locked);
+    assert_eq!(unlock(&mut desk, "quiet hidden room").unwrap_err().code, ErrorCode::WrongPassword);
+    unlock(&mut desk, "correct horse battery").unwrap();
+    assert_eq!(titles(&mut desk), ["Mail"]);
+}
+
+#[test]
+fn wrong_hidden_space_passwords_on_delete_are_throttled_like_every_password_check() {
+    let daemon = Daemon::start(None);
+    let mut desk = daemon.client();
+    desk.call::<()>(&Request::InitWithHidden { password: secret("correct horse battery"), hidden: secret("quiet hidden room"), name: None }).unwrap();
+    let delete = |password: &str| Request::DeleteHiddenSpace { password: secret(password) };
+    let mut codes = Vec::new();
+    for _ in 0..3 {
+        codes.push(desk.call::<HiddenDeleted>(&delete("not the space")).unwrap_err().code);
+    }
+    assert_eq!(codes[..2], [ErrorCode::WrongPassword, ErrorCode::WrongPassword]);
+    assert!(matches!(codes[2], ErrorCode::Throttled { .. }), "{:?}", codes[2]);
+    assert!(matches!(desk.call::<HiddenDeleted>(&delete("quiet hidden room")).unwrap_err().code, ErrorCode::Throttled { .. }));
+    desk.call::<()>(&Request::Lock).unwrap();
+    assert!(matches!(unlock(&mut desk, "quiet hidden room").unwrap_err().code, ErrorCode::Throttled { .. }), "the unlock shares the throttle");
+}
+
+#[test]
+fn a_sync_while_the_hidden_space_is_open_leaves_the_ordinary_vault_clean() {
+    let daemon = Daemon::start(None);
+    let mut desk = daemon.client();
+    desk.call::<()>(&Request::InitWithHidden { password: secret("correct horse battery"), hidden: secret("quiet hidden room"), name: None }).unwrap();
+    desk.call::<Created>(&Request::Create { kind: Kind::Login, fields: vec![input(field::TITLE, "Mail")], group: None }).unwrap();
+    desk.call::<()>(&Request::Lock).unwrap();
+    unlock(&mut desk, "quiet hidden room").unwrap();
+    desk.call::<Created>(&Request::Create { kind: Kind::Login, fields: vec![input(field::TITLE, "Quiet")], group: None }).unwrap();
+    desk.call::<SyncReport>(&Request::Sync).unwrap();
+    desk.call::<()>(&Request::Lock).unwrap();
+    let replica = tessera_core::sync::Replica::open(&daemon.dir.path().join("state").join("replica.db")).unwrap();
+    let aux = tessera_core::hidden::aux_id(replica.header().unwrap().unwrap().vault);
+    let page = replica.serve_pull("test", 0).unwrap();
+    assert!(!page.more);
+    assert_eq!(page.versions.iter().filter(|version| version.id == aux).count(), 1, "the hidden keys never write the ordinary settings row");
+    unlock(&mut desk, "correct horse battery").unwrap();
+    let status: Status = desk.call(&Request::Status).unwrap();
+    assert!(!status.recovery && !status.newer_format && !status.hidden, "{status:?}");
     assert_eq!(titles(&mut desk), ["Mail"]);
 }
 

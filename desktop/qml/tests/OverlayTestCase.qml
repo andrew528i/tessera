@@ -34,7 +34,9 @@ TestCase {
     property var generatedForgets: []
     property var closeRequests: []
     property var importPreviewRequests: []
+    property var importPreviewRequestIds: []
     property var importRequests: []
+    property var importRequestIds: []
     property var activityRequests: []
     property var undoPreviewRequests: []
     property var undoImportRequests: []
@@ -103,7 +105,7 @@ TestCase {
         for (const name of ["selectedValues", "copiedValues", "copyMetadata", "openedUrls", "detailRequests", "totpImports",
                             "generatedValues", "savedEntries", "savedSnapshots", "unlockPasswords", "deletedEntries", "passkeyExports",
                             "createdGroups", "renamedGroups", "deletedGroups", "smsSelections", "generatedRequests",
-                            "generatedUses", "generatedForgets", "closeRequests", "importPreviewRequests", "importRequests",
+                            "generatedUses", "generatedForgets", "closeRequests", "importPreviewRequests", "importPreviewRequestIds", "importRequests", "importRequestIds",
                             "activityRequests", "undoPreviewRequests", "undoImportRequests", "exportRequests", "openInMainRequests",
                             "importRowRequests", "verifyRequests"]) {
             testCase[name] = []
@@ -150,9 +152,11 @@ TestCase {
         record(root.generatedForgetRequested, "generatedForgets", id => id)
         record(root.closeRequested, "closeRequests", () => true)
         record(root.importPreviewRequested, "importPreviewRequests", (path, password, keyFile) => [path, password, keyFile])
+        record(root.importPreviewRequested, "importPreviewRequestIds", (path, password, keyFile, request) => request)
         record(root.importRowRequested, "importRowRequests", (path, password, keyFile, key) => [path, password, keyFile, key])
         record(root.verifyRequested, "verifyRequests", password => password)
         record(root.importRequested, "importRequests", (path, password, keyFile, placement, group) => [path, password, keyFile, placement, group])
+        record(root.importRequested, "importRequestIds", (path, password, keyFile, placement, group, request) => request)
         record(root.activityRequested, "activityRequests", () => true)
         record(root.undoPreviewRequested, "undoPreviewRequests", id => id)
         record(root.undoImportRequested, "undoImportRequests", id => id)

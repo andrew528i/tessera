@@ -388,8 +388,8 @@ Window {
         importExportPage.view.setPreview(preview, request)
     }
 
-    function setImportReport(report) {
-        importExportPage.view.setReport(report)
+    function setImportReport(report, request) {
+        importExportPage.view.setReport(report, request)
     }
 
     function importFailed(message, kind, request) {

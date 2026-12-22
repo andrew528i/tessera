@@ -160,6 +160,41 @@ TestCase {
         compare(kwin.workspace.activeWindow, main, "a dialog already closed is never activated")
     }
 
+    function test_a_file_dialog_opened_from_the_quick_window_shows_above_it_and_gives_the_focus_back() {
+        const main = tesseraWindow("main", 1280, false)
+        const kwin = runScript([main], 1)
+        const quick = tesseraWindow("quick", 580, true)
+        kwin.workspace.stackingOrder.push(quick)
+        kwin.handlers.added(quick)
+        kwin.workspace.activeWindow = quick
+        kwin.handlers.activated(quick)
+        compare(quick.keepAbove, true)
+
+        const chooser = kwinWindow("chooser", "KeePassXC", "xdg-desktop-portal-kde", 777)
+        chooser.frameGeometry = { x: 0, y: 0, width: 4000, height: 2000 }
+        kwin.workspace.stackingOrder.push(chooser)
+        kwin.handlers.added(chooser)
+        compare(quick.keepAbove, false, "the overlay stops covering the file dialog")
+        compare(kwin.workspace.activeWindow, chooser)
+        const sent = kwin.sent.length
+        kwin.workspace.cursorPos = { x: 10, y: 10 }
+        kwin.handlers.activated(chooser)
+        compare(kwin.workspace.activeWindow, chooser, "with focus follows mouse the dialog keeps the focus")
+        verify(!kwin.sent.slice(sent).some(call => call[0] === "quickDeactivated"), "the overlay is not closed by its own dialog")
+
+        const folder = kwinWindow("folder", "New Folder", "xdg-desktop-portal-kde", 777)
+        kwin.handlers.added(folder)
+        kwin.handlers.removed(folder)
+        compare(quick.keepAbove, false, "a second dialog closing leaves the file dialog in front")
+        kwin.handlers.removed(chooser)
+        compare(quick.keepAbove, true, "the overlay is kept above again")
+        compare(kwin.workspace.activeWindow, quick, "and has the keyboard back")
+
+        const other = kwinWindow("other", "Open", "org.example.Editor", 555)
+        kwin.handlers.added(other)
+        compare(quick.keepAbove, true, "another app's window does not lower the overlay")
+    }
+
     function test_only_the_quick_window_is_anchored_and_kept_out_of_the_taskbar() {
         const main = tesseraWindow("main", 1280, false)
         const kwin = runScript([main], 0)

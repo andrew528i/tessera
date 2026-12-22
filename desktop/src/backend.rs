@@ -151,7 +151,7 @@ pub mod qobject {
         fn password_checked(self: Pin<&mut Backend>, ok: bool, message: QString);
         #[qsignal]
         #[cxx_name = "importFinished"]
-        fn import_finished(self: Pin<&mut Backend>, report: QString);
+        fn import_finished(self: Pin<&mut Backend>, report: QString, request: i32);
         #[qsignal]
         #[cxx_name = "importFailed"]
         fn import_failed(self: Pin<&mut Backend>, message: QString, kind: QString, request: i32);
@@ -299,7 +299,7 @@ pub mod qobject {
         fn verify_password(self: Pin<&mut Backend>, password: &QString);
         #[qinvokable]
         #[cxx_name = "importFile"]
-        fn import_file(self: Pin<&mut Backend>, path: &QString, password: &QString, key_file: &QString, placement: &QString, group: &QString);
+        fn import_file(self: Pin<&mut Backend>, path: &QString, password: &QString, key_file: &QString, placement: &QString, group: &QString, request: i32);
         #[qinvokable]
         #[cxx_name = "loadActivity"]
         fn load_activity(self: Pin<&mut Backend>);
@@ -843,9 +843,9 @@ impl Backend {
             }
             Update::ImportRow(details) => self.import_row_ready(text(&details)),
             Update::PasswordChecked { ok, message } => self.password_checked(ok, text(&message)),
-            Update::ImportDone(report) => {
+            Update::ImportDone(report, request) => {
                 let value = serde_json::to_value(&report).unwrap_or_default();
-                self.import_finished(json(&value));
+                self.import_finished(json(&value), request);
             }
             Update::ImportFailed { message, kind, request } => self.import_failed(text(&message), text(&kind), request),
             Update::ExportFailed { message, kind, request } => self.export_failed(text(&message), text(&kind), request),
@@ -1101,7 +1101,7 @@ impl qobject::Backend {
         self.drive(move |controller| controller.verify_password(password));
     }
 
-    pub fn import_file(self: Pin<&mut Self>, path: &QString, password: &QString, key_file: &QString, placement: &QString, group: &QString) {
+    pub fn import_file(self: Pin<&mut Self>, path: &QString, password: &QString, key_file: &QString, placement: &QString, group: &QString, request: i32) {
         let (path, password, key_file, placement, group) = (
             path.to_string(),
             Zeroizing::new(password.to_string()),
@@ -1109,7 +1109,7 @@ impl qobject::Backend {
             placement.to_string(),
             group.to_string(),
         );
-        self.drive(move |controller| controller.import_file(path, password, key_file, placement, group));
+        self.drive(move |controller| controller.import_file(path, password, key_file, placement, group, request));
     }
 
     pub fn load_activity(self: Pin<&mut Self>) {
@@ -1133,7 +1133,8 @@ impl qobject::Backend {
 
     pub fn choose_file(self: Pin<&mut Self>, kind: &QString, title: &QString, name: &QString, request: i32) {
         let (kind, title, name) = (kind.to_string(), title.to_string(), name.to_string());
-        self.drive(move |controller| controller.choose_file(kind, title, name, request));
+        let parent = crate::native::ffi::focus_window_xid();
+        self.drive(move |controller| controller.choose_file(kind, title, name, parent, request));
     }
 
     pub fn delete_entry(self: Pin<&mut Self>, path: &QString) {

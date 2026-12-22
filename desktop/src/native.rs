@@ -25,6 +25,8 @@ pub mod ffi {
         fn anyWindowActive() -> bool;
         #[rust_name = "grab_keyboard"]
         fn grabKeyboard(grab: bool) -> bool;
+        #[rust_name = "focus_window_xid"]
+        fn focusWindowXid() -> u64;
         #[rust_name = "open_url"]
         fn openUrl(url: &QString);
         fn quit();

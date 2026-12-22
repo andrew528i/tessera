@@ -1,4 +1,7 @@
 Nouveautés 1.3 :
-- Les notes peuvent être écrites en Markdown : titres, listes, cases à cocher, tableaux et liens ; désactivable par note dans Mise en forme (Markdown)
-- Autant d’espaces cachés que voulu, chacun avec son propre mot de passe ; appuyez longuement sur le titre Paramètres pour en créer ou supprimer un
-- Supprimer un espace caché prend effet immédiatement sur ce téléphone et sur vos autres appareils à leur prochaine synchronisation
+- Cartes avec adresse de facturation pour les formulaires de paiement
+- Notes en Markdown avec cases à cocher
+- Espaces cachés sans limite, aussi sur l’ordinateur : appui long sur le titre Paramètres
+- Appareils avec leur version et leur dernière synchro
+- Pas de suggestions dans les messageries ; alertes pour cartes et sites douteux
+- Tessera Desktop repensé : fenêtre rapide, saisie sur toute disposition de clavier, Wi-Fi

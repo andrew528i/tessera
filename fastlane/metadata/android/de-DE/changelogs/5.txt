@@ -1,4 +1,7 @@
 Neu in 1.3:
-- Notizen können in Markdown geschrieben werden: Überschriften, Listen, Checklisten, Tabellen und Links; pro Notiz unter Formatierung (Markdown) abschaltbar
-- Beliebig viele versteckte Bereiche, jeder mit eigenem Passwort; zum Erstellen oder Löschen den Titel der Einstellungen gedrückt halten
-- Das Löschen eines versteckten Bereichs wirkt auf diesem Telefon sofort und auf anderen Geräten beim nächsten Abgleich
+- Karten mit Rechnungsadresse füllen Bezahlformulare aus
+- Markdown-Notizen mit Checklisten zum Abhaken
+- Beliebig viele versteckte Bereiche, auch am Computer: Titel der Einstellungen gedrückt halten
+- Geräte zeigen Version und letzte Synchronisierung
+- Keine Vorschläge in Chats; Hinweise bei seltsamen Kartennummern und Websites
+- Tessera Desktop neu gestaltet: Schnellfenster, Tippen mit jeder Tastaturbelegung, WLAN

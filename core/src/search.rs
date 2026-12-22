@@ -114,33 +114,33 @@ fn subsequence(value: &[char], token: &[char], weight: i32) -> Option<i32> {
 
 fn near(value: &[char], token: &[char], weight: i32) -> Option<i32> {
     let allowed = if token.len() >= 7 { 2 } else if token.len() >= 4 { 1 } else { return None };
-    if value.len() < token.len() {
+    let Some(first) = token.first() else {
         return None;
-    }
+    };
     let mut best: Option<(usize, usize)> = None;
-    for start in 0..=value.len() - token.len() {
-        let distance = distance(&value[start..start + token.len()], token);
-        if distance <= allowed && best.is_none_or(|(_, closest)| distance < closest) {
-            best = Some((start, distance));
+    for start in 0..value.len() {
+        if value[start] != *first {
+            continue;
+        }
+        let limit = (start + token.len() + allowed).min(value.len());
+        let mut row: Vec<usize> = (0..=token.len()).collect();
+        for end in start + 1..=limit {
+            let mut diagonal = row[0];
+            row[0] = end - start;
+            for index in 1..=token.len() {
+                let above = row[index];
+                let cost = usize::from(token[index - 1] != value[end - 1]);
+                row[index] = (above + 1).min(row[index - 1] + 1).min(diagonal + cost);
+                diagonal = above;
+            }
+            let distance = row[token.len()];
+            if distance <= allowed && best.is_none_or(|(_, closest)| distance < closest) {
+                best = Some((start, distance));
+            }
         }
     }
     let (start, distance) = best?;
     Some(weight * 25 / 10 - distance as i32 * 25 - start.min(40) as i32 * 2)
-}
-
-fn distance(left: &[char], right: &[char]) -> usize {
-    let mut row: Vec<usize> = (0..=right.len()).collect();
-    for (index, character) in left.iter().enumerate() {
-        let mut previous = row[0];
-        row[0] = index + 1;
-        for (column, other) in right.iter().enumerate() {
-            let cost = usize::from(character != other);
-            let next = (row[column + 1] + 1).min(row[column] + 1).min(previous + cost);
-            previous = row[column + 1];
-            row[column + 1] = next;
-        }
-    }
-    row[right.len()]
 }
 
 fn website(url: &str) -> String {
@@ -253,6 +253,7 @@ mod tests {
         assert_eq!(titles(&vault, "gthb", 0), ["GitHub"]);
         assert_eq!(titles(&vault, "githib", 0), ["GitHub"]);
         assert_eq!(titles(&vault, "gethub", 0), ["GitHub"]);
+        assert_eq!(titles(&vault, "githubb", 0), ["GitHub"]);
         assert_eq!(titles(&vault, "prtnml", 0), ["Proton Mail"]);
         assert_eq!(titles(&vault, "gzzz", 0), Vec::<&str>::new());
     }

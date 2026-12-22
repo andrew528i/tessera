@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["api", "cli", "core", "daemon", "ffi", "icons", "net"]
+members = ["api", "cli", "core", "daemon", "extension/host", "ffi", "icons", "net"]
 
 [workspace.package]
 version = "0.1.0"

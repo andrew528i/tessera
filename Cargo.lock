@@ -4054,6 +4054,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tessera-browser-host"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tessera-api",
+ "tessera-core",
+ "zeroize",
+]
+
+[[package]]
 name = "tessera-cli"
 version = "0.1.0"
 dependencies = [

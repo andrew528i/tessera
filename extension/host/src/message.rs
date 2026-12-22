@@ -3,14 +3,18 @@ use std::io::{Read, Write};
 use serde::{Deserialize, Serialize};
 use tessera_api::Secret;
 use tessera_core::Id;
+use tessera_core::checkout::Choice;
 use tessera_core::form::{Field, FieldKind, Input};
 use zeroize::Zeroizing;
 
-pub const MAX_MESSAGE: usize = 64 * 1024;
+pub const MAX_MESSAGE: usize = 256 * 1024;
 pub const MAX_REPLY: usize = 1024 * 1024;
 pub const MAX_FIELDS: usize = 200;
 pub const MAX_TEXT: usize = 256;
 pub const MAX_PAGE_TEXT: usize = 4096;
+pub const MAX_QUERY: usize = 200;
+pub const MAX_HOSTS: usize = 50;
+pub const MAX_OPTIONS: usize = 400;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Refusal {
@@ -20,16 +24,56 @@ pub enum Refusal {
 }
 
 #[derive(Debug)]
+pub struct Page {
+    pub input: Input,
+    pub groups: Vec<i32>,
+    pub buttons: Vec<(i32, String)>,
+    pub choices: Vec<Vec<Choice>>,
+}
+
+#[derive(Debug)]
 pub enum Command {
+    State,
     Logins { origin: String },
-    Fill { origin: String, id: Id, form: Input },
+    Search { query: String },
+    Value { id: Id, field: Copied },
+    Icons { hosts: Vec<String> },
+    Cards,
+    Judge { origin: String, page: Page, previous: Option<String> },
+    Fill { origin: String, id: Id, page: Page, anchor: Option<usize> },
+    FillCard { origin: String, id: Id, page: Page, anchor: Option<usize> },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Copied {
+    Username,
+    Password,
+    Code,
+}
+
+impl Copied {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Username => "username",
+            Self::Password => "password",
+            Self::Code => "code",
+        }
+    }
 }
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 enum Message {
+    State {},
     Logins { origin: String },
-    Fill { origin: String, id: Id, form: Form },
+    Search { query: String },
+    Value { id: Id, field: Copied },
+    Icons { hosts: Vec<String> },
+    Cards {},
+    Judge { origin: String, form: Form, #[serde(default)] previous: Option<String> },
+    Fill { origin: String, id: Id, form: Form, #[serde(default)] anchor: Option<usize> },
+    FillCard { origin: String, id: Id, form: Form, #[serde(default)] anchor: Option<usize> },
 }
 
 #[derive(Deserialize)]
@@ -39,6 +83,15 @@ struct Form {
     #[serde(default)]
     screen: String,
     #[serde(default)]
+    buttons: String,
+    #[serde(default)]
+    forms: Vec<Group>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Group {
+    group: i32,
     buttons: String,
 }
 
@@ -67,9 +120,26 @@ struct Described {
     max_length: i32,
     #[serde(default)]
     focused: bool,
+    #[serde(default = "no_group")]
+    group: i32,
+    #[serde(default)]
+    options: Vec<Offered>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Offered {
+    #[serde(default)]
+    value: String,
+    #[serde(default)]
+    text: String,
 }
 
 fn no_limit() -> i32 {
+    -1
+}
+
+fn no_group() -> i32 {
     -1
 }
 
@@ -91,6 +161,12 @@ pub struct Value {
     pub index: usize,
     pub kind: &'static str,
     pub value: Secret,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Judged {
+    pub roles: Vec<Option<&'static str>>,
+    pub continues: bool,
 }
 
 pub fn read(reader: &mut impl Read) -> Result<Option<Zeroizing<Vec<u8>>>, Refusal> {
@@ -128,22 +204,69 @@ pub fn write(writer: &mut impl Write, reply: &impl Serialize) -> std::io::Result
 
 pub fn parse(bytes: &[u8]) -> Result<Command, Refusal> {
     let message: Message = serde_json::from_slice(bytes).map_err(|_| Refusal::Invalid)?;
-    match message {
-        Message::Logins { origin } => Ok(Command::Logins { origin: checked_origin(origin)? }),
-        Message::Fill { origin, id, form } => Ok(Command::Fill { origin: checked_origin(origin)?, id, form: checked_form(form)? }),
-    }
+    Ok(match message {
+        Message::State {} => Command::State,
+        Message::Cards {} => Command::Cards,
+        Message::Logins { origin } => Command::Logins { origin: checked_origin(origin)? },
+        Message::Search { query } if !query.trim().is_empty() && query.chars().count() <= MAX_QUERY => Command::Search { query },
+        Message::Search { .. } => return Err(Refusal::Invalid),
+        Message::Value { id, field } => Command::Value { id, field },
+        Message::Icons { hosts } if hosts.len() <= MAX_HOSTS && hosts.iter().all(|host| tessera_core::site::origin(&format!("https://{host}")).is_some()) => {
+            Command::Icons { hosts }
+        }
+        Message::Icons { .. } => return Err(Refusal::Invalid),
+        Message::Judge { origin, form, previous } => Command::Judge {
+            origin: checked_origin(origin)?,
+            page: checked_form(form)?,
+            previous: previous.map(checked_origin).transpose()?,
+        },
+        Message::Fill { origin, id, form, anchor } => {
+            let page = checked_form(form)?;
+            Command::Fill { origin: checked_origin(origin)?, id, anchor: checked_anchor(anchor, &page)?, page }
+        }
+        Message::FillCard { origin, id, form, anchor } => {
+            let page = checked_form(form)?;
+            Command::FillCard { origin: checked_origin(origin)?, id, anchor: checked_anchor(anchor, &page)?, page }
+        }
+    })
 }
 
 fn checked_origin(origin: String) -> Result<String, Refusal> {
     tessera_core::site::origin(&origin).map(|_| origin).ok_or(Refusal::Invalid)
 }
 
-fn checked_form(form: Form) -> Result<Input, Refusal> {
-    if form.fields.len() > MAX_FIELDS || form.screen.len() > MAX_PAGE_TEXT || form.buttons.len() > MAX_PAGE_TEXT {
+fn checked_anchor(anchor: Option<usize>, page: &Page) -> Result<Option<usize>, Refusal> {
+    match anchor {
+        Some(index) if index >= page.input.fields.len() => Err(Refusal::Invalid),
+        anchor => Ok(anchor),
+    }
+}
+
+fn checked_form(form: Form) -> Result<Page, Refusal> {
+    if form.fields.len() > MAX_FIELDS
+        || form.screen.len() > MAX_PAGE_TEXT
+        || form.buttons.len() > MAX_PAGE_TEXT
+        || form.forms.len() > MAX_FIELDS
+        || form.forms.iter().any(|group| group.buttons.len() > MAX_PAGE_TEXT)
+    {
         return Err(Refusal::Invalid);
     }
-    let fields = form.fields.into_iter().enumerate().map(|(index, described)| field(index, described)).collect::<Result<Vec<_>, _>>()?;
-    Ok(Input { fields, screen: form.screen, buttons: form.buttons, manual: true, ..Input::default() })
+    let groups = form.fields.iter().map(|described| described.group).collect();
+    let mut choices = Vec::with_capacity(form.fields.len());
+    let mut fields = Vec::with_capacity(form.fields.len());
+    for (index, mut described) in form.fields.into_iter().enumerate() {
+        if described.options.len() > MAX_OPTIONS || described.options.iter().any(|option| option.value.len() > MAX_TEXT || option.text.len() > MAX_TEXT) {
+            return Err(Refusal::Invalid);
+        }
+        choices.push(std::mem::take(&mut described.options).into_iter().map(|option| Choice { value: option.value, text: option.text }).collect());
+        fields.push(field(index, described)?);
+    }
+    Ok(Page {
+        input: Input { fields, screen: form.screen, buttons: form.buttons, manual: true, ..Input::default() },
+        groups,
+        buttons: form.forms.into_iter().map(|group| (group.group, group.buttons)).collect(),
+        choices,
+    })
 }
 
 fn field(index: usize, described: Described) -> Result<Field, Refusal> {
@@ -188,24 +311,6 @@ fn field(index: usize, described: Described) -> Result<Field, Refusal> {
         focused: described.focused,
         ..Field::default()
     })
-}
-
-pub struct Targets {
-    pub username: Option<usize>,
-    pub password: Option<usize>,
-    pub reason: Option<&'static str>,
-}
-
-pub fn targets(form: &Input, username: Option<&str>) -> Targets {
-    let verdict = tessera_core::form::classify(form);
-    let password = verdict.passwords.iter().copied().find(|index| !verdict.fresh.contains(index));
-    let username = verdict.login.filter(|_| !(verdict.local_part && username.is_some_and(|name| name.contains('@'))));
-    let reason = match (username, password) {
-        (None, None) if !verdict.fresh.is_empty() => Some("signup"),
-        (None, None) => Some("no_form"),
-        _ => None,
-    };
-    Targets { username, password, reason }
 }
 
 #[cfg(test)]
@@ -255,6 +360,8 @@ mod tests {
     #[test]
     fn only_known_requests_with_a_real_origin_pass() {
         assert!(matches!(command(r#"{"op":"logins","origin":"https://github.com"}"#), Ok(Command::Logins { origin }) if origin == "https://github.com"));
+        assert!(matches!(command(r#"{"op":"state"}"#), Ok(Command::State)));
+        assert!(matches!(command(r#"{"op":"cards"}"#), Ok(Command::Cards)));
         for refused in [
             "",
             "[]",
@@ -262,6 +369,7 @@ mod tests {
             r#"{"origin":"https://github.com"}"#,
             r#"{"op":"reveal","origin":"https://github.com"}"#,
             r#"{"op":"unlock","password":"x"}"#,
+            r#"{"op":"state","origin":"https://github.com"}"#,
             r#"{"op":"logins","origin":"https://github.com","extra":1}"#,
             r#"{"op":"logins","origin":"https://github.com/login"}"#,
             r#"{"op":"logins","origin":"https://GitHub.com"}"#,
@@ -276,8 +384,28 @@ mod tests {
     }
 
     #[test]
+    fn search_copy_and_icon_requests_are_bounded() {
+        assert!(matches!(command(r#"{"op":"search","query":"git"}"#), Ok(Command::Search { query }) if query == "git"));
+        let id = Id([7; 16]);
+        assert!(matches!(command(&format!(r#"{{"op":"value","id":"{id}","field":"password"}}"#)), Ok(Command::Value { field: Copied::Password, .. })));
+        assert!(matches!(command(&format!(r#"{{"op":"value","id":"{id}","field":"code"}}"#)), Ok(Command::Value { field: Copied::Code, .. })));
+        assert!(matches!(command(r#"{"op":"icons","hosts":["github.com","xn--80ak6aa92e.com"]}"#), Ok(Command::Icons { hosts }) if hosts.len() == 2));
+        for refused in [
+            r#"{"op":"search","query":"  "}"#.to_owned(),
+            format!(r#"{{"op":"search","query":"{}"}}"#, "a".repeat(MAX_QUERY + 1)),
+            format!(r#"{{"op":"value","id":"{id}","field":"notes"}}"#),
+            r#"{"op":"value","id":"github","field":"password"}"#.to_owned(),
+            r#"{"op":"icons","hosts":["github.com/login"]}"#.to_owned(),
+            r#"{"op":"icons","hosts":["../etc"]}"#.to_owned(),
+            format!(r#"{{"op":"icons","hosts":[{}]}}"#, vec![r#""a.com""#; MAX_HOSTS + 1].join(",")),
+        ] {
+            assert_eq!(command(&refused).unwrap_err(), Refusal::Invalid, "{refused}");
+        }
+    }
+
+    #[test]
     fn a_fill_request_needs_a_real_id_and_a_bounded_form() {
-        assert!(matches!(command(&form("[]")), Ok(Command::Fill { form, .. }) if form.fields.is_empty() && form.manual));
+        assert!(matches!(command(&form("[]")), Ok(Command::Fill { page, .. }) if page.input.fields.is_empty() && page.input.manual));
         let bad_id = form("[]").replace(&Id([7; 16]).to_string(), "github");
         assert_eq!(command(&bad_id).unwrap_err(), Refusal::Invalid);
         let unknown = form(r#"[{"type":"text","value":"secret"}]"#);
@@ -291,42 +419,16 @@ mod tests {
         let screen = form("[]").replace("\"screen\":\"Sign in\"", &format!("\"screen\":\"{}\"", "a".repeat(MAX_PAGE_TEXT + 1)));
         assert_eq!(command(&screen).unwrap_err(), Refusal::Invalid);
         assert_eq!(command(&form(r#"[{"max_length":-2}]"#)).unwrap_err(), Refusal::Invalid);
-    }
-
-    fn fill_form(fields: &str) -> Input {
-        match command(&form(fields)) {
-            Ok(Command::Fill { form, .. }) => form,
-            other => panic!("not a fill: {other:?}"),
-        }
+        let options = format!(r#"[{{"type":"select","options":[{}]}}]"#, vec![r#"{"value":"a","text":"b"}"#; MAX_OPTIONS + 1].join(","));
+        assert_eq!(command(&form(&options)).unwrap_err(), Refusal::Invalid);
+        let anchored = form("[{}]").replace(r#""form":"#, r#""anchor":1,"form":"#);
+        assert_eq!(command(&anchored).unwrap_err(), Refusal::Invalid, "the anchor must be one of the described fields");
     }
 
     #[test]
-    fn the_core_picks_the_login_and_the_current_password() {
-        let sign_in = fill_form(
-            r#"[{"type":"search","name":"q","placeholder":"Search"},{"type":"email","name":"login","autocomplete":"username"},{"type":"password","name":"password","autocomplete":"current-password"}]"#,
-        );
-        let picked = targets(&sign_in, Some("alex@example.com"));
-        assert_eq!((picked.username, picked.password, picked.reason), (Some(1), Some(2), None));
-
-        let plain = fill_form(r#"[{"type":"text","name":"user"},{"type":"password","name":"pass"}]"#);
-        let picked = targets(&plain, Some("alex"));
-        assert_eq!((picked.username, picked.password), (Some(0), Some(1)));
-
-        let first_step = fill_form(r#"[{"type":"email","name":"identifier","autocomplete":"username","focused":true}]"#);
-        let picked = targets(&first_step, Some("alex@example.com"));
-        assert_eq!((picked.username, picked.password, picked.reason), (Some(0), None, None));
-    }
-
-    #[test]
-    fn a_sign_up_form_or_a_page_without_one_gets_nothing() {
-        let sign_up = fill_form(
-            r#"[{"type":"password","name":"new","autocomplete":"new-password","label":"New password"},{"type":"password","name":"confirm","autocomplete":"new-password","label":"Confirm password"}]"#,
-        );
-        let picked = targets(&sign_up, Some("alex"));
-        assert_eq!((picked.username, picked.password, picked.reason), (None, None, Some("signup")));
-
-        let search = fill_form(r#"[{"type":"search","name":"q","placeholder":"Search"}]"#);
-        let picked = targets(&search, Some("alex"));
-        assert_eq!((picked.username, picked.password, picked.reason), (None, None, Some("no_form")));
+    fn a_judge_request_checks_the_previous_origin_too() {
+        let body = |previous: &str| format!(r#"{{"op":"judge","origin":"https://accounts.google.com","previous":"{previous}","form":{{"fields":[]}}}}"#);
+        assert!(matches!(command(&body("https://google.com")), Ok(Command::Judge { previous: Some(_), .. })));
+        assert_eq!(command(&body("javascript:alert(1)")).unwrap_err(), Refusal::Invalid);
     }
 }

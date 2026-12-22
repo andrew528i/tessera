@@ -1,13 +1,18 @@
 mod message;
+mod plan;
 
+use std::collections::BTreeMap;
 use std::io::{BufReader, BufWriter};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use serde::Serialize;
-use tessera_api::{ApiError, Client, ErrorCode, PageLogin, PageSecret, Request};
+use tessera_api::{ApiError, Client, ErrorCode, PageCardSecret, PageCardView, PageLogin, PageSecret, Request, Revealed, Secret, WebsiteIconView};
+use tessera_core::Id;
+use tessera_core::checkout::Card;
+use zeroize::Zeroizing;
 
-use crate::message::{Command, Filled, Refusal, Reply, Value};
+use crate::message::{Command, Filled, Judged, Page, Refusal, Reply, Value};
 
 const FIREFOX_ID: &str = "tessera@panzer.dev";
 const CHROMIUM_ORIGIN: &str = "chrome-extension://fmjicmdijbdlkanalofapibkigndflbh/";
@@ -46,8 +51,15 @@ fn called_by_tessera(arguments: &[String]) -> bool {
 
 fn answer(socket: &Path, command: Command, output: &mut impl std::io::Write) -> std::io::Result<()> {
     match command {
-        Command::Logins { origin } => send(output, logins(socket, origin)),
-        Command::Fill { origin, id, form } => send(output, fill(socket, origin, id, &form)),
+        Command::State => send(output, call::<Vec<WebsiteIconView>>(socket, &Request::PageIcons { hosts: Vec::new() }).map(|_| "unlocked")),
+        Command::Logins { origin } => send(output, call::<Vec<PageLogin>>(socket, &Request::PageLogins { origin })),
+        Command::Search { query } => send(output, call::<Vec<PageLogin>>(socket, &Request::PageSearch { query })),
+        Command::Value { id, field } => send(output, call::<Revealed>(socket, &Request::PageValue { id, field: field.name().to_owned() }).map(|revealed| revealed.value)),
+        Command::Icons { hosts } => send(output, call::<Vec<WebsiteIconView>>(socket, &Request::PageIcons { hosts }).map(icons)),
+        Command::Cards => send(output, call::<Vec<PageCardView>>(socket, &Request::PageCards)),
+        Command::Judge { origin, page, previous } => send(output, Ok::<_, &str>(judge(&origin, &page, previous.as_deref()))),
+        Command::Fill { origin, id, page, anchor } => send(output, fill(socket, origin, id, &page, anchor)),
+        Command::FillCard { origin, id, page, anchor } => send(output, fill_card(socket, &origin, id, &page, anchor)),
     }
 }
 
@@ -58,24 +70,70 @@ fn send<T: Serialize>(output: &mut impl std::io::Write, result: Result<T, &'stat
     }
 }
 
-fn logins(socket: &Path, origin: String) -> Result<Vec<PageLogin>, &'static str> {
-    connect(socket)?.call(&Request::PageLogins { origin }).map_err(code)
+fn call<T: serde::de::DeserializeOwned>(socket: &Path, request: &Request) -> Result<T, &'static str> {
+    connect(socket)?.call(request).map_err(code)
 }
 
-fn fill(socket: &Path, origin: String, id: tessera_core::Id, form: &tessera_core::form::Input) -> Result<Filled, &'static str> {
-    let mut client = connect(socket)?;
-    let logins: Vec<PageLogin> = client.call(&Request::PageLogins { origin: origin.clone() }).map_err(code)?;
-    let login = logins.iter().find(|login| login.id == id).ok_or("not_found")?;
-    let targets = message::targets(form, login.username.as_deref());
+fn icons(found: Vec<WebsiteIconView>) -> BTreeMap<String, String> {
+    found.into_iter().map(|icon| (icon.host, icon.icon)).collect()
+}
+
+fn judge(origin: &str, page: &Page, previous: Option<&str>) -> Judged {
+    let continues = previous.is_some_and(|previous| {
+        let host = |text: &str| tessera_core::site::origin(text).map(|origin| origin.host);
+        matches!((host(origin), host(previous)), (Some(now), Some(before)) if tessera_core::site::same_site(&now, &before))
+    });
+    Judged { roles: plan::roles(page).into_iter().map(|role| role.map(|role| role.name())).collect(), continues }
+}
+
+fn fill(socket: &Path, origin: String, id: Id, page: &Page, anchor: Option<usize>) -> Result<Filled, &'static str> {
+    let roles = plan::roles(page);
+    let targets = plan::login_targets(page, &roles, anchor);
     if targets.reason.is_some() {
         return Ok(Filled { values: Vec::new(), reason: targets.reason });
     }
+    let mut client = connect(socket)?;
     let secret: PageSecret = client.call(&Request::PageFill { origin, id }).map_err(code)?;
-    let values = [("username", targets.username, secret.username), ("password", targets.password, secret.password)]
+    let code_value = match targets.code {
+        Some(_) => Some(client.call::<Revealed>(&Request::PageValue { id, field: "code".into() }).map_err(code)?.value),
+        None => None,
+    };
+    let values: Vec<Value> = [("text", targets.username, secret.username), ("password", targets.password, secret.password), ("text", targets.code, code_value)]
         .into_iter()
         .filter_map(|(kind, index, value)| Some(Value { index: index?, kind, value: value? }))
-        .collect::<Vec<_>>();
+        .collect();
     let reason = values.is_empty().then_some("nothing_saved");
+    Ok(Filled { values, reason })
+}
+
+fn fill_card(socket: &Path, origin: &str, id: Id, page: &Page, anchor: Option<usize>) -> Result<Filled, &'static str> {
+    let secure = tessera_core::site::origin(origin).is_some_and(|page| page.secure || matches!(page.host.as_str(), "localhost" | "127.0.0.1" | "::1"));
+    if !secure {
+        return Ok(Filled { values: Vec::new(), reason: Some("insecure") });
+    }
+    let secret: PageCardSecret = call(socket, &Request::PageCard { id })?;
+    let plain = |value: Option<Secret>| value.map(|value| value.as_str().to_owned());
+    let card = Zeroizing::new(Card {
+        number: plain(secret.number),
+        holder: plain(secret.holder),
+        expiry: plain(secret.expiry),
+        code: plain(secret.code),
+        name: plain(secret.name),
+        email: plain(secret.email),
+        phone: plain(secret.phone),
+        line1: plain(secret.line1),
+        line2: plain(secret.line2),
+        city: plain(secret.city),
+        region: plain(secret.region),
+        postal: plain(secret.postal),
+        country: plain(secret.country),
+    });
+    let roles = plan::roles(page);
+    let values: Vec<Value> = plan::card_values(page, &roles, anchor, &card)
+        .into_iter()
+        .map(|(index, kind, value)| Value { index, kind, value: Zeroizing::new(value) })
+        .collect();
+    let reason = values.is_empty().then_some("no_form");
     Ok(Filled { values, reason })
 }
 

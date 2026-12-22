@@ -663,7 +663,11 @@ ColumnLayout {
         }
         if (kind === "wrong-password") {
             if (password.length === 0) {
-                showIssue("", qsTr("Enter the password this file was made with."), [])
+                if (stage === "credentials") {
+                    showIssue("", qsTr("Enter the password this file was made with."), [])
+                } else {
+                    clearIssue()
+                }
                 keyHint = source === "keepass"
                 stage = "credentials"
                 return
@@ -1402,6 +1406,12 @@ ColumnLayout {
             showIssue(qsTr("Could not export the file"), message || qsTr("Check that you can write to the folder and that it has free space."), [])
         }
         stage = "exportCredentials"
+    }
+
+    onStageChanged: {
+        if (stage === "credentials" && visible) {
+            Qt.callLater(() => importPassword.forceActiveFocus())
+        }
     }
 
     onThrottleSecondsChanged: {

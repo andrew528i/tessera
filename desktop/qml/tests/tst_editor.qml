@@ -373,6 +373,9 @@ OverlayTestCase {
         const form = child("entryForm")
         compare(combo.editText, "General")
         compare(form.groupOptions, ["General", "Empty", "Personal", "Work"])
+        compare(form.rootGroupLabel, "General", "the group sentinel stays untranslated")
+        compare(form.rootGroupDisplayLabel, qsTranslate("EntryForm", "General"), "the General chip has its own display label")
+        compare(combo.chips[0], { "name": "General", "label": form.rootGroupDisplayLabel })
         combo.editText = "Personal"
         child("entryTitleField").text = "Selected group"
         child("entryPasswordField").text = "secret"

@@ -365,6 +365,11 @@
         <source>Cancel</source>
         <translation>Annulla</translation>
     </message>
+    <message>
+        <location filename="../qml/ChooseEntriesDialog.qml" line="72"/>
+        <source>Entries</source>
+        <translation>Voci</translation>
+    </message>
 </context>
 <context>
     <name>DeleteConfirmDialog</name>
@@ -2595,6 +2600,11 @@
         <source>Choose a group name without /</source>
         <translation>I nomi dei gruppi non possono contenere /</translation>
     </message>
+    <message>
+        <location filename="../qml/MainWindow.qml" line="907"/>
+        <source>Group names are limited to 64 characters</source>
+        <translation>I nomi dei gruppi sono limitati a 64 caratteri</translation>
+    </message>
 </context>
 <context>
     <name>NewerFormatDialog</name>
@@ -3385,6 +3395,27 @@
     <message>
         <source>Nothing in General yet</source>
         <translation>Ancora niente in Generale</translation>
+    </message>
+    <message>
+        <location filename="../qml/PasswordsPage.qml" line="13"/>
+        <location filename="../qml/PasswordsPage.qml" line="18"/>
+        <source>Choose a group first</source>
+        <translation>Scegli prima un gruppo</translation>
+    </message>
+    <message>
+        <location filename="../qml/PasswordsPage.qml" line="16"/>
+        <source>General is not a group</source>
+        <translation>Generale non è un gruppo</translation>
+    </message>
+    <message>
+        <location filename="../qml/PasswordsPage.qml" line="250"/>
+        <source>Already the first group</source>
+        <translation>È già il primo gruppo</translation>
+    </message>
+    <message>
+        <location filename="../qml/PasswordsPage.qml" line="259"/>
+        <source>Already the last group</source>
+        <translation>È già l’ultimo gruppo</translation>
     </message>
 </context>
 <context>

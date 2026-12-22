@@ -365,6 +365,11 @@
         <source>Cancel</source>
         <translation>キャンセル</translation>
     </message>
+    <message>
+        <location filename="../qml/ChooseEntriesDialog.qml" line="72"/>
+        <source>Entries</source>
+        <translation>エントリ</translation>
+    </message>
 </context>
 <context>
     <name>DeleteConfirmDialog</name>
@@ -2595,6 +2600,11 @@
         <source>Choose a group name without /</source>
         <translation>グループ名に / は使用できません</translation>
     </message>
+    <message>
+        <location filename="../qml/MainWindow.qml" line="907"/>
+        <source>Group names are limited to 64 characters</source>
+        <translation>グループ名は64文字までです</translation>
+    </message>
 </context>
 <context>
     <name>NewerFormatDialog</name>
@@ -3385,6 +3395,27 @@
     <message>
         <source>Nothing in General yet</source>
         <translation>「一般」にはまだ何もありません</translation>
+    </message>
+    <message>
+        <location filename="../qml/PasswordsPage.qml" line="13"/>
+        <location filename="../qml/PasswordsPage.qml" line="18"/>
+        <source>Choose a group first</source>
+        <translation>先にグループを選択してください</translation>
+    </message>
+    <message>
+        <location filename="../qml/PasswordsPage.qml" line="16"/>
+        <source>General is not a group</source>
+        <translation>「一般」はグループではありません</translation>
+    </message>
+    <message>
+        <location filename="../qml/PasswordsPage.qml" line="250"/>
+        <source>Already the first group</source>
+        <translation>すでに最初のグループです</translation>
+    </message>
+    <message>
+        <location filename="../qml/PasswordsPage.qml" line="259"/>
+        <source>Already the last group</source>
+        <translation>すでに最後のグループです</translation>
     </message>
 </context>
 <context>

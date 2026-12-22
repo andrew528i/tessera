@@ -43,7 +43,18 @@ AppDialog {
             clip: true
             Accessible.role: Accessible.EditableText
             Accessible.name: qsTr("Search")
-            onTextChanged: chooseList.model = main.chooseRows(text)
+            onTextChanged: {
+                chooseList.currentIndex = -1
+                chooseList.model = main.chooseRows(text)
+            }
+            Keys.onTabPressed: event => {
+                chooseList.forceActiveFocus()
+                event.accepted = true
+            }
+            Keys.onBacktabPressed: event => {
+                chooseList.forceActiveFocus()
+                event.accepted = true
+            }
         }
         Label { anchors.right: parent.right; anchors.rightMargin: theme.spaceL; anchors.verticalCenter: parent.verticalCenter; visible: chooseSearch.text.length === 0; text: qsTr("Search"); color: theme.placeholderText; font.pixelSize: theme.fontBody }
     }
@@ -55,10 +66,58 @@ AppDialog {
         clip: true
         ScrollBar.vertical: TesseraScrollBar {}
         spacing: theme.spaceXxs
+        activeFocusOnTab: true
+        keyNavigationEnabled: false
+        currentIndex: -1
+        Accessible.role: Accessible.List
+        Accessible.name: qsTr("Entries")
         model: main.chooseRows("")
+
+        function rowAt(index) {
+            return main.chooseRows(chooseSearch.text)[index] || null
+        }
+
+        function selectable(index) {
+            const row = chooseList.rowAt(index)
+            return row !== null && !row.heading
+        }
+
+        function move(delta) {
+            let index = chooseList.currentIndex
+            if (index < 0) {
+                index = delta > 0 ? -1 : chooseList.count
+            }
+            for (index += delta; index >= 0 && index < chooseList.count; index += delta) {
+                if (chooseList.selectable(index)) {
+                    chooseList.currentIndex = index
+                    chooseList.positionViewAtIndex(index, ListView.Contain)
+                    return
+                }
+            }
+        }
+
+        onActiveFocusChanged: if (activeFocus && !selectable(currentIndex)) {
+            move(1)
+        }
+        Keys.onPressed: function(event) {
+            if (event.key === Qt.Key_Down) {
+                chooseList.move(1)
+                event.accepted = true
+            } else if (event.key === Qt.Key_Up) {
+                chooseList.move(-1)
+                event.accepted = true
+            } else if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                const row = chooseList.rowAt(chooseList.currentIndex)
+                if (row && !row.heading) {
+                    main.chooseToggled(row.path)
+                }
+                event.accepted = true
+            }
+        }
         delegate: Rectangle {
             id: chooseRow
             required property var modelData
+            required property int index
             readonly property bool heading: !!modelData.heading
             readonly property bool ticked: main.chooseTicked[modelData.path] === true
             objectName: "chooseRow:" + modelData.title
@@ -66,6 +125,8 @@ AppDialog {
             height: heading ? 28 : 44
             radius: theme.radiusS
             color: !heading && rowMouse.containsMouse ? theme.midlight : (ticked ? theme.selection : "transparent")
+            border.width: !heading && chooseList.activeFocus && chooseList.currentIndex === index ? 1 : 0
+            border.color: theme.highlight
             Accessible.role: heading ? Accessible.StaticText : Accessible.CheckBox
             Accessible.name: heading ? modelData.heading : modelData.title
             Accessible.checkable: !heading
@@ -116,14 +177,15 @@ AppDialog {
                 visible: !chooseRow.heading
                 anchors.left: chooseIcon.right
                 anchors.leftMargin: theme.spaceL
-                anchors.right: parent.right
-                anchors.rightMargin: theme.spaceL
+                anchors.right: chooseGroupLabel.left
+                anchors.rightMargin: theme.spaceS
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: theme.spaceXxs
                 Label { width: parent.width; text: modelData.title; color: theme.windowText; font.pixelSize: theme.fontBody; elide: Text.ElideRight }
                 Label { width: parent.width; visible: text.length > 0; text: modelData.username || ""; color: theme.placeholderText; font.pixelSize: theme.fontCaption; elide: Text.ElideRight }
             }
             Label {
+                id: chooseGroupLabel
                 visible: !chooseRow.heading && text.length > 0
                 anchors.right: parent.right
                 anchors.rightMargin: theme.spaceL

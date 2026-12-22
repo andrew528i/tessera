@@ -213,9 +213,11 @@ TestCase {
         more.clicked()
         const groupMenu = findChild(main, "groupMenu")
         tryVerify(() => groupMenu.opened, 3000, "the group menu opens")
-        const moreStart = more.mapToItem(main.contentItem, 0, more.height)
+        const moreStart = more.mapToItem(main.contentItem, more.width, more.height)
         const groupStart = groupMenu.background.mapToItem(main.contentItem, 0, 0)
-        verify(Math.abs(groupStart.x - moreStart.x) <= 1 && Math.abs(groupStart.y - moreStart.y) <= 1, "the group menu opens under its button")
+        const groupEnd = groupMenu.background.mapToItem(main.contentItem, groupMenu.background.width, 0)
+        verify(Math.abs(groupEnd.x - moreStart.x) <= 1 && Math.abs(groupStart.y - moreStart.y) <= 1, "the group menu opens under its button")
+        verify(groupStart.x >= 0 && groupEnd.x <= main.width + 0.5, "the group menu stays inside the window")
         groupMenu.close()
     }
 
@@ -915,7 +917,10 @@ TestCase {
         ])
         settle()
         verify(named("trashRow:One") !== null)
-        verify(named("restoreTrash:One") !== null)
+        tryVerify(() => named("restoreTrash:One") !== null, 3000, "the first row offers Restore")
+        tryVerify(() => named("purgeTrash:Two") !== null, 3000, "the second row offers Delete forever")
+        compare(named("restoreTrash:One").iconName, "restore", "Restore is marked by an icon, not only by colour")
+        compare(named("purgeTrash:Two").iconName, "trash", "Delete forever is marked by an icon, not only by colour")
         press("restoreTrash:One")
         compare(fake.last("restoreEntries"), ["restoreEntries", "[\"/old/One\"]"])
         press("purgeTrash:Two")
@@ -1615,6 +1620,8 @@ TestCase {
         verify(item("This group already exists") !== null, "the duplicate name explains itself")
         compare(fake.last("renameGroup"), null)
         main.groupDialogName = "Job"
+        settle()
+        verify(item("This group already exists") === null, "the error disappears once the name is fixed")
         press("groupDialogAccept")
         compare(fake.last("renameGroup"), ["renameGroup", "Work", "Job"])
         tryVerify(() => !dialog.opened, 3000, "a valid rename closes the dialog")
@@ -1633,6 +1640,18 @@ TestCase {
         settle()
         compare(main.currentGroup, "Archive", "a new group is selected and brought into view")
         verify(main.pendingGroupSelect === "")
+
+        main.createGroupFromMenu()
+        tryVerify(() => dialog.opened, 3000, "the create dialog opens again")
+        main.groupDialogName = "x".repeat(65)
+        press("groupDialogAccept")
+        verify(dialog.opened, "an over-long name keeps the dialog open")
+        verify(item("Group names are limited to 64 characters") !== null, "the over-long name explains itself")
+        compare(fake.last("createGroup"), ["createGroup", "Archive"], "the over-long name is not sent")
+        main.groupDialogName = "x".repeat(64)
+        press("groupDialogAccept")
+        compare(fake.last("createGroup"), ["createGroup", "x".repeat(64)])
+        tryVerify(() => !dialog.opened, 3000, "a 64-character name is accepted")
     }
 
     function test_search_and_group_changes_drop_a_hidden_selection() {
@@ -1751,11 +1770,29 @@ TestCase {
 
     function test_entries_show_their_kind_tags_and_keep_accessible_names() {
         const note = { "title": "Wi-Fi", "url": "", "username": "home", "group": "Personal", "path": "/Personal/Wi-Fi", "kind": "note", "hasPassword": false, "hasTotp": false, "totpPeriod": 30, "recent": 0, "tags": "wifi" }
-        main.setEntries(entries().slice(0, 2).concat([note]), ["Work", "Personal"])
+        const tagged = { "title": "All tags", "url": "", "username": "", "group": "Personal", "path": "/Personal/All tags", "kind": "login", "hasPassword": true, "hasTotp": true, "totpPeriod": 30, "recent": 0, "tags": "note,card,ssh,wifi,app,totp,passkey,files" }
+        main.width = 800
+        main.setEntries(entries().slice(0, 2).concat([note, tagged]), ["Work", "Personal"])
         settle()
         verify(named("entryTag:wifi") !== null && named("entryTag:wifi").visible, "the Wi-Fi entry carries its tag")
         compare(named("entryRow:GitHub").Accessible.name, "GitHub, octocat")
         compare(named("entryRow:GitHub").Accessible.role, Accessible.Button)
+        verify(named("entryRow:Wi-Fi").Accessible.name.indexOf("Wi-Fi") >= 0, "the tag is in the accessible name: " + named("entryRow:Wi-Fi").Accessible.name)
+        const paletteComponent = Qt.createComponent(Qt.resolvedUrl("../TesseraPalette.qml"))
+        verify(paletteComponent.status === Component.Ready, paletteComponent.errorString())
+        const palette = paletteComponent.createObject(null)
+        const cardPill = named("entryRow:All tags")
+        const cardTag = descendants(cardPill).find(child => child.objectName === "entryTag:card")
+        verify(cardTag !== undefined, "the card tag is drawn")
+        const cardLabel = descendants(cardTag).find(child => child.text === "Card")
+        verify(cardLabel !== undefined, "the card tag is labelled")
+        compare(cardLabel.color.toString().toLowerCase(), String(palette.tagTints["card"]).toLowerCase(), "the list uses the shared tag tints")
+        palette.destroy()
+        const tagRow = named("entryTagRow")
+        const taggedRow = named("entryRow:All tags")
+        verify(taggedRow !== null && tagRow !== null)
+        verify(tagRow.mapToItem(taggedRow, tagRow.width, 0).x <= taggedRow.width - 8 + 1, "the tags stay inside the row: " + tagRow.mapToItem(taggedRow, tagRow.width, 0).x + " vs " + (taggedRow.width - 8))
+        verify(named("entryTitle").width > 10, "the title keeps room next to the tags: " + named("entryTitle").width)
         main.chooseEntriesFor("Work")
         settle()
         compare(named("chooseRow:GitHub").Accessible.role, Accessible.CheckBox)
@@ -1795,5 +1832,121 @@ TestCase {
         main.setEntries(renamed, ["Work", "Personal"])
         settle()
         compare(main.detailsEntry.title, "GitHub renamed")
+    }
+
+    function test_header_spans_the_page_and_the_group_menu_stays_inside() {
+        main.selectedPaths = ["/Work/GitHub", "/Work/GitLab"]
+        settle()
+        const page = named("passwordsView")
+        const bar = named("selectionBar")
+        const search = named("mainSearch")
+        const menuButton = named("groupMenuButton")
+        compare(search.width, bar.width, "the search field spans the page like the selection bar")
+        const barRight = bar.mapToItem(page, bar.width, 0).x
+        const buttonRight = menuButton.mapToItem(page, menuButton.width, 0).x
+        verify(Math.abs(buttonRight - barRight) <= 1, "the chip buttons end at the page edge")
+        verify(search.mapToItem(page, 0, 0).x === bar.mapToItem(page, 0, 0).x, "the header starts at the page left edge")
+    }
+
+    function test_group_menu_keeps_inapplicable_actions_visible_with_a_reason() {
+        main.currentGroup = main.ungrouped
+        settle()
+        press("groupMenuButton")
+        const menu = findChild(main, "groupMenu")
+        tryVerify(() => menu.opened, 3000, "the group menu opens")
+        const rename = findChild(main, "groupRename")
+        const deleteGroup = findChild(main, "groupDelete")
+        const choose = findChild(main, "groupChooseEntries")
+        verify(rename.visible && choose.visible && deleteGroup.visible, "the actions stay in the menu")
+        verify(!rename.enabled && !choose.enabled && !deleteGroup.enabled, "they are disabled when General is chosen")
+        const moveUp = findChild(main, "groupMoveUp")
+        verify(moveUp.visible && !moveUp.enabled, "Move up stays visible but disabled at the top")
+        main.currentGroup = "Work"
+        settle()
+        verify(rename.enabled && choose.enabled && deleteGroup.enabled, "the actions work on a real group")
+        menu.close()
+    }
+
+    function test_partially_visible_group_chips_elide_inside_the_strip() {
+        main.width = 800
+        const groups = []
+        for (let index = 0; index < 10; ++index) {
+            groups.push("Group " + index)
+        }
+        main.setEntries(entries(), groups)
+        settle()
+        const list = named("maingroupList")
+        let partial = null
+        for (let index = 0; index < list.count; ++index) {
+            const chip = list.itemAtIndex(index)
+            if (chip && (chip.x < list.contentX || chip.x + chip.width > list.contentX + list.width)) {
+                partial = chip
+                break
+            }
+        }
+        verify(partial !== null, "a chip is cut by the viewport edge")
+        const labels = descendants(partial).filter(child => child.truncated !== undefined && child.text === partial.label)
+        compare(labels.length, 1)
+        verify(labels[0].truncated, "the cut chip ends with an ellipsis instead of a broken word")
+        verify(labels[0].mapToItem(list, labels[0].width, 0).x <= list.width + 1, "the elided text stays inside the strip")
+    }
+
+    function test_search_marks_all_chips_and_picking_a_group_clears_the_search() {
+        main.currentGroup = "Personal"
+        settle()
+        main.searchText = "Git"
+        settle()
+        verify(!named("maingroup:Personal").selected, "a group chip is not active while search covers all groups")
+        verify(named("maingroup:").selected, "All is active while searching")
+        mouseClick(named("maingroup:Work"), 12, 12)
+        settle()
+        compare(main.searchText, "", "picking a group leaves the search")
+        compare(main.currentGroup, "Work")
+        verify(named("maingroup:Work").selected, "the picked group is active again")
+    }
+
+    function test_choose_entries_is_keyboard_operable_and_titles_elide_before_the_group() {
+        main.width = 800
+        main.height = 600
+        const long = { "title": "An extremely long entry title that keeps going", "url": "", "username": "person", "group": "Personal", "path": "/Personal/Long", "kind": "login", "hasPassword": true, "hasTotp": false, "totpPeriod": 30, "recent": 0, "tags": "" }
+        main.setEntries(entries().concat([long]), ["Work", "Personal"])
+        settle()
+        main.chooseEntriesFor("Work")
+        settle()
+        const dialog = findChild(main, "chooseEntriesDialog")
+        tryVerify(() => dialog.opened, 3000, "the choose dialog opens")
+        const search = named("chooseSearch")
+        search.forceActiveFocus()
+        settle()
+        keyClick(Qt.Key_Tab)
+        settle()
+        verify(named("chooseList").activeFocus, "Tab reaches the entries list")
+        keyClick(Qt.Key_Down)
+        settle()
+        keyClick(Qt.Key_Space)
+        settle()
+        verify(main.chooseTicked["/Work/GitLab"] === undefined, "Space unticks the focused entry")
+        const row = named("chooseRow:An extremely long entry title that keeps going")
+        verify(row !== null, "the long entry is listed")
+        const titleLabel = descendants(row).find(child => child.text === "An extremely long entry title that keeps going")
+        const groupLabel = descendants(row).find(child => child.text === "Personal")
+        verify(titleLabel !== undefined && groupLabel !== undefined, "the row shows its title and group")
+        verify(titleLabel.mapToItem(row, titleLabel.width, 0).x <= groupLabel.mapToItem(row, 0, 0).x + 0.5, "the title ends before the group name")
+        main.chooseEntriesOpen = false
+    }
+
+    function test_language_switch_reloads_the_open_entry_labels() {
+        main.selectEntry("/Work/GitHub")
+        settle()
+        main.openHistory()
+        settle()
+        const detailsBefore = fake.count("loadDetails")
+        const historyBefore = fake.count("loadHistory")
+        fake.setLanguage("ru")
+        settle()
+        compare(fake.count("loadDetails"), detailsBefore + 1, "the open entry is reloaded with the new language")
+        compare(fake.count("loadHistory"), historyBefore + 1, "the open history is reloaded with the new language")
+        compare(fake.last("loadDetails")[1], "/Work/GitHub")
+        compare(fake.last("loadHistory")[1], "/Work/GitHub")
     }
 }

@@ -108,8 +108,8 @@ Item {
                         Label { Layout.fillWidth: true; text: modelData.title; color: theme.windowText; font.pixelSize: theme.fontBody; font.weight: Font.DemiBold; elide: Text.ElideRight }
                         Label { Layout.fillWidth: true; elide: Text.ElideRight; text: qsTr("Deleted %1").arg(main.timeAgo(modelData.trashed)); color: theme.placeholderText; font.pixelSize: theme.fontCaption }
                     }
-                    OverlayButton { objectName: "restoreTrash:" + modelData.title; compact: true; variant: "quiet"; text: qsTr("Restore"); onClicked: main.restoreTrash(modelData.path) }
-                    OverlayButton { objectName: "purgeTrash:" + modelData.title; compact: true; variant: "dangerQuiet"; text: qsTr("Delete forever"); onClicked: { main.purgePath = modelData.path; purgeDialog.open() } }
+                    OverlayButton { objectName: "restoreTrash:" + modelData.title; compact: true; variant: "quiet"; iconName: "restore"; text: qsTr("Restore"); onClicked: main.restoreTrash(modelData.path) }
+                    OverlayButton { objectName: "purgeTrash:" + modelData.title; compact: true; variant: "dangerQuiet"; iconName: "trash"; text: qsTr("Delete forever"); onClicked: { main.purgePath = modelData.path; purgeDialog.open() } }
                 }
             }
         }

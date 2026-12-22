@@ -261,10 +261,25 @@ Window {
         if (!api) {
             return
         }
+        const previousLanguage = settings && settings.language ? settings.language : ""
         settings = JSON.parse(api.settingsJson())
         applyTheme()
         if (status.known === undefined) {
             reloadStatus()
+        }
+        const language = settings.language || "system"
+        if (previousLanguage.length > 0 && previousLanguage !== language) {
+            reloadDetailsLanguage()
+        }
+    }
+
+    function reloadDetailsLanguage() {
+        if (selectedPath.length === 0 || editing || creatingEntry) {
+            return
+        }
+        api.loadDetails(selectedPath, !!detailsEntry.hasTotp, false, detailsEntry.totpPeriod || 30)
+        if (detailsTab === "history") {
+            api.loadHistory(selectedPath)
         }
     }
 
@@ -867,6 +882,7 @@ Window {
     property string groupDialogTarget: ""
     property string groupDialogError: ""
     property string pendingGroupSelect: ""
+    onGroupDialogNameChanged: if (groupDialogError.length > 0) { groupDialogError = "" }
 
     function renameGroupFromMenu(name) {
         groupDialogTitle = qsTr("Rename group")
@@ -885,6 +901,10 @@ Window {
         }
         if (name.indexOf("/") >= 0) {
             groupDialogError = qsTr("Choose a group name without /")
+            return false
+        }
+        if (Array.from(name).length > 64) {
+            groupDialogError = qsTr("Group names are limited to 64 characters")
             return false
         }
         const existing = groupList().find(group => group.toLowerCase() === name.toLowerCase())

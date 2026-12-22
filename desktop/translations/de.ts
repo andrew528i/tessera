@@ -365,6 +365,11 @@
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
+    <message>
+        <location filename="../qml/ChooseEntriesDialog.qml" line="72"/>
+        <source>Entries</source>
+        <translation>Einträge</translation>
+    </message>
 </context>
 <context>
     <name>DeleteConfirmDialog</name>
@@ -1424,11 +1429,11 @@
     </message>
     <message>
         <source>These entries share a password. If one site leaks it, the others are open too. Give each its own.</source>
-        <translation>Diese Einträge teilen sich ein Passwort. Gelangt es über eine Seite nach außen, sind auch die anderen offen. Gib jedem ein eigenes.</translation>
+        <translation>Diese Einträge teilen sich ein Passwort. Gelangt es über eine Seite nach außen, sind auch die anderen offen. Geben Sie jedem ein eigenes.</translation>
     </message>
     <message>
         <source>These are easy to guess. Replace them with generated ones.</source>
-        <translation>Diese sind leicht zu erraten. Ersetze sie durch generierte.</translation>
+        <translation>Diese sind leicht zu erraten. Ersetzen Sie sie durch generierte Passwörter.</translation>
     </message>
 </context>
 <context>
@@ -2595,6 +2600,11 @@
         <source>Choose a group name without /</source>
         <translation>Gruppennamen dürfen kein / enthalten</translation>
     </message>
+    <message>
+        <location filename="../qml/MainWindow.qml" line="907"/>
+        <source>Group names are limited to 64 characters</source>
+        <translation>Gruppennamen sind auf 64 Zeichen begrenzt</translation>
+    </message>
 </context>
 <context>
     <name>NewerFormatDialog</name>
@@ -3364,7 +3374,7 @@
     </message>
     <message>
         <source>Add your first login, or just sign in somewhere as usual and Tessera will offer to save it.</source>
-        <translation>Füge deinen ersten Login hinzu oder melde dich einfach wie gewohnt irgendwo an, Tessera bietet dann das Speichern an.</translation>
+        <translation>Fügen Sie Ihren ersten Login hinzu oder melden Sie sich einfach wie gewohnt irgendwo an, Tessera bietet dann das Speichern an.</translation>
     </message>
     <message>
         <source>Add a login</source>
@@ -3372,7 +3382,7 @@
     </message>
     <message>
         <source>Move existing entries here or add a new one.</source>
-        <translation>Verschiebe vorhandene Einträge hierher oder füge einen neuen hinzu.</translation>
+        <translation>Verschieben Sie vorhandene Einträge hierher oder fügen Sie einen neuen hinzu.</translation>
     </message>
     <message>
         <source>Choose entries</source>
@@ -3385,6 +3395,27 @@
     <message>
         <source>Nothing in General yet</source>
         <translation>Noch nichts in Allgemein</translation>
+    </message>
+    <message>
+        <location filename="../qml/PasswordsPage.qml" line="13"/>
+        <location filename="../qml/PasswordsPage.qml" line="18"/>
+        <source>Choose a group first</source>
+        <translation>Wählen Sie zuerst eine Gruppe</translation>
+    </message>
+    <message>
+        <location filename="../qml/PasswordsPage.qml" line="16"/>
+        <source>General is not a group</source>
+        <translation>Allgemein ist keine Gruppe</translation>
+    </message>
+    <message>
+        <location filename="../qml/PasswordsPage.qml" line="250"/>
+        <source>Already the first group</source>
+        <translation>Bereits die erste Gruppe</translation>
+    </message>
+    <message>
+        <location filename="../qml/PasswordsPage.qml" line="259"/>
+        <source>Already the last group</source>
+        <translation>Bereits die letzte Gruppe</translation>
     </message>
 </context>
 <context>

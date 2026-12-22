@@ -7,11 +7,16 @@ Item {
     id: page
     required property var main
     function resetEditor() { entryPane.resetEditor() }
-    function tagTint(tag) {
-        const tints = { "note": theme.warning, "card": theme.danger, "ssh": theme.placeholderText, "wifi": theme.highlight, "app": theme.synced, "totp": theme.synced, "passkey": theme.highlight, "files": theme.placeholderText }
-        return tints[tag] || theme.placeholderText
-    }
     function scrollToEntry(index) { entryList.positionViewAtIndex(index, ListView.Contain) }
+    function groupHint(current) {
+        if (current.length === 0) {
+            return qsTr("Choose a group first")
+        }
+        if (current === main.ungrouped) {
+            return qsTr("General is not a group")
+        }
+        return qsTr("Choose a group first")
+    }
 
     TesseraPalette { id: theme }
 
@@ -56,6 +61,7 @@ Item {
         enabled: main.section === "passwords" && !main.editing && !main.creatingEntry && !searchField.active
         onActivated: main.moveSelection(-1, true)
     }
+
     ColumnLayout {
         id: pageLayout
         anchors.top: parent.top
@@ -64,155 +70,208 @@ Item {
         width: Math.min(parent.width, 1080)
         spacing: theme.spaceS
 
-            Rectangle {
-                id: setupCard
-                visible: !main.settings.setupDone && main.status.recovery !== true
-                Layout.fillWidth: true
-                Layout.maximumWidth: 420
-                Layout.preferredHeight: visible ? setupColumn.implicitHeight + 20 : 0
-                radius: theme.radiusM
-                color: theme.base
-                border.width: 1
-                border.color: theme.mid
-                ColumnLayout {
-                    id: setupColumn
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.margins: theme.spaceL
-                    spacing: theme.spaceS
-                    Label { text: qsTr("Finish setting up"); color: theme.windowText; font.pixelSize: theme.fontSmall; font.weight: Font.DemiBold }
-                    Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Open Tessera with %1 from anywhere.").arg(main.settings.shortcut || "Super+P"); color: theme.placeholderText; font.pixelSize: theme.fontCaption }
-                    Flow {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: implicitHeight
-                        spacing: theme.spaceS
-                        OverlayButton { objectName: "setupUseShortcut"; variant: "quiet"; compact: true; text: qsTr("Use %1").arg(main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : "Super+P"); onClicked: main.api.setShortcut(main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : "Super+P") }
-                        OverlayButton { objectName: "setupAutostart"; variant: main.settings.autostart ? "primary" : "normal"; compact: true; text: qsTr("Start at login"); onClicked: main.api.setAutostart(!main.settings.autostart) }
-                        OverlayButton { objectName: "setupDismiss"; variant: "quiet"; compact: true; text: qsTr("Dismiss"); onClicked: main.api.dismissSetup() }
-                    }
-                }
-            }
-
-            Rectangle {
-                objectName: "recoveryBanner"
-                visible: main.status.recovery === true
-                Layout.fillWidth: true
-                Layout.maximumWidth: 420
-                Layout.preferredHeight: visible ? recoveryColumn.implicitHeight + 20 : 0
-                radius: theme.radiusM
-                color: theme.base
-                border.width: 1
-                border.color: theme.warning
-                ColumnLayout {
-                    id: recoveryColumn
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.margins: theme.spaceL
-                    spacing: theme.spaceS
-                    Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Recover changes"); color: theme.warning; font.pixelSize: theme.fontSmall; font.weight: Font.DemiBold }
-                    Label {
-                        Layout.fillWidth: true
-                        wrapMode: Text.WordWrap
-                        text: qsTr("The master password was changed on two devices at the same moment. Some changes on this computer were saved under the other password.")
-                        color: theme.windowText
-                        font.pixelSize: theme.fontCaption
-                    }
-                    OverlayButton { objectName: "recoveryBannerButton"; compact: true; variant: "primary"; text: qsTr("Recover changes…"); onClicked: main.openRecovery() }
-                }
-            }
-
-            SearchBox {
-                id: searchField
-                objectName: "mainSearch"
-                Layout.fillWidth: true
-                Layout.maximumWidth: 420
-                placeholder: qsTr("Search")
-                onPreviousRequested: function() { main.moveSelection(-1, false) }
-                onEdited: function(text) { main.searchText = text }
-                onEscapePressed: function() { searchField.clear(); main.searchText = "" }
-                onNextRequested: function() { main.moveSelection(1, false) }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.maximumWidth: 420
-                visible: main.selectedPaths.length === 0
-                spacing: main.width < 980 ? theme.spaceXs : theme.spaceS
-                ChipStrip {
-                    id: groupStrip
-                    objectName: "mainGroupStrip"
-                    prefix: "maingroup"
+        Rectangle {
+            id: setupCard
+            visible: !main.settings.setupDone && main.status.recovery !== true
+            Layout.fillWidth: true
+            Layout.preferredHeight: visible ? setupColumn.implicitHeight + 20 : 0
+            radius: theme.radiusM
+            color: theme.base
+            border.width: 1
+            border.color: theme.mid
+            ColumnLayout {
+                id: setupColumn
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.margins: theme.spaceL
+                spacing: theme.spaceS
+                Label { text: qsTr("Finish setting up"); color: theme.windowText; font.pixelSize: theme.fontSmall; font.weight: Font.DemiBold }
+                Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Open Tessera with %1 from anywhere.").arg(main.settings.shortcut || "Super+P"); color: theme.placeholderText; font.pixelSize: theme.fontCaption }
+                Flow {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 28
-                    model: Groups.buildGroups(main.entries, main.groupPaths, main.ungrouped).chips
-                    current: main.currentGroup
-                    background: theme.window
-                    reorderable: true
-                    onPicked: name => { main.currentGroup = name; entryList.currentIndex = -1 }
-                    onDropped: name => { main.currentGroup = name; main.moveSelectedTo(name === main.ungrouped ? "" : name) }
-                    onMoved: (from, to) => main.moveGroupChip(from, to)
-                }
-                OverlayButton {
-                    objectName: "mainNewEntryButton"
-                    variant: "quiet"
-                    iconName: "plus"
-                    Layout.preferredWidth: main.width < 980 ? 28 : 32
-                    Layout.preferredHeight: 28
-                    onClicked: main.startNew(main.currentGroup)
-                    ToolTip.visible: hovered
-                    ToolTip.text: qsTr("New entry (Ctrl+N)")
-                }
-                OverlayButton {
-                    id: groupMenuButton
-                    objectName: "groupMenuButton"
-                    variant: "quiet"
-                    iconName: "more"
-                    Layout.preferredWidth: main.width < 980 ? 28 : 32
-                    Layout.preferredHeight: 28
-                    onClicked: groupMenu.popup(groupMenuButton, 0, groupMenuButton.height)
-                    ToolTip.visible: hovered
-                    ToolTip.text: qsTr("Group menu")
+                    Layout.preferredHeight: implicitHeight
+                    spacing: theme.spaceS
+                    OverlayButton { objectName: "setupUseShortcut"; variant: "quiet"; compact: true; text: qsTr("Use %1").arg(main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : "Super+P"); onClicked: main.api.setShortcut(main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : "Super+P") }
+                    OverlayButton { objectName: "setupAutostart"; variant: main.settings.autostart ? "primary" : "normal"; compact: true; text: qsTr("Start at login"); onClicked: main.api.setAutostart(!main.settings.autostart) }
+                    OverlayButton { objectName: "setupDismiss"; variant: "quiet"; compact: true; text: qsTr("Dismiss"); onClicked: main.api.dismissSetup() }
                 }
             }
+        }
 
-            TesseraMenu {
-                id: selectionMoveMenu
-                objectName: "selectionMoveMenu"
-                TesseraMenuItem {
-                    objectName: "selectionMoveGeneral"
-                    visible: main.selectionCommonGroup() !== ""
-                    text: qsTr("General")
-                    onTriggered: main.moveSelectedTo("")
+        Rectangle {
+            objectName: "recoveryBanner"
+            visible: main.status.recovery === true
+            Layout.fillWidth: true
+            Layout.preferredHeight: visible ? recoveryColumn.implicitHeight + 20 : 0
+            radius: theme.radiusM
+            color: theme.base
+            border.width: 1
+            border.color: theme.warning
+            ColumnLayout {
+                id: recoveryColumn
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.margins: theme.spaceL
+                spacing: theme.spaceS
+                Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Recover changes"); color: theme.warning; font.pixelSize: theme.fontSmall; font.weight: Font.DemiBold }
+                Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: qsTr("The master password was changed on two devices at the same moment. Some changes on this computer were saved under the other password.")
+                    color: theme.windowText
+                    font.pixelSize: theme.fontCaption
                 }
-                Instantiator {
-                    model: main.selectionMoveGroups()
-                    delegate: TesseraMenuItem {
-                        required property string modelData
-                        objectName: "selectionMoveGroup:" + modelData
-                        text: modelData
-                        onTriggered: main.moveSelectedTo(modelData)
+                OverlayButton { objectName: "recoveryBannerButton"; compact: true; variant: "primary"; text: qsTr("Recover changes…"); onClicked: main.openRecovery() }
+            }
+        }
+
+        SearchBox {
+            id: searchField
+            objectName: "mainSearch"
+            Layout.fillWidth: true
+            placeholder: qsTr("Search")
+            onPreviousRequested: function() { main.moveSelection(-1, false) }
+            onEdited: function(text) { main.searchText = text }
+            onEscapePressed: function() { searchField.clear(); main.searchText = "" }
+            onNextRequested: function() { main.moveSelection(1, false) }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            visible: main.selectedPaths.length === 0
+            spacing: main.width < 980 ? theme.spaceXs : theme.spaceS
+            ChipStrip {
+                id: groupStrip
+                objectName: "mainGroupStrip"
+                prefix: "maingroup"
+                Layout.fillWidth: true
+                Layout.preferredHeight: 28
+                model: Groups.buildGroups(main.entries, main.groupPaths, main.ungrouped).chips
+                current: main.searchText.trim().length > 0 ? "" : main.currentGroup
+                background: theme.window
+                reorderable: true
+                onPicked: name => {
+                    if (main.searchText.length > 0) {
+                        main.searchText = ""
                     }
-                    onObjectAdded: (index, object) => selectionMoveMenu.insertItem(index + 1, object)
-                    onObjectRemoved: (index, object) => selectionMoveMenu.removeItem(object)
+                    main.currentGroup = name
+                    entryList.currentIndex = -1
                 }
+                onDropped: name => { main.currentGroup = name; main.moveSelectedTo(name === main.ungrouped ? "" : name) }
+                onMoved: (from, to) => main.moveGroupChip(from, to)
             }
-
-            TesseraMenu {
-                id: groupMenu
-                objectName: "groupMenu"
-                TesseraMenuItem { objectName: "groupNewEntry"; visible: main.currentGroup.length > 0; text: qsTr("New entry here"); onTriggered: main.startNew(main.currentGroup) }
-                TesseraMenuItem { objectName: "groupChooseEntries"; visible: main.currentGroup.length > 0 && main.currentGroup !== main.ungrouped && main.groupList().indexOf(main.currentGroup) >= 0; text: qsTr("Choose entries…"); onTriggered: main.chooseEntriesFor(main.currentGroup) }
-                TesseraMenuItem { objectName: "groupRename"; visible: main.currentGroup.length > 0 && main.currentGroup !== main.ungrouped && main.groupList().indexOf(main.currentGroup) >= 0; text: qsTr("Rename"); onTriggered: main.renameGroupFromMenu(main.currentGroup) }
-                TesseraMenuItem { objectName: "groupCreate"; text: qsTr("New group…"); onTriggered: main.createGroupFromMenu() }
-                TesseraMenuSeparator { visible: main.currentGroup.length > 0 }
-                TesseraMenuItem { objectName: "groupMoveUp"; visible: main.groupList().indexOf(main.currentGroup) > 0; text: qsTr("Move up"); onTriggered: main.moveCurrentGroup(-1) }
-                TesseraMenuItem { objectName: "groupMoveDown"; visible: main.groupList().indexOf(main.currentGroup) >= 0 && main.groupList().indexOf(main.currentGroup) < main.groupList().length - 1; text: qsTr("Move down"); onTriggered: main.moveCurrentGroup(1) }
-                TesseraMenuSeparator { visible: main.currentGroup.length > 0 && main.currentGroup !== main.ungrouped && main.groupList().indexOf(main.currentGroup) >= 0 }
-                TesseraMenuItem { objectName: "groupDelete"; danger: true; visible: main.currentGroup.length > 0 && main.groupList().indexOf(main.currentGroup) >= 0; text: qsTr("Delete group"); onTriggered: main.deleteGroupFromMenu(main.currentGroup) }
+            OverlayButton {
+                objectName: "mainNewEntryButton"
+                variant: "quiet"
+                iconName: "plus"
+                Layout.preferredWidth: main.width < 980 ? 28 : 32
+                Layout.preferredHeight: 28
+                onClicked: main.startNew(main.currentGroup)
+                ToolTip.visible: hovered
+                ToolTip.text: qsTr("New entry (Ctrl+N)")
             }
+            OverlayButton {
+                id: groupMenuButton
+                objectName: "groupMenuButton"
+                variant: "quiet"
+                iconName: "more"
+                Layout.preferredWidth: main.width < 980 ? 28 : 32
+                Layout.preferredHeight: 28
+                onClicked: groupMenu.popup(groupMenuButton, groupMenuButton.width - groupMenu.width, groupMenuButton.height)
+                ToolTip.visible: hovered
+                ToolTip.text: qsTr("Group menu")
+            }
+        }
 
+        TesseraMenu {
+            id: selectionMoveMenu
+            objectName: "selectionMoveMenu"
+            TesseraMenuItem {
+                objectName: "selectionMoveGeneral"
+                visible: main.selectionCommonGroup() !== ""
+                text: qsTr("General")
+                onTriggered: main.moveSelectedTo("")
+            }
+            Instantiator {
+                model: main.selectionMoveGroups()
+                delegate: TesseraMenuItem {
+                    required property string modelData
+                    objectName: "selectionMoveGroup:" + modelData
+                    text: modelData
+                    onTriggered: main.moveSelectedTo(modelData)
+                }
+                onObjectAdded: (index, object) => selectionMoveMenu.insertItem(index + 1, object)
+                onObjectRemoved: (index, object) => selectionMoveMenu.removeItem(object)
+            }
+        }
+
+        TesseraMenu {
+            id: groupMenu
+            objectName: "groupMenu"
+            TesseraMenuItem {
+                objectName: "groupNewEntry"
+                enabled: main.currentGroup.length > 0
+                text: qsTr("New entry here")
+                ToolTip.visible: hovered && !enabled
+                ToolTip.delay: 300
+                ToolTip.text: page.groupHint(main.currentGroup)
+                onTriggered: main.startNew(main.currentGroup)
+            }
+            TesseraMenuItem {
+                readonly property bool actionable: main.currentGroup.length > 0 && main.currentGroup !== main.ungrouped && main.groupList().indexOf(main.currentGroup) >= 0
+                objectName: "groupChooseEntries"
+                enabled: actionable
+                text: qsTr("Choose entries…")
+                ToolTip.visible: hovered && !enabled
+                ToolTip.delay: 300
+                ToolTip.text: page.groupHint(main.currentGroup)
+                onTriggered: main.chooseEntriesFor(main.currentGroup)
+            }
+            TesseraMenuItem {
+                readonly property bool actionable: main.currentGroup.length > 0 && main.currentGroup !== main.ungrouped && main.groupList().indexOf(main.currentGroup) >= 0
+                objectName: "groupRename"
+                enabled: actionable
+                text: qsTr("Rename")
+                ToolTip.visible: hovered && !enabled
+                ToolTip.delay: 300
+                ToolTip.text: page.groupHint(main.currentGroup)
+                onTriggered: main.renameGroupFromMenu(main.currentGroup)
+            }
+            TesseraMenuItem { objectName: "groupCreate"; text: qsTr("New group…"); onTriggered: main.createGroupFromMenu() }
+            TesseraMenuSeparator {}
+            TesseraMenuItem {
+                objectName: "groupMoveUp"
+                enabled: main.groupList().indexOf(main.currentGroup) > 0
+                text: qsTr("Move up")
+                ToolTip.visible: hovered && !enabled
+                ToolTip.delay: 300
+                ToolTip.text: qsTr("Already the first group")
+                onTriggered: main.moveCurrentGroup(-1)
+            }
+            TesseraMenuItem {
+                objectName: "groupMoveDown"
+                enabled: main.groupList().indexOf(main.currentGroup) >= 0 && main.groupList().indexOf(main.currentGroup) < main.groupList().length - 1
+                text: qsTr("Move down")
+                ToolTip.visible: hovered && !enabled
+                ToolTip.delay: 300
+                ToolTip.text: qsTr("Already the last group")
+                onTriggered: main.moveCurrentGroup(1)
+            }
+            TesseraMenuSeparator {}
+            TesseraMenuItem {
+                readonly property bool actionable: main.currentGroup.length > 0 && main.groupList().indexOf(main.currentGroup) >= 0
+                objectName: "groupDelete"
+                danger: true
+                enabled: actionable
+                text: qsTr("Delete group")
+                ToolTip.visible: hovered && !enabled
+                ToolTip.delay: 300
+                ToolTip.text: page.groupHint(main.currentGroup)
+                onTriggered: main.deleteGroupFromMenu(main.currentGroup)
+            }
+        }
 
         RowLayout {
             objectName: "selectionBar"
@@ -265,261 +324,267 @@ Item {
             Layout.fillHeight: true
             spacing: main.width < 980 ? theme.spaceS : theme.spaceXl
 
-        ColumnLayout {
-            Layout.minimumWidth: main.width < 980 ? 220 : 280
-            Layout.preferredWidth: main.width < 980 ? Math.max(220, Math.min(300, Math.round(split.width * 0.45))) : 320
-            Layout.maximumWidth: main.width < 980 ? 300 : 360
-            Layout.fillHeight: true
-            spacing: theme.spaceM
+            ColumnLayout {
+                Layout.minimumWidth: main.width < 980 ? 220 : 280
+                Layout.preferredWidth: main.width < 980 ? Math.max(220, Math.min(300, Math.round(split.width * 0.45))) : 320
+                Layout.maximumWidth: main.width < 980 ? 300 : 360
+                Layout.fillHeight: true
+                spacing: theme.spaceM
 
-            Item {
-                id: listBox
-                Layout.fillWidth: true
-                Layout.fillHeight: main.filtered().length > 0
-                Rectangle {
-                    objectName: "entryListFocus"
-                    anchors.fill: parent
-                    visible: entryList.activeFocus
-                    color: "transparent"
-                    radius: theme.radiusM
-                    border.width: 1
-                    border.color: theme.highlight
-                    z: 1
-                }
-                ListView {
-                id: entryList
-                objectName: "mainEntryList"
-                anchors.fill: parent
-                clip: true
-                ScrollBar.vertical: TesseraScrollBar {}
-                spacing: theme.spaceXxs
-                model: main.filtered()
-                currentIndex: -1
-                activeFocusOnTab: true
-                Accessible.role: Accessible.List
-                Accessible.name: qsTr("Passwords")
-                boundsBehavior: Flickable.StopAtBounds
-                Keys.onPressed: function(event) {
-                    if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
-                        main.moveSelection(event.key === Qt.Key_Down ? 1 : -1, (event.modifiers & Qt.ShiftModifier) !== 0)
-                        event.accepted = true
-                    } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                        if (main.selectedPath.length > 0) {
-                            main.selectEntry(main.selectedPath)
-                        } else if (main.filtered().length > 0) {
-                            main.moveSelection(1, false)
-                        }
-                        event.accepted = true
-                    } else if (event.key === Qt.Key_Delete) {
-                        main.deleteSelected()
-                        event.accepted = true
+                Item {
+                    id: listBox
+                    Layout.fillWidth: true
+                    Layout.fillHeight: main.filtered().length > 0
+                    Rectangle {
+                        objectName: "entryListFocus"
+                        anchors.fill: parent
+                        visible: entryList.activeFocus
+                        color: "transparent"
+                        radius: theme.radiusM
+                        border.width: 1
+                        border.color: theme.highlight
+                        z: 1
                     }
-                }
-                DropArea {
-                    anchors.fill: parent
-                    keys: ["text/plain"]
-                    onDropped: drop => { main.currentGroup = "" }
-                }
-                delegate: Rectangle {
-                    id: maskRow
-                    required property var modelData
-                    required property int index
-                    readonly property bool selected: main.selectedPaths.indexOf(modelData.path) >= 0 || main.selectedPath === modelData.path
-                    readonly property bool selecting: main.selectedPaths.length > 0
-                    readonly property bool ticked: main.selectedPaths.indexOf(modelData.path) >= 0
-                    readonly property var entryTags: (modelData.tags || "").split(",").filter(tag => tag.length > 0 && theme.tagLabels && theme.tagLabels[tag] !== undefined).map(tag => ({ "key": tag, "label": theme.tagLabels[tag], "tint": page.tagTint(tag) }))
-                    objectName: "entryRow:" + modelData.title
-                    width: entryList.width
-                    height: 50
-                    radius: theme.radiusM
-                    color: selected ? theme.selection : (rowMouse.containsMouse ? theme.midlight : "transparent")
-                    border.width: main.selectedPath === modelData.path && !selecting ? 1 : 0
-                    border.color: theme.highlight
-                    Accessible.role: Accessible.Button
-                    Accessible.name: modelData.title + (modelData.username ? ", " + modelData.username : "")
-                    Accessible.onPressAction: maskRow.pickRow(0)
-
-                    function pickRow(modifiers) {
-                        if (modifiers & Qt.ControlModifier) {
-                            const next = main.selectedPaths.slice()
-                            const at = next.indexOf(maskRow.modelData.path)
-                            if (at >= 0) {
-                                next.splice(at, 1)
-                            } else {
-                                next.push(maskRow.modelData.path)
-                            }
-                            main.selectedPaths = next
-                        } else if (modifiers & Qt.ShiftModifier && main.selectedPath.length > 0) {
-                            const all = main.filtered()
-                            const from = all.findIndex(entry => entry.path === main.selectedPath)
-                            const to = all.findIndex(entry => entry.path === maskRow.modelData.path)
-                            if (from >= 0 && to >= 0) {
-                                const range = all.slice(Math.min(from, to), Math.max(from, to) + 1).map(entry => entry.path)
-                                main.selectedPaths = range
-                            }
-                        } else {
-                            main.selectedPaths = []
-                            entryList.currentIndex = maskRow.index
-                            main.selectEntry(maskRow.modelData.path)
-                        }
-                        entryList.forceActiveFocus()
-                    }
-
-                    EntryIcon {
-                        id: rowIcon
-                        anchors.left: parent.left
-                        anchors.leftMargin: theme.spaceM
-                        anchors.verticalCenter: parent.verticalCenter
-                        title: maskRow.modelData.title
-                        source: maskRow.modelData.icon || ""
-                        size: 28
-                    }
-                    Column {
-                        anchors.left: rowIcon.right
-                        anchors.leftMargin: theme.spaceL
-                        anchors.right: parent.right
-                        anchors.rightMargin: maskRow.selecting ? 36 : theme.spaceM
-                        anchors.verticalCenter: parent.verticalCenter
+                    ListView {
+                        id: entryList
+                        objectName: "mainEntryList"
+                        anchors.fill: parent
+                        clip: true
+                        ScrollBar.vertical: TesseraScrollBar {}
                         spacing: theme.spaceXxs
-                        Row {
-                            width: parent.width
-                            spacing: theme.spaceXs
-                            Label {
-                                objectName: "entryTitle"
-                                text: maskRow.modelData.title
-                                color: theme.windowText
-                                font.pixelSize: theme.fontBody
-                                elide: Text.ElideRight
-                                width: maskRow.entryTags.length > 0 ? Math.min(implicitWidth, parent.width - tagRow.width - parent.spacing) : parent.width
+                        model: main.filtered()
+                        currentIndex: -1
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.List
+                        Accessible.name: qsTr("Passwords")
+                        boundsBehavior: Flickable.StopAtBounds
+                        Keys.onPressed: function(event) {
+                            if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
+                                main.moveSelection(event.key === Qt.Key_Down ? 1 : -1, (event.modifiers & Qt.ShiftModifier) !== 0)
+                                event.accepted = true
+                            } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                                if (main.selectedPath.length > 0) {
+                                    main.selectEntry(main.selectedPath)
+                                } else if (main.filtered().length > 0) {
+                                    main.moveSelection(1, false)
+                                }
+                                event.accepted = true
+                            } else if (event.key === Qt.Key_Delete) {
+                                main.deleteSelected()
+                                event.accepted = true
                             }
-                            Row {
-                                id: tagRow
-                                spacing: theme.spaceXs
-                                Repeater {
-                                    model: maskRow.entryTags
-                                    Rectangle {
-                                        required property var modelData
-                                        objectName: "entryTag:" + modelData.key
-                                        width: tagLabel.implicitWidth + 2 * theme.spaceS
-                                        height: 18
-                                        radius: height / 2
-                                        color: Qt.rgba(modelData.tint.r, modelData.tint.g, modelData.tint.b, 0.14)
-                                        border.width: 1
-                                        border.color: Qt.rgba(modelData.tint.r, modelData.tint.g, modelData.tint.b, 0.28)
-                                        Label {
-                                            id: tagLabel
-                                            anchors.centerIn: parent
-                                            text: modelData.label
-                                            color: modelData.tint
-                                            font.pixelSize: theme.fontTiny
+                        }
+                        DropArea {
+                            anchors.fill: parent
+                            keys: ["text/plain"]
+                            onDropped: drop => { main.currentGroup = "" }
+                        }
+                        delegate: Rectangle {
+                            id: maskRow
+                            required property var modelData
+                            required property int index
+                            readonly property bool selected: main.selectedPaths.indexOf(modelData.path) >= 0 || main.selectedPath === modelData.path
+                            readonly property bool selecting: main.selectedPaths.length > 0
+                            readonly property bool ticked: main.selectedPaths.indexOf(modelData.path) >= 0
+                            readonly property var entryTags: (modelData.tags || "").split(",").filter(tag => tag.length > 0 && theme.tagLabels && theme.tagLabels[tag] !== undefined).map(tag => ({ "key": tag, "label": theme.tagLabels[tag], "tint": theme.tagTints[tag] || theme.placeholderText }))
+                            readonly property string tagNames: entryTags.map(tag => tag.label).join(", ")
+                            objectName: "entryRow:" + modelData.title
+                            width: entryList.width
+                            height: 50
+                            radius: theme.radiusM
+                            color: selected ? theme.selection : (rowMouse.containsMouse ? theme.midlight : "transparent")
+                            border.width: main.selectedPath === modelData.path && !selecting ? 1 : 0
+                            border.color: theme.highlight
+                            Accessible.role: Accessible.Button
+                            Accessible.name: modelData.title + (modelData.username ? ", " + modelData.username : "") + (tagNames.length > 0 ? ", " + tagNames : "")
+                            Accessible.onPressAction: maskRow.pickRow(0)
+
+                            function pickRow(modifiers) {
+                                if (modifiers & Qt.ControlModifier) {
+                                    const next = main.selectedPaths.slice()
+                                    const at = next.indexOf(maskRow.modelData.path)
+                                    if (at >= 0) {
+                                        next.splice(at, 1)
+                                    } else {
+                                        next.push(maskRow.modelData.path)
+                                    }
+                                    main.selectedPaths = next
+                                } else if (modifiers & Qt.ShiftModifier && main.selectedPath.length > 0) {
+                                    const all = main.filtered()
+                                    const from = all.findIndex(entry => entry.path === main.selectedPath)
+                                    const to = all.findIndex(entry => entry.path === maskRow.modelData.path)
+                                    if (from >= 0 && to >= 0) {
+                                        const range = all.slice(Math.min(from, to), Math.max(from, to) + 1).map(entry => entry.path)
+                                        main.selectedPaths = range
+                                    }
+                                } else {
+                                    main.selectedPaths = []
+                                    entryList.currentIndex = maskRow.index
+                                    main.selectEntry(maskRow.modelData.path)
+                                }
+                                entryList.forceActiveFocus()
+                            }
+
+                            EntryIcon {
+                                id: rowIcon
+                                anchors.left: parent.left
+                                anchors.leftMargin: theme.spaceM
+                                anchors.verticalCenter: parent.verticalCenter
+                                title: maskRow.modelData.title
+                                source: maskRow.modelData.icon || ""
+                                size: 28
+                            }
+                            Column {
+                                anchors.left: rowIcon.right
+                                anchors.leftMargin: theme.spaceL
+                                anchors.right: parent.right
+                                anchors.rightMargin: maskRow.selecting ? 36 : theme.spaceM
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: theme.spaceXxs
+                                Row {
+                                    width: parent.width
+                                    spacing: theme.spaceXs
+                                    Label {
+                                        id: entryTitle
+                                        objectName: "entryTitle"
+                                        text: maskRow.modelData.title
+                                        color: theme.windowText
+                                        font.pixelSize: theme.fontBody
+                                        elide: Text.ElideRight
+                                        width: Math.max(0, Math.min(implicitWidth, parent.width - (tagRow.visible ? tagRow.width + parent.spacing : 0)))
+                                    }
+                                    Row {
+                                        id: tagRow
+                                        objectName: "entryTagRow"
+                                        visible: maskRow.entryTags.length > 0
+                                        spacing: theme.spaceXs
+                                        readonly property real titleRoom: Math.min(entryTitle.implicitWidth, parent.width * 0.5)
+                                        width: Math.min(implicitWidth, Math.max(0, parent.width - titleRoom - parent.spacing))
+                                        clip: true
+                                        Repeater {
+                                            model: maskRow.entryTags
+                                            Rectangle {
+                                                required property var modelData
+                                                objectName: "entryTag:" + modelData.key
+                                                width: tagLabel.implicitWidth + 2 * theme.spaceS
+                                                height: 18
+                                                radius: height / 2
+                                                color: Qt.rgba(modelData.tint.r, modelData.tint.g, modelData.tint.b, 0.14)
+                                                border.width: 1
+                                                border.color: Qt.rgba(modelData.tint.r, modelData.tint.g, modelData.tint.b, 0.28)
+                                                Label {
+                                                    id: tagLabel
+                                                    anchors.centerIn: parent
+                                                    text: modelData.label
+                                                    color: modelData.tint
+                                                    font.pixelSize: theme.fontTiny
+                                                }
+                                            }
                                         }
                                     }
                                 }
-                            }
-                        }
-                        Label {
-                            objectName: "entrySubtitle"
-                            readonly property string searchingGroup: main.searchText.trim().length > 0 && maskRow.modelData.group ? maskRow.modelData.group : ""
-                            text: searchingGroup.length > 0 ? (maskRow.modelData.username ? searchingGroup + " · " + maskRow.modelData.username : searchingGroup) : (maskRow.modelData.ending || maskRow.modelData.username || "")
-                            color: theme.placeholderText
-                            font.pixelSize: theme.fontCaption
-                            elide: Text.ElideRight
-                            width: parent.width
-                        }
-                    }
-                    Rectangle {
-                        visible: maskRow.selecting
-                        anchors.right: parent.right
-                        anchors.rightMargin: theme.spaceM
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 20
-                        height: 20
-                        radius: width / 2
-                        color: maskRow.ticked ? theme.highlight : "transparent"
-                        border.width: maskRow.ticked ? 0 : 1.5
-                        border.color: maskRow.ticked ? theme.highlight : theme.placeholderText
-                        Icon {
-                            anchors.centerIn: parent
-                            visible: maskRow.ticked
-                            name: "check"
-                            color: theme.highlightedText
-                            size: 12
-                        }
-                    }
-                    MouseArea {
-                        id: rowMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        acceptedButtons: Qt.LeftButton | Qt.RightButton
-                        onPressed: function(mouse) { maskRow.pressPoint = Qt.point(mouse.x, mouse.y); maskRow.dragging = false }
-                        onPositionChanged: function(mouse) {
-                            if (pressed && !maskRow.dragging && Math.abs(mouse.x - maskRow.pressPoint.x) + Math.abs(mouse.y - maskRow.pressPoint.y) > 14) {
-                                maskRow.dragging = true
-                            }
-                        }
-                        onReleased: maskRow.dragging = false
-                        onClicked: function(event) {
-                            if (maskRow.dragging) {
-                                return
-                            }
-                            if (event.button === Qt.RightButton) {
-                                if (main.selectedPaths.indexOf(maskRow.modelData.path) < 0) {
-                                    main.selectedPaths = [maskRow.modelData.path]
-                                    main.selectedPath = maskRow.modelData.path
-                                    main.selectEntry(maskRow.modelData.path)
+                                Label {
+                                    objectName: "entrySubtitle"
+                                    readonly property string searchingGroup: main.searchText.trim().length > 0 && maskRow.modelData.group ? maskRow.modelData.group : ""
+                                    text: searchingGroup.length > 0 ? (maskRow.modelData.username ? searchingGroup + " · " + maskRow.modelData.username : searchingGroup) : (maskRow.modelData.ending || maskRow.modelData.username || "")
+                                    color: theme.placeholderText
+                                    font.pixelSize: theme.fontCaption
+                                    elide: Text.ElideRight
+                                    width: parent.width
                                 }
-                                entryMenu.popup()
-                                return
                             }
-                            maskRow.pickRow(event.modifiers)
-                        }
-                    }
-                    Keys.onPressed: function(event) {
-                        if (event.key === Qt.Key_Space) {
-                            main.selectedPaths = [maskRow.modelData.path]
-                            main.selectEntry(maskRow.modelData.path)
-                            event.accepted = true
-                        }
-                    }
-                    property bool dragging: false
-                    property point pressPoint
-                    Drag.active: dragging
-                    Drag.dragType: Drag.Automatic
-                    Drag.mimeData: { "text/plain": main.selectedPaths.length > 1 ? main.selectedPaths.join("\n") : maskRow.modelData.path }
-                    onDraggingChanged: {
-                        if (dragging && main.selectedPaths.indexOf(maskRow.modelData.path) < 0) {
-                            main.selectedPaths = [maskRow.modelData.path]
-                        }
-                    }
-                    TesseraMenu {
-                        id: entryMenu
-                        objectName: "entryMenu"
-                        TesseraMenuItem { objectName: "entryEdit"; visible: main.selectedPaths.length <= 1; text: qsTr("Edit"); onTriggered: main.startEdit() }
-                        TesseraMenu { id: moveMenu; objectName: "moveToMenu"; title: qsTr("Move to group");
-                            Repeater {
-                                model: main.selectionMoveGroups()
-                                delegate: TesseraMenuItem { required property var modelData; required property int index; text: modelData; onTriggered: main.moveSelectedTo(modelData) }
+                            Rectangle {
+                                visible: maskRow.selecting
+                                anchors.right: parent.right
+                                anchors.rightMargin: theme.spaceM
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 20
+                                height: 20
+                                radius: width / 2
+                                color: maskRow.ticked ? theme.highlight : "transparent"
+                                border.width: maskRow.ticked ? 0 : 1.5
+                                border.color: maskRow.ticked ? theme.highlight : theme.placeholderText
+                                Icon {
+                                    anchors.centerIn: parent
+                                    visible: maskRow.ticked
+                                    name: "check"
+                                    color: theme.highlightedText
+                                    size: 12
+                                }
                             }
-                            TesseraMenuSeparator {}
-                            TesseraMenuItem { text: qsTr("New group…"); onTriggered: main.createGroupFromMenu() }
-                            TesseraMenuItem { visible: main.selectionCommonGroup() !== ""; text: qsTr("General"); onTriggered: main.moveSelectedTo("") }
+                            MouseArea {
+                                id: rowMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                onPressed: function(mouse) { maskRow.pressPoint = Qt.point(mouse.x, mouse.y); maskRow.dragging = false }
+                                onPositionChanged: function(mouse) {
+                                    if (pressed && !maskRow.dragging && Math.abs(mouse.x - maskRow.pressPoint.x) + Math.abs(mouse.y - maskRow.pressPoint.y) > 14) {
+                                        maskRow.dragging = true
+                                    }
+                                }
+                                onReleased: maskRow.dragging = false
+                                onClicked: function(event) {
+                                    if (maskRow.dragging) {
+                                        return
+                                    }
+                                    if (event.button === Qt.RightButton) {
+                                        if (main.selectedPaths.indexOf(maskRow.modelData.path) < 0) {
+                                            main.selectedPaths = [maskRow.modelData.path]
+                                            main.selectedPath = maskRow.modelData.path
+                                            main.selectEntry(maskRow.modelData.path)
+                                        }
+                                        entryMenu.popup()
+                                        return
+                                    }
+                                    maskRow.pickRow(event.modifiers)
+                                }
+                            }
+                            Keys.onPressed: function(event) {
+                                if (event.key === Qt.Key_Space) {
+                                    main.selectedPaths = [maskRow.modelData.path]
+                                    main.selectEntry(maskRow.modelData.path)
+                                    event.accepted = true
+                                }
+                            }
+                            property bool dragging: false
+                            property point pressPoint
+                            Drag.active: dragging
+                            Drag.dragType: Drag.Automatic
+                            Drag.mimeData: { "text/plain": main.selectedPaths.length > 1 ? main.selectedPaths.join("\n") : maskRow.modelData.path }
+                            onDraggingChanged: {
+                                if (dragging && main.selectedPaths.indexOf(maskRow.modelData.path) < 0) {
+                                    main.selectedPaths = [maskRow.modelData.path]
+                                }
+                            }
+                            TesseraMenu {
+                                id: entryMenu
+                                objectName: "entryMenu"
+                                TesseraMenuItem { objectName: "entryEdit"; visible: main.selectedPaths.length <= 1; text: qsTr("Edit"); onTriggered: main.startEdit() }
+                                TesseraMenu { id: moveMenu; objectName: "moveToMenu"; title: qsTr("Move to group");
+                                    Repeater {
+                                        model: main.selectionMoveGroups()
+                                        delegate: TesseraMenuItem { required property var modelData; required property int index; text: modelData; onTriggered: main.moveSelectedTo(modelData) }
+                                    }
+                                    TesseraMenuSeparator {}
+                                    TesseraMenuItem { text: qsTr("New group…"); onTriggered: main.createGroupFromMenu() }
+                                    TesseraMenuItem { visible: main.selectionCommonGroup() !== ""; text: qsTr("General"); onTriggered: main.moveSelectedTo("") }
+                                }
+                                TesseraMenuItem { objectName: "entryTrash"; text: qsTr("Move to trash"); onTriggered: main.deleteSelected() }
+                            }
                         }
-                        TesseraMenuItem { objectName: "entryTrash"; text: qsTr("Move to trash"); onTriggered: main.deleteSelected() }
                     }
-                }
                 }
             }
 
-        }
-
-        EntryPane {
-            id: entryPane
-            main: page.main
-            objectName: "detailsPane"
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.minimumWidth: main.width < 980 ? 240 : 320
-        }
+            EntryPane {
+                id: entryPane
+                main: page.main
+                objectName: "detailsPane"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.minimumWidth: main.width < 980 ? 240 : 320
+            }
         }
 
         EmptyState {
@@ -535,7 +600,7 @@ Item {
             iconColor: emptyVault || inGroup ? theme.highlight : theme.placeholderText
             title: emptyVault ? qsTr("No passwords yet") : searching ? qsTr("Nothing matches “%1”").arg(main.searchText.trim()) : namedGroup ? qsTr("Nothing here yet") : main.currentGroup === main.ungrouped ? qsTr("Nothing in General yet") : qsTr("No matches")
             text: emptyVault ? qsTr("Add your first login, or just sign in somewhere as usual and Tessera will offer to save it.") : inGroup ? qsTr("Move existing entries here or add a new one.") : ""
-            actionText: emptyVault ? qsTr("Add a login") : inGroup ? qsTr("Choose entries") : ""
+            actionText: emptyVault ? qsTr("Add a login") : inGroup ? qsTr("Choose entries…") : ""
             actionObjectName: "emptyChooseEntries"
             secondaryText: inGroup ? qsTr("New entry here") : ""
             secondaryObjectName: "emptyNewEntry"

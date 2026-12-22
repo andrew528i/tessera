@@ -48,6 +48,9 @@ object SaveDestinations {
         return SaveDestination.New(defaultGroup(entries, groups, target, lastGroup, verified))
     }
 
+    fun offersGroupChoice(destination: SaveDestination?, locked: Boolean, groups: List<GroupInfo>): Boolean =
+        destination is SaveDestination.New && (!locked || groups.isNotEmpty())
+
     fun valid(destination: SaveDestination, entries: List<Entry>, groups: List<GroupInfo>): Boolean = when (destination) {
         is SaveDestination.Update -> entries.any { it.id == destination.id }
         is SaveDestination.New -> destination.groupId == null || groups.any { it.id == destination.groupId }

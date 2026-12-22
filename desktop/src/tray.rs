@@ -57,12 +57,14 @@ impl Phrases for Table {
 fn english() -> BTreeMap<&'static str, &'static str> {
     BTreeMap::from([
         ("tray.locked", "Tessera is locked"),
+        ("tray.no-vault", "This computer has no vault yet"),
         ("tray.unlocked", "Unlocked"),
         ("tray.synced", "Unlocked · synced {ago}"),
         ("tray.never-synced", "Unlocked · not synced yet"),
         ("tray.sync-failed", "Sync failed - {reason}"),
         ("tray.recovery", "Action needed - recover your changes"),
         ("tray.tooltip-locked", "Tessera - locked"),
+        ("tray.tooltip-no-vault", "Tessera - not set up yet"),
         ("tray.tooltip-unlocked", "Tessera - unlocked"),
         ("tray.tooltip-synced", "Tessera - unlocked · synced {ago}"),
         ("tray.tooltip-sync-failed", "Tessera - sync failed: {reason}"),
@@ -72,6 +74,7 @@ fn english() -> BTreeMap<&'static str, &'static str> {
         ("tray.sync", "Sync now"),
         ("tray.lock", "Lock"),
         ("tray.unlock", "Unlock…"),
+        ("tray.setup", "Set up Tessera…"),
         ("tray.devices", "Devices…"),
         ("tray.settings", "Settings…"),
         ("tray.quit", "Quit Tessera"),
@@ -123,6 +126,7 @@ pub struct TrayEntry {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TrayModel {
+    pub vault: bool,
     pub unlocked: bool,
     pub syncing: bool,
     pub last_sync: u64,
@@ -161,6 +165,9 @@ impl TrayModel {
     }
 
     pub fn status(&self) -> TrayText {
+        if !self.vault {
+            return TrayText::plain("tray.no-vault");
+        }
         if !self.unlocked {
             return TrayText::plain("tray.locked");
         }
@@ -174,6 +181,9 @@ impl TrayModel {
     }
 
     pub fn tooltip(&self) -> TrayText {
+        if !self.vault {
+            return TrayText::plain("tray.tooltip-no-vault");
+        }
         if !self.unlocked {
             return TrayText::plain("tray.tooltip-locked");
         }
@@ -193,12 +203,12 @@ impl TrayModel {
             tooltip: self.tooltip(),
             entries: vec![
                 entry("status", self.status(), false),
-                entry("open", TrayText::plain("tray.open"), true),
+                entry("open", TrayText::plain(if self.vault { "tray.open" } else { "tray.setup" }), true),
                 entry("generate", TrayText::plain("tray.generate"), self.unlocked),
                 entry("sync", TrayText::plain("tray.sync"), self.unlocked && !self.syncing),
-                entry("lock", TrayText::plain(if self.unlocked { "tray.lock" } else { "tray.unlock" }), true),
-                entry("devices", TrayText::plain("tray.devices"), true),
-                entry("settings", TrayText::plain("tray.settings"), true),
+                entry("lock", TrayText::plain(if self.unlocked { "tray.lock" } else { "tray.unlock" }), self.vault),
+                entry("devices", TrayText::plain("tray.devices"), self.vault),
+                entry("settings", TrayText::plain("tray.settings"), self.vault),
                 entry("quit", TrayText::plain("tray.quit"), true),
             ],
         }
@@ -210,7 +220,7 @@ mod tests {
     use super::*;
 
     fn model(unlocked: bool) -> TrayModel {
-        TrayModel { unlocked, now: 2_000_000_000, last_sync: 2_000_000_000 - 120_000, ..TrayModel::default() }
+        TrayModel { vault: true, unlocked, now: 2_000_000_000, last_sync: 2_000_000_000 - 120_000, ..TrayModel::default() }
     }
 
     fn labels(state: &TrayState) -> Vec<(&'static str, String, bool)> {
@@ -233,6 +243,26 @@ mod tests {
                 ("lock", "Unlock…".to_owned(), true),
                 ("devices", "Devices…".to_owned(), true),
                 ("settings", "Settings…".to_owned(), true),
+                ("quit", "Quit Tessera".to_owned(), true),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_computer_without_a_vault_offers_set_up_instead_of_unlock() {
+        let state = TrayModel { vault: false, ..model(false) }.state();
+        assert_eq!(state.icon, ICON_LOCKED);
+        assert_eq!(state.tooltip.render(&English), "Tessera - not set up yet");
+        assert_eq!(
+            labels(&state),
+            [
+                ("status", "This computer has no vault yet".to_owned(), false),
+                ("open", "Set up Tessera…".to_owned(), true),
+                ("generate", "Generate password".to_owned(), false),
+                ("sync", "Sync now".to_owned(), false),
+                ("lock", "Unlock…".to_owned(), false),
+                ("devices", "Devices…".to_owned(), false),
+                ("settings", "Settings…".to_owned(), false),
                 ("quit", "Quit Tessera".to_owned(), true),
             ]
         );

@@ -108,6 +108,7 @@ import dev.panzer.tessera.ui.TITLE
 import dev.panzer.tessera.ui.TOTP
 import dev.panzer.tessera.ui.URLS
 import dev.panzer.tessera.ui.USERNAME
+import dev.panzer.tessera.ui.components.DisabledReason
 import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.OutlinedButton
 import dev.panzer.tessera.ui.components.Panel
@@ -153,6 +154,7 @@ fun EditScreen(
     onOpen: (String) -> Unit,
     generatedId: String? = null,
     newGroupId: String? = null,
+    onGenerated: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -712,7 +714,7 @@ fun EditScreen(
         Generator(onUse = {
             values[PASSWORD] = it
             generating = false
-        }, onDismiss = { generating = false })
+        }, onDismiss = { generating = false }, onAll = onGenerated)
     }
 
     fun createGroup(name: String) {
@@ -748,6 +750,7 @@ fun EditScreen(
     }
 
     newGroup?.let { name ->
+        var groupTouched by remember { mutableStateOf(false) }
         Ungated {
             AlertDialog(
                 onDismissRequest = { newGroup = null },
@@ -755,15 +758,21 @@ fun EditScreen(
                 containerColor = Palette.surface,
                 title = { Text(stringResource(R.string.edit_new_group)) },
                 text = {
-                    TesseraTextField(
-                        value = name,
-                        onValueChange = { newGroup = it },
-                        label = stringResource(R.string.edit_name),
-                        capitalize = true,
-                        imeAction = ImeAction.Done,
-                        onDone = { if (name.isNotBlank()) createGroup(name) },
-                        tag = "groupName",
-                    )
+                    Column {
+                        TesseraTextField(
+                            value = name,
+                            onValueChange = {
+                                newGroup = it
+                                groupTouched = true
+                            },
+                            label = stringResource(R.string.edit_name),
+                            capitalize = true,
+                            imeAction = ImeAction.Done,
+                            onDone = { if (name.isNotBlank()) createGroup(name) },
+                            tag = "groupName",
+                        )
+                        DisabledReason(stringResource(R.string.reason_group_name), modifier = Modifier.padding(top = 8.dp), tag = "groupNameReason", show = name.isBlank() && groupTouched)
+                    }
                 },
                 confirmButton = {
                     TextButton(onClick = { createGroup(name) }, enabled = name.isNotBlank(), modifier = Modifier.testTag("createGroup")) { Text(stringResource(R.string.edit_create)) }
@@ -776,6 +785,7 @@ fun EditScreen(
     if (newField) {
         var name by remember { mutableStateOf("") }
         var hidden by remember { mutableStateOf(false) }
+        var fieldTouched by remember { mutableStateOf(false) }
         Ungated {
             AlertDialog(
                 onDismissRequest = { newField = false },
@@ -786,7 +796,10 @@ fun EditScreen(
                     Column {
                         TesseraTextField(
                             value = name,
-                            onValueChange = { name = it },
+                            onValueChange = {
+                                name = it
+                                fieldTouched = true
+                            },
                             label = stringResource(R.string.edit_name),
                             capitalize = true,
                             imeAction = ImeAction.Done,
@@ -800,6 +813,8 @@ fun EditScreen(
                         )
                         if (custom.any { it.name == name.trim() }) {
                             Text(stringResource(R.string.edit_field_exists), color = Palette.danger, style = MaterialTheme.typography.bodySmall)
+                        } else {
+                            DisabledReason(stringResource(R.string.reason_field_name), modifier = Modifier.padding(top = 6.dp), tag = "fieldNameReason", show = name.isBlank() && fieldTouched)
                         }
                         Row(
                             Modifier
@@ -827,9 +842,11 @@ fun EditScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Generator(onUse: (String) -> Unit, onDismiss: () -> Unit) {
+fun Generator(onUse: (String) -> Unit, onDismiss: () -> Unit, onAll: () -> Unit = {}) {
     val context = LocalContext.current
-    val vault = TesseraApplication.of(context).vault
+    val app = TesseraApplication.of(context)
+    val vault = app.vault
+    val recent by app.generated.items.collectAsStateWithLifecycle()
     var password by remember { mutableStateOf("") }
     var nonce by remember { mutableIntStateOf(0) }
     var copied by remember { mutableStateOf(false) }
@@ -839,9 +856,13 @@ fun Generator(onUse: (String) -> Unit, onDismiss: () -> Unit) {
         val generated = runCatching { vault.generate() }.getOrDefault("")
         withContext(Dispatchers.Main.immediate) { password = generated }
     }
+    LaunchedEffect(Unit) { vault.refreshGeneratedList() }
     Ungated {
         ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.veiled(), containerColor = Palette.surface) {
-            Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
                 Text(stringResource(R.string.generator_title), style = MaterialTheme.typography.titleLarge, color = Palette.text)
                 Text(
                     password,
@@ -868,6 +889,16 @@ fun Generator(onUse: (String) -> Unit, onDismiss: () -> Unit) {
                 Spacer(Modifier.height(4.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     PrimaryButton(text = stringResource(R.string.generator_use), onClick = { onUse(password) }, enabled = password.isNotEmpty(), tag = "usePassword")
+                }
+                if (recent.isNotEmpty()) {
+                    RecentPasswordsSection(
+                        items = recent,
+                        onUse = { item -> onUse(item.password) },
+                        onCopy = { item -> Clipboard.copy(context, item.password, sensitive = true) },
+                        modifier = Modifier.padding(top = 4.dp),
+                        limit = 3,
+                        onAll = { onDismiss(); onAll() },
+                    )
                 }
             }
         }

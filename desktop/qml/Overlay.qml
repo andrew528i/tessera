@@ -9,19 +9,22 @@ ApplicationWindow {
     id: window
     objectName: "overlayWindow"
     readonly property int panelWidth: 580
-    width: Screen.width > 0 ? Screen.width : 1280
-    height: Screen.height > 0 ? Screen.height : 800
+    width: panelWidth
+    height: panelHeight
+    minimumWidth: panelWidth
+    maximumWidth: panelWidth
     visible: false
     title: qsTr("Tessera")
-    flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
+    flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
     color: "transparent"
-    x: Screen.virtualX
-    y: Screen.virtualY
-    readonly property int panelX: Math.round((width - panelWidth) / 2)
-    readonly property int preferredY: Math.round(Math.max(24, height / 2 - 240))
+    x: Screen.virtualX + Math.round((screenWidth - panelWidth) / 2)
+    y: Screen.virtualY + preferredY
+    readonly property int preferredY: Math.round(Math.max(24, screenHeight / 2 - 240))
     readonly property int fixedHeight: Math.max(320, screenHeight - preferredY - 24)
-    readonly property real targetHeight: Math.max(106, Math.min(fixedHeight, mainColumn.implicitHeight + 2 * theme.sheetPaddingV))
-    property real panelHeight: targetHeight
+    readonly property real dialogHeight: Math.max(duplicateDialog.visible ? duplicateDialog.implicitHeight : 0, groupDeleteDialog.visible ? groupDeleteDialog.implicitHeight : 0)
+    readonly property real menuHeight: moreMenu.visible ? moreButton.mapToItem(panel, 0, moreButton.height).y + moreMenu.implicitHeight + theme.spaceXxl : 0
+    readonly property real targetHeight: Math.max(106, Math.min(fixedHeight, Math.max(mainColumn.implicitHeight + 2 * theme.sheetPaddingV, dialogHeight + 2 * theme.spaceXxl, menuHeight)))
+    readonly property real panelHeight: Math.ceil(targetHeight)
 
     property string status: ""
     property bool statusError: false
@@ -44,7 +47,8 @@ ApplicationWindow {
     }
     property bool vaultExists: true
     property bool undoAvailable: false
-    property bool holdFocus: false
+    property bool focusFollowsMouse: false
+    property bool anotherAppActive: Qt.application.state !== Qt.ApplicationActive
     property bool hadFocus: false
     required property var searchEntries
     required property var typedValue
@@ -94,8 +98,8 @@ ApplicationWindow {
     property var smsCode: null
     property alias generatorStyle: generatedView.style
     property alias generatorLength: generatedView.length
-    readonly property int screenWidth: width > 0 ? width : 1280
-    readonly property int screenHeight: height > 0 ? height : 800
+    readonly property int screenWidth: Screen.width > 0 ? Screen.width : 1280
+    readonly property int screenHeight: Screen.height > 0 ? Screen.height : 800
     readonly property int rowPitch: 50
     readonly property int maxListHeight: rowPitch * Math.max(2, Math.min(7, Math.floor((screenHeight - 258) / rowPitch))) - 2
     readonly property color errorColor: theme.danger
@@ -543,7 +547,7 @@ ApplicationWindow {
         if (view !== "editor") {
             view = "list"
         }
-        showFullScreen()
+        show()
         raise()
         requestActivate()
         reloadModel()
@@ -582,6 +586,20 @@ ApplicationWindow {
         search.focusInput()
     }
 
+    function tagLabel(tag) {
+        switch (tag) {
+        case "note": return qsTr("Note")
+        case "card": return qsTr("Card")
+        case "ssh": return qsTr("SSH key")
+        case "wifi": return qsTr("Wi-Fi")
+        case "app": return qsTr("App")
+        case "totp": return qsTr("2FA")
+        case "passkey": return qsTr("Passkey")
+        case "files": return qsTr("Files")
+        default: return tag
+        }
+    }
+
     function rebuildTags() {
         const counts = {}
         for (const entry of allEntries) {
@@ -595,8 +613,8 @@ ApplicationWindow {
         }
         tagChips = present.map(tag => ({
             "name": tag,
-            "label": ((theme.tagLabels || {})[tag] || tag) + "  " + counts[tag],
-            "tint": (theme.tagTints || {})[tag] || theme.placeholderText
+            "label": tagLabel(tag) + "  " + counts[tag],
+            "tint": theme.tagTint(tag)
         }))
     }
 
@@ -744,7 +762,7 @@ ApplicationWindow {
         status = message
         statusError = true
         if (!visible) {
-            showFullScreen()
+            show()
             raise()
             requestActivate()
         }
@@ -1298,7 +1316,7 @@ ApplicationWindow {
         loading = false
         status = message
         statusError = false
-        showFullScreen()
+        show()
         raise()
         requestActivate()
         Qt.callLater(focusCurrentField)
@@ -1321,13 +1339,33 @@ ApplicationWindow {
         if (active) {
             hadFocus = true
         } else {
+            deactivated()
+        }
+    }
+
+    function deactivated() {
+        if (!focusFollowsMouse) {
             focusLost()
         }
     }
 
     function focusLost() {
-        if (hadFocus && visible && !holdFocus && !loading && !savingEntry && !helpVisible && !unlockVisible
-            && !(view === "details" && entryDetails.passkeyExporting)) {
+        if (!hadFocus || !visible || loading || savingEntry || (view === "details" && entryDetails.passkeyExporting)) {
+            return
+        }
+        if (unlockVisible) {
+            return
+        }
+        if (helpVisible) {
+            Qt.callLater(closeIfAnotherAppIsActive)
+            return
+        }
+        hadFocus = false
+        closeRequested()
+    }
+
+    function closeIfAnotherAppIsActive() {
+        if (visible && anotherAppActive) {
             hadFocus = false
             closeRequested()
         }
@@ -1346,10 +1384,6 @@ ApplicationWindow {
                 clearDetailsSecrets()
             }
         }
-    }
-
-    Behavior on panelHeight {
-        NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
     }
 
     TesseraPalette {
@@ -1380,39 +1414,14 @@ ApplicationWindow {
     palette.disabled.windowText: theme.faint
 
     Rectangle {
-        id: backdrop
-        objectName: "backdrop"
-        anchors.fill: parent
-        color: theme.backdrop
-        border.width: 0
-
-        MouseArea {
-            objectName: "backdropClick"
-            anchors.fill: parent
-            acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-            onClicked: window.closeRequested()
-        }
-    }
-
-    Rectangle {
         id: panel
         objectName: "panel"
-        x: window.panelX
-        y: window.preferredY
-        width: window.panelWidth
-        height: window.panelHeight
+        anchors.fill: parent
         radius: theme.radiusL
         color: theme.window
         border.color: theme.mid
         border.width: 1
         clip: true
-
-        MouseArea {
-            objectName: "panelClick"
-            anchors.fill: parent
-            acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-            onPressed: mouse => mouse.accepted = true
-        }
 
         ColumnLayout {
             id: mainColumn
@@ -1561,6 +1570,7 @@ ApplicationWindow {
                         id: search
                         objectName: "overlaySearch"
                         anchors.fill: parent
+                        placeholder: qsTr("Search")
                         onEdited: function(text) {
                             list.currentIndex = -1
                             window.reloadModel()
@@ -1631,6 +1641,7 @@ ApplicationWindow {
                     TesseraMenu {
                         id: moreMenu
                         objectName: "quickMoreMenu"
+                        onClosed: Qt.callLater(window.focusCurrentField)
                         TesseraMenuItem { objectName: "generatedButton"; text: qsTr("Generated passwords (Ctrl+P)"); onTriggered: window.showGenerated() }
                         TesseraMenuItem { objectName: "helpButton"; text: qsTr("Shortcuts (F1)"); onTriggered: window.toggleHelp() }
                         TesseraMenuSeparator {}
@@ -1658,6 +1669,7 @@ ApplicationWindow {
                     id: tagStrip
                     objectName: "tagStrip"
                     prefix: "tag"
+                    label: qsTr("Entry type")
                     readonly property bool shown: window.tagChips.length > 0 && (search.text.length > 0 || window.currentTag !== "")
                     visible: shown
                     Layout.fillWidth: true
@@ -1859,6 +1871,8 @@ ApplicationWindow {
                 clip: true
                 spacing: theme.spaceXxs
                 currentIndex: -1
+                Accessible.role: Accessible.List
+                Accessible.name: qsTr("Entries")
                 interactive: contentHeight > height
                 boundsBehavior: Flickable.StopAtBounds
                 highlightMoveDuration: 0
@@ -1886,13 +1900,22 @@ ApplicationWindow {
                     required property int totpPeriod
                     required property string tags
                     required property string ending
-                    readonly property var shownTags: tags ? tags.split(",").filter(tag => tag !== "totp" && theme.tagLabels[tag]) : []
+                    readonly property var shownTags: tags ? tags.split(",").filter(tag => tag !== "totp" && theme.tagOrder.indexOf(tag) >= 0) : []
                     readonly property bool selected: list.currentIndex === index
                     width: list.width
                     height: 48
                     radius: theme.radiusM
                     color: selected ? theme.selection
                         : entryMouse.containsMouse ? theme.midlight : "transparent"
+                    Accessible.role: Accessible.ListItem
+                    Accessible.name: entryTitle.text
+                    Accessible.description: entrySubtitle.text
+                    Accessible.selectable: true
+                    Accessible.selected: selected
+                    Accessible.onPressAction: {
+                        list.currentIndex = index
+                        window.acceptSelection()
+                    }
 
                     MouseArea {
                         id: entryMouse
@@ -1944,7 +1967,7 @@ ApplicationWindow {
 
                                         Rectangle {
                                             required property string modelData
-                                            readonly property color tint: theme.tagTints[modelData]
+                                            readonly property color tint: theme.tagTint(modelData)
                                             objectName: "entryTag:" + modelData
                                             width: tagLabel.implicitWidth + 10
                                             height: 14
@@ -1954,7 +1977,7 @@ ApplicationWindow {
                                             Label {
                                                 id: tagLabel
                                                 anchors.centerIn: parent
-                                                text: theme.tagLabels[parent.modelData]
+                                                text: window.tagLabel(parent.modelData)
                                                 color: parent.tint
                                                 font.pixelSize: theme.fontTiny
                                                 font.weight: Font.DemiBold
@@ -2260,8 +2283,6 @@ ApplicationWindow {
     AppDialog {
         id: duplicateDialog
         visible: window.duplicateOpen
-        x: Math.round(panel.x + (panel.width - width) / 2)
-        y: Math.round(panel.y + Math.max(0, (panel.height - height) / 2))
         preferredWidth: Math.min(theme.dialogWidth, panel.width - 2 * theme.spaceXxl)
         title: qsTr("This entry already exists")
         message: window.duplicateMessage.length > 0 ? window.duplicateMessage : qsTr("An entry with these values already exists in the vault.")

@@ -73,7 +73,7 @@ fn run(open: bool, file: Option<String>) -> ExitCode {
     if open && file.as_deref().is_some_and(platform::open_running) {
         return ExitCode::SUCCESS;
     }
-    if (open && file.is_none() && platform::show_running()) || (!open && platform::running()) {
+    if (open && file.is_none() && platform::raise_running()) || (!open && platform::running()) {
         return ExitCode::SUCCESS;
     }
     if let Some(path) = file {
@@ -82,6 +82,9 @@ fn run(open: bool, file: Option<String>) -> ExitCode {
     backend::OPEN_AT_START.store(open, Ordering::SeqCst);
     platform::register_app();
     native::ffi::prepare_application();
+    if native::ffi::use_software_without_opengl() {
+        eprintln!("OpenGL is not available, so Tessera draws its windows in software");
+    }
     native::apply_language(&crate::settings::load(&crate::settings::config_dir()).language);
     let mut engine = QQmlApplicationEngine::new();
     if let Some(mut engine) = engine.as_mut() {

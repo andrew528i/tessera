@@ -61,6 +61,7 @@ import dev.panzer.tessera.data.FingerprintsChanged
 import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.components.Mark
+import dev.panzer.tessera.ui.components.DisabledReason
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.TesseraTextField
@@ -227,6 +228,7 @@ abstract class SheetActivity : FragmentActivity() {
     private fun PasswordStep() {
         val app = TesseraApplication.of(this)
         var password by remember { mutableStateOf("") }
+        var passwordTouched by remember { mutableStateOf(false) }
         var busy by remember { mutableStateOf(false) }
         val settings by app.settings.values.collectAsStateWithLifecycle(AppSettings())
         val canUseFingerprint = settings.biometric && app.biometric.available && app.biometric.enrolled
@@ -258,7 +260,10 @@ abstract class SheetActivity : FragmentActivity() {
             }
             TesseraTextField(
                 value = password,
-                onValueChange = { password = it },
+                onValueChange = {
+                    password = it
+                    passwordTouched = true
+                },
                 label = stringResource(R.string.unlock_password),
                 secret = true,
                 imeAction = if (throttle.active) ImeAction.None else ImeAction.Go,
@@ -268,6 +273,7 @@ abstract class SheetActivity : FragmentActivity() {
             )
             val shownError = if (throttle.active) getString(R.string.error_throttled, throttle.seconds) else error
             shownError?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium) }
+            DisabledReason(stringResource(R.string.reason_master_password), tag = "sheetUnlockReason", show = password.isEmpty() && passwordTouched)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 if (canUseFingerprint) {
                     Icon(Icons.Rounded.Fingerprint, contentDescription = null, tint = Palette.accent)

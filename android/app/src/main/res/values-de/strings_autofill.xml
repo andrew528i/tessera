@@ -17,7 +17,7 @@
     <string name="autofill_picker_update">„%1$s“ aktualisieren</string>
 
     <string name="autofill_search">Suchen</string>
-    <string name="autofill_no_logins_yet">Noch keine Logins. Füge einen in Tessera hinzu oder speichere diesen nach der Anmeldung.</string>
+    <string name="autofill_no_logins_yet">Noch keine Logins. Fügen Sie einen in Tessera hinzu oder speichern Sie diesen nach der Anmeldung.</string>
     <string name="autofill_no_logins_match">Keine passenden Logins</string>
     <string name="autofill_no_logins_in_group">Keine Logins in dieser Gruppe</string>
     <string name="autofill_pick_another">Anderen Login wählen</string>
@@ -40,7 +40,7 @@
     <string name="autofill_already_has_password">„%1$s“ hat dieses Passwort bereits</string>
 
     <string name="autofill_waiting_for_sms">Warten auf die SMS…</string>
-    <string name="autofill_waiting_for_sms_hint">Tessera füllt den Code hier aus, sobald die Nachricht ankommt. Lass dieses Fenster offen oder schließe es und wähle den Code aus der Benachrichtigung.</string>
+    <string name="autofill_waiting_for_sms_hint">Tessera füllt den Code hier aus, sobald die Nachricht ankommt. Lassen Sie dieses Fenster offen oder schließen Sie es und wählen Sie den Code aus der Benachrichtigung.</string>
     <string name="autofill_waiting_for_message">Warten auf die Nachricht</string>
     <string name="autofill_cancel">Abbrechen</string>
     <plurals name="autofill_no_code">
@@ -56,7 +56,7 @@
     <string name="sms_code_from">Code von %1$s</string>
     <string name="sms_code_copied">Code von %1$s kopiert</string>
     <string name="sms_channel_name">Codes aus SMS</string>
-    <string name="sms_channel_description">Damit kannst du einen Bestätigungscode kopieren, sobald er ankommt</string>
+    <string name="sms_channel_description">Damit können Sie einen Bestätigungscode kopieren, sobald er ankommt</string>
     <string name="sms_tap_to_copy">Zum Kopieren tippen</string>
     <string name="sms_copy">Kopieren</string>
 

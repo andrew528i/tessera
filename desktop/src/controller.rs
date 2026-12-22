@@ -1425,6 +1425,7 @@ impl Controller {
     pub fn tray_model(&self, now: u64) -> TrayModel {
         let status = self.status.as_ref();
         TrayModel {
+            vault: status.is_none_or(|status| status.vault),
             unlocked: self.unlocked(),
             syncing: self.syncing,
             last_sync: status.and_then(|status| status.last_sync).unwrap_or(0),
@@ -1436,6 +1437,21 @@ impl Controller {
 
     pub fn tray_state(&self, now: u64) -> TrayState {
         self.tray_model(now).state()
+    }
+
+    pub fn tray_action(&mut self, id: &str) {
+        match id {
+            "toggle" => self.show(),
+            "open" => self.open_main(String::new()),
+            "generate" => self.open_generated(),
+            "sync" => self.sync_now(),
+            "lock" if self.client.unlocked() => self.lock(),
+            "lock" => self.show_unlock(),
+            "devices" => self.open_main("devices".into()),
+            "settings" => self.open_main("settings".into()),
+            "quit" => self.quit(),
+            _ => {}
+        }
     }
 
     pub fn open_in_main(&mut self, path: String) {
@@ -1461,6 +1477,9 @@ impl Controller {
 
     pub fn open_main(&mut self, section: String) {
         let section = if section.is_empty() { "passwords".to_owned() } else { section };
+        if self.window.visible {
+            self.close();
+        }
         self.main.visible = true;
         self.main.section.clone_from(&section);
         self.ui(Update::MainShow(section));
@@ -3194,6 +3213,38 @@ mod tests {
         let state = controller.tray_state(1_000_000);
         assert_eq!(state.icon, crate::tray::ICON_LOCKED, "a locked client stays locked even when the daemon reports a sync problem");
         assert_eq!(controller.tray_model(1_000_000).status().code, "tray.locked");
+    }
+
+    #[test]
+    fn the_tray_opens_the_main_window_and_offers_set_up_without_a_vault() {
+        let mut fixture = Fixture::offline();
+        let controller = &mut fixture.controller;
+        controller.tray_action("toggle");
+        assert!(controller.window.visible, "a left click opens the quick overlay");
+        controller.take_effects();
+        controller.tray_action("open");
+        let events = updates(&controller.take_effects());
+        assert_eq!(events[..2], ["hide".to_owned(), "main passwords".to_owned()], "{events:?}");
+        assert!(!controller.window.visible && controller.main.visible);
+        controller.status = Some(tessera_api::Status {
+            vault: false,
+            unlocked: false,
+            devices: 0,
+            listening: None,
+            last_sync: None,
+            sync_error: None,
+            recovery: false,
+            newer_format: false,
+            hidden: false,
+            hidden_status: None,
+        });
+        controller.tray_action("open");
+        let events = updates(&controller.take_effects());
+        assert_eq!(events[0], "main passwords", "{events:?}");
+        assert!(!events.iter().any(|event| event == "unlock" || event == "open "), "{events:?}");
+        let entries = controller.tray_state(1_000).entries;
+        assert!(!entries.iter().find(|entry| entry.id == "lock").unwrap().enabled, "no second way to the same place");
+        assert_eq!(controller.tray_model(1_000).status().code, "tray.no-vault");
     }
 
     #[test]

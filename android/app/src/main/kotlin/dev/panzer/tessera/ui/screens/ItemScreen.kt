@@ -13,6 +13,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AttachFile
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
@@ -48,6 +51,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -145,9 +149,10 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
     val vault = TesseraApplication.of(context).vault
     val entries by vault.entries.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    var item by remember { mutableStateOf<ItemDetails?>(null) }
-    var code by remember { mutableStateOf<Code?>(null) }
-    var totpBroken by remember { mutableStateOf(false) }
+    val cached = remember(id) { vault.cachedOpening(id) }
+    var item by remember { mutableStateOf(cached?.item) }
+    var code by remember { mutableStateOf(cached?.code?.getOrNull()) }
+    var totpBroken by remember { mutableStateOf(cached?.code?.exceptionOrNull() is TesseraException.Invalid) }
     var saving by remember { mutableStateOf<AttachmentInfo?>(null) }
     var attaching by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<AttachmentInfo?>(null) }
@@ -160,15 +165,14 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
     val now = rememberNow()
 
     LaunchedEffect(id, entries) {
-        runCatching {
-            val loaded = vault.item(id)
-            val fresh = if (loaded.entry.hasTotp) runCatching { vault.totp(id) } else null
-            loaded to fresh
-        }.onSuccess { (loaded, fresh) ->
-            code = fresh?.getOrNull()
-            totpBroken = fresh?.exceptionOrNull() is TesseraException.Invalid
-            item = loaded
-        }.onFailure { onBack() }
+        val opening = vault.preloadItem(id)
+        if (opening == null) {
+            onBack()
+        } else {
+            code = opening.code?.getOrNull()
+            totpBroken = opening.code?.exceptionOrNull() is TesseraException.Invalid
+            item = opening.item
+        }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(item?.entry?.hasTotp) {
@@ -243,7 +247,18 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
         onMessage(Clipboard.copied(context, label, sensitive))
     }
 
-    val current = item ?: return
+    val current = item
+    if (current == null) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconAction(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.item_back), onBack, tag = "back")
+            }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(Modifier.size(28.dp), color = Palette.accent, strokeWidth = 2.dp)
+            }
+        }
+        return
+    }
     val kind = current.entry.kind
     val values = current.fields.associateBy { it.name }
     val ordered = fieldsOf(kind, current.entry.tags).mapNotNull { spec -> values[spec.name]?.let { spec to it } }
@@ -581,16 +596,46 @@ private fun ShareNetwork(network: String, password: String?, onDismiss: () -> Un
         onDispose { window.attributes = window.attributes.apply { screenBrightness = brightness } }
     }
     Ungated {
-        ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.veiled(), containerColor = Palette.surface) {
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            modifier = Modifier.veiled(),
+            containerColor = Palette.surface,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
             Column(
-                Modifier.padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(stringResource(R.string.item_share_network), style = MaterialTheme.typography.titleLarge, color = Palette.text, modifier = Modifier.fillMaxWidth())
-                QrCode(wifiQrPayload(network, password.orEmpty()), stringResource(R.string.item_share_network), modifier = Modifier.size(260.dp), tag = "networkCode")
-                Text(network, style = MaterialTheme.typography.titleLarge, color = Palette.text, textAlign = TextAlign.Center, modifier = Modifier.testTag("networkName"))
-                Text(stringResource(R.string.item_share_network_hint), style = MaterialTheme.typography.bodyMedium, color = Palette.muted, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 12.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.item_share_network),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Palette.text,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconAction(Icons.Rounded.Close, stringResource(R.string.settings_close), onDismiss, tint = Palette.muted, tag = "closeNetworkShare")
+                }
+                Text(
+                    network,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = Palette.text,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 8.dp).testTag("networkName"),
+                )
+                BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    val side = minOf(maxWidth, 300.dp)
+                    QrCode(wifiQrPayload(network, password.orEmpty()), stringResource(R.string.item_share_network), modifier = Modifier.padding(vertical = 8.dp).size(side), tag = "networkCode")
+                }
+                Text(
+                    stringResource(R.string.item_share_network_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Palette.muted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
             }
         }
     }
@@ -668,7 +713,7 @@ private fun TotpRow(code: Code, onCopy: () -> Unit) {
                 modifier = Modifier.testTag("totpCode"),
             )
         }
-        Countdown(code.remaining.toLong(), code.period.toLong(), size = 34.dp)
+        Countdown(code.remaining.toLong(), code.period.toLong(), size = 34.dp, modifier = Modifier.testTag("totpCountdown"))
         IconButton(onClick = onCopy) {
             Icon(Icons.Rounded.ContentCopy, contentDescription = stringResource(R.string.field_copy_named, stringResource(R.string.item_one_time_code)), tint = Palette.accent)
         }

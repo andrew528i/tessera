@@ -17,6 +17,7 @@
     </plurals>
     <string name="settings_devices">デバイス</string>
     <string name="settings_background_sync">バックグラウンド同期</string>
+    <string name="settings_background_sync_wifi">Wi-Fi 接続時のみ</string>
 
     <string name="settings_autofill_on">Tessera がパスワードを入力します</string>
     <string name="settings_autofill_off">Tessera で自動入力</string>
@@ -181,7 +182,9 @@
     <string name="devices_in_vault">この保管庫のデバイス</string>
     <string name="devices_in_vault_count">この保管庫のデバイス · %1$d</string>
     <string name="devices_load_failed">デバイスを読み込めませんでした：%1$s</string>
-    <string name="devices_removed">%1$s を削除しました</string>
+    <string name="devices_removed_note">削除したデバイスに保管庫のコピーが残っている可能性があります。マスターパスワードを変更して、アクセスできないようにしてください。</string>
+    <string name="devices_removed_keep">%1$s を削除しましたが、保管庫のコピーがまだ残っている可能性があります。</string>
+    <string name="devices_dismiss">非表示</string>
     <string name="devices_renamed">%1$s に名前を変更しました</string>
     <string name="devices_remove_title">%1$s を削除しますか？</string>
     <string name="devices_remove_text">このデバイスとは今後同期されません。再び使うには、そのデバイスで Tessera をリセットし、新しいデバイスとして追加してください。</string>

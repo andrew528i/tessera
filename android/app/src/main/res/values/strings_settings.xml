@@ -18,6 +18,7 @@
     </plurals>
     <string name="settings_devices">Devices</string>
     <string name="settings_background_sync">Background sync</string>
+    <string name="settings_background_sync_wifi">Over Wi-Fi</string>
 
     <string name="settings_autofill_on">Tessera fills passwords</string>
     <string name="settings_autofill_off">Use Tessera for autofill</string>
@@ -192,7 +193,9 @@
     <string name="devices_in_vault">In this vault</string>
     <string name="devices_in_vault_count">In this vault · %1$d</string>
     <string name="devices_load_failed">Couldn\'t load the devices: %1$s</string>
-    <string name="devices_removed">%1$s removed</string>
+    <string name="devices_removed_note">A removed device may still keep a copy of the vault. Change the master password to lock it out.</string>
+    <string name="devices_removed_keep">%1$s removed. It may still keep a copy of the vault.</string>
+    <string name="devices_dismiss">Dismiss</string>
     <string name="devices_renamed">Renamed to %1$s</string>
     <string name="devices_remove_title">Remove %1$s?</string>
     <string name="devices_remove_text">It stops syncing for good. To use it again, reset Tessera on it and add it as a new device.</string>

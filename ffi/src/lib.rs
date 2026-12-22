@@ -1057,6 +1057,12 @@ fn id(text: &str) -> Outcome<Id> {
     text.parse().map_err(|_| TesseraError::NotFound)
 }
 
+enum SyncFiles {
+    None,
+    All,
+    Only(Id),
+}
+
 fn fields(content: &std::collections::BTreeMap<String, Value>) -> Vec<Field> {
     content
         .iter()
@@ -1403,45 +1409,16 @@ impl Tessera {
     }
 
     pub fn sync(&self, targets: Vec<Target>) -> Outcome<SyncResult> {
-        let _guard = lock(&self.syncing);
-        self.publish_profile()?;
-        let mut result = SyncResult::default();
-        let mut reached = std::collections::BTreeSet::new();
-        for target in targets {
-            if reached.contains(&target.fingerprint) {
-                continue;
-            }
-            let outcome = self.runtime.block_on(async {
-                let mut client = tokio::time::timeout(CONNECT_TIMEOUT, PeerClient::connect(&target.address, &target.fingerprint, &self.identity))
-                    .await
-                    .map_err(|_| Error::Network(format!("{} did not answer", target.name)))??;
-                let mut replica = self.open_replica()?;
-                sync::sync(&mut replica, &target.fingerprint, &mut client).await
-            });
-            match outcome {
-                Ok(report) => {
-                    result.received += report.received as u32;
-                    result.sent += report.sent as u32;
-                    result.files += report.files as u32;
-                    reached.insert(target.fingerprint);
-                }
-                Err(error) => result.failures.push(format!("{}: {error}", target.name)),
-            }
-        }
-        result.peers = reached.len() as u32;
-        result.reached = reached.into_iter().collect();
-        let unlocked = lock(&self.vault).is_some();
-        if unlocked {
-            let mut applied = Vec::new();
-            self.with(|vault| {
-                let device = device_label(&self.identity, vault);
-                applied = inbox_results(vault.apply_inbox(now_millis(), &device)?);
-                vault.tidy()?;
-                Ok(())
-            })?;
-            result.inbox = applied;
-        }
-        Ok(result)
+        self.sync_targets(targets, SyncFiles::All)
+    }
+
+    pub fn sync_with_files(&self, targets: Vec<Target>, files: bool) -> Outcome<SyncResult> {
+        self.sync_targets(targets, if files { SyncFiles::All } else { SyncFiles::None })
+    }
+
+    pub fn sync_file(&self, targets: Vec<Target>, file: String) -> Outcome<SyncResult> {
+        let file = self::id(&file)?;
+        self.sync_targets(targets, SyncFiles::Only(file))
     }
 
     pub fn reachable(&self, target: Target) -> bool {
@@ -2113,6 +2090,52 @@ impl Tessera {
 }
 
 impl Tessera {
+    fn sync_targets(&self, targets: Vec<Target>, files: SyncFiles) -> Outcome<SyncResult> {
+        let _guard = lock(&self.syncing);
+        self.publish_profile()?;
+        let mut result = SyncResult::default();
+        let mut reached = std::collections::BTreeSet::new();
+        for target in targets {
+            if reached.contains(&target.fingerprint) {
+                continue;
+            }
+            let outcome = self.runtime.block_on(async {
+                let mut client = tokio::time::timeout(CONNECT_TIMEOUT, PeerClient::connect(&target.address, &target.fingerprint, &self.identity))
+                    .await
+                    .map_err(|_| Error::Network(format!("{} did not answer", target.name)))??;
+                let mut replica = self.open_replica()?;
+                match files {
+                    SyncFiles::All => sync::sync_with(&mut replica, &target.fingerprint, &mut client, true).await,
+                    SyncFiles::None => sync::sync_with(&mut replica, &target.fingerprint, &mut client, false).await,
+                    SyncFiles::Only(file) => sync::sync_file(&mut replica, &target.fingerprint, &mut client, file).await,
+                }
+            });
+            match outcome {
+                Ok(report) => {
+                    result.received += report.received as u32;
+                    result.sent += report.sent as u32;
+                    result.files += report.files as u32;
+                    reached.insert(target.fingerprint);
+                }
+                Err(error) => result.failures.push(format!("{}: {error}", target.name)),
+            }
+        }
+        result.peers = reached.len() as u32;
+        result.reached = reached.into_iter().collect();
+        let unlocked = lock(&self.vault).is_some();
+        if unlocked {
+            let mut applied = Vec::new();
+            self.with(|vault| {
+                let device = device_label(&self.identity, vault);
+                applied = inbox_results(vault.apply_inbox(now_millis(), &device)?);
+                vault.tidy()?;
+                Ok(())
+            })?;
+            result.inbox = applied;
+        }
+        Ok(result)
+    }
+
     fn open_replica(&self) -> tessera_core::Result<Replica> {
         let journal = lock(&self.journal).clone();
         Replica::open_with_logs(&self.replica, journal.as_deref())

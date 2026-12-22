@@ -5,34 +5,84 @@ import "../Theme.js" as ThemeJs
 OverlayTestCase {
     name: "OverlayQuickFixes"
 
-    function test_the_quick_window_is_frameless_without_a_border_around_the_panel() {
+    function test_the_quick_window_is_a_small_floating_tool_window_without_a_backdrop() {
         open("")
         verify((root.flags & Qt.FramelessWindowHint) !== 0, "the quick window is frameless")
-        compare(root.flags & Qt.Dialog, 0, "the quick window is not a dialog the window manager decorates")
-        compare(root.color.a, 0, "the window itself is transparent")
-        compare(root.visibility, Window.FullScreen)
-        const backdrop = child("backdrop")
-        compare(backdrop.width, root.width)
-        compare(backdrop.height, root.height)
-        compare(backdrop.border.width, 0, "the backdrop has no border")
+        compare(root.flags & Qt.WindowType_Mask, Qt.Tool, "a tool window stays out of the taskbar and the switcher")
+        verify((root.flags & Qt.WindowStaysOnTopHint) !== 0, "the quick window floats above other windows")
+        compare(root.color.a, 0, "only the rounded panel is drawn")
+        compare(root.visibility, Window.Windowed, "never full screen, so nothing dims or covers the desktop")
+        compare(root.width, root.panelWidth)
+        compare(root.height, root.panelHeight)
+        verify(root.height < root.screenHeight / 2, root.height + " is a small window")
+        compare([root.minimumWidth, root.maximumWidth], [root.panelWidth, root.panelWidth])
+        compare(child("backdrop"), null, "no layer is drawn outside the panel")
+        compare(root.x, Screen.virtualX + Math.round((root.screenWidth - root.panelWidth) / 2))
+        compare(root.y, Screen.virtualY + root.preferredY)
         const panel = child("panel")
         compare(panel.border.width, 1, "the panel keeps only the design's subtle edge")
         const paletteComponent = Qt.createComponent(Qt.resolvedUrl("../TesseraPalette.qml"))
         verify(paletteComponent.status === Component.Ready, paletteComponent.errorString())
         const palette = paletteComponent.createObject(null)
-        let backdropColor = ""
         for (const mode of ["dark", "light"]) {
             ThemeJs.state().mode = mode
             wait(0)
             compare(String(panel.color), String(palette.window), "the panel follows the " + mode + " palette")
             compare(String(panel.border.color), String(palette.mid), "the panel edge follows the " + mode + " palette")
-            compare(String(backdrop.color), String(palette.backdrop), "the backdrop follows the " + mode + " palette")
-            verify(backdropColor !== String(backdrop.color), "the backdrop changes between themes")
-            backdropColor = String(backdrop.color)
         }
         palette.destroy()
         ThemeJs.state().mode = "system"
         ThemeJs.state().systemDark = false
+        wait(0)
+    }
+
+    function test_results_are_a_selectable_list_and_menus_give_the_keyboard_back_to_search() {
+        open("")
+        compare(child("searchInput").Accessible.name, "Search")
+        verify(child("group:").Accessible.checked, "the active filter says so, not only its colour")
+        verify(!child("group:Work").Accessible.checked)
+        const list = child("entryList")
+        compare(list.Accessible.role, Accessible.List)
+        const first = list.itemAtIndex(0)
+        compare(first.Accessible.role, Accessible.ListItem)
+        compare(first.Accessible.name, first.title)
+        list.currentIndex = 1
+        verify(list.itemAtIndex(1).Accessible.selected, "the highlighted row is selected")
+        verify(!first.Accessible.selected)
+        click(child("moreButton"))
+        const menu = findChild(root, "quickMoreMenu")
+        tryVerify(() => menu.opened, 2000, "the menu opens")
+        const button = child("moreButton")
+        const buttonEnd = button.mapToItem(null, button.width, 0).x
+        const menuEnd = () => menu.parent.mapToItem(null, menu.x + menu.width, menu.y + menu.height)
+        verify(Math.abs(menuEnd().x - buttonEnd) <= 1, "the menu ends at its button: " + menuEnd().x + " vs " + buttonEnd)
+        tryVerify(() => root.height >= menuEnd().y, 2000, "the window grows so the whole menu is inside it")
+        menu.close()
+        tryVerify(() => child("searchInput").focus && !child("moreButton").focus, 2000, "typing goes to the search again, not to the menu button")
+    }
+
+    function test_tag_words_stay_readable_on_their_tint_in_both_themes() {
+        const luminance = color => [color.r, color.g, color.b]
+            .map(value => value <= 0.03928 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4))
+            .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0)
+        const contrast = (first, second) => {
+            const [light, dark] = [luminance(first), luminance(second)].sort((a, b) => b - a)
+            return (light + 0.05) / (dark + 0.05)
+        }
+        const palette = Qt.createComponent(Qt.resolvedUrl("../TesseraPalette.qml")).createObject(null)
+        for (const mode of ["dark", "light"]) {
+            ThemeJs.state().mode = mode
+            wait(0)
+            for (const tag of palette.tagOrder) {
+                const tint = Qt.lighter(palette.tagTint(tag), 1)
+                for (const background of [palette.window, palette.selection]) {
+                    const chip = Qt.rgba(0.16 * tint.r + 0.84 * background.r, 0.16 * tint.g + 0.84 * background.g, 0.16 * tint.b + 0.84 * background.b, 1)
+                    verify(contrast(tint, chip) >= 4.5, mode + " " + tag + ": " + contrast(tint, chip).toFixed(2) + ":1 on its chip")
+                }
+            }
+        }
+        palette.destroy()
+        ThemeJs.state().mode = "system"
         wait(0)
     }
 
@@ -89,30 +139,52 @@ OverlayTestCase {
         root.openOverlay("")
         settle()
         root.hadFocus = true
-        root.holdFocus = true
-        root.focusLost()
-        compare(closeRequests, [])
-        root.holdFocus = false
         root.loading = true
         root.focusLost()
         compare(closeRequests, [])
         root.loading = false
-        root.helpVisible = true
-        root.focusLost()
-        compare(closeRequests, [])
-        root.helpVisible = false
         root.focusLost()
         compare(closeRequests, [true])
     }
 
-    function test_the_backdrop_closes_the_launcher_but_the_panel_does_not() {
+    function test_the_unlock_prompt_stays_and_help_closes_only_when_another_app_takes_the_focus() {
+        root.openOverlay("")
+        settle()
+        root.unlockVisible = true
+        root.hadFocus = true
+        root.anotherAppActive = true
+        root.focusLost()
+        wait(0)
+        compare(closeRequests, [], "the owner keeps the unlock prompt open when focus leaves")
+        root.unlockVisible = false
+        root.helpVisible = true
+        root.hadFocus = true
+        root.anotherAppActive = false
+        root.focusLost()
+        wait(0)
+        compare(closeRequests, [], "focus moving to Tessera's own tray menu or window keeps the help")
+        root.anotherAppActive = true
+        root.focusLost()
+        tryVerify(() => closeRequests.length === 1, 2000, "a click into another app closes the help")
+        root.helpVisible = false
+        root.anotherAppActive = Qt.binding(() => Qt.application.state !== Qt.ApplicationActive)
+    }
+
+    function test_losing_focus_closes_the_launcher_unless_the_pointer_only_moved_it() {
         root.openOverlay("")
         settle()
         root.hadFocus = true
-        click(child("panelClick"))
-        compare(closeRequests, [])
-        clickAt(child("backdrop"), 8, 8)
-        compare(closeRequests, [true])
+        root.focusFollowsMouse = true
+        root.deactivated()
+        compare(closeRequests, [], "with focus following the mouse, leaving the window does not close the launcher")
+        root.focusLost()
+        compare(closeRequests, [true], "a click on another window, reported by the desktop, closes it")
+        root.openOverlay("")
+        settle()
+        root.hadFocus = true
+        root.focusFollowsMouse = false
+        root.deactivated()
+        compare(closeRequests, [true, true], "with click to focus, any focus loss closes it")
     }
 
     function test_undo_appears_next_to_the_message_while_a_trash_can_be_undone() {

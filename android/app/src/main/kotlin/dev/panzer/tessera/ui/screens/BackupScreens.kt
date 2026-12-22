@@ -37,6 +37,7 @@ import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.data.TesseraFile
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.data.resetAuth
+import dev.panzer.tessera.ui.components.DisabledReason
 import dev.panzer.tessera.ui.components.Divider
 import dev.panzer.tessera.ui.components.Panel
 import dev.panzer.tessera.ui.components.QuietButton
@@ -141,6 +142,7 @@ internal fun <T> PasswordDialog(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var password by remember { mutableStateOf("") }
+    var passwordTouched by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val throttle = rememberThrottle()
@@ -164,9 +166,10 @@ internal fun <T> PasswordDialog(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(text, color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
-                    TesseraTextField(password, { password = it }, label, secret = true, imeAction = if (throttle.active) ImeAction.None else ImeAction.Done, onDone = { confirm() }, tag = "${tag}Password")
+                    TesseraTextField(password, { password = it; passwordTouched = true }, label, secret = true, imeAction = if (throttle.active) ImeAction.None else ImeAction.Done, onDone = { confirm() }, tag = "${tag}Password")
                     val shown = if (throttle.active) context.getString(R.string.error_throttled, throttle.seconds) else error
                     shown?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("${tag}Error")) }
+                    DisabledReason(stringResource(R.string.reason_master_password), tag = "${tag}Reason", show = password.isEmpty() && passwordTouched)
                 }
             },
             confirmButton = {
@@ -192,6 +195,7 @@ internal fun ResetDialog(activity: FragmentActivity, onExport: () -> Unit, onDon
     val needsPassword = auth == ResetAuth.Password
     var others by remember { mutableStateOf<Int?>(null) }
     var password by remember { mutableStateOf("") }
+    var passwordTouched by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val throttle = rememberThrottle()
@@ -265,7 +269,8 @@ internal fun ResetDialog(activity: FragmentActivity, onExport: () -> Unit, onDon
                         )
                     }
                     if (needsPassword) {
-                        TesseraTextField(password, { password = it }, stringResource(R.string.backup_master_password), secret = true, imeAction = if (throttle.active) ImeAction.None else ImeAction.Done, onDone = { confirm() }, tag = "resetPassword")
+                        TesseraTextField(password, { password = it; passwordTouched = true }, stringResource(R.string.backup_master_password), secret = true, imeAction = if (throttle.active) ImeAction.None else ImeAction.Done, onDone = { confirm() }, tag = "resetPassword")
+                        DisabledReason(stringResource(R.string.reason_master_password), tag = "resetReason", show = password.isEmpty() && passwordTouched)
                     }
                     val shown = if (throttle.active) context.getString(R.string.error_throttled, throttle.seconds) else error
                     shown?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("resetError")) }

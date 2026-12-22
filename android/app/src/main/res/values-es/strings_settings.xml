@@ -19,6 +19,7 @@
     </plurals>
     <string name="settings_devices">Dispositivos</string>
     <string name="settings_background_sync">Sincronización en segundo plano</string>
+    <string name="settings_background_sync_wifi">Solo por Wi-Fi</string>
 
     <string name="settings_autofill_on">Tessera rellena las contraseñas</string>
     <string name="settings_autofill_off">Usar Tessera para autocompletar</string>
@@ -203,7 +204,9 @@
     <string name="devices_in_vault">En esta bóveda</string>
     <string name="devices_in_vault_count">En esta bóveda · %1$d</string>
     <string name="devices_load_failed">No se pudieron cargar los dispositivos: %1$s</string>
-    <string name="devices_removed">Se quitó %1$s</string>
+    <string name="devices_removed_note">Un dispositivo quitado aún podría guardar una copia de la bóveda. Cambia la contraseña maestra para dejarlo fuera.</string>
+    <string name="devices_removed_keep">%1$s se quitó y aún podría guardar una copia de la bóveda.</string>
+    <string name="devices_dismiss">Ocultar</string>
     <string name="devices_renamed">Nuevo nombre: %1$s</string>
     <string name="devices_remove_title">¿Quitar %1$s?</string>
     <string name="devices_remove_text">Dejará de sincronizarse para siempre. Para volver a usarlo, restablece Tessera en él y añádelo como dispositivo nuevo.</string>

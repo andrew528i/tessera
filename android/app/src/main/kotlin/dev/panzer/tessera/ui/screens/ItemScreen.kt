@@ -92,6 +92,7 @@ import dev.panzer.tessera.data.Apps
 import dev.panzer.tessera.data.Networks
 import dev.panzer.tessera.data.Search
 import dev.panzer.tessera.data.describe
+import dev.panzer.tessera.ui.BILLING_FIELDS
 import dev.panzer.tessera.ui.CARD_CVV
 import dev.panzer.tessera.ui.CARD_FIELDS
 import dev.panzer.tessera.ui.CARD_NUMBER
@@ -284,7 +285,9 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
     val card = kind == Kind.CARD && values[CARD_NUMBER] != null
     val noteMarkdown = kind == Kind.NOTE && !values[NOTES]?.value.isNullOrBlank() && current.markdown
     val noteProtected = kind == Kind.NOTE && values[NOTES]?.protected == true
-    val listed = if (card) ordered.filter { it.first.name !in CARD_FIELDS } else ordered.filter { !(noteMarkdown && it.first.name == NOTES) }
+    val billing = ordered.filter { it.first.name in BILLING_FIELDS }
+    val listed = (if (card) ordered.filter { it.first.name !in CARD_FIELDS } else ordered.filter { !(noteMarkdown && it.first.name == NOTES) })
+        .filter { it.first.name !in BILLING_FIELDS }
     val labels = ordered.associate { (spec, _) -> spec.name to stringResource(spec.label) }
 
     @Composable
@@ -356,6 +359,12 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
                     } else {
                         Panel { Column { FieldRows(ordered.filter { it.first.name in CARD_FIELDS }) } }
                     }
+                }
+            }
+            if (billing.isNotEmpty()) {
+                Column(Modifier.testTag("billing")) {
+                    SectionLabel(stringResource(R.string.field_billing_address))
+                    Panel { Column { FieldRows(billing) } }
                 }
             }
             if (listed.isNotEmpty() || code != null || totpBroken) {

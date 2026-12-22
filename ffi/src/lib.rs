@@ -1815,6 +1815,11 @@ impl Tessera {
         self.with(|vault| Ok(vault.update_loaded(target, &revision, &changes(&values))?))
     }
 
+    pub fn mark_task(&self, id: String, revision: String, line: u32, done: bool) -> Outcome<()> {
+        let target = self::id(&id)?;
+        self.with(|vault| Ok(vault.mark_task(target, &revision, line as usize, done)?))
+    }
+
     pub fn move_to(&self, id: String, group: Option<String>) -> Outcome<()> {
         let target = self::id(&id)?;
         let group = group.as_deref().map(self::id).transpose()?;

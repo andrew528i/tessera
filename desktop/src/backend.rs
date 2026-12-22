@@ -490,6 +490,7 @@ pub mod qobject {
 use qobject::Backend;
 
 pub static OPEN_AT_START: AtomicBool = AtomicBool::new(false);
+pub static OPEN_QUICK_AT_START: AtomicBool = AtomicBool::new(false);
 pub static OPEN_FILE: Mutex<Option<String>> = Mutex::new(None);
 
 pub struct BackendRust {
@@ -589,7 +590,7 @@ impl cxx_qt::Initialize for Backend {
                         controller.apply_shortcut();
                         controller.apply_autostart(controller.settings.autostart);
                         controller.refresh_status();
-                        if open {
+                        if open && !quick {
                             match file {
                                 Some(path) => controller.open_import(path),
                                 None => controller.open_main(String::new()),
@@ -597,10 +598,15 @@ impl cxx_qt::Initialize for Backend {
                         }
                     }),
                 );
+                if quick {
+                    events(Event::Quick);
+                }
             }
             Err(error) => {
                 eprintln!("{error}");
-                if OPEN_AT_START.load(Ordering::SeqCst) && platform::show_running() {
+                let quick = OPEN_QUICK_AT_START.load(Ordering::SeqCst);
+                let shown = if quick { platform::quick_running() } else { OPEN_AT_START.load(Ordering::SeqCst) && platform::show_running() };
+                if shown {
                     eprintln!("Another Tessera took the name first, its window is shown instead");
                 }
                 native::quit();

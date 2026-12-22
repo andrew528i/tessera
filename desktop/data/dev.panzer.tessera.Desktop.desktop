@@ -10,3 +10,9 @@ Categories=Utility;Security;
 Keywords=password;passwords;totp;2fa;vault;
 MimeType=application/vnd.tessera.vault;
 StartupNotify=false
+StartupWMClass=dev.panzer.tessera.Desktop
+Actions=toggle;
+
+[Desktop Action toggle]
+Name=Open the quick window
+Exec=@out@/bin/tessera-desktop --quick

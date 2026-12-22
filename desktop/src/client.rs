@@ -112,7 +112,7 @@ impl Failure {
         let raw = self.raw();
         if raw.contains("account-restricted") {
             "restricted"
-        } else if raw.contains("wrong password") || raw.contains("needs the password") || raw.contains("needs the key file") {
+        } else if raw.contains("wrong password") || raw.contains("needs the password") || raw.contains("needs a password") || raw.contains("needs the key file") {
             "wrong-password"
         } else if raw.contains("not a readable") || raw.contains("damaged") || raw.contains("corrupt") {
             "damaged"
@@ -2221,6 +2221,7 @@ mod tests {
         assert!(preview.needs_password);
         assert_eq!(preview.total, 20);
         assert!(vault.client.preview_import(kdbx.to_str().unwrap(), "wrong", key.to_str().unwrap()).is_err());
+        assert_eq!(vault.client.preview_import(kdbx.to_str().unwrap(), "", "").unwrap_err().import_kind(), "wrong-password", "a KeePassXC file asks for its password before anything is typed");
 
         let pux = fixtures.join("onepassword.1pux");
         let preview = vault.client.preview_import(pux.to_str().unwrap(), "", "").unwrap();

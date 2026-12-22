@@ -58,6 +58,7 @@ ColumnLayout {
     property int requestCounter: 0
     property var nextRequest: null
     property int previewCurrent: 0
+    property int importCurrent: 0
     property int throttleSeconds: 0
     property string throttleMessage: ""
     property bool exportPending: false
@@ -84,7 +85,7 @@ ColumnLayout {
     signal previewRequested(string path, string password, string keyFile, int request)
     signal rowPreviewRequested(string path, string password, string keyFile, string key)
     signal verifyRequested(string password)
-    signal importRequested(string path, string password, string keyFile, string placement, string group)
+    signal importRequested(string path, string password, string keyFile, string placement, string group, int request)
     signal exportRequested(string password, string path, int request)
     signal healthRequested()
     signal notify(string message)
@@ -625,8 +626,11 @@ ColumnLayout {
     }
 
     function openFailed(message, kind, request) {
-        if (request !== undefined && request >= 0 && request !== previewCurrent) {
+        if (request !== undefined && request >= 0 && request !== previewCurrent && request !== importCurrent) {
             return
+        }
+        if (request !== undefined && request >= 0 && request === importCurrent) {
+            importCurrent = 0
         }
         previewCurrent = 0
         previewPending = false
@@ -660,7 +664,11 @@ ColumnLayout {
         }
         if (kind === "wrong-password") {
             if (password.length === 0) {
-                showIssue("", qsTr("Enter the password this file was made with."), [])
+                if (stage === "credentials") {
+                    showIssue("", qsTr("Enter the password this file was made with."), [])
+                } else {
+                    clearIssue()
+                }
                 keyHint = source === "keepass"
                 stage = "credentials"
                 return
@@ -980,7 +988,8 @@ ColumnLayout {
 
     function requestImport() {
         if (!busy && filePath && !groupNameMissing()) {
-            importRequested(filePath, password, keyFilePath, placement, groupName.trim())
+            importCurrent = newRequest()
+            importRequested(filePath, password, keyFilePath, placement, groupName.trim(), importCurrent)
         }
     }
 
@@ -1037,7 +1046,11 @@ ColumnLayout {
         return true
     }
 
-    function setReport(value) {
+    function setReport(value, request) {
+        if (request !== undefined && request >= 0 && request !== importCurrent) {
+            return
+        }
+        importCurrent = 0
         report = value || ({})
         preview = ({})
         password = ""
@@ -1394,6 +1407,12 @@ ColumnLayout {
             showIssue(qsTr("Could not export the file"), message || qsTr("Check that you can write to the folder and that it has free space."), [])
         }
         stage = "exportCredentials"
+    }
+
+    onStageChanged: {
+        if (stage === "credentials" && visible) {
+            Qt.callLater(() => importPassword.forceActiveFocus())
+        }
     }
 
     onThrottleSecondsChanged: {

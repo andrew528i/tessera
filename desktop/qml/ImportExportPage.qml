@@ -28,7 +28,7 @@ Item {
         onPreviewRequested: (path, password, keyFile, request) => main.api.previewImport(path, password, keyFile, request)
         onRowPreviewRequested: (path, password, keyFile, key) => main.api.previewImportRow(path, password, keyFile, key)
         onVerifyRequested: password => main.api.verifyPassword(password)
-        onImportRequested: (path, password, keyFile, placement, group) => main.api.importFile(path, password, keyFile, placement, group)
+        onImportRequested: (path, password, keyFile, placement, group, request) => main.api.importFile(path, password, keyFile, placement, group, request)
         onExportRequested: (password, path, request) => main.api.exportFile(password, path, request)
         onUndoPreviewRequested: id => main.api.undoPreview(id)
         onUndoImportRequested: id => main.api.undoImport(id)

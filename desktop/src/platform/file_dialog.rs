@@ -1,21 +1,26 @@
 use std::path::PathBuf;
 
+use ashpd::WindowIdentifier;
 use ashpd::desktop::file_chooser::{FileFilter, SelectedFiles};
 
-pub fn choose(kind: &str, title: &str, suggested: &str) -> Result<Option<String>, String> {
-    futures_lite::future::block_on(choose_async(kind, title, suggested))
+pub fn choose(kind: &str, title: &str, suggested: &str, parent: u64) -> Result<Option<String>, String> {
+    futures_lite::future::block_on(choose_async(kind, title, suggested, parent))
 }
 
-async fn choose_async(kind: &str, title: &str, suggested: &str) -> Result<Option<String>, String> {
+fn parent_window(xid: u64) -> Option<WindowIdentifier> {
+    (xid != 0).then(|| WindowIdentifier::from_xid(xid))
+}
+
+async fn choose_async(kind: &str, title: &str, suggested: &str, parent: u64) -> Result<Option<String>, String> {
     let home = std::env::var_os("HOME").map(PathBuf::from);
     let request = if kind == "save" {
-        let mut builder = SelectedFiles::save_file().title(title).modal(true).current_name(suggested);
+        let mut builder = SelectedFiles::save_file().identifier(parent_window(parent)).title(title).modal(true).current_name(suggested);
         if let Some(home) = &home {
             builder = builder.current_folder(home.as_path()).map_err(|error| error.to_string())?;
         }
         builder.filter(FileFilter::new("Tessera (*.tessera)").glob("*.tessera")).send().await
     } else {
-        let mut builder = SelectedFiles::open_file().title(title).modal(true);
+        let mut builder = SelectedFiles::open_file().identifier(parent_window(parent)).title(title).modal(true);
         if let Some(home) = &home {
             builder = builder.current_folder(home.as_path()).map_err(|error| error.to_string())?;
         }
@@ -54,5 +59,11 @@ mod tests {
         assert_eq!(uri_to_path("file:///tmp/in.xml").as_deref(), Some("/tmp/in.xml"));
         assert_eq!(uri_to_path("https://example.com/a"), None);
         assert_eq!(uri_to_path("not a uri"), None);
+    }
+
+    #[test]
+    fn the_dialog_belongs_to_the_x11_window_that_asked_for_it() {
+        assert_eq!(parent_window(0x3600013).map(|parent| parent.to_string()).as_deref(), Some("x11:3600013"));
+        assert!(parent_window(0).is_none(), "Wayland and an unknown window give no parent");
     }
 }

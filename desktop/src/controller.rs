@@ -65,7 +65,7 @@ pub enum Update {
     UnlockVisible(bool),
     ImportPreview(ImportPreviewView, i32),
     ImportRow(String),
-    ImportDone(FileImportReport),
+    ImportDone(FileImportReport, i32),
     PasswordChecked { ok: bool, message: String },
     HiddenSpaceFinished { ok: bool, message: String },
     ImportFailed { message: String, kind: String, request: i32 },
@@ -1181,7 +1181,7 @@ impl Controller {
         );
     }
 
-    pub fn import_file(&mut self, path: String, password: Zeroizing<String>, key_file: String, placement: String, group: String) {
+    pub fn import_file(&mut self, path: String, password: Zeroizing<String>, key_file: String, placement: String, group: String, request: i32) {
         if self.locking || self.reading_value || self.loading_entries || self.typing_active {
             return;
         }
@@ -1207,10 +1207,10 @@ impl Controller {
                 match report {
                     Ok(report) => {
                         controller.ui(Update::StatusText(String::new()));
-                        controller.ui(Update::ImportDone(report));
+                        controller.ui(Update::ImportDone(report, request));
                         controller.load_entries(true);
                     }
-                    Err(failure) => controller.import_failed(failure, -1),
+                    Err(failure) => controller.import_failed(failure, request),
                 }
             },
         );
@@ -1385,9 +1385,9 @@ impl Controller {
         );
     }
 
-    pub fn choose_file(&mut self, kind: String, title: String, name: String, request: i32) {
+    pub fn choose_file(&mut self, kind: String, title: String, name: String, parent: u64, request: i32) {
         self.work(
-            move || crate::platform::file_dialog::choose(&kind, &title, &name),
+            move || crate::platform::file_dialog::choose(&kind, &title, &name, parent),
             move |controller, result| match result {
                 Ok(Some(path)) => controller.ui(Update::FileChosen { request, path, error: String::new() }),
                 Ok(None) => controller.ui(Update::FileChosen { request, path: String::new(), error: String::new() }),
@@ -3543,7 +3543,7 @@ mod tests {
                     Update::StatusError(error) => format!("status error {error}"),
                     Update::UnlockVisible(visible) => format!("unlock visible {visible}"),
                     Update::ImportPreview(preview, request) => format!("import preview {} {request}", preview.total),
-                    Update::ImportDone(report) => format!("import done {}", report.added),
+                    Update::ImportDone(report, request) => format!("import done {} {request}", report.added),
                     Update::ImportFailed { message, kind, request } => format!("import failed {kind} {message} {request}"),
                     Update::ExportFailed { message, kind, request } => format!("export failed {kind} {message} {request}"),
                     Update::ImportOnboarding => "import onboarding".to_owned(),
@@ -4042,6 +4042,19 @@ mod tests {
     }
 
     #[test]
+    fn an_import_answer_names_the_request_that_started_it() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.take_effects();
+        let xml = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/fixtures/keepassxc.xml");
+        fixture.controller.import_file(xml.to_str().unwrap().into(), secret(""), String::new(), "folders".into(), String::new(), 5);
+        let shown = updates(&fixture.settle());
+        assert!(shown.iter().any(|line| line.starts_with("import done ") && line.ends_with(" 5")), "{shown:?}");
+        fixture.controller.import_file("/nonexistent/in.xml".into(), secret(""), String::new(), "folders".into(), String::new(), 6);
+        let shown = updates(&fixture.settle());
+        assert!(shown.iter().any(|line| line.starts_with("import failed unreadable ") && line.ends_with(" 6")), "{shown:?}");
+    }
+
+    #[test]
     fn an_export_that_hits_a_locked_vault_asks_to_unlock() {
         let mut fixture = Fixture::unlocked();
         fixture.controller.take_effects();
@@ -4087,11 +4100,11 @@ mod tests {
         let mut fixture = Fixture::unlocked();
         fixture.controller.take_effects();
         let xml = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/fixtures/keepassxc.xml");
-        fixture.controller.import_file(xml.to_str().unwrap().into(), secret(""), String::new(), "folders".into(), String::new());
+        fixture.controller.import_file(xml.to_str().unwrap().into(), secret(""), String::new(), "folders".into(), String::new(), 1);
         let id = fixture
             .settle()
             .into_iter()
-            .find_map(|effect| if let Effect::Ui(Update::ImportDone(report)) = effect { Some(report.activity.to_string()) } else { None })
+            .find_map(|effect| if let Effect::Ui(Update::ImportDone(report, _)) = effect { Some(report.activity.to_string()) } else { None })
             .expect("the import finishes");
         let busy_line = |id: &str| format!("activity failed {id} {}", busy());
 

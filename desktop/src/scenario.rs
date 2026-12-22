@@ -1161,7 +1161,7 @@ impl Sut {
                         Update::MutationFinished(message) => trace.mutation.push(message),
                         Update::ChangePasswordFinished => trace.change_password_finished = true,
                         Update::ChangePasswordWrongCurrent => trace.change_password_wrong_current = true,
-                        Update::ImportDone(_) => trace.import_done = true,
+                        Update::ImportDone(..) => trace.import_done = true,
                         Update::StatusChanged => trace.status_changed = true,
                         Update::Status(message) | Update::StatusText(message) => trace.status.push(message),
                         Update::ClearSecrets => trace.cleared_secrets = true,
@@ -1555,7 +1555,7 @@ impl StateMachineTest for DesktopMachine {
                 let backup = sut._cache.path().join("own-backup.tessera");
                 let backup_text = backup.to_string_lossy().into_owned();
                 sut.controller.client().export_file(MASTER, &backup_text, true).expect("export own backup");
-                sut.controller.import_file(backup_text, Zeroizing::new(MASTER.to_owned()), String::new(), "general".into(), String::new());
+                sut.controller.import_file(backup_text, Zeroizing::new(MASTER.to_owned()), String::new(), "general".into(), String::new(), 1);
                 let trace = sut.settle(false);
                 if matches!(expect, Expect::ImportOwnBackup) {
                     assert!(trace.errors.is_empty(), "importing our own backup failed: {:?}", trace.errors);

@@ -895,8 +895,14 @@ TestCase {
             settle()
             compare(view.stage, "preview")
             press("importNextButton")
-            compare(fake.last("importFile"), ["importFile", item.file, item.password, "", item.placement, item.group])
-            main.setImportReport({ "activity": "a", "added": 1, "groups": 2, "weak": 0, "reused": 0, "replaced": 0, "copied": 0, "updated": 0, "skipped": [] })
+            const request = fake.last("importFile")[6]
+            verify(request > 0)
+            compare(fake.last("importFile"), ["importFile", item.file, item.password, "", item.placement, item.group, request])
+            const stage = view.stage
+            main.setImportReport({ "activity": "overlay", "added": 9, "skipped": [] }, request + 1)
+            main.importFailed("Wrong password", "wrong-password", request + 1)
+            compare(view.stage, stage, "the overlay's import answer leaves the main window alone")
+            main.setImportReport({ "activity": "a", "added": 1, "groups": 2, "weak": 0, "reused": 0, "replaced": 0, "copied": 0, "updated": 0, "skipped": [] }, request)
             settle()
             compare(view.stage, "summary")
             compare(named("importSummaryText").text, "1 entry imported")

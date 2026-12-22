@@ -11,6 +11,7 @@ var quick = null
 var quickBelow = null
 var dialog = null
 var dialogAdded = 0
+var overQuick = []
 
 function send(...call) {
     callDBus("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner", TESSERA, function(running) {
@@ -64,7 +65,7 @@ function underPointer(window) {
 }
 
 function activated(window) {
-    if (quick && window && window !== quick && focusFollowsMouse()) {
+    if (quick && window && window !== quick && overQuick.indexOf(window) < 0 && focusFollowsMouse()) {
         if (topWindow() === quickBelow && underPointer(window)) {
             workspace.activeWindow = quick
             return
@@ -121,6 +122,20 @@ function raiseDialog() {
     return true
 }
 
+function showOverQuick(window) {
+    overQuick.push(window)
+    quick.keepAbove = false
+    workspace.activeWindow = window
+}
+
+function closedOverQuick(window) {
+    overQuick = overQuick.filter(known => known !== window)
+    if (quick && overQuick.length === 0) {
+        quick.keepAbove = true
+        workspace.activeWindow = quick
+    }
+}
+
 function added(window) {
     if (window) {
         callDBus("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetConnectionUnixProcessID", PORTAL, function(pid) {
@@ -129,6 +144,10 @@ function added(window) {
             }
             dialog = window
             dialogAdded = Date.now()
+            if (quick) {
+                showOverQuick(window)
+                return
+            }
             raiseDialog()
         })
     }
@@ -143,9 +162,13 @@ workspace.windowRemoved.connect(function(window) {
     if (window === dialog) {
         dialog = null
     }
+    if (overQuick.indexOf(window) >= 0) {
+        closedOverQuick(window)
+    }
     if (window === quick) {
         quick = null
         quickBelow = null
+        overQuick = []
     }
 })
 workspace.windowAdded.connect(added)

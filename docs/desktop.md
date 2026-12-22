@@ -47,7 +47,7 @@ The terminal UI and the command line share the same vault with the phone.
 
 ## Tessera Desktop
 
-Tessera Desktop is a compact window for Wayland desktops. It comes as a Home Manager module and shows up in the application menu.
+Tessera Desktop is a compact window for Linux desktops: KDE Plasma and GNOME on Wayland, and X11 desktops such as Cinnamon. It comes as a Home Manager module and shows up in the application menu.
 
 ```nix
 {
@@ -59,8 +59,8 @@ Tessera Desktop is a compact window for Wayland desktops. It comes as a Home Man
 }
 ```
 
-- **One shortcut opens it:** `Super+Shift+P` by default (`Super+P` belongs to the desktop on KDE, GNOME and Cinnamon), changeable in Settings and lockable by your configuration. The desktop asks once whether Tessera may use it, and Settings shows whether it is active and why not. Running `tessera-desktop` again brings back the main window of the copy that already runs; `tessera-desktop --quick` opens the quick window, for binding a key yourself. `tessera-desktop --scan-qr` reads a TOTP QR code from a part of the screen you select and adds it to an entry.
-- **Types and copies for you:** one key press types the username, password or one-time code into the window you were in, through the RemoteDesktop portal on KDE Plasma and GNOME and through XTest on X11 desktops such as Cinnamon. The exact characters arrive whatever keyboard layout is active: Tessera presses the keys of whichever of your layouts has the character, switches back afterwards, and refuses a value your layouts cannot type before pressing anything. On X11 each character borrows one unused key for a single press. Typing stops when another window gets the focus. When typing is not possible or not allowed, Tessera says so and offers to copy the value instead; it never copies on its own. Secrets copied to the clipboard are cleared after 15 seconds by default.
+- **One shortcut opens it:** `Super+Shift+P` by default (`Super+P` belongs to the desktop on KDE, GNOME and Cinnamon), changeable in Settings and lockable by your configuration. On KDE Plasma and GNOME the desktop asks whether Tessera may use it, and Settings shows whether it is active and why not. Running `tessera-desktop` again brings back the main window of the copy that already runs; `tessera-desktop --quick` opens the quick window, for binding a key yourself. `tessera-desktop --scan-qr` reads a TOTP QR code from a part of the screen you select and adds it to an entry.
+- **Types and copies for you:** one key press types the username, password or one-time code into the window you were in, through the RemoteDesktop portal on KDE Plasma and GNOME and through XTest on X11 desktops such as Cinnamon. The exact characters arrive whichever of your layouts is active: Tessera presses the keys of whichever of your layouts has the character, switches back afterwards, and refuses a value your layouts cannot type before pressing anything. On X11 each character borrows one unused key for a single press. Typing stops when another window gets the focus. When typing is not possible, not allowed, or the window you were in is not the active one, Tessera says so and offers to copy the value instead; it never copies on its own. Secrets copied to the clipboard are cleared after 15 seconds by default.
 - **Picks the entry:** from the focused window it offers the matching entry, and stops typing if that window changes.
 - **Tray icon:** a click opens the quick window; the menu has Open (the main window), Generate, Devices, Settings, Sync now, Lock or Unlock, and Quit. Before a vault exists it offers "Set up Tessera…" instead. Start at login is a switch in Settings.
 - **The quick window** is a small floating window: a click into another app closes it. With KDE's focus follows mouse it stays and keeps the keyboard while the pointer moves away; close it with Esc or the shortcut.

@@ -39,7 +39,7 @@ Tessera is a password manager for Android and Linux. Every device keeps a full e
 
 - `tesserad`, a small daemon packaged as a NixOS module with a hardened systemd sandbox
 - `tessera`, a command line and a terminal UI for everything the phone can do
-- Tessera Desktop, a compact window for Wayland desktops: one shortcut opens it, it types the username, password or TOTP for you, copies any field and shows every website of an entry with the same icons as the phone. On KDE Plasma it also picks the entry from the focused window and stops typing if that window changes. See [desktop.md](desktop.md)
+- Tessera Desktop, a compact window for Linux desktops: one shortcut opens it, it types the username, password or TOTP for you, copies any field and shows every website of an entry with the same icons as the phone. It also picks the entry from the focused window and stops typing if that window changes. See [desktop.md](desktop.md)
 
 ## Sync and devices
 

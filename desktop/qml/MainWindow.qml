@@ -158,10 +158,23 @@ Window {
     onLockedChanged: Qt.callLater(fitToLock)
     onVisibilityChanged: Qt.callLater(fitToLock)
     onCompactHeightChanged: Qt.callLater(fitToLock)
+    property bool normalizing: false
+    onWidthChanged: if (normalizing && !enlarged) normalized()
+    Timer { id: normalizeTimer; interval: 500; onTriggered: main.normalized() }
+    function normalized() {
+        normalizeTimer.stop()
+        normalizing = false
+        Qt.callLater(fitToLock)
+    }
     function fitToLock() {
+        if (normalizing) {
+            return
+        }
         if (locked) {
             if (roomyWidth === 0 && enlarged) {
                 roomyVisibility = visibility
+                normalizing = true
+                normalizeTimer.restart()
                 showNormal()
                 return
             }

@@ -3008,6 +3008,42 @@ TestCase {
         tryCompare(main, "height", 720)
     }
 
+    function test_a_maximized_window_locks_compact_and_unlocks_maximized_again() {
+        main.width = 1000
+        main.height = 700
+        settle()
+        main.showMaximized()
+        tryCompare(main, "visibility", Window.Maximized)
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": false })
+        main.reloadStatus()
+        tryCompare(main, "width", main.compactWidth, 3000)
+        compare(main.visibility, Window.Windowed)
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        tryCompare(main, "visibility", Window.Maximized, 3000)
+        main.showNormal()
+        tryCompare(main, "width", 1000, 3000)
+        compare(main.height, 700, "un-maximizing gives the user's own size, not the compact one")
+    }
+
+    function test_maximizing_the_locked_window_and_unlocking_keeps_the_users_size_for_later() {
+        main.width = 1000
+        main.height = 700
+        settle()
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": false })
+        main.reloadStatus()
+        tryCompare(main, "width", main.compactWidth, 3000)
+        main.showMaximized()
+        tryCompare(main, "visibility", Window.Maximized)
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        settle()
+        compare(main.visibility, Window.Maximized, "the user's maximize is kept")
+        main.showNormal()
+        tryCompare(main, "width", 1000, 3000)
+        compare(main.height, 700)
+    }
+
     function test_welcome_forms_explain_a_disabled_action_and_restore_a_backup() {
         fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })
         main.reloadStatus()

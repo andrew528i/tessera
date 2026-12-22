@@ -675,4 +675,38 @@ OverlayTestCase {
         compare(root.view, "details")
         compare(root.currentEntry().path, entries[0].path)
     }
+
+    function test_the_overlay_editor_warns_like_the_main_editor() {
+        root.startAdd()
+        settle()
+        click(item("entryKindButton:card"))
+        settle()
+        child("entryTitleField").text = "Visa"
+        child("entryCardNumberField").text = "12ab34"
+        settle()
+        verify(item("entryNumberProblem").visible, "the number warning is shown in the overlay too")
+        compare(item("entryNumberProblem").text, "Card numbers contain only digits.")
+        verify(child("saveEntryButton").enabled, "the warning does not block saving")
+        click(child("saveEntryButton"))
+        compare(savedEntries[0]["values"]["card.number"], "12ab34")
+        root.discardEditor()
+    }
+
+    function test_kind_pills_are_reachable_from_the_keyboard() {
+        root.startAdd()
+        settle()
+        const form = child("entryForm")
+        child("entryTitleField").forceActiveFocus()
+        let reached = false
+        for (let step = 0; step < 20 && !reached; ++step) {
+            keyClick(Qt.Key_Tab)
+            wait(0)
+            reached = item("entryKindButton:card").activeFocus
+        }
+        verify(reached, "Tab reaches the kind pills")
+        keyClick(Qt.Key_Space)
+        settle()
+        compare(form.kind, "card")
+        root.discardEditor()
+    }
 }

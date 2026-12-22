@@ -403,7 +403,7 @@ TestCase {
         main.cancelEditor()
     }
 
-    function test_invalid_card_values_block_saving_and_say_why() {
+    function test_invalid_card_values_warn_at_the_field_and_never_block_saving() {
         main.startNew("")
         main.setEditorValues("", {}, "", [])
         settle()
@@ -414,36 +414,71 @@ TestCase {
         verify(save.enabled)
         named("entryCardNumberField").text = "12ab34"
         settle()
-        verify(!save.enabled, "a four digit card number cannot be saved")
-        compare(named("entrySaveHint").text, "Card numbers have 12 to 19 digits.")
+        verify(save.enabled, "a warning does not block saving")
+        verify(effectivelyVisible(named("entryNumberProblem")), "the reason is shown at the field")
+        compare(named("entryNumberProblem").text, "Card numbers contain only digits.")
         named("entryCardNumberField").text = "4111 1111 1111 1111"
         named("entryCardExpiryField").text = "13/99"
         settle()
-        verify(!save.enabled)
-        compare(named("entrySaveHint").text, "Enter the month and year, for example 08/29.")
+        verify(save.enabled)
+        verify(effectivelyVisible(named("entryExpiryProblem")))
+        compare(named("entryExpiryProblem").text, "Enter the month and year, for example 08/29.")
         named("entryCardExpiryField").text = "08/29"
+        named("entryUrlField").text = "https://"
         settle()
         verify(save.enabled)
-        compare(named("entrySaveHint").text, "")
+        verify(effectivelyVisible(named("entryWebsiteProblem")))
+        compare(named("entryWebsiteProblem").text, "A website address needs a name, for example github.com.")
+        named("entryUrlField").text = "my bank"
+        settle()
+        compare(named("entryWebsiteProblem").text, "A website cannot contain spaces.")
+        named("entryTitleField").forceActiveFocus()
+        fake.calls = []
+        keyClick(Qt.Key_Return, Qt.ControlModifier)
+        settle()
+        verify(fake.last("saveEntryFrom") !== null, "Ctrl+Enter still saves with the warning shown")
+        verify(fake.last("saveEntryFrom")[2].indexOf("\"card.number\":\"4111 1111 1111 1111\"") >= 0)
+        main.cancelEditor()
+    }
+
+    function test_an_old_card_with_odd_values_can_still_be_edited() {
+        const card = { "title": "Old card", "url": "my bank", "username": "", "group": "", "path": "/Old card", "kind": "card", "hasPassword": false, "hasTotp": false, "totpPeriod": 30, "recent": 0, "tags": "card" }
+        main.setEntries(entries().concat([card]), ["Work", "Personal"])
+        main.selectEntry("/Old card")
+        settle()
+        main.startEdit()
+        main.setEditorValues("/Old card", { "card.holder": "J Doe", "card.number": "1234", "card.expiry": "08/29", "card.cvv": "", "card.pin": "", "urls": "my bank", "notes": "", "totp": "" }, "snap", [])
+        settle()
+        verify(effectivelyVisible(named("entryNumberProblem")), "the stored number is named as a warning")
+        verify(effectivelyVisible(named("entryWebsiteProblem")), "the stored website is named as a warning")
+        named("entryTitleField").text = "Old card fixed"
+        settle()
+        const save = named("saveEntryButton")
+        verify(save.enabled, "the old entry stays editable")
+        fake.calls = []
+        click(save)
+        settle()
+        compare(fake.last("saveEntryFrom")[1], "main")
+        verify(JSON.parse(fake.last("saveEntryFrom")[2]).title === "Old card fixed")
         main.cancelEditor()
     }
 
     function test_the_one_time_code_counts_down_and_refreshes_itself() {
-        const now = Date.now() / 1000
         main.selectEntry("/Work/GitHub")
         main.detailsEntry = Object.assign({}, main.detailsEntry, { "hasTotp": true, "totpPeriod": 30 })
         verify(!effectivelyVisible(named("mainDetails")), "nothing of the entry is drawn before its values arrive")
-        main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "482913", now + 3)
+        main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "482913", Date.now() / 1000 + 60)
         settle()
         verify(effectivelyVisible(named("mainDetails")))
         compare(named("detailsTotpCode").text, "482 913", "the code is there in the first frame")
         const seconds = named("totpSeconds")
         const first = Number(seconds.text)
-        verify(first >= 2 && first <= 3, "seconds: " + seconds.text)
+        verify(first >= 55 && first <= 60, "seconds: " + seconds.text)
         tryVerify(() => Number(seconds.text) < first, 2500, "the countdown ticks")
         fake.calls = []
-        tryVerify(() => fake.last("loadDetails") !== null, 4000, "an expired code asks for the next one")
-        compare(named("detailsTotpCode").text, "··· ···")
+        main.detailsExpires = Date.now() / 1000 - 1
+        tryVerify(() => named("detailsTotpCode").text === "··· ···", 2000, "an expired code is never shown")
+        tryVerify(() => fake.last("loadDetails") !== null, 2000, "an expired code asks for the next one")
         main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "551204", Date.now() / 1000 + 30)
         settle()
         compare(named("detailsTotpCode").text, "551 204")
@@ -1056,6 +1091,154 @@ TestCase {
         verify(effectivelyVisible(named("historyEmpty")))
     }
 
+    function test_a_failed_history_load_shows_an_error_with_retry() {
+        main.selectEntry("/Work/GitHub")
+        main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "", 0)
+        settle()
+        main.openHistory()
+        main.handleScreen("history", { "error": "The Tessera daemon is not running" })
+        settle()
+        verify(effectivelyVisible(named("historyErrorState")), "history shows an error instead of loading forever")
+        verify(item("Loading history…") === null, "history shows an error instead of loading forever")
+        compare(item("The Tessera daemon is not running").text, "The Tessera daemon is not running")
+        fake.calls = []
+        press("historyRetryButton")
+        compare(fake.last("loadHistory"), ["loadHistory", "/Work/GitHub"])
+        main.handleScreen("history", { "path": "/Work/GitHub", "versions": [] })
+        settle()
+        verify(!effectivelyVisible(named("historyErrorState")))
+        verify(effectivelyVisible(named("historyEmpty")))
+    }
+
+    function test_history_version_values_load_only_when_the_version_opens() {
+        main.selectEntry("/Work/GitHub")
+        main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "", 0)
+        settle()
+        main.openHistory()
+        const version = { "m": 3000, "c": 1, "d": "00000000000000000000000000000000" }
+        main.handleScreen("history", { "path": "/Work/GitHub", "versions": [{
+            "version": version, "at": 2000000000000 - 60, "differs": ["Password"], "loaded": false,
+            "fields": [{ "name": "password", "label": "Password", "value": "", "shown": "", "masked": "••••••••••", "secret": true, "multiline": false, "differs": true }]
+        }] })
+        settle()
+        fake.calls = []
+        press("version:0")
+        settle()
+        const sent = fake.last("loadHistoryVersion")
+        compare(sent[1], "/Work/GitHub")
+        const sentVersion = JSON.parse(sent[2])
+        compare(sentVersion.m, version.m)
+        compare(sentVersion.c, version.c)
+        compare(sentVersion.d, version.d)
+        compare(main.versionKey(main.historyVersions.versions[0].version), main.versionKey(sent[2]))
+        verify(effectivelyVisible(named("versionLoading:0")), "the opened version says it is loading")
+        verify(named("versionValue:password") === null)
+        main.handleScreen("historyVersion", { "path": "/Work/GitHub", "version": sent[2], "fields": [
+            { "name": "password", "label": "Password", "value": "old-secret", "shown": "old-secret", "masked": "••••••••••", "secret": true, "multiline": false, "differs": true }
+        ] })
+        settle()
+        verify(!effectivelyVisible(named("versionLoading:0")))
+        compare(named("versionValue:password").text, "••••••••••")
+        press("versionShow:password")
+        compare(named("versionValue:password").text, "old-secret")
+    }
+
+    function test_a_failed_details_load_shows_an_error_with_retry() {
+        main.selectEntry("/Work/GitHub")
+        settle()
+        main.handleScreen("detailsError", { "path": "/Work/GitHub", "error": "The Tessera daemon is not running" })
+        settle()
+        verify(effectivelyVisible(named("detailsErrorState")), "details show an error instead of loading forever")
+        verify(!effectivelyVisible(named("detailsLoading")))
+        compare(item("The Tessera daemon is not running").text, "The Tessera daemon is not running")
+        fake.calls = []
+        press("detailsRetryButton")
+        compare(fake.last("loadDetails"), ["loadDetails", "/Work/GitHub"])
+        main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "", 0)
+        settle()
+        verify(effectivelyVisible(named("mainDetails")))
+        verify(!effectivelyVisible(named("detailsErrorState")))
+    }
+
+    function test_switching_language_reloads_the_open_entry_and_history() {
+        main.selectEntry("/Work/GitHub")
+        main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "", 0)
+        settle()
+        main.openHistory()
+        settle()
+        fake.calls = []
+        fake.prefs = Object.assign({}, fake.prefs, { "language": "ru" })
+        main.reloadSettings()
+        verify(fake.last("loadDetails") !== null, "the open entry reloads its labels: " + JSON.stringify(fake.calls))
+        compare(fake.last("loadDetails").slice(0, 2), ["loadDetails", "/Work/GitHub"])
+        compare(fake.last("loadHistory"), ["loadHistory", "/Work/GitHub"])
+    }
+
+    function test_move_to_trash_in_the_editor_asks_before_dropping_edits() {
+        main.selectEntry("/Work/GitHub")
+        main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "", 0)
+        settle()
+        main.startEdit()
+        main.setEditorValues("/Work/GitHub", { "username": "octocat", "password": "secret", "urls": "https://github.com", "notes": "", "totp": "" }, "1", [])
+        settle()
+        named("entryTitleField").text = "Changed title"
+        settle()
+        fake.calls = []
+        click(named("entryTrashButton"))
+        settle()
+        compare(fake.last("deleteEntries"), null, "nothing is trashed before the answer")
+        verify(findChild(main, "trashDraftDialog").opened)
+        press("trashDraftKeepEditing")
+        settle()
+        verify(main.editing, "keeping editing keeps the editor open")
+        compare(named("entryTitleField").text, "Changed title")
+        fake.calls = []
+        click(named("entryTrashButton"))
+        settle()
+        press("trashDraftAccept")
+        settle()
+        compare(fake.last("deleteEntries"), ["deleteEntries", JSON.stringify(["/Work/GitHub"])])
+        verify(!main.editing)
+    }
+
+    function test_many_groups_keep_the_editor_compact_and_the_group_visible() {
+        const groups = []
+        for (let index = 0; index < 14; ++index) {
+            groups.push("Group " + String(index).padStart(2, "0"))
+        }
+        groups.push("A very long group name that does not fit anywhere in the editor picker")
+        const entry = Object.assign({}, entries()[0], { "title": "Last group", "path": "/Group 13/Last group", "group": "Group 13" })
+        main.setEntries([entry], groups)
+        main.selectEntry("/Group 13/Last group")
+        settle()
+        main.startEdit()
+        main.setEditorValues("/Group 13/Last group", { "username": "octocat", "password": "secret", "urls": "", "notes": "", "totp": "" }, "1", [])
+        settle()
+        const scroller = named("groupScroller")
+        verify(scroller.height <= 2 * 32 + 6 + 0.5, "the group picker uses at most two rows: " + scroller.height)
+        tryVerify(() => scroller.contentY > 0, 2000, "the selected group scrolls into view")
+        const selected = named("groupChoice:Group 13")
+        const top = selected.mapToItem(scroller, 0, 0).y
+        verify(top >= 0 && top + selected.height <= scroller.height + 0.5, "the selected group is visible: " + top)
+        const longPill = named("groupChoice:A very long group name that does not fit anywhere in the editor picker")
+        verify(longPill.width <= scroller.width + 0.5, "a long group name stays inside the picker: " + longPill.width)
+        main.cancelEditor()
+    }
+
+    function test_details_tag_pills_use_the_shared_labels() {
+        const tagged = Object.assign({}, entries()[0], { "tags": "card,note,ssh,files,wifi,app,totp,passkey" })
+        main.setEntries([tagged], ["Work"])
+        main.selectEntry("/Work/GitHub")
+        main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "", 0)
+        settle()
+        for (const [tag, label] of [["card", "Card"], ["note", "Note"], ["ssh", "SSH key"], ["files", "Files"], ["wifi", "Wi-Fi"], ["app", "App"], ["totp", "2FA"], ["passkey", "Passkey"]]) {
+            const pill = named("detailsTag:" + tag)
+            verify(pill !== null && effectivelyVisible(pill), tag)
+            const text = descendants(pill).find(node => node.text === label)
+            verify(text !== null, "the " + tag + " tag shows its label")
+        }
+    }
+
     function test_password_health_groups_and_opens_entries() {
         main.selectSection("health")
         settle()
@@ -1352,7 +1535,7 @@ TestCase {
         verify(!effectivelyVisible(named("historyTab")))
         verify(!effectivelyVisible(named("mainDetails")))
         verify(!effectivelyVisible(named("detailsEditButton")))
-        verify(!effectivelyVisible(named("detailsDeleteButton")))
+        verify(named("detailsDeleteButton") === null, "the details view has no Move to trash")
         verify(named("detailsIcon") === null || !effectivelyVisible(named("detailsIcon")))
         main.selectEntry("/Work/GitHub")
         main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "482913", 2000000030)
@@ -1379,7 +1562,7 @@ TestCase {
         const title = named("detailsTitle")
         const column = named("detailsColumn")
         verify(effectivelyVisible(edit))
-        verify(!effectivelyVisible(named("detailsDeleteButton")), "the details view has no Move to trash")
+        verify(named("detailsDeleteButton") === null, "the details view has no Move to trash")
         verify(Math.abs(edit.mapToItem(main.contentItem, 0, 0).y - title.mapToItem(main.contentItem, 0, 0).y) < 4, "Edit sits in the header next to the title")
         verify(edit.mapToItem(main.contentItem, edit.width, 0).x <= column.mapToItem(main.contentItem, column.width, 0).x + 0.5)
         click(edit)

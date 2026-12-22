@@ -109,6 +109,36 @@ OverlayTestCase {
         settle()
         verify(!card.visible)
         compare(detailsText("card.number"), "•••• •••• •••• 1111")
+        verify(item("detailsCardView").Accessible.checkable, "the view tabs are toggles")
+        verify(!item("detailsCardTurn").Accessible.checkable, "an action pill is not a toggle")
+        const details = child("entryDetails")
+        details.entry = Object.assign({}, details.entry)
+        wait(0)
+        settle()
+        verify(!card.back && !card.numberShown && !card.backShown, "a refreshed entry hides the revealed card again")
+    }
+
+    function test_the_countdown_is_read_once_and_an_expired_code_says_it_refreshes() {
+        root.showDetails()
+        root.setDetails("/Work/GitHub", githubFields(), [], "123456", now() + 30)
+        settle()
+        verify(item("totpSeconds").Accessible.ignored, "the seconds are not read twice")
+        compare(item("detailsTotpCode").Accessible.name, "123 456")
+        root.setDetails("/Work/GitHub", githubFields(), [], "123456", now() - 1)
+        settle()
+        compare(item("detailsTotpCode").Accessible.name, "Refreshing the code")
+    }
+
+    function test_a_failed_details_load_shows_an_error_with_retry() {
+        root.showDetails()
+        root.setDetailsError("/Work/GitHub", "The Tessera daemon is not running")
+        settle()
+        verify(child("detailsLoadError").visible, "the overlay details show the error")
+        compare(child("detailsLoadError").text, "The Tessera daemon is not running")
+        verify(child("detailsPanelRetryButton").visible)
+        detailRequests = []
+        click(child("detailsPanelRetryButton"))
+        compare(detailRequests, [["/Work/GitHub", true, false]])
     }
 
     function test_a_passkey_folds_its_details_and_exports_with_the_master_password() {
@@ -199,11 +229,28 @@ OverlayTestCase {
         compare(root.currentEntry().path, "/Personal/Mail")
     }
 
-    function test_moving_to_trash_needs_no_confirmation() {
+    function test_trash_moves_to_the_editor_and_asks_when_edited() {
         root.showDetails()
-        compare(item("detailsDeleteButton").text, "Move to trash")
-        click(item("detailsDeleteButton"))
+        verify(findItem("detailsDeleteButton") === null, "the details view has no Move to trash")
+        root.startEdit(entries[0])
+        loadEditor(entries[0])
+        const trash = item("entryTrashButton")
+        verify(trash.visible)
+        child("entryTitleField").text = "Changed"
+        click(trash)
+        settle()
+        compare(deletedEntries, [], "nothing is trashed before the answer")
+        verify(child("overlayTrashDraftDialog").visible)
+        click(child("overlayTrashDraftKeepEditing"))
+        settle()
+        compare(root.view, "editor")
+        compare(child("entryTitleField").text, "Changed")
+        click(trash)
+        settle()
+        click(child("overlayTrashDraftAccept"))
+        settle()
         compare(deletedEntries, ["/Work/GitHub"])
+        compare(root.view, "list")
     }
 
     function test_the_details_open_in_window_action() {

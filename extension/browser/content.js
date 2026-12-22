@@ -24,7 +24,7 @@
   button.innerHTML =
     '<svg viewBox="0 0 96 96" aria-hidden="true"><rect x="4" y="4" width="40" height="40" rx="9" fill="#c5cbd3"/><rect x="52" y="4" width="40" height="40" rx="9" fill="#3d8bfd"/><rect x="4" y="52" width="40" height="40" rx="9" fill="#8c919a"/><rect x="52" y="52" width="40" height="40" rx="9" fill="#c5cbd3"/></svg>';
   shadow.append(style);
-  const state = { elements: [], offers: new Map(), field: null, menu: null, token: null, shownAt: 0, scanning: false, again: false, signature: null, retry: false, counts: { login: 0, card: 0 } };
+  const state = { elements: [], offers: new Map(), field: null, menu: null, token: null, shownAt: 0, scanning: false, again: false, signature: null, retry: false, planned: [], counts: { login: 0, card: 0 } };
   const listening = new WeakSet();
 
   function offerFor(role, reply) {
@@ -61,15 +61,9 @@
       }
       const reply = await runtime.sendMessage({ op: "inline", form: page.form });
       state.retry = Boolean(reply?.retry);
-      state.elements = elements;
-      state.offers = new Map();
       state.counts = { login: Math.max(reply?.logins ?? 0, reply?.continued ? 1 : 0), card: reply?.cards ?? 0 };
-      (reply?.roles ?? []).forEach((role, index) => {
-        const offer = offerFor(role, reply);
-        if (offer && elements[index]) {
-          state.offers.set(elements[index], { index, offer, role });
-        }
-      });
+      state.planned = (reply?.roles ?? []).map((role, index) => ({ index, role, offer: offerFor(role, reply) })).filter((plan) => plan.offer);
+      remap(elements);
       const active = deepActive();
       if (active && state.offers.has(active)) {
         showButton(active);
@@ -86,6 +80,20 @@
         scan();
       }
     }
+  }
+
+  function remap(elements) {
+    state.elements = elements;
+    state.offers = new Map(state.planned.filter((plan) => elements[plan.index]).map((plan) => [elements[plan.index], plan]));
+  }
+
+  function refresh() {
+    const page = tesseraPage("describe");
+    if (page.signature !== state.signature) {
+      return false;
+    }
+    remap(tesseraPage("elements"));
+    return true;
   }
 
   function deepActive() {
@@ -224,6 +232,9 @@
     if (target === host) {
       return;
     }
+    if (!state.offers.has(target) && (target?.localName === "input" || target?.localName === "select") && state.planned.length) {
+      refresh();
+    }
     if (state.offers.has(target)) {
       if (state.field !== target) {
         closeMenu();
@@ -284,11 +295,18 @@
 
   let timer = 0;
   new MutationObserver((changes) => {
+    if ((state.field || state.menu) && !host.isConnected) {
+      attach();
+    }
     if (changes.every((change) => change.target === host || host.contains(change.target))) {
       return;
     }
-    clearTimeout(timer);
-    timer = setTimeout(scan, 300);
+    if (!timer) {
+      timer = setTimeout(() => {
+        timer = 0;
+        scan();
+      }, 500);
+    }
   }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["type", "autocomplete", "style", "class", "hidden"] });
 
   runtime.onMessage.addListener((message, sender, reply) => {

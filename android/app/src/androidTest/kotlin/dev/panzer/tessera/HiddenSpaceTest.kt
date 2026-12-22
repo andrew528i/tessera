@@ -344,6 +344,26 @@ class HiddenSpaceTest {
         val hiddenJournal = journalOf(hidden)
         assertTrue("the session writes journal lines: $plainJournal", plainJournal.isNotEmpty())
         assertEquals("a hidden session writes exactly the journal lines an ordinary one does", plainJournal, hiddenJournal)
+        fun journalAfterLockedSave(last: String, discard: Boolean): List<String> {
+            val before = Diagnostics.records().size
+            runBlocking {
+                app.vault.unlock(last)
+                app.vault.enter()
+                app.vault.lock()
+                val record = app.vault.saveLocked("mixed.example", null, "Mixed", "mixed-user", "mixed-pass", "https://mixed.example", null)
+                if (discard) app.vault.discardLocked(record)
+                app.vault.unlock(ordinary)
+                app.vault.enter()
+                app.vault.applyPending(notify = false)
+                app.vault.lock()
+            }
+            return Diagnostics.records().drop(before).filter { it.area != "sync" && it.area != "background" }.map { "${it.area} ${it.message}" }
+        }
+        assertEquals(
+            "a hidden locked save followed by an ordinary unlock reads like an ordinary save that was undone",
+            journalAfterLockedSave(ordinary, discard = true),
+            journalAfterLockedSave(hidden, discard = false),
+        )
         waitFor("password")
 
         assertTrue(app.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP == 0)

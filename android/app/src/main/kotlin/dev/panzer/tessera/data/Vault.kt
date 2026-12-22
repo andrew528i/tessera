@@ -361,6 +361,10 @@ class Vault(
 
     suspend fun canSaveLocked(): Boolean = call { it.canSaveLocked() }
 
+    fun lockedUse() {
+        if (_stage.value != Stage.Unlocked) scope.launch(Dispatchers.IO) { runCatching { core.lockedUse() } }
+    }
+
     suspend fun saveLocked(
         domain: String?,
         packageName: String?,
@@ -399,7 +403,6 @@ class Vault(
                 locked.keep(LockedLogin(record.substringBefore(':'), title, username, password, domain, packageName, url, created))
             }
         }
-        Diagnostics.log("inbox", "kept a login for the inbox")
         return record
     }
 
@@ -450,11 +453,8 @@ class Vault(
         val drafts = mutableListOf<LockedLogin>()
         results.forEach { result ->
             if (result.applied) {
-                Diagnostics.log("inbox", "applied a saved login")
                 result.item?.let { resolved[result.record] = it }
                 withContext(Dispatchers.IO) { locked.find(result.record) }?.let { drafts.add(it) }
-            } else {
-                Diagnostics.log("inbox", "rejected a saved login: ${result.reason}")
             }
         }
         withContext(Dispatchers.IO) {

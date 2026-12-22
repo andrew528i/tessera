@@ -246,6 +246,7 @@ class TesseraAutofillService : AutofillService() {
         }
         val generating = form.passwords.isNotEmpty() && !(form.usernames.isEmpty() && form.numeric)
         val newFields = form.copy(usernames = emptyList(), codes = emptyList(), passwords = form.fresh.ifEmpty { form.passwords })
+        if (!unlocked) vault.lockedUse()
         val known = if (unlocked) vault.entries.value else withContext(Dispatchers.IO) { app.index.load() + app.locked.entries() }
         val matches = if (form.signup && !form.changing) emptyList() else candidates(known, form, earlier)
         val filling = form.copy(passwords = form.stored)
@@ -400,6 +401,7 @@ class TesseraAutofillService : AutofillService() {
 
     override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) {
         forgetUsedCodes()
+        TesseraApplication.of(this).vault.lockedUse()
         val forms = runCatching { request.fillContexts.map { trusted(Form.parse(it.structure, it.focusedId, quiet = true)) } }
             .onFailure { Diagnostics.log("autofill", "could not read the saved form", it) }
             .getOrNull()

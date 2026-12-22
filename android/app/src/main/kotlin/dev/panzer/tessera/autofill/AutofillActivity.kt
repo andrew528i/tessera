@@ -420,7 +420,6 @@ class AutofillActivity : SheetActivity() {
                 }.onSuccess {
                     savedInInbox = true
                     if (!app.vault.isHidden() && !app.vault.isHiddenLastSpace()) ConfirmedSaves.note(form.target, name, password)
-                    Diagnostics.log("autofill", "kept a generated password in the inbox")
                 }.onFailure { Diagnostics.log("autofill", "could not keep the generated password in the inbox", it) }
             }
             Diagnostics.log("autofill", "saved a generated password")
@@ -487,7 +486,6 @@ class AutofillActivity : SheetActivity() {
                         viaApp = form.target.viaApp,
                     )
                     if (!vault.isHidden() && !vault.isHiddenLastSpace()) ConfirmedSaves.note(form.target, name, password)
-                    Diagnostics.log("autofill", "saved the login in the inbox")
                     val updated = destination is SaveDestination.Update
                     val shown = (destination as? SaveDestination.Update)?.title ?: site
                     val shownName = if (updated) known.firstOrNull { it.id == update }?.username ?: name else name
@@ -1107,7 +1105,6 @@ class AutofillActivity : SheetActivity() {
                     val origin = withContext(Dispatchers.IO) { app.generated.load().firstOrNull { it.password == password } }
                     val record = vault.saveLocked(form.target.domain, form.target.packageName, title, name, password, Matcher.url(form.target), origin, update, group, asNew, viaApp = form.target.viaApp)
                     if (!vault.isHidden() && !vault.isHiddenLastSpace()) ConfirmedSaves.note(form.target, name, password)
-                    Diagnostics.log("autofill", "saved the login in the inbox")
                     val updated = destination is SaveDestination.Update
                     val shown = (destination as? SaveDestination.Update)?.title ?: title
                     val shownName = if (updated) known.firstOrNull { it.id == update }?.username ?: name else name

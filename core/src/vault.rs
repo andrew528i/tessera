@@ -194,6 +194,12 @@ pub struct RowDetails {
     pub existing: Option<RowExisting>,
 }
 
+struct PairShape {
+    pairs: usize,
+    opaque: usize,
+    warning: usize,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HiddenStatus {
     pub waiting_for_devices: bool,
@@ -498,7 +504,7 @@ impl Vault {
         vault.maintain_with(now, 0, reserve)?;
         if hidden_password.is_some() {
             vault.write_hidden_root(&hidden, now, true)?;
-            vault.install_hidden_inbox(&hidden, &pair, true)?;
+            vault.install_hidden_inbox(&hidden, &pair, true, now)?;
         }
         Ok(vault)
     }
@@ -804,11 +810,17 @@ impl Vault {
             .collect())
     }
 
-    fn install_hidden_inbox(&mut self, hidden: &HiddenKeys, pair: &inbox::KeyPair, burst: bool) -> Result<bool> {
+    fn install_hidden_inbox(&mut self, hidden: &HiddenKeys, pair: &inbox::KeyPair, burst: bool, now: u64) -> Result<bool> {
         if !self.opaque_allowed()? {
             return Ok(false);
         }
         let parts = inbox::keypair_parts(pair);
+        if !burst {
+            let shape = self.pair_shape(now)?;
+            if shape.pairs + parts.len() > shape.warning {
+                return Ok(false);
+            }
+        }
         let mut rows = self.space_rows(hidden)?;
         if rows.freed.len() + rows.free.len() < parts.len() {
             return Ok(false);
@@ -856,7 +868,7 @@ impl Vault {
         Ok(rows)
     }
 
-    fn hidden_inbox_pair(&mut self) -> Result<Option<inbox::KeyPair>> {
+    fn hidden_inbox_pair(&mut self, now: u64) -> Result<Option<inbox::KeyPair>> {
         if let Some(pair) = self.hidden_inbox.first() {
             return Ok(Some(pair.clone()));
         }
@@ -867,7 +879,7 @@ impl Vault {
         if pairs.is_empty() {
             let Some(hidden) = self.hidden.clone() else { return Ok(None) };
             let pair = inbox::generate()?;
-            if !self.install_hidden_inbox(&hidden, &pair, false)? {
+            if !self.install_hidden_inbox(&hidden, &pair, false, now)? {
                 return Ok(None);
             }
             pairs.push(pair);
@@ -880,10 +892,14 @@ impl Vault {
     }
 
     pub fn hidden_inbox_public(&mut self) -> Result<Option<Vec<u8>>> {
+        self.hidden_inbox_public_at(now_millis())
+    }
+
+    pub fn hidden_inbox_public_at(&mut self, now: u64) -> Result<Option<Vec<u8>>> {
         if self.space != Space::Hidden {
             return Ok(None);
         }
-        Ok(self.hidden_inbox_pair()?.map(|pair| pair.public))
+        Ok(self.hidden_inbox_pair(now)?.map(|pair| pair.public))
     }
 
     fn aux_state(&mut self) -> Result<ChaffState> {
@@ -1176,6 +1192,19 @@ impl Vault {
         let root = self.root;
         let allowed = self.opaque_allowed()?;
         let entries = self.cache.values().filter(|item| Some(item.id) != root && is_entry(item)).count();
+        let shape = self.pair_shape(now)?;
+        let flagged = root.and_then(|root| self.cache.get(&root)).and_then(|item| item.value("custom.over")).is_some_and(|value| value != "0");
+        let over_target = flagged || shape.pairs > shape.warning || entries.saturating_add(1) > shape.opaque.max(hidden::FLOOR);
+        Ok(Some(HiddenStatus {
+            waiting_for_devices: !allowed,
+            waiting_for: if allowed { Vec::new() } else { waiting_for(&self.header()?, &replica::statements(&self.db)?) },
+            weaker_deniability: over_target,
+            entries,
+            opaque_rows: shape.opaque,
+        }))
+    }
+
+    fn pair_shape(&self, now: u64) -> Result<PairShape> {
         let outer = self.outer.as_ref().ok_or(Error::Corrupt)?;
         let mut groups: BTreeMap<Id, (usize, bool)> = BTreeMap::new();
         for row in replica::all_rows(&self.db)? {
@@ -1184,20 +1213,11 @@ impl Vault {
             entry.0 += 1;
             entry.1 &= opaque;
         }
-        let opaque_count = groups.values().filter(|(_, opaque)| *opaque).count();
+        let opaque = groups.values().filter(|(_, opaque)| *opaque).count();
         let pairs = groups.values().filter(|(rows, opaque)| *opaque && *rows > 1).count();
         let members = Members::compute(Some(&self.header()?), &replica::statements(&self.db)?);
         let device_days: usize = members.devices.values().map(|member| (now.saturating_sub(member.added) / hidden::DAY_MILLIS) as usize + 1).sum();
-        let flagged = root.and_then(|root| self.cache.get(&root)).and_then(|item| item.value("custom.over")).is_some_and(|value| value != "0");
-        let over_target =
-            flagged || pairs > hidden::pair_warning(opaque_count, device_days) || entries.saturating_add(1) > opaque_count.max(hidden::FLOOR);
-        Ok(Some(HiddenStatus {
-            waiting_for_devices: !allowed,
-            waiting_for: if allowed { Vec::new() } else { waiting_for(&self.header()?, &replica::statements(&self.db)?) },
-            weaker_deniability: over_target,
-            entries,
-            opaque_rows: opaque_count,
-        }))
+        Ok(PairShape { pairs, opaque, warning: hidden::pair_warning(opaque, device_days) })
     }
 
     pub fn keys(&self) -> &Keys {
@@ -3149,7 +3169,7 @@ impl Vault {
 
     fn apply_hidden_inbox(&mut self, now: u64, device_name: &str) -> Result<Vec<inbox::AppliedRecord>> {
         let header = self.header()?;
-        if self.hidden_inbox_pair()?.is_none() {
+        if self.hidden_inbox_pair(now)?.is_none() {
             return Ok(Vec::new());
         }
         let pairs = self.hidden_inbox.clone();

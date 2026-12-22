@@ -100,7 +100,7 @@
     <string name="core_hidden_password_same">La password nascosta deve essere diversa dalla password normale</string>
     <string name="core_hidden_already_exists">Questa password è già usata da un altro spazio nascosto</string>
     <string name="core_hidden_waiting_for_change">Aggiorna questi dispositivi prima di modificare uno spazio nascosto: %1$s</string>
-    <string name="core_hidden_waiting_for_save">Tutti i dispositivi devono essere aggiornati per conservare questo salvataggio</string>
+    <string name="core_hidden_waiting_for_save">Sblocca Tessera e salva di nuovo questo accesso</string>
     <string name="core_biometrics_ordinary_only">La biometria apre solo lo spazio normale</string>
     <string name="core_hidden_delete_inside">Apri lo spazio nascosto per eliminarlo</string>
 </resources>

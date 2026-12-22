@@ -2102,7 +2102,7 @@ impl Tessera {
         let hidden = lock(&self.hidden_last).clone();
         let record = match hidden {
             Some(public) if public.is_empty() => {
-                return Err(TesseraError::Invalid { detail: "every device must be updated before this save can be kept".into() });
+                return Err(TesseraError::Invalid { detail: "unlock Tessera and save this login again".into() });
             }
             Some(public) => inbox::save_locked_hidden_row(&self.replica, &payload, &public, self.identity.spki().to_vec(), |message| self.identity.sign(message))?,
             None => inbox::save_locked_row(&self.replica, &payload, self.identity.spki().to_vec(), |message| self.identity.sign(message))?,

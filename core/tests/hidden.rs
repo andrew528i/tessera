@@ -798,7 +798,8 @@ fn hidden_inbox_key_waits_until_every_device_understands_opaque_rows() {
     drop(ordinary);
     let before = shape(&fixture.path, 0);
     let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
-    assert!(hidden.hidden_inbox_public().unwrap().is_some(), "the hidden inbox key is installed once every device updated");
+    let aged = now_millis() + 30 * hidden::DAY_MILLIS;
+    assert!(hidden.hidden_inbox_public_at(aged).unwrap().is_some(), "the hidden inbox key is installed once every device updated");
     drop(hidden);
     let after = shape(&fixture.path, 0);
     assert_eq!(after.opaque_ids, before.opaque_ids, "the key chunks pair with chaff instead of adding ids");
@@ -1678,10 +1679,17 @@ fn composition(path: &PathBuf, ranges: &[(i64, i64)]) -> (usize, usize) {
     (inside.len(), inside.iter().filter(|id| counts[**id] > 1).count())
 }
 
+fn now_millis() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64
+}
+
 fn pair_limit(path: &Path, opaque_ids: usize) -> usize {
+    pair_limit_at(path, opaque_ids, now_millis())
+}
+
+fn pair_limit_at(path: &Path, opaque_ids: usize, now: u64) -> usize {
     let replica = tessera_core::sync::Replica::open(path).unwrap();
     let members = members::Members::compute(replica.header().unwrap().as_ref(), &replica.statements().unwrap());
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64;
     let device_days = members.devices.values().map(|member| (now.saturating_sub(member.added) / hidden::DAY_MILLIS) as usize + 1).sum();
     hidden::pair_warning(opaque_ids, device_days)
 }
@@ -1878,18 +1886,53 @@ fn two_devices_that_both_open_a_new_space_first_keep_locked_saves_working() {
     drop(vault);
     let (_dir, other) = second_device(&fixture.path);
     sync_pair(&other, "other", &fixture.path, "first");
-    let first_public = Vault::unlock(&fixture.path, HIDDEN).unwrap().hidden_inbox_public().unwrap().unwrap();
-    let other_public = Vault::unlock(&other, HIDDEN).unwrap().hidden_inbox_public().unwrap().unwrap();
+    let aged = now_millis() + 30 * hidden::DAY_MILLIS;
+    let first_public = Vault::unlock(&fixture.path, HIDDEN).unwrap().hidden_inbox_public_at(aged).unwrap().unwrap();
+    let other_public = Vault::unlock(&other, HIDDEN).unwrap().hidden_inbox_public_at(aged).unwrap().unwrap();
     assert_ne!(first_public, other_public, "each device installed its own key while apart");
     inbox::save_locked_hidden(&fixture.path, &locked_payload("From first", "a@example.com", "pass-1", "first.example"), &first_public, key.clone(), |message| sign_with(&pair, message)).unwrap();
     inbox::save_locked_hidden(&other, &locked_payload("From other", "b@example.com", "pass-2", "other.example"), &other_public, key.clone(), |message| sign_with(&pair, message)).unwrap();
     sync_pair(&other, "other", &fixture.path, "first");
     for path in [&fixture.path, &other] {
         let mut hidden = Vault::unlock(path, HIDDEN).unwrap();
-        assert!(hidden.hidden_inbox_public().unwrap().is_some(), "the space still has an inbox key after both sets met");
+        assert!(hidden.hidden_inbox_public_at(aged).unwrap().is_some(), "the space still has an inbox key after both sets met");
         hidden.apply_inbox(3_000, "Desk").unwrap();
         assert_eq!(titles(&mut hidden), ["From first", "From other"], "saves sealed to either key are applied");
     }
+}
+
+#[test]
+fn a_space_made_in_a_young_vault_gets_its_inbox_key_only_once_the_pairs_fit_the_warning_bound() {
+    let now = now_millis();
+    let chunks = inbox::keypair_parts(&inbox::generate().unwrap()).len();
+    let (fixture, mut vault) = fixture(None);
+    let (pair, key, fingerprint) = new_device();
+    with_member(&mut vault, &pair, &key, &fingerprint);
+    vault.create_hidden_space_open(HIDDEN_TWO).unwrap();
+    vault.create_hidden_space_open(HIDDEN).unwrap();
+    drop(vault);
+    let mut filler = Vault::unlock(&fixture.path, HIDDEN_TWO).unwrap();
+    let mut written = 0;
+    loop {
+        let shape = shape_of(&fixture.path);
+        if shape.pairs + chunks > pair_limit_at(&fixture.path, shape.opaque_ids, now) {
+            break;
+        }
+        assert!(written < 64, "hidden entries pair free rows until the bound is near, {} pairs of {} ids", shape.pairs, shape.opaque_ids);
+        filler.create_item(Kind::Login, &[Change::set(field::TITLE, format!("Filler {written}"))]).unwrap();
+        written += 1;
+    }
+    drop(filler);
+
+    let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
+    let before = shape_of(&fixture.path);
+    assert!(hidden.hidden_inbox_public_at(now).unwrap().is_none(), "the key would push the pairs past what a plain vault of this age can show");
+    let unchanged = shape_of(&fixture.path);
+    assert_eq!((unchanged.opaque_rows, unchanged.pairs), (before.opaque_rows, before.pairs), "a refused key writes no rows");
+    let aged = now + 30 * hidden::DAY_MILLIS;
+    assert!(before.pairs + chunks <= pair_limit_at(&fixture.path, before.opaque_ids, aged));
+    assert!(hidden.hidden_inbox_public_at(aged).unwrap().is_some(), "the key is installed once the vault is old enough to explain the pairs");
+    assert!(shape_of(&fixture.path).pairs >= before.pairs + chunks);
 }
 
 #[test]
@@ -1933,7 +1976,7 @@ fn a_space_created_by_release_1_2_survives_locked_saves_landing_on_its_rows() {
 
     let mut hidden = Vault::unlock(&fixture.path, HIDDEN).unwrap();
     assert_eq!(titles(&mut hidden), ["From 1.2"], "a space as 1.2 wrote it opens");
-    let public = hidden.hidden_inbox_public().unwrap().unwrap();
+    let public = hidden.hidden_inbox_public_at(now_millis() + 30 * hidden::DAY_MILLIS).unwrap().unwrap();
     drop(hidden);
     let vault_id = header.vault;
     let db = rusqlite::Connection::open(&fixture.path).unwrap();

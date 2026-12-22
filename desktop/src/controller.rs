@@ -94,7 +94,7 @@ pub enum Effect {
     CancelTyping,
     OpenUrl(String),
     HandOver(String),
-    BindShortcut(Option<String>),
+    BindShortcut { shortcut: Option<String>, token: u64 },
     ApplyAutostart(bool),
     Notify(String),
     Quit,
@@ -1589,8 +1589,69 @@ impl Controller {
         self.ui(Update::SettingsChanged);
     }
 
+    fn shortcut_view(&mut self, state: &str, active: &str, reason: &str) {
+        if self.shortcut_state != state || self.shortcut_active != active || self.shortcut_reason != reason {
+            self.shortcut_state = state.to_owned();
+            self.shortcut_active = active.to_owned();
+            self.shortcut_reason = reason.to_owned();
+            self.ui(Update::SettingsChanged);
+        }
+    }
+
     pub fn apply_shortcut(&mut self) {
-        self.effects.push(Effect::BindShortcut((!self.settings.shortcut.is_empty()).then(|| self.settings.shortcut.clone())));
+        let shortcut = self.settings.shortcut.clone();
+        if ["pending", "bound"].contains(&self.shortcut_state.as_str()) && self.shortcut_requested == shortcut {
+            return;
+        }
+        self.shortcut_requested.clone_from(&shortcut);
+        self.shortcut_generation += 1;
+        let token = self.shortcut_generation;
+        let (state, reason, bind) = if self.settings.shortcut_managed {
+            ("managed", "", false)
+        } else if shortcut.is_empty() {
+            ("none", "", false)
+        } else {
+            match (self.shortcut_backend, self.settings.shortcut_consent.as_str()) {
+                (shortcuts::Backend::Manual, _) => ("manual", "", false),
+                (shortcuts::Backend::X11, _) | (shortcuts::Backend::Portal, "granted" | "unasked") => ("pending", "", true),
+                (shortcuts::Backend::Portal, "declined") => ("off", shortcuts::Reason::Declined.code(), false),
+                (shortcuts::Backend::Portal, _) => ("off", shortcuts::Reason::NotAnswered.code(), false),
+            }
+        };
+        if bind && self.shortcut_backend == shortcuts::Backend::Portal && self.settings.shortcut_consent == "unasked" {
+            self.settings.shortcut_consent = "asked".to_owned();
+            self.save_settings();
+        }
+        self.effects.push(Effect::BindShortcut { shortcut: bind.then(|| shortcut.clone()), token });
+        self.shortcut_view(state, "", reason);
+    }
+
+    pub fn shortcut_changed(&mut self, token: u64, status: shortcuts::Status) {
+        if token != self.shortcut_generation {
+            return;
+        }
+        let consent = match status {
+            shortcuts::Status::Pending => {
+                self.shortcut_view("pending", "", "");
+                None
+            }
+            shortcuts::Status::Bound(trigger) => {
+                let shown = shortcuts::display_trigger(&trigger).unwrap_or_else(|| self.settings.shortcut.clone());
+                self.shortcut_view("bound", &shown, "");
+                Some("granted")
+            }
+            shortcuts::Status::Unbound(reason) => {
+                self.shortcut_view("off", "", reason.code());
+                (reason == shortcuts::Reason::Declined).then_some("declined")
+            }
+        };
+        if let Some(consent) = consent
+            && self.shortcut_backend == shortcuts::Backend::Portal
+            && self.settings.shortcut_consent != consent
+        {
+            self.settings.shortcut_consent = consent.to_owned();
+            self.save_settings();
+        }
     }
 
     pub fn set_shortcut(&mut self, text: String) {
@@ -1603,18 +1664,17 @@ impl Controller {
             match shortcuts::normalize(&text) {
                 Some(normalized) => normalized,
                 None => {
-                    self.ui(Update::Error("The shortcut needs Ctrl, Alt or Meta and a key".into()));
+                    self.ui(Update::Error("The shortcut needs Ctrl, Alt or Super and a key".into()));
                     return;
                 }
             }
         };
-        if shortcut == self.settings.shortcut {
-            self.ui(Update::SettingsChanged);
-            return;
-        }
         self.settings.shortcut = shortcut;
-        self.apply_shortcut();
+        self.settings.shortcut_consent = "unasked".to_owned();
+        self.shortcut_requested.clear();
+        self.shortcut_state.clear();
         self.save_settings();
+        self.apply_shortcut();
     }
 
     pub fn set_autostart(&mut self, enabled: bool) {
@@ -2940,6 +3000,10 @@ mod tests {
         controller.value_generation
     }
 
+    fn bound(effects: &[Effect]) -> Vec<Option<String>> {
+        effects.iter().filter_map(|effect| if let Effect::BindShortcut { shortcut, .. } = effect { Some(shortcut.clone()) } else { None }).collect()
+    }
+
     fn later(effects: Vec<Effect>) -> Vec<Reply> {
         effects.into_iter().filter_map(|effect| if let Effect::Later(_, reply) = effect { Some(reply) } else { None }).collect()
     }
@@ -3026,13 +3090,13 @@ mod tests {
         let clock = FakeClock::at(NOW);
         let client = Client::new(cache.path().join("missing.sock"));
         let mut controller = Controller::with_settings(Arc::new(client), Arc::new(WebsiteIcons::new(cache.path())), Box::new(clock), Settings::default(), directory.path().to_path_buf());
-        controller.set_shortcut("Super+Shift+P".into());
-        let effects = controller.take_effects();
-        assert!(effects.iter().any(|effect| matches!(effect, Effect::BindShortcut(Some(shortcut)) if shortcut == "Meta+Shift+P")));
+        controller.shortcut_backend = shortcuts::Backend::X11;
+        controller.set_shortcut("meta+shift+p".into());
+        assert_eq!(bound(&controller.take_effects()), [Some("Super+Shift+P".to_owned())]);
         controller.set_shortcut("P".into());
         let effects = controller.take_effects();
         assert!(updates(&effects).iter().any(|update| update.starts_with("error ")));
-        assert_eq!(controller.settings.shortcut, "Meta+Shift+P", "a refused shortcut is not kept");
+        assert_eq!(controller.settings.shortcut, "Super+Shift+P", "a refused shortcut is not kept");
         controller.set_autostart(true);
         assert!(controller.take_effects().iter().any(|effect| matches!(effect, Effect::ApplyAutostart(true))));
         controller.set_lock_after(30);
@@ -3047,13 +3111,14 @@ mod tests {
         controller.set_theme("light".into());
         controller.set_generator("pin".into(), 8);
         let saved = settings::load(directory.path());
-        assert_eq!((saved.shortcut.as_str(), saved.autostart, saved.lock_after, saved.clipboard_seconds), ("Meta+Shift+P", true, 240, 60));
+        assert_eq!((saved.shortcut.as_str(), saved.autostart, saved.lock_after, saved.clipboard_seconds), ("Super+Shift+P", true, 240, 60));
         assert_eq!((saved.language.as_str(), saved.tray_icon, saved.website_icons), ("ru", false, false));
         assert_eq!((saved.generator_style.as_str(), saved.generator_length), ("pin", 8));
         assert_eq!(saved.theme, "light");
         controller.set_shortcut(String::new());
         assert_eq!(controller.settings.shortcut, "");
-        assert!(controller.take_effects().iter().any(|effect| matches!(effect, Effect::BindShortcut(None))));
+        assert_eq!(bound(&controller.take_effects()), [None]);
+        assert_eq!(controller.shortcut_state, "none");
     }
 
     #[test]

@@ -360,6 +360,9 @@ pub mod qobject {
         #[cxx_name = "setShortcut"]
         fn set_shortcut(self: Pin<&mut Backend>, shortcut: &QString);
         #[qinvokable]
+        #[cxx_name = "grabShortcutKeys"]
+        fn grab_shortcut_keys(self: &Backend, grab: bool) -> bool;
+        #[qinvokable]
         #[cxx_name = "configureShortcut"]
         fn configure_shortcut(self: &Backend);
         #[qinvokable]
@@ -628,6 +631,7 @@ impl Backend {
                 "quit" => controller.quit(),
                 _ => {}
             },
+            Event::ShortcutStatus(token, status) => controller.shortcut_changed(token, status),
         });
     }
 
@@ -678,7 +682,7 @@ impl Backend {
                 eprintln!("A newer Tessera is installed, handing over to {command}");
                 native::quit();
             }
-            Effect::BindShortcut(shortcut) => self.bind_shortcut(shortcut),
+            Effect::BindShortcut { shortcut, token } => self.bind_shortcut(shortcut, token),
             Effect::ApplyAutostart(enabled) => {
                 let program = crate::platform::autostart::program();
                 if let Err(error) = crate::platform::autostart::set(enabled, &program, crate::platform::autostart::ICON) {
@@ -788,7 +792,7 @@ impl Backend {
         }
     }
 
-    fn bind_shortcut(mut self: Pin<&mut Self>, shortcut: Option<String>) {
+    fn bind_shortcut(mut self: Pin<&mut Self>, shortcut: Option<String>, token: u64) {
         if let Some(portal) = self.as_mut().rust_mut().shortcut.take() {
             portal.stop();
         }
@@ -796,9 +800,20 @@ impl Backend {
             return;
         };
         let events = self.as_ref().rust().events.clone();
-        match crate::platform::shortcut::Binding::bind(&shortcut, move || events(Event::Show)) {
+        let activate = {
+            let events = events.clone();
+            move || events(Event::Show)
+        };
+        let status = {
+            let events = events.clone();
+            move |status| events(Event::ShortcutStatus(token, status))
+        };
+        match crate::platform::shortcut::Binding::bind(&shortcut, activate, status.clone()) {
             Ok(binding) => self.as_mut().rust_mut().shortcut = Some(binding),
-            Err(error) => eprintln!("Cannot bind the global shortcut: {error}"),
+            Err(error) => {
+                eprintln!("Cannot bind the global shortcut: {}", error.detail);
+                status(crate::platform::shortcut::Status::Unbound(error.reason));
+            }
         }
     }
 
@@ -1064,14 +1079,19 @@ impl qobject::Backend {
     pub fn settings_json(&self) -> QString {
         let settings = &self.rust().controller.settings;
         let status = self.rust().controller.status.as_ref();
+        let capabilities = crate::platform::shortcut::capabilities();
         let value = serde_json::json!({
             "shortcut": settings.shortcut,
             "shortcutManaged": settings.shortcut_managed,
-            "shortcutBackend": match crate::platform::shortcut::selected() {
+            "shortcutBackend": match capabilities.backend {
                 crate::platform::shortcut::Backend::Portal => "portal",
                 crate::platform::shortcut::Backend::X11 => "x11",
                 crate::platform::shortcut::Backend::Manual => "manual",
             },
+            "shortcutState": self.rust().controller.shortcut_state,
+            "shortcutActive": self.rust().controller.shortcut_active,
+            "shortcutReason": self.rust().controller.shortcut_reason,
+            "shortcutConfigurable": capabilities.configure,
             "autostart": settings.autostart,
             "autostartManaged": settings.autostart_managed,
             "trayIcon": settings.tray_icon,
@@ -1208,11 +1228,15 @@ impl qobject::Backend {
     }
 
     pub fn configure_shortcut(&self) {
-        if let Some(portal) = &self.rust().shortcut
-            && let Err(error) = portal.configure()
-        {
-            eprintln!("Cannot open the shortcut settings: {error}");
-        }
+        thread::spawn(|| {
+            if let Err(error) = crate::platform::shortcut::configure() {
+                eprintln!("Cannot open the shortcut settings: {error}");
+            }
+        });
+    }
+
+    pub fn grab_shortcut_keys(&self, grab: bool) -> bool {
+        native::grab_keyboard(grab)
     }
 
     pub fn set_autostart(self: Pin<&mut Self>, enabled: bool) {

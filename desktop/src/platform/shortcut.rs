@@ -1,5 +1,5 @@
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::thread;
 
 use ashpd::desktop::global_shortcuts::{BindShortcutsOptions, GlobalShortcuts, NewShortcut};
@@ -8,12 +8,61 @@ use futures_lite::StreamExt;
 use std::time::Duration;
 
 pub const SHORTCUT_ID: &str = "toggle";
+const ANSWER_TIMEOUT: Duration = Duration::from_secs(120);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Backend {
     Portal,
     X11,
     Manual,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reason {
+    Declined,
+    Conflict,
+    Failed,
+    NotAnswered,
+    NoKeys,
+    Stopped,
+}
+
+impl Reason {
+    pub fn code(self) -> &'static str {
+        match self {
+            Reason::Declined => "declined",
+            Reason::Conflict => "conflict",
+            Reason::Failed => "failed",
+            Reason::NotAnswered => "unanswered",
+            Reason::NoKeys => "nokeys",
+            Reason::Stopped => "stopped",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Status {
+    Pending,
+    Bound(String),
+    Unbound(Reason),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BindError {
+    pub reason: Reason,
+    pub detail: String,
+}
+
+impl BindError {
+    fn new(reason: Reason, detail: impl Into<String>) -> Self {
+        Self { reason, detail: detail.into() }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Capabilities {
+    pub backend: Backend,
+    pub configure: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -95,7 +144,7 @@ pub fn parse(text: &str) -> Option<Combination> {
     for modifier in modifiers {
         match modifier.to_ascii_lowercase().as_str() {
             "meta" | "super" | "super_l" | "super_r" | "mod4" | "win" | "logo" | "cmd" => combination.meta = true,
-            "ctrl" | "control" | "ctrl_l" | "ctrl_r" => combination.ctrl = true,
+            "ctrl" | "control" | "primary" | "ctrl_l" | "ctrl_r" => combination.ctrl = true,
             "alt" | "alt_l" | "alt_r" | "option" => combination.alt = true,
             "shift" | "shift_l" | "shift_r" => combination.shift = true,
             _ => return None,
@@ -111,7 +160,7 @@ impl Combination {
     pub fn normalize(&self) -> String {
         let mut parts = Vec::new();
         if self.meta {
-            parts.push("Meta".to_owned());
+            parts.push("Super".to_owned());
         }
         if self.ctrl {
             parts.push("Ctrl".to_owned());
@@ -149,6 +198,22 @@ pub fn normalize(text: &str) -> Option<String> {
     parse(text).map(|combination| combination.normalize())
 }
 
+pub fn display_trigger(description: &str) -> Option<String> {
+    let description = description.trim();
+    if let Some(shown) = normalize(description) {
+        return Some(shown);
+    }
+    let mut rest = description.rsplit(' ').next().unwrap_or(description);
+    let mut parts = Vec::new();
+    while let Some(after) = rest.strip_prefix('<') {
+        let (modifier, tail) = after.split_once('>')?;
+        parts.push(modifier);
+        rest = tail;
+    }
+    parts.push(rest);
+    normalize(&parts.join("+"))
+}
+
 pub fn portal_available() -> bool {
     if super::guard::check("GlobalShortcuts").is_err() {
         return false;
@@ -182,8 +247,24 @@ pub fn portal_available() -> bool {
     })
 }
 
+fn detect() -> Capabilities {
+    if portal_available() {
+        let configure = futures_lite::future::block_on(async {
+            GlobalShortcuts::new().await.map(|portal| portal.version() >= 2).unwrap_or(false)
+        });
+        return Capabilities { backend: Backend::Portal, configure };
+    }
+    let backend = select(false, Session::detect());
+    Capabilities { backend, configure: false }
+}
+
+pub fn capabilities() -> Capabilities {
+    static CAPABILITIES: OnceLock<Capabilities> = OnceLock::new();
+    *CAPABILITIES.get_or_init(detect)
+}
+
 pub fn selected() -> Backend {
-    select(portal_available(), Session::detect())
+    capabilities().backend
 }
 
 pub struct Portal {
@@ -191,64 +272,95 @@ pub struct Portal {
 }
 
 impl Portal {
-    pub fn bind(shortcut: &str, sink: impl Fn() + Send + Sync + 'static) -> Result<Self, String> {
-        super::guard::check("GlobalShortcuts")?;
-        let combination = parse(shortcut).ok_or_else(|| "The shortcut needs Ctrl, Alt or Meta and a key".to_owned())?;
+    pub fn bind(
+        shortcut: &str,
+        sink: impl Fn() + Send + Sync + 'static,
+        status: impl Fn(Status) + Send + Sync + 'static,
+    ) -> Result<Self, BindError> {
+        super::guard::check("GlobalShortcuts").map_err(|detail| BindError::new(Reason::Failed, detail))?;
+        let combination = parse(shortcut).ok_or_else(|| BindError::new(Reason::Failed, "The shortcut needs Ctrl, Alt or Super and a key"))?;
         let portal = Self { running: Arc::new(AtomicBool::new(true)) };
         let trigger = combination.trigger();
         let running = portal.running.clone();
         let sink: Arc<dyn Fn() + Send + Sync> = Arc::new(sink);
+        let status: Arc<dyn Fn(Status) + Send + Sync> = Arc::new(status);
+        status(Status::Pending);
         thread::Builder::new()
             .name("tessera-shortcut".into())
             .spawn(move || {
-                let bound = futures_lite::future::block_on(run_portal(&trigger, &running, sink));
+                let bound = futures_lite::future::block_on(run_portal(&trigger, &running, sink, status.clone()));
                 if let Err(error) = bound {
                     eprintln!("The global shortcut is not bound: {error}");
+                    status(Status::Unbound(Reason::Failed));
                 }
             })
-            .map_err(|error| error.to_string())?;
+            .map_err(|error| BindError::new(Reason::Failed, error.to_string()))?;
         Ok(portal)
     }
 
     pub fn stop(&self) {
         self.running.store(false, Ordering::SeqCst);
     }
-
-    pub fn configure(&self) -> Result<(), String> {
-        futures_lite::future::block_on(configure_portal())
-    }
 }
 
-async fn run_portal(trigger: &str, running: &AtomicBool, sink: Arc<dyn Fn() + Send + Sync>) -> Result<(), String> {
+async fn run_portal(trigger: &str, running: &AtomicBool, sink: Arc<dyn Fn() + Send + Sync>, status: Arc<dyn Fn(Status) + Send + Sync>) -> Result<(), String> {
     super::guard::check("GlobalShortcuts")?;
     let portal = GlobalShortcuts::new().await.map_err(|error| error.to_string())?;
     let session = portal.create_session(CreateSessionOptions::default()).await.map_err(|error| error.to_string())?;
     let shortcut = NewShortcut::new(SHORTCUT_ID, "Open Tessera").preferred_trigger(Some(trigger));
-    let request = portal
-        .bind_shortcuts(&session, &[shortcut], None, BindShortcutsOptions::default())
-        .await
-        .map_err(|error| error.to_string())?;
-    match request.response() {
-        Ok(_) => {}
-        Err(ashpd::Error::Response(ResponseError::Cancelled)) => return Ok(()),
-        Err(error) => return Err(error.to_string()),
-    }
+    let answer = futures_lite::future::or(async { Some(portal.bind_shortcuts(&session, &[shortcut], None, BindShortcutsOptions::default()).await) }, async {
+        let started = std::time::Instant::now();
+        while running.load(Ordering::SeqCst) && started.elapsed() < ANSWER_TIMEOUT {
+            async_io::Timer::after(Duration::from_millis(200)).await;
+        }
+        None
+    })
+    .await;
+    let bound = match answer.map(|request| request.and_then(|request| request.response())) {
+        Some(Ok(response)) => match response.shortcuts().iter().find(|shortcut| shortcut.id() == SHORTCUT_ID) {
+            Some(shortcut) if !shortcut.trigger_description().trim().is_empty() => Ok(shortcut.trigger_description().trim().to_owned()),
+            Some(_) => Err(Reason::NoKeys),
+            None => Err(Reason::Declined),
+        },
+        Some(Err(ashpd::Error::Response(ResponseError::Cancelled))) => Err(Reason::Declined),
+        Some(Err(ashpd::Error::Response(ResponseError::Other))) => Err(Reason::Failed),
+        Some(Err(error)) => {
+            let _ = session.close().await;
+            return Err(error.to_string());
+        }
+        None => Err(Reason::NotAnswered),
+    };
+    let trigger = match bound {
+        Ok(trigger) => trigger,
+        Err(reason) => {
+            if running.load(Ordering::SeqCst) {
+                status(Status::Unbound(reason));
+            }
+            if let Err(error) = session.close().await {
+                eprintln!("Cannot close the shortcut session: {error}");
+            }
+            return Ok(());
+        }
+    };
+    status(Status::Bound(trigger));
     let mut activated = portal.receive_activated().await.map_err(|error| error.to_string())?;
     while running.load(Ordering::SeqCst) {
-        let next = futures_lite::future::or(
-            async { activated.next().await },
-            async {
-                while running.load(Ordering::SeqCst) {
-                    async_io::Timer::after(std::time::Duration::from_millis(200)).await;
-                }
-                None
-            },
-        )
+        let next = futures_lite::future::or(async { activated.next().await.map(Some) }, async {
+            while running.load(Ordering::SeqCst) {
+                async_io::Timer::after(Duration::from_millis(200)).await;
+            }
+            Some(None)
+        })
         .await;
         match next {
-            Some(event) if event.shortcut_id() == SHORTCUT_ID => sink(),
-            Some(_) => {}
-            None => break,
+            Some(Some(event)) if event.shortcut_id() == SHORTCUT_ID => sink(),
+            Some(Some(_)) => {}
+            Some(None) => break,
+            None => {
+                eprintln!("The desktop ended the global shortcut session");
+                status(Status::Unbound(Reason::Stopped));
+                break;
+            }
         }
     }
     if let Err(error) = session.close().await {
@@ -257,15 +369,17 @@ async fn run_portal(trigger: &str, running: &AtomicBool, sink: Arc<dyn Fn() + Se
     Ok(())
 }
 
+pub fn configure() -> Result<(), String> {
+    futures_lite::future::block_on(configure_portal())
+}
+
 async fn configure_portal() -> Result<(), String> {
     super::guard::check("GlobalShortcuts")?;
     let portal = GlobalShortcuts::new().await.map_err(|error| error.to_string())?;
+    if portal.version() < 2 {
+        return Err("This desktop does not offer shortcut settings".to_owned());
+    }
     let session = portal.create_session(CreateSessionOptions::default()).await.map_err(|error| error.to_string())?;
-    let request = portal
-        .list_shortcuts(&session, Default::default())
-        .await
-        .map_err(|error| error.to_string())?;
-    request.response().map_err(|error| error.to_string())?;
     let configured = portal.configure_shortcuts(&session, None, Default::default()).await.map_err(|error| error.to_string());
     let _ = session.close().await;
     configured
@@ -310,22 +424,25 @@ pub struct X11Grab {
 }
 
 impl X11Grab {
-    pub fn bind(shortcut: &str, sink: impl Fn() + Send + Sync + 'static) -> Result<Self, String> {
-        super::guard::check("the X11 shortcut grab")?;
-        let combination = parse(shortcut).ok_or_else(|| "The shortcut needs Ctrl, Alt or Meta and a key".to_owned())?;
-        let symbol = keysym(&combination.key).ok_or_else(|| format!("The shortcut key {} is not supported on X11", combination.key))?;
+    pub fn bind(shortcut: &str, sink: impl Fn() + Send + Sync + 'static, failed: impl Fn(Status) + Send + Sync + 'static) -> Result<Self, BindError> {
+        super::guard::check("the X11 shortcut grab").map_err(|detail| BindError::new(Reason::Failed, detail))?;
+        let combination = parse(shortcut).ok_or_else(|| BindError::new(Reason::Failed, "The shortcut needs Ctrl, Alt or Super and a key"))?;
+        let symbol = keysym(&combination.key).ok_or_else(|| BindError::new(Reason::Failed, format!("The shortcut key {} is not supported on X11", combination.key)))?;
         let running = Arc::new(AtomicBool::new(true));
         let flag = running.clone();
         let sink: Arc<dyn Fn() + Send + Sync> = Arc::new(sink);
-        let (ready, wait) = std::sync::mpsc::channel::<Result<(), String>>();
+        let (ready, wait) = std::sync::mpsc::channel::<Result<(), BindError>>();
         let handle = thread::Builder::new()
             .name("tessera-x11-shortcut".into())
             .spawn(move || {
-                if let Err(error) = run_x11(&combination, symbol, &flag, sink, ready) {
-                    eprintln!("The global shortcut is not bound: {error}");
+                if let Err(error) = run_x11(&combination, symbol, &flag, sink, &ready) {
+                    eprintln!("The global shortcut is not bound: {}", error.detail);
+                    if ready.send(Err(error)).is_err() && flag.load(Ordering::SeqCst) {
+                        failed(Status::Unbound(Reason::Failed));
+                    }
                 }
             })
-            .map_err(|error| error.to_string())?;
+            .map_err(|error| BindError::new(Reason::Failed, error.to_string()))?;
         match wait.recv_timeout(Duration::from_secs(5)) {
             Ok(Ok(())) => Ok(Self { running, handle: std::sync::Mutex::new(Some(handle)) }),
             Ok(Err(error)) => {
@@ -336,7 +453,7 @@ impl X11Grab {
             Err(_) => {
                 running.store(false, Ordering::SeqCst);
                 let _ = handle.join();
-                Err("The X11 connection did not answer".to_owned())
+                Err(BindError::new(Reason::Failed, "The X11 connection did not answer"))
             }
         }
     }
@@ -347,10 +464,6 @@ impl X11Grab {
             let _ = handle.join();
         }
     }
-
-    pub fn configure(&self) -> Result<(), String> {
-        Err("This desktop uses an X11 key grab that needs no extra configuration".to_owned())
-    }
 }
 
 fn run_x11(
@@ -358,29 +471,30 @@ fn run_x11(
     symbol: u32,
     running: &AtomicBool,
     sink: Arc<dyn Fn() + Send + Sync>,
-    ready: std::sync::mpsc::Sender<Result<(), String>>,
-) -> Result<(), String> {
+    ready: &std::sync::mpsc::Sender<Result<(), BindError>>,
+) -> Result<(), BindError> {
     use x11rb::connection::Connection;
     use x11rb::protocol::xproto::{ConnectionExt, GrabMode, ModMask};
     use x11rb::protocol::Event;
-    let (connection, screen_number) = x11rb::connect(None).map_err(|error| error.to_string())?;
+    let (connection, screen_number) = x11rb::connect(None).map_err(|error| BindError::new(Reason::Failed, error.to_string()))?;
     let setup = connection.setup();
     let screen = &setup.roots[screen_number];
     let root = screen.root;
     let count = u32::from(setup.max_keycode - setup.min_keycode) + 1;
     let mapping = connection
         .get_keyboard_mapping(setup.min_keycode, count as u8)
-        .map_err(|error| error.to_string())?
+        .map_err(|error| BindError::new(Reason::Failed, error.to_string()))?
         .reply()
-        .map_err(|error| error.to_string())?;
-    let per = usize::from(mapping.keysyms_per_keycode);
+        .map_err(|error| BindError::new(Reason::Failed, error.to_string()))?;
+    let per = usize::from(mapping.keysyms_per_keycode).max(1);
     let keycode = mapping
         .keysyms
         .chunks(per)
         .enumerate()
         .find(|(_, keysyms)| keysyms.contains(&symbol))
         .map(|(index, _)| setup.min_keycode + index as u8)
-        .ok_or_else(|| "The chosen key is not on the keyboard".to_owned())?;
+        .or_else(|| us_keycode(&combination.key))
+        .ok_or_else(|| BindError::new(Reason::Failed, "The chosen key is not on the keyboard"))?;
     let mut mods = 0u16;
     if combination.meta {
         mods |= u16::from(ModMask::M4);
@@ -398,17 +512,17 @@ fn run_x11(
     for extra in locks {
         connection
             .grab_key(false, root, (mods | extra).into(), keycode, GrabMode::ASYNC, GrabMode::ASYNC)
-            .map_err(|error| error.to_string())?
+            .map_err(|error| BindError::new(Reason::Failed, error.to_string()))?
             .check()
-            .map_err(|error| format!("Another program already holds this shortcut ({error})"))?;
+            .map_err(|error| BindError::new(Reason::Conflict, format!("Another program already holds this shortcut ({error})")))?;
     }
-    connection.flush().map_err(|error| error.to_string())?;
+    connection.flush().map_err(|error| BindError::new(Reason::Failed, error.to_string()))?;
     let _ = ready.send(Ok(()));
     while running.load(Ordering::SeqCst) {
         match connection.poll_for_event() {
             Ok(Some(Event::KeyPress(event))) if event.detail == keycode && (u16::from(event.state) & mods) == mods => sink(),
             Ok(_) => thread::sleep(Duration::from_millis(15)),
-            Err(error) => return Err(error.to_string()),
+            Err(error) => return Err(BindError::new(Reason::Failed, error.to_string())),
         }
     }
     for extra in locks {
@@ -418,17 +532,34 @@ fn run_x11(
     Ok(())
 }
 
+fn us_keycode(key: &str) -> Option<u8> {
+    let us = super::keymap::Table::compile(&super::keymap::Layout::new("us", ""), "pc105", "")?;
+    let name = if key.chars().count() == 1 { key.to_ascii_lowercase() } else { key.to_owned() };
+    u8::try_from(us.plain_key(&name)? + 8).ok()
+}
+
 pub enum Binding {
     Portal(Portal),
     X11(X11Grab),
 }
 
 impl Binding {
-    pub fn bind(shortcut: &str, sink: impl Fn() + Send + Sync + 'static) -> Result<Self, String> {
+    pub fn bind(
+        shortcut: &str,
+        sink: impl Fn() + Send + Sync + 'static,
+        status: impl Fn(Status) + Send + Sync + 'static,
+    ) -> Result<Self, BindError> {
         match selected() {
-            Backend::Portal => Portal::bind(shortcut, sink).map(Binding::Portal),
-            Backend::X11 => X11Grab::bind(shortcut, sink).map(Binding::X11),
-            Backend::Manual => Err("This desktop has no global shortcut service".to_owned()),
+            Backend::Portal => Portal::bind(shortcut, sink, status).map(Binding::Portal),
+            Backend::X11 => {
+                let status = Arc::new(status);
+                let failed = status.clone();
+                X11Grab::bind(shortcut, sink, move |change| failed(change)).map(|grab| {
+                    status(Status::Bound(normalize(shortcut).unwrap_or_else(|| shortcut.to_owned())));
+                    Binding::X11(grab)
+                })
+            }
+            Backend::Manual => Err(BindError::new(Reason::Failed, "This desktop has no global shortcut service")),
         }
     }
 
@@ -439,12 +570,6 @@ impl Binding {
         }
     }
 
-    pub fn configure(&self) -> Result<(), String> {
-        match self {
-            Binding::Portal(portal) => portal.configure(),
-            Binding::X11(grab) => grab.configure(),
-        }
-    }
 }
 
 #[cfg(test)]
@@ -453,11 +578,11 @@ mod tests {
 
     #[test]
     fn shortcuts_are_normalized_to_one_spelling() {
-        assert_eq!(normalize("Super+P").as_deref(), Some("Meta+P"));
-        assert_eq!(normalize("meta+p").as_deref(), Some("Meta+P"));
+        assert_eq!(normalize("Super+P").as_deref(), Some("Super+P"));
+        assert_eq!(normalize("meta+p").as_deref(), Some("Super+P"));
         assert_eq!(normalize("Ctrl+Alt+t").as_deref(), Some("Ctrl+Alt+T"));
         assert_eq!(normalize("shift+control+alt+F5").as_deref(), Some("Ctrl+Alt+Shift+F5"));
-        assert_eq!(normalize("Super+Space").as_deref(), Some("Meta+Space"));
+        assert_eq!(normalize("Super+Space").as_deref(), Some("Super+Space"));
         assert_eq!(normalize("Alt+Print").as_deref(), Some("Alt+Print"));
         assert_eq!(normalize("Ctrl+Return").as_deref(), Some("Ctrl+Return"));
         assert_eq!(normalize("Ctrl+P").as_deref(), Some("Ctrl+P"));
@@ -465,10 +590,17 @@ mod tests {
 
     #[test]
     fn the_default_shortcut_and_its_portal_trigger() {
-        let combination = parse("Super+P").unwrap();
-        assert!(combination.meta && combination.key == "P");
-        assert_eq!(combination.trigger(), "LOGO+P");
+        let combination = parse("Super+Shift+P").unwrap();
+        assert!(combination.meta && combination.shift && combination.key == "P");
+        assert_eq!(combination.trigger(), "LOGO+SHIFT+P");
         assert_eq!(parse("Ctrl+Alt+Shift+P").unwrap().trigger(), "CTRL+ALT+SHIFT+P");
+    }
+
+    #[test]
+    fn the_default_does_not_collide_with_desktop_defaults() {
+        for taken in ["Super+P", "Super+Space", "Super+Tab", "Super+Home", "Super+D", "Super+End"] {
+            assert_ne!(normalize(taken), normalize(crate::settings::DEFAULT_SHORTCUT));
+        }
     }
 
     #[test]
@@ -503,9 +635,13 @@ mod tests {
         }
         let hits = Arc::new(AtomicUsize::new(0));
         let counter = hits.clone();
-        let grab = X11Grab::bind("Super+P", move || {
-            counter.fetch_add(1, Ordering::SeqCst);
-        })
+        let grab = X11Grab::bind(
+            "Super+P",
+            move || {
+                counter.fetch_add(1, Ordering::SeqCst);
+            },
+            |_| {},
+        )
         .expect("the X11 shortcut binds");
         let (connection, screen) = x11rb::connect(None).expect("an X11 connection");
         let setup = connection.setup();
@@ -535,6 +671,14 @@ mod tests {
         }
         grab.stop();
         assert!(hits.load(Ordering::SeqCst) >= 1, "the sink sees Super+P");
+    }
+
+    #[test]
+    fn a_shortcut_key_missing_from_a_cyrillic_only_keymap_is_bound_where_it_sits_on_a_us_keyboard() {
+        assert_eq!(us_keycode("P"), Some(33));
+        assert_eq!(us_keycode("Space"), Some(65));
+        assert_eq!(us_keycode("F5"), Some(71));
+        assert_eq!(us_keycode("Return"), Some(36));
     }
 
     #[test]

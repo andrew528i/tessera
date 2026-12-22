@@ -2,7 +2,9 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub const DEFAULT_SHORTCUT: &str = "Super+P";
+pub const DEFAULT_SHORTCUT: &str = "Super+Shift+P";
+pub const OLD_DEFAULT_SHORTCUT: &str = "Super+P";
+pub const CONSENTS: [&str; 4] = ["unasked", "asked", "granted", "declined"];
 pub const DEFAULT_LOCK_AFTER: u32 = 24 * 60;
 pub const DEFAULT_CLIPBOARD: u32 = 15;
 pub const DEFAULT_GENERATOR_STYLE: &str = "strong";
@@ -18,6 +20,7 @@ const MANAGED_FILE: &str = "managed.ini";
 pub struct Settings {
     pub shortcut: String,
     pub shortcut_managed: bool,
+    pub shortcut_consent: String,
     pub autostart: bool,
     pub autostart_managed: bool,
     pub tray_icon: bool,
@@ -38,6 +41,7 @@ impl Default for Settings {
         Self {
             shortcut: DEFAULT_SHORTCUT.to_owned(),
             shortcut_managed: false,
+            shortcut_consent: "unasked".to_owned(),
             autostart: false,
             autostart_managed: false,
             tray_icon: true,
@@ -150,11 +154,18 @@ pub fn load(directory: &Path) -> Settings {
     let defaults = Settings::default();
     let managed_shortcut = managed.get("general", "shortcut").map(str::trim).filter(|value| !value.is_empty());
     let shortcut_managed = managed_shortcut.is_some();
+    let older_release = stored.get("general", "shortcut-consent").is_none();
+    let spelled = |value: &str| crate::platform::shortcut::normalize(value).unwrap_or_else(|| value.to_owned());
     let shortcut = match (managed_shortcut, stored.get("general", "shortcut").map(str::trim)) {
-        (Some(managed), _) => managed.to_owned(),
-        (None, Some(value)) => value.to_owned(),
+        (Some(managed), _) => spelled(managed),
+        (None, Some(OLD_DEFAULT_SHORTCUT)) if older_release => defaults.shortcut.clone(),
+        (None, Some(value)) => spelled(value),
         (None, None) => defaults.shortcut.clone(),
     };
+    let shortcut_consent = stored
+        .get("general", "shortcut-consent")
+        .filter(|value| CONSENTS.contains(value))
+        .unwrap_or("unasked");
     let autostart_managed = managed.flag("general", "autostart").is_some();
     let language = stored.get("general", "language").filter(|value| LANGUAGES.contains(value)).unwrap_or("system");
     let style = stored.get("generator", "style").filter(|value| !value.is_empty()).unwrap_or(DEFAULT_GENERATOR_STYLE);
@@ -162,6 +173,7 @@ pub fn load(directory: &Path) -> Settings {
     Settings {
         shortcut,
         shortcut_managed,
+        shortcut_consent: shortcut_consent.to_owned(),
         autostart: managed.flag("general", "autostart").or_else(|| stored.flag("general", "autostart")).unwrap_or(defaults.autostart),
         autostart_managed,
         tray_icon: stored.flag("general", "tray-icon").unwrap_or(defaults.tray_icon),
@@ -184,6 +196,7 @@ pub fn save(directory: &Path, settings: &Settings) -> std::io::Result<()> {
     if !settings.shortcut_managed {
         general.insert("shortcut".to_owned(), settings.shortcut.clone());
     }
+    general.insert("shortcut-consent".to_owned(), settings.shortcut_consent.clone());
     if !settings.autostart_managed {
         general.insert("autostart".to_owned(), settings.autostart.to_string());
     }
@@ -218,7 +231,8 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let settings = load(directory.path());
         assert_eq!(settings, Settings::default());
-        assert_eq!(settings.shortcut, "Super+P");
+        assert_eq!(settings.shortcut, "Super+Shift+P");
+        assert_eq!(settings.shortcut_consent, "unasked");
         assert_eq!(settings.lock_after, 1440);
         assert_eq!(settings.clipboard_seconds, 15);
         assert!(settings.tray_icon && settings.lock_on_screen_lock && settings.website_icons);
@@ -231,7 +245,7 @@ mod tests {
         fs::write(settings_path(directory.path()), "[generator]\nstyle=words\nlength=5\n").unwrap();
         let settings = load(directory.path());
         assert_eq!((settings.generator_style.as_str(), settings.generator_length), ("words", 5));
-        assert_eq!(settings.shortcut, "Super+P", "the old file has no shortcut, the new default fills it");
+        assert_eq!(settings.shortcut, "Super+Shift+P", "the old file has no shortcut, the new default fills it");
         save(directory.path(), &settings).unwrap();
         let text = fs::read_to_string(settings_path(directory.path())).unwrap();
         let generator = Ini::parse(&text);
@@ -244,7 +258,8 @@ mod tests {
     fn settings_round_trip_through_the_file() {
         let directory = tempfile::tempdir().unwrap();
         let settings = Settings {
-            shortcut: "Meta+Shift+P".into(),
+            shortcut: "Super+Shift+P".into(),
+            shortcut_consent: "granted".into(),
             tray_icon: false,
             language: "ru".into(),
             setup_done: true,
@@ -287,9 +302,9 @@ mod tests {
         settings.shortcut = "Ctrl+Alt+L".into();
         settings.autostart = false;
         save(directory.path(), &settings).unwrap();
-        fs::write(managed_path(directory.path()), "[general]\nshortcut=Meta+P\nautostart=true\n").unwrap();
+        fs::write(managed_path(directory.path()), "[general]\nshortcut=Super+P\nautostart=true\n").unwrap();
         let loaded = load(directory.path());
-        assert_eq!(loaded.shortcut, "Meta+P");
+        assert_eq!(loaded.shortcut, "Super+P", "a managed shortcut is kept as written");
         assert!(loaded.shortcut_managed);
         assert!(loaded.autostart && loaded.autostart_managed);
         save(directory.path(), &loaded).unwrap();
@@ -300,5 +315,31 @@ mod tests {
         let unmanaged = load(directory.path());
         assert!(!unmanaged.shortcut_managed);
         assert_eq!(unmanaged.shortcut, DEFAULT_SHORTCUT);
+    }
+
+    #[test]
+    fn only_the_untouched_old_default_moves_and_old_spellings_are_renamed() {
+        let loaded = |text: &str| {
+            let directory = tempfile::tempdir().unwrap();
+            fs::write(settings_path(directory.path()), text).unwrap();
+            load(directory.path())
+        };
+        assert_eq!(loaded("[general]\nshortcut=Super+P\n").shortcut, DEFAULT_SHORTCUT, "the old default of an older release moves off the desktop's key");
+        assert_eq!(loaded("[general]\nshortcut=Meta+P\n").shortcut, "Super+P", "the older release saved every chosen shortcut as Meta+…");
+        assert_eq!(loaded("[general]\nshortcut=Meta+Shift+K\n").shortcut, "Super+Shift+K");
+        assert_eq!(loaded("[general]\nshortcut=Ctrl+Alt+P\n").shortcut, "Ctrl+Alt+P");
+        assert_eq!(loaded("[general]\nshortcut=\n").shortcut, "", "no shortcut stays no shortcut");
+        let chosen = loaded("[general]\nshortcut=Super+P\nshortcut-consent=granted\n");
+        assert_eq!(chosen.shortcut, "Super+P", "Super+P chosen in this release is never replaced");
+        let directory = tempfile::tempdir().unwrap();
+        save(directory.path(), &chosen).unwrap();
+        assert_eq!(load(directory.path()).shortcut, "Super+P", "and survives every later start");
+    }
+
+    #[test]
+    fn unknown_consent_is_asked_again() {
+        let directory = tempfile::tempdir().unwrap();
+        fs::write(settings_path(directory.path()), "[general]\nshortcut-consent=yes\n").unwrap();
+        assert_eq!(load(directory.path()).shortcut_consent, "unasked");
     }
 }

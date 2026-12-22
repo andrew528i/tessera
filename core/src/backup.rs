@@ -8,6 +8,7 @@ use crate::item::Item;
 
 pub(crate) const MAGIC: &[u8; 8] = b"TESSERA\x1a";
 const FORMAT: u8 = 1;
+const BILLING_FORMAT: u8 = 2;
 const PURPOSE: &[u8] = b"tessera backup";
 const CHECK: &[u8] = b"tessera backup check";
 const MAX_HEADER: usize = 4096;
@@ -74,7 +75,7 @@ pub fn seal(backup: &Backup, password: &[u8], kdf: KdfParams, created: u64) -> R
     let header = serde_json::to_vec(&Info { created, kdf, check: Some(check) }).map_err(|_| Error::Corrupt)?;
     let mut out = Vec::with_capacity(header.len() + 64);
     out.extend_from_slice(MAGIC);
-    out.push(FORMAT);
+    out.push(if backup.items.iter().any(|item| item.stored_format() >= crate::format::BILLING) { BILLING_FORMAT } else { FORMAT });
     out.extend_from_slice(&(header.len() as u32).to_le_bytes());
     out.extend_from_slice(&header);
     let plain = Zeroizing::new(serde_json::to_vec(backup).map_err(|_| Error::Corrupt)?);
@@ -117,7 +118,7 @@ fn split(bytes: &[u8]) -> Result<(Info, &[u8], &[u8])> {
         return Err(invalid("this is not a Tessera backup"));
     }
     let format = *bytes.get(MAGIC.len()).ok_or(Error::Corrupt)?;
-    if format != FORMAT {
+    if !(FORMAT..=BILLING_FORMAT).contains(&format) {
         return Err(invalid(format!("this backup was made by a newer Tessera (format {format})")));
     }
     let start = MAGIC.len() + 1 + 4;
@@ -171,6 +172,21 @@ mod tests {
     }
 
     #[test]
+    fn only_a_backup_with_a_billing_address_is_marked_for_newer_readers() {
+        let plain = seal(&sample(), b"correct horse battery", kdf(), 42).unwrap();
+        assert_eq!(plain[MAGIC.len()], FORMAT, "older readers still open a backup without an address");
+        let stamp = Stamp { millis: 3, counter: 0, device: Id([2; 16]) };
+        let mut card = Item::new(Id([4; 16]), Kind::Card, stamp);
+        card.set(field::BILLING_CITY, Some("Berlin".into()), false, stamp);
+        let mut billed = sample();
+        billed.items.push(card);
+        let sealed = seal(&billed, b"correct horse battery", kdf(), 42).unwrap();
+        assert_eq!(sealed[MAGIC.len()], BILLING_FORMAT, "older readers refuse it instead of dropping the address");
+        let (_, opened) = open(&sealed, b"correct horse battery").unwrap();
+        assert_eq!(opened.items[1].value(field::BILLING_CITY), Some("Berlin"));
+    }
+
+    #[test]
     fn damaged_or_foreign_files_are_refused() {
         let sealed = seal(&sample(), b"correct horse battery", kdf(), 42).unwrap();
         let mut flipped = sealed.clone();
@@ -185,7 +201,7 @@ mod tests {
         assert!(matches!(info(b"PK\x03\x04 a zip file"), Err(Error::Invalid(_))));
         assert!(matches!(info(&sealed[..10]), Err(Error::Corrupt)));
         let mut newer = sealed.clone();
-        newer[MAGIC.len()] = FORMAT + 1;
+        newer[MAGIC.len()] = BILLING_FORMAT + 1;
         assert!(matches!(info(&newer), Err(Error::Invalid(message)) if message.contains("newer")));
         let mut huge = sealed;
         huge[MAGIC.len() + 1..MAGIC.len() + 5].copy_from_slice(&u32::MAX.to_le_bytes());

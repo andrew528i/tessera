@@ -1,6 +1,6 @@
 use tessera_core::item::{CUSTOM_PREFIX, field};
 
-const ALIASES: [(&str, &str); 16] = [
+const ALIASES: [(&str, &str); 25] = [
     ("title", field::TITLE),
     ("username", field::USERNAME),
     ("user", field::USERNAME),
@@ -14,6 +14,15 @@ const ALIASES: [(&str, &str); 16] = [
     ("expiry", field::CARD_EXPIRY),
     ("cvv", field::CARD_CVV),
     ("pin", field::CARD_PIN),
+    ("billing-name", field::BILLING_NAME),
+    ("billing-email", field::BILLING_EMAIL),
+    ("billing-phone", field::BILLING_PHONE),
+    ("billing-line1", field::BILLING_LINE1),
+    ("billing-line2", field::BILLING_LINE2),
+    ("billing-city", field::BILLING_CITY),
+    ("billing-region", field::BILLING_REGION),
+    ("billing-postal", field::BILLING_POSTAL),
+    ("billing-country", field::BILLING_COUNTRY),
     ("private-key", field::SSH_PRIVATE),
     ("public-key", field::SSH_PUBLIC),
     ("passphrase", field::SSH_PASSPHRASE),
@@ -46,6 +55,15 @@ pub fn label(name: &str) -> String {
         field::CARD_EXPIRY => "Expiry",
         field::CARD_CVV => "CVV",
         field::CARD_PIN => "PIN",
+        field::BILLING_NAME => "Billing name",
+        field::BILLING_EMAIL => "Billing email",
+        field::BILLING_PHONE => "Billing phone",
+        field::BILLING_LINE1 => "Billing address line 1",
+        field::BILLING_LINE2 => "Billing address line 2",
+        field::BILLING_CITY => "Billing city",
+        field::BILLING_REGION => "Billing state or region",
+        field::BILLING_POSTAL => "Billing postal code",
+        field::BILLING_COUNTRY => "Billing country",
         field::SSH_PRIVATE => "Private key",
         field::SSH_PUBLIC => "Public key",
         field::SSH_PASSPHRASE => "Passphrase",
@@ -68,6 +86,9 @@ mod tests {
         assert_eq!(name("number"), field::CARD_NUMBER);
         assert_eq!(name("Private-Key"), field::SSH_PRIVATE);
         assert_eq!(name(field::CARD_PIN), field::CARD_PIN);
+        assert_eq!(name("Billing-Postal"), field::BILLING_POSTAL);
+        assert_eq!(name(field::BILLING_COUNTRY), field::BILLING_COUNTRY);
+        assert_eq!(label(field::BILLING_LINE1), "Billing address line 1");
         assert_eq!(name("Recovery codes"), "custom.Recovery codes");
         assert_eq!(name("option.markdown"), "custom.option.markdown", "a foreign option field is never hidden metadata");
         assert_eq!(name("option.future"), "custom.option.future");

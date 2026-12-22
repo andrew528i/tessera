@@ -8,6 +8,8 @@ use crate::item::{Item, field};
 use crate::protocol::{MAX_ENTRY, MAX_FIELD};
 
 pub const CURRENT: u32 = 1;
+pub const BILLING: u32 = 2;
+pub const NEWEST_ITEM: u32 = BILLING;
 
 pub fn default_version() -> u32 {
     CURRENT

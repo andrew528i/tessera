@@ -38,6 +38,15 @@ pub mod field {
     pub const CARD_EXPIRY: &str = "card.expiry";
     pub const CARD_CVV: &str = "card.cvv";
     pub const CARD_PIN: &str = "card.pin";
+    pub const BILLING_NAME: &str = "card.billing.name";
+    pub const BILLING_EMAIL: &str = "card.billing.email";
+    pub const BILLING_PHONE: &str = "card.billing.phone";
+    pub const BILLING_LINE1: &str = "card.billing.line1";
+    pub const BILLING_LINE2: &str = "card.billing.line2";
+    pub const BILLING_CITY: &str = "card.billing.city";
+    pub const BILLING_REGION: &str = "card.billing.region";
+    pub const BILLING_POSTAL: &str = "card.billing.postal";
+    pub const BILLING_COUNTRY: &str = "card.billing.country";
     pub const SSH_PRIVATE: &str = "ssh.private";
     pub const SSH_PUBLIC: &str = "ssh.public";
     pub const SSH_PASSPHRASE: &str = "ssh.passphrase";
@@ -64,6 +73,44 @@ pub mod field {
     pub const WEBSITE_QUALITY: &str = "website.quality";
 }
 
+pub const BILLING_FIELDS: [&str; 9] = [
+    field::BILLING_NAME,
+    field::BILLING_EMAIL,
+    field::BILLING_PHONE,
+    field::BILLING_LINE1,
+    field::BILLING_LINE2,
+    field::BILLING_CITY,
+    field::BILLING_REGION,
+    field::BILLING_POSTAL,
+    field::BILLING_COUNTRY,
+];
+
+pub const ORDERED_FIELDS: [&str; 23] = [
+    field::TITLE,
+    field::USERNAME,
+    field::PASSWORD,
+    field::TOTP,
+    field::URLS,
+    field::CARD_HOLDER,
+    field::CARD_NUMBER,
+    field::CARD_EXPIRY,
+    field::CARD_CVV,
+    field::CARD_PIN,
+    field::BILLING_NAME,
+    field::BILLING_EMAIL,
+    field::BILLING_PHONE,
+    field::BILLING_LINE1,
+    field::BILLING_LINE2,
+    field::BILLING_CITY,
+    field::BILLING_REGION,
+    field::BILLING_POSTAL,
+    field::BILLING_COUNTRY,
+    field::SSH_PUBLIC,
+    field::SSH_PRIVATE,
+    field::SSH_PASSPHRASE,
+    field::NOTES,
+];
+
 const META_FIELDS: [&str; 4] = [field::GROUP, field::TRASHED, field::SOURCE, field::SPACE];
 const SECRET_FIELDS: [&str; 9] = [
     field::PASSWORD,
@@ -81,6 +128,10 @@ pub fn is_secret_field(name: &str) -> bool {
     SECRET_FIELDS.contains(&name)
 }
 
+pub fn is_billing_field(name: &str) -> bool {
+    BILLING_FIELDS.contains(&name)
+}
+
 pub fn is_known_field(name: &str) -> bool {
     use field::*;
     [
@@ -89,6 +140,7 @@ pub fn is_known_field(name: &str) -> bool {
         TRASHED,
     ]
     .contains(&name)
+        || is_billing_field(name)
         || name.strip_prefix(CUSTOM_PREFIX).is_some_and(|custom| !custom.trim().is_empty())
 }
 
@@ -159,11 +211,11 @@ pub struct OptionField {
     pub stamp: Stamp,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
+#[serde(from = "StoredVersion")]
 pub struct Version {
     pub stamp: Stamp,
     pub fields: BTreeMap<String, Value>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub options: Option<BTreeMap<String, String>>,
 }
 
@@ -176,23 +228,138 @@ pub struct Attachment {
     pub stamp: Stamp,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(from = "StoredItem")]
 pub struct Item {
-    #[serde(default = "crate::format::default_version", deserialize_with = "crate::format::item_version")]
     pub format: u32,
     pub id: Id,
     pub kind: Kind,
     pub created: Stamp,
-    #[serde(default)]
     pub fields: BTreeMap<String, Field>,
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub options: BTreeMap<String, OptionField>,
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub attachments: BTreeMap<Id, Attachment>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub history: Vec<Version>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub purged: Option<Stamp>,
+}
+
+#[derive(Deserialize)]
+struct StoredVersion {
+    stamp: Stamp,
+    fields: BTreeMap<String, Value>,
+    #[serde(default)]
+    billing: BTreeMap<String, Value>,
+    #[serde(default)]
+    options: Option<BTreeMap<String, String>>,
+}
+
+impl From<StoredVersion> for Version {
+    fn from(stored: StoredVersion) -> Self {
+        let mut fields = stored.fields;
+        fields.extend(stored.billing);
+        Self { stamp: stored.stamp, fields, options: stored.options }
+    }
+}
+
+#[derive(Serialize)]
+struct StoredVersionRef<'a> {
+    stamp: &'a Stamp,
+    fields: BTreeMap<&'a str, &'a Value>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    billing: BTreeMap<&'a str, &'a Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    options: &'a Option<BTreeMap<String, String>>,
+}
+
+impl Serialize for Version {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
+        let (fields, billing) = split_billing(&self.fields);
+        StoredVersionRef { stamp: &self.stamp, fields, billing, options: &self.options }.serialize(serializer)
+    }
+}
+
+#[derive(Deserialize)]
+struct StoredItem {
+    #[serde(default = "crate::format::default_version", deserialize_with = "crate::format::item_version")]
+    format: u32,
+    id: Id,
+    kind: Kind,
+    created: Stamp,
+    #[serde(default)]
+    fields: BTreeMap<String, Field>,
+    #[serde(default)]
+    billing: BTreeMap<String, Field>,
+    #[serde(default)]
+    options: BTreeMap<String, OptionField>,
+    #[serde(default)]
+    attachments: BTreeMap<Id, Attachment>,
+    #[serde(default)]
+    history: Vec<Version>,
+    #[serde(default)]
+    purged: Option<Stamp>,
+}
+
+impl From<StoredItem> for Item {
+    fn from(stored: StoredItem) -> Self {
+        let mut fields = stored.fields;
+        for (name, theirs) in stored.billing {
+            if fields.get(&name).is_none_or(|ours| newer(&theirs.stamp, &theirs, &ours.stamp, ours)) {
+                fields.insert(name, theirs);
+            }
+        }
+        Self {
+            format: stored.format,
+            id: stored.id,
+            kind: stored.kind,
+            created: stored.created,
+            fields,
+            options: stored.options,
+            attachments: stored.attachments,
+            history: stored.history,
+            purged: stored.purged,
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct StoredItemRef<'a> {
+    format: u32,
+    id: Id,
+    kind: Kind,
+    created: &'a Stamp,
+    fields: BTreeMap<&'a str, &'a Field>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    billing: BTreeMap<&'a str, &'a Field>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    options: &'a BTreeMap<String, OptionField>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    attachments: &'a BTreeMap<Id, Attachment>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    history: &'a Vec<Version>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    purged: &'a Option<Stamp>,
+}
+
+impl Serialize for Item {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
+        let (fields, billing) = split_billing(&self.fields);
+        StoredItemRef {
+            format: self.stored_format(),
+            id: self.id,
+            kind: self.kind,
+            created: &self.created,
+            fields,
+            billing,
+            options: &self.options,
+            attachments: &self.attachments,
+            history: &self.history,
+            purged: &self.purged,
+        }
+        .serialize(serializer)
+    }
+}
+
+fn split_billing<T>(fields: &BTreeMap<String, T>) -> (BTreeMap<&str, &T>, BTreeMap<&str, &T>) {
+    fields.iter().map(|(name, value)| (name.as_str(), value)).partition(|(name, _)| !is_billing_field(name))
 }
 
 impl Item {
@@ -208,6 +375,11 @@ impl Item {
             history: Vec::new(),
             purged: None,
         }
+    }
+
+    pub fn stored_format(&self) -> u32 {
+        let billing = self.fields.keys().chain(self.history.iter().flat_map(|version| version.fields.keys())).any(|name| is_billing_field(name));
+        if billing { self.format.max(crate::format::BILLING) } else { self.format }
     }
 
     pub fn value(&self, name: &str) -> Option<&str> {
@@ -863,6 +1035,50 @@ mod tests {
         stored.set(field::NOTES, Some("plain".into()), false, stamp(9, 1));
         stored.detect_markdown(stamp(9, 1));
         assert_eq!(stored.option(option::MARKDOWN), None, "an unknown stored value does not disable detection");
+    }
+
+    #[test]
+    fn billing_fields_are_stored_apart_so_older_clients_never_see_them() {
+        let mut card = Item::new(Id([7; 16]), Kind::Card, stamp(1, 1));
+        card.set(field::TITLE, Some("Visa".into()), false, stamp(2, 1));
+        card.set(field::CARD_NUMBER, Some("4111111111111111".into()), true, stamp(2, 1));
+        card.set(field::BILLING_POSTAL, Some("10115".into()), false, stamp(2, 1));
+        card.remember(stamp(3, 1));
+        card.set(field::BILLING_CITY, Some("Berlin".into()), false, stamp(3, 1));
+        assert!(is_known_field(field::BILLING_CITY));
+        assert!(!is_secret_field(field::BILLING_CITY));
+        assert_eq!(card.content()[field::BILLING_CITY].value, "Berlin", "billing is an ordinary entry field in memory");
+
+        let json = serde_json::to_string(&card).unwrap();
+        let stored: serde_json::Value = serde_json::from_str(&json).unwrap();
+        assert!(stored["fields"].as_object().unwrap().keys().all(|name| !is_billing_field(name)), "{json}");
+        assert_eq!(stored["billing"][field::BILLING_CITY]["v"], "Berlin");
+        assert_eq!(stored["format"], crate::format::BILLING, "older clients keep such an entry intact instead of rewriting it");
+        assert_eq!(serde_json::to_value(login()).unwrap()["format"], crate::format::CURRENT, "other entries stay readable for older clients");
+        assert!(stored["history"][0]["fields"].as_object().unwrap().keys().all(|name| !is_billing_field(name)), "{json}");
+        assert_eq!(stored["history"][0]["billing"][field::BILLING_POSTAL]["v"], "10115");
+        let mut parsed: Item = serde_json::from_str(&json).unwrap();
+        assert_eq!(parsed.format, crate::format::BILLING);
+        parsed.format = card.format;
+        assert_eq!(parsed, card);
+
+        let old: OldItem = serde_json::from_str(&json).unwrap();
+        assert!(!old.fields.keys().any(|name| is_billing_field(name)), "an old client sees no billing field");
+        assert!(!old.history.iter().any(|version| version.fields.keys().any(|name| is_billing_field(name))), "nor in History");
+        let old_json = serde_json::to_string(&old).unwrap();
+        let mut saved_by_old: Item = serde_json::from_str(&old_json).unwrap();
+        assert_eq!(saved_by_old.value(field::CARD_NUMBER), Some("4111111111111111"));
+        assert_eq!(saved_by_old.value(field::BILLING_CITY), None);
+        saved_by_old.set(field::TITLE, Some("Visa Gold".into()), false, stamp(4, 2));
+        let mut merged = card.clone();
+        merged.merge(&saved_by_old).unwrap();
+        assert_eq!(merged.value(field::TITLE), Some("Visa Gold"));
+        assert_eq!(merged.value(field::BILLING_CITY), Some("Berlin"), "a sync with an old client keeps the billing address");
+        assert_eq!(merged.value(field::BILLING_POSTAL), Some("10115"));
+
+        let both = json.replacen("\"fields\":{", "\"fields\":{\"card.billing.city\":{\"v\":\"Bonn\",\"s\":{\"m\":1,\"c\":0,\"d\":\"01010101010101010101010101010101\"}},", 1);
+        let parsed: Item = serde_json::from_str(&both).unwrap();
+        assert_eq!(parsed.value(field::BILLING_CITY), Some("Berlin"), "the newer write wins when both places hold a billing field");
     }
 
     #[test]

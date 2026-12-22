@@ -3832,22 +3832,7 @@ impl PreviewIndex {
 }
 
 fn ordered_fields(fields: BTreeMap<String, (String, bool)>) -> Vec<RowField> {
-    let order = [
-        field::TITLE,
-        field::USERNAME,
-        field::PASSWORD,
-        field::TOTP,
-        field::URLS,
-        field::CARD_HOLDER,
-        field::CARD_NUMBER,
-        field::CARD_EXPIRY,
-        field::CARD_CVV,
-        field::CARD_PIN,
-        field::SSH_PUBLIC,
-        field::SSH_PRIVATE,
-        field::SSH_PASSPHRASE,
-        field::NOTES,
-    ];
+    let order = crate::item::ORDERED_FIELDS;
     let mut names: Vec<&String> = fields.keys().collect();
     names.sort_by_key(|name| {
         let known = order.iter().position(|candidate| candidate == name);
@@ -4684,7 +4669,7 @@ mod tests {
         assert!(matches!(vault.attach(Id([1; 16]), "file", &vec![0; crate::protocol::MAX_ATTACHMENT + 1]), Err(Error::Invalid(message)) if message.contains("MiB")));
         assert!(vault.create_item(Kind::Note, &[Change::set(field::TITLE, "Fine")]).is_ok());
         long.set(field::TITLE, Some("Future".into()), false, stamp);
-        long.format = crate::format::CURRENT + 1;
+        long.format = crate::format::NEWEST_ITEM + 1;
         let device = vault.device().unwrap();
         let blob = vault.keys().seal_item(&long).unwrap();
         replica::store_version(

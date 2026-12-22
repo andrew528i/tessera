@@ -133,7 +133,6 @@
     <string name="edit_scan_hint">Le site l\'affiche quand vous activez la validation en deux étapes</string>
     <string name="edit_scan_not_totp">Ce n\'est pas un code 2FA. Essayez le code QR des paramètres de validation en deux étapes du site.</string>
     <string name="edit_totp_added">Secret 2FA ajouté</string>
-    <string name="edit_totp_invalid">Le secret 2FA n\'est pas valide : %1$s</string>
     <string name="edit_camera_needed">Tessera a besoin de l\'appareil photo pour scanner le code</string>
     <string name="edit_camera_off">L\'appareil photo est désactivé pour Tessera</string>
     <string name="edit_camera_off_explanation">Android ne le demande plus. Ouvrez Infos sur l\'appli → Autorisations → Appareil photo et autorisez-le là.</string>

@@ -271,16 +271,16 @@ internal fun outlinedTint(enabled: Boolean, color: Color, disabled: Color): Colo
     if (enabled) color else disabled.copy(alpha = 0.45f)
 
 @Composable
-fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Palette.accent, tag: String = "", flush: Boolean = false) {
+fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Palette.accent, tag: String = "", flush: Boolean = false, enabled: Boolean = true) {
     Box(
         modifier = modifier
             .clip(MaterialTheme.shapes.small)
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = if (flush) 0.dp else 14.dp, vertical = 12.dp)
             .testTag(tag),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = MaterialTheme.typography.labelLarge, color = color)
+        Text(text, style = MaterialTheme.typography.labelLarge, color = if (enabled) color else Palette.faint)
     }
 }
 
@@ -317,6 +317,8 @@ fun TesseraTextField(
     trailing: @Composable (() -> Unit)? = null,
     typed: ((String) -> String)? = null,
     shown: (String) -> String = { it },
+    problem: String? = null,
+    insist: Boolean = false,
 ) {
     val app = TesseraApplication.of(LocalContext.current)
     var revealed by remember { mutableStateOf(false) }
@@ -332,7 +334,7 @@ fun TesseraTextField(
                 .fillMaxWidth()
                 .clip(MaterialTheme.shapes.small)
                 .background(Palette.raised)
-                .border(1.dp, if (focused) Palette.accent else Palette.outline, MaterialTheme.shapes.small)
+                .border(1.dp, if (problem != null && (insist || !focused)) Palette.warning else if (focused) Palette.accent else Palette.outline, MaterialTheme.shapes.small)
                 .padding(start = 16.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -394,6 +396,14 @@ fun TesseraTextField(
             }
             trailing?.invoke()
             if (!secret && trailing == null) Spacer(Modifier.width(10.dp))
+        }
+        if (problem != null && (insist || !focused)) {
+            Text(
+                problem,
+                style = MaterialTheme.typography.bodyMedium,
+                color = Palette.warning,
+                modifier = Modifier.padding(top = 6.dp).testTag("$tag:problem"),
+            )
         }
     }
 }

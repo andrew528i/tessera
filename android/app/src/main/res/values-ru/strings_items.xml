@@ -133,7 +133,6 @@
     <string name="edit_scan_hint">Сайт показывает его при включении двухфакторной аутентификации</string>
     <string name="edit_scan_not_totp">Это не код 2FA. Отсканируйте QR-код из настроек двухфакторной аутентификации на сайте.</string>
     <string name="edit_totp_added">Секрет 2FA добавлен</string>
-    <string name="edit_totp_invalid">Секрет 2FA недействителен: %1$s</string>
     <string name="edit_camera_needed">Tessera нужен доступ к камере, чтобы отсканировать код</string>
     <string name="edit_camera_off">Доступ к камере для Tessera отключён</string>
     <string name="edit_camera_off_explanation">Android больше не запрашивает это разрешение. Откройте «О приложении» → «Разрешения» → «Камера» и разрешите доступ там.</string>

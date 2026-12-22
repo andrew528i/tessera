@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="edit_save_needs_something">Compila almeno un campo per salvare.</string>
+    <string name="problem_card_number">I numeri di carta hanno da 12 a 19 cifre.</string>
+    <string name="problem_card_characters">I numeri di carta contengono solo cifre.</string>
+    <string name="problem_expiry">Inserisci mese e anno, ad esempio 08/29.</string>
+    <string name="problem_website_spaces">Un sito web non può contenere spazi.</string>
+    <string name="problem_website_address">Un indirizzo web ha bisogno di un nome, ad esempio github.com.</string>
+    <string name="problem_website_domain">Inserisci un indirizzo web completo, ad esempio github.com.</string>
+    <string name="core_totp_not_a_key">Non sembra una chiave 2FA. Copia la chiave di configurazione dal sito web o scansiona il suo codice QR.</string>
+    <string name="edit_problems_title">Salvare comunque?</string>
+    <string name="edit_problems_text">Alcuni campi non sembrano corretti. Correggili o salva la voce così com’è.</string>
+    <string name="edit_problems_fix">Correggi</string>
+    <string name="edit_problems_save">Salva comunque</string>
+    <string name="edit_card_type">Tipo di carta: %1$s</string>
+    <string name="setup_biometric_text">Apri Tessera con l’impronta o il volto invece della password principale.</string>
+    <string name="setup_try_title">Prova la compilazione automatica</string>
+    <string name="setup_try_text">Guarda Tessera compilare un modulo di accesso di esempio.</string>
+    <string name="setup_try_action">Prova</string>
+    <string name="sample_title">Accesso di esempio</string>
+    <string name="sample_intro">Tocca il campo email. Tessera propone un login di esempio sopra la tastiera o sotto il campo.</string>
+    <string name="sample_email">Email</string>
+    <string name="sample_password">Password</string>
+    <string name="sample_login">Login di esempio</string>
+    <string name="sample_filled">Compilato da Tessera. I tuoi login si compilano allo stesso modo nelle app e nei browser.</string>
+    <string name="sample_done">Fatto</string>
+</resources>

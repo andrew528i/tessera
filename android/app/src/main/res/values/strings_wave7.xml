@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="edit_save_needs_something">Fill in at least one field to save.</string>
+    <string name="problem_card_number">Card numbers have 12 to 19 digits.</string>
+    <string name="problem_card_characters">Card numbers contain only digits.</string>
+    <string name="problem_expiry">Enter the month and year, for example 08/29.</string>
+    <string name="problem_website_spaces">A website cannot contain spaces.</string>
+    <string name="problem_website_address">A website address needs a name, for example github.com.</string>
+    <string name="problem_website_domain">Enter a full website address, for example github.com.</string>
+    <string name="core_totp_not_a_key">This doesn\'t look like a 2FA key. Copy the setup key from the website, or scan its QR code.</string>
+    <string name="edit_problems_title">Save anyway?</string>
+    <string name="edit_problems_text">Some fields don\'t look right. Fix them, or save the entry as it is.</string>
+    <string name="edit_problems_fix">Fix</string>
+    <string name="edit_problems_save">Save anyway</string>
+    <string name="edit_card_type">Card type: %1$s</string>
+    <string name="setup_biometric_text">Open Tessera with a fingerprint or face instead of the master password.</string>
+    <string name="setup_try_title">Try autofill</string>
+    <string name="setup_try_text">See Tessera fill a sample sign-in form.</string>
+    <string name="setup_try_action">Try it</string>
+    <string name="sample_title">Sample sign-in</string>
+    <string name="sample_intro">Tap the email field. Tessera offers a sample login above the keyboard or under the field.</string>
+    <string name="sample_email">Email</string>
+    <string name="sample_password">Password</string>
+    <string name="sample_login">Sample login</string>
+    <string name="sample_filled">Filled by Tessera. Your logins fill the same way in apps and browsers.</string>
+    <string name="sample_done">Done</string>
+</resources>

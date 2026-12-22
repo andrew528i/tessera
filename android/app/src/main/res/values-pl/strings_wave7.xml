@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="edit_save_needs_something">Wypełnij co najmniej jedno pole, aby zapisać.</string>
+    <string name="problem_card_number">Numery kart mają od 12 do 19 cyfr.</string>
+    <string name="problem_card_characters">Numery kart zawierają tylko cyfry.</string>
+    <string name="problem_expiry">Wpisz miesiąc i rok, na przykład 08/29.</string>
+    <string name="problem_website_spaces">Adres strony nie może zawierać spacji.</string>
+    <string name="problem_website_address">Adres strony potrzebuje nazwy, na przykład github.com.</string>
+    <string name="problem_website_domain">Wpisz pełny adres strony, na przykład github.com.</string>
+    <string name="core_totp_not_a_key">To nie wygląda na klucz 2FA. Skopiuj klucz konfiguracji ze strony lub zeskanuj jej kod QR.</string>
+    <string name="edit_problems_title">Zapisać mimo to?</string>
+    <string name="edit_problems_text">Niektóre pola wyglądają na niepoprawne. Popraw je albo zapisz wpis bez zmian.</string>
+    <string name="edit_problems_fix">Popraw</string>
+    <string name="edit_problems_save">Zapisz mimo to</string>
+    <string name="edit_card_type">Typ karty: %1$s</string>
+    <string name="setup_biometric_text">Otwieraj Tessera odciskiem palca lub twarzą zamiast hasłem głównym.</string>
+    <string name="setup_try_title">Wypróbuj autouzupełnianie</string>
+    <string name="setup_try_text">Zobacz, jak Tessera wypełnia przykładowy formularz logowania.</string>
+    <string name="setup_try_action">Wypróbuj</string>
+    <string name="sample_title">Przykładowe logowanie</string>
+    <string name="sample_intro">Stuknij pole e-mail. Tessera zaproponuje przykładowy login nad klawiaturą lub pod polem.</string>
+    <string name="sample_email">E-mail</string>
+    <string name="sample_password">Hasło</string>
+    <string name="sample_login">Przykładowy login</string>
+    <string name="sample_filled">Wypełnione przez Tessera. Twoje loginy wypełniają się tak samo w aplikacjach i przeglądarkach.</string>
+    <string name="sample_done">Gotowe</string>
+</resources>

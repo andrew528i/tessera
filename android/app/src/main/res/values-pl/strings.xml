@@ -47,7 +47,6 @@
     <string name="core_totp_link_encoding">Link 2FA nie jest w kodowaniu UTF-8</string>
     <string name="core_totp_period_range">Okres 2FA musi wynosić od 1 do 300 sekund</string>
     <string name="core_totp_period_number">Okres 2FA musi być liczbą</string>
-    <string name="core_totp_secret_base32">Klucz tajny 2FA nie jest prawidłowym ciągiem base32</string>
     <string name="core_totp_secret_short">Klucz tajny 2FA jest za krótki</string>
     <string name="core_backup_newer">Ta kopia zapasowa pochodzi z nowszej wersji Tessery (format %1$s)</string>
     <string name="core_device_holds_vault">To urządzenie ma już sejf</string>

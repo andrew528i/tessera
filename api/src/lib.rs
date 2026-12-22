@@ -1000,6 +1000,43 @@ mod tests {
     }
 
     #[test]
+    fn an_import_report_keeps_the_keys_the_desktop_result_screen_reads() {
+        let report = FileImportReport {
+            activity: Id([4; 16]),
+            added: 1,
+            replaced: 0,
+            copied: 1,
+            updated: 0,
+            skipped_user: 2,
+            skipped_copies: 3,
+            skipped_recycle: 4,
+            duplicates: 3,
+            renamed: 1,
+            groups: 1,
+            weak: 0,
+            reused: 0,
+            skipped: Vec::new(),
+            imported: vec![ImportedEntryView { id: Id([5; 16]), title: "Mail".into(), group: "Work".into(), outcome: "new".into() }],
+            group_names: vec!["Work".into()],
+            created_group_names: vec!["Work".into()],
+        };
+        let json = serde_json::to_value(&report).unwrap();
+        assert_eq!(json["activity"], Id([4; 16]).to_string());
+        for (key, value) in [("added", 1), ("copied", 1), ("skipped_user", 2), ("skipped_copies", 3), ("skipped_recycle", 4)] {
+            assert_eq!(json[key], value, "{key}");
+        }
+        assert_eq!(json["imported"][0], serde_json::json!({ "id": Id([5; 16]).to_string(), "title": "Mail", "group": "Work", "outcome": "new" }));
+        assert_eq!(json["group_names"], serde_json::json!(["Work"]));
+        assert_eq!(json["created_group_names"], serde_json::json!(["Work"]));
+        let mut older = json;
+        for key in ["imported", "group_names", "created_group_names"] {
+            older.as_object_mut().unwrap().remove(key);
+        }
+        let parsed: FileImportReport = serde_json::from_value(older).unwrap();
+        assert!(parsed.imported.is_empty() && parsed.group_names.is_empty(), "a report from an older daemon still reads");
+    }
+
+    #[test]
     fn long_lines_are_refused() {
         let mut input = std::io::Cursor::new(vec![b'x'; MAX_LINE as usize + 10]);
         assert!(read_line(&mut input).is_err());

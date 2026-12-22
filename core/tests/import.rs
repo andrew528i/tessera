@@ -944,6 +944,7 @@ fn conflicts_keep_both_replace_and_skip_alone_and_mixed() {
         )
         .unwrap();
     assert_eq!((report.added, report.replaced, report.copied), (0, 1, 0));
+    assert_eq!(report.imported.iter().map(|entry| (entry.id, entry.outcome.as_str())).collect::<Vec<_>>(), [(existing, "updated")]);
     let item = target.item(existing).unwrap();
     assert_eq!(item.value(field::PASSWORD), Some("new"));
     assert_eq!(item.value(field::PASSKEY_KEY), Some("old-key"), "replace keeps the passkey when the file lacks one");
@@ -965,6 +966,24 @@ fn conflicts_keep_both_replace_and_skip_alone_and_mixed() {
         .unwrap();
     assert_eq!((report.added, report.replaced, report.copied, report.skipped_user), (0, 0, 0, 1));
     assert_eq!(titles(&mut skipper), ["Mail"]);
+    assert!(report.imported.is_empty());
+
+    let (_dir5, mut keeper) = new_vault();
+    keeper
+        .create_item(Kind::Login, &[Change::set(field::TITLE, "Mail"), Change::set(field::USERNAME, "me@example.com"), Change::secret(field::PASSWORD, "old")])
+        .unwrap();
+    let report = keeper
+        .import_choices(
+            &one_conflict,
+            &Placement::General,
+            "phone",
+            NOW,
+            &ImportChoices { keys: None, conflicts: Default::default(), default_conflict: ConflictChoice::KeepBoth },
+        )
+        .unwrap();
+    assert_eq!((report.added, report.replaced, report.copied), (0, 0, 1));
+    assert_eq!(report.imported.iter().map(|entry| entry.outcome.as_str()).collect::<Vec<_>>(), ["renamed"]);
+    assert_ne!(report.imported[0].title, "Mail", "the kept copy gets its own title");
 
     let (_dir4, mut mixed) = new_vault();
     mixed

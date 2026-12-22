@@ -19,20 +19,10 @@
         <translation>Annullato</translation>
     </message>
     <message>
-        <location line="+6" />
-        <source>unknown device</source>
-        <translation>dispositivo sconosciuto</translation>
-    </message>
-    <message>
         <location line="+14" />
         <location line="+52" />
         <source>Undo</source>
         <translation>Annulla</translation>
-    </message>
-    <message>
-        <location line="-162" />
-        <source>This import is already undone</source>
-        <translation>Questa importazione è già stata annullata</translation>
     </message>
     <message>
         <location line="-64" />
@@ -81,21 +71,6 @@
     </message>
     <message>
         <location line="+3" />
-        <source>replaced %1</source>
-        <translation>sostituite %1</translation>
-    </message>
-    <message>
-        <location line="+3" />
-        <source>copied %1</source>
-        <translation>copiate %1</translation>
-    </message>
-    <message>
-        <location line="+3" />
-        <source>updated %1</source>
-        <translation>aggiornate %1</translation>
-    </message>
-    <message>
-        <location line="+3" />
         <source>%1 skipped by you</source>
         <translation>%1 saltate da te</translation>
     </message>
@@ -110,55 +85,9 @@
         <translation>%1 duplicati saltati</translation>
     </message>
     <message>
-        <location line="+3" />
-        <source>%1 left in the recycle bin</source>
-        <translation>%1 lasciate nel cestino</translation>
-    </message>
-    <message>
         <location line="+2" />
         <source>The file holds nothing new</source>
         <translation>Il file non contiene nulla di nuovo</translation>
-    </message>
-    <message>
-        <location line="+5" />
-        <location line="+9" />
-        <source>Nothing will change: the login already has this password</source>
-        <translation>Non cambierà nulla: il login ha già questa password</translation>
-    </message>
-    <message>
-        <location line="-5" />
-        <source>The login will move to the trash. It can be restored for 30 days</source>
-        <translation>Il login andrà nel cestino. Può essere ripristinato per 30 giorni</translation>
-    </message>
-    <message>
-        <location line="+3" />
-        <source>The login will go back to its previous version</source>
-        <translation>Il login tornerà alla versione precedente</translation>
-    </message>
-    <message>
-        <location line="+5" />
-        <source>1 entry will move to the trash</source>
-        <translation>1 voce verrà spostata nel cestino</translation>
-    </message>
-    <message>
-        <location line="+0" />
-        <source>%1 entries will move to the trash</source>
-        <translation>Le voci %1 verranno spostate nel cestino</translation>
-    </message>
-    <message>
-        <location line="+2" />
-        <source>%1 of them were edited after the import</source>
-        <translation>%1 di essi sono stati modificati dopo l'importazione</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>. They can be restored for 30 days.</source>
-        <translation>. Possono essere ripristinati per 30 giorni.</translation>
-    </message>
-    <message>
-        <location line="-2" />
-        <source>Nothing from this import is left to undo</source>
-        <translation>Non c'è nulla da annullare di questa importazione</translation>
     </message>
     <message>
         <location line="-51" />
@@ -166,27 +95,69 @@
         <translation>Voci esportate: %1</translation>
     </message>
     <message>
-        <location line="+54" />
-        <source>%1 replaced entries will go back to their previous version</source>
-        <translation>%1 voci sostituite torneranno alla versione precedente</translation>
-    </message>
-    <message>
         <location line="+28" />
         <source>Nothing here yet</source>
         <translation>Ancora niente qui</translation>
     </message>
     <message>
-        <location line="+112" />
-        <source>Cancel</source>
-        <translation>Annulla</translation>
+        <location filename="../qml/Activity.qml" line="125"/>
+        <source>1 entry updated</source>
+        <translation>1 voce aggiornata</translation>
     </message>
     <message>
-        <source>The group %1 that the import created will be removed, restoring its entries brings it back.</source>
-        <translation>Il gruppo %1 creato dall&apos;importazione verrà rimosso; ripristinandone le voci tornerà.</translation>
+        <location filename="../qml/Activity.qml" line="125"/>
+        <source>%1 entries updated</source>
+        <translation>%1 voci aggiornate</translation>
     </message>
     <message>
-        <source>The groups %1 that the import created will be removed, restoring their entries brings them back.</source>
-        <translation>I gruppi %1 creati dall&apos;importazione verranno rimossi; ripristinandone le voci torneranno.</translation>
+        <location filename="../qml/Activity.qml" line="137"/>
+        <source>%1 entries left in the recycle bin</source>
+        <translation>%1 voci nel cestino</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml" line="206"/>
+        <source>Imports, exports and saves made while locked appear here.</source>
+        <translation>Importazioni, esportazioni e salvataggi fatti con la cassaforte bloccata compaiono qui.</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml"/>
+        <source>Could not load the journal</source>
+        <translation>Impossibile caricare il registro</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml"/>
+        <source>Could not undo the import</source>
+        <translation>Impossibile annullare l’importazione</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml"/>
+        <source>1 entry copied</source>
+        <translation>1 voce copiata</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml"/>
+        <source>%1 entries copied</source>
+        <translation>%1 voci copiate</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml"/>
+        <source>1 entry left in the recycle bin</source>
+        <translation>1 voce lasciata nel cestino</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml"/>
+        <source>Import from a file…</source>
+        <translation>Importa…</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml"/>
+        <source>Try again</source>
+        <translation>Riprova</translation>
+    </message>
+    <message>
+        <location filename="../qml/Activity.qml"/>
+        <source>Undo: %1, %2</source>
+        <translation>Annulla: %1, %2</translation>
     </message>
 </context>
 <context>
@@ -2083,11 +2054,6 @@
         <translation>Impossibile aprire questo file</translation>
     </message>
     <message>
-        <location line="+88" />
-        <source>Enter the password the backup was made with</source>
-        <translation>Inserisci la password con cui è stato creato il backup</translation>
-    </message>
-    <message>
         <location line="+12" />
         <source>1 login</source>
         <translation>1 accesso</translation>
@@ -2269,11 +2235,6 @@
         <translation>Controlla cosa verrà importato</translation>
     </message>
     <message>
-        <location line="+11" />
-        <source>The file holds nothing to import</source>
-        <translation>Il file non contiene nulla di nuovo</translation>
-    </message>
-    <message>
         <location line="-557" />
         <source>in the KeePassXC recycle bin</source>
         <translation>nel cestino KeePassXC</translation>
@@ -2282,11 +2243,6 @@
         <location line="+0" />
         <source>the passkey key could not be converted</source>
         <translation>non è stato possibile convertire la chiave della passkey</translation>
-    </message>
-    <message>
-        <location line="+4" />
-        <source>Expired</source>
-        <translation>scaduto</translation>
     </message>
     <message>
         <location line="+0" />
@@ -2527,11 +2483,6 @@
         <translation>Nascondi</translation>
     </message>
     <message>
-        <location line="+154" />
-        <source>History</source>
-        <translation>Cronologia</translation>
-    </message>
-    <message>
         <location line="-90" />
         <source>Loading…</source>
         <translation>Caricamento…</translation>
@@ -2634,10 +2585,6 @@
         <translation>I file possono arrivare a 24 MB.</translation>
     </message>
     <message>
-        <source>Nothing here can be imported</source>
-        <translation>Niente qui può essere importato</translation>
-    </message>
-    <message>
         <source>“%1” was not imported: %2</source>
         <translation>«%1» non è stato importato: %2</translation>
     </message>
@@ -2656,6 +2603,165 @@
     <message>
         <source>Cancel</source>
         <translation>Annulla</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="599"/>
+        <source>Could not undo the import</source>
+        <translation>Impossibile annullare l’importazione</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1007"/>
+        <source>%1 new</source>
+        <translation>%1 nuove</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1008"/>
+        <source>%1 updated</source>
+        <translation>%1 aggiornate</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1010"/>
+        <source>%1 skipped</source>
+        <translation>%1 saltate</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1042"/>
+        <source>Updated</source>
+        <translation>Aggiornata</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1044"/>
+        <source>Copied</source>
+        <translation>Copiata</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1045"/>
+        <source>New</source>
+        <translation>Nuova</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1059"/>
+        <location filename="../qml/ImportExport.qml" line="1069"/>
+        <source>New group: %1</source>
+        <translation>Nuovo gruppo: %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1059"/>
+        <location filename="../qml/ImportExport.qml" line="1069"/>
+        <source>New groups: %1</source>
+        <translation>Nuovi gruppi: %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1065"/>
+        <location filename="../qml/ImportExport.qml" line="1072"/>
+        <source>In the group %1</source>
+        <translation>Nel gruppo %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="1067"/>
+        <location filename="../qml/ImportExport.qml" line="1072"/>
+        <source>In groups: %1</source>
+        <translation>Nei gruppi: %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="2228"/>
+        <location filename="../qml/ImportExport.qml" line="2335"/>
+        <source>Undo import</source>
+        <translation>Annulla importazione</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="2256"/>
+        <source>Everything in the vault, including attachments and earlier versions. Encrypted with your master password.</source>
+        <translation>Tutto nella cassaforte, inclusi allegati e versioni precedenti. Cifrato con la tua password principale.</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="2274"/>
+        <source>Enter your master password to export.</source>
+        <translation>Inserisci la password principale per esportare.</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml" line="2571"/>
+        <source>History · %1</source>
+        <translation>Cronologia · %1</translation>
+    </message>    <message>
+        <location filename="../qml/ImportExport.qml"/>
+        <source>%1 copied</source>
+        <translation>%1 copiate</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml"/>
+        <source>%1 skipped by you</source>
+        <translation>%1 saltate da te</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml"/>
+        <source>1 duplicate skipped</source>
+        <translation>1 duplicato saltato</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml"/>
+        <source>%1 duplicates skipped</source>
+        <translation>%1 duplicati saltati</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml"/>
+        <source>1 entry left in the recycle bin</source>
+        <translation>1 voce lasciata nel cestino</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml"/>
+        <source>%1 entries left in the recycle bin</source>
+        <translation>%1 voci nel cestino</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml"/>
+        <source>1 entry moved to the trash. It can be restored for 30 days.</source>
+        <translation>1 voce è stata spostata nel cestino. Può essere ripristinata per 30 giorni.</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml"/>
+        <source>%1 entries moved to the trash. They can be restored for 30 days.</source>
+        <translation>%1 voci sono state spostate nel cestino. Possono essere ripristinate per 30 giorni.</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml"/>
+        <source>1 entry went back to its previous version.</source>
+        <translation>1 voce è tornata alla versione precedente.</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml"/>
+        <source>%1 entries went back to their previous version.</source>
+        <translation>%1 voci sono tornate alla versione precedente.</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml"/>
+        <source>The group %1 was removed.</source>
+        <translation>Il gruppo %1 è stato rimosso.</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml"/>
+        <source>The groups %1 were removed.</source>
+        <translation>I gruppi %1 sono stati rimossi.</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml"/>
+        <source>Enter a group name to import into one group.</source>
+        <translation>Inserisci il nome di un gruppo per importare tutto in un solo gruppo.</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml"/>
+        <source>Import undone</source>
+        <translation>Importazione annullata</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml"/>
+        <source>Undoing the import…</source>
+        <translation>Annullamento dell&apos;importazione…</translation>
+    </message>
+    <message>
+        <location filename="../qml/ImportExport.qml"/>
+        <source>Checking what will move to the trash…</source>
+        <translation>Controllo di cosa andrà nel cestino…</translation>
     </message>
 </context>
 <context>
@@ -6071,6 +6177,11 @@
         <source>Caps Lock is on and could not be turned off for Auto-Type. Copy the value instead.</source>
         <translation>Bloc Maiusc è attivo e non è stato possibile disattivarlo per Auto-Type. Copia invece il valore.</translation>
     </message>
+    <message>
+        <location filename="rust.cpp"/>
+        <source>Undone</source>
+        <translation>Annullato</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>
@@ -6081,6 +6192,104 @@
     <message>
         <source>Show password</source>
         <translation>Mostra password</translation>
+    </message>
+</context>
+<context>
+    <name>UndoImportDialog</name>
+    <message>
+        <location filename="../qml/UndoImportDialog.qml"/>
+        <source>This save is already undone</source>
+        <translation>Questo salvataggio è già stato annullato</translation>
+    </message>
+    <message>
+        <location filename="../qml/UndoImportDialog.qml"/>
+        <source>This import is already undone</source>
+        <translation>Questa importazione è già stata annullata</translation>
+    </message>
+    <message>
+        <location filename="../qml/UndoImportDialog.qml"/>
+        <source>The login will move to the trash. It can be restored for 30 days.</source>
+        <translation>Il login andrà nel cestino. Potrà essere ripristinato per 30 giorni.</translation>
+    </message>
+    <message>
+        <location filename="../qml/UndoImportDialog.qml"/>
+        <source>The login will go back to its previous version.</source>
+        <translation>Il login tornerà alla versione precedente.</translation>
+    </message>
+    <message>
+        <location filename="../qml/UndoImportDialog.qml"/>
+        <source>Nothing will change: the login already has this password.</source>
+        <translation>Non cambierà nulla: il login ha già questa password.</translation>
+    </message>
+    <message>
+        <location filename="../qml/UndoImportDialog.qml"/>
+        <source>1 entry will move to the trash. It can be restored for 30 days.</source>
+        <translation>1 voce verrà spostata nel cestino. Potrà essere ripristinata per 30 giorni.</translation>
+    </message>
+    <message>
+        <location filename="../qml/UndoImportDialog.qml"/>
+        <source>%1 entries will move to the trash. They can be restored for 30 days.</source>
+        <translation>%1 voci verranno spostate nel cestino. Potranno essere ripristinate per 30 giorni.</translation>
+    </message>
+    <message>
+        <location filename="../qml/UndoImportDialog.qml"/>
+        <source>It was edited after the import.</source>
+        <translation>È stata modificata dopo l’importazione.</translation>
+    </message>
+    <message>
+        <location filename="../qml/UndoImportDialog.qml"/>
+        <source>1 of them was edited after the import.</source>
+        <translation>1 di esse è stata modificata dopo l’importazione.</translation>
+    </message>
+    <message>
+        <location filename="../qml/UndoImportDialog.qml"/>
+        <source>%1 of them were edited after the import.</source>
+        <translation>%1 di esse sono state modificate dopo l’importazione.</translation>
+    </message>
+    <message>
+        <location filename="../qml/UndoImportDialog.qml"/>
+        <source>1 entry will go back to its previous version.</source>
+        <translation>1 voce tornerà alla versione precedente.</translation>
+    </message>
+    <message>
+        <location filename="../qml/UndoImportDialog.qml"/>
+        <source>%1 entries will go back to their previous version.</source>
+        <translation>%1 voci torneranno alla versione precedente.</translation>
+    </message>
+    <message>
+        <location filename="../qml/UndoImportDialog.qml"/>
+        <source>The group %1 that the import created will be removed, restoring its entries brings it back.</source>
+        <translation>Il gruppo %1 creato dall&apos;importazione verrà rimosso; ripristinandone le voci tornerà.</translation>
+    </message>
+    <message>
+        <location filename="../qml/UndoImportDialog.qml"/>
+        <source>The groups %1 that the import created will be removed, restoring their entries brings them back.</source>
+        <translation>I gruppi %1 creati dall&apos;importazione verranno rimossi; ripristinandone le voci torneranno.</translation>
+    </message>
+    <message>
+        <location filename="../qml/UndoImportDialog.qml"/>
+        <source>Nothing from this import is left to undo.</source>
+        <translation>Di questa importazione non resta nulla da annullare.</translation>
+    </message>
+    <message>
+        <location filename="../qml/UndoImportDialog.qml"/>
+        <source>Undo this save?</source>
+        <translation>Annullare questo salvataggio?</translation>
+    </message>
+    <message>
+        <location filename="../qml/UndoImportDialog.qml"/>
+        <source>Undo this import?</source>
+        <translation>Annullare questa importazione?</translation>
+    </message>
+    <message>
+        <location filename="../qml/UndoImportDialog.qml"/>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <location filename="../qml/UndoImportDialog.qml"/>
+        <source>Nothing will change</source>
+        <translation>Nulla cambierà</translation>
     </message>
 </context>
 </TS>

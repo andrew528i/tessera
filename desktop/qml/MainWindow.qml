@@ -341,6 +341,7 @@ Window {
         } else if (name === "health") {
             api.loadHealth()
         } else if (name === "activity") {
+            journalPage.view.startLoading()
             api.loadActivity()
         } else if (name === "settings") {
             if (listenFailed || !listenLoaded) {
@@ -355,12 +356,28 @@ Window {
         }
     }
 
-    function setActivity(list) {
-        journalPage.view.setItems(list)
+    function setActivity(list, device) {
+        journalPage.view.setItems(list, device)
     }
 
-    function setUndoPreview(preview) {
-        journalPage.view.setUndoPreview(preview)
+    function setUndoPreview(id, preview) {
+        journalPage.view.setUndoPreview(id, preview)
+        importExportPage.view.setUndoPreview(id, preview)
+    }
+
+    function setImportUndone(id) {
+        importExportPage.view.setImportUndone(id)
+    }
+
+    function activityFailed(id, message) {
+        const journal = journalPage.view.setFailed(id, message)
+        const result = importExportPage.view.setActivityFailed(id, message)
+        return journal || result
+    }
+
+    function showImportSources() {
+        selectSection("importExport")
+        importExportPage.view.chooseSource()
     }
 
     function setImportPreview(preview, request) {
@@ -385,6 +402,10 @@ Window {
         wizardBusy = false
         lastError = ""
         importExportPage.view.exportFailed(message, kind, request)
+    }
+
+    function setFileChosen(request, path, error) {
+        importExportPage.view.setFileChosen(request, path, error)
     }
 
     function showMessage(text, error) {
@@ -476,6 +497,14 @@ Window {
         const same = section === name
         section = name
         lastError = ""
+        if (!same) {
+            if (name !== "importExport") {
+                importExportPage.view.reset()
+            }
+            if (name !== "activity") {
+                journalPage.view.cancelUndo()
+            }
+        }
         api.openMain(name)
         if (same) {
             openSection(name)

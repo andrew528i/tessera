@@ -3,7 +3,7 @@ use std::path::Path;
 use cxx_qt_build::{CxxQtBuilder, QmlModule};
 use qt_build_utils::{QResource, QResourceFile, QResources};
 
-const QML: [&str; 67] = [
+const QML: [&str; 68] = [
     "qml/AppDialog.qml",
     "qml/Main.qml",
     "qml/Overlay.qml",
@@ -57,6 +57,7 @@ const QML: [&str; 67] = [
     "qml/ToggleSwitch.qml",
     "qml/TotpOfferDialog.qml",
     "qml/TrashPage.qml",
+    "qml/UndoImportDialog.qml",
     "qml/UnlockPage.qml",
     "qml/WelcomePage.qml",
     "qml/Banner.qml",

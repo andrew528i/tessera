@@ -636,7 +636,7 @@ TestCase {
 
     function test_welcome_import_flow_works_for_every_source_with_its_fixture() {
         const cases = [
-            { "button": "importSourceTessera", "source": "tessera", "file": fixture("backup.tessera"), "password": "correct horse", "placement": "folders", "group": "KeePassXC",
+            { "button": "importSourceTessera", "source": "tessera", "file": fixture("backup.tessera"), "password": "correct horse", "placement": "folders", "group": "",
                 "preview": { "format": "tessera-backup", "source": "tessera", "needsPassword": true, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [] } },
             { "button": "importSourceKeepass", "source": "keepass", "file": fixture("keepassxc.xml"), "password": "", "placement": "folders", "group": "KeePassXC",
                 "preview": { "format": "keepass-xml", "source": "keepassxc", "needsPassword": false, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [] } },
@@ -811,9 +811,9 @@ TestCase {
         main.importSources = [{ "id": "tessera", "origin": "file", "path": "", "logo": "tessera" }]
         settle()
         const view = named("mainImportExport")
-        compare(named("importPreviewConflicts").text, "▾ Conflicts · 1")
-        compare(named("importPreviewNew").text, "▾ New entries · 1")
-        compare(named("importPreviewAlready").text, "▸ Already in Tessera · 1")
+        compare(named("importPreviewConflicts").text, "Conflicts · 1")
+        compare(named("importPreviewNew").text, "New entries · 1")
+        compare(named("importPreviewAlready").text, "Already in Tessera · 1")
         press("importPreviewRow:k1")
         compare(fake.last("previewImportRow")[4], "k1")
         main.setImportRowDetails({
@@ -1927,7 +1927,8 @@ TestCase {
         compare(view.stage, "credentials")
         compare(view.source, "tessera")
         compare(view.filePath, "/tmp/opened.tessera")
-        verify(!named("importExportBack").visible, "the embedded import view has no back button")
+        verify(named("importExportBack").visible, "the embedded import flow has a back button")
+        verify(named("importExportCancel").visible, "the embedded import flow has a cancel button")
         main.setImportPreview({ "format": "tessera-backup", "source": "tessera", "needsPassword": true, "logins": 1, "notes": 0, "cards": 0, "ssh": 0, "passkeys": 0, "total": 1, "skipped": [], "warnings": [] })
         compare(view.stage, "preview")
         main.setImportReport({ "activity": "a1", "added": 1, "duplicates": 0, "renamed": 0, "skipped": [] })
@@ -2098,9 +2099,9 @@ TestCase {
         compare(main.section, "activity")
         verify(!named("activityBack").visible, "the embedded journal has no back button")
         compare(named("mainActivity").dateLocale.name.substr(0, 2), "ru")
-        verify(item("Saved while locked · Phone") !== null)
+        verify(item("Saved while locked") !== null)
         verify(item("Saved “Mail” to Tessera") !== null)
-        verify(item("Import · Laptop") !== null)
+        verify(item("Import") !== null)
         verify(item("1 entry added") !== null)
     }
 
@@ -2912,4 +2913,151 @@ TestCase {
         const link = descendants(named("sidebar")).find(current => current.Accessible && current.Accessible.role === Accessible.Link && current.Accessible.name === status.text)
         verify(link === undefined || link.Accessible.ignored, "the status is not exposed twice")
     }
+    function test_leaving_import_and_export_resets_the_flow_and_back_works_in_the_main_window() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        main.selectSection("importExport")
+        settle()
+        const view = named("mainImportExport")
+        press("importButton")
+        settle()
+        compare(view.stage, "source")
+        press("importExportBack")
+        settle()
+        compare(view.stage, "home")
+        press("importButton")
+        settle()
+        compare(view.stage, "source")
+        view.forceActiveFocus()
+        keyClick(Qt.Key_Escape)
+        settle()
+        compare(view.stage, "home")
+        press("importButton")
+        settle()
+        compare(view.stage, "source")
+        main.selectSection("passwords")
+        settle()
+        compare(view.stage, "home", "leaving the section resets the flow")
+        main.selectSection("importExport")
+        settle()
+        compare(view.stage, "home")
+        press("importExportBack")
+        settle()
+        compare(main.section, "passwords", "back on the landing page returns to the list")
+    }
+
+    function test_the_import_result_screen_undo_goes_through_the_journal_and_clears_the_summary() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        main.selectSection("importExport")
+        settle()
+        const view = named("mainImportExport")
+        main.setImportReport({
+            "activity": "act-main", "added": 1, "replaced": 0, "copied": 0, "updated": 0, "skipped_user": 0, "skipped_copies": 0, "skipped_recycle": 0,
+            "groups": 1, "weak": 0, "reused": 0, "group_names": ["Work"], "created_group_names": ["Work"],
+            "imported": [{ "id": "id1", "title": "Mail", "group": "Work", "outcome": "new" }], "skipped": []
+        })
+        settle()
+        compare(view.stage, "summary")
+        compare(named("importCountsText").text, "1 new")
+        compare(named("importGroupsText").text, "New group: Work")
+        press("importUndoButton")
+        settle()
+        compare(fake.last("undoPreview"), ["undoPreview", "act-main"])
+        main.setUndoPreview("act-main", { "entries": 1, "edited": 0, "restored": 0, "groups": ["Work"], "undone": false })
+        settle()
+        verify(view.undoConfirmOpen)
+        verify(!named("mainActivity").confirming, "the hidden journal does not open its own dialog")
+        press("importUndoConfirm")
+        compare(fake.last("undoImport"), ["undoImport", "act-main"])
+        main.setImportUndone("act-main")
+        settle()
+        verify(view.reportUndone)
+        verify(named("importUndoneText").visible)
+        verify(!named("importUndoButton").visible)
+        press("importDoneButton")
+        settle()
+        compare(view.stage, "home")
+    }
+
+    function test_opening_an_imported_entry_leaves_the_result_screen() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        main.selectSection("importExport")
+        settle()
+        const view = named("mainImportExport")
+        main.setImportReport({ "activity": "act-row", "added": 1, "imported": [{ "id": "/Work/GitHub", "title": "GitHub", "group": "Work", "outcome": "new" }], "skipped": [] })
+        settle()
+        press("importResultRow:/Work/GitHub")
+        settle()
+        compare(main.section, "passwords")
+        main.selectSection("importExport")
+        settle()
+        compare(view.stage, "home", "coming back starts a fresh import, not the old result")
+    }
+
+    function test_journal_failures_stay_in_the_journal_and_its_import_button_opens_the_apps() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        main.selectSection("passwords")
+        main.selectSection("activity")
+        main.openSection("activity")
+        settle()
+        const journal = named("mainActivity")
+        const view = named("mainImportExport")
+        verify(!named("journalEmptyImport").visible, "no empty claim before the journal loads")
+        verify(main.activityFailed("", "The daemon is not running"))
+        settle()
+        compare(view.stage, "home", "a journal failure does not touch the import flow")
+        compare(view.issueTitle, "")
+        verify(named("activityErrorTitle").visible)
+        main.setActivity([], "Desk")
+        settle()
+        press("journalEmptyImport")
+        settle()
+        compare(main.section, "importExport")
+        compare(view.stage, "source")
+    }
+
+    function test_the_native_file_dialog_result_reaches_the_import_flow() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        main.selectSection("importExport")
+        settle()
+        const view = named("mainImportExport")
+        press("importButton")
+        settle()
+        press("importSourceKeepass")
+        settle()
+        press("chooseImportFile")
+        settle()
+        const request = view.fileDialogRequest
+        verify(request > 0)
+        compare(fake.last("chooseFile")[1], "open")
+        main.setFileChosen(request, "/tmp/picked.kdbx", "")
+        settle()
+        compare(view.filePath, "/tmp/picked.kdbx")
+        main.setFileChosen(request, "/tmp/second.kdbx", "")
+        compare(view.filePath, "/tmp/picked.kdbx", "the same answer is applied once")
+    }
+    function test_pick_stage_keeps_the_header_at_the_top() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        main.selectSection("importExport")
+        settle()
+        const view = named("mainImportExport")
+        press("importButton")
+        settle()
+        press("importSourceBitwarden")
+        settle()
+        compare(view.stage, "pick")
+        const back = named("importExportBack")
+        const top = back.mapToItem(view, 0, 0).y
+        verify(top <= 8, "header stays at the top in the pick stage: " + top)
+        const choose = named("chooseImportFile")
+        tryVerify(() => choose.mapToItem(view, 0, 0).y > top + back.height, 2000, "the pick content follows the header: " + choose.mapToItem(view, 0, 0).y)
+        const chooseTop = choose.mapToItem(view, 0, 0).y
+        verify(chooseTop > view.height / 3 && chooseTop < view.height * 2 / 3, "the pick content sits in the middle of the page: " + chooseTop)
+    }
+
 }

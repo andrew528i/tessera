@@ -211,8 +211,9 @@ QtObject {
     function answerPassword(ok, message) { passwordChecked(ok, message) }
     function importFile(path, password, keyFile, placement, group) { record("importFile", [path, password, keyFile, placement, group]) }
     function exportFile(password, path, request) { record("exportFile", [password, path, request]) }
-    function undoPreview(id) {}
-    function undoImport(id) {}
+    function chooseFile(kind, title, name, request) { record("chooseFile", [kind, title, name, request]) }
+    function undoPreview(id) { record("undoPreview", [id]) }
+    function undoImport(id) { record("undoImport", [id]) }
     function touch() { record("touch") }
 
     signal settingsChanged()

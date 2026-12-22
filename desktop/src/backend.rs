@@ -163,13 +163,22 @@ pub mod qobject {
         fn import_onboarding(self: Pin<&mut Backend>);
         #[qsignal]
         #[cxx_name = "activityReady"]
-        fn activity_ready(self: Pin<&mut Backend>, activity: QString);
+        fn activity_ready(self: Pin<&mut Backend>, activity: QString, device: QString);
+        #[qsignal]
+        #[cxx_name = "activityFailed"]
+        fn activity_failed(self: Pin<&mut Backend>, id: QString, message: QString);
         #[qsignal]
         #[cxx_name = "undoPreviewReady"]
-        fn undo_preview_ready(self: Pin<&mut Backend>, preview: QString);
+        fn undo_preview_ready(self: Pin<&mut Backend>, id: QString, preview: QString);
+        #[qsignal]
+        #[cxx_name = "importUndone"]
+        fn import_undone(self: Pin<&mut Backend>, id: QString);
         #[qsignal]
         #[cxx_name = "exportDone"]
         fn export_done(self: Pin<&mut Backend>, message: QString, request: i32);
+        #[qsignal]
+        #[cxx_name = "fileChosen"]
+        fn file_chosen(self: Pin<&mut Backend>, request: i32, path: QString, error: QString);
         #[qsignal]
         #[cxx_name = "openImport"]
         fn open_import_action(self: Pin<&mut Backend>, path: QString);
@@ -291,6 +300,9 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "exportFile"]
         fn export_file(self: Pin<&mut Backend>, password: &QString, path: &QString, request: i32);
+        #[qinvokable]
+        #[cxx_name = "chooseFile"]
+        fn choose_file(self: Pin<&mut Backend>, kind: &QString, title: &QString, name: &QString, request: i32);
         #[qinvokable]
         #[cxx_name = "createGroup"]
         fn create_group(self: Pin<&mut Backend>, name: &QString);
@@ -825,15 +837,18 @@ impl Backend {
             Update::ImportFailed { message, kind, request } => self.import_failed(text(&message), text(&kind), request),
             Update::ExportFailed { message, kind, request } => self.export_failed(text(&message), text(&kind), request),
             Update::ImportOnboarding => self.as_mut().import_onboarding(),
-            Update::Activity(items) => {
+            Update::Activity { items, device } => {
                 let value = serde_json::to_value(&items).unwrap_or_default();
-                self.activity_ready(json(&value));
+                self.activity_ready(json(&value), text(&device));
             }
-            Update::UndoPreview(preview) => {
+            Update::ActivityFailed { id, message } => self.activity_failed(text(&id), text(&message)),
+            Update::UndoPreview { id, preview } => {
                 let value = serde_json::to_value(preview).unwrap_or_default();
-                self.undo_preview_ready(json(&value));
+                self.undo_preview_ready(text(&id), json(&value));
             }
+            Update::ImportUndone(id) => self.import_undone(text(&id)),
             Update::ExportDone { message, request } => self.export_done(text(&crate::native::tr(&message)), request),
+            Update::FileChosen { request, path, error } => self.file_chosen(request, text(&path), text(&error)),
             Update::OpenImport(path) => self.open_import_action(text(&path)),
             Update::OpenGenerated => self.open_generated(),
             Update::OpenEntryMain(path) => self.open_entry_requested(text(&path)),
@@ -1082,6 +1097,11 @@ impl qobject::Backend {
     pub fn export_file(self: Pin<&mut Self>, password: &QString, path: &QString, request: i32) {
         let (password, path) = (Zeroizing::new(password.to_string()), path.to_string());
         self.drive(move |controller| controller.export_file(password, path, request));
+    }
+
+    pub fn choose_file(self: Pin<&mut Self>, kind: &QString, title: &QString, name: &QString, request: i32) {
+        let (kind, title, name) = (kind.to_string(), title.to_string(), name.to_string());
+        self.drive(move |controller| controller.choose_file(kind, title, name, request));
     }
 
     pub fn delete_entry(self: Pin<&mut Self>, path: &QString) {

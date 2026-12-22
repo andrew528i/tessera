@@ -4,6 +4,9 @@ const MAX_RENDER_BYTES: usize = 60 * 1024;
 const MAX_INLINE_DEPTH: usize = 8;
 const MAX_INLINE_STEPS: i64 = 20_000;
 const MAX_LIST_LEVEL: usize = 8;
+const MAX_PIECES: usize = 1500;
+const MAX_COLUMNS: usize = 16;
+const HEAD_CHARS: usize = 4000;
 const ESCAPABLE: &str = "\\`*_{}[]()#+-.!>~|";
 
 #[derive(Clone, Debug, PartialEq)]
@@ -48,10 +51,27 @@ pub fn too_large(source: &str) -> bool {
     source.len() > MAX_RENDER_BYTES
 }
 
-fn parse(source: &str) -> Vec<Block> {
+fn pieces(blocks: &[Block]) -> usize {
+    blocks
+        .iter()
+        .map(|block| match block {
+            Block::List(items) => items.len(),
+            Block::Table(headers, rows) => (rows.len() + 1) * headers.len().max(1),
+            _ => 1,
+        })
+        .sum()
+}
+
+fn structured(source: &str) -> Option<Vec<Block>> {
     if too_large(source) {
-        return vec![Block::Paragraph(vec![Span::Text(source.to_owned())])];
+        return None;
     }
+    let blocks = parse(source);
+    let wide = blocks.iter().any(|block| matches!(block, Block::Table(headers, _) if headers.len() > MAX_COLUMNS));
+    (!wide && pieces(&blocks) <= MAX_PIECES).then_some(blocks)
+}
+
+fn parse(source: &str) -> Vec<Block> {
     let normalized = source.replace("\r\n", "\n").replace('\r', "\n");
     let lines: Vec<&str> = normalized.split('\n').collect();
     let mut blocks = Vec::new();
@@ -453,7 +473,10 @@ fn plain_spans(spans: &[Span]) -> String {
 }
 
 pub fn plain_text(source: &str) -> String {
-    parse(source)
+    let Some(blocks) = structured(source) else {
+        return source.to_owned();
+    };
+    blocks
         .iter()
         .filter_map(|block| match block {
             Block::Heading(_, spans) | Block::Paragraph(spans) | Block::Quote(spans) => Some(plain_spans(spans)),
@@ -515,7 +538,8 @@ pub fn can_open(target: &str) -> bool {
 
 pub fn bounded(target: &str) -> String {
     const LIMIT: usize = 160;
-    let characters: Vec<char> = target.trim().chars().collect();
+    let hidden = |character: &char| character.is_control() || matches!(character, '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
+    let characters: Vec<char> = target.trim().chars().filter(|character| !hidden(character)).collect();
     if characters.len() <= LIMIT {
         return characters.into_iter().collect();
     }
@@ -568,8 +592,15 @@ fn display_width(text: &str) -> usize {
 }
 
 pub fn render(source: &str, link: &str, code: &str) -> Value {
+    let Some(parsed) = structured(source) else {
+        let mut head: String = source.chars().take(HEAD_CHARS).collect();
+        if head.len() < source.len() {
+            head.push('\u{2026}');
+        }
+        return json!({ "blocks": [], "links": [], "head": head, "plain": source, "tooLarge": true });
+    };
     let mut html = Html { link: color(link), code: color(code), links: Vec::new() };
-    let blocks: Vec<Value> = parse(source)
+    let blocks: Vec<Value> = parsed
         .iter()
         .map(|block| match block {
             Block::Heading(level, spans) => json!({ "kind": "heading", "level": level, "html": html.spans(spans), "text": plain_spans(spans) }),
@@ -601,7 +632,7 @@ pub fn render(source: &str, link: &str, code: &str) -> Value {
             }
         })
         .collect();
-    json!({ "blocks": blocks, "links": html.links, "plain": plain_text(source), "tooLarge": too_large(source) })
+    json!({ "blocks": blocks, "links": html.links, "head": "", "plain": plain_text(source), "tooLarge": false })
 }
 
 #[cfg(test)]
@@ -660,9 +691,19 @@ mod tests {
 
     #[test]
     fn huge_notes_and_walls_of_markers_return_fast() {
-        let huge = "*_`[".repeat(MAX_RENDER_BYTES / 4 + 1);
+        let huge = "*_`[\n".repeat(MAX_RENDER_BYTES / 5 + 1);
         assert!(too_large(&huge));
-        assert_eq!(kinds(&huge), ["paragraph"]);
+        let started = std::time::Instant::now();
+        let rendered = render(&huge, "#3d8bfd", "#23272c");
+        assert!(started.elapsed() < std::time::Duration::from_secs(1), "an oversized note is not parsed");
+        assert_eq!((rendered["tooLarge"].clone(), rendered["blocks"].clone()), (json!(true), json!([])), "an oversized note draws no blocks");
+        assert_eq!(rendered["head"].as_str().unwrap().chars().count(), HEAD_CHARS + 1, "only the start of it is shown");
+        assert_eq!(rendered["plain"], huge.as_str(), "copying still gives the whole note");
+        let wide = format!("{}\n{}", "|a".repeat(MAX_COLUMNS + 1), "|-".repeat(MAX_COLUMNS + 1));
+        assert_eq!(render(&wide, "", "")["tooLarge"], true, "a table wider than the cap is shown as text");
+        let long = "- item\n".repeat(MAX_PIECES + 1);
+        assert_eq!(render(&long, "", "")["tooLarge"], true, "a list longer than the cap is shown as text");
+        assert_eq!(render(&"- item\n".repeat(MAX_PIECES), "", "")["tooLarge"], false);
         let nested = format!("{}x{}", "**_".repeat(5000), "_**".repeat(5000));
         let started = std::time::Instant::now();
         assert!(!plain_text(&nested).is_empty());
@@ -671,6 +712,18 @@ mod tests {
         assert!(started.elapsed() < std::time::Duration::from_secs(2));
         assert!(!too_large(&"й".repeat(MAX_RENDER_BYTES / 2)));
         assert!(too_large(&"й".repeat(MAX_RENDER_BYTES / 2 + 1)), "the guard counts bytes like the core");
+    }
+
+    #[test]
+    fn the_qml_fixture_is_what_the_renderer_produces() {
+        let source = "# Rome, May\nBook the **Colosseum** tour <script>alert(1)</script>\n\n- [x] Passport\n- [ ] Tickets\n  - Vatican\n1. Fly\n\n| Day | Plan |\n|---|---|\n| Mon | Old town |\n\n```\nmetro B\n```\n\n[Rome tours](https://tours.example.com/rome) and [mail us](mailto:trips@example.com)";
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/qml/tests/fixtures/markdown-rendered.json");
+        let rendered = json!({ "source": source, "document": render(source, "#3d8bfd", "#282c32") });
+        if std::env::var_os("TESSERA_UPDATE_FIXTURES").is_some() {
+            std::fs::write(path, serde_json::to_string_pretty(&rendered).unwrap() + "\n").unwrap();
+        }
+        let stored: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        assert_eq!(stored, rendered, "the QML test reads this file; regenerate it with TESSERA_UPDATE_FIXTURES=1 when the renderer changes on purpose");
     }
 
     #[test]
@@ -688,5 +741,6 @@ mod tests {
         let shown = bounded(&long);
         assert_eq!(shown.chars().count(), 157);
         assert!(shown.starts_with("https://example.com/") && shown.contains('\u{2026}'));
+        assert_eq!(bounded("https://bank.example\u{202e}moc.evil\n.org"), "https://bank.examplemoc.evil.org", "the dialog never hides or reorders characters");
     }
 }

@@ -8,6 +8,30 @@ ColumnLayout {
     property int fontSize: theme.fontBody
     signal linkRequested(var link)
     spacing: theme.spaceL
+    onDocumentChanged: {
+        shownBlocks.clear()
+        grow()
+    }
+    Component.onCompleted: grow()
+
+    function grow() {
+        const blocks = view.document.blocks || []
+        const end = Math.min(blocks.length, shownBlocks.count + 20)
+        for (let at = shownBlocks.count; at < end; ++at) {
+            shownBlocks.append({ "at": at })
+        }
+        if (end < blocks.length) {
+            growTimer.restart()
+        }
+    }
+
+    ListModel { id: shownBlocks }
+
+    Timer {
+        id: growTimer
+        interval: 0
+        onTriggered: view.grow()
+    }
 
     TesseraPalette { id: theme }
 
@@ -47,11 +71,12 @@ ColumnLayout {
     }
 
     Repeater {
-        model: view.document.blocks
+        model: shownBlocks
 
         Loader {
             id: block
-            required property var modelData
+            required property int at
+            readonly property var modelData: view.document.blocks[at]
             Layout.fillWidth: true
             sourceComponent: ({
                 "heading": heading,
@@ -79,6 +104,7 @@ ColumnLayout {
                 RichLine {
                     objectName: "markdownParagraph"
                     text: block.modelData.html
+                    Accessible.name: block.modelData.text
                 }
             }
             Component {
@@ -96,6 +122,7 @@ ColumnLayout {
                     RichLine {
                         text: block.modelData.html
                         color: theme.placeholderText
+                        Accessible.name: block.modelData.text
                     }
                 }
             }

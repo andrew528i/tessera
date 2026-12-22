@@ -9,9 +9,9 @@ Rectangle {
     property bool secret: false
     property bool shown: false
     property bool embedded: false
-    property var renderMarkdown: (text, link, code) => ({ "blocks": [], "links": [], "plain": text, "tooLarge": false })
+    property var renderMarkdown: (text, link, code) => ({ "blocks": [], "links": [], "head": "", "plain": text, "tooLarge": false })
     readonly property bool visibleText: !secret || shown
-    readonly property var document: source.length > 0 ? renderMarkdown(source, theme.highlight.toString(), theme.mid.toString()) : ({ "blocks": [], "links": [], "plain": "", "tooLarge": false })
+    readonly property var document: source.length > 0 ? renderMarkdown(source, theme.highlight.toString(), theme.mid.toString()) : ({ "blocks": [], "links": [], "head": "", "plain": "", "tooLarge": false })
     signal copyRequested(string value, string label)
     signal linkRequested(var link)
     objectName: "detailsMarkdownNote"
@@ -82,7 +82,7 @@ Rectangle {
 
         MarkdownView {
             objectName: "detailsMarkdown"
-            visible: note.visibleText
+            visible: note.visibleText && !note.document.tooLarge
             Layout.fillWidth: true
             Layout.leftMargin: theme.spaceXl
             Layout.rightMargin: theme.spaceXl
@@ -90,6 +90,20 @@ Rectangle {
             fontSize: note.embedded ? theme.fontBody : theme.fontSmall
             document: note.visibleText ? note.document : ({ "blocks": [], "links": [] })
             onLinkRequested: link => note.linkRequested(link)
+        }
+
+        Label {
+            objectName: "detailsMarkdownHead"
+            visible: note.visibleText && !!note.document.tooLarge
+            Layout.fillWidth: true
+            Layout.leftMargin: theme.spaceXl
+            Layout.rightMargin: theme.spaceXl
+            Layout.bottomMargin: theme.spaceL
+            text: note.document.head || ""
+            textFormat: Text.PlainText
+            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+            color: theme.windowText
+            font.pixelSize: note.embedded ? theme.fontBody : theme.fontSmall
         }
 
         Label {

@@ -23,7 +23,7 @@ ColumnLayout {
     property bool fieldsLoaded: false
     property int maxFieldsHeight: 360
     property var cardFace: (number, url, tile) => ({ "label": "", "start": "#23262b", "end": "#454b55" })
-    property var renderMarkdown: (text, link, code) => ({ "blocks": [], "links": [], "plain": text, "tooLarge": false })
+    property var renderMarkdown: (text, link, code) => ({ "blocks": [], "links": [], "head": "", "plain": text, "tooLarge": false })
     property bool cardView: true
     property bool passkeyOpen: false
     property bool passkeyExporting: false
@@ -46,7 +46,7 @@ ColumnLayout {
         ? fields.filter(item => !(isCard && cardView && item.name.startsWith("card.")) && (passkeyOpen || !item.passkeyDetail)) : []
     readonly property var regularFields: fieldsLoaded ? listedFields.filter(item => !item.app) : []
     readonly property var appFields: fieldsLoaded ? listedFields.filter(item => !!item.app) : []
-    readonly property var formattedNote: fieldsLoaded ? fields.find(item => item.name === "notes" && !!item.markdown) || null : null
+    readonly property var formattedNote: fieldsLoaded ? fields.find(item => item.name === "notes" && !!item.markdown && (item.value || "").trim().length > 0) || null : null
     readonly property var mainFields: regularFields.filter(item => !item.name.startsWith("website:") && !item.name.startsWith("custom.") && item !== formattedNote)
     readonly property var websiteFields: regularFields.filter(item => item.name.startsWith("website:"))
     readonly property var customFields: regularFields.filter(item => item.name.startsWith("custom."))

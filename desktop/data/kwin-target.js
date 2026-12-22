@@ -9,13 +9,20 @@ var active = null
 var quick = null
 var quickBelow = null
 
+function send(...call) {
+    callDBus("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner", TESSERA, function(running) {
+        if (running) {
+            callDBus(TESSERA, "/Desktop", TESSERA, ...call)
+        }
+    })
+}
+
 function report() {
     if (!active) {
-        callDBus(TESSERA, "/Desktop", TESSERA, "targetChanged", "", "", "", "", false)
+        send("targetChanged", "", "", "", "", false)
         return
     }
-    callDBus(TESSERA, "/Desktop", TESSERA, "targetChanged", active.internalId.toString(), (active.caption || "").toString(),
-             (active.resourceClass || "").toString(), (active.desktopFileName || "").toString(), active.normalWindow && active.pid !== OWN_PID)
+    send("targetChanged", active.internalId.toString(), (active.caption || "").toString(), (active.resourceClass || "").toString(), (active.desktopFileName || "").toString(), active.normalWindow && active.pid !== OWN_PID)
 }
 
 function track(window) {
@@ -34,7 +41,7 @@ function focusFollowsMouse() {
 }
 
 function reportFocusPolicy() {
-    callDBus(TESSERA, "/Desktop", TESSERA, "focusFollowsMouse", focusFollowsMouse())
+    send("focusFollowsMouse", focusFollowsMouse())
 }
 
 function topWindow() {
@@ -59,7 +66,7 @@ function activated(window) {
             workspace.activeWindow = quick
             return
         }
-        callDBus(TESSERA, "/Desktop", TESSERA, "quickDeactivated")
+        send("quickDeactivated")
     }
     track(window)
 }

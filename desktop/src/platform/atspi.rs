@@ -142,7 +142,8 @@ pub fn active_target() -> Option<Option<(String, String, String)>> {
 }
 
 pub fn is_active(window: &str) -> bool {
-    let (Some((destination, path)), Some(connection)) = (split(window), connection()) else {
+    let cached = CONNECTION.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    let (Some((destination, path)), Some(connection)) = (split(window), cached) else {
         return false;
     };
     future::block_on(active(&connection, destination, path)) == Some(true)

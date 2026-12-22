@@ -2,8 +2,10 @@ use std::collections::HashMap;
 use std::fs;
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError, mpsc};
 use std::thread;
+use std::time::Duration;
 
 use ashpd::desktop::ResponseError;
 use ashpd::desktop::screenshot::Screenshot;
@@ -21,9 +23,14 @@ const KWIN_SCRIPT: &str = include_str!("../../data/kwin-target.js");
 const KWIN_SCRIPT_NAME: &str = "tessera-desktop-target";
 const KWIN_RAISE: &str = include_str!("../../data/kwin-raise.js");
 const KWIN_RAISE_NAME: &str = "tessera-desktop-raise";
+const SNAPSHOT_WAIT: Duration = Duration::from_millis(250);
+const KWIN_RELOAD_TRIES: u32 = 10;
+const KWIN_RELOAD_PAUSE: Duration = Duration::from_millis(500);
 const SCREEN_LOCKS: [&str; 3] = ["org.freedesktop.ScreenSaver", "org.kde.screensaver", "org.gnome.ScreenSaver"];
 
 type Sink = Arc<dyn Fn(Event) + Send + Sync>;
+
+static SNAPSHOTS: AtomicU64 = AtomicU64::new(0);
 
 pub fn register_app() {
     if let Err(error) = super::guard::check("the desktop portal registration") {
@@ -224,8 +231,9 @@ pub fn tray_action(id: &str) {
 }
 
 pub struct Desktop {
-    _connection: Connection,
+    connection: Connection,
     windows: bool,
+    kwin: bool,
     sink: Sink,
 }
 
@@ -243,8 +251,24 @@ impl Desktop {
         let _ = TRAY_SINK.set(sink.clone());
         super::typing::repair_layout();
         super::x11::repair_keymap();
-        let windows = snapshots || (kwin && follow_kwin(&connection, &reporter));
-        Ok(Self { _connection: connection, windows, sink })
+        let kwin = kwin && follow_kwin(&connection, &reporter);
+        if kwin {
+            watch_kwin(connection.clone(), reporter, sink.clone());
+        }
+        Ok(Self { connection, windows: snapshots || kwin, kwin, sink })
+    }
+
+    pub fn stop(&self) {
+        if !self.kwin {
+            return;
+        }
+        let unloaded = future::block_on(async {
+            let scripting = zbus::Proxy::new(&self.connection, "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting").await?;
+            scripting.call_method("unloadScript", &(KWIN_SCRIPT_NAME,)).await
+        });
+        if let Err(error) = unloaded {
+            eprintln!("Cannot unload the KWin script: {error}");
+        }
     }
 
     pub fn follows_windows(&self) -> bool {
@@ -345,32 +369,52 @@ fn watch_locks(sink: Sink) {
 
 fn with_snapshots(sink: Sink) -> Sink {
     Arc::new(move |event: Event| {
-        if !matches!(event, Event::Show | Event::Quick) {
+        if !matches!(event, Event::Show | Event::Quick | Event::Close) {
+            sink(event);
+            return;
+        }
+        let number = SNAPSHOTS.fetch_add(1, Ordering::SeqCst) + 1;
+        if matches!(event, Event::Close) {
             sink(event);
             return;
         }
         let sink = sink.clone();
         thread::spawn(move || {
-            if let Some(target) = snapshot() {
-                sink(target);
+            let (sender, receiver) = mpsc::channel();
+            thread::spawn(move || {
+                let _ = sender.send(snapshot());
+            });
+            match receiver.recv_timeout(SNAPSHOT_WAIT) {
+                Ok(target) => {
+                    sink(target);
+                    sink(event);
+                }
+                Err(_) => {
+                    sink(target(None));
+                    sink(event);
+                    if let Ok(target) = receiver.recv()
+                        && SNAPSHOTS.load(Ordering::SeqCst) == number
+                    {
+                        sink(target);
+                    }
+                }
             }
-            sink(event);
         });
     })
 }
 
-fn snapshot() -> Option<Event> {
+fn target(found: Option<(String, String, String, String)>) -> Event {
+    let (window, caption, class, desktop) = found.unwrap_or_default();
+    Event::Target { window, caption, class, desktop, external: true }
+}
+
+fn snapshot() -> Event {
     let found = if super::x11::available() {
         super::x11::active_target()
     } else {
         super::atspi::active_target().map(|found| found.map(|(window, caption, class)| (window, caption, class, String::new())))
     };
-    let (window, caption, class, desktop) = match found {
-        Some(None) => return None,
-        Some(Some(target)) => target,
-        None => Default::default(),
-    };
-    Some(Event::Target { window, caption, class, desktop, external: true })
+    target(found.flatten())
 }
 
 pub fn still_active(window: &str) -> bool {
@@ -416,6 +460,45 @@ fn follow_kwin(connection: &Connection, reporter: &Mutex<String>) -> bool {
         eprintln!("KWin does not report the active window, so search ignores it and Auto-Type cannot check it: {error}");
     }
     loaded.is_ok()
+}
+
+fn watch_kwin(connection: Connection, reporter: Arc<Mutex<String>>, sink: Sink) {
+    thread::spawn(move || {
+        let watched = future::block_on(async {
+            let rule = MatchRule::builder()
+                .msg_type(MessageType::Signal)
+                .sender("org.freedesktop.DBus")
+                .interface("org.freedesktop.DBus")
+                .member("NameOwnerChanged")
+                .add_arg("org.kde.KWin")
+                .build()?;
+            let mut changes = MessageStream::for_match_rule(rule, &connection, None).await?;
+            while let Some(message) = changes.next().await {
+                let Ok((_, _, owner)) = message.and_then(|message| message.body().deserialize::<(String, String, String)>()) else {
+                    continue;
+                };
+                reporter.lock().unwrap_or_else(PoisonError::into_inner).clear();
+                sink(Event::Target { window: String::new(), caption: String::new(), class: String::new(), desktop: String::new(), external: false });
+                if owner.is_empty() {
+                    continue;
+                }
+                let reloaded = (0..KWIN_RELOAD_TRIES).any(|_| {
+                    let loaded = follow_kwin(&connection, &reporter);
+                    if !loaded {
+                        thread::sleep(KWIN_RELOAD_PAUSE);
+                    }
+                    loaded
+                });
+                if reloaded {
+                    eprintln!("KWin restarted, its window reports are followed again");
+                }
+            }
+            zbus::Result::Ok(())
+        });
+        if let Err(error) = watched {
+            eprintln!("KWin restarts cannot be watched, so window reports stop after one: {error}");
+        }
+    });
 }
 
 fn kwin_script() -> String {

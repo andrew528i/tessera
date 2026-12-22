@@ -47,7 +47,7 @@ TestCase {
     }
 
     function runScript(windows, focusPolicy) {
-        const kwin = { sent: [], handlers: {}, windows: windows }
+        const kwin = { sent: [], handlers: {}, windows: windows, running: true }
         kwin.workspace = {
             activeWindow: windows[0],
             stackingOrder: windows.slice(),
@@ -60,9 +60,13 @@ TestCase {
         }
         kwin.options = { focusPolicy: focusPolicy, configChanged: fakeSignal() }
         const KWin = { PlacementArea: 0 }
+        const answers = {
+            "GetConnectionUnixProcessID": name => name === "org.freedesktop.impl.portal.desktop.kde" ? 777 : 0,
+            "NameHasOwner": name => kwin.running
+        }
         const callDBus = (...values) => {
             if (values[0] === "org.freedesktop.DBus") {
-                values[values.length - 1](values[4] === "org.freedesktop.impl.portal.desktop.kde" ? 777 : 0)
+                values[values.length - 1](answers[values[3]](values[4]))
                 return
             }
             kwin.sent.push(values.slice(3))
@@ -106,6 +110,11 @@ TestCase {
         kwin.handlers.removed(second)
         kwin.handlers.activated(null)
         compare(targets().pop(), ["", "", "", "", false])
+
+        kwin.running = false
+        const reports = kwin.sent.length
+        kwin.handlers.activated(first)
+        compare(kwin.sent.length, reports, "a Tessera that quit is never started again by a window report")
     }
 
     function test_kwin_script_raises_only_the_portal_service_dialog_hidden_behind_tessera() {

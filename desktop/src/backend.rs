@@ -712,7 +712,12 @@ impl Backend {
             Effect::Notify(message) => {
                 thread::spawn(move || platform::notify(&message, ""));
             }
-            Effect::Quit => native::quit(),
+            Effect::Quit => {
+                if let Some(desktop) = &self.rust().desktop {
+                    desktop.stop();
+                }
+                native::quit();
+            }
         }
     }
 

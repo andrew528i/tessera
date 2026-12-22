@@ -1,10 +1,12 @@
 use std::fs;
+use std::sync::{Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
 use x11rb::connection::Connection;
 use x11rb::protocol::xproto::{Atom, AtomEnum, ConnectionExt, Window};
 use x11rb::protocol::xtest::ConnectionExt as XtestExt;
+use x11rb::rust_connection::RustConnection;
 
 use super::TypeFailure;
 use super::keymap::keysym;
@@ -16,6 +18,8 @@ const MAPPING_SETTLE: Duration = Duration::from_millis(30);
 const KEY_SETTLE: Duration = Duration::from_millis(40);
 const KEYCODE_FILE: &str = "x11-keycode";
 const PREFIX: &str = "x11:";
+
+static WATCHER: Mutex<Option<(RustConnection, Window, Atoms)>> = Mutex::new(None);
 
 pub fn available() -> bool {
     let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some_and(|value| !value.is_empty());
@@ -218,18 +222,29 @@ pub fn active_target() -> Option<Option<(String, String, String, String)>> {
     Some(Some((format!("{PREFIX}{window}"), caption, class, desktop)))
 }
 
+fn watcher() -> Option<(RustConnection, Window, Atoms)> {
+    let (connection, screen_number) = x11rb::connect(None).ok()?;
+    let root = connection.setup().roots[screen_number].root;
+    let atoms = Atoms::intern(&connection)?;
+    Some((connection, root, atoms))
+}
+
 pub fn is_active(window: &str) -> bool {
     let Some(expected) = window.strip_prefix(PREFIX).and_then(|id| id.parse::<Window>().ok()) else {
         return false;
     };
-    let Ok((connection, screen_number)) = x11rb::connect(None) else {
+    let mut cached = WATCHER.lock().unwrap_or_else(PoisonError::into_inner);
+    if cached.is_none() {
+        *cached = watcher();
+    }
+    let Some((connection, root, atoms)) = cached.as_ref() else {
         return false;
     };
-    let root = connection.setup().roots[screen_number].root;
-    let Some(atoms) = Atoms::intern(&connection) else {
-        return false;
-    };
-    active_window(&connection, root, &atoms) == Some(expected)
+    let active = active_window(connection, *root, atoms);
+    if active.is_none() {
+        *cached = None;
+    }
+    active == Some(expected)
 }
 
 #[cfg(test)]

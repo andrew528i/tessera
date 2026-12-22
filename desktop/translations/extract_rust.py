@@ -28,6 +28,8 @@ EXCLUDE = {
     'Cannot remember the remote input permission: {error}',
     'Cannot remember the keyboard layout: {error}','Cannot switch the keyboard layout back to the one in use before Auto-Type',
     'Switched the keyboard layout back after an interrupted Auto-Type','No keyboard layout of this session can type U+{:04X}',
+    'Cannot unload the KWin script: {error}','NameOwnerChanged',
+    'KWin restarted, its window reports are followed again','KWin restarts cannot be watched, so window reports stop after one: {error}',
     'Cleared the key an interrupted Auto-Type left in the keyboard map','X11 has no free keycode to type with',
     'only compiled layouts are tried','No window on the accessibility bus is active','GNOME window tracking cannot read the accessibility tree: {error}','GNOME window tracking got no answer from the accessibility registry within {CALL_TIMEOUT:?}','no answer','The remote input session did not close: {error}','{summary} {body} ({error})','Could not import TOTP',
     'AEIOUaeiou ','AEIOUYaeiouyCcLlNnRrSsZz ','AEIOUaeiouCcGgHhJjSsWwYy ','ANOanoIiUu ','AaEeIiOoUu','AaEeGgIiOoUu','CcEeGgIZz',

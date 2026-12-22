@@ -210,6 +210,16 @@ Window {
     }
 
     Connections {
+        target: main.activeFocusItem
+        ignoreUnknownSignals: true
+        function onVisibleChanged() {
+            if (main.activeFocusItem && !main.activeFocusItem.visible) {
+                focusHome.forceActiveFocus()
+            }
+        }
+    }
+
+    Connections {
         target: typeof Qt.styleHints !== "undefined" ? Qt.styleHints : null
         ignoreUnknownSignals: true
         function onColorSchemeChanged() { main.applyTheme() }
@@ -1455,6 +1465,20 @@ Window {
     Shortcut { sequence: "Ctrl+6"; enabled: main.shortcutsEnabled && main.sectionNames.length > 5; onActivated: main.selectSection(main.sectionNames[5][0]) }
     Shortcut { sequence: "Ctrl+7"; enabled: main.shortcutsEnabled && main.sectionNames.length > 6; onActivated: main.selectSection(main.sectionNames[6][0]) }
     Shortcut { sequence: "Escape"; enabled: main.visible && main.recordingShortcut; onActivated: main.recordingShortcut = false }
+
+    Item {
+        id: focusHome
+        objectName: "focusHome"
+        Keys.onTabPressed: main.focusFromHome(true, Qt.TabFocusReason)
+        Keys.onBacktabPressed: main.focusFromHome(false, Qt.BacktabFocusReason)
+    }
+
+    function focusFromHome(forward, reason) {
+        const next = focusHome.nextItemInFocusChain(forward)
+        if (next) {
+            next.forceActiveFocus(reason)
+        }
+    }
 
     Rectangle {
         anchors.fill: parent

@@ -1144,6 +1144,35 @@ TestCase {
         verify(fake.last("quitApp") !== null)
     }
 
+    function test_a_settings_switch_left_behind_on_another_page_ignores_the_keyboard() {
+        const switches = { "autostartToggle": "setAutostart", "trayIconToggle": "setTrayIcon", "lockOnScreenLockToggle": "setLockOnScreenLock", "websiteIconsToggle": "setWebsiteIcons" }
+        for (const name in switches) {
+            main.selectSection("settings")
+            settle()
+            const toggle = named(name)
+            verify(toggle !== null && toggle.visible, name)
+            toggle.forceActiveFocus()
+            verify(toggle.activeFocus, name)
+            const before = fake.count(switches[name])
+            main.selectSection("passwords")
+            settle()
+            verify(!toggle.activeFocus, name + " gives the keyboard up when its page hides")
+            keyClick(Qt.Key_Space)
+            keyClick(Qt.Key_Return)
+            settle()
+            compare(fake.count(switches[name]), before, name + " does not change behind the user's back")
+            keyClick(Qt.Key_Tab)
+            verify(main.activeFocusItem && effectivelyVisible(main.activeFocusItem) && main.activeFocusItem.objectName !== "focusHome", "Tab goes on from there: " + main.activeFocusItem)
+            main.selectSection("settings")
+            settle()
+            toggle.forceActiveFocus()
+            keyClick(Qt.Key_Space)
+            settle()
+            compare(fake.count(switches[name]), before + 1, name + " still answers Space while it is shown")
+            compare(fake.last(switches[name])[1], toggle.checked, name + " shows the stored value")
+        }
+    }
+
     function test_settings_rows_share_one_style_and_fallback_actions_live_in_the_change_flow() {
         settle()
         main.selectSection("settings")

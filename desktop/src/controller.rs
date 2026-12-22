@@ -3450,7 +3450,7 @@ mod tests {
 
     #[test]
     fn closing_add_a_device_while_its_listener_starts_still_turns_it_off() {
-        let mut fixture = Fixture::unlocked();
+        let mut fixture = Fixture::new(Some(Daemon::start_unmanaged()));
         let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
         fixture.controller.client.set_listen(false, Some(port), false).unwrap();
         fixture.controller.take_effects();

@@ -90,10 +90,10 @@ A hidden record is applied only when the hidden space itself is unlocked; the or
 
 ## Traces outside the vault
 
-- the diagnostics journal and the activity log say nothing about the hidden space, including unlocks and errors: every journal line is written the same way in every space, without sites, titles or ids, errors are journalled by their kind only, and locked saves and their application leave no journal line at all, so the journal of a hidden session reads exactly like the journal of an ordinary one;
+- the diagnostics journal and the ordinary activity log say nothing about the hidden space: while a hidden space is open nothing is written to the journal or the system log, not even errors, and locked saves and their application leave no journal line at all; lines written while the phone is locked do not depend on the space, and ordinary sessions log as usual, with site names;
 - hidden entries use letter tiles or icons already cached for ordinary entries; no website icon is fetched for a hidden entry;
 - Recent, search history, notifications, quick tiles, shortcuts and widgets see only the open space;
 - the clipboard is cleared as usual and secure fields disable keyboard learning;
 - Android backup is disabled for the app, and `FLAG_SECURE` stays on while the hidden space is open;
-- the devices list and the inbox do not expose hidden saves: hidden saves are opaque inbox records applied only by the hidden space, with generic diagnostics lines that carry no title, username, domain or password;
+- the devices list and the inbox do not expose hidden saves: hidden saves are opaque inbox records applied only by the hidden space, with no diagnostics lines;
 - on Desktop, the tray, the quick window's history and portal tokens see only the open space.

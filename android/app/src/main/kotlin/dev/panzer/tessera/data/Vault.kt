@@ -138,6 +138,10 @@ class Vault(
     private val syncing = Mutex()
     @Volatile internal var beforeSync: (suspend () -> Unit)? = null
     @Volatile private var hiddenOpen = false
+        set(value) {
+            field = value
+            Diagnostics.hiddenOpen = value
+        }
     @Volatile private var lastSpaceHidden = false
     private val openings = java.util.concurrent.ConcurrentHashMap<String, ItemOpening>()
 
@@ -218,7 +222,6 @@ class Vault(
         _newerFormat.value = false
         _hiddenInfo.value = null
         hiddenOpen = false
-        lastSpaceHidden = false
         handler.removeCallbacks(lockTimer)
         _session.value = null
         sessionLock.forget()
@@ -345,15 +348,15 @@ class Vault(
     }
 
     private suspend fun opened() {
+        val hiddenBefore = hiddenOpen || lastSpaceHidden
+        hiddenOpen = runCatching { call { it.isHidden() } }.getOrDefault(false)
+        lastSpaceHidden = hiddenOpen
         history.allowMemory()
         call { it.purgeExpired() }
         applyPending(notify = true)
         nameNetworks()
         reload()
         _hiddenInfo.value = runCatching { call { it.hiddenStatus() } }.getOrNull()
-        val hiddenBefore = hiddenOpen || lastSpaceHidden
-        hiddenOpen = runCatching { call { it.isHidden() } }.getOrDefault(false)
-        lastSpaceHidden = hiddenOpen
         if (!hiddenOpen && hiddenBefore) {
             RecentLogins.clear()
             ConfirmedSaves.clear()
@@ -987,6 +990,7 @@ class Vault(
         val closed = network { it.deleteHiddenSpace(password) }
         if (closed) {
             forget()
+            lastSpaceHidden = false
             _stage.value = Stage.Locked
         } else {
             reload()

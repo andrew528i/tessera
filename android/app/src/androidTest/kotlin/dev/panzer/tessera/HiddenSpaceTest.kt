@@ -327,7 +327,7 @@ class HiddenSpaceTest {
         waitFor("password")
 
         fun journalOf(open: String): List<String> {
-            val before = Diagnostics.records().size
+            val before = journalMark()
             runBlocking {
                 app.vault.unlock(open)
                 app.vault.enter()
@@ -338,18 +338,20 @@ class HiddenSpaceTest {
                 app.vault.applyPending(notify = false)
                 app.vault.lock()
             }
-            return Diagnostics.records().drop(before).filter { it.area != "sync" && it.area != "background" }.map { "${it.area} ${it.message}" }
+            return journalSince(before)
         }
         val plainJournal = journalOf(ordinary)
         val hiddenJournal = journalOf(hidden)
-        assertTrue("the session writes journal lines: $plainJournal", plainJournal.isNotEmpty())
-        assertEquals("a hidden session writes exactly the journal lines an ordinary one does", plainJournal, hiddenJournal)
+        assertTrue("an ordinary session writes journal lines: $plainJournal", plainJournal.isNotEmpty())
+        assertEquals("a hidden session adds no journal lines", emptyList<String>(), hiddenJournal)
         fun journalAfterLockedSave(last: String, discard: Boolean): List<String> {
-            val before = Diagnostics.records().size
             runBlocking {
                 app.vault.unlock(last)
                 app.vault.enter()
                 app.vault.lock()
+            }
+            val before = journalMark()
+            runBlocking {
                 val record = app.vault.saveLocked("mixed.example", null, "Mixed", "mixed-user", "mixed-pass", "https://mixed.example", null)
                 if (discard) app.vault.discardLocked(record)
                 app.vault.unlock(ordinary)
@@ -357,7 +359,7 @@ class HiddenSpaceTest {
                 app.vault.applyPending(notify = false)
                 app.vault.lock()
             }
-            return Diagnostics.records().drop(before).filter { it.area != "sync" && it.area != "background" }.map { "${it.area} ${it.message}" }
+            return journalSince(before)
         }
         assertEquals(
             "a hidden locked save followed by an ordinary unlock reads like an ordinary save that was undone",
@@ -380,6 +382,24 @@ class HiddenSpaceTest {
         }
         assertFalse("the diagnostics journal mentions the hidden space: $journal", journal.lowercase().contains("hidden space"))
         leaveFresh(ordinary)
+    }
+
+    private fun journalMark(): String {
+        val mark = "mark ${System.nanoTime()}"
+        Diagnostics.log("test", mark)
+        compose.waitUntil(5_000) { Diagnostics.records().any { it.area == "test" && it.message == mark } }
+        return mark
+    }
+
+    private fun journalSince(mark: String): List<String> {
+        val end = journalMark()
+        return Diagnostics.records()
+            .dropWhile { it.message != end }
+            .drop(1)
+            .takeWhile { it.message != mark }
+            .filter { it.area != "sync" && it.area != "background" }
+            .map { "${it.area} ${it.message}" }
+            .reversed()
     }
 
     private fun openHiddenSpaces() {

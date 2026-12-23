@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import QtQuick.Window
 import "Icons.js" as Icons
 
 Item {
@@ -11,20 +12,21 @@ Item {
 
     implicitWidth: size
     implicitHeight: size
-    layer.enabled: true
+    layer.enabled: GraphicsInfo.api === GraphicsInfo.Software
+    layer.textureSize: Qt.size(Math.ceil(size * Screen.devicePixelRatio), Math.ceil(size * Screen.devicePixelRatio))
+    layer.smooth: true
     Accessible.ignored: true
 
     Shape {
-        width: 16
-        height: 16
-        scale: icon.size / 16
-        transformOrigin: Item.TopLeft
+        anchors.fill: parent
+        preferredRendererType: Shape.CurveRenderer
         antialiasing: true
         visible: icon.known
 
         ShapePath {
+            scale: Qt.size(icon.size / 16, icon.size / 16)
             strokeColor: icon.color
-            strokeWidth: 1.5
+            strokeWidth: 1.5 * icon.size / 16
             fillColor: "transparent"
             capStyle: ShapePath.RoundCap
             joinStyle: ShapePath.RoundJoin

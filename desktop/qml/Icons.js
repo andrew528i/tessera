@@ -38,3 +38,7 @@ var paths = {
     "unlock": "M5 7h6a1.5 1.5 0 0 1 1.5 1.5V12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 12V8.5A1.5 1.5 0 0 1 5 7zM5.5 7V5.5a2.5 2.5 0 0 1 4.8-1",
     "window": "M2.5 3.5h11v9h-11zM2.5 6.5h11"
 }
+
+function image(svg) {
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg)
+}

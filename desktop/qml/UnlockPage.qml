@@ -65,6 +65,7 @@ Item {
         Label {
             objectName: "unlockHint"
             Layout.fillWidth: true
+            Layout.preferredHeight: implicitHeight
             readonly property bool failed: main.messageText.length === 0 && mainUnlockPassword.error.length > 0
             visible: main.messageText.length > 0 || main.throttleSeconds === 0
             opacity: main.messageText.length > 0 || failed || mainUnlockPassword.text.length === 0 ? 1 : 0

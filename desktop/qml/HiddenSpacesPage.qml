@@ -219,6 +219,7 @@ FocusScope {
                     Label {
                         objectName: "hiddenCreateReason"
                         Layout.fillWidth: true
+                        Layout.preferredHeight: implicitHeight
                         opacity: text.length > 0 && !hiddenRoot.busy ? 1 : 0
                         Accessible.ignored: opacity === 0
                         wrapMode: Text.WordWrap
@@ -278,6 +279,7 @@ FocusScope {
                     Label {
                         objectName: "hiddenDeleteReason"
                         Layout.fillWidth: true
+                        Layout.preferredHeight: implicitHeight
                         opacity: text.length > 0 && !hiddenRoot.busy ? 1 : 0
                         Accessible.ignored: opacity === 0
                         wrapMode: Text.WordWrap

@@ -9,7 +9,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import androidx.activity.SystemBarStyle
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -32,7 +31,10 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -507,12 +509,15 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
         held.firstOrNull()?.let { draft -> HeldSaveDialog(draft, onMessage = message) }
         val current by navigation.currentBackStackEntryAsState()
         val route = current?.destination?.route
-        BackHandler(enabled = route != null && route != "vault" && route != "setup") { navigation.popBackStack() }
         SnackbarHost(
             snackbar,
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = if (route == "vault") 104.dp else 16.dp),
         ) { data ->
-            Snackbar(data, containerColor = Palette.raised, contentColor = Palette.text, actionColor = Palette.accent)
+            val swipe = rememberSwipeToDismissBoxState()
+            LaunchedEffect(swipe.currentValue) { if (swipe.currentValue != SwipeToDismissBoxValue.Settled) data.dismiss() }
+            SwipeToDismissBox(swipe, backgroundContent = {}) {
+                Snackbar(data, containerColor = Palette.raised, contentColor = Palette.text, actionColor = Palette.accent)
+            }
         }
     }
 }

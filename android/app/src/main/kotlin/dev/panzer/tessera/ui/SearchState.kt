@@ -43,27 +43,35 @@ fun rememberFound(
     onError: (Throwable) -> Unit = {},
 ): Found {
     val narrowed = remember(entries, group, tag) { Search.narrow(entries, group, tag) }
-    var snapshot by remember { mutableStateOf(SearchSnapshot(entries, group, tag, narrowed, searched = false)) }
+    val scope = "$group|$tag|$query"
+    var snapshot by remember {
+        val known = vault.searchOrders[scope]
+        mutableStateOf(SearchSnapshot(entries, group, tag, known?.let { ordered(narrowed, it) } ?: narrowed, searched = known != null))
+    }
     val currentLabel by rememberUpdatedState(label)
     val currentError by rememberUpdatedState(onError)
     LaunchedEffect(vault, entries, query, group, tag) {
         if (query.isNotBlank()) delay(SEARCH_DEBOUNCE_MILLIS)
         try {
             val found = Search.filter(vault, entries, query, group, tag, label = { currentLabel(it) })
+            vault.searchOrders[scope] = found.map { it.id }
             snapshot = SearchSnapshot(entries, group, tag, found, searched = true)
         } catch (_: TesseraException.Locked) {
         } catch (_: TesseraException.Rekeyed) {
         } catch (error: Throwable) {
+            snapshot = SearchSnapshot(entries, group, tag, Search.narrow(entries, group, tag), searched = true)
             currentError(error)
         }
     }
     val current = snapshot.searched && snapshot.entries === entries && snapshot.group == group && snapshot.tag == tag
     return when {
         current -> Found(snapshot.found, searched = true, current = true)
-        snapshot.searched && snapshot.group == group && snapshot.tag == tag -> {
-            val byId = narrowed.associateBy { it.id }
-            Found(snapshot.found.mapNotNull { byId[it.id] }, searched = true, current = false)
-        }
+        snapshot.searched && snapshot.group == group && snapshot.tag == tag -> Found(ordered(narrowed, snapshot.found.map { it.id }), searched = true, current = false)
         else -> Found(narrowed, searched = false, current = false)
     }
+}
+
+private fun ordered(entries: List<Entry>, ids: List<String>): List<Entry> {
+    val byId = entries.associateBy { it.id }
+    return ids.mapNotNull { byId[it] }
 }

@@ -148,6 +148,7 @@ class Vault(
     @Volatile private var lastSpaceHidden = false
     @Volatile private var lastSpaceKnown = false
     private val openings = java.util.concurrent.ConcurrentHashMap<String, ItemOpening>()
+    internal val searchOrders = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
 
     private val _stage = MutableStateFlow(if (core.isSetUp()) Stage.Locked else Stage.Unpaired)
     val stage: StateFlow<Stage> = _stage.asStateFlow()
@@ -220,6 +221,7 @@ class Vault(
     private fun forget() {
         history.forgetMemory()
         openings.clear()
+        searchOrders.clear()
         if (hiddenOpen) {
             RecentLogins.clear()
             ConfirmedSaves.clear()

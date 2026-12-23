@@ -35,6 +35,8 @@ import org.junit.Test
 import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
+import uniffi.tessera.FieldValue
+import uniffi.tessera.Kind
 
 @RunWith(AndroidJUnit4::class)
 class EntryChecksTest {
@@ -139,6 +141,8 @@ class EntryChecksTest {
         shot("card-problems")
         compose.onNodeWithTag("save").performClick()
         waitFor("fixProblems")
+        val named = app.getString(R.string.edit_problems_text, app.getString(R.string.field_card_number) + " · " + app.getString(R.string.field_card_expiry))
+        assertEquals("the dialog names the fields", named, text("problemsText"))
         shot("card-save-anyway")
         compose.onNodeWithTag("fixProblems").performClick()
         waitGone("fixProblems")
@@ -204,10 +208,43 @@ class EntryChecksTest {
     }
 
     @Test
+    fun anOldCardIsNotQuestionedWhenOnlyItsNotesChange() {
+        runBlocking {
+            app.vault.create(
+                Kind.CARD,
+                listOf(FieldValue("title", "Old card", false), FieldValue("card.number", "12345", true), FieldValue("urls", "intranet", false)),
+                null,
+            )
+        }
+        waitFor("entry:Old card")
+        compose.onNodeWithTag("entry:Old card").performClick()
+        waitFor("edit")
+        compose.onNodeWithTag("edit").performClick()
+        waitFor("edit:notes")
+        compose.onNodeWithTag("edit:notes").performScrollTo().performTextInput("kept in the drawer")
+        compose.onNodeWithTag("save").performClick()
+        waitGone("save")
+        assertFalse("no question for values saved before", compose.exists("fixProblems"))
+        assertEquals("kept in the drawer", fields("Old card")["notes"])
+    }
+
+    @Test
+    fun typingTheSampleByHandIsNotCountedAsAutofill() {
+        app.startActivity(Intent(app, SampleActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val fields = device.wait(Until.findObjects(By.clazz("android.widget.EditText")), 15_000) ?: error("the sample page did not open")
+        fields[0].text = SampleActivity.EMAIL
+        fields[1].text = SampleActivity.PASSWORD
+        compose.waitUntil(15_000) { device.hasObject(By.text(app.getString(R.string.sample_waiting))) }
+        assertFalse(device.hasObject(By.text(app.getString(R.string.sample_filled))))
+        device.findObject(By.text(app.getString(R.string.sample_done))).click()
+    }
+
+    @Test
     fun theSampleSignInIsFilledByTessera() {
         val target = instrumentation.context.packageName
         val plain = "$target/dev.panzer.tessera.PlainKeyboard"
         val keyboard = device.executeShellCommand("settings get secure default_input_method").trim()
+        val provider = device.executeShellCommand("settings get secure autofill_service").trim().takeIf { it.isNotEmpty() && it != "null" }
         device.executeShellCommand("settings put secure autofill_service ${app.packageName}/dev.panzer.tessera.autofill.TesseraAutofillService")
         device.executeShellCommand("ime enable $plain")
         device.executeShellCommand("ime set $plain")
@@ -221,7 +258,7 @@ class EntryChecksTest {
             device.executeShellCommand("screencap -p $shots/sample-filled.png")
             device.findObject(By.text(app.getString(R.string.sample_done))).click()
         } finally {
-            device.executeShellCommand("settings delete secure autofill_service")
+            device.executeShellCommand(provider?.let { "settings put secure autofill_service $it" } ?: "settings delete secure autofill_service")
             if (keyboard.isNotEmpty()) device.executeShellCommand("ime set $keyboard")
             device.executeShellCommand("ime disable $plain")
         }

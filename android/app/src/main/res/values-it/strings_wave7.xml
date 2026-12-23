@@ -9,7 +9,7 @@
     <string name="problem_website_domain">Inserisci un indirizzo web completo, ad esempio github.com.</string>
     <string name="core_totp_not_a_key">Non sembra una chiave 2FA. Copia la chiave di configurazione dal sito web o scansiona il suo codice QR.</string>
     <string name="edit_problems_title">Salvare comunque?</string>
-    <string name="edit_problems_text">Alcuni campi non sembrano corretti. Correggili o salva la voce così com’è.</string>
+    <string name="edit_problems_text">Questi campi non sembrano corretti: %1$s. Correggili o salva la voce così com’è.</string>
     <string name="edit_problems_fix">Correggi</string>
     <string name="edit_problems_save">Salva comunque</string>
     <string name="edit_card_type">Tipo di carta: %1$s</string>
@@ -25,13 +25,13 @@
     <string name="sample_filled">Compilato da Tessera. I tuoi login si compilano allo stesso modo nelle app e nei browser.</string>
     <string name="sample_done">Fatto</string>
     <string name="devices_version">Versione %1$s</string>
-    <string name="devices_version_old">Versione precedente</string>
     <string name="devices_needs_update">Da aggiornare</string>
     <string name="devices_silent_long">Non visto da molto tempo</string>
-    <string name="hidden_warning_waiting_named">Aggiorna questi dispositivi per modificare questo spazio nascosto: %1$s.</string>
-    <string name="hidden_warning_remove_unused">Se uno non è più in uso, apri Tessera con la password principale e rimuovilo in Dispositivi.</string>
+    <string name="hidden_warning_waiting_named">Aggiorna questi dispositivi per modificare questo spazio nascosto: %1$s. Se uno non è più in uso, apri Tessera con la password principale e rimuovilo in Dispositivi.</string>
     <plurals name="devices_silent_days">
         <item quantity="one">Non visto da %d giorno</item>
         <item quantity="other">Non visto da %d giorni</item>
     </plurals>
+    <string name="sample_waiting">Non appare nulla? Controlla che Tessera sia scelto per la compilazione automatica.</string>
+    <string name="devices_remove_named">Rimuovi %1$s</string>
 </resources>

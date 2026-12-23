@@ -46,6 +46,8 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -150,6 +152,7 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
                             DeviceRow(
                                 device,
                                 online[device.fingerprint],
+                                canRemove = !vault.isHidden(),
                                 onClick = {
                                     removeChosen = false
                                     chosen = device
@@ -206,12 +209,12 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
                 },
                 dismissButton = {
                     Row {
-                        if (!device.`this`) {
+                        if (!device.`this` && !removeChosen && !vault.isHidden()) {
                             TextButton(onClick = { removing = !removing }, modifier = Modifier.testTag("removeDevice")) {
                                 Text(if (removing) stringResource(R.string.devices_back) else stringResource(R.string.devices_remove_more), color = if (removing) Palette.muted else Palette.danger)
                             }
                         }
-                        if (!removing) TextButton(onClick = { chosen = null }) { Text(stringResource(R.string.devices_cancel), color = Palette.muted) }
+                        if (!removing || removeChosen) TextButton(onClick = { chosen = null }, modifier = Modifier.testTag("cancelDevice")) { Text(stringResource(R.string.devices_cancel), color = Palette.muted) }
                     }
                 },
             )
@@ -220,7 +223,7 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
 }
 
 @Composable
-internal fun DeviceRow(device: PeerInfo, answered: String?, onClick: () -> Unit, onRemove: () -> Unit) {
+internal fun DeviceRow(device: PeerInfo, answered: String?, canRemove: Boolean, onClick: () -> Unit, onRemove: () -> Unit) {
     val context = LocalContext.current
     val now = rememberNow()
     Row(
@@ -247,12 +250,14 @@ internal fun DeviceRow(device: PeerInfo, answered: String?, onClick: () -> Unit,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.testTag("deviceStatus:${device.name}"),
             )
-            Text(
-                device.release?.let { stringResource(R.string.devices_version, it) } ?: stringResource(R.string.devices_version_old),
-                color = Palette.muted,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.testTag("deviceVersion:${device.name}"),
-            )
+            device.release?.let { release ->
+                Text(
+                    stringResource(R.string.devices_version, release),
+                    color = Palette.muted,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.testTag("deviceVersion:${device.name}"),
+                )
+            }
             warning(device, now)?.let { warning ->
                 Text(warning, color = Palette.warning, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("deviceWarning:${device.name}"))
             }
@@ -268,8 +273,15 @@ internal fun DeviceRow(device: PeerInfo, answered: String?, onClick: () -> Unit,
                 )
             }
         }
-        if (!device.`this` && (device.behind || device.outdated || device.silent)) {
-            QuietButton(stringResource(R.string.devices_remove), onClick = onRemove, color = Palette.danger, tag = "removeStale:${device.name}")
+        if (canRemove && !device.`this` && device.silent) {
+            val named = stringResource(R.string.devices_remove_named, device.name)
+            QuietButton(
+                stringResource(R.string.devices_remove),
+                onClick = onRemove,
+                modifier = Modifier.semantics { contentDescription = named },
+                color = Palette.danger,
+                tag = "removeStale:${device.name}",
+            )
         }
     }
 }

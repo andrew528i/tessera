@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.text.InputType
 import android.util.TypedValue
 import android.view.View
+import android.view.autofill.AutofillValue
 import android.widget.EditText
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -74,8 +75,8 @@ class SampleActivity : ComponentActivity() {
 
 @Composable
 private fun SampleSignIn(onFilled: () -> Unit, onDone: () -> Unit) {
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf<String?>(null) }
+    var password by remember { mutableStateOf<String?>(null) }
     val filled = email == SampleActivity.EMAIL && password == SampleActivity.PASSWORD
     LaunchedEffect(filled) { if (filled) onFilled() }
     Column(
@@ -104,6 +105,8 @@ private fun SampleSignIn(onFilled: () -> Unit, onDone: () -> Unit) {
                 Spacer(Modifier.width(14.dp))
                 Text(stringResource(R.string.sample_filled), style = MaterialTheme.typography.bodyMedium, color = Palette.text)
             }
+        } else {
+            Text(stringResource(R.string.sample_waiting), style = MaterialTheme.typography.bodyMedium, color = Palette.muted, modifier = Modifier.testTag("sampleWaiting"))
         }
         Spacer(Modifier.height(8.dp))
         PrimaryButton(text = stringResource(R.string.sample_done), onClick = onDone, tag = "sampleDone")
@@ -111,8 +114,8 @@ private fun SampleSignIn(onFilled: () -> Unit, onDone: () -> Unit) {
 }
 
 @Composable
-private fun SampleField(label: String, hint: String, type: Int, onText: (String) -> Unit) {
-    val text = Palette.text.toArgb()
+private fun SampleField(label: String, hint: String, type: Int, onFilled: (String?) -> Unit) {
+    val ink = Palette.text.toArgb()
     val raised = Palette.raised.toArgb()
     val outline = Palette.outline.toArgb()
     val density = LocalDensity.current
@@ -120,12 +123,20 @@ private fun SampleField(label: String, hint: String, type: Int, onText: (String)
         Text(label, style = MaterialTheme.typography.labelMedium, color = Palette.muted, modifier = Modifier.padding(bottom = 6.dp))
         AndroidView(
             factory = { context ->
-                EditText(context).apply {
+                var filling = false
+                object : EditText(context) {
+                    override fun autofill(value: AutofillValue) {
+                        filling = true
+                        super.autofill(value)
+                        filling = false
+                        onFilled(text?.toString())
+                    }
+                }.apply {
                     isSingleLine = true
                     setAutofillHints(hint)
                     inputType = type
                     contentDescription = label
-                    setTextColor(text)
+                    setTextColor(ink)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
                     with(density) { setPadding(16.dp.roundToPx(), 15.dp.roundToPx(), 16.dp.roundToPx(), 15.dp.roundToPx()) }
                     background = GradientDrawable().apply {
@@ -133,7 +144,7 @@ private fun SampleField(label: String, hint: String, type: Int, onText: (String)
                         cornerRadius = with(density) { 14.dp.toPx() }
                         setStroke(with(density) { 1.dp.roundToPx() }, outline)
                     }
-                    doAfterTextChanged { onText(it?.toString().orEmpty()) }
+                    doAfterTextChanged { if (!filling) onFilled(null) }
                 }
             },
             modifier = Modifier.fillMaxWidth(),

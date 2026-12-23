@@ -221,9 +221,9 @@ fun EditScreen(
     var preview by rememberSaveable { mutableStateOf(false) }
     var previewRevealed by remember(notesProtected) { mutableStateOf(false) }
     var pendingLink by rememberSaveable { mutableStateOf<String?>(null) }
-    var totpProblem by remember { mutableStateOf<String?>(null) }
-    var askProblems by remember { mutableStateOf(false) }
-    var checked by remember { mutableStateOf(false) }
+    var totpProblem by rememberSaveable { mutableStateOf<String?>(null) }
+    var askProblems by rememberSaveable { mutableStateOf(false) }
+    var checked by rememberSaveable { mutableStateOf(false) }
     val titleFocus = remember { FocusRequester() }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         when {
@@ -254,8 +254,14 @@ fun EditScreen(
     }
     val problemOf: (String, String?) -> String? = { name, value -> value?.let { fieldProblem(name, it) }?.let(problemText) }
     val shownFields = fieldsOf(kind, tags).map { it.name }
-    val problems = shownFields.filter { it == CARD_NUMBER || it == CARD_EXPIRY }.any { problemOf(it, values[it]) != null } ||
-        URLS in shownFields && Websites.lines(values[URLS]).any { problemOf(URLS, it) != null }
+    val keptWebsites = Websites.lines(baseline[URLS])
+    val problems = fieldsOf(kind, tags).filter { spec ->
+        when (spec.name) {
+            CARD_NUMBER, CARD_EXPIRY -> values[spec.name].orEmpty().trim() != baseline[spec.name].orEmpty().trim() && problemOf(spec.name, values[spec.name]) != null
+            URLS -> Websites.lines(values[URLS]).any { it !in keptWebsites && problemOf(URLS, it) != null }
+            else -> false
+        }
+    }.map { resources.getString(it.label) }
 
     fun cancel() {
         finished[0] = true
@@ -402,7 +408,7 @@ fun EditScreen(
             return
         }
         if (id != null && !loaded) return
-        if (!confirmed && !accepted && problems) {
+        if (!confirmed && !accepted && problems.isNotEmpty()) {
             checked = true
             askProblems = true
             return
@@ -518,7 +524,8 @@ fun EditScreen(
                         if (spec.name == TOTP) totpProblem = null
                     },
                     label = stringResource(spec.label),
-                    secret = (spec.secret && !spec.multiline) || (spec.name == NOTES && notesProtected),
+                    secret = (spec.secret && !spec.multiline && !(spec.name == CARD_NUMBER && fieldProblem(CARD_NUMBER, values[CARD_NUMBER].orEmpty()) == FieldProblem.CARD_NUMBER_CHARACTERS)) ||
+                        (spec.name == NOTES && notesProtected),
                     singleLine = !spec.multiline,
                     monospace = spec.monospace,
                     keyboardType = spec.keyboard,
@@ -794,15 +801,15 @@ fun EditScreen(
                 modifier = Modifier.veiled(),
                 containerColor = Palette.surface,
                 title = { Text(stringResource(R.string.edit_problems_title)) },
-                text = { Text(stringResource(R.string.edit_problems_text), color = Palette.muted) },
+                text = { Text(stringResource(R.string.edit_problems_text, problems.joinToString(" · ")), color = Palette.muted, modifier = Modifier.testTag("problemsText")) },
                 confirmButton = {
+                    TextButton(onClick = { askProblems = false }, modifier = Modifier.testTag("fixProblems")) { Text(stringResource(R.string.edit_problems_fix)) }
+                },
+                dismissButton = {
                     TextButton(onClick = {
                         askProblems = false
                         save(accepted = true)
-                    }, modifier = Modifier.testTag("saveAnyway")) { Text(stringResource(R.string.edit_problems_save)) }
-                },
-                dismissButton = {
-                    TextButton(onClick = { askProblems = false }, modifier = Modifier.testTag("fixProblems")) { Text(stringResource(R.string.edit_problems_fix)) }
+                    }, modifier = Modifier.testTag("saveAnyway")) { Text(stringResource(R.string.edit_problems_save), color = Palette.muted) }
                 },
             )
         }
@@ -855,6 +862,7 @@ fun EditScreen(
                                         return@launch
                                     }
                                     values[TOTP] = normalized
+                                    totpProblem = null
                                     if (title.isBlank() && destination != null) title = destination.title
                                     val suggested = destination?.username
                                     if (kind == Kind.LOGIN && values[USERNAME].isNullOrBlank() && suggested != null) {

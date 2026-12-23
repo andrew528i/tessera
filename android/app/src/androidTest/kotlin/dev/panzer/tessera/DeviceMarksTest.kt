@@ -57,14 +57,14 @@ class DeviceMarksTest {
         compose.setContent {
             TesseraTheme {
                 Column(Modifier.fillMaxSize().background(Palette.background).statusBarsPadding()) {
-                    rows.forEach { row -> DeviceRow(row, null, onClick = {}, onRemove = { removed += row.name }) }
+                    rows.forEach { row -> DeviceRow(row, null, canRemove = true, onClick = {}, onRemove = { removed += row.name }) }
                 }
             }
         }
         assertEquals(context.getString(R.string.devices_version, "1.3.0"), text("deviceVersion:Work laptop"))
-        assertEquals(context.getString(R.string.devices_version_old), text("deviceVersion:Old tablet"))
+        assertTrue("an unknown version is not printed twice", !exists("deviceVersion:Old tablet"))
         assertTrue(!exists("deviceWarning:Pixel 9") && !exists("deviceWarning:Work laptop"))
-        assertTrue(!exists("removeStale:Pixel 9") && !exists("removeStale:Work laptop"))
+        assertTrue("only silent devices offer Remove", listOf("Pixel 9", "Work laptop", "Spare phone").none { exists("removeStale:$it") })
         val days = context.resources.getQuantityString(R.plurals.devices_silent_days, 45, 45)
         assertEquals(context.getString(R.string.devices_needs_update) + " · " + days, text("deviceWarning:Old tablet"))
         assertEquals(context.getString(R.string.devices_needs_update), text("deviceWarning:Spare phone"))
@@ -77,6 +77,14 @@ class DeviceMarksTest {
     }
 
     @Test
+    fun noRemoveIsOfferedWhereItCannotWork() {
+        val stale = peer("Old tablet", null, null, silent = true)
+        compose.setContent { TesseraTheme { DeviceRow(stale, null, canRemove = false, onClick = {}, onRemove = {}) } }
+        assertEquals(context.getString(R.string.devices_silent_long), text("deviceWarning:Old tablet"))
+        assertTrue(!exists("removeStale:Old tablet"))
+    }
+
+    @Test
     fun aHiddenSpaceNamesTheDevicesItWaitsFor() {
         compose.setContent {
             TesseraTheme {
@@ -86,7 +94,7 @@ class DeviceMarksTest {
                 }
             }
         }
-        val named = context.getString(R.string.hidden_warning_waiting_named, "Old tablet, Spare phone") + " " + context.getString(R.string.hidden_warning_remove_unused)
+        val named = context.getString(R.string.hidden_warning_waiting_named, "Old tablet, Spare phone")
         assertEquals(named, text("named"))
         assertEquals(context.getString(R.string.hidden_warning_waiting), text("unnamed"))
     }

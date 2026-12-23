@@ -145,7 +145,10 @@ class VaultScrollAfterUnlockTest {
 
     @Test
     fun unlockStartsAGroupListAtTheTop() {
-        val group = runBlocking { app.vault.createGroup("Scroll group") }
+        val group = runBlocking {
+            app.vault.groups.value.firstOrNull { it.name == "Scroll group" }?.let { app.vault.deleteGroup(it.id) }
+            app.vault.createGroup("Scroll group")
+        }
         try {
             for (index in 1..30) login("Grouped %02d".format(index), group)
             waitFor("group:Scroll group")

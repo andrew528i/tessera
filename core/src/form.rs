@@ -385,12 +385,12 @@ fn message_words(raw: &str) -> bool {
     contains_any(
         raw,
         &[
-            "message", "chat", "reply", "comment", "compose", "caption", "сообщени", "написать", "комментари", "nachricht",
+            "message", "comment", "compose", "caption", "сообщени", "написать", "комментари", "nachricht",
             "antworten", "kommentar", "mensaje", "responder", "comentario", "répondre", "repondre", "commentaire",
             "messaggio", "rispondi", "commento", "wiadomoś", "wiadomos", "odpowiedz", "komentarz", "mensagem", "comentário",
             "メッセージ", "返信", "コメント",
         ],
-    ) || bounded_any(raw, &["write", "send", "post"], false) || bounded(raw, "чат", true)
+    ) || bounded_any(raw, &["write", "send", "post", "chat", "reply"], false) || bounded(raw, "чат", true)
 }
 
 fn identifier_words(raw: &str) -> bool {
@@ -1910,7 +1910,8 @@ mod tests {
         let unnamed = field(None, FieldKind::Text, &[]);
         let mut page = web("text", "", ("", "identifier"));
         page.kind = FieldKind::Empty;
-        for (name, lone) in [("email", email), ("unnamed single-line", unnamed), ("web field without a type", page)] {
+        let chatwork = field(Some("chatwork"), FieldKind::Text, &[]);
+        for (name, lone) in [("email", email), ("unnamed single-line", unnamed), ("web field without a type", page), ("a word that only starts with chat", chatwork)] {
             let verdict = classify_fields(vec![lone]);
             assert_eq!(verdict.usernames, vec![0], "{name} is not offered a login");
         }

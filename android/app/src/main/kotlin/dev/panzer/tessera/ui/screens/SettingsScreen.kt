@@ -1273,5 +1273,5 @@ fun hiddenWaiting(info: HiddenInfo): String =
     if (info.waitingFor.isEmpty()) {
         stringResource(R.string.hidden_warning_waiting)
     } else {
-        stringResource(R.string.hidden_warning_waiting_named, info.waitingFor.joinToString(", ")) + " " + stringResource(R.string.hidden_warning_remove_unused)
+        stringResource(R.string.hidden_warning_waiting_named, info.waitingFor.joinToString(", "))
     }

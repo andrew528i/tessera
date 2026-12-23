@@ -9,7 +9,7 @@
     <string name="problem_website_domain">Введите полный адрес сайта, например github.com.</string>
     <string name="core_totp_not_a_key">Это не похоже на ключ 2FA. Скопируйте ключ настройки с сайта или отсканируйте его QR-код.</string>
     <string name="edit_problems_title">Всё равно сохранить?</string>
-    <string name="edit_problems_text">Некоторые поля выглядят неверно. Исправьте их или сохраните запись как есть.</string>
+    <string name="edit_problems_text">Эти поля выглядят неверно: %1$s. Исправьте их или сохраните запись как есть.</string>
     <string name="edit_problems_fix">Исправить</string>
     <string name="edit_problems_save">Сохранить так</string>
     <string name="edit_card_type">Тип карты: %1$s</string>
@@ -25,15 +25,15 @@
     <string name="sample_filled">Заполнено Tessera. Ваши логины заполняются так же в приложениях и браузерах.</string>
     <string name="sample_done">Готово</string>
     <string name="devices_version">Версия %1$s</string>
-    <string name="devices_version_old">Старая версия</string>
     <string name="devices_needs_update">Нужно обновить</string>
     <string name="devices_silent_long">Давно не появлялось</string>
-    <string name="hidden_warning_waiting_named">Обновите эти устройства, чтобы менять скрытое пространство: %1$s.</string>
-    <string name="hidden_warning_remove_unused">Если какое-то больше не используется, откройте Tessera с мастер-паролем и удалите его в разделе «Устройства».</string>
+    <string name="hidden_warning_waiting_named">Обновите эти устройства, чтобы менять скрытое пространство: %1$s. Если какое-то больше не используется, откройте Tessera с мастер-паролем и удалите его в разделе «Устройства».</string>
     <plurals name="devices_silent_days">
         <item quantity="one">Не появлялось %d день</item>
         <item quantity="few">Не появлялось %d дня</item>
         <item quantity="many">Не появлялось %d дней</item>
         <item quantity="other">Не появлялось %d дня</item>
     </plurals>
+    <string name="sample_waiting">Ничего не появилось? Проверьте, что Tessera выбрана для автозаполнения.</string>
+    <string name="devices_remove_named">Удалить %1$s</string>
 </resources>

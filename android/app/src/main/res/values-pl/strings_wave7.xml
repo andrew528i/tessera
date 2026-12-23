@@ -9,7 +9,7 @@
     <string name="problem_website_domain">Wpisz pełny adres strony, na przykład github.com.</string>
     <string name="core_totp_not_a_key">To nie wygląda na klucz 2FA. Skopiuj klucz konfiguracji ze strony lub zeskanuj jej kod QR.</string>
     <string name="edit_problems_title">Zapisać mimo to?</string>
-    <string name="edit_problems_text">Niektóre pola wyglądają na niepoprawne. Popraw je albo zapisz wpis bez zmian.</string>
+    <string name="edit_problems_text">Te pola wyglądają na niepoprawne: %1$s. Popraw je albo zapisz wpis bez zmian.</string>
     <string name="edit_problems_fix">Popraw</string>
     <string name="edit_problems_save">Zapisz mimo to</string>
     <string name="edit_card_type">Typ karty: %1$s</string>
@@ -25,15 +25,15 @@
     <string name="sample_filled">Wypełnione przez Tessera. Twoje loginy wypełniają się tak samo w aplikacjach i przeglądarkach.</string>
     <string name="sample_done">Gotowe</string>
     <string name="devices_version">Wersja %1$s</string>
-    <string name="devices_version_old">Starsza wersja</string>
     <string name="devices_needs_update">Wymaga aktualizacji</string>
     <string name="devices_silent_long">Dawno niewidziane</string>
-    <string name="hidden_warning_waiting_named">Zaktualizuj te urządzenia, aby zmienić tę ukrytą przestrzeń: %1$s.</string>
-    <string name="hidden_warning_remove_unused">Jeśli któreś nie jest już używane, otwórz Tessera hasłem głównym i usuń je w sekcji Urządzenia.</string>
+    <string name="hidden_warning_waiting_named">Zaktualizuj te urządzenia, aby zmienić tę ukrytą przestrzeń: %1$s. Jeśli któreś nie jest już używane, otwórz Tessera hasłem głównym i usuń je w sekcji Urządzenia.</string>
     <plurals name="devices_silent_days">
         <item quantity="one">Niewidziane od %d dnia</item>
         <item quantity="few">Niewidziane od %d dni</item>
         <item quantity="many">Niewidziane od %d dni</item>
         <item quantity="other">Niewidziane od %d dnia</item>
     </plurals>
+    <string name="sample_waiting">Nic się nie pojawia? Sprawdź, czy Tessera jest wybrana do autouzupełniania.</string>
+    <string name="devices_remove_named">Usuń %1$s</string>
 </resources>

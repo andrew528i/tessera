@@ -357,7 +357,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
                     if (page == tabs.pager.currentPage) {
                         LaunchedEffect(list) { snapshotFlow { list.canScrollBackward }.collect { if (!it) header.show() } }
                     }
-                    if (found.searched) LazyColumn(
+                    LazyColumn(
                         state = list,
                         modifier = Modifier.fillMaxSize().nestedScroll(connection).testTag(if (page == tabs.pager.currentPage) "entries" else "entries:$key"),
                         contentPadding = PaddingValues(bottom = if (rows.isEmpty() || selecting) 0.dp else 120.dp),
@@ -373,7 +373,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
                                 }
                             }
                         }
-                        items(rows, key = { it.id }) { entry ->
+                        items(rows, key = if (found.searched) { entry -> entry.id } else null) { entry ->
                             EntryRow(
                                 entry,
                                 showGroup = key == ALL_GROUPS || narrowed,

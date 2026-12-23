@@ -9,7 +9,7 @@
     <string name="problem_website_domain">Enter a full website address, for example github.com.</string>
     <string name="core_totp_not_a_key">This doesn\'t look like a 2FA key. Copy the setup key from the website, or scan its QR code.</string>
     <string name="edit_problems_title">Save anyway?</string>
-    <string name="edit_problems_text">Some fields don\'t look right. Fix them, or save the entry as it is.</string>
+    <string name="edit_problems_text">These fields don\'t look right: %1$s. Fix them, or save the entry as it is.</string>
     <string name="edit_problems_fix">Fix</string>
     <string name="edit_problems_save">Save anyway</string>
     <string name="edit_card_type">Card type: %1$s</string>
@@ -25,13 +25,13 @@
     <string name="sample_filled">Filled by Tessera. Your logins fill the same way in apps and browsers.</string>
     <string name="sample_done">Done</string>
     <string name="devices_version">Version %1$s</string>
-    <string name="devices_version_old">Older version</string>
     <string name="devices_needs_update">Needs an update</string>
     <string name="devices_silent_long">Not seen for a long time</string>
-    <string name="hidden_warning_waiting_named">Update these devices to change this hidden space: %1$s.</string>
-    <string name="hidden_warning_remove_unused">If one is no longer in use, open Tessera with the master password and remove it in Devices.</string>
+    <string name="hidden_warning_waiting_named">Update these devices to change this hidden space: %1$s. If one is no longer in use, open Tessera with the master password and remove it in Devices.</string>
     <plurals name="devices_silent_days">
         <item quantity="one">Not seen for %d day</item>
         <item quantity="other">Not seen for %d days</item>
     </plurals>
+    <string name="sample_waiting">Nothing appears? Check that Tessera is chosen for autofill.</string>
+    <string name="devices_remove_named">Remove %1$s</string>
 </resources>

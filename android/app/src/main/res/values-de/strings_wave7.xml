@@ -9,7 +9,7 @@
     <string name="problem_website_domain">Vollständige Website-Adresse eingeben, zum Beispiel github.com.</string>
     <string name="core_totp_not_a_key">Das sieht nicht wie ein 2FA-Schlüssel aus. Den Einrichtungsschlüssel von der Website kopieren oder ihren QR-Code scannen.</string>
     <string name="edit_problems_title">Trotzdem speichern?</string>
-    <string name="edit_problems_text">Einige Felder sehen nicht richtig aus. Korrigieren oder den Eintrag so speichern.</string>
+    <string name="edit_problems_text">Diese Felder sehen nicht richtig aus: %1$s. Korrigieren oder den Eintrag so speichern.</string>
     <string name="edit_problems_fix">Korrigieren</string>
     <string name="edit_problems_save">Trotzdem speichern</string>
     <string name="edit_card_type">Kartentyp: %1$s</string>
@@ -25,13 +25,13 @@
     <string name="sample_filled">Von Tessera ausgefüllt. Ihre Logins werden in Apps und Browsern genauso ausgefüllt.</string>
     <string name="sample_done">Fertig</string>
     <string name="devices_version">Version %1$s</string>
-    <string name="devices_version_old">Ältere Version</string>
     <string name="devices_needs_update">Braucht ein Update</string>
     <string name="devices_silent_long">Lange nicht gesehen</string>
-    <string name="hidden_warning_waiting_named">Diese Geräte aktualisieren, um diesen versteckten Bereich zu ändern: %1$s.</string>
-    <string name="hidden_warning_remove_unused">Wird eines nicht mehr verwendet, Tessera mit dem Master-Passwort öffnen und es unter Geräte entfernen.</string>
+    <string name="hidden_warning_waiting_named">Diese Geräte aktualisieren, um diesen versteckten Bereich zu ändern: %1$s. Wird eines nicht mehr verwendet, Tessera mit dem Master-Passwort öffnen und es unter Geräte entfernen.</string>
     <plurals name="devices_silent_days">
         <item quantity="one">Seit %d Tag nicht gesehen</item>
         <item quantity="other">Seit %d Tagen nicht gesehen</item>
     </plurals>
+    <string name="sample_waiting">Nichts erscheint? Prüfen, ob Tessera für Autofill ausgewählt ist.</string>
+    <string name="devices_remove_named">%1$s entfernen</string>
 </resources>

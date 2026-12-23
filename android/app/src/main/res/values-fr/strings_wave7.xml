@@ -9,7 +9,7 @@
     <string name="problem_website_domain">Saisissez une adresse web complète, par exemple github.com.</string>
     <string name="core_totp_not_a_key">Cela ne ressemble pas à une clé 2FA. Copiez la clé de configuration depuis le site web ou scannez son code QR.</string>
     <string name="edit_problems_title">Enregistrer quand même ?</string>
-    <string name="edit_problems_text">Certains champs semblent incorrects. Corrigez-les ou enregistrez l’entrée telle quelle.</string>
+    <string name="edit_problems_text">Ces champs semblent incorrects : %1$s. Corrigez-les ou enregistrez l’entrée telle quelle.</string>
     <string name="edit_problems_fix">Corriger</string>
     <string name="edit_problems_save">Enregistrer quand même</string>
     <string name="edit_card_type">Type de carte : %1$s</string>
@@ -25,13 +25,13 @@
     <string name="sample_filled">Rempli par Tessera. Vos identifiants se remplissent de la même façon dans les applis et les navigateurs.</string>
     <string name="sample_done">Terminé</string>
     <string name="devices_version">Version %1$s</string>
-    <string name="devices_version_old">Version antérieure</string>
     <string name="devices_needs_update">Doit être mis à jour</string>
     <string name="devices_silent_long">Pas vu depuis longtemps</string>
-    <string name="hidden_warning_waiting_named">Mettez à jour ces appareils pour modifier cet espace caché : %1$s.</string>
-    <string name="hidden_warning_remove_unused">Si l’un d’eux ne sert plus, ouvrez Tessera avec le mot de passe principal et retirez-le dans Appareils.</string>
+    <string name="hidden_warning_waiting_named">Mettez à jour ces appareils pour modifier cet espace caché : %1$s. Si l’un d’eux ne sert plus, ouvrez Tessera avec le mot de passe principal et retirez-le dans Appareils.</string>
     <plurals name="devices_silent_days">
         <item quantity="one">Pas vu depuis %d jour</item>
         <item quantity="other">Pas vu depuis %d jours</item>
     </plurals>
+    <string name="sample_waiting">Rien n’apparaît ? Vérifiez que Tessera est choisi pour le remplissage automatique.</string>
+    <string name="devices_remove_named">Retirer %1$s</string>
 </resources>

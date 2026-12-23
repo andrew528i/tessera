@@ -306,6 +306,9 @@ fn rgb(hue: f32, saturation: f32, value: f32) -> u32 {
     channel(red) << 16 | channel(green) << 8 | channel(blue)
 }
 
+const TYPED_NUMBER: usize = 24;
+const TYPED_EXPIRY: usize = 7;
+
 pub fn typed_value(name: &str, text: &str) -> Option<String> {
     let digits: String = text.chars().filter(char::is_ascii_digit).collect();
     let limited = |limit: usize| digits.chars().take(limit).collect::<String>();
@@ -313,9 +316,9 @@ pub fn typed_value(name: &str, text: &str) -> Option<String> {
         text.chars().any(|character| !character.is_ascii_digit() && !character.is_whitespace() && !separators.contains(character))
     };
     match name {
-        field::CARD_NUMBER if stray("-") => Some(text.to_owned()),
-        field::CARD_NUMBER => Some(digits),
-        field::CARD_EXPIRY if stray("/-.") => Some(text.to_owned()),
+        field::CARD_NUMBER if stray("-") => Some(text.chars().take(TYPED_NUMBER).collect()),
+        field::CARD_NUMBER => Some(limited(TYPED_NUMBER)),
+        field::CARD_EXPIRY if stray("/-.") => Some(text.chars().take(TYPED_EXPIRY).collect()),
         field::CARD_EXPIRY => {
             let month_first = digits.chars().next().is_some_and(|first| first > '1');
             Some(if month_first { format!("0{}", digits).chars().take(4).collect() } else { limited(4) })
@@ -504,6 +507,10 @@ mod tests {
         assert_eq!(typed_value(field::CARD_EXPIRY, "13/99"), Some("1399".into()));
         assert_eq!(field_problem(field::CARD_EXPIRY, &typed_shown(field::CARD_EXPIRY, "1399")), Some(Problem::Expiry));
         assert_eq!(typed_value(field::CARD_EXPIRY, "ab/cd"), Some("ab/cd".into()));
+        assert_eq!(typed_value(field::CARD_NUMBER, &"4".repeat(40)), Some("4".repeat(24)), "a pasted blob stops at a sane length, still flagged");
+        assert_eq!(field_problem(field::CARD_NUMBER, &"4".repeat(24)), Some(Problem::CardNumber));
+        assert_eq!(typed_value(field::CARD_NUMBER, &"x".repeat(5000)).map(|value| value.len()), Some(24));
+        assert_eq!(typed_value(field::CARD_EXPIRY, "12/2029 and more"), Some("12/2029".into()));
         assert_eq!(typed_shown(field::CARD_EXPIRY, "ab/cd"), "ab/cd");
         assert_eq!(field_problem(field::CARD_EXPIRY, "ab/cd"), Some(Problem::Expiry));
         assert_eq!(typed_shown(field::CARD_NUMBER, "41111"), "4111 1");

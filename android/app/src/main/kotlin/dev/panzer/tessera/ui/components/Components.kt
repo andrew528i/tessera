@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -44,6 +46,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -325,7 +328,10 @@ fun TesseraTextField(
     var focused by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(TextFieldValue(value, TextRange(0))) }
     val current = if (editing.text == value) editing else TextFieldValue(value, TextRange(if (focused) value.length else 0))
-    Column(modifier = modifier.fillMaxWidth()) {
+    val shownProblem = problem?.takeIf { insist || !focused }
+    val bring = remember { BringIntoViewRequester() }
+    LaunchedEffect(shownProblem, insist) { if (shownProblem != null && insist) bring.bringIntoView() }
+    Column(modifier = modifier.fillMaxWidth().bringIntoViewRequester(bring)) {
         if (label.isNotEmpty()) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = Palette.muted, modifier = Modifier.padding(bottom = 6.dp))
         }
@@ -334,7 +340,7 @@ fun TesseraTextField(
                 .fillMaxWidth()
                 .clip(MaterialTheme.shapes.small)
                 .background(Palette.raised)
-                .border(1.dp, if (problem != null && (insist || !focused)) Palette.warning else if (focused) Palette.accent else Palette.outline, MaterialTheme.shapes.small)
+                .border(1.dp, if (shownProblem != null) Palette.warning else if (focused) Palette.accent else Palette.outline, MaterialTheme.shapes.small)
                 .padding(start = 16.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -397,9 +403,9 @@ fun TesseraTextField(
             trailing?.invoke()
             if (!secret && trailing == null) Spacer(Modifier.width(10.dp))
         }
-        if (problem != null && (insist || !focused)) {
+        if (shownProblem != null) {
             Text(
-                problem,
+                shownProblem,
                 style = MaterialTheme.typography.bodyMedium,
                 color = Palette.warning,
                 modifier = Modifier.padding(top = 6.dp).testTag("$tag:problem"),

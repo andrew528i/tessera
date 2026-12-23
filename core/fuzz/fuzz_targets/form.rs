@@ -160,6 +160,7 @@ struct FuzzField {
     visible: bool,
     web: bool,
     multiline: bool,
+    decimal: bool,
     focused: bool,
 }
 
@@ -215,6 +216,7 @@ fn arbitrary_field(u: &mut Unstructured<'_>) -> ArbitraryResult<FuzzField> {
         visible: u.ratio(4, 5)?,
         web: u.arbitrary()?,
         multiline: u.arbitrary()?,
+        decimal: u.arbitrary()?,
         focused: u.arbitrary()?,
     })
 }
@@ -244,6 +246,7 @@ impl FuzzField {
             visible: self.visible,
             web: self.web,
             multiline: self.multiline,
+            decimal: self.decimal,
             focused: self.focused,
         }
     }
@@ -317,11 +320,6 @@ fn check_verdict(input: &Input, verdict: &Verdict) {
     }
     if let Some(index) = verdict.login {
         assert!(verdict.usernames.contains(&index), "the login is not a username field");
-    }
-    if let Some(index) = verdict.focused_other {
-        assert!(index < count);
-        assert_eq!(verdict.roles[index], Role::Other);
-        assert_ne!(verdict.login, Some(index));
     }
     assert_eq!(verdict.signup, !verdict.fresh.is_empty());
     if verdict.unknown {
@@ -404,7 +402,7 @@ fn structured(data: &[u8]) {
     for _ in 0..mode_count {
         previous_modes.push(*u.choose(&modes).unwrap_or(&Screen::Unknown));
     }
-    let input = Input { fields, screen, buttons, manual, previous, previous_modes };
+    let input = Input { fields, screen, buttons, manual, previous, previous_modes, place: String::new() };
     let Some(verdict) = quiet_known(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| form::classify(&input)))) else {
         return;
     };

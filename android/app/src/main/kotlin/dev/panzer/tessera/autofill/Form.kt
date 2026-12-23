@@ -40,7 +40,6 @@ data class Form(
     val webauthn: Boolean = false,
     val local: Boolean = false,
     val emailCode: Boolean = false,
-    val focusedOther: AutofillId? = null,
     val steps: Int = 0,
     val screenMode: AutofillScreen = AutofillScreen.UNKNOWN,
     val unknown: Boolean = false,
@@ -55,7 +54,7 @@ data class Form(
 
     val empty: Boolean get() = usernames.isEmpty() && passwords.isEmpty() && codes.isEmpty() && cards.isEmpty()
 
-    val all: Array<AutofillId> get() = (usernames + passwords + codes + listOfNotNull(focusedOther) + cards.map { it.id }).toTypedArray()
+    val all: Array<AutofillId> get() = (usernames + passwords + codes + cards.map { it.id }).toTypedArray()
 
     val forCards: Boolean get() = cards.isNotEmpty() && (cards.any { it.id == focused } || usernames.isEmpty() && passwords.isEmpty() && codes.isEmpty())
 
@@ -145,7 +144,7 @@ data class Form(
             val screen = screenTexts.joinToString("\n")
             val buttonText = buttonTexts.joinToString(" ")
             val neutral = fields.map { node -> neutral(node, node === focused) }
-            val verdict = classifyForm(AutofillForm(neutral, screen, buttonText, manual, previous.map { it.joinToString(",") }, previousModes))
+            val verdict = classifyForm(AutofillForm(neutral, screen, buttonText, manual, previous.map { it.joinToString(",") }, previousModes, structure.activityComponent?.className.orEmpty()))
             if (!quiet) describe(structure.activityComponent?.flattenToShortString(), fields, verdict, cards, domain, focused, manual, screen.lowercase(), verdict.notes.joinToString("; "))
             val login = verdict.login?.let { fields[it.toInt()] }
             val usernames = verdict.usernames.map { fields[it.toInt()] }
@@ -186,7 +185,6 @@ data class Form(
                 webauthn = webauthn,
                 local = verdict.localPart,
                 emailCode = verdict.emailCode,
-                focusedOther = verdict.focusedOther?.let { fields[it.toInt()].autofillId },
                 steps = verdict.steps.toInt(),
                 screenMode = verdict.screen,
                 unknown = verdict.unknown,
@@ -236,6 +234,7 @@ data class Form(
                 visible = true,
                 web = node.htmlInfo != null,
                 multiline = multiline,
+                decimal = inputClass == InputType.TYPE_CLASS_NUMBER && inputType and InputType.TYPE_NUMBER_FLAG_DECIMAL != 0 || attributes["inputmode"] == "decimal",
                 focused = focused,
             )
         }

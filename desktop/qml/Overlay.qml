@@ -118,6 +118,9 @@ ApplicationWindow {
     readonly property int screenHeight: Screen.height > 0 ? Screen.height : 800
     readonly property int rowPitch: 50
     readonly property int maxListHeight: rowPitch * Math.max(2, Math.min(7, Math.floor((screenHeight - 258) / rowPitch))) - 2
+    property int listRows: 0
+    readonly property int listAreaHeight: Math.max(rowPitch * 3 - 2, Math.min(maxListHeight - (helpVisible ? helpGrid.implicitHeight + 10 : 0), listRows * rowPitch - 2))
+        - (tagStrip.shown ? tagStrip.Layout.preferredHeight + theme.spaceL : 0)
     readonly property color errorColor: theme.danger
 
     signal valueSelected(string path, string field, string action, int totpPeriod)
@@ -855,13 +858,21 @@ ApplicationWindow {
         const tagged = currentTag ? groupEntries.filter(entry => entry.tags.split(",").indexOf(currentTag) >= 0) : groupEntries
         const filtered = ranked(tagged, search.text, !currentGroup && !currentTag)
         let selectedIndex = 0
-        entries.clear()
         for (let index = 0; index < filtered.length; ++index) {
-            entries.append(Object.assign({ "kind": "login", "icon": "", "site": "", "urls": "", "hasPassword": true, "tags": "", "ending": "" }, filtered[index]))
+            const row = Object.assign({ "kind": "login", "icon": "", "site": "", "urls": "", "hasPassword": true, "tags": "", "ending": "" }, filtered[index])
+            if (index < entries.count) {
+                entries.set(index, row)
+            } else {
+                entries.append(row)
+            }
             if (selectedPath && filtered[index].path === selectedPath) {
                 selectedIndex = index
             }
         }
+        if (entries.count > filtered.length) {
+            entries.remove(filtered.length, entries.count - filtered.length)
+        }
+        listRows = groupEntries.length
         list.currentIndex = filtered.length > 0 ? selectedIndex : -1
     }
 
@@ -2047,7 +2058,7 @@ ApplicationWindow {
                 objectName: "entryList"
                 visible: window.view === "list" && !window.unlockVisible && entries.count > 0
                 Layout.fillWidth: true
-                Layout.preferredHeight: visible ? Math.min(Math.max(window.rowPitch * 2 - 2, window.maxListHeight - (window.helpVisible ? helpGrid.implicitHeight + 10 : 0)), contentHeight) : 0
+                Layout.preferredHeight: visible ? window.listAreaHeight : 0
                 model: ListModel { id: entries }
                 clip: true
                 spacing: theme.spaceXxs
@@ -2190,11 +2201,12 @@ ApplicationWindow {
                 id: emptyState
                 objectName: "quickEmptyState"
                 visible: window.view === "list" && !window.unlockVisible && !window.loading && entries.count === 0
-                    && !(_ => search.text.length > 0 && window.searchBusy())(window.searchRevision)
                 Layout.fillWidth: true
-                Layout.preferredHeight: visible ? 64 : 0
+                Layout.preferredHeight: visible ? window.listAreaHeight : 0
 
                 ColumnLayout {
+                    objectName: "quickEmptyVerdict"
+                    visible: !(_ => search.text.length > 0 && window.searchBusy())(window.searchRevision)
                     anchors.centerIn: parent
                     spacing: theme.spaceXxs
 
@@ -2222,7 +2234,7 @@ ApplicationWindow {
                 id: loadingState
                 visible: window.view === "list" && !window.unlockVisible && window.loading && entries.count === 0
                 Layout.fillWidth: true
-                Layout.preferredHeight: visible ? 64 : 0
+                Layout.preferredHeight: visible ? window.listAreaHeight : 0
 
                 RowLayout {
                     anchors.centerIn: parent

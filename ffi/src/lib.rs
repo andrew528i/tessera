@@ -2503,6 +2503,7 @@ pub struct AutofillField {
     pub visible: bool,
     pub web: bool,
     pub multiline: bool,
+    pub decimal: bool,
     pub focused: bool,
 }
 
@@ -2538,6 +2539,7 @@ impl AutofillField {
             visible: self.visible,
             web: self.web,
             multiline: self.multiline,
+            decimal: self.decimal,
             focused: self.focused,
         }
     }
@@ -2551,6 +2553,7 @@ pub struct AutofillForm {
     pub manual: bool,
     pub previous: Vec<String>,
     pub previous_modes: Vec<AutofillScreen>,
+    pub place: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -2562,7 +2565,6 @@ pub struct AutofillVerdict {
     pub codes: Vec<u32>,
     pub fresh: Vec<u32>,
     pub login: Option<u32>,
-    pub focused_other: Option<u32>,
     pub label_login: Option<String>,
     pub signup: bool,
     pub reset: bool,
@@ -2762,6 +2764,7 @@ pub fn classify_form(form: AutofillForm) -> AutofillVerdict {
                 AutofillScreen::Unknown => tessera_core::form::Screen::Unknown,
             })
             .collect(),
+        place: form.place,
     };
     let verdict = tessera_core::form::classify(&input);
     let index = |value: usize| u32::try_from(value).unwrap_or(u32::MAX);
@@ -2782,7 +2785,6 @@ pub fn classify_form(form: AutofillForm) -> AutofillVerdict {
         codes: verdict.codes.into_iter().map(index).collect(),
         fresh: verdict.fresh.into_iter().map(index).collect(),
         login: verdict.login.map(index),
-        focused_other: verdict.focused_other.map(index),
         label_login: verdict.label_login,
         signup: verdict.signup,
         reset: verdict.reset,

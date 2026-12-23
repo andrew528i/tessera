@@ -8,16 +8,17 @@ import "Groups.js" as Groups
 ApplicationWindow {
     id: window
     objectName: "overlayWindow"
-    readonly property int panelWidth: unlockVisible ? 440 : 580
-    width: panelWidth
+    readonly property int windowWidth: 580
+    readonly property int panelWidth: unlockVisible ? 440 : windowWidth
+    width: windowWidth
     height: panelHeight
-    minimumWidth: panelWidth
-    maximumWidth: panelWidth
+    minimumWidth: windowWidth
+    maximumWidth: windowWidth
     visible: false
     title: qsTr("Tessera")
     flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
     color: "transparent"
-    x: Screen.virtualX + Math.round((screenWidth - panelWidth) / 2)
+    x: Screen.virtualX + Math.round((screenWidth - windowWidth) / 2)
     y: Screen.virtualY + preferredY
     readonly property int preferredY: Math.round(Math.max(24, screenHeight / 2 - 240))
     readonly property int fixedHeight: Math.max(320, screenHeight - preferredY - 24)
@@ -1545,7 +1546,10 @@ ApplicationWindow {
     Rectangle {
         id: panel
         objectName: "panel"
-        anchors.fill: parent
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: window.panelWidth
         radius: theme.radiusL
         color: theme.window
         border.color: theme.mid

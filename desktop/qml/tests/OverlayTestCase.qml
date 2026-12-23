@@ -336,9 +336,9 @@ TestCase {
 
     function verifyOuterGrid() {
         const panel = child("panel")
-        compare([panel.x, panel.y], [0, 0])
-        compare([panel.width, panel.height], [root.width, root.height])
-        compare(root.width, root.panelWidth)
+        compare([panel.x, panel.y], [(root.width - root.panelWidth) / 2, 0])
+        compare([panel.width, panel.height], [root.panelWidth, root.height])
+        compare(root.width, root.windowWidth)
         const column = child("mainColumn")
         compare(column.x, 16)
         compare(column.y, 14)

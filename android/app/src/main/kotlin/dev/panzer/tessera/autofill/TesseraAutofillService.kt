@@ -20,6 +20,7 @@ import android.service.autofill.AutofillService
 import android.service.autofill.Dataset
 import android.service.autofill.Field
 import android.service.autofill.FillCallback
+import android.service.autofill.FillContext
 import android.service.autofill.FillEventHistory
 import android.service.autofill.FillRequest
 import android.service.autofill.FillResponse
@@ -52,6 +53,7 @@ import dev.panzer.tessera.ui.CARD_EXPIRY
 import dev.panzer.tessera.ui.CARD_NUMBER
 import dev.panzer.tessera.ui.MainActivity
 import dev.panzer.tessera.ui.PASSWORD
+import dev.panzer.tessera.ui.SampleActivity
 import dev.panzer.tessera.ui.TITLE
 import dev.panzer.tessera.ui.URLS
 import dev.panzer.tessera.ui.USERNAME
@@ -87,8 +89,9 @@ class TesseraAutofillService : AutofillService() {
 
     override fun onFillRequest(request: FillRequest, cancellation: CancellationSignal, callback: FillCallback) {
         val context = request.fillContexts.last()
-        if (context.structure.activityComponent?.packageName == packageName) {
-            callback.onSuccess(null)
+        val component = context.structure.activityComponent
+        if (component?.packageName == packageName) {
+            callback.onSuccess(if (component.className == SampleActivity::class.java.name) sample(request, context) else null)
             return
         }
         forgetUsedCodes()
@@ -136,6 +139,13 @@ class TesseraAutofillService : AutofillService() {
             callback.onSuccess(response)
         }
         cancellation.setOnCancelListener { job.cancel() }
+    }
+
+    private fun sample(request: FillRequest, context: FillContext): FillResponse? {
+        val form = runCatching { Form.parse(context.structure, context.focusedId, quiet = true) }.getOrNull() ?: return null
+        val inline = Suggestions(this, request.inlineSuggestionsRequest?.inlinePresentationSpecs.orEmpty(), request.inlineSuggestionsRequest?.maxSuggestionCount ?: 0)
+        val dataset = filled(inline.next(getString(R.string.sample_login), SampleActivity.EMAIL), form, SampleActivity.EMAIL, SampleActivity.PASSWORD, null) ?: return null
+        return FillResponse.Builder().addDataset(dataset).build()
     }
 
     private fun signature(item: Form): List<String> = (item.usernames + item.passwords + item.codes).map { it.toString() }

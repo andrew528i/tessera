@@ -145,7 +145,6 @@
     <string name="edit_scan_hint">Il sito lo mostra quando attivi l\'accesso in due passaggi</string>
     <string name="edit_scan_not_totp">Questo non è un codice 2FA. Prova il codice QR nelle impostazioni di accesso in due passaggi del sito.</string>
     <string name="edit_totp_added">Segreto 2FA aggiunto</string>
-    <string name="edit_totp_invalid">Il segreto 2FA non è valido: %1$s</string>
     <string name="edit_camera_needed">Tessera ha bisogno della fotocamera per scansionare il codice</string>
     <string name="edit_camera_off">Fotocamera disattivata per Tessera</string>
     <string name="edit_camera_off_explanation">Android non lo chiede più. Apri Informazioni app → Autorizzazioni → Fotocamera e consentila lì.</string>

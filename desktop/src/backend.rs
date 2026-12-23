@@ -1017,6 +1017,7 @@ impl qobject::Backend {
             Some(format::Problem::Expiry) => crate::native::tr("Enter the month and year, for example 08/29."),
             Some(format::Problem::WebsiteSpaces) => crate::native::tr("A website cannot contain spaces."),
             Some(format::Problem::WebsiteAddress) => crate::native::tr("A website address needs a name, for example github.com."),
+            Some(format::Problem::WebsiteDomain) => crate::native::tr("Enter a full website address, for example github.com."),
             None => String::new(),
         };
         QString::from(message.as_str())

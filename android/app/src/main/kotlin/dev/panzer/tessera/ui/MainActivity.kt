@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -197,6 +198,7 @@ private fun Screen(content: @Composable () -> Unit) {
 private fun Root(activity: FragmentActivity, pairingLink: String?, opening: String?, onOpened: () -> Unit) {
     val vault = TesseraApplication.of(activity).vault
     val stage by vault.stage.collectAsStateWithLifecycle()
+    val unlock by vault.unlock.collectAsStateWithLifecycle()
     AnimatedContent(
         targetState = stage,
         transitionSpec = {
@@ -209,7 +211,7 @@ private fun Root(activity: FragmentActivity, pairingLink: String?, opening: Stri
             when (current) {
                 Stage.Unpaired -> StartScreen(activity, pairingLink)
                 Stage.Locked -> UnlockScreen(activity)
-                Stage.Unlocked -> Unlocked(activity, opening, onOpened)
+                Stage.Unlocked -> key(unlock) { Unlocked(activity, opening, onOpened) }
             }
         }
     }

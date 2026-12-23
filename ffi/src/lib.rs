@@ -182,6 +182,29 @@ impl From<CoreCardNetwork> for CardNetwork {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum FieldProblem {
+    CardNumber,
+    CardNumberCharacters,
+    Expiry,
+    WebsiteSpaces,
+    WebsiteAddress,
+    WebsiteDomain,
+}
+
+impl From<format::Problem> for FieldProblem {
+    fn from(problem: format::Problem) -> Self {
+        match problem {
+            format::Problem::CardNumber => Self::CardNumber,
+            format::Problem::CardNumberCharacters => Self::CardNumberCharacters,
+            format::Problem::Expiry => Self::Expiry,
+            format::Problem::WebsiteSpaces => Self::WebsiteSpaces,
+            format::Problem::WebsiteAddress => Self::WebsiteAddress,
+            format::Problem::WebsiteDomain => Self::WebsiteDomain,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct TagLabel {
     pub tag: Tag,
@@ -2458,6 +2481,7 @@ pub struct AutofillField {
     pub max_length: i32,
     pub visible: bool,
     pub web: bool,
+    pub multiline: bool,
     pub focused: bool,
 }
 
@@ -2528,6 +2552,7 @@ pub fn classify_form(form: AutofillForm) -> AutofillVerdict {
                 max_length: field.max_length,
                 visible: field.visible,
                 web: field.web,
+                multiline: field.multiline,
                 focused: field.focused,
             })
             .collect(),
@@ -2765,6 +2790,11 @@ pub fn card_face(number: String, icon: Option<Vec<u8>>, tile: u32) -> CardFace {
 #[uniffi::export]
 pub fn card_network(number: String) -> Option<CardNetwork> {
     CoreCardNetwork::of(&number).map(CardNetwork::from)
+}
+
+#[uniffi::export]
+pub fn field_problem(name: String, value: String) -> Option<FieldProblem> {
+    format::field_problem(&name, &value).map(FieldProblem::from)
 }
 
 #[uniffi::export]

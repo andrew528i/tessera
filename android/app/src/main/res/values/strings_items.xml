@@ -145,7 +145,6 @@
     <string name="edit_scan_hint">The site shows it when you turn on two-factor sign-in</string>
     <string name="edit_scan_not_totp">That is not a 2FA code. Try the QR code from the site\'s two-factor settings.</string>
     <string name="edit_totp_added">2FA secret added</string>
-    <string name="edit_totp_invalid">The 2FA secret is not valid: %1$s</string>
     <string name="edit_camera_needed">Tessera needs the camera to scan the code</string>
     <string name="edit_camera_off">Camera is off for Tessera</string>
     <string name="edit_camera_off_explanation">Android no longer asks for it. Open App info → Permissions → Camera and allow it there.</string>

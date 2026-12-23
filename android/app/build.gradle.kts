@@ -7,9 +7,13 @@ val rustLibraries = rootProject.layout.buildDirectory.dir("rust/jniLibs")
 val rustBindings = rootProject.layout.buildDirectory.dir("rust/kotlin")
 
 val release: String = providers.fileContents(rootProject.layout.projectDirectory.file("../Cargo.toml")).asText.get()
-    .let { Regex("""\[workspace\.package]\s*\nversion\s*=\s*"([^"]+)"""").find(it) }
-    ?.groupValues?.get(1)
-    ?: error("Cargo.toml has no [workspace.package] version")
+    .lineSequence()
+    .map { it.substringBefore('#').trim() }
+    .dropWhile { it != "[workspace.package]" }
+    .drop(1)
+    .takeWhile { !it.startsWith("[") }
+    .firstNotNullOfOrNull { Regex("""^version\s*=\s*"([^"]+)"$""").find(it)?.groupValues?.get(1) }
+    ?: error("Cargo.toml has no version in [workspace.package]")
 
 val firebase: Map<String, String> = providers.gradleProperty("tessera.firebase").orNull
     ?.let(::file)

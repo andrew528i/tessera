@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="edit_save_needs_something">Rellena al menos un campo para guardar.</string>
+    <string name="problem_card_number">Los números de tarjeta tienen de 12 a 19 dígitos.</string>
+    <string name="problem_card_characters">Los números de tarjeta solo contienen dígitos.</string>
+    <string name="problem_expiry">Introduce el mes y el año, por ejemplo 08/29.</string>
+    <string name="problem_website_spaces">Un sitio web no puede contener espacios.</string>
+    <string name="problem_website_address">Una dirección web necesita un nombre, por ejemplo github.com.</string>
+    <string name="problem_website_domain">Introduce una dirección web completa, por ejemplo github.com.</string>
+    <string name="core_totp_not_a_key">Esto no parece una clave 2FA. Copia la clave de configuración del sitio web o escanea su código QR.</string>
+    <string name="edit_problems_title">¿Guardar de todos modos?</string>
+    <string name="edit_problems_text">Estos campos no parecen correctos: %1$s. Corrígelos o guarda la entrada tal como está.</string>
+    <string name="edit_problems_fix">Corregir</string>
+    <string name="edit_problems_save">Guardar igualmente</string>
+    <string name="edit_card_type">Tipo de tarjeta: %1$s</string>
+    <string name="setup_biometric_text">Abre Tessera con la huella o el rostro en lugar de la contraseña maestra.</string>
+    <string name="setup_try_title">Prueba el autocompletado</string>
+    <string name="setup_try_text">Mira cómo Tessera rellena un formulario de inicio de sesión de ejemplo.</string>
+    <string name="setup_try_action">Probar</string>
+    <string name="sample_title">Inicio de sesión de ejemplo</string>
+    <string name="sample_intro">Toca el campo del correo. Tessera ofrece un inicio de sesión de ejemplo encima del teclado o debajo del campo.</string>
+    <string name="sample_email">Correo</string>
+    <string name="sample_password">Contraseña</string>
+    <string name="sample_login">Inicio de sesión de ejemplo</string>
+    <string name="sample_filled">Rellenado por Tessera. Tus inicios de sesión se rellenan igual en apps y navegadores.</string>
+    <string name="sample_done">Listo</string>
+    <string name="devices_version">Versión %1$s</string>
+    <string name="devices_needs_update">Necesita una actualización</string>
+    <string name="devices_silent_long">Sin conexión desde hace mucho</string>
+    <string name="hidden_warning_waiting_named">Actualiza estos dispositivos para cambiar este espacio oculto: %1$s. Si ya no usas alguno, abre Tessera con la contraseña maestra y quítalo en Dispositivos.</string>
+    <plurals name="devices_silent_days">
+        <item quantity="one">Sin conexión desde hace %d día</item>
+        <item quantity="other">Sin conexión desde hace %d días</item>
+    </plurals>
+    <string name="sample_waiting">¿No aparece nada? Comprueba que Tessera está elegido para el autocompletado.</string>
+    <string name="devices_remove_named">Quitar %1$s</string>
+</resources>

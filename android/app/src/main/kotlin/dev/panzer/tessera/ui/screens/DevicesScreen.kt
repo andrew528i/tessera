@@ -44,7 +44,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -90,6 +93,7 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
     val settings by app.settings.values.collectAsStateWithLifecycle(AppSettings())
     var devices by remember { mutableStateOf<List<PeerInfo>?>(null) }
     var chosen by remember { mutableStateOf<PeerInfo?>(null) }
+    var removeChosen by remember { mutableStateOf(false) }
     var revision by remember { mutableIntStateOf(0) }
     var failed by remember { mutableStateOf<String?>(null) }
     var found by remember { mutableStateOf(emptyMap<String, String>()) }
@@ -145,7 +149,19 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
                     Column {
                         devices.orEmpty().forEachIndexed { index, device ->
                             if (index > 0) Divider()
-                            DeviceRow(device, online[device.fingerprint]) { chosen = device }
+                            DeviceRow(
+                                device,
+                                online[device.fingerprint],
+                                canRemove = !vault.isHidden(),
+                                onClick = {
+                                    removeChosen = false
+                                    chosen = device
+                                },
+                                onRemove = {
+                                    removeChosen = true
+                                    chosen = device
+                                },
+                            )
                         }
                     }
                 }
@@ -156,7 +172,7 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
     chosen?.let { device ->
         var name by remember(device.fingerprint) { mutableStateOf(device.name) }
         var renameTouched by remember(device.fingerprint) { mutableStateOf(false) }
-        var removing by remember(device.fingerprint) { mutableStateOf(false) }
+        var removing by remember(device.fingerprint) { mutableStateOf(removeChosen) }
         fun confirm() {
             scope.launch(Dispatchers.Main.immediate) {
                 runCatching { if (removing) vault.removeDevice(device.fingerprint) else vault.renameDevice(device.fingerprint, name.trim()) }
@@ -193,12 +209,12 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
                 },
                 dismissButton = {
                     Row {
-                        if (!device.`this`) {
+                        if (!device.`this` && !removeChosen && !vault.isHidden()) {
                             TextButton(onClick = { removing = !removing }, modifier = Modifier.testTag("removeDevice")) {
                                 Text(if (removing) stringResource(R.string.devices_back) else stringResource(R.string.devices_remove_more), color = if (removing) Palette.muted else Palette.danger)
                             }
                         }
-                        if (!removing) TextButton(onClick = { chosen = null }) { Text(stringResource(R.string.devices_cancel), color = Palette.muted) }
+                        if (!removing || removeChosen) TextButton(onClick = { chosen = null }, modifier = Modifier.testTag("cancelDevice")) { Text(stringResource(R.string.devices_cancel), color = Palette.muted) }
                     }
                 },
             )
@@ -207,7 +223,7 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
 }
 
 @Composable
-private fun DeviceRow(device: PeerInfo, answered: String?, onClick: () -> Unit) {
+internal fun DeviceRow(device: PeerInfo, answered: String?, canRemove: Boolean, onClick: () -> Unit, onRemove: () -> Unit) {
     val context = LocalContext.current
     val now = rememberNow()
     Row(
@@ -234,6 +250,17 @@ private fun DeviceRow(device: PeerInfo, answered: String?, onClick: () -> Unit) 
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.testTag("deviceStatus:${device.name}"),
             )
+            device.release?.let { release ->
+                Text(
+                    stringResource(R.string.devices_version, release),
+                    color = Palette.muted,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.testTag("deviceVersion:${device.name}"),
+                )
+            }
+            warning(device, now)?.let { warning ->
+                Text(warning, color = Palette.warning, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("deviceWarning:${device.name}"))
+            }
             place(device, answered)?.let { place ->
                 Text(
                     place,
@@ -246,7 +273,32 @@ private fun DeviceRow(device: PeerInfo, answered: String?, onClick: () -> Unit) 
                 )
             }
         }
+        if (canRemove && !device.`this` && device.silent) {
+            val named = stringResource(R.string.devices_remove_named, device.name)
+            QuietButton(
+                stringResource(R.string.devices_remove),
+                onClick = onRemove,
+                modifier = Modifier.semantics { contentDescription = named },
+                color = Palette.danger,
+                tag = "removeStale:${device.name}",
+            )
+        }
     }
+}
+
+@Composable
+private fun warning(device: PeerInfo, now: Long): String? {
+    if (device.`this`) return null
+    val update = stringResource(R.string.devices_needs_update).takeIf { device.behind || device.outdated }
+    val silent = if (!device.silent) {
+        null
+    } else {
+        device.lastSeen?.let { seen ->
+            val days = ((now - seen.toLong()) / DAY_MILLIS).toInt().coerceAtLeast(1)
+            pluralStringResource(R.plurals.devices_silent_days, days, days)
+        } ?: stringResource(R.string.devices_silent_long)
+    }
+    return listOfNotNull(update, silent).joinToString(" · ").ifEmpty { null }
 }
 
 private fun place(device: PeerInfo, answered: String?): String? {
@@ -258,6 +310,7 @@ private fun place(device: PeerInfo, answered: String?): String? {
 }
 
 private const val PROBE_MILLIS = 10_000L
+private const val DAY_MILLIS = 24 * 60 * 60 * 1000L
 
 @Composable
 fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {

@@ -35,7 +35,7 @@ in
     autostart = lib.mkOption {
       type = lib.types.nullOr lib.types.bool;
       default = null;
-      description = "Whether Tessera Desktop starts in the background at login, managed by this configuration. null leaves it to the user.";
+      description = "Whether Tessera Desktop starts in the background at login, managed by this configuration: true installs the login entry, false keeps it off. null leaves it to the user.";
     };
   };
 
@@ -68,6 +68,20 @@ in
           ++ lib.optional (cfg.shortcut != null) "shortcut=${cfg.shortcut}"
           ++ lib.optional (cfg.autostart != null) "autostart=${lib.boolToString cfg.autostart}"
         ) + "\n";
+      };
+      xdg.configFile."autostart/dev.panzer.tessera.Desktop.desktop" = lib.mkIf (cfg.autostart == true) {
+        force = true;
+        text = ''
+          [Desktop Entry]
+          Type=Application
+          Name=Tessera
+          Comment=Start Tessera in the background
+          Exec=${lib.getExe' cfg.package "tessera-desktop"} --service
+          Icon=dev.panzer.tessera.Desktop
+          Terminal=false
+          NoDisplay=true
+          X-GNOME-Autostart-enabled=true
+        '';
       };
       home.activation.tesseraDesktopServices = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
         bus="/run/user/$(id -u)/bus"

@@ -440,6 +440,16 @@ impl Controller {
         self.ui(Update::TargetContext { caption, class, desktop });
     }
 
+    pub fn wifi_network(title: &str, username: &str) -> String {
+        let unnamed = |name: &str| name == "network" || name.strip_prefix("network ").is_some_and(|number| !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit()));
+        let network = if username.is_empty() { title.strip_prefix("Wi-Fi ").filter(|name| !unnamed(name)).unwrap_or_default() } else { username };
+        network.to_owned()
+    }
+
+    pub fn wifi_code(network: &str, password: &str) -> String {
+        if network.is_empty() { String::new() } else { qr::rows(&format::wifi_payload(network, password)) }
+    }
+
     pub fn card_face(&self, number: &str, url: &str, tile: &str) -> String {
         let network = CardNetwork::of(number);
         let tile = u32::from_str_radix(tile.trim_start_matches('#'), 16).unwrap_or_default();
@@ -4996,6 +5006,28 @@ mod tests {
         let lengths: Value = serde_json::from_str(&generator_lengths()).unwrap();
         assert_eq!(lengths["words"], serde_json::json!({ "from": 4, "to": 8, "initial": 4 }));
         assert!(lengths.get("strong").is_none());
+    }
+
+    #[test]
+    fn a_wifi_network_is_shared_as_a_code_phones_join_with() {
+        let decoded = |code: String| {
+            let rows: Vec<Vec<bool>> = code.lines().map(|row| row.chars().map(|cell| cell == '1').collect()).collect();
+            let scale = 6;
+            let picture = image::GrayImage::from_fn((rows.len() * scale) as u32, (rows.len() * scale) as u32, |x, y| {
+                image::Luma([if rows[y as usize / scale][x as usize / scale] { 0 } else { 255 }])
+            });
+            let mut prepared = rqrr::PreparedImage::prepare(picture);
+            prepared.detect_grids()[0].decode().unwrap().1
+        };
+        assert_eq!(Controller::wifi_network("Wi-Fi Home", "Home; 5 GHz"), "Home; 5 GHz");
+        assert_eq!(decoded(Controller::wifi_code("Home; 5 GHz", "correct horse")), "WIFI:T:WPA;S:Home\\; 5 GHz;P:correct horse;;");
+        assert_eq!(Controller::wifi_network("Wi-Fi Guest", ""), "Guest", "a network saved without a name keeps it in the title, as on the phone");
+        assert_eq!(decoded(Controller::wifi_code("Guest", "")), "WIFI:T:nopass;S:Guest;;");
+        for title in ["Wi-Fi network", "Wi-Fi network 2", "Router"] {
+            assert_eq!(Controller::wifi_network(title, ""), "", "{title} names no network to share");
+        }
+        assert_eq!(Controller::wifi_network("Wi-Fi network 2", "Studio"), "Studio");
+        assert_eq!(Controller::wifi_code("", "secret"), "", "no code without a network");
     }
 
     #[test]

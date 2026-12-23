@@ -67,6 +67,9 @@ FocusScope {
         const action = pending
         pending = ""
         confirmDialog.close()
+        if (ok && message.length > 0) {
+            main.showMessage(message, false)
+        }
         if (action === "create") {
             createError = ok || throttled ? "" : message
             if (ok) {
@@ -219,7 +222,8 @@ FocusScope {
                     Label {
                         objectName: "hiddenCreateReason"
                         Layout.fillWidth: true
-                        visible: text.length > 0 && !hiddenRoot.busy
+                        opacity: text.length > 0 && !hiddenRoot.busy ? 1 : 0
+                        Accessible.ignored: opacity === 0
                         wrapMode: Text.WordWrap
                         text: hiddenRoot.createReason
                         color: theme.placeholderText
@@ -277,7 +281,8 @@ FocusScope {
                     Label {
                         objectName: "hiddenDeleteReason"
                         Layout.fillWidth: true
-                        visible: text.length > 0 && !hiddenRoot.busy
+                        opacity: text.length > 0 && !hiddenRoot.busy ? 1 : 0
+                        Accessible.ignored: opacity === 0
                         wrapMode: Text.WordWrap
                         text: hiddenRoot.deleteReason
                         color: theme.placeholderText

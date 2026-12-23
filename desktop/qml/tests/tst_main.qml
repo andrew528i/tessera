@@ -398,9 +398,12 @@ TestCase {
         settle()
         verify(!named("hiddenCreateError").visible, "the error goes away once the user edits")
         named("hiddenRepeatPassword").field.text = "quiet hidden room"
+        const createTop = named("hiddenDelete").mapToItem(main.contentItem, 0, 0).y
         press("hiddenCreate")
-        fake.hiddenSpaceFinished(true, "")
+        fake.hiddenSpaceFinished(true, "Hidden space created. Unlock with the hidden password to open it.")
         settle()
+        compare(main.messageText, "Hidden space created. Unlock with the hidden password to open it.", "the user is told the space exists")
+        compare(named("hiddenDelete").mapToItem(main.contentItem, 0, 0).y, createTop, "the reason line keeps its place, so nothing below moves")
         compare(named("hiddenNewPassword").text, "")
         compare(named("hiddenRepeatPassword").text, "")
         compare(create.text, "Create")
@@ -1793,6 +1796,15 @@ TestCase {
         press("healthReused:/Work/GitHub")
         compare(main.section, "passwords")
         compare(main.selectedPath, "/Work/GitHub")
+        main.selectSection("health")
+        settle()
+        const weak = named("healthEntry:/Personal/Mail")
+        verify(weak.activeFocusOnTab, "Tab reaches a weak password row")
+        weak.forceActiveFocus()
+        compare(weak.border.width, 2, "the focused row shows the focus ring")
+        keyClick(Qt.Key_Return)
+        compare(main.section, "passwords", "Enter opens the entry")
+        compare(main.selectedPath, "/Personal/Mail")
     }
 
     function test_closing_the_window_keeps_tessera_running_and_explains_it_once_without_a_tray() {

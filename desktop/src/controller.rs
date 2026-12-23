@@ -2901,7 +2901,7 @@ impl Controller {
         self.ui(Update::UnlockVisible(false));
         let mut wanted = BTreeSet::new();
         let hidden = self.hidden_space();
-        let icons_shown = self.settings.website_icons && !hidden;
+        let icons_shown = self.settings.website_icons;
         for entry in &mut entries {
             let site = entry["urls"].as_str().unwrap_or_default().lines().map(icons::site).find(|site| !site.is_empty()).unwrap_or_default();
             let mut icon = if icons_shown { self.icons.shown(&site) } else { String::new() };
@@ -5430,8 +5430,25 @@ mod tests {
     }
 
     #[test]
-    fn hidden_entries_do_not_fetch_or_cache_website_icons() {
+    fn hidden_entries_show_an_already_cached_icon_but_never_fetch_or_cache_one() {
         let mut fixture = Fixture::unlocked();
+        let tiles = fixture.cache.path().join("tiles");
+        std::fs::create_dir_all(&tiles).unwrap();
+        image::RgbaImage::from_pixel(64, 64, image::Rgba([88, 204, 2, 255])).save(tiles.join("known.example.png")).unwrap();
+        let files = |root: &std::path::Path| -> BTreeSet<PathBuf> {
+            let mut found = BTreeSet::new();
+            let mut pending = vec![root.to_path_buf()];
+            while let Some(directory) = pending.pop() {
+                for entry in std::fs::read_dir(&directory).into_iter().flatten().flatten() {
+                    if entry.path().is_dir() {
+                        pending.push(entry.path());
+                    }
+                    found.insert(entry.path());
+                }
+            }
+            found
+        };
+        let before = files(fixture.cache.path());
         fixture.controller.status = Some(Status {
             vault: true,
             unlocked: true,
@@ -5448,10 +5465,20 @@ mod tests {
         client
             .save_entry(&json!({ "kind": "login", "title": "Hidden", "values": { "urls": "https://hidden.example.com" } }))
             .unwrap();
+        client
+            .save_entry(&json!({ "kind": "login", "title": "Known", "values": { "urls": "https://known.example" } }))
+            .unwrap();
         fixture.controller.load_entries(false);
-        fixture.settle();
-        let tiles = fixture.cache.path().join("tiles");
-        assert!(!tiles.join("hidden.example.com.png").exists());
+        let mut entries = Vec::new();
+        for effect in fixture.settle() {
+            if let Effect::Ui(Update::Entries { entries: shown, .. }) = effect {
+                entries = shown;
+            }
+        }
+        let icon = |title: &str| entries.iter().find(|entry| entry["title"] == title).unwrap()["icon"].as_str().unwrap().to_owned();
+        assert!(icon("Known").ends_with("tiles/known.example.png?q=0"), "an icon cached from ordinary use is shown: {}", icon("Known"));
+        assert_eq!(icon("Hidden"), "", "an unknown site gets the letter tile");
+        assert_eq!(files(fixture.cache.path()), before, "nothing is fetched or written to the icon cache");
         assert!(!fixture.controller.fetching_icons);
     }
 

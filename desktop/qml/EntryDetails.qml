@@ -203,9 +203,10 @@ ColumnLayout {
     function copyTotp() {
         updateRemaining()
         if (loading || !totpCode || (expiresAt > 0 && Date.now() / 1000 >= expiresAt)) {
-            return
+            return false
         }
         copyValue(totpCode, qsTr("Code copied. The clipboard clears in %n seconds.", "", details.clipboardSeconds), expiresAt, true)
+        return true
     }
 
     function updateRemaining() {
@@ -368,12 +369,16 @@ ColumnLayout {
                 onClicked: details.passkeyOpen = !details.passkeyOpen
             }
             IconAction {
+                id: copyAction
                 objectName: row.modelData.name !== "passkey" && !row.app ? "detailsCopyButton:" + row.modelData.name : ""
                 visible: row.modelData.name !== "passkey" && !row.app
                 Layout.alignment: row.modelData.multiline ? Qt.AlignTop : Qt.AlignVCenter
                 iconName: "copy"
-                onClicked: details.copyField(row.modelData)
-                ToolTip.text: qsTr("Copy %1").arg(row.label)
+                onClicked: {
+                    details.copyField(row.modelData)
+                    copyAction.confirm()
+                }
+                ToolTip.text: copyAction.confirmed ? qsTr("%1 copied").arg(row.label) : qsTr("Copy %1").arg(row.label)
             }
         }
     }
@@ -525,8 +530,8 @@ ColumnLayout {
             width: cardPages.width + cardPages.step
             height: cardPages.height
             Behavior on x {
-                enabled: !pageDrag.active && !cardPages.instant
-                NumberAnimation { id: slide; duration: 250; easing.type: Easing.OutCubic }
+                enabled: !pageDrag.active && !cardPages.instant && !theme.reducedMotion
+                NumberAnimation { id: slide; duration: theme.motionStandard; easing.type: Easing.OutCubic }
             }
 
             ColumnLayout {
@@ -556,18 +561,26 @@ ColumnLayout {
                         onClicked: bankCard.back = !bankCard.back
                     }
                     Pill {
+                        id: copyCvvPill
                         objectName: "detailsCopyCvv"
                         visible: !!details.cardFields["card.cvv"]
                         iconName: "copy"
                         text: qsTr("Copy CVV")
-                        onClicked: details.copyField(details.cardFields["card.cvv"])
+                        onClicked: {
+                            details.copyField(details.cardFields["card.cvv"])
+                            copyCvvPill.confirm()
+                        }
                     }
                     Pill {
+                        id: copyPinPill
                         objectName: "detailsCopyPin"
                         visible: !!details.cardFields["card.pin"]
                         iconName: "copy"
                         text: qsTr("Copy PIN")
-                        onClicked: details.copyField(details.cardFields["card.pin"])
+                        onClicked: {
+                            details.copyField(details.cardFields["card.pin"])
+                            copyPinPill.confirm()
+                        }
                     }
                 }
                 Label {
@@ -716,11 +729,16 @@ ColumnLayout {
                             period: details.totpPeriod
                         }
                         IconAction {
+                            id: totpCopyAction
                             objectName: "detailsTotpCopyButton"
                             iconName: "copy"
                             enabled: details.totpShown
-                            onClicked: details.copyTotp()
-                            ToolTip.text: qsTr("Copy %1").arg(qsTr("One-time code"))
+                            onClicked: {
+                                if (details.copyTotp()) {
+                                    totpCopyAction.confirm()
+                                }
+                            }
+                            ToolTip.text: totpCopyAction.confirmed ? qsTr("%1 copied").arg(qsTr("One-time code")) : qsTr("Copy %1").arg(qsTr("One-time code"))
                         }
                     }
                 }

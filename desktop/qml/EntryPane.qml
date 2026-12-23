@@ -437,11 +437,15 @@ Rectangle {
                                     ToolTip.text: versionField.shown ? qsTr("Hide %1").arg(versionField.modelData.label) : qsTr("Show %1").arg(versionField.modelData.label)
                                 }
                                 OverlayButton {
+                                    id: versionCopy
                                     objectName: "versionCopy:" + versionField.modelData.name
                                     variant: "quiet"
                                     Layout.preferredWidth: theme.controlHeight
                                     iconName: "copy"
-                                    onClicked: main.api.copyValue(versionField.modelData.value, qsTr("%1 copied for 15 seconds.").arg(versionField.modelData.label), 0, versionField.modelData.secret)
+                                    onClicked: {
+                                        main.api.copyValue(versionField.modelData.value, qsTr("%1 copied for 15 seconds.").arg(versionField.modelData.label), 0, versionField.modelData.secret)
+                                        versionCopy.confirm()
+                                    }
                                     ToolTip.visible: hovered
                                     ToolTip.text: qsTr("Copy %1").arg(versionField.modelData.label)
                                 }

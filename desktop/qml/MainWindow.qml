@@ -1130,11 +1130,8 @@ Window {
         return groupList().filter(name => name !== current)
     }
 
-    function moveSelectedTo(group) {
+    function selectionMoves(group) {
         const paths = selectedPaths.length > 0 ? selectedPaths : (selectedPath ? [selectedPath] : [])
-        if (paths.length === 0) {
-            return
-        }
         const moves = []
         const previous = []
         for (const path of paths) {
@@ -1142,11 +1139,30 @@ Window {
             moves.push({ "id": path, "group": group ? group : null })
             previous.push({ "id": path, "group": entry.group ? entry.group : null })
         }
-        api.moveEntries(JSON.stringify(moves), JSON.stringify(previous), group || "")
+        return { "moves": JSON.stringify(moves), "previous": JSON.stringify(previous), "count": paths.length }
+    }
+
+    function moveSelectedTo(group) {
+        const selection = selectionMoves(group)
+        if (selection.count === 0) {
+            return
+        }
+        api.moveEntries(selection.moves, selection.previous, group || "")
         selectedPaths = []
     }
 
-    function createGroupFromMenu() {
+    function moveSelectedToNewGroup(name) {
+        const selection = selectionMoves(name)
+        if (selection.count === 0) {
+            api.createGroup(name)
+            return
+        }
+        api.createGroupAndMove(name, selection.moves, selection.previous)
+        selectedPaths = []
+    }
+
+    function createGroupFromMenu(moveSelection) {
+        groupDialogMove = moveSelection === true
         groupDialogTitle = qsTr("New group")
         groupDialogEdit = false
         groupDialogName = ""
@@ -1156,6 +1172,7 @@ Window {
     }
     property string groupDialogTitle: "New group"
     property bool groupDialogEdit: false
+    property bool groupDialogMove: false
     property bool groupDialogOpen: false
     property string groupDialogName: ""
     property string groupDialogTarget: ""
@@ -1205,8 +1222,12 @@ Window {
                 groupDialogError = qsTr("This group already exists")
                 return false
             }
-            pendingGroupSelect = name
-            api.createGroup(name)
+            if (groupDialogMove) {
+                moveSelectedToNewGroup(name)
+            } else {
+                pendingGroupSelect = name
+                api.createGroup(name)
+            }
         }
         groupDialogOpen = false
         return true

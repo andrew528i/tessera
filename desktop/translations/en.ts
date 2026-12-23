@@ -6282,6 +6282,11 @@
     </message>
     <message>
         <location line="+1" />
+        <source>Group “%1” created · %2 moved there</source>
+        <translation>Group “%1” created · %2 moved there</translation>
+    </message>
+    <message>
+        <location line="+1" />
         <source>Group “%1” deleted · %2 moved to the trash</source>
         <translation>Group “%1” deleted · %2 moved to the trash</translation>
     </message>

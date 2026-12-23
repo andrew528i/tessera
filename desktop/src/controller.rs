@@ -2522,6 +2522,14 @@ impl Controller {
     }
 
     pub fn move_entries(&mut self, moves: Value, previous: Value, label: String) {
+        self.move_into(moves, previous, label, false);
+    }
+
+    pub fn create_group_and_move(&mut self, name: String, moves: Value, previous: Value) {
+        self.move_into(moves, previous, name, true);
+    }
+
+    fn move_into(&mut self, moves: Value, previous: Value, label: String, create: bool) {
         #[derive(Deserialize)]
         struct MovedFrom {
             id: String,
@@ -2541,10 +2549,15 @@ impl Controller {
         self.mutate_outcome(
             "Moving",
             move |client| {
+                if create {
+                    client.create_group(&label)?;
+                }
                 let moved = client.move_entries(&moves)?;
                 let undo_groups = client.group_ids(&names);
                 let entries = entry_count(moved);
-                let message = if !label.is_empty() {
+                let message = if create {
+                    crate::native::trn("Group “%1” created · %2 moved there", &[&label, &entries])
+                } else if !label.is_empty() {
                     crate::native::trn("%1 moved to %2", &[&entries, &crate::native::tr(&label)])
                 } else if general {
                     crate::native::trn("%1 moved to General", &[&entries])

@@ -8,13 +8,14 @@ use tessera_core::form::{Field, FieldKind, Input};
 use zeroize::Zeroizing;
 
 pub const MAX_MESSAGE: usize = 256 * 1024;
-pub const MAX_REPLY: usize = 1024 * 1024;
+pub const MAX_REPLY: usize = 1000 * 1000;
 pub const MAX_FIELDS: usize = 200;
 pub const MAX_TEXT: usize = 256;
 pub const MAX_PAGE_TEXT: usize = 4096;
 pub const MAX_QUERY: usize = 200;
 pub const MAX_HOSTS: usize = 50;
 pub const MAX_OPTIONS: usize = 400;
+pub const MAX_NAME: usize = 64;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Refusal {
@@ -33,15 +34,16 @@ pub struct Page {
 
 #[derive(Debug)]
 pub enum Command {
-    State,
-    Logins { origin: String },
-    Search { query: String },
-    Value { id: Id, field: Copied },
-    Icons { hosts: Vec<String> },
-    Cards,
+    Pair { name: String, token: Secret },
+    State { token: Secret },
+    Logins { token: Secret, origin: String },
+    Search { token: Secret, query: String },
+    Value { token: Secret, id: Id, field: Copied },
+    Icons { token: Secret, hosts: Vec<String> },
+    Cards { token: Secret },
     Judge { origin: String, page: Page, previous: Option<String> },
-    Fill { origin: String, id: Id, page: Page, anchor: Option<usize> },
-    FillCard { origin: String, id: Id, page: Page, anchor: Option<usize> },
+    Fill { token: Secret, origin: String, id: Id, page: Page, anchor: Option<usize>, code: bool },
+    FillCard { token: Secret, origin: String, id: Id, page: Page, anchor: Option<usize> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -65,15 +67,16 @@ impl Copied {
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 enum Message {
-    State {},
-    Logins { origin: String },
-    Search { query: String },
-    Value { id: Id, field: Copied },
-    Icons { hosts: Vec<String> },
-    Cards {},
+    Pair { name: String, token: Secret },
+    State { token: Secret },
+    Logins { token: Secret, origin: String },
+    Search { token: Secret, query: String },
+    Value { token: Secret, id: Id, field: Copied },
+    Icons { token: Secret, hosts: Vec<String> },
+    Cards { token: Secret },
     Judge { origin: String, form: Form, #[serde(default)] previous: Option<String> },
-    Fill { origin: String, id: Id, form: Form, #[serde(default)] anchor: Option<usize> },
-    FillCard { origin: String, id: Id, form: Form, #[serde(default)] anchor: Option<usize> },
+    Fill { token: Secret, origin: String, id: Id, form: Form, #[serde(default)] anchor: Option<usize>, #[serde(default)] code: bool },
+    FillCard { token: Secret, origin: String, id: Id, form: Form, #[serde(default)] anchor: Option<usize> },
 }
 
 #[derive(Deserialize)]
@@ -205,14 +208,16 @@ pub fn write(writer: &mut impl Write, reply: &impl Serialize) -> std::io::Result
 pub fn parse(bytes: &[u8]) -> Result<Command, Refusal> {
     let message: Message = serde_json::from_slice(bytes).map_err(|_| Refusal::Invalid)?;
     Ok(match message {
-        Message::State {} => Command::State,
-        Message::Cards {} => Command::Cards,
-        Message::Logins { origin } => Command::Logins { origin: checked_origin(origin)? },
-        Message::Search { query } if !query.trim().is_empty() && query.chars().count() <= MAX_QUERY => Command::Search { query },
+        Message::Pair { name, token } if name.chars().count() <= MAX_NAME => Command::Pair { name, token: checked_token(token)? },
+        Message::Pair { .. } => return Err(Refusal::Invalid),
+        Message::State { token } => Command::State { token: checked_token(token)? },
+        Message::Cards { token } => Command::Cards { token: checked_token(token)? },
+        Message::Logins { token, origin } => Command::Logins { token: checked_token(token)?, origin: checked_origin(origin)? },
+        Message::Search { token, query } if !query.trim().is_empty() && query.chars().count() <= MAX_QUERY => Command::Search { token: checked_token(token)?, query },
         Message::Search { .. } => return Err(Refusal::Invalid),
-        Message::Value { id, field } => Command::Value { id, field },
-        Message::Icons { hosts } if hosts.len() <= MAX_HOSTS && hosts.iter().all(|host| tessera_core::site::origin(&format!("https://{host}")).is_some()) => {
-            Command::Icons { hosts }
+        Message::Value { token, id, field } => Command::Value { token: checked_token(token)?, id, field },
+        Message::Icons { token, hosts } if hosts.len() <= MAX_HOSTS && hosts.iter().all(|host| tessera_core::site::origin(&format!("https://{host}")).is_some()) => {
+            Command::Icons { token: checked_token(token)?, hosts }
         }
         Message::Icons { .. } => return Err(Refusal::Invalid),
         Message::Judge { origin, form, previous } => Command::Judge {
@@ -220,15 +225,20 @@ pub fn parse(bytes: &[u8]) -> Result<Command, Refusal> {
             page: checked_form(form)?,
             previous: previous.map(checked_origin).transpose()?,
         },
-        Message::Fill { origin, id, form, anchor } => {
+        Message::Fill { token, origin, id, form, anchor, code } => {
             let page = checked_form(form)?;
-            Command::Fill { origin: checked_origin(origin)?, id, anchor: checked_anchor(anchor, &page)?, page }
+            Command::Fill { token: checked_token(token)?, origin: checked_origin(origin)?, id, anchor: checked_anchor(anchor, &page)?, page, code }
         }
-        Message::FillCard { origin, id, form, anchor } => {
+        Message::FillCard { token, origin, id, form, anchor } => {
             let page = checked_form(form)?;
-            Command::FillCard { origin: checked_origin(origin)?, id, anchor: checked_anchor(anchor, &page)?, page }
+            Command::FillCard { token: checked_token(token)?, origin: checked_origin(origin)?, id, anchor: checked_anchor(anchor, &page)?, page }
         }
     })
+}
+
+fn checked_token(token: Secret) -> Result<Secret, Refusal> {
+    let fits = (32..=128).contains(&token.len()) && token.chars().all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_'));
+    if fits { Ok(token) } else { Err(Refusal::Invalid) }
 }
 
 fn checked_origin(origin: String) -> Result<String, Refusal> {
@@ -323,8 +333,14 @@ mod tests {
         bytes
     }
 
+    const TOKEN: &str = "f3Kq9vXn2LmP8sTzR4wYb7cJh1dGe6uA0oNiVkEx5yQ";
+
     fn form(fields: &str) -> String {
-        format!(r#"{{"op":"fill","origin":"https://example.com","id":"{}","form":{{"fields":{fields},"screen":"Sign in","buttons":"Sign in"}}}}"#, Id([7; 16]))
+        format!(r#"{{"op":"fill","token":"{TOKEN}","origin":"https://example.com","id":"{}","form":{{"fields":{fields},"screen":"Sign in","buttons":"Sign in"}}}}"#, Id([7; 16]))
+    }
+
+    fn with_token(body: &str) -> String {
+        body.replacen("{", &format!(r#"{{"token":"{TOKEN}","#), 1)
     }
 
     fn command(body: &str) -> Result<Command, Refusal> {
@@ -359,9 +375,14 @@ mod tests {
 
     #[test]
     fn only_known_requests_with_a_real_origin_pass() {
-        assert!(matches!(command(r#"{"op":"logins","origin":"https://github.com"}"#), Ok(Command::Logins { origin }) if origin == "https://github.com"));
-        assert!(matches!(command(r#"{"op":"state"}"#), Ok(Command::State)));
-        assert!(matches!(command(r#"{"op":"cards"}"#), Ok(Command::Cards)));
+        assert!(matches!(command(&with_token(r#"{"op":"logins","origin":"https://github.com"}"#)), Ok(Command::Logins { origin, .. }) if origin == "https://github.com"));
+        assert!(matches!(command(&with_token(r#"{"op":"state"}"#)), Ok(Command::State { .. })));
+        assert!(matches!(command(&with_token(r#"{"op":"cards"}"#)), Ok(Command::Cards { .. })));
+        assert!(matches!(command(&with_token(r#"{"op":"pair","name":"Firefox"}"#)), Ok(Command::Pair { .. })));
+        assert_eq!(command(r#"{"op":"state"}"#).unwrap_err(), Refusal::Invalid, "every vault request carries the pairing key");
+        assert_eq!(command(r#"{"op":"state","token":"short"}"#).unwrap_err(), Refusal::Invalid);
+        assert_eq!(command(&format!(r#"{{"op":"state","token":"{TOKEN}!"}}"#)).unwrap_err(), Refusal::Invalid);
+        assert_eq!(command(&with_token(&format!(r#"{{"op":"pair","name":"{}"}}"#, "x".repeat(65)))).unwrap_err(), Refusal::Invalid);
         for refused in [
             "",
             "[]",
@@ -379,17 +400,18 @@ mod tests {
             r#"{"op":"logins","origin":7}"#,
             r#"{"op":"logins"}"#,
         ] {
+            let refused = &with_token(refused);
             assert_eq!(command(refused).unwrap_err(), Refusal::Invalid, "{refused}");
         }
     }
 
     #[test]
     fn search_copy_and_icon_requests_are_bounded() {
-        assert!(matches!(command(r#"{"op":"search","query":"git"}"#), Ok(Command::Search { query }) if query == "git"));
+        assert!(matches!(command(&with_token(r#"{"op":"search","query":"git"}"#)), Ok(Command::Search { query, .. }) if query == "git"));
         let id = Id([7; 16]);
-        assert!(matches!(command(&format!(r#"{{"op":"value","id":"{id}","field":"password"}}"#)), Ok(Command::Value { field: Copied::Password, .. })));
-        assert!(matches!(command(&format!(r#"{{"op":"value","id":"{id}","field":"code"}}"#)), Ok(Command::Value { field: Copied::Code, .. })));
-        assert!(matches!(command(r#"{"op":"icons","hosts":["github.com","xn--80ak6aa92e.com"]}"#), Ok(Command::Icons { hosts }) if hosts.len() == 2));
+        assert!(matches!(command(&with_token(&format!(r#"{{"op":"value","id":"{id}","field":"password"}}"#))), Ok(Command::Value { field: Copied::Password, .. })));
+        assert!(matches!(command(&with_token(&format!(r#"{{"op":"value","id":"{id}","field":"code"}}"#))), Ok(Command::Value { field: Copied::Code, .. })));
+        assert!(matches!(command(&with_token(r#"{"op":"icons","hosts":["github.com","xn--80ak6aa92e.com"]}"#)), Ok(Command::Icons { hosts, .. }) if hosts.len() == 2));
         for refused in [
             r#"{"op":"search","query":"  "}"#.to_owned(),
             format!(r#"{{"op":"search","query":"{}"}}"#, "a".repeat(MAX_QUERY + 1)),
@@ -399,6 +421,7 @@ mod tests {
             r#"{"op":"icons","hosts":["../etc"]}"#.to_owned(),
             format!(r#"{{"op":"icons","hosts":[{}]}}"#, vec![r#""a.com""#; MAX_HOSTS + 1].join(",")),
         ] {
+            let refused = with_token(&refused);
             assert_eq!(command(&refused).unwrap_err(), Refusal::Invalid, "{refused}");
         }
     }

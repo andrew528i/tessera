@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use serde::Serialize;
-use tessera_api::{ApiError, Client, ErrorCode, PageCardSecret, PageCardView, PageLogin, PageSecret, Request, Revealed, Secret, WebsiteIconView};
+use tessera_api::{ApiError, BrowserPairing, Client, ErrorCode, PageCardSecret, PageCardView, PageLogin, PageSecret, Request, Revealed, Secret, WebsiteIconView};
 use tessera_core::Id;
 use tessera_core::checkout::Card;
 use zeroize::Zeroizing;
@@ -16,10 +16,11 @@ use crate::message::{Command, Filled, Judged, Page, Refusal, Reply, Value};
 
 const FIREFOX_ID: &str = "tessera@panzer.dev";
 const CHROMIUM_ORIGIN: &str = "chrome-extension://fmjicmdijbdlkanalofapibkigndflbh/";
+const BROWSERS: [&str; 10] = ["firefox", "librewolf", "waterfox", "floorp", "brave", "chrome", "chromium", "vivaldi", "msedge", "opera"];
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    if !called_by_tessera(&arguments) {
+    if !called_by_tessera(&arguments) || !started_by_browser() {
         eprintln!("tessera-browser-host: only the Tessera browser extension may start this program");
         return ExitCode::FAILURE;
     }
@@ -49,17 +50,30 @@ fn called_by_tessera(arguments: &[String]) -> bool {
     arguments.iter().any(|argument| argument == FIREFOX_ID || argument == CHROMIUM_ORIGIN)
 }
 
+fn started_by_browser() -> bool {
+    let parent = std::os::unix::process::parent_id();
+    std::fs::read_link(format!("/proc/{parent}/exe")).is_ok_and(|path| browser_program(&path))
+}
+
+fn browser_program(path: &Path) -> bool {
+    let name = path.file_name().map(|name| name.to_string_lossy().to_lowercase()).unwrap_or_default();
+    BROWSERS.iter().any(|browser| name.contains(browser))
+}
+
 fn answer(socket: &Path, command: Command, output: &mut impl std::io::Write) -> std::io::Result<()> {
     match command {
-        Command::State => send(output, call::<Vec<WebsiteIconView>>(socket, &Request::PageIcons { hosts: Vec::new() }).map(|_| "unlocked")),
-        Command::Logins { origin } => send(output, call::<Vec<PageLogin>>(socket, &Request::PageLogins { origin })),
-        Command::Search { query } => send(output, call::<Vec<PageLogin>>(socket, &Request::PageSearch { query })),
-        Command::Value { id, field } => send(output, call::<Revealed>(socket, &Request::PageValue { id, field: field.name().to_owned() }).map(|revealed| revealed.value)),
-        Command::Icons { hosts } => send(output, call::<Vec<WebsiteIconView>>(socket, &Request::PageIcons { hosts }).map(icons)),
-        Command::Cards => send(output, call::<Vec<PageCardView>>(socket, &Request::PageCards)),
+        Command::Pair { name, token } => send(output, call::<BrowserPairing>(socket, &Request::BrowserPair { name, token })),
+        Command::State { token } => send(output, call::<()>(socket, &Request::PageState { token }).map(|()| "unlocked")),
+        Command::Logins { token, origin } => send(output, call::<Vec<PageLogin>>(socket, &Request::PageLogins { token, origin })),
+        Command::Search { token, query } => send(output, call::<Vec<PageLogin>>(socket, &Request::PageSearch { token, query })),
+        Command::Value { token, id, field } => {
+            send(output, call::<Revealed>(socket, &Request::PageValue { token, id, field: field.name().to_owned() }).map(|revealed| revealed.value))
+        }
+        Command::Icons { token, hosts } => send(output, call::<Vec<WebsiteIconView>>(socket, &Request::PageIcons { token, hosts }).map(icons)),
+        Command::Cards { token } => send(output, call::<Vec<PageCardView>>(socket, &Request::PageCards { token })),
         Command::Judge { origin, page, previous } => send(output, Ok::<_, &str>(judge(&origin, &page, previous.as_deref()))),
-        Command::Fill { origin, id, page, anchor } => send(output, fill(socket, origin, id, &page, anchor)),
-        Command::FillCard { origin, id, page, anchor } => send(output, fill_card(socket, &origin, id, &page, anchor)),
+        Command::Fill { token, origin, id, page, anchor, code } => send(output, fill(socket, token, origin, id, &page, anchor, code)),
+        Command::FillCard { token, origin, id, page, anchor } => send(output, fill_card(socket, token, &origin, id, &page, anchor)),
     }
 }
 
@@ -86,17 +100,21 @@ fn judge(origin: &str, page: &Page, previous: Option<&str>) -> Judged {
     Judged { roles: plan::roles(page).into_iter().map(|role| role.map(|role| role.name())).collect(), continues }
 }
 
-fn fill(socket: &Path, origin: String, id: Id, page: &Page, anchor: Option<usize>) -> Result<Filled, &'static str> {
+fn fill(socket: &Path, token: Secret, origin: String, id: Id, page: &Page, anchor: Option<usize>, with_code: bool) -> Result<Filled, &'static str> {
     let roles = plan::roles(page);
     let targets = plan::login_targets(page, &roles, anchor);
     if targets.reason.is_some() {
         return Ok(Filled { values: Vec::new(), reason: targets.reason });
     }
     let mut client = connect(socket)?;
-    let secret: PageSecret = client.call(&Request::PageFill { origin, id }).map_err(code)?;
+    let secret: PageSecret = client.call(&Request::PageFill { token: token.clone(), origin, id }).map_err(code)?;
     let code_value = match targets.code {
-        Some(_) => Some(client.call::<Revealed>(&Request::PageValue { id, field: "code".into() }).map_err(code)?.value),
-        None => None,
+        Some(_) if with_code => match client.call::<Revealed>(&Request::PageValue { token, id, field: "code".into() }) {
+            Ok(revealed) => Some(revealed.value),
+            Err(error) if matches!(error.code, ErrorCode::NotFound | ErrorCode::Invalid) => None,
+            Err(error) => return Err(code(error)),
+        },
+        _ => None,
     };
     let values: Vec<Value> = [("text", targets.username, secret.username), ("password", targets.password, secret.password), ("text", targets.code, code_value)]
         .into_iter()
@@ -106,12 +124,12 @@ fn fill(socket: &Path, origin: String, id: Id, page: &Page, anchor: Option<usize
     Ok(Filled { values, reason })
 }
 
-fn fill_card(socket: &Path, origin: &str, id: Id, page: &Page, anchor: Option<usize>) -> Result<Filled, &'static str> {
+fn fill_card(socket: &Path, token: Secret, origin: &str, id: Id, page: &Page, anchor: Option<usize>) -> Result<Filled, &'static str> {
     let secure = tessera_core::site::origin(origin).is_some_and(|page| page.secure || matches!(page.host.as_str(), "localhost" | "127.0.0.1" | "::1"));
     if !secure {
         return Ok(Filled { values: Vec::new(), reason: Some("insecure") });
     }
-    let secret: PageCardSecret = call(socket, &Request::PageCard { id })?;
+    let secret: PageCardSecret = call(socket, &Request::PageCard { token, id })?;
     let plain = |value: Option<Secret>| value.map(|value| value.as_str().to_owned());
     let card = Zeroizing::new(Card {
         number: plain(secret.number),
@@ -146,6 +164,9 @@ fn code(error: ApiError) -> &'static str {
         ErrorCode::Locked => "locked",
         ErrorCode::NoVault => "no_vault",
         ErrorCode::NotFound => "not_found",
+        ErrorCode::Unpaired => "unpaired",
+        ErrorCode::Throttled { .. } => "busy",
+        ErrorCode::Invalid if error.message.contains("unknown variant") => "outdated",
         ErrorCode::Invalid => "invalid",
         _ => "failed",
     }
@@ -168,12 +189,24 @@ mod tests {
     }
 
     #[test]
+    fn only_a_browser_program_may_be_the_parent() {
+        for browser in ["/usr/lib64/firefox/firefox", "/nix/store/x-firefox/bin/.firefox-wrapped", "/opt/brave.com/brave/brave", "/usr/lib/chromium/chromium", "/opt/google/chrome/chrome"] {
+            assert!(browser_program(Path::new(browser)), "{browser}");
+        }
+        for other in ["/usr/bin/python3.13", "/usr/bin/bash", "/usr/bin/node", "/home/alex/.local/bin/stealer"] {
+            assert!(!browser_program(Path::new(other)), "{other}");
+        }
+    }
+
+    #[test]
     fn daemon_errors_reach_the_browser_only_as_short_codes() {
         let code_of = |kind: ErrorCode| code(ApiError::new(kind, "/run/tessera/tessera.sock: details"));
         assert_eq!(code_of(ErrorCode::Locked), "locked");
         assert_eq!(code_of(ErrorCode::NoVault), "no_vault");
         assert_eq!(code_of(ErrorCode::NotFound), "not_found");
         assert_eq!(code_of(ErrorCode::Invalid), "invalid");
+        assert_eq!(code_of(ErrorCode::Unpaired), "unpaired");
+        assert_eq!(code(ApiError::new(ErrorCode::Invalid, "unreadable request: unknown variant `page_state`")), "outdated", "an older daemon asks for an update");
         assert_eq!(code_of(ErrorCode::Internal), "failed");
         assert_eq!(code_of(ErrorCode::Corrupt), "failed");
         assert_eq!(connect(Path::new("/nonexistent/tessera.sock")).err(), Some("not_running"));

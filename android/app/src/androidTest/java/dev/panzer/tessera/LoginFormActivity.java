@@ -79,7 +79,7 @@ public class LoginFormActivity extends Activity {
         EditText[] bill = new EditText[] { billName, billEmail, billPhone, billStreet, billSuite, billCity, billState, billZip, billCountry };
         TextView shipHeading = new TextView(this);
         shipHeading.setText("Delivery address");
-        EditText[] ship = new EditText[] { billing("Street address", null, InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS, false), billing("City", null, 0, false), billing("ZIP code", null, 0, false) };
+        EditText[] ship = new EditText[] { billing("Shipping address", null, InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS, false), billing("Delivery city", null, 0, false), billing("Shipping ZIP", null, 0, false) };
         String fields = getIntent().getStringExtra("fields");
         if (fields == null) fields = "username,password";
         EditText[] boxes = new EditText[6];
@@ -189,7 +189,11 @@ public class LoginFormActivity extends Activity {
             }
         }
         layout.addView(submit);
-        layout.addView(echo);
+        if (fields.contains("bill")) {
+            layout.addView(echo, 0);
+        } else {
+            layout.addView(echo);
+        }
         if (fields.contains("bill")) {
             ScrollView scroll = new ScrollView(this);
             scroll.addView(layout);

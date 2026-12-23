@@ -43,7 +43,7 @@ class CardAutofillTest {
             ?: error("no \"$text\" on screen, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
 
     private fun filled(expected: String) {
-        device.wait(Until.findObject(By.text("filled: $expected")), 10_000) ?: error("the form does not show $expected")
+        device.wait(Until.findObject(By.text("filled: $expected")), 10_000) ?: error("the form does not show $expected but " + device.findObject(By.textStartsWith("filled:"))?.text)
     }
 
     private fun sheetField(): UiObject2 =

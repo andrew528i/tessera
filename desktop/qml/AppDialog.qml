@@ -16,6 +16,7 @@ Dialog {
     property string acceptHint: ""
     property string error: ""
     property bool closeOnAccept: true
+    property bool rejectFocused: false
     property int preferredWidth: theme.dialogWidth
     default property alias content: body.data
     signal acceptRequested()
@@ -45,6 +46,10 @@ Dialog {
     }
 
     function focusFirstInput() {
+        if (rejectFocused) {
+            rejectButton.forceActiveFocus()
+            return
+        }
         const input = firstInput(body)
         if (input) {
             input.forceActiveFocus()
@@ -148,6 +153,7 @@ Dialog {
 
             Item { Layout.fillWidth: true; Layout.minimumWidth: 0 }
             OverlayButton {
+                id: rejectButton
                 objectName: control.rejectObjectName
                 visible: control.rejectText.length > 0
                 text: control.rejectText

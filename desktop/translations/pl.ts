@@ -4729,6 +4729,14 @@
         <source>Open the vault with the master password to change it</source>
         <translation>Otwórz sejf hasłem głównym, aby je zmienić</translation>
     </message>
+    <message>
+        <source>Browsers</source>
+        <translation>Przeglądarki</translation>
+    </message>
+    <message>
+        <source>Browsers where the Tessera extension fills your logins</source>
+        <translation>Przeglądarki, w których rozszerzenie Tessera wypełnia loginy</translation>
+    </message>
 </context>
 <context>
     <name>Sidebar</name>
@@ -6460,6 +6468,14 @@
         <source>Update these devices to change this hidden space: %1.</source>
         <translation>Zaktualizuj te urządzenia, aby zmienić tę ukrytą przestrzeń: %1.</translation>
     </message>
+    <message>
+        <source>This pairing request has expired. Ask again from the browser.</source>
+        <translation>Ta prośba o sparowanie wygasła. Poproś ponownie z poziomu przeglądarki.</translation>
+    </message>
+    <message>
+        <source>This browser was already removed.</source>
+        <translation>Ta przeglądarka została już usunięta.</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>
@@ -6648,6 +6664,92 @@
     <message>
         <source>Scan this code with your phone&apos;s camera to join the network</source>
         <translation>Zeskanuj ten kod aparatem telefonu, aby połączyć się z siecią</translation>
+    </message>
+</context>
+<context>
+    <name>BrowserPairing</name>
+    <message>
+        <source>Allow this browser?</source>
+        <translation>Zezwolić tej przeglądarce?</translation>
+    </message>
+    <message>
+        <source>Allow</source>
+        <translation>Zezwól</translation>
+    </message>
+    <message>
+        <source>Don&apos;t allow</source>
+        <translation>Nie zezwalaj</translation>
+    </message>
+    <message>
+        <source>Allow it only if your browser&apos;s Tessera window shows the same code.</source>
+        <translation>Zezwól tylko wtedy, gdy okno Tessera w przeglądarce pokazuje ten sam kod.</translation>
+    </message>
+    <message>
+        <source>Browser paired: %1</source>
+        <translation>Sparowano przeglądarkę: %1</translation>
+    </message>
+    <message>
+        <source>Browser not paired: %1</source>
+        <translation>Nie sparowano przeglądarki: %1</translation>
+    </message>
+    <message>
+        <source>This pairing request has expired. Ask again from the browser.</source>
+        <translation>Ta prośba o sparowanie wygasła. Poproś ponownie z poziomu przeglądarki.</translation>
+    </message>
+</context>
+<context>
+    <name>BrowsersPage</name>
+    <message>
+        <source>Paired %1</source>
+        <translation>Sparowano %1</translation>
+    </message>
+    <message>
+        <source>Browser removed: %1</source>
+        <translation>Usunięto przeglądarkę: %1</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Wstecz</translation>
+    </message>
+    <message>
+        <source>Browsers</source>
+        <translation>Przeglądarki</translation>
+    </message>
+    <message>
+        <source>To pair another browser, open the Tessera extension in it.</source>
+        <translation>Aby sparować kolejną przeglądarkę, otwórz w niej rozszerzenie Tessera.</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Usuń</translation>
+    </message>
+    <message>
+        <source>Remove %1</source>
+        <translation>Usuń %1</translation>
+    </message>
+    <message>
+        <source>No browsers are paired. Open the Tessera extension in your browser to pair it.</source>
+        <translation>Brak sparowanych przeglądarek. Otwórz rozszerzenie Tessera w przeglądarce, aby ją sparować.</translation>
+    </message>
+    <message>
+        <source>Could not load</source>
+        <translation>Nie udało się wczytać</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Spróbuj ponownie</translation>
+    </message>
+    <message>
+        <source>Remove %1?</source>
+        <translation>Usunąć %1?</translation>
+    </message>
+    <message>
+        <source>It can no longer fill logins until you pair it again.</source>
+        <translation>Nie będzie mogła wypełniać loginów, dopóki nie sparujesz jej ponownie.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Anuluj</translation>
     </message>
 </context>
 </TS>

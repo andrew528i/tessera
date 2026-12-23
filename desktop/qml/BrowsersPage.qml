@@ -1,0 +1,255 @@
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+
+FocusScope {
+    id: page
+    required property var main
+    property var browsers: []
+    property bool loaded: false
+    property var removing: null
+    property string removeName: ""
+    property string removingId: ""
+    readonly property string loadError: main.screenErrors["browsers"] || ""
+    readonly property var dateLocale: Qt.locale(main.settings.language && main.settings.language !== "system" ? main.settings.language : Qt.locale().name)
+    signal closeRequested()
+
+    function reload() {
+        loaded = false
+        main.api.loadBrowsers()
+    }
+
+    function pairedText(browser) {
+        return qsTr("Paired %1").arg(new Date(Number(browser.added)).toLocaleString(dateLocale, "d MMM yyyy"))
+    }
+
+    function askRemove(browser) {
+        removing = browser
+        removeName = browser.name
+        removeDialog.open()
+    }
+
+    function confirmRemove() {
+        if (removing === null) {
+            return
+        }
+        removingId = removing.id
+        main.api.removeBrowser(removing.id)
+    }
+
+    function removed(result) {
+        if (result.id !== removingId || removing === null) {
+            return
+        }
+        const name = removing.name
+        removingId = ""
+        removing = null
+        if (result.error) {
+            main.showMessage(result.error, true)
+        } else {
+            main.showMessage(qsTr("Browser removed: %1").arg(name), false)
+        }
+    }
+
+    onVisibleChanged: {
+        removeDialog.close()
+        removing = null
+        removingId = ""
+        if (visible) {
+            browsers = []
+            reload()
+            forceActiveFocus()
+        }
+    }
+    Keys.onEscapePressed: closeRequested()
+
+    Connections {
+        target: page.main.api
+        ignoreUnknownSignals: true
+        function onScreenReady(screen, data) {
+            if (screen === "browsers") {
+                page.browsers = JSON.parse(data) || []
+                page.loaded = true
+            } else if (screen === "browserRemoved") {
+                page.removed(JSON.parse(data))
+            }
+        }
+    }
+
+    TesseraPalette { id: theme }
+
+    ColumnLayout {
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: Math.min(parent.width, theme.pageWidth)
+        spacing: theme.spaceL
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.bottomMargin: theme.spaceXs
+            spacing: theme.spaceM
+            OverlayButton {
+                objectName: "browsersBack"
+                variant: "quiet"
+                iconName: "back"
+                Layout.preferredWidth: theme.controlHeight
+                Accessible.name: qsTr("Back")
+                onClicked: page.closeRequested()
+                ToolTip.visible: hovered
+                ToolTip.text: qsTr("Back")
+            }
+            Label {
+                objectName: "browsersTitle"
+                Layout.fillWidth: true
+                text: qsTr("Browsers")
+                color: theme.windowText
+                font.pixelSize: theme.fontTitle
+                font.weight: Font.DemiBold
+                elide: Text.ElideRight
+            }
+        }
+
+        Item {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+
+            ColumnLayout {
+                anchors.fill: parent
+                visible: page.loaded && page.browsers.length > 0
+                spacing: theme.spaceL
+                Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: qsTr("To pair another browser, open the Tessera extension in it.")
+                    color: theme.placeholderText
+                    font.pixelSize: theme.fontSmall
+                }
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Math.max(64, Math.min(browsersList.contentHeight, page.height - 160))
+                    onHeightChanged: browsersList.forceLayout()
+                    radius: theme.radiusM
+                    color: theme.base
+                    border.width: 1
+                    border.color: theme.mid
+                    clip: true
+
+                    ListView {
+                        id: browsersList
+                        objectName: "browsersList"
+                        anchors.fill: parent
+                        clip: true
+                        ScrollBar.vertical: TesseraScrollBar {}
+                        spacing: 0
+                        model: page.browsers
+                        delegate: Rectangle {
+                            required property var modelData
+                            required property int index
+                            objectName: "browserRow:" + modelData.name
+                            width: browsersList.width
+                            height: Math.max(64, rowContent.implicitHeight + 2 * theme.spaceXl)
+                            color: "transparent"
+
+                            RowLayout {
+                                id: rowContent
+                                anchors.fill: parent
+                                anchors.leftMargin: theme.spaceXxl
+                                anchors.rightMargin: theme.spaceXl
+                                spacing: theme.spaceL
+
+                                BrowserIcon {
+                                    name: modelData.name
+                                    size: 32
+                                    Layout.alignment: Qt.AlignVCenter
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: theme.spaceXxs
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: modelData.name
+                                        color: theme.windowText
+                                        font.pixelSize: theme.fontBody
+                                        font.weight: Font.DemiBold
+                                        elide: Text.ElideRight
+                                    }
+                                    Label {
+                                        objectName: "browserPaired:" + modelData.name
+                                        Layout.fillWidth: true
+                                        elide: Text.ElideRight
+                                        text: page.pairedText(modelData)
+                                        color: theme.placeholderText
+                                        font.pixelSize: theme.fontSmall
+                                    }
+                                }
+                                OverlayButton {
+                                    objectName: "removeBrowser:" + modelData.name
+                                    compact: true
+                                    variant: "danger"
+                                    enabled: page.removingId.length === 0
+                                    text: qsTr("Remove")
+                                    Accessible.name: qsTr("Remove %1").arg(modelData.name)
+                                    onClicked: page.askRemove(modelData)
+                                }
+                            }
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                height: 1
+                                color: theme.mid
+                                visible: index < page.browsers.length - 1
+                            }
+                        }
+                    }
+                }
+                Item { Layout.fillHeight: true }
+            }
+
+            TesseraBusyIndicator {
+                objectName: "browsersLoading"
+                visible: !page.loaded && page.loadError.length === 0
+                running: visible
+                anchors.centerIn: parent
+                width: 24
+                height: 24
+            }
+
+            EmptyState {
+                objectName: "browsersEmpty"
+                visible: page.loaded && page.browsers.length === 0
+                anchors.fill: parent
+                iconName: "globe"
+                text: qsTr("No browsers are paired. Open the Tessera extension in your browser to pair it.")
+            }
+
+            EmptyState {
+                objectName: "browsersError"
+                visible: page.loadError.length > 0
+                anchors.fill: parent
+                iconName: "alert"
+                iconColor: theme.warning
+                title: qsTr("Could not load")
+                text: page.loadError
+                actionText: qsTr("Try again")
+                actionObjectName: "browsersRetry"
+                onActionTriggered: page.reload()
+            }
+        }
+    }
+
+    AppDialog {
+        id: removeDialog
+        objectName: "removeBrowserDialog"
+        title: qsTr("Remove %1?").arg(page.removeName)
+        message: qsTr("It can no longer fill logins until you pair it again.")
+        acceptText: qsTr("Remove")
+        acceptVariant: "danger"
+        rejectText: qsTr("Cancel")
+        acceptObjectName: "removeBrowserAccept"
+        rejectObjectName: "removeBrowserCancel"
+        onAcceptRequested: page.confirmRemove()
+        onRejected: page.removing = null
+    }
+}

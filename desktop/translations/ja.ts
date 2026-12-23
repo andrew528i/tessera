@@ -4719,6 +4719,14 @@
         <source>Open the vault with the master password to change it</source>
         <translation>変更するには、マスターパスワードで保管庫を開いてください</translation>
     </message>
+    <message>
+        <source>Browsers</source>
+        <translation>ブラウザ</translation>
+    </message>
+    <message>
+        <source>Browsers where the Tessera extension fills your logins</source>
+        <translation>Tessera 拡張機能がログイン情報を入力するブラウザ</translation>
+    </message>
 </context>
 <context>
     <name>Sidebar</name>
@@ -6448,6 +6456,14 @@
         <source>Update these devices to change this hidden space: %1.</source>
         <translation>この隠しスペースを変更するには、次の端末を更新してください: %1。</translation>
     </message>
+    <message>
+        <source>This pairing request has expired. Ask again from the browser.</source>
+        <translation>このペアリング要求は期限切れです。ブラウザからもう一度要求してください。</translation>
+    </message>
+    <message>
+        <source>This browser was already removed.</source>
+        <translation>このブラウザはすでに削除されています。</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>
@@ -6636,6 +6652,92 @@
     <message>
         <source>Scan this code with your phone&apos;s camera to join the network</source>
         <translation>スマートフォンのカメラでこのコードを読み取ると、このネットワークに接続できます</translation>
+    </message>
+</context>
+<context>
+    <name>BrowserPairing</name>
+    <message>
+        <source>Allow this browser?</source>
+        <translation>このブラウザを許可しますか？</translation>
+    </message>
+    <message>
+        <source>Allow</source>
+        <translation>許可</translation>
+    </message>
+    <message>
+        <source>Don&apos;t allow</source>
+        <translation>許可しない</translation>
+    </message>
+    <message>
+        <source>Allow it only if your browser&apos;s Tessera window shows the same code.</source>
+        <translation>ブラウザの Tessera ウィンドウに同じコードが表示されている場合にのみ許可してください。</translation>
+    </message>
+    <message>
+        <source>Browser paired: %1</source>
+        <translation>ブラウザをペアリングしました: %1</translation>
+    </message>
+    <message>
+        <source>Browser not paired: %1</source>
+        <translation>ブラウザをペアリングしませんでした: %1</translation>
+    </message>
+    <message>
+        <source>This pairing request has expired. Ask again from the browser.</source>
+        <translation>このペアリング要求は期限切れです。ブラウザからもう一度要求してください。</translation>
+    </message>
+</context>
+<context>
+    <name>BrowsersPage</name>
+    <message>
+        <source>Paired %1</source>
+        <translation>%1 にペアリング</translation>
+    </message>
+    <message>
+        <source>Browser removed: %1</source>
+        <translation>ブラウザを削除しました: %1</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>戻る</translation>
+    </message>
+    <message>
+        <source>Browsers</source>
+        <translation>ブラウザ</translation>
+    </message>
+    <message>
+        <source>To pair another browser, open the Tessera extension in it.</source>
+        <translation>別のブラウザをペアリングするには、そのブラウザで Tessera 拡張機能を開きます。</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>削除</translation>
+    </message>
+    <message>
+        <source>Remove %1</source>
+        <translation>%1 を削除</translation>
+    </message>
+    <message>
+        <source>No browsers are paired. Open the Tessera extension in your browser to pair it.</source>
+        <translation>ペアリング済みのブラウザはありません。ペアリングするには、ブラウザで Tessera 拡張機能を開いてください。</translation>
+    </message>
+    <message>
+        <source>Could not load</source>
+        <translation>読み込めませんでした</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>もう一度試す</translation>
+    </message>
+    <message>
+        <source>Remove %1?</source>
+        <translation>%1 を削除しますか？</translation>
+    </message>
+    <message>
+        <source>It can no longer fill logins until you pair it again.</source>
+        <translation>もう一度ペアリングするまで、ログイン情報を入力できなくなります。</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>キャンセル</translation>
     </message>
 </context>
 </TS>

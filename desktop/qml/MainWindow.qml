@@ -1718,6 +1718,11 @@ Window {
         main: main
     }
 
+    BrowserPairing {
+        objectName: "browserPairing"
+        main: main
+    }
+
     DuplicateDialog {
         main: main
     }

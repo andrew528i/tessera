@@ -138,6 +138,7 @@ enum Undo {
 enum PendingScreen {
     Trash,
     Health,
+    Browsers,
     History(String),
 }
 
@@ -260,6 +261,7 @@ pub struct Controller {
     preview_generation: u64,
     preview_running: bool,
     listen_running: bool,
+    browser_requests_running: bool,
     listen_next: Option<(bool, bool)>,
     searches: Vec<SearchAnswer>,
     search_next: Option<(String, String, String)>,
@@ -350,6 +352,7 @@ impl Controller {
             preview_generation: 0,
             preview_running: false,
             listen_running: false,
+            browser_requests_running: false,
             listen_next: None,
             searches: Vec::new(),
             search_next: None,
@@ -2236,7 +2239,7 @@ impl Controller {
                         let data = serde_json::json!({ "screen": screen, "message": message }).to_string();
                         controller.ui(Update::Screen { screen: "error", data });
                         controller.ui(Update::ScreenFailed { screen });
-                        if screen != "trash" && screen != "health" {
+                        if screen != "trash" && screen != "health" && screen != "browsers" {
                             controller.failed(&message);
                         }
                     }
@@ -2266,6 +2269,89 @@ impl Controller {
 
     pub fn remove_device(&mut self, fingerprint: String) {
         self.mutate_then(move |client| client.remove_device(&fingerprint), "Device removed", |controller| controller.load_devices());
+    }
+
+    pub fn load_browser_requests(&mut self) {
+        if self.locking || self.browser_requests_running || !self.client.unlocked() {
+            return;
+        }
+        let token = self.session_generation;
+        self.browser_requests_running = true;
+        let client = self.client.clone();
+        self.work(
+            move || client.browser_requests(),
+            move |controller, pending| {
+                controller.browser_requests_running = false;
+                if token != controller.session_generation {
+                    return;
+                }
+                if let Ok(pending) = pending {
+                    controller.show_screen("browserRequests", &pending);
+                }
+            },
+        );
+    }
+
+    pub fn answer_browser(&mut self, code: String, allow: bool) {
+        if self.locking {
+            return;
+        }
+        let token = self.session_generation;
+        let client = self.client.clone();
+        self.work(
+            move || {
+                let answered = client.answer_browser(&code, allow);
+                (code, answered)
+            },
+            move |controller, (code, answered)| {
+                if token != controller.session_generation {
+                    return;
+                }
+                match answered {
+                    Ok(()) => controller.show_screen("browserAnswer", &serde_json::json!({ "code": code, "allow": allow })),
+                    Err(failure) if failure.locked() => controller.unlock_required(),
+                    Err(failure) => controller.show_screen("browserAnswer", &serde_json::json!({ "code": code, "allow": allow, "error": failure.message() })),
+                }
+            },
+        );
+    }
+
+    pub fn load_browsers(&mut self) {
+        if self.locking || self.reading_value || self.loading_entries {
+            self.queue_screen(PendingScreen::Browsers);
+            return;
+        }
+        self.screen("browsers", |client| client.browsers());
+    }
+
+    pub fn remove_browser(&mut self, id: String) {
+        if self.locking {
+            return;
+        }
+        let token = self.session_generation;
+        let client = self.client.clone();
+        self.work(
+            move || {
+                let removed = client.remove_browser(&id);
+                (id, removed)
+            },
+            move |controller, (id, removed)| {
+                if token != controller.session_generation {
+                    return;
+                }
+                match removed {
+                    Ok(()) => {
+                        controller.show_screen("browserRemoved", &serde_json::json!({ "id": id }));
+                        controller.load_browsers();
+                    }
+                    Err(failure) if failure.locked() => controller.unlock_required(),
+                    Err(failure) => {
+                        controller.show_screen("browserRemoved", &serde_json::json!({ "id": id, "error": failure.message() }));
+                        controller.load_browsers();
+                    }
+                }
+            },
+        );
     }
 
     pub fn invite(&mut self, name: String) {
@@ -2655,6 +2741,7 @@ impl Controller {
         match self.pending_screens.pop_front() {
             Some(PendingScreen::Trash) => self.load_trash(),
             Some(PendingScreen::Health) => self.load_health(),
+            Some(PendingScreen::Browsers) => self.load_browsers(),
             Some(PendingScreen::History(path)) => self.load_history(path),
             None => {}
         }
@@ -3584,6 +3671,16 @@ mod tests {
             .collect()
     }
 
+    fn screens(effects: &[Effect], name: &str) -> Vec<Value> {
+        effects
+            .iter()
+            .filter_map(|effect| match effect {
+                Effect::Ui(Update::Screen { screen, data }) if *screen == name => serde_json::from_str(data).ok(),
+                _ => None,
+            })
+            .collect()
+    }
+
     fn copies(effects: &[Effect]) -> Vec<(String, bool)> {
         effects
             .iter()
@@ -4472,6 +4569,37 @@ mod tests {
         controller.details_answered(1, "/Work/Old".into(), true, Ok((Vec::new(), Vec::new(), secret("123456"), NOW + 30.0)));
         assert!(controller.reading_value);
         assert!(controller.take_effects().is_empty());
+    }
+
+    #[test]
+    fn browser_requests_are_polled_quietly_and_answered_by_their_code() {
+        let mut fixture = Fixture::unlocked();
+        let asked = fixture._daemon.as_ref().unwrap().request(&[json!({ "op": "browser-pair", "name": "Firefox", "token": "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG" })]);
+        let code = asked["ok"]["code"].as_str().unwrap().to_owned();
+        fixture.controller.load_browser_requests();
+        fixture.controller.load_browser_requests();
+        let effects = fixture.settle();
+        assert_eq!(updates(&effects), ["screen browserRequests"], "one poll at a time, without a spinner or status text");
+        assert_eq!(screens(&effects, "browserRequests"), [json!([{ "code": code, "name": "Firefox" }])]);
+
+        fixture.controller.answer_browser(code.clone(), true);
+        let effects = fixture.settle();
+        assert_eq!(screens(&effects, "browserAnswer"), [json!({ "code": code, "allow": true })]);
+        fixture.controller.answer_browser(code.clone(), false);
+        let effects = fixture.settle();
+        assert_eq!(
+            screens(&effects, "browserAnswer"),
+            [json!({ "code": code, "allow": false, "error": "This pairing request has expired. Ask again from the browser." })]
+        );
+
+        fixture.controller.load_browsers();
+        let listed = screens(&fixture.settle(), "browsers");
+        assert_eq!(listed[0][0]["name"], "Firefox");
+        let id = listed[0][0]["id"].as_str().unwrap().to_owned();
+        fixture.controller.remove_browser(id.clone());
+        let effects = fixture.settle();
+        assert_eq!(screens(&effects, "browserRemoved"), [json!({ "id": id })]);
+        assert_eq!(screens(&effects, "browsers"), [json!([])], "the list reloads after a removal");
     }
 
     #[test]

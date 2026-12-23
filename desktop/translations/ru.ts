@@ -4729,6 +4729,14 @@
         <source>Open the vault with the master password to change it</source>
         <translation>Чтобы изменить его, откройте хранилище мастер-паролем</translation>
     </message>
+    <message>
+        <source>Browsers</source>
+        <translation>Браузеры</translation>
+    </message>
+    <message>
+        <source>Browsers where the Tessera extension fills your logins</source>
+        <translation>Браузеры, в которых расширение Tessera заполняет ваши логины</translation>
+    </message>
 </context>
 <context>
     <name>Sidebar</name>
@@ -6460,6 +6468,14 @@
         <source>Update these devices to change this hidden space: %1.</source>
         <translation>Обновите эти устройства, чтобы менять скрытое пространство: %1.</translation>
     </message>
+    <message>
+        <source>This pairing request has expired. Ask again from the browser.</source>
+        <translation>Срок запроса на сопряжение истёк. Отправьте его снова из браузера.</translation>
+    </message>
+    <message>
+        <source>This browser was already removed.</source>
+        <translation>Этот браузер уже удалён.</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>
@@ -6648,6 +6664,92 @@
     <message>
         <source>Scan this code with your phone&apos;s camera to join the network</source>
         <translation>Отсканируйте этот код камерой телефона, чтобы подключиться к сети</translation>
+    </message>
+</context>
+<context>
+    <name>BrowserPairing</name>
+    <message>
+        <source>Allow this browser?</source>
+        <translation>Разрешить этот браузер?</translation>
+    </message>
+    <message>
+        <source>Allow</source>
+        <translation>Разрешить</translation>
+    </message>
+    <message>
+        <source>Don&apos;t allow</source>
+        <translation>Не разрешать</translation>
+    </message>
+    <message>
+        <source>Allow it only if your browser&apos;s Tessera window shows the same code.</source>
+        <translation>Разрешайте, только если окно Tessera в браузере показывает тот же код.</translation>
+    </message>
+    <message>
+        <source>Browser paired: %1</source>
+        <translation>Браузер сопряжён: %1</translation>
+    </message>
+    <message>
+        <source>Browser not paired: %1</source>
+        <translation>Браузер не сопряжён: %1</translation>
+    </message>
+    <message>
+        <source>This pairing request has expired. Ask again from the browser.</source>
+        <translation>Срок запроса на сопряжение истёк. Отправьте его снова из браузера.</translation>
+    </message>
+</context>
+<context>
+    <name>BrowsersPage</name>
+    <message>
+        <source>Paired %1</source>
+        <translation>Сопряжён %1</translation>
+    </message>
+    <message>
+        <source>Browser removed: %1</source>
+        <translation>Браузер удалён: %1</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Назад</translation>
+    </message>
+    <message>
+        <source>Browsers</source>
+        <translation>Браузеры</translation>
+    </message>
+    <message>
+        <source>To pair another browser, open the Tessera extension in it.</source>
+        <translation>Чтобы сопрячь ещё один браузер, откройте в нём расширение Tessera.</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Remove %1</source>
+        <translation>Удалить %1</translation>
+    </message>
+    <message>
+        <source>No browsers are paired. Open the Tessera extension in your browser to pair it.</source>
+        <translation>Нет сопряжённых браузеров. Откройте расширение Tessera в браузере, чтобы сопрячь его.</translation>
+    </message>
+    <message>
+        <source>Could not load</source>
+        <translation>Не удалось загрузить</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Повторить</translation>
+    </message>
+    <message>
+        <source>Remove %1?</source>
+        <translation>Удалить %1?</translation>
+    </message>
+    <message>
+        <source>It can no longer fill logins until you pair it again.</source>
+        <translation>Он не сможет заполнять логины, пока вы снова не сопряжёте его.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
     </message>
 </context>
 </TS>

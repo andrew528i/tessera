@@ -4724,6 +4724,14 @@
         <source>Open the vault with the master password to change it</source>
         <translation>Apri la cassaforte con la password principale per cambiarla</translation>
     </message>
+    <message>
+        <source>Browsers</source>
+        <translation>Browser</translation>
+    </message>
+    <message>
+        <source>Browsers where the Tessera extension fills your logins</source>
+        <translation>Browser in cui l&apos;estensione Tessera compila i tuoi accessi</translation>
+    </message>
 </context>
 <context>
     <name>Sidebar</name>
@@ -6454,6 +6462,14 @@
         <source>Update these devices to change this hidden space: %1.</source>
         <translation>Aggiorna questi dispositivi per modificare questo spazio nascosto: %1.</translation>
     </message>
+    <message>
+        <source>This pairing request has expired. Ask again from the browser.</source>
+        <translation>Questa richiesta di accoppiamento è scaduta. Richiedila di nuovo dal browser.</translation>
+    </message>
+    <message>
+        <source>This browser was already removed.</source>
+        <translation>Questo browser è già stato rimosso.</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>
@@ -6642,6 +6658,92 @@
     <message>
         <source>Scan this code with your phone&apos;s camera to join the network</source>
         <translation>Inquadra questo codice con la fotocamera del telefono per unirti alla rete</translation>
+    </message>
+</context>
+<context>
+    <name>BrowserPairing</name>
+    <message>
+        <source>Allow this browser?</source>
+        <translation>Consentire questo browser?</translation>
+    </message>
+    <message>
+        <source>Allow</source>
+        <translation>Consenti</translation>
+    </message>
+    <message>
+        <source>Don&apos;t allow</source>
+        <translation>Non consentire</translation>
+    </message>
+    <message>
+        <source>Allow it only if your browser&apos;s Tessera window shows the same code.</source>
+        <translation>Consentilo solo se la finestra di Tessera nel browser mostra lo stesso codice.</translation>
+    </message>
+    <message>
+        <source>Browser paired: %1</source>
+        <translation>Browser accoppiato: %1</translation>
+    </message>
+    <message>
+        <source>Browser not paired: %1</source>
+        <translation>Browser non accoppiato: %1</translation>
+    </message>
+    <message>
+        <source>This pairing request has expired. Ask again from the browser.</source>
+        <translation>Questa richiesta di accoppiamento è scaduta. Richiedila di nuovo dal browser.</translation>
+    </message>
+</context>
+<context>
+    <name>BrowsersPage</name>
+    <message>
+        <source>Paired %1</source>
+        <translation>Accoppiato il %1</translation>
+    </message>
+    <message>
+        <source>Browser removed: %1</source>
+        <translation>Browser rimosso: %1</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Indietro</translation>
+    </message>
+    <message>
+        <source>Browsers</source>
+        <translation>Browser</translation>
+    </message>
+    <message>
+        <source>To pair another browser, open the Tessera extension in it.</source>
+        <translation>Per accoppiare un altro browser, apri al suo interno l&apos;estensione Tessera.</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Rimuovi</translation>
+    </message>
+    <message>
+        <source>Remove %1</source>
+        <translation>Rimuovi %1</translation>
+    </message>
+    <message>
+        <source>No browsers are paired. Open the Tessera extension in your browser to pair it.</source>
+        <translation>Nessun browser accoppiato. Apri l&apos;estensione Tessera nel browser per accoppiarlo.</translation>
+    </message>
+    <message>
+        <source>Could not load</source>
+        <translation>Impossibile caricare</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Riprova</translation>
+    </message>
+    <message>
+        <source>Remove %1?</source>
+        <translation>Rimuovere %1?</translation>
+    </message>
+    <message>
+        <source>It can no longer fill logins until you pair it again.</source>
+        <translation>Non potrà più compilare gli accessi finché non lo accoppi di nuovo.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
     </message>
 </context>
 </TS>

@@ -23,6 +23,7 @@ use crate::settings::{self, Settings};
 use crate::tray::{TrayModel, TrayState};
 use crate::{qr, totp};
 
+const TASK_LABEL_CHARS: usize = 40;
 const SEARCH_MEMORY: Duration = Duration::from_secs(300);
 const SEARCHES_KEPT: usize = 8;
 const TOTP_MARGIN: f64 = 4.0;
@@ -132,6 +133,7 @@ enum Undo {
     Restore(Vec<String>),
     Move(Vec<(String, Option<Id>)>),
     Group { name: String, paths: Vec<String> },
+    Task { path: String, revision: String, line: u32, done: bool, label: String },
 }
 
 #[derive(PartialEq, Eq)]
@@ -2370,6 +2372,21 @@ impl Controller {
         self.mutate_outcome("Restoring", move |client| client.revert(&path, &version).map(|()| ((), message)), |_, ()| {});
     }
 
+    pub fn mark_task(&mut self, path: String, revision: String, line: u32, done: bool, label: String) {
+        self.ui(Update::UndoAvailable(false));
+        self.pending_undo = None;
+        let target = path.clone();
+        let message = task_message(&label, done);
+        self.mutate_outcome(
+            "Saving the entry",
+            move |client| client.mark_task(&target, &revision, line, done).map(|revision| (revision, message)),
+            move |controller, revision| {
+                controller.pending_undo = Some(Undo::Task { path, revision, line, done: !done, label });
+                controller.ui(Update::UndoAvailable(true));
+            },
+        );
+    }
+
     pub fn restore_entries(&mut self, paths: Vec<String>) {
         self.ui(Update::UndoAvailable(false));
         self.pending_undo = None;
@@ -2488,6 +2505,10 @@ impl Controller {
                     },
                     |_, ()| {},
                 );
+            }
+            Undo::Task { path, revision, line, done, label } => {
+                let message = task_message(&label, done);
+                self.mutate_outcome("Saving the entry", move |client| client.mark_task(&path, &revision, line, done).map(|_| ((), message)), |_, ()| {});
             }
             Undo::Group { name, paths } => self.mutate_outcome(
                 "Restoring the group",
@@ -3191,7 +3212,7 @@ impl Controller {
         self.reading_value = true;
         self.ui(Update::Loading(true));
         self.ui(Update::StatusError(false));
-        self.ui(Update::StatusText(crate::native::trn("%1…", &[message])));
+        self.ui(Update::StatusText(crate::native::trn("%1…", &[&crate::native::tr(message)])));
         let client = self.client.clone();
         self.work(
             move || operation(&client),
@@ -3232,7 +3253,7 @@ impl Controller {
         self.reading_value = true;
         self.ui(Update::Loading(true));
         self.ui(Update::StatusError(false));
-        self.ui(Update::StatusText(crate::native::trn("%1…", &[progress])));
+        self.ui(Update::StatusText(crate::native::trn("%1…", &[&crate::native::tr(progress)])));
         let client = self.client.clone();
         self.work(
             move || operation(&client),
@@ -3452,6 +3473,21 @@ fn next_period(started: f64, period: f64) -> f64 {
 
 fn busy() -> String {
     crate::native::tr("Tessera is busy. Try again in a moment.")
+}
+
+fn task_message(label: &str, done: bool) -> String {
+    let label = label.trim();
+    let shown = if label.chars().count() > TASK_LABEL_CHARS {
+        format!("{}\u{2026}", label.chars().take(TASK_LABEL_CHARS - 1).collect::<String>().trim_end())
+    } else {
+        label.to_owned()
+    };
+    match (shown.is_empty(), done) {
+        (true, true) => crate::native::tr("Marked an item as done"),
+        (true, false) => crate::native::tr("Marked an item as not done"),
+        (false, true) => crate::native::trn("Marked “%1” as done", &[&shown]),
+        (false, false) => crate::native::trn("Marked “%1” as not done", &[&shown]),
+    }
 }
 
 fn entry_count(count: usize) -> String {
@@ -4867,6 +4903,24 @@ mod tests {
         fixture.controller.reading_value = false;
         fixture.controller.refresh_queued_details();
         assert!(updates(&fixture.settle())[0].starts_with("details totp"));
+    }
+
+    #[test]
+    fn ticking_a_checklist_item_says_what_happened_and_undo_unticks_it() {
+        let mut fixture = Fixture::unlocked();
+        let client = fixture.controller.client.clone();
+        let path = client.save_entry(&json!({ "kind": "note", "title": "Trip", "values": { "notes": "# Rome\n- [ ] Passport" } })).unwrap();
+        let revision = client.details(&path).unwrap().0.into_iter().find(|field| field["name"] == "notes").unwrap()["revision"].as_str().unwrap().to_owned();
+        fixture.controller.mark_task(path.clone(), revision, 1, true, "Passport".into());
+        let effects = fixture.settle();
+        assert!(updates(&effects).contains(&"done Marked “Passport” as done".to_owned()), "{:?}", updates(&effects));
+        assert_eq!(client.editable(&path).unwrap().values["notes"], "# Rome\n- [x] Passport");
+        fixture.controller.undo();
+        let effects = fixture.settle();
+        assert!(updates(&effects).contains(&"done Marked “Passport” as not done".to_owned()), "{:?}", updates(&effects));
+        assert_eq!(client.editable(&path).unwrap().values["notes"], "# Rome\n- [ ] Passport");
+        assert_eq!(task_message(&"a".repeat(60), true), format!("Marked “{}…” as done", "a".repeat(39)));
+        assert_eq!(task_message("  ", false), "Marked an item as not done");
     }
 
     #[test]

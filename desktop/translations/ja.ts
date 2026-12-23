@@ -840,6 +840,10 @@
         <source>Wi-Fi</source>
         <translation>Wi-Fi</translation>
     </message>
+    <message>
+        <source>Billing address</source>
+        <translation>請求先住所</translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>
@@ -1336,6 +1340,55 @@
     <message>
         <source>leave empty for an open network</source>
         <translation>オープンネットワークの場合は空欄</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>メールアドレス</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>電話番号</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>住所1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>住所2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>市区町村</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>都道府県・州</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>郵便番号</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>国</translation>
+    </message>
+    <message>
+        <source>Billing address</source>
+        <translation>請求先住所</translation>
+    </message>
+    <message>
+        <source>Add a billing address</source>
+        <translation>請求先住所を追加</translation>
+    </message>
+    <message>
+        <source>if not the card holder</source>
+        <translation>カード名義人と異なる場合</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <comment>person</comment>
+        <translation>氏名</translation>
     </message>
 </context>
 <context>
@@ -2950,6 +3003,42 @@
         <location filename="../qml/ImportExport.qml" line="2581" />
         <source>Enter this space&apos;s password to show hidden fields</source>
         <translation>非表示のフィールドを表示するには、このスペースのパスワードを入力してください</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>氏名</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>メールアドレス</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>電話番号</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>住所1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>住所2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>市区町村</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>都道府県・州</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>郵便番号</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>国</translation>
     </message>
 </context>
 <context>
@@ -6447,6 +6536,66 @@
     <message>
         <source>Update these devices to change this hidden space: %1.</source>
         <translation>この隠しスペースを変更するには、次の端末を更新してください: %1。</translation>
+    </message>
+    <message>
+        <source>every device needs to update before the hidden space can change</source>
+        <translation>隠しスペースを変更する前に、他のすべての端末を更新してください</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>氏名</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>メールアドレス</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>電話番号</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>住所1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>住所2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>市区町村</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>都道府県・州</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>郵便番号</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>国</translation>
+    </message>
+    <message>
+        <source>Marked “%1” as done</source>
+        <translation>「%1」を完了にしました</translation>
+    </message>
+    <message>
+        <source>Marked “%1” as not done</source>
+        <translation>「%1」を未完了にしました</translation>
+    </message>
+    <message>
+        <source>Marked an item as done</source>
+        <translation>項目を完了にしました</translation>
+    </message>
+    <message>
+        <source>Marked an item as not done</source>
+        <translation>項目を未完了にしました</translation>
+    </message>
+    <message>
+        <source>Saving the entry</source>
+        <translation>エントリを保存しています</translation>
     </message>
 </context>
 <context>

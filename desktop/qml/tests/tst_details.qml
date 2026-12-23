@@ -125,6 +125,36 @@ OverlayTestCase {
         verify(!card.back && !card.numberShown && !card.backShown, "a refreshed entry hides the revealed card again")
     }
 
+    function test_a_billing_address_is_its_own_section_in_both_card_views() {
+        const [, visa] = kindEntries()
+        root.setEntries(entries.concat([visa]), ["Personal", "Work"])
+        open("visa")
+        root.showDetails()
+        root.setDetails("/Visa", [
+            field("card.holder", "Card holder", "J Doe"),
+            withChanges(field("card.number", "Card number", "4111111111111111", true), { "shown": "4111 1111 1111 1111", "masked": "•••• •••• •••• 1111" }),
+            field("card.billing.line1", "Address line 1", "Unter den Linden 1"),
+            field("card.billing.postal", "Postal code", "10117"),
+            field("notes", "Notes", "Travel card", false, true)
+        ], [], "", 0)
+        settle()
+        const billing = item("detailsBilling")
+        verify(billing.visible, "the address shows under the card")
+        compare(detailsText("card.billing.postal"), "10117")
+        verify(findChild(billing, "detailsValue:card.billing.line1") !== null, "the address rows sit in their own section")
+        click(item("detailsCopyButton:card.billing.postal"))
+        compare(copiedValues[copiedValues.length - 1], ["10117", "Postal code copied"])
+        click(item("detailsFieldsView"))
+        settle()
+        verify(billing.visible)
+        compare(descendants(billing).filter(child => child.objectName === "detailsValue:card.billing.postal").length, 1, "listed once in the details view too")
+        compare(findChild(billing, "detailsValue:card.holder"), null)
+        compare(findChild(item("detailsCardFields"), "detailsValue:card.billing.postal"), null, "the details page keeps to the card itself")
+        root.setDetails("/Visa", [field("card.holder", "Card holder", "J Doe"), withChanges(field("card.number", "Card number", "4111111111111111", true), { "shown": "4111 1111 1111 1111", "masked": "•••• •••• •••• 1111" })], [], "", 0)
+        settle()
+        verify(!billing.visible, "a card without an address has no empty section")
+    }
+
     function test_a_card_switches_between_its_face_and_its_details_by_keys_drag_and_wheel() {
         const [, visa] = kindEntries()
         root.setEntries(entries.concat([visa]), ["Personal", "Work"])

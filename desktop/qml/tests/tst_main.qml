@@ -2074,6 +2074,52 @@ TestCase {
         main.searchText = ""
     }
 
+    function test_ticking_a_checklist_item_saves_it_through_the_core_and_a_masked_note_cannot_be_ticked() {
+        const note = { "title": "Trip", "url": "", "username": "", "group": "", "path": "/Trip", "kind": "note", "hasPassword": false, "hasTotp": false, "totpPeriod": 30, "recent": 0, "tags": "note" }
+        main.setEntries(entries().concat([note]), ["Work", "Personal"])
+        main.selectSection("passwords")
+        main.selectEntry("/Trip")
+        const source = "# Rome\n- [x] Passport\n- [ ] Tickets"
+        const details = { "name": "notes", "label": "Notes", "value": source, "shown": source, "masked": "••••••••••", "secret": false, "multiline": true, "markdown": true, "revision": "rev-1" }
+        main.setDetails("/Trip", [details], [], "", 0)
+        settle()
+        const panel = named("detailsMarkdownNote")
+        tryVerify(() => panel !== null && findChild(panel, "markdownUnchecked") !== null, 3000)
+        const open = findChild(panel, "markdownUnchecked")
+        mouseClick(findChild(open, "markdownTaskBox"))
+        compare(fake.last("markTask"), ["markTask", "/Trip", "rev-1", 2, true, "Tickets"])
+        mouseClick(findChild(findChild(panel, "markdownUnchecked"), "markdownTaskBox"))
+        compare(fake.count("markTask"), 1, "a second click while the first one saves sends nothing")
+        const loads = fake.count("loadDetails")
+        main.mutationFinished("Marked “Tickets” as done")
+        verify(main.detailsLoaded, "the note stays on screen while it reloads")
+        compare(fake.count("loadDetails"), loads + 1)
+        verify(findChild(panel, "markdownUnchecked") !== null, "the same note keeps its place")
+        main.setDetails("/Trip", [Object.assign({}, details, { "value": source.replace("- [ ] Tickets", "- [x] Tickets"), "revision": "rev-2" })], [], "", 0)
+        settle()
+        tryVerify(() => findChild(panel, "markdownUnchecked") === null, 3000, "the box shows the saved state")
+        findChild(panel, "markdownChecked").Accessible.toggleAction()
+        compare(fake.last("markTask"), ["markTask", "/Trip", "rev-2", 1, false, "Passport"], "a screen reader can untick it too")
+        main.setDetails("/Trip", [details], [], "", 0)
+        settle()
+
+        main.setDetails("/Trip", [Object.assign({}, details, { "secret": true })], [], "", 0)
+        settle()
+        verify(!findChild(panel, "detailsMarkdown").visible, "a protected note stays masked")
+        compare(findChild(panel, "markdownUnchecked"), null, "a masked note shows no box to tick")
+        panel.shown = true
+        tryVerify(() => findChild(panel, "markdownUnchecked") !== null, 3000)
+        const ticks = fake.count("markTask")
+        mouseClick(findChild(findChild(panel, "markdownUnchecked"), "markdownTaskBox"))
+        compare(fake.count("markTask"), ticks + 1, "a shown protected note can be ticked")
+
+        main.setDetails("/Trip", [Object.assign({}, details, { "revision": "" })], [], "", 0)
+        settle()
+        tryVerify(() => findChild(panel, "markdownUnchecked") !== null, 3000)
+        mouseClick(findChild(findChild(panel, "markdownUnchecked"), "markdownTaskBox"))
+        compare(fake.count("markTask"), ticks + 1, "without a loaded revision nothing is saved")
+    }
+
     function test_a_formatted_note_reads_copies_and_asks_before_opening_a_link() {
         const note = { "title": "Trip", "url": "", "username": "", "group": "", "path": "/Trip", "kind": "note", "hasPassword": false, "hasTotp": false, "totpPeriod": 30, "recent": 0, "tags": "note" }
         main.setEntries(entries().concat([note]), ["Work", "Personal"])

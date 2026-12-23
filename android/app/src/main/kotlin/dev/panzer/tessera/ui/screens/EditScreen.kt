@@ -9,7 +9,12 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -38,6 +43,8 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DragHandle
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -103,7 +110,11 @@ import dev.panzer.tessera.data.Search
 import dev.panzer.tessera.data.WebsiteIcons
 import dev.panzer.tessera.data.Websites
 import dev.panzer.tessera.data.describe
+import dev.panzer.tessera.ui.BILLING_FIELDS
+import dev.panzer.tessera.ui.BILLING_NAME
+import dev.panzer.tessera.ui.CARD_PIN
 import dev.panzer.tessera.ui.CUSTOM
+import dev.panzer.tessera.ui.FieldSpec
 import dev.panzer.tessera.ui.MARKDOWN_OFF
 import dev.panzer.tessera.ui.MARKDOWN_ON
 import dev.panzer.tessera.ui.looksMarkdown
@@ -468,6 +479,7 @@ fun EditScreen(
                 )
             }
             fieldsOf(kind, tags).forEach { spec ->
+                if (spec.name in BILLING_FIELDS) return@forEach
                 if (spec.name == URLS) {
                     WebsitesField(values[URLS]) { values[URLS] = it }
                     return@forEach
@@ -498,6 +510,7 @@ fun EditScreen(
                         else -> null
                     },
                 )
+                if (spec.name == CARD_PIN) BillingFields(values, fieldsOf(kind).filter { it.name in BILLING_FIELDS })
             }
             if (kind == Kind.NOTE) {
                 QuietButton(
@@ -1180,6 +1193,42 @@ private fun WebsitesField(text: String?, onChange: (String) -> Unit) {
         if (added) {
             newest.requestFocus()
             added = false
+        }
+    }
+}
+
+@Composable
+private fun BillingFields(values: MutableMap<String, String>, specs: List<FieldSpec>) {
+    var open by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val expanded = open ?: specs.any { !values[it.name].isNullOrBlank() }
+    val title = stringResource(R.string.field_billing_address)
+    Column {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClickLabel = title) { open = !expanded }
+                .padding(vertical = 6.dp)
+                .testTag("billingToggle"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.labelLarge, color = Palette.text)
+                Text(stringResource(R.string.edit_billing_optional), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
+            }
+            Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = null, tint = Palette.muted)
+        }
+        AnimatedVisibility(expanded, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+            Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                specs.forEach { spec ->
+                    TesseraTextField(
+                        value = values[spec.name].orEmpty(),
+                        onValueChange = { values[spec.name] = it },
+                        label = stringResource(if (spec.name == BILLING_NAME) R.string.edit_billing_name else spec.label),
+                        keyboardType = spec.keyboard,
+                        tag = "edit:${spec.name}",
+                    )
+                }
+            }
         }
     }
 }

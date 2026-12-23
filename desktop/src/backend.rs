@@ -508,6 +508,9 @@ pub mod qobject {
         #[cxx_name = "revertVersion"]
         fn revert_version(self: Pin<&mut Backend>, path: &QString, version: &QString, message: &QString);
         #[qinvokable]
+        #[cxx_name = "markTask"]
+        fn mark_task(self: Pin<&mut Backend>, path: &QString, revision: &QString, line: i32, done: bool, label: &QString);
+        #[qinvokable]
         #[cxx_name = "deleteEntries"]
         fn delete_entries(self: Pin<&mut Backend>, paths: &QString);
         #[qinvokable]
@@ -1532,6 +1535,14 @@ impl qobject::Backend {
     pub fn revert_version(self: Pin<&mut Self>, path: &QString, version: &QString, message: &QString) {
         let (path, version, message) = (path.to_string(), version.to_string(), message.to_string());
         self.drive(move |controller| controller.revert_version(path, version, message));
+    }
+
+    pub fn mark_task(self: Pin<&mut Self>, path: &QString, revision: &QString, line: i32, done: bool, label: &QString) {
+        let Ok(line) = u32::try_from(line) else {
+            return;
+        };
+        let (path, revision, label) = (path.to_string(), revision.to_string(), label.to_string());
+        self.drive(move |controller| controller.mark_task(path, revision, line, done, label));
     }
 
     pub fn delete_entries(self: Pin<&mut Self>, paths: &QString) {

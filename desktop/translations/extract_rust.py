@@ -42,7 +42,7 @@ EXCLUDE = {
 }
 SKIP = {'PageUp','PageDown','Backspace','Delete','Insert','Home','End','Space','Escape','Tab','Return','Print','Up','Down','Left','Right','Meta','Ctrl','Alt','Shift','Tessera','Username','Password','Notes','Expiry','CVV','PIN','Passphrase','Public key','Private key','Card holder','Card number','Website','Network','Passkey','Key ID','Imported TOTP','General','All'}
 
-TRANSLATED_LABELS = ['Username','Password','Notes','Card holder','Card number','Expiry','CVV','PIN','Public key','Private key','Passphrase','Website','Network','Passkey','Username','Key ID','Imported TOTP']
+TRANSLATED_LABELS = ['Username','Password','Notes','Card holder','Card number','Expiry','CVV','PIN','Public key','Private key','Passphrase','Website','Network','Passkey','Username','Key ID','Imported TOTP','Name']
 
 def words():
     out = set(TRANSLATED_LABELS)

@@ -105,7 +105,7 @@ fn future_data(desk: &mut Device) -> Future {
     let mut item = Item::new(id, Kind::Login, stamp);
     item.set(field::TITLE, Some("From the future".into()), false, stamp);
     item.set(field::PASSWORD, Some("secret".into()), true, stamp);
-    item.format = tessera_core::format::CURRENT + 1;
+    item.format = tessera_core::format::NEWEST_ITEM + 1;
     let blob = desk.vault().keys().seal_item(&item).unwrap();
     let epoch = desk.vault().keys().epoch();
     let device = desk.vault().device().unwrap();

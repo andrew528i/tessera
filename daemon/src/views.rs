@@ -1,26 +1,9 @@
 use std::collections::BTreeMap;
 
 use tessera_api::{AttachmentView, Entry, FieldView, GroupRef, ItemView, OptionView, VersionView};
-use tessera_core::item::{CUSTOM_PREFIX, Value, Version, field};
+use tessera_core::item::{CUSTOM_PREFIX, ORDERED_FIELDS, Value, Version, field};
 use tessera_core::totp::Totp;
 use tessera_core::{Group, Id, Item, Kind};
-
-const ORDER: [&str; 14] = [
-    field::TITLE,
-    field::USERNAME,
-    field::PASSWORD,
-    field::TOTP,
-    field::URLS,
-    field::CARD_HOLDER,
-    field::CARD_NUMBER,
-    field::CARD_EXPIRY,
-    field::CARD_CVV,
-    field::CARD_PIN,
-    field::SSH_PUBLIC,
-    field::SSH_PRIVATE,
-    field::SSH_PASSPHRASE,
-    field::NOTES,
-];
 
 pub fn entry(item: &Item, groups: &[Group], used: &BTreeMap<Id, u64>) -> Entry {
     let group = item
@@ -85,8 +68,8 @@ pub fn history(item: &Item) -> Vec<VersionView> {
 fn fields(content: &BTreeMap<String, Value>) -> Vec<FieldView> {
     let mut names: Vec<&String> = content.keys().collect();
     names.sort_by_key(|name| {
-        let known = ORDER.iter().position(|candidate| candidate == name);
-        (known.unwrap_or(ORDER.len()), name.strip_prefix(CUSTOM_PREFIX).map(str::to_lowercase))
+        let known = ORDERED_FIELDS.iter().position(|candidate| candidate == name);
+        (known.unwrap_or(ORDERED_FIELDS.len()), name.strip_prefix(CUSTOM_PREFIX).map(str::to_lowercase))
     });
     names
         .into_iter()

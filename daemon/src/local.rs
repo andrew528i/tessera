@@ -259,6 +259,10 @@ impl Session {
                 }
                 done()
             }
+            Request::MarkTask { id, revision, line, done: checked } => {
+                vault.mark_task(id, &revision, line as usize, checked)?;
+                done()
+            }
             Request::Move { id, group } => {
                 vault.move_to(id, group)?;
                 done()
@@ -831,6 +835,7 @@ fn mutates(request: &Request) -> bool {
         Request::RememberWebsiteIcon { .. }
             | Request::Create { .. }
             | Request::Update { .. }
+            | Request::MarkTask { .. }
             | Request::Move { .. }
             | Request::MoveMany { .. }
             | Request::Trash { .. }

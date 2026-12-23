@@ -1356,9 +1356,13 @@ impl Vault {
         self.seen = Some(version);
         if displaced && self.space == Space::Hidden && !self.suppress && !self.settling && self.opaque_allowed()? {
             self.settling = true;
-            let settled = self.settle().and_then(|_| self.refresh());
+            let settled = self.settle();
+            let refreshed = if settled.is_ok() { self.refresh() } else { Ok(()) };
             self.settling = false;
-            settled?;
+            if settled.is_err() {
+                self.invalidate();
+            }
+            refreshed?;
         }
         Ok(())
     }

@@ -2403,6 +2403,10 @@ fn a_space_root_landing_on_the_row_of_an_entry_from_another_device_hides_no_entr
     drop(there);
 
     sync_pair(&other, "other", &fixture.path, "first");
+    let busy = rusqlite::Connection::open(&fixture.path).unwrap();
+    busy.execute_batch("BEGIN IMMEDIATE").unwrap();
+    assert!(titles(&mut open_here).contains(&"There".to_owned()), "a repair that cannot write yet never turns reading the list into an error");
+    busy.execute_batch("ROLLBACK").unwrap();
     assert_eq!(titles(&mut open_here), ["Here", "There"], "an open session keeps its entry when a root from another device lands on its row");
     drop(open_here);
     sync_pair(&other, "other", &fixture.path, "first");

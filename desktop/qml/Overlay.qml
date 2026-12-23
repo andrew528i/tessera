@@ -1567,6 +1567,9 @@ ApplicationWindow {
     Rectangle {
         id: panel
         objectName: "panel"
+        Accessible.role: Accessible.Pane
+        Accessible.name: window.title
+        Accessible.id: "quickWindow"
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter

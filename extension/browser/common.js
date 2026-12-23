@@ -112,13 +112,11 @@ async function fillTab(tabId, origin, login, { anchor = null, card = false } = {
     if (!settled) {
       return "changed";
     }
-    if (settled.signature !== page.signature) {
-      const again = await ask(fillRequest(origin, login, settled, null, card));
-      if (again.error) {
-        return again.error;
-      }
-      values = again.ok?.values ?? [];
+    const again = await ask(fillRequest(origin, login, settled, null, card));
+    if (again.error) {
+      return again.error;
     }
+    values = again.ok?.values ?? [];
     page = settled;
     values = values.filter((value) => !value.first);
   }

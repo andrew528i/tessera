@@ -59,7 +59,7 @@ pub fn card_values(page: &Page, roles: &[Option<Role>], anchor: Option<usize>, c
                 Filled::Text(text) => ("text", text),
                 Filled::Option(option) => ("select", option.to_string()),
             };
-            let prefix = dial.filter(|_| part == Part::Phone && kind == "text").map(str::to_owned);
+            let prefix = dial.filter(|_| part == Part::Phone && kind == "text" && !value.trim_start().starts_with('+')).map(str::to_owned);
             let first = kind == "select" && matches!(part, Part::Country | Part::Region | Part::PhoneCode);
             Some(CardValue { index, kind, value, prefix, first })
         })

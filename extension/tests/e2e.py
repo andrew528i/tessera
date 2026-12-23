@@ -16,6 +16,7 @@ CTRL = "\ue009"
 SHIFT = "\ue008"
 ENTER = "\ue007"
 ESCAPE = "\ue00c"
+TAB = "\ue004"
 EXTENSION_ID = "tessera@panzer.dev"
 ALT = "\ue00a"
 DOWN = "\ue015"
@@ -126,14 +127,16 @@ INLINE = (
     "const host = document.querySelector('tessera-inline');"
     "const root = host && host.openOrClosedShadowRoot;"
     "const box = (node) => { if (!node || !node.isConnected) return null; const r = node.getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2, top: r.top, left: r.left, width: r.width, height: r.height}; };"
-    "return {button: box(root && root.querySelector('button')), menu: box(root && root.querySelector('iframe'))};"
+    "return {menu: box(root && root.querySelector('iframe'))};"
 )
 
 MENU = (
     "const page = document.querySelector('tessera-inline')?.openOrClosedShadowRoot?.querySelector('iframe')?.contentDocument;"
     "if (!page || page.readyState !== 'complete') return null;"
     "const state = page.getElementById('state'); const list = page.getElementById('list');"
+    "if (!state || !list) return null;"
     "return {state: state.hidden ? '' : state.dataset.state, unlock: page.getElementById('unlock')?.textContent ?? '',"
+    " mark: page.querySelector('.bar svg.mark')?.getAttribute('viewBox') ?? '', brand: page.querySelector('.bar h1')?.textContent ?? '',"
     " rows: list.hidden ? [] : [...list.querySelectorAll('.title')].map((node) => node.textContent)};"
 )
 
@@ -255,17 +258,19 @@ class Browser:
         self.m.context("content")
         return self.m.call("WebDriver:ExecuteScript", script=MENU, args=[], sandbox="system")["value"]
 
-    def icon(self):
-        return wait("the Tessera icon in the field", lambda: self.inline()["button"])
-
-    def no_icon(self):
+    def no_menu(self):
         time.sleep(1.2)
-        return self.inline()["button"] is None
+        return self.inline()["menu"] is None
+
+    def auto_menu(self):
+        return wait("the menu under the field", lambda: self.inline()["menu"], 5)
 
     def open_menu(self):
-        button = self.icon()
-        self.click_at(button["x"], button["y"])
-        menu = wait("the inline menu", lambda: self.inline()["menu"])
+        try:
+            menu = wait("the menu under the field", lambda: self.inline()["menu"], 3)
+        except AssertionError:
+            self.keys(ALT, DOWN)
+            menu = wait("the menu from Alt+Down", lambda: self.inline()["menu"])
         time.sleep(1.0)
         return menu
 
@@ -274,7 +279,7 @@ class Browser:
         self.click_at(menu["left"] + 60, menu["top"] + 40 + 23 + row * 46)
 
 
-def firefox_profile(directory, marionette_port, dark, language):
+def firefox_profile(directory, marionette_port, dark, language, scale):
     prefs = {
         "marionette.port": marionette_port,
         "browser.shell.checkDefaultBrowser": False,
@@ -287,6 +292,7 @@ def firefox_profile(directory, marionette_port, dark, language):
         "intl.locale.requested": language,
         "ui.systemUsesDarkTheme": 1 if dark else 0,
         "extensions.webextensions.remote": False,
+        "layout.css.devPixelsPerPx": str(scale),
     }
     lines = [f"user_pref({json.dumps(name)}, {json.dumps(value)});" for name, value in prefs.items()]
     (directory / "user.js").write_text("\n".join(lines) + "\n")
@@ -327,6 +333,8 @@ def main():
     parser.add_argument("--dark", action="store_true", help="run with the dark theme")
     parser.add_argument("--language", default="en-US", help="the browser language, for example ru")
     parser.add_argument("--only-shots", action="store_true", help="only take the screenshots, skip the slow checks")
+    parser.add_argument("--only", action="append", help="run only this check group after pairing, for example 'fast and double' (repeatable)")
+    parser.add_argument("--scale", type=float, default=1.0, help="device pixels per CSS pixel, 2 for a HiDPI screen")
     arguments = parser.parse_args()
 
     pages = pathlib.Path(__file__).resolve().parent / "pages"
@@ -354,7 +362,7 @@ def main():
 
     written = install_manifests(arguments.host)
     profile = tempfile.TemporaryDirectory(prefix="tessera-e2e-")
-    firefox_profile(pathlib.Path(profile.name), arguments.marionette, arguments.dark, arguments.language)
+    firefox_profile(pathlib.Path(profile.name), arguments.marionette, arguments.dark, arguments.language, arguments.scale)
     firefox = subprocess.Popen(
         ["firefox", "--headless", "--marionette", "--remote-allow-system-access", "--no-remote", "--profile", profile.name, "about:blank"],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={**os.environ, "MOZ_HEADLESS": "1", "MOZ_HEADLESS_WIDTH": "1280", "MOZ_HEADLESS_HEIGHT": "800"})
@@ -412,9 +420,7 @@ def main():
             desk.call({"op": "lock"})
             b.open(site + "/login.html")
             b.click("document.getElementById('username')")
-            b.icon()
-            check("the inline icon stays on a login field while Tessera is locked", True)
-            b.open_menu()
+            b.auto_menu()
             view = wait("the locked menu", lambda: (lambda view: view if view and view["state"] == "locked" else None)(b.menu_view()))
             b.shot_page("inline-locked-menu")
             check("the locked menu offers Unlock Tessera", view["unlock"] == english("unlock"), view)
@@ -495,20 +501,54 @@ def main():
         def inline_login():
             b.open(site + "/login.html")
             b.click("document.getElementById('username')")
-            b.icon()
-            menu = b.open_menu()
+            menu = b.auto_menu()
+            time.sleep(1.0)
             b.shot_page("inline-login")
-            check("the inline menu opens under the field", menu["width"] >= 300, menu)
+            field = b.values("const r = document.getElementById('username').getBoundingClientRect(); return {left: r.left, bottom: r.bottom};")
+            check("clicking into a login field opens the menu right under it", menu["width"] >= 300 and 0 <= menu["top"] - field["bottom"] <= 12 and abs(menu["left"] - field["left"]) <= 2, (menu, field))
+            view = b.menu_view()
+            check("the menu header shows the Tessera logo and name", view and view["mark"] == "0 0 16 16" and view["brand"] == "Tessera", view)
+            b.keys(ESCAPE)
+            b.open(site + "/eye.html")
+            b.click("document.getElementById('password')")
+            b.auto_menu()
+            time.sleep(1.0)
+            b.shot_page("inline-eye")
+            check("a password field with a show-password toggle keeps the toggle free and gets the menu", b.values("return document.querySelector('.eye').getBoundingClientRect().width > 0;"))
+            b.open(site + "/login.html")
+            b.click("document.getElementById('username')")
+            menu = b.auto_menu()
+            time.sleep(1.0)
             b.click_at(menu["left"] + 60, menu["top"] + 40 + 23)
             values = wait("the inline fill", lambda: (lambda found: found if found["password"]["value"] else None)(b.fields()))
             check("the inline menu fills the login", values["username"]["value"] in (USERNAME, SECOND_USERNAME) and values["password"]["value"], values)
             check("the menu closes after filling", wait("the menu to close", lambda: b.inline()["menu"] is None))
 
+        def inline_focus():
+            b.open(site + "/login.html")
+            b.click("document.getElementById('username')")
+            b.auto_menu()
+            b.keys(ESCAPE)
+            check("Escape closes the menu", wait("the menu to close", lambda: b.inline()["menu"] is None))
+            check("a dismissed menu does not come back by itself", b.no_menu())
+            b.click("document.getElementById('username')")
+            b.auto_menu()
+            check("clicking the field again brings the menu back", True)
+            b.keys(TAB)
+            menu = b.auto_menu()
+            field = b.values("const r = document.getElementById('password').getBoundingClientRect(); return {bottom: r.bottom, focused: document.activeElement.id};")
+            check("tabbing into the password field opens its menu under it", field["focused"] == "password" and 0 <= menu["top"] - field["bottom"] <= 12, (menu, field))
+            b.click("document.querySelector('h1')")
+            check("clicking elsewhere closes the menu", wait("the menu to close", lambda: b.inline()["menu"] is None))
+            b.open(other + "/login.html")
+            b.click("document.getElementById('username')")
+            check("a site without saved logins shows no menu at all", b.no_menu())
+
         def inline_negative():
             b.open(site + "/plain.html")
             for field in ("search", "newsletter", "author", "chat"):
                 b.click(f"document.getElementById('{field}')")
-                check(f"no icon in the {field} field", b.no_icon())
+                check(f"no menu in the {field} field", b.no_menu())
 
         def inline_clickjacking():
             b.open(site + "/login.html")
@@ -521,16 +561,14 @@ def main():
             time.sleep(1.5)
             check("a menu made transparent by the page fills nothing", empty(b.fields()))
             b.open(site + "/login.html")
-            b.click("document.getElementById('username')")
-            button = b.icon()
-            b.values(f"document.elementFromPoint({button['x']}, {button['y']}).dispatchEvent(new MouseEvent('click', {{bubbles: true, composed: true}})); return true;")
-            time.sleep(1)
-            check("a click made up by the page opens no menu", b.inline()["menu"] is None)
+            time.sleep(1.0)
+            b.values("const field = document.getElementById('username'); field.focus();"
+                     "for (const kind of ['pointerdown', 'mousedown', 'click']) field.dispatchEvent(new MouseEvent(kind, {bubbles: true, composed: true})); return true;")
+            check("focus and clicks made up by the page open no menu", b.no_menu())
 
         def multi_step_reload():
             b.open(site + "/identifier.html")
             b.click("document.getElementById('identifierId')")
-            b.icon()
             b.keys(ALT, DOWN)
             menu = wait("the menu from the keyboard", lambda: b.inline()["menu"])
             time.sleep(1.0)
@@ -617,7 +655,6 @@ def main():
         def fast_and_double():
             b.open(site + "/login.html")
             b.click("document.getElementById('username')")
-            b.icon()
             b.keys(ALT, DOWN)
             b.keys(ALT, DOWN)
             wait("the menu from the keyboard", lambda: b.inline()["menu"])
@@ -649,9 +686,9 @@ def main():
             b.open(site + "/formless.html")
             wait("the late form", lambda: b.values("return document.getElementById('password') ? true : null;"))
             b.click("document.getElementById('search')")
-            check("no icon in a header search box next to a form-less login", b.no_icon())
+            check("no menu in a header search box next to a form-less login", b.no_menu())
             b.click("document.getElementById('newsletter')")
-            check("no icon in a footer newsletter box next to a form-less login", b.no_icon())
+            check("no menu in a footer newsletter box next to a form-less login", b.no_menu())
             b.click("document.getElementById('username')")
             b.pick()
             values = wait("the form-less fill", lambda: (lambda found: found if found["password"]["value"] else None)(b.fields("#username, #password, #search, #newsletter")))
@@ -661,7 +698,7 @@ def main():
         def insecure_card():
             b.open(plain + "/checkout.html")
             b.click("document.getElementById('number')")
-            check("no card icon on a card form without TLS", b.no_icon())
+            check("no card menu on a card form without TLS", b.no_menu())
 
         def cards():
             b.open(site + "/checkout.html")
@@ -714,12 +751,13 @@ def main():
             guarded("menu error state", menu_error_state)
         else:
             for name, run in [("popup", popup_fill), ("popup search", popup_search_and_copy), ("popup states", popup_states),
-                              ("inline login", inline_login), ("inline negative", inline_negative), ("clickjacking", inline_clickjacking),
+                              ("inline login", inline_login), ("menu on focus", inline_focus), ("inline negative", inline_negative), ("clickjacking", inline_clickjacking),
                               ("multi-step", multi_step_reload), ("single page", multi_step_spa), ("shadow and frames", shadow_and_frames),
                               ("one-time code", one_time_code), ("cards", cards), ("lock while open", lock_while_open),
                               ("fast Enter in search", search_enter_race), ("code-less login", code_less_login), ("fast and double", fast_and_double),
                               ("menu error state", menu_error_state), ("form-less page", formless), ("insecure card", insecure_card), ("billing address", billing)]:
-                guarded(name, run)
+                if not arguments.only or name in arguments.only:
+                    guarded(name, run)
     finally:
         try:
             m.call("Marionette:Quit", flags=["eForceQuit"])

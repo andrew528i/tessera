@@ -7,7 +7,10 @@ const pictures = new Map();
 const menu = { items: [], active: 0, busy: false, seen: !("isVisible" in IntersectionObserverEntry.prototype) };
 
 function report() {
-  const height = Math.ceil(document.querySelector(".bar").offsetHeight + (node("list").hidden ? node("state").scrollHeight : node("list").scrollHeight) + 10);
+  const list = node("list");
+  const last = list.lastElementChild;
+  const rows = last ? last.getBoundingClientRect().bottom + list.scrollTop + parseFloat(getComputedStyle(list).paddingBottom) + 1 : 0;
+  const height = Math.ceil(list.hidden || !last ? document.querySelector(".bar").offsetHeight + node("state").scrollHeight + 10 : rows);
   extension.runtime.sendMessage({ op: "menu-size", token, height }).catch(() => {});
 }
 

@@ -184,9 +184,6 @@
   "noTitle": {
     "message": "Senza titolo"
   },
-  "inlineButton": {
-    "message": "Compila con Tessera (Alt+Freccia giù)"
-  },
   "continueAs": {
     "message": "Continua come $VALUE$",
     "placeholders": {

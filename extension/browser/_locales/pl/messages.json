@@ -184,9 +184,6 @@
   "noTitle": {
     "message": "Bez tytułu"
   },
-  "inlineButton": {
-    "message": "Wypełnij przez Tessera (Alt+strzałka w dół)"
-  },
   "continueAs": {
     "message": "Kontynuuj jako $VALUE$",
     "placeholders": {

@@ -245,7 +245,7 @@ ColumnLayout {
                     OverlayButton {
                         objectName: "groupDeleteButton"
                         compact: true
-                        variant: "danger"
+                        variant: "dangerQuiet"
                         visible: !editing
                         text: qsTr("Delete")
                         enabled: !manager.busy

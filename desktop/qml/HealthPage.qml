@@ -118,6 +118,12 @@ Item {
                                     Accessible.role: Accessible.Button
                                     Accessible.name: shown.title + (shown.username ? ", " + shown.username : "")
                                     Accessible.onPressAction: reusedRow.clicked()
+                                    activeFocusOnTab: true
+                                    border.width: activeFocus ? 2 : 0
+                                    border.color: theme.highlight
+                                    Keys.onReturnPressed: reusedRow.clicked()
+                                    Keys.onEnterPressed: reusedRow.clicked()
+                                    Keys.onSpacePressed: reusedRow.clicked()
                                     EntryIcon {
                                         id: reusedIcon
                                         anchors.left: parent.left
@@ -195,6 +201,12 @@ Item {
                                 Accessible.role: Accessible.Button
                                 Accessible.name: shown.title + (shown.username ? ", " + shown.username : "")
                                 Accessible.onPressAction: weakRow.clicked()
+                                activeFocusOnTab: true
+                                border.width: activeFocus ? 2 : 0
+                                border.color: theme.highlight
+                                Keys.onReturnPressed: weakRow.clicked()
+                                Keys.onEnterPressed: weakRow.clicked()
+                                Keys.onSpacePressed: weakRow.clicked()
                                 EntryIcon {
                                     id: weakIcon
                                     anchors.left: parent.left

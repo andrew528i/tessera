@@ -399,6 +399,9 @@ TestCase {
         settle()
         verify(!named("hiddenCreateError").visible, "the error goes away once the user edits")
         named("hiddenRepeatPassword").field.text = "quiet hidden room"
+        settle()
+        const reason = named("hiddenCreateReason")
+        verify(reason.visible && reason.opacity === 0, "a ready form keeps the reason line's space, so the Delete section does not move")
         press("hiddenCreate")
         fake.hiddenSpaceFinished(true, "")
         settle()
@@ -1794,6 +1797,15 @@ TestCase {
         press("healthReused:/Work/GitHub")
         compare(main.section, "passwords")
         compare(main.selectedPath, "/Work/GitHub")
+        main.selectSection("health")
+        settle()
+        const weak = named("healthEntry:/Personal/Mail")
+        verify(weak.activeFocusOnTab, "Tab reaches a weak password row")
+        weak.forceActiveFocus()
+        compare(weak.border.width, 2, "the focused row shows the focus ring")
+        keyClick(Qt.Key_Return)
+        compare(main.section, "passwords", "Enter opens the entry")
+        compare(main.selectedPath, "/Personal/Mail")
     }
 
     function test_closing_the_window_keeps_tessera_running_and_explains_it_once_without_a_tray() {
@@ -2623,6 +2635,9 @@ TestCase {
         verify(item("Saved “Mail” to Tessera") !== null)
         verify(item("Import") !== null)
         verify(item("1 entry added") !== null)
+        const list = named("activityList")
+        const title = named("mainActivity").mapToItem(main.contentItem, 0, 0).y
+        verify(list.mapToItem(main.contentItem, 0, 0).y - title < 80, "the journal card starts under the title, not in the middle of the window")
     }
 
     function test_select_all_takes_what_the_search_shows() {
@@ -3222,6 +3237,7 @@ TestCase {
         main.lastError = ""
         main.showMessage("The vault locked, so other devices can no longer connect. Pair them again after you unlock the vault.", true)
         settle()
+        waitForRendering(named("mainUnlock"))
         verify(!effectivelyVisible(named("messageBanners")), "no floating message over the unlock form")
         const hint = named("unlockHint")
         verify(hint.visible && hint.text.indexOf("The vault locked") === 0, "the message takes the hint line: " + hint.text)
@@ -3231,6 +3247,7 @@ TestCase {
         const tall = main.height
         main.messageText = ""
         settle()
+        waitForRendering(named("mainUnlock"))
         tryVerify(() => main.height < tall, 3000, "the window shrinks back when the message goes")
         compare(main.height, main.compactHeight)
         fake.info = Object.assign({}, fake.info, { "known": false })
@@ -3669,6 +3686,8 @@ TestCase {
         main.selectSection("importExport")
         settle()
         const view = named("mainImportExport")
+        const top = view.mapToItem(main.contentItem, 0, 0).y
+        verify(named("importButton").mapToItem(main.contentItem, 0, 0).y - top < 120, "the import and export rows start at the top")
         press("importButton")
         settle()
         compare(view.stage, "source")
@@ -3807,7 +3826,7 @@ TestCase {
         const choose = named("chooseImportFile")
         tryVerify(() => choose.mapToItem(view, 0, 0).y > top + back.height, 2000, "the pick content follows the header: " + choose.mapToItem(view, 0, 0).y)
         const chooseTop = choose.mapToItem(view, 0, 0).y
-        verify(chooseTop > view.height / 3 && chooseTop < view.height * 2 / 3, "the pick content sits in the middle of the page: " + chooseTop)
+        verify(chooseTop < top + back.height + 120, "the pick content starts right under the header, not in the middle of the page: " + chooseTop)
     }
 
 }

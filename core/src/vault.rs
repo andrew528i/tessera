@@ -4330,7 +4330,7 @@ fn ordered_groups(items: &BTreeMap<Id, Item>) -> Vec<&Item> {
     let mut groups: Vec<&Item> = live_groups(items).collect();
     groups.sort_by_cached_key(|group| {
         let position = position(group);
-        (position.is_none(), position.map(str::to_owned), group.value(field::TITLE).unwrap_or_default().to_lowercase(), group.id)
+        (position.is_none(), position.map(str::to_owned), natural(group.value(field::TITLE).unwrap_or_default()), group.id)
     });
     groups
 }
@@ -4381,8 +4381,33 @@ fn check_unique(taken: &[(Identity, Id)], item: &Item) -> Result<()> {
     }
 }
 
-fn sort_key(item: &Item) -> (String, Id) {
-    (item.value(field::TITLE).unwrap_or_default().to_lowercase(), item.id)
+fn sort_key(item: &Item) -> (Vec<Chunk>, Id) {
+    (natural(item.value(field::TITLE).unwrap_or_default()), item.id)
+}
+
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Chunk {
+    Number(usize, String, usize),
+    Text(String),
+}
+
+fn natural(text: &str) -> Vec<Chunk> {
+    let lowered = text.to_lowercase();
+    let mut rest = lowered.as_str();
+    let mut chunks = Vec::new();
+    while let Some(first) = rest.chars().next() {
+        let digits = first.is_ascii_digit();
+        let end = rest.find(|other: char| other.is_ascii_digit() != digits).unwrap_or(rest.len());
+        let (run, tail) = rest.split_at(end);
+        chunks.push(if digits {
+            let trimmed = run.trim_start_matches('0');
+            Chunk::Number(trimmed.len(), trimmed.to_owned(), run.len())
+        } else {
+            Chunk::Text(run.to_owned())
+        });
+        rest = tail;
+    }
+    chunks
 }
 
 pub(crate) fn normalize(changes: &[Change]) -> Result<Vec<Change>> {
@@ -4501,6 +4526,22 @@ mod tests {
         assert!(matches!(vault.move_group(Id([9; ID_LEN]), 0), Err(Error::NotFound)));
         vault.delete_group(charlie, GroupTarget::Group(None)).unwrap();
         assert!(matches!(vault.move_group(charlie, 0), Err(Error::NotFound)));
+    }
+
+    #[test]
+    fn entries_and_groups_sort_numbers_by_value() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut vault = Vault::create(&directory.path().join("replica.db"), b"password", test_kdf()).unwrap();
+        for title in ["Site 10", "site 2", "Site", "Site 02", "Site 1b", "2FA backup", "Alpha", "Site 100"] {
+            vault.create_item(Kind::Login, &[Change::set(field::TITLE, title)]).unwrap();
+        }
+        let titles = vault.entries().unwrap().iter().map(|item| item.value(field::TITLE).unwrap_or_default().to_owned()).collect::<Vec<_>>();
+        assert_eq!(titles, ["2FA backup", "Alpha", "Site", "Site 1b", "site 2", "Site 02", "Site 10", "Site 100"]);
+        for name in ["Group 10", "Group 9", "group 1"] {
+            vault.create_group(name).unwrap();
+        }
+        let names = vault.groups().unwrap().into_iter().map(|group| group.name).collect::<Vec<_>>();
+        assert_eq!(names, ["group 1", "Group 9", "Group 10"]);
     }
 
     #[test]

@@ -94,7 +94,7 @@ TestCase {
         settle()
         verify(!dialog.opened, "the change password result closes the dialog in the active language")
         main.changePasswordOpen = false
-        dialog.close()
+        tryVerify(() => findChild(main, "changePasswordDialog") === null, 3000, "the closed dialog is released")
         settle()
     }
 }

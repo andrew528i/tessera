@@ -58,7 +58,10 @@ async function inline(form, sender) {
   const tabId = sender.tab.id;
   const origin = pageOrigin(sender.url);
   const memory = await recall(tabId);
-  const judged = await ask({ op: "judge", origin, form, ...(memory ? { previous: memory.origin } : {}) });
+  const phoneField = form.fields.some((field) => field.type === "tel" || field.inputmode === "tel");
+  const early = phoneField ? await ask({ op: "logins", origin }) : null;
+  const phoneLogins = Boolean(early?.ok?.some((login) => phoneLike(login.username)));
+  const judged = await ask({ op: "judge", origin, form: { ...form, phone_logins: phoneLogins }, ...(memory ? { previous: memory.origin } : {}) });
   if (judged.error) {
     return { roles: [], retry: true };
   }
@@ -68,7 +71,7 @@ async function inline(form, sender) {
   if (!wantsLogin && !wantsCard) {
     return { roles };
   }
-  const logins = wantsLogin ? await ask({ op: "logins", origin }) : { ok: [] };
+  const logins = wantsLogin ? (early ?? (await ask({ op: "logins", origin }))) : { ok: [] };
   const cards = wantsCard ? await ask({ op: "cards" }) : { ok: [] };
   const failure = logins.error ?? cards.error;
   if (failure === "locked") {
@@ -81,7 +84,8 @@ async function inline(form, sender) {
     return { roles: [], retry: true };
   }
   const continued = memory && judged.ok.continues ? logins.ok.find((login) => login.id === memory.id) : undefined;
-  await keep("page", tabId, { origin, logins: logins.ok, cards: cards.ok, continued: continued?.id ?? null, partial: Boolean(memory?.partial) });
+  const ordered = phoneLogins ? [...logins.ok].sort((left, right) => phoneLike(right.username) - phoneLike(left.username)) : logins.ok;
+  await keep("page", tabId, { origin, logins: ordered, cards: cards.ok, continued: continued?.id ?? null, partial: Boolean(memory?.partial) });
   return {
     roles: roles.map((role) => (role && (role.startsWith("card_") || role.startsWith("billing_")) && !wantsCard ? null : role)),
     logins: logins.ok.length,
@@ -99,9 +103,9 @@ async function visible(tabId, token) {
   }
 }
 
-async function close(tabId) {
+async function close(tabId, filled = false) {
   await keep("menu", tabId, null);
-  extension.tabs.sendMessage(tabId, { op: "close" }, { frameId: 0 }).catch(() => {});
+  extension.tabs.sendMessage(tabId, { op: "close", filled }, { frameId: 0 }).catch(() => {});
 }
 
 async function choose(message, sender) {
@@ -131,7 +135,7 @@ async function choose(message, sender) {
     } else {
       await remember(tabId, page.origin, chosen, outcome === "partly");
     }
-    await close(tabId);
+    await close(tabId, true);
     return { ok: true };
   }
   if (outcome === "locked") {
@@ -225,6 +229,14 @@ async function menuSize(message, sender) {
   return null;
 }
 
+async function menuHighlight(message, sender) {
+  const menu = fromMenu(sender) ? await session("menu", sender.tab.id) : null;
+  if (menu && menu.token === message.token) {
+    extension.tabs.sendMessage(sender.tab.id, { op: "highlight", token: menu.token }, { frameId: 0 }).catch(() => {});
+  }
+  return null;
+}
+
 async function menuClose(message, sender) {
   const menu = fromMenu(sender) ? await session("menu", sender.tab.id) : null;
   if (menu && menu.token === message.token) {
@@ -248,6 +260,8 @@ extension.runtime.onMessage.addListener((message, sender, reply) => {
         return menuUnlock(message, sender);
       case "menu-size":
         return menuSize(message, sender);
+      case "menu-highlight":
+        return menuHighlight(message, sender);
       case "menu-close":
         return menuClose(message, sender);
       case "page-close":

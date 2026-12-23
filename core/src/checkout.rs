@@ -381,6 +381,12 @@ fn phone_text(card: &Card, around: &Around) -> Option<String> {
     })
 }
 
+pub fn phone_for_field(stored: &str, dial: Option<&str>) -> Option<String> {
+    let dial = dial.and_then(dial_code)?;
+    let number = split_phone(stored, Some(&dial));
+    (number.code.as_deref() == Some(dial.as_str()) && !number.national.is_empty()).then_some(number.national)
+}
+
 fn names(card: &Card) -> Option<(String, Option<String>)> {
     let full = present(&card.name).or(present(&card.holder))?;
     let words: Vec<&str> = full.split_whitespace().collect();
@@ -835,5 +841,13 @@ mod tests {
         let mut form = card_fields();
         form.extend([field("select", "type", "Phone type", ""), field("select", "code", "Country code", ""), field("tel", "phone", "Phone number", "")]);
         assert_eq!(classify(&form, &[])[3..], [None, Some(Part::PhoneCode), Some(Part::Phone)]);
+    }
+
+    #[test]
+    fn a_phone_login_loses_the_code_the_field_already_shows() {
+        assert_eq!(phone_for_field("+7 900 000-00-01", Some("+7")), Some("900 000-00-01".into()));
+        assert_eq!(phone_for_field("+7 900 000-00-01", Some("+374")), None, "another country keeps the whole number");
+        assert_eq!(phone_for_field("+7 900 000-00-01", None), None);
+        assert_eq!(phone_for_field("alex@example.com", Some("+7")), None);
     }
 }

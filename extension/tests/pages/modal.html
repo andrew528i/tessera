@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Вход</title>
+  <style>
+    body { font: 15px system-ui, sans-serif; margin: 40px; }
+    #dialog { position: fixed; left: 50%; top: 120px; width: 360px; margin-left: -180px; padding: 24px; background: #fff; border-radius: 12px; box-shadow: 0 8px 40px rgba(0, 0, 0, 0.3);
+      transform: translateY(60px); opacity: 0; transition: transform 0.4s ease, opacity 0.4s ease; }
+    #dialog.open { transform: none; opacity: 1; }
+    #dialog input { box-sizing: border-box; width: 100%; height: 40px; font: inherit; }
+  </style>
+</head>
+<body>
+  <button id="open" type="button">Войти</button>
+  <div id="dialog" hidden>
+    <h2>Вход</h2>
+    <form onsubmit="document.body.dataset.submitted = '1'; return false">
+      <input id="login" name="login" placeholder="Телефон или почта" autocomplete="off">
+      <button>Продолжить</button>
+    </form>
+  </div>
+  <script>
+    const login = document.getElementById("login");
+    login.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        document.body.dataset.siteArrows = String(Number(document.body.dataset.siteArrows || 0) + 1);
+      }
+      if (event.key === "Enter") {
+        document.body.dataset.submitted = "1";
+      }
+    });
+    document.getElementById("open").addEventListener("click", () => {
+      const dialog = document.getElementById("dialog");
+      dialog.hidden = false;
+      requestAnimationFrame(() => dialog.classList.add("open"));
+      setTimeout(() => login.focus(), 50);
+    });
+  </script>
+</body>
+</html>

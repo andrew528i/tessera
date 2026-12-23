@@ -53,13 +53,13 @@ pub fn card_values(page: &Page, roles: &[Option<Role>], anchor: Option<usize>, c
             let Some(Role::Card(part)) = roles[index] else {
                 return None;
             };
-            let dial = page.dials[index].as_deref();
+            let (dial, beside) = page.dials[index].as_ref().map_or((None, false), |(dial, beside)| (Some(dial.as_str()), *beside));
             let around = Around { dial, keep_dial: false, code_field };
             let (kind, value) = match checkout::value(part, &page.input.fields[index], &page.choices[index], card, &around)? {
                 Filled::Text(text) => ("text", text),
                 Filled::Option(option) => ("select", option.to_string()),
             };
-            let prefix = dial.filter(|_| part == Part::Phone && kind == "text" && !value.trim_start().starts_with('+')).map(str::to_owned);
+            let prefix = dial.filter(|_| !beside && part == Part::Phone && kind == "text" && !value.trim_start().starts_with('+')).map(str::to_owned);
             let first = kind == "select" && matches!(part, Part::Country | Part::Region | Part::PhoneCode);
             Some(CardValue { index, kind, value, prefix, first })
         })
@@ -180,6 +180,16 @@ mod tests {
         let values = card_values(&coded, &roles(&coded), Some(0), &card);
         let shown: Vec<(usize, &str, bool)> = values.iter().map(|found| (found.index, found.value.as_str(), found.first)).collect();
         assert_eq!(shown, [(2, "1", true), (3, "91 482 827", false)]);
+        let beside = page(
+            r#"[{"type":"text","name":"number","autocomplete":"cc-number"},
+                {"type":"text","name":"exp","autocomplete":"cc-exp"},
+                {"type":"tel","label":"Phone number","dial":"+374","dial_beside":true}]"#,
+            "Checkout",
+            "Pay",
+        );
+        let values = card_values(&beside, &roles(&beside), Some(0), &card);
+        let shown: Vec<(usize, &str, Option<&str>)> = values.iter().map(|found| (found.index, found.value.as_str(), found.prefix.as_deref())).collect();
+        assert_eq!(shown, [(2, "91 482 827", None)], "a code shown beside the field is never typed into it");
         let refused = r#"{"op":"judge","origin":"https://example.com","form":{"fields":[{"dial":"ring me"}]}}"#;
         assert!(parse(refused.as_bytes()).is_err(), "only a dialling code may travel as a field value");
     }

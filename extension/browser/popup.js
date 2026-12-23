@@ -1,5 +1,6 @@
 "use strict";
 
+const COPY_KEYS = { username: "Ctrl+Alt+U", password: "Ctrl+C", code: "Ctrl+Alt+C" };
 const COPIED = { username: "copiedUsername", password: "copiedPassword", code: "copiedCode" };
 const LOCKED = new Set(["locked", "no_vault"]);
 const UNLOCK_POLL_MILLIS = 1500;
@@ -81,11 +82,12 @@ function listed() {
   return view.results.map((login) => ({ ...login, fills: fillable.has(login.id) }));
 }
 
-function actionButton(name, label, run) {
+function actionButton(name, label, shortcut, run) {
   const button = element("button", "ghost");
   button.type = "button";
-  button.title = label;
+  button.title = `${label} (${shortcut})`;
   button.setAttribute("aria-label", label);
+  button.setAttribute("aria-keyshortcuts", shortcut.replaceAll("Ctrl", "Control"));
   button.append(icon(name));
   button.addEventListener("click", (event) => {
     event.stopPropagation();
@@ -117,13 +119,13 @@ function row(login, index) {
     actions.append(fill);
   }
   if (login.username) {
-    actions.append(actionButton("person", text("copyUsername"), () => copy(login, "username")));
+    actions.append(actionButton("person", text("copyUsername"), COPY_KEYS.username, () => copy(login, "username")));
   }
   if (login.password) {
-    actions.append(actionButton("key", text("copyPassword"), () => copy(login, "password")));
+    actions.append(actionButton("key", text("copyPassword"), COPY_KEYS.password, () => copy(login, "password")));
   }
   if (login.totp) {
-    actions.append(actionButton("clock", text("copyCode"), () => copy(login, "code")));
+    actions.append(actionButton("clock", text("copyCode"), COPY_KEYS.code, () => copy(login, "code")));
   }
   option.append(tile(login, pictures), words, actions);
   option.addEventListener("mouseenter", () => select(index));
@@ -253,6 +255,14 @@ async function keys(event) {
     const login = listed()[view.active];
     if (login && !node("list").hidden) {
       run(login);
+    }
+  } else if ((event.ctrlKey || event.metaKey) && !event.shiftKey && (event.code === "KeyC" || (event.code === "KeyU" && event.altKey)) && input.selectionStart === input.selectionEnd) {
+    const login = listed()[view.active];
+    const field = event.code === "KeyU" ? "username" : event.altKey ? "code" : "password";
+    const present = { username: login?.username, password: login?.password, code: login?.totp }[field];
+    if (login && present && !node("list").hidden) {
+      event.preventDefault();
+      copy(login, field);
     }
   } else if (event.key === "Escape" && input.value) {
     event.preventDefault();

@@ -4,7 +4,7 @@ const token = location.hash.slice(1);
 const UNLOCK_POLL_MILLIS = 1500;
 const node = (id) => document.getElementById(id);
 const pictures = new Map();
-const menu = { items: [], active: 0, busy: false, seen: !("isVisible" in IntersectionObserverEntry.prototype) };
+const menu = { items: [], all: null, details: null, query: "", active: -1, pending: 0, busy: false, seen: !("isVisible" in IntersectionObserverEntry.prototype) };
 
 function report() {
   const list = node("list");
@@ -27,15 +27,30 @@ function cardTile() {
   return box;
 }
 
-function select(index) {
+function select(index, pointed = false) {
   const rows = [...node("list").children];
-  if (!rows.length) {
+  if (!rows.length || index < 0) {
     return;
   }
   menu.active = (index + rows.length) % rows.length;
   rows.forEach((row, at) => row.setAttribute("aria-selected", String(at === menu.active)));
   rows[menu.active].scrollIntoView({ block: "nearest" });
   node("list").setAttribute("aria-activedescendant", rows[menu.active].id);
+  if (pointed) {
+    extension.runtime.sendMessage({ op: "menu-highlight", token }).catch(() => {});
+  }
+}
+
+function move(step) {
+  if (node("list").hidden || !menu.items.length) {
+    menu.pending += step;
+    return;
+  }
+  if (menu.active < 0) {
+    select(step > 0 ? step - 1 : menu.items.length + step);
+  } else {
+    select(menu.active + step);
+  }
 }
 
 async function choose(item) {
@@ -60,6 +75,40 @@ async function choose(item) {
 }
 
 function render(items, details) {
+  menu.all = items;
+  menu.details = details;
+  draw(filtered(items));
+}
+
+function filtered(items) {
+  const query = menu.query.trim().toLowerCase();
+  if (!query) {
+    return items;
+  }
+  const digits = /^[\d\s()+-]+$/.test(query) ? query.replace(/\D/g, "") : "";
+  return items.filter(
+    (item) =>
+      [item.title, item.username, item.host, item.last].some((value) => value?.toLowerCase().includes(query)) ||
+      (digits && [item.username, item.last].some((value) => [digits, digits.slice(1), digits.slice(2), digits.slice(3)].some((part) => part && value?.replace(/\D/g, "").includes(part)))),
+  );
+}
+
+function filter(text) {
+  menu.query = text;
+  if (!menu.all) {
+    return;
+  }
+  const shown = filtered(menu.all);
+  if (!shown.length) {
+    extension.runtime.sendMessage({ op: "menu-close", token }).catch(() => {});
+    return;
+  }
+  menu.active = -1;
+  draw(shown);
+}
+
+function draw(items) {
+  const details = menu.details;
   menu.items = items;
   node("state").hidden = true;
   node("list").replaceChildren(
@@ -70,7 +119,7 @@ function render(items, details) {
       const words = element("span", "text");
       words.append(element("span", "title", item.title || text("noTitle")), element("span", "subtitle", details(item)));
       row.append(item.number === undefined ? tile(item, pictures) : cardTile(), words);
-      row.addEventListener("mouseenter", () => select(index));
+      row.addEventListener("mouseenter", () => select(index, true));
       row.addEventListener("click", (event) => {
         if (event.isTrusted) {
           choose(item);
@@ -81,6 +130,11 @@ function render(items, details) {
   );
   node("list").hidden = false;
   select(menu.active);
+  if (menu.pending) {
+    const pending = menu.pending;
+    menu.pending = 0;
+    move(pending);
+  }
   report();
 }
 
@@ -157,13 +211,31 @@ document.addEventListener("keydown", (event) => {
   const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
   if (step) {
     event.preventDefault();
-    select(menu.active + step);
+    move(step);
   } else if (event.key === "Enter" && event.isTrusted && menu.items[menu.active] && !node("list").hidden) {
     event.preventDefault();
     choose(menu.items[menu.active]);
   } else if (event.key === "Escape") {
     event.preventDefault();
     extension.runtime.sendMessage({ op: "menu-close", token }).catch(() => {});
+  }
+});
+
+addEventListener("message", (event) => {
+  const message = event.data;
+  if (event.source !== parent || message?.token !== token) {
+    return;
+  }
+  if (message.op === "menu-filter" && typeof message.text === "string") {
+    filter(message.text);
+  } else if (message.op !== "menu-key") {
+    return;
+  } else if (message.key === "ArrowDown" || message.key === "ArrowUp") {
+    move(message.key === "ArrowDown" ? 1 : -1);
+  } else if (message.key === "Enter" && menu.items[menu.active] && !node("list").hidden) {
+    choose(menu.items[menu.active]);
+  } else if (message.key === "Enter" && node("unlock")) {
+    node("unlock").run();
   }
 });
 

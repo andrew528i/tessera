@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,10 +42,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -65,7 +71,9 @@ import dev.panzer.tessera.ui.components.Mark
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.TesseraTextField
+import dev.panzer.tessera.ui.components.rememberShake
 import dev.panzer.tessera.ui.components.rememberThrottle
+import dev.panzer.tessera.ui.components.shaking
 import dev.panzer.tessera.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -280,6 +288,22 @@ fun UnlockScreen(activity: FragmentActivity) {
 }
 
 @Composable
+internal fun BiometricButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Row(
+        modifier = modifier
+            .clip(MaterialTheme.shapes.small)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .testTag("fingerprint"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.Fingerprint, contentDescription = null, tint = Palette.accent)
+        Spacer(Modifier.size(8.dp))
+        Text(stringResource(R.string.unlock_use_biometric), style = MaterialTheme.typography.labelLarge, color = Palette.accent)
+    }
+}
+
+@Composable
 fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> Unit) {
     val app = TesseraApplication.of(activity)
     val vault = app.vault
@@ -298,6 +322,8 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
     var offered by remember { mutableStateOf(false) }
     var retried by remember { mutableStateOf(false) }
     val throttle = rememberThrottle()
+    val shake = rememberShake()
+    val view = LocalView.current
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
@@ -337,7 +363,7 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
     }
 
     fun withPassword() {
-        if (throttle.active) return
+        if (throttle.active || busy) return
         busy = true
         error = null
         scope.launch(Dispatchers.Main.immediate) {
@@ -350,6 +376,8 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
                 if (!throttle.adopt(it)) {
                     error = describe(activity, it)
                 }
+                busy = false
+                shake.play(view)
             }
             busy = false
         }
@@ -373,8 +401,13 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
         Spacer(Modifier.height(8.dp))
         TesseraTextField(
             value = password,
-            onValueChange = { password = it; passwordTouched = true },
+            onValueChange = {
+                password = it
+                passwordTouched = true
+                error = null
+            },
             label = stringResource(R.string.unlock_password),
+            modifier = Modifier.shaking(shake),
             secret = true,
             imeAction = if (throttle.active) ImeAction.None else ImeAction.Go,
             onDone = { if (password.isNotEmpty() && !throttle.active) withPassword() },
@@ -382,14 +415,9 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
             focusRequester = passwordFocus,
         )
         val shownError = if (throttle.active) activity.getString(R.string.error_throttled, throttle.seconds) else error
-        shownError?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("unlockError")) }
+        shownError?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("unlockError")) }
         DisabledReason(stringResource(R.string.reason_master_password), tag = "unlockReason", show = password.isEmpty() && passwordTouched)
         PrimaryButton(text = stringResource(R.string.unlock_button), onClick = { withPassword() }, enabled = password.isNotEmpty() && !throttle.active, busy = busy, tag = "unlock")
-        if (canUseBiometric) {
-            Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Rounded.Fingerprint, contentDescription = null, tint = Palette.accent)
-                QuietButton(stringResource(R.string.unlock_use_biometric), onClick = { withFingerprint() }, tag = "fingerprint")
-            }
-        }
+        if (canUseBiometric) BiometricButton(Modifier.align(Alignment.CenterHorizontally)) { withFingerprint() }
     }
 }

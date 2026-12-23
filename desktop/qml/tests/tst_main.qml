@@ -3237,6 +3237,7 @@ TestCase {
         main.lastError = ""
         main.showMessage("The vault locked, so other devices can no longer connect. Pair them again after you unlock the vault.", true)
         settle()
+        waitForRendering(named("mainUnlock"))
         verify(!effectivelyVisible(named("messageBanners")), "no floating message over the unlock form")
         const hint = named("unlockHint")
         verify(hint.visible && hint.text.indexOf("The vault locked") === 0, "the message takes the hint line: " + hint.text)
@@ -3246,6 +3247,7 @@ TestCase {
         const tall = main.height
         main.messageText = ""
         settle()
+        waitForRendering(named("mainUnlock"))
         tryVerify(() => main.height < tall, 3000, "the window shrinks back when the message goes")
         compare(main.height, main.compactHeight)
         fake.info = Object.assign({}, fake.info, { "known": false })

@@ -14,7 +14,7 @@ use tessera_core::sync::Replica;
 use tessera_core::{Error, Header};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::{broadcast, mpsc};
+use tokio::sync::{broadcast, mpsc, oneshot};
 use tokio_rustls::TlsAcceptor;
 use tokio_rustls::server::TlsStream;
 use tokio_stream::Stream;
@@ -332,6 +332,7 @@ pub async fn serve(
     identity: &Identity,
     service: PeerService,
     shutdown: impl Future<Output = ()> + Send,
+    closed: oneshot::Sender<()>,
 ) -> tessera_core::Result<()> {
     let acceptor = TlsAcceptor::from(Arc::new(tls::server_config(identity)?));
     let (sender, receiver) = mpsc::channel::<Result<Connection, io::Error>>(16);
@@ -356,6 +357,13 @@ pub async fn serve(
             });
         }
     });
+    let accept_stop = accepting.abort_handle();
+    let shutdown = async move {
+        shutdown.await;
+        accepting.abort();
+        let _ = accepting.await;
+        let _ = closed.send(());
+    };
     let api = PeerServer::new(service).max_decoding_message_size(MAX_MESSAGE).max_encoding_message_size(MAX_MESSAGE);
     let result = Server::builder()
         .timeout(REQUEST_TIMEOUT)
@@ -363,6 +371,6 @@ pub async fn serve(
         .add_service(api)
         .serve_with_incoming_shutdown(ReceiverStream::new(receiver), shutdown)
         .await;
-    accepting.abort();
+    accept_stop.abort();
     result.map_err(|failure| Error::Network(format!("the peer server stopped: {failure}")))
 }

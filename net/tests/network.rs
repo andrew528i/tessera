@@ -70,9 +70,15 @@ impl Node {
         self.stop = Some(stop);
         let identity = self.identity.clone();
         tokio::spawn(async move {
-            serve(listener, &identity, service, async {
-                let _ = stopped.await;
-            })
+            serve(
+                listener,
+                &identity,
+                service,
+                async {
+                    let _ = stopped.await;
+                },
+                oneshot::channel().0,
+            )
             .await
             .unwrap();
         });

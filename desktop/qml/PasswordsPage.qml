@@ -98,7 +98,7 @@ Item {
                     Layout.preferredHeight: implicitHeight
                     spacing: theme.spaceS
                     OverlayButton { objectName: "setupUseShortcut"; visible: main.settings.shortcutBackend !== "manual" && ["bound", "pending"].indexOf(main.settings.shortcutState) < 0; variant: "primary"; compact: true; text: qsTr("Use %1").arg(main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : "Super+Shift+P"); onClicked: main.api.setShortcut(main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : "Super+Shift+P") }
-                    OverlayButton { objectName: "setupAutostart"; variant: "normal"; compact: true; text: qsTr("Start at login"); onClicked: main.api.setAutostart(!main.settings.autostart) }
+                    OverlayButton { objectName: "setupAutostart"; visible: !main.settings.autostart && !main.settings.autostartManaged; variant: "normal"; compact: true; text: qsTr("Start at login"); onClicked: main.api.setAutostart(!main.settings.autostart) }
                 }
             }
         }

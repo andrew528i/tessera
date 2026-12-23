@@ -13,6 +13,7 @@ Tessera guards passwords, so correctness and calm screens matter more than the n
 
 - Add or update a test with every behaviour change. The layers and their commands are in [building.md](building.md).
 - While working, run the classes you touch; run the affected full suite before opening a pull request. Desktop checks must go through `make -C desktop`, never against a live desktop session.
+- The Nix packages run only deterministic tests (Rust unit and controller tests, QML tests), so installing or rebuilding never fails on a busy machine. The Desktop end-to-end test drives the real window over AT-SPI and lives in its own check: run `nix build .#checks.x86_64-linux.desktop-e2e` before you send Desktop changes and before every release.
 - Cover edge cases and long strings (German and Russian are the longest) on every screen you change.
 - Recorded web pages in fixtures stay stripped to what the test needs. Never commit third-party scripts, tokens, keys or real personal data.
 

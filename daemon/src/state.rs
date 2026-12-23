@@ -20,6 +20,7 @@ use crate::push::Push;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(4);
 const CODES_TIMEOUT: Duration = Duration::from_secs(4);
+const LISTEN_CLOSE: Duration = Duration::from_secs(4);
 pub const DEFAULT_LISTEN_PORT: u16 = 7700;
 const LISTEN_FILE: &str = "listen.json";
 const NAME_FILE: &str = "name";
@@ -49,11 +50,16 @@ pub struct Listen {
     pub port: u16,
 }
 
+struct Listening {
+    stop: tokio::sync::oneshot::Sender<()>,
+    closed: tokio::sync::oneshot::Receiver<()>,
+}
+
 struct ListenState {
     configured: Option<Listen>,
     enabled: bool,
     port: u16,
-    stop: Option<tokio::sync::oneshot::Sender<()>>,
+    stop: Option<Listening>,
     temporary: Option<u64>,
 }
 
@@ -309,10 +315,11 @@ impl Shared {
                 let _ = nearby.advertise(&self.me, port);
             }
         } else {
-            let mut listen = lock(&self.listen);
-            if let Some(stop) = listen.stop.take() {
-                let _ = stop.send(());
+            let listening = lock(&self.listen).stop.take();
+            if let Some(listening) = listening {
+                self.close_listen(listening);
             }
+            let mut listen = lock(&self.listen);
             if let Some(nearby) = &self.nearby {
                 nearby.unadvertise();
             }
@@ -359,8 +366,14 @@ impl Shared {
         Ok(())
     }
 
-    fn spawn_listen(self: &Arc<Self>, listen: Listen) -> std::result::Result<tokio::sync::oneshot::Sender<()>, ApiError> {
+    fn close_listen(&self, listening: Listening) {
+        let _ = listening.stop.send(());
+        let _ = self.handle.block_on(tokio::time::timeout(LISTEN_CLOSE, listening.closed));
+    }
+
+    fn spawn_listen(self: &Arc<Self>, listen: Listen) -> std::result::Result<Listening, ApiError> {
         let (stop, stopped) = tokio::sync::oneshot::channel();
+        let (done, closed) = tokio::sync::oneshot::channel();
         let shared = self.clone();
         let bound = self.handle.block_on(async move {
             let listener = TcpListener::bind((listen.bind.as_deref().unwrap_or("0.0.0.0"), listen.port))
@@ -372,13 +385,13 @@ impl Shared {
                 let shutdown = async move {
                     let _ = stopped.await;
                 };
-                if let Err(error) = serve(listener, &boot.identity, service, shutdown).await {
+                if let Err(error) = serve(listener, &boot.identity, service, shutdown, done).await {
                     eprintln!("tesserad: {error}");
                 }
             });
             Ok::<(), ApiError>(())
         });
-        bound.map(|()| stop)
+        bound.map(|()| Listening { stop, closed })
     }
 
     pub fn targets(&self) -> Result<Vec<Target>> {

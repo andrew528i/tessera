@@ -1,5 +1,6 @@
 {
   lib,
+  callPackage,
   rustPlatform,
   cmake,
   llvmPackages,
@@ -9,21 +10,9 @@
   libxkbcommon,
   tessera,
   dbus,
-  xorg-server,
-  xvfb-run,
-  at-spi2-core,
-  glib,
-  gobject-introspection,
-  xclip,
-  libX11,
-  libXtst,
-  makeFontsConf,
-  dejavu_fonts,
 }:
 
 let
-  python = python3.withPackages (ps: [ ps.pygobject3 ps.pyatspi ]);
-  fonts = makeFontsConf { fontDirectories = [ dejavu_fonts ]; };
   qt = qt6.env "qt-tessera-desktop" (
     with qt6;
     [
@@ -32,7 +21,7 @@ let
     ]
   );
 in
-rustPlatform.buildRustPackage {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "tessera-desktop";
   version = (lib.importTOML ../Cargo.toml).workspace.package.version;
 
@@ -48,6 +37,8 @@ rustPlatform.buildRustPackage {
     ]) (lib.fileset.unions [
       ../core/fuzz
       ./package.nix
+      ./e2e.nix
+      ./tests/e2e.py
     ]);
   };
   buildAndTestSubdir = "desktop";
@@ -69,19 +60,10 @@ rustPlatform.buildRustPackage {
     qt6.qtwayland
   ];
   nativeCheckInputs = [
-    python
+    python3
     tessera
     qt6.qtdeclarative
     dbus
-    xorg-server
-    xvfb-run
-    at-spi2-core
-    glib
-    gobject-introspection
-    xclip
-    dejavu_fonts
-    libX11
-    libXtst
   ];
   dontUseCmakeConfigure = true;
 
@@ -106,19 +88,6 @@ rustPlatform.buildRustPackage {
     QT_QPA_PLATFORM=offscreen QML_XHR_ALLOW_FILE_READ=1 \
       QML2_IMPORT_PATH=${qt6.qtdeclarative}/${qt6.qtbase.qtQmlPrefix} \
       qmltestrunner -input desktop/qml/tests
-    TESSERA_LIBX11=${libX11}/lib/libX11.so.6 \
-      TESSERA_LIBXTST=${libXtst}/lib/libXtst.so.6 \
-      TESSERA_AT_SPI_LAUNCHER=${at-spi2-core}/libexec/at-spi-bus-launcher \
-      TESSERA_AT_SPI_REGISTRYD=${at-spi2-core}/libexec/at-spi2-registryd \
-      TESSERA_DBUS_DAEMON=${dbus}/bin/dbus-daemon \
-      TESSERA_XCLIP=${xclip}/bin/xclip \
-      GI_TYPELIB_PATH=${glib.out}/lib/girepository-1.0:${gobject-introspection}/lib/girepository-1.0:${at-spi2-core}/lib/girepository-1.0 \
-      FONTCONFIG_FILE=${fonts} \
-      QT_QUICK_BACKEND=software \
-      PATH=${lib.makeBinPath [ xorg-server dbus xvfb-run ]}:$PATH \
-      ${xvfb-run}/bin/xvfb-run -a -s "-screen 0 1280x800x24" \
-      ${dbus}/bin/dbus-run-session --config-file=${dbus}/share/dbus-1/session.conf -- \
-      ${python}/bin/python3 desktop/tests/e2e.py "$desktop_bin" ${lib.getExe' tessera "tesserad"} core/tests/fixtures/backup.tessera
   '';
 
   postInstall = ''
@@ -139,4 +108,9 @@ rustPlatform.buildRustPackage {
     mainProgram = "tessera-desktop";
     platforms = lib.platforms.linux;
   };
-}
+
+  passthru.tests.e2e = callPackage ./e2e.nix {
+    inherit tessera;
+    tessera-desktop = finalAttrs.finalPackage;
+  };
+})

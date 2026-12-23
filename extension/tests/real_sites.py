@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 import argparse
 import base64
+import functools
+import http.server
 import json
 import os
 import pathlib
@@ -8,10 +10,11 @@ import socket
 import struct
 import subprocess
 import tempfile
+import threading
 import time
 import urllib.request
 
-from e2e import Daemon, Marionette, firefox_profile, install_manifests, wait
+from e2e import Daemon, Marionette, Quiet, firefox_profile, install_manifests, wait
 
 CHROMIUM_ID = "fmjicmdijbdlkanalofapibkigndflbh"
 FIRST = "tessera.check@example.com"
@@ -27,6 +30,12 @@ GUARD = (
     " addEventListener('keydown', (event) => { if (event.key === 'Enter' && !event.defaultPrevented) { event.preventDefault(); event.stopImmediatePropagation(); window.tesseraLeaks += 1; } }, true);"
     " addEventListener('submit', (event) => { event.preventDefault(); window.tesseraLeaks += 1; }, true); } return true;"
 )
+LOCAL = "http://127.0.0.1:8771"
+FIXTURES = [
+    {"name": "fixture-modal", "url": f"{LOCAL}/modal.html", "login": LOCAL, "opener": "document.getElementById('open')", "field": "document.getElementById('login')"},
+    {"name": "fixture-late", "url": f"{LOCAL}/late.html", "login": LOCAL, "field": "document.getElementById('username')", "search": "document.getElementById('search')", "search_url": f"{LOCAL}/plain.html"},
+    {"name": "fixture-phone", "url": f"{LOCAL}/phone.html", "login": LOCAL, "field": "document.getElementById('phone')", "accounts": ("+7 900 000-00-01", "+7 900 000-00-02"), "probe": "02"},
+]
 SITES = [
     {
         "name": "avito.ru",
@@ -172,7 +181,10 @@ class Chromium:
                 for root in node.get("shadowRoots", []):
                     for child in root.get("children", []):
                         if child.get("localName") == "iframe":
-                            quad = self.call("DOM.getBoxModel", nodeId=child["nodeId"])["model"]["border"]
+                            try:
+                                quad = self.call("DOM.getBoxModel", nodeId=child["nodeId"])["model"]["border"]
+                            except RuntimeError:
+                                return None
                             return {"left": quad[0], "top": quad[1], "width": quad[2] - quad[0], "height": quad[5] - quad[1]}
                 return None
             stack.extend(node.get("children", []))
@@ -195,6 +207,13 @@ class Chromium:
     def type(self, text):
         for character in text:
             self.call("Input.dispatchKeyEvent", type="char", text=character)
+
+    def clear(self):
+        self.call("Input.dispatchKeyEvent", type="rawKeyDown", key="a", code="KeyA", windowsVirtualKeyCode=65, modifiers=2, commands=["selectAll"])
+        self.call("Input.dispatchKeyEvent", type="keyUp", key="a", code="KeyA", windowsVirtualKeyCode=65, modifiers=2)
+        self.call("Input.dispatchKeyEvent", type="rawKeyDown", key="Backspace", code="Backspace", windowsVirtualKeyCode=8)
+        self.call("Input.dispatchKeyEvent", type="keyUp", key="Backspace", code="Backspace", windowsVirtualKeyCode=8)
+        time.sleep(0.4)
 
     def shot(self, path):
         path.write_bytes(base64.b64decode(self.call("Page.captureScreenshot", format="png")["data"]))
@@ -248,6 +267,12 @@ class Firefox:
         for character in text:
             self.m.keys(character)
 
+    def clear(self):
+        self.m.context("content")
+        self.m.keys("\ue009", "a")
+        self.m.keys("\ue003")
+        time.sleep(0.4)
+
     def shot(self, path):
         self.m.context("content")
         path.write_bytes(base64.b64decode(self.m.call("WebDriver:TakeScreenshot", full=False)["value"]))
@@ -295,18 +320,27 @@ def check_site(browser, site, out, label):
         browser.open(site["url"])
         browser.run(GUARD)
         if site.get("opener"):
-            opener = box(browser, site["opener"])
-            if not opener:
-                raise AssertionError("no sign-in button")
-            browser.click(opener["x"], opener["y"])
-            spot = wait("the field in the dialog", lambda: box(browser, site["field"]), 15)
+            for _ in range(3):
+                opener = wait("the sign-in button", lambda: box(browser, site["opener"]), 15)
+                browser.click(opener["x"], opener["y"])
+                try:
+                    spot = wait("the field in the dialog", lambda: box(browser, site["field"]), 8)
+                    break
+                except AssertionError:
+                    continue
+            else:
+                raise AssertionError("the sign-in dialog never opened")
             browser.run(GUARD)
             return spot, True
         spot = wait("the field", lambda: box(browser, site["field"]), 20)
         return spot, False
 
     started = time.time()
-    spot, focused_by_page = reach()
+    try:
+        spot, focused_by_page = reach()
+    except AssertionError:
+        shot("unreachable")
+        raise
     print(f"note  {site['name']} reached its field in {time.time() - started:.0f} s", flush=True)
     shot("before")
     if not focused_by_page or not menu_open(2):
@@ -335,9 +369,9 @@ def check_site(browser, site, out, label):
     digits = lambda text: "".join(character for character in text if character.isdigit())
     results["enter"] = bool(filled and (filled["value"] in accounts or digits(filled["value"]) in map(digits, accounts)) and leaks == 0)
     results["no reopen"] = gone(2) and browser.menu() is None
-    browser.run(f"const node = {site['field']}; node.value = ''; node.dispatchEvent(new Event('input', {{bubbles: true}})); return true;")
     spot = box(browser, site["field"])
     browser.click(spot["x"], spot["y"])
+    browser.clear()
     reopened = menu_open()
     probe = site.get("probe", "sec")
     browser.type(probe)
@@ -351,8 +385,9 @@ def check_site(browser, site, out, label):
     results["typing"] = bool(reopened and narrowed and closed and kept_keys)
     if not results["typing"]:
         results["typing detail"] = {"reopened": bool(reopened), "narrowed": bool(narrowed), "closed": closed, "value": typed and typed["value"]}
-    browser.run(f"const node = {site['field']}; node.value = ''; node.dispatchEvent(new Event('input', {{bubbles: true}})); return true;")
     spot = box(browser, site["field"])
+    browser.click(spot["x"], spot["y"])
+    browser.clear()
     browser.click(spot["x"], spot["y"])
     menu = menu_open()
     if menu:
@@ -369,7 +404,7 @@ def check_site(browser, site, out, label):
         results["escape"] = False
         results["mouse and keys"] = False
     if site.get("search"):
-        browser.open(site["url"])
+        browser.open(site.get("search_url", site["url"]))
         search = box(browser, site["search"])
         if search:
             browser.click(search["x"], search["y"])
@@ -412,7 +447,10 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     desk = Daemon(arguments.socket)
     desk.call({"op": "unlock", "password": arguments.password})
-    sites = [site for site in SITES if not arguments.site or site["name"] in arguments.site]
+    pages = pathlib.Path(__file__).resolve().parent / "pages"
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 8771), functools.partial(Quiet, directory=str(pages)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    sites = [site for site in FIXTURES + SITES if not arguments.site or site["name"] in arguments.site]
     created = []
     for site in sites:
         for title, user in zip((f"{site['name']} main", f"{site['name']} second"), site.get("accounts", (FIRST, SECOND))):

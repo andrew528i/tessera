@@ -89,7 +89,7 @@ function filtered(items) {
   return items.filter(
     (item) =>
       [item.title, item.username, item.host, item.last].some((value) => value?.toLowerCase().includes(query)) ||
-      (digits && [item.username, item.last].some((value) => value?.replace(/\D/g, "").includes(digits))),
+      (digits && [item.username, item.last].some((value) => [digits, digits.slice(1), digits.slice(2), digits.slice(3)].some((part) => part && value?.replace(/\D/g, "").includes(part)))),
   );
 }
 

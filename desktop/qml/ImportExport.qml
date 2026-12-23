@@ -1490,8 +1490,7 @@ ColumnLayout {
         ColumnLayout {
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.verticalCenterOffset: height < parent.height - 48 ? theme.spaceHuge : 0
+            y: importExport.onboarding ? Math.max(0, Math.round((parent.height - height) / 2)) : 0
             spacing: theme.spaceM
 
             Rectangle {
@@ -1553,8 +1552,7 @@ ColumnLayout {
         ColumnLayout {
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.verticalCenterOffset: height < parent.height - 48 ? theme.spaceHuge : 0
+            y: importExport.onboarding ? Math.max(0, Math.round((parent.height - height) / 2)) : 0
             spacing: theme.spaceM
             Label {
                 text: qsTr("Where do your passwords come from?")
@@ -1751,8 +1749,7 @@ ColumnLayout {
         ColumnLayout {
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.verticalCenterOffset: height < parent.height - 48 ? theme.spaceHuge : 0
+            y: importExport.onboarding ? Math.max(0, Math.round((parent.height - height) / 2)) : 0
             spacing: theme.spaceM
             Label {
                 text: importExport.sourceTitle(importExport.source)
@@ -1807,8 +1804,7 @@ ColumnLayout {
         ColumnLayout {
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.verticalCenterOffset: height < parent.height - 48 ? theme.spaceHuge : 0
+            y: importExport.onboarding ? Math.max(0, Math.round((parent.height - height) / 2)) : 0
             spacing: theme.spaceM
             IssueBlock {
                 prefix: "importPick"
@@ -1899,8 +1895,7 @@ ColumnLayout {
         ColumnLayout {
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.verticalCenterOffset: height < parent.height - 48 ? theme.spaceHuge : 0
+            y: importExport.onboarding ? Math.max(0, Math.round((parent.height - height) / 2)) : 0
             spacing: theme.spaceM
             RowLayout {
                 Layout.fillWidth: true
@@ -2143,8 +2138,7 @@ ColumnLayout {
         ColumnLayout {
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.verticalCenterOffset: height < parent.height - 48 ? theme.spaceHuge : 0
+            y: importExport.onboarding ? Math.max(0, Math.round((parent.height - height) / 2)) : 0
             spacing: theme.spaceS
             Label {
                 text: qsTr("Where should the entries go?")
@@ -2421,8 +2415,7 @@ ColumnLayout {
         ColumnLayout {
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.verticalCenterOffset: height < parent.height - 48 ? theme.spaceHuge : 0
+            y: importExport.onboarding ? Math.max(0, Math.round((parent.height - height) / 2)) : 0
             spacing: theme.spaceS
             Label {
                 Layout.fillWidth: true

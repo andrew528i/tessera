@@ -2622,6 +2622,9 @@ TestCase {
         verify(item("Saved “Mail” to Tessera") !== null)
         verify(item("Import") !== null)
         verify(item("1 entry added") !== null)
+        const list = named("activityList")
+        const title = named("mainActivity").mapToItem(main.contentItem, 0, 0).y
+        verify(list.mapToItem(main.contentItem, 0, 0).y - title < 80, "the journal card starts under the title, not in the middle of the window")
     }
 
     function test_select_all_takes_what_the_search_shows() {
@@ -3668,6 +3671,8 @@ TestCase {
         main.selectSection("importExport")
         settle()
         const view = named("mainImportExport")
+        const top = view.mapToItem(main.contentItem, 0, 0).y
+        verify(named("importButton").mapToItem(main.contentItem, 0, 0).y - top < 120, "the import and export rows start at the top")
         press("importButton")
         settle()
         compare(view.stage, "source")

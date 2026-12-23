@@ -282,8 +282,8 @@ ColumnLayout {
             visible: activity.items.length > 0
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.verticalCenterOffset: height < parent.height - 48 - activity.errorSpace ? theme.spaceHuge : activity.errorSpace / 2
+            anchors.top: parent.top
+            anchors.topMargin: activity.errorSpace
             height: Math.min(activityList.contentHeight + 2, parent.height - activity.errorSpace)
             radius: theme.radiusM
             color: theme.base

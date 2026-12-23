@@ -17,6 +17,8 @@ ScrollBar {
         implicitHeight: bar.horizontal ? bar.thickness : 0
         radius: Math.min(width, height) / 2
         color: bar.pressed || bar.hovered ? theme.placeholderText : theme.faint
+        Behavior on implicitWidth { enabled: !theme.reducedMotion; NumberAnimation { duration: theme.motionQuick; easing.type: Easing.OutCubic } }
+        Behavior on implicitHeight { enabled: !theme.reducedMotion; NumberAnimation { duration: theme.motionQuick; easing.type: Easing.OutCubic } }
     }
 
     background: Item {}

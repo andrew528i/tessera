@@ -53,6 +53,7 @@ pub enum Event {
     ShortcutStatus(u64, shortcut::Status),
     Open(String),
     FocusFollowsMouse(bool),
+    ReducedMotion(bool),
     QuickDeactivated,
 }
 

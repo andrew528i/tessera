@@ -21,6 +21,8 @@ Item {
     implicitWidth: 340
     implicitHeight: Math.round(width / 1.586)
 
+    TesseraPalette { id: theme }
+
     function shownValue(name) {
         const field = fields[name]
         const shown = name === "card.number" ? numberShown : backShown
@@ -101,7 +103,7 @@ Item {
             origin.y: flipable.height / 2
             axis { x: 0; y: 1; z: 0 }
             angle: card.back ? 180 : 0
-            Behavior on angle { NumberAnimation { duration: 380; easing.type: Easing.InOutQuad } }
+            Behavior on angle { enabled: !theme.reducedMotion; NumberAnimation { duration: theme.motionEmphasis; easing.type: Easing.InOutQuad } }
         }
 
         front: Rectangle {

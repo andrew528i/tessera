@@ -639,6 +639,10 @@ impl Vault {
         if live.iter().any(|id| !gone.contains(id)) { Ok(()) } else { Err(Error::WrongPassword) }
     }
 
+    pub fn with_keys_read(path: &Path, keys: Keys) -> Result<Self> {
+        Self::with_space(replica::open(path)?, path, keys, Space::Ordinary, None, None, None)
+    }
+
     pub fn with_keys(path: &Path, keys: Keys) -> Result<Self> {
         let db = replica::open(path)?;
         let mut vault = Self::with_space(db, path, keys, Space::Ordinary, None, None, None)?;

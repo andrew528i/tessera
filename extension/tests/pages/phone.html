@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Log in</title></head>
+<body>
+  <div class="card">
+    <h1>Enter your phone number</h1>
+    <div class="field"><label for="phone">+7 (000) 000-00-00</label><input id="phone" type="tel" inputmode="tel" autocomplete="off" value="+7" autofocus></div>
+    <button type="submit"><svg width="16" height="16"></svg></button>
+    <div><span role="button">QR code</span> <span role="button">More</span></div>
+  </div>
+  <script>
+    const phone = document.getElementById("phone");
+    phone.addEventListener("input", () => {
+      if (!phone.value.startsWith("+7")) {
+        phone.value = "+7" + phone.value.replace(/\D/g, "");
+      }
+    });
+  </script>
+</body>
+</html>

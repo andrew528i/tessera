@@ -9,7 +9,7 @@ use std::process::ExitCode;
 use serde::Serialize;
 use tessera_api::{ApiError, BrowserPairing, Client, ErrorCode, PageCardSecret, PageCardView, PageLogin, PageSecret, Request, Revealed, Secret, WebsiteIconView};
 use tessera_core::Id;
-use tessera_core::checkout::Card;
+use tessera_core::checkout::{self, Card};
 use zeroize::Zeroizing;
 
 use crate::message::{Command, Filled, Judged, Page, Refusal, Reply, Value};
@@ -136,10 +136,17 @@ fn fill(socket: &Path, token: Secret, origin: String, id: Id, page: &Page, ancho
         },
         _ => None,
     };
-    let values: Vec<Value> = [("text", targets.username, secret.username), ("password", targets.password, secret.password), ("text", targets.code, code_value)]
+    let mut values: Vec<Value> = [("text", targets.username, secret.username), ("password", targets.password, secret.password), ("text", targets.code, code_value)]
         .into_iter()
         .filter_map(|(kind, index, value)| Some(Value { index: index?, kind, value: value?, prefix: None, first: false, code: None, national: None }))
         .collect();
+    if let Some(username) = values.iter_mut().find(|value| Some(value.index) == targets.username) {
+        let dial = page.dials[username.index].as_ref();
+        if let Some(national) = checkout::phone_for_field(&username.value, dial.map(|(dial, _)| dial.as_str())) {
+            username.prefix = dial.filter(|(_, beside)| !beside).map(|(dial, _)| dial.clone());
+            username.value = Zeroizing::new(national);
+        }
+    }
     let reason = values.is_empty().then_some("nothing_saved");
     Ok(Filled { values, reason })
 }

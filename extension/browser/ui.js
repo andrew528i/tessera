@@ -103,14 +103,19 @@ function offerUnlock(area, unlock) {
   button.id = "unlock";
   const hint = element("p", "hint", text("unlockFailed"));
   hint.hidden = true;
-  button.addEventListener("click", async (event) => {
-    if (!event.isTrusted || button.disabled) {
+  button.run = async () => {
+    if (button.disabled) {
       return;
     }
     button.disabled = true;
     const reply = await unlock();
     button.disabled = false;
     hint.hidden = !reply?.error;
+  };
+  button.addEventListener("click", (event) => {
+    if (event.isTrusted) {
+      button.run();
+    }
   });
   area.append(button, hint);
   return button;

@@ -3212,6 +3212,37 @@ TestCase {
         compare(named("errorText").text, "", "the unlocked window shows no error from the locked screen")
     }
 
+    function test_a_window_that_starts_locked_is_compact_from_its_first_frame() {
+        const fakeComponent = Qt.createComponent(Qt.resolvedUrl("FakeBackend.qml"))
+        const lockedFake = fakeComponent.createObject(null)
+        lockedFake.info = Object.assign({}, lockedFake.info, { "known": false, "vault": true, "unlocked": false })
+        const component = Qt.createComponent(Qt.resolvedUrl("../MainWindow.qml"))
+        const fresh = component.createObject(null, { "api": lockedFake })
+        const savedWidth = fresh.roomyWidth
+        const savedHeight = fresh.roomyHeight
+        wait(50)
+        verify(!fresh.visible, "the window waits for the vault status before it shows")
+        lockedFake.info = Object.assign({}, lockedFake.info, { "known": true })
+        fresh.reloadStatus()
+        verify(fresh.visible, "it shows as soon as the status is known")
+        compare(fresh.width, fresh.compactWidth, "a locked start shows the compact window, not the saved roomy size")
+        compare(fresh.height, fresh.compactHeight)
+        lockedFake.info = Object.assign({}, lockedFake.info, { "unlocked": true })
+        fresh.reloadStatus()
+        tryCompare(fresh, "width", savedWidth, 3000, "unlocking brings the saved size")
+        compare(fresh.height, savedHeight)
+        fresh.close()
+        fresh.destroy()
+        const openFake = fakeComponent.createObject(null)
+        const open = component.createObject(null, { "api": openFake })
+        open.reloadStatus()
+        verify(open.visible)
+        compare(open.width, savedWidth, "an unlocked start shows the saved size right away")
+        compare(open.height, savedHeight)
+        open.close()
+        open.destroy()
+    }
+
     function test_the_locked_window_fits_its_form_and_gives_the_size_back_after_unlock() {
         main.width = 1100
         main.height = 720

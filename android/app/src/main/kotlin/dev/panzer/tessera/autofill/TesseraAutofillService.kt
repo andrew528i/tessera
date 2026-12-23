@@ -254,7 +254,7 @@ class TesseraAutofillService : AutofillService() {
                 "steps=${form.steps} earlier=${earlier != null} smsWaiting=${sms != null} locked=${!unlocked} " +
                 "inline=${request.inlineSuggestionsRequest?.inlinePresentationSpecs?.size ?: 0}/${request.inlineSuggestionsRequest?.maxSuggestionCount ?: 0}",
         )
-        val codeFields = form.copy(usernames = emptyList(), passwords = emptyList(), codes = codeTargets, focusedOther = null)
+        val codeFields = form.copy(usernames = emptyList(), passwords = emptyList(), codes = codeTargets)
         if (codeTargets.isNotEmpty()) {
             offeredCodes.take(2).forEach { code ->
                 val title = if (code.app != null) getString(R.string.code_chip, code.code) else getString(R.string.sms_code)

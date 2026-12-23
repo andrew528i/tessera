@@ -429,14 +429,17 @@ fn split_phone(stored: &str, hint: Option<&str>) -> Number {
 }
 
 fn phone_text(card: &Card, around: &Around) -> Option<String> {
-    let stored = present(&card.phone)?;
+    Some(phone_number(present(&card.phone)?, present(&card.country), around))
+}
+
+fn phone_number(stored: &str, billing: Option<&str>, around: &Around) -> String {
     let shown = around.dial.and_then(dial_code);
     let hinted: Vec<String> = around.phone.hints.iter().flat_map(|hint| codes_in(hint)).collect();
     let chosen = around.phone.country.and_then(country_dial);
     let hint = shown.clone().or_else(|| hinted.first().cloned()).or_else(|| chosen.clone());
     let number = split_phone(stored, hint.as_deref());
     let Some(code) = number.code.as_deref().filter(|_| !number.national.is_empty()) else {
-        return Some(stored.to_owned());
+        return stored.to_owned();
     };
     let autocomplete = around.phone.autocomplete.to_lowercase();
     let asked_national = autocomplete.split_whitespace().any(|token| token == "tel-national" || token == "tel-local");
@@ -444,10 +447,10 @@ fn phone_text(card: &Card, around: &Around) -> Option<String> {
         || (!hinted.is_empty() && !hinted.iter().any(|found| found == code))
         || chosen.as_deref().is_some_and(|chosen| chosen != code);
     if other && !asked_national {
-        return Some(stored.to_owned());
+        return stored.to_owned();
     }
     let masked = around.phone.hints.iter().any(|hint| MASK.is_match(&hint.to_lowercase()));
-    let billing = present(&card.country).and_then(country_dial);
+    let billing = billing.and_then(country_dial);
     let national_digits = number.national.chars().filter(char::is_ascii_digit).count();
     let all_digits = national_digits + code.len();
     let limit = usize::try_from(around.phone.max_length).ok().filter(|limit| *limit > 0);
@@ -461,17 +464,22 @@ fn phone_text(card: &Card, around: &Around) -> Option<String> {
         || too_long
         || (masked && billing.as_deref() == Some(code));
     if !national {
-        return Some(stored.to_owned());
+        return stored.to_owned();
     }
-    Some(match (around.keep_dial, around.dial) {
+    match (around.keep_dial, around.dial) {
         (true, Some(dial)) if shown.as_deref() == Some(code) => format!("{} {}", dial.trim(), number.national),
         _ => number.national,
-    })
+    }
 }
 
 pub fn phone_parts(card: &Card) -> Option<(String, String)> {
     let number = split_phone(present(&card.phone)?, None);
     number.code.filter(|_| !number.national.is_empty()).map(|code| (code, number.national))
+}
+
+pub fn phone_for_field(stored: &str, dial: Option<&str>) -> Option<String> {
+    let around = Around { dial, ..Around::default() };
+    Some(phone_number(stored, None, &around)).filter(|number| number != stored)
 }
 
 fn names(card: &Card) -> Option<(String, Option<String>)> {
@@ -984,5 +992,21 @@ mod tests {
         let mut form = card_fields();
         form.extend([field("select", "type", "Phone type", ""), field("select", "code", "Country code", ""), field("tel", "phone", "Phone number", "")]);
         assert_eq!(classify(&form, &[])[3..], [None, Some(Part::PhoneCode), Some(Part::Phone)]);
+    }
+
+    #[test]
+    fn a_phone_login_loses_the_code_the_field_already_shows() {
+        assert_eq!(phone_for_field("+7 900 000-00-01", Some("+7")), Some("900 000-00-01".into()));
+        assert_eq!(phone_for_field("+7 900 000-00-01", Some("+374")), None, "another country keeps the whole number");
+        assert_eq!(phone_for_field("+7 900 000-00-01", None), None);
+        assert_eq!(phone_for_field("alex@example.com", Some("+7")), None);
+        assert_eq!(phone_for_field(" +374 91 482 827", Some("(+374)")), Some("91 482 827".into()), "a sign-in phone follows the checkout rule");
+        let card = Card { phone: Some("+374 91 482 827".into()), ..Card::default() };
+        let field = field("tel", "phone", "Phone number", "");
+        let checkout = |around: &Around| value(Part::Phone, &field, &[], &card, around);
+        let flag = vec!["United States: +1".to_owned()];
+        let mixed = Around { dial: Some("+374"), phone: Phone { hints: &flag, ..Phone::default() }, ..Around::default() };
+        assert_eq!(checkout(&mixed), Some(Filled::Text("+374 91 482 827".into())), "a code beside the field and a flag for another country keep the whole number");
+        assert_eq!(checkout(&Around { dial: Some("+374"), ..Around::default() }), Some(Filled::Text("91 482 827".into())));
     }
 }

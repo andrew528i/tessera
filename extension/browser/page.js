@@ -73,15 +73,6 @@ function tesseraPage(mode, origin, signature, values) {
     for (let node = field, depth = 0; node && depth < 3; node = node.parentElement, depth += 1) {
       const attributes = [...node.attributes].filter((attribute) => attribute.name.startsWith("data-") || attribute.name === "class");
       found.push(attributes.map((attribute) => `${attribute.name}=${attribute.value}`).join(" "));
-      if (depth > 0) {
-        for (const near of node.querySelectorAll("*")) {
-          const fixed = near.localName === "input" && (near.readOnly || near.disabled) ? near.value : "";
-          const text = (fixed || (near.children.length ? "" : near.innerText || near.getAttribute("title") || "")).trim();
-          if (near !== field && text.length < 60 && /\+\s?\d{1,4}/.test(text)) {
-            found.push(text);
-          }
-        }
-      }
       for (const side of ["::before", "::after"]) {
         const content = getComputedStyle(node, side).content;
         if (/\+\s?\d{1,4}/.test(content)) {
@@ -105,6 +96,39 @@ function tesseraPage(mode, origin, signature, values) {
       named.push(...by.split(/\s+/).map((id) => field.getRootNode().getElementById?.(id)?.innerText ?? ""));
     }
     return clip(named.join(" "));
+  };
+
+  const bareDial = /^\s*\(?\s*(\+\s?\d{1,4})\s*\)?[\s-]*$/;
+  const leadingDial = /^\s*\(?\s*(\+\s?\d{1,4})(?=[\s\-()_]|$)/;
+  const besideDial = /^\D{0,12}?\(?\s*(\+\s?\d{1,4})\s*\)?\W{0,3}$/;
+  const ownDial = (field) => field.value.match(bareDial) ?? (field.value ? null : field.placeholder.match(leadingDial));
+  const dialOf = (field) => {
+    if (field.localName !== "input" || !["tel", "text", "number", ""].includes(field.type)) {
+      return "";
+    }
+    const own = ownDial(field);
+    if (own) {
+      return own[1].replace(/\s/g, "");
+    }
+    const box = field.getBoundingClientRect();
+    let scope = field.parentElement;
+    for (let depth = 0; scope && depth < 3; depth += 1, scope = scope.parentElement) {
+      for (const node of scope.querySelectorAll("*")) {
+        if (node.contains(field) || node.children.length > 2 || node.closest("select, option, ul[role=listbox], [role=listbox]")) {
+          continue;
+        }
+        const fixed = node.localName === "input" && (node.readOnly || node.disabled) ? node.value : node.innerText;
+        const found = (fixed ?? "").trim().match(besideDial);
+        if (!found) {
+          continue;
+        }
+        const near = node.getBoundingClientRect();
+        if (near.width > 0 && near.bottom > box.top && near.top < box.bottom && near.right <= box.left + box.width / 2) {
+          return found[1].replace(/\s/g, "");
+        }
+      }
+    }
+    return "";
   };
 
   if (mode === "elements") {
@@ -133,7 +157,8 @@ function tesseraPage(mode, origin, signature, values) {
       title: clip(field.title),
       inputmode: clip(field.inputMode),
       max_length: field.localName === "select" ? -1 : Math.max(field.maxLength, -1),
-      dial: field.localName === "input" && /^\s*\(?\s*\+\s?\d{1,4}\s*\)?[\s-]*$/.test(field.value) ? field.value.trim().slice(0, 12) : "",
+      dial: dialOf(field),
+      dial_beside: Boolean(dialOf(field)) && !ownDial(field),
       hints: phoneHints(field),
       selected: field.localName === "select" ? field.selectedIndex : -1,
       focused: field.getRootNode().activeElement === field || document.activeElement === field,
@@ -204,6 +229,15 @@ function tesseraPage(mode, origin, signature, values) {
     }
     field.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
   }
+  const typedTargets = targets.filter(({ wanted }) => wanted !== "select");
+  const resting = typedTargets.find(({ field }) => field.type === "password")?.field ?? typedTargets.at(-1)?.field;
+  if (resting) {
+    resting.focus();
+    if (["text", "password", "search", "tel", "url"].includes(resting.type)) {
+      resting.setSelectionRange(resting.value.length, resting.value.length);
+    }
+  }
+  globalThis.tesseraFilledFields = new WeakSet(targets.map(({ field }) => field));
   globalThis.tesseraFilled = {
     at: performance.now(),
     indexes: targets.filter(({ wanted }) => wanted !== "select").map(({ field }) => inputs.indexOf(field)),

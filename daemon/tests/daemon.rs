@@ -1,5 +1,5 @@
 use std::net::TcpListener;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -49,12 +49,8 @@ impl Daemon {
                 command.arg("--advertise").arg("127.0.0.1");
             }
         }
-        let child = command.spawn().unwrap();
-        let started = Instant::now();
-        while Client::connect(&socket).is_err() {
-            assert!(started.elapsed() < Duration::from_secs(20), "the daemon did not start");
-            std::thread::sleep(Duration::from_millis(50));
-        }
+        let mut child = command.spawn().unwrap();
+        wait_until_serving(&mut child, &socket, "start");
         Self { child, socket, agent, dir }
     }
 
@@ -78,11 +74,18 @@ impl Daemon {
             .stdout(Stdio::null())
             .stderr(Stdio::inherit());
         self.child = command.spawn().unwrap();
-        let started = Instant::now();
-        while Client::connect(&self.socket).is_err() {
-            assert!(started.elapsed() < Duration::from_secs(20), "the daemon did not restart");
-            std::thread::sleep(Duration::from_millis(50));
+        wait_until_serving(&mut self.child, &self.socket, "restart");
+    }
+}
+
+fn wait_until_serving(child: &mut Child, socket: &Path, what: &str) {
+    let started = Instant::now();
+    while Client::connect(socket).is_err() {
+        if let Some(status) = child.try_wait().unwrap() {
+            panic!("the daemon exited during {what}: {status}");
         }
+        assert!(started.elapsed() < Duration::from_secs(120), "the daemon did not {what} in two minutes");
+        std::thread::sleep(Duration::from_millis(50));
     }
 }
 

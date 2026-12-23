@@ -772,7 +772,7 @@ fn hidden_inbox_key_chunks_keep_the_chaff_shape() {
         assert!(shape.pairs >= floor, "{name}: every vault pairs at least {floor} chaff ids, got {}", shape.pairs);
     }
     let mut hidden = Vault::unlock(&hidden_fixture.path, HIDDEN).unwrap();
-    assert!(hidden.hidden_inbox_public().unwrap().is_some(), "the hidden space has its own inbox key");
+    assert!(hidden.hidden_inbox_public_at(0).unwrap().is_some(), "a space created with the vault has its inbox key at once, whatever the clock and the pairing share");
     assert!(hidden.entries().unwrap().is_empty(), "the key chunks are not hidden entries");
 }
 

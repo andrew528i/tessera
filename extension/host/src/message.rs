@@ -31,6 +31,7 @@ pub struct Page {
     pub buttons: Vec<(i32, String)>,
     pub choices: Vec<Vec<Choice>>,
     pub sections: Vec<Option<Section>>,
+    pub dials: Vec<Option<String>>,
 }
 
 #[derive(Debug)]
@@ -139,6 +140,8 @@ struct Described {
     group: i32,
     #[serde(default)]
     options: Vec<Offered>,
+    #[serde(default)]
+    dial: String,
 }
 
 #[derive(Deserialize)]
@@ -176,6 +179,10 @@ pub struct Value {
     pub index: usize,
     pub kind: &'static str,
     pub value: Secret,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prefix: Option<String>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub first: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -278,12 +285,18 @@ fn checked_form(form: Form) -> Result<Page, Refusal> {
     }
     let groups = form.fields.iter().map(|described| described.group).collect();
     let mut choices = Vec::with_capacity(form.fields.len());
+    let mut dials = Vec::with_capacity(form.fields.len());
     let mut fields = Vec::with_capacity(form.fields.len());
     for (index, mut described) in form.fields.into_iter().enumerate() {
         if described.options.len() > MAX_OPTIONS || described.options.iter().any(|option| too_long(&option.value) || too_long(&option.text)) {
             return Err(Refusal::Invalid);
         }
         choices.push(std::mem::take(&mut described.options).into_iter().map(|option| Choice { value: option.value, text: option.text }).collect());
+        let dial = std::mem::take(&mut described.dial);
+        if !dial.is_empty() && checkout::dial_code(&dial).is_none() {
+            return Err(Refusal::Invalid);
+        }
+        dials.push(Some(dial).filter(|dial| !dial.is_empty()));
         fields.push(field(index, described)?);
     }
     let sections = sections(fields.len(), &form.headings);
@@ -293,6 +306,7 @@ fn checked_form(form: Form) -> Result<Page, Refusal> {
         buttons: form.forms.into_iter().map(|group| (group.group, group.buttons)).collect(),
         choices,
         sections,
+        dials,
     })
 }
 

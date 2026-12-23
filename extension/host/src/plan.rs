@@ -1,5 +1,5 @@
 use tessera_core::browser::{self, Role};
-use tessera_core::checkout::{self, Card, Filled};
+use tessera_core::checkout::{self, Around, Card, Filled, Part};
 
 use crate::message::Page;
 
@@ -32,19 +32,36 @@ pub fn login_targets(page: &Page, roles: &[Option<Role>], anchor: Option<usize>)
     LoginTargets { username: first(Role::Username), password: first(Role::Password), code: first(Role::Code), reason: None }
 }
 
-pub fn card_values(page: &Page, roles: &[Option<Role>], anchor: Option<usize>, card: &Card) -> Vec<(usize, &'static str, String)> {
+pub struct CardValue {
+    pub index: usize,
+    pub kind: &'static str,
+    pub value: String,
+    pub prefix: Option<String>,
+    pub first: bool,
+}
+
+pub fn card_values(page: &Page, roles: &[Option<Role>], anchor: Option<usize>, card: &Card) -> Vec<CardValue> {
     let paying = |role: Role| matches!(role, Role::Card(_));
     let Some(group) = group(page, roles, anchor, paying, &[]) else {
         return Vec::new();
     };
-    (0..roles.len())
-        .filter(|index| page.groups[*index] == group)
-        .filter_map(|index| match roles[index] {
-            Some(Role::Card(part)) => match checkout::value(part, &page.input.fields[index], &page.choices[index], card)? {
-                Filled::Text(text) => Some((index, "text", text)),
-                Filled::Option(option) => Some((index, "select", option.to_string())),
-            },
-            _ => None,
+    let members: Vec<usize> = (0..roles.len()).filter(|index| page.groups[*index] == group).collect();
+    let code_field = members.iter().any(|index| roles[*index] == Some(Role::Card(Part::PhoneCode)));
+    members
+        .into_iter()
+        .filter_map(|index| {
+            let Some(Role::Card(part)) = roles[index] else {
+                return None;
+            };
+            let dial = page.dials[index].as_deref();
+            let around = Around { dial, keep_dial: false, code_field };
+            let (kind, value) = match checkout::value(part, &page.input.fields[index], &page.choices[index], card, &around)? {
+                Filled::Text(text) => ("text", text),
+                Filled::Option(option) => ("select", option.to_string()),
+            };
+            let prefix = dial.filter(|_| part == Part::Phone && kind == "text").map(str::to_owned);
+            let first = kind == "select" && matches!(part, Part::Country | Part::Region | Part::PhoneCode);
+            Some(CardValue { index, kind, value, prefix, first })
         })
         .collect()
 }
@@ -127,8 +144,43 @@ mod tests {
         };
         let roles_of = roles(&checkout);
         let values = card_values(&checkout, &roles_of, Some(1), &card);
-        let shown: Vec<(usize, &str, &str)> = values.iter().map(|(index, kind, value)| (*index, *kind, value.as_str())).collect();
-        assert_eq!(shown, [(1, "text", "4111111111111111"), (2, "select", "2"), (3, "select", "0"), (4, "text", "123"), (5, "text", "10115"), (6, "select", "1")]);
+        let shown: Vec<(usize, &str, &str, bool)> = values.iter().map(|found| (found.index, found.kind, found.value.as_str(), found.first)).collect();
+        assert_eq!(
+            shown,
+            [(1, "text", "4111111111111111", false), (2, "select", "2", false), (3, "select", "0", false), (4, "text", "123", false), (5, "text", "10115", false), (6, "select", "1", true)],
+            "the country list goes first because changing it can rebuild the form"
+        );
         assert!(card_values(&checkout, &roles_of, Some(0), &card).len() == values.len(), "a click in the search box still finds the payment form");
+    }
+
+    #[test]
+    fn split_names_and_a_prefilled_dialling_code_are_filled_once() {
+        let checkout = page(
+            r#"[{"type":"text","name":"number","autocomplete":"cc-number"},
+                {"type":"text","name":"exp","autocomplete":"cc-exp"},
+                {"type":"text","name":"cvc","autocomplete":"cc-csc"},
+                {"type":"text","label":"First name"},
+                {"type":"text","label":"Last name"},
+                {"type":"tel","label":"Phone number","dial":"+374 "}]"#,
+            "Checkout",
+            "Pay",
+        );
+        let card = Card { name: Some("Anna Petrosyan".into()), phone: Some("+374 91 482 827".into()), ..Card::default() };
+        let values = card_values(&checkout, &roles(&checkout), Some(0), &card);
+        let shown: Vec<(usize, &str, Option<&str>)> = values.iter().map(|found| (found.index, found.value.as_str(), found.prefix.as_deref())).collect();
+        assert_eq!(shown, [(3, "Anna", None), (4, "Petrosyan", None), (5, "91 482 827", Some("+374 "))]);
+        let coded = page(
+            r#"[{"type":"text","name":"number","autocomplete":"cc-number"},
+                {"type":"text","name":"exp","autocomplete":"cc-exp"},
+                {"type":"select","label":"Country code","options":[{"value":"1","text":"+1"},{"value":"374","text":"+374"}]},
+                {"type":"tel","label":"Phone number"}]"#,
+            "Checkout",
+            "Pay",
+        );
+        let values = card_values(&coded, &roles(&coded), Some(0), &card);
+        let shown: Vec<(usize, &str, bool)> = values.iter().map(|found| (found.index, found.value.as_str(), found.first)).collect();
+        assert_eq!(shown, [(2, "1", true), (3, "91 482 827", false)]);
+        let refused = r#"{"op":"judge","origin":"https://example.com","form":{"fields":[{"dial":"ring me"}]}}"#;
+        assert!(parse(refused.as_bytes()).is_err(), "only a dialling code may travel as a field value");
     }
 }

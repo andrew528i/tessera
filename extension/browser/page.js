@@ -98,6 +98,7 @@ function tesseraPage(mode, origin, signature, values) {
       title: clip(field.title),
       inputmode: clip(field.inputMode),
       max_length: field.localName === "select" ? -1 : Math.max(field.maxLength, -1),
+      dial: field.localName === "input" && /^\s*\(?\s*\+\s?\d{1,4}\s*\)?[\s-]*$/.test(field.value) ? field.value.trim().slice(0, 12) : "",
       focused: field.getRootNode().activeElement === field || document.activeElement === field,
       group: group(field),
       options: field.localName === "select" ? [...field.options].slice(0, 400).map((option) => ({ value: clip(option.value), text: clip(option.text) })) : [],
@@ -118,10 +119,19 @@ function tesseraPage(mode, origin, signature, values) {
     };
   }
 
+  if (mode === "wiped") {
+    const filled = globalThis.tesseraFilled;
+    if (!filled || location.origin !== origin || (globalThis.tesseraTyped ?? 0) > filled.at) {
+      return false;
+    }
+    const lost = filled.indexes.filter((index) => !inputs[index] || inputs[index].value === "").length;
+    return lost > 0 && lost * 2 >= filled.indexes.length;
+  }
+
   if (location.origin !== origin || signed !== signature) {
     return false;
   }
-  const targets = values.map(({ index, kind: wanted, value }) => ({ field: inputs[index], wanted, value }));
+  const targets = values.map(({ index, kind: wanted, value, prefix }) => ({ field: inputs[index], wanted, value, prefix }));
   const fits = ({ field, wanted, value }) => {
     if (!field) {
       return false;
@@ -134,15 +144,30 @@ function tesseraPage(mode, origin, signature, values) {
   if (!targets.every(fits)) {
     return false;
   }
-  for (const { field, wanted, value } of targets) {
+  const digits = (text) => String(text).replace(/\D/g, "");
+  const write = (field, value) => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, value);
+    field.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  };
+  for (const { field, wanted, value, prefix } of targets) {
     if (wanted === "select") {
+      if (field.selectedIndex === Number(value)) {
+        continue;
+      }
       field.selectedIndex = Number(value);
+      field.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     } else {
       field.focus();
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, value);
+      write(field, value);
+      if (prefix && !digits(field.value).startsWith(digits(prefix))) {
+        write(field, `${prefix.trim()} ${value}`);
+      }
     }
-    field.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     field.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
   }
+  globalThis.tesseraFilled = {
+    at: performance.now(),
+    indexes: targets.filter(({ wanted }) => wanted !== "select").map(({ field }) => inputs.indexOf(field)),
+  };
   return true;
 }

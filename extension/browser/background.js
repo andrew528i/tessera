@@ -5,6 +5,7 @@ if (typeof importScripts === "function") {
 }
 
 const REMEMBER_MILLIS = 5 * 60 * 1000;
+const REFILL_MILLIS = 2500;
 const MENU = extension.runtime.getURL("menu.html");
 const POPUP = extension.runtime.getURL("popup.html");
 const LOCKED_ROLES = new Set(["username", "password"]);
@@ -125,7 +126,9 @@ async function choose(message, sender) {
   }
   const outcome = await fillTab(tabId, page.origin, chosen, { anchor: menu.anchor, card });
   if (outcome === "filled" || outcome === "partly") {
-    if (!card) {
+    if (card) {
+      refillOnce(tabId, page.origin, chosen).catch(() => {});
+    } else {
       await remember(tabId, page.origin, chosen, outcome === "partly");
     }
     await close(tabId);
@@ -135,6 +138,15 @@ async function choose(message, sender) {
     await keep("page", tabId, { ...page, locked: true });
   }
   return { error: outcome };
+}
+
+async function refillOnce(tabId, origin, card) {
+  await new Promise((done) => setTimeout(done, REFILL_MILLIS));
+  const tab = await extension.tabs.get(tabId);
+  if (pageOrigin(tab.url) !== origin || (await inPage(tabId, "wiped", origin)) !== true) {
+    return;
+  }
+  await fillTab(tabId, origin, card, { card: true });
 }
 
 async function forget(value) {

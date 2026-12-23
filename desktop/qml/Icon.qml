@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Shapes
+import QtQuick.Window
 import "Icons.js" as Icons
 
 Item {
@@ -11,24 +11,15 @@ Item {
 
     implicitWidth: size
     implicitHeight: size
-    layer.enabled: true
     Accessible.ignored: true
 
-    Shape {
-        width: 16
-        height: 16
-        scale: icon.size / 16
-        transformOrigin: Item.TopLeft
-        antialiasing: true
+    Image {
+        objectName: "iconImage"
+        anchors.fill: parent
         visible: icon.known
-
-        ShapePath {
-            strokeColor: icon.color
-            strokeWidth: 1.5
-            fillColor: "transparent"
-            capStyle: ShapePath.RoundCap
-            joinStyle: ShapePath.RoundJoin
-            PathSvg { path: icon.known ? Icons.paths[icon.name] : "" }
-        }
+        source: icon.known ? Icons.url(icon.name, icon.color) : ""
+        sourceSize.width: Math.ceil(icon.size * Screen.devicePixelRatio)
+        sourceSize.height: Math.ceil(icon.size * Screen.devicePixelRatio)
+        smooth: true
     }
 }

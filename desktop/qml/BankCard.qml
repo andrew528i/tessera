@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Window
+import "Icons.js" as Icons
 
 Item {
     id: card
@@ -136,41 +138,21 @@ Item {
                         font.italic: true
                     }
                 }
-                Canvas {
+                Image {
                     id: chip
+                    objectName: "cardChip"
                     Layout.preferredWidth: 38
                     Layout.preferredHeight: 29
-                    onPaint: {
-                        const context = getContext("2d")
-                        const left = width * 0.34
-                        const right = width * 0.66
-                        const top = height * 0.24
-                        const bottom = height * 0.76
-                        const fill = context.createLinearGradient(0, 0, width, height)
-                        fill.addColorStop(0, "#f1dca5")
-                        fill.addColorStop(0.5, "#c9a04d")
-                        fill.addColorStop(1, "#e4c77f")
-                        context.clearRect(0, 0, width, height)
-                        context.fillStyle = fill
-                        context.beginPath()
-                        context.roundedRect(0, 0, width, height, 6, 6)
-                        context.fill()
-                        context.strokeStyle = "rgba(122, 90, 28, 0.75)"
-                        context.lineWidth = 1
-                        context.beginPath()
-                        context.roundedRect(left, top, right - left, bottom - top, 3, 3)
-                        for (const y of [height / 3, height * 2 / 3]) {
-                            context.moveTo(0, y)
-                            context.lineTo(left, y)
-                            context.moveTo(right, y)
-                            context.lineTo(width, y)
-                        }
-                        context.moveTo(width / 2, 0)
-                        context.lineTo(width / 2, top)
-                        context.moveTo(width / 2, bottom)
-                        context.lineTo(width / 2, height)
-                        context.stroke()
-                    }
+                    source: Icons.image("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 38 29\">"
+                        + "<defs><linearGradient id=\"gold\" x1=\"0\" y1=\"0\" x2=\"38\" y2=\"29\" gradientUnits=\"userSpaceOnUse\">"
+                        + "<stop offset=\"0\" stop-color=\"#f1dca5\"/><stop offset=\"0.5\" stop-color=\"#c9a04d\"/><stop offset=\"1\" stop-color=\"#e4c77f\"/></linearGradient></defs>"
+                        + "<rect width=\"38\" height=\"29\" rx=\"6\" fill=\"url(#gold)\"/>"
+                        + "<g fill=\"none\" stroke=\"#7a5a1c\" stroke-opacity=\"0.75\" stroke-width=\"1\">"
+                        + "<rect x=\"12.92\" y=\"6.96\" width=\"12.16\" height=\"15.08\" rx=\"3\"/>"
+                        + "<path d=\"M0 9.67H12.92M25.08 9.67H38M0 19.33H12.92M25.08 19.33H38M19 0V6.96M19 22.04V29\"/></g></svg>")
+                    sourceSize.width: Math.ceil(38 * Screen.devicePixelRatio)
+                    sourceSize.height: Math.ceil(29 * Screen.devicePixelRatio)
+                    smooth: true
                 }
                 Item { Layout.fillHeight: true }
                 RowLayout {

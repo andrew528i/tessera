@@ -38,3 +38,17 @@ var paths = {
     "unlock": "M5 7h6a1.5 1.5 0 0 1 1.5 1.5V12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 12V8.5A1.5 1.5 0 0 1 5 7zM5.5 7V5.5a2.5 2.5 0 0 1 4.8-1",
     "window": "M2.5 3.5h11v9h-11zM2.5 6.5h11"
 }
+
+function rgb(color) {
+    return "rgb(" + Math.round(color.r * 255) + "," + Math.round(color.g * 255) + "," + Math.round(color.b * 255) + ")"
+}
+
+function image(svg) {
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg)
+}
+
+function url(name, color) {
+    return image("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\"><path d=\"" + paths[name]
+        + "\" fill=\"none\" stroke=\"" + rgb(color) + "\" stroke-opacity=\"" + color.a
+        + "\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>")
+}

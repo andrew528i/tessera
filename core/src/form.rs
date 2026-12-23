@@ -54,6 +54,7 @@ pub struct Field {
     pub visible: bool,
     pub web: bool,
     pub multiline: bool,
+    pub decimal: bool,
     pub focused: bool,
 }
 
@@ -66,6 +67,7 @@ pub struct Input {
     pub manual: bool,
     pub previous: Vec<Vec<String>>,
     pub previous_modes: Vec<Screen>,
+    pub place: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -89,6 +91,9 @@ pub struct Verdict {
     pub unknown: bool,
     pub notes: Vec<String>,
 }
+
+const WEAK_LOGIN: [&str; 3] = ["email input", "login word", "phone field named as login"];
+const WEAK_CODE: [&str; 1] = ["numeric field with code length"];
 
 const MIN_BOXES: usize = 4;
 const MAX_BOXES: usize = 8;
@@ -374,8 +379,34 @@ fn phone_words(raw: &str) -> bool {
     ) || bounded(raw, "tel", false)
 }
 
+fn denied_words(raw: &str) -> bool {
+    amount_words(raw)
+        || message_words(raw)
+        || search_words(raw)
+        || contains_any(
+            raw,
+            &[
+                "currency", "валют", "währung", "moneda", "devise", "valuta", "waluta", "moeda", "通貨",
+                "iban", "swift", "routing", "sort code", "account number", "account no", "номер счёта", "номер счета", "счёт получателя",
+                "счет получателя", "kontonummer", "número de cuenta", "numero de cuenta", "numéro de compte", "numero di conto", "numer konta",
+                "número da conta", "numero da conta", "口座番号", "transfer", "перевод", "überweisung", "transferencia", "virement",
+                "bonifico", "przelew", "transferência", "transferencia", "振込", "recipient", "payee", "beneficiar", "получател",
+                "empfänger", "destinatari", "destinatário", "bénéficiaire", "odbiorc", "受取人", "purpose", "назначение", "verwendungszweck",
+                "concepto", "motif", "causale", "tytuł przelewu", "finalidade", "reference", "референс", "referencia", "référence",
+                "riferimento", "referência", "description", "описание", "beschreibung", "descripción", "descrizione", "opis", "descrição",
+                "説明", "note", "заметк", "примечани", "notiz", "nota", "メモ", "coupon", "promo", "voucher", "gift card", "купон",
+                "промокод", "gutschein", "cupón", "code promo", "codice sconto", "kupon", "cupom", "クーポン", "contact name",
+                "имя контакта", "kontaktname", "nombre del contacto", "nom du contact", "nome del contatto", "nazwa kontaktu",
+                "nome do contato", "連絡先",
+            ],
+        )
+}
+
 fn search_words(raw: &str) -> bool {
-    contains_any(raw, &["search", "find", "filter", "query", "поиск", "найти", "фильтр"])
+    contains_any(
+        raw,
+        &["search", "find", "filter", "query", "поиск", "найти", "фильтр", "suche", "buscar", "busca", "rechercher", "recherche", "cerca", "szukaj", "pesquisar", "検索"],
+    )
 }
 
 fn message_words(raw: &str) -> bool {
@@ -449,6 +480,13 @@ fn signup_screen(raw: &str) -> bool {
                 "neues passwort", "registrieren", "新規登録", "アカウント作成", "パスワードを作成",
             ],
         )
+}
+
+static LOGIN_PLACE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)log_?in|sign_?in|sign_?on|signup|sign_?up|auth|credential|password|register|onboard|welcome").unwrap());
+
+fn login_place(place: &str) -> bool {
+    LOGIN_PLACE.is_match(place)
 }
 
 fn signin_screen(raw: &str) -> bool {
@@ -619,7 +657,17 @@ impl Field {
 
     fn lone_login(&self) -> bool {
         let terminal = self.kind == FieldKind::Empty && !self.web;
-        self.plausible_login() && !self.multiline && !terminal && !message_words(&self.clean_words())
+        self.plausible_login() && !self.multiline && !terminal && !self.denied()
+    }
+
+    fn denied(&self) -> bool {
+        self.decimal || self.inputmode() == "decimal" || denied_words(&self.clean_words())
+    }
+
+    fn strong_login(&self) -> bool {
+        self.masked
+            || self.autocomplete().iter().any(|token| matches!(token.as_str(), "username" | "current-password" | "new-password" | "one-time-code"))
+            || self.hints().iter().any(|hint| hint.contains("username") || hint.contains("password") || hint.contains("otp") || hint.contains("one-time"))
     }
 
     fn marks_current(&self) -> bool {
@@ -927,6 +975,38 @@ pub fn classify(input: &Input) -> Verdict {
         }
         notes.push(format!("{} digit boxes", best.len()));
     }
+    let screen = input.screen.to_lowercase();
+    let buttons = input.buttons.to_lowercase();
+    let (mode, mode_why) = screen_mode(&screen, &buttons);
+    let reset = change_screen(&screen) || change_screen(&buttons);
+    let history_signal = input.previous_modes.iter().any(|mode| *mode != Screen::Unknown);
+    let masked = work.iter().any(|index| roles[*index] == Role::Password);
+    let login_context = input.manual || masked || mode != Screen::Unknown || reset || history_signal || !input.previous.is_empty() || login_place(&input.place);
+    let code_context = input.manual
+        || code_words(&screen)
+        || sms_words(&screen)
+        || work.iter().any(|index| input.fields[*index].otp_hint() || code_words(&input.fields[*index].clean_words()));
+    for index in &work {
+        let field = &input.fields[*index];
+        let doubtful = roles[*index] == Role::Username || roles[*index] == Role::Code && WEAK_CODE.contains(&reasons[*index].as_str());
+        if doubtful && field.denied() && !field.strong_login() && !(masked && roles[*index] == Role::Username) {
+            roles[*index] = Role::Other;
+            reasons[*index] = "never offered here".into();
+            continue;
+        }
+        let weak = match roles[*index] {
+            Role::Username => WEAK_LOGIN.contains(&reasons[*index].as_str()) && !login_context,
+            Role::Code => WEAK_CODE.contains(&reasons[*index].as_str()) && !code_context,
+            _ => false,
+        };
+        if weak {
+            roles[*index] = Role::Other;
+            reasons[*index] = "no login evidence".into();
+        }
+    }
+    if !login_context {
+        notes.push("no login context".into());
+    }
     let passwords: Vec<usize> = work.iter().copied().filter(|index| roles[*index] == Role::Password).collect();
     let codes: Vec<usize> = work.iter().copied().filter(|index| roles[*index] == Role::Code).collect();
     let contiguous = codes.windows(2).all(|pair| pair[1] == pair[0] + 1);
@@ -959,7 +1039,7 @@ pub fn classify(input: &Input) -> Verdict {
             notes.push(format!("field {} is the login name before the password", index));
         }
     }
-    if usernames.is_empty() && passwords.is_empty() && codes.is_empty() && !contact {
+    if usernames.is_empty() && passwords.is_empty() && codes.is_empty() && !contact && login_context {
         let candidates: Vec<usize> =
             work.iter().copied().filter(|index| roles[*index] == Role::Other && input.fields[*index].lone_login()).collect();
         let pick = focused.filter(|index| candidates.contains(index)).or_else(|| candidates.first().copied());
@@ -970,11 +1050,7 @@ pub fn classify(input: &Input) -> Verdict {
             notes.push(format!("field {} is the only plausible login", index));
         }
     }
-    let screen = input.screen.to_lowercase();
-    let buttons = input.buttons.to_lowercase();
-    let (mode, mode_why) = screen_mode(&screen, &buttons);
     notes.push(mode_why.into());
-    let reset = change_screen(&screen) || change_screen(&buttons);
     let before_password = |index: usize| first_password.and_then(|position| work.iter().position(|item| item == &index).map(|at| at < position));
     let login = usernames
         .iter()
@@ -1019,7 +1095,6 @@ pub fn classify(input: &Input) -> Verdict {
         notes.push("e-mail code screen".into());
     }
     let focused_other = focused.filter(|index| roles[*index] == Role::Other && login != Some(*index));
-    let history_signal = input.previous_modes.iter().any(|mode| *mode != Screen::Unknown);
     let unmarked = passwords.len() == 1
         && passwords.iter().all(|index| {
             let field = &input.fields[*index];
@@ -1164,9 +1239,10 @@ mod tests {
     }
 
     #[test]
-    fn bare_text_field_is_a_username_and_search_is_not() {
-        let bare = text("");
-        let verdict = classify_fields(vec![bare]);
+    fn bare_text_field_is_a_username_only_on_a_sign_in_screen_and_search_is_not() {
+        let verdict = classify_fields(vec![text("")]);
+        assert_eq!(role_names(&verdict), vec![Role::Other], "a bare field alone is no evidence");
+        let verdict = classify(&Input { fields: vec![text("")], screen: "Sign in".into(), ..Input::default() });
         assert_eq!(role_names(&verdict), vec![Role::Username]);
         assert_eq!(verdict.usernames, vec![0]);
         assert!(verdict.passwords.is_empty());
@@ -1909,13 +1985,103 @@ mod tests {
         page.kind = FieldKind::Empty;
         let chatwork = field(Some("chatwork"), FieldKind::Text, &[]);
         for (name, lone) in [("email", email), ("unnamed single-line", unnamed), ("web field without a type", page), ("a word that only starts with chat", chatwork)] {
-            let verdict = classify_fields(vec![lone]);
+            let verdict = classify(&Input { fields: vec![lone], screen: "Log in to continue".into(), ..Input::default() });
             assert_eq!(verdict.usernames, vec![0], "{name} is not offered a login");
         }
         let mut composer = field(None, FieldKind::Text, &[]);
         composer.multiline = true;
         let verdict = classify_fields(vec![composer, password("Password", &["password"])]);
         assert_eq!(verdict.usernames, vec![0], "a login before a password is still found");
+    }
+
+    fn judged(fields: Vec<Field>, screen: &str, place: &str) -> Verdict {
+        classify(&Input { fields, screen: screen.into(), place: place.into(), ..Input::default() })
+    }
+
+    fn offers(verdict: &Verdict) -> bool {
+        !verdict.usernames.is_empty() || !verdict.passwords.is_empty() || !verdict.codes.is_empty()
+    }
+
+    #[test]
+    fn only_fields_with_login_evidence_are_offered_anything() {
+        let mut amount = field(Some("Amount"), FieldKind::Number, &[]);
+        amount.decimal = true;
+        let mut bare_amount = field(None, FieldKind::Number, &[]);
+        bare_amount.decimal = true;
+        bare_amount.focused = true;
+        let mut six = field(None, FieldKind::Number, &[]);
+        six.max_length = 6;
+        let mut note = field(None, FieldKind::Text, &[]);
+        note.multiline = true;
+        let mut email = field(Some("Email"), FieldKind::Text, &[]);
+        email.html_type = "email".into();
+        let mut name = field(Some("Name"), FieldKind::Text, &[]);
+        name.person_name_input = true;
+        let nothing: Vec<(&str, Vec<Field>, &str, &str)> = vec![
+            ("bank transfer", vec![text("Recipient"), amount, text("Message to the recipient")], "Transfer", "com.bank.TransferActivity"),
+            ("unlabelled bank transfer", vec![text(""), bare_amount, text("")], "Transfer", "com.bank.PaymentActivity"),
+            ("iban and account number", vec![text("IBAN"), text("Account number"), text("Payment reference")], "New payment", ""),
+            ("six digit number", vec![six.clone()], "Transfer", ""),
+            ("chat", vec![text("Message")], "", "org.chat.ConversationActivity"),
+            ("notes app", vec![text("Title"), note], "", "org.notes.EditorActivity"),
+            ("search bar", vec![text("Search")], "", ""),
+            ("profile", vec![name, email.clone()], "Profile", "com.shop.ProfileActivity"),
+            ("lone email without context", vec![email.clone()], "Newsletter", "com.shop.MainActivity"),
+            ("lone field without context", vec![text("")], "", ""),
+        ];
+        for (case, fields, screen, place) in nothing {
+            let verdict = judged(fields, screen, place);
+            assert!(!offers(&verdict), "{case} is offered something: {:?} {:?}", verdict.roles, verdict.reasons);
+        }
+        assert_eq!(judged(vec![email.clone()], "Sign in", "").usernames, vec![0], "a lone email on a sign-in screen");
+        assert_eq!(judged(vec![email.clone()], "", "com.example.auth.LoginActivity").usernames, vec![0], "a lone email in a login activity");
+        assert_eq!(judged(vec![email, password("Password", &[])], "", "").usernames, vec![0], "an email next to a password");
+        let mut hinted = text("");
+        hinted.hints = vec!["username".into()];
+        assert_eq!(judged(vec![hinted], "", "").usernames, vec![0], "an autofill hint is evidence by itself");
+        assert_eq!(judged(vec![six.clone()], "Enter the code we sent you", "").codes, vec![0], "a numeric field on a code screen");
+        assert_eq!(classify(&Input { fields: vec![six], previous: vec![vec!["user".into()]], ..Input::default() }).codes.len(), 0, "a number after a login step without code words stays plain");
+    }
+
+    #[test]
+    fn the_deny_list_stops_doubtful_guesses_and_strong_evidence_still_wins() {
+        let categories = [
+            ("amount", "Amount"),
+            ("sum in russian", "Сумма перевода"),
+            ("currency", "Währung"),
+            ("iban", "IBAN"),
+            ("account number", "Número de cuenta"),
+            ("transfer", "Virement"),
+            ("recipient", "Получатель"),
+            ("payee", "Payee e-mail"),
+            ("purpose", "Verwendungszweck"),
+            ("reference", "Payment reference"),
+            ("message", "Messaggio"),
+            ("chat", "Chat"),
+            ("note", "Note"),
+            ("description", "Descrição"),
+            ("search", "Szukaj"),
+            ("coupon", "Kupon"),
+            ("promo", "Promo code"),
+            ("contact name", "連絡先"),
+        ];
+        for (category, label) in categories {
+            let doubtful = field(Some(label), FieldKind::Text, &["emailAddress"]);
+            let verdict = judged(vec![doubtful], "Sign in", "");
+            assert!(!offers(&verdict), "{category} ({label}) is still offered: {:?} {:?}", verdict.roles, verdict.reasons);
+            let hinted = field(Some(label), FieldKind::Text, &["username"]);
+            assert_eq!(judged(vec![hinted], "", "").usernames, vec![0], "{category}: a username hint still wins");
+            let before = field(Some(label), FieldKind::Text, &["emailAddress"]);
+            assert_eq!(judged(vec![before, password("Password", &[])], "", "").usernames, vec![0], "{category}: a password in the form still wins");
+        }
+        let mut decimal = field(Some("Email"), FieldKind::Number, &[]);
+        decimal.decimal = true;
+        assert!(!offers(&judged(vec![decimal], "Sign in", "")), "a decimal field is never a login");
+        let mut web_decimal = web("text", "", ("", "email"));
+        web_decimal.inputmode = "decimal".into();
+        assert!(!offers(&judged(vec![web_decimal], "Sign in", "")), "a decimal web field is never a login");
+        let code = field(Some("Code from the SMS message"), FieldKind::Number, &[]);
+        assert_eq!(judged(vec![code], "", "").codes, vec![0], "a labelled code keeps its code even with a message word");
     }
 
     #[test]

@@ -2503,6 +2503,7 @@ pub struct AutofillField {
     pub visible: bool,
     pub web: bool,
     pub multiline: bool,
+    pub decimal: bool,
     pub focused: bool,
 }
 
@@ -2538,6 +2539,7 @@ impl AutofillField {
             visible: self.visible,
             web: self.web,
             multiline: self.multiline,
+            decimal: self.decimal,
             focused: self.focused,
         }
     }
@@ -2551,6 +2553,7 @@ pub struct AutofillForm {
     pub manual: bool,
     pub previous: Vec<String>,
     pub previous_modes: Vec<AutofillScreen>,
+    pub place: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -2761,6 +2764,7 @@ pub fn classify_form(form: AutofillForm) -> AutofillVerdict {
                 AutofillScreen::Unknown => tessera_core::form::Screen::Unknown,
             })
             .collect(),
+        place: form.place,
     };
     let verdict = tessera_core::form::classify(&input);
     let index = |value: usize| u32::try_from(value).unwrap_or(u32::MAX);

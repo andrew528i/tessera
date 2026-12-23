@@ -398,6 +398,7 @@ TestCase {
         settle()
         verify(!named("hiddenCreateError").visible, "the error goes away once the user edits")
         named("hiddenRepeatPassword").field.text = "quiet hidden room"
+        settle()
         const createTop = named("hiddenDelete").mapToItem(main.contentItem, 0, 0).y
         press("hiddenCreate")
         fake.hiddenSpaceFinished(true, "")
@@ -3822,7 +3823,7 @@ TestCase {
         const choose = named("chooseImportFile")
         tryVerify(() => choose.mapToItem(view, 0, 0).y > top + back.height, 2000, "the pick content follows the header: " + choose.mapToItem(view, 0, 0).y)
         const chooseTop = choose.mapToItem(view, 0, 0).y
-        verify(chooseTop > view.height / 3 && chooseTop < view.height * 2 / 3, "the pick content sits in the middle of the page: " + chooseTop)
+        verify(chooseTop < top + back.height + 120, "the pick content starts right under the header, not in the middle of the page: " + chooseTop)
     }
 
 }

@@ -350,6 +350,9 @@ void applyTheme(bool dark)
 
 void prepareApplication()
 {
+    if (!qEnvironmentVariableIsSet("QML_DISK_CACHE")) {
+        qputenv("QML_DISK_CACHE", "aot-bytecode,aot-native");
+    }
     static int argc = 1;
     static char name[] = "tessera-desktop";
     static char* argv[] = { name, nullptr };

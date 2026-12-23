@@ -1082,6 +1082,7 @@ struct LegacyPeer {
 struct Serving {
     address: String,
     stop: oneshot::Sender<()>,
+    closed: oneshot::Receiver<()>,
 }
 
 #[derive(uniffi::Object)]
@@ -1582,14 +1583,21 @@ impl Tessera {
         let events = broadcast::channel(16).0;
         let service = PeerService::new(replica, Arc::new(Trust::new(Default::default())), self.invites.clone(), Arc::new(Codes::default()), events);
         let (stop, stopped) = oneshot::channel();
+        let (done, closed) = oneshot::channel();
         let identity = self.identity.clone();
         self.runtime.spawn(async move {
-            let _ = serve(listener, &identity, service, async {
-                let _ = stopped.await;
-            })
+            let _ = serve(
+                listener,
+                &identity,
+                service,
+                async {
+                    let _ = stopped.await;
+                },
+                done,
+            )
             .await;
         });
-        *lock(&self.serving) = Some(Serving { address: address.clone(), stop });
+        *lock(&self.serving) = Some(Serving { address: address.clone(), stop, closed });
         self.publish_profile()?;
         Ok(address)
     }
@@ -1598,6 +1606,7 @@ impl Tessera {
         let serving = lock(&self.serving).take();
         if let Some(serving) = serving {
             let _ = serving.stop.send(());
+            let _ = self.runtime.block_on(tokio::time::timeout(std::time::Duration::from_secs(4), serving.closed));
         }
     }
 

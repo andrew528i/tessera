@@ -11,7 +11,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Android-13%2B-3D8BFD" alt="Android 13 and newer">
-  <img src="https://img.shields.io/badge/Linux-NixOS%20%C2%B7%20Wayland-3D8BFD" alt="Linux">
+  <img src="https://img.shields.io/badge/Linux-NixOS%20%C2%B7%20Wayland%20%C2%B7%20X11-3D8BFD" alt="Linux">
   <img src="https://img.shields.io/badge/crypto-ML--KEM--1024%20%C2%B7%20ML--DSA--87-6FC28B" alt="Post-quantum">
   <img src="https://img.shields.io/badge/license-MIT%20%C2%B7%20GPL--3.0-8C919A" alt="License">
 </p>
@@ -53,7 +53,7 @@ tessera add --title GitHub --username alex --url github.com --generate
 tessera tui
 ```
 
-- **Firefox and Brave:** a first version of the browser extension fills saved logins on websites: see [Browser extension](docs/browser.md).
+- **Firefox and Brave:** a first version of the browser extension fills saved logins and cards on websites, paired with Tessera Desktop: see [Browser extension](docs/browser.md).
 
 Full instructions for each platform are in [Computer](docs/desktop.md) and [Android](docs/android.md).
 
@@ -61,11 +61,13 @@ Full instructions for each platform are in [Computer](docs/desktop.md) and [Andr
 
 - Autofill in apps and browsers, a strong password on every sign-up, save prompts for logins and Wi-Fi passwords, passkeys through Credential Manager
 - Logins, notes (Markdown with headings, lists, checklists, tables and links), cards, TOTP codes, groups, multi-select, History, Trash, password check and a password generator
-- Search goes through note bodies on the phone and the computer; protected notes are never searched
+- Search goes through note bodies on the phone and the computer and forgives typos and skipped letters in a title; protected notes are never searched
 - Encrypted backups, import from other password managers with a review before anything changes and source logos on every list
 - Sync directly between your devices, with post-quantum cryptography end to end; a locked device still relays encrypted changes
+- Tessera Desktop on KDE Plasma, GNOME and X11 desktops such as Cinnamon: one shortcut opens a quick window that types the username, password or code into the app you were in, under any of your keyboard layouts
 - Light and dark themes, one lock setting for every surface, nine interface languages
 - Any number of hidden spaces: each has its own password and opens a separate set of entries inside the same vault; long-press the Settings title (press and hold on Desktop) to create or delete one
+- A browser extension for Firefox and Brave on Linux: logins and cards from a menu in the field or the toolbar, two-step sign-ins, paired with Tessera Desktop
 
 ## Documentation
 

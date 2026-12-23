@@ -43,6 +43,7 @@ An unencrypted export file (a plain CSV or JSON from another manager) is not del
 
 - **Wrong password, or a key file is missing:** enter the password the file was made with, and choose the key file for a KeePassXC database.
 - **Too many wrong master passwords:** after two wrong tries each further try waits longer (5 seconds, then doubling up to 5 minutes), shown as a countdown. The wait is kept next to the vault, so restarting the app or the daemon does not clear it. The same wait applies to unlocking, changing the master password, exporting and hidden space operations.
+- **Made by a newer Tessera:** update Tessera on this device first. A backup that holds a card with a billing address needs Tessera 1.3 or newer; older versions refuse it instead of importing the card without its address.
 - **Not supported:** the file is not from one of the sources above. Choose an export from one of them.
 - **An account-restricted Bitwarden JSON:** export again from Bitwarden → Tools → Export vault, format JSON and "Password protected".
 - **Damaged or empty:** export it again from the app that made it. A file with no entries has nothing to import. Backups made before this release do not carry the damage check, so a damaged or truncated old backup still reports a wrong password.

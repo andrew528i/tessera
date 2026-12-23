@@ -1,34 +1,31 @@
 Tessera è un gestore di password che conserva la tua cassaforte sui tuoi dispositivi e li sincronizza direttamente. Non ti servono account né cloud, le tue password restano con te.
 
 <b>I tuoi dispositivi sono la cassaforte</b>
-Ogni telefono e computer che aggiungi conserva una copia cifrata completa e si sincronizza con gli altri sulla tua rete. Ognuno di essi può aggiungere un nuovo dispositivo con un codice QR, anche se tutti gli altri non ci sono più.
+Ogni telefono e computer che aggiungi conserva una copia cifrata completa e si sincronizza con gli altri sulla tua rete. Ognuno di essi può aggiungere un nuovo dispositivo con un codice QR, anche se tutti gli altri non ci sono più. L'elenco dei dispositivi mostra la versione di ciascuno, l'ultima sincronizzazione e quali vanno aggiornati.
 
 <b>Post-quantistico fin dalla progettazione</b>
 I dispositivi comunicano tramite TLS 1.3 con scambio di chiavi ML-KEM-1024 e identità ML-DSA-87, e la cassaforte stessa è protetta con Argon2id e AES-256. La tua password principale non lascia mai il dispositivo.
 
 <b>La compilazione automatica pensa a tutto</b>
 • Credenziali suggerite proprio sotto il campo o sopra la tastiera, nelle app e in Chrome, Vanadium e altri browser
-• Riconoscimento dei campi migliorato: suggerimenti, tipi di input ed etichette vengono letti con più cura, così un numero di telefono, una data o un campo di ricerca non passano per credenziali e una password nuova si distingue da quella attuale
+• Suggerimenti solo nei veri campi di accesso, password, codice e carta, non nelle chat né nei campi di ricerca
+• Le carte compilano i moduli di pagamento, indirizzo di fatturazione compreso
 • Una password robusta in ogni modulo di registrazione, salvata subito così non va mai persa a metà strada; una password cambiata o reimpostata aggiorna le credenziali esistenti e la vecchia resta nella cronologia
 • Un tocco per salvare credenziali nuove e modificate, e le password Wi-Fi digitate nelle Impostazioni
 • Passkey e password per le app tramite Credential Manager su Android 14 e versioni successive
 • Codici a due fattori con conto alla rovescia in tempo reale, e i campi separati si riempiono un carattere alla volta
 
 <b>Tutto in un unico posto</b>
-Credenziali, note sicure e carte, con icone nitide scaricate direttamente dai siti e condivise tra i tuoi dispositivi. Tag come 2FA, Passkey e Wi-Fi vengono aggiunti da soli, e un filtro rapido trova qualsiasi cosa in un paio di tocchi. Un riquadro nelle Impostazioni rapide e un widget nella schermata Home cercano nella cassaforte senza aprire l'app.
+Credenziali, carte con l'indirizzo di fatturazione, reti Wi-Fi e note in Markdown, con checklist da spuntare direttamente nella nota. Icone nitide scaricate dai siti stessi e condivise tra i tuoi dispositivi. Tag come 2FA, Passkey e Wi-Fi vengono aggiunti da soli, la ricerca guarda anche dentro le note, e più elementi si spostano insieme in un gruppo o nel cestino, con Annulla. L'importazione da altri gestori di password mostra ogni elemento prima di cambiare qualcosa. Un riquadro nelle Impostazioni rapide e un widget nella schermata Home cercano nella cassaforte senza aprire l'app.
 
-<b>Novità della versione 1.2</b>
-• Tema chiaro o il tema di sistema del telefono; chiaro e scuro su Android e sul computer
-• Un'unica impostazione di blocco per ogni superficie: uscendo da Tessera, dopo 1, 3, 5 o 15 minuti, dopo un'ora, allo spegnimento dello schermo o solo al riavvio del telefono
-• Selezionare più elementi insieme per spostarli in un gruppo o nel cestino, con Annulla; eliminando un gruppo Tessera chiede dove vanno i suoi elementi
-• Revisione dell'importazione con anteprima: ogni elemento, le sue modifiche e le versioni precedenti sono visibili prima di importare, e le password restano nascoste fino alla conferma
-• Uno spazio nascosto, per chi lo conosce: una seconda password facoltativa apre uno spazio separato nella stessa cassaforte. Né il file, né la sincronizzazione, né l'app permettono di dimostrare che esiste, ma un esperto con diverse copie vecchie e la password normale può vederne indizi, e non protegge da software dannoso né da chi guarda lo schermo
+<b>Uno spazio nascosto, descritto con onestà</b>
+Se ti serve, una password in più apre un insieme separato di elementi nella stessa cassaforte, e puoi averne diversi. Se qualcuno ti costringe a sbloccare Tessera, la password normale apre una cassaforte normale. Uno spazio nascosto è difficile da notare in una sola copia della cassaforte, ma non è invisibile: copie prese in momenti diversi possono mostrare che ne è stato usato uno, e non protegge da software dannoso né da chi guarda lo schermo.
 
 <b>Non si perde nulla</b>
 Le modifiche fatte contemporaneamente su dispositivi diversi vengono unite campo per campo, le versioni precedenti restano nella cronologia di ogni elemento, gli elementi eliminati restano 30 giorni nel cestino e un backup cifrato riporta tutto su un nuovo telefono.
 
 <b>Privato per impostazione predefinita</b>
-Niente pubblicità, niente analisi, niente tracciamento. Sblocco con impronta digitale, blocco automatico, screenshot bloccati e anteprima sfocata tra le app recenti.
+Niente pubblicità, niente analisi, niente tracciamento. Sblocco con impronta digitale, blocco automatico, tema chiaro e scuro, screenshot bloccati e anteprima sfocata tra le app recenti.
 
 <b>Sul tuo computer</b>
-Tessera funziona anche su Linux, con riga di comando, interfaccia da terminale e Tessera Desktop per i desktop Wayland: una scorciatoia lo apre, digita o copia quello che serve, segue il tema chiaro o scuro di sistema e condivide le icone dei siti con il telefono. È open source: github.com/andrew528i/tessera
+Tessera funziona anche su Linux (KDE Plasma, GNOME, Cinnamon), con riga di comando, interfaccia da terminale e Tessera Desktop. Una scorciatoia apre una piccola finestra rapida che digita nome utente, password o codice nell'app in cui eri, con qualsiasi layout di tastiera, e la finestra principale ha la stessa cassaforte del telefono, spazi nascosti compresi. Un'estensione per Firefox e Brave, da installare con le istruzioni su GitHub, compila credenziali e carte sui siti. È open source: github.com/andrew528i/tessera

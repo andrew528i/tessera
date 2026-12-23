@@ -1,34 +1,31 @@
 Tessera is a password manager that keeps your vault on your own devices and syncs them directly. You don't need an account or a cloud, your passwords stay with you.
 
 <b>Your devices are the vault</b>
-Every phone and computer you add keeps a full encrypted copy and syncs with the others over your own network. Any of them can bring in a new device with a QR code, even if all the others are gone.
+Every phone and computer you add keeps a full encrypted copy and syncs with the others over your own network. Any of them can bring in a new device with a QR code, even if all the others are gone. The device list shows which version each one runs, when it last synced and which one needs an update.
 
 <b>Post-quantum by design</b>
 Devices talk over TLS 1.3 with ML-KEM-1024 key exchange and ML-DSA-87 identities, and the vault itself is locked with Argon2id and AES-256. Your master password never leaves the device.
 
 <b>It fills things in for you</b>
 • Logins suggested right under the field or above the keyboard, in apps and in Chrome, Vanadium and other browsers
-• Better field detection: hints, input types and labels are read more carefully, so a phone number, a date or a search field is not mistaken for a login, and a new password is told from a current one
+• Suggestions only in real login, password, code and card fields, not in chat boxes or search fields
+• Cards fill checkout forms, billing address included
 • A strong password on every sign-up form, saved at once so it is never lost halfway; a changed or reset password updates the existing login and the old one stays in history
 • One tap to save new and changed logins, and Wi-Fi passwords typed in Settings
 • Passkeys and passwords for apps through Credential Manager on Android 14 and newer
 • Two-factor codes with a live countdown, and codes split across separate boxes filled one character per box
 
 <b>Everything in one place</b>
-Logins, secure notes and cards, with sharp website icons fetched from the sites themselves and shared between your devices. Tags such as 2FA, Passkey and Wi-Fi are added on their own, and a quick filter finds anything in a couple of taps. A Quick Settings tile and a home-screen widget search the vault without opening the app.
+Logins, cards with their billing address, Wi-Fi networks and notes in Markdown, with checklists you tick right in the note. Sharp website icons come from the sites themselves and are shared between your devices. Tags such as 2FA, Passkey and Wi-Fi are added on their own, search also looks inside your notes, and several entries move to a group or the trash at once, with Undo. Import from other password managers shows every entry before anything changes. A Quick Settings tile and a home-screen widget search the vault without opening the app.
 
-<b>New in 1.2</b>
-• A light theme, or keep the phone's system theme; light and dark on Android and on the computer
-• One lock setting for every surface: when you leave Tessera, after 1, 3, 5 or 15 minutes, after an hour, when the screen turns off, or only when the phone restarts
-• Select several entries at once to move them to a group or to the trash, with Undo; deleting a group asks where its entries should go
-• Import review with a preview: see each entry, what it changes and its earlier versions before anything is imported, with passwords hidden until you confirm
-• A hidden space for those who know about it: an optional second password opens a separate space in the same vault. Nobody can prove from the file, sync traffic or the app that it exists, but an expert with several old copies and the ordinary password may see hints, and it does not protect against malware or a watched screen
+<b>A hidden space, described honestly</b>
+If you need one, an extra password opens a separate set of entries in the same vault, and you can have several. If someone makes you unlock Tessera, the ordinary password opens an ordinary vault. A hidden space is hard to spot in one copy of the vault, but it is not invisible: copies taken at different times can show that one was used, and it does not protect against malware or someone watching your screen.
 
 <b>Nothing is lost</b>
 Edits made on different devices at the same time merge field by field, older versions stay in each entry's history, deleted entries wait 30 days in the trash, and an encrypted backup brings everything back on a new phone.
 
 <b>Private by default</b>
-No ads, no analytics, no tracking. Fingerprint unlock, auto-lock, screenshots blocked and a blurred preview in recent apps.
+No ads, no analytics, no tracking. Fingerprint unlock, auto-lock, light and dark themes, screenshots blocked and a blurred preview in recent apps.
 
 <b>On your computer</b>
-Tessera also runs on Linux, with a command line, a terminal UI and Tessera Desktop for Wayland desktops: one shortcut opens it, it types or copies what you need, follows the light or dark system theme and shares website icons with your phone. It is open source: github.com/andrew528i/tessera
+Tessera also runs on Linux (KDE Plasma, GNOME, Cinnamon), with a command line, a terminal UI and Tessera Desktop. One shortcut opens a small quick window that types your username, password or code into the app you were in, under any keyboard layout, and the main window holds the same vault as your phone, hidden spaces included. A browser extension for Firefox and Brave, installed from the instructions on GitHub, fills logins and cards on websites. It is open source: github.com/andrew528i/tessera

@@ -1,34 +1,31 @@
-Tessera ist ein Passwort-Manager, der deinen Tresor auf deinen eigenen Geräten aufbewahrt und sie direkt miteinander synchronisiert. Du brauchst weder Konto noch Cloud, deine Passwörter bleiben bei dir.
+Tessera ist ein Passwort-Manager, der Ihren Tresor auf Ihren eigenen Geräten aufbewahrt und sie direkt miteinander synchronisiert. Sie brauchen weder Konto noch Cloud, Ihre Passwörter bleiben bei Ihnen.
 
-<b>Deine Geräte sind der Tresor</b>
-Jedes Smartphone und jeder Computer, den du hinzufügst, hat eine vollständige verschlüsselte Kopie und synchronisiert sich mit den anderen über dein eigenes Netzwerk. Jedes davon kann per QR-Code ein neues Gerät aufnehmen, selbst wenn alle anderen weg sind.
+<b>Ihre Geräte sind der Tresor</b>
+Jedes Smartphone und jeder Computer, den Sie hinzufügen, hat eine vollständige verschlüsselte Kopie und synchronisiert sich mit den anderen über Ihr eigenes Netzwerk. Jedes davon kann per QR-Code ein neues Gerät aufnehmen, selbst wenn alle anderen weg sind. Die Geräteliste zeigt, welche Version jedes Gerät hat, wann es zuletzt synchronisiert hat und welches ein Update braucht.
 
 <b>Post-Quanten-Sicherheit von Grund auf</b>
-Die Geräte kommunizieren über TLS 1.3 mit ML-KEM-1024-Schlüsselaustausch und ML-DSA-87-Identitäten, und der Tresor selbst ist mit Argon2id und AES-256 verschlossen. Dein Master-Passwort verlässt nie das Gerät.
+Die Geräte kommunizieren über TLS 1.3 mit ML-KEM-1024-Schlüsselaustausch und ML-DSA-87-Identitäten, und der Tresor selbst ist mit Argon2id und AES-256 verschlossen. Ihr Master-Passwort verlässt nie das Gerät.
 
-<b>Autofill erledigt das für dich</b>
+<b>Autofill erledigt das für Sie</b>
 • Logins direkt unter dem Feld oder über der Tastatur, in Apps und in Chrome, Vanadium und anderen Browsern
-• Bessere Felderkennung: Hinweise, Eingabetypen und Beschriftungen werden genauer gelesen, damit Telefonnummer, Datum oder Suchfeld nicht als Login gelten und ein neues Passwort von einem vorhandenen unterschieden wird
-• Ein starkes Passwort für jedes Registrierungsformular, sofort gespeichert, damit es nie auf halbem Weg verloren geht; ein geändertes oder zurückgesetztes Passwort aktualisiert den vorhandenen Eintrag, das alte bleibt im Verlauf
-• Ein Tippen speichert neue und geänderte Logins sowie WLAN-Passwörter, die du in den Einstellungen eingibst
+• Vorschläge nur in echten Login-, Passwort-, Code- und Kartenfeldern, nicht in Chats oder Suchfeldern
+• Karten füllen Bezahlformulare aus, samt Rechnungsadresse
+• Ein starkes Passwort für jedes Registrierungsformular, sofort gespeichert; ein geändertes oder zurückgesetztes Passwort aktualisiert den vorhandenen Eintrag, das alte bleibt im Verlauf
+• Ein Tippen speichert neue und geänderte Logins sowie WLAN-Passwörter, die Sie in den Einstellungen eingeben
 • Passkeys und Passwörter für Apps über Credential Manager ab Android 14
 • Zwei-Faktor-Codes mit Live-Countdown, und getrennte Codefelder werden Zeichen für Zeichen ausgefüllt
 
 <b>Alles an einem Ort</b>
-Logins, sichere Notizen und Karten, mit scharfen Website-Icons direkt von den Websites, geteilt zwischen deinen Geräten. Tags wie 2FA, Passkey und WLAN kommen von allein dazu, und ein Schnellfilter findet alles mit wenigen Fingertipps. Eine Kachel in den Schnelleinstellungen und ein Widget auf dem Startbildschirm durchsuchen den Tresor, ohne die App zu öffnen.
+Logins, Karten mit Rechnungsadresse, WLAN-Netze und Notizen in Markdown, mit Checklisten, die Sie direkt in der Notiz abhaken. Scharfe Website-Icons kommen von den Websites selbst und werden zwischen Ihren Geräten geteilt. Tags wie 2FA, Passkey und WLAN kommen von allein dazu, die Suche findet auch Wörter in Notizen, und mehrere Einträge wandern auf einmal in eine Gruppe oder den Papierkorb, mit Rückgängig. Der Import aus anderen Passwort-Managern zeigt jeden Eintrag, bevor sich etwas ändert. Eine Kachel in den Schnelleinstellungen und ein Widget auf dem Startbildschirm durchsuchen den Tresor, ohne die App zu öffnen.
 
-<b>Neu in 1.2</b>
-• Ein helles Design oder das Systemdesign des Telefons; hell und dunkel auf Android und am Computer
-• Eine Sperreinstellung für alle Oberflächen: beim Verlassen von Tessera, nach 1, 3, 5 oder 15 Minuten, nach einer Stunde, beim Ausschalten des Bildschirms oder erst beim Neustart des Telefons
-• Mehrere Einträge gleichzeitig auswählen und in eine Gruppe oder in den Papierkorb verschieben, mit Rückgängig; beim Löschen einer Gruppe fragt Tessera, wohin ihre Einträge sollen
-• Importüberprüfung mit Vorschau: jeder Eintrag, seine Änderungen und frühere Versionen sind vor dem Import sichtbar, Passwörter bleiben bis zur Bestätigung verborgen
-• Ein versteckter Bereich für Eingeweihte: ein optionales zweites Passwort öffnet einen eigenen Bereich im selben Tresor. Ob er existiert, lässt sich aus der Datei, der Synchronisierung oder der App nicht beweisen, doch ein Fachmann mit mehreren alten Kopien und dem normalen Passwort kann Hinweise sehen, und vor Schadsoftware oder einem Blick auf den Bildschirm schützt er nicht
+<b>Ein versteckter Bereich, ehrlich beschrieben</b>
+Wenn Sie ihn brauchen, öffnet ein zusätzliches Passwort eigene Einträge im selben Tresor, und es können mehrere solcher Bereiche sein. Wenn jemand Sie zwingt, Tessera zu entsperren, öffnet das normale Passwort einen normalen Tresor. Ein versteckter Bereich ist in einer einzelnen Kopie des Tresors schwer zu erkennen, aber nicht unsichtbar: Kopien aus verschiedenen Zeitpunkten können zeigen, dass einer benutzt wurde, und vor Schadsoftware oder einem Blick auf den Bildschirm schützt er nicht.
 
 <b>Nichts geht verloren</b>
 Änderungen, die gleichzeitig auf verschiedenen Geräten gemacht werden, werden Feld für Feld zusammengeführt, ältere Versionen bleiben im Verlauf jedes Eintrags, gelöschte Einträge warten 30 Tage im Papierkorb, und ein verschlüsseltes Backup holt auf einem neuen Smartphone alles zurück.
 
 <b>Privat von Haus aus</b>
-Keine Werbung, keine Analyse, kein Tracking. Entsperren per Fingerabdruck, automatische Sperre, blockierte Screenshots und eine unscharfe Vorschau in den letzten Apps.
+Keine Werbung, keine Analyse, kein Tracking. Entsperren per Fingerabdruck, automatische Sperre, helles und dunkles Design, blockierte Screenshots und eine unscharfe Vorschau in den letzten Apps.
 
-<b>Auf deinem Computer</b>
-Tessera läuft auch unter Linux, mit Kommandozeile, Terminal-UI und Tessera Desktop für Wayland-Desktops: ein Tastenkürzel öffnet es, es tippt oder kopiert, was du brauchst, folgt dem hellen oder dunklen Systemdesign und teilt Website-Icons mit deinem Telefon. Es ist Open Source: github.com/andrew528i/tessera
+<b>Auf Ihrem Computer</b>
+Tessera läuft auch unter Linux (KDE Plasma, GNOME, Cinnamon), mit Kommandozeile, Terminal-UI und Tessera Desktop. Ein Tastenkürzel öffnet ein kleines Schnellfenster, das Benutzername, Passwort oder Code in die zuletzt benutzte App tippt, mit jeder Tastaturbelegung, und das Hauptfenster zeigt denselben Tresor wie Ihr Telefon, versteckte Bereiche inklusive. Eine Browsererweiterung für Firefox und Brave, installiert von GitHub, füllt Logins und Karten auf Websites aus. Es ist Open Source: github.com/andrew528i/tessera

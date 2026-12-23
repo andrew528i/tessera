@@ -21,6 +21,7 @@ Adding, renaming and removing devices are statements signed with the vault's ML-
 - Every change to an entry keeps the earlier version in History.
 - Deleted entries move to the trash and wait 30 days before they are purged on the next open after that.
 - Groups, tags and website icons sync the same way. Website icons are small records outside the entry list.
+- A card with a billing address is stored in a newer entry format. A device still on 1.2 keeps such a card untouched, without showing or changing it, and asks to update; every other entry stays usable there.
 
 ## Locked devices and background sync
 
@@ -36,6 +37,7 @@ Sync is between devices that are still in the vault. An encrypted `.tessera` bac
 ## Devices and reset
 
 - Settings → Devices (or `tessera device list`) shows the devices of the vault; rename or remove one there.
+- In the apps each device shows its version ("Older version" for one from before 1.3) and when the vault last heard from it, directly or through another device. A device that needs an update, or has not been seen for 30 days, is marked and can be removed right from its row.
 - Settings → Sync now, or `tessera sync`, syncs at once.
 - Settings → This phone → Reset Tessera takes the phone out of the vault and clears only Tessera's own data. Your other devices keep their copies.
 - If the master password was changed on two devices at the same moment, some changes on one device may have been saved under the other password; `tessera recover` brings them back.

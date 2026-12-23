@@ -1,4 +1,8 @@
 Novità della 1.3:
-- Le note si possono scrivere in Markdown: titoli, elenchi, checklist, tabelle e link; disattivabile per nota in Formattazione (Markdown)
-- Qualsiasi numero di spazi nascosti, ognuno con la propria password; tieni premuto il titolo Impostazioni per crearne o eliminarne uno
-- Eliminare uno spazio nascosto ha effetto subito su questo telefono e sugli altri dispositivi alla prossima sincronizzazione
+- Carte con indirizzo di fatturazione che compilano i moduli di pagamento
+- Note in Markdown con checklist da spuntare nella nota
+- Spazi nascosti senza limiti, anche sul computer: tieni premuto il titolo Impostazioni
+- I dispositivi mostrano versione e ultima sincronizzazione
+- Niente suggerimenti nelle chat; avvisi per carte e siti strani
+- Tessera Desktop ridisegnato: finestra rapida, digitazione con ogni layout, Wi-Fi
+- Estensione per Firefox e Brave su Linux

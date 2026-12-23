@@ -8,6 +8,7 @@ AbstractButton {
     property real maximumWidth: -1
     property string iconName: ""
     property color tint: theme.highlight
+    property bool confirmed: false
 
     readonly property real textLimit: maximumWidth > 0 ? Math.max(0, maximumWidth - 2 * theme.spaceXl - (iconName.length > 0 ? 14 + theme.spaceS : 0)) : Infinity
 
@@ -35,8 +36,8 @@ AbstractButton {
                 id: icon
                 visible: pill.iconName.length > 0
                 anchors.verticalCenter: parent.verticalCenter
-                name: pill.iconName
-                color: pill.selected ? theme.highlightedText : pill.enabled ? pill.tint : theme.placeholderText
+                name: pill.confirmed ? "check" : pill.iconName
+                color: pill.selected ? theme.highlightedText : pill.confirmed ? theme.synced : pill.enabled ? pill.tint : theme.placeholderText
                 size: 14
             }
             Label {
@@ -55,7 +56,7 @@ AbstractButton {
         color: pill.selected ? (pill.hovered ? Qt.lighter(theme.highlight, 1.08) : theme.highlight)
             : pill.pressed ? theme.mid
             : pill.hovered ? theme.midlight : theme.button
-        border.width: pill.activeFocus ? 2 : 1
-        border.color: pill.activeFocus && pill.selected ? theme.highlightedText : pill.activeFocus || pill.selected ? theme.highlight : theme.mid
+        border.width: pill.visualFocus ? 2 : 1
+        border.color: pill.visualFocus && pill.selected ? theme.highlightedText : pill.visualFocus || pill.selected ? theme.highlight : theme.mid
     }
 }

@@ -34,6 +34,7 @@ pub mod qobject {
         #[qproperty(QString, main_section, cxx_name = "mainSection")]
         #[qproperty(bool, undo_available, cxx_name = "undoAvailable")]
         #[qproperty(bool, focus_follows_mouse, cxx_name = "focusFollowsMouse")]
+        #[qproperty(bool, reduced_motion, cxx_name = "reducedMotion")]
         #[qproperty(bool, ssh_keys, cxx_name = "sshKeys", READ, CONSTANT)]
         #[qproperty(QString, generator_lengths, cxx_name = "generatorLengths", READ, CONSTANT)]
         type Backend = super::BackendRust;
@@ -588,6 +589,7 @@ pub struct BackendRust {
     main_section: QString,
     undo_available: bool,
     focus_follows_mouse: bool,
+    reduced_motion: bool,
     ssh_keys: bool,
     generator_lengths: QString,
     controller: Controller,
@@ -632,6 +634,7 @@ impl Default for BackendRust {
             main_section: QString::default(),
             undo_available: false,
             focus_follows_mouse: false,
+            reduced_motion: false,
             ssh_keys: features::SSH_KEYS,
             generator_lengths: QString::from(controller::generator_lengths().as_str()),
             controller: Controller::with_settings(Arc::new(Client::new(socket)), Arc::new(WebsiteIcons::new(&cache)), clock, preferences, directory),
@@ -717,6 +720,10 @@ impl Backend {
                 self.as_mut().set_focus_follows_mouse(follows);
                 return;
             }
+            Event::ReducedMotion(reduced) => {
+                self.as_mut().set_reduced_motion(reduced);
+                return;
+            }
             Event::QuickDeactivated => {
                 self.as_mut().quick_deactivated();
                 return;
@@ -736,7 +743,7 @@ impl Backend {
             Event::Tray(id) => controller.tray_action(&id),
             Event::Open(_) => controller.open_main(String::new()),
             Event::ShortcutStatus(token, status) => controller.shortcut_changed(token, status),
-            Event::FocusFollowsMouse(_) | Event::QuickDeactivated => {}
+            Event::FocusFollowsMouse(_) | Event::ReducedMotion(_) | Event::QuickDeactivated => {}
         });
         if opened {
             native::use_activation_token(&QString::default());

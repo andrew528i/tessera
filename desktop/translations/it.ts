@@ -847,6 +847,10 @@
         <source>Billing address</source>
         <translation>Indirizzo di fatturazione</translation>
     </message>
+    <message>
+        <source>Nothing else is saved in this entry yet.</source>
+        <translation>In questa voce non è ancora salvato nient’altro.</translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>

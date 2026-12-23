@@ -22,7 +22,8 @@ Item {
     Accessible.name: qsTr("%n second(s) left", "", remaining)
 
     Behavior on shownFraction {
-        NumberAnimation { duration: 400 }
+        enabled: !theme.reducedMotion
+        NumberAnimation { duration: theme.motionEmphasis }
     }
 
     TesseraPalette { id: theme }

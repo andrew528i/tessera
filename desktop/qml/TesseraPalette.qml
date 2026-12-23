@@ -3,6 +3,7 @@ import "Theme.js" as ThemeJs
 
 QtObject {
     readonly property bool dark: ThemeJs.state().dark
+    readonly property bool reducedMotion: ThemeJs.state().reducedMotion
     readonly property color window: dark ? "#141619" : "#f4f5f7"
     readonly property color base: dark ? "#1c1f23" : "#ffffff"
     readonly property color button: dark ? "#1c1f23" : "#edeff2"
@@ -61,6 +62,10 @@ QtObject {
     readonly property int rowPaddingV: 9
     readonly property int chipPaddingH: 9
     readonly property int dialogWidth: 420
+
+    readonly property int motionQuick: 120
+    readonly property int motionStandard: 250
+    readonly property int motionEmphasis: 380
 
     function tile(title) {
         const text = (title || "").trim().toLowerCase()

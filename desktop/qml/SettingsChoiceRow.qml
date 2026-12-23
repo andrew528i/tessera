@@ -31,7 +31,7 @@ ColumnLayout {
         }
         const at = items.indexOf(current) + step
         if (at >= 0 && at < items.length) {
-            items[at].forceActiveFocus()
+            items[at].forceActiveFocus(Qt.TabFocusReason)
         }
     }
 

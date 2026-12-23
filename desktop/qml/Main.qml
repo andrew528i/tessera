@@ -65,6 +65,13 @@ Item {
         }
     }
 
+    function applyMotion() {
+        const state = ThemeJs.state()
+        if (state.reducedMotion !== backend.reducedMotion) {
+            state.reducedMotion = backend.reducedMotion
+        }
+    }
+
     function applySettings() {
         const settings = JSON.parse(backend.settingsJson())
         applyTheme(settings)
@@ -91,6 +98,7 @@ Item {
     Component.onCompleted: {
         backend.loadPhrases(JSON.stringify(phrases()))
         applySettings()
+        applyMotion()
         applyStatus()
         backend.requestStatus()
     }
@@ -110,6 +118,9 @@ Item {
         }
         function onStatusChanged() {
             root.applyStatus()
+        }
+        function onReducedMotionChanged() {
+            root.applyMotion()
         }
         function onScreenReady(screen, data) {
             const parsed = JSON.parse(data)

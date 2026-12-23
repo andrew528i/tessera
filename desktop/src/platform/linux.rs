@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use ashpd::desktop::ResponseError;
 use ashpd::desktop::screenshot::Screenshot;
+use ashpd::desktop::settings::{ReducedMotion, Settings};
 use futures_lite::{StreamExt, future};
 use zbus::message::{Header, Type as MessageType};
 use zbus::zvariant::Variant;
@@ -307,6 +308,7 @@ impl Desktop {
         let connection = future::block_on(zbus::connection::Builder::session().name(SERVICE).serve_at(PATH, service).build())
             .map_err(|error| format!("Cannot register the {SERVICE} service: {error}"))?;
         watch_locks(sink.clone());
+        watch_motion(sink.clone());
         let _ = TRAY_SINK.set(sink.clone());
         super::typing::repair_layout();
         super::x11::repair_keymap();
@@ -422,6 +424,25 @@ fn watch_locks(sink: Sink) {
         });
         if let Err(error) = watched {
             eprintln!("Screen locks and sleep cannot be watched: {error}");
+        }
+    });
+}
+
+fn watch_motion(sink: Sink) {
+    thread::spawn(move || {
+        let watched = future::block_on(async {
+            let settings = Settings::new().await?;
+            if let Ok(motion) = settings.reduced_motion().await {
+                sink(Event::ReducedMotion(motion == ReducedMotion::ReducedMotion));
+            }
+            let mut changes = settings.receive_reduced_motion_changed().await?;
+            while let Some(motion) = changes.next().await {
+                sink(Event::ReducedMotion(motion == ReducedMotion::ReducedMotion));
+            }
+            ashpd::Result::Ok(())
+        });
+        if let Err(error) = watched {
+            eprintln!("The desktop's animation setting cannot be watched: {error}");
         }
     });
 }

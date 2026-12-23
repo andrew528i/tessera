@@ -1886,7 +1886,7 @@ ColumnLayout {
                         anchors.fill: parent
                         anchors.margins: 2
                         radius: theme.radiusM
-                        color: optionMouse.containsMouse ? theme.midlight : "transparent"
+                        color: optionMouse.pressed ? theme.mid : optionMouse.containsMouse ? theme.midlight : "transparent"
                         border.width: markdownOption.activeFocus ? 1 : 0
                         border.color: theme.highlight
                     }

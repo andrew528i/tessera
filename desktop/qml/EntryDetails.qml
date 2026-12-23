@@ -35,6 +35,7 @@ ColumnLayout {
     property string loadError: ""
     property string editedText: ""
     property bool taskSaving: false
+    property string copiedKey: ""
     onFieldsChanged: taskSaving = false
     readonly property bool isCard: entry.kind === "card" && fieldsLoaded && !!field("card.number")
     readonly property var cardFields: {
@@ -186,6 +187,14 @@ ColumnLayout {
         }
     }
 
+    function copyAndMark(name, copy) {
+        const key = (entry.path || "") + "\n" + name
+        if (copy() !== false) {
+            copiedKey = key
+            copiedTimer.restart()
+        }
+    }
+
     function copyPrimary() {
         if (fieldsLoaded) {
             const item = primaryField()
@@ -203,9 +212,10 @@ ColumnLayout {
     function copyTotp() {
         updateRemaining()
         if (loading || !totpCode || (expiresAt > 0 && Date.now() / 1000 >= expiresAt)) {
-            return
+            return false
         }
         copyValue(totpCode, qsTr("Code copied. The clipboard clears in %n seconds.", "", details.clipboardSeconds), expiresAt, true)
+        return true
     }
 
     function updateRemaining() {
@@ -221,6 +231,12 @@ ColumnLayout {
     }
 
     TesseraPalette { id: theme }
+
+    Timer {
+        id: copiedTimer
+        interval: 1500
+        onTriggered: details.copiedKey = ""
+    }
 
     component Panel: Rectangle {
         default property alias content: panelColumn.data
@@ -368,12 +384,14 @@ ColumnLayout {
                 onClicked: details.passkeyOpen = !details.passkeyOpen
             }
             IconAction {
+                id: copyAction
                 objectName: row.modelData.name !== "passkey" && !row.app ? "detailsCopyButton:" + row.modelData.name : ""
                 visible: row.modelData.name !== "passkey" && !row.app
                 Layout.alignment: row.modelData.multiline ? Qt.AlignTop : Qt.AlignVCenter
                 iconName: "copy"
-                onClicked: details.copyField(row.modelData)
-                ToolTip.text: qsTr("Copy %1").arg(row.label)
+                confirmed: details.copiedKey === (details.entry.path || "") + "\n" + row.modelData.name
+                onClicked: details.copyAndMark(row.modelData.name, () => details.copyField(row.modelData))
+                ToolTip.text: copyAction.confirmed ? qsTr("%1 copied").arg(row.label) : qsTr("Copy %1").arg(row.label)
             }
         }
     }
@@ -525,8 +543,8 @@ ColumnLayout {
             width: cardPages.width + cardPages.step
             height: cardPages.height
             Behavior on x {
-                enabled: !pageDrag.active && !cardPages.instant
-                NumberAnimation { id: slide; duration: 250; easing.type: Easing.OutCubic }
+                enabled: !pageDrag.active && !cardPages.instant && !theme.reducedMotion
+                NumberAnimation { id: slide; duration: theme.motionStandard; easing.type: Easing.OutCubic }
             }
 
             ColumnLayout {
@@ -560,14 +578,16 @@ ColumnLayout {
                         visible: !!details.cardFields["card.cvv"]
                         iconName: "copy"
                         text: qsTr("Copy CVV")
-                        onClicked: details.copyField(details.cardFields["card.cvv"])
+                        confirmed: details.copiedKey === (details.entry.path || "") + "\n" + "card.cvv"
+                        onClicked: details.copyAndMark("card.cvv", () => details.copyField(details.cardFields["card.cvv"]))
                     }
                     Pill {
                         objectName: "detailsCopyPin"
                         visible: !!details.cardFields["card.pin"]
                         iconName: "copy"
                         text: qsTr("Copy PIN")
-                        onClicked: details.copyField(details.cardFields["card.pin"])
+                        confirmed: details.copiedKey === (details.entry.path || "") + "\n" + "card.pin"
+                        onClicked: details.copyAndMark("card.pin", () => details.copyField(details.cardFields["card.pin"]))
                     }
                 }
                 Label {
@@ -620,6 +640,17 @@ ColumnLayout {
             id: body
             width: fieldsFlick.width - (fieldsFlick.interactive ? theme.spaceXl : 0)
             spacing: details.embedded ? theme.spaceXxl : theme.spaceM
+
+            Label {
+                objectName: "detailsNothingSaved"
+                visible: details.fieldsLoaded && details.fields.length === 0 && details.attachments.length === 0 && !details.entry.hasTotp
+                Layout.fillWidth: true
+                Layout.leftMargin: theme.spaceXs
+                text: qsTr("Nothing else is saved in this entry yet.")
+                wrapMode: Text.WordWrap
+                color: theme.placeholderText
+                font.pixelSize: theme.fontSmall
+            }
 
             Panel {
                 visible: !details.fieldsLoaded || details.mainFields.length > 0 || !!details.entry.hasTotp
@@ -716,11 +747,13 @@ ColumnLayout {
                             period: details.totpPeriod
                         }
                         IconAction {
+                            id: totpCopyAction
                             objectName: "detailsTotpCopyButton"
                             iconName: "copy"
                             enabled: details.totpShown
-                            onClicked: details.copyTotp()
-                            ToolTip.text: qsTr("Copy %1").arg(qsTr("One-time code"))
+                            confirmed: details.copiedKey === (details.entry.path || "") + "\n" + "totp"
+                            onClicked: details.copyAndMark("totp", () => details.copyTotp())
+                            ToolTip.text: totpCopyAction.confirmed ? qsTr("%1 copied").arg(qsTr("One-time code")) : qsTr("Copy %1").arg(qsTr("One-time code"))
                         }
                     }
                 }

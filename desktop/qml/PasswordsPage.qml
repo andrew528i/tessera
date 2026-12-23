@@ -8,6 +8,21 @@ Item {
     required property var main
     function resetEditor() { entryPane.resetEditor() }
     function scrollToEntry(index) { entryList.positionViewAtIndex(index, ListView.Contain) }
+    function typeToSearch(event) {
+        const typed = event.text
+        const modified = (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) !== 0
+        if (!visible || main.editing || main.creatingEntry || modified || !/^[^\u0000-\u0020\u007f]/.test(typed)) {
+            return
+        }
+        searchField.text = searchField.text + typed
+        searchField.focusInput()
+        event.accepted = true
+    }
+    Keys.onPressed: event => page.typeToSearch(event)
+    function moveByKeyboard(step, extend) {
+        entryList.pointerFocus = false
+        main.moveSelection(step, extend)
+    }
     function groupHint(current) {
         if (current.length === 0) {
             return qsTr("Choose a group first")
@@ -44,22 +59,22 @@ Item {
     Shortcut {
         sequence: "Down"
         enabled: main.section === "passwords" && !main.editing && !main.creatingEntry && !searchField.active
-        onActivated: main.moveSelection(1, false)
+        onActivated: page.moveByKeyboard(1, false)
     }
     Shortcut {
         sequence: "Up"
         enabled: main.section === "passwords" && !main.editing && !main.creatingEntry && !searchField.active
-        onActivated: main.moveSelection(-1, false)
+        onActivated: page.moveByKeyboard(-1, false)
     }
     Shortcut {
         sequence: "Shift+Down"
         enabled: main.section === "passwords" && !main.editing && !main.creatingEntry && !searchField.active
-        onActivated: main.moveSelection(1, true)
+        onActivated: page.moveByKeyboard(1, true)
     }
     Shortcut {
         sequence: "Shift+Up"
         enabled: main.section === "passwords" && !main.editing && !main.creatingEntry && !searchField.active
-        onActivated: main.moveSelection(-1, true)
+        onActivated: page.moveByKeyboard(-1, true)
     }
 
     ColumnLayout {
@@ -152,7 +167,12 @@ Item {
             placeholder: qsTr("Search")
             onPreviousRequested: function() { main.moveSelection(-1, false) }
             onEdited: function(text) { main.searchText = text }
-            onEscapePressed: function() { searchField.clear(); main.searchText = "" }
+            onEscapePressed: function() {
+                searchField.clear()
+                main.searchText = ""
+                entryList.pointerFocus = false
+                entryList.forceActiveFocus()
+            }
             onNextRequested: function() { main.moveSelection(1, false) }
         }
 
@@ -362,7 +382,7 @@ Item {
                     Rectangle {
                         objectName: "entryListFocus"
                         anchors.fill: parent
-                        visible: entryList.activeFocus
+                        visible: entryList.activeFocus && !entryList.pointerFocus
                         color: "transparent"
                         radius: theme.radiusM
                         border.width: 1
@@ -371,6 +391,7 @@ Item {
                     }
                     ListView {
                         id: entryList
+                        property bool pointerFocus: false
                         objectName: "mainEntryList"
                         anchors.fill: parent
                         clip: true
@@ -382,7 +403,9 @@ Item {
                         Accessible.role: Accessible.List
                         Accessible.name: qsTr("Passwords")
                         boundsBehavior: Flickable.StopAtBounds
+                        onActiveFocusChanged: if (!activeFocus) pointerFocus = false
                         Keys.onPressed: function(event) {
+                            pointerFocus = false
                             if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
                                 main.moveSelection(event.key === Qt.Key_Down ? 1 : -1, (event.modifiers & Qt.ShiftModifier) !== 0)
                                 event.accepted = true
@@ -419,7 +442,7 @@ Item {
                             width: entryList.width
                             height: 50
                             radius: theme.radiusM
-                            color: selected ? theme.selection : (rowMouse.containsMouse ? theme.midlight : "transparent")
+                            color: selected ? theme.selection : rowMouse.pressed ? theme.mid : rowMouse.containsMouse ? theme.midlight : "transparent"
                             border.width: main.selectedPath === modelData.path && !selecting ? 1 : 0
                             border.color: theme.highlight
                             Accessible.role: Accessible.Button
@@ -449,6 +472,7 @@ Item {
                                     entryList.currentIndex = maskRow.index
                                     main.selectEntry(maskRow.modelData.path)
                                 }
+                                entryList.pointerFocus = true
                                 entryList.forceActiveFocus()
                             }
 
@@ -515,6 +539,7 @@ Item {
                                     objectName: "entrySubtitle"
                                     readonly property string searchingGroup: main.searchText.trim().length > 0 && maskRow.modelData.group ? maskRow.modelData.group : ""
                                     text: searchingGroup.length > 0 ? (maskRow.modelData.username ? searchingGroup + " · " + maskRow.modelData.username : searchingGroup) : (maskRow.modelData.ending || maskRow.modelData.username || "")
+                                    visible: text.length > 0
                                     color: theme.placeholderText
                                     font.pixelSize: theme.fontCaption
                                     elide: Text.ElideRight

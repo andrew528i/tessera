@@ -12,6 +12,7 @@ Button {
     property bool flush: false
     property int iconSize: 16
     property string iconName: ""
+    property bool confirmed: false
     readonly property color dangerColor: theme.danger
     readonly property bool primary: variant === "primary"
     readonly property bool danger: variant === "danger"
@@ -39,6 +40,11 @@ Button {
     Keys.onReturnPressed: if (control.enabled) control.clicked()
     Keys.onEnterPressed: if (control.enabled) control.clicked()
 
+    function confirm() {
+        confirmed = true
+        confirmTimer.restart()
+    }
+
     function iconLabel() {
         const labels = {
             "back": qsTr("Back"),
@@ -58,6 +64,12 @@ Button {
     }
 
     TesseraPalette { id: theme }
+
+    Timer {
+        id: confirmTimer
+        interval: 1500
+        onTriggered: control.confirmed = false
+    }
 
     contentItem: Item {
         implicitWidth: contentRow.implicitWidth
@@ -80,8 +92,8 @@ Button {
                 objectName: "buttonGlyph"
                 visible: control.iconName.length > 0
                 anchors.verticalCenter: parent.verticalCenter
-                name: control.iconName
-                color: control.foreground
+                name: control.confirmed ? "check" : control.iconName
+                color: control.confirmed ? theme.synced : control.foreground
                 size: control.iconSize
             }
             Image {
@@ -117,7 +129,7 @@ Button {
             : control.danger ? Qt.rgba(control.dangerColor.r, control.dangerColor.g, control.dangerColor.b, 0.42)
             : theme.mid
         color: control.quiet || control.dangerQuiet ? (control.pressed ? theme.mid : control.hovered ? theme.midlight : "transparent")
-            : !control.enabled ? theme.button
+            : !control.enabled ? (control.primary ? theme.mid : theme.button)
             : control.selected && control.pressed ? Qt.rgba(theme.highlight.r, theme.highlight.g, theme.highlight.b, 0.32)
             : control.selected && control.hovered ? Qt.rgba(theme.highlight.r, theme.highlight.g, theme.highlight.b, 0.28)
             : control.selected ? Qt.rgba(theme.highlight.r, theme.highlight.g, theme.highlight.b, 0.22)

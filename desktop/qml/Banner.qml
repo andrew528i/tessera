@@ -9,6 +9,7 @@ Rectangle {
     property string actionText: ""
     property string textObjectName: ""
     property string actionObjectName: ""
+    readonly property alias hovered: hover.hovered
     signal actionTriggered()
     signal closeRequested()
 
@@ -22,6 +23,8 @@ Rectangle {
     Accessible.name: text
 
     TesseraPalette { id: theme }
+
+    HoverHandler { id: hover }
 
     MouseArea {
         anchors.fill: parent

@@ -74,6 +74,7 @@
     <string name="quick_open">Open in Tessera</string>
     <string name="quick_one_time_code">One-time code</string>
     <string name="quick_copy">Copy %1$s</string>
+    <string name="quick_nothing_to_copy">Nothing to copy here</string>
     <string name="autofill_sheet_locked">Added when you unlock Tessera</string>
     <string name="autofill_saved_title">Saved to Tessera</string>
     <string name="autofill_updated_title">Password updated in Tessera</string>

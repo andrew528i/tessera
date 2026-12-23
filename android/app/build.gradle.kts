@@ -6,6 +6,15 @@ plugins {
 val rustLibraries = rootProject.layout.buildDirectory.dir("rust/jniLibs")
 val rustBindings = rootProject.layout.buildDirectory.dir("rust/kotlin")
 
+val release: String = providers.fileContents(rootProject.layout.projectDirectory.file("../Cargo.toml")).asText.get()
+    .lineSequence()
+    .map { it.substringBefore('#').trim() }
+    .dropWhile { it != "[workspace.package]" }
+    .drop(1)
+    .takeWhile { !it.startsWith("[") }
+    .firstNotNullOfOrNull { Regex("""^version\s*=\s*"([^"]+)"$""").find(it)?.groupValues?.get(1) }
+    ?: error("Cargo.toml has no version in [workspace.package]")
+
 val firebase: Map<String, String> = providers.gradleProperty("tessera.firebase").orNull
     ?.let(::file)
     ?.takeIf { it.isFile }
@@ -39,7 +48,7 @@ android {
         minSdk = 33
         targetSdk = 37
         versionCode = 4
-        versionName = "1.2.1"
+        versionName = release
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {

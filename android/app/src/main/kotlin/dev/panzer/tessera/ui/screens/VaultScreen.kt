@@ -114,6 +114,7 @@ import dev.panzer.tessera.ui.components.Panel
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.SearchField
+import dev.panzer.tessera.ui.rememberFound
 import dev.panzer.tessera.ui.rememberSearch
 import dev.panzer.tessera.ui.components.SelectableRow
 import dev.panzer.tessera.ui.components.StatusMark
@@ -297,8 +298,9 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
                         layout(placeable.width, placeable.height + shift) { placeable.place(0, shift) }
                     },
             ) {
-                if (hiddenInfo?.waitingForDevices == true) {
-                    Text(stringResource(R.string.hidden_warning_waiting), style = MaterialTheme.typography.bodyMedium, color = Palette.warning, modifier = Modifier.testTag("hiddenWarning"))
+                val waiting = hiddenInfo?.takeIf { it.waitingForDevices }
+                if (waiting != null) {
+                    Text(hiddenWaiting(waiting), style = MaterialTheme.typography.bodyMedium, color = Palette.warning, modifier = Modifier.testTag("hiddenWarning"))
                 } else if (hiddenInfo?.weakerDeniability == true) {
                     Text(stringResource(R.string.hidden_warning_size), style = MaterialTheme.typography.bodyMedium, color = Palette.warning, modifier = Modifier.testTag("hiddenWarning"))
                 }
@@ -330,7 +332,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
                     modifier = Modifier.fillMaxSize(),
                 ) { page ->
                     val key = tabs.key(page)
-                    val visible = rememberSearch(
+                    val found = rememberFound(
                         vault,
                         entries,
                         query,
@@ -340,9 +342,9 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
                         onError = { onMessage(describe(context, it)) },
                     )
                     val named = groups.firstOrNull { it.id == key }?.name
-                    val rows = if (loaded) visible else emptyList()
+                    val rows = if (loaded) found.entries else emptyList()
                     val empty: EmptyState? = when {
-                        rows.isNotEmpty() || !loaded -> null
+                        rows.isNotEmpty() || !loaded || !found.current -> null
                         query.isNotBlank() -> EmptyState.NoMatches(query.trim())
                         tag != null -> EmptyState.Tagged(Tags.label(context, tag))
                         named != null -> EmptyState.Group
@@ -371,7 +373,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
                                 }
                             }
                         }
-                        items(rows, key = { it.id }) { entry ->
+                        items(rows, key = if (found.searched) { entry -> entry.id } else null) { entry ->
                             EntryRow(
                                 entry,
                                 showGroup = key == ALL_GROUPS || narrowed,

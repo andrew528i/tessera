@@ -1,7 +1,7 @@
 [package]
 name = "tessera-desktop"
 description = "Tessera for the Linux desktop: a compact picker that types and copies passwords and one-time codes"
-version = "0.4.0"
+version = "1.3.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
 

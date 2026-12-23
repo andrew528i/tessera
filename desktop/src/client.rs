@@ -15,7 +15,7 @@ use base64::engine::general_purpose::STANDARD;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tessera_api::{
-    ActivityView, AppView, Code, Created, DeviceView, Entry, ErrorCode, ExportedFile, ExportedPasskey, FieldInput, FileImportReport, Generated,
+    ActivityView, AppView, BrowserPendingView, BrowserView, Code, Created, DeviceView, Entry, ErrorCode, ExportedFile, ExportedPasskey, FieldInput, FileImportReport, Generated,
     GeneratedView, GroupView, HealthView, HiddenDeleted, ImportChoices, ImportPreviewView, ImportRowDetailsView, InviteView, ItemView, ListenView, Moved, MoveRef,
     Placement, Request, Response, Revealed, SearchCandidate, Secret, SmsCode, Status, Style, SyncReport, UndoPreviewView, Undone, VersionView, WebsiteIconView,
 };
@@ -31,6 +31,7 @@ const UNLOCK_TIMEOUT: Duration = Duration::from_secs(300);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
 const RECENT_SECONDS: f64 = 30.0 * 24.0 * 60.0 * 60.0;
 const CUSTOM_PREFIX: &str = "custom.";
+const SETTINGS_APP: &str = "androidapp://com.android.settings";
 const COMMON_FIELDS: [&str; 2] = ["notes", "totp"];
 pub const SECRET_FIELDS: [&str; 7] = ["password", "totp", "card.number", "card.cvv", "card.pin", "ssh.private", "ssh.passphrase"];
 const MAX_BACKUP_BYTES: u64 = 24 * 1024 * 1024;
@@ -38,7 +39,18 @@ const MULTILINE_FIELDS: [&str; 4] = ["notes", "urls", "ssh.public", "ssh.private
 const PASSKEY_FIELDS: [&str; 5] = ["passkey.rp", "passkey.id", "passkey.user", "passkey.name", "passkey.key"];
 const HIDDEN_FIELDS: [&str; 9] = ["title", "totp", "group", "trashed", "passkey.rp", "passkey.id", "passkey.user", "passkey.name", "passkey.key"];
 const CARD_FIELDS: [&str; 5] = ["card.holder", "card.number", "card.expiry", "card.cvv", "card.pin"];
-const DETAIL_ORDER: [&str; 12] = [
+const BILLING_FIELDS: [&str; 9] = [
+    "card.billing.name",
+    "card.billing.email",
+    "card.billing.phone",
+    "card.billing.line1",
+    "card.billing.line2",
+    "card.billing.city",
+    "card.billing.region",
+    "card.billing.postal",
+    "card.billing.country",
+];
+const DETAIL_ORDER: [&str; 21] = [
     "username",
     "password",
     "card.holder",
@@ -46,13 +58,22 @@ const DETAIL_ORDER: [&str; 12] = [
     "card.expiry",
     "card.cvv",
     "card.pin",
+    "card.billing.name",
+    "card.billing.email",
+    "card.billing.phone",
+    "card.billing.line1",
+    "card.billing.line2",
+    "card.billing.city",
+    "card.billing.region",
+    "card.billing.postal",
+    "card.billing.country",
     "ssh.public",
     "ssh.private",
     "ssh.passphrase",
     "urls",
     "notes",
 ];
-const LABELS: [(&str, &str); 11] = [
+const LABELS: [(&str, &str); 20] = [
     ("username", "Username"),
     ("password", "Password"),
     ("notes", "Notes"),
@@ -61,6 +82,15 @@ const LABELS: [(&str, &str); 11] = [
     ("card.expiry", "Expiry"),
     ("card.cvv", "CVV"),
     ("card.pin", "PIN"),
+    ("card.billing.name", "Name"),
+    ("card.billing.email", "Email"),
+    ("card.billing.phone", "Phone"),
+    ("card.billing.line1", "Address line 1"),
+    ("card.billing.line2", "Address line 2"),
+    ("card.billing.city", "City"),
+    ("card.billing.region", "State or region"),
+    ("card.billing.postal", "Postal code"),
+    ("card.billing.country", "Country"),
     ("ssh.public", "Public key"),
     ("ssh.private", "Private key"),
     ("ssh.passphrase", "Passphrase"),
@@ -158,6 +188,14 @@ fn daemon_failure(request: &Request, error: tessera_api::ApiError) -> Failure {
         },
         ErrorCode::Network if matches!(request, Request::Pair { .. }) => Failure::Message {
             message: crate::native::tr(network),
+            raw: error.message,
+        },
+        ErrorCode::NotFound if matches!(request, Request::BrowserAnswer { .. }) => Failure::Message {
+            message: crate::native::tr("This pairing request has expired. Ask again from the browser."),
+            raw: error.message,
+        },
+        ErrorCode::NotFound if matches!(request, Request::RemoveBrowser { .. }) => Failure::Message {
+            message: crate::native::tr("This browser was already removed."),
             raw: error.message,
         },
         ErrorCode::WrongPassword if matches!(request, Request::ChangePassword { .. }) => {
@@ -388,6 +426,7 @@ impl Client {
                 }));
                 continue;
             }
+            let formatted = name.as_str() == "notes" && item.markdown;
             fields.push(json!({
                 "name": name,
                 "label": field_label(name, wifi),
@@ -396,7 +435,8 @@ impl Client {
                 "masked": masked_value(name, value),
                 "secret": SECRET_FIELDS.contains(&name.as_str()) || protected.contains(&name.as_str()),
                 "multiline": MULTILINE_FIELDS.contains(&name.as_str()) || value.contains('\n'),
-                "markdown": name.as_str() == "notes" && item.markdown,
+                "markdown": formatted,
+                "revision": if formatted { item.revision.as_str() } else { "" },
             }));
         }
         if let Some(line) = passkey_line(&values) {
@@ -413,6 +453,12 @@ impl Client {
             Vec::new()
         };
         Ok((fields, attachments))
+    }
+
+    pub fn mark_task(&self, path: &str, revision: &str, line: u32, done: bool) -> Outcome<String> {
+        let mut session = guard(&self.session);
+        self.call::<Value>(&mut session, &Request::MarkTask { id: id(path)?, revision: revision.to_owned(), line, done }, REQUEST_TIMEOUT)?;
+        Ok(self.item(&mut session, path)?.revision)
     }
 
     pub fn editable(&self, path: &str) -> Outcome<Editable> {
@@ -670,8 +716,9 @@ impl Client {
 
     pub fn save_entry(&self, request: &Value) -> Outcome<String> {
         let text = |name: &str| request.get(name).and_then(Value::as_str).unwrap_or_default();
+        let wifi = text("kind") == "wifi";
         let kind = match text("kind") {
-            "" | "login" => Kind::Login,
+            "" | "login" | "wifi" => Kind::Login,
             "note" => Kind::Note,
             "card" => Kind::Card,
             "ssh" if features::SSH_KEYS => Kind::Ssh,
@@ -679,7 +726,6 @@ impl Client {
         };
         let original = text("originalPath");
         let group = text("group").trim().trim_matches('/').to_owned();
-        let title = text("title").trim().to_owned();
         let given = request.get("values");
         let string_value = |value: &Value| match value {
             Value::String(text) => text.clone(),
@@ -696,6 +742,18 @@ impl Client {
                 }
             }
         }
+        if wifi {
+            let network = values.get("username").map(|network| network.trim().to_owned());
+            if network.as_ref().map_or(original.is_empty(), String::is_empty) {
+                return Err(Failure::from("Network name is required"));
+            }
+            if let Some(urls) = values.get_mut("urls").filter(|urls| !urls.lines().any(is_settings_app)) {
+                *urls = [SETTINGS_APP, urls.as_str()].join("\n").trim_end().to_owned();
+            } else if original.is_empty() {
+                values.insert("urls".into(), SETTINGS_APP.into());
+            }
+        }
+        let title = text("title").trim().to_owned();
         let protected: Vec<String> = request
             .get("protected")
             .and_then(Value::as_array)
@@ -753,7 +811,9 @@ impl Client {
             fields.insert(0, FieldInput { name: "title".into(), value: Some(Zeroizing::new(title)), protected: false });
             let created: Created = self.call(&mut session, &Request::Create { kind, fields, group }, REQUEST_TIMEOUT).map_err(|failure| match failure {
                 Failure::Duplicate { path, .. } => Failure::Duplicate {
-                    message: crate::native::tr(if kind == Kind::Login {
+                    message: crate::native::tr(if wifi {
+                        "This Wi-Fi network is already saved. Change its name to keep both, or open the saved one instead."
+                    } else if kind == Kind::Login {
                         "An entry with the same title and username is already saved. Change one of them to keep both, or open the saved one instead."
                     } else {
                         "An entry with the same title is already saved. Change the title to keep both, or open the saved one instead."
@@ -1010,6 +1070,26 @@ impl Client {
     pub fn remove_device(&self, fingerprint: &str) -> Outcome<()> {
         let mut session = guard(&self.session);
         self.call::<Value>(&mut session, &Request::RemoveDevice { fingerprint: fingerprint.to_owned() }, REQUEST_TIMEOUT).map(drop)
+    }
+
+    pub fn browser_requests(&self) -> Outcome<Vec<BrowserPendingView>> {
+        let mut session = guard(&self.session);
+        self.call(&mut session, &Request::BrowserPending, REQUEST_TIMEOUT)
+    }
+
+    pub fn answer_browser(&self, code: &str, allow: bool) -> Outcome<()> {
+        let mut session = guard(&self.session);
+        self.call::<Value>(&mut session, &Request::BrowserAnswer { code: code.to_owned(), allow }, REQUEST_TIMEOUT).map(drop)
+    }
+
+    pub fn browsers(&self) -> Outcome<Vec<BrowserView>> {
+        let mut session = guard(&self.session);
+        self.call(&mut session, &Request::Browsers, REQUEST_TIMEOUT)
+    }
+
+    pub fn remove_browser(&self, id: &str) -> Outcome<()> {
+        let mut session = guard(&self.session);
+        self.call::<Value>(&mut session, &Request::RemoveBrowser { id: id.to_owned() }, REQUEST_TIMEOUT).map(drop)
     }
 
     pub fn history(&self, path: &str) -> Outcome<Vec<VersionView>> {
@@ -1389,7 +1469,8 @@ fn form_fields(kind: Kind) -> impl Iterator<Item = &'static str> {
         Kind::Ssh => &["ssh.public", "ssh.private", "ssh.passphrase"],
         _ => &[],
     };
-    own.iter().copied().chain(COMMON_FIELDS)
+    let billing: &[&str] = if kind == Kind::Card { &BILLING_FIELDS } else { &[] };
+    own.iter().chain(billing).copied().chain(COMMON_FIELDS)
 }
 
 fn order(name: &str) -> usize {
@@ -1528,6 +1609,73 @@ mod tests {
         let (fields, _) = vault.client.details(&path).unwrap();
         assert!(fields.iter().all(|field| field["app"].is_null()), "{fields:?}");
         assert!(fields.iter().any(|field| field["name"] == "username" && field["label"] == "Network"), "{fields:?}");
+    }
+
+    #[test]
+    fn a_wifi_network_saved_on_the_desktop_is_a_wifi_entry_on_every_device() {
+        let vault = Vault::new();
+        let home = vault.save("Wi-Fi Home 5G", "wifi", "", "", "", json!({ "username": "Home 5G", "password": "correct horse", "urls": "", "notes": "" })).unwrap();
+        let stored = vault.stored(&home);
+        assert_eq!(stored["username"], "Home 5G");
+        assert_eq!(vault.client.value(&home, "password").unwrap().as_str(), "correct horse");
+        assert_eq!(stored["urls"], SETTINGS_APP);
+        let entry = vault.entries().into_iter().find(|entry| entry["path"] == home.as_str()).unwrap();
+        assert_eq!((&entry["kind"], &entry["tags"]), (&json!("login"), &json!("wifi")));
+
+        let cafe = vault.save("Cafe", "wifi", "", "", "", json!({ "username": "Cafe Guest", "urls": "https://cafe.example.com" })).unwrap();
+        assert_eq!(vault.stored(&cafe)["urls"], format!("{SETTINGS_APP}\nhttps://cafe.example.com"));
+        assert_eq!(vault.save("Office", "wifi", "", "", "", json!({ "username": " ", "password": "x" })).unwrap_err().message(), "Network name is required");
+        assert_eq!(vault.save("Office", "wifi", "", "", "", json!({ "password": "x" })).unwrap_err().message(), "Network name is required");
+
+        let editable = vault.client.editable(&home).unwrap();
+        vault.save("Wi-Fi Home 5G", "wifi", "", &home, &editable.snapshot, json!({ "password": "battery staple" })).unwrap();
+        assert_eq!(vault.client.value(&home, "password").unwrap().as_str(), "battery staple");
+        assert_eq!(vault.stored(&home)["urls"], SETTINGS_APP, "an edit keeps the entry a Wi-Fi network");
+        let editable = vault.client.editable(&home).unwrap();
+        assert_eq!(
+            vault.save("Wi-Fi Home 5G", "wifi", "", &home, &editable.snapshot, json!({ "username": "" })).unwrap_err().message(),
+            "Network name is required",
+            "an edit cannot take the network name away"
+        );
+
+        match vault.save("Wi-Fi Home 5G", "wifi", "", "", "", json!({ "username": "Home 5G", "password": "other" })).unwrap_err() {
+            Failure::Duplicate { path, message } => {
+                assert_eq!(path, home);
+                assert_eq!(message, "This Wi-Fi network is already saved. Change its name to keep both, or open the saved one instead.");
+            }
+            other => panic!("expected a duplicate, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_browser_is_paired_only_after_its_code_is_allowed_and_can_be_removed() {
+        let vault = Vault::new();
+        let ask = |name: &str, token: &str| vault.daemon.request(&[json!({ "op": "browser-pair", "name": name, "token": token })])["ok"]["code"].as_str().unwrap().to_owned();
+        let firefox = ask("Firefox", "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG");
+        let brave = ask("Brave", "0123456789abcdefghijklmnopqrstuvwxyzABCDEFG");
+
+        let pending = vault.client.browser_requests().unwrap();
+        assert_eq!(pending.iter().map(|request| (request.code.as_str(), request.name.as_str())).collect::<Vec<_>>(), [(firefox.as_str(), "Firefox"), (brave.as_str(), "Brave")]);
+        vault.client.answer_browser(&firefox, true).unwrap();
+        vault.client.answer_browser(&brave, false).unwrap();
+        assert!(vault.client.browser_requests().unwrap().is_empty(), "answered requests are no longer pending");
+
+        let paired = vault.client.browsers().unwrap();
+        assert_eq!(paired.iter().map(|browser| browser.name.as_str()).collect::<Vec<_>>(), ["Firefox"], "only the allowed browser is paired");
+        assert!(paired[0].added > 0);
+        assert_eq!(vault.client.answer_browser(&firefox, true).unwrap_err().message(), "This pairing request has expired. Ask again from the browser.");
+
+        vault.client.remove_browser(&paired[0].id).unwrap();
+        assert!(vault.client.browsers().unwrap().is_empty());
+        assert_eq!(vault.client.remove_browser(&paired[0].id).unwrap_err().message(), "This browser was already removed.");
+    }
+
+    #[test]
+    fn a_hidden_space_waiting_for_devices_names_them() {
+        let error = tessera_api::ApiError::new(ErrorCode::Invalid, "devices to update before the hidden space can change: Old laptop, Pixel 7");
+        let failure = daemon_failure(&Request::Sync, error);
+        assert_eq!(failure.message(), "Update these devices to change this hidden space: Old laptop, Pixel 7.");
+        assert_eq!(failure.raw(), "devices to update before the hidden space can change: Old laptop, Pixel 7");
     }
 
     #[test]
@@ -1867,7 +2015,60 @@ mod tests {
             assert!(!vault.client.value(&path, "totp").unwrap().is_empty(), "{value}");
         }
         let broken = vault.save("Broken", "login", "", "", "", json!({ "password": "secret", "totp": "otpauth://totp/x?secret=not!base32" }));
-        assert!(broken.unwrap_err().message().contains("Base32"));
+        assert!(broken.unwrap_err().message().contains("2FA key"));
+    }
+
+    #[test]
+    fn a_billing_address_is_saved_shown_after_the_card_and_cleared_field_by_field() {
+        let vault = Vault::new();
+        let card = vault
+            .save(
+                "Visa",
+                "card",
+                "",
+                "",
+                "",
+                json!({ "card.number": "4111 1111 1111 1111", "card.billing.country": "Germany", "card.billing.line1": "Unter den Linden 1", "card.billing.postal": "10117", "notes": "Daily card" }),
+            )
+            .unwrap();
+        let fields = vault.client.details(&card).unwrap().0;
+        let shown: Vec<(&str, &str)> = fields.iter().map(|field| (field["name"].as_str().unwrap(), field["label"].as_str().unwrap())).collect();
+        assert_eq!(
+            shown,
+            [
+                ("card.number", "Card number"),
+                ("card.billing.line1", "Address line 1"),
+                ("card.billing.postal", "Postal code"),
+                ("card.billing.country", "Country"),
+                ("notes", "Notes"),
+            ]
+        );
+        assert!(fields.iter().filter(|field| field["name"].as_str().unwrap().starts_with("card.billing.")).all(|field| field["secret"] == false));
+        let editable = vault.client.editable(&card).unwrap();
+        assert_eq!(editable.values["card.billing.postal"], "10117");
+        vault.save("Visa", "card", "", &card, &editable.snapshot, json!({ "card.billing.postal": "", "card.billing.city": "Berlin" })).unwrap();
+        let values = vault.client.editable(&card).unwrap().values;
+        assert_eq!((values["card.billing.postal"].as_str(), values["card.billing.city"].as_str()), ("", "Berlin"));
+        assert_eq!(values["card.billing.line1"], "Unter den Linden 1", "an untouched line stays");
+    }
+
+    #[test]
+    fn ticking_a_checklist_item_saves_the_note_and_a_stale_view_is_refused() {
+        let vault = Vault::new();
+        let note = vault.save("Trip", "note", "", "", "", json!({ "notes": "# Rome\n- [ ] Passport\n- [x] Tickets" })).unwrap();
+        let notes = vault.client.details(&note).unwrap().0.into_iter().find(|field| field["name"] == "notes").unwrap();
+        assert_eq!(notes["markdown"], true);
+        let revision = notes["revision"].as_str().unwrap().to_owned();
+        assert!(!revision.is_empty(), "a formatted note carries the revision it was shown at");
+        let fresh = vault.client.mark_task(&note, &revision, 1, true).unwrap();
+        assert_ne!(fresh, revision);
+        assert_eq!(vault.client.editable(&note).unwrap().values["notes"], "# Rome\n- [x] Passport\n- [x] Tickets");
+        assert!(matches!(vault.client.mark_task(&note, &revision, 2, false), Err(Failure::Conflict(_))), "a tick on an outdated view is refused");
+        vault.client.mark_task(&note, &fresh, 2, false).unwrap();
+        assert_eq!(vault.client.editable(&note).unwrap().values["notes"], "# Rome\n- [x] Passport\n- [ ] Tickets");
+        let plain = vault.save("Plain", "login", "", "", "", json!({ "username": "me", "notes": "- [ ] not a note" })).unwrap();
+        let notes = vault.client.details(&plain).unwrap().0.into_iter().find(|field| field["name"] == "notes").unwrap();
+        assert_eq!(notes["revision"], "", "only a formatted note can be ticked");
     }
 
     #[test]
@@ -1929,6 +2130,15 @@ mod tests {
             ("card.expiry", "04/29"),
             ("card.cvv", "123"),
             ("card.pin", "0000"),
+            ("card.billing.name", ""),
+            ("card.billing.email", ""),
+            ("card.billing.phone", ""),
+            ("card.billing.line1", ""),
+            ("card.billing.line2", ""),
+            ("card.billing.city", ""),
+            ("card.billing.region", ""),
+            ("card.billing.postal", ""),
+            ("card.billing.country", ""),
             ("urls", "https://bank.example.com"),
             ("notes", "Daily card"),
             ("totp", ""),

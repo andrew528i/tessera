@@ -1186,7 +1186,7 @@ impl Sut {
                     Effect::MarkUsed(path) => {
                         let _ = self.controller.client().mark_used(&path);
                     }
-                    Effect::Copy { value, .. } => {
+                    Effect::Copy { value } => {
                         trace.status.push(format!("copied {}", value.as_str()));
                     }
                     Effect::ClearClipboard(value) => {

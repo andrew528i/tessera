@@ -53,6 +53,8 @@ tessera add --title GitHub --username alex --url github.com --generate
 tessera tui
 ```
 
+- **Firefox and Brave:** a first version of the browser extension fills saved logins on websites: see [Browser extension](docs/browser.md).
+
 Full instructions for each platform are in [Computer](docs/desktop.md) and [Android](docs/android.md).
 
 ## Features
@@ -75,6 +77,7 @@ Full instructions for each platform are in [Computer](docs/desktop.md) and [Andr
 - [Import and backups](docs/import.md)
 - [Android](docs/android.md)
 - [Computer: daemon, command line and Tessera Desktop](docs/desktop.md)
+- [Browser extension for Firefox and Brave](docs/browser.md)
 - [Hidden space](docs/hidden-space.md)
 - [Building and testing](docs/building.md)
 - [Contributing](docs/contributing.md)

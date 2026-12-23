@@ -13,6 +13,18 @@
     <string name="field_card_expiry">Expiry, MM/YY</string>
     <string name="field_card_cvv">CVV</string>
     <string name="field_card_pin">PIN</string>
+    <string name="field_billing_address">Billing address</string>
+    <string name="field_billing_name">Name</string>
+    <string name="edit_billing_name">Name, if not the card holder</string>
+    <string name="field_billing_email">Email</string>
+    <string name="field_billing_phone">Phone</string>
+    <string name="field_billing_line1">Address line 1</string>
+    <string name="field_billing_line2">Address line 2</string>
+    <string name="field_billing_city">City</string>
+    <string name="field_billing_region">State or region</string>
+    <string name="field_billing_postal">Postal code</string>
+    <string name="field_billing_country">Country</string>
+    <string name="edit_billing_optional">Optional, for checkout forms</string>
     <string name="card_view">Card</string>
     <string name="card_details">Details</string>
     <string name="card_tap_hint">Tap a value on the card to copy it, or the card itself to turn it over.</string>
@@ -133,7 +145,6 @@
     <string name="edit_scan_hint">The site shows it when you turn on two-factor sign-in</string>
     <string name="edit_scan_not_totp">That is not a 2FA code. Try the QR code from the site\'s two-factor settings.</string>
     <string name="edit_totp_added">2FA secret added</string>
-    <string name="edit_totp_invalid">The 2FA secret is not valid: %1$s</string>
     <string name="edit_camera_needed">Tessera needs the camera to scan the code</string>
     <string name="edit_camera_off">Camera is off for Tessera</string>
     <string name="edit_camera_off_explanation">Android no longer asks for it. Open App info → Permissions → Camera and allow it there.</string>

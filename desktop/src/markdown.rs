@@ -27,6 +27,7 @@ struct ListItem {
     level: usize,
     ordered: bool,
     number: Option<u64>,
+    line: usize,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -137,7 +138,7 @@ fn parse(source: &str) -> Vec<Block> {
             continue;
         }
         if let Some(first) = list_marker(line) {
-            let mut items: Vec<(Marker, Vec<String>)> = Vec::new();
+            let mut items: Vec<(Marker, usize, Vec<String>)> = Vec::new();
             while index < lines.len() {
                 let current = lines[index];
                 let current_trimmed = current.trim();
@@ -154,7 +155,7 @@ fn parse(source: &str) -> Vec<Block> {
                         break;
                     }
                     let content = marker.content.clone();
-                    items.push((marker, vec![content]));
+                    items.push((marker, index, vec![content]));
                     index += 1;
                     continue;
                 }
@@ -164,15 +165,15 @@ fn parse(source: &str) -> Vec<Block> {
                 let Some(last) = items.last_mut() else {
                     break;
                 };
-                last.1.push(current_trimmed.to_owned());
+                last.2.push(current_trimmed.to_owned());
                 index += 1;
             }
             let parsed = items
                 .into_iter()
-                .map(|(marker, body)| {
+                .map(|(marker, line, body)| {
                     let text = body.join("\n").trim().to_owned();
                     let (checked, text) = if marker.ordered { (None, text) } else { task(&text).map_or((None, text.clone()), |(done, rest)| (Some(done), rest)) };
-                    ListItem { spans: inline(&text), checked, level: marker.level, ordered: marker.ordered, number: marker.number }
+                    ListItem { spans: inline(&text), checked, level: marker.level, ordered: marker.ordered, number: marker.number, line }
                 })
                 .collect();
             blocks.push(Block::List(parsed));
@@ -615,7 +616,7 @@ pub fn render(source: &str, link: &str, code: &str) -> Value {
                     .map(|item| {
                         counter += 1;
                         let marker = if item.ordered { format!("{}.", item.number.unwrap_or(counter)) } else { "\u{2022}".to_owned() };
-                        json!({ "html": html.spans(&item.spans), "text": plain_spans(&item.spans), "checked": item.checked, "level": item.level, "marker": marker })
+                        json!({ "html": html.spans(&item.spans), "text": plain_spans(&item.spans), "checked": item.checked, "level": item.level, "marker": marker, "line": item.line })
                     })
                     .collect();
                 json!({ "kind": "list", "items": items })
@@ -641,6 +642,26 @@ mod tests {
 
     fn kinds(source: &str) -> Vec<String> {
         render(source, "#3d8bfd", "#23272c")["blocks"].as_array().unwrap().iter().map(|block| block["kind"].as_str().unwrap().to_owned()).collect()
+    }
+
+    #[test]
+    fn checklist_boxes_carry_the_source_line_the_core_marks() {
+        for case in include_str!("../../core/tests/fixtures/markdown_tasks.txt").lines() {
+            let Some((expected, text)) = case.split_once('\t') else { continue };
+            let text = text.replace("\\r", "\r").replace("\\n", "\n");
+            let expected: Vec<u64> = expected.split(',').filter(|line| !line.is_empty()).map(|line| line.parse().unwrap()).collect();
+            let rendered = render(&text, "#3d8bfd", "#23272c");
+            let lines: Vec<u64> = rendered["blocks"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|block| block["items"].as_array())
+                .flatten()
+                .filter(|item| !item["checked"].is_null())
+                .map(|item| item["line"].as_u64().unwrap())
+                .collect();
+            assert_eq!(lines, expected, "{text:?}");
+        }
     }
 
     #[test]

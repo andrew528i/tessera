@@ -47,7 +47,6 @@
     <string name="core_totp_link_encoding">Link 2FA nie jest w kodowaniu UTF-8</string>
     <string name="core_totp_period_range">Okres 2FA musi wynosić od 1 do 300 sekund</string>
     <string name="core_totp_period_number">Okres 2FA musi być liczbą</string>
-    <string name="core_totp_secret_base32">Klucz tajny 2FA nie jest prawidłowym ciągiem base32</string>
     <string name="core_totp_secret_short">Klucz tajny 2FA jest za krótki</string>
     <string name="core_backup_newer">Ta kopia zapasowa pochodzi z nowszej wersji Tessery (format %1$s)</string>
     <string name="core_device_holds_vault">To urządzenie ma już sejf</string>
@@ -99,8 +98,9 @@
     <string name="core_hidden_password_short">Ukryte hasło musi mieć co najmniej 8 znaków</string>
     <string name="core_hidden_password_same">Ukryte hasło musi różnić się od zwykłego hasła</string>
     <string name="core_hidden_already_exists">To hasło jest już używane przez inną ukrytą przestrzeń</string>
-    <string name="core_hidden_waiting_for_change">Zaktualizuj wszystkie inne urządzenia, zanim zmienisz ukrytą przestrzeń</string>
+    <string name="core_hidden_waiting_for_change">Zaktualizuj te urządzenia, zanim zmienisz ukrytą przestrzeń: %1$s</string>
     <string name="core_hidden_waiting_for_save">Wszystkie urządzenia muszą zostać zaktualizowane, aby zachować ten zapis</string>
+    <string name="core_locked_save_unlock_first">Tego loginu nie można jeszcze zachować, gdy Tessera jest zablokowana. Odblokuj Tessera i zapisz go ponownie</string>
     <string name="core_biometrics_ordinary_only">Biometria otwiera tylko zwykłą przestrzeń</string>
     <string name="core_hidden_delete_inside">Otwórz ukrytą przestrzeń, aby ją usunąć</string>
 </resources>

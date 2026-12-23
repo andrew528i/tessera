@@ -523,6 +523,29 @@
         <source>Open the vault with the master password to add a device</source>
         <translation>Ouvrez le coffre-fort avec le mot de passe principal pour ajouter un appareil</translation>
     </message>
+    <message>
+        <source>Needs an update</source>
+        <translation>Doit être mis à jour</translation>
+    </message>
+    <message>
+        <source>Version %1</source>
+        <translation>Version %1</translation>
+    </message>
+    <message>
+        <source>Older version</source>
+        <translation>Ancienne version</translation>
+    </message>
+    <message>
+        <source>Not seen for a long time</source>
+        <translation>Pas vu depuis longtemps</translation>
+    </message>
+    <message numerus="yes">
+        <source>Not seen for %n days</source>
+        <translation>
+            <numerusform>Pas vu depuis %n jour</numerusform>
+            <numerusform>Pas vu depuis %n jours</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>DuplicateDialog</name>
@@ -811,6 +834,18 @@
     <message>
         <source>Link</source>
         <translation>Lien</translation>
+    </message>
+    <message>
+        <source>Share network</source>
+        <translation>Partager le réseau</translation>
+    </message>
+    <message>
+        <source>Wi-Fi</source>
+        <translation>Wi-Fi</translation>
+    </message>
+    <message>
+        <source>Billing address</source>
+        <translation>Adresse de facturation</translation>
     </message>
 </context>
 <context>
@@ -1285,6 +1320,79 @@
     <message>
         <source>This note is too long to format and is shown as plain text.</source>
         <translation>Cette note est trop longue à mettre en forme et s’affiche en texte brut.</translation>
+    </message>
+    <message>
+        <source>Wi-Fi</source>
+        <translation>Wi-Fi</translation>
+    </message>
+    <message>
+        <source>Edit Wi-Fi network</source>
+        <translation>Modifier le réseau Wi-Fi</translation>
+    </message>
+    <message>
+        <source>Add the network name to save this Wi-Fi network.</source>
+        <translation>Ajoutez le nom du réseau pour enregistrer ce réseau Wi-Fi.</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Réseau</translation>
+    </message>
+    <message>
+        <source>network name</source>
+        <translation>Nom du réseau</translation>
+    </message>
+    <message>
+        <source>leave empty for an open network</source>
+        <translation>Laissez vide pour un réseau ouvert</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>E-mail</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>Téléphone</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>Adresse, ligne 1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>Adresse, ligne 2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>Ville</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>État ou région</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>Code postal</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>Pays</translation>
+    </message>
+    <message>
+        <source>Billing address</source>
+        <translation>Adresse de facturation</translation>
+    </message>
+    <message>
+        <source>Add a billing address</source>
+        <translation>Ajouter une adresse de facturation</translation>
+    </message>
+    <message>
+        <source>if not the card holder</source>
+        <translation>s’il diffère du titulaire</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <comment>person</comment>
+        <translation>Nom</translation>
     </message>
 </context>
 <context>
@@ -2900,6 +3008,42 @@
         <source>Enter this space&apos;s password to show hidden fields</source>
         <translation>Saisissez le mot de passe de cet espace pour afficher les champs masqués</translation>
     </message>
+    <message>
+        <source>Name</source>
+        <translation>Nom</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>E-mail</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>Téléphone</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>Adresse, ligne 1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>Adresse, ligne 2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>Ville</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>État ou région</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>Code postal</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>Pays</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -3302,6 +3446,18 @@
     <message>
         <source>The vault locked, so other devices can no longer connect.</source>
         <translation>Le coffre-fort s&apos;est verrouillé, les autres appareils ne peuvent donc plus se connecter.</translation>
+    </message>
+    <message>
+        <source>Update your other devices to change this hidden space.</source>
+        <translation>Mettez à jour vos autres appareils pour modifier cet espace caché.</translation>
+    </message>
+    <message>
+        <source>Update these devices to change this hidden space: %1.</source>
+        <translation>Mettez à jour ces appareils pour modifier cet espace caché : %1.</translation>
+    </message>
+    <message>
+        <source>If one is no longer in use, open Tessera with the master password and remove it in Devices.</source>
+        <translation>Si l’un d’eux ne sert plus, ouvrez Tessera avec le mot de passe principal et retirez-le dans Appareils.</translation>
     </message>
 </context>
 <context>
@@ -3935,6 +4091,10 @@
             <numerusform>Copié. Le presse-papiers sera vidé dans %n seconde.</numerusform>
             <numerusform>Copié. Le presse-papiers sera vidé dans %n secondes.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Card or details</source>
+        <translation>Carte ou détails</translation>
     </message>
 </context>
 <context>
@@ -4653,6 +4813,14 @@
         <source>Open the vault with the master password to change it</source>
         <translation>Ouvrez le coffre-fort avec le mot de passe principal pour le modifier</translation>
     </message>
+    <message>
+        <source>Browsers</source>
+        <translation>Navigateurs</translation>
+    </message>
+    <message>
+        <source>Browsers where the Tessera extension fills your logins</source>
+        <translation>Navigateurs où l&apos;extension Tessera remplit vos identifiants</translation>
+    </message>
 </context>
 <context>
     <name>Sidebar</name>
@@ -5095,6 +5263,11 @@
         <location line="+1" />
         <source>A website address needs a name, for example github.com.</source>
         <translation>Une adresse web a besoin d’un nom, par exemple github.com.</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Enter a full website address, for example github.com.</source>
+        <translation>Saisissez une adresse web complète, par exemple github.com.</translation>
     </message>
     <message>
         <location line="+2" />
@@ -5563,8 +5736,8 @@
     </message>
     <message>
         <location line="+1" />
-        <source>The TOTP secret must be valid Base32</source>
-        <translation>Le secret TOTP doit être valide en Base32</translation>
+        <source>This doesn&apos;t look like a 2FA key. Copy the setup key from the website, or scan its QR code.</source>
+        <translation>Cela ne ressemble pas à une clé 2FA. Copiez la clé de configuration depuis le site web ou scannez son code QR.</translation>
     </message>
     <message>
         <location line="+1" />
@@ -6350,11 +6523,6 @@
         <translation>Ce mot de passe est déjà utilisé par un autre espace caché</translation>
     </message>
     <message>
-        <location filename="daemon.cpp" line="55" />
-        <source>every device needs to update before the hidden space can change</source>
-        <translation>Mettez à jour les autres appareils avant de modifier un espace caché</translation>
-    </message>
-    <message>
         <location filename="daemon.cpp" line="56" />
         <source>Open the vault with the master password to add a device</source>
         <translation>Ouvrez le coffre-fort avec le mot de passe principal pour ajouter un appareil</translation>
@@ -6375,6 +6543,99 @@
         <location filename="rust.cpp"/>
         <source>Undone</source>
         <translation>Annulé</translation>
+    </message>
+    <message>
+        <source>Network name is required</source>
+        <translation>Le nom du réseau est requis</translation>
+    </message>
+    <message>
+        <source>This Wi-Fi network is already saved. Change its name to keep both, or open the saved one instead.</source>
+        <translation>Ce réseau Wi-Fi est déjà enregistré. Changez son nom pour garder les deux, ou ouvrez celui qui est enregistré.</translation>
+    </message>
+    <message>
+        <source>Update these devices to change this hidden space: %1.</source>
+        <translation>Mettez à jour ces appareils pour modifier cet espace caché : %1.</translation>
+    </message>
+    <message>
+        <source>every device needs to update before the hidden space can change</source>
+        <translation>Mettez à jour les autres appareils avant de modifier un espace caché</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nom</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>E-mail</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>Téléphone</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>Adresse, ligne 1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>Adresse, ligne 2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>Ville</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>État ou région</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>Code postal</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>Pays</translation>
+    </message>
+    <message>
+        <source>Marked “%1” as done</source>
+        <translation>« %1 » marqué comme terminé</translation>
+    </message>
+    <message>
+        <source>Marked “%1” as not done</source>
+        <translation>« %1 » marqué comme à faire</translation>
+    </message>
+    <message>
+        <source>Marked an item as done</source>
+        <translation>Élément marqué comme terminé</translation>
+    </message>
+    <message>
+        <source>Marked an item as not done</source>
+        <translation>Élément marqué comme à faire</translation>
+    </message>
+    <message>
+        <source>Saving the entry</source>
+        <translation>Sauvegarde de l'entrée</translation>
+    </message>
+    <message>
+        <location filename="None" line="+1"/>
+        <source>The TOTP secret must be valid Base32</source>
+        <translation>Le secret TOTP doit être valide en Base32</translation>
+    </message>
+    <message>
+        <source>This pairing request has expired. Ask again from the browser.</source>
+        <translation>Cette demande d&apos;appairage a expiré. Refaites la demande depuis le navigateur.</translation>
+    </message>
+    <message>
+        <source>This browser was already removed.</source>
+        <translation>Ce navigateur a déjà été supprimé.</translation>
+    </message>
+    <message>
+        <source>%1 wants to connect to Tessera</source>
+        <translation>%1 veut se connecter à Tessera</translation>
+    </message>
+    <message>
+        <source>Open Tessera to allow or refuse it.</source>
+        <translation>Ouvrez Tessera pour l&apos;autoriser ou le refuser.</translation>
     </message>
 </context>
 <context>
@@ -6545,6 +6806,111 @@
         <location filename="../qml/UndoImportDialog.qml"/>
         <source>Nothing will change</source>
         <translation>Rien ne changera</translation>
+    </message>
+</context>
+<context>
+    <name>ShareNetworkDialog</name>
+    <message>
+        <source>Share network</source>
+        <translation>Partager le réseau</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Fermer</translation>
+    </message>
+    <message>
+        <source>QR code for %1</source>
+        <translation>Code QR de %1</translation>
+    </message>
+    <message>
+        <source>Scan this code with your phone&apos;s camera to join the network</source>
+        <translation>Scannez ce code avec l&apos;appareil photo de votre téléphone pour rejoindre le réseau</translation>
+    </message>
+</context>
+<context>
+    <name>BrowserPairing</name>
+    <message>
+        <source>Allow this browser?</source>
+        <translation>Autoriser ce navigateur ?</translation>
+    </message>
+    <message>
+        <source>Allow</source>
+        <translation>Autoriser</translation>
+    </message>
+    <message>
+        <source>Don&apos;t allow</source>
+        <translation>Ne pas autoriser</translation>
+    </message>
+    <message>
+        <source>Allow it only if your browser&apos;s Tessera window shows the same code.</source>
+        <translation>Autorisez-le uniquement si la fenêtre Tessera de votre navigateur affiche le même code.</translation>
+    </message>
+    <message>
+        <source>Browser paired: %1</source>
+        <translation>Navigateur appairé : %1</translation>
+    </message>
+    <message>
+        <source>Browser not paired: %1</source>
+        <translation>Navigateur non appairé : %1</translation>
+    </message>
+    <message>
+        <source>This pairing request has expired. Ask again from the browser.</source>
+        <translation>Cette demande d&apos;appairage a expiré. Refaites la demande depuis le navigateur.</translation>
+    </message>
+</context>
+<context>
+    <name>BrowsersPage</name>
+    <message>
+        <source>Paired %1</source>
+        <translation>Appairé le %1</translation>
+    </message>
+    <message>
+        <source>Browser removed: %1</source>
+        <translation>Navigateur supprimé : %1</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Retour</translation>
+    </message>
+    <message>
+        <source>Browsers</source>
+        <translation>Navigateurs</translation>
+    </message>
+    <message>
+        <source>To pair another browser, open the Tessera extension in it.</source>
+        <translation>Pour appairer un autre navigateur, ouvrez-y l&apos;extension Tessera.</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Retirer</translation>
+    </message>
+    <message>
+        <source>Remove %1</source>
+        <translation>Retirer %1</translation>
+    </message>
+    <message>
+        <source>No browsers are paired. Open the Tessera extension in your browser to pair it.</source>
+        <translation>Aucun navigateur n&apos;est appairé. Ouvrez l&apos;extension Tessera dans votre navigateur pour l&apos;appairer.</translation>
+    </message>
+    <message>
+        <source>Could not load</source>
+        <translation>Impossible de charger</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Réessayer</translation>
+    </message>
+    <message>
+        <source>Remove %1?</source>
+        <translation>Supprimer %1 ?</translation>
+    </message>
+    <message>
+        <source>It can no longer fill logins until you pair it again.</source>
+        <translation>Il ne pourra plus remplir d&apos;identifiants tant que vous ne l&apos;aurez pas appairé à nouveau.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annuler</translation>
     </message>
 </context>
 </TS>

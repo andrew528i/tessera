@@ -7,12 +7,13 @@ use tessera_api::{ApiError, ErrorCode, ListenView, SyncReport};
 use tessera_core::clock::now_millis;
 use tessera_core::members::{Claim, DeviceKind, Member, Members, sign_device};
 use tessera_core::sync::{self, Replica, Report};
-use tessera_core::{Error, Keys, Result, Vault};
+use tessera_core::{Error, Keys, Result, Space, Vault};
 use tessera_net::{Codes, Event, Identity, Invites, LegacyDevice, PeerClient, PeerService, RelayedCode, Trust, serve};
 use tokio::net::TcpListener;
 use tokio::runtime::Handle;
 use tokio::sync::{Notify, broadcast};
 
+use crate::browsers::Browsers;
 use crate::legacy::LegacyPeer;
 use crate::nearby::{Nearby, lan_address};
 use crate::push::Push;
@@ -32,7 +33,7 @@ pub struct SyncStatus {
 #[derive(Default)]
 struct KeyRing {
     next: u64,
-    sessions: BTreeMap<u64, Keys>,
+    sessions: BTreeMap<u64, (Keys, Space)>,
 }
 
 #[derive(Clone, Debug)]
@@ -122,6 +123,8 @@ pub struct Shared {
     pub wake: Notify,
     pub push: Option<Push>,
     keys: Mutex<KeyRing>,
+    browser_vault: Mutex<Option<(u64, Vault)>>,
+    pub browsers: Browsers,
     status: Mutex<SyncStatus>,
     syncing: tokio::sync::Mutex<()>,
 }
@@ -173,6 +176,8 @@ impl Shared {
             wake: Notify::new(),
             push: None,
             keys: Mutex::new(KeyRing::default()),
+            browser_vault: Mutex::new(None),
+            browsers: Browsers::load(&state),
             status: Mutex::new(SyncStatus::default()),
             syncing: tokio::sync::Mutex::new(()),
         })
@@ -182,24 +187,54 @@ impl Shared {
         lock(&self.status).clone()
     }
 
-    pub fn register(&self, keys: Keys) -> u64 {
+    pub fn register(&self, keys: Keys, space: Space) -> u64 {
         let mut ring = lock(&self.keys);
         ring.next += 1;
         let id = ring.next;
-        ring.sessions.insert(id, keys);
+        ring.sessions.insert(id, (keys, space));
         id
     }
 
-    pub fn replace(&self, id: u64, keys: Keys) {
-        lock(&self.keys).sessions.insert(id, keys);
+    pub fn replace(&self, id: u64, keys: Keys, space: Space) {
+        lock(&self.keys).sessions.insert(id, (keys, space));
     }
 
     pub fn unregister(&self, id: u64) {
         lock(&self.keys).sessions.remove(&id);
+        let mut cached = lock(&self.browser_vault);
+        if cached.as_ref().is_some_and(|(ring, _)| *ring == id) {
+            *cached = None;
+        }
     }
 
     pub fn keys(&self) -> Option<Keys> {
-        lock(&self.keys).sessions.values().max_by_key(|keys| keys.epoch()).cloned()
+        lock(&self.keys).sessions.values().map(|(keys, _)| keys).max_by_key(|keys| keys.epoch()).cloned()
+    }
+
+    fn ordinary_session(&self) -> Option<(u64, Keys)> {
+        lock(&self.keys)
+            .sessions
+            .iter()
+            .filter(|(_, (_, space))| *space == Space::Ordinary)
+            .max_by_key(|(_, (keys, _))| keys.epoch())
+            .map(|(id, (keys, _))| (*id, keys.clone()))
+    }
+
+    pub fn with_browser_vault<T>(&self, run: impl FnOnce(&mut Vault) -> std::result::Result<T, ApiError>) -> std::result::Result<T, ApiError> {
+        let (ring, keys) = self.ordinary_session().ok_or_else(locked)?;
+        let mut cached = lock(&self.browser_vault);
+        if cached.as_ref().is_none_or(|(id, _)| *id != ring) {
+            *cached = None;
+            *cached = Some((ring, Vault::with_keys_read(&self.replica, keys)?));
+        }
+        let Some((_, vault)) = cached.as_mut() else {
+            return Err(locked());
+        };
+        let reply = run(vault);
+        if reply.as_ref().is_err_and(|error| error.code == ErrorCode::Rekeyed) {
+            *cached = None;
+        }
+        reply
     }
 
     pub fn members(&self) -> Result<Members> {
@@ -387,10 +422,10 @@ impl Shared {
             return Ok(false);
         };
         let addresses: Vec<String> = self.listening().into_iter().collect();
-        if profile_matches(member, &addresses) {
+        if profile_matches(member, &addresses, now_millis()) {
             return Ok(false);
         }
-        let claim = Claim::Profile { fingerprint: self.me.clone(), kind: DeviceKind::Desktop, addresses, push: None, version: tessera_core::members::APP_VERSION };
+        let claim = Claim::Profile { fingerprint: self.me.clone(), kind: DeviceKind::Desktop, addresses, push: None, version: tessera_core::members::APP_VERSION, release: Some(tessera_core::RELEASE.to_owned()) };
         let statement = sign_device(claim, now_millis(), self.identity.spki(), |message| self.identity.sign(message))?;
         drop(replica);
         lock(&self.server).add_statement(&statement)?;
@@ -516,11 +551,8 @@ impl Shared {
     }
 }
 
-fn profile_matches(member: &Member, addresses: &[String]) -> bool {
-    member.kind == DeviceKind::Desktop
-        && member.addresses == addresses
-        && member.push.is_none()
-        && member.version == tessera_core::members::APP_VERSION
+fn profile_matches(member: &Member, addresses: &[String], now: u64) -> bool {
+    member.kind == DeviceKind::Desktop && member.addresses == addresses && member.push.is_none() && member.profile_current(now)
 }
 
 pub fn address(host: &str, port: u16) -> String {

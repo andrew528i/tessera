@@ -1,0 +1,266 @@
+{
+  "extensionName": {
+    "message": "Tessera"
+  },
+  "extensionDescription": {
+    "message": "Compila accessi e carte da Tessera, il gestore di password post-quantistico di questo computer."
+  },
+  "actionTitle": {
+    "message": "Tessera: compila un accesso"
+  },
+  "commandOpen": {
+    "message": "Apri Tessera per compilare un accesso"
+  },
+  "filling": {
+    "message": "Compilazione di «$VALUE$»…",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noUsername": {
+    "message": "Nessun nome utente"
+  },
+  "lockedTitle": {
+    "message": "Tessera è bloccato"
+  },
+  "lockedBody": {
+    "message": "Sbloccalo nell'app Tessera su questo computer. I tuoi accessi appariranno qui subito dopo."
+  },
+  "emptyTitle": {
+    "message": "Nessun accesso per $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "emptyBody": {
+    "message": "Cerca qui sopra tra tutti i tuoi accessi o aggiungine uno nell'app Tessera con l'indirizzo di questo sito."
+  },
+  "unsupportedTitle": {
+    "message": "Niente da compilare qui"
+  },
+  "unsupportedBody": {
+    "message": "Tessera compila gli accessi solo sui siti web. Cerca qui sopra per copiarne uno."
+  },
+  "missingTitle": {
+    "message": "Impossibile raggiungere Tessera"
+  },
+  "missingBody": {
+    "message": "Il browser non riesce ad avviare l'assistente del browser di Tessera. Installalo come descritto nella guida, poi riavvia il browser."
+  },
+  "notRunningTitle": {
+    "message": "Il demone Tessera non è in esecuzione"
+  },
+  "notRunningBody": {
+    "message": "Avvia il demone Tessera su questo computer come descritto nella guida, poi riapri questa finestra."
+  },
+  "noVaultTitle": {
+    "message": "Tessera non è ancora configurato"
+  },
+  "noVaultBody": {
+    "message": "Crea una cassaforte o unisciti a una nell'app Tessera."
+  },
+  "noFormTitle": {
+    "message": "Nessun modulo di accesso in questa pagina"
+  },
+  "noFormBody": {
+    "message": "Apri la pagina con il modulo di accesso, poi riprova."
+  },
+  "signupTitle": {
+    "message": "Questo è un modulo di registrazione"
+  },
+  "signupBody": {
+    "message": "Per ora Tessera compila solo i moduli di accesso."
+  },
+  "nothingSavedTitle": {
+    "message": "Niente da compilare"
+  },
+  "nothingSavedBody": {
+    "message": "Questo accesso non ha nome utente né password per i campi di questa pagina."
+  },
+  "notFoundTitle": {
+    "message": "Questo accesso non c'è più"
+  },
+  "notFoundBody": {
+    "message": "È stato modificato o eliminato. Riapri Tessera per vedere gli accessi attuali."
+  },
+  "changedTitle": {
+    "message": "La pagina è cambiata"
+  },
+  "changedBody": {
+    "message": "Non è stato compilato nulla. Riapri Tessera per compilare l'accesso."
+  },
+  "failedTitle": {
+    "message": "Qualcosa è andato storto"
+  },
+  "failedBody": {
+    "message": "Tessera non ha risposto. Riprova tra un momento."
+  },
+  "stateUnlocked": {
+    "message": "Sbloccato"
+  },
+  "stateLocked": {
+    "message": "Bloccato"
+  },
+  "searchPlaceholder": {
+    "message": "Cerca in tutti gli accessi"
+  },
+  "searchLabel": {
+    "message": "Cerca accessi"
+  },
+  "suggestedFor": {
+    "message": "Suggeriti per $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "results": {
+    "message": "Risultati della ricerca"
+  },
+  "noResultsTitle": {
+    "message": "Nessun risultato per «$VALUE$»",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noResultsBody": {
+    "message": "Prova un'altra parola o aggiungi l'accesso nell'app Tessera."
+  },
+  "fill": {
+    "message": "Compila"
+  },
+  "fillLogin": {
+    "message": "Compila $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "copyUsername": {
+    "message": "Copia nome utente"
+  },
+  "copyPassword": {
+    "message": "Copia password"
+  },
+  "copyCode": {
+    "message": "Copia codice monouso"
+  },
+  "copiedUsername": {
+    "message": "Nome utente copiato."
+  },
+  "copiedPassword": {
+    "message": "Password copiata."
+  },
+  "copiedCode": {
+    "message": "Codice monouso copiato."
+  },
+  "clearsSoon": {
+    "message": "Gli appunti verranno svuotati tra $VALUE$ secondi.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "copyFailed": {
+    "message": "Impossibile copiare. Riprova."
+  },
+  "otherSiteHint": {
+    "message": "Salvato per $VALUE$. Tessera compila un accesso solo sul suo sito; qui puoi copiarlo.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTitle": {
+    "message": "Senza titolo"
+  },
+  "inlineButton": {
+    "message": "Compila con Tessera (Alt+Freccia giù)"
+  },
+  "continueAs": {
+    "message": "Continua come $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "hiddenTitle": {
+    "message": "Non è stato compilato nulla"
+  },
+  "hiddenBody": {
+    "message": "La pagina ha coperto o nascosto questo menu. Riaprilo dal campo."
+  },
+  "insecureTitle": {
+    "message": "Pagina non sicura"
+  },
+  "insecureBody": {
+    "message": "Tessera compila le carte solo su pagine con connessione sicura (https)."
+  },
+  "guide": {
+    "message": "Apri la guida"
+  },
+  "loadingTitle": {
+    "message": "Ricerca degli accessi…"
+  },
+  "pairTitle": {
+    "message": "Associa questo browser a Tessera"
+  },
+  "pairBody": {
+    "message": "Tessera Desktop chiede se consentire questo browser. Consentilo solo se mostra questo codice:"
+  },
+  "pairWaiting": {
+    "message": "In attesa della tua risposta in Tessera Desktop. Se è bloccato, sbloccalo prima."
+  },
+  "unpairedTitle": {
+    "message": "Questo browser non è associato"
+  },
+  "unpairedBody": {
+    "message": "Apri Tessera dal pulsante nella barra degli strumenti per associarlo."
+  },
+  "outdatedTitle": {
+    "message": "Tessera va aggiornato"
+  },
+  "outdatedBody": {
+    "message": "Aggiorna Tessera su questo computer perché questa estensione possa usarlo."
+  },
+  "busyTitle": {
+    "message": "Troppe richieste"
+  },
+  "busyBody": {
+    "message": "Altri browser attendono l'approvazione. Rispondi in Tessera Desktop, poi riprova."
+  },
+  "otherSiteToast": {
+    "message": "Salvato per $VALUE$. Tessera lo compila solo lì; qui usa i pulsanti di copia.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "unlock": {
+    "message": "Sblocca Tessera"
+  },
+  "unlockFailed": {
+    "message": "Impossibile aprire Tessera. Aprilo dalle tue app e sbloccalo."
+  },
+  "menuEmptyBody": {
+    "message": "Aggiungine uno nell'app Tessera con l'indirizzo di questo sito."
+  },
+  "noCardsTitle": {
+    "message": "Nessuna carta salvata"
+  },
+  "noCardsBody": {
+    "message": "Aggiungi una carta nell'app Tessera per compilarla qui."
+  }
+}

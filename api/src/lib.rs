@@ -38,6 +38,7 @@ pub enum Request {
     Used { id: Id },
     Create { kind: Kind, fields: Vec<FieldInput>, #[serde(default)] group: Option<Id> },
     Update { id: Id, fields: Vec<FieldInput>, #[serde(default)] revision: Option<String> },
+    MarkTask { id: Id, revision: String, line: u32, done: bool },
     Move { id: Id, group: Option<Id> },
     MoveMany { moves: Vec<MoveRef> },
     Trash { id: Id },
@@ -128,6 +129,19 @@ pub enum Request {
     Activity,
     ExportFile { password: Secret, path: String, #[serde(default)] overwrite: bool },
     Search { query: String, candidates: Vec<SearchCandidate> },
+    PageState { token: Secret },
+    PageLogins { token: Secret, origin: String },
+    PageFill { token: Secret, origin: String, id: Id },
+    PageSearch { token: Secret, query: String },
+    PageValue { token: Secret, id: Id, field: String },
+    PageIcons { token: Secret, hosts: Vec<String> },
+    PageCards { token: Secret },
+    PageCard { token: Secret, id: Id },
+    BrowserPair { name: String, token: Secret },
+    BrowserPending,
+    BrowserAnswer { code: String, allow: bool },
+    Browsers,
+    RemoveBrowser { id: String },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -739,6 +753,68 @@ pub struct SearchCandidate {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PageLogin {
+    pub id: Id,
+    pub title: String,
+    pub username: Option<String>,
+    pub host: Option<String>,
+    pub password: bool,
+    pub totp: bool,
+    pub fills: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BrowserPairing {
+    pub paired: bool,
+    pub code: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BrowserPendingView {
+    pub code: String,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BrowserView {
+    pub id: String,
+    pub name: String,
+    pub added: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PageCardView {
+    pub id: Id,
+    pub title: String,
+    pub holder: Option<String>,
+    pub last: Option<String>,
+    pub expiry: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PageCardSecret {
+    pub number: Option<Secret>,
+    pub holder: Option<Secret>,
+    pub expiry: Option<Secret>,
+    pub code: Option<Secret>,
+    pub name: Option<Secret>,
+    pub email: Option<Secret>,
+    pub phone: Option<Secret>,
+    pub line1: Option<Secret>,
+    pub line2: Option<Secret>,
+    pub city: Option<Secret>,
+    pub region: Option<Secret>,
+    pub postal: Option<Secret>,
+    pub country: Option<Secret>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PageSecret {
+    pub username: Option<Secret>,
+    pub password: Option<Secret>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AppView {
     pub package: String,
     pub name: String,
@@ -872,9 +948,11 @@ pub struct Status {
     pub hidden_status: Option<HiddenView>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HiddenView {
     pub waiting_for_devices: bool,
+    #[serde(default)]
+    pub waiting_for: Vec<String>,
     pub weaker_deniability: bool,
     pub entries: u32,
     pub opaque_rows: u32,
@@ -897,6 +975,18 @@ pub struct DeviceView {
     pub added: u64,
     pub seen: Option<u64>,
     pub addresses: Vec<String>,
+    #[serde(default)]
+    pub release: Option<String>,
+    #[serde(default)]
+    pub protocol: u32,
+    #[serde(default)]
+    pub last_seen: Option<u64>,
+    #[serde(default)]
+    pub behind: bool,
+    #[serde(default)]
+    pub outdated: bool,
+    #[serde(default)]
+    pub silent: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -920,6 +1010,7 @@ pub enum ErrorCode {
     Corrupt,
     Throttled { seconds: u32 },
     Internal,
+    Unpaired,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]

@@ -1,0 +1,266 @@
+{
+  "extensionName": {
+    "message": "Tessera"
+  },
+  "extensionDescription": {
+    "message": "Rellena inicios de sesión y tarjetas desde Tessera, el gestor de contraseñas poscuántico de este ordenador."
+  },
+  "actionTitle": {
+    "message": "Tessera: rellenar un inicio de sesión"
+  },
+  "commandOpen": {
+    "message": "Abrir Tessera para rellenar un inicio de sesión"
+  },
+  "filling": {
+    "message": "Rellenando «$VALUE$»…",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noUsername": {
+    "message": "Sin nombre de usuario"
+  },
+  "lockedTitle": {
+    "message": "Tessera está bloqueado"
+  },
+  "lockedBody": {
+    "message": "Desbloquéalo en la app Tessera de este ordenador. Tus inicios de sesión aparecerán aquí justo después."
+  },
+  "emptyTitle": {
+    "message": "No hay inicios de sesión para $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "emptyBody": {
+    "message": "Busca arriba en todos tus inicios de sesión o añade uno en la app Tessera con la dirección de este sitio web."
+  },
+  "unsupportedTitle": {
+    "message": "Aquí no hay nada que rellenar"
+  },
+  "unsupportedBody": {
+    "message": "Tessera solo rellena inicios de sesión en sitios web. Busca arriba para copiar uno."
+  },
+  "missingTitle": {
+    "message": "No se puede contactar con Tessera"
+  },
+  "missingBody": {
+    "message": "El navegador no puede iniciar el asistente de navegador de Tessera. Instálalo como indica la guía y reinicia el navegador."
+  },
+  "notRunningTitle": {
+    "message": "El demonio Tessera no se está ejecutando"
+  },
+  "notRunningBody": {
+    "message": "Inicia el demonio Tessera en este ordenador como indica la guía y vuelve a abrir esto."
+  },
+  "noVaultTitle": {
+    "message": "Tessera aún no está configurado"
+  },
+  "noVaultBody": {
+    "message": "Primero crea una bóveda o únete a una en la app Tessera."
+  },
+  "noFormTitle": {
+    "message": "No hay formulario de inicio de sesión en esta página"
+  },
+  "noFormBody": {
+    "message": "Abre la página con el formulario de inicio de sesión y vuelve a intentarlo."
+  },
+  "signupTitle": {
+    "message": "Es un formulario de registro"
+  },
+  "signupBody": {
+    "message": "Por ahora Tessera solo rellena formularios de inicio de sesión."
+  },
+  "nothingSavedTitle": {
+    "message": "Nada que rellenar"
+  },
+  "nothingSavedBody": {
+    "message": "Este inicio de sesión no tiene nombre de usuario ni contraseña para los campos de esta página."
+  },
+  "notFoundTitle": {
+    "message": "Este inicio de sesión ya no está"
+  },
+  "notFoundBody": {
+    "message": "Se cambió o se eliminó. Vuelve a abrir Tessera para ver los inicios de sesión actuales."
+  },
+  "changedTitle": {
+    "message": "La página ha cambiado"
+  },
+  "changedBody": {
+    "message": "No se ha rellenado nada. Vuelve a abrir Tessera para rellenar el inicio de sesión."
+  },
+  "failedTitle": {
+    "message": "Algo ha fallado"
+  },
+  "failedBody": {
+    "message": "Tessera no ha respondido. Inténtalo de nuevo en un momento."
+  },
+  "stateUnlocked": {
+    "message": "Desbloqueado"
+  },
+  "stateLocked": {
+    "message": "Bloqueado"
+  },
+  "searchPlaceholder": {
+    "message": "Buscar en todos los inicios de sesión"
+  },
+  "searchLabel": {
+    "message": "Buscar inicios de sesión"
+  },
+  "suggestedFor": {
+    "message": "Sugeridos para $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "results": {
+    "message": "Resultados de búsqueda"
+  },
+  "noResultsTitle": {
+    "message": "No se encontró nada para «$VALUE$»",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noResultsBody": {
+    "message": "Prueba con otra palabra o añade el inicio de sesión en la app Tessera."
+  },
+  "fill": {
+    "message": "Rellenar"
+  },
+  "fillLogin": {
+    "message": "Rellenar $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "copyUsername": {
+    "message": "Copiar nombre de usuario"
+  },
+  "copyPassword": {
+    "message": "Copiar contraseña"
+  },
+  "copyCode": {
+    "message": "Copiar código de un solo uso"
+  },
+  "copiedUsername": {
+    "message": "Nombre de usuario copiado."
+  },
+  "copiedPassword": {
+    "message": "Contraseña copiada."
+  },
+  "copiedCode": {
+    "message": "Código de un solo uso copiado."
+  },
+  "clearsSoon": {
+    "message": "El portapapeles se vaciará en $VALUE$ segundos.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "copyFailed": {
+    "message": "No se pudo copiar. Inténtalo de nuevo."
+  },
+  "otherSiteHint": {
+    "message": "Guardado para $VALUE$. Tessera solo rellena un inicio de sesión en su propio sitio web; aquí puedes copiarlo.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTitle": {
+    "message": "Sin título"
+  },
+  "inlineButton": {
+    "message": "Rellenar con Tessera (Alt+Flecha abajo)"
+  },
+  "continueAs": {
+    "message": "Continuar como $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "hiddenTitle": {
+    "message": "No se ha rellenado nada"
+  },
+  "hiddenBody": {
+    "message": "La página tapó u ocultó este menú. Vuelve a abrirlo desde el campo."
+  },
+  "insecureTitle": {
+    "message": "La página no es segura"
+  },
+  "insecureBody": {
+    "message": "Tessera solo rellena tarjetas en páginas con conexión segura (https)."
+  },
+  "guide": {
+    "message": "Abrir la guía"
+  },
+  "loadingTitle": {
+    "message": "Buscando inicios de sesión…"
+  },
+  "pairTitle": {
+    "message": "Vincular este navegador con Tessera"
+  },
+  "pairBody": {
+    "message": "Tessera Desktop pregunta si permitir este navegador. Permítelo solo si muestra este código:"
+  },
+  "pairWaiting": {
+    "message": "Esperando tu respuesta en Tessera Desktop. Si está bloqueado, desbloquéalo primero."
+  },
+  "unpairedTitle": {
+    "message": "Este navegador no está vinculado"
+  },
+  "unpairedBody": {
+    "message": "Abre Tessera desde el botón de la barra de herramientas para vincularlo."
+  },
+  "outdatedTitle": {
+    "message": "Tessera necesita una actualización"
+  },
+  "outdatedBody": {
+    "message": "Actualiza Tessera en este ordenador para que esta extensión pueda usarlo."
+  },
+  "busyTitle": {
+    "message": "Demasiadas solicitudes"
+  },
+  "busyBody": {
+    "message": "Otros navegadores esperan aprobación. Respóndelos en Tessera Desktop y vuelve a intentarlo."
+  },
+  "otherSiteToast": {
+    "message": "Guardado para $VALUE$. Tessera solo lo rellena allí; aquí usa los botones de copiar.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "unlock": {
+    "message": "Desbloquear Tessera"
+  },
+  "unlockFailed": {
+    "message": "No se pudo abrir Tessera. Ábrelo desde tus apps y desbloquéalo."
+  },
+  "menuEmptyBody": {
+    "message": "Añade uno en la app Tessera con la dirección de este sitio web."
+  },
+  "noCardsTitle": {
+    "message": "No hay tarjetas guardadas"
+  },
+  "noCardsBody": {
+    "message": "Añade una tarjeta en la app Tessera para rellenarla aquí."
+  }
+}

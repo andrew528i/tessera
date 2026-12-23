@@ -333,8 +333,17 @@ class Desktop:
             return node
         return None
 
-    def is_quick(self, frame):
-        return self.extents(frame).width <= QUICK_WIDTH
+    def is_quick(self, frame, depth=2):
+        for index in range(frame.childCount):
+            try:
+                child = frame.getChildAtIndex(index)
+                if child is None:
+                    continue
+                if child.get_accessible_id() == QUICK_ID or (depth > 1 and self.is_quick(child, depth - 1)):
+                    return True
+            except Exception:
+                continue
+        return False
 
     def main_frame(self):
         for frame in self.visible_frames():
@@ -534,7 +543,8 @@ class Desktop:
     # X11 helpers for focus, keyboard shortcuts, and stacking
 
     def focus_main(self):
-        self.x11.focus(width_min=700)
+        area = self.extents(wait("the main window to focus", self.main_frame, 5.0))
+        self.x11.focus(width_min=area.width, width_max=area.width)
 
     def send_combo(self, modifier_symbols, key_symbol):
         self.x11.combo(modifier_symbols, key_symbol)
@@ -989,7 +999,7 @@ class X11:
 
 
 MASTER = "correct horse battery"
-QUICK_WIDTH = 640
+QUICK_ID = "quickWindow"
 CONTROL_L = 0xFFE3
 SHIFT_L = 0xFFE1
 SUPER_L = 0xFFEB
@@ -1301,7 +1311,7 @@ def run(binary, daemon, fixture):
             pass
         app.set_text(search, "")
         time.sleep(0.2)
-        app.x11.focus(width_min=area.width)
+        app.x11.focus(width_min=area.width, width_max=area.width)
         time.sleep(0.4)
         app.x11.key(0xFF1B)
         wait("the quick window to close on Escape", lambda: not app.quick_visible(), 8.0)

@@ -6,8 +6,8 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 use tempfile::TempDir;
 use tessera_api::{
-    ApiError, Client, Code, Created, DeviceView, Entry, EntryRef, ErrorCode, Exported, ExportedPasskey, FieldInput, Generated, GeneratedView, GroupView, HealthView,
-    HiddenDeleted, ImportReport, InviteView, ItemView, ListenView, MoveRef, Moved, Request, Revealed, SearchCandidate, SmsCode, Status, Style, SyncReport,
+    ApiError, BrowserPairing, BrowserPendingView, BrowserView, Client, Code, Created, DeviceView, Entry, EntryRef, ErrorCode, Exported, ExportedPasskey, FieldInput, Generated, GeneratedView, GroupView, HealthView,
+    HiddenDeleted, ImportReport, InviteView, ItemView, ListenView, MoveRef, Moved, PageCardSecret, PageCardView, PageLogin, PageSecret, Request, Revealed, SearchCandidate, SmsCode, Status, Style, SyncReport, WebsiteIconView,
 };
 use tessera_core::Kind;
 use tessera_core::members::DeviceKind;
@@ -1024,6 +1024,8 @@ fn the_device_name_typed_when_creating_a_vault_is_kept() {
     let devices: Vec<DeviceView> = client.call(&Request::Devices).unwrap();
     let me = devices.iter().find(|device| device.this).unwrap();
     assert_eq!(me.name, "Desk by the window");
+    assert_eq!((me.release.as_deref(), me.protocol), (Some(tessera_core::RELEASE), tessera_core::members::APP_VERSION), "the daemon publishes its release in its profile");
+    assert!(me.last_seen.is_some() && !me.behind && !me.outdated && !me.silent, "{me:?}");
     drop(client);
 
     daemon.restart();
@@ -1162,4 +1164,170 @@ fn a_temporary_listener_is_not_stored_and_ends_with_the_session() {
     let mut client = daemon.client();
     let view: ListenView = client.call(&Request::Listen).unwrap();
     assert!(!view.enabled, "a temporary listener is not left listening after a restart");
+}
+
+const BROWSER: &str = "f3Kq9vXn2LmP8sTzR4wYb7cJh1dGe6uA0oNiVkEx5yQ";
+
+fn pair(browser: &mut Client, desk: &mut Client) {
+    let pairing: BrowserPairing = browser.call(&Request::BrowserPair { name: "Firefox".into(), token: secret(BROWSER) }).unwrap();
+    let code = pairing.code.expect("a code to confirm");
+    desk.call::<()>(&Request::BrowserAnswer { code, allow: true }).unwrap();
+}
+
+#[test]
+fn a_browser_reaches_the_vault_only_after_the_user_pairs_it_in_an_unlocked_app() {
+    let daemon = Daemon::start(None);
+    let mut desk = daemon.client();
+    desk.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
+    let fields = vec![input(field::TITLE, "GitHub"), input(field::PASSWORD, "GitHub secret"), input(field::URLS, "https://github.com")];
+    desk.call::<Created>(&Request::Create { kind: Kind::Login, fields, group: None }).unwrap();
+    let mut browser = daemon.client();
+    let state = |client: &mut Client| client.call::<()>(&Request::PageState { token: secret(BROWSER) });
+    let search = |client: &mut Client| client.call::<Vec<PageLogin>>(&Request::PageSearch { token: secret(BROWSER), query: "git".into() });
+    assert_eq!(state(&mut browser).unwrap_err().code, ErrorCode::Unpaired);
+    assert_eq!(search(&mut browser).unwrap_err().code, ErrorCode::Unpaired, "an unpaired program gets nothing while the app is unlocked");
+
+    let pairing: BrowserPairing = browser.call(&Request::BrowserPair { name: "Brave".into(), token: secret(BROWSER) }).unwrap();
+    let code = pairing.code.clone().expect("a code");
+    assert!(!pairing.paired);
+    assert_eq!(browser.call::<Vec<BrowserPendingView>>(&Request::BrowserPending).unwrap_err().code, ErrorCode::Locked, "only an unlocked app sees the request");
+    assert_eq!(browser.call::<()>(&Request::BrowserAnswer { code: code.clone(), allow: true }).unwrap_err().code, ErrorCode::Locked, "a browser cannot approve itself");
+    let pending: Vec<BrowserPendingView> = desk.call(&Request::BrowserPending).unwrap();
+    assert_eq!(pending, [BrowserPendingView { code: code.clone(), name: "Brave".into() }]);
+    assert_eq!(state(&mut browser).unwrap_err().code, ErrorCode::Unpaired, "waiting is not paired");
+    desk.call::<()>(&Request::BrowserAnswer { code, allow: true }).unwrap();
+    state(&mut browser).unwrap();
+    assert_eq!(search(&mut browser).unwrap().len(), 1);
+    let again: BrowserPairing = browser.call(&Request::BrowserPair { name: "Brave".into(), token: secret(BROWSER) }).unwrap();
+    assert!(again.paired && again.code.is_none());
+
+    let listed: Vec<BrowserView> = desk.call(&Request::Browsers).unwrap();
+    assert_eq!(listed.iter().map(|view| view.name.as_str()).collect::<Vec<_>>(), ["Brave"]);
+    desk.call::<()>(&Request::RemoveBrowser { id: listed[0].id.clone() }).unwrap();
+    assert_eq!(search(&mut browser).unwrap_err().code, ErrorCode::Unpaired, "a removed browser is refused at once");
+
+    let pairing: BrowserPairing = browser.call(&Request::BrowserPair { name: "Brave".into(), token: secret(BROWSER) }).unwrap();
+    desk.call::<()>(&Request::BrowserAnswer { code: pairing.code.unwrap(), allow: false }).unwrap();
+    assert_eq!(state(&mut browser).unwrap_err().code, ErrorCode::Unpaired, "a refused browser stays out");
+    desk.call::<()>(&Request::Lock).unwrap();
+    assert_eq!(desk.call::<Vec<BrowserView>>(&Request::Browsers).unwrap_err().code, ErrorCode::Locked);
+}
+
+#[test]
+fn a_browser_page_gets_only_its_own_logins_while_a_session_is_unlocked() {
+    let daemon = Daemon::start(None);
+    let mut browser = daemon.client();
+    let logins = |client: &mut Client, origin: &str| client.call::<Vec<PageLogin>>(&Request::PageLogins { token: secret(BROWSER), origin: origin.into() });
+    assert_eq!(logins(&mut browser, "https://github.com").unwrap_err().code, ErrorCode::Unpaired);
+
+    let mut desk = daemon.client();
+    desk.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
+    pair(&mut browser, &mut desk);
+    let create = |client: &mut Client, kind: Kind, title: &str, urls: &str| {
+        let fields = vec![input(field::TITLE, title), input(field::USERNAME, &format!("{title}@example.com")), input(field::PASSWORD, &format!("{title} secret")), input(field::URLS, urls)];
+        client.call::<Created>(&Request::Create { kind, fields, group: None }).unwrap().id
+    };
+    let gist = create(&mut desk, Kind::Login, "Gist", "https://gist.github.com");
+    let github = create(&mut desk, Kind::Login, "GitHub", "https://github.com/login\nandroidapp://com.github.android");
+    let lookalike = create(&mut desk, Kind::Login, "Lookalike", "https://github.com.evil.net");
+    let note = create(&mut desk, Kind::Note, "Recovery codes", "https://github.com");
+    let trashed = create(&mut desk, Kind::Login, "Old GitHub", "https://github.com");
+    desk.call::<()>(&Request::Trash { id: trashed }).unwrap();
+
+    let found = logins(&mut browser, "https://github.com").unwrap();
+    assert_eq!(found.iter().map(|login| login.id).collect::<Vec<_>>(), [github, gist], "the exact host first, then the same site; no look-alikes, notes or trash");
+    assert_eq!(found[0].title, "GitHub");
+    assert_eq!(found[0].username.as_deref(), Some("GitHub@example.com"));
+    assert!(logins(&mut browser, "http://github.com").unwrap().is_empty(), "an https login never fills a page without TLS");
+    assert!(logins(&mut browser, "https://github.com:8443").unwrap().is_empty(), "another port is another origin");
+    assert_eq!(logins(&mut browser, "https://github.com/login").unwrap_err().code, ErrorCode::Invalid);
+    assert_eq!(logins(&mut browser, "moz-extension://abc").unwrap_err().code, ErrorCode::Invalid);
+
+    let fill = |client: &mut Client, origin: &str, id| client.call::<PageSecret>(&Request::PageFill { token: secret(BROWSER), origin: origin.into(), id });
+    let secret_of = fill(&mut browser, "https://github.com", github).unwrap();
+    assert_eq!(secret_of.username.as_deref().map(String::as_str), Some("GitHub@example.com"));
+    assert_eq!(secret_of.password.as_deref().map(String::as_str), Some("GitHub secret"));
+    for (origin, id) in [("https://evil.net", github), ("https://github.com", lookalike), ("https://github.com", note), ("https://github.com", trashed)] {
+        assert_eq!(fill(&mut browser, origin, id).unwrap_err().code, ErrorCode::NotFound, "{origin}");
+    }
+    assert_eq!((found[0].host.as_deref(), found[0].password, found[0].totp, found[0].fills), (Some("github.com"), true, false, true));
+
+    let search = |client: &mut Client, query: &str| client.call::<Vec<PageLogin>>(&Request::PageSearch { token: secret(BROWSER), query: query.into() });
+    let titles_of = |found: Vec<PageLogin>| found.into_iter().map(|login| login.title).collect::<Vec<_>>();
+    let mut searched = titles_of(search(&mut browser, "git").unwrap());
+    searched.sort();
+    assert_eq!(searched, ["Gist", "GitHub", "Lookalike"], "search covers every login, never notes or trash");
+    assert!(search(&mut browser, "gist").unwrap().iter().all(|login| !login.fills), "a search result is not tied to the page");
+    assert_eq!(search(&mut browser, " ").unwrap_err().code, ErrorCode::Invalid);
+    assert_eq!(search(&mut browser, &"a".repeat(201)).unwrap_err().code, ErrorCode::Invalid);
+
+    let value = |client: &mut Client, id, field: &str| client.call::<Revealed>(&Request::PageValue { token: secret(BROWSER), id, field: field.into() });
+    assert_eq!(value(&mut browser, lookalike, "password").unwrap().value.as_str(), "Lookalike secret", "copying works for any login");
+    assert_eq!(value(&mut browser, github, "username").unwrap().value.as_str(), "GitHub@example.com");
+    assert_eq!(value(&mut browser, github, "code").unwrap_err().code, ErrorCode::NotFound);
+    assert_eq!(value(&mut browser, github, "notes").unwrap_err().code, ErrorCode::Invalid);
+    assert_eq!(value(&mut browser, note, "password").unwrap_err().code, ErrorCode::NotFound);
+    let fields = vec![input(field::TITLE, "Codes"), input(field::TOTP, "otpauth://totp/Codes?secret=JBSWY3DPEHPK3PXP")];
+    let codes = desk.call::<Created>(&Request::Create { kind: Kind::Login, fields, group: None }).unwrap().id;
+    let code = value(&mut browser, codes, "code").unwrap();
+    assert!(code.value.len() == 6 && code.value.chars().all(|digit| digit.is_ascii_digit()), "{}", code.value.as_str());
+
+    let fields = vec![input(field::TITLE, "Visa"), input(field::CARD_HOLDER, "Alex Doe"), input(field::CARD_NUMBER, "4111 1111 1111 1111"), input(field::CARD_EXPIRY, "08/29"), input(field::CARD_CVV, "123")];
+    let visa = desk.call::<Created>(&Request::Create { kind: Kind::Card, fields, group: None }).unwrap().id;
+    let cards: Vec<PageCardView> = browser.call(&Request::PageCards { token: secret(BROWSER) }).unwrap();
+    assert_eq!(cards.iter().map(|card| (card.title.as_str(), card.last.as_deref())).collect::<Vec<_>>(), [("Visa", Some("1111"))], "the list shows only the last digits");
+    let card: PageCardSecret = browser.call(&Request::PageCard { token: secret(BROWSER), id: visa }).unwrap();
+    assert_eq!((card.number.as_deref().map(String::as_str), card.code.as_deref().map(String::as_str)), (Some("4111 1111 1111 1111"), Some("123")));
+    assert_eq!(browser.call::<PageCardSecret>(&Request::PageCard { token: secret(BROWSER), id: github }).unwrap_err().code, ErrorCode::NotFound, "a login is not a card");
+
+    let icons = |client: &mut Client, hosts: Vec<String>| client.call::<Vec<WebsiteIconView>>(&Request::PageIcons { token: secret(BROWSER), hosts });
+    assert!(icons(&mut browser, vec!["github.com".into()]).unwrap().is_empty());
+    assert_eq!(icons(&mut browser, vec!["github.com".into(); 51]).unwrap_err().code, ErrorCode::Invalid);
+    assert!(!browser.call::<Status>(&Request::Status).unwrap().unlocked, "the browser's own connection stays locked");
+    assert_eq!(browser.call::<Vec<Entry>>(&Request::List).unwrap_err().code, ErrorCode::Locked, "only the narrow page requests work without a password");
+
+    desk.call::<()>(&Request::Lock).unwrap();
+    assert_eq!(logins(&mut browser, "https://github.com").unwrap_err().code, ErrorCode::Locked);
+    assert_eq!(fill(&mut browser, "https://github.com", github).unwrap_err().code, ErrorCode::Locked);
+    assert_eq!(search(&mut browser, "git").unwrap_err().code, ErrorCode::Locked);
+    assert_eq!(value(&mut browser, github, "password").unwrap_err().code, ErrorCode::Locked);
+    assert_eq!(browser.call::<Vec<PageCardView>>(&Request::PageCards { token: secret(BROWSER) }).unwrap_err().code, ErrorCode::Locked);
+    unlock(&mut desk, "correct horse battery").unwrap();
+    assert_eq!(logins(&mut browser, "https://github.com").unwrap().len(), 2);
+    drop(desk);
+    let started = Instant::now();
+    while logins(&mut browser, "https://github.com").is_ok() {
+        assert!(started.elapsed() < Duration::from_secs(5), "closing the unlocked app locks the browser too");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+#[test]
+fn a_browser_page_never_sees_a_hidden_space() {
+    let daemon = Daemon::start(None);
+    let mut desk = daemon.client();
+    desk.call::<()>(&Request::InitWithHidden { password: secret("correct horse battery"), hidden: secret("quiet hidden room"), name: None }).unwrap();
+    let login = |title: &str| vec![input(field::TITLE, title), input(field::PASSWORD, &format!("{title} secret")), input(field::URLS, "https://mail.example.com")];
+    let ordinary = desk.call::<Created>(&Request::Create { kind: Kind::Login, fields: login("Mail"), group: None }).unwrap().id;
+    desk.call::<()>(&Request::Lock).unwrap();
+    unlock(&mut desk, "quiet hidden room").unwrap();
+    let hidden = desk.call::<Created>(&Request::Create { kind: Kind::Login, fields: login("Secret mail"), group: None }).unwrap().id;
+
+    let mut browser = daemon.client();
+    pair(&mut browser, &mut desk);
+    let logins = |client: &mut Client| client.call::<Vec<PageLogin>>(&Request::PageLogins { token: secret(BROWSER), origin: "https://mail.example.com".into() });
+    let fill = |client: &mut Client, id| client.call::<PageSecret>(&Request::PageFill { token: secret(BROWSER), origin: "https://mail.example.com".into(), id });
+    assert_eq!(logins(&mut browser).unwrap_err().code, ErrorCode::Locked, "an open hidden space looks like a locked vault to the browser");
+    assert_eq!(fill(&mut browser, hidden).unwrap_err().code, ErrorCode::Locked);
+
+    let mut other = daemon.client();
+    unlock(&mut other, "correct horse battery").unwrap();
+    let found = logins(&mut browser).unwrap();
+    assert_eq!(found.iter().map(|login| login.id).collect::<Vec<_>>(), [ordinary], "only the ordinary space is ever searched");
+    assert_eq!(fill(&mut browser, hidden).unwrap_err().code, ErrorCode::NotFound);
+    let searched: Vec<PageLogin> = browser.call(&Request::PageSearch { token: secret(BROWSER), query: "mail".into() }).unwrap();
+    assert_eq!(searched.iter().map(|login| login.id).collect::<Vec<_>>(), [ordinary], "search never reaches the hidden space");
+    let copied = browser.call::<Revealed>(&Request::PageValue { token: secret(BROWSER), id: hidden, field: "password".into() }).unwrap_err();
+    assert_eq!(copied.code, ErrorCode::NotFound);
+    assert_eq!(fill(&mut browser, ordinary).unwrap().password.as_deref().map(String::as_str), Some("Mail secret"));
 }

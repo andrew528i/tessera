@@ -88,7 +88,8 @@ OverlayTestCase {
         compare(findChild(card, "cardValue:card.holder").text, "J DOE")
         compare(findChild(card, "cardValue:card.expiry").text, "04/29")
         compare(detailsText("notes"), "Travel card", "the other fields stay under the card")
-        compare(findItem("detailsField:card.number"), null, "card values are not listed twice")
+        verify(!item("detailsCardFields").visible, "the card details wait on the second page")
+        compare(findItem("detailsField:card.number", item("detailsBody")), null, "card values are not listed twice")
         mouseClick(findChild(card, "cardValue:card.number"))
         compare(copiedValues[copiedValues.length - 1], ["4111111111111111", "Card number copied. The clipboard clears in 15 seconds."])
         click(item("detailsCopyCvv"))
@@ -110,8 +111,11 @@ OverlayTestCase {
         verify(card.backShown)
         click(item("detailsFieldsView"))
         settle()
-        verify(!card.visible)
+        tryVerify(() => !card.visible, 2000, "the card slides away")
+        verify(item("detailsCardFields").visible)
         compare(detailsText("card.number"), "•••• •••• •••• 1111")
+        compare(findItem("detailsField:card.number", item("detailsBody")), null, "the card details stay out of the list below")
+        compare(detailsText("notes"), "Travel card", "the other fields stay under the card details")
         verify(item("detailsCardView").Accessible.checkable, "the view tabs are toggles")
         verify(!item("detailsCardTurn").Accessible.checkable, "an action pill is not a toggle")
         const details = child("entryDetails")
@@ -119,6 +123,134 @@ OverlayTestCase {
         wait(0)
         settle()
         verify(!card.back && !card.numberShown && !card.backShown, "a refreshed entry hides the revealed card again")
+    }
+
+    function test_a_billing_address_is_its_own_section_in_both_card_views() {
+        const [, visa] = kindEntries()
+        root.setEntries(entries.concat([visa]), ["Personal", "Work"])
+        open("visa")
+        root.showDetails()
+        root.setDetails("/Visa", [
+            field("card.holder", "Card holder", "J Doe"),
+            withChanges(field("card.number", "Card number", "4111111111111111", true), { "shown": "4111 1111 1111 1111", "masked": "•••• •••• •••• 1111" }),
+            field("card.billing.line1", "Address line 1", "Unter den Linden 1"),
+            field("card.billing.postal", "Postal code", "10117"),
+            field("notes", "Notes", "Travel card", false, true)
+        ], [], "", 0)
+        settle()
+        const billing = item("detailsBilling")
+        verify(billing.visible, "the address shows under the card")
+        compare(detailsText("card.billing.postal"), "10117")
+        verify(findChild(billing, "detailsValue:card.billing.line1") !== null, "the address rows sit in their own section")
+        click(item("detailsCopyButton:card.billing.postal"))
+        compare(copiedValues[copiedValues.length - 1], ["10117", "Postal code copied"])
+        click(item("detailsFieldsView"))
+        settle()
+        verify(billing.visible)
+        compare(descendants(billing).filter(child => child.objectName === "detailsValue:card.billing.postal").length, 1, "listed once in the details view too")
+        compare(findChild(billing, "detailsValue:card.holder"), null)
+        compare(findChild(item("detailsCardFields"), "detailsValue:card.billing.postal"), null, "the details page keeps to the card itself")
+        root.setDetails("/Visa", [field("card.holder", "Card holder", "J Doe"), withChanges(field("card.number", "Card number", "4111111111111111", true), { "shown": "4111 1111 1111 1111", "masked": "•••• •••• •••• 1111" })], [], "", 0)
+        settle()
+        verify(!billing.visible, "a card without an address has no empty section")
+    }
+
+    function test_a_card_switches_between_its_face_and_its_details_by_keys_drag_and_wheel() {
+        const [, visa] = kindEntries()
+        root.setEntries(entries.concat([visa]), ["Personal", "Work"])
+        open("visa")
+        root.showDetails()
+        root.setDetails("/Visa", [
+            field("card.holder", "Card holder", "J DOE"),
+            field("card.number", "Card number", "4111111111111111", true),
+            field("card.expiry", "Expiry", "04/29"),
+            field("card.cvv", "CVV", "123", true),
+            field("card.pin", "PIN", "4321", true),
+            field("notes", "Notes", "Travel card", false, true)
+        ], [], "", 0)
+        settle()
+        const details = child("entryDetails")
+        const pages = item("detailsCardPages")
+        const height = pages.height
+        const panel = item("detailsCardFields")
+        const rows = descendants(panel).filter(current => current.objectName.startsWith("detailsField:")).sort((left, right) => left.index - right.index)
+        compare(rows.map(row => row.objectName.slice(13)), ["card.holder", "card.number", "card.expiry", "card.cvv", "card.pin"], "the card details hold every card value, in order")
+
+        details.forceActiveFocus()
+        keyClick(Qt.Key_Right)
+        tryVerify(() => !details.cardView, 2000, "Right works as soon as the details are open, no pill needs focus")
+        keyClick(Qt.Key_Left)
+        tryVerify(() => details.cardView, 2000)
+        verify(root.helpModel("details").some(row => row.label === "Card or details"), "the keyboard help lists it")
+        item("detailsCardView").forceActiveFocus()
+        keyClick(Qt.Key_Right)
+        tryVerify(() => !child("detailsCard").visible, 2000, "Right shows the details")
+        verify(!details.cardView)
+        verify(item("detailsFieldsView").activeFocus, "the focus follows the selected tab")
+        compare(pages.height, height, "switching does not move what is below")
+        keyClick(Qt.Key_Left)
+        tryVerify(() => !panel.visible, 2000, "Left shows the card again")
+        verify(details.cardView && item("detailsCardView").activeFocus)
+
+        mouseDrag(pages, pages.width * 0.8, pages.height / 2, -pages.width * 0.7, 0)
+        tryVerify(() => !details.cardView && pages.offset === 1 && !child("detailsCard").visible, 2000, "a swipe to the left shows the details")
+        mouseDrag(pages, pages.width * 0.2, pages.height / 2, pages.width * 0.7, 0)
+        tryVerify(() => details.cardView && pages.offset === 0 && !panel.visible, 2000, "a swipe to the right shows the card")
+
+        mouseWheel(pages, pages.width / 2, pages.height / 2, 0, -240)
+        wait(300)
+        verify(details.cardView, "scrolling up or down leaves the card where it is")
+        mouseWheel(pages, pages.width / 2, pages.height / 2, -240, 0)
+        tryVerify(() => !details.cardView && !pages.moving, 2000, "a sideways scroll shows the details")
+        compare(pages.offset, 1, "the details slide fully into place")
+        mouseDrag(pages, pages.width * 0.5, pages.height / 2, pages.width * 0.1, 0)
+        tryVerify(() => !pages.moving, 2000)
+        verify(!details.cardView && pages.offset === 1, "a short drag springs back")
+        compare(copiedValues, [], "switching copies nothing")
+    }
+
+    function test_a_wifi_network_is_shared_with_a_code() {
+        const wifi = { "title": "Wi-Fi Home 5G", "path": "/Wi-Fi Home 5G", "kind": "login", "username": "Home 5G", "url": "androidapp://com.android.settings",
+                       "group": "", "hasPassword": true, "hasTotp": false, "totpPeriod": 30, "recent": 0, "tags": "wifi" }
+        const codes = []
+        root.wifiNetwork = (title, username) => username
+        root.wifiCode = (network, password) => {
+            codes.push([network, password])
+            return "1010\n0101\n1010\n0101"
+        }
+        root.setEntries(entries.concat([wifi]), ["Personal", "Work"])
+        open("wi-fi home")
+        root.showDetails()
+        compare(child("entryDetails").entry.path, "/Wi-Fi Home 5G")
+        root.setDetails("/Wi-Fi Home 5G", [field("username", "Network", "Home 5G"), field("password", "Password", "correct horse", true)], [], "", 0)
+        settle()
+        compare(codes, [], "the code is made only when asked for")
+        verify(item("detailsShareNetwork").visible)
+        click(item("detailsShareNetwork"))
+        const dialog = findChild(child("entryDetails"), "shareNetworkDialog")
+        tryVerify(() => dialog.opened, 2000, "Share network opens the code")
+        compare(codes, [["Home 5G", "correct horse"]])
+        compare(findChild(dialog.contentItem, "shareNetworkName").text, "Home 5G")
+        const code = findChild(dialog.contentItem, "shareNetworkCode")
+        verify(code.visible && code.width === code.height && code.width > 100, "a square code big enough to scan")
+        compare(code.Accessible.name, "QR code for Home 5G")
+        verify(root.panelHeight >= dialog.implicitHeight, "the quick window grows to hold the whole dialog")
+        compare(copiedValues, [], "sharing copies nothing")
+        keyClick(Qt.Key_Escape)
+        tryVerify(() => !dialog.visible, 2000, "Escape closes it")
+        compare(dialog.code, "", "the code with the password is not kept after closing")
+        click(item("detailsShareNetwork"))
+        tryVerify(() => dialog.opened, 2000)
+        root.clearDetailsSecrets()
+        tryVerify(() => !dialog.visible, 2000, "locking or hiding the quick window takes the code away")
+        compare(dialog.code, "")
+        root.setDetails("/Wi-Fi Home 5G", [field("username", "Network", "Home 5G"), field("password", "Password", "correct horse", true)], [], "", 0)
+        settle()
+
+        root.setDetails("/Wi-Fi Home 5G", [field("password", "Password", "correct horse", true)], [], "", 0)
+        root.wifiNetwork = (title, username) => ""
+        settle()
+        verify(!item("detailsShareNetwork").visible, "a network without a name cannot be shared")
     }
 
     function test_the_countdown_is_read_once_and_an_expired_code_says_it_refreshes() {
@@ -195,6 +327,8 @@ OverlayTestCase {
         compare(detailsText("card.number"), "•••• •••• •••• 1111")
         compare(detailsText("card.expiry"), "04/29")
         compare(detailsText("card.cvv"), "•••")
+        const pages = item("detailsCardPages")
+        tryVerify(() => !pages.moving && pages.offset === 1, 2000, "the details slide in")
         click(item("detailsShowButton:card.number"))
         compare(detailsText("card.number"), "4111 1111 1111 1111")
         compare(detailsText("notes"), "line one\nline two")

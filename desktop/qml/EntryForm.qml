@@ -17,6 +17,18 @@ ColumnLayout {
     property bool showPrivateKey: false
     property bool totpExpanded: false
     property bool totpOptions: false
+    property bool billingExpanded: false
+    readonly property var billingFields: [
+        { "name": "card.billing.name", "label": qsTr("Name", "person"), "placeholder": qsTr("if not the card holder") },
+        { "name": "card.billing.email", "label": qsTr("Email"), "placeholder": "" },
+        { "name": "card.billing.phone", "label": qsTr("Phone"), "placeholder": "" },
+        { "name": "card.billing.line1", "label": qsTr("Address line 1"), "placeholder": "" },
+        { "name": "card.billing.line2", "label": qsTr("Address line 2"), "placeholder": "" },
+        { "name": "card.billing.city", "label": qsTr("City"), "placeholder": "" },
+        { "name": "card.billing.region", "label": qsTr("State or region"), "placeholder": "" },
+        { "name": "card.billing.postal", "label": qsTr("Postal code"), "placeholder": "" },
+        { "name": "card.billing.country", "label": qsTr("Country"), "placeholder": "" }
+    ]
     property string originalSnapshot: ""
     property string originalTotpUri: ""
     property bool loaded: true
@@ -60,9 +72,12 @@ ColumnLayout {
     property var groupOptions: []
     readonly property string rootGroupLabel: "\u0000general"
     readonly property string rootGroupDisplayLabel: qsTr("General")
-    readonly property var kinds: ["login", "note", "card"].concat(sshKeys ? ["ssh"] : [])
-    readonly property var kindLabels: ({ "login": qsTr("Login"), "note": qsTr("Note"), "card": qsTr("Card"), "ssh": qsTr("SSH key") })
-    readonly property var editLabels: ({ "login": qsTr("Edit login"), "note": qsTr("Edit note"), "card": qsTr("Edit card"), "ssh": qsTr("Edit SSH key") })
+    readonly property var kinds: ["login", "note", "card"].concat(sshKeys ? ["ssh"] : []).concat(["wifi"])
+    readonly property var kindLabels: ({ "login": qsTr("Login"), "note": qsTr("Note"), "card": qsTr("Card"), "wifi": qsTr("Wi-Fi"), "ssh": qsTr("SSH key") })
+    readonly property var editLabels: ({ "login": qsTr("Edit login"), "note": qsTr("Edit note"), "card": qsTr("Edit card"), "wifi": qsTr("Edit Wi-Fi network"), "ssh": qsTr("Edit SSH key") })
+    readonly property bool hasPassword: kind === "login" || kind === "wifi"
+    readonly property string network: kind === "wifi" ? usernameField.text.trim() : ""
+    readonly property string networkTitle: network.length > 0 ? "Wi-Fi " + network : ""
     readonly property bool totpVisible: kind === "login" || totpExpanded || totpField.text.length > 0
     property alias group: groupField.editText
     property alias title: titleField.text
@@ -74,9 +89,11 @@ ColumnLayout {
     readonly property string expiryProblem: kind === "card" ? fieldProblem("card.expiry", expiryField.text) : ""
     property int websitesRevision: 0
     readonly property string websiteProblem: ((_, __) => kind === "login" || kind === "card" ? fieldProblem("urls", websites.join("\n")) : "")(websitesRevision, websites)
-    readonly property bool canSave: !busy && !validationError && loaded && titleField.text.trim().length > 0
+    readonly property bool titled: kind === "wifi" ? network.length > 0 : titleField.text.trim().length > 0
+    readonly property bool canSave: !busy && !validationError && loaded && titled
     readonly property string saveHint: !loaded || busy ? ""
-        : titleField.text.trim().length === 0 ? qsTr("Add a title to save this entry.")
+        : !titled && kind === "wifi" ? qsTr("Add the network name to save this Wi-Fi network.")
+        : !titled ? qsTr("Add a title to save this entry.")
         : validationError !== titleRequiredMessage ? validationError : ""
     spacing: theme.spaceM
 
@@ -271,7 +288,7 @@ ColumnLayout {
     function start(entry, isNew) {
         reset()
         originalPath = isNew ? "" : entry.path
-        kind = entry.kind || "login"
+        kind = entry.kind === "login" && (entry.tags || "").split(",").indexOf("wifi") >= 0 ? "wifi" : entry.kind || "login"
         creating = isNew
         loaded = isNew
         originalValues = ({})
@@ -302,7 +319,7 @@ ColumnLayout {
         const source = loadedValues || ({})
         const lines = (source["urls"] || "").split("\n").map(line => line.trim()).filter(line => line.length > 0)
         const result = { "notes": source["notes"] || "", "totp": (source["totp"] || "").trim() }
-        if (kind === "login") {
+        if (hasPassword) {
             result["username"] = source["username"] || ""
             result["password"] = source["password"] || ""
             result["urls"] = lines.join("\n")
@@ -312,6 +329,9 @@ ColumnLayout {
             result["card.expiry"] = typedValue("card.expiry", source["card.expiry"] || "")
             result["card.cvv"] = typedValue("card.cvv", source["card.cvv"] || "")
             result["card.pin"] = typedValue("card.pin", source["card.pin"] || "")
+            for (const field of billingFields.filter(field => (source[field.name] || "").length > 0)) {
+                result[field.name] = source[field.name]
+            }
             result["urls"] = lines.join("\n")
         } else if (kind === "ssh") {
             result["ssh.public"] = (source["ssh.public"] || "").trim()
@@ -348,6 +368,10 @@ ColumnLayout {
         expiryField.text = masked("card.expiry", loadedValues["card.expiry"])
         cvvField.text = masked("card.cvv", loadedValues["card.cvv"])
         pinField.text = masked("card.pin", loadedValues["card.pin"])
+        for (let index = 0; index < billingRepeater.count; ++index) {
+            billingRepeater.itemAt(index).input.text = loadedValues[billingFields[index].name] || ""
+        }
+        billingExpanded = billingFields.some(field => (loadedValues[field.name] || "").length > 0)
         publicKeyField.text = loadedValues["ssh.public"] || ""
         privateKeyField.text = loadedValues["ssh.private"] || ""
         passphraseField.text = loadedValues["ssh.passphrase"] || ""
@@ -488,6 +512,14 @@ ColumnLayout {
         field.cursorPosition = atEnd ? shown.length : Math.min(position, shown.length)
     }
 
+    function removeBilling() {
+        for (let index = 0; index < billingRepeater.count; ++index) {
+            billingRepeater.itemAt(index).input.text = ""
+        }
+        billingExpanded = false
+        Qt.callLater(function() { addBillingButton.forceActiveFocus() })
+    }
+
     function state() {
         return JSON.stringify([kind, titleField.text, groupField.editText, values(), dropPasskey, websites, customFields, markdownChoice])
     }
@@ -506,8 +538,8 @@ ColumnLayout {
 
     function values() {
         const result = { "notes": notesField.text, "totp": totpField.text.trim() }
-        if (kind === "login") {
-            result["username"] = usernameField.text
+        if (hasPassword) {
+            result["username"] = kind === "wifi" ? network : usernameField.text
             result["password"] = passwordField.text
             result["urls"] = websites.map(line => line.trim()).filter(line => line.length > 0).join("\n")
         } else if (kind === "card") {
@@ -516,6 +548,12 @@ ColumnLayout {
             result["card.expiry"] = typedValue("card.expiry", expiryField.text)
             result["card.cvv"] = typedValue("card.cvv", cvvField.text)
             result["card.pin"] = typedValue("card.pin", pinField.text)
+            for (let index = 0; index < billingRepeater.count; ++index) {
+                const text = billingRepeater.itemAt(index).input.text
+                if (text.length > 0) {
+                    result[billingFields[index].name] = text
+                }
+            }
             result["urls"] = websites.map(line => line.trim()).filter(line => line.length > 0).join("\n")
         } else if (kind === "ssh") {
             result["ssh.public"] = publicKeyField.text.trim()
@@ -560,6 +598,11 @@ ColumnLayout {
             return
         }
         kind = value
+        if (value === "wifi") {
+            totpField.clear()
+            totpExpanded = false
+            websites = [""]
+        }
         edited()
         Qt.callLater(function() { titleField.forceActiveFocus() })
     }
@@ -636,6 +679,10 @@ ColumnLayout {
         for (const field of [holderField, numberField, expiryField, cvvField, pinField, publicKeyField, privateKeyField, passphraseField, notesField]) {
             field.text = ""
         }
+        for (let index = 0; index < billingRepeater.count; ++index) {
+            billingRepeater.itemAt(index).input.text = ""
+        }
+        billingExpanded = false
         passkey = ""
         dropPasskey = false
         originalMarkdown = ""
@@ -698,10 +745,13 @@ ColumnLayout {
 
     function focusable() {
         const fields = [titleField, groupField]
-        if (kind === "login") {
+        if (hasPassword) {
             fields.push(usernameField, passwordField)
         } else if (kind === "card") {
             fields.push(holderField, numberField.input, expiryField, cvvField.input, pinField.input)
+            for (let index = 0; billingExpanded && index < billingRepeater.count; ++index) {
+                fields.push(billingRepeater.itemAt(index).input)
+            }
         }
         if (kind === "login" || kind === "card") {
             const ordered = Object.keys(websiteInputs).map(key => Number(key)).sort((a, b) => a - b)
@@ -748,11 +798,16 @@ ColumnLayout {
         Qt.callLater(function() { nextField.forceActiveFocus() })
     }
 
+    function automaticTitle() {
+        const typed = titleField.text.trim()
+        return kind === "wifi" && (typed.length === 0 || typed === "Wi-Fi " + (originalValues["username"] || "").trim())
+    }
+
     function submit(confirmedReplace) {
         if (groupField.creating) {
             groupField.finishNew(true)
         }
-        if (!loaded || busy || validationError || !titleField.text.trim()) {
+        if (!loaded || busy || validationError || !titled) {
             return
         }
         const currentTotp = totpField.text.trim()
@@ -780,7 +835,7 @@ ColumnLayout {
             "originalPath": originalPath,
             "kind": kind,
             "group": normalizedGroup(),
-            "title": titleField.text.trim(),
+            "title": automaticTitle() ? networkTitle : titleField.text.trim(),
             "values": changedValues(),
             "period": periodField.value,
             "digits": digitsField.value,
@@ -808,7 +863,7 @@ ColumnLayout {
     }
 
     function generate() {
-        if (kind !== "login") {
+        if (!hasPassword) {
             return
         }
         showPassword = true
@@ -933,7 +988,7 @@ ColumnLayout {
                         id: titleField
                         Accessible.name: qsTr("Title")
                         objectName: "entryTitleField"
-                        placeholderText: qsTr("Title")
+                        placeholderText: form.networkTitle || qsTr("Title")
                         font.pixelSize: theme.fontTitle
                         font.weight: Font.DemiBold
                     }
@@ -1149,12 +1204,17 @@ ColumnLayout {
             }
 
             Card {
-                visible: form.kind === "login"
+                visible: form.hasPassword
 
                 FieldRow {
-                    label: qsTr("Username")
+                    label: form.kind === "wifi" ? qsTr("Network") : qsTr("Username")
                     first: true
-                    PlainField { id: usernameField; objectName: "entryUsernameField"; placeholderText: qsTr("name or email"); Accessible.name: qsTr("Username") }
+                    PlainField {
+                        id: usernameField
+                        objectName: "entryUsernameField"
+                        placeholderText: form.kind === "wifi" ? qsTr("network name") : qsTr("name or email")
+                        Accessible.name: form.kind === "wifi" ? qsTr("Network") : qsTr("Username")
+                    }
                 }
                 FieldRow {
                     label: qsTr("Password")
@@ -1162,7 +1222,7 @@ ColumnLayout {
                         id: passwordField
                         Accessible.name: qsTr("Password")
                         objectName: "entryPasswordField"
-                        placeholderText: qsTr("optional")
+                        placeholderText: form.kind === "wifi" ? qsTr("leave empty for an open network") : qsTr("optional")
                         font.family: "monospace"
                         echoMode: form.showPassword ? TextInput.Normal : TextInput.Password
                     }
@@ -1217,6 +1277,68 @@ ColumnLayout {
                 FieldRow {
                     label: qsTr("PIN")
                     SecretField { id: pinField; name: "entryCardPinField"; mask: "card.pin"; label: qsTr("PIN") }
+                }
+            }
+
+            OverlayButton {
+                id: addBillingButton
+                objectName: "addBillingButton"
+                visible: form.kind === "card" && !form.billingExpanded
+                variant: "quiet"
+                Layout.alignment: Qt.AlignLeft
+                compact: true
+                iconName: "plus"
+                text: qsTr("Add a billing address")
+                onClicked: {
+                    form.billingExpanded = true
+                    Qt.callLater(function() { billingRepeater.itemAt(0).input.forceActiveFocus() })
+                }
+            }
+
+            Card {
+                objectName: "entryBilling"
+                visible: form.kind === "card" && form.billingExpanded
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: theme.spaceXl
+                    Layout.rightMargin: theme.spaceS
+                    Layout.topMargin: theme.spaceXs
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Billing address")
+                        color: theme.placeholderText
+                        font.pixelSize: theme.fontCaption
+                    }
+                    OverlayButton {
+                        objectName: "removeBillingButton"
+                        variant: "quiet"
+                        compact: true
+                        text: qsTr("Remove")
+                        enabled: !form.busy
+                        onClicked: form.removeBilling()
+                    }
+                }
+                Repeater {
+                    id: billingRepeater
+                    model: form.billingFields
+
+                    FieldRow {
+                        id: billingRow
+                        required property var modelData
+                        required property int index
+                        property alias input: billingInput
+                        label: modelData.label
+                        first: index === 0
+
+                        PlainField {
+                            id: billingInput
+                            objectName: "entryBillingField:" + billingRow.modelData.name
+                            placeholderText: billingRow.modelData.placeholder
+                            Accessible.name: billingRow.modelData.label
+                        }
+                    }
                 }
             }
 
@@ -1464,7 +1586,7 @@ ColumnLayout {
 
             OverlayButton {
                 objectName: "addTotpButton"
-                visible: !form.totpVisible
+                visible: !form.totpVisible && form.kind !== "wifi"
                 variant: "quiet"
                 Layout.alignment: Qt.AlignLeft
                 compact: true

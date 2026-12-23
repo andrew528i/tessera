@@ -1,0 +1,32 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="tessera.css">
+  <script src="page.js" defer></script>
+  <script src="common.js" defer></script>
+  <script src="ui.js" defer></script>
+  <script src="popup.js" defer></script>
+</head>
+<body class="popup">
+  <header class="bar">
+    <svg class="mark" viewBox="0 0 96 96" aria-hidden="true">
+      <rect x="4" y="4" width="40" height="40" rx="9" class="mark-light"/>
+      <rect x="52" y="4" width="40" height="40" rx="9" class="mark-accent"/>
+      <rect x="4" y="52" width="40" height="40" rx="9" class="mark-muted"/>
+      <rect x="52" y="52" width="40" height="40" rx="9" class="mark-light"/>
+    </svg>
+    <h1 data-text="extensionName"></h1>
+    <span id="vault" class="pill" hidden></span>
+  </header>
+  <label class="search" id="search-box" hidden>
+    <input id="search" type="search" role="combobox" aria-controls="list" aria-expanded="false" aria-autocomplete="list" autocomplete="off" spellcheck="false" maxlength="200" data-placeholder="searchPlaceholder" data-label="searchLabel">
+  </label>
+  <main id="content">
+    <p id="section" class="section" hidden></p>
+    <div id="list" role="listbox" hidden></div>
+    <section id="state" class="state" role="status" aria-live="polite" hidden></section>
+  </main>
+  <p id="toast" class="toast" role="status"></p>
+</body>
+</html>

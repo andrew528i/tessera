@@ -19,7 +19,7 @@ pub mod x11;
 
 #[cfg(target_os = "linux")]
 pub use linux::{
-    Desktop, hand_over, import_totp, newer_install, notify, on_vpn, open_running, quick_running, raise_on_kwin, raise_running, register_app, running,
+    Desktop, hand_over, import_totp, newer_install, notify, notify_open, on_vpn, open_running, quick_running, raise_on_kwin, raise_running, register_app, running,
     screenshot, show_running, still_active, tray_action,
 };
 #[cfg(target_os = "linux")]

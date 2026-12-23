@@ -2,6 +2,8 @@ pub mod activity;
 pub mod apps;
 pub mod attempts;
 pub mod backup;
+pub mod browser;
+pub mod checkout;
 pub mod clock;
 pub mod code;
 pub mod crypto;
@@ -46,3 +48,4 @@ pub use hidden::Space;
 pub use vault::{Change, ConflictChoice, Group, GroupTarget, ImportChoices, ImportPreview, ImportReport, Placement, PreviewRow, RowDetails, RowExisting, RowField, RowStatus, RowVersion, UndoPreview, Vault};
 
 pub const SSH_KEYS: bool = false;
+pub const RELEASE: &str = env!("CARGO_PKG_VERSION");

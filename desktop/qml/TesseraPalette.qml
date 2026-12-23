@@ -21,6 +21,8 @@ QtObject {
     readonly property color synced: dark ? "#6fc28b" : "#2a8a52"
     readonly property color letter: "#edeff2"
     readonly property color logoTile: "#f2f3f5"
+    readonly property color qrPaper: "#ffffff"
+    readonly property color qrInk: "#141619"
     readonly property color logoBorder: dark ? "#474e59" : "#c5cbd3"
     readonly property color scrim: "#8c000000"
     readonly property var tagOrder: ["note", "card", "ssh", "wifi", "app", "totp", "passkey", "files"]

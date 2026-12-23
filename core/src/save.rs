@@ -1,7 +1,7 @@
 use zeroize::Zeroizing;
 
 use crate::id::Id;
-use crate::site::{base, host};
+use crate::site::{self, Origin, base, host};
 
 pub const EXACT: i32 = 100;
 pub const PAGE: i32 = 90;
@@ -196,6 +196,33 @@ pub fn score_urls(title: &str, urls: &[String], target: &Target) -> i32 {
     } else {
         0
     }
+}
+
+pub fn score_page(urls: &[String], page: &Origin) -> i32 {
+    let page_host = page.host.strip_prefix("www.").unwrap_or(&page.host);
+    urls.iter()
+        .map(|url| url.trim().to_lowercase())
+        .filter(|url| !url.starts_with("androidapp://"))
+        .map(|url| {
+            let secure = match url.split_once("://").map(|(scheme, _)| scheme) {
+                None | Some("https") => true,
+                Some("http") => false,
+                Some(_) => return 0,
+            };
+            let known = host(&url);
+            if known.is_empty() || site::port(&url) != page.port || (secure && !page.secure) {
+                return 0;
+            }
+            if known == page_host {
+                EXACT
+            } else if page.secure && !site::address(page_host) && base(&known) == base(page_host) {
+                SAME_SITE
+            } else {
+                0
+            }
+        })
+        .max()
+        .unwrap_or(0)
 }
 
 pub fn belongs_urls(urls: &[String], target: &Target) -> bool {
@@ -570,5 +597,53 @@ mod tests {
         let found = match_save(std::slice::from_ref(&atlas), &signup);
         assert_eq!(found.entry, Some(Id([1; 16])), "a password-only reset is never a new account");
         assert!(match_save(&[atlas, second], &signup).choice);
+    }
+
+    #[test]
+    fn a_page_gets_only_the_logins_of_its_own_origin() {
+        let page = |text: &str| crate::site::origin(text).expect("an origin");
+        let urls = |list: &[&str]| list.iter().map(|url| url.to_string()).collect::<Vec<_>>();
+        let github = urls(&["https://github.com/login", "androidapp://com.github.android"]);
+        assert_eq!(score_page(&github, &page("https://github.com")), EXACT);
+        assert_eq!(score_page(&github, &page("https://www.github.com")), EXACT);
+        assert_eq!(score_page(&github, &page("https://gist.github.com")), SAME_SITE);
+        assert_eq!(score_page(&urls(&["github.com"]), &page("https://github.com")), EXACT);
+        assert_eq!(score_page(&urls(&["https://WWW.GitHub.com"]), &page("https://github.com")), EXACT);
+        for other in ["https://evil-github.com", "https://github.com.evil.net", "https://github.io", "https://alice.github.io", "https://github.co"] {
+            assert_eq!(score_page(&github, &page(other)), 0, "{other}");
+        }
+        let pages = urls(&["https://alice.github.io"]);
+        assert_eq!(score_page(&pages, &page("https://blog.alice.github.io")), SAME_SITE);
+        assert_eq!(score_page(&pages, &page("https://bob.github.io")), 0);
+        assert_eq!(score_page(&urls(&["androidapp://com.github.android"]), &page("https://github.com")), 0, "an app link is no proof of owning the site");
+        assert_eq!(score_page(&urls(&["ftp://github.com"]), &page("https://github.com")), 0);
+        assert_eq!(score_page(&[], &page("https://github.com")), 0);
+    }
+
+    #[test]
+    fn a_page_without_tls_gets_only_logins_saved_for_that_exact_http_address() {
+        let page = |text: &str| crate::site::origin(text).expect("an origin");
+        let urls = |list: &[&str]| list.iter().map(|url| url.to_string()).collect::<Vec<_>>();
+        assert_eq!(score_page(&urls(&["https://bank.com"]), &page("http://bank.com")), 0);
+        assert_eq!(score_page(&urls(&["bank.com"]), &page("http://bank.com")), 0);
+        assert_eq!(score_page(&urls(&["http://bank.com"]), &page("http://bank.com")), EXACT);
+        assert_eq!(score_page(&urls(&["http://www.bank.com"]), &page("http://login.bank.com")), 0);
+        assert_eq!(score_page(&urls(&["http://bank.com"]), &page("https://bank.com")), EXACT);
+        assert_eq!(score_page(&urls(&["http://192.168.1.1"]), &page("http://192.168.1.1")), EXACT);
+        assert_eq!(score_page(&urls(&["http://192.168.1.1"]), &page("http://192.168.1.2")), 0);
+        assert_eq!(score_page(&urls(&["http://[::1]:8080/"]), &page("http://[::1]:8080")), EXACT);
+    }
+
+    #[test]
+    fn a_page_on_another_port_is_another_origin() {
+        let page = |text: &str| crate::site::origin(text).expect("an origin");
+        let urls = |list: &[&str]| list.iter().map(|url| url.to_string()).collect::<Vec<_>>();
+        assert_eq!(score_page(&urls(&["https://example.com:8443/login"]), &page("https://example.com:8443")), EXACT);
+        assert_eq!(score_page(&urls(&["example.com:8443"]), &page("https://example.com:8443")), EXACT);
+        assert_eq!(score_page(&urls(&["https://example.com:8443"]), &page("https://example.com")), 0);
+        assert_eq!(score_page(&urls(&["https://example.com"]), &page("https://example.com:8443")), 0);
+        assert_eq!(score_page(&urls(&["https://example.com:443"]), &page("https://example.com")), EXACT);
+        assert_eq!(score_page(&urls(&["http://127.0.0.1:8000"]), &page("http://127.0.0.1:8001")), 0);
+        assert_eq!(score_page(&urls(&["https://example.com:8443", "https://example.com"]), &page("https://example.com")), EXACT);
     }
 }

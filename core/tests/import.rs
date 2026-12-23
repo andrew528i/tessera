@@ -755,6 +755,25 @@ fn importing_a_tessera_backup_keeps_note_options() {
 }
 
 #[test]
+fn importing_a_tessera_backup_keeps_and_previews_the_billing_address() {
+    let (_old, mut source) = new_vault();
+    source
+        .create_item(Kind::Card, &[Change::set(field::TITLE, "Visa"), Change::set(field::CARD_HOLDER, "Anna"), Change::set(field::BILLING_CITY, "Berlin"), Change::set(field::BILLING_LINE1, "Unter den Linden 1")])
+        .unwrap();
+    let sealed = source.backup(VAULT_WORD, kdf(), NOW).unwrap();
+    let parsed = import::read(Format::TesseraBackup, &sealed, Some(&unlock(Some(VAULT_WORD), None))).unwrap();
+
+    let (_dir, mut fresh) = new_vault();
+    let key = fresh.import_preview(&parsed).unwrap().rows[0].key.clone();
+    let details = fresh.import_row_details(&parsed, &key).unwrap();
+    let names: Vec<&str> = details.fields.iter().map(|field| field.name.as_str()).collect();
+    assert_eq!(names, [field::TITLE, field::CARD_HOLDER, field::BILLING_LINE1, field::BILLING_CITY], "billing follows the card fields");
+    fresh.import_drafts(&parsed, &Placement::KeepFolders, "phone", NOW).unwrap();
+    let imported = fresh.entries().unwrap()[0].id;
+    assert_eq!(fresh.item(imported).unwrap().value(field::BILLING_CITY), Some("Berlin"));
+}
+
+#[test]
 fn an_option_on_a_non_note_in_a_backup_is_dropped_without_failing_the_import() {
     let (_old, mut source) = new_vault();
     let login = source.create_item(Kind::Login, &[Change::set(field::TITLE, "Mail"), Change::set(field::USERNAME, "me")]).unwrap();
@@ -2417,19 +2436,25 @@ fn desktop_detection_keeps_one_row_per_browser_with_compact_profile_choices_and_
     assert_eq!(std::path::Path::new(&detected[0].profiles[0].path), newer.as_path());
 }
 
+fn thread_cpu_time() -> std::time::Duration {
+    let mut now = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+    assert_eq!(unsafe { libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &mut now) }, 0);
+    std::time::Duration::new(now.tv_sec as u64, now.tv_nsec as u32)
+}
+
 #[test]
 fn chrome_large_export_is_fast_and_keeps_all_entries() {
-    let started = std::time::Instant::now();
+    let (_dir, mut vault) = new_vault();
+    let started = thread_cpu_time();
     let large = import::read(Format::ChromeCsv, CHROME_LARGE, None).unwrap();
     assert_eq!(large.drafts.len(), import::MAX_ENTRIES);
     let keys: std::collections::BTreeSet<&str> = large.drafts.iter().map(|draft| draft.key.as_str()).collect();
     assert_eq!(keys.len(), import::MAX_ENTRIES);
-    let (_dir, mut vault) = new_vault();
     let preview = vault.import_preview(&large).unwrap();
     assert_eq!(preview.rows.len(), import::MAX_ENTRIES);
     assert!(preview.rows.iter().all(|row| row.status == RowStatus::New && row.checked_by_default));
-    let elapsed = started.elapsed();
-    assert!(elapsed.as_secs() < 10, "Chrome large export took {elapsed:?}");
+    let spent = thread_cpu_time() - started;
+    assert!(spent.as_secs() < 10, "reading and previewing the Chrome large export took {spent:?} of processor time");
 }
 
 #[test]

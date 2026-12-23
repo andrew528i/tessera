@@ -46,6 +46,7 @@ Item {
 
     readonly property var flick: settingsScroll.contentItem
     property bool hiddenOpen: false
+    property bool browsersOpen: false
 
     function resetScroll() {
         if (flick && flick.contentY !== undefined) {
@@ -72,6 +73,7 @@ Item {
 
     onVisibleChanged: {
         hiddenOpen = false
+        browsersOpen = false
         if (visible) {
             resetScroll()
         }
@@ -84,7 +86,7 @@ Item {
     }
 
     Keys.onPressed: function(event) {
-        if (!settingsRoot.visible || settingsRoot.hiddenOpen || !settingsRoot.flick) {
+        if (!settingsRoot.visible || settingsRoot.hiddenOpen || settingsRoot.browsersOpen || !settingsRoot.flick) {
             return
         }
         const step = settingsRoot.flick.height * 0.8
@@ -104,7 +106,7 @@ Item {
         id: settingsScroll
         objectName: "settingsScroll"
         anchors.fill: parent
-        visible: !settingsRoot.hiddenOpen
+        visible: !settingsRoot.hiddenOpen && !settingsRoot.browsersOpen
         clip: true
         contentWidth: availableWidth
         ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
@@ -404,6 +406,15 @@ Item {
                     }
                     OverlayButton { objectName: "listenRetry"; compact: true; Layout.alignment: Qt.AlignVCenter; visible: main.listenFailed; text: qsTr("Retry"); onClicked: main.refreshListen() }
                 }
+                SettingsDivider {}
+                SettingsActionRow {
+                    id: browsersRow
+                    objectName: "browsersOpen"
+                    iconName: "globe"
+                    text: qsTr("Browsers")
+                    subtitle: qsTr("Browsers where the Tessera extension fills your logins")
+                    onClicked: settingsRoot.browsersOpen = true
+                }
             }
 
             Label { text: qsTr("Appearance"); color: theme.windowText; font.pixelSize: theme.fontLarge; font.weight: Font.DemiBold; Layout.topMargin: theme.spaceS }
@@ -475,6 +486,16 @@ Item {
         visible: settingsRoot.hiddenOpen
         main: settingsRoot.main
         onCloseRequested: settingsRoot.hiddenOpen = false
+    }
+    BrowsersPage {
+        objectName: "browsersView"
+        anchors.fill: parent
+        visible: settingsRoot.browsersOpen
+        main: settingsRoot.main
+        onCloseRequested: {
+            settingsRoot.browsersOpen = false
+            browsersRow.forceActiveFocus()
+        }
     }
     TesseraMenu {
         id: languageMenu

@@ -194,9 +194,16 @@ pub struct RowDetails {
     pub existing: Option<RowExisting>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct PairShape {
+    pairs: usize,
+    opaque: usize,
+    warning: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HiddenStatus {
     pub waiting_for_devices: bool,
+    pub waiting_for: Vec<String>,
     pub weaker_deniability: bool,
     pub entries: usize,
     pub opaque_rows: usize,
@@ -223,6 +230,7 @@ pub struct Vault {
     newest: Option<Stamp>,
     seen: Option<i64>,
     suppress: bool,
+    settling: bool,
     awaiting_sync: bool,
     hidden_inbox: Vec<inbox::KeyPair>,
     allowed_cache: Option<(Vec<u8>, bool)>,
@@ -371,9 +379,12 @@ fn statements_digest(statements: &[Vec<u8>]) -> Vec<u8> {
     context.finish().as_ref().to_vec()
 }
 
+fn waiting_for(header: &Header, statements: &[Vec<u8>]) -> Vec<String> {
+    Members::compute(Some(header), statements).behind().into_iter().map(|member| member.name.clone()).collect()
+}
+
 fn allowed_value(header: &Header, statements: &[Vec<u8>]) -> bool {
-    let members = Members::compute(Some(header), statements);
-    members.devices.is_empty() || members.devices.values().all(|member| member.version >= crate::members::APP_VERSION)
+    waiting_for(header, statements).is_empty()
 }
 
 fn merge_rows(keys: &Keys, rows: Vec<Row>) -> Merged {
@@ -493,7 +504,7 @@ impl Vault {
         vault.maintain_with(now, 0, reserve)?;
         if hidden_password.is_some() {
             vault.write_hidden_root(&hidden, now, true)?;
-            vault.install_hidden_inbox(&hidden, &pair, true)?;
+            vault.install_hidden_inbox(&hidden, &pair, true, now)?;
         }
         Ok(vault)
     }
@@ -628,6 +639,10 @@ impl Vault {
         if live.iter().any(|id| !gone.contains(id)) { Ok(()) } else { Err(Error::WrongPassword) }
     }
 
+    pub fn with_keys_read(path: &Path, keys: Keys) -> Result<Self> {
+        Self::with_space(replica::open(path)?, path, keys, Space::Ordinary, None, None, None)
+    }
+
     pub fn with_keys(path: &Path, keys: Keys) -> Result<Self> {
         let db = replica::open(path)?;
         let mut vault = Self::with_space(db, path, keys, Space::Ordinary, None, None, None)?;
@@ -697,6 +712,7 @@ impl Vault {
             newest: None,
             seen: None,
             suppress: false,
+            settling: false,
             awaiting_sync: false,
             hidden_inbox: Vec::new(),
             allowed_cache: allowed,
@@ -798,11 +814,17 @@ impl Vault {
             .collect())
     }
 
-    fn install_hidden_inbox(&mut self, hidden: &HiddenKeys, pair: &inbox::KeyPair, burst: bool) -> Result<bool> {
+    fn install_hidden_inbox(&mut self, hidden: &HiddenKeys, pair: &inbox::KeyPair, burst: bool, now: u64) -> Result<bool> {
         if !self.opaque_allowed()? {
             return Ok(false);
         }
         let parts = inbox::keypair_parts(pair);
+        if !burst {
+            let shape = self.pair_shape(now)?;
+            if shape.pairs + parts.len() > shape.warning {
+                return Ok(false);
+            }
+        }
         let mut rows = self.space_rows(hidden)?;
         if rows.freed.len() + rows.free.len() < parts.len() {
             return Ok(false);
@@ -850,7 +872,7 @@ impl Vault {
         Ok(rows)
     }
 
-    fn hidden_inbox_pair(&mut self) -> Result<Option<inbox::KeyPair>> {
+    fn hidden_inbox_pair(&mut self, now: u64) -> Result<Option<inbox::KeyPair>> {
         if let Some(pair) = self.hidden_inbox.first() {
             return Ok(Some(pair.clone()));
         }
@@ -861,7 +883,7 @@ impl Vault {
         if pairs.is_empty() {
             let Some(hidden) = self.hidden.clone() else { return Ok(None) };
             let pair = inbox::generate()?;
-            if !self.install_hidden_inbox(&hidden, &pair, false)? {
+            if !self.install_hidden_inbox(&hidden, &pair, false, now)? {
                 return Ok(None);
             }
             pairs.push(pair);
@@ -874,10 +896,14 @@ impl Vault {
     }
 
     pub fn hidden_inbox_public(&mut self) -> Result<Option<Vec<u8>>> {
+        self.hidden_inbox_public_at(now_millis())
+    }
+
+    pub fn hidden_inbox_public_at(&mut self, now: u64) -> Result<Option<Vec<u8>>> {
         if self.space != Space::Hidden {
             return Ok(None);
         }
-        Ok(self.hidden_inbox_pair()?.map(|pair| pair.public))
+        Ok(self.hidden_inbox_pair(now)?.map(|pair| pair.public))
     }
 
     fn aux_state(&mut self) -> Result<ChaffState> {
@@ -1170,6 +1196,19 @@ impl Vault {
         let root = self.root;
         let allowed = self.opaque_allowed()?;
         let entries = self.cache.values().filter(|item| Some(item.id) != root && is_entry(item)).count();
+        let shape = self.pair_shape(now)?;
+        let flagged = root.and_then(|root| self.cache.get(&root)).and_then(|item| item.value("custom.over")).is_some_and(|value| value != "0");
+        let over_target = flagged || shape.pairs > shape.warning || entries.saturating_add(1) > shape.opaque.max(hidden::FLOOR);
+        Ok(Some(HiddenStatus {
+            waiting_for_devices: !allowed,
+            waiting_for: if allowed { Vec::new() } else { waiting_for(&self.header()?, &replica::statements(&self.db)?) },
+            weaker_deniability: over_target,
+            entries,
+            opaque_rows: shape.opaque,
+        }))
+    }
+
+    fn pair_shape(&self, now: u64) -> Result<PairShape> {
         let outer = self.outer.as_ref().ok_or(Error::Corrupt)?;
         let mut groups: BTreeMap<Id, (usize, bool)> = BTreeMap::new();
         for row in replica::all_rows(&self.db)? {
@@ -1178,19 +1217,11 @@ impl Vault {
             entry.0 += 1;
             entry.1 &= opaque;
         }
-        let opaque_count = groups.values().filter(|(_, opaque)| *opaque).count();
+        let opaque = groups.values().filter(|(_, opaque)| *opaque).count();
         let pairs = groups.values().filter(|(rows, opaque)| *opaque && *rows > 1).count();
         let members = Members::compute(Some(&self.header()?), &replica::statements(&self.db)?);
         let device_days: usize = members.devices.values().map(|member| (now.saturating_sub(member.added) / hidden::DAY_MILLIS) as usize + 1).sum();
-        let flagged = root.and_then(|root| self.cache.get(&root)).and_then(|item| item.value("custom.over")).is_some_and(|value| value != "0");
-        let over_target =
-            flagged || pairs > hidden::pair_warning(opaque_count, device_days) || entries.saturating_add(1) > opaque_count.max(hidden::FLOOR);
-        Ok(Some(HiddenStatus {
-            waiting_for_devices: !allowed,
-            weaker_deniability: over_target,
-            entries,
-            opaque_rows: opaque_count,
-        }))
+        Ok(PairShape { pairs, opaque, warning: hidden::pair_warning(opaque, device_days) })
     }
 
     pub fn keys(&self) -> &Keys {
@@ -1236,6 +1267,7 @@ impl Vault {
         let mut freed = BTreeSet::new();
         let mut root = None;
         let mut root_deleted = false;
+        let mut displaced = false;
         let mut dead: BTreeSet<String> = BTreeSet::new();
         let hidden = self.hidden.clone();
         let outer = self.outer.clone();
@@ -1244,6 +1276,7 @@ impl Vault {
             let single = self.space == Space::Hidden && rows.len() == 1 && outer.as_ref().is_some_and(|outer| is_free_row(outer, &rows[0]));
             let merged = merge_rows_with(&self.keys, self.space, hidden.as_ref(), outer.as_ref(), rows);
             dead.extend(merged.dead.iter().cloned());
+            displaced |= !merged.displaced.is_empty();
             if let Some(was_root) = merged.deleted {
                 root_deleted |= was_root;
                 if merged.readable.len() > 1 || !merged.displaced.is_empty() {
@@ -1325,6 +1358,16 @@ impl Vault {
         self.root = root;
         self.newer = newer;
         self.seen = Some(version);
+        if displaced && self.space == Space::Hidden && !self.suppress && !self.settling && self.opaque_allowed()? {
+            self.settling = true;
+            let settled = self.settle();
+            let refreshed = if settled.is_ok() { self.refresh() } else { Ok(()) };
+            self.settling = false;
+            if settled.is_err() {
+                self.invalidate();
+            }
+            refreshed?;
+        }
         Ok(())
     }
 
@@ -1547,6 +1590,21 @@ impl Vault {
             batch.save(item)
         })?;
         self.forget_saved_passwords(&changes)
+    }
+
+    pub fn mark_task(&mut self, id: Id, revision: &str, line: usize, done: bool) -> Result<()> {
+        let item = self.item(id)?;
+        if crate::item::revision(item) != revision {
+            return Err(Error::Conflict);
+        }
+        let notes = item.fields.get(field::NOTES).filter(|_| item.markdown()).ok_or_else(|| invalid("the entry has no Markdown note"))?;
+        let text = notes.value.as_deref().unwrap_or_default();
+        let marked = crate::markdown::mark_task(text, line, done).ok_or_else(|| invalid("the line is not a checklist item"))?;
+        let change = Change { name: field::NOTES.to_owned(), value: Some(marked), protected: notes.protected };
+        if change.value.as_deref() == Some(text) {
+            return Ok(());
+        }
+        self.update_loaded(id, revision, &[change])
     }
 
     fn forget_saved_passwords(&mut self, changes: &[Change]) -> Result<()> {
@@ -3134,7 +3192,7 @@ impl Vault {
 
     fn apply_hidden_inbox(&mut self, now: u64, device_name: &str) -> Result<Vec<inbox::AppliedRecord>> {
         let header = self.header()?;
-        if self.hidden_inbox_pair()?.is_none() {
+        if self.hidden_inbox_pair(now)?.is_none() {
             return Ok(Vec::new());
         }
         let pairs = self.hidden_inbox.clone();
@@ -3159,8 +3217,8 @@ impl Vault {
                     continue;
                 }
                 match inbox::open_any_hidden_record(&pairs, header.vault, row.id, &inner) {
-                    Ok(record) => candidates.push((id, row.hash.clone(), Found::Record(Box::new(record)))),
-                    Err(Error::Invalid(message)) => candidates.push((id, row.hash.clone(), Found::Rejected(message))),
+                    Ok(record) => candidates.push((id, replica::hash(&inner), Found::Record(Box::new(record)))),
+                    Err(Error::Invalid(message)) => candidates.push((id, replica::hash(&inner), Found::Rejected(message))),
                     Err(_) => {}
                 }
             }
@@ -3333,7 +3391,8 @@ impl Vault {
     pub(crate) fn write<T>(&mut self, work: impl FnOnce(&mut Batch<'_>) -> Result<T>) -> Result<T> {
         self.refresh()?;
         if self.space == Space::Hidden && !self.opaque_allowed()? {
-            return Err(invalid("every device needs to update before the hidden space can change"));
+            let names = waiting_for(&self.header()?, &replica::statements(&self.db)?);
+            return Err(invalid(format!("devices to update before the hidden space can change: {}", names.join(", "))));
         }
         let tx = self.db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let header = replica::header(&tx)?.ok_or(Error::Corrupt)?;
@@ -3612,12 +3671,11 @@ impl Batch<'_> {
     }
 
     fn is_record(&self, row: &Row) -> bool {
-        if self.applying.as_ref().is_some_and(|hash| *hash != row.hash) {
-            return false;
-        }
         let (pairs, vault) = &self.records;
         self.outer.as_ref().is_some_and(|outer| {
-            hidden::outer_open(outer, row.epoch, row.id, &row.blob).is_ok_and(|inner| inbox::open_any_hidden_record(pairs, *vault, row.id, &inner).is_ok())
+            hidden::outer_open(outer, row.epoch, row.id, &row.blob).is_ok_and(|inner| {
+                self.applying.as_ref().is_none_or(|hash| *hash == replica::hash(&inner)) && inbox::open_any_hidden_record(pairs, *vault, row.id, &inner).is_ok()
+            })
         })
     }
 
@@ -3832,22 +3890,7 @@ impl PreviewIndex {
 }
 
 fn ordered_fields(fields: BTreeMap<String, (String, bool)>) -> Vec<RowField> {
-    let order = [
-        field::TITLE,
-        field::USERNAME,
-        field::PASSWORD,
-        field::TOTP,
-        field::URLS,
-        field::CARD_HOLDER,
-        field::CARD_NUMBER,
-        field::CARD_EXPIRY,
-        field::CARD_CVV,
-        field::CARD_PIN,
-        field::SSH_PUBLIC,
-        field::SSH_PRIVATE,
-        field::SSH_PASSPHRASE,
-        field::NOTES,
-    ];
+    let order = crate::item::ORDERED_FIELDS;
     let mut names: Vec<&String> = fields.keys().collect();
     names.sort_by_key(|name| {
         let known = order.iter().position(|candidate| candidate == name);
@@ -4471,6 +4514,68 @@ mod tests {
     }
 
     #[test]
+    fn ticking_a_task_saves_the_note_with_history_and_keeps_it_protected() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("replica.db");
+        let mut vault = Vault::create(&path, b"password", test_kdf()).unwrap();
+        let note = vault
+            .create_item(Kind::Note, &[Change::set(field::TITLE, "Trip"), Change::secret(field::NOTES, "# Trip\n- [ ] Passport\n- [x] Tickets")])
+            .unwrap();
+        let revision = crate::item::revision(vault.item(note).unwrap());
+        vault.mark_task(note, &revision, 1, true).unwrap();
+        let item = vault.item(note).unwrap();
+        assert_eq!(item.value(field::NOTES), Some("# Trip\n- [x] Passport\n- [x] Tickets"));
+        assert!(item.fields[field::NOTES].protected, "a protected note stays protected");
+        assert_eq!(item.history.len(), 1);
+        assert_eq!(item.history[0].fields[field::NOTES].value, "# Trip\n- [ ] Passport\n- [x] Tickets", "the old text is in History");
+
+        assert!(matches!(vault.mark_task(note, &revision, 2, false), Err(Error::Conflict)), "a stale view is refused");
+        let revision = crate::item::revision(vault.item(note).unwrap());
+        assert!(matches!(vault.mark_task(note, &revision, 0, true), Err(Error::Invalid(_))), "a heading is no task");
+        vault.mark_task(note, &revision, 2, true).unwrap();
+        assert_eq!(vault.item(note).unwrap().history.len(), 1, "a box already in that state changes nothing");
+        assert!(matches!(vault.mark_task(note, "stale", 2, true), Err(Error::Conflict)), "even then a stale view is refused");
+        vault.mark_task(note, &revision, 2, false).unwrap();
+        assert_eq!(vault.item(note).unwrap().value(field::NOTES), Some("# Trip\n- [x] Passport\n- [ ] Tickets"));
+
+        let plain = vault.create_item(Kind::Note, &[Change::set(field::TITLE, "Plain"), Change::set(field::NOTES, "- [ ] one"), Change::set(crate::item::option::MARKDOWN, "off")]).unwrap();
+        let revision = crate::item::revision(vault.item(plain).unwrap());
+        assert!(matches!(vault.mark_task(plain, &revision, 0, true), Err(Error::Invalid(_))), "a note shown as plain text has no boxes");
+        let login = vault.create_item(Kind::Login, &[Change::set(field::TITLE, "Mail"), Change::set(field::NOTES, "- [ ] one")]).unwrap();
+        let revision = crate::item::revision(vault.item(login).unwrap());
+        assert!(matches!(vault.mark_task(login, &revision, 0, true), Err(Error::Invalid(_))));
+    }
+
+    #[test]
+    fn billing_address_fields_are_saved_reopened_and_cleared_like_other_card_fields() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("replica.db");
+        let mut vault = Vault::create(&path, b"password", test_kdf()).unwrap();
+        let card = vault
+            .create_item(
+                Kind::Card,
+                &[
+                    Change::set(field::TITLE, "Visa"),
+                    Change::secret(field::CARD_NUMBER, "4111111111111111"),
+                    Change::set(field::BILLING_LINE1, "Unter den Linden 1"),
+                    Change::set(field::BILLING_POSTAL, "10117"),
+                    Change::set(field::BILLING_COUNTRY, "Germany"),
+                    Change::set(field::BILLING_EMAIL, "anna@example.com"),
+                ],
+            )
+            .unwrap();
+        vault.update(card, &[Change::clear(field::BILLING_EMAIL), Change::set(field::BILLING_CITY, "Berlin")]).unwrap();
+        drop(vault);
+        let mut vault = Vault::unlock(&path, b"password").unwrap();
+        let item = vault.item(card).unwrap();
+        assert_eq!(item.value(field::BILLING_LINE1), Some("Unter den Linden 1"));
+        assert_eq!(item.value(field::BILLING_CITY), Some("Berlin"));
+        assert_eq!(item.value(field::BILLING_EMAIL), None);
+        assert_eq!(item.history[0].fields[field::BILLING_EMAIL].value, "anna@example.com", "the cleared value is in History");
+        assert!(!item.fields[field::BILLING_POSTAL].protected);
+    }
+
+    #[test]
     fn notes_detect_markdown_on_save_and_the_users_choice_wins() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("replica.db");
@@ -4684,7 +4789,7 @@ mod tests {
         assert!(matches!(vault.attach(Id([1; 16]), "file", &vec![0; crate::protocol::MAX_ATTACHMENT + 1]), Err(Error::Invalid(message)) if message.contains("MiB")));
         assert!(vault.create_item(Kind::Note, &[Change::set(field::TITLE, "Fine")]).is_ok());
         long.set(field::TITLE, Some("Future".into()), false, stamp);
-        long.format = crate::format::CURRENT + 1;
+        long.format = crate::format::NEWEST_ITEM + 1;
         let device = vault.device().unwrap();
         let blob = vault.keys().seal_item(&long).unwrap();
         replica::store_version(

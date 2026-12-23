@@ -34,7 +34,7 @@ let
 in
 rustPlatform.buildRustPackage {
   pname = "tessera-desktop";
-  version = "0.4.0";
+  version = (lib.importTOML ../Cargo.toml).workspace.package.version;
 
   src = lib.fileset.toSource {
     root = ../.;

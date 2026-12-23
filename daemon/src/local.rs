@@ -1,3 +1,4 @@
+use std::cmp::Reverse;
 use std::fs;
 use std::io::{BufReader, Write};
 use std::os::fd::AsRawFd;
@@ -15,7 +16,7 @@ use serde_json::Value;
 use tessera_api::{
     ActivityView, ApiError, AppView, Code, Created, DeviceView, EntryRef, ErrorCode, Exported, ExportedFile, ExportedPasskey, FieldInput, WebsiteIconView,
     File, FileImportReport, Generated, GeneratedView, GroupView, HealthView, HiddenDeleted, HiddenView, ImportPreviewView, ImportReport, InviteView,
-    Moved, Request, Response, Revealed, Secret, SmsCode, Status, Style, UndoPreviewView, Undone, WeakView, read_line,
+    BrowserPairing, Moved, PageCardSecret, PageCardView, PageLogin, PageSecret, Request, Response, Revealed, Secret, SmsCode, Status, Style, UndoPreviewView, Undone, WeakView, read_line,
 };
 use tessera_core::clock::now_millis;
 use tessera_core::crypto::KdfParams;
@@ -26,16 +27,19 @@ use tessera_core::item::field;
 use tessera_core::totp::Totp;
 use tessera_core::members::{Claim, DeviceKind};
 use tessera_core::sync::{self, Replica};
-use tessera_core::{Change, Error, Item, Vault, backup, search};
+use tessera_core::{Change, Error, Item, Kind, Vault, backup, save, search};
 use tessera_net::invites::INVITE_MILLIS;
 use tessera_net::{Invite, PeerClient};
 use zeroize::Zeroizing;
 
+use crate::browsers;
 use crate::state::{Shared, locked};
 use crate::views;
 
 const IDLE: Duration = Duration::from_secs(24 * 60 * 60);
 const UNLOCK_SYNC: Duration = Duration::from_millis(1500);
+const MAX_PAGE_QUERY: usize = 200;
+const MAX_PAGE_RESULTS: usize = 50;
 
 type Reply = Result<Value, ApiError>;
 
@@ -151,6 +155,15 @@ impl Session {
             Request::SetListen { enabled, port, temporary } => self.shared.set_listen(enabled, port, temporary, Some(self.id)).and_then(ok),
             Request::Generate { style } => ok(Generated { password: generate(style)? }),
             Request::DeleteHiddenSpace { password } => self.delete_hidden_space(&password),
+            Request::PageState { token } => self.page("state", &token, |_| done()),
+            Request::PageLogins { token, origin } => self.page("logins", &token, |vault| page_logins(vault, &origin)),
+            Request::PageFill { token, origin, id } => self.page("fill", &token, |vault| page_fill(vault, &origin, id)),
+            Request::PageSearch { token, query } => self.page("search", &token, |vault| page_search(vault, &query)),
+            Request::PageValue { token, id, field } => self.page("value", &token, |vault| page_value(vault, id, &field)),
+            Request::PageIcons { token, hosts } => self.page("icons", &token, |vault| page_icons(vault, &hosts)),
+            Request::PageCards { token } => self.page("cards", &token, page_cards),
+            Request::PageCard { token, id } => self.page("card", &token, |vault| page_card(vault, id)),
+            Request::BrowserPair { name, token } => self.browser_pair(&name, &token),
             request => self.unlocked(request),
         }
     }
@@ -257,6 +270,10 @@ impl Session {
                 } else {
                     vault.update(id, &changes(&fields))?;
                 }
+                done()
+            }
+            Request::MarkTask { id, revision, line, done: checked } => {
+                vault.mark_task(id, &revision, line as usize, checked)?;
                 done()
             }
             Request::Move { id, group } => {
@@ -509,7 +526,26 @@ impl Session {
             | Request::Listen
             | Request::SetListen { .. }
             | Request::Generate { .. }
-            | Request::DeleteHiddenSpace { .. } => unreachable!("handled before unlocking"),
+            | Request::DeleteHiddenSpace { .. }
+            | Request::PageState { .. }
+            | Request::PageLogins { .. }
+            | Request::PageFill { .. }
+            | Request::PageSearch { .. }
+            | Request::PageValue { .. }
+            | Request::PageIcons { .. }
+            | Request::PageCards { .. }
+            | Request::PageCard { .. }
+            | Request::BrowserPair { .. } => unreachable!("handled before unlocking"),
+            Request::BrowserPending => ok(self.shared.browsers.pending()),
+            Request::BrowserAnswer { code, allow } => {
+                self.shared.browsers.answer(&code, allow)?;
+                done()
+            }
+            Request::Browsers => ok(self.shared.browsers.list()),
+            Request::RemoveBrowser { id } => {
+                self.shared.browsers.remove(&id)?;
+                done()
+            }
         }
     }
 
@@ -533,6 +569,7 @@ impl Session {
                     hidden = true;
                     hidden_status = vault.hidden_status().ok().flatten().map(|status| HiddenView {
                         waiting_for_devices: status.waiting_for_devices,
+                        waiting_for: status.waiting_for,
                         weaker_deniability: status.weaker_deniability,
                         entries: status.entries as u32,
                         opaque_rows: status.opaque_rows as u32,
@@ -554,6 +591,31 @@ impl Session {
             hidden,
             hidden_status,
         })
+    }
+
+    fn page(&self, name: &str, token: &Secret, run: impl FnOnce(&mut Vault) -> Reply) -> Reply {
+        let reply = (|| {
+            if !self.shared.browsers.allowed(token) {
+                return Err(ApiError::new(ErrorCode::Unpaired, "this browser is not paired with Tessera"));
+            }
+            if !Vault::is_set_up(&self.shared.replica)? {
+                return Err(ApiError::new(ErrorCode::NoVault, "this device holds no vault yet"));
+            }
+            self.shared.with_browser_vault(run)
+        })();
+        if let Err(error) = &reply
+            && !matches!(error.code, ErrorCode::Locked | ErrorCode::NotFound | ErrorCode::Unpaired)
+        {
+            eprintln!("tesserad: browser request {name} failed: {:?}", error.code);
+        }
+        reply
+    }
+
+    fn browser_pair(&self, name: &str, token: &Secret) -> Reply {
+        match self.shared.browsers.ask(name, token)? {
+            browsers::Asked::Paired => ok(BrowserPairing { paired: true, code: None }),
+            browsers::Asked::Waiting(code) => ok(BrowserPairing { paired: false, code: Some(code) }),
+        }
     }
 
     fn init(&mut self, password: &Secret, name: Option<&str>) -> Reply {
@@ -611,7 +673,7 @@ impl Session {
 
     fn opened(&mut self, vault: Vault) {
         self.lock();
-        self.ring = Some(self.shared.register(vault.keys().clone()));
+        self.ring = Some(self.shared.register(vault.keys().clone(), vault.space()));
         self.vault = Some(vault);
     }
 
@@ -727,7 +789,7 @@ impl Session {
                 self.dirty = true;
                 self.shared.wake.notify_one();
                 if let Some(ring) = self.ring {
-                    self.shared.replace(ring, vault.keys().clone());
+                    self.shared.replace(ring, vault.keys().clone(), vault.space());
                 }
                 self.vault = Some(vault);
                 done()
@@ -774,6 +836,7 @@ impl Session {
 fn devices(shared: &Shared) -> Reply {
     let members = shared.members()?;
     let seen: std::collections::BTreeMap<String, u64> = shared.server.lock().unwrap_or_else(std::sync::PoisonError::into_inner).seen()?.into_iter().collect();
+    let now = now_millis();
     let mut views: Vec<DeviceView> = members
         .devices
         .values()
@@ -788,6 +851,12 @@ fn devices(shared: &Shared) -> Reply {
             added: member.added,
             seen: seen.get(&member.fingerprint).copied(),
             addresses: member.addresses.clone(),
+            release: member.release.clone(),
+            protocol: member.version,
+            last_seen: member.last_seen(seen.get(&member.fingerprint).copied(), now),
+            behind: member.behind(),
+            outdated: member.outdated(),
+            silent: member.silent(seen.get(&member.fingerprint).copied(), now),
         })
         .collect();
     views.sort_by_key(|view| (!view.this, view.name.to_lowercase()));
@@ -817,12 +886,151 @@ fn website_icon_view(icon: tessera_core::websites::WebsiteIcon) -> WebsiteIconVi
     }
 }
 
+fn page_logins(vault: &mut Vault, origin: &str) -> Reply {
+    let page = page_origin(origin)?;
+    let used = vault.used()?;
+    let mut found: Vec<(i32, &Item)> = vault
+        .entries()?
+        .into_iter()
+        .filter(|item| item.kind == Kind::Login)
+        .map(|item| (save::score_page(&views::urls(item), &page), item))
+        .filter(|(score, _)| *score > 0)
+        .collect();
+    found.sort_by_cached_key(|(score, item)| {
+        (Reverse(*score), Reverse(used.get(&item.id).copied().unwrap_or(0)), item.value(field::TITLE).unwrap_or_default().to_lowercase())
+    });
+    let logins: Vec<PageLogin> = found.into_iter().map(|(_, item)| page_login(item, true)).collect();
+    ok(logins)
+}
+
+fn page_search(vault: &mut Vault, query: &str) -> Reply {
+    let query = query.trim();
+    if query.is_empty() || query.chars().count() > MAX_PAGE_QUERY {
+        return Err(ApiError::new(ErrorCode::Invalid, "the search is empty or too long"));
+    }
+    let used = vault.used()?;
+    let logins: Vec<&Item> = vault.entries()?.into_iter().filter(|item| item.kind == Kind::Login).collect();
+    let texts: Vec<(String, String, Vec<String>)> = logins
+        .iter()
+        .map(|item| (item.value(field::TITLE).unwrap_or_default().to_owned(), item.value(field::USERNAME).unwrap_or_default().to_owned(), views::urls(item)))
+        .collect();
+    let candidates: Vec<search::Candidate> = logins
+        .iter()
+        .zip(&texts)
+        .map(|(item, (title, username, urls))| search::Candidate {
+            title,
+            username,
+            urls,
+            touched: used.get(&item.id).copied().unwrap_or(0),
+            ..search::Candidate::default()
+        })
+        .collect();
+    let found: Vec<PageLogin> =
+        search::rank(&candidates, query, &[], now_millis()).into_iter().take(MAX_PAGE_RESULTS).map(|index| page_login(logins[index], false)).collect();
+    ok(found)
+}
+
+fn page_value(vault: &mut Vault, id: tessera_core::Id, name: &str) -> Reply {
+    let item = vault.entries()?.into_iter().find(|item| item.id == id && item.kind == Kind::Login).ok_or(Error::NotFound)?;
+    let value = match name {
+        "username" => item.value(field::USERNAME).map(str::to_owned),
+        "password" => item.value(field::PASSWORD).map(str::to_owned),
+        "code" => match item.value(field::TOTP) {
+            Some(uri) => Some(Totp::parse(uri)?.code(now_millis() / 1000)),
+            None => None,
+        },
+        _ => return Err(ApiError::new(ErrorCode::Invalid, "only the username, the password and the one-time code can be copied")),
+    };
+    ok(Revealed { value: Zeroizing::new(value.ok_or(Error::NotFound)?) })
+}
+
+fn page_icons(vault: &mut Vault, hosts: &[String]) -> Reply {
+    if hosts.len() > MAX_PAGE_RESULTS {
+        return Err(ApiError::new(ErrorCode::Invalid, "too many website icons at once"));
+    }
+    let mut icons = Vec::new();
+    for host in hosts {
+        if let Some(icon) = vault.website_icon(host)? {
+            icons.push(website_icon_view(icon));
+        }
+    }
+    ok(icons)
+}
+
+fn page_cards(vault: &mut Vault) -> Reply {
+    let cards: Vec<PageCardView> = vault
+        .entries()?
+        .into_iter()
+        .filter(|item| item.kind == Kind::Card)
+        .map(|item| {
+            let digits: String = item.value(field::CARD_NUMBER).unwrap_or_default().chars().filter(char::is_ascii_digit).collect();
+            PageCardView {
+                id: item.id,
+                title: item.value(field::TITLE).unwrap_or_default().to_owned(),
+                holder: item.value(field::CARD_HOLDER).map(str::to_owned),
+                last: (digits.len() >= 4).then(|| digits[digits.len() - 4..].to_owned()),
+                expiry: item.value(field::CARD_EXPIRY).map(str::to_owned),
+            }
+        })
+        .collect();
+    ok(cards)
+}
+
+fn page_card(vault: &mut Vault, id: tessera_core::Id) -> Reply {
+    let item = vault.entries()?.into_iter().find(|item| item.id == id && item.kind == Kind::Card).ok_or(Error::NotFound)?;
+    let secret = |name: &str| item.value(name).map(|value| Zeroizing::new(value.to_owned()));
+    ok(PageCardSecret {
+        number: secret(field::CARD_NUMBER),
+        holder: secret(field::CARD_HOLDER),
+        expiry: secret(field::CARD_EXPIRY),
+        code: secret(field::CARD_CVV),
+        name: secret(field::BILLING_NAME),
+        email: secret(field::BILLING_EMAIL),
+        phone: secret(field::BILLING_PHONE),
+        line1: secret(field::BILLING_LINE1),
+        line2: secret(field::BILLING_LINE2),
+        city: secret(field::BILLING_CITY),
+        region: secret(field::BILLING_REGION),
+        postal: secret(field::BILLING_POSTAL),
+        country: secret(field::BILLING_COUNTRY),
+    })
+}
+
+fn page_fill(vault: &mut Vault, origin: &str, id: tessera_core::Id) -> Reply {
+    let page = page_origin(origin)?;
+    let item = vault
+        .entries()?
+        .into_iter()
+        .find(|item| item.id == id && item.kind == Kind::Login && save::score_page(&views::urls(item), &page) > 0)
+        .ok_or(Error::NotFound)?;
+    let secret = |name: &str| item.value(name).map(|value| Zeroizing::new(value.to_owned()));
+    ok(PageSecret { username: secret(field::USERNAME), password: secret(field::PASSWORD) })
+}
+
+fn page_login(item: &Item, fills: bool) -> PageLogin {
+    let urls = views::urls(item);
+    PageLogin {
+        id: item.id,
+        title: item.value(field::TITLE).unwrap_or_default().to_owned(),
+        username: item.value(field::USERNAME).map(str::to_owned),
+        host: urls.iter().filter(|url| tessera_core::site::app(url).is_none()).map(|url| tessera_core::site::host(url)).find(|host| !host.is_empty()),
+        password: item.value(field::PASSWORD).is_some(),
+        totp: item.value(field::TOTP).is_some(),
+        fills,
+    }
+}
+
+fn page_origin(origin: &str) -> Result<tessera_core::site::Origin, ApiError> {
+    tessera_core::site::origin(origin).ok_or_else(|| ApiError::new(ErrorCode::Invalid, "the page origin is not valid"))
+}
+
 fn mutates(request: &Request) -> bool {
     matches!(
         request,
         Request::RememberWebsiteIcon { .. }
             | Request::Create { .. }
             | Request::Update { .. }
+            | Request::MarkTask { .. }
             | Request::Move { .. }
             | Request::MoveMany { .. }
             | Request::Trash { .. }

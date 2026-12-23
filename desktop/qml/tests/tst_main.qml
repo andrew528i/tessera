@@ -361,7 +361,9 @@ TestCase {
     }
 
     function test_creating_a_hidden_space_needs_no_master_password_and_explains_every_disabled_step() {
+        const loads = fake.count("loadDevices")
         openHiddenSpaces()
+        compare(fake.count("loadDevices"), loads, "the ordinary vault's hidden space screen says nothing about devices")
         compare(named("hiddenIntro").text, "A hidden space is a separate set of entries with its own password. You can make more than one. Nothing in the ordinary vault points to them.")
         verify(!named("hiddenWarning").visible, "the ordinary vault shows no private warning")
         const create = named("hiddenCreate")
@@ -481,13 +483,15 @@ TestCase {
     function test_inside_a_hidden_space_only_deleting_it_is_offered_with_its_private_warning() {
         fake.info = Object.assign({}, fake.info, {
             "vault": true, "unlocked": true, "hidden": true,
-            "hiddenStatus": { "waitingForDevices": true, "weakerDeniability": false, "entries": 1, "opaqueRows": 64 }
+            "hiddenStatus": { "waitingForDevices": true, "waitingFor": ["Old laptop", "Pixel 7"], "weakerDeniability": false, "entries": 1, "opaqueRows": 64 }
         })
         main.reloadStatus()
+        const loads = fake.count("loadDevices")
         openHiddenSpaces()
         verify(!named("hiddenCreate").visible && !named("hiddenNewPassword").visible, "a space is created from the ordinary vault")
         compare(named("hiddenIntro").text, "You are in this hidden space. Enter its password to delete it. To create another hidden space, unlock the ordinary vault with your master password.")
-        compare(named("hiddenWarning").text, "Update your other devices to change this hidden space.")
+        compare(named("hiddenWarning").text, "Update these devices to change this hidden space: Old laptop, Pixel 7. If one is no longer in use, open Tessera with the master password and remove it in Devices.")
+        compare(fake.count("loadDevices"), loads, "the hidden space screen does not look at the devices")
         verify(named("hiddenDeletePasswordField").activeFocus, "the password field is focused")
         compare(named("hiddenDelete").text, "Delete this hidden space")
     }
@@ -1142,6 +1146,51 @@ TestCase {
         compare(fake.last("setGenerator"), ["setGenerator", "words", 20])
         press("settingsQuit")
         verify(fake.last("quitApp") !== null)
+    }
+
+    function test_a_settings_switch_left_behind_on_another_page_ignores_the_keyboard() {
+        main.handleScreen("listen", { "enabled": false, "managed": false, "address": "", "port": 7700 })
+        const switches = { "autostartToggle": "setAutostart", "trayIconToggle": "setTrayIcon", "lockOnScreenLockToggle": "setLockOnScreenLock", "websiteIconsToggle": "setWebsiteIcons", "listenToggle": "setListen" }
+        for (const name in switches) {
+            main.selectSection("settings")
+            settle()
+            const toggle = named(name)
+            verify(toggle !== null && toggle.visible, name)
+            toggle.forceActiveFocus()
+            verify(toggle.activeFocus, name)
+            const before = fake.count(switches[name])
+            main.selectSection("passwords")
+            settle()
+            verify(!toggle.activeFocus, name + " gives the keyboard up when its page hides")
+            keyClick(Qt.Key_Space)
+            keyClick(Qt.Key_Return)
+            settle()
+            compare(fake.count(switches[name]), before, name + " does not change behind the user's back")
+            keyClick(Qt.Key_Tab)
+            verify(main.activeFocusItem && effectivelyVisible(main.activeFocusItem) && main.activeFocusItem.objectName !== "focusHome", "Tab goes on from there: " + main.activeFocusItem)
+            main.selectSection("settings")
+            settle()
+            toggle.forceActiveFocus()
+            keyClick(Qt.Key_Space)
+            settle()
+            compare(fake.count(switches[name]), before + 1, name + " still answers Space while it is shown")
+            compare(fake.last(switches[name])[1], name === "listenToggle" ? !main.listen.enabled : toggle.checked, name + " asks for the flipped value")
+        }
+    }
+
+    function test_a_control_hidden_inside_an_open_dialog_keeps_the_keyboard_in_the_dialog() {
+        main.openAddDevice()
+        main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
+        settle()
+        const showCode = named("showCodeButton")
+        tryVerify(() => showCode.visible && showCode.enabled, 3000)
+        showCode.forceActiveFocus()
+        verify(showCode.activeFocus)
+        main.handleScreen("invite", { "link": "tessera://PAIR?x=1", "expires": 2000000065000 })
+        settle()
+        verify(!showCode.visible)
+        verify(main.activeFocusItem !== null && main.activeFocusItem.objectName !== "focusHome", "the keyboard stays in the dialog: " + main.activeFocusItem)
+        verify(main.activeFocusItem.visible, "the focus is on something visible: " + main.activeFocusItem)
     }
 
     function test_settings_rows_share_one_style_and_fallback_actions_live_in_the_change_flow() {
@@ -2025,6 +2074,52 @@ TestCase {
         main.searchText = ""
     }
 
+    function test_ticking_a_checklist_item_saves_it_through_the_core_and_a_masked_note_cannot_be_ticked() {
+        const note = { "title": "Trip", "url": "", "username": "", "group": "", "path": "/Trip", "kind": "note", "hasPassword": false, "hasTotp": false, "totpPeriod": 30, "recent": 0, "tags": "note" }
+        main.setEntries(entries().concat([note]), ["Work", "Personal"])
+        main.selectSection("passwords")
+        main.selectEntry("/Trip")
+        const source = "# Rome\n- [x] Passport\n- [ ] Tickets"
+        const details = { "name": "notes", "label": "Notes", "value": source, "shown": source, "masked": "••••••••••", "secret": false, "multiline": true, "markdown": true, "revision": "rev-1" }
+        main.setDetails("/Trip", [details], [], "", 0)
+        settle()
+        const panel = named("detailsMarkdownNote")
+        tryVerify(() => panel !== null && findChild(panel, "markdownUnchecked") !== null, 3000)
+        const open = findChild(panel, "markdownUnchecked")
+        mouseClick(findChild(open, "markdownTaskBox"))
+        compare(fake.last("markTask"), ["markTask", "/Trip", "rev-1", 2, true, "Tickets"])
+        mouseClick(findChild(findChild(panel, "markdownUnchecked"), "markdownTaskBox"))
+        compare(fake.count("markTask"), 1, "a second click while the first one saves sends nothing")
+        const loads = fake.count("loadDetails")
+        main.mutationFinished("Marked “Tickets” as done")
+        verify(main.detailsLoaded, "the note stays on screen while it reloads")
+        compare(fake.count("loadDetails"), loads + 1)
+        verify(findChild(panel, "markdownUnchecked") !== null, "the same note keeps its place")
+        main.setDetails("/Trip", [Object.assign({}, details, { "value": source.replace("- [ ] Tickets", "- [x] Tickets"), "revision": "rev-2" })], [], "", 0)
+        settle()
+        tryVerify(() => findChild(panel, "markdownUnchecked") === null, 3000, "the box shows the saved state")
+        findChild(panel, "markdownChecked").Accessible.toggleAction()
+        compare(fake.last("markTask"), ["markTask", "/Trip", "rev-2", 1, false, "Passport"], "a screen reader can untick it too")
+        main.setDetails("/Trip", [details], [], "", 0)
+        settle()
+
+        main.setDetails("/Trip", [Object.assign({}, details, { "secret": true })], [], "", 0)
+        settle()
+        verify(!findChild(panel, "detailsMarkdown").visible, "a protected note stays masked")
+        compare(findChild(panel, "markdownUnchecked"), null, "a masked note shows no box to tick")
+        panel.shown = true
+        tryVerify(() => findChild(panel, "markdownUnchecked") !== null, 3000)
+        const ticks = fake.count("markTask")
+        mouseClick(findChild(findChild(panel, "markdownUnchecked"), "markdownTaskBox"))
+        compare(fake.count("markTask"), ticks + 1, "a shown protected note can be ticked")
+
+        main.setDetails("/Trip", [Object.assign({}, details, { "revision": "" })], [], "", 0)
+        settle()
+        tryVerify(() => findChild(panel, "markdownUnchecked") !== null, 3000)
+        mouseClick(findChild(findChild(panel, "markdownUnchecked"), "markdownTaskBox"))
+        compare(fake.count("markTask"), ticks + 1, "without a loaded revision nothing is saved")
+    }
+
     function test_a_formatted_note_reads_copies_and_asks_before_opening_a_link() {
         const note = { "title": "Trip", "url": "", "username": "", "group": "", "path": "/Trip", "kind": "note", "hasPassword": false, "hasTotp": false, "totpPeriod": 30, "recent": 0, "tags": "note" }
         main.setEntries(entries().concat([note]), ["Work", "Personal"])
@@ -2858,6 +2953,31 @@ TestCase {
         compare(fake.last("touch") !== null, true, "the main window reports input to the backend")
     }
 
+    function test_a_message_floats_over_the_page_without_moving_it() {
+        const page = named("passwordsView")
+        const top = page.mapToItem(main.contentItem, 0, 0).y
+        main.showMessage("Moved to the trash: GitHub")
+        main.lastError = "The Tessera daemon is not running"
+        settle()
+        const message = named("messageText")
+        const error = named("errorText")
+        verify(effectivelyVisible(message) && effectivelyVisible(error))
+        compare(page.mapToItem(main.contentItem, 0, 0).y, top, "the page does not move down when a message appears")
+        const banners = named("messageBanners")
+        verify(banners.mapToItem(main.contentItem, 0, banners.height).y <= main.height, "the messages stay inside the window")
+        const spot = message.mapToItem(main.contentItem, 10, message.height / 2)
+        const selected = main.selectedPath
+        mouseClick(main.contentItem, spot.x, spot.y)
+        settle()
+        compare(main.selectedPath, selected, "a click on the message does not reach the list under it")
+        click(named("messageTextClose"))
+        click(named("errorTextClose"))
+        settle()
+        compare(main.messageText, "")
+        compare(main.lastError, "")
+        compare(page.mapToItem(main.contentItem, 0, 0).y, top, "nor up when it goes away")
+    }
+
     function test_locked_screen_is_a_calm_centred_unlock_with_enter_and_a_show_toggle() {
         fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": false })
         main.reloadStatus()
@@ -2891,6 +3011,87 @@ TestCase {
         keyClick(Qt.Key_Return)
         settle()
         compare(fake.last("unlock"), ["unlock", "correct horse"], "Enter in the field unlocks")
+    }
+
+    function test_the_locked_window_fits_its_form_and_gives_the_size_back_after_unlock() {
+        main.width = 1100
+        main.height = 720
+        settle()
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": false })
+        main.reloadStatus()
+        settle()
+        tryCompare(main, "width", main.compactWidth)
+        tryCompare(main, "height", main.compactHeight)
+        verify(main.width < 600 && main.height < 450, "the locked window is compact: " + main.width + "x" + main.height)
+        const form = named("mainUnlockPassword")
+        const button = named("mainUnlockButton")
+        const mark = named("unlockMark")
+        verify(mark.mapToItem(main.contentItem, 0, 0).y >= 0, "the mark is inside the window")
+        verify(button.mapToItem(main.contentItem, 0, button.height).y <= main.height, "the Unlock button is inside the window")
+        verify(form.mapToItem(main.contentItem, form.width, 0).x <= main.width, "the field is inside the window")
+        main.lastError = "Wrong password"
+        settle()
+        verify(button.mapToItem(main.contentItem, 0, button.height).y <= main.height, "an error under the field still fits")
+        main.lastError = ""
+        main.showMessage("The vault locked, so other devices can no longer connect. Pair them again after you unlock the vault.", true)
+        settle()
+        verify(!effectivelyVisible(named("messageBanners")), "no floating message over the unlock form")
+        const hint = named("unlockHint")
+        verify(hint.visible && hint.text.indexOf("The vault locked") === 0, "the message takes the hint line: " + hint.text)
+        verify(hint.mapToItem(main.contentItem, 0, hint.height).y <= button.mapToItem(main.contentItem, 0, 0).y, "the message sits above Unlock")
+        tryCompare(main, "height", main.compactHeight)
+        verify(button.mapToItem(main.contentItem, 0, button.height).y <= main.height, "the wrapped message still fits")
+        const tall = main.height
+        main.messageText = ""
+        settle()
+        tryVerify(() => main.height < tall, 3000, "the window shrinks back when the message goes")
+        compare(main.height, main.compactHeight)
+        fake.info = Object.assign({}, fake.info, { "known": false })
+        main.reloadStatus()
+        settle()
+        compare(main.width, main.compactWidth, "a missed status check keeps the locked window compact")
+        fake.info = Object.assign({}, fake.info, { "known": true })
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        settle()
+        tryCompare(main, "width", 1100)
+        tryCompare(main, "height", 720)
+    }
+
+    function test_a_maximized_window_locks_compact_and_unlocks_maximized_again() {
+        main.width = 1000
+        main.height = 700
+        settle()
+        main.showMaximized()
+        tryCompare(main, "visibility", Window.Maximized)
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": false })
+        main.reloadStatus()
+        tryCompare(main, "width", main.compactWidth, 3000)
+        compare(main.visibility, Window.Windowed)
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        tryCompare(main, "visibility", Window.Maximized, 3000)
+        main.showNormal()
+        tryCompare(main, "width", 1000, 3000)
+        compare(main.height, 700, "un-maximizing gives the user's own size, not the compact one")
+    }
+
+    function test_maximizing_the_locked_window_and_unlocking_keeps_the_users_size_for_later() {
+        main.width = 1000
+        main.height = 700
+        settle()
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": false })
+        main.reloadStatus()
+        tryCompare(main, "width", main.compactWidth, 3000)
+        main.showMaximized()
+        tryCompare(main, "visibility", Window.Maximized)
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        settle()
+        compare(main.visibility, Window.Maximized, "the user's maximize is kept")
+        main.showNormal()
+        tryCompare(main, "width", 1000, 3000)
+        compare(main.height, 700)
     }
 
     function test_welcome_forms_explain_a_disabled_action_and_restore_a_backup() {
@@ -3128,7 +3329,7 @@ TestCase {
         verify(main.devicesLoaded)
         verify(!named("devicesLoading").visible)
         compare(named("devicesCount").text, "1 device in this vault")
-        compare(named("deviceStatus:Desk").text, "This computer", "this computer has a subtitle")
+        compare(named("deviceStatus:Desk").text, "This computer  ·  Older version", "this computer has a subtitle")
         verify(named("renameDevice:Desk") !== null)
         const row = named("deviceRow:Desk")
         const rename = named("renameDevice:Desk")
@@ -3176,7 +3377,34 @@ TestCase {
         settle()
         tryVerify(() => named("deviceStatus:Old phone") !== null, 3000, "the device rows are shown")
         compare(named("deviceStatus:Old phone").text.indexOf("Synced") === 0, true, "a stale address is not shown as online")
-        compare(named("deviceStatus:Tablet").text, "Online now", "a contact inside five minutes is online")
+        compare(named("deviceStatus:Tablet").text, "Online now  ·  Older version", "a contact inside five minutes is online")
+    }
+
+    function test_devices_show_their_version_and_stand_out_when_behind_or_long_silent() {
+        const now = 2000000000000
+        const day = 24 * 60 * 60 * 1000
+        fake.info = Object.assign({}, fake.info, { "now": now })
+        main.reloadStatus()
+        main.selectSection("devices")
+        settle()
+        main.handleScreen("devices", [
+            { "fingerprint": "self", "name": "Desk", "kind": "desktop", "this": true, "added": 1, "seen": now, "addresses": [], "release": "1.3.0", "protocol": 2, "last_seen": now, "behind": false, "outdated": false, "silent": false },
+            { "fingerprint": "phone", "name": "Pixel 7", "kind": "mobile", "this": false, "added": 1, "seen": now - 2 * day, "addresses": [], "release": null, "protocol": 1, "last_seen": now - 2 * day, "behind": true, "outdated": true, "silent": false },
+            { "fingerprint": "laptop", "name": "Old laptop", "kind": "desktop", "this": false, "added": 1, "seen": null, "addresses": [], "release": "1.3.0", "protocol": 2, "last_seen": now - 45 * day, "behind": false, "outdated": false, "silent": true },
+            { "fingerprint": "tablet", "name": "Tablet", "kind": "mobile", "this": false, "added": 1, "seen": now - 3 * 60 * 60 * 1000, "addresses": [], "release": "1.2.9", "protocol": 2, "last_seen": now - 60 * 60 * 1000, "behind": false, "outdated": true, "silent": false }
+        ])
+        settle()
+        tryVerify(() => named("deviceStatus:Pixel 7") !== null, 3000, "the device rows are shown")
+        compare(named("deviceStatus:Desk").text, "This computer  ·  Version 1.3.0")
+        compare(named("deviceStatus:Pixel 7").text, "Synced 2\u00a0d\u00a0ago  ·  Older version")
+        compare(named("deviceStatus:Old laptop").text, "Synced 45\u00a0d\u00a0ago  ·  Version 1.3.0", "the last contact counts even without a direct exchange")
+        compare(named("deviceStatus:Tablet").text, "Synced 1\u00a0h\u00a0ago  ·  Version 1.2.9", "the newest contact is shown")
+        compare(named("deviceWarning:Pixel 7").text, "Needs an update", "the mark is said in words, not only by colour")
+        compare(named("deviceWarning:Old laptop").text, "Not seen for 45 days")
+        compare(named("deviceWarning:Tablet").text, "Needs an update", "an older release needs an update too, as on the phone")
+        verify(!named("deviceWarning:Desk").visible, "this computer is never marked")
+        verify(named("deviceWarning:Pixel 7").visible && named("deviceRow:Pixel 7").height > named("deviceRow:Desk").height, "the mark gets its own line")
+        verify(named("removeDevice:Pixel 7").visible && named("removeDevice:Old laptop").visible, "both can be removed from their row")
     }
 
     function test_a_failed_listen_load_shows_an_error_with_retry() {

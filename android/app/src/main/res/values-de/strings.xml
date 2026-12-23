@@ -47,7 +47,6 @@
     <string name="core_totp_link_encoding">Der 2FA-Link ist nicht in UTF-8</string>
     <string name="core_totp_period_range">Der 2FA-Zeitraum muss 1 bis 300 Sekunden betragen</string>
     <string name="core_totp_period_number">Der 2FA-Zeitraum muss eine Zahl sein</string>
-    <string name="core_totp_secret_base32">Der 2FA-Schlüssel ist kein gültiger base32-Wert</string>
     <string name="core_totp_secret_short">Der 2FA-Schlüssel ist zu kurz</string>
     <string name="core_backup_newer">Dieses Backup stammt von einer neueren Tessera-Version (Format %1$s)</string>
     <string name="core_device_holds_vault">Dieses Gerät hat bereits einen Tresor</string>
@@ -99,8 +98,9 @@
     <string name="core_hidden_password_short">Das versteckte Passwort muss mindestens 8 Zeichen haben</string>
     <string name="core_hidden_password_same">Das versteckte Passwort muss sich vom normalen Passwort unterscheiden</string>
     <string name="core_hidden_already_exists">Dieses Passwort wird bereits von einem anderen versteckten Bereich verwendet</string>
-    <string name="core_hidden_waiting_for_change">Aktualisieren Sie alle anderen Geräte, bevor Sie einen versteckten Bereich ändern</string>
+    <string name="core_hidden_waiting_for_change">Vor dem Ändern eines versteckten Bereichs müssen diese Geräte aktualisiert werden: %1$s</string>
     <string name="core_hidden_waiting_for_save">Alle Geräte müssen aktualisiert werden, bevor diese Speicherung behalten werden kann</string>
+    <string name="core_locked_save_unlock_first">Diese Anmeldung kann noch nicht gespeichert werden, solange Tessera gesperrt ist. Tessera entsperren und erneut speichern</string>
     <string name="core_biometrics_ordinary_only">Biometrie öffnet nur den normalen Bereich</string>
     <string name="core_hidden_delete_inside">Öffnen Sie den versteckten Bereich, um ihn zu löschen</string>
 </resources>

@@ -1,0 +1,7 @@
+{
+  "name": "dev.panzer.tessera",
+  "description": "Tessera browser helper",
+  "path": "@HOST@",
+  "type": "stdio",
+  "allowed_origins": ["chrome-extension://fmjicmdijbdlkanalofapibkigndflbh/"]
+}

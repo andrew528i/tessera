@@ -1,0 +1,266 @@
+{
+  "extensionName": {
+    "message": "Tessera"
+  },
+  "extensionDescription": {
+    "message": "Заполняет логины и карты из Tessera, постквантового менеджера паролей на этом компьютере."
+  },
+  "actionTitle": {
+    "message": "Tessera: заполнить логин"
+  },
+  "commandOpen": {
+    "message": "Открыть Tessera, чтобы заполнить логин"
+  },
+  "filling": {
+    "message": "Заполняем «$VALUE$»…",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noUsername": {
+    "message": "Без имени пользователя"
+  },
+  "lockedTitle": {
+    "message": "Tessera заблокирована"
+  },
+  "lockedBody": {
+    "message": "Разблокируйте её в приложении Tessera на этом компьютере. Ваши данные для входа сразу появятся здесь."
+  },
+  "emptyTitle": {
+    "message": "Нет логинов для $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "emptyBody": {
+    "message": "Поищите среди всех логинов выше или добавьте логин в приложении Tessera с адресом этого сайта."
+  },
+  "unsupportedTitle": {
+    "message": "Здесь нечего заполнять"
+  },
+  "unsupportedBody": {
+    "message": "Tessera заполняет логины только на сайтах. Найдите логин выше, чтобы скопировать его."
+  },
+  "missingTitle": {
+    "message": "Не удаётся связаться с Tessera"
+  },
+  "missingBody": {
+    "message": "Браузер не может запустить помощник Tessera для браузера. Установите его, как описано в руководстве, и перезапустите браузер."
+  },
+  "notRunningTitle": {
+    "message": "Демон Tessera не запущен"
+  },
+  "notRunningBody": {
+    "message": "Запустите демон Tessera на этом компьютере, как описано в руководстве, и откройте это окно снова."
+  },
+  "noVaultTitle": {
+    "message": "Tessera ещё не настроена"
+  },
+  "noVaultBody": {
+    "message": "Сначала создайте хранилище или подключитесь к нему в приложении Tessera."
+  },
+  "noFormTitle": {
+    "message": "На этой странице нет формы входа"
+  },
+  "noFormBody": {
+    "message": "Откройте страницу с формой входа и попробуйте снова."
+  },
+  "signupTitle": {
+    "message": "Это форма регистрации"
+  },
+  "signupBody": {
+    "message": "Пока Tessera заполняет только формы входа."
+  },
+  "nothingSavedTitle": {
+    "message": "Нечего заполнять"
+  },
+  "nothingSavedBody": {
+    "message": "У этого логина нет имени пользователя или пароля для полей на этой странице."
+  },
+  "notFoundTitle": {
+    "message": "Этого логина больше нет"
+  },
+  "notFoundBody": {
+    "message": "Он изменён или удалён. Откройте Tessera снова, чтобы увидеть актуальные логины."
+  },
+  "changedTitle": {
+    "message": "Страница изменилась"
+  },
+  "changedBody": {
+    "message": "Ничего не заполнено. Откройте Tessera снова, чтобы заполнить логин."
+  },
+  "failedTitle": {
+    "message": "Что-то пошло не так"
+  },
+  "failedBody": {
+    "message": "Tessera не ответила. Попробуйте ещё раз через минуту."
+  },
+  "stateUnlocked": {
+    "message": "Разблокировано"
+  },
+  "stateLocked": {
+    "message": "Заблокировано"
+  },
+  "searchPlaceholder": {
+    "message": "Искать во всех логинах"
+  },
+  "searchLabel": {
+    "message": "Поиск логинов"
+  },
+  "suggestedFor": {
+    "message": "Подходят для $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "results": {
+    "message": "Результаты поиска"
+  },
+  "noResultsTitle": {
+    "message": "Ничего не найдено по запросу «$VALUE$»",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noResultsBody": {
+    "message": "Попробуйте другое слово или добавьте логин в приложении Tessera."
+  },
+  "fill": {
+    "message": "Заполнить"
+  },
+  "fillLogin": {
+    "message": "Заполнить $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "copyUsername": {
+    "message": "Копировать имя пользователя"
+  },
+  "copyPassword": {
+    "message": "Копировать пароль"
+  },
+  "copyCode": {
+    "message": "Копировать одноразовый код"
+  },
+  "copiedUsername": {
+    "message": "Имя пользователя скопировано."
+  },
+  "copiedPassword": {
+    "message": "Пароль скопирован."
+  },
+  "copiedCode": {
+    "message": "Одноразовый код скопирован."
+  },
+  "clearsSoon": {
+    "message": "Буфер обмена очистится через $VALUE$ с.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "copyFailed": {
+    "message": "Не удалось скопировать. Попробуйте ещё раз."
+  },
+  "otherSiteHint": {
+    "message": "Сохранён для $VALUE$. Tessera заполняет логин только на его сайте, здесь его можно скопировать.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTitle": {
+    "message": "Без названия"
+  },
+  "inlineButton": {
+    "message": "Заполнить с Tessera (Alt+стрелка вниз)"
+  },
+  "continueAs": {
+    "message": "Продолжить как $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "hiddenTitle": {
+    "message": "Ничего не заполнено"
+  },
+  "hiddenBody": {
+    "message": "Страница закрыла или скрыла это меню. Откройте его снова из поля."
+  },
+  "insecureTitle": {
+    "message": "Небезопасная страница"
+  },
+  "insecureBody": {
+    "message": "Tessera заполняет карты только на страницах с защищённым соединением (https)."
+  },
+  "guide": {
+    "message": "Открыть руководство"
+  },
+  "loadingTitle": {
+    "message": "Ищем логины…"
+  },
+  "pairTitle": {
+    "message": "Подключите этот браузер к Tessera"
+  },
+  "pairBody": {
+    "message": "Tessera Desktop спрашивает, разрешить ли этот браузер. Разрешайте, только если там показан этот код:"
+  },
+  "pairWaiting": {
+    "message": "Ждём вашего ответа в Tessera Desktop. Если оно заблокировано, сначала разблокируйте его."
+  },
+  "unpairedTitle": {
+    "message": "Этот браузер не подключён"
+  },
+  "unpairedBody": {
+    "message": "Откройте Tessera кнопкой на панели инструментов, чтобы подключить его."
+  },
+  "outdatedTitle": {
+    "message": "Tessera нужно обновить"
+  },
+  "outdatedBody": {
+    "message": "Обновите Tessera на этом компьютере, чтобы это расширение могло с ним работать."
+  },
+  "busyTitle": {
+    "message": "Слишком много запросов"
+  },
+  "busyBody": {
+    "message": "Другие браузеры ждут разрешения. Ответьте им в Tessera Desktop и попробуйте снова."
+  },
+  "otherSiteToast": {
+    "message": "Сохранён для $VALUE$. Tessera заполняет его только там; здесь используйте кнопки копирования.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "unlock": {
+    "message": "Разблокировать Tessera"
+  },
+  "unlockFailed": {
+    "message": "Не удалось открыть Tessera. Откройте её из списка приложений и разблокируйте."
+  },
+  "menuEmptyBody": {
+    "message": "Добавьте их в приложении Tessera с адресом этого сайта."
+  },
+  "noCardsTitle": {
+    "message": "Нет сохранённых карт"
+  },
+  "noCardsBody": {
+    "message": "Добавьте карту в приложении Tessera, чтобы заполнять её здесь."
+  }
+}

@@ -94,7 +94,7 @@ QtObject {
     function markdown(text, link, code) {
         record("markdown", [text, link, code])
         const links = []
-        const blocks = text.split("\n").filter(line => line.trim().length > 0).map(line => {
+        const blocks = text.split("\n").map((line, at) => [line, at]).filter(([line]) => line.trim().length > 0).map(([line, at]) => {
             const found = /^(.*)\[(.+)\]\((.+)\)(.*)$/.exec(line)
             if (found) {
                 links.push({ "target": found[3], "shown": found[3], "open": /^https?:\/\//.test(found[3]) })
@@ -104,7 +104,7 @@ QtObject {
                 return { "kind": "heading", "level": 1, "html": line.slice(2), "text": line.slice(2) }
             }
             if (line.startsWith("- [")) {
-                return { "kind": "list", "items": [{ "html": line.slice(6), "text": line.slice(6), "checked": line[3] === "x", "level": 0, "marker": "" }] }
+                return { "kind": "list", "items": [{ "html": line.slice(6), "text": line.slice(6), "checked": line[3] === "x", "level": 0, "marker": "", "line": at }] }
             }
             return { "kind": "paragraph", "html": line, "text": line }
         })
@@ -143,6 +143,8 @@ QtObject {
     }
     function totpReplacement(oldValue, newValue, site) { fake.record("totpReplacement", [oldValue, newValue, site]); return fake.nextTotpReplacement }
     function cardFace(number, url, tile) { return "{\"label\":\"VISA\",\"start\":\"#1a2a6c\",\"end\":\"#2f55c4\"}" }
+    function wifiNetwork(title, username) { return username || (title.startsWith("Wi-Fi ") ? title.slice(6) : "") }
+    function wifiCode(network, password) { fake.record("wifiCode", [network, password]); return network.length > 0 ? qrMatrix(network) : "" }
     function qrMatrix(text) {
         if (text.length === 0) return ""
         return "00000000000000000000000000000000000000000\n00000000000000000000000000000000000000000\n00000000000000000000000000000000000000000\n00000000000000000000000000000000000000000\n00001111111001111111110110011011111110000\n00001000001001110111111011001010000010000\n00001011101001000101111010011010111010000\n00001011101001111111101000110010111010000\n00001011101000101110001000010010111010000\n00001000001010010001100111101010000010000\n00001111111010101010101010101011111110000\n00000000000001100001111001100000000000000\n00001001011010101110001010100101000000000\n00001001110000100110011000111111000010000\n00001011111101101110000111100011011010000\n00001000100100110100101101011111010100000\n00001111001111000011101001101010110010000\n00000001110000001011010111001001100010000\n00001111011001101111111010010000011100000\n00001001100100110100110111001101010100000\n00000011101101011001011001011110110010000\n00000100100011101010010000100000000000000\n00000111011010001110110000000100010110000\n00000010010101100111100101011011100110000\n00000111001010010000010001011000100110000\n00000110000000100001000010001111001010000\n00001101001011100010110101101001111010000\n00000100010010011111000111101001000000000\n00001001111011101010011001001111111110000\n00000000000011001100111111101000110010000\n00001111111001010000111010001010100100000\n00001000001010111110111011101000100100000\n00001011101000001111001011111111100110000\n00001011101011001001101000111000100110000\n00001011101001001011101010111001101010000\n00001000001001100100010001101100110000000\n00001111111010111111101101001011101100000\n00000000000000000000000000000000000000000\n00000000000000000000000000000000000000000\n00000000000000000000000000000000000000000\n00000000000000000000000000000000000000000"
@@ -194,6 +196,11 @@ QtObject {
     function addDevice(name) { record("addDevice", [name]) }
     function renameDevice(fingerprint, name) { record("renameDevice", [fingerprint, name]) }
     function removeDevice(fingerprint) { record("removeDevice", [fingerprint]) }
+    function loadBrowserRequests() { record("loadBrowserRequests") }
+    function answerBrowser(code, allow) { record("answerBrowser", [code, allow]) }
+    function notifyBrowser(name) { record("notifyBrowser", [name]) }
+    function loadBrowsers() { record("loadBrowsers") }
+    function removeBrowser(id) { record("removeBrowser", [id]) }
     function deleteEntries(paths) { record("deleteEntries", [paths]) }
     function restoreEntries(paths) { record("restoreEntries", [paths]) }
     function purgeEntry(path) { record("purgeEntry", [path]) }
@@ -207,6 +214,7 @@ QtObject {
     function saveEntry(request) { record("saveEntry", [request]) }
     function saveEntryFrom(editor, request) { record("saveEntryFrom", [editor, request]); fake.saveEntry(request) }
     function revertVersion(path, version, message) { record("revertVersion", [path, version, message]) }
+    function markTask(path, revision, line, done, label) { record("markTask", [path, revision, line, done, label]) }
     function changePassword(current, fresh, confirm) { record("changePassword", [current, fresh, confirm]) }
     function createHiddenSpace(hidden, confirm) { record("createHiddenSpace", [hidden, confirm]) }
     function deleteHiddenSpace(password) { record("deleteHiddenSpace", [password]) }

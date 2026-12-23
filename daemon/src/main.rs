@@ -1,4 +1,5 @@
 mod agent;
+mod browsers;
 mod features;
 mod local;
 mod legacy;
@@ -24,7 +25,7 @@ use crate::nearby::Nearby;
 use crate::state::{Listen, Shared};
 
 #[derive(Parser)]
-#[command(name = "tesserad", about = "Tessera daemon: this device's replica, its peer server and the local socket")]
+#[command(name = "tesserad", version, about = "Tessera daemon: this device's replica, its peer server and the local socket")]
 struct Args {
     #[arg(long, default_value = "/var/lib/tessera")]
     state: PathBuf,

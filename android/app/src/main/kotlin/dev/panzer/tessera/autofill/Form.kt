@@ -11,6 +11,10 @@ import uniffi.tessera.AutofillKind
 import uniffi.tessera.AutofillRole
 import uniffi.tessera.AutofillScreen
 import uniffi.tessera.AutofillVerdict
+import uniffi.tessera.CheckoutSection
+import uniffi.tessera.checkoutLayout
+import uniffi.tessera.checkoutSection
+import uniffi.tessera.classifyCheckout
 import uniffi.tessera.classifyForm
 
 data class Form(
@@ -77,8 +81,9 @@ data class Form(
         fun parse(structure: AssistStructure, focusedId: AutofillId? = null, manual: Boolean = false, quiet: Boolean = false, previous: List<List<String>> = emptyList(), previousModes: List<AutofillScreen> = emptyList()): Form {
             val fields = mutableListOf<AssistStructure.ViewNode>()
             val buttons = mutableListOf<Pair<Int, AssistStructure.ViewNode>>()
-            val hintedCards = mutableListOf<Pair<CardPart, AssistStructure.ViewNode>>()
-            val wordedCards = mutableListOf<Pair<CardPart, AssistStructure.ViewNode>>()
+            val checkout = mutableListOf<AssistStructure.ViewNode>()
+            val checkoutFields = mutableListOf<AutofillField>()
+            val sections = mutableListOf<CheckoutSection?>()
             val screenTexts = mutableListOf<String>()
             val buttonTexts = mutableListOf<String>()
             var domain: String? = null
@@ -87,6 +92,7 @@ data class Form(
             var ssid: AssistStructure.ViewNode? = null
             var heading: String? = null
             var webauthn = false
+            var section: CheckoutSection? = null
             fun visit(node: AssistStructure.ViewNode, shown: Boolean) {
                 val visible = shown && node.visibility == View.VISIBLE && (node.htmlInfo != null || node.width > 0 && node.height > 0) && !htmlHidden(node)
                 when (node.idEntry) {
@@ -98,13 +104,17 @@ data class Form(
                 if (domain == null) node.webDomain?.takeIf { it.isNotBlank() }?.let { domain = it }
                 if (visible && !isInput(node)) {
                     node.text?.toString()?.trim()?.takeIf(String::isNotEmpty)?.let { text ->
+                        checkoutSection(text)?.let { section = it }
                         if (screenTexts.sumOf { it.length } < MAX_SCREEN_TEXT) screenTexts += text
                         if (node.isClickable || node.className?.endsWith("Button") == true || node.htmlInfo?.tag.equals("button", true)) buttonTexts += text
                     }
                 }
+                if (visible && node.autofillId != null && (node.autofillType == View.AUTOFILL_TYPE_TEXT || node.autofillType == View.AUTOFILL_TYPE_LIST)) {
+                    checkout += node
+                    checkoutFields += neutral(node, false)
+                    sections += section
+                }
                 if (visible && node.autofillId != null && node.autofillType == View.AUTOFILL_TYPE_TEXT) {
-                    Cards.hinted(hints(node), attributes(node)["autocomplete"].orEmpty())?.let { hintedCards += it to node }
-                        ?: Cards.worded(words(node))?.let { wordedCards += it to node }
                     if (hints(node).any { it == "webauthn" } || "webauthn" in attributes(node)["autocomplete"].orEmpty().split(' ')) webauthn = true
                     fields += node
                     if (node.autofillId == focusedId || (focused == null && node.isFocused)) focused = node
@@ -126,7 +136,8 @@ data class Form(
                 fields.removeAll { it === ssid }
                 if (!quiet) Diagnostics.log("autofill", "a Wi-Fi password form, network name ${if (network.isEmpty()) "missing" else "found"}")
             }
-            val cards = if (Cards.isCardForm(hintedCards.map { it.first }, wordedCards.map { it.first })) hintedCards + wordedCards else emptyList()
+            val found = classifyCheckout(checkoutFields, sections).withIndex().mapNotNull { (index, part) -> part?.let { Triple(it, checkout[index], checkoutFields[index]) } }
+            val cards = found.map { (part, node) -> Cards.part(part) to node }
             fields.removeAll { node -> cards.any { it.second === node } }
             val screen = screenTexts.joinToString("\n")
             val buttonText = buttonTexts.joinToString(" ")
@@ -156,12 +167,12 @@ data class Form(
                 hidden = emptyList(),
                 network = network,
                 focused = focused?.autofillId,
-                cards = cards.map { (part, node) ->
+                cards = found.map { (part, node, field) ->
                     CardField(
                         id = node.autofillId!!,
-                        part = part,
-                        layout = Cards.layout(part, maxLength(node), words(node)),
-                        joined = Cards.joined(part, maxLength(node)),
+                        part = Cards.part(part),
+                        layout = checkoutLayout(part, field),
+                        joined = Cards.joined(Cards.part(part), maxLength(node)),
                         options = node.autofillOptions?.map { it.toString() }.takeIf { node.autofillType == View.AUTOFILL_TYPE_LIST },
                     )
                 },
@@ -193,6 +204,8 @@ data class Form(
                 InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
                 InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
             )
+            val multiline = node.htmlInfo?.tag.equals("textarea", true) ||
+                inputClass == InputType.TYPE_CLASS_TEXT && inputType and (InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_IME_MULTI_LINE) != 0
             return AutofillField(
                 key = node.autofillId?.toString().orEmpty(),
                 idEntry = node.idEntry,
@@ -215,6 +228,7 @@ data class Form(
                 maxLength = maxLength(node),
                 visible = true,
                 web = node.htmlInfo != null,
+                multiline = multiline,
                 focused = focused,
             )
         }
@@ -290,22 +304,5 @@ data class Form(
 
         private fun attributes(node: AssistStructure.ViewNode): Map<String, String> =
             node.htmlInfo?.attributes.orEmpty().associate { it.first.lowercase() to (it.second ?: "").lowercase() }
-
-        private val camelCase = Regex("""(\p{Ll})(\p{Lu})""")
-
-        private fun words(node: AssistStructure.ViewNode): String {
-            val attributes = attributes(node)
-            return listOfNotNull(
-                node.idEntry,
-                node.hint,
-                node.contentDescription?.toString(),
-                attributes["name"],
-                attributes["id"],
-                attributes["placeholder"],
-                attributes["aria-label"],
-                attributes["label"],
-                attributes["title"],
-            ).joinToString(" ").replace(camelCase, "$1 $2").lowercase()
-        }
     }
 }

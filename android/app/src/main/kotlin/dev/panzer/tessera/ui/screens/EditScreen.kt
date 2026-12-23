@@ -9,7 +9,12 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -38,6 +43,8 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DragHandle
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -81,6 +88,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -103,7 +112,13 @@ import dev.panzer.tessera.data.Search
 import dev.panzer.tessera.data.WebsiteIcons
 import dev.panzer.tessera.data.Websites
 import dev.panzer.tessera.data.describe
+import dev.panzer.tessera.ui.BILLING_FIELDS
+import dev.panzer.tessera.ui.BILLING_NAME
+import dev.panzer.tessera.ui.CARD_EXPIRY
+import dev.panzer.tessera.ui.CARD_NUMBER
+import dev.panzer.tessera.ui.CARD_PIN
 import dev.panzer.tessera.ui.CUSTOM
+import dev.panzer.tessera.ui.FieldSpec
 import dev.panzer.tessera.ui.MARKDOWN_OFF
 import dev.panzer.tessera.ui.MARKDOWN_ON
 import dev.panzer.tessera.ui.looksMarkdown
@@ -142,12 +157,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import uniffi.tessera.FieldProblem
 import uniffi.tessera.FieldValue
 import uniffi.tessera.ItemDetails
 import uniffi.tessera.Kind
 import uniffi.tessera.Tag
 import uniffi.tessera.TesseraException
 import uniffi.tessera.TotpDestination
+import uniffi.tessera.cardFace
+import uniffi.tessera.fieldProblem
 import uniffi.tessera.totpReplacement
 import uniffi.tessera.typedShown
 import uniffi.tessera.typedValue
@@ -214,6 +232,9 @@ fun EditScreen(
     var preview by rememberSaveable { mutableStateOf(false) }
     var previewRevealed by remember(notesProtected) { mutableStateOf(false) }
     var pendingLink by rememberSaveable { mutableStateOf<String?>(null) }
+    var totpProblem by rememberSaveable { mutableStateOf<String?>(null) }
+    var askProblems by rememberSaveable { mutableStateOf(false) }
+    var checked by rememberSaveable { mutableStateOf(false) }
     val titleFocus = remember { FocusRequester() }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         when {
@@ -230,6 +251,28 @@ fun EditScreen(
         dropPasskey ||
         markdown != null
     val empty = title.isBlank() && kindFields.getValue(kind).all { values[it.name].isNullOrBlank() } && custom.all { it.value.isBlank() }
+    val problemText: (FieldProblem) -> String = { problem ->
+        resources.getString(
+            when (problem) {
+                FieldProblem.CARD_NUMBER -> R.string.problem_card_number
+                FieldProblem.CARD_NUMBER_CHARACTERS -> R.string.problem_card_characters
+                FieldProblem.EXPIRY -> R.string.problem_expiry
+                FieldProblem.WEBSITE_SPACES -> R.string.problem_website_spaces
+                FieldProblem.WEBSITE_ADDRESS -> R.string.problem_website_address
+                FieldProblem.WEBSITE_DOMAIN -> R.string.problem_website_domain
+            },
+        )
+    }
+    val problemOf: (String, String?) -> String? = { name, value -> value?.let { fieldProblem(name, it) }?.let(problemText) }
+    val shownFields = fieldsOf(kind, tags).map { it.name }
+    val keptWebsites = Websites.lines(baseline[URLS])
+    val problems = fieldsOf(kind, tags).filter { spec ->
+        when (spec.name) {
+            CARD_NUMBER, CARD_EXPIRY -> values[spec.name].orEmpty().trim() != baseline[spec.name].orEmpty().trim() && problemOf(spec.name, values[spec.name]) != null
+            URLS -> Websites.lines(values[URLS]).any { it !in keptWebsites && problemOf(URLS, it) != null }
+            else -> false
+        }
+    }.map { resources.getString(it.label) }
 
     fun cancel() {
         finished[0] = true
@@ -366,7 +409,7 @@ fun EditScreen(
             cancel()
         }
     }
-    fun save(confirmed: Boolean = false) {
+    fun save(confirmed: Boolean = false, accepted: Boolean = false) {
         if (id != null && !dirty) {
             cancel()
             return
@@ -376,6 +419,11 @@ fun EditScreen(
             return
         }
         if (id != null && !loaded) return
+        if (!confirmed && !accepted && problems.isNotEmpty()) {
+            checked = true
+            askProblems = true
+            return
+        }
         val oldTotp = baseline[TOTP].orEmpty().trim()
         val newTotp = values[TOTP].orEmpty().trim()
         if (!confirmed && id != null && oldTotp.isNotEmpty() && newTotp.isNotEmpty() && oldTotp != newTotp) {
@@ -388,10 +436,15 @@ fun EditScreen(
         }
         busy = true
         scope.launch(Dispatchers.Main.immediate) {
+            val secret = values[TOTP]?.trim()?.takeIf { it.isNotEmpty() }
+            val wrongTotp = secret?.let { runCatching { vault.checkTotp(it) }.exceptionOrNull() }
+            if (wrongTotp != null) {
+                totpProblem = describe(context, wrongTotp)
+                checked = true
+                busy = false
+                return@launch
+            }
             runCatching {
-                values[TOTP]?.trim()?.takeIf { it.isNotEmpty() }?.let { secret ->
-                    runCatching { vault.checkTotp(secret) }.onFailure { throw IllegalArgumentException(resources.getString(R.string.edit_totp_invalid, describe(context, it))) }
-                }
                 val fields = EditRules.changes(draft(), id, fallbackTitle())
                 val target = pendingGroup?.let { name -> vault.createGroup(name).also { group = it; pendingGroup = null } } ?: group
                 if (id == null) vault.create(kind, fields, target) else {
@@ -450,8 +503,11 @@ fun EditScreen(
             if (busy) {
                 CircularProgressIndicator(modifier = Modifier.padding(end = 20.dp).size(22.dp), color = Palette.accent, strokeWidth = 2.dp)
             } else {
-                QuietButton(stringResource(R.string.edit_save), onClick = { save() }, tag = "save")
+                QuietButton(stringResource(R.string.edit_save), onClick = { save() }, tag = "save", enabled = id != null || !empty)
             }
+        }
+        if (id == null) {
+            DisabledReason(stringResource(R.string.edit_save_needs_something), modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp), tag = "saveReason", show = empty)
         }
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {
@@ -468,24 +524,46 @@ fun EditScreen(
                 )
             }
             fieldsOf(kind, tags).forEach { spec ->
+                if (spec.name in BILLING_FIELDS) return@forEach
                 if (spec.name == URLS) {
-                    WebsitesField(values[URLS]) { values[URLS] = it }
+                    WebsitesField(values[URLS], problem = { problemOf(URLS, it) }, insist = checked) { values[URLS] = it }
                     return@forEach
                 }
                 TesseraTextField(
                     value = values[spec.name].orEmpty(),
-                    onValueChange = { values[spec.name] = it },
+                    onValueChange = {
+                        values[spec.name] = it
+                        if (spec.name == TOTP) totpProblem = null
+                    },
                     label = stringResource(spec.label),
-                    secret = (spec.secret && !spec.multiline) || (spec.name == NOTES && notesProtected),
+                    secret = (spec.secret && !spec.multiline && !(spec.name == CARD_NUMBER && fieldProblem(CARD_NUMBER, values[CARD_NUMBER].orEmpty()) == FieldProblem.CARD_NUMBER_CHARACTERS)) ||
+                        (spec.name == NOTES && notesProtected),
                     singleLine = !spec.multiline,
                     monospace = spec.monospace,
                     keyboardType = spec.keyboard,
                     tag = "edit:${spec.name}",
                     typed = typedValue(spec.name, "")?.let { { text: String -> typedValue(spec.name, text) ?: text } },
                     shown = { typedShown(spec.name, it) },
+                    problem = when (spec.name) {
+                        CARD_NUMBER, CARD_EXPIRY -> problemOf(spec.name, values[spec.name])
+                        TOTP -> totpProblem
+                        else -> null
+                    },
+                    insist = checked,
                     trailing = when (spec.name) {
                         PASSWORD -> {
                             { IconAction(Icons.Rounded.AutoAwesome, stringResource(R.string.edit_generate), onClick = { generating = true }, tint = Palette.accent, tag = "generate") }
+                        }
+                        CARD_NUMBER -> cardFace(values[CARD_NUMBER].orEmpty(), null, 0u).label.takeIf { it.isNotEmpty() }?.let { network ->
+                            {
+                                val described = stringResource(R.string.edit_card_type, network)
+                                Text(
+                                    network,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = Palette.muted,
+                                    modifier = Modifier.padding(end = 12.dp).semantics { contentDescription = described }.testTag("cardType"),
+                                )
+                            }
                         }
                         TOTP -> {
                             {
@@ -498,6 +576,7 @@ fun EditScreen(
                         else -> null
                     },
                 )
+                if (spec.name == CARD_PIN) BillingFields(values, fieldsOf(kind).filter { it.name in BILLING_FIELDS })
             }
             if (kind == Kind.NOTE) {
                 QuietButton(
@@ -728,6 +807,27 @@ fun EditScreen(
         }
     }
 
+    if (askProblems) {
+        Ungated {
+            AlertDialog(
+                onDismissRequest = { askProblems = false },
+                modifier = Modifier.veiled(),
+                containerColor = Palette.surface,
+                title = { Text(stringResource(R.string.edit_problems_title)) },
+                text = { Text(stringResource(R.string.edit_problems_text, problems.joinToString(" · ")), color = Palette.muted, modifier = Modifier.testTag("problemsText")) },
+                confirmButton = {
+                    TextButton(onClick = { askProblems = false }, modifier = Modifier.testTag("fixProblems")) { Text(stringResource(R.string.edit_problems_fix)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = {
+                        askProblems = false
+                        save(accepted = true)
+                    }, modifier = Modifier.testTag("saveAnyway")) { Text(stringResource(R.string.edit_problems_save), color = Palette.muted) }
+                },
+            )
+        }
+    }
+
     replaceAsk?.let { (oldAccount, newAccount) ->
         val site = title.trim().ifEmpty { baseline[TITLE].orEmpty() }
         Ungated {
@@ -775,6 +875,7 @@ fun EditScreen(
                                         return@launch
                                     }
                                     values[TOTP] = normalized
+                                    totpProblem = null
                                     if (title.isBlank() && destination != null) title = destination.title
                                     val suggested = destination?.username
                                     if (kind == Kind.LOGIN && values[USERNAME].isNullOrBlank() && suggested != null) {
@@ -1058,7 +1159,7 @@ private fun SiteIcon(title: String, site: String?) {
 }
 
 @Composable
-private fun WebsitesField(text: String?, onChange: (String) -> Unit) {
+private fun WebsitesField(text: String?, problem: (String) -> String?, insist: Boolean, onChange: (String) -> Unit) {
     val rows = Websites.lines(text)
     val latestRows by rememberUpdatedState(rows)
     val latestChange by rememberUpdatedState(onChange)
@@ -1143,6 +1244,8 @@ private fun WebsitesField(text: String?, onChange: (String) -> Unit) {
                         keyboardType = KeyboardType.Uri,
                         tag = "edit:urls:$index",
                         focusRequester = if (index == rows.lastIndex) newest else null,
+                        problem = problem(row),
+                        insist = insist,
                         trailing = if (rows.size > 1 || row.isNotEmpty()) {
                             {
                                 IconAction(
@@ -1180,6 +1283,42 @@ private fun WebsitesField(text: String?, onChange: (String) -> Unit) {
         if (added) {
             newest.requestFocus()
             added = false
+        }
+    }
+}
+
+@Composable
+private fun BillingFields(values: MutableMap<String, String>, specs: List<FieldSpec>) {
+    var open by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val expanded = open ?: specs.any { !values[it.name].isNullOrBlank() }
+    val title = stringResource(R.string.field_billing_address)
+    Column {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClickLabel = title) { open = !expanded }
+                .padding(vertical = 6.dp)
+                .testTag("billingToggle"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.labelLarge, color = Palette.text)
+                Text(stringResource(R.string.edit_billing_optional), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
+            }
+            Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = null, tint = Palette.muted)
+        }
+        AnimatedVisibility(expanded, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+            Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                specs.forEach { spec ->
+                    TesseraTextField(
+                        value = values[spec.name].orEmpty(),
+                        onValueChange = { values[spec.name] = it },
+                        label = stringResource(if (spec.name == BILLING_NAME) R.string.edit_billing_name else spec.label),
+                        keyboardType = spec.keyboard,
+                        tag = "edit:${spec.name}",
+                    )
+                }
+            }
         }
     }
 }

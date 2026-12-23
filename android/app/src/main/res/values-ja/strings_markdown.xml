@@ -11,6 +11,10 @@
     <string name="markdown_image_unnamed">画像</string>
     <string name="markdown_done">完了</string>
     <string name="markdown_todo">未完了</string>
+    <string name="markdown_task_done">「%1$s」を完了にしました</string>
+    <string name="markdown_task_open">「%1$s」を未完了にしました</string>
+    <string name="markdown_task_done_unnamed">項目を完了にしました</string>
+    <string name="markdown_task_open_unnamed">項目を未完了にしました</string>
     <string name="edit_options">オプション</string>
     <string name="edit_preview">プレビュー</string>
     <string name="edit_hide_preview">プレビューを隠す</string>

@@ -523,6 +523,28 @@
         <source>Open the vault with the master password to add a device</source>
         <translation>端末を追加するには、マスターパスワードで保管庫を開いてください</translation>
     </message>
+    <message>
+        <source>Needs an update</source>
+        <translation>更新が必要</translation>
+    </message>
+    <message>
+        <source>Version %1</source>
+        <translation>バージョン %1</translation>
+    </message>
+    <message>
+        <source>Older version</source>
+        <translation>古いバージョン</translation>
+    </message>
+    <message>
+        <source>Not seen for a long time</source>
+        <translation>長い間見られていません</translation>
+    </message>
+    <message numerus="yes">
+        <source>Not seen for %n days</source>
+        <translation>
+            <numerusform>%n 日間見られていません</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>DuplicateDialog</name>
@@ -809,6 +831,18 @@
     <message>
         <source>Link</source>
         <translation>リンク</translation>
+    </message>
+    <message>
+        <source>Share network</source>
+        <translation>ネットワークを共有</translation>
+    </message>
+    <message>
+        <source>Wi-Fi</source>
+        <translation>Wi-Fi</translation>
+    </message>
+    <message>
+        <source>Billing address</source>
+        <translation>請求先住所</translation>
     </message>
 </context>
 <context>
@@ -1282,6 +1316,79 @@
     <message>
         <source>This note is too long to format and is shown as plain text.</source>
         <translation>このメモは長すぎるため書式なしのテキストで表示しています。</translation>
+    </message>
+    <message>
+        <source>Wi-Fi</source>
+        <translation>Wi-Fi</translation>
+    </message>
+    <message>
+        <source>Edit Wi-Fi network</source>
+        <translation>Wi-Fiネットワークを編集</translation>
+    </message>
+    <message>
+        <source>Add the network name to save this Wi-Fi network.</source>
+        <translation>保存するにはネットワーク名を入力してください。</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>ネットワーク</translation>
+    </message>
+    <message>
+        <source>network name</source>
+        <translation>ネットワーク名</translation>
+    </message>
+    <message>
+        <source>leave empty for an open network</source>
+        <translation>オープンネットワークの場合は空欄</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>メールアドレス</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>電話番号</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>住所1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>住所2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>市区町村</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>都道府県・州</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>郵便番号</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>国</translation>
+    </message>
+    <message>
+        <source>Billing address</source>
+        <translation>請求先住所</translation>
+    </message>
+    <message>
+        <source>Add a billing address</source>
+        <translation>請求先住所を追加</translation>
+    </message>
+    <message>
+        <source>if not the card holder</source>
+        <translation>カード名義人と異なる場合</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <comment>person</comment>
+        <translation>氏名</translation>
     </message>
 </context>
 <context>
@@ -2897,6 +3004,42 @@
         <source>Enter this space&apos;s password to show hidden fields</source>
         <translation>非表示のフィールドを表示するには、このスペースのパスワードを入力してください</translation>
     </message>
+    <message>
+        <source>Name</source>
+        <translation>氏名</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>メールアドレス</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>電話番号</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>住所1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>住所2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>市区町村</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>都道府県・州</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>郵便番号</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>国</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -3299,6 +3442,18 @@
     <message>
         <source>The vault locked, so other devices can no longer connect.</source>
         <translation>金庫がロックされたため、他のデバイスは接続できなくなりました。</translation>
+    </message>
+    <message>
+        <source>Update your other devices to change this hidden space.</source>
+        <translation>この隠しスペースを変更するには、他の端末を更新してください。</translation>
+    </message>
+    <message>
+        <source>Update these devices to change this hidden space: %1.</source>
+        <translation>この隠しスペースを変更するには、次の端末を更新してください: %1。</translation>
+    </message>
+    <message>
+        <source>If one is no longer in use, open Tessera with the master password and remove it in Devices.</source>
+        <translation>使っていない端末があれば、マスターパスワードで Tessera を開き、「デバイス」から削除してください。</translation>
     </message>
 </context>
 <context>
@@ -3931,6 +4086,10 @@
         <translation>
             <numerusform>コピーしました。クリップボードは %n 秒後に消去されます。</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Card or details</source>
+        <translation>カードまたは詳細</translation>
     </message>
 </context>
 <context>
@@ -4649,6 +4808,14 @@
         <source>Open the vault with the master password to change it</source>
         <translation>変更するには、マスターパスワードで保管庫を開いてください</translation>
     </message>
+    <message>
+        <source>Browsers</source>
+        <translation>ブラウザ</translation>
+    </message>
+    <message>
+        <source>Browsers where the Tessera extension fills your logins</source>
+        <translation>Tessera 拡張機能がログイン情報を入力するブラウザ</translation>
+    </message>
 </context>
 <context>
     <name>Sidebar</name>
@@ -5090,6 +5257,11 @@
         <location line="+1" />
         <source>A website address needs a name, for example github.com.</source>
         <translation>ウェブサイトのアドレスには名前が必要です（例：github.com）。</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Enter a full website address, for example github.com.</source>
+        <translation>完全なウェブサイトのアドレスを入力してください（例：github.com）。</translation>
     </message>
     <message>
         <location line="+2" />
@@ -5558,8 +5730,8 @@
     </message>
     <message>
         <location line="+1" />
-        <source>The TOTP secret must be valid Base32</source>
-        <translation>TOTP シークレットは有効な Base32 である必要があります</translation>
+        <source>This doesn&apos;t look like a 2FA key. Copy the setup key from the website, or scan its QR code.</source>
+        <translation>2FA キーではないようです。ウェブサイトのセットアップキーをコピーするか、その QR コードをスキャンしてください。</translation>
     </message>
     <message>
         <location line="+1" />
@@ -6345,11 +6517,6 @@
         <translation>そのパスワードは別の隠しスペースで使われています</translation>
     </message>
     <message>
-        <location filename="daemon.cpp" line="55" />
-        <source>every device needs to update before the hidden space can change</source>
-        <translation>隠しスペースを変更する前に、他のすべての端末を更新してください</translation>
-    </message>
-    <message>
         <location filename="daemon.cpp" line="56" />
         <source>Open the vault with the master password to add a device</source>
         <translation>端末を追加するには、マスターパスワードで保管庫を開いてください</translation>
@@ -6370,6 +6537,99 @@
         <location filename="rust.cpp"/>
         <source>Undone</source>
         <translation>元に戻しました</translation>
+    </message>
+    <message>
+        <source>Network name is required</source>
+        <translation>ネットワーク名は必須です</translation>
+    </message>
+    <message>
+        <source>This Wi-Fi network is already saved. Change its name to keep both, or open the saved one instead.</source>
+        <translation>このWi-Fiネットワークはすでに保存されています。両方を残すには名前を変更するか、保存済みのものを開いてください。</translation>
+    </message>
+    <message>
+        <source>Update these devices to change this hidden space: %1.</source>
+        <translation>この隠しスペースを変更するには、次の端末を更新してください: %1。</translation>
+    </message>
+    <message>
+        <source>every device needs to update before the hidden space can change</source>
+        <translation>隠しスペースを変更する前に、他のすべての端末を更新してください</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>氏名</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>メールアドレス</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>電話番号</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>住所1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>住所2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>市区町村</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>都道府県・州</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>郵便番号</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>国</translation>
+    </message>
+    <message>
+        <source>Marked “%1” as done</source>
+        <translation>「%1」を完了にしました</translation>
+    </message>
+    <message>
+        <source>Marked “%1” as not done</source>
+        <translation>「%1」を未完了にしました</translation>
+    </message>
+    <message>
+        <source>Marked an item as done</source>
+        <translation>項目を完了にしました</translation>
+    </message>
+    <message>
+        <source>Marked an item as not done</source>
+        <translation>項目を未完了にしました</translation>
+    </message>
+    <message>
+        <source>Saving the entry</source>
+        <translation>エントリを保存しています</translation>
+    </message>
+    <message>
+        <location filename="None" line="+1"/>
+        <source>The TOTP secret must be valid Base32</source>
+        <translation>TOTP シークレットは有効な Base32 である必要があります</translation>
+    </message>
+    <message>
+        <source>This pairing request has expired. Ask again from the browser.</source>
+        <translation>このペアリング要求は期限切れです。ブラウザからもう一度要求してください。</translation>
+    </message>
+    <message>
+        <source>This browser was already removed.</source>
+        <translation>このブラウザはすでに削除されています。</translation>
+    </message>
+    <message>
+        <source>%1 wants to connect to Tessera</source>
+        <translation>%1 が Tessera への接続を求めています</translation>
+    </message>
+    <message>
+        <source>Open Tessera to allow or refuse it.</source>
+        <translation>Tessera を開いて許可するか拒否してください。</translation>
     </message>
 </context>
 <context>
@@ -6540,6 +6800,111 @@
         <location filename="../qml/UndoImportDialog.qml"/>
         <source>Nothing will change</source>
         <translation>変更はありません</translation>
+    </message>
+</context>
+<context>
+    <name>ShareNetworkDialog</name>
+    <message>
+        <source>Share network</source>
+        <translation>ネットワークを共有</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>閉じる</translation>
+    </message>
+    <message>
+        <source>QR code for %1</source>
+        <translation>%1 の QR コード</translation>
+    </message>
+    <message>
+        <source>Scan this code with your phone&apos;s camera to join the network</source>
+        <translation>スマートフォンのカメラでこのコードを読み取ると、このネットワークに接続できます</translation>
+    </message>
+</context>
+<context>
+    <name>BrowserPairing</name>
+    <message>
+        <source>Allow this browser?</source>
+        <translation>このブラウザを許可しますか？</translation>
+    </message>
+    <message>
+        <source>Allow</source>
+        <translation>許可</translation>
+    </message>
+    <message>
+        <source>Don&apos;t allow</source>
+        <translation>許可しない</translation>
+    </message>
+    <message>
+        <source>Allow it only if your browser&apos;s Tessera window shows the same code.</source>
+        <translation>ブラウザの Tessera ウィンドウに同じコードが表示されている場合にのみ許可してください。</translation>
+    </message>
+    <message>
+        <source>Browser paired: %1</source>
+        <translation>ブラウザをペアリングしました: %1</translation>
+    </message>
+    <message>
+        <source>Browser not paired: %1</source>
+        <translation>ブラウザをペアリングしませんでした: %1</translation>
+    </message>
+    <message>
+        <source>This pairing request has expired. Ask again from the browser.</source>
+        <translation>このペアリング要求は期限切れです。ブラウザからもう一度要求してください。</translation>
+    </message>
+</context>
+<context>
+    <name>BrowsersPage</name>
+    <message>
+        <source>Paired %1</source>
+        <translation>%1 にペアリング</translation>
+    </message>
+    <message>
+        <source>Browser removed: %1</source>
+        <translation>ブラウザを削除しました: %1</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>戻る</translation>
+    </message>
+    <message>
+        <source>Browsers</source>
+        <translation>ブラウザ</translation>
+    </message>
+    <message>
+        <source>To pair another browser, open the Tessera extension in it.</source>
+        <translation>別のブラウザをペアリングするには、そのブラウザで Tessera 拡張機能を開きます。</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>削除</translation>
+    </message>
+    <message>
+        <source>Remove %1</source>
+        <translation>%1 を削除</translation>
+    </message>
+    <message>
+        <source>No browsers are paired. Open the Tessera extension in your browser to pair it.</source>
+        <translation>ペアリング済みのブラウザはありません。ペアリングするには、ブラウザで Tessera 拡張機能を開いてください。</translation>
+    </message>
+    <message>
+        <source>Could not load</source>
+        <translation>読み込めませんでした</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>もう一度試す</translation>
+    </message>
+    <message>
+        <source>Remove %1?</source>
+        <translation>%1 を削除しますか？</translation>
+    </message>
+    <message>
+        <source>It can no longer fill logins until you pair it again.</source>
+        <translation>もう一度ペアリングするまで、ログイン情報を入力できなくなります。</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>キャンセル</translation>
     </message>
 </context>
 </TS>

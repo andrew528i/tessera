@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Checkout</title></head>
+<body>
+  <h1>Pay with card</h1>
+  <form onsubmit="return false">
+    <label>Email <input type="email" id="email" name="email" autocomplete="email"></label>
+    <label>Card number <input type="text" id="number" name="cardnumber" autocomplete="cc-number" inputmode="numeric"></label>
+    <label>Expiry <input type="text" id="expiry" name="exp-date" autocomplete="cc-exp" placeholder="MM / YY"></label>
+    <label>CVC <input type="text" id="cvc" name="cvc" autocomplete="cc-csc" maxlength="4"></label>
+    <label>Name on card <input type="text" id="holder" name="ccname" autocomplete="cc-name"></label>
+    <label>Country <select id="country" name="country" autocomplete="billing country"><option value="">Choose</option><option value="FR">France</option><option value="DE">Germany</option></select></label>
+    <label>ZIP <input type="text" id="postal" name="postal" autocomplete="billing postal-code"></label>
+    <button type="submit">Pay</button>
+  </form>
+  <iframe id="processor" title="Card number" width="380" height="80"></iframe>
+  <script>document.getElementById("processor").src = "http://localhost:" + location.port + "/processor.html";</script>
+</body>
+</html>

@@ -119,6 +119,71 @@ fn link(line: &str) -> bool {
     !after[..close].trim().is_empty() && !target[1..end].trim().is_empty()
 }
 
+pub fn mark_task(text: &str, line: usize, done: bool) -> Option<String> {
+    let mut fence: Option<&str> = None;
+    for (index, (start, current)) in source_lines(text).enumerate() {
+        let trimmed = current.trim();
+        if let Some(open) = fence {
+            if fence_marker(trimmed) == Some(open) {
+                fence = None;
+            }
+        } else if index == line {
+            let mark = start + task_mark(current)?;
+            let mut marked = String::with_capacity(text.len());
+            marked.push_str(&text[..mark]);
+            marked.push_str(if done { "x" } else { " " });
+            marked.push_str(&text[mark + 1..]);
+            return Some(marked);
+        } else {
+            fence = fence_marker(trimmed);
+        }
+        if index >= line {
+            return None;
+        }
+    }
+    None
+}
+
+fn source_lines(text: &str) -> impl Iterator<Item = (usize, &str)> {
+    let mut start = 0;
+    let mut finished = false;
+    std::iter::from_fn(move || {
+        if finished {
+            return None;
+        }
+        let rest = &text[start..];
+        let line_start = start;
+        match rest.find(['\r', '\n']) {
+            Some(end) => {
+                let skip = if rest[end..].starts_with("\r\n") { 2 } else { 1 };
+                start += end + skip;
+                Some((line_start, &rest[..end]))
+            }
+            None => {
+                finished = true;
+                Some((line_start, rest))
+            }
+        }
+    })
+}
+
+fn fence_marker(line: &str) -> Option<&'static str> {
+    ["```", "~~~"].into_iter().find(|marker| line.starts_with(marker))
+}
+
+fn task_mark(line: &str) -> Option<usize> {
+    let content = line.trim_start();
+    let body = ["- ", "* ", "+ "].iter().find_map(|marker| content.strip_prefix(marker))?;
+    let task = body.trim_start();
+    let rest = task.strip_prefix('[')?;
+    let state = rest.chars().next().filter(|state| matches!(state, ' ' | 'x' | 'X'))?;
+    let after = rest[state.len_utf8()..].strip_prefix(']')?;
+    if !after.is_empty() && !after.starts_with(char::is_whitespace) {
+        return None;
+    }
+    Some(line.len() - task.len() + 1)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -159,6 +224,43 @@ mod tests {
             let text = text.replace("\\n", "\n");
             assert_eq!(looks(&text), expected == "1", "{text:?}");
         }
+    }
+
+    #[test]
+    fn marking_a_task_changes_only_its_box() {
+        let note = "# Trip\r\n- [ ] Passport\r\n  * [x] Visa  \n+ [X]\n- [ ]tickets\n1. [ ] numbered\n> - [ ] quoted\n-   [ ] spaced";
+        assert_eq!(mark_task(note, 1, true).unwrap(), note.replacen("- [ ] Passport", "- [x] Passport", 1));
+        assert_eq!(mark_task(note, 2, false).unwrap(), note.replacen("* [x] Visa", "* [ ] Visa", 1));
+        assert_eq!(mark_task(note, 3, false).unwrap(), note.replacen("+ [X]", "+ [ ]", 1), "an empty task can be cleared");
+        assert_eq!(mark_task(note, 3, true).unwrap(), note.replacen("+ [X]", "+ [x]", 1));
+        assert_eq!(mark_task(note, 7, true).unwrap(), note.replacen("-   [ ] spaced", "-   [x] spaced", 1));
+        for line in [0, 4, 5, 6, 8, 100] {
+            assert_eq!(mark_task(note, line, true), None, "line {line} is not a task");
+        }
+        let lone_returns = "- [ ] one\r- [ ] two";
+        assert_eq!(mark_task(lone_returns, 1, true).unwrap(), "- [ ] one\r- [x] two", "a lone carriage return ends a line as in the renderers");
+    }
+
+    #[test]
+    fn the_shared_task_fixtures_name_the_lines_the_renderers_show_as_boxes() {
+        for case in include_str!("../tests/fixtures/markdown_tasks.txt").lines() {
+            let Some((expected, text)) = case.split_once('\t') else { continue };
+            let text = text.replace("\\r", "\r").replace("\\n", "\n");
+            let expected: Vec<usize> = expected.split(',').filter(|line| !line.is_empty()).map(|line| line.parse().unwrap()).collect();
+            let found: Vec<usize> = (0..=text.len()).filter(|line| mark_task(&text, *line, true).is_some()).collect();
+            assert_eq!(found, expected, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn tasks_inside_code_blocks_are_never_marked() {
+        let note = "```\n- [ ] code\n```\n- [ ] real\n~~~\n- [ ] tilde\n```\n- [ ] still code\n~~~\n- [ ] after\n```\n- [ ] open";
+        assert_eq!(mark_task(note, 1, true), None);
+        assert_eq!(mark_task(note, 3, true).unwrap(), note.replacen("- [ ] real", "- [x] real", 1));
+        assert_eq!(mark_task(note, 5, true), None);
+        assert_eq!(mark_task(note, 7, true), None, "a different fence does not close the block");
+        assert_eq!(mark_task(note, 9, true).unwrap(), note.replacen("- [ ] after", "- [x] after", 1));
+        assert_eq!(mark_task(note, 11, true), None, "an unclosed fence runs to the end");
     }
 
     #[test]

@@ -18,6 +18,7 @@ EXCLUDE = {
     'the tray watcher','the KWin window script','desktop notifications','the screen capture portal','the Desktop service','the X11 shortcut grab',
     'RemoteDesktop','GlobalShortcuts','cargo test for desktop','TESSERA_ISOLATED','XDG_RUNTIME_DIR','DBUS_SESSION_BUS_ADDRESS',
     'Too many wrong passwords. Try again in ',
+    'Wi-Fi ','network ','devices to update before the hidden space can change: ',
     'Tessera (*.tessera)','The file chooser portal failed, the Qt dialog opens instead: {error}','{uri} is not a local file',
     'cannot read','holds nothing','needs a password','needs the key file','needs the password','no entries','not a readable','the file path','is not a','is not a file',
     'X11 {what} failed: {error}','Auto-Type stopped: {message}','Remote input is not available: {error}',
@@ -26,7 +27,7 @@ EXCLUDE = {
     'connection','flush','keyboard mapping','key','Super','Super+P','Super+Shift+P','Layout','Model','Options','LevelThree','Mod5',
     'Cannot bind the global shortcut: {}','The global shortcut is not bound: {}','This desktop does not offer shortcut settings',
     'GNOME window tracking cannot reach the accessibility bus','GNOME window tracking cannot read the accessibility tree',
-    'Ignored a window report that did not come from KWin','The desktop ended the global shortcut session',
+    'Ignored a window report that did not come from KWin','ActivationToken','ActionInvoked','NotificationClosed','The desktop ended the global shortcut session',
     'Cannot remember the remote input permission: {error}',
     'Cannot remember the keyboard layout: {error}','Cannot switch the keyboard layout back to the one in use before Auto-Type',
     'Switched the keyboard layout back after an interrupted Auto-Type','No keyboard layout of this session can type a character of the value',
@@ -37,11 +38,12 @@ EXCLUDE = {
     'AEIOUaeiou ','AEIOUYaeiouyCcLlNnRrSsZz ','AEIOUaeiouCcGgHhJjSsWwYy ','ANOanoIiUu ','AaEeIiOoUu','AaEeGgIiOoUu','CcEeGgIZz',
     'AEIOUaeiouyY ','AaUu','OoUu','CcDdEeLlNnRrSsTtZz','CcGgKkLlNnRrSsTt','AaEeIiUu',
     'Cannot search the notes: {failure}','{label} ({url})',
+    'devices to update before the hidden space can change','every device needs to update before the hidden space can change',
     '<a href=\\"{index}\\" style=\\"color:{};text-decoration:underline\\">{label}</a>','<span style=\\"font-family:monospace;background-color:{}\\">{}</span>',
 }
 SKIP = {'PageUp','PageDown','Backspace','Delete','Insert','Home','End','Space','Escape','Tab','Return','Print','Up','Down','Left','Right','Meta','Ctrl','Alt','Shift','Tessera','Username','Password','Notes','Expiry','CVV','PIN','Passphrase','Public key','Private key','Card holder','Card number','Website','Network','Passkey','Key ID','Imported TOTP','General','All'}
 
-TRANSLATED_LABELS = ['Username','Password','Notes','Card holder','Card number','Expiry','CVV','PIN','Public key','Private key','Passphrase','Website','Network','Passkey','Username','Key ID','Imported TOTP']
+TRANSLATED_LABELS = ['Username','Password','Notes','Card holder','Card number','Expiry','CVV','PIN','Public key','Private key','Passphrase','Website','Network','Passkey','Username','Key ID','Imported TOTP','Name']
 
 def words():
     out = set(TRANSLATED_LABELS)

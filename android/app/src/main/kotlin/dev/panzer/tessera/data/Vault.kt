@@ -16,6 +16,7 @@ import dev.panzer.tessera.ui.CARD_NUMBER
 import dev.panzer.tessera.ui.USERNAME
 import java.io.File
 import java.util.UUID
+import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -147,12 +148,16 @@ class Vault(
     @Volatile private var lastSpaceHidden = false
     @Volatile private var lastSpaceKnown = false
     private val openings = java.util.concurrent.ConcurrentHashMap<String, ItemOpening>()
+    internal val searchOrders = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
 
     private val _stage = MutableStateFlow(if (core.isSetUp()) Stage.Locked else Stage.Unpaired)
     val stage: StateFlow<Stage> = _stage.asStateFlow()
 
     private val _session = MutableStateFlow<FillTarget?>(null)
     val session: StateFlow<FillTarget?> = _session.asStateFlow()
+
+    private val _unlock = MutableStateFlow(Random.nextLong())
+    val unlock: StateFlow<Long> = _unlock.asStateFlow()
 
     internal var clock: () -> Long = SystemClock::elapsedRealtime
     @Volatile internal var searchHook: (() -> Unit)? = null
@@ -216,6 +221,7 @@ class Vault(
     private fun forget() {
         history.forgetMemory()
         openings.clear()
+        searchOrders.clear()
         if (hiddenOpen) {
             RecentLogins.clear()
             ConfirmedSaves.clear()
@@ -525,6 +531,7 @@ class Vault(
     fun enter() {
         if (!core.isUnlocked()) return
         val now = clock()
+        if (_stage.value != Stage.Unlocked) _unlock.value = Random.nextLong()
         sessionLock.enter(now)
         _session.value = null
         _stage.value = Stage.Unlocked
@@ -875,6 +882,8 @@ class Vault(
         it.updateLoaded(id, revision, fields)
         it.moveTo(id, group)
     }
+
+    suspend fun markTask(id: String, revision: String, line: Int, done: Boolean) = changed { it.markTask(id, revision, line.toUInt(), done) }
 
     suspend fun moveTo(id: String, group: String?) = changed { it.moveTo(id, group) }
 

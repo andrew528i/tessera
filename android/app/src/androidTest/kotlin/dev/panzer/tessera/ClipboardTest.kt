@@ -1,11 +1,13 @@
 package dev.panzer.tessera
 
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import dev.panzer.tessera.data.Clipboard
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,5 +42,23 @@ class ClipboardTest {
             assertTrue("the secret is still on the clipboard a minute after it should have been cleared", System.currentTimeMillis() < deadline)
             Thread.sleep(1_000)
         }
+    }
+
+    @Test
+    fun everyCopyIsMarkedSensitiveEvenAPlainUsernameInTheOrdinarySpace() {
+        assertFalse(app.vault.isHidden())
+        val username = "user-${System.nanoTime()}"
+        instrumentation.runOnMainSync { Clipboard.copy(app, username, sensitive = false) }
+        assertEquals(username, clipboard())
+        var marked = false
+        instrumentation.uiAutomation.adoptShellPermissionIdentity("android.permission.READ_CLIPBOARD_IN_BACKGROUND")
+        try {
+            instrumentation.runOnMainSync {
+                marked = app.getSystemService(ClipboardManager::class.java).primaryClipDescription?.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true
+            }
+        } finally {
+            instrumentation.uiAutomation.dropShellPermissionIdentity()
+        }
+        assertTrue("keyboards keep no history of any copy from Tessera, so hidden and ordinary copies look the same", marked)
     }
 }

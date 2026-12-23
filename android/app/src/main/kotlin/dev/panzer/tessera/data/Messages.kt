@@ -57,7 +57,7 @@ object CoreMessages {
         "the TOTP link is not UTF-8" to R.string.core_totp_link_encoding,
         "the TOTP period must be 1 to 300 seconds" to R.string.core_totp_period_range,
         "the TOTP period must be a number" to R.string.core_totp_period_number,
-        "the TOTP secret is not valid base32" to R.string.core_totp_secret_base32,
+        "This doesn't look like a 2FA key. Copy the setup key from the website, or scan its QR code." to R.string.core_totp_not_a_key,
         "the TOTP secret is too short" to R.string.core_totp_secret_short,
         "this backup was made by a newer Tessera (format {})" to R.string.core_backup_newer,
         "this device already holds a vault" to R.string.core_device_holds_vault,
@@ -94,9 +94,10 @@ object CoreMessages {
         "the hidden password needs at least 8 characters" to R.string.core_hidden_password_short,
         "the hidden password must be different from the ordinary one" to R.string.core_hidden_password_same,
         "this vault already has a hidden space with that password" to R.string.core_hidden_already_exists,
-        "every device needs to update before the hidden space can change" to R.string.core_hidden_waiting_for_change,
+        "devices to update before the hidden space can change: {}" to R.string.core_hidden_waiting_for_change,
         "a hidden space is deleted from the hidden space itself" to R.string.core_hidden_delete_inside,
         "every device must be updated before this save can be kept" to R.string.core_hidden_waiting_for_save,
+        "this login cannot be kept while Tessera is locked yet, unlock Tessera and save it again" to R.string.core_locked_save_unlock_first,
         "Biometrics open only the ordinary space" to R.string.core_biometrics_ordinary_only,
     )
 
@@ -169,6 +170,8 @@ object CoreMessages {
         "the ordinary master password is changed from the ordinary space",
         "the hidden inbox key is malformed",
         "the signature is wrong",
+        "the entry has no Markdown note",
+        "the line is not a checklist item",
     )
 
     private val patterns: List<Pair<Regex, Int>> = translated.map { (template, message) ->

@@ -1,0 +1,266 @@
+{
+  "extensionName": {
+    "message": "Tessera"
+  },
+  "extensionDescription": {
+    "message": "このコンピューターのポスト量子パスワードマネージャー Tessera からログイン情報とカードを入力します。"
+  },
+  "actionTitle": {
+    "message": "Tessera: ログイン情報を入力"
+  },
+  "commandOpen": {
+    "message": "Tessera を開いてログイン情報を入力"
+  },
+  "filling": {
+    "message": "「$VALUE$」を入力しています…",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noUsername": {
+    "message": "ユーザー名なし"
+  },
+  "lockedTitle": {
+    "message": "Tessera はロックされています"
+  },
+  "lockedBody": {
+    "message": "このコンピューターの Tessera アプリでロックを解除してください。解除するとすぐにここにログイン情報が表示されます。"
+  },
+  "emptyTitle": {
+    "message": "$VALUE$ のログイン情報はありません",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "emptyBody": {
+    "message": "上の検索ですべてのログイン情報を探すか、Tessera アプリでこのウェブサイトのアドレスを付けて追加してください。"
+  },
+  "unsupportedTitle": {
+    "message": "ここには入力するものがありません"
+  },
+  "unsupportedBody": {
+    "message": "Tessera はウェブサイトでのみログイン情報を入力します。上で検索するとコピーできます。"
+  },
+  "missingTitle": {
+    "message": "Tessera に接続できません"
+  },
+  "missingBody": {
+    "message": "ブラウザーが Tessera のブラウザーヘルパーを起動できません。ガイドに従ってインストールし、ブラウザーを再起動してください。"
+  },
+  "notRunningTitle": {
+    "message": "Tessera デーモンが実行されていません"
+  },
+  "notRunningBody": {
+    "message": "ガイドに従ってこのコンピューターで Tessera デーモンを起動してから、もう一度開いてください。"
+  },
+  "noVaultTitle": {
+    "message": "Tessera はまだ設定されていません"
+  },
+  "noVaultBody": {
+    "message": "まず Tessera アプリで保管庫を作成するか、参加してください。"
+  },
+  "noFormTitle": {
+    "message": "このページにログインフォームがありません"
+  },
+  "noFormBody": {
+    "message": "ログインフォームのあるページを開いてから、もう一度お試しください。"
+  },
+  "signupTitle": {
+    "message": "これは登録フォームです"
+  },
+  "signupBody": {
+    "message": "現在 Tessera はログインフォームにのみ入力します。"
+  },
+  "nothingSavedTitle": {
+    "message": "入力するものがありません"
+  },
+  "nothingSavedBody": {
+    "message": "このログイン情報には、このページの欄に入力できるユーザー名もパスワードもありません。"
+  },
+  "notFoundTitle": {
+    "message": "このログイン情報はもうありません"
+  },
+  "notFoundBody": {
+    "message": "変更または削除されました。Tessera をもう一度開いて現在のログイン情報を確認してください。"
+  },
+  "changedTitle": {
+    "message": "ページが変わりました"
+  },
+  "changedBody": {
+    "message": "何も入力されていません。Tessera をもう一度開いてログイン情報を入力してください。"
+  },
+  "failedTitle": {
+    "message": "問題が発生しました"
+  },
+  "failedBody": {
+    "message": "Tessera が応答しませんでした。少し待ってからもう一度お試しください。"
+  },
+  "stateUnlocked": {
+    "message": "ロック解除済み"
+  },
+  "stateLocked": {
+    "message": "ロック中"
+  },
+  "searchPlaceholder": {
+    "message": "すべてのログイン情報を検索"
+  },
+  "searchLabel": {
+    "message": "ログイン情報を検索"
+  },
+  "suggestedFor": {
+    "message": "$VALUE$ のおすすめ",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "results": {
+    "message": "検索結果"
+  },
+  "noResultsTitle": {
+    "message": "「$VALUE$」は見つかりませんでした",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noResultsBody": {
+    "message": "別の言葉で試すか、Tessera アプリでログイン情報を追加してください。"
+  },
+  "fill": {
+    "message": "入力"
+  },
+  "fillLogin": {
+    "message": "$VALUE$ を入力",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "copyUsername": {
+    "message": "ユーザー名をコピー"
+  },
+  "copyPassword": {
+    "message": "パスワードをコピー"
+  },
+  "copyCode": {
+    "message": "ワンタイムコードをコピー"
+  },
+  "copiedUsername": {
+    "message": "ユーザー名をコピーしました。"
+  },
+  "copiedPassword": {
+    "message": "パスワードをコピーしました。"
+  },
+  "copiedCode": {
+    "message": "ワンタイムコードをコピーしました。"
+  },
+  "clearsSoon": {
+    "message": "$VALUE$ 秒後にクリップボードから消去されます。",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "copyFailed": {
+    "message": "コピーできませんでした。もう一度お試しください。"
+  },
+  "otherSiteHint": {
+    "message": "$VALUE$ 用に保存されています。Tessera はログイン情報を保存先のウェブサイトでのみ入力するため、ここではコピーできます。",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTitle": {
+    "message": "無題"
+  },
+  "inlineButton": {
+    "message": "Tessera で入力 (Alt+下矢印)"
+  },
+  "continueAs": {
+    "message": "$VALUE$ として続行",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "hiddenTitle": {
+    "message": "何も入力されていません"
+  },
+  "hiddenBody": {
+    "message": "ページがこのメニューを隠すか覆いました。欄からもう一度開いてください。"
+  },
+  "insecureTitle": {
+    "message": "安全なページではありません"
+  },
+  "insecureBody": {
+    "message": "Tessera は安全な接続 (https) のページでのみカード情報を入力します。"
+  },
+  "guide": {
+    "message": "ガイドを開く"
+  },
+  "loadingTitle": {
+    "message": "ログイン情報を検索しています…"
+  },
+  "pairTitle": {
+    "message": "このブラウザーを Tessera とペアリング"
+  },
+  "pairBody": {
+    "message": "Tessera Desktop がこのブラウザーを許可するか確認しています。次のコードが表示されている場合のみ許可してください:"
+  },
+  "pairWaiting": {
+    "message": "Tessera Desktop での応答を待っています。ロックされている場合は先にロックを解除してください。"
+  },
+  "unpairedTitle": {
+    "message": "このブラウザーはペアリングされていません"
+  },
+  "unpairedBody": {
+    "message": "ツールバーのボタンから Tessera を開いてペアリングしてください。"
+  },
+  "outdatedTitle": {
+    "message": "Tessera の更新が必要です"
+  },
+  "outdatedBody": {
+    "message": "この拡張機能が使えるように、このコンピューターの Tessera を更新してください。"
+  },
+  "busyTitle": {
+    "message": "リクエストが多すぎます"
+  },
+  "busyBody": {
+    "message": "ほかのブラウザーが許可を待っています。Tessera Desktop で応答してから、もう一度お試しください。"
+  },
+  "otherSiteToast": {
+    "message": "$VALUE$ 用に保存されています。Tessera はそこでのみ入力します。ここではコピーボタンを使ってください。",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "unlock": {
+    "message": "Tessera のロックを解除"
+  },
+  "unlockFailed": {
+    "message": "Tessera を開けませんでした。アプリ一覧から開いてロックを解除してください。"
+  },
+  "menuEmptyBody": {
+    "message": "このウェブサイトのアドレスで Tessera アプリに追加してください。"
+  },
+  "noCardsTitle": {
+    "message": "保存されたカードはありません"
+  },
+  "noCardsBody": {
+    "message": "ここで入力するには Tessera アプリでカードを追加してください。"
+  }
+}

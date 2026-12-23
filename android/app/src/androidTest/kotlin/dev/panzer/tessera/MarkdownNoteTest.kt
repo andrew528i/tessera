@@ -21,6 +21,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -216,6 +217,34 @@ class MarkdownNoteTest {
         assertFalse("a plain note is not rendered as Markdown", compose.exists("noteMarkdown"))
         waitForText("Buy milk")
         assertEquals(null, option(plain))
+    }
+
+    @Test
+    fun tickingAChecklistItemSavesTheNoteWithHistoryAndUndoBringsItBack() {
+        val id = createNote("Packing", "# Trip\n- [ ] Passport\n- [x] Tickets")
+        open("Packing")
+        waitFor("md:unchecked")
+        compose.onNodeWithTag("md:unchecked", useUnmergedTree = true).performClick()
+        waitForText(app.getString(R.string.markdown_task_done, "Passport"))
+        compose.waitUntil(10_000) { runBlocking { app.vault.item(id).fields.first { it.name == "notes" }.value } == "# Trip\n- [x] Passport\n- [x] Tickets" }
+        assertEquals("the old text is in History", 1u, runBlocking { app.vault.item(id).history })
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("md:unchecked", useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText(app.getString(R.string.main_undo)).performClick()
+        compose.waitUntil(10_000) { runBlocking { app.vault.item(id).fields.first { it.name == "notes" }.value } == "# Trip\n- [ ] Passport\n- [x] Tickets" }
+        waitFor("md:unchecked")
+    }
+
+    @Test
+    fun aProtectedChecklistCanBeTickedOnlyWhileShownAndStaysProtected() {
+        val id = runBlocking { app.vault.create(Kind.NOTE, listOf(FieldValue("title", "Cabin", false), FieldValue("notes", "- [ ] Gate 4412", true)), null) }
+        open("Cabin")
+        waitFor("noteMarkdownMasked")
+        assertFalse("a masked note shows no box", compose.exists("md:unchecked"))
+        compose.onNodeWithTag("noteMarkdownReveal").performClick()
+        waitFor("md:unchecked")
+        compose.onNodeWithTag("md:unchecked", useUnmergedTree = true).performClick()
+        compose.waitUntil(10_000) { runBlocking { app.vault.item(id).fields.first { it.name == "notes" } }.let { it.value == "- [x] Gate 4412" } }
+        assertTrue("the note stays protected", runBlocking { app.vault.item(id).fields.first { it.name == "notes" }.protected })
     }
 
     @Test

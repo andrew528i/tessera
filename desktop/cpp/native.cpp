@@ -293,13 +293,11 @@ void watchControlKey()
     });
 }
 
-void copyText(const QString& text, bool secret)
+void copyText(const QString& text)
 {
     auto* data = new QMimeData;
     data->setText(text);
-    if (secret) {
-        data->setData(QStringLiteral("x-kde-passwordManagerHint"), QByteArrayLiteral("secret"));
-    }
+    data->setData(QStringLiteral("x-kde-passwordManagerHint"), QByteArrayLiteral("secret"));
     QGuiApplication::clipboard()->setMimeData(data);
 }
 

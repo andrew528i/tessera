@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Sign in</title></head>
+<body>
+  <div id="app"></div>
+  <script>
+    const app = document.getElementById("app");
+    const step = (html) => { app.innerHTML = html; };
+    const first = () => {
+      step('<h1>Sign in</h1><div class="field"><input type="email" id="username" name="loginfmt" aria-label="Email, phone, or Skype"></div><div role="button" id="next" tabindex="0">Next</div>');
+      document.getElementById("next").addEventListener("click", () => {
+        history.pushState({}, "", "#password");
+        setTimeout(() => step('<h1>Enter password</h1><div class="field"><input type="password" id="password" name="passwd" aria-label="Password"></div><div role="button" tabindex="0">Sign in</div>'), 300);
+      });
+    };
+    setTimeout(first, 800);
+  </script>
+</body>
+</html>

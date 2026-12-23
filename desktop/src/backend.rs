@@ -487,6 +487,21 @@ pub mod qobject {
         #[cxx_name = "addDevice"]
         fn add_device(self: Pin<&mut Backend>, name: &QString);
         #[qinvokable]
+        #[cxx_name = "loadBrowserRequests"]
+        fn load_browser_requests(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "answerBrowser"]
+        fn answer_browser(self: Pin<&mut Backend>, code: &QString, allow: bool);
+        #[qinvokable]
+        #[cxx_name = "notifyBrowser"]
+        fn notify_browser(self: &Backend, name: &QString);
+        #[qinvokable]
+        #[cxx_name = "loadBrowsers"]
+        fn load_browsers(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "removeBrowser"]
+        fn remove_browser(self: Pin<&mut Backend>, id: &QString);
+        #[qinvokable]
         #[cxx_name = "loadListen"]
         fn load_listen(self: Pin<&mut Backend>);
         #[qinvokable]
@@ -507,6 +522,9 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "revertVersion"]
         fn revert_version(self: Pin<&mut Backend>, path: &QString, version: &QString, message: &QString);
+        #[qinvokable]
+        #[cxx_name = "markTask"]
+        fn mark_task(self: Pin<&mut Backend>, path: &QString, revision: &QString, line: i32, done: bool, label: &QString);
         #[qinvokable]
         #[cxx_name = "deleteEntries"]
         fn delete_entries(self: Pin<&mut Backend>, paths: &QString);
@@ -531,6 +549,12 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "qrMatrix"]
         fn qr_matrix(self: &Backend, text: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "wifiNetwork"]
+        fn wifi_network(self: &Backend, title: &QString, username: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "wifiCode"]
+        fn wifi_code(self: &Backend, network: &QString, password: &QString) -> QString;
         #[qinvokable]
         #[cxx_name = "changePassword"]
         fn change_password(self: Pin<&mut Backend>, current: &QString, fresh: &QString, confirm: &QString);
@@ -752,7 +776,7 @@ impl Backend {
                     }
                 });
             }
-            Effect::Copy { value, secret } => native::copy_text(&QString::from(value.as_str()), secret),
+            Effect::Copy { value } => native::copy_text(&QString::from(value.as_str())),
             Effect::ClearClipboard(value) => {
                 native::clear_clipboard_if(&QString::from(value.as_str()));
             }
@@ -1008,6 +1032,7 @@ impl qobject::Backend {
             Some(format::Problem::Expiry) => crate::native::tr("Enter the month and year, for example 08/29."),
             Some(format::Problem::WebsiteSpaces) => crate::native::tr("A website cannot contain spaces."),
             Some(format::Problem::WebsiteAddress) => crate::native::tr("A website address needs a name, for example github.com."),
+            Some(format::Problem::WebsiteDomain) => crate::native::tr("Enter a full website address, for example github.com."),
             None => String::new(),
         };
         QString::from(message.as_str())
@@ -1273,8 +1298,9 @@ impl qobject::Backend {
             "recovery": status.is_some_and(|status| status.recovery),
             "newerFormat": status.is_some_and(|status| status.newer_format),
             "hidden": status.is_some_and(|status| status.hidden),
-            "hiddenStatus": status.and_then(|status| status.hidden_status.map(|hidden| serde_json::json!({
+            "hiddenStatus": status.and_then(|status| status.hidden_status.as_ref().map(|hidden| serde_json::json!({
                 "waitingForDevices": hidden.waiting_for_devices,
+                "waitingFor": hidden.waiting_for,
                 "weakerDeniability": hidden.weaker_deniability,
                 "entries": hidden.entries,
                 "opaqueRows": hidden.opaque_rows,
@@ -1496,6 +1522,31 @@ impl qobject::Backend {
         self.drive(move |controller| controller.invite(name));
     }
 
+    pub fn load_browser_requests(self: Pin<&mut Self>) {
+        self.drive(Controller::load_browser_requests);
+    }
+
+    pub fn notify_browser(&self, name: &QString) {
+        let summary = crate::native::trn("%1 wants to connect to Tessera", &[&name.to_string()]);
+        let body = crate::native::tr("Open Tessera to allow or refuse it.");
+        let action = crate::native::tr("Open Tessera");
+        thread::spawn(move || platform::notify_open(&summary, &body, &action));
+    }
+
+    pub fn answer_browser(self: Pin<&mut Self>, code: &QString, allow: bool) {
+        let code = code.to_string();
+        self.drive(move |controller| controller.answer_browser(code, allow));
+    }
+
+    pub fn load_browsers(self: Pin<&mut Self>) {
+        self.drive(Controller::load_browsers);
+    }
+
+    pub fn remove_browser(self: Pin<&mut Self>, id: &QString) {
+        let id = id.to_string();
+        self.drive(move |controller| controller.remove_browser(id));
+    }
+
     pub fn load_listen(self: Pin<&mut Self>) {
         self.drive(Controller::load_listen);
     }
@@ -1525,6 +1576,14 @@ impl qobject::Backend {
     pub fn revert_version(self: Pin<&mut Self>, path: &QString, version: &QString, message: &QString) {
         let (path, version, message) = (path.to_string(), version.to_string(), message.to_string());
         self.drive(move |controller| controller.revert_version(path, version, message));
+    }
+
+    pub fn mark_task(self: Pin<&mut Self>, path: &QString, revision: &QString, line: i32, done: bool, label: &QString) {
+        let Ok(line) = u32::try_from(line) else {
+            return;
+        };
+        let (path, revision, label) = (path.to_string(), revision.to_string(), label.to_string());
+        self.drive(move |controller| controller.mark_task(path, revision, line, done, label));
     }
 
     pub fn delete_entries(self: Pin<&mut Self>, paths: &QString) {
@@ -1566,9 +1625,16 @@ impl qobject::Backend {
     }
 
     pub fn qr_matrix(&self, text: &QString) -> QString {
-        let rows = crate::qr::matrix(&text.to_string());
-        let encoded: Vec<String> = rows.iter().map(|row| row.iter().map(|cell| if *cell { '1' } else { '0' }).collect()).collect();
-        QString::from(&encoded.join("\n"))
+        QString::from(&crate::qr::rows(&text.to_string()))
+    }
+
+    pub fn wifi_network(&self, title: &QString, username: &QString) -> QString {
+        QString::from(&Controller::wifi_network(&title.to_string(), &username.to_string()))
+    }
+
+    pub fn wifi_code(&self, network: &QString, password: &QString) -> QString {
+        let password = Zeroizing::new(password.to_string());
+        QString::from(&Controller::wifi_code(&network.to_string(), &password))
     }
 
     pub fn recover(self: Pin<&mut Self>, password: &QString) {

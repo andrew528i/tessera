@@ -13,6 +13,18 @@
     <string name="field_card_expiry">Validade, MM/AA</string>
     <string name="field_card_cvv">CVV</string>
     <string name="field_card_pin">PIN</string>
+    <string name="field_billing_address">Endereço de cobrança</string>
+    <string name="field_billing_name">Nome</string>
+    <string name="edit_billing_name">Nome, se não for o titular</string>
+    <string name="field_billing_email">E-mail</string>
+    <string name="field_billing_phone">Telefone</string>
+    <string name="field_billing_line1">Endereço, linha 1</string>
+    <string name="field_billing_line2">Endereço, linha 2</string>
+    <string name="field_billing_city">Cidade</string>
+    <string name="field_billing_region">Estado ou região</string>
+    <string name="field_billing_postal">CEP</string>
+    <string name="field_billing_country">País</string>
+    <string name="edit_billing_optional">Opcional, para formulários de pagamento</string>
     <string name="card_view">Cartão</string>
     <string name="card_details">Detalhes</string>
     <string name="card_tap_hint">Toque em um dado do cartão para copiá-lo, ou no próprio cartão para virá-lo.</string>
@@ -133,7 +145,6 @@
     <string name="edit_scan_hint">O site mostra o código quando você ativa a verificação em duas etapas</string>
     <string name="edit_scan_not_totp">Isso não é um código 2FA. Tente o código QR das configurações de verificação em duas etapas do site.</string>
     <string name="edit_totp_added">Segredo 2FA adicionado</string>
-    <string name="edit_totp_invalid">O segredo 2FA não é válido: %1$s</string>
     <string name="edit_camera_needed">O Tessera precisa da câmera para escanear o código</string>
     <string name="edit_camera_off">A câmera está desativada para o Tessera</string>
     <string name="edit_camera_off_explanation">O Android não pede mais essa permissão. Abra Informações do app → Permissões → Câmera e permita lá.</string>

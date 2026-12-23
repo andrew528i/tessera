@@ -47,7 +47,6 @@
     <string name="core_totp_link_encoding">O link 2FA não está em UTF-8</string>
     <string name="core_totp_period_range">O período do 2FA deve ser de 1 a 300 segundos</string>
     <string name="core_totp_period_number">O período do 2FA deve ser um número</string>
-    <string name="core_totp_secret_base32">O segredo 2FA não é base32 válido</string>
     <string name="core_totp_secret_short">O segredo 2FA é curto demais</string>
     <string name="core_backup_newer">Este backup foi feito por uma versão mais recente do Tessera (formato %1$s)</string>
     <string name="core_device_holds_vault">Este dispositivo já tem um cofre</string>
@@ -99,8 +98,9 @@
     <string name="core_hidden_password_short">A senha oculta precisa ter pelo menos 8 caracteres</string>
     <string name="core_hidden_password_same">A senha oculta deve ser diferente da senha comum</string>
     <string name="core_hidden_already_exists">Essa senha já é usada por outro espaço oculto</string>
-    <string name="core_hidden_waiting_for_change">Atualize todos os outros dispositivos antes de alterar um espaço oculto</string>
+    <string name="core_hidden_waiting_for_change">Atualize estes dispositivos antes de alterar um espaço oculto: %1$s</string>
     <string name="core_hidden_waiting_for_save">Todos os dispositivos precisam ser atualizados para manter este salvamento</string>
+    <string name="core_locked_save_unlock_first">Este login ainda não pode ser mantido com o Tessera bloqueado. Desbloqueie o Tessera e salve-o novamente</string>
     <string name="core_biometrics_ordinary_only">A biometria abre apenas o espaço comum</string>
     <string name="core_hidden_delete_inside">Abra o espaço oculto para excluí-lo</string>
 </resources>

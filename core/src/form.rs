@@ -53,6 +53,7 @@ pub struct Field {
     pub max_length: i32,
     pub visible: bool,
     pub web: bool,
+    pub multiline: bool,
     pub focused: bool,
 }
 
@@ -321,11 +322,8 @@ fn person_name_words(raw: &str) -> bool {
     while let Some(offset) = raw[from..].find("name") {
         let start = from + offset;
         let end = start + 4;
-        let before = &raw[..start];
-        let blocked = before.ends_with("account ")
-            || before.ends_with("user ")
-            || before.ends_with("login ")
-            || before.ends_with("benutzer ");
+        let before = raw[..start].strip_suffix([' ', '_', '-']).unwrap_or("");
+        let blocked = ["account", "user", "login", "benutzer"].iter().any(|word| before.ends_with(word));
         if !blocked && !boundary_bad(raw[..start].chars().next_back(), false) && !boundary_bad(raw[end..].chars().next(), false) {
             return true;
         }
@@ -378,6 +376,18 @@ fn phone_words(raw: &str) -> bool {
 
 fn search_words(raw: &str) -> bool {
     contains_any(raw, &["search", "find", "filter", "query", "поиск", "найти", "фильтр"])
+}
+
+fn message_words(raw: &str) -> bool {
+    contains_any(
+        raw,
+        &[
+            "message", "comment", "compose", "caption", "сообщени", "написать", "комментари", "nachricht",
+            "antworten", "kommentar", "mensaje", "responder", "comentario", "répondre", "repondre", "commentaire",
+            "messaggio", "rispondi", "commento", "wiadomoś", "wiadomos", "odpowiedz", "komentarz", "mensagem", "comentário",
+            "メッセージ", "返信", "コメント",
+        ],
+    ) || bounded_any(raw, &["write", "send", "post", "chat", "reply"], false) || bounded(raw, "чат", true)
 }
 
 fn identifier_words(raw: &str) -> bool {
@@ -462,7 +472,7 @@ impl Field {
         value.as_deref().unwrap_or_default().to_lowercase()
     }
 
-    fn hints(&self) -> Vec<String> {
+    pub(crate) fn hints(&self) -> Vec<String> {
         self.hints
             .iter()
             .map(|hint| hint.trim().to_lowercase())
@@ -470,11 +480,11 @@ impl Field {
             .collect()
     }
 
-    fn autocomplete(&self) -> Vec<String> {
+    pub(crate) fn autocomplete(&self) -> Vec<String> {
         self.autocomplete.to_lowercase().split(' ').map(str::trim).filter(|token| !token.is_empty()).map(str::to_owned).collect()
     }
 
-    fn html_type(&self) -> String {
+    pub(crate) fn html_type(&self) -> String {
         self.html_type.to_lowercase()
     }
 
@@ -482,7 +492,7 @@ impl Field {
         self.inputmode.to_lowercase()
     }
 
-    fn words(&self) -> String {
+    pub(crate) fn words(&self) -> String {
         let parts = [
             self.id_entry.clone().unwrap_or_default(),
             self.hint.clone().unwrap_or_default(),
@@ -572,7 +582,7 @@ impl Field {
         if self.country_words() || self.country_hint() {
             return false;
         }
-        if (phone_words(&words) || self.phone_hint()) && !login_words(&words) {
+        if (phone_words(&words) || self.phone_hint()) && !login_words(&words) && !email_words(&words) {
             return false;
         }
         let autocomplete = self.autocomplete();
@@ -607,6 +617,11 @@ impl Field {
         true
     }
 
+    fn lone_login(&self) -> bool {
+        let terminal = self.kind == FieldKind::Empty && !self.web;
+        self.plausible_login() && !self.multiline && !terminal && !message_words(&self.clean_words())
+    }
+
     fn marks_current(&self) -> bool {
         let hints = self.hints();
         let autocomplete = self.autocomplete();
@@ -638,14 +653,14 @@ impl Field {
         current_words(&self.clean_words())
     }
 
-    fn explicit_username(&self) -> bool {
+    pub(crate) fn explicit_username(&self) -> bool {
         let words = self.clean_words();
         local_words(&words)
             || self.hints().iter().any(|hint| hint.contains("username") || hint.contains("nickname"))
             || self.autocomplete().iter().any(|token| token == "username" || token == "nickname")
     }
 
-    fn email_like(&self) -> bool {
+    pub(crate) fn email_like(&self) -> bool {
         self.html_type() == "email"
             || self.hints().iter().any(|hint| hint.contains("email"))
             || self.autocomplete().iter().any(|token| token == "email")
@@ -946,7 +961,7 @@ pub fn classify(input: &Input) -> Verdict {
     }
     if usernames.is_empty() && passwords.is_empty() && codes.is_empty() && !contact {
         let candidates: Vec<usize> =
-            work.iter().copied().filter(|index| roles[*index] == Role::Other && input.fields[*index].plausible_login()).collect();
+            work.iter().copied().filter(|index| roles[*index] == Role::Other && input.fields[*index].lone_login()).collect();
         let pick = focused.filter(|index| candidates.contains(index)).or_else(|| candidates.first().copied());
         if let Some(index) = pick {
             usernames = vec![index];
@@ -1853,6 +1868,54 @@ mod tests {
             assert!(verdict.usernames.is_empty(), "{name} hint-only field became a username");
             assert_ne!(verdict.roles[0], Role::Username, "{name}");
         }
+    }
+
+    #[test]
+    fn message_boxes_and_terminals_are_not_lone_logins() {
+        let mut slack = field(Some("Message #general"), FieldKind::Text, &[]);
+        slack.id_entry = Some("message_input".into());
+        slack.multiline = true;
+        let mut unnamed_multiline = field(None, FieldKind::Text, &[]);
+        unnamed_multiline.multiline = true;
+        let mut textarea = web("", "", ("", "body"));
+        textarea.multiline = true;
+        let mut terminal = field(None, FieldKind::Empty, &[]);
+        terminal.id_entry = Some("terminal_view".into());
+        let cases = [
+            ("slack composer", slack),
+            ("unnamed multi-line field", unnamed_multiline),
+            ("web textarea", textarea),
+            ("terminal", terminal),
+            ("telegram message", field(Some("Message"), FieldKind::Text, &[])),
+            ("russian chat", field(Some("Написать сообщение…"), FieldKind::Text, &[])),
+            ("comment", field(Some("Add a comment"), FieldKind::Text, &[])),
+            ("reply", field(Some("Reply to Anna"), FieldKind::Text, &[])),
+        ];
+        for (name, mut box_field) in cases {
+            box_field.focused = true;
+            let verdict = classify_fields(vec![box_field]);
+            assert!(verdict.usernames.is_empty(), "{name} became a login");
+            assert_eq!(verdict.roles, vec![Role::Other], "{name}");
+            assert!(verdict.login.is_none(), "{name}");
+        }
+    }
+
+    #[test]
+    fn lone_login_fields_still_offer_logins() {
+        let mut email = field(Some("Email"), FieldKind::Text, &[]);
+        email.multiline = true;
+        let unnamed = field(None, FieldKind::Text, &[]);
+        let mut page = web("text", "", ("", "identifier"));
+        page.kind = FieldKind::Empty;
+        let chatwork = field(Some("chatwork"), FieldKind::Text, &[]);
+        for (name, lone) in [("email", email), ("unnamed single-line", unnamed), ("web field without a type", page), ("a word that only starts with chat", chatwork)] {
+            let verdict = classify_fields(vec![lone]);
+            assert_eq!(verdict.usernames, vec![0], "{name} is not offered a login");
+        }
+        let mut composer = field(None, FieldKind::Text, &[]);
+        composer.multiline = true;
+        let verdict = classify_fields(vec![composer, password("Password", &["password"])]);
+        assert_eq!(verdict.usernames, vec![0], "a login before a password is still found");
     }
 
     #[test]

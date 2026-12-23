@@ -47,7 +47,6 @@
     <string name="core_totp_link_encoding">Ссылка 2FA не в кодировке UTF-8</string>
     <string name="core_totp_period_range">Период 2FA должен быть от 1 до 300 секунд</string>
     <string name="core_totp_period_number">Период 2FA должен быть числом</string>
-    <string name="core_totp_secret_base32">Секрет 2FA не в формате base32</string>
     <string name="core_totp_secret_short">Секрет 2FA слишком короткий</string>
     <string name="core_backup_newer">Эта резервная копия создана более новой версией Tessera (формат %1$s)</string>
     <string name="core_device_holds_vault">На этом устройстве уже есть хранилище</string>
@@ -99,8 +98,9 @@
     <string name="core_hidden_password_short">Скрытый пароль должен содержать не менее 8 символов</string>
     <string name="core_hidden_password_same">Скрытый пароль должен отличаться от пароля обычного хранилища</string>
     <string name="core_hidden_already_exists">Этот пароль уже используется другим скрытым пространством</string>
-    <string name="core_hidden_waiting_for_change">Обновите все остальные устройства, прежде чем менять скрытое пространство</string>
+    <string name="core_hidden_waiting_for_change">Обновите эти устройства, прежде чем менять скрытое пространство: %1$s</string>
     <string name="core_hidden_waiting_for_save">Чтобы сохранить этот логин, сначала обновите все устройства</string>
+    <string name="core_locked_save_unlock_first">Пока Tessera заблокирована, этот логин ещё нельзя сохранить. Разблокируйте Tessera и сохраните его ещё раз</string>
     <string name="core_biometrics_ordinary_only">Биометрия открывает только обычное пространство</string>
     <string name="core_hidden_delete_inside">Откройте скрытое пространство, чтобы удалить его</string>
 </resources>

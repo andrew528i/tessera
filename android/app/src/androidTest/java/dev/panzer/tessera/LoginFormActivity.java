@@ -12,6 +12,7 @@ import android.view.autofill.AutofillManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 public class LoginFormActivity extends Activity {
@@ -64,6 +65,21 @@ public class LoginFormActivity extends Activity {
         EditText cvc = new EditText(this);
         cvc.setHint("CVV");
         cvc.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        boolean hinted = getIntent().getStringExtra("fields") != null && getIntent().getStringExtra("fields").contains("billhints");
+        EditText billName = billing(hinted ? "Full name" : "Name", View.AUTOFILL_HINT_NAME, InputType.TYPE_TEXT_VARIATION_PERSON_NAME, hinted);
+        EditText billEmail = billing("Email", View.AUTOFILL_HINT_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, hinted);
+        EditText billPhone = billing("Phone number", View.AUTOFILL_HINT_PHONE, 0, hinted);
+        billPhone.setInputType(InputType.TYPE_CLASS_PHONE);
+        EditText billStreet = billing("Street address", View.AUTOFILL_HINT_POSTAL_ADDRESS, InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS, hinted);
+        EditText billSuite = billing("Apartment, suite", null, InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS, false);
+        EditText billCity = billing("City", null, 0, false);
+        EditText billState = billing("State", null, 0, false);
+        EditText billZip = billing(hinted ? "Postal code" : "ZIP code", View.AUTOFILL_HINT_POSTAL_CODE, 0, hinted);
+        EditText billCountry = billing("Country", null, 0, false);
+        EditText[] bill = new EditText[] { billName, billEmail, billPhone, billStreet, billSuite, billCity, billState, billZip, billCountry };
+        TextView shipHeading = new TextView(this);
+        shipHeading.setText("Delivery address");
+        EditText[] ship = new EditText[] { billing("Shipping address", null, InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS, false), billing("Delivery city", null, 0, false), billing("Shipping ZIP", null, 0, false) };
         String fields = getIntent().getStringExtra("fields");
         if (fields == null) fields = "username,password";
         EditText[] boxes = new EditText[6];
@@ -95,7 +111,13 @@ public class LoginFormActivity extends Activity {
                 String repeated = confirm.getText().length() > 0 ? "/" + confirm.getText() : "";
                 String old = current.getText().length() > 0 ? " current=" + current.getText() : "";
                 String card = number.getText().length() > 0 ? " card=" + number.getText() + "/" + holder.getText() + "/" + expiry.getText() + "/" + month.getText() + "/" + year.getText() + "/" + cvc.getText() : "";
-                echo.setText("filled: " + username.getText() + "/" + password.getText() + "/" + code.getText() + "/" + digits + repeated + old + card);
+                StringBuilder billed = new StringBuilder();
+                for (EditText field : bill) billed.append(billed.length() == 0 ? "" : "|").append(field.getText());
+                String address = billed.toString().replace("|", "").isEmpty() ? "" : " bill=" + billed;
+                StringBuilder shipped = new StringBuilder();
+                for (EditText field : ship) shipped.append(field.getText());
+                if (shipped.length() > 0) address += " ship=" + shipped;
+                echo.setText("filled: " + username.getText() + "/" + password.getText() + "/" + code.getText() + "/" + digits + repeated + old + card + address);
             }
         };
         username.addTextChangedListener(watcher);
@@ -105,6 +127,8 @@ public class LoginFormActivity extends Activity {
         code.addTextChangedListener(watcher);
         for (EditText box : boxes) box.addTextChangedListener(watcher);
         for (EditText field : new EditText[] { number, holder, expiry, month, year, cvc }) field.addTextChangedListener(watcher);
+        for (EditText field : bill) field.addTextChangedListener(watcher);
+        for (EditText field : ship) field.addTextChangedListener(watcher);
         Button submit = new Button(this);
         submit.setText("Sign in");
         submit.setAllCaps(false);
@@ -156,9 +180,34 @@ public class LoginFormActivity extends Activity {
                 layout.addView(year);
             }
             layout.addView(cvc);
+            if (fields.contains("bill")) {
+                for (EditText field : bill) layout.addView(field);
+            }
+            if (fields.contains("shipwords")) {
+                layout.addView(shipHeading);
+                for (EditText field : ship) layout.addView(field);
+            }
         }
         layout.addView(submit);
-        layout.addView(echo);
-        setContentView(layout);
+        if (fields.contains("bill")) {
+            layout.addView(echo, 0);
+        } else {
+            layout.addView(echo);
+        }
+        if (fields.contains("bill")) {
+            ScrollView scroll = new ScrollView(this);
+            scroll.addView(layout);
+            setContentView(scroll);
+        } else {
+            setContentView(layout);
+        }
+    }
+
+    private EditText billing(String label, String hint, int variation, boolean hinted) {
+        EditText field = new EditText(this);
+        field.setHint(label);
+        field.setInputType(InputType.TYPE_CLASS_TEXT | variation);
+        if (hinted && hint != null) field.setAutofillHints(hint);
+        return field;
     }
 }

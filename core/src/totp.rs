@@ -479,6 +479,10 @@ fn protobuf_fields(bytes: &[u8]) -> Result<Vec<(u64, Field<'_>)>> {
     Ok(fields)
 }
 
+fn not_a_key() -> crate::Error {
+    invalid("This doesn't look like a 2FA key. Copy the setup key from the website, or scan its QR code.")
+}
+
 fn decode_base32(text: &str) -> Result<Zeroizing<Vec<u8>>> {
     let mut out = Zeroizing::new(Vec::with_capacity(text.len() * 5 / 8));
     let mut buffer: u64 = 0;
@@ -488,7 +492,7 @@ fn decode_base32(text: &str) -> Result<Zeroizing<Vec<u8>>> {
             .is_ascii()
             .then(|| ALPHABET.iter().position(|candidate| *candidate == character.to_ascii_uppercase() as u8))
             .flatten()
-            .ok_or_else(|| invalid("the TOTP secret is not valid base32"))?;
+            .ok_or_else(not_a_key)?;
         buffer = (buffer << 5) | value as u64;
         bits += 5;
         if bits >= 8 {
@@ -498,7 +502,7 @@ fn decode_base32(text: &str) -> Result<Zeroizing<Vec<u8>>> {
     }
     zeroize::Zeroize::zeroize(&mut buffer);
     if out.len() < MIN_SECRET {
-        return Err(invalid("the TOTP secret is too short"));
+        return Err(not_a_key());
     }
     Ok(out)
 }
@@ -794,6 +798,17 @@ mod tests {
         assert_eq!(replacement(bare, "otpauth://totp?secret=KRSXG5CTMVRXEZLU", "GitHub"), Some(Replacement { old_account: "GitHub".into(), new_account: "GitHub".into() }));
         assert_eq!(Totp::parse(old).unwrap().account_name("GitHub"), "octocat");
         assert_eq!(Totp::parse(bare).unwrap().account_name("GitHub"), "GitHub");
+    }
+
+    #[test]
+    fn a_typed_key_that_is_not_a_key_gets_one_plain_message() {
+        for text in ["not base32!", "AAAA", "hello world 1", "ÄÖÜ", "otpauth://totp/x?secret=AAAA"] {
+            assert_eq!(
+                Totp::parse(text).unwrap_err().to_string(),
+                "This doesn't look like a 2FA key. Copy the setup key from the website, or scan its QR code.",
+                "{text}"
+            );
+        }
     }
 
     #[test]

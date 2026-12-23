@@ -523,6 +523,30 @@
         <source>Open the vault with the master password to add a device</source>
         <translation>Чтобы добавить устройство, откройте хранилище мастер-паролем</translation>
     </message>
+    <message>
+        <source>Needs an update</source>
+        <translation>Нужно обновить</translation>
+    </message>
+    <message>
+        <source>Version %1</source>
+        <translation>Версия %1</translation>
+    </message>
+    <message>
+        <source>Older version</source>
+        <translation>Старая версия</translation>
+    </message>
+    <message>
+        <source>Not seen for a long time</source>
+        <translation>Давно не появлялось</translation>
+    </message>
+    <message numerus="yes">
+        <source>Not seen for %n days</source>
+        <translation>
+            <numerusform>Не появлялось %n день</numerusform>
+            <numerusform>Не появлялось %n дня</numerusform>
+            <numerusform>Не появлялось %n дней</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>DuplicateDialog</name>
@@ -813,6 +837,18 @@
     <message>
         <source>Link</source>
         <translation>Ссылка</translation>
+    </message>
+    <message>
+        <source>Share network</source>
+        <translation>Поделиться сетью</translation>
+    </message>
+    <message>
+        <source>Wi-Fi</source>
+        <translation>Wi-Fi</translation>
+    </message>
+    <message>
+        <source>Billing address</source>
+        <translation>Платёжный адрес</translation>
     </message>
 </context>
 <context>
@@ -1288,6 +1324,79 @@
     <message>
         <source>This note is too long to format and is shown as plain text.</source>
         <translation>Слишком длинная заметка, показана без форматирования.</translation>
+    </message>
+    <message>
+        <source>Wi-Fi</source>
+        <translation>Wi-Fi</translation>
+    </message>
+    <message>
+        <source>Edit Wi-Fi network</source>
+        <translation>Изменить сеть Wi-Fi</translation>
+    </message>
+    <message>
+        <source>Add the network name to save this Wi-Fi network.</source>
+        <translation>Добавьте имя сети, чтобы сохранить эту сеть Wi-Fi.</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Сеть</translation>
+    </message>
+    <message>
+        <source>network name</source>
+        <translation>Имя сети</translation>
+    </message>
+    <message>
+        <source>leave empty for an open network</source>
+        <translation>Оставьте пустым для открытой сети</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>Эл. почта</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>Телефон</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>Адрес, строка 1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>Адрес, строка 2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>Город</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>Регион</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>Почтовый индекс</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>Страна</translation>
+    </message>
+    <message>
+        <source>Billing address</source>
+        <translation>Платёжный адрес</translation>
+    </message>
+    <message>
+        <source>Add a billing address</source>
+        <translation>Добавить платёжный адрес</translation>
+    </message>
+    <message>
+        <source>if not the card holder</source>
+        <translation>если не владелец карты</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <comment>person</comment>
+        <translation>Имя</translation>
     </message>
 </context>
 <context>
@@ -2903,6 +3012,42 @@
         <source>Enter this space&apos;s password to show hidden fields</source>
         <translation>Чтобы показать скрытые поля, введите пароль этого пространства</translation>
     </message>
+    <message>
+        <source>Name</source>
+        <translation>Имя</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>Эл. почта</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>Телефон</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>Адрес, строка 1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>Адрес, строка 2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>Город</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>Регион</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>Почтовый индекс</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>Страна</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -3305,6 +3450,18 @@
     <message>
         <source>The vault locked, so other devices can no longer connect.</source>
         <translation>Хранилище заблокировано, поэтому другие устройства больше не могут подключиться.</translation>
+    </message>
+    <message>
+        <source>Update your other devices to change this hidden space.</source>
+        <translation>Обновите остальные устройства, чтобы изменить это скрытое пространство.</translation>
+    </message>
+    <message>
+        <source>Update these devices to change this hidden space: %1.</source>
+        <translation>Обновите эти устройства, чтобы менять скрытое пространство: %1.</translation>
+    </message>
+    <message>
+        <source>If one is no longer in use, open Tessera with the master password and remove it in Devices.</source>
+        <translation>Если какое-то больше не используется, откройте Tessera с мастер-паролем и удалите его в разделе «Устройства».</translation>
     </message>
 </context>
 <context>
@@ -3939,6 +4096,10 @@
             <numerusform>Скопировано. Буфер обмена очистится через %n секунды.</numerusform>
             <numerusform>Скопировано. Буфер обмена очистится через %n секунд.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Card or details</source>
+        <translation>Карта или поля</translation>
     </message>
 </context>
 <context>
@@ -4657,6 +4818,14 @@
         <source>Open the vault with the master password to change it</source>
         <translation>Чтобы изменить его, откройте хранилище мастер-паролем</translation>
     </message>
+    <message>
+        <source>Browsers</source>
+        <translation>Браузеры</translation>
+    </message>
+    <message>
+        <source>Browsers where the Tessera extension fills your logins</source>
+        <translation>Браузеры, в которых расширение Tessera заполняет ваши логины</translation>
+    </message>
 </context>
 <context>
     <name>Sidebar</name>
@@ -5100,6 +5269,11 @@
         <location line="+1" />
         <source>A website address needs a name, for example github.com.</source>
         <translation>Адресу сайту нужно имя, например github.com.</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Enter a full website address, for example github.com.</source>
+        <translation>Введите полный адрес сайта, например github.com.</translation>
     </message>
     <message>
         <location line="+2" />
@@ -5568,8 +5742,8 @@
     </message>
     <message>
         <location line="+1" />
-        <source>The TOTP secret must be valid Base32</source>
-        <translation>Секрет TOTP должен быть действительным Base32.</translation>
+        <source>This doesn&apos;t look like a 2FA key. Copy the setup key from the website, or scan its QR code.</source>
+        <translation>Это не похоже на ключ 2FA. Скопируйте ключ настройки с сайта или отсканируйте его QR-код.</translation>
     </message>
     <message>
         <location line="+1" />
@@ -6355,11 +6529,6 @@
         <translation>Этот пароль уже используется другим скрытым пространством</translation>
     </message>
     <message>
-        <location filename="daemon.cpp" line="55" />
-        <source>every device needs to update before the hidden space can change</source>
-        <translation>Обновите все остальные устройства, прежде чем менять скрытое пространство</translation>
-    </message>
-    <message>
         <location filename="daemon.cpp" line="56" />
         <source>Open the vault with the master password to add a device</source>
         <translation>Чтобы добавить устройство, откройте хранилище мастер-паролем</translation>
@@ -6380,6 +6549,99 @@
         <location filename="rust.cpp"/>
         <source>Undone</source>
         <translation>Отменено</translation>
+    </message>
+    <message>
+        <source>Network name is required</source>
+        <translation>Требуется имя сети</translation>
+    </message>
+    <message>
+        <source>This Wi-Fi network is already saved. Change its name to keep both, or open the saved one instead.</source>
+        <translation>Эта сеть Wi-Fi уже сохранена. Измените имя, чтобы оставить обе, или откройте сохранённую.</translation>
+    </message>
+    <message>
+        <source>Update these devices to change this hidden space: %1.</source>
+        <translation>Обновите эти устройства, чтобы менять скрытое пространство: %1.</translation>
+    </message>
+    <message>
+        <source>every device needs to update before the hidden space can change</source>
+        <translation>Обновите все остальные устройства, прежде чем менять скрытое пространство</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Имя</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>Эл. почта</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>Телефон</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>Адрес, строка 1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>Адрес, строка 2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>Город</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>Регион</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>Почтовый индекс</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>Страна</translation>
+    </message>
+    <message>
+        <source>Marked “%1” as done</source>
+        <translation>Отмечено: «%1»</translation>
+    </message>
+    <message>
+        <source>Marked “%1” as not done</source>
+        <translation>Отметка снята: «%1»</translation>
+    </message>
+    <message>
+        <source>Marked an item as done</source>
+        <translation>Пункт отмечен</translation>
+    </message>
+    <message>
+        <source>Marked an item as not done</source>
+        <translation>Отметка снята</translation>
+    </message>
+    <message>
+        <source>Saving the entry</source>
+        <translation>Сохранение записи</translation>
+    </message>
+    <message>
+        <location filename="None" line="+1"/>
+        <source>The TOTP secret must be valid Base32</source>
+        <translation>Секрет TOTP должен быть действительным Base32.</translation>
+    </message>
+    <message>
+        <source>This pairing request has expired. Ask again from the browser.</source>
+        <translation>Срок запроса на сопряжение истёк. Отправьте его снова из браузера.</translation>
+    </message>
+    <message>
+        <source>This browser was already removed.</source>
+        <translation>Этот браузер уже удалён.</translation>
+    </message>
+    <message>
+        <source>%1 wants to connect to Tessera</source>
+        <translation>%1 хочет подключиться к Tessera</translation>
+    </message>
+    <message>
+        <source>Open Tessera to allow or refuse it.</source>
+        <translation>Откройте Tessera, чтобы разрешить или отклонить.</translation>
     </message>
 </context>
 <context>
@@ -6550,6 +6812,111 @@
         <location filename="../qml/UndoImportDialog.qml"/>
         <source>Nothing will change</source>
         <translation>Ничего не изменится</translation>
+    </message>
+</context>
+<context>
+    <name>ShareNetworkDialog</name>
+    <message>
+        <source>Share network</source>
+        <translation>Поделиться сетью</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <source>QR code for %1</source>
+        <translation>QR-код сети %1</translation>
+    </message>
+    <message>
+        <source>Scan this code with your phone&apos;s camera to join the network</source>
+        <translation>Отсканируйте этот код камерой телефона, чтобы подключиться к сети</translation>
+    </message>
+</context>
+<context>
+    <name>BrowserPairing</name>
+    <message>
+        <source>Allow this browser?</source>
+        <translation>Разрешить этот браузер?</translation>
+    </message>
+    <message>
+        <source>Allow</source>
+        <translation>Разрешить</translation>
+    </message>
+    <message>
+        <source>Don&apos;t allow</source>
+        <translation>Не разрешать</translation>
+    </message>
+    <message>
+        <source>Allow it only if your browser&apos;s Tessera window shows the same code.</source>
+        <translation>Разрешайте, только если окно Tessera в браузере показывает тот же код.</translation>
+    </message>
+    <message>
+        <source>Browser paired: %1</source>
+        <translation>Браузер сопряжён: %1</translation>
+    </message>
+    <message>
+        <source>Browser not paired: %1</source>
+        <translation>Браузер не сопряжён: %1</translation>
+    </message>
+    <message>
+        <source>This pairing request has expired. Ask again from the browser.</source>
+        <translation>Срок запроса на сопряжение истёк. Отправьте его снова из браузера.</translation>
+    </message>
+</context>
+<context>
+    <name>BrowsersPage</name>
+    <message>
+        <source>Paired %1</source>
+        <translation>Сопряжён %1</translation>
+    </message>
+    <message>
+        <source>Browser removed: %1</source>
+        <translation>Браузер удалён: %1</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Назад</translation>
+    </message>
+    <message>
+        <source>Browsers</source>
+        <translation>Браузеры</translation>
+    </message>
+    <message>
+        <source>To pair another browser, open the Tessera extension in it.</source>
+        <translation>Чтобы сопрячь ещё один браузер, откройте в нём расширение Tessera.</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Remove %1</source>
+        <translation>Удалить %1</translation>
+    </message>
+    <message>
+        <source>No browsers are paired. Open the Tessera extension in your browser to pair it.</source>
+        <translation>Нет сопряжённых браузеров. Откройте расширение Tessera в браузере, чтобы сопрячь его.</translation>
+    </message>
+    <message>
+        <source>Could not load</source>
+        <translation>Не удалось загрузить</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Повторить</translation>
+    </message>
+    <message>
+        <source>Remove %1?</source>
+        <translation>Удалить %1?</translation>
+    </message>
+    <message>
+        <source>It can no longer fill logins until you pair it again.</source>
+        <translation>Он не сможет заполнять логины, пока вы снова не сопряжёте его.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
     </message>
 </context>
 </TS>

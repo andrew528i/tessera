@@ -500,13 +500,73 @@ OverlayTestCase {
         compare(form.kind, "login")
         compare(findItem("entryKindButton:ssh"), null, "SSH keys cannot be created while they are hidden")
         keyClick(Qt.Key_4, Qt.AltModifier)
-        compare(form.kind, "login")
+        compare(form.kind, "login", "Alt+4 stays the SSH key and does nothing while SSH keys are hidden")
         click(item("entryKindButton:note"))
         title.text = "Wi-Fi"
         child("entryNotesField").text = "ASUS\ncorrect horse"
         click(save)
         compare(savedEntries[savedEntries.length - 1].kind, "note")
         compare(savedEntries[savedEntries.length - 1].values, { "notes": "ASUS\ncorrect horse", "totp": "" })
+    }
+
+    function test_a_wifi_network_needs_only_its_name_and_keeps_its_kind_when_edited() {
+        root.startAdd()
+        settle()
+        const form = child("entryForm")
+        form.websites = ["cafe.example.com"]
+        child("entryTotpField").text = "otpauth://totp/Mail?secret=JBSWY3DPEHPK3PXP"
+        keyClick(Qt.Key_5, Qt.AltModifier)
+        compare(form.kind, "wifi")
+        verify(item("entryKindButton:wifi").selected)
+        verify(!child("entryUrlField").visible, "a Wi-Fi network has no websites")
+        verify(!child("entryTotpField").visible)
+        verify(!child("addTotpButton").visible, "a Wi-Fi network has no one-time code")
+        compare(child("entryUsernameField").Accessible.name, "Network")
+        verify(!child("saveEntryButton").enabled)
+        compare(item("entrySaveHint").text, "Add the network name to save this Wi-Fi network.", "the disabled Save says why")
+        child("entryTitleField").text = "Home"
+        verify(!child("saveEntryButton").enabled, "a title alone does not name the network")
+        child("entryTitleField").text = ""
+        child("entryUsernameField").text = "Home 5G"
+        child("entryPasswordField").text = "correct horse"
+        compare(child("entryTitleField").placeholderText, "Wi-Fi Home 5G", "the title it gets is shown before saving")
+        verify(child("saveEntryButton").enabled)
+        click(child("saveEntryButton"))
+        compare(savedEntries, [{
+            "originalPath": "", "kind": "wifi", "group": "", "title": "Wi-Fi Home 5G",
+            "values": { "notes": "", "totp": "", "username": "Home 5G", "password": "correct horse", "urls": "" },
+            "period": 30, "digits": 6, "algorithm": "SHA1"
+        }])
+        root.discardEditor()
+
+        const wifi = { "title": "Wi-Fi Home 5G", "path": "/Wi-Fi Home 5G", "kind": "login", "username": "Home 5G", "url": "androidapp://com.android.settings",
+                       "group": "", "hasPassword": true, "hasTotp": false, "totpPeriod": 30, "recent": 0, "tags": "wifi" }
+        root.setEntries(entries.concat([wifi]), ["Personal", "Work"])
+        root.startEdit(wifi)
+        compare(form.kind, "wifi")
+        compare(item("entryFormHeading").text, "Edit Wi-Fi network")
+        root.setEditorValues("/Wi-Fi Home 5G", { "username": "Home 5G", "password": "correct horse", "urls": "androidapp://com.android.settings", "notes": "", "totp": "" }, "snapshot wifi")
+        child("entryPasswordField").text = "battery staple"
+        click(child("saveEntryButton"))
+        compare(savedEntries[savedEntries.length - 1].values, { "password": "battery staple" }, "only the change is saved and the entry stays a Wi-Fi network")
+        compare(savedEntries[savedEntries.length - 1].kind, "wifi")
+        root.discardEditor()
+
+        root.startEdit(wifi)
+        root.setEditorValues("/Wi-Fi Home 5G", { "username": "Home 5G", "password": "correct horse", "urls": "androidapp://com.android.settings", "notes": "", "totp": "" }, "snapshot wifi")
+        child("entryUsernameField").text = ""
+        verify(!child("saveEntryButton").enabled, "an edit cannot take the network name away")
+        child("entryUsernameField").text = "Studio "
+        click(child("saveEntryButton"))
+        compare(savedEntries[savedEntries.length - 1].title, "Wi-Fi Studio", "the automatic title follows the renamed network")
+        compare(savedEntries[savedEntries.length - 1].values, { "username": "Studio" }, "the name is saved without stray spaces")
+        root.discardEditor()
+
+        root.startEdit(withChanges(wifi, { "title": "Router upstairs" }))
+        root.setEditorValues("/Wi-Fi Home 5G", { "username": "Home 5G", "password": "correct horse", "urls": "androidapp://com.android.settings", "notes": "", "totp": "" }, "snapshot wifi")
+        child("entryUsernameField").text = "Studio"
+        click(child("saveEntryButton"))
+        compare(savedEntries[savedEntries.length - 1].title, "Router upstairs", "a title the user chose stays")
     }
 
     function test_card_fields_are_shown_masked_and_saved_plain() {
@@ -533,6 +593,61 @@ OverlayTestCase {
         click(child("saveEntryButton"))
         compare(savedEntries[savedEntries.length - 1].values["card.number"], "41111")
         compare(savedEntries[savedEntries.length - 1].values["card.expiry"], "0429")
+        root.discardEditor()
+    }
+
+    function test_a_billing_address_opens_on_demand_and_saves_only_what_changed() {
+        root.startAdd()
+        click(item("entryKindButton:card"))
+        settle()
+        const add = child("addBillingButton")
+        verify(add.visible)
+        verify(!item("entryBilling").visible, "an empty address stays folded away")
+        child("entryTitleField").text = "Visa"
+        child("entryFormFlick").reveal(add)
+        click(add)
+        verify(item("entryBilling").visible)
+        verify(!add.visible)
+        tryVerify(() => child("entryBillingField:card.billing.name").activeFocus, 3000, "the first address field takes the focus")
+        compare(child("entryBillingField:card.billing.name").placeholderText, "if not the card holder")
+        child("entryBillingField:card.billing.city").text = "Bonn"
+        click(child("removeBillingButton"))
+        verify(!item("entryBilling").visible, "an address added by mistake folds away again")
+        verify(add.visible)
+        compare(child("entryBillingField:card.billing.city").text, "", "and nothing of it is saved")
+        click(add)
+        child("entryBillingField:card.billing.postal").text = "10117"
+        child("entryBillingField:card.billing.country").text = "Germany"
+        click(child("saveEntryButton"))
+        compare(savedEntries[savedEntries.length - 1].values, { "notes": "", "totp": "", "card.holder": "", "card.number": "", "card.expiry": "", "card.cvv": "", "card.pin": "", "card.billing.postal": "10117", "card.billing.country": "Germany", "urls": "" })
+        root.discardEditor()
+
+        const card = kindEntries()[1]
+        root.setEntries(entries.concat([card]), ["Personal", "Work"])
+        root.startEdit(card)
+        root.setEditorValues("/Visa", { "card.holder": "J DOE", "card.number": "4111", "card.expiry": "", "card.cvv": "", "card.pin": "", "card.billing.city": "Berlin", "card.billing.postal": "10117", "urls": "", "notes": "", "totp": "" }, "snapshot /Visa")
+        settle()
+        verify(item("entryBilling").visible, "a saved address is shown")
+        verify(!child("addBillingButton").visible)
+        compare(child("entryBillingField:card.billing.city").text, "Berlin")
+        verify(!child("entryForm").changed())
+        child("entryBillingField:card.billing.postal").text = ""
+        child("entryBillingField:card.billing.line1").text = "Unter den Linden 1"
+        click(child("saveEntryButton"))
+        compare(savedEntries[savedEntries.length - 1].values, { "card.billing.line1": "Unter den Linden 1", "card.billing.postal": "" })
+        root.discardEditor()
+        root.startEdit(card)
+        root.setEditorValues("/Visa", { "card.holder": "J DOE", "card.number": "4111", "card.expiry": "", "card.cvv": "", "card.pin": "", "card.billing.city": "Berlin", "urls": "", "notes": "", "totp": "" }, "snapshot /Visa")
+        settle()
+        click(child("removeBillingButton"))
+        click(child("saveEntryButton"))
+        compare(savedEntries[savedEntries.length - 1].values, { "card.billing.city": "" }, "removing a saved address clears it")
+        root.discardEditor()
+        root.startAdd()
+        click(item("entryKindButton:card"))
+        settle()
+        verify(!item("entryBilling").visible, "a new card starts folded again")
+        compare(child("entryBillingField:card.billing.city").text, "")
         root.discardEditor()
     }
 

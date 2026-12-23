@@ -49,6 +49,7 @@ Item {
             Layout.fillWidth: true
             label: qsTr("Master password")
             secret: true
+            errorLine: false
             transform: Shake { id: unlockShake }
             error: main.status.vault && !main.status.unlocked ? main.lastError : ""
             onErrorChanged: {
@@ -64,11 +65,12 @@ Item {
         Label {
             objectName: "unlockHint"
             Layout.fillWidth: true
-            visible: main.messageText.length > 0 || (mainUnlockPassword.error.length === 0 && main.throttleSeconds === 0)
-            opacity: main.messageText.length > 0 || mainUnlockPassword.text.length === 0 ? 1 : 0
+            readonly property bool failed: main.messageText.length === 0 && mainUnlockPassword.error.length > 0
+            visible: main.messageText.length > 0 || main.throttleSeconds === 0
+            opacity: main.messageText.length > 0 || failed || mainUnlockPassword.text.length === 0 ? 1 : 0
             Accessible.ignored: opacity === 0
-            text: main.messageText.length > 0 ? main.messageText : qsTr("Enter your master password")
-            color: main.messageText.length > 0 ? theme.windowText : theme.placeholderText
+            text: main.messageText.length > 0 ? main.messageText : failed ? mainUnlockPassword.error : qsTr("Enter your master password")
+            color: failed ? theme.danger : main.messageText.length > 0 ? theme.windowText : theme.placeholderText
             font.pixelSize: theme.fontSmall
             wrapMode: Text.WordWrap
         }

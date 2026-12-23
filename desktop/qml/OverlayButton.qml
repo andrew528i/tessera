@@ -129,7 +129,7 @@ Button {
             : control.danger ? Qt.rgba(control.dangerColor.r, control.dangerColor.g, control.dangerColor.b, 0.42)
             : theme.mid
         color: control.quiet || control.dangerQuiet ? (control.pressed ? theme.mid : control.hovered ? theme.midlight : "transparent")
-            : !control.enabled ? theme.button
+            : !control.enabled ? (control.primary ? theme.mid : theme.button)
             : control.selected && control.pressed ? Qt.rgba(theme.highlight.r, theme.highlight.g, theme.highlight.b, 0.32)
             : control.selected && control.hovered ? Qt.rgba(theme.highlight.r, theme.highlight.g, theme.highlight.b, 0.28)
             : control.selected ? Qt.rgba(theme.highlight.r, theme.highlight.g, theme.highlight.b, 0.22)

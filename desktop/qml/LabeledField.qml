@@ -12,6 +12,7 @@ ColumnLayout {
     property string hint: ""
     property string error: ""
     property string issue: ""
+    property bool errorLine: true
     signal edited(string text)
     signal accepted()
     Layout.fillWidth: true
@@ -78,8 +79,8 @@ ColumnLayout {
     Label { visible: labeledRoot.hint.length > 0 && field.text.length === 0 && labeledRoot.error.length === 0 && labeledRoot.issue.length === 0; text: labeledRoot.hint; color: theme.placeholderText; font.pixelSize: theme.fontCaption }
     Label {
         Layout.fillWidth: true
-        visible: labeledRoot.error.length > 0 || labeledRoot.issue.length > 0
-        text: labeledRoot.error.length > 0 ? labeledRoot.error : labeledRoot.issue
+        visible: (labeledRoot.errorLine && labeledRoot.error.length > 0) || labeledRoot.issue.length > 0
+        text: labeledRoot.errorLine && labeledRoot.error.length > 0 ? labeledRoot.error : labeledRoot.issue
         color: labeledRoot.error.length > 0 || !field.activeFocus ? theme.danger : theme.placeholderText
         font.pixelSize: theme.fontSmall
         wrapMode: Text.WordWrap

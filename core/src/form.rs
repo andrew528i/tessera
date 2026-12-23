@@ -472,7 +472,7 @@ impl Field {
         value.as_deref().unwrap_or_default().to_lowercase()
     }
 
-    fn hints(&self) -> Vec<String> {
+    pub(crate) fn hints(&self) -> Vec<String> {
         self.hints
             .iter()
             .map(|hint| hint.trim().to_lowercase())

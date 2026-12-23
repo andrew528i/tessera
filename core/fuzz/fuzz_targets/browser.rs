@@ -67,7 +67,7 @@ fn run(u: &mut Unstructured<'_>) -> ArbitraryResult<()> {
     let groups = (0..count).map(|_| u.int_in_range(-1..=3)).collect::<ArbitraryResult<Vec<i32>>>()?;
     let buttons = (0..u.int_in_range(0..=3)?).map(|group| Ok((group, text(u, BUTTONS)?))).collect::<ArbitraryResult<Vec<_>>>()?;
     let input = Input { fields, screen: text(u, SCREENS)?, buttons: text(u, BUTTONS)?, manual: true, ..Input::default() };
-    let roles = browser::judge(&input, &groups, &buttons);
+    let roles = browser::judge(&input, &groups, &buttons, &[]);
     assert_eq!(roles.len(), count);
     let card = Card {
         number: maybe(u, &["4111 1111 1111 1111", "4111-1111", ""])?,
@@ -78,7 +78,7 @@ fn run(u: &mut Unstructured<'_>) -> ArbitraryResult<()> {
         region: maybe(u, &["Berlin", ""])?,
         ..Card::default()
     };
-    for (index, part) in checkout::classify(&input.fields).into_iter().enumerate() {
+    for (index, part) in checkout::classify(&input.fields, &[]).into_iter().enumerate() {
         if let Some(part) = part {
             let offered = choices(u)?;
             if let Some(Filled::Option(chosen)) = checkout::value(part, &input.fields[index], &offered, &card) {

@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde::Deserialize;
+use tessera_core::checkout;
 use tessera_core::clock::{Stamp, now_millis};
 use tessera_core::crypto::KdfParams;
 use tessera_core::format::{self, CardNetwork as CoreCardNetwork, Expiry, ExpiryLayout as CoreExpiryLayout};
@@ -320,6 +321,16 @@ pub enum ExpiryLayout {
 }
 
 impl ExpiryLayout {
+    fn of(layout: CoreExpiryLayout) -> Self {
+        match layout {
+            CoreExpiryLayout::MonthYear => Self::MonthYear,
+            CoreExpiryLayout::MonthFullYear => Self::MonthFullYear,
+            CoreExpiryLayout::Month => Self::Month,
+            CoreExpiryLayout::Year => Self::Year,
+            CoreExpiryLayout::FullYear => Self::FullYear,
+        }
+    }
+
     fn core(self) -> CoreExpiryLayout {
         match self {
             Self::MonthYear => CoreExpiryLayout::MonthYear,
@@ -2485,6 +2496,43 @@ pub struct AutofillField {
     pub focused: bool,
 }
 
+impl AutofillField {
+    fn core(self) -> tessera_core::form::Field {
+        tessera_core::form::Field {
+            key: self.key,
+            id_entry: self.id_entry,
+            hint: self.hint,
+            label: self.label,
+            name: self.name,
+            html_id: self.html_id,
+            placeholder: self.placeholder,
+            aria_label: self.aria_label,
+            html_label: self.html_label,
+            title: self.title,
+            hints: self.hints,
+            autocomplete: self.autocomplete,
+            html_type: self.html_type,
+            inputmode: self.inputmode,
+            kind: match self.kind {
+                AutofillKind::Empty => tessera_core::form::FieldKind::Empty,
+                AutofillKind::Text => tessera_core::form::FieldKind::Text,
+                AutofillKind::Number => tessera_core::form::FieldKind::Number,
+                AutofillKind::Phone => tessera_core::form::FieldKind::Phone,
+                AutofillKind::DateTime => tessera_core::form::FieldKind::DateTime,
+                AutofillKind::Other => tessera_core::form::FieldKind::Other,
+            },
+            masked: self.masked,
+            number_password: self.number_password,
+            person_name_input: self.person_name_input,
+            max_length: self.max_length,
+            visible: self.visible,
+            web: self.web,
+            multiline: self.multiline,
+            focused: self.focused,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct AutofillForm {
     pub fields: Vec<AutofillField>,
@@ -2517,44 +2565,108 @@ pub struct AutofillVerdict {
     pub notes: Vec<String>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum CheckoutPart {
+    Number,
+    Holder,
+    Code,
+    Expiry,
+    Month,
+    Year,
+    Name,
+    Email,
+    Phone,
+    Line1,
+    Line2,
+    City,
+    Region,
+    Postal,
+    Country,
+}
+
+impl CheckoutPart {
+    fn of(part: checkout::Part) -> Self {
+        match part {
+            checkout::Part::Number => Self::Number,
+            checkout::Part::Holder => Self::Holder,
+            checkout::Part::Code => Self::Code,
+            checkout::Part::Expiry => Self::Expiry,
+            checkout::Part::Month => Self::Month,
+            checkout::Part::Year => Self::Year,
+            checkout::Part::Name => Self::Name,
+            checkout::Part::Email => Self::Email,
+            checkout::Part::Phone => Self::Phone,
+            checkout::Part::Line1 => Self::Line1,
+            checkout::Part::Line2 => Self::Line2,
+            checkout::Part::City => Self::City,
+            checkout::Part::Region => Self::Region,
+            checkout::Part::Postal => Self::Postal,
+            checkout::Part::Country => Self::Country,
+        }
+    }
+
+    fn core(self) -> checkout::Part {
+        match self {
+            Self::Number => checkout::Part::Number,
+            Self::Holder => checkout::Part::Holder,
+            Self::Code => checkout::Part::Code,
+            Self::Expiry => checkout::Part::Expiry,
+            Self::Month => checkout::Part::Month,
+            Self::Year => checkout::Part::Year,
+            Self::Name => checkout::Part::Name,
+            Self::Email => checkout::Part::Email,
+            Self::Phone => checkout::Part::Phone,
+            Self::Line1 => checkout::Part::Line1,
+            Self::Line2 => checkout::Part::Line2,
+            Self::City => checkout::Part::City,
+            Self::Region => checkout::Part::Region,
+            Self::Postal => checkout::Part::Postal,
+            Self::Country => checkout::Part::Country,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum CheckoutSection {
+    Shipping,
+    Billing,
+}
+
+#[uniffi::export]
+pub fn checkout_section(text: String) -> Option<CheckoutSection> {
+    checkout::section(&text).map(|section| match section {
+        checkout::Section::Shipping => CheckoutSection::Shipping,
+        checkout::Section::Billing => CheckoutSection::Billing,
+    })
+}
+
+#[uniffi::export]
+pub fn classify_checkout(fields: Vec<AutofillField>, sections: Vec<Option<CheckoutSection>>) -> Vec<Option<CheckoutPart>> {
+    let fields: Vec<tessera_core::form::Field> = fields.into_iter().map(AutofillField::core).collect();
+    let sections: Vec<Option<checkout::Section>> = sections
+        .into_iter()
+        .map(|section| {
+            section.map(|section| match section {
+                CheckoutSection::Shipping => checkout::Section::Shipping,
+                CheckoutSection::Billing => checkout::Section::Billing,
+            })
+        })
+        .collect();
+    checkout::classify(&fields, &sections).into_iter().map(|part| part.map(CheckoutPart::of)).collect()
+}
+
+#[uniffi::export]
+pub fn checkout_layout(part: CheckoutPart, field: AutofillField) -> Option<ExpiryLayout> {
+    checkout::layout(part.core(), &field.core()).map(ExpiryLayout::of)
+}
+
 #[uniffi::export]
 pub fn classify_form(form: AutofillForm) -> AutofillVerdict {
     let input = tessera_core::form::Input {
         fields: form
             .fields
             .into_iter()
-            .map(|field| tessera_core::form::Field {
-                key: field.key,
-                id_entry: field.id_entry,
-                hint: field.hint,
-                label: field.label,
-                name: field.name,
-                html_id: field.html_id,
-                placeholder: field.placeholder,
-                aria_label: field.aria_label,
-                html_label: field.html_label,
-                title: field.title,
-                hints: field.hints,
-                autocomplete: field.autocomplete,
-                html_type: field.html_type,
-                inputmode: field.inputmode,
-                kind: match field.kind {
-                    AutofillKind::Empty => tessera_core::form::FieldKind::Empty,
-                    AutofillKind::Text => tessera_core::form::FieldKind::Text,
-                    AutofillKind::Number => tessera_core::form::FieldKind::Number,
-                    AutofillKind::Phone => tessera_core::form::FieldKind::Phone,
-                    AutofillKind::DateTime => tessera_core::form::FieldKind::DateTime,
-                    AutofillKind::Other => tessera_core::form::FieldKind::Other,
-                },
-                masked: field.masked,
-                number_password: field.number_password,
-                person_name_input: field.person_name_input,
-                max_length: field.max_length,
-                visible: field.visible,
-                web: field.web,
-                multiline: field.multiline,
-                focused: field.focused,
-            })
+            .map(AutofillField::core)
             .collect(),
         screen: form.screen,
         buttons: form.buttons,

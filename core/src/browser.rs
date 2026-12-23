@@ -2,7 +2,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-use crate::checkout::{self, Part};
+use crate::checkout::{self, Part, Section};
 use crate::form::{self, Input, Screen};
 
 static ONWARD: LazyLock<Regex> = LazyLock::new(|| {
@@ -49,7 +49,7 @@ impl Role {
     }
 }
 
-pub fn judge(input: &Input, groups: &[i32], buttons: &[(i32, String)]) -> Vec<Option<Role>> {
+pub fn judge(input: &Input, groups: &[i32], buttons: &[(i32, String)], sections: &[Option<Section>]) -> Vec<Option<Role>> {
     let mut roles = vec![None; input.fields.len()];
     let mut seen: Vec<i32> = Vec::new();
     for group in groups.iter().copied() {
@@ -59,16 +59,17 @@ pub fn judge(input: &Input, groups: &[i32], buttons: &[(i32, String)]) -> Vec<Op
         seen.push(group);
         let members: Vec<usize> = (0..input.fields.len()).filter(|index| groups.get(*index) == Some(&group)).collect();
         let own = buttons.iter().find(|(owner, _)| *owner == group).map(|(_, text)| text.as_str());
-        for (index, role) in members.iter().copied().zip(judge_group(input, &members, own)) {
+        for (index, role) in members.iter().copied().zip(judge_group(input, &members, own, sections)) {
             roles[index] = role;
         }
     }
     roles
 }
 
-fn judge_group(input: &Input, members: &[usize], buttons: Option<&str>) -> Vec<Option<Role>> {
+fn judge_group(input: &Input, members: &[usize], buttons: Option<&str>, sections: &[Option<Section>]) -> Vec<Option<Role>> {
     let fields: Vec<form::Field> = members.iter().map(|index| input.fields[*index].clone()).collect();
-    let mut roles: Vec<Option<Role>> = checkout::classify(&fields).into_iter().map(|part| part.map(Role::Card)).collect();
+    let placed: Vec<Option<Section>> = members.iter().map(|index| sections.get(*index).copied().flatten()).collect();
+    let mut roles: Vec<Option<Role>> = checkout::classify(&fields, &placed).into_iter().map(|part| part.map(Role::Card)).collect();
     if roles.iter().flatten().any(|role| matches!(role, Role::Card(part) if part.card())) {
         return roles;
     }
@@ -138,7 +139,7 @@ mod tests {
     fn page(screen: &str, buttons: &str, fields: Vec<Spec>) -> Vec<Option<&'static str>> {
         let count = fields.len();
         let input = Input { fields: fields.into_iter().map(field).collect(), screen: screen.into(), buttons: buttons.into(), manual: true, ..Input::default() };
-        judge(&input, &vec![0; count], &[]).into_iter().map(|role| role.map(Role::name)).collect()
+        judge(&input, &vec![0; count], &[], &[]).into_iter().map(|role| role.map(Role::name)).collect()
     }
 
     fn spec(html_type: &'static str, name: &'static str, label: &'static str, autocomplete: &'static str) -> Spec {
@@ -228,7 +229,7 @@ mod tests {
         ];
         let input = Input { fields, screen: "Sign in".into(), buttons: "Subscribe Sign in".into(), manual: true, ..Input::default() };
         let buttons = [(1, "Subscribe".to_owned()), (2, "Sign in".to_owned())];
-        let roles: Vec<Option<&str>> = judge(&input, &[1, 2, 2], &buttons).into_iter().map(|role| role.map(Role::name)).collect();
+        let roles: Vec<Option<&str>> = judge(&input, &[1, 2, 2], &buttons, &[]).into_iter().map(|role| role.map(Role::name)).collect();
         assert_eq!(roles, [None, Some("username"), Some("password")], "a newsletter box next to a login form stays plain");
     }
 }

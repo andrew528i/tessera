@@ -32,6 +32,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import androidx.work.WorkManager
 import dev.panzer.tessera.autofill.RecentLogins
 import dev.panzer.tessera.autofill.Target
 import dev.panzer.tessera.data.Addresses
@@ -429,6 +430,9 @@ class HiddenSpaceTest {
         return sensitive
     }
 
+    private fun clearingScheduled(): Boolean =
+        WorkManager.getInstance(app).getWorkInfosForUniqueWork(Clipboard.CLEARING).get().any { !it.state.isFinished }
+
     private fun login(title: String, username: String, password: String) = listOf(
         FieldValue("title", title, false),
         FieldValue("username", username, false),
@@ -452,8 +456,10 @@ class HiddenSpaceTest {
             app.vault.keepGenerated("hidden-generated-73", "hidden-generated.example", null, null)
             assertTrue("the hidden space lists its own generated password", app.generated.load().any { it.password == "hidden-generated-73" })
         }
+        WorkManager.getInstance(app).cancelUniqueWork(Clipboard.CLEARING).result.get()
         instrumentation.runOnMainSync { Clipboard.copy(app, "hiddenuser", sensitive = false) }
-        assertTrue("every copy in a hidden space is marked sensitive and cleared", clipIsSensitive())
+        assertTrue("every copy in a hidden space is marked sensitive like in the ordinary space", clipIsSensitive())
+        assertFalse("a plain copy in a hidden space is kept like in the ordinary space, so clearing tells nothing", clearingScheduled())
         runBlocking { app.vault.lock() }
 
         val indexed = app.index.load().map { it.title }

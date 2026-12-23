@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
+import androidx.work.WorkManager
 import dev.panzer.tessera.data.Clipboard
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -48,6 +49,7 @@ class ClipboardTest {
     fun everyCopyIsMarkedSensitiveEvenAPlainUsernameInTheOrdinarySpace() {
         assertFalse(app.vault.isHidden())
         val username = "user-${System.nanoTime()}"
+        WorkManager.getInstance(app).cancelUniqueWork(Clipboard.CLEARING).result.get()
         instrumentation.runOnMainSync { Clipboard.copy(app, username, sensitive = false) }
         assertEquals(username, clipboard())
         var marked = false
@@ -60,5 +62,6 @@ class ClipboardTest {
             instrumentation.uiAutomation.dropShellPermissionIdentity()
         }
         assertTrue("keyboards keep no history of any copy from Tessera, so hidden and ordinary copies look the same", marked)
+        assertFalse("a plain copy stays on the clipboard in every space", WorkManager.getInstance(app).getWorkInfosForUniqueWork(Clipboard.CLEARING).get().any { !it.state.isFinished })
     }
 }

@@ -1,6 +1,7 @@
 "use strict";
 
 const token = location.hash.slice(1);
+const UNLOCK_POLL_MILLIS = 1500;
 const node = (id) => document.getElementById(id);
 const pictures = new Map();
 const menu = { items: [], active: 0, busy: false, seen: !("isVisible" in IntersectionObserverEntry.prototype) };
@@ -10,9 +11,9 @@ function report() {
   extension.runtime.sendMessage({ op: "menu-size", token, height }).catch(() => {});
 }
 
-function show(state) {
+function show(state, value) {
   node("list").hidden = true;
-  showState(state);
+  showState(state, value);
   report();
 }
 
@@ -41,7 +42,9 @@ async function choose(item) {
   menu.busy = true;
   try {
     const reply = await extension.runtime.sendMessage({ op: "menu-choose", token, id: item.id });
-    if (reply?.error) {
+    if (reply?.error === "locked") {
+      waitForUnlock();
+    } else if (reply?.error) {
       show(reply.error);
     } else if (!reply?.ok) {
       show("failed");
@@ -78,9 +81,19 @@ function render(items, details) {
   report();
 }
 
-async function start() {
-  translate();
-  show("loading");
+function waitForUnlock() {
+  if (node("state").dataset.state !== "locked" || node("state").hidden) {
+    show("locked");
+    offerUnlock(node("state"), () => extension.runtime.sendMessage({ op: "menu-unlock", token }).catch(() => ({ error: "failed" })));
+    report();
+    if (document.hasFocus()) {
+      node("unlock").focus();
+    }
+  }
+  setTimeout(load, UNLOCK_POLL_MILLIS);
+}
+
+async function load() {
   let reply;
   try {
     reply = await extension.runtime.sendMessage({ op: "menu-items", token });
@@ -91,20 +104,42 @@ async function start() {
     show("changed");
     return;
   }
+  if (reply.error) {
+    show(reply.error);
+    return;
+  }
   node("site").textContent = reply.site;
+  if (reply.locked) {
+    waitForUnlock();
+    return;
+  }
   if (reply.kind === "card") {
     const cards = reply.cards.map((card) => ({ ...card, number: card.last ?? "" }));
+    if (!cards.length) {
+      show("no_cards");
+      return;
+    }
     render(cards, (card) => [card.last ? `•••• ${card.last}` : "", card.expiry ?? ""].filter(Boolean).join(" · "));
   } else {
     const first = (login) => login.id === reply.continued;
     const ordered = [...reply.logins].sort((left, right) => first(right) - first(left));
     const shown = reply.role === "code" ? ordered.filter((login) => login.totp) : ordered;
+    if (!shown.length) {
+      show("menu_empty", reply.site);
+      return;
+    }
     const details = (login) => (first(login) && reply.partial ? text("continueAs", login.username || login.title) : login.username || text("noUsername"));
     render(shown, details);
     if (await loadPictures(shown, pictures)) {
       render(shown, details);
     }
   }
+}
+
+async function start() {
+  translate();
+  show("loading");
+  await load();
   if (!menu.seen) {
     new IntersectionObserver(
       (entries) => {
@@ -129,6 +164,6 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-addEventListener("focus", () => node("list").focus());
+addEventListener("focus", () => (node("list").hidden ? node("unlock") ?? node("list") : node("list")).focus());
 
 start();

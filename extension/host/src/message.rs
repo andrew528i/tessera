@@ -36,6 +36,7 @@ pub struct Page {
 pub enum Command {
     Pair { name: String, token: Secret },
     State { token: Secret },
+    Unlock { token: Secret },
     Logins { token: Secret, origin: String },
     Search { token: Secret, query: String },
     Value { token: Secret, id: Id, field: Copied },
@@ -69,6 +70,7 @@ impl Copied {
 enum Message {
     Pair { name: String, token: Secret },
     State { token: Secret },
+    Unlock { token: Secret },
     Logins { token: Secret, origin: String },
     Search { token: Secret, query: String },
     Value { token: Secret, id: Id, field: Copied },
@@ -211,6 +213,7 @@ pub fn parse(bytes: &[u8]) -> Result<Command, Refusal> {
         Message::Pair { name, token } if name.chars().count() <= MAX_NAME => Command::Pair { name, token: checked_token(token)? },
         Message::Pair { .. } => return Err(Refusal::Invalid),
         Message::State { token } => Command::State { token: checked_token(token)? },
+        Message::Unlock { token } => Command::Unlock { token: checked_token(token)? },
         Message::Cards { token } => Command::Cards { token: checked_token(token)? },
         Message::Logins { token, origin } => Command::Logins { token: checked_token(token)?, origin: checked_origin(origin)? },
         Message::Search { token, query } if !query.trim().is_empty() && query.chars().count() <= MAX_QUERY => Command::Search { token: checked_token(token)?, query },
@@ -377,6 +380,8 @@ mod tests {
     fn only_known_requests_with_a_real_origin_pass() {
         assert!(matches!(command(&with_token(r#"{"op":"logins","origin":"https://github.com"}"#)), Ok(Command::Logins { origin, .. }) if origin == "https://github.com"));
         assert!(matches!(command(&with_token(r#"{"op":"state"}"#)), Ok(Command::State { .. })));
+        assert!(matches!(command(&with_token(r#"{"op":"unlock"}"#)), Ok(Command::Unlock { .. })));
+        assert_eq!(command(r#"{"op":"unlock"}"#).unwrap_err(), Refusal::Invalid, "opening Tessera needs the pairing key too");
         assert!(matches!(command(&with_token(r#"{"op":"cards"}"#)), Ok(Command::Cards { .. })));
         assert!(matches!(command(&with_token(r#"{"op":"pair","name":"Firefox"}"#)), Ok(Command::Pair { .. })));
         assert_eq!(command(r#"{"op":"state"}"#).unwrap_err(), Refusal::Invalid, "every vault request carries the pairing key");

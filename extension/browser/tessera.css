@@ -371,6 +371,10 @@ h1 {
   font-variant-numeric: tabular-nums;
 }
 
+.state .primary {
+  margin-top: var(--space-s);
+}
+
 .state .hint {
   font-size: var(--font-small);
 }

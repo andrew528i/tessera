@@ -26,7 +26,7 @@
     "message": "O Tessera está bloqueado"
   },
   "lockedBody": {
-    "message": "Desbloqueie-o no app Tessera neste computador e abra isto de novo."
+    "message": "Desbloqueie-o no app Tessera neste computador. Seus logins aparecem aqui logo em seguida."
   },
   "emptyTitle": {
     "message": "Nenhum login para $VALUE$",
@@ -247,5 +247,20 @@
         "content": "$1"
       }
     }
+  },
+  "unlock": {
+    "message": "Desbloquear o Tessera"
+  },
+  "unlockFailed": {
+    "message": "Não foi possível abrir o Tessera. Abra-o pelos seus apps e desbloqueie-o."
+  },
+  "menuEmptyBody": {
+    "message": "Adicione um no app Tessera com o endereço deste site."
+  },
+  "noCardsTitle": {
+    "message": "Nenhum cartão salvo"
+  },
+  "noCardsBody": {
+    "message": "Adicione um cartão no app Tessera para preenchê-lo aqui."
   }
 }

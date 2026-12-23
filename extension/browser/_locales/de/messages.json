@@ -26,7 +26,7 @@
     "message": "Tessera ist gesperrt"
   },
   "lockedBody": {
-    "message": "Entsperren Sie Tessera in der Tessera-App auf diesem Computer und öffnen Sie dies dann erneut."
+    "message": "Entsperren Sie Tessera in der Tessera-App auf diesem Computer. Ihre Anmeldungen erscheinen danach sofort hier."
   },
   "emptyTitle": {
     "message": "Keine Anmeldungen für $VALUE$",
@@ -247,5 +247,20 @@
         "content": "$1"
       }
     }
+  },
+  "unlock": {
+    "message": "Tessera entsperren"
+  },
+  "unlockFailed": {
+    "message": "Tessera konnte nicht geöffnet werden. Öffnen Sie es über Ihre Apps und entsperren Sie es."
+  },
+  "menuEmptyBody": {
+    "message": "Fügen Sie in der Tessera-App eine mit der Adresse dieser Website hinzu."
+  },
+  "noCardsTitle": {
+    "message": "Keine Karten gespeichert"
+  },
+  "noCardsBody": {
+    "message": "Fügen Sie in der Tessera-App eine Karte hinzu, um sie hier auszufüllen."
   }
 }

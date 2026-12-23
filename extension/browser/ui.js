@@ -22,6 +22,8 @@ const STATES = {
   unpaired: ["lock", "unpairedTitle", "unpairedBody"],
   unsupported: ["globe", "unsupportedTitle", "unsupportedBody"],
   empty: ["search", "emptyTitle", "emptyBody"],
+  menu_empty: ["search", "emptyTitle", "menuEmptyBody"],
+  no_cards: ["card", "noCardsTitle", "noCardsBody"],
   nothing_found: ["search", "noResultsTitle", "noResultsBody"],
   no_form: ["alert", "noFormTitle", "noFormBody"],
   signup: ["alert", "signupTitle", "signupBody"],
@@ -93,6 +95,25 @@ function showState(state, value) {
   }
   area.hidden = false;
   return area;
+}
+
+function offerUnlock(area, unlock) {
+  const button = element("button", "primary", text("unlock"));
+  button.type = "button";
+  button.id = "unlock";
+  const hint = element("p", "hint", text("unlockFailed"));
+  hint.hidden = true;
+  button.addEventListener("click", async (event) => {
+    if (!event.isTrusted || button.disabled) {
+      return;
+    }
+    button.disabled = true;
+    const reply = await unlock();
+    button.disabled = false;
+    hint.hidden = !reply?.error;
+  });
+  area.append(button, hint);
+  return button;
 }
 
 function element(tag, className, content) {

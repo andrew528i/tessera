@@ -26,7 +26,7 @@
     "message": "Tessera est verrouillé"
   },
   "lockedBody": {
-    "message": "Déverrouillez-le dans l'app Tessera de cet ordinateur, puis rouvrez cette fenêtre."
+    "message": "Déverrouillez-le dans l'app Tessera de cet ordinateur. Vos identifiants apparaîtront ici aussitôt."
   },
   "emptyTitle": {
     "message": "Aucun identifiant pour $VALUE$",
@@ -247,5 +247,20 @@
         "content": "$1"
       }
     }
+  },
+  "unlock": {
+    "message": "Déverrouiller Tessera"
+  },
+  "unlockFailed": {
+    "message": "Impossible d'ouvrir Tessera. Ouvrez-le depuis vos applications et déverrouillez-le."
+  },
+  "menuEmptyBody": {
+    "message": "Ajoutez-en un dans l'app Tessera avec l'adresse de ce site."
+  },
+  "noCardsTitle": {
+    "message": "Aucune carte enregistrée"
+  },
+  "noCardsBody": {
+    "message": "Ajoutez une carte dans l'app Tessera pour la remplir ici."
   }
 }

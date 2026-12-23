@@ -26,7 +26,7 @@
     "message": "Tessera はロックされています"
   },
   "lockedBody": {
-    "message": "このコンピューターの Tessera アプリでロックを解除してから、もう一度開いてください。"
+    "message": "このコンピューターの Tessera アプリでロックを解除してください。解除するとすぐにここにログイン情報が表示されます。"
   },
   "emptyTitle": {
     "message": "$VALUE$ のログイン情報はありません",
@@ -247,5 +247,20 @@
         "content": "$1"
       }
     }
+  },
+  "unlock": {
+    "message": "Tessera のロックを解除"
+  },
+  "unlockFailed": {
+    "message": "Tessera を開けませんでした。アプリ一覧から開いてロックを解除してください。"
+  },
+  "menuEmptyBody": {
+    "message": "このウェブサイトのアドレスで Tessera アプリに追加してください。"
+  },
+  "noCardsTitle": {
+    "message": "保存されたカードはありません"
+  },
+  "noCardsBody": {
+    "message": "ここで入力するには Tessera アプリでカードを追加してください。"
   }
 }

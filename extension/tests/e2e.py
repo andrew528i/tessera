@@ -129,6 +129,14 @@ INLINE = (
     "return {button: box(root && root.querySelector('button')), menu: box(root && root.querySelector('iframe'))};"
 )
 
+MENU = (
+    "const page = document.querySelector('tessera-inline')?.openOrClosedShadowRoot?.querySelector('iframe')?.contentDocument;"
+    "if (!page || page.readyState !== 'complete') return null;"
+    "const state = page.getElementById('state'); const list = page.getElementById('list');"
+    "return {state: state.hidden ? '' : state.dataset.state, unlock: page.getElementById('unlock')?.textContent ?? '',"
+    " rows: list.hidden ? [] : [...list.querySelectorAll('.title')].map((node) => node.textContent)};"
+)
+
 
 class Browser:
     def __init__(self, marionette, shots):
@@ -159,7 +167,8 @@ class Browser:
                 "const pill = vault.hidden ? '' : vault.textContent;"
                 "if (!state.hidden && state.dataset.state === 'loading') return null;"
                 "if (!state.hidden) return {state: state.querySelector('h2')?.textContent ?? '',"
-                " body: state.querySelector('p')?.textContent ?? '', code: state.querySelector('.code')?.textContent ?? '', vault: pill};"
+                " body: state.querySelector('p')?.textContent ?? '', code: state.querySelector('.code')?.textContent ?? '', vault: pill,"
+                " unlock: state.querySelector('#unlock')?.textContent ?? '', focused: page.activeElement?.id ?? ''};"
                 "if (!list.hidden) return {logins: [...list.querySelectorAll('.title')].map((node) => node.textContent),"
                 " active: list.querySelector('[aria-selected=true] .title')?.textContent, section: page.getElementById('section').textContent,"
                 " searching: page.activeElement === page.getElementById('search'), vault: pill};"
@@ -241,6 +250,10 @@ class Browser:
     def keys(self, *values):
         self.m.context("content")
         self.m.keys(*values)
+
+    def menu_view(self):
+        self.m.context("content")
+        return self.m.call("WebDriver:ExecuteScript", script=MENU, args=[], sandbox="system")["value"]
 
     def icon(self):
         return wait("the Tessera icon in the field", lambda: self.inline()["button"])
@@ -391,11 +404,24 @@ def main():
             b.shot_popup("popup-locked")
             check("a locked vault shows the locked popup", state.get("state") == english("lockedTitle") and state.get("vault") == english("stateLocked"), state)
             check("the locked popup says how to unlock", state.get("body") == english("lockedBody"), state)
+            check("the locked popup offers Unlock Tessera with the focus on it", state.get("unlock") == english("unlock") and state.get("focused") == "unlock", state)
+            desk.call({"op": "unlock", "password": arguments.password})
+            state = b.popup_state(lambda state: "logins" in state)
+            check("the popup lists the logins by itself after unlocking", sorted(state.get("logins", [])) == sorted([TITLE, SECOND]), state)
             b.close_popup()
+            desk.call({"op": "lock"})
+            b.open(site + "/login.html")
             b.click("document.getElementById('username')")
-            check("no inline icon while Tessera is locked", b.no_icon())
+            b.icon()
+            check("the inline icon stays on a login field while Tessera is locked", True)
+            b.open_menu()
+            view = wait("the locked menu", lambda: (lambda view: view if view and view["state"] == "locked" else None)(b.menu_view()))
+            b.shot_page("inline-locked-menu")
+            check("the locked menu offers Unlock Tessera", view["unlock"] == english("unlock"), view)
             check("nothing is filled while locked", empty(b.fields()))
             desk.call({"op": "unlock", "password": arguments.password})
+            view = wait("the menu after unlocking", lambda: (lambda view: view if view and view["rows"] else None)(b.menu_view()))
+            check("the menu lists the logins by itself after unlocking", sorted(view["rows"]) == sorted([TITLE, SECOND]), view)
 
         def lock_while_open():
             b.open(site + "/login.html")
@@ -613,7 +639,11 @@ def main():
             box = b.inline()["menu"]
             b.shot_page("inline-locked")
             check("a fill that fails shows its reason in a menu tall enough for it", box and box["height"] >= 130, box)
+            view = b.menu_view()
+            check("a fill refused because Tessera locked offers Unlock Tessera", view and view["state"] == "locked" and view["unlock"] == english("unlock"), view)
             desk.call({"op": "unlock", "password": arguments.password})
+            view = wait("the menu after unlocking", lambda: (lambda view: view if view and view["rows"] else None)(b.menu_view()))
+            check("the menu comes back with the logins after unlocking", len(view["rows"]) == 2, view)
 
         def formless():
             b.open(site + "/formless.html")

@@ -54,6 +54,9 @@
   const listening = new WeakSet();
 
   function offerFor(role, reply) {
+    if (reply.locked) {
+      return role?.startsWith("card_") ? "card" : LOGIN_ROLES.has(role) ? "login" : null;
+    }
     if (LOGIN_ROLES.has(role)) {
       return reply.logins > 0 || reply.continued ? "login" : null;
     }

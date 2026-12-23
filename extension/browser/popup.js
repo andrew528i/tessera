@@ -2,9 +2,10 @@
 
 const COPIED = { username: "copiedUsername", password: "copiedPassword", code: "copiedCode" };
 const LOCKED = new Set(["locked", "no_vault"]);
+const UNLOCK_POLL_MILLIS = 1500;
 const node = (id) => document.getElementById(id);
 const pictures = new Map();
-const view = { tab: null, origin: null, site: null, suggested: [], results: [], query: "", active: 0, searches: 0, searching: null, busy: false, ready: false, watching: false, timer: 0 };
+const view = { tab: null, origin: null, site: null, suggested: [], results: [], query: "", active: 0, searches: 0, searching: null, busy: false, ready: false, watching: false, waiting: false, timer: 0 };
 
 function setVault(state) {
   const pill = node("vault");
@@ -43,6 +44,27 @@ function failed(error) {
     node("search-box").hidden = true;
   }
   show(error);
+  if (error === "locked") {
+    offerUnlock(node("state"), () => ask({ op: "unlock" })).focus();
+    if (!view.waiting) {
+      view.waiting = true;
+      setTimeout(waitForUnlock, UNLOCK_POLL_MILLIS);
+    }
+  }
+}
+
+async function waitForUnlock() {
+  const reply = await ask({ op: "state" });
+  if (reply.error === "locked") {
+    setTimeout(waitForUnlock, UNLOCK_POLL_MILLIS);
+    return;
+  }
+  view.waiting = false;
+  if (reply.error) {
+    failed(reply.error);
+  } else {
+    start();
+  }
 }
 
 function toast(message) {

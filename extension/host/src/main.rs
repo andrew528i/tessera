@@ -16,6 +16,8 @@ use crate::message::{Command, Filled, Judged, Page, Refusal, Reply, Value};
 
 const FIREFOX_ID: &str = "tessera@panzer.dev";
 const CHROMIUM_ORIGIN: &str = "chrome-extension://fmjicmdijbdlkanalofapibkigndflbh/";
+const DESKTOP: &str = "dev.panzer.tessera.Desktop";
+const DESKTOP_PATH: &str = "/Desktop";
 const BROWSERS: [&str; 10] = ["firefox", "librewolf", "waterfox", "floorp", "brave", "chrome", "chromium", "vivaldi", "msedge", "opera"];
 
 fn main() -> ExitCode {
@@ -64,6 +66,7 @@ fn answer(socket: &Path, command: Command, output: &mut impl std::io::Write) -> 
     match command {
         Command::Pair { name, token } => send(output, call::<BrowserPairing>(socket, &Request::BrowserPair { name, token })),
         Command::State { token } => send(output, call::<()>(socket, &Request::PageState { token }).map(|()| "unlocked")),
+        Command::Unlock { token } => send(output, unlock(socket, token)),
         Command::Logins { token, origin } => send(output, call::<Vec<PageLogin>>(socket, &Request::PageLogins { token, origin })),
         Command::Search { token, query } => send(output, call::<Vec<PageLogin>>(socket, &Request::PageSearch { token, query })),
         Command::Value { token, id, field } => {
@@ -86,6 +89,23 @@ fn send<T: Serialize>(output: &mut impl std::io::Write, result: Result<T, &'stat
 
 fn call<T: serde::de::DeserializeOwned>(socket: &Path, request: &Request) -> Result<T, &'static str> {
     connect(socket)?.call(request).map_err(code)
+}
+
+fn unlock(socket: &Path, token: Secret) -> Result<&'static str, &'static str> {
+    match call::<()>(socket, &Request::PageState { token }) {
+        Ok(()) => Ok("unlocked"),
+        Err("locked") => show_desktop_unlock().map(|()| "opened"),
+        Err(code) => Err(code),
+    }
+}
+
+fn show_desktop_unlock() -> Result<(), &'static str> {
+    zbus::block_on(async { zbus::Connection::session().await?.call_method(Some(DESKTOP), DESKTOP_PATH, Some(DESKTOP), "quick", &()).await })
+        .map(drop)
+        .map_err(|error| {
+            eprintln!("tessera-browser-host: Tessera Desktop did not open: {error}");
+            "no_desktop"
+        })
 }
 
 fn icons(found: Vec<WebsiteIconView>) -> BTreeMap<String, String> {

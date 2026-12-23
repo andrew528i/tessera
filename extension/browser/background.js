@@ -7,6 +7,7 @@ if (typeof importScripts === "function") {
 const REMEMBER_MILLIS = 5 * 60 * 1000;
 const MENU = extension.runtime.getURL("menu.html");
 const POPUP = extension.runtime.getURL("popup.html");
+const LOCKED_ROLES = new Set(["username", "password"]);
 const clearing = new Map();
 
 async function session(name, tabId) {
@@ -69,6 +70,11 @@ async function inline(form, sender) {
   const logins = wantsLogin ? await ask({ op: "logins", origin }) : { ok: [] };
   const cards = wantsCard ? await ask({ op: "cards" }) : { ok: [] };
   const failure = logins.error ?? cards.error;
+  if (failure === "locked") {
+    await keep("page", tabId, { origin, locked: true, logins: [], cards: [], continued: null, partial: false });
+    const offered = (role) => LOCKED_ROLES.has(role) || (wantsCard && Boolean(role?.startsWith("card_")));
+    return { roles: roles.map((role) => (offered(role) ? role : null)), locked: true, retry: true };
+  }
   if (failure) {
     await keep("page", tabId, null);
     return { roles: [], retry: true };
@@ -125,6 +131,9 @@ async function choose(message, sender) {
     await close(tabId);
     return { ok: true };
   }
+  if (outcome === "locked") {
+    await keep("page", tabId, { ...page, locked: true });
+  }
   return { error: outcome };
 }
 
@@ -169,11 +178,31 @@ async function menuItems(message, sender) {
     return null;
   }
   const menu = await session("menu", sender.tab.id);
-  const page = await session("page", sender.tab.id);
+  let page = await session("page", sender.tab.id);
   if (!menu || menu.token !== message.token || !page) {
     return null;
   }
+  if (page.locked) {
+    const reply = menu.kind === "card" ? await ask({ op: "cards" }) : await ask({ op: "logins", origin: page.origin });
+    if (reply.error === "locked") {
+      return { locked: true, site: new URL(page.origin).host };
+    }
+    if (reply.error) {
+      await keep("page", sender.tab.id, null);
+      return { error: reply.error };
+    }
+    page = { ...page, locked: false, logins: menu.kind === "card" ? [] : reply.ok, cards: menu.kind === "card" ? reply.ok : [] };
+    await keep("page", sender.tab.id, page);
+  }
   return { kind: menu.kind, role: menu.role, site: new URL(page.origin).host, logins: page.logins, cards: page.cards, continued: page.continued, partial: page.partial };
+}
+
+async function menuUnlock(message, sender) {
+  const menu = fromMenu(sender) ? await session("menu", sender.tab.id) : null;
+  if (!menu || menu.token !== message.token) {
+    return null;
+  }
+  return ask({ op: "unlock" });
 }
 
 async function menuSize(message, sender) {
@@ -203,6 +232,8 @@ extension.runtime.onMessage.addListener((message, sender, reply) => {
         return menuItems(message, sender);
       case "menu-choose":
         return fromMenu(sender) ? choose(message, sender) : null;
+      case "menu-unlock":
+        return menuUnlock(message, sender);
       case "menu-size":
         return menuSize(message, sender);
       case "menu-close":

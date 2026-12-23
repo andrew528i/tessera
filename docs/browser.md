@@ -4,7 +4,7 @@ The Tessera extension fills saved logins and cards in Firefox and in Brave (and 
 
 ## Pair the browser first
 
-The first time you open the Tessera button, the popup shows a six-digit code and Tessera Desktop asks "Allow this browser?" with the same code and the browser's name (unlock Tessera Desktop if it is locked). Allow it only if the codes match. After that the browser is paired; Tessera Desktop lists paired browsers in Settings, where you can remove one at any time. Until a browser is paired, Tessera answers nothing to it: no logins, no search, no cards.
+The first time you open the Tessera button, the popup shows a six-digit code and Tessera Desktop asks "Allow this browser?" with the same code and the browser's name (unlock Tessera Desktop if it is locked; when its window is closed, a notification brings the request forward). Allow it only if the codes match. After that the browser is paired; Tessera Desktop lists paired browsers in Settings, where you can remove one at any time. Until a browser is paired, Tessera answers nothing to it: no logins, no search, no cards.
 
 ## Using it
 
@@ -17,7 +17,7 @@ A login matches when its website is the page's host (`www.` does not matter) or 
 
 Nothing is filled when a page loads, only after you ask. Only the top page, its open shadow roots and frames of the same origin are filled, never a frame of another site: card fields inside a payment provider's frame (Stripe, Adyen and the like) cannot be filled, copy the card number from the Tessera app instead. A password only goes into the password field the core recognised, and a sign-up form is left for you.
 
-The extension works while Tessera is unlocked on this computer, in Tessera Desktop for example. When it is locked, the popup says so; unlock Tessera in the app and open the popup again. The extension never asks for your master password. It only sees your ordinary entries: a hidden space is never searched, and while only a hidden space is open the popup says Tessera is locked.
+The extension works while Tessera is unlocked on this computer, in Tessera Desktop for example. When it is locked, the popup and the menu in login fields say so and offer **Unlock Tessera**, which opens Tessera Desktop's quick window on its unlock form (over D-Bus, the way `tessera-desktop --quick` does). Your logins appear as soon as Tessera is unlocked, wherever you unlock it. The extension never asks for your master password. It only sees your ordinary entries: a hidden space is never searched, and while only a hidden space is open the popup says Tessera is locked.
 
 The extension has no network access and keeps nothing. It talks to a small helper, `tessera-browser-host`, which the browser starts and which asks the Tessera daemon for what the page needs.
 
@@ -59,7 +59,7 @@ make -C extension build install-host HOST=/usr/local/bin/tessera-browser-host
 
 ## When something does not work
 
-- No icon in a field: Tessera is locked, the browser is not paired yet, no saved login matches this site, or (for cards) the page is not https. Open the Tessera button to see which.
+- No icon in a field: the browser is not paired yet, no saved login matches this site, or (for cards) the page is not https. Open the Tessera button to see which.
 - "Tessera can't be reached": the helper is not installed for this browser (see above) or the browser was not restarted after installing it.
 - "The Tessera daemon is not running": start the daemon (`services.tessera` on NixOS).
 - "Tessera needs an update": the daemon is older than the extension.

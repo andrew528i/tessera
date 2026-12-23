@@ -26,7 +26,7 @@
     "message": "Tessera is locked"
   },
   "lockedBody": {
-    "message": "Unlock it in the Tessera app on this computer, then open this again."
+    "message": "Unlock it in the Tessera app on this computer. Your logins appear here right after."
   },
   "emptyTitle": {
     "message": "No logins for $VALUE$",
@@ -247,5 +247,20 @@
         "content": "$1"
       }
     }
+  },
+  "unlock": {
+    "message": "Unlock Tessera"
+  },
+  "unlockFailed": {
+    "message": "Tessera could not be opened. Open it from your apps and unlock it."
+  },
+  "menuEmptyBody": {
+    "message": "Add one in the Tessera app with this website's address."
+  },
+  "noCardsTitle": {
+    "message": "No cards saved"
+  },
+  "noCardsBody": {
+    "message": "Add a card in the Tessera app to fill it here."
   }
 }

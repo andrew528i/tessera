@@ -52,11 +52,9 @@ public class CheckoutActivity extends Activity {
         layout.addView(label("Billing address"));
         country = spinner("Country", COUNTRIES, chosen);
         layout.addView(country);
-        layout.addView(label("First name"));
-        first = field(null, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PERSON_NAME, null);
+        first = field("First name", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PERSON_NAME, null);
         layout.addView(first);
-        layout.addView(label("Last name"));
-        last = field(null, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PERSON_NAME, null);
+        last = field("Last name", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PERSON_NAME, null);
         layout.addView(last);
         code = spinner("Country code", CODES, 0);
         layout.addView(code);
@@ -125,7 +123,9 @@ public class CheckoutActivity extends Activity {
     private Spinner spinner(String description, String[] items, int selected) {
         Spinner spinner = new Spinner(this, Spinner.MODE_DROPDOWN);
         spinner.setContentDescription(description);
-        spinner.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, items));
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, items);
+        adapter.setAutofillOptions(items);
+        spinner.setAdapter(adapter);
         spinner.setSelection(selected, false);
         return spinner;
     }

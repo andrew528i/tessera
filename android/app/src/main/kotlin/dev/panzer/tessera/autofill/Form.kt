@@ -65,7 +65,6 @@ data class Form(
         private const val DIALOG_TITLE = "alertTitle"
         private const val PAGE_TITLE = "collapsing_toolbar"
         private const val MAX_SCREEN_TEXT = 4000
-        private const val MAX_LABEL = 40
 
         fun peekTarget(structure: AssistStructure): Target? {
             var domain: String? = null
@@ -96,7 +95,6 @@ data class Form(
             var heading: String? = null
             var webauthn = false
             var section: CheckoutSection? = null
-            var label: String? = null
             fun visit(node: AssistStructure.ViewNode, shown: Boolean) {
                 val visible = shown && node.visibility == View.VISIBLE && (node.htmlInfo != null || node.width > 0 && node.height > 0) && !htmlHidden(node)
                 when (node.idEntry) {
@@ -109,18 +107,14 @@ data class Form(
                 if (visible && !isInput(node)) {
                     node.text?.toString()?.trim()?.takeIf(String::isNotEmpty)?.let { text ->
                         checkoutSection(text)?.let { section = it }
-                        label = text.takeIf { it.length <= MAX_LABEL }
                         if (screenTexts.sumOf { it.length } < MAX_SCREEN_TEXT) screenTexts += text
                         if (node.isClickable || node.className?.endsWith("Button") == true || node.htmlInfo?.tag.equals("button", true)) buttonTexts += text
                     }
                 }
                 if (visible && node.autofillId != null && (node.autofillType == View.AUTOFILL_TYPE_TEXT || node.autofillType == View.AUTOFILL_TYPE_LIST)) {
                     checkout += node
-                    checkoutFields += neutral(node, false).let { field ->
-                        if (node.htmlInfo == null && field.hint.isNullOrBlank() && field.label.isNullOrBlank()) field.copy(label = label) else field
-                    }
+                    checkoutFields += neutral(node, false)
                     sections += section
-                    label = null
                 }
                 if (visible && node.autofillId != null && node.autofillType == View.AUTOFILL_TYPE_TEXT) {
                     if (hints(node).any { it == "webauthn" } || "webauthn" in attributes(node)["autocomplete"].orEmpty().split(' ')) webauthn = true

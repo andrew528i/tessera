@@ -189,6 +189,19 @@ class TesseraAutofillService : AutofillService() {
         forgetUsed(runCatching { fillEventHistory }.getOrNull())
     }
 
+    private fun rememberChosenCard(target: Target) {
+        if (TesseraApplication.of(this).vault.isHidden()) return
+        @Suppress("DEPRECATION")
+        val history = runCatching { fillEventHistory }.getOrNull() ?: return
+        val state = clientStateOf(history) ?: return
+        if (!sameTarget(resolveTarget(Target(state.getString(STATE_DOMAIN), state.getString(STATE_PACKAGE))), resolveTarget(target))) return
+        history.events.orEmpty()
+            .filter { it.type == FillEventHistory.Event.TYPE_DATASET_SELECTED || it.type == FillEventHistory.Event.TYPE_DATASET_AUTHENTICATION_SELECTED }
+            .mapNotNull { it.datasetId?.takeIf { id -> id.startsWith(CARD_DATASET) }?.removePrefix(CARD_DATASET) }
+            .lastOrNull()
+            ?.let { RecentCards.remember(target, it) }
+    }
+
     private fun clientStateOf(history: FillEventHistory?): Bundle? {
         history?.clientState?.let { return it }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
@@ -331,6 +344,7 @@ class TesseraAutofillService : AutofillService() {
         } else {
             withContext(Dispatchers.IO) { app.index.cards() }
         }
+        rememberChosenCard(form.target)
         val again = RecentCards.recall(form.target)
         known.sortedWith(compareByDescending<Pair<uniffi.tessera.Entry, String?>> { it.first.id == again }.thenByDescending { it.first.used ?: 0uL }).forEach { (entry, ending) ->
             val title = if (entry.id == again) getString(R.string.autofill_fill_again, entry.title) else entry.title
@@ -349,6 +363,10 @@ class TesseraAutofillService : AutofillService() {
                 offered++
             }
         }
+        builder.setClientState(Bundle().apply {
+            putString(STATE_DOMAIN, form.target.domain)
+            putString(STATE_PACKAGE, form.target.packageName)
+        })
         return if (offered > 0) builder.build() else null
     }
 

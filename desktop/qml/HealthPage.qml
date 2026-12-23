@@ -114,7 +114,7 @@ Item {
                                     function clicked() { page.main.openEntryById(modelData.id) }
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: 54
-                                    color: rowMouse.containsMouse ? theme.midlight : "transparent"
+                                    color: rowMouse.pressed ? theme.mid : rowMouse.containsMouse ? theme.midlight : "transparent"
                                     Accessible.role: Accessible.Button
                                     Accessible.name: shown.title + (shown.username ? ", " + shown.username : "")
                                     Accessible.onPressAction: reusedRow.clicked()
@@ -191,7 +191,7 @@ Item {
                                 function clicked() { page.main.openEntryById(modelData.id) }
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 54
-                                color: weakMouse.containsMouse ? theme.midlight : "transparent"
+                                color: weakMouse.pressed ? theme.mid : weakMouse.containsMouse ? theme.midlight : "transparent"
                                 Accessible.role: Accessible.Button
                                 Accessible.name: shown.title + (shown.username ? ", " + shown.username : "")
                                 Accessible.onPressAction: weakRow.clicked()

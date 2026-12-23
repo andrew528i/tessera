@@ -11,9 +11,10 @@ Rectangle {
     height: 22
     radius: height / 2
     opacity: enabled ? 1 : 0.45
-    color: checked ? theme.highlight : theme.mid
+    color: checked ? (toggleMouse.containsMouse ? Qt.lighter(theme.highlight, 1.08) : theme.highlight) : theme.mid
     border.width: activeFocus ? 2 : 1
-    border.color: activeFocus ? theme.windowText : (checked ? theme.highlight : theme.faint)
+    border.color: activeFocus ? theme.windowText : (checked ? theme.highlight : toggleMouse.containsMouse ? theme.placeholderText : theme.faint)
+    Behavior on color { enabled: !theme.reducedMotion; ColorAnimation { duration: theme.motionQuick } }
     Accessible.role: Accessible.CheckBox
     Accessible.name: label
     Accessible.checkable: true
@@ -33,10 +34,12 @@ Rectangle {
         y: 3
         x: toggle.checked ? toggle.width - width - 3 : 3
         color: toggle.checked ? theme.highlightedText : theme.placeholderText
-        Behavior on x { NumberAnimation { duration: 90 } }
+        Behavior on x { enabled: !theme.reducedMotion; NumberAnimation { duration: theme.motionQuick; easing.type: Easing.OutCubic } }
     }
     MouseArea {
+        id: toggleMouse
         anchors.fill: parent
+        hoverEnabled: true
         onClicked: toggle.clicked()
     }
 }

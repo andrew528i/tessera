@@ -343,7 +343,7 @@ ColumnLayout {
             width: keptList.width
             height: 48
             radius: theme.radiusM
-            color: selected ? theme.selection : rowMouse.containsMouse ? theme.midlight : "transparent"
+            color: selected ? theme.selection : rowMouse.pressed ? theme.mid : rowMouse.containsMouse ? theme.midlight : "transparent"
 
             Rectangle {
                 visible: keptRow.selected

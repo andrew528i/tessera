@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import QtQuick.Window
 import "Icons.js" as Icons
 
 Item {
@@ -11,6 +12,9 @@ Item {
 
     implicitWidth: size
     implicitHeight: size
+    layer.enabled: GraphicsInfo.api === GraphicsInfo.Software
+    layer.textureSize: Qt.size(Math.ceil(size * Screen.devicePixelRatio), Math.ceil(size * Screen.devicePixelRatio))
+    layer.smooth: true
     Accessible.ignored: true
 
     Shape {

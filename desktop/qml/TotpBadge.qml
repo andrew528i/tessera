@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Shapes
+import QtQuick.Window
 
 Item {
     id: badge
@@ -14,6 +15,9 @@ Item {
 
     implicitWidth: size
     implicitHeight: size
+    layer.enabled: GraphicsInfo.api === GraphicsInfo.Software
+    layer.textureSize: Qt.size(Math.ceil(size * Screen.devicePixelRatio), Math.ceil(size * Screen.devicePixelRatio))
+    layer.smooth: true
     Accessible.role: Accessible.StaticText
     Accessible.name: qsTr("%n second(s) left", "", remaining)
 

@@ -141,7 +141,7 @@ class Browser:
 
     def popup(self):
         self.m.context("chrome")
-        self.m.keys(ALT, SHIFT, "T")
+        self.m.keys(CTRL, SHIFT, "L")
         wait("the popup", lambda: self.m.run(
             f"const popup = {POPUP};"
             "return popup && popup.contentDocument?.readyState === 'complete' && popup.contentDocument.getElementById('vault') ? true : null;"))
@@ -323,7 +323,8 @@ def main():
     site = f"http://127.0.0.1:{arguments.port}"
     other = f"http://localhost:{arguments.port}"
     plain = f"http://127.0.0.2:{arguments.port}"
-    messages = json.loads((pathlib.Path(arguments.extension) / "_locales/en/messages.json").read_text())
+    folder = {"en-US": "en", "pt-BR": "pt_BR"}.get(arguments.language, arguments.language)
+    messages = json.loads((pathlib.Path(arguments.extension) / f"_locales/{folder}/messages.json").read_text())
     english = lambda key: messages[key]["message"]
     shots = pathlib.Path(arguments.shots) if arguments.shots else None
     if shots:

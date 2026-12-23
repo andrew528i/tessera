@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import QtQuick.Controls.Basic
 
 Button {
@@ -90,8 +91,8 @@ Button {
                 source: control.icon.source
                 width: visible ? control.iconSize : 0
                 height: visible ? control.iconSize : 0
-                sourceSize.width: control.iconSize
-                sourceSize.height: control.iconSize
+                sourceSize.width: Math.ceil(control.iconSize * Screen.devicePixelRatio)
+                sourceSize.height: Math.ceil(control.iconSize * Screen.devicePixelRatio)
                 fillMode: Image.PreserveAspectFit
                 smooth: true
             }

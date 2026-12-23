@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import QtQuick.Controls.Basic
 
 Rectangle {
@@ -25,8 +26,8 @@ Rectangle {
         width: icon.logo ? Math.round(icon.size * 0.625) : icon.size
         height: width
         source: icon.source
-        sourceSize.width: width * 2
-        sourceSize.height: height * 2
+        sourceSize.width: Math.ceil(width * Screen.devicePixelRatio)
+        sourceSize.height: Math.ceil(height * Screen.devicePixelRatio)
         fillMode: Image.PreserveAspectFit
         smooth: true
         mipmap: true

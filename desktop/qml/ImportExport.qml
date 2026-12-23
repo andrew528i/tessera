@@ -1,5 +1,6 @@
 import QtCore
 import QtQuick
+import QtQuick.Window
 import QtQuick.Controls.Basic
 import QtQuick.Dialogs
 import QtQuick.Layouts
@@ -1860,8 +1861,8 @@ ColumnLayout {
                 spacing: theme.spaceL
                 Image {
                     source: importExport.fileIcon(importExport.source)
-                    sourceSize.width: 26
-                    sourceSize.height: 26
+                    sourceSize.width: Math.ceil(26 * Screen.devicePixelRatio)
+                    sourceSize.height: Math.ceil(26 * Screen.devicePixelRatio)
                     Layout.preferredWidth: 26
                     Layout.preferredHeight: 26
                     fillMode: Image.PreserveAspectFit
@@ -1907,8 +1908,8 @@ ColumnLayout {
                 Image {
                     objectName: "importFileNameIcon"
                     source: importExport.fileIcon(importExport.source)
-                    sourceSize.width: 26
-                    sourceSize.height: 26
+                    sourceSize.width: Math.ceil(26 * Screen.devicePixelRatio)
+                    sourceSize.height: Math.ceil(26 * Screen.devicePixelRatio)
                     Layout.preferredWidth: 26
                     Layout.preferredHeight: 26
                     fillMode: Image.PreserveAspectFit

@@ -51,13 +51,23 @@ class SheetShotsTest {
         }
     }
 
-    private fun openQuick() {
-        val deadline = System.currentTimeMillis() + 15_000
-        while (!device.hasObject(field)) {
-            assertTrue("the tile never opened the quick sheet", System.currentTimeMillis() < deadline)
-            shell("cmd statusbar click-tile $tile")
-            device.wait(Until.hasObject(field), 3_000)
+    private fun bindTile() {
+        shell("cmd statusbar remove-tile $tile")
+        shell("cmd statusbar add-tile $tile")
+        val bound = System.currentTimeMillis() + 15_000
+        while ("ServiceRecord" !in shell("dumpsys activity services $tile")) {
+            assertTrue("System UI never bound the tile", System.currentTimeMillis() < bound)
+            Thread.sleep(200)
         }
+    }
+
+    private fun openQuick() {
+        repeat(3) {
+            bindTile()
+            shell("cmd statusbar click-tile $tile")
+            if (device.wait(Until.hasObject(field), 5_000)) return
+        }
+        throw AssertionError("the tile never opened the quick sheet")
     }
 
     private fun closeQuick() {
@@ -87,13 +97,6 @@ class SheetShotsTest {
             create(Kind.LOGIN, "title" to "Stadtwerke München Kundenportal für Strom, Gas und Fernwärme", "username" to "anna.schmidt@example.com", "password" to "quiet-lantern-81")
             create(Kind.CARD, "title" to "Debit card", "card.number" to "4000056655665556")
         }
-        shell("cmd statusbar remove-tile $tile")
-        shell("cmd statusbar add-tile $tile")
-        val bound = System.currentTimeMillis() + 15_000
-        while ("ServiceRecord" !in shell("dumpsys activity services $tile")) {
-            assertTrue("System UI never bound the tile", System.currentTimeMillis() < bound)
-            Thread.sleep(200)
-        }
     }
 
     @After
@@ -111,9 +114,11 @@ class SheetShotsTest {
             capture(folder, "01-quick-list")
             device.findObject(field)?.text = "a"
             device.wait(Until.findObject(By.text("Only a title")), 10_000)?.click()
+            device.wait(Until.gone(field), 5_000)
             capture(folder, "02-quick-title-only")
             device.pressBack()
             device.wait(Until.findObject(By.text("Bank PIN login")), 10_000)?.click()
+            device.wait(Until.gone(field), 5_000)
             capture(folder, "03-quick-password-only")
             device.pressBack()
             device.wait(Until.findObject(By.text("Figma")), 10_000)?.click()

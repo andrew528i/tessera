@@ -161,6 +161,16 @@ Window {
     property bool normalizing: false
     onWidthChanged: if (normalizing && !enlarged) normalized()
     Timer { id: normalizeTimer; interval: 500; onTriggered: main.normalized() }
+    property int enlarging: Window.Windowed
+    Timer { id: enlargeTimer; interval: 500; onTriggered: main.enlarge() }
+    function enlarge() {
+        if (enlarging === Window.Maximized) {
+            showMaximized()
+        } else if (enlarging === Window.FullScreen) {
+            showFullScreen()
+        }
+        enlarging = Window.Windowed
+    }
     function normalized() {
         normalizeTimer.stop()
         normalizing = false
@@ -194,10 +204,9 @@ Window {
             height = roomyHeight
             roomyWidth = 0
             roomyHeight = 0
-            if (roomyVisibility === Window.Maximized) {
-                showMaximized()
-            } else if (roomyVisibility === Window.FullScreen) {
-                showFullScreen()
+            if (roomyVisibility !== Window.Windowed) {
+                enlarging = roomyVisibility
+                enlargeTimer.restart()
             }
             roomyVisibility = Window.Windowed
         }

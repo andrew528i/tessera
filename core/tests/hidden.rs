@@ -1616,6 +1616,18 @@ fn shape_of(path: &PathBuf) -> Shape {
     shape(path, 0)
 }
 
+fn rewrap_on(path: &PathBuf, id: tessera_core::Id, outer: &tessera_core::crypto::Key) {
+    let db = rusqlite::Connection::open(path).unwrap();
+    let (hash, vector, epoch, blob): (Vec<u8>, Vec<u8>, u32, Vec<u8>) =
+        db.query_row("SELECT hash, vector, epoch, blob FROM versions WHERE id = ?1", [id], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))).unwrap();
+    let inner = hidden::outer_open(outer, epoch, id, &blob).unwrap();
+    let copy = hidden::copy_chaff(outer, epoch, id, &inner).unwrap();
+    let vector = hidden::derive([&tessera_core::vector::Vector::from_bytes(&vector).unwrap()], tessera_core::Id::random().unwrap()).unwrap();
+    db.execute("DELETE FROM versions WHERE id = ?1 AND hash = ?2", rusqlite::params![id, hash]).unwrap();
+    drop(db);
+    insert_raw(path, id, &vector, epoch, &copy);
+}
+
 fn insert_raw(path: &Path, id: tessera_core::Id, vector: &tessera_core::vector::Vector, epoch: u32, blob: &[u8]) {
     let db = rusqlite::Connection::open(path).unwrap();
     let seq: i64 = db.query_row("SELECT value FROM meta WHERE key = 'seq'", [], |row| row.get::<_, Vec<u8>>(0)).map(|bytes| i64::from_be_bytes(bytes.try_into().unwrap())).unwrap() + 1;
@@ -2227,6 +2239,7 @@ fn a_recreated_root_on_the_old_root_row_still_drops_the_deleted_space_offline_en
     }
     drop(db);
     let old_root = old_root.unwrap();
+    rewrap_on(&other, old_root, &outer);
     let mut ordinary = Vault::unlock(&fixture.path, ORDINARY).unwrap();
     ordinary.create_hidden_space_open(HIDDEN).unwrap();
     drop(ordinary);

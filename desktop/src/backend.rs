@@ -761,7 +761,7 @@ impl Backend {
                     }
                 });
             }
-            Effect::Copy { value, .. } => native::copy_text(&QString::from(value.as_str())),
+            Effect::Copy { value } => native::copy_text(&QString::from(value.as_str())),
             Effect::ClearClipboard(value) => {
                 native::clear_clipboard_if(&QString::from(value.as_str()));
             }

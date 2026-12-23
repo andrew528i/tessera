@@ -25,7 +25,7 @@ Tessera guards passwords, so correctness and calm screens matter more than the n
 ## Documentation and translations
 
 - Update the page under `docs/` that describes a feature when you change it. Text is accurate to the code, short, and keeps the phrase "no account or cloud needed".
-- The product version lives in one place, `version` under `[workspace.package]` in the root `Cargo.toml`: the core, daemon, CLI, Desktop, the Nix packages and the Android `versionName` all read it, and every device publishes it in its signed profile. Bump it once per release; the Android `versionCode` in `android/app/build.gradle.kts` still goes up by one per Play upload. The protocol version (`APP_VERSION` in `core/src/members.rs`) is separate and changes only when devices need to understand something new.
+- The product version lives in one place, `version` under `[workspace.package]` in the root `Cargo.toml`: the core, daemon, CLI, the Nix packages and the Android `versionName` read it, and Desktop shows it (`tessera-desktop --version`). `desktop/Cargo.toml` is a separate Cargo workspace, so it repeats the number; a Desktop test fails until both match. and every device publishes it in its signed profile. Bump it once per release; the Android `versionCode` in `android/app/build.gradle.kts` still goes up by one per Play upload. The protocol version (`APP_VERSION` in `core/src/members.rs`) is separate and changes only when devices need to understand something new.
 - The Google Play texts in `fastlane/metadata/android/` describe the `play` build: never promise codes from SMS or notifications there. `changelogs/<versionCode>.txt` holds the release notes, at most 500 characters per language.
 - The landing page in `site/` uses the screenshots in `docs/images/`.
 

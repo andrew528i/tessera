@@ -2239,6 +2239,18 @@ TestCase {
         ]
     }
 
+    function test_the_only_entry_is_shown_right_away() {
+        const only = { "title": "Testing", "url": "", "username": "", "group": "", "path": "/Testing", "kind": "login", "hasPassword": true, "hasTotp": false, "totpPeriod": 30, "recent": 0, "tags": "" }
+        main.setEntries([only], [])
+        settle()
+        compare(main.selectedPath, "/Testing", "a vault with one entry opens it instead of an empty details pane")
+        verify(!effectivelyVisible(named("detailsEmpty")))
+        const row = named("entryRow:Testing")
+        const title = findChild(row, "entryTitle")
+        const middle = title.mapToItem(row, 0, title.height / 2).y
+        verify(Math.abs(middle - row.height / 2) <= 1, "a row without a subtitle centres its title: " + middle + " of " + row.height)
+    }
+
     function test_details_pane_shows_only_the_placeholder_when_nothing_is_selected() {
         settle()
         compare(main.selectedPath, "")
@@ -2697,6 +2709,55 @@ TestCase {
         compare(main.selectedPath, "/Work/GitHub")
     }
 
+    function test_a_message_stays_while_the_pointer_is_over_it() {
+        let timer = null
+        for (let index = 0; index < main.data.length; ++index) {
+            if (main.data[index].objectName === "messageTimer") {
+                timer = main.data[index]
+            }
+        }
+        verify(timer !== null, "the message timer exists")
+        main.showMessage("Password copied", false)
+        settle()
+        verify(timer.running, "a message hides by itself")
+        mouseMove(named("messageText"), 5, 5)
+        tryVerify(() => !timer.running, 1000, "the pointer over the message keeps it")
+        main.showMessage("Code copied", false)
+        settle()
+        verify(!timer.running, "a new message under the pointer waits too")
+        mouseMove(named("mainEntryList"), 5, 5)
+        tryVerify(() => timer.running, 1000, "leaving the message lets it hide again")
+        compare(main.messageText, "Code copied")
+    }
+
+    function test_closing_a_dialog_gives_the_keyboard_back_to_where_it_was() {
+        const list = named("mainEntryList")
+        const dialog = findChild(main, "deleteConfirmDialog")
+        main.selectedPaths = ["/Work/GitHub", "/Personal/Mail"]
+        list.forceActiveFocus()
+        settle()
+        keyClick(Qt.Key_Delete)
+        tryVerify(() => dialog.opened, 3000, "Delete asks first for several entries")
+        verify(!list.activeFocus, "the dialog has the keyboard")
+        keyClick(Qt.Key_Escape)
+        tryVerify(() => !dialog.opened, 3000, "Escape closes the dialog")
+        tryVerify(() => list.activeFocus, 3000, "the list has the keyboard again")
+    }
+
+    function test_the_list_focus_ring_follows_the_keyboard_not_the_mouse() {
+        const list = named("mainEntryList")
+        mouseClick(named("entryRow:GitHub"))
+        settle()
+        verify(list.activeFocus, "a click gives the list the keyboard")
+        verify(!named("entryListFocus").visible, "a click draws no focus ring around the list")
+        keyClick(Qt.Key_Down)
+        settle()
+        verify(named("entryListFocus").visible, "moving with the keyboard shows the focus ring")
+        mouseClick(named("entryRow:GitHub"))
+        settle()
+        verify(!named("entryListFocus").visible, "the next click hides it again")
+    }
+
     function test_search_can_be_cleared_by_escape_and_its_clear_button_is_focusable() {
         const input = named("searchInput")
         verify(input.activeFocusOnTab, "Tab reaches the search field")
@@ -3034,9 +3095,12 @@ TestCase {
         verify(!unlock.enabled, "Unlock is disabled without a password")
         verify(item(qsTranslate("MainWindow", "Enter your master password")) !== null, "the disabled Unlock says why")
         verify(unlock.width >= named("mainUnlockPassword").width - 1, "the Unlock button spans the form like on Android")
+        const unlockTop = unlock.mapToItem(main.contentItem, 0, 0).y
         field.text = "correct horse"
         settle()
         verify(unlock.enabled)
+        compare(unlock.mapToItem(main.contentItem, 0, 0).y, unlockTop, "typing does not move the Unlock button")
+        compare(named("unlockHint").opacity, 0, "the hint fades out while its line stays")
         compare(field.echoMode, TextInput.Password)
         press("mainUnlockPasswordReveal")
         settle()
@@ -3044,6 +3108,7 @@ TestCase {
         main.lastError = "Wrong password"
         settle()
         verify(named("unlockHint").visible === false, "the hint is hidden while an error shows")
+        compare(field.selectedText, "correct horse", "a wrong password is selected, so typing replaces it")
         main.clearSecrets()
         settle()
         compare(named("mainUnlockPassword").field.echoMode, TextInput.Password, "a reopened field is masked again")
@@ -3075,9 +3140,12 @@ TestCase {
         settle()
         fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": false })
         main.reloadStatus()
+        compare(named("windowContent").opacity, 0, "the old content is hidden before the window changes size")
         settle()
         tryCompare(main, "width", main.compactWidth)
         tryCompare(main, "height", main.compactHeight)
+        tryCompare(named("windowContent"), "opacity", 1, 3000, "the unlock form shows once the size is final")
+        compare(main.minimumWidth, main.compactWidth, "the compact window may stay compact")
         verify(main.width < 600 && main.height < 450, "the locked window is compact: " + main.width + "x" + main.height)
         const form = named("mainUnlockPassword")
         const button = named("mainUnlockButton")
@@ -3109,9 +3177,12 @@ TestCase {
         fake.info = Object.assign({}, fake.info, { "known": true })
         fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
         main.reloadStatus()
+        compare(named("windowContent").opacity, 0, "the unlocked content waits for the roomy size")
         settle()
         tryCompare(main, "width", 1100)
         tryCompare(main, "height", 720)
+        compare(main.minimumWidth, 720)
+        tryCompare(named("windowContent"), "opacity", 1, 3000)
     }
 
     function test_a_maximized_window_locks_compact_and_unlocks_maximized_again() {

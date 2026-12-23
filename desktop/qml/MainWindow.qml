@@ -11,8 +11,8 @@ Window {
     objectName: "mainWindow"
     width: 980
     height: 660
-    minimumWidth: locked ? compactWidth : 720
-    minimumHeight: locked ? compactHeight : 480
+    minimumWidth: compact ? compactWidth : 720
+    minimumHeight: compact ? compactHeight : 480
     visible: api ? api.mainVisible : false
     title: qsTr("Tessera")
     color: theme.window
@@ -157,7 +157,26 @@ Window {
     property int roomyY: 0
     property int roomyVisibility: Window.Windowed
     readonly property bool enlarged: visibility === Window.Maximized || visibility === Window.FullScreen
-    onLockedChanged: Qt.callLater(fitToLock)
+    property bool compact: false
+    property bool reshaping: false
+    onLockedChanged: {
+        if (visible) {
+            contentFade.stop()
+            windowContent.opacity = 0
+            reshaping = true
+        }
+        Qt.callLater(fitToLock)
+    }
+    Timer { id: reshapeTimer; interval: 120; onTriggered: main.reshaped() }
+    NumberAnimation { id: contentFade; target: windowContent; property: "opacity"; to: 1; duration: theme.motionQuick; easing.type: Easing.OutCubic }
+    function reshaped() {
+        reshaping = false
+        if (theme.reducedMotion) {
+            windowContent.opacity = 1
+        } else {
+            contentFade.restart()
+        }
+    }
     onVisibilityChanged: Qt.callLater(fitToLock)
     onCompactHeightChanged: Qt.callLater(fitToLock)
     property bool normalizing: false
@@ -190,27 +209,33 @@ Window {
                 showNormal()
                 return
             }
-            if (enlarged) {
-                return
+            if (!enlarged) {
+                if (roomyWidth === 0) {
+                    roomyWidth = width
+                    roomyHeight = height
+                    roomyX = x
+                    roomyY = y
+                }
+                compact = true
+                if (width !== compactWidth || height !== compactHeight) {
+                    setGeometry(x, y, compactWidth, compactHeight)
+                }
             }
-            if (roomyWidth === 0) {
-                roomyWidth = width
-                roomyHeight = height
-                roomyX = x
-                roomyY = y
+        } else {
+            if (roomyWidth > 0 && !enlarged) {
+                setGeometry(x, y, roomyWidth, roomyHeight)
+                roomyWidth = 0
+                roomyHeight = 0
+                if (roomyVisibility !== Window.Windowed) {
+                    enlarging = roomyVisibility
+                    enlargeTimer.restart()
+                }
+                roomyVisibility = Window.Windowed
             }
-            width = compactWidth
-            height = compactHeight
-        } else if (roomyWidth > 0 && !enlarged) {
-            width = roomyWidth
-            height = roomyHeight
-            roomyWidth = 0
-            roomyHeight = 0
-            if (roomyVisibility !== Window.Windowed) {
-                enlarging = roomyVisibility
-                enlargeTimer.restart()
-            }
-            roomyVisibility = Window.Windowed
+            compact = false
+        }
+        if (reshaping) {
+            reshapeTimer.restart()
         }
     }
     signal unlockedNow()
@@ -514,7 +539,11 @@ Window {
         messageText = text || ""
         messageError = !!error
         messageUntil = Date.now() + 6000
-        messageTimer.restart()
+        if (messageBar.hovered) {
+            messageTimer.stop()
+        } else {
+            messageTimer.restart()
+        }
     }
 
     function markTask(path, revision, line, done, label) {
@@ -673,6 +702,8 @@ Window {
             const path = pendingShowPath
             pendingShowPath = ""
             selectEntry(path)
+        } else if (entries.length === 1 && selectedPath.length === 0 && selectedPaths.length === 0 && !editing && !creatingEntry && filtered().length === 1) {
+            selectEntry(entries[0].path)
         }
     }
 
@@ -1561,7 +1592,7 @@ Window {
         }
     }
 
-    Timer { id: messageTimer; interval: 6000; onTriggered: main.messageText = "" }
+    Timer { id: messageTimer; objectName: "messageTimer"; interval: 6000; onTriggered: main.messageText = "" }
     Timer { id: pollTimer; interval: 2000; repeat: true; onTriggered: main.refreshDevicesIfJoining() }
     Timer { id: countdownTimer; interval: 1000; repeat: true; running: main.invite !== null; onTriggered: main.countdownNow = Date.now() }
     Timer { id: joinedTimer; interval: 1600; onTriggered: main.closeAddDevice() }
@@ -1626,6 +1657,8 @@ Window {
     }
 
     RowLayout {
+        id: windowContent
+        objectName: "windowContent"
         anchors.fill: parent
         spacing: 0
 
@@ -1747,6 +1780,13 @@ Window {
                         main.api.undo()
                     }
                     onCloseRequested: main.messageText = ""
+                    onHoveredChanged: {
+                        if (hovered) {
+                            messageTimer.stop()
+                        } else if (main.messageText.length > 0) {
+                            messageTimer.restart()
+                        }
+                    }
                 }
 
                 Banner {

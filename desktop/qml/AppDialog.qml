@@ -18,6 +18,7 @@ Dialog {
     property bool closeOnAccept: true
     property bool rejectFocused: false
     property int preferredWidth: theme.dialogWidth
+    property Item focusOrigin: null
     default property alias content: body.data
     signal acceptRequested()
 
@@ -58,6 +59,22 @@ Dialog {
         }
     }
 
+    function restoreFocus() {
+        const origin = focusOrigin
+        focusOrigin = null
+        if (!origin || !origin.visible || !origin.enabled) {
+            return
+        }
+        const current = origin.Window.activeFocusItem
+        let item = origin.parent
+        while (item && item !== current) {
+            item = item.parent
+        }
+        if (item === current) {
+            origin.forceActiveFocus()
+        }
+    }
+
     function submit() {
         if (!acceptEnabled || acceptText.length === 0) {
             return
@@ -78,7 +95,9 @@ Dialog {
     header: null
     footer: null
     closePolicy: Popup.CloseOnEscape
+    onAboutToShow: focusOrigin = parent ? parent.Window.activeFocusItem : null
     onOpened: focusFirstInput()
+    onClosed: restoreFocus()
 
     TesseraPalette { id: theme }
 

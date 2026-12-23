@@ -31,7 +31,7 @@ pub struct Page {
     pub buttons: Vec<(i32, String)>,
     pub choices: Vec<Vec<Choice>>,
     pub sections: Vec<Option<Section>>,
-    pub dials: Vec<Option<String>>,
+    pub dials: Vec<Option<(String, bool)>>,
 }
 
 #[derive(Debug)]
@@ -95,6 +95,8 @@ struct Form {
     forms: Vec<Group>,
     #[serde(default)]
     headings: Vec<Heading>,
+    #[serde(default)]
+    phone_logins: bool,
 }
 
 #[derive(Deserialize)]
@@ -142,6 +144,8 @@ struct Described {
     options: Vec<Offered>,
     #[serde(default)]
     dial: String,
+    #[serde(default)]
+    dial_beside: bool,
 }
 
 #[derive(Deserialize)]
@@ -296,12 +300,12 @@ fn checked_form(form: Form) -> Result<Page, Refusal> {
         if !dial.is_empty() && checkout::dial_code(&dial).is_none() {
             return Err(Refusal::Invalid);
         }
-        dials.push(Some(dial).filter(|dial| !dial.is_empty()));
+        dials.push(Some(dial).filter(|dial| !dial.is_empty()).map(|dial| (dial, described.dial_beside)));
         fields.push(field(index, described)?);
     }
     let sections = sections(fields.len(), &form.headings);
     Ok(Page {
-        input: Input { fields, screen: form.screen, buttons: form.buttons, manual: true, ..Input::default() },
+        input: Input { fields, screen: form.screen, buttons: form.buttons, manual: true, phone_logins: form.phone_logins, ..Input::default() },
         groups,
         buttons: form.forms.into_iter().map(|group| (group.group, group.buttons)).collect(),
         choices,

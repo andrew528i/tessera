@@ -66,6 +66,7 @@ pub struct Input {
     pub manual: bool,
     pub previous: Vec<Vec<String>>,
     pub previous_modes: Vec<Screen>,
+    pub phone_logins: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -617,6 +618,12 @@ impl Field {
         true
     }
 
+    fn phone_login(&self) -> bool {
+        let words = self.clean_words();
+        let phone = self.kind == FieldKind::Phone || self.html_type() == "tel" || self.inputmode() == "tel" || phone_words(&words) || self.phone_hint();
+        phone && !self.multiline && !amount_words(&words) && !search_words(&words) && !message_words(&words) && !self.person_name() && !self.country_words()
+    }
+
     fn lone_login(&self) -> bool {
         let terminal = self.kind == FieldKind::Empty && !self.web;
         self.plausible_login() && !self.multiline && !terminal && !message_words(&self.clean_words())
@@ -960,8 +967,15 @@ pub fn classify(input: &Input) -> Verdict {
         }
     }
     if usernames.is_empty() && passwords.is_empty() && codes.is_empty() && !contact {
-        let candidates: Vec<usize> =
-            work.iter().copied().filter(|index| roles[*index] == Role::Other && input.fields[*index].lone_login()).collect();
+        let signin = signin_screen(&input.screen.to_lowercase()) || signin_screen(&input.buttons.to_lowercase());
+        let candidates: Vec<usize> = work
+            .iter()
+            .copied()
+            .filter(|index| {
+                let field = &input.fields[*index];
+                roles[*index] == Role::Other && (field.lone_login() || (input.phone_logins && signin && field.phone_login()))
+            })
+            .collect();
         let pick = focused.filter(|index| candidates.contains(index)).or_else(|| candidates.first().copied());
         if let Some(index) = pick {
             usernames = vec![index];
@@ -1986,4 +2000,24 @@ mod tests {
         assert_eq!(verdict.roles, vec![Role::Password]);
         assert_eq!(verdict.passwords, vec![0]);
     }
+
+    #[test]
+    fn a_lone_phone_field_on_a_sign_in_page_is_the_login_only_when_a_saved_login_is_a_phone() {
+        let mut phone = web("tel", "off", ("+7 (000) 000-00-00", ""));
+        phone.inputmode = "tel".into();
+        phone.kind = FieldKind::Phone;
+        phone.focused = true;
+        let signin = |phone_logins: bool, screen: &str, buttons: &str| {
+            classify(&Input { fields: vec![phone.clone()], screen: screen.into(), buttons: buttons.into(), phone_logins, ..Input::default() }).usernames
+        };
+        assert_eq!(signin(true, "Войдите с Яндекс ID", "Войти"), vec![0]);
+        assert_eq!(signin(true, "Log in Enter your phone number", "🇷🇺 or QR code More"), vec![0], "the sign-in can be in the page title only");
+        assert!(signin(false, "Войдите с Яндекс ID", "Войти").is_empty(), "a phone field is no login without a saved phone login");
+        assert!(signin(true, "Перевод по номеру телефона", "Перевести").is_empty(), "a money transfer to a phone number is no sign-in");
+        let mut amount = web("tel", "off", ("Сумма перевода", "amount"));
+        amount.inputmode = "tel".into();
+        let verdict = classify(&Input { fields: vec![amount], screen: "Войти".into(), phone_logins: true, ..Input::default() });
+        assert!(verdict.usernames.is_empty(), "an amount is never a login");
+    }
+
 }

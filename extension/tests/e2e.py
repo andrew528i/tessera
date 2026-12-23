@@ -482,6 +482,16 @@ def main():
             m.context("chrome")
             copied = m.run("return navigator.clipboard.readText();")
             check("the password is on the clipboard", copied == SECOND_PASSWORD, copied)
+            b.press(CTRL, SHIFT, "c")
+            time.sleep(0.5)
+            m.context("chrome")
+            username = m.run("return navigator.clipboard.readText();")
+            check("Ctrl+Shift+C in the popup copies the username of the selected login", username == SECOND_USERNAME, username)
+            b.press(CTRL, "c")
+            time.sleep(0.5)
+            m.context("chrome")
+            copied = m.run("return navigator.clipboard.readText();")
+            check("Ctrl+C in the popup copies its password", copied == SECOND_PASSWORD, copied)
             b.close_popup()
             time.sleep(16)
             m.context("chrome")
@@ -828,6 +838,31 @@ def main():
             b.auto_menu()
             check("a field rendered late opens the menu on the first click", True)
 
+        def dial_beside():
+            b.open(site + "/dialbeside.html")
+            b.click("document.getElementById('number')")
+            menu = b.open_menu()
+            view = wait("the card list", lambda: (lambda view: view if view and view["rows"] else None)(b.menu_view()))
+            b.click_at(menu["left"] + 60, menu["top"] + 40 + 23 + view["rows"].index("Yerevan Visa") * 46)
+            found = wait("the phone fill", lambda: (lambda found: found if found["phone"] else None)(b.values("return {phone: document.getElementById('phone').value, masked: document.getElementById('masked').value};")))
+            check("a dialling code shown in a picker beside the field is left out of the number", found["phone"] == "91 482 827", found)
+            check("a phone field whose mask starts with another country's code gets the whole number", found["masked"] == "+374 91 482 827", found)
+
+        def phone_sign_in():
+            created.append(create(desk, "login", [("title", "Phone account"), ("username", "+7 900 000-00-01"), ("password", "e2e-Phone-3"), ("urls", site + "/phone.html")]))
+            b.open(site + "/phone.html")
+            b.click("document.getElementById('phone')")
+            b.auto_menu()
+            check("a lone phone field on a sign-in page offers the saved phone login", True)
+            time.sleep(1.0)
+            rows = wait("the rows", lambda: (lambda view: view if view and view["rows"] else None)(b.menu_view()))["rows"]
+            for _ in range(rows.index("Phone account") + 1):
+                b.keys(DOWN)
+            wait("the phone login highlighted", lambda: (lambda view: view if view and view["active"] == "Phone account" else None)(b.menu_view()))
+            b.keys(ENTER)
+            filled = wait("the phone fill", lambda: (lambda value: value if len(value) > 3 else None)(b.values("return document.getElementById('phone').value;")))
+            check("the phone field keeps one +7", filled.replace(" ", "").replace("-", "") == "+79000000001", filled)
+
         guarded("pairing", pairing)
         guarded("locked", locked)
         if arguments.only_shots:
@@ -844,7 +879,7 @@ def main():
                               ("multi-step", multi_step_reload), ("single page", multi_step_spa), ("shadow and frames", shadow_and_frames),
                               ("one-time code", one_time_code), ("cards", cards), ("lock while open", lock_while_open),
                               ("fast Enter in search", search_enter_race), ("code-less login", code_less_login), ("fast and double", fast_and_double),
-                              ("menu error state", menu_error_state), ("form-less page", formless), ("insecure card", insecure_card), ("billing address", billing), ("rebuilt checkout", rebuilt_checkout), ("keyboard", keyboard), ("modal and late field", modal_and_late)]:
+                              ("menu error state", menu_error_state), ("form-less page", formless), ("insecure card", insecure_card), ("billing address", billing), ("rebuilt checkout", rebuilt_checkout), ("keyboard", keyboard), ("modal and late field", modal_and_late), ("dialling code beside", dial_beside), ("phone sign-in", phone_sign_in)]:
                 if not arguments.only or name in arguments.only:
                     guarded(name, run)
     finally:

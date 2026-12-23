@@ -90,7 +90,7 @@ fn judge_group(input: &Input, members: &[usize], buttons: Option<&str>, sections
     if let Some(index) = verdict.login {
         let field = &login_input.fields[index];
         let signs_in = !current.is_empty()
-            || (verdict.screen == Screen::Signin && ONWARD.is_match(&buttons))
+            || (verdict.screen == Screen::Signin && (ONWARD.is_match(&buttons) || input.phone_logins))
             || field.explicit_username()
             || field.autocomplete().iter().any(|token| token == "username" || token == "webauthn");
         let signs_up = !verdict.passwords.is_empty() && current.is_empty();
@@ -234,5 +234,15 @@ mod tests {
         let buttons = [(1, "Subscribe".to_owned()), (2, "Sign in".to_owned())];
         let roles: Vec<Option<&str>> = judge(&input, &[1, 2, 2], &buttons, &[]).into_iter().map(|role| role.map(Role::name)).collect();
         assert_eq!(roles, [None, Some("username"), Some("password")], "a newsletter box next to a login form stays plain");
+    }
+
+    #[test]
+    fn a_phone_sign_in_with_an_icon_button_offers_a_saved_phone_login() {
+        let mut phone = field(Spec { html_type: "tel", label: "+7 (000) 000-00-00", ..Spec::default() });
+        phone.inputmode = "tel".into();
+        let input = |phone_logins| Input { fields: vec![phone.clone()], screen: "Log in Enter your phone number".into(), buttons: "QR code More".into(), manual: true, phone_logins, ..Input::default() };
+        let named = |input: &Input| judge(input, &[0], &[], &[]).into_iter().map(|role| role.map(Role::name)).collect::<Vec<_>>();
+        assert_eq!(named(&input(true)), [Some("username")]);
+        assert_eq!(named(&input(false)), [None], "without a saved phone login a phone field stays silent");
     }
 }

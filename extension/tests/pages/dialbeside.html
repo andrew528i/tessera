@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Оплата</title>
+  <style>
+    .phone { display: flex; gap: 6px; align-items: center; width: 360px; }
+    .code { padding: 8px 10px; border: 1px solid #b8bec7; border-radius: 8px; cursor: pointer; }
+    input { height: 36px; }
+  </style>
+</head>
+<body>
+  <form onsubmit="return false">
+    <h2>Оплата</h2>
+    <input id="number" autocomplete="cc-number" placeholder="Номер карты">
+    <input id="expiry" autocomplete="cc-exp" placeholder="ММ / ГГ">
+    <input id="cvc" autocomplete="cc-csc" placeholder="CVC">
+    <h2>Платёжный адрес</h2>
+    <div class="phone"><div class="code" role="button"><span>🇦🇲</span> <span>+374</span> ▾</div><input id="phone" type="tel" placeholder="Номер телефона"></div>
+    <input id="masked" type="tel" placeholder="+7 (___) ___-__-__" aria-label="Телефон для чека">
+    <button>Оплатить</button>
+  </form>
+</body>
+</html>

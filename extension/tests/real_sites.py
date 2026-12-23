@@ -59,6 +59,8 @@ SITES = [
         "url": "https://passport.yandex.ru/auth",
         "login": "https://passport.yandex.ru",
         "field": "document.querySelector('input[name=login], input[type=tel], input[name=phone]')",
+        "accounts": ("+7 900 000-00-01", "+7 900 000-00-02"),
+        "probe": "02",
     },
 ]
 
@@ -184,7 +186,10 @@ class Firefox:
 
     def open(self, url):
         self.m.context("content")
-        self.m.call("WebDriver:Navigate", url=url)
+        try:
+            self.m.call("WebDriver:Navigate", url=url)
+        except RuntimeError as error:
+            print(f"note  {url} still loading: {error}", flush=True)
         time.sleep(3)
 
     def run(self, script):
@@ -278,7 +283,9 @@ def check_site(browser, site, out, label):
         spot = wait("the field", lambda: box(browser, site["field"]), 20)
         return spot, False
 
+    started = time.time()
     spot, focused_by_page = reach()
+    print(f"note  {site['name']} reached its field in {time.time() - started:.0f} s", flush=True)
     shot("before")
     if not focused_by_page or not menu_open(2):
         browser.click(spot["x"], spot["y"])
@@ -302,20 +309,26 @@ def check_site(browser, site, out, label):
     filled = field_state(browser, site["field"])
     leaks = browser.run("return window.tesseraLeaks || 0;")
     shot("enter")
-    results["enter"] = bool(filled and filled["value"] in (FIRST, SECOND) and leaks == 0)
+    accounts = site.get("accounts", (FIRST, SECOND))
+    digits = lambda text: "".join(character for character in text if character.isdigit())
+    results["enter"] = bool(filled and (filled["value"] in accounts or digits(filled["value"]) in map(digits, accounts)) and leaks == 0)
     results["no reopen"] = gone(2) and browser.menu() is None
     browser.run(f"const node = {site['field']}; node.value = ''; node.dispatchEvent(new Event('input', {{bubbles: true}})); return true;")
     spot = box(browser, site["field"])
     browser.click(spot["x"], spot["y"])
     reopened = menu_open()
-    browser.type("sec")
+    probe = site.get("probe", "sec")
+    browser.type(probe)
     time.sleep(0.6)
     narrowed = browser.menu()
     shot("typed")
     browser.type("zz")
     closed = gone()
     typed = field_state(browser, site["field"])
-    results["typing"] = bool(reopened and narrowed and closed and typed and typed["value"].endswith("seczz"))
+    kept_keys = bool(typed) and (digits(typed["value"]).endswith(probe) if probe.isdigit() else typed["value"].endswith(probe + "zz"))
+    results["typing"] = bool(reopened and narrowed and closed and kept_keys)
+    if not results["typing"]:
+        results["typing detail"] = {"reopened": bool(reopened), "narrowed": bool(narrowed), "closed": closed, "value": typed and typed["value"]}
     browser.run(f"const node = {site['field']}; node.value = ''; node.dispatchEvent(new Event('input', {{bubbles: true}})); return true;")
     spot = box(browser, site["field"])
     browser.click(spot["x"], spot["y"])
@@ -352,11 +365,15 @@ def devtools_ready():
 
 def pair_firefox(m, desk):
     m.context("chrome")
-    m.keys("\ue009", "\ue008", "L")
-    code = wait("the pairing code", lambda: m.run("const page = document.querySelector('browser.webextension-popup-browser')?.contentDocument; return page?.querySelector('.code')?.textContent || null;"), 20)
-    desk.call({"op": "browser-answer", "code": code.replace(" ", ""), "allow": True})
+    uuids = json.loads(m.run("return Services.prefs.getStringPref('extensions.webextensions.uuids');"))
+    m.context("content")
+    m.call("WebDriver:Navigate", url=f"moz-extension://{uuids['tessera@panzer.dev']}/popup.html")
+    try:
+        pending = wait("the pairing request", lambda: desk.call({"op": "browser-pending"}) or None, 20)
+    except AssertionError:
+        raise AssertionError("no pairing request, the popup shows: " + str(m.run("return document.body.innerText;")))
+    desk.call({"op": "browser-answer", "code": pending[0]["code"], "allow": True})
     time.sleep(2)
-    m.keys("\ue00c")
 
 
 def main():
@@ -376,7 +393,7 @@ def main():
     sites = [site for site in SITES if not arguments.site or site["name"] in arguments.site]
     created = []
     for site in sites:
-        for title, user in ((f"{site['name']} main", FIRST), (f"{site['name']} second", SECOND)):
+        for title, user in zip((f"{site['name']} main", f"{site['name']} second"), site.get("accounts", (FIRST, SECOND))):
             created.append(desk.call({"op": "create", "kind": "login", "fields": [{"name": "title", "value": title}, {"name": "username", "value": user}, {"name": "password", "value": "not-a-real-password-1"}, {"name": "urls", "value": site["login"]}]})["id"])
     profile = tempfile.TemporaryDirectory(prefix="tessera-real-")
     rows = []
@@ -388,13 +405,12 @@ def main():
             firefox_profile(pathlib.Path(profile.name), 2830, False, "en-US", 1.0)
             process = subprocess.Popen(
                 ["firefox", "--headless", "--marionette", "--remote-allow-system-access", "--no-remote", "--profile", profile.name, "about:blank"],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={**os.environ, "MOZ_HEADLESS": "1", "MOZ_HEADLESS_WIDTH": "1280", "MOZ_HEADLESS_HEIGHT": "860"})
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={**os.environ, "TESSERA_SOCKET": arguments.socket, "MOZ_HEADLESS": "1", "MOZ_HEADLESS_WIDTH": "1280", "MOZ_HEADLESS_HEIGHT": "860"})
             m = Marionette(2830)
-            m.call("WebDriver:NewSession", capabilities={})
+            m.socket.settimeout(240)
+            m.call("WebDriver:NewSession", capabilities={"pageLoadStrategy": "eager", "timeouts": {"pageLoad": 25000, "script": 20000}})
             m.call("Addon:Install", path=arguments.extension, temporary=True)
             time.sleep(2)
-            m.context("content")
-            m.call("WebDriver:Navigate", url="https://example.com/")
             pair_firefox(m, desk)
             browser = Firefox(m)
         else:
@@ -403,7 +419,7 @@ def main():
             manifest = hosts / "dev.panzer.tessera.json"
             manifest.write_text(json.dumps({"name": "dev.panzer.tessera", "description": "Tessera browser helper", "path": arguments.host, "type": "stdio", "allowed_origins": [f"chrome-extension://{CHROMIUM_ID}/"]}))
             written = [manifest]
-            process = subprocess.Popen(["brave-browser", "--remote-debugging-port=9333", f"--user-data-dir={profile.name}", f"--load-extension={arguments.extension}", "--no-first-run", "--no-default-browser-check", "--window-size=1280,860", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            process = subprocess.Popen(["brave-browser", "--remote-debugging-port=9333", f"--user-data-dir={profile.name}", f"--load-extension={arguments.extension}", "--no-first-run", "--no-default-browser-check", "--window-size=1280,860", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={**os.environ, "TESSERA_SOCKET": arguments.socket})
             browser = Chromium(9333)
             wait("the DevTools port", devtools_ready, 30)
             browser.attach()

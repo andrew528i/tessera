@@ -51,6 +51,17 @@
         "https://*/*"
       ],
       "js": [
+        "early.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
         "page.js",
         "content.js"
       ],

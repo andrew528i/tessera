@@ -72,6 +72,38 @@ function tesseraPage(mode, origin, signature, values) {
     return clip(named.join(" "));
   };
 
+  const bareDial = /^\s*\(?\s*(\+\s?\d{1,4})\s*\)?[\s-]*$/;
+  const leadingDial = /^\s*\(?\s*(\+\s?\d{1,4})(?=[\s\-()_]|$)/;
+  const besideDial = /^\D{0,12}?\(?\s*(\+\s?\d{1,4})\s*\)?\W{0,3}$/;
+  const ownDial = (field) => field.value.match(bareDial) ?? (field.value ? null : field.placeholder.match(leadingDial));
+  const dialOf = (field) => {
+    if (field.localName !== "input" || !["tel", "text", "number", ""].includes(field.type)) {
+      return "";
+    }
+    const own = ownDial(field);
+    if (own) {
+      return own[1].replace(/\s/g, "");
+    }
+    const box = field.getBoundingClientRect();
+    let scope = field.parentElement;
+    for (let depth = 0; scope && depth < 3; depth += 1, scope = scope.parentElement) {
+      for (const node of scope.querySelectorAll("*")) {
+        if (node.contains(field) || node.children.length > 2 || node.closest("select, option, ul[role=listbox], [role=listbox]")) {
+          continue;
+        }
+        const found = (node.innerText ?? "").trim().match(besideDial);
+        if (!found) {
+          continue;
+        }
+        const near = node.getBoundingClientRect();
+        if (near.width > 0 && near.bottom > box.top && near.top < box.bottom && near.right <= box.left + box.width / 2) {
+          return found[1].replace(/\s/g, "");
+        }
+      }
+    }
+    return "";
+  };
+
   if (mode === "elements") {
     return inputs;
   }
@@ -98,7 +130,8 @@ function tesseraPage(mode, origin, signature, values) {
       title: clip(field.title),
       inputmode: clip(field.inputMode),
       max_length: field.localName === "select" ? -1 : Math.max(field.maxLength, -1),
-      dial: field.localName === "input" && /^\s*\(?\s*\+\s?\d{1,4}\s*\)?[\s-]*$/.test(field.value) ? field.value.trim().slice(0, 12) : "",
+      dial: dialOf(field),
+      dial_beside: Boolean(dialOf(field)) && !ownDial(field),
       focused: field.getRootNode().activeElement === field || document.activeElement === field,
       group: group(field),
       options: field.localName === "select" ? [...field.options].slice(0, 400).map((option) => ({ value: clip(option.value), text: clip(option.text) })) : [],

@@ -2752,6 +2752,7 @@ pub fn classify_form(form: AutofillForm) -> AutofillVerdict {
         buttons: form.buttons,
         manual: form.manual,
         previous: form.previous.iter().map(|signature| signature.split(',').map(str::to_owned).collect()).collect(),
+        phone_logins: false,
         previous_modes: form
             .previous_modes
             .into_iter()

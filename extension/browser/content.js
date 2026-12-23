@@ -64,6 +64,8 @@
     return form.fields.some(
       (field) =>
         field.type === "password" ||
+        field.type === "tel" ||
+        field.inputmode === "tel" ||
         /username|webauthn|one-time-code|password|cc-|email|tel/.test(field.autocomplete) ||
         LIKELY.test([field.name, field.id, field.label, field.placeholder, field.aria_label].join(" ")),
     );
@@ -384,9 +386,9 @@
     if (state.menu && target !== state.field) {
       dismiss();
     }
-    if (target === state.field && state.offers.has(target) && !state.menu) {
-      dismissed.delete(target);
-      globalThis.tesseraFilledFields?.delete(target);
+    dismissed.delete(target);
+    globalThis.tesseraFilledFields?.delete(target);
+    if (target === state.field) {
       state.invited = target;
       invite();
     }
@@ -430,7 +432,7 @@
     })();
     if (handled) {
       event.preventDefault();
-      event.stopPropagation();
+      event.stopImmediatePropagation();
     }
   }
 
@@ -453,11 +455,14 @@
     listening.add(target);
     target.addEventListener("focusin", focused, true);
     target.addEventListener("focusout", blurred, true);
-    (target.defaultView ?? target).addEventListener("keydown", pressed, true);
-    target.addEventListener("pointerdown", pointed, true);
+    if (target !== document || !globalThis.tesseraEarlyListening) {
+      (target.defaultView ?? target).addEventListener("keydown", pressed, true);
+      target.addEventListener("pointerdown", pointed, true);
+    }
     target.addEventListener("input", typed, true);
   }
 
+  globalThis.tesseraEarly = { keydown: pressed, pointerdown: pointed };
   listen(document);
 
   document.addEventListener(

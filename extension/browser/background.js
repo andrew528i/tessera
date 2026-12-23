@@ -58,7 +58,10 @@ async function inline(form, sender) {
   const tabId = sender.tab.id;
   const origin = pageOrigin(sender.url);
   const memory = await recall(tabId);
-  const judged = await ask({ op: "judge", origin, form, ...(memory ? { previous: memory.origin } : {}) });
+  const phoneField = form.fields.some((field) => field.type === "tel" || field.inputmode === "tel");
+  const early = phoneField ? await ask({ op: "logins", origin }) : null;
+  const phoneLogins = Boolean(early?.ok?.some((login) => phoneLike(login.username)));
+  const judged = await ask({ op: "judge", origin, form: { ...form, phone_logins: phoneLogins }, ...(memory ? { previous: memory.origin } : {}) });
   if (judged.error) {
     return { roles: [], retry: true };
   }
@@ -68,7 +71,7 @@ async function inline(form, sender) {
   if (!wantsLogin && !wantsCard) {
     return { roles };
   }
-  const logins = wantsLogin ? await ask({ op: "logins", origin }) : { ok: [] };
+  const logins = wantsLogin ? (early ?? (await ask({ op: "logins", origin }))) : { ok: [] };
   const cards = wantsCard ? await ask({ op: "cards" }) : { ok: [] };
   const failure = logins.error ?? cards.error;
   if (failure === "locked") {
@@ -81,7 +84,8 @@ async function inline(form, sender) {
     return { roles: [], retry: true };
   }
   const continued = memory && judged.ok.continues ? logins.ok.find((login) => login.id === memory.id) : undefined;
-  await keep("page", tabId, { origin, logins: logins.ok, cards: cards.ok, continued: continued?.id ?? null, partial: Boolean(memory?.partial) });
+  const ordered = phoneLogins ? [...logins.ok].sort((left, right) => phoneLike(right.username) - phoneLike(left.username)) : logins.ok;
+  await keep("page", tabId, { origin, logins: ordered, cards: cards.ok, continued: continued?.id ?? null, partial: Boolean(memory?.partial) });
   return {
     roles: roles.map((role) => (role && (role.startsWith("card_") || role.startsWith("billing_")) && !wantsCard ? null : role)),
     logins: logins.ok.length,

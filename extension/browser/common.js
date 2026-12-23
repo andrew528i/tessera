@@ -82,8 +82,13 @@ async function settledPage(tabId, origin) {
   return last;
 }
 
+function phoneLike(text) {
+  return /^\+?[\d\s().-]{7,}$/.test(text ?? "") && (text.match(/\d/g) ?? []).length >= 7;
+}
+
 function fillRequest(origin, login, page, anchor, card) {
-  const request = card ? { op: "fill_card", origin, id: login.id, form: page.form } : { op: "fill", origin, id: login.id, form: page.form, code: Boolean(login.totp) };
+  const form = card ? page.form : { ...page.form, phone_logins: phoneLike(login.username) };
+  const request = card ? { op: "fill_card", origin, id: login.id, form } : { op: "fill", origin, id: login.id, form, code: Boolean(login.totp) };
   if (anchor !== null && anchor < page.form.fields.length) {
     request.anchor = anchor;
   }

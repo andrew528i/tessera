@@ -85,7 +85,12 @@ function filtered(items) {
   if (!query) {
     return items;
   }
-  return items.filter((item) => [item.title, item.username, item.host, item.last].some((value) => value?.toLowerCase().includes(query)));
+  const digits = /^[\d\s()+-]+$/.test(query) ? query.replace(/\D/g, "") : "";
+  return items.filter(
+    (item) =>
+      [item.title, item.username, item.host, item.last].some((value) => value?.toLowerCase().includes(query)) ||
+      (digits && [item.username, item.last].some((value) => value?.replace(/\D/g, "").includes(digits))),
+  );
 }
 
 function filter(text) {

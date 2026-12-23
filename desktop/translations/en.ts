@@ -523,6 +523,29 @@
         <source>Open the vault with the master password to add a device</source>
         <translation>Open the vault with the master password to add a device</translation>
     </message>
+    <message>
+        <source>Needs an update</source>
+        <translation>Needs an update</translation>
+    </message>
+    <message>
+        <source>Version %1</source>
+        <translation>Version %1</translation>
+    </message>
+    <message>
+        <source>Older version</source>
+        <translation>Older version</translation>
+    </message>
+    <message>
+        <source>Not seen for a long time</source>
+        <translation>Not seen for a long time</translation>
+    </message>
+    <message numerus="yes">
+        <source>Not seen for %n days</source>
+        <translation>
+            <numerusform>Not seen for %n day</numerusform>
+            <numerusform>Not seen for %n days</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>DuplicateDialog</name>
@@ -811,6 +834,14 @@
     <message>
         <source>Link</source>
         <translation>Link</translation>
+    </message>
+    <message>
+        <source>Share network</source>
+        <translation>Share network</translation>
+    </message>
+    <message>
+        <source>Wi-Fi</source>
+        <translation>Wi-Fi</translation>
     </message>
 </context>
 <context>
@@ -1285,6 +1316,30 @@
     <message>
         <source>This note is too long to format and is shown as plain text.</source>
         <translation>This note is too long to format and is shown as plain text.</translation>
+    </message>
+    <message>
+        <source>Wi-Fi</source>
+        <translation>Wi-Fi</translation>
+    </message>
+    <message>
+        <source>Edit Wi-Fi network</source>
+        <translation>Edit Wi-Fi network</translation>
+    </message>
+    <message>
+        <source>Add the network name to save this Wi-Fi network.</source>
+        <translation>Add the network name to save this Wi-Fi network.</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Network</translation>
+    </message>
+    <message>
+        <source>network name</source>
+        <translation>network name</translation>
+    </message>
+    <message>
+        <source>leave empty for an open network</source>
+        <translation>leave empty for an open network</translation>
     </message>
 </context>
 <context>
@@ -3303,6 +3358,18 @@
         <source>The vault locked, so other devices can no longer connect.</source>
         <translation>The vault locked, so other devices can no longer connect.</translation>
     </message>
+    <message>
+        <source>Update your other devices to change this hidden space.</source>
+        <translation>Update your other devices to change this hidden space.</translation>
+    </message>
+    <message>
+        <source>Update these devices to change this hidden space: %1.</source>
+        <translation>Update these devices to change this hidden space: %1.</translation>
+    </message>
+    <message>
+        <source>If one is no longer in use, open Tessera with the master password and remove it in Devices.</source>
+        <translation>If one is no longer in use, open Tessera with the master password and remove it in Devices.</translation>
+    </message>
 </context>
 <context>
     <name>NewerFormatDialog</name>
@@ -3935,6 +4002,10 @@
             <numerusform>Copied. The clipboard clears in %n second.</numerusform>
             <numerusform>Copied. The clipboard clears in %n seconds.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Card or details</source>
+        <translation>Card or details</translation>
     </message>
 </context>
 <context>
@@ -6355,11 +6426,6 @@
         <translation>That password is already used by another hidden space</translation>
     </message>
     <message>
-        <location filename="daemon.cpp" line="55" />
-        <source>every device needs to update before the hidden space can change</source>
-        <translation>Update every other device before you change a hidden space</translation>
-    </message>
-    <message>
         <location filename="daemon.cpp" line="56" />
         <source>Open the vault with the master password to add a device</source>
         <translation>Open the vault with the master password to add a device</translation>
@@ -6380,6 +6446,18 @@
         <location filename="rust.cpp"/>
         <source>Undone</source>
         <translation>Undone</translation>
+    </message>
+    <message>
+        <source>Network name is required</source>
+        <translation>Network name is required</translation>
+    </message>
+    <message>
+        <source>This Wi-Fi network is already saved. Change its name to keep both, or open the saved one instead.</source>
+        <translation>This Wi-Fi network is already saved. Change its name to keep both, or open the saved one instead.</translation>
+    </message>
+    <message>
+        <source>Update these devices to change this hidden space: %1.</source>
+        <translation>Update these devices to change this hidden space: %1.</translation>
     </message>
 </context>
 <context>
@@ -6550,6 +6628,25 @@
         <location filename="../qml/UndoImportDialog.qml"/>
         <source>Nothing will change</source>
         <translation>Nothing will change</translation>
+    </message>
+</context>
+<context>
+    <name>ShareNetworkDialog</name>
+    <message>
+        <source>Share network</source>
+        <translation>Share network</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Close</translation>
+    </message>
+    <message>
+        <source>QR code for %1</source>
+        <translation>QR code for %1</translation>
+    </message>
+    <message>
+        <source>Scan this code with your phone&apos;s camera to join the network</source>
+        <translation>Scan this code with your phone&apos;s camera to join the network</translation>
     </message>
 </context>
 </TS>

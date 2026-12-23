@@ -21,7 +21,7 @@ ApplicationWindow {
     y: Screen.virtualY + preferredY
     readonly property int preferredY: Math.round(Math.max(24, screenHeight / 2 - 240))
     readonly property int fixedHeight: Math.max(320, screenHeight - preferredY - 24)
-    readonly property real dialogHeight: Math.max(duplicateDialog.visible ? duplicateDialog.implicitHeight : 0, groupDeleteDialog.visible ? groupDeleteDialog.implicitHeight : 0)
+    readonly property real dialogHeight: Math.max(duplicateDialog.visible ? duplicateDialog.implicitHeight : 0, groupDeleteDialog.visible ? groupDeleteDialog.implicitHeight : 0, entryDetails.dialogHeight)
     readonly property real menuHeight: moreMenu.visible ? moreButton.mapToItem(panel, 0, moreButton.height).y + moreMenu.implicitHeight + theme.spaceXxl : 0
     readonly property real targetHeight: Math.max(106, Math.min(fixedHeight, Math.max(mainColumn.implicitHeight + 2 * theme.sheetPaddingV, dialogHeight + 2 * theme.spaceXxl, menuHeight)))
     readonly property real panelHeight: Math.ceil(targetHeight)
@@ -61,6 +61,8 @@ ApplicationWindow {
     property var totpReplacement: (oldValue, newValue, site) => ""
     property var fieldProblem: (name, value) => ""
     property var renderMarkdown: (text, link, code) => ({ "blocks": [], "links": [], "head": "", "plain": text, "tooLarge": false })
+    property var wifiNetwork: (title, username) => ""
+    property var wifiCode: (network, password) => ""
     property var looksMarkdown: text => false
     property var searchBusy: () => false
     property int searchRevision: 0
@@ -224,6 +226,7 @@ ApplicationWindow {
                 { "keys": "Ctrl+Enter", "label": qsTr("Open URL"), "action": "open" },
                 { "keys": "Enter", "label": entryDetails.entry.kind === "login" ? qsTr("Type password") : qsTr("Copy %1").arg(entryDetails.primaryLabel || qsTr("value")), "action": "details-enter" },
             ].concat(entryDetails.entry.kind === "card" ? [
+                { "keys": "← / →", "label": qsTr("Card or details"), "action": "" },
                 { "keys": "Ctrl+1…5", "label": qsTr("Type number, expiry, CVV, holder, PIN"), "action": "" },
                 { "keys": "Ctrl+Alt+1…5", "label": qsTr("Copy them instead"), "action": "" }
             ] : [
@@ -238,13 +241,13 @@ ApplicationWindow {
             ]).concat(common)
         }
         if (currentView === "editor") {
-            const login = entryForm.kind === "login"
+            const login = entryForm.hasPassword
             return [
                 { "keys": "Ctrl+Enter", "label": qsTr("Save"), "action": "save" }
             ].concat(login ? [
                 { "keys": "Ctrl+G", "label": qsTr("Generate"), "action": "generate" }
             ] : []).concat(entryForm.creating ? [
-                { "keys": "Alt+1…" + entryForm.kinds.length, "label": qsTr("Entry type"), "action": "" }
+                { "keys": entryForm.kinds.indexOf("ssh") >= 0 ? "Alt+1…5" : "Alt+1…3, Alt+5", "label": qsTr("Entry type"), "action": "" }
             ] : []).concat([
                 { "keys": "Ctrl+W", "label": qsTr("Discard"), "action": "cancel" },
                 { "keys": "Esc", "label": qsTr("Keep draft"), "action": "keep-draft" },
@@ -1097,7 +1100,8 @@ ApplicationWindow {
             "site": entry.site,
             "hasPassword": entry.hasPassword,
             "hasTotp": entry.hasTotp,
-            "totpPeriod": entry.totpPeriod
+            "totpPeriod": entry.totpPeriod,
+            "tags": entry.tags
         }
         entryDetails.icon = entry.icon
         entryDetails.fields = []
@@ -1190,7 +1194,7 @@ ApplicationWindow {
             return
         }
         const group = entryForm.normalizedGroup()
-        const title = entryForm.title.trim()
+        const title = entryForm.title.trim() || entryForm.networkTitle
         let error = ""
         if (!title) {
             error = qsTr("Title is required")
@@ -1618,6 +1622,9 @@ ApplicationWindow {
                 id: entryDetails
                 objectName: "entryDetails"
                 cardFace: window.cardFace
+                maxDialogHeight: window.fixedHeight
+                wifiNetwork: window.wifiNetwork
+                wifiCode: window.wifiCode
                 renderMarkdown: window.renderMarkdown
                 clipboardSeconds: window.clipboardSeconds
                 throttleSeconds: window.throttleSeconds
@@ -2393,6 +2400,7 @@ ApplicationWindow {
     Shortcut { sequence: "Alt+2"; enabled: window.view === "editor"; onActivated: entryForm.chooseKind("note") }
     Shortcut { sequence: "Alt+3"; enabled: window.view === "editor"; onActivated: entryForm.chooseKind("card") }
     Shortcut { sequence: "Alt+4"; enabled: window.view === "editor"; onActivated: entryForm.chooseKind("ssh") }
+    Shortcut { sequence: "Alt+5"; enabled: window.view === "editor"; onActivated: entryForm.chooseKind("wifi") }
     Shortcut { sequence: "Ctrl+G"; onActivated: window.generateAction() }
     Shortcut { sequence: "Ctrl+Alt+G"; enabled: window.view === "generated"; onActivated: generatedView.settingsOpen = !generatedView.settingsOpen }
     Shortcut { sequence: "Ctrl+W"; enabled: window.view === "editor"; onActivated: window.requestDiscard() }

@@ -2125,7 +2125,10 @@ impl Tessera {
         let hidden = lock(&self.hidden_last).clone();
         let record = match hidden {
             Some(public) if public.is_empty() => {
-                return Err(TesseraError::Invalid { detail: "unlock Tessera and save this login again".into() });
+                if self.open_replica()?.members()?.behind().is_empty() {
+                    return Err(TesseraError::Invalid { detail: "this login cannot be kept while Tessera is locked yet, unlock Tessera and save it again".into() });
+                }
+                return Err(TesseraError::Invalid { detail: "every device must be updated before this save can be kept".into() });
             }
             Some(public) => inbox::save_locked_hidden_row(&self.replica, &payload, &public, self.identity.spki().to_vec(), |message| self.identity.sign(message))?,
             None => inbox::save_locked_row(&self.replica, &payload, self.identity.spki().to_vec(), |message| self.identity.sign(message))?,
@@ -3484,6 +3487,30 @@ mod tests {
         restarted.unlock("quiet hidden battery".into()).unwrap();
         assert!(restarted.apply_inbox().unwrap().iter().all(|result| !result.applied), "the undone save is never applied");
         assert!(!restarted.entries().unwrap().iter().any(|entry| entry.title == "Undone"));
+    }
+
+    #[test]
+    fn a_hidden_locked_save_without_an_inbox_key_says_what_would_help() {
+        let directory = tempfile::TempDir::new().unwrap();
+        let tessera = Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
+        tessera.create_vault_with_hidden("correct horse battery".into(), Some("quiet hidden battery".into()), "Pixel".into()).unwrap();
+        tessera.publish_profile().unwrap();
+        let old = tessera_core::members::fingerprint(b"an old phone");
+        let sign = |claim: Claim| {
+            let statement = lock(&tessera.vault).as_ref().expect("open vault").sign_claim(claim).unwrap();
+            tessera.with(|vault| Ok(vault.add_statements(&[statement])?)).unwrap();
+        };
+        sign(Claim::Add { fingerprint: old.clone(), name: "Old phone".into(), kind: DeviceKind::Mobile });
+        let save = || {
+            *lock(&tessera.hidden_last) = Some(Vec::new());
+            match tessera.save_locked(Some("site.example".into()), None, "Site".into(), Some("user".into()), "pass".into(), None, None, None, None, 1_000, None, None, false, false) {
+                Err(TesseraError::Invalid { detail }) => detail,
+                other => panic!("a hidden save without a key is refused, got {other:?}"),
+            }
+        };
+        assert_eq!(save(), "every device must be updated before this save can be kept", "a device that never reported its version holds the key back");
+        sign(Claim::Remove { fingerprint: old });
+        assert_eq!(save(), "this login cannot be kept while Tessera is locked yet, unlock Tessera and save it again", "with every device current only unlocking helps");
     }
 
     #[test]

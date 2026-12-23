@@ -532,6 +532,12 @@ pub mod qobject {
         #[cxx_name = "qrMatrix"]
         fn qr_matrix(self: &Backend, text: &QString) -> QString;
         #[qinvokable]
+        #[cxx_name = "wifiNetwork"]
+        fn wifi_network(self: &Backend, title: &QString, username: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "wifiCode"]
+        fn wifi_code(self: &Backend, network: &QString, password: &QString) -> QString;
+        #[qinvokable]
         #[cxx_name = "changePassword"]
         fn change_password(self: Pin<&mut Backend>, current: &QString, fresh: &QString, confirm: &QString);
         #[qinvokable]
@@ -1568,9 +1574,16 @@ impl qobject::Backend {
     }
 
     pub fn qr_matrix(&self, text: &QString) -> QString {
-        let rows = crate::qr::matrix(&text.to_string());
-        let encoded: Vec<String> = rows.iter().map(|row| row.iter().map(|cell| if *cell { '1' } else { '0' }).collect()).collect();
-        QString::from(&encoded.join("\n"))
+        QString::from(&crate::qr::rows(&text.to_string()))
+    }
+
+    pub fn wifi_network(&self, title: &QString, username: &QString) -> QString {
+        QString::from(&Controller::wifi_network(&title.to_string(), &username.to_string()))
+    }
+
+    pub fn wifi_code(&self, network: &QString, password: &QString) -> QString {
+        let password = Zeroizing::new(password.to_string());
+        QString::from(&Controller::wifi_code(&network.to_string(), &password))
     }
 
     pub fn recover(self: Pin<&mut Self>, password: &QString) {

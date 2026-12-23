@@ -96,7 +96,8 @@ object CoreMessages {
         "this vault already has a hidden space with that password" to R.string.core_hidden_already_exists,
         "devices to update before the hidden space can change: {}" to R.string.core_hidden_waiting_for_change,
         "a hidden space is deleted from the hidden space itself" to R.string.core_hidden_delete_inside,
-        "unlock Tessera and save this login again" to R.string.core_hidden_waiting_for_save,
+        "every device must be updated before this save can be kept" to R.string.core_hidden_waiting_for_save,
+        "this login cannot be kept while Tessera is locked yet, unlock Tessera and save it again" to R.string.core_locked_save_unlock_first,
         "Biometrics open only the ordinary space" to R.string.core_biometrics_ordinary_only,
     )
 

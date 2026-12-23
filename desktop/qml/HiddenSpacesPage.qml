@@ -67,9 +67,6 @@ FocusScope {
         const action = pending
         pending = ""
         confirmDialog.close()
-        if (ok && message.length > 0) {
-            main.showMessage(message, false)
-        }
         if (action === "create") {
             createError = ok || throttled ? "" : message
             if (ok) {

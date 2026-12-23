@@ -400,9 +400,8 @@ TestCase {
         named("hiddenRepeatPassword").field.text = "quiet hidden room"
         const createTop = named("hiddenDelete").mapToItem(main.contentItem, 0, 0).y
         press("hiddenCreate")
-        fake.hiddenSpaceFinished(true, "Hidden space created. Unlock with the hidden password to open it.")
+        fake.hiddenSpaceFinished(true, "")
         settle()
-        compare(main.messageText, "Hidden space created. Unlock with the hidden password to open it.", "the user is told the space exists")
         compare(named("hiddenDelete").mapToItem(main.contentItem, 0, 0).y, createTop, "the reason line keeps its place, so nothing below moves")
         compare(named("hiddenNewPassword").text, "")
         compare(named("hiddenRepeatPassword").text, "")

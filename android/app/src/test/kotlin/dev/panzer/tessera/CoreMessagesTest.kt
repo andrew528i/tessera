@@ -35,6 +35,10 @@ class CoreMessagesTest {
         assertEquals("the case of the first letter does not matter", CoreMessages.translated["this is not a Tessera pairing link"] to emptyList<String>(), CoreMessages.match("This is not a Tessera pairing link"))
         assertEquals(CoreMessages.translated["unsupported TOTP algorithm"] to emptyList<String>(), CoreMessages.match("unsupported TOTP algorithm"))
         assertEquals(CoreMessages.translated["unsupported TOTP algorithm {}"] to listOf("SHA3"), CoreMessages.match("unsupported TOTP algorithm SHA3"))
+        assertEquals(
+            CoreMessages.translated["devices to update before the hidden space can change: {}"] to listOf("Pixel 7, Old laptop"),
+            CoreMessages.match("devices to update before the hidden space can change: Pixel 7, Old laptop"),
+        )
         assertNull(CoreMessages.match("the device key is not ML-DSA-87"))
         assertNull(CoreMessages.match("something nobody wrote"))
     }

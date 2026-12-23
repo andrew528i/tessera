@@ -9,6 +9,7 @@ use crate::error::{Error, Result, invalid};
 use crate::id::Id;
 use crate::keys::{Header, Keys, verify};
 use crate::protocol::MAX_DEVICE_NAME;
+use crate::RELEASE;
 
 const DOMAIN: &[u8] = b"tessera/statement/v1";
 pub const MAX_ADDRESSES: usize = 8;
@@ -28,11 +29,28 @@ pub enum Claim {
     Add { fingerprint: String, name: String, kind: DeviceKind },
     Rename { fingerprint: String, name: String },
     Remove { fingerprint: String },
-    Profile { fingerprint: String, kind: DeviceKind, addresses: Vec<String>, push: Option<String>, #[serde(default = "legacy_version")] version: u32 },
+    Profile {
+        fingerprint: String,
+        kind: DeviceKind,
+        addresses: Vec<String>,
+        push: Option<String>,
+        #[serde(default = "legacy_version")]
+        version: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        release: Option<String>,
+    },
     Inbox { #[serde(with = "crate::encoding::base64")] key: Vec<u8> },
 }
 
 pub const APP_VERSION: u32 = 2;
+pub const REPORT_MILLIS: u64 = crate::hidden::DAY_MILLIS;
+pub const SILENT_DAYS: u64 = 30;
+pub const MAX_SKEW_MILLIS: u64 = 10 * 60 * 1000;
+const MAX_RELEASE: usize = 32;
+
+fn release_parts(release: &str) -> Vec<u64> {
+    release.split(['-', '+']).next().unwrap_or_default().split('.').map(|part| part.parse().unwrap_or(0)).collect()
+}
 
 fn legacy_version() -> u32 {
     1
@@ -62,7 +80,7 @@ impl Claim {
         match self {
             Self::Add { name, .. } | Self::Rename { name, .. } => device_name(name).map(drop),
             Self::Remove { .. } | Self::Inbox { .. } => Ok(()),
-            Self::Profile { addresses, push, version, .. } => {
+            Self::Profile { addresses, push, version, release, .. } => {
                 let bad_address = addresses.iter().any(|address| {
                     address.is_empty()
                         || address.len() > MAX_ADDRESS
@@ -72,6 +90,9 @@ impl Claim {
                     || bad_address
                     || *version == 0
                     || push.as_ref().is_some_and(|push| push.is_empty() || push.len() > MAX_PUSH)
+                    || release.as_ref().is_some_and(|release| {
+                        release.is_empty() || release.len() > MAX_RELEASE || !release.chars().all(|character| character.is_ascii_alphanumeric() || ".-+".contains(character))
+                    })
                 {
                     return Err(invalid("a device profile is malformed"));
                 }
@@ -165,7 +186,9 @@ pub fn sign_device(claim: Claim, at: u64, key: &[u8], sign: impl FnOnce(&[u8]) -
         return Err(invalid("a device signs only its own profile"));
     }
     let claim = match claim {
-        Claim::Profile { fingerprint, kind, addresses, push, .. } => Claim::Profile { fingerprint, kind, addresses, push, version: APP_VERSION },
+        Claim::Profile { fingerprint, kind, addresses, push, .. } => {
+            Claim::Profile { fingerprint, kind, addresses, push, version: APP_VERSION, release: Some(RELEASE.to_owned()) }
+        }
         other => other,
     };
     seal(
@@ -231,6 +254,30 @@ pub struct Member {
     pub push: Option<String>,
     pub added: u64,
     pub version: u32,
+    pub release: Option<String>,
+    pub reported: Option<u64>,
+}
+
+impl Member {
+    pub fn behind(&self) -> bool {
+        self.version < APP_VERSION
+    }
+
+    pub fn profile_current(&self, now: u64) -> bool {
+        self.version == APP_VERSION && self.release.as_deref() == Some(RELEASE) && self.reported.is_some_and(|at| now.saturating_sub(at) < REPORT_MILLIS)
+    }
+
+    pub fn outdated(&self) -> bool {
+        self.release.as_deref().is_none_or(|release| release_parts(release) < release_parts(RELEASE))
+    }
+
+    pub fn last_seen(&self, seen: Option<u64>, now: u64) -> Option<u64> {
+        self.reported.max(seen).map(|at| at.min(now))
+    }
+
+    pub fn silent(&self, seen: Option<u64>, now: u64) -> bool {
+        now.saturating_sub(self.last_seen(seen, now).unwrap_or(self.added)) >= SILENT_DAYS * crate::hidden::DAY_MILLIS
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -253,11 +300,17 @@ fn rank(claim: &Claim) -> u8 {
 
 impl Members {
     pub fn compute(header: Option<&Header>, statements: &[Vec<u8>]) -> Members {
+        Self::compute_at(header, statements, crate::clock::now_millis())
+    }
+
+    pub fn compute_at(header: Option<&Header>, statements: &[Vec<u8>], now: u64) -> Members {
         let Some(header) = header else {
             return Members::default();
         };
+        let future = |statement: &Statement| !statement.by_vault && statement.at > now.saturating_add(MAX_SKEW_MILLIS);
+        let order = |statement: &Statement| if future(statement) { 0 } else { statement.at };
         let mut valid: Vec<Statement> = statements.iter().filter_map(|statement| read(statement, header)).collect();
-        valid.sort_by(|left, right| (left.at, rank(&left.claim), &left.digest).cmp(&(right.at, rank(&right.claim), &right.digest)));
+        valid.sort_by(|left, right| (order(left), rank(&left.claim), &left.digest).cmp(&(order(right), rank(&right.claim), &right.digest)));
         let mut members = Members::default();
         let mut latest: BTreeMap<(String, u8), Vec<u8>> = BTreeMap::new();
         for statement in valid.iter().filter(|statement| statement.by_vault) {
@@ -281,6 +334,8 @@ impl Members {
                         push: None,
                         added: statement.at,
                         version: legacy_version(),
+                        release: None,
+                        reported: None,
                     });
                     member.name = name.clone();
                     member.kind = *kind;
@@ -302,13 +357,15 @@ impl Members {
             latest.retain(|(owner, slot), _| owner != fingerprint || *slot == 0);
         }
         for statement in valid.iter().filter(|statement| !statement.by_vault) {
-            if let Claim::Profile { fingerprint, kind, addresses, push, version } = &statement.claim
+            if let Claim::Profile { fingerprint, kind, addresses, push, version, release } = &statement.claim
                 && let Some(member) = members.devices.get_mut(fingerprint)
             {
                 member.kind = *kind;
                 member.addresses = addresses.clone();
                 member.push = push.clone();
                 member.version = *version;
+                member.release = release.clone();
+                member.reported = (!future(statement)).then_some(statement.at);
                 latest.insert((fingerprint.clone(), 3), statement.digest.clone());
             }
         }
@@ -322,6 +379,12 @@ impl Members {
 
     pub fn get(&self, fingerprint: &str) -> Option<&Member> {
         self.devices.get(fingerprint)
+    }
+
+    pub fn behind(&self) -> Vec<&Member> {
+        let mut behind: Vec<&Member> = self.devices.values().filter(|member| member.behind()).collect();
+        behind.sort_by_key(|member| (member.name.to_lowercase(), member.fingerprint.clone()));
+        behind
     }
 }
 
@@ -376,6 +439,7 @@ mod tests {
                 addresses: addresses.iter().map(|address| address.to_string()).collect(),
                 push: push.map(str::to_owned),
                 version: APP_VERSION,
+                release: None,
             };
             sign_device(claim, at, &self.key, |message| {
                 let mut signature = vec![0; 4627];
@@ -464,12 +528,107 @@ mod tests {
         let long = "x".repeat(MAX_DEVICE_NAME + 1);
         assert!(sign_vault(Claim::Add { fingerprint: desk.fingerprint(), name: long, kind: DeviceKind::Desktop }, 1, &header, &keys).is_err());
         assert!(sign_vault(Claim::Remove { fingerprint: "short".into() }, 1, &header, &keys).is_err());
-        let profile = Claim::Profile { fingerprint: desk.fingerprint(), kind: DeviceKind::Desktop, addresses: vec!["a b".into()], push: None, version: APP_VERSION };
+        let profile = Claim::Profile { fingerprint: desk.fingerprint(), kind: DeviceKind::Desktop, addresses: vec!["a b".into()], push: None, version: APP_VERSION, release: None };
         assert!(sign_device(profile, 1, &desk.key, |_| Ok(vec![])).is_err());
-        let stolen = Claim::Profile { fingerprint: Device::new().fingerprint(), kind: DeviceKind::Desktop, addresses: vec![], push: None, version: APP_VERSION };
+        let stolen = Claim::Profile { fingerprint: Device::new().fingerprint(), kind: DeviceKind::Desktop, addresses: vec![], push: None, version: APP_VERSION, release: None };
         assert!(sign_device(stolen, 1, &desk.key, |_| Ok(vec![])).is_err());
         assert_eq!(device_name("  Pixel  ").unwrap(), "Pixel");
         assert!(device_name("tab\there").is_err());
+    }
+
+    #[test]
+    fn a_profile_reports_the_release_and_when_the_device_was_last_heard_from() {
+        let (header, keys) = Header::create(b"pw", test_kdf()).unwrap();
+        let (desk, phone, silent) = (Device::new(), Device::new(), Device::new());
+        let day = REPORT_MILLIS;
+        let mut statements = vec![add(&desk, "desk", 10, &header, &keys), add(&phone, "Pixel", 20, &header, &keys), add(&silent, "Old laptop", 30, &header, &keys)];
+        statements.push(phone.profile(40 * day, &[], None));
+        statements.push(phone.profile(45 * day, &[], Some("token")));
+        let members = Members::compute(Some(&header), &statements);
+        let pixel = members.get(&phone.fingerprint()).unwrap();
+        assert_eq!((pixel.version, pixel.release.as_deref(), pixel.reported), (APP_VERSION, Some(RELEASE), Some(45 * day)), "the newest profile wins");
+        assert!(!pixel.behind() && !pixel.outdated());
+        assert!(pixel.profile_current(45 * day + day - 1));
+        assert!(!pixel.profile_current(45 * day + day), "a device reports again once a day");
+        assert_eq!(pixel.last_seen(Some(44 * day), 50 * day), Some(45 * day));
+        assert_eq!(pixel.last_seen(Some(47 * day), 50 * day), Some(47 * day), "a direct exchange counts too");
+        assert_eq!(pixel.last_seen(None, 44 * day), Some(44 * day), "a clock ahead never shows a time in the future");
+        assert!(!pixel.silent(None, 45 * day + SILENT_DAYS * day - 1));
+        assert!(pixel.silent(None, 45 * day + SILENT_DAYS * day));
+
+        let laptop = members.get(&silent.fingerprint()).unwrap();
+        assert_eq!((laptop.version, laptop.release.as_deref(), laptop.reported), (1, None, None), "a device that never sent a profile counts as the oldest version");
+        assert!(laptop.behind() && laptop.outdated() && !laptop.profile_current(30));
+        assert_eq!(laptop.last_seen(None, 50 * day), None);
+        assert!(laptop.silent(None, 50 * day), "silence counts from the day it was added");
+        let names: Vec<&str> = members.behind().into_iter().map(|member| member.name.as_str()).collect();
+        assert_eq!(names, ["desk", "Old laptop"], "every device without a current profile blocks the hidden space, sorted by name");
+    }
+
+    #[test]
+    fn a_profile_from_a_clock_far_ahead_keeps_its_versions_but_neither_its_time_nor_its_place() {
+        let (header, keys) = Header::create(b"pw", test_kdf()).unwrap();
+        let phone = Device::new();
+        let now = 100 * REPORT_MILLIS;
+        let add = add(&phone, "Pixel", 10, &header, &keys);
+        let ahead = phone.profile(now + 365 * REPORT_MILLIS, &["10.0.0.2:7700"], None);
+        let members = Members::compute_at(Some(&header), &[add.clone(), ahead.clone()], now);
+        let pixel = members.get(&phone.fingerprint()).unwrap();
+        assert_eq!((pixel.version, pixel.release.as_deref(), pixel.reported), (APP_VERSION, Some(RELEASE), None), "the versions count, the time does not");
+        assert!(!pixel.behind());
+        assert!(pixel.silent(None, now), "a device that only ever reported from the future is silent like one that never reported");
+        let skewed = phone.profile(now + MAX_SKEW_MILLIS, &[], None);
+        assert_eq!(Members::compute_at(Some(&header), &[add.clone(), skewed], now).get(&phone.fingerprint()).unwrap().reported, Some(now + MAX_SKEW_MILLIS), "a small skew is fine");
+
+        let corrected = phone.profile(now - 1, &["10.0.0.3:7700"], None);
+        let members = Members::compute_at(Some(&header), &[add, ahead.clone(), corrected.clone()], now);
+        let pixel = members.get(&phone.fingerprint()).unwrap();
+        assert_eq!((pixel.addresses.as_slice(), pixel.reported), (&["10.0.0.3:7700".to_owned()][..], Some(now - 1)), "the profile signed after the clock was fixed wins");
+        assert!(members.keep.contains(&crate::replica::hash(&corrected)) && !members.keep.contains(&crate::replica::hash(&ahead)), "the future profile is collected");
+    }
+
+    #[test]
+    fn releases_compare_by_number_and_a_profile_without_one_still_reads() {
+        let older = |release: &str| Member {
+            fingerprint: String::new(),
+            name: String::new(),
+            kind: DeviceKind::Mobile,
+            addresses: Vec::new(),
+            push: None,
+            added: 0,
+            version: APP_VERSION,
+            release: Some(release.to_owned()),
+            reported: None,
+        }
+        .outdated();
+        let parts = release_parts(RELEASE);
+        let next = format!("{}.{}.{}", parts[0], parts[1], parts[2] + 1);
+        let before = format!("{}.{}.{}", parts[0], parts[1].saturating_sub(1), 99);
+        assert!(!older(RELEASE) && !older(&next) && !older(&format!("{next}-rc1")));
+        assert!(parts[1] == 0 || older(&before), "{before} is older than {RELEASE}");
+        assert!(older("0.9.10"));
+
+        let (header, keys) = Header::create(b"pw", test_kdf()).unwrap();
+        let desk = Device::new();
+        let signed = desk.profile(5, &[], None);
+        let envelope: Envelope = serde_json::from_slice(&signed).unwrap();
+        let body = String::from_utf8(envelope.body).unwrap();
+        assert!(body.contains(&format!("\"release\":\"{RELEASE}\"")), "{body}");
+        let mut value: serde_json::Value = serde_json::from_str(&body).unwrap();
+        value.as_object_mut().unwrap().remove("release");
+        let body = serde_json::to_vec(&value).unwrap();
+        let signature = {
+            let mut signature = vec![0; 4627];
+            let length = desk.pair.sign(&message(&body), &mut signature).unwrap();
+            signature.truncate(length);
+            signature
+        };
+        let old = serde_json::to_vec(&Envelope { body, signature }).unwrap();
+        let members = Members::compute(Some(&header), &[add(&desk, "desk", 1, &header, &keys), old]);
+        let member = members.get(&desk.fingerprint()).unwrap();
+        assert_eq!((member.release.as_deref(), member.reported), (None, Some(5)), "a profile from before releases were published still counts");
+        let bad = Claim::Profile { fingerprint: desk.fingerprint(), kind: DeviceKind::Desktop, addresses: vec![], push: None, version: APP_VERSION, release: Some("1.3 beta".into()) };
+        assert!(bad.check().is_err());
     }
 
     #[test]

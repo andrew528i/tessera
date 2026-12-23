@@ -18,7 +18,7 @@ pub mod ffi {
         #[rust_name = "watch_control_key"]
         fn watchControlKey();
         #[rust_name = "copy_text"]
-        fn copyText(text: &QString, secret: bool);
+        fn copyText(text: &QString);
         #[rust_name = "clear_clipboard_if"]
         fn clearClipboardIf(text: &QString) -> bool;
         #[rust_name = "any_window_active"]
@@ -55,8 +55,15 @@ fn tray_action(id: &QString) {
     crate::platform::tray_action(&id.to_string());
 }
 
+const HIDDEN_WAITING: &str = "devices to update before the hidden space can change";
+const HIDDEN_WAITING_GENERIC: &str = "every device needs to update before the hidden space can change";
+
+fn source(text: &str) -> &str {
+    if text.starts_with(HIDDEN_WAITING) { HIDDEN_WAITING_GENERIC } else { text }
+}
+
 pub fn tr(text: &str) -> String {
-    ffi::translate_text(&QString::from("rust"), &QString::from(text)).to_string()
+    ffi::translate_text(&QString::from("rust"), &QString::from(source(text))).to_string()
 }
 
 pub fn apply_language(language: &str) -> bool {
@@ -86,4 +93,13 @@ pub fn trn(text: &str, args: &[&str]) -> String {
         out = out.replace(&format!("%{}", index + 1), arg);
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_hidden_space_wait_with_device_names_finds_its_translated_generic_text() {
+        assert_eq!(super::source("devices to update before the hidden space can change: Pixel 7, Old laptop"), "every device needs to update before the hidden space can change");
+        assert_eq!(super::source("the group Work already exists"), "the group Work already exists");
+    }
 }

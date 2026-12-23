@@ -1003,6 +1003,7 @@ pub struct InboxResult {
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct HiddenInfo {
     pub waiting_for_devices: bool,
+    pub waiting_for: Vec<String>,
     pub weaker_deniability: bool,
     pub entries: u32,
     pub opaque_rows: u32,
@@ -1016,6 +1017,12 @@ pub struct PeerInfo {
     pub addresses: Vec<String>,
     pub this: bool,
     pub seen: Option<u64>,
+    pub release: Option<String>,
+    pub protocol: u32,
+    pub last_seen: Option<u64>,
+    pub behind: bool,
+    pub outdated: bool,
+    pub silent: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -1224,6 +1231,7 @@ impl Tessera {
         self.with(|vault| {
             Ok(vault.hidden_status()?.map(|status| HiddenInfo {
                 waiting_for_devices: status.waiting_for_devices,
+                waiting_for: status.waiting_for,
                 weaker_deniability: status.weaker_deniability,
                 entries: status.entries as u32,
                 opaque_rows: status.opaque_rows as u32,
@@ -1450,12 +1458,27 @@ impl Tessera {
         let members = replica.members()?;
         let seen: std::collections::BTreeMap<String, u64> = replica.seen()?.into_iter().collect();
         let me = self.identity.fingerprint();
-        let mut peers: Vec<PeerInfo> = members.devices.values().map(|member| info(member, &me, &seen)).collect();
+        let now = now_millis();
+        let mut peers: Vec<PeerInfo> = members.devices.values().map(|member| info(member, &me, &seen, now)).collect();
         if let Some(legacy) = self.legacy_peer()?
             && !members.contains(&legacy.hub)
         {
             let address = if legacy.host.contains(':') { format!("[{}]:{}", legacy.host, legacy.port) } else { format!("{}:{}", legacy.host, legacy.port) };
-            peers.push(PeerInfo { fingerprint: legacy.hub.clone(), name: legacy.host, desktop: true, addresses: vec![address], this: false, seen: seen.get(&legacy.hub).copied() });
+            let seen = seen.get(&legacy.hub).copied();
+            peers.push(PeerInfo {
+                fingerprint: legacy.hub.clone(),
+                name: legacy.host,
+                desktop: true,
+                addresses: vec![address],
+                this: false,
+                seen,
+                release: None,
+                protocol: 1,
+                last_seen: seen,
+                behind: false,
+                outdated: true,
+                silent: false,
+            });
         }
         peers.sort_by_key(|peer| (!peer.this, peer.name.to_lowercase()));
         Ok(peers)
@@ -2079,6 +2102,9 @@ impl Tessera {
         let hidden = lock(&self.hidden_last).clone();
         let record = match hidden {
             Some(public) if public.is_empty() => {
+                if self.open_replica()?.members()?.behind().is_empty() {
+                    return Err(TesseraError::Invalid { detail: "this login cannot be kept while Tessera is locked yet, unlock Tessera and save it again".into() });
+                }
                 return Err(TesseraError::Invalid { detail: "every device must be updated before this save can be kept".into() });
             }
             Some(public) => inbox::save_locked_hidden_row(&self.replica, &payload, &public, self.identity.spki().to_vec(), |message| self.identity.sign(message))?,
@@ -2346,14 +2372,17 @@ impl Tessera {
         };
         let addresses = lock(&self.serving).as_ref().map_or_else(|| member.addresses.clone(), |serving| vec![serving.address.clone()]);
         let push = lock(&self.push).clone().unwrap_or_else(|| member.push.clone());
-        if member.kind == DeviceKind::Mobile
-            && member.addresses == addresses
-            && member.push == push
-            && member.version == tessera_core::members::APP_VERSION
-        {
+        if member.kind == DeviceKind::Mobile && member.addresses == addresses && member.push == push && member.profile_current(now_millis()) {
             return Ok(());
         }
-        let claim = Claim::Profile { fingerprint: me, kind: DeviceKind::Mobile, addresses, push, version: tessera_core::members::APP_VERSION };
+        let claim = Claim::Profile {
+            fingerprint: me,
+            kind: DeviceKind::Mobile,
+            addresses,
+            push,
+            version: tessera_core::members::APP_VERSION,
+            release: Some(tessera_core::RELEASE.to_owned()),
+        };
         let statement = sign_device(claim, now_millis(), self.identity.spki(), |message| self.identity.sign(message))?;
         replica.add_statement(&statement)?;
         Ok(())
@@ -2786,14 +2815,21 @@ const LOCK_DECOY_CHANCE: f64 = 1.0 / 2.0;
 
 const CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(4);
 
-fn info(member: &Member, me: &str, seen: &std::collections::BTreeMap<String, u64>) -> PeerInfo {
+fn info(member: &Member, me: &str, seen: &std::collections::BTreeMap<String, u64>, now: u64) -> PeerInfo {
+    let seen = seen.get(&member.fingerprint).copied();
     PeerInfo {
         fingerprint: member.fingerprint.clone(),
         name: member.name.clone(),
         desktop: member.kind == DeviceKind::Desktop,
         addresses: member.addresses.clone(),
         this: member.fingerprint == me,
-        seen: seen.get(&member.fingerprint).copied(),
+        seen,
+        release: member.release.clone(),
+        protocol: member.version,
+        last_seen: member.last_seen(seen, now),
+        behind: member.behind(),
+        outdated: member.outdated(),
+        silent: member.silent(seen, now),
     }
 }
 
@@ -2891,7 +2927,10 @@ mod tests {
             assert!(address.starts_with("127.0.0.1:"));
             assert_eq!(tessera.serve("127.0.0.1".into()).unwrap(), address);
             let mine = |tessera: &Tessera| tessera.peers().unwrap().into_iter().find(|peer| peer.this).unwrap();
-            assert_eq!(mine(&tessera).addresses, std::slice::from_ref(&address));
+            let me = mine(&tessera);
+            assert_eq!(me.addresses, std::slice::from_ref(&address));
+            assert_eq!((me.release.as_deref(), me.protocol), (Some(tessera_core::RELEASE), tessera_core::members::APP_VERSION), "the phone publishes its release");
+            assert!(me.last_seen.is_some() && !me.behind && !me.outdated && !me.silent, "{me:?}");
             let stranger = Tessera::new(tempfile::TempDir::new().unwrap().path().to_string_lossy().into_owned()).unwrap();
             let target = |fingerprint: String| Target { fingerprint, name: "Pixel".into(), address: address.clone() };
             assert!(stranger.reachable(target(tessera.fingerprint())), "the phone answers while it listens");
@@ -3418,6 +3457,30 @@ mod tests {
         restarted.unlock("quiet hidden battery".into()).unwrap();
         assert!(restarted.apply_inbox().unwrap().iter().all(|result| !result.applied), "the undone save is never applied");
         assert!(!restarted.entries().unwrap().iter().any(|entry| entry.title == "Undone"));
+    }
+
+    #[test]
+    fn a_hidden_locked_save_without_an_inbox_key_says_what_would_help() {
+        let directory = tempfile::TempDir::new().unwrap();
+        let tessera = Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
+        tessera.create_vault_with_hidden("correct horse battery".into(), Some("quiet hidden battery".into()), "Pixel".into()).unwrap();
+        tessera.publish_profile().unwrap();
+        let old = tessera_core::members::fingerprint(b"an old phone");
+        let sign = |claim: Claim| {
+            let statement = lock(&tessera.vault).as_ref().expect("open vault").sign_claim(claim).unwrap();
+            tessera.with(|vault| Ok(vault.add_statements(&[statement])?)).unwrap();
+        };
+        sign(Claim::Add { fingerprint: old.clone(), name: "Old phone".into(), kind: DeviceKind::Mobile });
+        let save = || {
+            *lock(&tessera.hidden_last) = Some(Vec::new());
+            match tessera.save_locked(Some("site.example".into()), None, "Site".into(), Some("user".into()), "pass".into(), None, None, None, None, 1_000, None, None, false, false) {
+                Err(TesseraError::Invalid { detail }) => detail,
+                other => panic!("a hidden save without a key is refused, got {other:?}"),
+            }
+        };
+        assert_eq!(save(), "every device must be updated before this save can be kept", "a device that never reported its version holds the key back");
+        sign(Claim::Remove { fingerprint: old });
+        assert_eq!(save(), "this login cannot be kept while Tessera is locked yet, unlock Tessera and save it again", "with every device current only unlocking helps");
     }
 
     #[test]

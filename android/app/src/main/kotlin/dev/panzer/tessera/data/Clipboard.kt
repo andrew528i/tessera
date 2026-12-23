@@ -29,11 +29,9 @@ object Clipboard {
         val manager = context.getSystemService(ClipboardManager::class.java)
         val label = "$LABEL ${SystemClock.elapsedRealtimeNanos()}"
         val clip = ClipData.newPlainText(label, text)
-        val cleared = sensitive || TesseraApplication.of(context).vault.isHidden()
-        if (cleared) {
-            clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
-        }
+        clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
         manager.setPrimaryClip(clip)
+        val cleared = sensitive || TesseraApplication.of(context).vault.isHidden()
         if (cleared) {
             WorkManager.getInstance(context).enqueueUniqueWork(
                 CLEARING,

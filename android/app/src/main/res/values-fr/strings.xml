@@ -99,8 +99,9 @@
     <string name="core_hidden_password_short">Le mot de passe caché doit comporter au moins 8 caractères</string>
     <string name="core_hidden_password_same">Le mot de passe caché doit différer du mot de passe ordinaire</string>
     <string name="core_hidden_already_exists">Ce mot de passe est déjà utilisé par un autre espace caché</string>
-    <string name="core_hidden_waiting_for_change">Mettez à jour les autres appareils avant de modifier un espace caché</string>
+    <string name="core_hidden_waiting_for_change">Mettez à jour ces appareils avant de modifier un espace caché : %1$s</string>
     <string name="core_hidden_waiting_for_save">Tous les appareils doivent être mis à jour pour conserver cet enregistrement</string>
+    <string name="core_locked_save_unlock_first">Cet identifiant ne peut pas encore être conservé tant que Tessera est verrouillé. Déverrouillez Tessera et enregistrez-le de nouveau</string>
     <string name="core_biometrics_ordinary_only">La biométrie n’ouvre que l’espace ordinaire</string>
     <string name="core_hidden_delete_inside">Ouvrez l\'espace caché pour le supprimer</string>
 </resources>

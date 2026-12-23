@@ -1320,12 +1320,20 @@ fn device(client: &mut Client, command: DeviceCommand) -> Outcome {
         DeviceCommand::List => {
             let devices: Vec<DeviceView> = call(client, &Request::Devices)?;
             for device in devices {
-                let seen = match (device.this, device.seen) {
+                let seen = match (device.this, device.last_seen) {
                     (true, _) => "this device".to_owned(),
-                    (false, Some(seen)) => format!("synced {}", output::date(seen)),
-                    (false, None) => "not synced with this one yet".to_owned(),
+                    (false, Some(seen)) => format!("last seen {}", output::date(seen)),
+                    (false, None) => "not seen yet".to_owned(),
                 };
-                println!("{}  {:<7}  {}  {seen}", &device.fingerprint[..8], device.kind, device.name);
+                let release = device.release.as_deref().map_or_else(|| "an older Tessera".to_owned(), |release| format!("Tessera {release}"));
+                let note = if device.behind {
+                    ", needs an update before a hidden space can change".to_owned()
+                } else if device.silent && !device.this {
+                    format!(", silent for {} days or more", tessera_core::members::SILENT_DAYS)
+                } else {
+                    String::new()
+                };
+                println!("{}  {:<7}  {}  {release}, {seen}{note}", &device.fingerprint[..8], device.kind, device.name);
             }
             Ok(())
         }
@@ -1525,6 +1533,12 @@ mod tests {
             added: 0,
             seen: None,
             addresses: Vec::new(),
+            release: None,
+            protocol: 1,
+            last_seen: None,
+            behind: false,
+            outdated: false,
+            silent: false,
         }
     }
 

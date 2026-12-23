@@ -26,6 +26,7 @@
     <string name="autofill_hold_hint">Удерживайте логин, чтобы вставить только одно его поле</string>
     <string name="autofill_which_field">Что вставить в это поле?</string>
     <string name="autofill_code_copied">Одноразовый код скопирован</string>
+    <string name="autofill_fill_again">Заполнить снова: %1$s</string>
     <string name="autofill_nothing_to_fill">В этом логине нет данных для этих полей</string>
 
     <string name="autofill_strong_password">Надёжный пароль</string>

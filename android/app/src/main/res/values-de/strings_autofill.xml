@@ -26,6 +26,7 @@
     <string name="autofill_hold_hint">Halten Sie einen Login gedrückt, um nur eines seiner Felder einzufügen</string>
     <string name="autofill_which_field">Was gehört in dieses Feld?</string>
     <string name="autofill_code_copied">Einmalcode kopiert</string>
+    <string name="autofill_fill_again">Erneut ausfüllen: %1$s</string>
     <string name="autofill_nothing_to_fill">Dieser Login hat nichts für diese Felder</string>
 
     <string name="autofill_strong_password">Starkes Passwort</string>

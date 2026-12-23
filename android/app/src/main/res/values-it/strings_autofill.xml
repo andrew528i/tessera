@@ -26,6 +26,7 @@
     <string name="autofill_hold_hint">Tieni premuto un login per inserire solo uno dei suoi campi</string>
     <string name="autofill_which_field">Cosa va in questo campo?</string>
     <string name="autofill_code_copied">Codice monouso copiato</string>
+    <string name="autofill_fill_again">Compila di nuovo: %1$s</string>
     <string name="autofill_nothing_to_fill">Questo login non ha niente per questi campi</string>
 
     <string name="autofill_strong_password">Password forte</string>

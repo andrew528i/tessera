@@ -26,6 +26,7 @@
     <string name="autofill_hold_hint">Mantén pulsado un inicio de sesión para rellenar solo uno de sus campos</string>
     <string name="autofill_which_field">¿Qué va en este campo?</string>
     <string name="autofill_code_copied">Código de un solo uso copiado</string>
+    <string name="autofill_fill_again">Volver a rellenar: %1$s</string>
     <string name="autofill_nothing_to_fill">Este inicio de sesión no tiene nada para estos campos</string>
 
     <string name="autofill_strong_password">Contraseña segura</string>

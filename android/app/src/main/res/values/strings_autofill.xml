@@ -26,6 +26,7 @@
     <string name="autofill_hold_hint">Touch and hold a login to fill just one of its fields</string>
     <string name="autofill_which_field">What goes in this field?</string>
     <string name="autofill_code_copied">One-time code copied</string>
+    <string name="autofill_fill_again">Fill again: %1$s</string>
     <string name="autofill_nothing_to_fill">This login has nothing for these fields</string>
 
     <string name="autofill_strong_password">Strong password</string>

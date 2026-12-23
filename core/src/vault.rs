@@ -3194,8 +3194,8 @@ impl Vault {
                     continue;
                 }
                 match inbox::open_any_hidden_record(&pairs, header.vault, row.id, &inner) {
-                    Ok(record) => candidates.push((id, row.hash.clone(), Found::Record(Box::new(record)))),
-                    Err(Error::Invalid(message)) => candidates.push((id, row.hash.clone(), Found::Rejected(message))),
+                    Ok(record) => candidates.push((id, replica::hash(&inner), Found::Record(Box::new(record)))),
+                    Err(Error::Invalid(message)) => candidates.push((id, replica::hash(&inner), Found::Rejected(message))),
                     Err(_) => {}
                 }
             }
@@ -3648,12 +3648,11 @@ impl Batch<'_> {
     }
 
     fn is_record(&self, row: &Row) -> bool {
-        if self.applying.as_ref().is_some_and(|hash| *hash != row.hash) {
-            return false;
-        }
         let (pairs, vault) = &self.records;
         self.outer.as_ref().is_some_and(|outer| {
-            hidden::outer_open(outer, row.epoch, row.id, &row.blob).is_ok_and(|inner| inbox::open_any_hidden_record(pairs, *vault, row.id, &inner).is_ok())
+            hidden::outer_open(outer, row.epoch, row.id, &row.blob).is_ok_and(|inner| {
+                self.applying.as_ref().is_none_or(|hash| *hash == replica::hash(&inner)) && inbox::open_any_hidden_record(pairs, *vault, row.id, &inner).is_ok()
+            })
         })
     }
 

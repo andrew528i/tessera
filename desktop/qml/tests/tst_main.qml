@@ -300,7 +300,8 @@ TestCase {
         press("changePasswordAccept")
         settle()
         compare(fake.last("changePassword"), ["changePassword", "correct horse", "second ordinary", "second ordinary"])
-        dialog.close()
+        main.changePasswordOpen = false
+        tryVerify(() => findChild(main, "changePasswordDialog") === null, 3000, "the closed dialog is released")
         settle()
     }
 
@@ -3405,7 +3406,7 @@ TestCase {
         settle()
         verify(!dialog.opened, "the change password result closes it")
         main.changePasswordOpen = false
-        dialog.close()
+        tryVerify(() => findChild(main, "changePasswordDialog") === null, 3000, "the closed dialog is released")
         settle()
     }
 
@@ -3464,7 +3465,7 @@ TestCase {
         settle()
         compare(named("changeCurrent").field.echoMode, TextInput.Password, "the reopened dialog masks the field again")
         main.changePasswordOpen = false
-        dialog.close()
+        tryVerify(() => findChild(main, "changePasswordDialog") === null, 3000, "the closed dialog is released")
         settle()
 
         fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })

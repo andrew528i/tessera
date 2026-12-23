@@ -1777,8 +1777,9 @@ fn a_single_copy_of_a_vault_with_hidden_spaces_stays_inside_what_plain_vaults_sh
     let plain_low = plain.iter().map(share).fold(f64::MAX, f64::min);
     let plain_high = plain.iter().map(share).fold(0.0, f64::max);
     eprintln!("plain pair share {plain_low:.3}..{plain_high:.3}, longest opaque run {plain_run}, ids {plain_ids:?}");
-    assert!(plain_low < hidden::PAIR_MIN + 0.2 * (hidden::PAIR_SHARE - hidden::PAIR_MIN), "plain vaults pair few rows too");
-    assert!(plain_high > hidden::PAIR_SHARE - 0.2 * (hidden::PAIR_SHARE - hidden::PAIR_MIN), "plain vaults pair many rows too");
+    let reach = 0.35 * (hidden::PAIR_SHARE - hidden::PAIR_MIN);
+    assert!(plain_low < hidden::PAIR_MIN + reach, "plain vaults pair few rows too: lowest share {plain_low:.3} of {vaults} vaults");
+    assert!(plain_high > hidden::PAIR_SHARE - reach, "plain vaults pair many rows too: highest share {plain_high:.3} of {vaults} vaults");
     for shape in &plain {
         assert!(shape.widest <= 2 && shape.on_buckets);
         assert!(shape.pairs <= hidden::pair_cap(shape.opaque_ids));

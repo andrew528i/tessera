@@ -750,6 +750,8 @@ fun EditScreen(
                 confirmButton = {
                     TextButton(onClick = {
                         duplicate = null
+                        finished[0] = true
+                        EditDrafts.clear(draftKey)
                         onOpen(existing)
                     }, modifier = Modifier.testTag("openExisting")) { Text(stringResource(R.string.edit_open_existing)) }
                 },
@@ -768,6 +770,8 @@ fun EditScreen(
                 attach = null
                 busy = false
                 onMessage(resources.getString(R.string.edit_totp_saved_to, label))
+                finished[0] = true
+                EditDrafts.clear(draftKey)
                 onDone(target)
             }.onFailure {
                 busy = false

@@ -26,6 +26,7 @@
     <string name="autofill_hold_hint">ログインを長押しすると、その項目を 1 つだけ入力できます</string>
     <string name="autofill_which_field">この欄に入力するものを選んでください</string>
     <string name="autofill_code_copied">ワンタイムコードをコピーしました</string>
+    <string name="autofill_fill_again">もう一度入力: %1$s</string>
     <string name="autofill_nothing_to_fill">このログインには、これらの欄に入力できる情報がありません</string>
 
     <string name="autofill_strong_password">強力なパスワード</string>
@@ -72,6 +73,7 @@
     <string name="quick_open">Tessera で開く</string>
     <string name="quick_one_time_code">ワンタイムコード</string>
     <string name="quick_copy">%1$sをコピー</string>
+    <string name="quick_nothing_to_copy">コピーできる項目はありません</string>
     <string name="autofill_sheet_locked">Tessera のロック解除時に追加されます</string>
     <string name="autofill_saved_title">Tessera に保存しました</string>
     <string name="autofill_updated_title">Tessera でパスワードを更新しました</string>

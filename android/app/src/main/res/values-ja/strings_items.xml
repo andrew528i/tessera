@@ -76,6 +76,8 @@
     <string name="item_app_not_installed">%1$s はこのスマートフォンにインストールされていません</string>
     <string name="item_more">その他</string>
     <string name="item_edited_ago">最終編集：%1$s</string>
+    <string name="item_bare">まだ何も保存されていません</string>
+    <string name="item_bare_add">詳細を追加</string>
 
     <string name="item_files">ファイル</string>
     <string name="item_save_file">%1$s を保存</string>

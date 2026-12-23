@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Checkout that rebuilds on a country change</title></head>
+<body>
+  <h1>Checkout</h1>
+  <form id="checkout" onsubmit="return false"></form>
+  <script>
+    const delay = Number(new URLSearchParams(location.search).get("delay") || 0);
+    let rebuilt = 0;
+    function render(country) {
+      const form = document.getElementById("checkout");
+      form.innerHTML = `
+        <h2>Payment</h2>
+        <label>Card number <input id="number" autocomplete="cc-number" inputmode="numeric"></label>
+        <label>Expiry <input id="expiry" autocomplete="cc-exp" placeholder="MM / YY"></label>
+        <label>CVC <input id="cvc" autocomplete="cc-csc" maxlength="4"></label>
+        <h2>Billing address</h2>
+        <label>Country <select id="country"><option value="DE">Germany</option><option value="AM">Armenia</option></select></label>
+        <input id="first" placeholder="First name">
+        <input id="last" placeholder="Last name">
+        <label>Phone number <input id="phone" type="tel" value="${country === "AM" ? "+374 " : "+49 "}"></label>
+        <label>City <input id="city"></label>
+        <button>Pay</button>`;
+      document.getElementById("country").value = country;
+      document.body.dataset.rebuilt = String(rebuilt);
+      const phone = document.getElementById("phone");
+      const code = country === "AM" ? "+374 " : "+49 ";
+      phone.addEventListener("input", () => {
+        if (!phone.value.startsWith(code)) {
+          phone.value = code + phone.value.replace(/\D/g, "");
+        }
+      });
+      document.getElementById("country").addEventListener("change", (event) => {
+        const chosen = event.target.value;
+        setTimeout(() => {
+          rebuilt += 1;
+          render(chosen);
+        }, delay);
+      });
+    }
+    render("DE");
+  </script>
+</body>
+</html>

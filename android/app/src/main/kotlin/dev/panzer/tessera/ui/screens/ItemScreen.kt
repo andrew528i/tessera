@@ -37,7 +37,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
@@ -102,6 +101,7 @@ import dev.panzer.tessera.ui.FieldSpec
 import dev.panzer.tessera.ui.MarkdownItem
 import dev.panzer.tessera.ui.MarkdownLinkDialog
 import dev.panzer.tessera.ui.MarkdownView
+import dev.panzer.tessera.ui.components.CopyButton
 import dev.panzer.tessera.ui.markdownPlainText
 import dev.panzer.tessera.ui.markdownTooLarge
 import dev.panzer.tessera.ui.plainSpans
@@ -321,6 +321,8 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
     val listed = (if (card) ordered.filter { it.first.name !in CARD_FIELDS } else ordered.filter { !(noteMarkdown && it.first.name == NOTES) })
         .filter { it.first.name !in BILLING_FIELDS }
     val labels = ordered.associate { (spec, _) -> spec.name to stringResource(spec.label) }
+    val bare = !card && billing.isEmpty() && listed.isEmpty() && values[TOTP]?.value.isNullOrEmpty() && !noteMarkdown && values[PASSKEY_RP]?.value.isNullOrEmpty() &&
+        network == null && urls.isEmpty() && apps.isEmpty() && custom.isEmpty() && current.attachments.isEmpty()
 
     @Composable
     fun FieldRows(rows: List<Pair<FieldSpec, Field>>) {
@@ -368,6 +370,12 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
                             current.entry.tags.forEach { TagLabel(it) }
                         }
                     }
+                }
+            }
+            if (bare) {
+                Column(Modifier.testTag("bareEntry")) {
+                    Text(stringResource(R.string.item_bare), style = MaterialTheme.typography.bodyLarge, color = Palette.muted)
+                    QuietButton(stringResource(R.string.item_bare_add), onClick = onEdit, flush = true, tag = "bareEntryEdit")
                 }
             }
             if (card) {
@@ -435,13 +443,7 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
                                     )
                                 }
                             }
-                            IconButton(onClick = { copy(noteLabel, markdownPlainText(raw), sensitive) }, modifier = Modifier.testTag("mdCopyIcon")) {
-                                Icon(
-                                    Icons.Rounded.ContentCopy,
-                                    contentDescription = stringResource(R.string.field_copy_named, noteLabel),
-                                    tint = Palette.accent,
-                                )
-                            }
+                            CopyButton(stringResource(R.string.field_copy_named, noteLabel), { copy(noteLabel, markdownPlainText(raw), sensitive) }, tag = "mdCopyIcon")
                         }
                         if (!visible) {
                             Text(
@@ -852,9 +854,7 @@ private fun TotpRow(code: Code, onCopy: () -> Unit) {
             )
         }
         Countdown(code.remaining.toLong(), code.period.toLong(), size = 34.dp, modifier = Modifier.testTag("totpCountdown"))
-        IconButton(onClick = onCopy) {
-            Icon(Icons.Rounded.ContentCopy, contentDescription = stringResource(R.string.field_copy_named, stringResource(R.string.item_one_time_code)), tint = Palette.accent)
-        }
+        CopyButton(stringResource(R.string.field_copy_named, stringResource(R.string.item_one_time_code)), onCopy)
     }
 }
 

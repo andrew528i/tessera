@@ -1283,6 +1283,7 @@ class AutofillActivity : SheetActivity() {
             }.onSuccess { dataset ->
                 if (dataset != null) {
                     vault.markUsed(id)
+                    if (!vault.isHidden()) RecentCards.remember(form.target, id)
                     Diagnostics.log("autofill", "filled a card into ${form.cards.size} fields")
                     vault.touchSession(form.target)
                     deliver(dataset)

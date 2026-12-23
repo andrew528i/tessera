@@ -76,6 +76,8 @@
     <string name="item_app_not_installed">%1$s is not installed on this phone</string>
     <string name="item_more">More</string>
     <string name="item_edited_ago">Edited %1$s</string>
+    <string name="item_bare">Nothing saved here yet</string>
+    <string name="item_bare_add">Add details</string>
 
     <string name="item_files">Files</string>
     <string name="item_save_file">Save %1$s</string>

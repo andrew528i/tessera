@@ -26,6 +26,7 @@
     <string name="autofill_hold_hint">Tieni premuto un login per inserire solo uno dei suoi campi</string>
     <string name="autofill_which_field">Cosa va in questo campo?</string>
     <string name="autofill_code_copied">Codice monouso copiato</string>
+    <string name="autofill_fill_again">Compila di nuovo: %1$s</string>
     <string name="autofill_nothing_to_fill">Questo login non ha niente per questi campi</string>
 
     <string name="autofill_strong_password">Password forte</string>
@@ -76,6 +77,7 @@
     <string name="quick_open">Apri in Tessera</string>
     <string name="quick_one_time_code">Codice monouso</string>
     <string name="quick_copy">Copia %1$s</string>
+    <string name="quick_nothing_to_copy">Niente da copiare qui</string>
     <string name="autofill_sheet_locked">Aggiunto allo sblocco di Tessera</string>
     <string name="autofill_saved_title">Salvato in Tessera</string>
     <string name="autofill_updated_title">Password aggiornata in Tessera</string>

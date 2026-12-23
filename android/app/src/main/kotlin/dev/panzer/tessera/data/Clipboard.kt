@@ -13,13 +13,12 @@ import androidx.work.Worker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import dev.panzer.tessera.R
-import dev.panzer.tessera.TesseraApplication
 import java.util.concurrent.TimeUnit
 
 object Clipboard {
     const val CLEAR_AFTER_MILLIS = 30_000L
     private const val LABEL = "Tessera"
-    private const val CLEARING = "clear-clipboard"
+    internal const val CLEARING = "clear-clipboard"
     internal const val CLEARS = "label"
 
     fun copied(context: Context, label: String, sensitive: Boolean): String =
@@ -31,8 +30,7 @@ object Clipboard {
         val clip = ClipData.newPlainText(label, text)
         clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
         manager.setPrimaryClip(clip)
-        val cleared = sensitive || TesseraApplication.of(context).vault.isHidden()
-        if (cleared) {
+        if (sensitive) {
             WorkManager.getInstance(context).enqueueUniqueWork(
                 CLEARING,
                 ExistingWorkPolicy.REPLACE,

@@ -26,6 +26,7 @@
     <string name="autofill_hold_hint">Mantén pulsado un inicio de sesión para rellenar solo uno de sus campos</string>
     <string name="autofill_which_field">¿Qué va en este campo?</string>
     <string name="autofill_code_copied">Código de un solo uso copiado</string>
+    <string name="autofill_fill_again">Volver a rellenar: %1$s</string>
     <string name="autofill_nothing_to_fill">Este inicio de sesión no tiene nada para estos campos</string>
 
     <string name="autofill_strong_password">Contraseña segura</string>
@@ -76,6 +77,7 @@
     <string name="quick_open">Abrir en Tessera</string>
     <string name="quick_one_time_code">Código de un solo uso</string>
     <string name="quick_copy">Copiar %1$s</string>
+    <string name="quick_nothing_to_copy">No hay nada que copiar aquí</string>
     <string name="autofill_sheet_locked">Se añade al desbloquear Tessera</string>
     <string name="autofill_saved_title">Guardado en Tessera</string>
     <string name="autofill_updated_title">Contraseña actualizada en Tessera</string>

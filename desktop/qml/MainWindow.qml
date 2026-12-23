@@ -620,7 +620,9 @@ Window {
         recoverDialog.password = ""
         changePasswordOpen = false
         changePasswordWrongCurrent = false
-        changePasswordDialog.resetForm()
+        if (changePasswordDialog) {
+            changePasswordDialog.resetForm()
+        }
         unlock.clearPassword()
         welcome.clearPasswords()
         importExportPage.view.reset()
@@ -973,11 +975,14 @@ Window {
         lastError = ""
         changePasswordWrongCurrent = false
         changePasswordOpen = true
+        if (!changePasswordDialog) {
+            changePasswordDialog = changePasswordComponent.createObject(main.contentItem, { "main": main })
+        }
         changePasswordDialog.open()
     }
 
     function changePasswordFinished() {
-        if (!changePasswordDialog.opened) {
+        if (!changePasswordDialog || !changePasswordDialog.opened) {
             return
         }
         changePasswordDialog.busy = false
@@ -1913,9 +1918,19 @@ Window {
         main: main
     }
 
-    ChangePasswordDialog {
-        id: changePasswordDialog
-        main: main
+    property var changePasswordDialog: null
+
+    Component {
+        id: changePasswordComponent
+        ChangePasswordDialog {
+            id: shownChangePassword
+            onClosed: Qt.callLater(() => {
+                if (!shownChangePassword.main.changePasswordOpen && shownChangePassword.main.changePasswordDialog === shownChangePassword) {
+                    shownChangePassword.main.changePasswordDialog = null
+                    shownChangePassword.destroy()
+                }
+            })
+        }
     }
 
     RecoverDialog {

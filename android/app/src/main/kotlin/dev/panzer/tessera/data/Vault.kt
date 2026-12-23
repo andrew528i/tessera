@@ -9,6 +9,7 @@ import dev.panzer.tessera.R
 import dev.panzer.tessera.autofill.BrowserDomains
 import dev.panzer.tessera.autofill.ConfirmedSaves
 import dev.panzer.tessera.autofill.PendingGenerated
+import dev.panzer.tessera.autofill.RecentCards
 import dev.panzer.tessera.autofill.RecentLogins
 import dev.panzer.tessera.autofill.Target as FillTarget
 import dev.panzer.tessera.autofill.TesseraAutofillService
@@ -224,6 +225,7 @@ class Vault(
         searchOrders.clear()
         if (hiddenOpen) {
             RecentLogins.clear()
+            RecentCards.clear()
             ConfirmedSaves.clear()
             PendingGenerated.clearAll()
             BrowserDomains.clear()
@@ -376,6 +378,7 @@ class Vault(
         _held.value = withContext(Dispatchers.IO) { locked.load().filter { it.held } }
         if (!hiddenOpen && hiddenBefore) {
             RecentLogins.clear()
+            RecentCards.clear()
             ConfirmedSaves.clear()
             PendingGenerated.clearAll()
             BrowserDomains.clear()

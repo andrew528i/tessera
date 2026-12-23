@@ -368,7 +368,8 @@ impl Shared {
 
     fn close_listen(&self, listening: Listening) {
         let _ = listening.stop.send(());
-        let _ = self.handle.block_on(async move { tokio::time::timeout(LISTEN_CLOSE, listening.closed).await });
+        let closed = listening.closed;
+        let _ = self.handle.block_on(async move { tokio::time::timeout(LISTEN_CLOSE, closed).await });
     }
 
     fn spawn_listen(self: &Arc<Self>, listen: Listen) -> std::result::Result<Listening, ApiError> {

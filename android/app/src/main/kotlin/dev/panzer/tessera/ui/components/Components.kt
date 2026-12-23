@@ -2,13 +2,18 @@ package dev.panzer.tessera.ui.components
 
 import android.graphics.Bitmap
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +32,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -35,7 +41,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
@@ -54,6 +59,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
@@ -76,6 +82,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.PlatformTextStyle
@@ -232,13 +239,16 @@ fun PrimaryButton(
     fill: Boolean = true,
 ) {
     val shape = MaterialTheme.shapes.small
+    val source = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
+            .scaled(pressedScale(source))
             .widthIn(min = 96.dp)
             .heightIn(min = 44.dp)
             .clip(shape)
             .background(if (enabled) Palette.accent else Palette.raised)
-            .clickable(enabled = enabled && !busy, onClick = onClick)
+            .clickable(interactionSource = source, indication = LocalIndication.current, enabled = enabled && !busy, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = text }
             .padding(horizontal = 20.dp)
             .testTag(tag),
         contentAlignment = Alignment.Center,
@@ -255,13 +265,15 @@ fun PrimaryButton(
 fun OutlinedButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Palette.accent, tag: String = "", fill: Boolean = true, enabled: Boolean = true, busy: Boolean = false) {
     val shape = MaterialTheme.shapes.small
     val tint = outlinedTint(enabled, color, Palette.faint)
+    val source = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
+            .scaled(pressedScale(source))
             .widthIn(min = 96.dp)
             .heightIn(min = 44.dp)
             .clip(shape)
             .border(1.dp, tint, shape)
-            .clickable(enabled = enabled && !busy, onClick = onClick)
+            .clickable(interactionSource = source, indication = LocalIndication.current, enabled = enabled && !busy, role = Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp)
             .testTag(tag),
         contentAlignment = Alignment.Center,
@@ -278,7 +290,7 @@ fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
     Box(
         modifier = modifier
             .clip(MaterialTheme.shapes.small)
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = if (flush) 0.dp else 14.dp, vertical = 12.dp)
             .testTag(tag),
         contentAlignment = Alignment.Center,
@@ -361,6 +373,7 @@ fun TesseraTextField(
                     .padding(vertical = 15.dp)
                     .let { if (focusRequester != null) it.focusRequester(focusRequester) else it }
                     .let { if (label.isNotEmpty()) it.semantics { contentDescription = label } else it }
+                    .let { if (shownProblem != null) it.semantics { error(shownProblem) } else it }
                     .onFocusChanged {
                         focused = it.isFocused
                         editing = editing.copy(selection = TextRange(if (it.isFocused) editing.text.length else 0))
@@ -460,11 +473,7 @@ fun FieldRow(
                 )
             }
         }
-        if (onCopy != null) {
-            IconButton(onClick = onCopy) {
-                Icon(Icons.Rounded.ContentCopy, contentDescription = stringResource(R.string.field_copy_named, label), tint = Palette.accent)
-            }
-        }
+        if (onCopy != null) CopyButton(stringResource(R.string.field_copy_named, label), onCopy, tag = "fieldCopy")
         trailing?.invoke()
     }
 }
@@ -520,11 +529,17 @@ fun IconAction(icon: ImageVector, description: String, onClick: () -> Unit, tint
 }
 
 @Composable
-fun SettingRow(title: String, subtitle: String?, onClick: (() -> Unit)?, trailing: @Composable (() -> Unit)? = null, tag: String = "", color: Color = Palette.text, leading: @Composable (() -> Unit)? = null, subtitleFullWidth: Boolean = false) {
+fun SettingRow(title: String, subtitle: String?, onClick: (() -> Unit)?, trailing: @Composable (() -> Unit)? = null, tag: String = "", color: Color = Palette.text, leading: @Composable (() -> Unit)? = null, subtitleFullWidth: Boolean = false, toggled: Boolean? = null, onToggle: ((Boolean) -> Unit)? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .let { if (onClick != null) it.clickable(onClick = onClick) else it }
+            .let {
+                when {
+                    onClick != null -> it.clickable(onClick = onClick)
+                    toggled != null && onToggle != null -> it.toggleable(value = toggled, role = Role.Switch, onValueChange = onToggle)
+                    else -> it
+                }
+            }
             .then(if (subtitle == null) Modifier.height(52.dp) else Modifier.padding(vertical = 14.dp))
             .padding(horizontal = 18.dp)
             .testTag(tag),
@@ -582,12 +597,22 @@ fun EntryChoice(entry: Entry, tag: String, modifier: Modifier = Modifier, held: 
 
 @Composable
 fun EntryLines(title: String, tags: List<Tag>, detail: String?) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        tags.forEach { TagLabel(it) }
-    }
-    if (detail != null) {
-        Text(detail, color = Palette.muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+    Box(contentAlignment = Alignment.CenterStart) {
+        if (detail == null) {
+            Column(Modifier.alpha(0f).clearAndSetSemantics { }) {
+                Text(" ", style = MaterialTheme.typography.titleMedium)
+                Text(" ", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+        Column {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.titleMedium, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                tags.forEach { TagLabel(it) }
+            }
+            if (detail != null) {
+                Text(detail, color = Palette.muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
     }
 }
 
@@ -665,8 +690,18 @@ fun StatusMark(icon: ImageVector, tint: Color) {
 fun SelectionMark(selected: Boolean, modifier: Modifier = Modifier) {
     val fill by animateColorAsState(if (selected) Palette.accent else Color.Transparent, label = "selectionFill")
     val line by animateColorAsState(if (selected) Palette.accent else Palette.faint, label = "selectionLine")
+    val pop = remember { Animatable(1f) }
+    var was by remember { mutableStateOf(selected) }
+    LaunchedEffect(selected) {
+        if (selected && !was) {
+            pop.snapTo(SELECTION_POP)
+            pop.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
+        }
+        was = selected
+    }
     Box(
         modifier = modifier
+            .scaled(pop.value)
             .size(24.dp)
             .clip(CircleShape)
             .background(fill)
@@ -676,6 +711,8 @@ fun SelectionMark(selected: Boolean, modifier: Modifier = Modifier) {
         if (selected) Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
     }
 }
+
+private const val SELECTION_POP = 0.7f
 
 @Composable
 fun heldTint(held: Boolean): Color = animateColorAsState(if (held) Palette.accent.copy(alpha = 0.16f) else Color.Transparent, label = "held").value

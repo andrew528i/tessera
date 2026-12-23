@@ -114,6 +114,10 @@ class QuickFlowTest {
             assertTrue("a six digit code", Regex("""\d{6}""").matches(clipboard()))
             device.pressBack()
             device.wait(Until.gone(By.text("quick@example.com")), 10_000)
+            val search = By.clazz("android.widget.EditText").pkg(app.packageName)
+            assertEquals("Back keeps the search text", title, find(search, "the search field").text)
+            repeat(3) { if (!device.wait(Until.gone(search), 1_500)) device.pressBack() }
+            assertTrue("Back closed the sheet", device.wait(Until.gone(search), 10_000))
 
             app.vault.lock()
             openSheet()

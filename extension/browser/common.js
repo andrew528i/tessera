@@ -60,23 +60,67 @@ async function inPage(tabId, ...args) {
   }
 }
 
-async function fillTab(tabId, origin, login, { anchor = null, card = false } = {}) {
-  const page = await inPage(tabId, "describe");
-  if (!page || page.origin !== origin) {
-    return "changed";
+const SETTLE_POLL_MILLIS = 150;
+const SETTLE_MOST_MILLIS = 2000;
+
+async function settledPage(tabId, origin) {
+  const deadline = Date.now() + SETTLE_MOST_MILLIS;
+  let last = null;
+  let steady = 0;
+  while (Date.now() < deadline) {
+    await new Promise((done) => setTimeout(done, SETTLE_POLL_MILLIS));
+    const page = await inPage(tabId, "describe");
+    if (!page || page.origin !== origin) {
+      return null;
+    }
+    steady = last && page.signature === last.signature ? steady + 1 : 0;
+    last = page;
+    if (steady >= 2) {
+      break;
+    }
   }
+  return last;
+}
+
+function fillRequest(origin, login, page, anchor, card) {
   const request = card ? { op: "fill_card", origin, id: login.id, form: page.form } : { op: "fill", origin, id: login.id, form: page.form, code: Boolean(login.totp) };
   if (anchor !== null && anchor < page.form.fields.length) {
     request.anchor = anchor;
   }
-  const reply = await ask(request);
+  return request;
+}
+
+async function fillTab(tabId, origin, login, { anchor = null, card = false } = {}) {
+  let page = await inPage(tabId, "describe");
+  if (!page || page.origin !== origin) {
+    return "changed";
+  }
+  const reply = await ask(fillRequest(origin, login, page, anchor, card));
   if (reply.error) {
     return reply.error;
   }
   if (!reply.ok?.values?.length) {
     return reply.ok?.reason ?? "failed";
   }
-  if ((await inPage(tabId, "fill", origin, page.signature, reply.ok.values)) !== true) {
+  let values = reply.ok.values;
+  const first = values.filter((value) => value.first);
+  if (first.length && first.length < values.length) {
+    if ((await inPage(tabId, "fill", origin, page.signature, first)) !== true) {
+      return "changed";
+    }
+    const settled = await settledPage(tabId, origin);
+    if (!settled) {
+      return "changed";
+    }
+    const again = await ask(fillRequest(origin, login, settled, null, card));
+    if (again.error) {
+      return again.error;
+    }
+    values = again.ok?.values ?? [];
+    page = settled;
+    values = values.filter((value) => !value.first);
+  }
+  if (values.length && (await inPage(tabId, "fill", origin, page.signature, values)) !== true) {
     return "changed";
   }
   return reply.ok.values.some((value) => value.kind === "password") ? "filled" : "partly";

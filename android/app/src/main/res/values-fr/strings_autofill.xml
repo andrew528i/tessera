@@ -26,6 +26,7 @@
     <string name="autofill_hold_hint">Maintenez un identifiant appuyé pour ne remplir qu\'un seul de ses champs</string>
     <string name="autofill_which_field">Que mettre dans ce champ ?</string>
     <string name="autofill_code_copied">Code à usage unique copié</string>
+    <string name="autofill_fill_again">Remplir à nouveau : %1$s</string>
     <string name="autofill_nothing_to_fill">Cet identifiant n\'a rien pour ces champs</string>
 
     <string name="autofill_strong_password">Mot de passe fort</string>
@@ -76,6 +77,7 @@
     <string name="quick_open">Ouvrir dans Tessera</string>
     <string name="quick_one_time_code">Code à usage unique</string>
     <string name="quick_copy">Copier %1$s</string>
+    <string name="quick_nothing_to_copy">Rien à copier ici</string>
     <string name="autofill_sheet_locked">Ajouté au déverrouillage de Tessera</string>
     <string name="autofill_saved_title">Enregistré dans Tessera</string>
     <string name="autofill_updated_title">Mot de passe mis à jour dans Tessera</string>

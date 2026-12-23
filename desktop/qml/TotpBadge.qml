@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import QtQuick.Window
-import "Icons.js" as Icons
+import QtQuick.Shapes
 
 Item {
     id: badge
@@ -24,28 +23,38 @@ Item {
 
     TesseraPalette { id: theme }
 
-    Image {
-        objectName: "totpRing"
+    Shape {
         anchors.fill: parent
-        source: Icons.image(badge.ring())
-        sourceSize.width: Math.ceil(badge.size * Screen.devicePixelRatio)
-        sourceSize.height: Math.ceil(badge.size * Screen.devicePixelRatio)
-        cache: false
-        smooth: true
-    }
+        preferredRendererType: Shape.CurveRenderer
+        antialiasing: true
 
-    function ring() {
-        const radius = size / 2 - 1.5
-        const length = 2 * Math.PI * radius
-        const shown = length * shownFraction
-        const circle = "<circle cx=\"" + size / 2 + "\" cy=\"" + size / 2 + "\" r=\"" + radius + "\" fill=\"none\" stroke-width=\"3\" "
-        let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 " + size + " " + size + "\">"
-            + circle + "stroke=\"" + Icons.rgb(theme.mid) + "\" stroke-opacity=\"" + theme.mid.a + "\"/>"
-        if (shown > 0) {
-            svg += circle + "stroke=\"" + Icons.rgb(tint) + "\" stroke-opacity=\"" + tint.a + "\" stroke-linecap=\"round\" stroke-dasharray=\""
-                + shown + " " + length + "\" transform=\"rotate(-90 " + size / 2 + " " + size / 2 + ")\"/>"
+        ShapePath {
+            strokeColor: theme.mid
+            strokeWidth: 3
+            fillColor: "transparent"
+            PathAngleArc {
+                centerX: badge.width / 2
+                centerY: badge.height / 2
+                radiusX: badge.width / 2 - 1.5
+                radiusY: badge.height / 2 - 1.5
+                startAngle: 0
+                sweepAngle: 360
+            }
         }
-        return svg + "</svg>"
+        ShapePath {
+            strokeColor: badge.tint
+            strokeWidth: 3
+            fillColor: "transparent"
+            capStyle: ShapePath.RoundCap
+            PathAngleArc {
+                centerX: badge.width / 2
+                centerY: badge.height / 2
+                radiusX: badge.width / 2 - 1.5
+                radiusY: badge.height / 2 - 1.5
+                startAngle: -90
+                sweepAngle: 360 * badge.shownFraction
+            }
+        }
     }
 
     Label {

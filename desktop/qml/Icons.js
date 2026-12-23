@@ -39,16 +39,6 @@ var paths = {
     "window": "M2.5 3.5h11v9h-11zM2.5 6.5h11"
 }
 
-function rgb(color) {
-    return "rgb(" + Math.round(color.r * 255) + "," + Math.round(color.g * 255) + "," + Math.round(color.b * 255) + ")"
-}
-
 function image(svg) {
     return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg)
-}
-
-function url(name, color) {
-    return image("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\"><path d=\"" + paths[name]
-        + "\" fill=\"none\" stroke=\"" + rgb(color) + "\" stroke-opacity=\"" + color.a
-        + "\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>")
 }

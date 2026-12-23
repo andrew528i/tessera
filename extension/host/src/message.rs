@@ -3,7 +3,7 @@ use std::io::{Read, Write};
 use serde::{Deserialize, Serialize};
 use tessera_api::Secret;
 use tessera_core::Id;
-use tessera_core::checkout::Choice;
+use tessera_core::checkout::{self, Choice, Section};
 use tessera_core::form::{Field, FieldKind, Input};
 use zeroize::Zeroizing;
 
@@ -30,6 +30,7 @@ pub struct Page {
     pub groups: Vec<i32>,
     pub buttons: Vec<(i32, String)>,
     pub choices: Vec<Vec<Choice>>,
+    pub sections: Vec<Option<Section>>,
 }
 
 #[derive(Debug)]
@@ -91,6 +92,15 @@ struct Form {
     buttons: String,
     #[serde(default)]
     forms: Vec<Group>,
+    #[serde(default)]
+    headings: Vec<Heading>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Heading {
+    text: String,
+    at: usize,
 }
 
 #[derive(Deserialize)]
@@ -261,6 +271,8 @@ fn checked_form(form: Form) -> Result<Page, Refusal> {
         || form.buttons.len() > MAX_PAGE_TEXT
         || form.forms.len() > MAX_FIELDS
         || form.forms.iter().any(|group| group.buttons.len() > MAX_PAGE_TEXT)
+        || form.headings.len() > MAX_FIELDS
+        || form.headings.iter().any(|heading| too_long(&heading.text))
     {
         return Err(Refusal::Invalid);
     }
@@ -268,18 +280,39 @@ fn checked_form(form: Form) -> Result<Page, Refusal> {
     let mut choices = Vec::with_capacity(form.fields.len());
     let mut fields = Vec::with_capacity(form.fields.len());
     for (index, mut described) in form.fields.into_iter().enumerate() {
-        if described.options.len() > MAX_OPTIONS || described.options.iter().any(|option| option.value.len() > MAX_TEXT || option.text.len() > MAX_TEXT) {
+        if described.options.len() > MAX_OPTIONS || described.options.iter().any(|option| too_long(&option.value) || too_long(&option.text)) {
             return Err(Refusal::Invalid);
         }
         choices.push(std::mem::take(&mut described.options).into_iter().map(|option| Choice { value: option.value, text: option.text }).collect());
         fields.push(field(index, described)?);
     }
+    let sections = sections(fields.len(), &form.headings);
     Ok(Page {
         input: Input { fields, screen: form.screen, buttons: form.buttons, manual: true, ..Input::default() },
         groups,
         buttons: form.forms.into_iter().map(|group| (group.group, group.buttons)).collect(),
         choices,
+        sections,
     })
+}
+
+fn sections(count: usize, headings: &[Heading]) -> Vec<Option<Section>> {
+    let mut ordered: Vec<&Heading> = headings.iter().collect();
+    ordered.sort_by_key(|heading| heading.at);
+    let mut pending = ordered.into_iter().peekable();
+    let mut current = None;
+    (0..count)
+        .map(|index| {
+            while let Some(heading) = pending.next_if(|heading| heading.at <= index) {
+                current = checkout::section(&heading.text).or(current);
+            }
+            current
+        })
+        .collect()
+}
+
+fn too_long(text: &str) -> bool {
+    text.chars().count() > MAX_TEXT
 }
 
 fn field(index: usize, described: Described) -> Result<Field, Refusal> {
@@ -294,7 +327,7 @@ fn field(index: usize, described: Described) -> Result<Field, Refusal> {
         &described.title,
         &described.inputmode,
     ];
-    if texts.iter().any(|text| text.len() > MAX_TEXT) || described.max_length < -1 {
+    if texts.iter().any(|text| too_long(text)) || described.max_length < -1 {
         return Err(Refusal::Invalid);
     }
     let html_type = described.html_type.to_ascii_lowercase();
@@ -451,6 +484,20 @@ mod tests {
         assert_eq!(command(&form(&options)).unwrap_err(), Refusal::Invalid);
         let anchored = form("[{}]").replace(r#""form":"#, r#""anchor":1,"form":"#);
         assert_eq!(command(&anchored).unwrap_err(), Refusal::Invalid, "the anchor must be one of the described fields");
+        let russian = form(&format!(r#"[{{"label":"{}"}}]"#, "я".repeat(MAX_TEXT)));
+        assert!(command(&russian).is_ok(), "the limit counts characters, so a long label in another script still passes");
+    }
+
+    #[test]
+    fn headings_place_each_field_in_the_section_above_it() {
+        let headed = form("[{},{},{},{}]").replace(
+            r#""buttons":"Sign in"}"#,
+            r#""buttons":"Sign in","headings":[{"text":"Billing address","at":3},{"text":"Delivery address","at":0},{"text":"Payment","at":2}]}"#,
+        );
+        let Ok(Command::Fill { page, .. }) = command(&headed) else { panic!("the form with headings is refused") };
+        assert_eq!(page.sections, [Some(Section::Shipping), Some(Section::Shipping), Some(Section::Shipping), Some(Section::Billing)]);
+        let long = form("[{}]").replace(r#""buttons":"Sign in"}"#, &format!(r#""buttons":"Sign in","headings":[{{"text":"{}","at":0}}]}}"#, "a".repeat(MAX_TEXT + 1)));
+        assert_eq!(command(&long).unwrap_err(), Refusal::Invalid);
     }
 
     #[test]

@@ -683,6 +683,25 @@ def main():
             split = wait("the split card fill", lambda: b.values("return document.getElementById('number').value ? ['number', 'month', 'year', 'cvc'].map((id) => document.getElementById(id).value) : null;"))
             check("split month and year selects are chosen", split == ["4111111111111111", "8", "29", "123"], split)
 
+        def billing():
+            created.append(create(desk, "card", [("title", "Billing Visa"), ("card.holder", "Alex Doe"), ("card.number", "5555 5555 5555 4444"), ("card.expiry", "09/30"),
+                                                 ("card.cvv", "321"), ("card.billing.name", "Alex Billing"), ("card.billing.email", "alex@example.com"),
+                                                 ("card.billing.line1", "Unter den Linden 1"), ("card.billing.city", "Berlin"), ("card.billing.postal", "10117"),
+                                                 ("card.billing.country", "Germany")]))
+            b.open(site + "/billing.html")
+            b.click("document.getElementById('number')")
+            menu = b.open_menu()
+            view = wait("the card list", lambda: (lambda view: view if view and view["rows"] else None)(b.menu_view()))
+            b.click_at(menu["left"] + 60, menu["top"] + 40 + 23 + view["rows"].index("Billing Visa") * 46)
+            ids = ["number", "expiry", "cvc", "bill-name", "bill-email", "bill-street", "bill-city", "bill-zip", "bill-country", "ship-name", "ship-street", "ship-city", "ship-zip"]
+            found = wait("the billing fill", lambda: (lambda found: found if found["number"] else None)(
+                b.values(f"return Object.fromEntries({json.dumps(ids)}.map((id) => [id, document.getElementById(id).value]));")))
+            check("the card fills its number, expiry and code next to a billing address", [found[name] for name in ("number", "expiry", "cvc")] == ["5555555555554444", "09/30", "321"], found)
+            check("the billing address comes from the card's saved address",
+                  [found[name] for name in ("bill-name", "bill-email", "bill-street", "bill-city", "bill-zip", "bill-country")]
+                  == ["Alex Billing", "alex@example.com", "Unter den Linden 1", "Berlin", "10117", "DE"], found)
+            check("the delivery address under its own heading stays empty", not any(found[name] for name in ("ship-name", "ship-street", "ship-city", "ship-zip")), found)
+
         guarded("pairing", pairing)
         guarded("locked", locked)
         if arguments.only_shots:
@@ -691,6 +710,7 @@ def main():
             guarded("inline login", inline_login)
             guarded("multi-step", multi_step_reload)
             guarded("cards", cards)
+            guarded("billing address", billing)
             guarded("menu error state", menu_error_state)
         else:
             for name, run in [("popup", popup_fill), ("popup search", popup_search_and_copy), ("popup states", popup_states),
@@ -698,7 +718,7 @@ def main():
                               ("multi-step", multi_step_reload), ("single page", multi_step_spa), ("shadow and frames", shadow_and_frames),
                               ("one-time code", one_time_code), ("cards", cards), ("lock while open", lock_while_open),
                               ("fast Enter in search", search_enter_race), ("code-less login", code_less_login), ("fast and double", fast_and_double),
-                              ("menu error state", menu_error_state), ("form-less page", formless), ("insecure card", insecure_card)]:
+                              ("menu error state", menu_error_state), ("form-less page", formless), ("insecure card", insecure_card), ("billing address", billing)]:
                 guarded(name, run)
     finally:
         try:

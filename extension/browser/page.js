@@ -76,6 +76,16 @@ function tesseraPage(mode, origin, signature, values) {
     return inputs;
   }
 
+  const headings = () =>
+    roots
+      .flatMap((root) => [...root.querySelectorAll("h1, h2, h3, h4, h5, h6, legend, [role=heading]")])
+      .slice(0, 200)
+      .map((node) => ({
+        text: clip(node.innerText, 60),
+        at: inputs.findIndex((field) => field.getRootNode() === node.getRootNode() && node.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING),
+      }))
+      .filter((heading) => heading.text && heading.at >= 0);
+
   if (mode === "describe") {
     const described = inputs.map((field) => ({
       type: kind(field),
@@ -103,6 +113,7 @@ function tesseraPage(mode, origin, signature, values) {
           ...forms.map((form, index) => ({ group: index, buttons: texts(form, "button, input[type=submit], [role=button]", 500) })),
           ...containers.map((node, index) => ({ group: 1000 + index, buttons: texts(node, "button, input[type=submit], [role=button]", 500) })),
         ].slice(0, 200),
+        headings: headings(),
       },
     };
   }

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Checkout with a delivery address</title></head>
+<body>
+  <form onsubmit="return false">
+    <h2>Delivery address</h2>
+    <label>Full name <input type="text" id="ship-name" name="ship_name"></label>
+    <label>Street address <input type="text" id="ship-street" name="ship_street"></label>
+    <label>City <input type="text" id="ship-city" name="ship_city"></label>
+    <label>ZIP code <input type="text" id="ship-zip" name="ship_zip"></label>
+    <h2>Payment</h2>
+    <label>Card number <input type="text" id="number" name="card_number" inputmode="numeric"></label>
+    <label>Expiry (MM/YY) <input type="text" id="expiry" name="card_expiry"></label>
+    <label>CVC <input type="text" id="cvc" name="card_cvc" maxlength="4"></label>
+    <h2>Billing address</h2>
+    <label>Full name <input type="text" id="bill-name" name="bill_name"></label>
+    <label>Email <input type="email" id="bill-email" name="bill_email"></label>
+    <label>Street address <input type="text" id="bill-street" name="bill_street"></label>
+    <label>City <input type="text" id="bill-city" name="bill_city"></label>
+    <label>ZIP code <input type="text" id="bill-zip" name="bill_zip"></label>
+    <label>Country <select id="bill-country" name="bill_country"><option value="">Choose</option><option value="FR">France</option><option value="DE">Germany</option></select></label>
+    <button type="submit">Pay</button>
+  </form>
+</body>
+</html>

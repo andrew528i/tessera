@@ -12,7 +12,7 @@ pub struct LoginTargets {
 }
 
 pub fn roles(page: &Page) -> Vec<Option<Role>> {
-    browser::judge(&page.input, &page.groups, &page.buttons)
+    browser::judge(&page.input, &page.groups, &page.buttons, &page.sections)
 }
 
 fn group(page: &Page, roles: &[Option<Role>], anchor: Option<usize>, wanted: fn(Role) -> bool, order: &[Role]) -> Option<i32> {

@@ -813,7 +813,7 @@ class AutofillActivity : SheetActivity() {
                 NewGroupDialog(
                     onDismiss = { creatingGroup = false },
                     onMessage = { Toast.makeText(this@AutofillActivity, it, Toast.LENGTH_SHORT).show() },
-                    onCreated = { id ->
+                    onCreated = { id, _ ->
                         creatingGroup = false
                         pick(SaveDestination.New(id))
                     },

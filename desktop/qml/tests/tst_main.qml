@@ -985,6 +985,49 @@ TestCase {
         compare(main.selectedPaths.length, 0)
     }
 
+    function test_selection_moves_into_a_new_group_named_in_the_dialog() {
+        main.selectedPath = "/Work/GitHub"
+        main.selectedPaths = ["/Work/GitHub", "/Work/GitLab"]
+        settle()
+        press("selectionMove")
+        settle()
+        const item = findChild(main, "selectionMoveNewGroup")
+        verify(item !== null && item.visible, "the move menu offers a new group")
+        item.triggered()
+        const dialog = findChild(main, "groupNameDialog")
+        tryVerify(() => dialog.opened, 3000, "the name dialog opens")
+        tryVerify(() => named("groupDialogField").field.activeFocus, 3000, "the name field has the focus")
+        typeText("Travel")
+        keyClick(Qt.Key_Return)
+        tryVerify(() => !dialog.opened, 3000, "Enter creates and closes")
+        const call = fake.last("createGroupAndMove")
+        verify(call !== null, "the group is created and the entries moved in one step")
+        compare(call[1], "Travel")
+        const moves = JSON.parse(call[2])
+        compare(moves.length, 2)
+        verify(moves.every(move => move.group === "Travel"), JSON.stringify(moves))
+        compare(JSON.parse(call[3]).map(entry => entry.group), ["Work", "Work"])
+        compare(main.selectedPaths.length, 0)
+        main.createGroupFromMenu()
+        tryVerify(() => dialog.opened, 3000, "a plain New group opens the dialog again")
+        typeText("Solo")
+        keyClick(Qt.Key_Return)
+        compare(fake.last("createGroup"), ["createGroup", "Solo"], "a plain New group only creates")
+    }
+
+    function test_selection_new_group_cancel_keeps_the_selection() {
+        main.selectedPath = "/Work/GitHub"
+        main.selectedPaths = ["/Work/GitHub", "/Work/GitLab"]
+        settle()
+        main.createGroupFromMenu(true)
+        const dialog = findChild(main, "groupNameDialog")
+        tryVerify(() => dialog.opened, 3000, "the name dialog opens")
+        keyClick(Qt.Key_Escape)
+        tryVerify(() => !dialog.opened, 3000, "Escape closes")
+        compare(main.selectedPaths.length, 2, "the selection is kept")
+        compare(fake.last("createGroupAndMove"), null)
+    }
+
     function test_selection_leaves_out_general_when_every_entry_is_already_there() {
         main.setEntries([
             { "title": "Draft", "url": "", "username": "", "group": "", "path": "/Draft", "kind": "note", "hasPassword": false, "hasTotp": false, "totpPeriod": 30, "recent": 0, "tags": "" }

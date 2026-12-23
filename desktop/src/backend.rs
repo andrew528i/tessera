@@ -541,6 +541,9 @@ pub mod qobject {
         #[cxx_name = "moveEntries"]
         fn move_entries(self: Pin<&mut Backend>, moves: &QString, previous: &QString, label: &QString);
         #[qinvokable]
+        #[cxx_name = "createGroupAndMove"]
+        fn create_group_and_move(self: Pin<&mut Backend>, name: &QString, moves: &QString, previous: &QString);
+        #[qinvokable]
         #[cxx_name = "undo"]
         fn undo(self: Pin<&mut Backend>);
         #[qinvokable]
@@ -1613,6 +1616,15 @@ impl qobject::Backend {
             label.to_string(),
         );
         self.drive(move |controller| controller.move_entries(moves, previous, label));
+    }
+
+    pub fn create_group_and_move(self: Pin<&mut Self>, name: &QString, moves: &QString, previous: &QString) {
+        let (name, moves, previous) = (
+            name.to_string(),
+            serde_json::from_str(&moves.to_string()).unwrap_or(Value::Array(Vec::new())),
+            serde_json::from_str(&previous.to_string()).unwrap_or(Value::Array(Vec::new())),
+        );
+        self.drive(move |controller| controller.create_group_and_move(name, moves, previous));
     }
 
     pub fn undo(self: Pin<&mut Self>) {

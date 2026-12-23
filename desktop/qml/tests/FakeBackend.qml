@@ -208,6 +208,7 @@ QtObject {
     function moveEntries(moves, previous, label) { record("moveEntries", [moves, previous, label]) }
     function moveGroup(name, index) { record("moveGroup", [name, index]) }
     function createGroup(name) { record("createGroup", [name]) }
+    function createGroupAndMove(name, moves, previous) { record("createGroupAndMove", [name, moves, previous]) }
     function renameGroup(oldName, newName) { record("renameGroup", [oldName, newName]) }
     function deleteGroup(name, target) { record("deleteGroup", [name, target]) }
     function editEntry(path) { record("editEntry", [path]) }

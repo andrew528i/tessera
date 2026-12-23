@@ -223,6 +223,12 @@ Item {
                 onObjectAdded: (index, object) => selectionMoveMenu.insertItem(index + 1, object)
                 onObjectRemoved: (index, object) => selectionMoveMenu.removeItem(object)
             }
+            TesseraMenuSeparator {}
+            TesseraMenuItem {
+                objectName: "selectionMoveNewGroup"
+                text: qsTr("New group…")
+                onTriggered: main.createGroupFromMenu(true)
+            }
         }
 
         TesseraMenu {
@@ -589,7 +595,7 @@ Item {
                                         delegate: TesseraMenuItem { required property var modelData; required property int index; text: modelData; onTriggered: main.moveSelectedTo(modelData) }
                                     }
                                     TesseraMenuSeparator {}
-                                    TesseraMenuItem { text: qsTr("New group…"); onTriggered: main.createGroupFromMenu() }
+                                    TesseraMenuItem { objectName: "moveToNewGroup"; text: qsTr("New group…"); onTriggered: main.createGroupFromMenu(true) }
                                     TesseraMenuItem { visible: main.selectionCommonGroup() !== ""; text: qsTr("General"); onTriggered: main.moveSelectedTo("") }
                                 }
                                 TesseraMenuItem { objectName: "entryTrash"; text: qsTr("Move to trash"); onTriggered: main.deleteSelected() }

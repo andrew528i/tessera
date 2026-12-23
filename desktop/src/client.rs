@@ -39,7 +39,18 @@ const MULTILINE_FIELDS: [&str; 4] = ["notes", "urls", "ssh.public", "ssh.private
 const PASSKEY_FIELDS: [&str; 5] = ["passkey.rp", "passkey.id", "passkey.user", "passkey.name", "passkey.key"];
 const HIDDEN_FIELDS: [&str; 9] = ["title", "totp", "group", "trashed", "passkey.rp", "passkey.id", "passkey.user", "passkey.name", "passkey.key"];
 const CARD_FIELDS: [&str; 5] = ["card.holder", "card.number", "card.expiry", "card.cvv", "card.pin"];
-const DETAIL_ORDER: [&str; 12] = [
+const BILLING_FIELDS: [&str; 9] = [
+    "card.billing.name",
+    "card.billing.email",
+    "card.billing.phone",
+    "card.billing.line1",
+    "card.billing.line2",
+    "card.billing.city",
+    "card.billing.region",
+    "card.billing.postal",
+    "card.billing.country",
+];
+const DETAIL_ORDER: [&str; 21] = [
     "username",
     "password",
     "card.holder",
@@ -47,13 +58,22 @@ const DETAIL_ORDER: [&str; 12] = [
     "card.expiry",
     "card.cvv",
     "card.pin",
+    "card.billing.name",
+    "card.billing.email",
+    "card.billing.phone",
+    "card.billing.line1",
+    "card.billing.line2",
+    "card.billing.city",
+    "card.billing.region",
+    "card.billing.postal",
+    "card.billing.country",
     "ssh.public",
     "ssh.private",
     "ssh.passphrase",
     "urls",
     "notes",
 ];
-const LABELS: [(&str, &str); 11] = [
+const LABELS: [(&str, &str); 20] = [
     ("username", "Username"),
     ("password", "Password"),
     ("notes", "Notes"),
@@ -62,6 +82,15 @@ const LABELS: [(&str, &str); 11] = [
     ("card.expiry", "Expiry"),
     ("card.cvv", "CVV"),
     ("card.pin", "PIN"),
+    ("card.billing.name", "Name"),
+    ("card.billing.email", "Email"),
+    ("card.billing.phone", "Phone"),
+    ("card.billing.line1", "Address line 1"),
+    ("card.billing.line2", "Address line 2"),
+    ("card.billing.city", "City"),
+    ("card.billing.region", "State or region"),
+    ("card.billing.postal", "Postal code"),
+    ("card.billing.country", "Country"),
     ("ssh.public", "Public key"),
     ("ssh.private", "Private key"),
     ("ssh.passphrase", "Passphrase"),
@@ -137,10 +166,6 @@ impl From<String> for Failure {
     fn from(raw: String) -> Self {
         if let Some(rest) = raw.strip_prefix("Too many wrong passwords. Try again in ").and_then(|rest| rest.strip_suffix(" s")) {
             let message = crate::native::trn("Too many wrong passwords. Try again in %1 s", &[rest]);
-            return Failure::Message { message, raw };
-        }
-        if let Some(names) = raw.strip_prefix("devices to update before the hidden space can change: ") {
-            let message = crate::native::trn("Update these devices to change this hidden space: %1.", &[names]);
             return Failure::Message { message, raw };
         }
         let message = crate::native::tr(&raw);
@@ -393,6 +418,7 @@ impl Client {
                 }));
                 continue;
             }
+            let formatted = name.as_str() == "notes" && item.markdown;
             fields.push(json!({
                 "name": name,
                 "label": field_label(name, wifi),
@@ -401,7 +427,8 @@ impl Client {
                 "masked": masked_value(name, value),
                 "secret": SECRET_FIELDS.contains(&name.as_str()) || protected.contains(&name.as_str()),
                 "multiline": MULTILINE_FIELDS.contains(&name.as_str()) || value.contains('\n'),
-                "markdown": name.as_str() == "notes" && item.markdown,
+                "markdown": formatted,
+                "revision": if formatted { item.revision.as_str() } else { "" },
             }));
         }
         if let Some(line) = passkey_line(&values) {
@@ -418,6 +445,12 @@ impl Client {
             Vec::new()
         };
         Ok((fields, attachments))
+    }
+
+    pub fn mark_task(&self, path: &str, revision: &str, line: u32, done: bool) -> Outcome<String> {
+        let mut session = guard(&self.session);
+        self.call::<Value>(&mut session, &Request::MarkTask { id: id(path)?, revision: revision.to_owned(), line, done }, REQUEST_TIMEOUT)?;
+        Ok(self.item(&mut session, path)?.revision)
     }
 
     pub fn editable(&self, path: &str) -> Outcome<Editable> {
@@ -1408,7 +1441,8 @@ fn form_fields(kind: Kind) -> impl Iterator<Item = &'static str> {
         Kind::Ssh => &["ssh.public", "ssh.private", "ssh.passphrase"],
         _ => &[],
     };
-    own.iter().copied().chain(COMMON_FIELDS)
+    let billing: &[&str] = if kind == Kind::Card { &BILLING_FIELDS } else { &[] };
+    own.iter().chain(billing).copied().chain(COMMON_FIELDS)
 }
 
 fn order(name: &str) -> usize {
@@ -1934,6 +1968,59 @@ mod tests {
     }
 
     #[test]
+    fn a_billing_address_is_saved_shown_after_the_card_and_cleared_field_by_field() {
+        let vault = Vault::new();
+        let card = vault
+            .save(
+                "Visa",
+                "card",
+                "",
+                "",
+                "",
+                json!({ "card.number": "4111 1111 1111 1111", "card.billing.country": "Germany", "card.billing.line1": "Unter den Linden 1", "card.billing.postal": "10117", "notes": "Daily card" }),
+            )
+            .unwrap();
+        let fields = vault.client.details(&card).unwrap().0;
+        let shown: Vec<(&str, &str)> = fields.iter().map(|field| (field["name"].as_str().unwrap(), field["label"].as_str().unwrap())).collect();
+        assert_eq!(
+            shown,
+            [
+                ("card.number", "Card number"),
+                ("card.billing.line1", "Address line 1"),
+                ("card.billing.postal", "Postal code"),
+                ("card.billing.country", "Country"),
+                ("notes", "Notes"),
+            ]
+        );
+        assert!(fields.iter().filter(|field| field["name"].as_str().unwrap().starts_with("card.billing.")).all(|field| field["secret"] == false));
+        let editable = vault.client.editable(&card).unwrap();
+        assert_eq!(editable.values["card.billing.postal"], "10117");
+        vault.save("Visa", "card", "", &card, &editable.snapshot, json!({ "card.billing.postal": "", "card.billing.city": "Berlin" })).unwrap();
+        let values = vault.client.editable(&card).unwrap().values;
+        assert_eq!((values["card.billing.postal"].as_str(), values["card.billing.city"].as_str()), ("", "Berlin"));
+        assert_eq!(values["card.billing.line1"], "Unter den Linden 1", "an untouched line stays");
+    }
+
+    #[test]
+    fn ticking_a_checklist_item_saves_the_note_and_a_stale_view_is_refused() {
+        let vault = Vault::new();
+        let note = vault.save("Trip", "note", "", "", "", json!({ "notes": "# Rome\n- [ ] Passport\n- [x] Tickets" })).unwrap();
+        let notes = vault.client.details(&note).unwrap().0.into_iter().find(|field| field["name"] == "notes").unwrap();
+        assert_eq!(notes["markdown"], true);
+        let revision = notes["revision"].as_str().unwrap().to_owned();
+        assert!(!revision.is_empty(), "a formatted note carries the revision it was shown at");
+        let fresh = vault.client.mark_task(&note, &revision, 1, true).unwrap();
+        assert_ne!(fresh, revision);
+        assert_eq!(vault.client.editable(&note).unwrap().values["notes"], "# Rome\n- [x] Passport\n- [x] Tickets");
+        assert!(matches!(vault.client.mark_task(&note, &revision, 2, false), Err(Failure::Conflict(_))), "a tick on an outdated view is refused");
+        vault.client.mark_task(&note, &fresh, 2, false).unwrap();
+        assert_eq!(vault.client.editable(&note).unwrap().values["notes"], "# Rome\n- [x] Passport\n- [ ] Tickets");
+        let plain = vault.save("Plain", "login", "", "", "", json!({ "username": "me", "notes": "- [ ] not a note" })).unwrap();
+        let notes = vault.client.details(&plain).unwrap().0.into_iter().find(|field| field["name"] == "notes").unwrap();
+        assert_eq!(notes["revision"], "", "only a formatted note can be ticked");
+    }
+
+    #[test]
     fn notes_and_cards_round_trip_with_websites_and_custom_fields() {
         let vault = Vault::new();
         let note = vault.save("Wi-Fi", "note", "", "", "", json!({ "notes": "ASUS\ncorrect horse", "totp": TOTP })).unwrap();
@@ -1992,6 +2079,15 @@ mod tests {
             ("card.expiry", "04/29"),
             ("card.cvv", "123"),
             ("card.pin", "0000"),
+            ("card.billing.name", ""),
+            ("card.billing.email", ""),
+            ("card.billing.phone", ""),
+            ("card.billing.line1", ""),
+            ("card.billing.line2", ""),
+            ("card.billing.city", ""),
+            ("card.billing.region", ""),
+            ("card.billing.postal", ""),
+            ("card.billing.country", ""),
             ("urls", "https://bank.example.com"),
             ("notes", "Daily card"),
             ("totp", ""),

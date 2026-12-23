@@ -83,6 +83,20 @@ fn a_backup_keeps_an_entry_option() {
 }
 
 #[test]
+fn a_backup_keeps_the_billing_address_of_a_card() {
+    let (_old, mut source) = vault(PASSWORD);
+    let card = source
+        .create_item(Kind::Card, &[Change::set(field::TITLE, "Visa"), Change::set(field::BILLING_POSTAL, "10117"), Change::set(field::BILLING_COUNTRY, "Germany")])
+        .unwrap();
+    let sealed = source.backup(PASSWORD, kdf(), NOW).unwrap();
+    let (_new, mut restored) = vault(PASSWORD);
+    let (_, opened) = backup::open(&sealed, PASSWORD).unwrap();
+    restored.import(&opened).unwrap();
+    assert_eq!(restored.item(card).unwrap().value(field::BILLING_POSTAL), Some("10117"));
+    assert_eq!(restored.item(card).unwrap().value(field::BILLING_COUNTRY), Some("Germany"));
+}
+
+#[test]
 fn an_option_on_a_non_note_in_a_backup_is_dropped_without_failing_the_import() {
     let (_old, mut source) = vault(PASSWORD);
     let login_id = login(&mut source, "Mail", "me@example.com", "pass");

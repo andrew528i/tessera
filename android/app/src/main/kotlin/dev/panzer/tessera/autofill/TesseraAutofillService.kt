@@ -567,7 +567,7 @@ class TesseraAutofillService : AutofillService() {
             var any = false
             val expiry = fields[CARD_EXPIRY]?.let(::parseCardExpiry)
             cards.forEach { field ->
-                val value = field.options?.let { options -> Cards.option(field.part, options, expiry)?.let(AutofillValue::forList) }
+                val value = field.options?.let { options -> Cards.option(field.part, options, expiry, fields)?.let(AutofillValue::forList) }
                     ?: Cards.text(field.part, field.layout, field.joined, fields)?.takeIf { field.options == null }?.let(AutofillValue::forText)
                 if (value != null) {
                     builder.setField(field.id, Field.Builder().setValue(value).setFilter(ANY).build())

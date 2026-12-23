@@ -596,6 +596,61 @@ OverlayTestCase {
         root.discardEditor()
     }
 
+    function test_a_billing_address_opens_on_demand_and_saves_only_what_changed() {
+        root.startAdd()
+        click(item("entryKindButton:card"))
+        settle()
+        const add = child("addBillingButton")
+        verify(add.visible)
+        verify(!item("entryBilling").visible, "an empty address stays folded away")
+        child("entryTitleField").text = "Visa"
+        child("entryFormFlick").reveal(add)
+        click(add)
+        verify(item("entryBilling").visible)
+        verify(!add.visible)
+        tryVerify(() => child("entryBillingField:card.billing.name").activeFocus, 3000, "the first address field takes the focus")
+        compare(child("entryBillingField:card.billing.name").placeholderText, "if not the card holder")
+        child("entryBillingField:card.billing.city").text = "Bonn"
+        click(child("removeBillingButton"))
+        verify(!item("entryBilling").visible, "an address added by mistake folds away again")
+        verify(add.visible)
+        compare(child("entryBillingField:card.billing.city").text, "", "and nothing of it is saved")
+        click(add)
+        child("entryBillingField:card.billing.postal").text = "10117"
+        child("entryBillingField:card.billing.country").text = "Germany"
+        click(child("saveEntryButton"))
+        compare(savedEntries[savedEntries.length - 1].values, { "notes": "", "totp": "", "card.holder": "", "card.number": "", "card.expiry": "", "card.cvv": "", "card.pin": "", "card.billing.postal": "10117", "card.billing.country": "Germany", "urls": "" })
+        root.discardEditor()
+
+        const card = kindEntries()[1]
+        root.setEntries(entries.concat([card]), ["Personal", "Work"])
+        root.startEdit(card)
+        root.setEditorValues("/Visa", { "card.holder": "J DOE", "card.number": "4111", "card.expiry": "", "card.cvv": "", "card.pin": "", "card.billing.city": "Berlin", "card.billing.postal": "10117", "urls": "", "notes": "", "totp": "" }, "snapshot /Visa")
+        settle()
+        verify(item("entryBilling").visible, "a saved address is shown")
+        verify(!child("addBillingButton").visible)
+        compare(child("entryBillingField:card.billing.city").text, "Berlin")
+        verify(!child("entryForm").changed())
+        child("entryBillingField:card.billing.postal").text = ""
+        child("entryBillingField:card.billing.line1").text = "Unter den Linden 1"
+        click(child("saveEntryButton"))
+        compare(savedEntries[savedEntries.length - 1].values, { "card.billing.line1": "Unter den Linden 1", "card.billing.postal": "" })
+        root.discardEditor()
+        root.startEdit(card)
+        root.setEditorValues("/Visa", { "card.holder": "J DOE", "card.number": "4111", "card.expiry": "", "card.cvv": "", "card.pin": "", "card.billing.city": "Berlin", "urls": "", "notes": "", "totp": "" }, "snapshot /Visa")
+        settle()
+        click(child("removeBillingButton"))
+        click(child("saveEntryButton"))
+        compare(savedEntries[savedEntries.length - 1].values, { "card.billing.city": "" }, "removing a saved address clears it")
+        root.discardEditor()
+        root.startAdd()
+        click(item("entryKindButton:card"))
+        settle()
+        verify(!item("entryBilling").visible, "a new card starts folded again")
+        compare(child("entryBillingField:card.billing.city").text, "")
+        root.discardEditor()
+    }
+
     function test_a_passkey_is_removed_only_when_saved() {
         root.startEdit(entries[0])
         root.setEditorValues("/Work/GitHub", { "username": "octocat", "password": "secret", "urls": "https://github.com", "passkey": "github.com  ·  octocat" }, "snapshot")

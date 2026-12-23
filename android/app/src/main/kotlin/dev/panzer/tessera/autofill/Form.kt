@@ -79,6 +79,8 @@ data class Form(
             val buttons = mutableListOf<Pair<Int, AssistStructure.ViewNode>>()
             val hintedCards = mutableListOf<Pair<CardPart, AssistStructure.ViewNode>>()
             val wordedCards = mutableListOf<Pair<CardPart, AssistStructure.ViewNode>>()
+            val billing = mutableListOf<Pair<CardPart, AssistStructure.ViewNode>>()
+            val billingSection = mutableListOf<Pair<CardPart, AssistStructure.ViewNode>>()
             val screenTexts = mutableListOf<String>()
             val buttonTexts = mutableListOf<String>()
             var domain: String? = null
@@ -87,6 +89,7 @@ data class Form(
             var ssid: AssistStructure.ViewNode? = null
             var heading: String? = null
             var webauthn = false
+            var section: Section? = null
             fun visit(node: AssistStructure.ViewNode, shown: Boolean) {
                 val visible = shown && node.visibility == View.VISIBLE && (node.htmlInfo != null || node.width > 0 && node.height > 0) && !htmlHidden(node)
                 when (node.idEntry) {
@@ -98,13 +101,23 @@ data class Form(
                 if (domain == null) node.webDomain?.takeIf { it.isNotBlank() }?.let { domain = it }
                 if (visible && !isInput(node)) {
                     node.text?.toString()?.trim()?.takeIf(String::isNotEmpty)?.let { text ->
+                        Cards.section(text)?.let { section = it }
                         if (screenTexts.sumOf { it.length } < MAX_SCREEN_TEXT) screenTexts += text
                         if (node.isClickable || node.className?.endsWith("Button") == true || node.htmlInfo?.tag.equals("button", true)) buttonTexts += text
                     }
                 }
+                if (visible && node.autofillId != null && (node.autofillType == View.AUTOFILL_TYPE_TEXT || node.autofillType == View.AUTOFILL_TYPE_LIST)) {
+                    val autocomplete = attributes(node)["autocomplete"].orEmpty()
+                    val card = Cards.hinted(hints(node), autocomplete)?.also { hintedCards += it to node }
+                        ?: Cards.worded(words(node))?.also { wordedCards += it to node }
+                    if (card == null && !Cards.shipping(autocomplete, words(node), section)) {
+                        Cards.billingHinted(hints(node), autocomplete)?.let { part ->
+                            billing += part to node
+                            if (Cards.billingSection(autocomplete)) billingSection += part to node
+                        } ?: Cards.billingWorded(words(node))?.let { billing += it to node }
+                    }
+                }
                 if (visible && node.autofillId != null && node.autofillType == View.AUTOFILL_TYPE_TEXT) {
-                    Cards.hinted(hints(node), attributes(node)["autocomplete"].orEmpty())?.let { hintedCards += it to node }
-                        ?: Cards.worded(words(node))?.let { wordedCards += it to node }
                     if (hints(node).any { it == "webauthn" } || "webauthn" in attributes(node)["autocomplete"].orEmpty().split(' ')) webauthn = true
                     fields += node
                     if (node.autofillId == focusedId || (focused == null && node.isFocused)) focused = node
@@ -126,7 +139,7 @@ data class Form(
                 fields.removeAll { it === ssid }
                 if (!quiet) Diagnostics.log("autofill", "a Wi-Fi password form, network name ${if (network.isEmpty()) "missing" else "found"}")
             }
-            val cards = if (Cards.isCardForm(hintedCards.map { it.first }, wordedCards.map { it.first })) hintedCards + wordedCards else emptyList()
+            val cards = if (Cards.isCardForm(hintedCards.map { it.first }, wordedCards.map { it.first })) hintedCards + wordedCards + billing else billingSection
             fields.removeAll { node -> cards.any { it.second === node } }
             val screen = screenTexts.joinToString("\n")
             val buttonText = buttonTexts.joinToString(" ")

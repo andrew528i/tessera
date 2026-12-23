@@ -11,8 +11,8 @@ Window {
     objectName: "mainWindow"
     width: 980
     height: 660
-    minimumWidth: 720
-    minimumHeight: 480
+    minimumWidth: locked ? compactWidth : 720
+    minimumHeight: locked ? compactHeight : 480
     visible: api ? api.mainVisible : false
     title: qsTr("Tessera")
     color: theme.window
@@ -90,6 +90,8 @@ Window {
     property string chooseGroup: ""
     property var chooseTicked: ({})
     property string messageText: ""
+    property bool taskPending: false
+    property bool taskUndo: false
     property bool messageError: false
     property double messageUntil: 0
     property string welcomeMode: "choices"
@@ -146,6 +148,71 @@ Window {
     property bool pendingEditorReload: false
     property bool wasUnlocked: false
     property bool loading: false
+    property bool locked: false
+    readonly property int compactWidth: 380 + 2 * theme.spaceHuge + 2 * theme.spaceS
+    readonly property int compactHeight: Math.ceil(unlock.contentHeight) + 4 * theme.spaceHuge + 2 * theme.spaceS
+    property int roomyWidth: 0
+    property int roomyHeight: 0
+    property int roomyX: 0
+    property int roomyY: 0
+    property int roomyVisibility: Window.Windowed
+    readonly property bool enlarged: visibility === Window.Maximized || visibility === Window.FullScreen
+    onLockedChanged: Qt.callLater(fitToLock)
+    onVisibilityChanged: Qt.callLater(fitToLock)
+    onCompactHeightChanged: Qt.callLater(fitToLock)
+    property bool normalizing: false
+    onWidthChanged: if (normalizing && !enlarged) normalized()
+    Timer { id: normalizeTimer; interval: 500; onTriggered: main.normalized() }
+    property int enlarging: Window.Windowed
+    Timer { id: enlargeTimer; interval: 500; onTriggered: main.enlarge() }
+    function enlarge() {
+        if (enlarging === Window.Maximized) {
+            showMaximized()
+        } else if (enlarging === Window.FullScreen) {
+            showFullScreen()
+        }
+        enlarging = Window.Windowed
+    }
+    function normalized() {
+        normalizeTimer.stop()
+        normalizing = false
+        Qt.callLater(fitToLock)
+    }
+    function fitToLock() {
+        if (normalizing) {
+            return
+        }
+        if (locked) {
+            if (roomyWidth === 0 && enlarged) {
+                roomyVisibility = visibility
+                normalizing = true
+                normalizeTimer.restart()
+                showNormal()
+                return
+            }
+            if (enlarged) {
+                return
+            }
+            if (roomyWidth === 0) {
+                roomyWidth = width
+                roomyHeight = height
+                roomyX = x
+                roomyY = y
+            }
+            width = compactWidth
+            height = compactHeight
+        } else if (roomyWidth > 0 && !enlarged) {
+            width = roomyWidth
+            height = roomyHeight
+            roomyWidth = 0
+            roomyHeight = 0
+            if (roomyVisibility !== Window.Windowed) {
+                enlarging = roomyVisibility
+                enlargeTimer.restart()
+            }
+            roomyVisibility = Window.Windowed
+        }
+    }
     signal unlockedNow()
     signal historyReloaded()
     property string pendingShowPath: ""
@@ -210,6 +277,30 @@ Window {
     }
 
     Connections {
+        target: main.activeFocusItem
+        ignoreUnknownSignals: true
+        function onVisibleChanged() {
+            const hidden = main.activeFocusItem
+            if (!hidden || hidden.visible) {
+                return
+            }
+            for (let item = hidden; item; item = item.parent) {
+                if (item === focusHome.Overlay.overlay) {
+                    for (let focused = hidden; focused && !focused.visible; focused = main.activeFocusItem) {
+                        focused.focus = false
+                        if (main.activeFocusItem === focused) {
+                            return
+                        }
+                    }
+                    return
+                }
+            }
+            main.focusLeft = hidden
+            focusHome.forceActiveFocus()
+        }
+    }
+
+    Connections {
         target: typeof Qt.styleHints !== "undefined" ? Qt.styleHints : null
         ignoreUnknownSignals: true
         function onColorSchemeChanged() { main.applyTheme() }
@@ -245,10 +336,10 @@ Window {
     onClosing: function(close) {
         close.accepted = false
         if (main.addDeviceOpen) main.closeAddDevice()
-        geometry.setValue("x", main.x)
-        geometry.setValue("y", main.y)
-        geometry.setValue("width", main.width)
-        geometry.setValue("height", main.height)
+        geometry.setValue("x", main.roomyWidth > 0 ? main.roomyX : main.x)
+        geometry.setValue("y", main.roomyWidth > 0 ? main.roomyY : main.y)
+        geometry.setValue("width", main.roomyWidth > 0 ? main.roomyWidth : main.width)
+        geometry.setValue("height", main.roomyHeight > 0 ? main.roomyHeight : main.height)
         main.api.closeMain()
         if ((!main.api.trayAvailable() || !main.settings.trayIcon) && !main.settings.backgroundNotified) {
             main.api.notify(qsTr("Tessera keeps running in the background. Open it with the shortcut or from the application menu."))
@@ -312,6 +403,9 @@ Window {
             return
         }
         status = JSON.parse(api.statusJson())
+        if (status.known === true) {
+            locked = !!status.vault && status.unlocked !== true
+        }
         const unlocked = !!(status.known && status.vault && status.unlocked)
         if (unlocked && !wasUnlocked) {
             if (editing || creatingEntry) {
@@ -412,14 +506,33 @@ Window {
     }
 
     function showMessage(text, error) {
+        if (error && taskPending) {
+            taskPending = false
+            refreshDetails()
+        }
         messageText = text || ""
         messageError = !!error
         messageUntil = Date.now() + 6000
         messageTimer.restart()
     }
 
+    function markTask(path, revision, line, done, label) {
+        taskPending = true
+        api.markTask(path, revision, line, done, label)
+    }
+
+    function refreshDetails() {
+        api.loadDetails(selectedPath, !!detailsEntry.hasTotp, false, detailsEntry.totpPeriod || 30)
+    }
+
     function mutationFinished(message) {
         showMessage(message, false)
+        taskUndo = taskPending
+        if (taskPending) {
+            taskPending = false
+            refreshDetails()
+            return
+        }
         if (selectedPath.length > 0 && !editing && !creatingEntry && entries.some(entry => entry.path === selectedPath)) {
             selectEntry(selectedPath)
         }
@@ -485,6 +598,7 @@ Window {
         lastError = ""
         messageText = ""
         messageUntil = 0
+        taskPending = false
         if (addDeviceOpen) {
             addDeviceOpen = false
             temporaryListen = false
@@ -1464,6 +1578,25 @@ Window {
     Shortcut { sequence: "Ctrl+7"; enabled: main.shortcutsEnabled && main.sectionNames.length > 6; onActivated: main.selectSection(main.sectionNames[6][0]) }
     Shortcut { sequence: "Escape"; enabled: main.visible && main.recordingShortcut; onActivated: main.recordingShortcut = false }
 
+    property Item focusLeft: null
+
+    Item {
+        id: focusHome
+        objectName: "focusHome"
+        Accessible.role: Accessible.Pane
+        Accessible.name: main.title
+        Keys.onTabPressed: main.focusFromHome(true, Qt.TabFocusReason)
+        Keys.onBacktabPressed: main.focusFromHome(false, Qt.BacktabFocusReason)
+    }
+
+    function focusFromHome(forward, reason) {
+        const next = (focusLeft || focusHome).nextItemInFocusChain(forward)
+        focusLeft = null
+        if (next) {
+            next.forceActiveFocus(reason)
+        }
+    }
+
     Rectangle {
         anchors.fill: parent
         color: theme.window
@@ -1493,26 +1626,6 @@ Window {
                 anchors.fill: parent
                 anchors.margins: main.width < 980 ? theme.spaceS : theme.spaceXxl
                 spacing: theme.spaceL
-
-                Banner {
-                    id: messageBar
-                    Layout.fillWidth: true
-                    text: main.messageText
-                    error: main.messageError
-                    textObjectName: "messageText"
-                    actionText: main.api && main.api.undoAvailable ? qsTr("Undo") : ""
-                    actionObjectName: "undoButton"
-                    onActionTriggered: main.api.undo()
-                    onCloseRequested: main.messageText = ""
-                }
-
-                Banner {
-                    Layout.fillWidth: true
-                    text: main.status.known && main.status.vault && main.status.unlocked && !main.changePasswordOpen && !main.screenErrorInline ? main.lastError : ""
-                    error: true
-                    textObjectName: "errorText"
-                    onCloseRequested: main.lastError = ""
-                }
 
                 WelcomePage {
                     id: welcome
@@ -1589,6 +1702,39 @@ Window {
                 }
             }
 
+            ColumnLayout {
+                objectName: "messageBanners"
+                visible: !main.locked
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 2 * theme.spaceXxl
+                width: Math.min(parent.width - 2 * theme.spaceXxl, theme.pageWidth)
+                spacing: theme.spaceS
+                z: 1
+
+                Banner {
+                    id: messageBar
+                    Layout.fillWidth: true
+                    text: main.messageText
+                    error: main.messageError
+                    textObjectName: "messageText"
+                    actionText: main.api && main.api.undoAvailable ? qsTr("Undo") : ""
+                    actionObjectName: "undoButton"
+                    onActionTriggered: {
+                        main.taskPending = main.taskUndo
+                        main.api.undo()
+                    }
+                    onCloseRequested: main.messageText = ""
+                }
+
+                Banner {
+                    Layout.fillWidth: true
+                    text: main.status.known && main.status.vault && main.status.unlocked && !main.changePasswordOpen && !main.screenErrorInline ? main.lastError : ""
+                    error: true
+                    textObjectName: "errorText"
+                    onCloseRequested: main.lastError = ""
+                }
+            }
         }
     }
 

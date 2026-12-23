@@ -1584,6 +1584,21 @@ impl Vault {
         self.forget_saved_passwords(&changes)
     }
 
+    pub fn mark_task(&mut self, id: Id, revision: &str, line: usize, done: bool) -> Result<()> {
+        let item = self.item(id)?;
+        if crate::item::revision(item) != revision {
+            return Err(Error::Conflict);
+        }
+        let notes = item.fields.get(field::NOTES).filter(|_| item.markdown()).ok_or_else(|| invalid("the entry has no Markdown note"))?;
+        let text = notes.value.as_deref().unwrap_or_default();
+        let marked = crate::markdown::mark_task(text, line, done).ok_or_else(|| invalid("the line is not a checklist item"))?;
+        let change = Change { name: field::NOTES.to_owned(), value: Some(marked), protected: notes.protected };
+        if change.value.as_deref() == Some(text) {
+            return Ok(());
+        }
+        self.update_loaded(id, revision, &[change])
+    }
+
     fn forget_saved_passwords(&mut self, changes: &[Change]) -> Result<()> {
         match changes.iter().find(|change| change.name == field::PASSWORD).and_then(|change| change.value.as_deref()) {
             Some(password) => self.forget_generated_password(password, now_millis()),
@@ -3868,22 +3883,7 @@ impl PreviewIndex {
 }
 
 fn ordered_fields(fields: BTreeMap<String, (String, bool)>) -> Vec<RowField> {
-    let order = [
-        field::TITLE,
-        field::USERNAME,
-        field::PASSWORD,
-        field::TOTP,
-        field::URLS,
-        field::CARD_HOLDER,
-        field::CARD_NUMBER,
-        field::CARD_EXPIRY,
-        field::CARD_CVV,
-        field::CARD_PIN,
-        field::SSH_PUBLIC,
-        field::SSH_PRIVATE,
-        field::SSH_PASSPHRASE,
-        field::NOTES,
-    ];
+    let order = crate::item::ORDERED_FIELDS;
     let mut names: Vec<&String> = fields.keys().collect();
     names.sort_by_key(|name| {
         let known = order.iter().position(|candidate| candidate == name);
@@ -4507,6 +4507,68 @@ mod tests {
     }
 
     #[test]
+    fn ticking_a_task_saves_the_note_with_history_and_keeps_it_protected() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("replica.db");
+        let mut vault = Vault::create(&path, b"password", test_kdf()).unwrap();
+        let note = vault
+            .create_item(Kind::Note, &[Change::set(field::TITLE, "Trip"), Change::secret(field::NOTES, "# Trip\n- [ ] Passport\n- [x] Tickets")])
+            .unwrap();
+        let revision = crate::item::revision(vault.item(note).unwrap());
+        vault.mark_task(note, &revision, 1, true).unwrap();
+        let item = vault.item(note).unwrap();
+        assert_eq!(item.value(field::NOTES), Some("# Trip\n- [x] Passport\n- [x] Tickets"));
+        assert!(item.fields[field::NOTES].protected, "a protected note stays protected");
+        assert_eq!(item.history.len(), 1);
+        assert_eq!(item.history[0].fields[field::NOTES].value, "# Trip\n- [ ] Passport\n- [x] Tickets", "the old text is in History");
+
+        assert!(matches!(vault.mark_task(note, &revision, 2, false), Err(Error::Conflict)), "a stale view is refused");
+        let revision = crate::item::revision(vault.item(note).unwrap());
+        assert!(matches!(vault.mark_task(note, &revision, 0, true), Err(Error::Invalid(_))), "a heading is no task");
+        vault.mark_task(note, &revision, 2, true).unwrap();
+        assert_eq!(vault.item(note).unwrap().history.len(), 1, "a box already in that state changes nothing");
+        assert!(matches!(vault.mark_task(note, "stale", 2, true), Err(Error::Conflict)), "even then a stale view is refused");
+        vault.mark_task(note, &revision, 2, false).unwrap();
+        assert_eq!(vault.item(note).unwrap().value(field::NOTES), Some("# Trip\n- [x] Passport\n- [ ] Tickets"));
+
+        let plain = vault.create_item(Kind::Note, &[Change::set(field::TITLE, "Plain"), Change::set(field::NOTES, "- [ ] one"), Change::set(crate::item::option::MARKDOWN, "off")]).unwrap();
+        let revision = crate::item::revision(vault.item(plain).unwrap());
+        assert!(matches!(vault.mark_task(plain, &revision, 0, true), Err(Error::Invalid(_))), "a note shown as plain text has no boxes");
+        let login = vault.create_item(Kind::Login, &[Change::set(field::TITLE, "Mail"), Change::set(field::NOTES, "- [ ] one")]).unwrap();
+        let revision = crate::item::revision(vault.item(login).unwrap());
+        assert!(matches!(vault.mark_task(login, &revision, 0, true), Err(Error::Invalid(_))));
+    }
+
+    #[test]
+    fn billing_address_fields_are_saved_reopened_and_cleared_like_other_card_fields() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("replica.db");
+        let mut vault = Vault::create(&path, b"password", test_kdf()).unwrap();
+        let card = vault
+            .create_item(
+                Kind::Card,
+                &[
+                    Change::set(field::TITLE, "Visa"),
+                    Change::secret(field::CARD_NUMBER, "4111111111111111"),
+                    Change::set(field::BILLING_LINE1, "Unter den Linden 1"),
+                    Change::set(field::BILLING_POSTAL, "10117"),
+                    Change::set(field::BILLING_COUNTRY, "Germany"),
+                    Change::set(field::BILLING_EMAIL, "anna@example.com"),
+                ],
+            )
+            .unwrap();
+        vault.update(card, &[Change::clear(field::BILLING_EMAIL), Change::set(field::BILLING_CITY, "Berlin")]).unwrap();
+        drop(vault);
+        let mut vault = Vault::unlock(&path, b"password").unwrap();
+        let item = vault.item(card).unwrap();
+        assert_eq!(item.value(field::BILLING_LINE1), Some("Unter den Linden 1"));
+        assert_eq!(item.value(field::BILLING_CITY), Some("Berlin"));
+        assert_eq!(item.value(field::BILLING_EMAIL), None);
+        assert_eq!(item.history[0].fields[field::BILLING_EMAIL].value, "anna@example.com", "the cleared value is in History");
+        assert!(!item.fields[field::BILLING_POSTAL].protected);
+    }
+
+    #[test]
     fn notes_detect_markdown_on_save_and_the_users_choice_wins() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("replica.db");
@@ -4720,7 +4782,7 @@ mod tests {
         assert!(matches!(vault.attach(Id([1; 16]), "file", &vec![0; crate::protocol::MAX_ATTACHMENT + 1]), Err(Error::Invalid(message)) if message.contains("MiB")));
         assert!(vault.create_item(Kind::Note, &[Change::set(field::TITLE, "Fine")]).is_ok());
         long.set(field::TITLE, Some("Future".into()), false, stamp);
-        long.format = crate::format::CURRENT + 1;
+        long.format = crate::format::NEWEST_ITEM + 1;
         let device = vault.device().unwrap();
         let blob = vault.keys().seal_item(&long).unwrap();
         replica::store_version(

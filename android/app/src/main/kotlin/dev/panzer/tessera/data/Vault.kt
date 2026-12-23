@@ -883,6 +883,8 @@ class Vault(
         it.moveTo(id, group)
     }
 
+    suspend fun markTask(id: String, revision: String, line: Int, done: Boolean) = changed { it.markTask(id, revision, line.toUInt(), done) }
+
     suspend fun moveTo(id: String, group: String?) = changed { it.moveTo(id, group) }
 
     suspend fun moveAll(moves: Map<String, String?>): Int {

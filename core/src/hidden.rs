@@ -116,7 +116,7 @@ impl HiddenKeys {
     pub fn open_item(&self, epoch: u32, id: Id, inner: &[u8]) -> Result<Item> {
         let plain = self.item.open(&aad(HIDDEN_ITEM_PURPOSE, epoch, &id), inner)?;
         let version = crate::format::version_of(&plain).ok_or(Error::Corrupt)?;
-        if version > crate::format::CURRENT {
+        if version > crate::format::NEWEST_ITEM {
             return Err(Error::Newer);
         }
         let mut item: Item = serde_json::from_slice(&plain).map_err(|_| Error::Corrupt)?;

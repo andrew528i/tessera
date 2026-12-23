@@ -37,6 +37,38 @@ OverlayTestCase {
         compare(root.panelHeight - (column.y + button.y + button.height), 14)
     }
 
+    function test_the_locked_quick_window_is_as_narrow_as_its_form() {
+        open("")
+        const wide = child("panel").width
+        const left = root.x
+        root.showUnlock()
+        settle()
+        compare(child("panel").width, 440)
+        verify(child("panel").width < wide)
+        compare(child("panel").x, (root.width - 440) / 2, "the form is centred")
+        compare(root.x, left, "the window does not move, so it stays centred where the desktop cannot move it")
+        root.setEntries(entries, ["Personal", "Work"])
+        open("")
+        compare(child("panel").width, wide, "the unlocked quick window gets its width back")
+    }
+
+    function test_a_control_on_a_view_that_goes_away_loses_the_keyboard() {
+        root.showDetails()
+        root.setDetails("/Work/GitHub", githubFields(), [], "123456", now() + 30)
+        settle()
+        const copy = item("detailsCopyButton:password")
+        copy.forceActiveFocus()
+        verify(copy.activeFocus)
+        const copied = copiedValues.length
+        root.view = "list"
+        settle()
+        verify(!copy.activeFocus, "the hidden copy button gives the keyboard up")
+        verify(root.activeFocusItem && root.activeFocusItem.visible, "the keyboard is on something visible: " + root.activeFocusItem)
+        keyClick(Qt.Key_Space)
+        settle()
+        compare(copiedValues.length, copied, "Space does not copy from the hidden details")
+    }
+
     function test_height_follows_result_count() {
         open("octocat")
         const oneResultHeight = root.panelHeight

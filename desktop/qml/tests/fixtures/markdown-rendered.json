@@ -18,6 +18,7 @@
             "checked": true,
             "html": "Passport",
             "level": 0,
+            "line": 3,
             "marker": "•",
             "text": "Passport"
           },
@@ -25,6 +26,7 @@
             "checked": false,
             "html": "Tickets",
             "level": 0,
+            "line": 4,
             "marker": "•",
             "text": "Tickets"
           },
@@ -32,6 +34,7 @@
             "checked": null,
             "html": "Vatican",
             "level": 1,
+            "line": 5,
             "marker": "•",
             "text": "Vatican"
           }
@@ -44,6 +47,7 @@
             "checked": null,
             "html": "Fly",
             "level": 0,
+            "line": 6,
             "marker": "1.",
             "text": "Fly"
           }

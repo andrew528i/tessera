@@ -843,6 +843,10 @@
         <source>Wi-Fi</source>
         <translation>WLAN</translation>
     </message>
+    <message>
+        <source>Billing address</source>
+        <translation>Rechnungsadresse</translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>
@@ -1340,6 +1344,55 @@
     <message>
         <source>leave empty for an open network</source>
         <translation>Leer lassen bei offenem WLAN</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>E-Mail</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>Telefon</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>Adresszeile 1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>Adresszeile 2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>Ort</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>Bundesland/Region</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>Postleitzahl</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>Land</translation>
+    </message>
+    <message>
+        <source>Billing address</source>
+        <translation>Rechnungsadresse</translation>
+    </message>
+    <message>
+        <source>Add a billing address</source>
+        <translation>Rechnungsadresse hinzufügen</translation>
+    </message>
+    <message>
+        <source>if not the card holder</source>
+        <translation>falls nicht der Karteninhaber</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <comment>person</comment>
+        <translation>Name</translation>
     </message>
 </context>
 <context>
@@ -2954,6 +3007,42 @@
         <location filename="../qml/ImportExport.qml" line="2581" />
         <source>Enter this space&apos;s password to show hidden fields</source>
         <translation>Geben Sie das Passwort dieses Bereichs ein, um versteckte Felder anzuzeigen</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>E-Mail</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>Telefon</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>Adresszeile 1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>Adresszeile 2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>Ort</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>Bundesland/Region</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>Postleitzahl</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>Land</translation>
     </message>
 </context>
 <context>
@@ -6458,6 +6547,66 @@
     <message>
         <source>Update these devices to change this hidden space: %1.</source>
         <translation>Aktualisieren Sie diese Geräte, um diesen versteckten Bereich zu ändern: %1.</translation>
+    </message>
+    <message>
+        <source>every device needs to update before the hidden space can change</source>
+        <translation>Aktualisieren Sie alle anderen Geräte, bevor Sie einen versteckten Bereich ändern</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>E-Mail</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>Telefon</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>Adresszeile 1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>Adresszeile 2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>Ort</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>Bundesland/Region</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>Postleitzahl</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>Land</translation>
+    </message>
+    <message>
+        <source>Marked “%1” as done</source>
+        <translation>„%1“ als erledigt markiert</translation>
+    </message>
+    <message>
+        <source>Marked “%1” as not done</source>
+        <translation>„%1“ als offen markiert</translation>
+    </message>
+    <message>
+        <source>Marked an item as done</source>
+        <translation>Punkt als erledigt markiert</translation>
+    </message>
+    <message>
+        <source>Marked an item as not done</source>
+        <translation>Punkt als offen markiert</translation>
+    </message>
+    <message>
+        <source>Saving the entry</source>
+        <translation>Eintrag speichern</translation>
     </message>
 </context>
 <context>

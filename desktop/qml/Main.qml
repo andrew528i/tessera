@@ -238,6 +238,7 @@ Item {
         onEntryDeleteRequested: path => backend.deleteEntries(JSON.stringify([path]))
         onOpenInMainRequested: path => backend.openEntryInMain(path)
         onPasskeyExportRequested: (path, password, file) => backend.exportPasskey(path, password, file)
+        onTaskMarkRequested: (path, revision, line, done, label) => backend.markTask(path, revision, line, done, label)
         onGroupCreateRequested: path => backend.createGroup(path)
         onGroupRenameRequested: (oldPath, newPath) => backend.renameGroup(oldPath, newPath)
         onGroupDeleteRequested: (path, target) => backend.deleteGroup(path, target)

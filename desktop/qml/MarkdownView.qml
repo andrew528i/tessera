@@ -6,10 +6,15 @@ ColumnLayout {
     id: view
     property var document: ({ "blocks": [], "links": [] })
     property int fontSize: theme.fontBody
+    property bool interactive: false
     signal linkRequested(var link)
+    signal taskToggled(int line, bool done, string text)
     spacing: theme.spaceL
     onDocumentChanged: {
-        shownBlocks.clear()
+        const blocks = view.document.blocks || []
+        if (shownBlocks.count > blocks.length) {
+            shownBlocks.remove(blocks.length, shownBlocks.count - blocks.length)
+        }
         grow()
     }
     Component.onCompleted: grow()
@@ -175,11 +180,12 @@ ColumnLayout {
                     spacing: theme.spaceS
 
                     Repeater {
-                        model: block.modelData.items
+                        model: block.modelData.items.length
 
                         RowLayout {
                             id: item
-                            required property var modelData
+                            required property int index
+                            readonly property var modelData: block.modelData.items[index] || ({ "checked": null, "level": 0, "marker": "", "html": "", "text": "" })
                             readonly property bool task: modelData.checked !== null && modelData.checked !== undefined
                             objectName: task ? (modelData.checked ? "markdownChecked" : "markdownUnchecked") : "markdownItem"
                             Layout.fillWidth: true
@@ -190,24 +196,55 @@ ColumnLayout {
                             Accessible.checked: task && modelData.checked
                             Accessible.name: modelData.text
                             Accessible.description: task ? (modelData.checked ? qsTr("Done") : qsTr("To do")) : ""
+                            Accessible.onToggleAction: item.toggle()
+                            Accessible.onPressAction: item.toggle()
+                            activeFocusOnTab: task && view.interactive
+                            Keys.onSpacePressed: item.toggle()
+                            Keys.onReturnPressed: item.toggle()
+                            Keys.onEnterPressed: item.toggle()
+
+                            function toggle() {
+                                if (item.task && view.interactive) {
+                                    view.taskToggled(item.modelData.line, !item.modelData.checked, item.modelData.text)
+                                }
+                            }
 
                             Rectangle {
                                 visible: item.task
                                 Layout.alignment: Qt.AlignTop
                                 Layout.topMargin: Math.max(0, Math.round((metrics.height - height) / 2))
-                                implicitWidth: 16
-                                implicitHeight: 16
-                                radius: width / 2
-                                color: item.modelData.checked ? theme.highlight : "transparent"
+                                implicitWidth: theme.spaceXl + theme.spaceS
+                                implicitHeight: implicitWidth
+                                radius: theme.radiusXs + theme.spaceXxs
+                                color: item.modelData.checked ? theme.highlight : (boxArea.containsMouse ? theme.midlight : theme.base)
                                 border.width: item.modelData.checked ? 0 : 1.5
-                                border.color: theme.placeholderText
+                                border.color: boxArea.containsMouse && view.interactive ? theme.highlight : theme.placeholderText
 
+                                Rectangle {
+                                    visible: item.activeFocus
+                                    anchors.fill: parent
+                                    anchors.margins: -theme.spaceXxs - 1
+                                    radius: parent.radius + theme.spaceXxs
+                                    color: "transparent"
+                                    border.width: 2
+                                    border.color: theme.highlight
+                                }
                                 Icon {
                                     anchors.centerIn: parent
                                     visible: !!item.modelData.checked
                                     name: "check"
                                     color: theme.highlightedText
-                                    size: 10
+                                    size: theme.spaceXl
+                                }
+                                MouseArea {
+                                    id: boxArea
+                                    objectName: "markdownTaskBox"
+                                    anchors.fill: parent
+                                    anchors.margins: -theme.spaceS
+                                    enabled: view.interactive
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: item.toggle()
                                 }
                             }
                             Label {

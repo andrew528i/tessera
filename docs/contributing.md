@@ -14,6 +14,7 @@ Tessera guards passwords, so correctness and calm screens matter more than the n
 - Add or update a test with every behaviour change. The layers and their commands are in [building.md](building.md).
 - While working, run the classes you touch; run the affected full suite before opening a pull request. Desktop checks must go through `make -C desktop`, never against a live desktop session.
 - The Nix packages run only deterministic tests (Rust unit and controller tests, QML tests), so installing or rebuilding never fails on a busy machine. The Desktop end-to-end test drives the real window over AT-SPI and lives in its own check: run `nix build .#checks.x86_64-linux.desktop-e2e` before you send Desktop changes and before every release.
+- Qt 6.11 can crash in `QQuickDeliveryAgentPrivate::removeGrabber` when a window is destroyed together with a dialog that has been opened (seen in the QML tests after the change-password dialog; no matching Qt issue found, the closest is QTBUG-131370). The change-password dialog is therefore created when it opens and released once it has closed; build new dialogs with form fields the same way.
 - Cover edge cases and long strings (German and Russian are the longest) on every screen you change.
 - Recorded web pages in fixtures stay stripped to what the test needs. Never commit third-party scripts, tokens, keys or real personal data.
 

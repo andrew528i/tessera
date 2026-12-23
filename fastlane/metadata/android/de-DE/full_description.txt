@@ -10,7 +10,7 @@ Die Geräte kommunizieren über TLS 1.3 mit ML-KEM-1024-Schlüsselaustausch und 
 • Logins direkt unter dem Feld oder über der Tastatur, in Apps und in Chrome, Vanadium und anderen Browsern
 • Vorschläge nur in echten Login-, Passwort-, Code- und Kartenfeldern, nicht in Chats oder Suchfeldern
 • Karten füllen Bezahlformulare aus, samt Rechnungsadresse
-• Ein starkes Passwort für jedes Registrierungsformular, sofort gespeichert, damit es nie auf halbem Weg verloren geht; ein geändertes oder zurückgesetztes Passwort aktualisiert den vorhandenen Eintrag, das alte bleibt im Verlauf
+• Ein starkes Passwort für jedes Registrierungsformular, sofort gespeichert; ein geändertes oder zurückgesetztes Passwort aktualisiert den vorhandenen Eintrag, das alte bleibt im Verlauf
 • Ein Tippen speichert neue und geänderte Logins sowie WLAN-Passwörter, die Sie in den Einstellungen eingeben
 • Passkeys und Passwörter für Apps über Credential Manager ab Android 14
 • Zwei-Faktor-Codes mit Live-Countdown, und getrennte Codefelder werden Zeichen für Zeichen ausgefüllt
@@ -28,4 +28,4 @@ Wenn Sie ihn brauchen, öffnet ein zusätzliches Passwort eigene Einträge im se
 Keine Werbung, keine Analyse, kein Tracking. Entsperren per Fingerabdruck, automatische Sperre, helles und dunkles Design, blockierte Screenshots und eine unscharfe Vorschau in den letzten Apps.
 
 <b>Auf Ihrem Computer</b>
-Tessera läuft auch unter Linux (KDE Plasma, GNOME, Cinnamon), mit Kommandozeile, Terminal-UI und Tessera Desktop. Ein Tastenkürzel öffnet ein kleines Schnellfenster, das Benutzername, Passwort oder Code in die zuletzt benutzte App tippt, mit jeder Tastaturbelegung, und das Hauptfenster zeigt denselben Tresor wie Ihr Telefon, versteckte Bereiche inklusive. Es ist Open Source: github.com/andrew528i/tessera
+Tessera läuft auch unter Linux (KDE Plasma, GNOME, Cinnamon), mit Kommandozeile, Terminal-UI und Tessera Desktop. Ein Tastenkürzel öffnet ein kleines Schnellfenster, das Benutzername, Passwort oder Code in die zuletzt benutzte App tippt, mit jeder Tastaturbelegung, und das Hauptfenster zeigt denselben Tresor wie Ihr Telefon, versteckte Bereiche inklusive. Eine Browsererweiterung für Firefox und Brave, installiert von GitHub, füllt Logins und Karten auf Websites aus. Es ist Open Source: github.com/andrew528i/tessera

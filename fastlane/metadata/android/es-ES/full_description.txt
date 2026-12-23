@@ -10,7 +10,7 @@ Los dispositivos se comunican mediante TLS 1.3 con intercambio de claves ML-KEM-
 • Inicios de sesión sugeridos justo debajo del campo o encima del teclado, en apps y en Chrome, Vanadium y otros navegadores
 • Sugerencias solo en campos reales de usuario, contraseña, código y tarjeta, no en chats ni en buscadores
 • Las tarjetas rellenan los formularios de pago, dirección de facturación incluida
-• Una contraseña segura en cada formulario de registro, guardada al instante para que nunca se pierda a medias; si una contraseña cambia o se restablece, se actualiza el inicio de sesión existente y la anterior queda en el historial
+• Una contraseña segura en cada formulario de registro, guardada al instante; si una contraseña cambia o se restablece, se actualiza el inicio de sesión existente y la anterior queda en el historial
 • Un toque para guardar inicios de sesión nuevos y modificados, y contraseñas de Wi-Fi escritas en Ajustes
 • Llaves de acceso y contraseñas para apps mediante Credential Manager en Android 14 y posteriores
 • Códigos de doble factor con cuenta atrás en directo, y casillas separadas que se rellenan carácter a carácter
@@ -28,4 +28,4 @@ Los cambios hechos a la vez en distintos dispositivos se combinan campo a campo,
 Sin anuncios, sin analíticas, sin rastreo. Desbloqueo con huella, bloqueo automático, tema claro y oscuro, capturas de pantalla bloqueadas y vista previa difuminada en aplicaciones recientes.
 
 <b>En tu ordenador</b>
-Tessera también funciona en Linux (KDE Plasma, GNOME, Cinnamon), con línea de comandos, interfaz de terminal y Tessera Desktop. Un atajo abre una pequeña ventana rápida que escribe tu usuario, contraseña o código en la app en la que estabas, con cualquier distribución de teclado, y la ventana principal muestra la misma bóveda que el móvil, espacios ocultos incluidos. Es de código abierto: github.com/andrew528i/tessera
+Tessera también funciona en Linux (KDE Plasma, GNOME, Cinnamon), con línea de comandos, interfaz de terminal y Tessera Desktop. Un atajo abre una pequeña ventana rápida que escribe tu usuario, contraseña o código en la app en la que estabas, con cualquier distribución de teclado, y la ventana principal muestra la misma bóveda que el móvil, espacios ocultos incluidos. Una extensión para Firefox y Brave, que se instala desde GitHub, rellena inicios de sesión y tarjetas en sitios web. Es de código abierto: github.com/andrew528i/tessera

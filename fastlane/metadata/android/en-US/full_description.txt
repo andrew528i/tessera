@@ -28,4 +28,4 @@ Edits made on different devices at the same time merge field by field, older ver
 No ads, no analytics, no tracking. Fingerprint unlock, auto-lock, light and dark themes, screenshots blocked and a blurred preview in recent apps.
 
 <b>On your computer</b>
-Tessera also runs on Linux (KDE Plasma, GNOME, Cinnamon), with a command line, a terminal UI and Tessera Desktop. One shortcut opens a small quick window that types your username, password or code into the app you were in, under any keyboard layout, and the main window holds the same vault as your phone, hidden spaces included. It is open source: github.com/andrew528i/tessera
+Tessera also runs on Linux (KDE Plasma, GNOME, Cinnamon), with a command line, a terminal UI and Tessera Desktop. One shortcut opens a small quick window that types your username, password or code into the app you were in, under any keyboard layout, and the main window holds the same vault as your phone, hidden spaces included. A browser extension for Firefox and Brave, installed from the instructions on GitHub, fills logins and cards on websites. It is open source: github.com/andrew528i/tessera

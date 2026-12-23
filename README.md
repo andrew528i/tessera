@@ -53,7 +53,7 @@ tessera add --title GitHub --username alex --url github.com --generate
 tessera tui
 ```
 
-- **Firefox and Brave:** a first version of the browser extension fills saved logins on websites: see [Browser extension](docs/browser.md).
+- **Firefox and Brave:** a first version of the browser extension fills saved logins and cards on websites, paired with Tessera Desktop: see [Browser extension](docs/browser.md).
 
 Full instructions for each platform are in [Computer](docs/desktop.md) and [Android](docs/android.md).
 
@@ -67,7 +67,7 @@ Full instructions for each platform are in [Computer](docs/desktop.md) and [Andr
 - Tessera Desktop on KDE Plasma, GNOME and X11 desktops such as Cinnamon: one shortcut opens a quick window that types the username, password or code into the app you were in, under any of your keyboard layouts
 - Light and dark themes, one lock setting for every surface, nine interface languages
 - Any number of hidden spaces: each has its own password and opens a separate set of entries inside the same vault; long-press the Settings title (press and hold on Desktop) to create or delete one
-- In progress, not in a release yet: a browser extension for Firefox and Brave
+- A browser extension for Firefox and Brave on Linux: logins and cards from a menu in the field or the toolbar, two-step sign-ins, paired with Tessera Desktop
 
 ## Documentation
 

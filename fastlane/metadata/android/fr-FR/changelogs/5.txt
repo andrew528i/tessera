@@ -5,4 +5,4 @@ Nouveautés 1.3 :
 - Appareils avec leur version et leur dernière synchro
 - Pas de suggestions dans les messageries ; alertes pour cartes et sites douteux
 - Tessera Desktop repensé : fenêtre rapide, saisie sur toute disposition de clavier, Wi-Fi
-- Bientôt : une extension pour Firefox et Brave
+- Extension pour Firefox et Brave sous Linux

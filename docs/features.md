@@ -45,6 +45,7 @@ Tessera is a password manager for Android and Linux. Every device keeps a full e
 - `tesserad`, a small daemon packaged as a NixOS module with a hardened systemd sandbox
 - `tessera`, a command line and a terminal UI for everything the phone can do
 - Tessera Desktop for KDE Plasma and GNOME on Wayland and X11 desktops such as Cinnamon. One shortcut opens a small quick window (`tessera-desktop --quick` opens it from a key you bind yourself); it picks the entry from the focused window and types the username, password or TOTP into it with the exact characters under any of your keyboard layouts, or copies any field. It stops typing if that window changes
+- A browser extension for Firefox and Brave fills logins and cards on websites after you pick one in the field's menu or the toolbar popup, keeps the login you picked across two-step sign-ins, and works only after you allow the browser in Tessera Desktop. See [browser.md](browser.md)
 - The main window holds the same vault as the phone: groups, cards, Markdown notes, History, Trash, password check, devices, import and export, and hidden spaces. See [desktop.md](desktop.md)
 
 ## Sync and devices
@@ -69,9 +70,3 @@ No ads, no analytics, no tracking. No Tessera account and no Tessera server. See
 
 - An optional relay that keeps encrypted changes for devices that are never on the same network, without ever seeing a password
 - Tessera Desktop on macOS
-
-## In progress
-
-Not in a release yet, listed so nobody looks for it in the apps:
-
-- A browser extension for Firefox and Brave that fills saved logins and cards on websites through Tessera on the same computer

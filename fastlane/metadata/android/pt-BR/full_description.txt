@@ -28,4 +28,4 @@ Edições feitas em dispositivos diferentes ao mesmo tempo são mescladas campo 
 Sem anúncios, sem análises, sem rastreamento. Desbloqueio por digital, bloqueio automático, tema claro e escuro, capturas de tela bloqueadas e prévia desfocada nos apps recentes.
 
 <b>No seu computador</b>
-O Tessera também roda no Linux (KDE Plasma, GNOME, Cinnamon), com linha de comando, interface de terminal e o Tessera Desktop. Um atalho abre uma pequena janela rápida que digita seu usuário, senha ou código no app em que você estava, com qualquer layout de teclado, e a janela principal tem o mesmo cofre do celular, espaços ocultos incluídos. É código aberto: github.com/andrew528i/tessera
+O Tessera também roda no Linux (KDE Plasma, GNOME, Cinnamon), com linha de comando, interface de terminal e o Tessera Desktop. Um atalho abre uma pequena janela rápida que digita seu usuário, senha ou código no app em que você estava, com qualquer layout de teclado, e a janela principal tem o mesmo cofre do celular, espaços ocultos incluídos. Uma extensão para Firefox e Brave, instalada pelas instruções no GitHub, preenche logins e cartões nos sites. É código aberto: github.com/andrew528i/tessera

@@ -2077,7 +2077,7 @@ ApplicationWindow {
                     required property int totpPeriod
                     required property string tags
                     required property string ending
-                    readonly property var shownTags: tags ? tags.split(",").filter(tag => tag !== "totp" && theme.tagOrder.indexOf(tag) >= 0) : []
+                    readonly property var shownTags: tags ? tags.split(",").filter(tag => theme.tagOrder.indexOf(tag) >= 0) : []
                     readonly property bool selected: list.currentIndex === index
                     width: list.width
                     height: 48

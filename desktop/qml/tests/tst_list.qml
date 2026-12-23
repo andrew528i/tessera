@@ -302,7 +302,7 @@ OverlayTestCase {
         const delegate = child("entryList").itemAtIndex(0)
         compare(delegate.path, "/Wi-Fi")
         verify(findItem("entryTag:note", delegate).visible)
-        compare(findItem("entryTag:totp", delegate), null, "the TOTP bar already stands for 2FA")
+        verify(findItem("entryTag:totp", delegate).visible, "an entry with a one-time code says 2FA like in the main window")
         root.choose("password", "type")
         compare(root.status, "This entry has no password")
         root.choose("username", "copy")

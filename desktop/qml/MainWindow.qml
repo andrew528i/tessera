@@ -200,6 +200,14 @@ Window {
         normalizing = false
         Qt.callLater(fitToLock)
     }
+    function resizeTo(newWidth, newHeight) {
+        if (visible) {
+            setGeometry(x, y, newWidth, newHeight)
+        } else {
+            width = newWidth
+            height = newHeight
+        }
+    }
     function fitToLock() {
         if (normalizing) {
             return
@@ -221,12 +229,12 @@ Window {
                 }
                 compact = true
                 if (width !== compactWidth || height !== compactHeight) {
-                    setGeometry(x, y, compactWidth, compactHeight)
+                    resizeTo(compactWidth, compactHeight)
                 }
             }
         } else {
             if (roomyWidth > 0 && !enlarged) {
-                setGeometry(x, y, roomyWidth, roomyHeight)
+                resizeTo(roomyWidth, roomyHeight)
                 roomyWidth = 0
                 roomyHeight = 0
                 if (roomyVisibility !== Window.Windowed) {

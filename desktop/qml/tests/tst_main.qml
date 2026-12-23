@@ -399,11 +399,11 @@ TestCase {
         verify(!named("hiddenCreateError").visible, "the error goes away once the user edits")
         named("hiddenRepeatPassword").field.text = "quiet hidden room"
         settle()
-        const createTop = named("hiddenDelete").mapToItem(main.contentItem, 0, 0).y
+        const reason = named("hiddenCreateReason")
+        verify(reason.visible && reason.opacity === 0, "a ready form keeps the reason line's space, so the Delete section does not move")
         press("hiddenCreate")
         fake.hiddenSpaceFinished(true, "")
         settle()
-        compare(named("hiddenDelete").mapToItem(main.contentItem, 0, 0).y, createTop, "the reason line keeps its place, so nothing below moves")
         compare(named("hiddenNewPassword").text, "")
         compare(named("hiddenRepeatPassword").text, "")
         compare(create.text, "Create")

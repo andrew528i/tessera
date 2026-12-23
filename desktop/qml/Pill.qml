@@ -21,18 +21,7 @@ AbstractButton {
     Accessible.checkable: pill.toggleable
     Accessible.checked: pill.toggleable && pill.selected
 
-    function confirm() {
-        confirmed = true
-        confirmTimer.restart()
-    }
-
     TesseraPalette { id: theme }
-
-    Timer {
-        id: confirmTimer
-        interval: 1500
-        onTriggered: pill.confirmed = false
-    }
 
     contentItem: Item {
         implicitWidth: contentRow.implicitWidth

@@ -2163,6 +2163,30 @@ TestCase {
         compare(fake.count("markTask"), ticks + 1, "without a loaded revision nothing is saved")
     }
 
+    function test_a_copy_is_confirmed_on_its_button_even_when_the_details_reload() {
+        main.selectSection("passwords")
+        main.selectEntry("/Work/GitHub")
+        main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "", 0)
+        settle()
+        const copy = named("detailsCopyButton:username")
+        verify(copy !== null && !copy.confirmed)
+        press("detailsCopyButton:username")
+        compare(fake.last("copyValue")[1], "octocat")
+        verify(named("detailsCopyButton:username").confirmed, "the pressed button shows a check")
+        verify(!named("detailsCopyButton:website:1").confirmed, "only the pressed one")
+        main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "", 0)
+        settle()
+        verify(named("detailsCopyButton:username").confirmed, "a reload of the fields keeps the check")
+        main.selectEntry("/Work/GitLab")
+        main.setDetails("/Work/GitLab", detailsFieldsForTest(), [], "", 0)
+        settle()
+        verify(!named("detailsCopyButton:username").confirmed, "another entry starts without a check")
+        main.selectEntry("/Work/GitHub")
+        main.setDetails("/Work/GitHub", detailsFieldsForTest(), [], "", 0)
+        settle()
+        tryVerify(() => !named("detailsCopyButton:username").confirmed, 3000, "the check goes away by itself")
+    }
+
     function test_a_formatted_note_reads_copies_and_asks_before_opening_a_link() {
         const note = { "title": "Trip", "url": "", "username": "", "group": "", "path": "/Trip", "kind": "note", "hasPassword": false, "hasTotp": false, "totpPeriod": 30, "recent": 0, "tags": "note" }
         main.setEntries(entries().concat([note]), ["Work", "Personal"])

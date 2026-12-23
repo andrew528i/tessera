@@ -6464,6 +6464,14 @@
         <source>This browser was already removed.</source>
         <translation>このブラウザはすでに削除されています。</translation>
     </message>
+    <message>
+        <source>%1 wants to connect to Tessera</source>
+        <translation>%1 が Tessera への接続を求めています</translation>
+    </message>
+    <message>
+        <source>Open Tessera to allow or refuse it.</source>
+        <translation>Tessera を開いて許可するか拒否してください。</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>

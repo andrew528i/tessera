@@ -493,6 +493,9 @@ pub mod qobject {
         #[cxx_name = "answerBrowser"]
         fn answer_browser(self: Pin<&mut Backend>, code: &QString, allow: bool);
         #[qinvokable]
+        #[cxx_name = "notifyBrowser"]
+        fn notify_browser(self: &Backend, name: &QString);
+        #[qinvokable]
         #[cxx_name = "loadBrowsers"]
         fn load_browsers(self: Pin<&mut Backend>);
         #[qinvokable]
@@ -1517,6 +1520,13 @@ impl qobject::Backend {
 
     pub fn load_browser_requests(self: Pin<&mut Self>) {
         self.drive(Controller::load_browser_requests);
+    }
+
+    pub fn notify_browser(&self, name: &QString) {
+        let summary = crate::native::trn("%1 wants to connect to Tessera", &[&name.to_string()]);
+        let body = crate::native::tr("Open Tessera to allow or refuse it.");
+        let action = crate::native::tr("Open Tessera");
+        thread::spawn(move || platform::notify_open(&summary, &body, &action));
     }
 
     pub fn answer_browser(self: Pin<&mut Self>, code: &QString, allow: bool) {

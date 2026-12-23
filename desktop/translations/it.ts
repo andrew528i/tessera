@@ -6470,6 +6470,14 @@
         <source>This browser was already removed.</source>
         <translation>Questo browser è già stato rimosso.</translation>
     </message>
+    <message>
+        <source>%1 wants to connect to Tessera</source>
+        <translation>%1 vuole connettersi a Tessera</translation>
+    </message>
+    <message>
+        <source>Open Tessera to allow or refuse it.</source>
+        <translation>Apri Tessera per consentirlo o rifiutarlo.</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>

@@ -141,6 +141,33 @@ TestCase {
         compare(fake.last("answerBrowser"), null)
     }
 
+    function test_a_hidden_window_announces_each_request_once_and_shows_it_when_opened() {
+        main.hide()
+        tryVerify(() => !main.visible, 3000, "the window hides")
+        const polls = fake.count("loadBrowserRequests")
+        tryVerify(() => fake.count("loadBrowserRequests") > polls, 3000, "a hidden unlocked window keeps asking")
+        ask([{ "code": "482913", "name": "Firefox" }])
+        compare(fake.last("notifyBrowser"), ["notifyBrowser", "Firefox"], "the request is announced")
+        ask([{ "code": "482913", "name": "Firefox" }])
+        compare(fake.count("notifyBrowser"), 1, "the same request is announced once")
+        const dialog = pairingDialog()
+        verify(!dialog.opened, "a hidden window opens no dialog")
+        const shown = fake.count("loadBrowserRequests")
+        main.present()
+        tryVerify(() => main.visible, 3000, "the window shows")
+        verify(fake.count("loadBrowserRequests") > shown, "showing the window asks again right away")
+        ask([{ "code": "482913", "name": "Firefox" }])
+        tryVerify(() => dialog.opened, 3000, "the announced request shows")
+        compare(fake.last("answerBrowser"), null, "nothing is answered for the user")
+    }
+
+    function test_a_locked_hidden_window_announces_nothing() {
+        main.hide()
+        setUnlocked(false)
+        ask([{ "code": "482913", "name": "Firefox" }])
+        compare(fake.count("notifyBrowser"), 0)
+    }
+
     function test_settings_lists_paired_browsers_and_removes_one_after_confirmation() {
         main.selectSection("settings")
         wait(0)

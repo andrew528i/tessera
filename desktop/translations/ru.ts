@@ -6476,6 +6476,14 @@
         <source>This browser was already removed.</source>
         <translation>Этот браузер уже удалён.</translation>
     </message>
+    <message>
+        <source>%1 wants to connect to Tessera</source>
+        <translation>%1 хочет подключиться к Tessera</translation>
+    </message>
+    <message>
+        <source>Open Tessera to allow or refuse it.</source>
+        <translation>Откройте Tessera, чтобы разрешить или отклонить.</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>

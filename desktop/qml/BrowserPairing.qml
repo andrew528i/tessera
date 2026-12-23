@@ -5,10 +5,12 @@ import QtQuick.Layouts
 Item {
     id: pairing
     required property var main
-    readonly property bool active: main.visible && main.status.known === true && !!main.status.vault && main.status.unlocked === true
+    readonly property bool watching: main.status.known === true && !!main.status.vault && main.status.unlocked === true
+    readonly property bool active: main.visible && watching
     property var request: null
     property var shown: ({ "code": "", "name": "" })
     property var answered: ({})
+    property var announced: ({})
 
     function groupedCode(code) {
         return code.length === 6 ? code.slice(0, 3) + " " + code.slice(3) : code
@@ -20,11 +22,26 @@ Item {
         answered = next
     }
 
+    function announce(waiting) {
+        const next = Object.assign({}, announced)
+        for (const asked of waiting) {
+            if (next[asked.code] === undefined && answered[asked.code] === undefined) {
+                next[asked.code] = asked.name
+                main.api.notifyBrowser(asked.name)
+            }
+        }
+        announced = next
+    }
+
     function offer(requests) {
-        if (!active) {
+        if (!watching) {
             return
         }
         const waiting = requests || []
+        if (!main.visible) {
+            announce(waiting)
+            return
+        }
         if (request !== null) {
             if (!waiting.some(asked => asked.code === request.code)) {
                 remember(request)
@@ -39,6 +56,7 @@ Item {
             request = next
             shown = next
             dialog.open()
+            main.present()
         }
     }
 
@@ -69,7 +87,19 @@ Item {
         dialog.close()
     }
 
-    onActiveChanged: if (!active) reset()
+    function withdraw() {
+        request = null
+        dialog.close()
+    }
+
+    onWatchingChanged: if (!watching) reset()
+    onActiveChanged: {
+        if (active) {
+            main.api.loadBrowserRequests()
+        } else {
+            withdraw()
+        }
+    }
 
     Connections {
         target: pairing.main.api
@@ -88,7 +118,7 @@ Item {
         interval: 2000
         repeat: true
         triggeredOnStart: true
-        running: pairing.active
+        running: pairing.watching
         onTriggered: pairing.main.api.loadBrowserRequests()
     }
 

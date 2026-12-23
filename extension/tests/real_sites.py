@@ -346,6 +346,8 @@ def check_site(browser, site, out, label):
     if not focused_by_page or not menu_open(2):
         browser.click(spot["x"], spot["y"])
     menu = menu_open()
+    time.sleep(1.0)
+    opened_focus = browser.run("const a = document.activeElement; return a.localName + '#' + a.id;")
     shot("menu")
     results["one click"] = menu is not None
     spot = box(browser, site["field"])
@@ -360,6 +362,8 @@ def check_site(browser, site, out, label):
     shot("down-up")
     kept = field_state(browser, site["field"])
     results["arrows"] = bool(menu and browser.menu() and kept and kept["focused"])
+    if not results["arrows"]:
+        results["arrows detail"] = {"menu": bool(menu), "still": bool(browser.menu()), "field": kept, "active": browser.run("const a = document.activeElement; return a.localName + '#' + a.id;"), "after opening": opened_focus}
     browser.key("Enter")
     time.sleep(1.5)
     filled = field_state(browser, site["field"])

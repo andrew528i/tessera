@@ -3013,6 +3013,19 @@ TestCase {
         compare(fake.last("unlock"), ["unlock", "correct horse"], "Enter in the field unlocks")
     }
 
+    function test_a_wrong_password_before_the_unlock_is_gone_after_it() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": false })
+        main.reloadStatus()
+        settle()
+        main.lastError = "Wrong password"
+        settle()
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        settle()
+        compare(main.lastError, "")
+        compare(named("errorText").text, "", "the unlocked window shows no error from the locked screen")
+    }
+
     function test_the_locked_window_fits_its_form_and_gives_the_size_back_after_unlock() {
         main.width = 1100
         main.height = 720

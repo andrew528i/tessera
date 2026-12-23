@@ -408,6 +408,7 @@ Window {
         }
         const unlocked = !!(status.known && status.vault && status.unlocked)
         if (unlocked && !wasUnlocked) {
+            lastError = ""
             if (editing || creatingEntry) {
                 unlockedNow()
             }

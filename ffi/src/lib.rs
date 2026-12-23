@@ -1606,7 +1606,8 @@ impl Tessera {
         let serving = lock(&self.serving).take();
         if let Some(serving) = serving {
             let _ = serving.stop.send(());
-            let _ = self.runtime.block_on(tokio::time::timeout(std::time::Duration::from_secs(4), serving.closed));
+            let closed = serving.closed;
+            let _ = self.runtime.block_on(async move { tokio::time::timeout(std::time::Duration::from_secs(4), closed).await });
         }
     }
 

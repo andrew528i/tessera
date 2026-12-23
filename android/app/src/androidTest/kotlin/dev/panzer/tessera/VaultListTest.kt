@@ -114,6 +114,8 @@ class VaultListTest {
 
     private fun text(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("") { it.text }
 
+    private fun typed(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+
     private fun login(title: String, username: String, secret: String, group: String? = null): String = runBlocking {
         app.vault.create(
             Kind.LOGIN,
@@ -475,6 +477,16 @@ class VaultListTest {
         waitFor("title")
         assertEquals("Dupe test", text("title"))
         assertEquals(listOf(existing), app.vault.entries.value.filter { it.title == "Dupe test" }.map { it.id })
+        compose.onNodeWithTag("back").performClick()
+        waitFor("add")
+        compose.onNodeWithTag("add").performClick()
+        waitFor("kind:Login")
+        compose.onNodeWithTag("kind:Login").performClick()
+        waitFor("edit:title")
+        assertEquals("a new login starts empty after opening the saved entry", "", typed("edit:title"))
+        assertEquals("a new login starts without the old username", "", typed("edit:username"))
+        compose.onNodeWithTag("cancel").performClick()
+        waitFor("add")
     }
 
     @Test

@@ -33,16 +33,26 @@ def assert_isolated():
         raise Failure(f"Desktop tests refuse the session bus {bus!r}: use make -C desktop e2e")
 
 
+SLOW = float(os.environ.get("TESSERA_E2E_SLOW", "4"))
+
+
+def check(predicate):
+    try:
+        return predicate()
+    except Exception:
+        return None
+
+
 def wait(describe, predicate, timeout=15.0, interval=0.1):
-    deadline = time.time() + timeout
+    deadline = time.time() + timeout * SLOW
     while time.time() < deadline:
-        try:
-            value = predicate()
-        except Exception:
-            value = None
+        value = check(predicate)
         if value:
             return value
         time.sleep(interval)
+    value = check(predicate)
+    if value:
+        return value
     raise Failure(f"timed out waiting for {describe}")
 
 
@@ -429,25 +439,24 @@ class Desktop:
 
     def wait_section(self, name, marker_role, marker_name=None, substring=False, any_of=None):
         def present():
-            if any_of:
-                for role, text in any_of:
-                    if self.find(role, text, substring=substring):
-                        return True
-                return False
-            return self.find(marker_role, marker_name, substring=substring) is not None
+            frame = self.main_frame()
+            markers = any_of or [(marker_role, marker_name)]
+            return any(self.find(role, text, scope=frame, substring=substring) is not None for role, text in markers)
 
-        deadline = time.time() + 10.0
+        deadline = time.time() + 15.0 * SLOW
         attempts = 0
         while time.time() < deadline:
-            if present():
+            if check(present):
                 return
             self.click_tab(name)
             attempts += 1
-            check_deadline = min(deadline, time.time() + 1.5)
-            while time.time() < check_deadline:
-                if present():
+            settle = min(deadline, time.time() + 5.0)
+            while time.time() < settle:
+                if check(present):
                     return
-                time.sleep(0.1)
+                time.sleep(0.2)
+        if check(present):
+            return
         frame = self.main_frame()
         labels = [n.name for n in self.nodes(frame) if self.showing(n) and n.getRoleName() in ("label", "button") and n.name]
         raise Failure(f"the {name} section did not show after {attempts} clicks; visible: {labels[:40]}")

@@ -11,6 +11,27 @@ const PATHS = {
   alert: "M8 2.5l6 11H2l6-11zM8 6.5v3.5M8 11.8v0.4",
   card: "M2.5 4h11a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM1.5 6.5h13M4 9.5h3",
 };
+const STATES = {
+  loading: ["search", "loadingTitle", null],
+  locked: ["lock", "lockedTitle", "lockedBody"],
+  no_vault: ["lock", "noVaultTitle", "noVaultBody"],
+  not_running: ["alert", "notRunningTitle", "notRunningBody", true],
+  missing: ["alert", "missingTitle", "missingBody", true],
+  outdated: ["alert", "outdatedTitle", "outdatedBody"],
+  busy: ["clock", "busyTitle", "busyBody"],
+  unpaired: ["lock", "unpairedTitle", "unpairedBody"],
+  unsupported: ["globe", "unsupportedTitle", "unsupportedBody"],
+  empty: ["search", "emptyTitle", "emptyBody"],
+  nothing_found: ["search", "noResultsTitle", "noResultsBody"],
+  no_form: ["alert", "noFormTitle", "noFormBody"],
+  signup: ["alert", "signupTitle", "signupBody"],
+  nothing_saved: ["alert", "nothingSavedTitle", "nothingSavedBody"],
+  not_found: ["alert", "notFoundTitle", "notFoundBody"],
+  changed: ["alert", "changedTitle", "changedBody"],
+  hidden: ["alert", "hiddenTitle", "hiddenBody"],
+  insecure: ["lock", "insecureTitle", "insecureBody"],
+  failed: ["alert", "failedTitle", "failedBody"],
+};
 const TILES = ["#4a6178", "#4f6b5c", "#7a5c45", "#746843", "#46696e", "#5f6670", "#6e504a", "#56664a", "#3f5a73", "#6b6250"];
 const SVG = "http://www.w3.org/2000/svg";
 
@@ -47,9 +68,31 @@ function tile(login, pictures) {
     box.append(image);
   } else {
     box.style.background = tileColor(login.title);
-    box.textContent = (login.title.trim()[0] ?? "?").toUpperCase();
+    box.textContent = (Array.from(login.title.trim())[0] ?? "?").toLocaleUpperCase().slice(0, 2);
   }
   return box;
+}
+
+function showState(state, value) {
+  const [glyph, title, body, guide] = STATES[state] ?? STATES.failed;
+  const area = document.getElementById("state");
+  area.dataset.state = state;
+  area.replaceChildren();
+  const badge = element("span", "state-icon");
+  badge.append(icon(glyph));
+  area.append(badge, element("h2", null, text(title, value)));
+  if (body) {
+    area.append(element("p", null, text(body, value)));
+  }
+  if (guide) {
+    const link = element("a", "link", text("guide"));
+    link.href = GUIDE;
+    link.target = "_blank";
+    link.rel = "noreferrer";
+    area.append(link);
+  }
+  area.hidden = false;
+  return area;
 }
 
 function element(tag, className, content) {

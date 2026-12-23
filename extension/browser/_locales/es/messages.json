@@ -3,7 +3,7 @@
     "message": "Tessera"
   },
   "extensionDescription": {
-    "message": "Rellena inicios de sesión desde Tessera, el gestor de contraseñas poscuántico de este ordenador."
+    "message": "Rellena inicios de sesión y tarjetas desde Tessera, el gestor de contraseñas poscuántico de este ordenador."
   },
   "actionTitle": {
     "message": "Tessera: rellenar un inicio de sesión"
@@ -49,13 +49,13 @@
     "message": "No se puede contactar con Tessera"
   },
   "missingBody": {
-    "message": "Comprueba que el asistente de navegador de Tessera está instalado como se describe en la guía de Tessera y reinicia el navegador."
+    "message": "El navegador no puede iniciar el asistente de navegador de Tessera. Instálalo como indica la guía y reinicia el navegador."
   },
   "notRunningTitle": {
-    "message": "Tessera no se está ejecutando"
+    "message": "El demonio Tessera no se está ejecutando"
   },
   "notRunningBody": {
-    "message": "Inicia el servicio de Tessera en este ordenador y vuelve a abrir esto."
+    "message": "Inicia el demonio Tessera en este ordenador como indica la guía y vuelve a abrir esto."
   },
   "noVaultTitle": {
     "message": "Tessera aún no está configurado"
@@ -185,7 +185,7 @@
     "message": "Sin título"
   },
   "inlineButton": {
-    "message": "Rellenar con Tessera"
+    "message": "Rellenar con Tessera (Alt+Flecha abajo)"
   },
   "continueAs": {
     "message": "Continuar como $VALUE$",
@@ -206,5 +206,46 @@
   },
   "insecureBody": {
     "message": "Tessera solo rellena tarjetas en páginas con conexión segura (https)."
+  },
+  "guide": {
+    "message": "Abrir la guía"
+  },
+  "loadingTitle": {
+    "message": "Buscando inicios de sesión…"
+  },
+  "pairTitle": {
+    "message": "Vincular este navegador con Tessera"
+  },
+  "pairBody": {
+    "message": "Tessera Desktop pregunta si permitir este navegador. Permítelo solo si muestra este código:"
+  },
+  "pairWaiting": {
+    "message": "Esperando tu respuesta en Tessera Desktop. Si está bloqueado, desbloquéalo primero."
+  },
+  "unpairedTitle": {
+    "message": "Este navegador no está vinculado"
+  },
+  "unpairedBody": {
+    "message": "Abre Tessera desde el botón de la barra de herramientas para vincularlo."
+  },
+  "outdatedTitle": {
+    "message": "Tessera necesita una actualización"
+  },
+  "outdatedBody": {
+    "message": "Actualiza Tessera en este ordenador para que esta extensión pueda usarlo."
+  },
+  "busyTitle": {
+    "message": "Demasiadas solicitudes"
+  },
+  "busyBody": {
+    "message": "Otros navegadores esperan aprobación. Respóndelos en Tessera Desktop y vuelve a intentarlo."
+  },
+  "otherSiteToast": {
+    "message": "Guardado para $VALUE$. Tessera solo lo rellena allí; aquí usa los botones de copiar.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
   }
 }

@@ -3,13 +3,13 @@
     "message": "Tessera"
   },
   "extensionDescription": {
-    "message": "Wypełnia dane logowania z Tessery, postkwantowego menedżera haseł na tym komputerze."
+    "message": "Wypełnia dane logowania i karty z aplikacji Tessera, postkwantowego menedżera haseł na tym komputerze."
   },
   "actionTitle": {
     "message": "Tessera: wypełnij dane logowania"
   },
   "commandOpen": {
-    "message": "Otwórz Tesserę, aby wypełnić dane logowania"
+    "message": "Otwórz Tessera, aby wypełnić dane logowania"
   },
   "filling": {
     "message": "Wypełnianie „$VALUE$”…",
@@ -46,16 +46,16 @@
     "message": "Tessera wypełnia dane logowania tylko na stronach internetowych. Wyszukaj powyżej, aby je skopiować."
   },
   "missingTitle": {
-    "message": "Nie można połączyć się z Tesserą"
+    "message": "Nie można połączyć się z Tessera"
   },
   "missingBody": {
-    "message": "Sprawdź, czy pomocnik przeglądarki Tessery jest zainstalowany zgodnie z przewodnikiem Tessery, a potem uruchom ponownie przeglądarkę."
+    "message": "Przeglądarka nie może uruchomić pomocnika przeglądarki Tessera. Zainstaluj go zgodnie z przewodnikiem i uruchom ponownie przeglądarkę."
   },
   "notRunningTitle": {
-    "message": "Tessera nie działa"
+    "message": "Demon Tessera nie jest uruchomiony"
   },
   "notRunningBody": {
-    "message": "Uruchom usługę Tessera na tym komputerze, a potem otwórz to ponownie."
+    "message": "Uruchom demona Tessera na tym komputerze zgodnie z przewodnikiem, a potem otwórz to ponownie."
   },
   "noVaultTitle": {
     "message": "Tessera nie jest jeszcze skonfigurowana"
@@ -85,13 +85,13 @@
     "message": "Tych danych logowania już nie ma"
   },
   "notFoundBody": {
-    "message": "Zostały zmienione lub usunięte. Otwórz Tesserę ponownie, aby zobaczyć aktualne dane logowania."
+    "message": "Zostały zmienione lub usunięte. Otwórz Tessera ponownie, aby zobaczyć aktualne dane logowania."
   },
   "changedTitle": {
     "message": "Strona się zmieniła"
   },
   "changedBody": {
-    "message": "Nic nie zostało wypełnione. Otwórz Tesserę ponownie, aby wypełnić dane logowania."
+    "message": "Nic nie zostało wypełnione. Otwórz Tessera ponownie, aby wypełnić dane logowania."
   },
   "failedTitle": {
     "message": "Coś poszło nie tak"
@@ -100,10 +100,10 @@
     "message": "Tessera nie odpowiedziała. Spróbuj ponownie za chwilę."
   },
   "stateUnlocked": {
-    "message": "Odblokowana"
+    "message": "Odblokowany"
   },
   "stateLocked": {
-    "message": "Zablokowana"
+    "message": "Zablokowany"
   },
   "searchPlaceholder": {
     "message": "Szukaj we wszystkich danych logowania"
@@ -185,7 +185,7 @@
     "message": "Bez tytułu"
   },
   "inlineButton": {
-    "message": "Wypełnij z Tesserą"
+    "message": "Wypełnij przez Tessera (Alt+strzałka w dół)"
   },
   "continueAs": {
     "message": "Kontynuuj jako $VALUE$",
@@ -206,5 +206,46 @@
   },
   "insecureBody": {
     "message": "Tessera wypełnia karty tylko na stronach z bezpiecznym połączeniem (https)."
+  },
+  "guide": {
+    "message": "Otwórz przewodnik"
+  },
+  "loadingTitle": {
+    "message": "Szukanie danych logowania…"
+  },
+  "pairTitle": {
+    "message": "Połącz tę przeglądarkę z aplikacją Tessera"
+  },
+  "pairBody": {
+    "message": "Tessera Desktop pyta, czy zezwolić tej przeglądarce. Zezwól tylko wtedy, gdy wyświetla ten kod:"
+  },
+  "pairWaiting": {
+    "message": "Czekanie na Twoją odpowiedź w Tessera Desktop. Jeśli jest zablokowana, najpierw ją odblokuj."
+  },
+  "unpairedTitle": {
+    "message": "Ta przeglądarka nie jest połączona"
+  },
+  "unpairedBody": {
+    "message": "Otwórz Tessera przyciskiem na pasku narzędzi, aby ją połączyć."
+  },
+  "outdatedTitle": {
+    "message": "Tessera wymaga aktualizacji"
+  },
+  "outdatedBody": {
+    "message": "Zaktualizuj Tessera na tym komputerze, aby to rozszerzenie mogło z niej korzystać."
+  },
+  "busyTitle": {
+    "message": "Zbyt wiele próśb"
+  },
+  "busyBody": {
+    "message": "Inne przeglądarki czekają na zgodę. Odpowiedz im w Tessera Desktop i spróbuj ponownie."
+  },
+  "otherSiteToast": {
+    "message": "Zapisane dla $VALUE$. Tessera wypełnia je tylko tam; tutaj użyj przycisków kopiowania.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
   }
 }

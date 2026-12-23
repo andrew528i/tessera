@@ -43,14 +43,23 @@ function tesseraPage(mode, origin, signature, values) {
   const inputs = fields.filter(shown).slice(0, 200);
   const kind = (field) => (field.localName === "select" ? "select" : field.type);
   const signed = inputs.map((field) => [kind(field), field.name, field.id].join("\u0001")).join("\u0002");
+  const containers = [];
   const group = (field) => {
-    if (!field.form) {
-      return -1;
+    if (field.form) {
+      if (!forms.includes(field.form)) {
+        forms.push(field.form);
+      }
+      return forms.indexOf(field.form);
     }
-    if (!forms.includes(field.form)) {
-      forms.push(field.form);
+    for (let node = field.parentElement; node && node !== field.ownerDocument.body; node = node.parentElement) {
+      if (node.querySelector("button, input[type=submit], [role=button]")) {
+        if (!containers.includes(node)) {
+          containers.push(node);
+        }
+        return 1000 + containers.indexOf(node);
+      }
     }
-    return forms.indexOf(field.form);
+    return -1;
   };
   const words = (node) => clip(node.innerText || node.value || node.getAttribute("aria-label") || "", 100);
   const texts = (root, selector, length) => clip([...root.querySelectorAll(selector)].map(words).join(" "), length);
@@ -90,7 +99,10 @@ function tesseraPage(mode, origin, signature, values) {
         fields: described,
         screen: clip([document.title, ...roots.map((root) => texts(root, "h1, h2, legend", 400))].join(" "), 1000),
         buttons: clip(roots.map((root) => texts(root, "button, input[type=submit], [role=button]", 400)).join(" "), 1000),
-        forms: forms.map((form, index) => ({ group: index, buttons: texts(form, "button, input[type=submit], [role=button]", 500) })),
+        forms: [
+          ...forms.map((form, index) => ({ group: index, buttons: texts(form, "button, input[type=submit], [role=button]", 500) })),
+          ...containers.map((node, index) => ({ group: 1000 + index, buttons: texts(node, "button, input[type=submit], [role=button]", 500) })),
+        ].slice(0, 200),
       },
     };
   }

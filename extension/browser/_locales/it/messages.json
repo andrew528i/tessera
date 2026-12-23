@@ -3,7 +3,7 @@
     "message": "Tessera"
   },
   "extensionDescription": {
-    "message": "Compila gli accessi da Tessera, il gestore di password post-quantistico di questo computer."
+    "message": "Compila accessi e carte da Tessera, il gestore di password post-quantistico di questo computer."
   },
   "actionTitle": {
     "message": "Tessera: compila un accesso"
@@ -49,13 +49,13 @@
     "message": "Impossibile raggiungere Tessera"
   },
   "missingBody": {
-    "message": "Verifica che l'assistente del browser di Tessera sia installato come descritto nella guida di Tessera, poi riavvia il browser."
+    "message": "Il browser non riesce ad avviare l'assistente del browser di Tessera. Installalo come descritto nella guida, poi riavvia il browser."
   },
   "notRunningTitle": {
-    "message": "Tessera non è in esecuzione"
+    "message": "Il demone Tessera non è in esecuzione"
   },
   "notRunningBody": {
-    "message": "Avvia il servizio Tessera su questo computer, poi riapri questa finestra."
+    "message": "Avvia il demone Tessera su questo computer come descritto nella guida, poi riapri questa finestra."
   },
   "noVaultTitle": {
     "message": "Tessera non è ancora configurato"
@@ -185,7 +185,7 @@
     "message": "Senza titolo"
   },
   "inlineButton": {
-    "message": "Compila con Tessera"
+    "message": "Compila con Tessera (Alt+Freccia giù)"
   },
   "continueAs": {
     "message": "Continua come $VALUE$",
@@ -206,5 +206,46 @@
   },
   "insecureBody": {
     "message": "Tessera compila le carte solo su pagine con connessione sicura (https)."
+  },
+  "guide": {
+    "message": "Apri la guida"
+  },
+  "loadingTitle": {
+    "message": "Ricerca degli accessi…"
+  },
+  "pairTitle": {
+    "message": "Associa questo browser a Tessera"
+  },
+  "pairBody": {
+    "message": "Tessera Desktop chiede se consentire questo browser. Consentilo solo se mostra questo codice:"
+  },
+  "pairWaiting": {
+    "message": "In attesa della tua risposta in Tessera Desktop. Se è bloccato, sbloccalo prima."
+  },
+  "unpairedTitle": {
+    "message": "Questo browser non è associato"
+  },
+  "unpairedBody": {
+    "message": "Apri Tessera dal pulsante nella barra degli strumenti per associarlo."
+  },
+  "outdatedTitle": {
+    "message": "Tessera va aggiornato"
+  },
+  "outdatedBody": {
+    "message": "Aggiorna Tessera su questo computer perché questa estensione possa usarlo."
+  },
+  "busyTitle": {
+    "message": "Troppe richieste"
+  },
+  "busyBody": {
+    "message": "Altri browser attendono l'approvazione. Rispondi in Tessera Desktop, poi riprova."
+  },
+  "otherSiteToast": {
+    "message": "Salvato per $VALUE$. Tessera lo compila solo lì; qui usa i pulsanti di copia.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
   }
 }

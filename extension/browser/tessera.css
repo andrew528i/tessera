@@ -8,6 +8,7 @@
   --text: #16181b;
   --muted: #626873;
   --accent: #2f6feb;
+  --accent-strong: #2f6feb;
   --on-accent: #ffffff;
   --synced: #2a8a52;
   --letter: #edeff2;
@@ -28,7 +29,7 @@
   --radius-m: 8px;
   --radius-l: 12px;
   --control: 34px;
-  --control-small: 26px;
+  --control-small: 30px;
   --tile: 32px;
 }
 
@@ -37,7 +38,7 @@
     --background: #141619;
     --surface: #1c1f23;
     --raised: #23272c;
-    --selection: #262c35;
+    --selection: #23272c;
     --outline: #282c32;
     --text: #edeff2;
     --muted: #8c919a;
@@ -278,15 +279,14 @@ h1 {
 }
 
 .actions {
-  display: flex;
+  display: none;
   align-items: center;
   gap: var(--space-xs);
-  visibility: hidden;
 }
 
 .row[aria-selected="true"] .actions,
 .row:focus-within .actions {
-  visibility: visible;
+  display: flex;
 }
 
 .primary,
@@ -299,9 +299,9 @@ h1 {
 }
 
 .primary {
-  padding: 0 var(--space-l);
+  padding: 0 var(--space-xl);
   border: 0;
-  background: var(--accent);
+  background: var(--accent-strong);
   color: var(--on-accent);
   font-weight: 600;
 }
@@ -345,7 +345,7 @@ h1 {
   margin-bottom: var(--space-s);
   border-radius: var(--radius-l);
   background: var(--raised);
-  color: var(--muted);
+  color: var(--text);
 }
 
 .state-icon .icon {
@@ -362,6 +362,25 @@ h1 {
   color: var(--muted);
 }
 
+.state .code {
+  margin: var(--space-s) 0;
+  color: var(--text);
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+}
+
+.state .hint {
+  font-size: var(--font-small);
+}
+
+.link {
+  margin-top: var(--space-s);
+  color: var(--accent);
+  font-weight: 600;
+}
+
 .toast {
   min-height: 37px;
   padding: var(--space-m) var(--space-xxl) var(--space-xl);
@@ -375,6 +394,10 @@ h1 {
   color: var(--text);
 }
 
+html:has(body.menu) {
+  background: transparent;
+}
+
 body.menu {
   display: flex;
   flex-direction: column;
@@ -382,6 +405,10 @@ body.menu {
   overflow: hidden;
   border: 1px solid var(--outline);
   border-radius: var(--radius-l);
+}
+
+body.menu [role="listbox"] {
+  flex: 1;
 }
 
 body.menu .bar {

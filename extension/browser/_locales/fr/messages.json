@@ -3,7 +3,7 @@
     "message": "Tessera"
   },
   "extensionDescription": {
-    "message": "Remplit les identifiants depuis Tessera, le gestionnaire de mots de passe post-quantique de cet ordinateur."
+    "message": "Remplit les identifiants et les cartes depuis Tessera, le gestionnaire de mots de passe post-quantique de cet ordinateur."
   },
   "actionTitle": {
     "message": "Tessera : remplir un identifiant"
@@ -49,13 +49,13 @@
     "message": "Tessera est injoignable"
   },
   "missingBody": {
-    "message": "Vérifiez que l'assistant de navigateur de Tessera est installé comme indiqué dans le guide de Tessera, puis redémarrez le navigateur."
+    "message": "Le navigateur ne peut pas lancer l'assistant de navigateur de Tessera. Installez-le comme l'indique le guide, puis redémarrez le navigateur."
   },
   "notRunningTitle": {
-    "message": "Tessera n'est pas lancé"
+    "message": "Le démon Tessera ne fonctionne pas"
   },
   "notRunningBody": {
-    "message": "Démarrez le service Tessera sur cet ordinateur, puis rouvrez cette fenêtre."
+    "message": "Démarrez le démon Tessera sur cet ordinateur comme l'indique le guide, puis rouvrez cette fenêtre."
   },
   "noVaultTitle": {
     "message": "Tessera n'est pas encore configuré"
@@ -100,7 +100,7 @@
     "message": "Tessera n'a pas répondu. Réessayez dans un instant."
   },
   "stateUnlocked": {
-    "message": "Déverrouillé"
+    "message": "Débloqué"
   },
   "stateLocked": {
     "message": "Verrouillé"
@@ -185,7 +185,7 @@
     "message": "Sans titre"
   },
   "inlineButton": {
-    "message": "Remplir avec Tessera"
+    "message": "Remplir avec Tessera (Alt+Flèche bas)"
   },
   "continueAs": {
     "message": "Continuer en tant que $VALUE$",
@@ -206,5 +206,46 @@
   },
   "insecureBody": {
     "message": "Tessera remplit les cartes uniquement sur les pages avec une connexion sécurisée (https)."
+  },
+  "guide": {
+    "message": "Ouvrir le guide"
+  },
+  "loadingTitle": {
+    "message": "Recherche des identifiants…"
+  },
+  "pairTitle": {
+    "message": "Associer ce navigateur à Tessera"
+  },
+  "pairBody": {
+    "message": "Tessera Desktop demande s'il faut autoriser ce navigateur. Autorisez-le seulement s'il affiche ce code :"
+  },
+  "pairWaiting": {
+    "message": "En attente de votre réponse dans Tessera Desktop. S'il est verrouillé, déverrouillez-le d'abord."
+  },
+  "unpairedTitle": {
+    "message": "Ce navigateur n'est pas associé"
+  },
+  "unpairedBody": {
+    "message": "Ouvrez Tessera depuis le bouton de la barre d'outils pour l'associer."
+  },
+  "outdatedTitle": {
+    "message": "Tessera doit être mis à jour"
+  },
+  "outdatedBody": {
+    "message": "Mettez Tessera à jour sur cet ordinateur pour que cette extension puisse l'utiliser."
+  },
+  "busyTitle": {
+    "message": "Trop de demandes"
+  },
+  "busyBody": {
+    "message": "D'autres navigateurs attendent une autorisation. Répondez-y dans Tessera Desktop, puis réessayez."
+  },
+  "otherSiteToast": {
+    "message": "Enregistré pour $VALUE$. Tessera le remplit seulement là-bas ; ici, utilisez les boutons de copie.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
   }
 }

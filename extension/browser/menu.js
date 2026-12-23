@@ -4,22 +4,16 @@ const token = location.hash.slice(1);
 const node = (id) => document.getElementById(id);
 const pictures = new Map();
 const menu = { items: [], active: 0, busy: false, seen: !("isVisible" in IntersectionObserverEntry.prototype) };
-const FAILURES = {
-  hidden: ["hiddenTitle", "hiddenBody"],
-  signup: ["signupTitle", "signupBody"],
-  no_form: ["noFormTitle", "noFormBody"],
-  nothing_saved: ["nothingSavedTitle", "nothingSavedBody"],
-  insecure: ["insecureTitle", "insecureBody"],
-  locked: ["lockedTitle", "lockedBody"],
-  changed: ["changedTitle", "changedBody"],
-};
+
+function report() {
+  const height = Math.ceil(document.querySelector(".bar").offsetHeight + (node("list").hidden ? node("state").scrollHeight : node("list").scrollHeight) + 10);
+  extension.runtime.sendMessage({ op: "menu-size", token, height }).catch(() => {});
+}
 
 function show(state) {
-  const [title, body] = FAILURES[state] ?? ["failedTitle", "failedBody"];
   node("list").hidden = true;
-  node("state-title").textContent = text(title);
-  node("state-body").textContent = text(body);
-  node("state").hidden = false;
+  showState(state);
+  report();
 }
 
 function cardTile() {
@@ -45,15 +39,23 @@ async function choose(item) {
     return;
   }
   menu.busy = true;
-  const reply = await extension.runtime.sendMessage({ op: "menu-choose", token, id: item.id });
-  menu.busy = false;
-  if (reply?.error) {
-    show(reply.error);
+  try {
+    const reply = await extension.runtime.sendMessage({ op: "menu-choose", token, id: item.id });
+    if (reply?.error) {
+      show(reply.error);
+    } else if (!reply?.ok) {
+      show("failed");
+    }
+  } catch {
+    show("failed");
+  } finally {
+    menu.busy = false;
   }
 }
 
 function render(items, details) {
   menu.items = items;
+  node("state").hidden = true;
   node("list").replaceChildren(
     ...items.map((item, index) => {
       const row = element("div", "row");
@@ -73,11 +75,18 @@ function render(items, details) {
   );
   node("list").hidden = false;
   select(menu.active);
+  report();
 }
 
 async function start() {
   translate();
-  const reply = await extension.runtime.sendMessage({ op: "menu-items", token });
+  show("loading");
+  let reply;
+  try {
+    reply = await extension.runtime.sendMessage({ op: "menu-items", token });
+  } catch {
+    reply = null;
+  }
   if (!reply) {
     show("changed");
     return;
@@ -87,17 +96,22 @@ async function start() {
     const cards = reply.cards.map((card) => ({ ...card, number: card.last ?? "" }));
     render(cards, (card) => [card.last ? `•••• ${card.last}` : "", card.expiry ?? ""].filter(Boolean).join(" · "));
   } else {
-    const ordered = [...reply.logins].sort((left, right) => (right.id === reply.continued) - (left.id === reply.continued));
+    const first = (login) => login.id === reply.continued;
+    const ordered = [...reply.logins].sort((left, right) => first(right) - first(left));
     const shown = reply.role === "code" ? ordered.filter((login) => login.totp) : ordered;
-    render(shown, (login) => (login.id === reply.continued ? text("continueAs", login.username || login.title) : login.username || text("noUsername")));
+    const details = (login) => (first(login) && reply.partial ? text("continueAs", login.username || login.title) : login.username || text("noUsername"));
+    render(shown, details);
     if (await loadPictures(shown, pictures)) {
-      render(shown, (login) => (login.id === reply.continued ? text("continueAs", login.username || login.title) : login.username || text("noUsername")));
+      render(shown, details);
     }
   }
   if (!menu.seen) {
-    new IntersectionObserver((entries) => {
-      menu.seen = entries.at(-1).isVisible;
-    }, { trackVisibility: true, delay: 100 }).observe(document.body);
+    new IntersectionObserver(
+      (entries) => {
+        menu.seen = entries.at(-1).isVisible;
+      },
+      { trackVisibility: true, delay: 100 },
+    ).observe(document.body);
   }
 }
 

@@ -3,7 +3,7 @@
     "message": "Tessera"
   },
   "extensionDescription": {
-    "message": "Füllt Anmeldedaten aus Tessera aus, dem Post-Quanten-Passwortmanager auf diesem Computer."
+    "message": "Füllt Anmeldungen und Karten aus Tessera aus, dem Post-Quanten-Passwortmanager auf diesem Computer."
   },
   "actionTitle": {
     "message": "Tessera: Anmeldung ausfüllen"
@@ -49,13 +49,13 @@
     "message": "Tessera ist nicht erreichbar"
   },
   "missingBody": {
-    "message": "Prüfen Sie, ob der Browser-Helfer von Tessera wie in der Anleitung beschrieben installiert ist, und starten Sie den Browser neu."
+    "message": "Der Browser kann den Browser-Helfer von Tessera nicht starten. Installieren Sie ihn wie in der Anleitung beschrieben und starten Sie den Browser neu."
   },
   "notRunningTitle": {
-    "message": "Tessera läuft nicht"
+    "message": "Der Tessera-Daemon läuft nicht"
   },
   "notRunningBody": {
-    "message": "Starten Sie den Tessera-Dienst auf diesem Computer und öffnen Sie dies dann erneut."
+    "message": "Starten Sie den Tessera-Daemon auf diesem Computer wie in der Anleitung beschrieben und öffnen Sie dies dann erneut."
   },
   "noVaultTitle": {
     "message": "Tessera ist noch nicht eingerichtet"
@@ -185,7 +185,7 @@
     "message": "Ohne Titel"
   },
   "inlineButton": {
-    "message": "Mit Tessera ausfüllen"
+    "message": "Mit Tessera ausfüllen (Alt+Pfeil nach unten)"
   },
   "continueAs": {
     "message": "Weiter als $VALUE$",
@@ -206,5 +206,46 @@
   },
   "insecureBody": {
     "message": "Tessera füllt Karten nur auf Seiten mit sicherer Verbindung (https) aus."
+  },
+  "guide": {
+    "message": "Anleitung öffnen"
+  },
+  "loadingTitle": {
+    "message": "Anmeldungen werden gesucht…"
+  },
+  "pairTitle": {
+    "message": "Diesen Browser mit Tessera verbinden"
+  },
+  "pairBody": {
+    "message": "Tessera Desktop fragt, ob dieser Browser erlaubt werden soll. Erlauben Sie ihn nur, wenn dort dieser Code steht:"
+  },
+  "pairWaiting": {
+    "message": "Warten auf Ihre Antwort in Tessera Desktop. Ist es gesperrt, entsperren Sie es zuerst."
+  },
+  "unpairedTitle": {
+    "message": "Dieser Browser ist nicht verbunden"
+  },
+  "unpairedBody": {
+    "message": "Öffnen Sie Tessera über die Schaltfläche in der Symbolleiste, um ihn zu verbinden."
+  },
+  "outdatedTitle": {
+    "message": "Tessera muss aktualisiert werden"
+  },
+  "outdatedBody": {
+    "message": "Aktualisieren Sie Tessera auf diesem Computer, damit diese Erweiterung es nutzen kann."
+  },
+  "busyTitle": {
+    "message": "Zu viele Anfragen"
+  },
+  "busyBody": {
+    "message": "Andere Browser warten auf eine Freigabe. Beantworten Sie diese in Tessera Desktop und versuchen Sie es dann erneut."
+  },
+  "otherSiteToast": {
+    "message": "Gespeichert für $VALUE$. Tessera füllt sie nur dort aus; nutzen Sie hier die Kopierschaltflächen.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
   }
 }

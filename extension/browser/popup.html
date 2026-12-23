@@ -20,16 +20,12 @@
     <span id="vault" class="pill" hidden></span>
   </header>
   <label class="search" id="search-box" hidden>
-    <input id="search" type="search" role="combobox" aria-controls="list" aria-expanded="true" aria-autocomplete="list" autocomplete="off" spellcheck="false" maxlength="200" data-placeholder="searchPlaceholder" data-label="searchLabel">
+    <input id="search" type="search" role="combobox" aria-controls="list" aria-expanded="false" aria-autocomplete="list" autocomplete="off" spellcheck="false" maxlength="200" data-placeholder="searchPlaceholder" data-label="searchLabel">
   </label>
   <main id="content">
     <p id="section" class="section" hidden></p>
     <div id="list" role="listbox" hidden></div>
-    <section id="state" class="state" hidden>
-      <span id="state-icon" class="state-icon"></span>
-      <h2 id="state-title"></h2>
-      <p id="state-body"></p>
-    </section>
+    <section id="state" class="state" role="status" aria-live="polite" hidden></section>
   </main>
   <p id="toast" class="toast" role="status"></p>
 </body>

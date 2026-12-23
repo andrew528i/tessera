@@ -3,7 +3,7 @@
     "message": "Tessera"
   },
   "extensionDescription": {
-    "message": "このコンピューターのポスト量子パスワードマネージャー Tessera からログイン情報を入力します。"
+    "message": "このコンピューターのポスト量子パスワードマネージャー Tessera からログイン情報とカードを入力します。"
   },
   "actionTitle": {
     "message": "Tessera: ログイン情報を入力"
@@ -49,13 +49,13 @@
     "message": "Tessera に接続できません"
   },
   "missingBody": {
-    "message": "Tessera のガイドに従って Tessera のブラウザーヘルパーがインストールされていることを確認し、ブラウザーを再起動してください。"
+    "message": "ブラウザーが Tessera のブラウザーヘルパーを起動できません。ガイドに従ってインストールし、ブラウザーを再起動してください。"
   },
   "notRunningTitle": {
-    "message": "Tessera が起動していません"
+    "message": "Tessera デーモンが実行されていません"
   },
   "notRunningBody": {
-    "message": "このコンピューターで Tessera サービスを起動してから、もう一度開いてください。"
+    "message": "ガイドに従ってこのコンピューターで Tessera デーモンを起動してから、もう一度開いてください。"
   },
   "noVaultTitle": {
     "message": "Tessera はまだ設定されていません"
@@ -100,7 +100,7 @@
     "message": "Tessera が応答しませんでした。少し待ってからもう一度お試しください。"
   },
   "stateUnlocked": {
-    "message": "ロック解除中"
+    "message": "ロック解除済み"
   },
   "stateLocked": {
     "message": "ロック中"
@@ -185,7 +185,7 @@
     "message": "無題"
   },
   "inlineButton": {
-    "message": "Tessera で入力"
+    "message": "Tessera で入力 (Alt+下矢印)"
   },
   "continueAs": {
     "message": "$VALUE$ として続行",
@@ -206,5 +206,46 @@
   },
   "insecureBody": {
     "message": "Tessera は安全な接続 (https) のページでのみカード情報を入力します。"
+  },
+  "guide": {
+    "message": "ガイドを開く"
+  },
+  "loadingTitle": {
+    "message": "ログイン情報を検索しています…"
+  },
+  "pairTitle": {
+    "message": "このブラウザーを Tessera とペアリング"
+  },
+  "pairBody": {
+    "message": "Tessera Desktop がこのブラウザーを許可するか確認しています。次のコードが表示されている場合のみ許可してください:"
+  },
+  "pairWaiting": {
+    "message": "Tessera Desktop での応答を待っています。ロックされている場合は先にロックを解除してください。"
+  },
+  "unpairedTitle": {
+    "message": "このブラウザーはペアリングされていません"
+  },
+  "unpairedBody": {
+    "message": "ツールバーのボタンから Tessera を開いてペアリングしてください。"
+  },
+  "outdatedTitle": {
+    "message": "Tessera の更新が必要です"
+  },
+  "outdatedBody": {
+    "message": "この拡張機能が使えるように、このコンピューターの Tessera を更新してください。"
+  },
+  "busyTitle": {
+    "message": "リクエストが多すぎます"
+  },
+  "busyBody": {
+    "message": "ほかのブラウザーが許可を待っています。Tessera Desktop で応答してから、もう一度お試しください。"
+  },
+  "otherSiteToast": {
+    "message": "$VALUE$ 用に保存されています。Tessera はそこでのみ入力します。ここではコピーボタンを使ってください。",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
   }
 }

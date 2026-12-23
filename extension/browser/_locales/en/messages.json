@@ -3,7 +3,7 @@
     "message": "Tessera"
   },
   "extensionDescription": {
-    "message": "Fill logins from Tessera, the post-quantum password manager on this computer."
+    "message": "Fill logins and cards from Tessera, the post-quantum password manager on this computer."
   },
   "actionTitle": {
     "message": "Tessera: fill a login"
@@ -49,13 +49,13 @@
     "message": "Tessera can't be reached"
   },
   "missingBody": {
-    "message": "Make sure Tessera's browser helper is installed as described in Tessera's guide, then restart the browser."
+    "message": "The browser cannot start Tessera's browser helper. Install it as the guide describes, then restart the browser."
   },
   "notRunningTitle": {
-    "message": "Tessera isn't running"
+    "message": "The Tessera daemon is not running"
   },
   "notRunningBody": {
-    "message": "Start the Tessera service on this computer, then open this again."
+    "message": "Start the Tessera daemon on this computer as the guide describes, then open this again."
   },
   "noVaultTitle": {
     "message": "Tessera isn't set up yet"
@@ -185,7 +185,7 @@
     "message": "Untitled"
   },
   "inlineButton": {
-    "message": "Fill with Tessera"
+    "message": "Fill with Tessera (Alt+Down)"
   },
   "continueAs": {
     "message": "Continue as $VALUE$",
@@ -206,5 +206,46 @@
   },
   "insecureBody": {
     "message": "Tessera fills cards only on pages with a secure connection (https)."
+  },
+  "guide": {
+    "message": "Open the guide"
+  },
+  "loadingTitle": {
+    "message": "Looking for logins…"
+  },
+  "pairTitle": {
+    "message": "Pair this browser with Tessera"
+  },
+  "pairBody": {
+    "message": "Tessera Desktop asks whether to allow this browser. Allow it only if it shows this code:"
+  },
+  "pairWaiting": {
+    "message": "Waiting for your answer in Tessera Desktop. If it is locked, unlock it first."
+  },
+  "unpairedTitle": {
+    "message": "This browser is not paired"
+  },
+  "unpairedBody": {
+    "message": "Open Tessera from the toolbar button to pair it."
+  },
+  "outdatedTitle": {
+    "message": "Tessera needs an update"
+  },
+  "outdatedBody": {
+    "message": "Update Tessera on this computer so this extension can use it."
+  },
+  "busyTitle": {
+    "message": "Too many requests"
+  },
+  "busyBody": {
+    "message": "Other browsers are waiting for approval. Answer them in Tessera Desktop, then try again."
+  },
+  "otherSiteToast": {
+    "message": "Saved for $VALUE$. Tessera fills it only there; use the copy buttons here.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
   }
 }

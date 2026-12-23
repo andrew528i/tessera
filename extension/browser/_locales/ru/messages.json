@@ -3,7 +3,7 @@
     "message": "Tessera"
   },
   "extensionDescription": {
-    "message": "Заполняет логины из Tessera — постквантового менеджера паролей на этом компьютере."
+    "message": "Заполняет логины и карты из Tessera, постквантового менеджера паролей на этом компьютере."
   },
   "actionTitle": {
     "message": "Tessera: заполнить логин"
@@ -49,13 +49,13 @@
     "message": "Не удаётся связаться с Tessera"
   },
   "missingBody": {
-    "message": "Проверьте, что помощник Tessera для браузера установлен, как описано в руководстве Tessera, и перезапустите браузер."
+    "message": "Браузер не может запустить помощник Tessera для браузера. Установите его, как описано в руководстве, и перезапустите браузер."
   },
   "notRunningTitle": {
-    "message": "Tessera не запущена"
+    "message": "Демон Tessera не запущен"
   },
   "notRunningBody": {
-    "message": "Запустите службу Tessera на этом компьютере и откройте это окно снова."
+    "message": "Запустите демон Tessera на этом компьютере, как описано в руководстве, и откройте это окно снова."
   },
   "noVaultTitle": {
     "message": "Tessera ещё не настроена"
@@ -100,10 +100,10 @@
     "message": "Tessera не ответила. Попробуйте ещё раз через минуту."
   },
   "stateUnlocked": {
-    "message": "Разблокирована"
+    "message": "Разблокировано"
   },
   "stateLocked": {
-    "message": "Заблокирована"
+    "message": "Заблокировано"
   },
   "searchPlaceholder": {
     "message": "Искать во всех логинах"
@@ -185,7 +185,7 @@
     "message": "Без названия"
   },
   "inlineButton": {
-    "message": "Заполнить с Tessera"
+    "message": "Заполнить с Tessera (Alt+стрелка вниз)"
   },
   "continueAs": {
     "message": "Продолжить как $VALUE$",
@@ -206,5 +206,46 @@
   },
   "insecureBody": {
     "message": "Tessera заполняет карты только на страницах с защищённым соединением (https)."
+  },
+  "guide": {
+    "message": "Открыть руководство"
+  },
+  "loadingTitle": {
+    "message": "Ищем логины…"
+  },
+  "pairTitle": {
+    "message": "Подключите этот браузер к Tessera"
+  },
+  "pairBody": {
+    "message": "Tessera Desktop спрашивает, разрешить ли этот браузер. Разрешайте, только если там показан этот код:"
+  },
+  "pairWaiting": {
+    "message": "Ждём вашего ответа в Tessera Desktop. Если оно заблокировано, сначала разблокируйте его."
+  },
+  "unpairedTitle": {
+    "message": "Этот браузер не подключён"
+  },
+  "unpairedBody": {
+    "message": "Откройте Tessera кнопкой на панели инструментов, чтобы подключить его."
+  },
+  "outdatedTitle": {
+    "message": "Tessera нужно обновить"
+  },
+  "outdatedBody": {
+    "message": "Обновите Tessera на этом компьютере, чтобы это расширение могло с ним работать."
+  },
+  "busyTitle": {
+    "message": "Слишком много запросов"
+  },
+  "busyBody": {
+    "message": "Другие браузеры ждут разрешения. Ответьте им в Tessera Desktop и попробуйте снова."
+  },
+  "otherSiteToast": {
+    "message": "Сохранён для $VALUE$. Tessera заполняет его только там; здесь используйте кнопки копирования.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
   }
 }

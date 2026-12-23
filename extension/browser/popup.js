@@ -1,41 +1,48 @@
 "use strict";
 
-const STATES = {
-  locked: ["lock", "lockedTitle", "lockedBody"],
-  no_vault: ["lock", "noVaultTitle", "noVaultBody"],
-  not_running: ["alert", "notRunningTitle", "notRunningBody"],
-  missing: ["alert", "missingTitle", "missingBody"],
-  unsupported: ["globe", "unsupportedTitle", "unsupportedBody"],
-  empty: ["search", "emptyTitle", "emptyBody"],
-  nothing_found: ["search", "noResultsTitle", "noResultsBody"],
-  no_form: ["alert", "noFormTitle", "noFormBody"],
-  signup: ["alert", "signupTitle", "signupBody"],
-  nothing_saved: ["alert", "nothingSavedTitle", "nothingSavedBody"],
-  not_found: ["alert", "notFoundTitle", "notFoundBody"],
-  changed: ["alert", "changedTitle", "changedBody"],
-  failed: ["alert", "failedTitle", "failedBody"],
-};
 const COPIED = { username: "copiedUsername", password: "copiedPassword", code: "copiedCode" };
+const LOCKED = new Set(["locked", "no_vault"]);
 const node = (id) => document.getElementById(id);
 const pictures = new Map();
-const view = { tab: null, origin: null, site: null, suggested: [], results: [], query: "", active: 0, searches: 0, busy: false };
+const view = { tab: null, origin: null, site: null, suggested: [], results: [], query: "", active: 0, searches: 0, searching: null, busy: false, ready: false, watching: false, timer: 0 };
 
-function setVault(unlocked) {
+function setVault(state) {
   const pill = node("vault");
-  pill.replaceChildren(unlocked ? element("span", "dot") : icon("lock"), text(unlocked ? "stateUnlocked" : "stateLocked"));
-  pill.classList.toggle("open", unlocked);
-  pill.hidden = false;
+  if (state === "unlocked" || state === "locked") {
+    const unlocked = state === "unlocked";
+    pill.replaceChildren(unlocked ? element("span", "dot") : icon("lock"), text(unlocked ? "stateUnlocked" : "stateLocked"));
+    pill.classList.toggle("open", unlocked);
+    pill.hidden = false;
+  } else {
+    pill.hidden = true;
+  }
+}
+
+function vaultOf(error) {
+  if (!error) {
+    return "unlocked";
+  }
+  return LOCKED.has(error) ? "locked" : "unknown";
 }
 
 function show(state, value) {
-  const [glyph, title, body] = STATES[state] ?? STATES.failed;
   node("list").hidden = true;
   node("section").hidden = true;
-  node("state-icon").replaceChildren(icon(glyph));
-  node("state-title").textContent = text(title, value ?? view.site ?? "");
-  node("state-body").textContent = text(body, value ?? view.site ?? "");
-  node("state").hidden = false;
+  node("search").setAttribute("aria-expanded", "false");
   node("search").removeAttribute("aria-activedescendant");
+  showState(state, value ?? view.site ?? "");
+}
+
+function failed(error) {
+  setVault(vaultOf(error));
+  if (error === "unpaired") {
+    pair();
+    return;
+  }
+  if (LOCKED.has(error) || ["not_running", "missing", "outdated"].includes(error)) {
+    node("search-box").hidden = true;
+  }
+  show(error);
 }
 
 function toast(message) {
@@ -74,7 +81,6 @@ function row(login, index) {
   const details = [login.username || text("noUsername")];
   if (!login.fills && login.host) {
     details.push(login.host);
-    option.title = text("otherSiteHint", login.host);
   }
   words.append(element("span", "title", login.title || login.host || text("noTitle")), element("span", "subtitle", details.join(" · ")));
   const actions = element("span", "actions");
@@ -99,7 +105,10 @@ function row(login, index) {
   }
   option.append(tile(login, pictures), words, actions);
   option.addEventListener("mouseenter", () => select(index));
-  option.addEventListener("click", () => run(login));
+  option.addEventListener("click", () => {
+    select(index);
+    run(login);
+  });
   return option;
 }
 
@@ -108,9 +117,11 @@ function render() {
   view.active = Math.min(view.active, Math.max(logins.length - 1, 0));
   if (!logins.length) {
     if (view.query) {
-      return show("nothing_found", view.query);
+      show("nothing_found", view.query);
+      return;
     }
-    return show(view.origin ? "empty" : "unsupported");
+    show(view.origin ? "empty" : "unsupported");
+    return;
   }
   node("state").hidden = true;
   const section = node("section");
@@ -119,6 +130,7 @@ function render() {
   const list = node("list");
   list.replaceChildren(...logins.map(row));
   list.hidden = false;
+  node("search").setAttribute("aria-expanded", "true");
   select(view.active);
 }
 
@@ -136,10 +148,8 @@ function select(index) {
 function run(login) {
   if (login.fills) {
     fill(login);
-  } else if (login.password) {
-    copy(login, "password");
-  } else if (login.username) {
-    copy(login, "username");
+  } else if (login.host) {
+    toast(text("otherSiteToast", login.host));
   }
 }
 
@@ -149,27 +159,31 @@ async function fill(login) {
   }
   view.busy = true;
   toast(text("filling", login.title || view.site));
-  const outcome = await fillTab(view.tab.id, view.origin, login.id);
+  const outcome = await fillTab(view.tab.id, view.origin, login);
   view.busy = false;
-  if (outcome === "filled") {
-    await extension.runtime.sendMessage({ op: "filled", tabId: view.tab.id, origin: view.origin, login: { id: login.id, totp: login.totp } }).catch(() => {});
+  if (outcome === "filled" || outcome === "partly") {
+    await extension.runtime.sendMessage({ op: "filled", tabId: view.tab.id, origin: view.origin, login: { id: login.id, totp: login.totp }, partial: outcome === "partly" }).catch(() => {});
     window.close();
     return;
   }
   toast("");
-  show(outcome);
+  failed(outcome);
 }
 
 async function copy(login, field) {
   const reply = await ask({ op: "value", id: login.id, field });
   if (reply.error) {
-    toast(text("copyFailed"));
+    if (reply.error === "not_found") {
+      toast(text("copyFailed"));
+    } else {
+      failed(reply.error);
+    }
     return;
   }
   try {
     await navigator.clipboard.writeText(reply.ok);
-    extension.runtime.sendMessage({ op: "forget", value: reply.ok }).catch(() => {});
-    toast(`${text(COPIED[field])} ${text("clearsSoon", String(CLEAR_SECONDS))}`);
+    const cleared = await extension.runtime.sendMessage({ op: "forget", value: reply.ok }).catch(() => null);
+    toast(cleared?.ok ? `${text(COPIED[field])} ${text("clearsSoon", String(CLEAR_SECONDS))}` : text(COPIED[field]));
   } catch {
     toast(text("copyFailed"));
   }
@@ -189,66 +203,107 @@ async function search(query) {
     return;
   }
   if (reply.error) {
-    setVault(!["locked", "no_vault"].includes(reply.error));
-    show(reply.error);
+    failed(reply.error);
     return;
   }
   view.results = reply.ok;
   render();
-  if (await loadPictures(view.results, pictures)) {
-    if (ticket === view.searches) {
-      render();
-    }
+  if ((await loadPictures(view.results, pictures)) && ticket === view.searches) {
+    render();
   }
 }
 
-function keys(event) {
+async function keys(event) {
   const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+  const input = node("search");
   if (step) {
     event.preventDefault();
     select(view.active + step);
   } else if (event.key === "Enter") {
     event.preventDefault();
+    if (input.value.trim() !== view.query || view.searching) {
+      clearTimeout(view.timer);
+      view.searching = search(input.value);
+      await view.searching;
+      view.searching = null;
+      view.active = 0;
+    }
     const login = listed()[view.active];
     if (login && !node("list").hidden) {
       run(login);
     }
-  } else if (event.key === "Escape" && node("search").value) {
+  } else if (event.key === "Escape" && input.value) {
     event.preventDefault();
-    node("search").value = "";
+    input.value = "";
     search("");
   }
 }
 
+async function pair() {
+  node("search-box").hidden = true;
+  node("list").hidden = true;
+  node("section").hidden = true;
+  const reply = await ask({ op: "pair", name: await browserName() });
+  if (reply.error) {
+    failed(reply.error === "unpaired" ? "failed" : reply.error);
+    return;
+  }
+  if (reply.ok.paired) {
+    start();
+    return;
+  }
+  const area = showState("unpaired");
+  area.replaceChildren();
+  const badge = element("span", "state-icon");
+  badge.append(icon("lock"));
+  const code = element("p", "code", `${reply.ok.code.slice(0, 3)} ${reply.ok.code.slice(3)}`);
+  code.setAttribute("aria-label", reply.ok.code.split("").join(" "));
+  area.append(badge, element("h2", null, text("pairTitle")), element("p", null, text("pairBody")), code, element("p", "hint", text("pairWaiting")));
+  setTimeout(pair, 2000);
+}
+
+async function watch() {
+  const reply = await ask({ op: "state" });
+  if (reply.error && reply.error !== "unpaired") {
+    view.watching = false;
+    failed(reply.error);
+    return;
+  }
+  setTimeout(watch, 3000);
+}
+
 async function start() {
-  translate();
   [view.tab] = await extension.tabs.query({ active: true, currentWindow: true });
   view.origin = pageOrigin(view.tab?.url);
   view.site = view.origin ? new URL(view.origin).host : null;
+  showState("loading");
   const reply = view.origin ? await ask({ op: "logins", origin: view.origin }) : await ask({ op: "state" });
   if (reply.error) {
-    if (["locked", "no_vault"].includes(reply.error)) {
-      setVault(false);
-    }
-    show(reply.error);
+    failed(reply.error);
     return;
   }
-  setVault(true);
+  setVault("unlocked");
   view.suggested = Array.isArray(reply.ok) ? reply.ok : [];
-  const box = node("search-box");
-  box.hidden = false;
+  node("search-box").hidden = false;
   const input = node("search");
-  input.addEventListener("keydown", keys);
-  let timer = 0;
-  input.addEventListener("input", () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => search(input.value), 150);
-  });
+  if (!view.ready) {
+    view.ready = true;
+    input.addEventListener("keydown", keys);
+    input.addEventListener("input", () => {
+      clearTimeout(view.timer);
+      view.timer = setTimeout(() => search(input.value), 150);
+    });
+  }
   input.focus();
   render();
+  if (!view.watching) {
+    view.watching = true;
+    setTimeout(watch, 3000);
+  }
   if (await loadPictures(view.suggested, pictures)) {
     render();
   }
 }
 
+translate();
 start();

@@ -2,9 +2,13 @@
 
 The Tessera extension fills saved logins and cards in Firefox and in Brave (and other Chromium browsers). Saving new logins, the generator and passkeys come later.
 
+## Pair the browser first
+
+The first time you open the Tessera button, the popup shows a six-digit code and Tessera Desktop asks "Allow this browser?" with the same code and the browser's name (unlock Tessera Desktop if it is locked). Allow it only if the codes match. After that the browser is paired; Tessera Desktop lists paired browsers in Settings, where you can remove one at any time. Until a browser is paired, Tessera answers nothing to it: no logins, no search, no cards.
+
 ## Using it
 
-- **Toolbar popup:** click the Tessera button or press **Ctrl+Shift+L** (change it in the browser's extension shortcut settings). The popup shows whether Tessera is unlocked, puts the logins of the current site first ("Suggested for ...") and searches all your logins as you type. Enter fills the selected login; the arrow keys move; each row also copies the username, the password or the one-time code. Copied values leave the clipboard after 15 seconds if they are still there.
+- **Toolbar popup:** click the Tessera button or press **Alt+Shift+T** (change it in `about:addons` > Manage Extension Shortcuts in Firefox, `brave://extensions/shortcuts` in Brave). In a login field, Alt+Down opens Tessera's menu from the keyboard. The popup shows whether Tessera is unlocked, puts the logins of the current site first ("Suggested for ...") and searches all your logins as you type. Enter fills the selected login; the arrow keys move; each row also copies the username, the password or the one-time code. Copied values leave the clipboard after 15 seconds if they are still there.
 - **In the page:** on sign-in, password, two-factor and payment fields Tessera shows its small icon inside the field. Click it, or press Alt+Down in the field, and pick a login or a card from the menu. Search boxes, newsletter and comment forms, chat boxes and address forms without a card never get the icon.
 - **Two-step sign-ins:** when the username and the password are on separate pages (Google, Microsoft, Apple), the login you picked on the first page comes first on the next one, for five minutes, in the same tab and on the same site. A two-factor field gets the one-time code of that login.
 - **Cards:** the card number, the holder, the expiry (one field or month and year, inputs or lists), the security code and the billing address of the card are filled in the form you clicked, on secure (https) pages only.
@@ -25,7 +29,7 @@ The `tessera` package ships the helper, its browser manifests and the extension.
 programs.tessera-browser.enable = true;
 ```
 
-With `services.tessera` enabled the extension itself is in `/run/current-system/sw/share/tessera/browser`, with a `firefox` and a `chromium` folder; add it to the browser as below.
+This also installs the package for your user, so the extension itself is in `~/.nix-profile/share/tessera/browser` (or `/etc/profiles/per-user/$USER/share/tessera/browser`), with a `firefox` and a `chromium` folder; add it to the browser as below.
 
 ## Install on other distributions
 
@@ -37,7 +41,7 @@ sudo install -m755 target/release/tessera-browser-host /usr/local/bin/
 make -C extension build install-host HOST=/usr/local/bin/tessera-browser-host
 ```
 
-`install-host` writes the manifest for every browser it finds in your home folder: Firefox, Brave, Chromium and Chrome. The daemon must be running, as described in [desktop.md](desktop.md); the helper finds it at `/run/tessera/tessera.sock` or at `TESSERA_SOCKET`.
+`install-host` writes the manifest for Firefox, LibreWolf, Brave, Chromium and Chrome when their profile folder exists, and says which browsers it skipped (start that browser once and run it again). Edge, Vivaldi and Flatpak or Snap browsers are not covered yet. The daemon must be running, as described in [desktop.md](desktop.md); the helper finds it at `/run/tessera/tessera.sock` or at `TESSERA_SOCKET`.
 
 ## Add the extension to the browser
 
@@ -46,15 +50,24 @@ make -C extension build install-host HOST=/usr/local/bin/tessera-browser-host
 
 ## Security
 
-- The page never sees your logins: the in-page icon and menu live in a closed shadow root and an extension frame the page cannot read. The menu only reacts to real clicks and keys, and it fills nothing if the page covered, hid or made it transparent.
+- The page never sees your logins: the in-page icon and menu live in a closed shadow root and an extension frame the page cannot read. The menu only reacts to real clicks and keys, and it fills nothing if the page covered, hid or made it transparent. The icon itself tells a page that Tessera has a login or a card for it.
 - The site comes from the browser's own address of the tab, never from the page, and it is checked again in the page right before filling. If the page navigated in between, nothing is filled.
-- Only Tessera's own extension can start the helper: the browser checks the extension id from the helper's manifest, and the helper checks it again.
-- The helper accepts only a few small, strictly checked messages, and the daemon answers them only while a session is unlocked. Fills are tied to the site of the page; search and copy cover your logins (never notes, cards' secrets outside a fill, or a hidden space).
-- Any program running as you can ask the daemon the same questions while Tessera is unlocked, as with the ssh-agent; such a program could also read your browser's memory or install a browser extension of its own, so Tessera does not treat other programs of the same user as a boundary.
+- Card numbers and security codes leave Tessera only when you pick a card in the menu on a secure page.
+- Pairing: the extension keeps a random key in its own storage; Tessera stores only a digest of it and answers browser requests only with a paired key. The helper also refuses to run unless a browser started it.
+- What pairing protects against: a program running as you that simply talks to Tessera's socket while Tessera is unlocked gets nothing. What it does not protect against: malware running as you can read the browser profile (and the key in it), the browser's memory or your keystrokes, or install a browser extension of its own. Against that, only locking Tessera helps.
+- Nothing about a hidden space ever reaches the browser.
+
+## When something does not work
+
+- No icon in a field: Tessera is locked, the browser is not paired yet, no saved login matches this site, or (for cards) the page is not https. Open the Tessera button to see which.
+- "Tessera can't be reached": the helper is not installed for this browser (see above) or the browser was not restarted after installing it.
+- "The Tessera daemon is not running": start the daemon (`services.tessera` on NixOS).
+- "Tessera needs an update": the daemon is older than the extension.
+- The daemon logs failed browser requests (without sites or values) to its journal: `journalctl -u tessera`.
 
 ## Tests
 
-Origin matching lives in the core (`core/src/site.rs`, `core/src/save.rs`), the message checks in the helper (`extension/host`), and the daemon requests in `daemon/tests/daemon.rs`. `extension/tests/e2e.py` drives headless Firefox over Marionette against local test pages (classic, username-first with a reload, single-page steps, late rendering, shadow DOM, same-origin frames, show-password toggles, two-factor, sign-up, search and newsletter boxes, card checkouts with one-field and split expiry, a cross-origin payment frame) and checks what the pages really hold after a fill. It runs extension pages in the browser's main process so it can read the popup:
+Origin matching lives in the core (`core/src/site.rs`, `core/src/save.rs`), the message checks in the helper (`extension/host`), and the daemon requests in `daemon/tests/daemon.rs`. `extension/tests/e2e.py` drives headless Firefox over Marionette against local test pages (classic, username-first with a reload, single-page steps, late rendering, shadow DOM, same-origin frames, show-password toggles, two-factor, sign-up, search and newsletter boxes, card checkouts with one-field and split expiry, a cross-origin payment frame) and checks what the pages really hold after a fill. It pairs the browser through the daemon socket like Tessera Desktop would, and runs extension pages in the browser's main process so it can read the popup:
 
 ```sh
 python3 extension/tests/e2e.py --host "$(command -v tessera-browser-host)" --extension extension/build/firefox

@@ -51,6 +51,7 @@ in
 
   config = lib.mkMerge [
     (lib.mkIf browser.enable {
+      home.packages = [ browser.package ];
       home.file = {
         ".mozilla/native-messaging-hosts/${host}".source = firefoxHost;
         ".config/mozilla/native-messaging-hosts/${host}".source = firefoxHost;

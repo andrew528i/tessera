@@ -36,4 +36,11 @@
     </plurals>
     <string name="sample_waiting">Nic się nie pojawia? Sprawdź, czy Tessera jest wybrana do autouzupełniania.</string>
     <string name="devices_remove_named">Usuń %1$s</string>
+    <string name="vault_move_new_group">Nowa grupa…</string>
+    <plurals name="vault_moved_to_new_group">
+        <item quantity="one">Utworzono grupę %2$s i przeniesiono do niej %1$d wpis</item>
+        <item quantity="few">Utworzono grupę %2$s i przeniesiono do niej %1$d wpisy</item>
+        <item quantity="many">Utworzono grupę %2$s i przeniesiono do niej %1$d wpisów</item>
+        <item quantity="other">Utworzono grupę %2$s i przeniesiono do niej %1$d wpisu</item>
+    </plurals>
 </resources>

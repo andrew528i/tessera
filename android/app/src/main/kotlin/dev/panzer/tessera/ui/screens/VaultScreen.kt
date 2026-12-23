@@ -172,6 +172,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
     var selecting by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var pickingGroup by remember { mutableStateOf(false) }
+    var movingToNew by remember { mutableStateOf(false) }
     val header = remember(scope) { Collapsing(scope) }
     val actions = remember {
         GroupActions(
@@ -189,7 +190,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
         selecting = false
         selectedIds = emptySet()
     }
-    BackHandler(enabled = selecting && !pickingGroup) { leaveSelection() }
+    BackHandler(enabled = selecting && !pickingGroup && !movingToNew) { leaveSelection() }
     val filter = groupFilter(filterKey)
     val tags = remember(entries) { entries.flatMap { it.tags }.distinct().sorted() }
     val tag = tags.firstOrNull { it.name == tagName }
@@ -436,28 +437,32 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
         }
     }
 
-    if (pickingGroup) {
+    fun moveSelected(groupId: String?, name: String?, created: Boolean = false) {
         val ids = selectedIds.toList()
         val previous = entries.filter { it.id in selectedIds }.associate { it.id to it.groupId }
+        if (ids.isEmpty()) return
+        scope.launch(Dispatchers.Main.immediate) {
+            runCatching { vault.moveMany(ids, groupId) }
+                .onSuccess {
+                    val text = when {
+                        name == null -> resources.getQuantityString(R.plurals.vault_moved_to_general, ids.size, ids.size)
+                        created -> resources.getQuantityString(R.plurals.vault_moved_to_new_group, ids.size, ids.size, name)
+                        else -> resources.getQuantityString(R.plurals.vault_moved_to_group, ids.size, ids.size, name)
+                    }
+                    leaveSelection()
+                    onUndoable(text) { vault.moveAll(previous) }
+                }
+                .onFailure { onMessage(describe(context, it)) }
+        }
+    }
+
+    if (pickingGroup) {
         val currentGroups = entries.filter { it.id in selectedIds }.map { it.groupId }.toSet()
         val sameGroup = currentGroups.size == 1
         val commonGroup = currentGroups.singleOrNull()
         fun moveTo(groupId: String?, name: String?) {
             pickingGroup = false
-            if (ids.isEmpty()) return
-            scope.launch(Dispatchers.Main.immediate) {
-                runCatching { vault.moveMany(ids, groupId) }
-                    .onSuccess {
-                        val text = if (name == null) {
-                            resources.getQuantityString(R.plurals.vault_moved_to_general, ids.size, ids.size)
-                        } else {
-                            resources.getQuantityString(R.plurals.vault_moved_to_group, ids.size, ids.size, name)
-                        }
-                        leaveSelection()
-                        onUndoable(text) { vault.moveAll(previous) }
-                    }
-                    .onFailure { onMessage(describe(context, it)) }
-            }
+            moveSelected(groupId, name)
         }
         Ungated {
             ModalBottomSheet(onDismissRequest = { pickingGroup = false }, modifier = Modifier.veiled(), containerColor = Palette.surface) {
@@ -471,12 +476,17 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
                             GroupChoiceRow(group.name, "moveTo:${group.name}") { moveTo(group.id, group.name) }
                         }
                     }
+                    GroupChoiceRow(stringResource(R.string.vault_move_new_group), "moveTo:new", Icons.Rounded.Add) {
+                        pickingGroup = false
+                        movingToNew = true
+                    }
                 }
             }
         }
     }
 
-    if (creatingGroup) NewGroupDialog(onDismiss = { creatingGroup = false }, onMessage = onMessage, onCreated = { filterKey = it })
+    if (creatingGroup) NewGroupDialog(onDismiss = { creatingGroup = false }, onMessage = onMessage, onCreated = { id, _ -> filterKey = id })
+    if (movingToNew) NewGroupDialog(onDismiss = { movingToNew = false }, onMessage = onMessage, announce = false, onCreated = { id, name -> moveSelected(id, name, created = true) })
     editingGroup?.let { GroupEditor(it, onDismiss = { editingGroup = null }, onMessage = onMessage) }
     deletingGroup?.let { GroupDeletion(it, onDone = { deletingGroup = null }, onMessage = onMessage, onUndoable = onUndoable) }
     if (newerFormatHelp) {
@@ -839,7 +849,7 @@ internal fun Empty(text: String) {
 }
 
 @Composable
-private fun GroupChoiceRow(title: String, tag: String, onClick: () -> Unit) {
+private fun GroupChoiceRow(title: String, tag: String, icon: ImageVector? = null, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -849,7 +859,11 @@ private fun GroupChoiceRow(title: String, tag: String, onClick: () -> Unit) {
             .testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = Palette.accent, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(12.dp))
+        }
+        Text(title, style = MaterialTheme.typography.titleMedium, color = if (icon != null) Palette.accent else Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

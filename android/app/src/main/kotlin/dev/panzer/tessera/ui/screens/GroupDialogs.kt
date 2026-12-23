@@ -51,7 +51,7 @@ import kotlinx.coroutines.launch
 import uniffi.tessera.GroupInfo
 
 @Composable
-fun NewGroupDialog(onDismiss: () -> Unit, onMessage: (String) -> Unit, onCreated: (String) -> Unit = {}) {
+fun NewGroupDialog(onDismiss: () -> Unit, onMessage: (String) -> Unit, announce: Boolean = true, onCreated: (id: String, name: String) -> Unit = { _, _ -> }) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val vault = TesseraApplication.of(context).vault
@@ -65,9 +65,9 @@ fun NewGroupDialog(onDismiss: () -> Unit, onMessage: (String) -> Unit, onCreated
         scope.launch(Dispatchers.Main.immediate) {
             runCatching { vault.createGroup(chosen) }
                 .onSuccess {
-                    onMessage(resources.getString(R.string.settings_group_created, chosen))
+                    if (announce) onMessage(resources.getString(R.string.settings_group_created, chosen))
                     onDismiss()
-                    onCreated(it)
+                    onCreated(it, chosen)
                 }
                 .onFailure { onMessage(describe(context, it)) }
             busy = false

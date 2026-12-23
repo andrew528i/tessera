@@ -321,11 +321,6 @@ fn check_verdict(input: &Input, verdict: &Verdict) {
     if let Some(index) = verdict.login {
         assert!(verdict.usernames.contains(&index), "the login is not a username field");
     }
-    if let Some(index) = verdict.focused_other {
-        assert!(index < count);
-        assert_eq!(verdict.roles[index], Role::Other);
-        assert_ne!(verdict.login, Some(index));
-    }
     assert_eq!(verdict.signup, !verdict.fresh.is_empty());
     if verdict.unknown {
         assert!(!verdict.passwords.is_empty());

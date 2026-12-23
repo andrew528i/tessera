@@ -79,7 +79,6 @@ pub struct Verdict {
     pub codes: Vec<usize>,
     pub fresh: Vec<usize>,
     pub login: Option<usize>,
-    pub focused_other: Option<usize>,
     pub label_login: Option<String>,
     pub signup: bool,
     pub reset: bool,
@@ -1094,7 +1093,6 @@ pub fn classify(input: &Input) -> Verdict {
     if email_code {
         notes.push("e-mail code screen".into());
     }
-    let focused_other = focused.filter(|index| roles[*index] == Role::Other && login != Some(*index));
     let unmarked = passwords.len() == 1
         && passwords.iter().all(|index| {
             let field = &input.fields[*index];
@@ -1126,7 +1124,6 @@ pub fn classify(input: &Input) -> Verdict {
         codes,
         fresh: fresh.clone(),
         login,
-        focused_other,
         label_login,
         signup: !fresh.is_empty(),
         reset,
@@ -1418,14 +1415,6 @@ mod tests {
         let verdict = classify_fields(vec![field, password("Password", &["password"])]);
         assert_eq!(role_names(&verdict), vec![Role::Username, Role::Password]);
         assert_eq!(verdict.usernames, vec![0]);
-    }
-
-    #[test]
-    fn focused_other_field_is_reported() {
-        let mut other = field(Some("Dial"), FieldKind::Text, &[]);
-        other.focused = true;
-        let verdict = classify_fields(vec![password("Password", &["password"]), other]);
-        assert_eq!(verdict.focused_other, Some(1));
     }
 
     #[test]

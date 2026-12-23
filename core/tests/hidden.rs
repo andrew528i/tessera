@@ -1975,9 +1975,9 @@ fn a_space_created_by_release_1_2_survives_locked_saves_landing_on_its_rows() {
     let mut root = tessera_core::Item::new(keys.root, Kind::InboxKey, stamp);
     root.set("custom.hidden", Some("1".into()), false, stamp);
     root.set("custom.over", Some("0".into()), false, stamp);
-    insert_raw(&fixture.path, keys.root, &[(device, 9_000)].into_iter().collect(), header.epoch, &hidden::seal_hidden(&outer, &keys, header.epoch, &root).unwrap());
     let legacy = shape_free_single(&fixture.path);
     rusqlite::Connection::open(&fixture.path).unwrap().execute("DELETE FROM versions WHERE id = ?1", [legacy]).unwrap();
+    insert_raw(&fixture.path, keys.root, &[(device, 9_000)].into_iter().collect(), header.epoch, &hidden::seal_hidden(&outer, &keys, header.epoch, &root).unwrap());
     let later = tessera_core::clock::Stamp { millis: 1_700_000_000_100, counter: 0, device };
     let mut entry = tessera_core::Item::new(legacy, Kind::Login, later);
     entry.set(field::TITLE, Some("From 1.2".into()), false, later);

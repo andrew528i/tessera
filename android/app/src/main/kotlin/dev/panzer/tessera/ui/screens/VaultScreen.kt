@@ -300,9 +300,9 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
             ) {
                 val waiting = hiddenInfo?.takeIf { it.waitingForDevices }
                 if (waiting != null) {
-                    Text(hiddenWaiting(waiting), style = MaterialTheme.typography.bodyMedium, color = Palette.warning, modifier = Modifier.testTag("hiddenWarning"))
+                    Text(hiddenWaiting(waiting), style = MaterialTheme.typography.bodyMedium, color = Palette.warning, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 6.dp).testTag("hiddenWarning"))
                 } else if (hiddenInfo?.weakerDeniability == true) {
-                    Text(stringResource(R.string.hidden_warning_size), style = MaterialTheme.typography.bodyMedium, color = Palette.warning, modifier = Modifier.testTag("hiddenWarning"))
+                    Text(stringResource(R.string.hidden_warning_size), style = MaterialTheme.typography.bodyMedium, color = Palette.warning, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 6.dp).testTag("hiddenWarning"))
                 }
                 TurnOnReminder(onPermissions)
                 SearchField(query, onFocus = { searching = it }) { query = it }

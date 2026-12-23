@@ -187,13 +187,12 @@ ColumnLayout {
         }
     }
 
-    function markCopied(name) {
-        copiedKey = (entry.path || "") + "\n" + name
-        copiedTimer.restart()
-    }
-
-    function copiedNow(name) {
-        return copiedKey === (entry.path || "") + "\n" + name
+    function copyAndMark(name, copy) {
+        const key = (entry.path || "") + "\n" + name
+        if (copy() !== false) {
+            copiedKey = key
+            copiedTimer.restart()
+        }
     }
 
     function copyPrimary() {
@@ -390,11 +389,8 @@ ColumnLayout {
                 visible: row.modelData.name !== "passkey" && !row.app
                 Layout.alignment: row.modelData.multiline ? Qt.AlignTop : Qt.AlignVCenter
                 iconName: "copy"
-                confirmed: details.copiedNow(row.modelData.name)
-                onClicked: {
-                    details.copyField(row.modelData)
-                    details.markCopied(row.modelData.name)
-                }
+                confirmed: details.copiedKey === (details.entry.path || "") + "\n" + row.modelData.name
+                onClicked: details.copyAndMark(row.modelData.name, () => details.copyField(row.modelData))
                 ToolTip.text: copyAction.confirmed ? qsTr("%1 copied").arg(row.label) : qsTr("Copy %1").arg(row.label)
             }
         }
@@ -582,22 +578,16 @@ ColumnLayout {
                         visible: !!details.cardFields["card.cvv"]
                         iconName: "copy"
                         text: qsTr("Copy CVV")
-                        confirmed: details.copiedNow("card.cvv")
-                        onClicked: {
-                            details.copyField(details.cardFields["card.cvv"])
-                            details.markCopied("card.cvv")
-                        }
+                        confirmed: details.copiedKey === (details.entry.path || "") + "\n" + "card.cvv"
+                        onClicked: details.copyAndMark("card.cvv", () => details.copyField(details.cardFields["card.cvv"]))
                     }
                     Pill {
                         objectName: "detailsCopyPin"
                         visible: !!details.cardFields["card.pin"]
                         iconName: "copy"
                         text: qsTr("Copy PIN")
-                        confirmed: details.copiedNow("card.pin")
-                        onClicked: {
-                            details.copyField(details.cardFields["card.pin"])
-                            details.markCopied("card.pin")
-                        }
+                        confirmed: details.copiedKey === (details.entry.path || "") + "\n" + "card.pin"
+                        onClicked: details.copyAndMark("card.pin", () => details.copyField(details.cardFields["card.pin"]))
                     }
                 }
                 Label {
@@ -761,12 +751,8 @@ ColumnLayout {
                             objectName: "detailsTotpCopyButton"
                             iconName: "copy"
                             enabled: details.totpShown
-                            confirmed: details.copiedNow("totp")
-                            onClicked: {
-                                if (details.copyTotp()) {
-                                    details.markCopied("totp")
-                                }
-                            }
+                            confirmed: details.copiedKey === (details.entry.path || "") + "\n" + "totp"
+                            onClicked: details.copyAndMark("totp", () => details.copyTotp())
                             ToolTip.text: totpCopyAction.confirmed ? qsTr("%1 copied").arg(qsTr("One-time code")) : qsTr("Copy %1").arg(qsTr("One-time code"))
                         }
                     }

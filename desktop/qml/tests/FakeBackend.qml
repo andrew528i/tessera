@@ -230,7 +230,13 @@ QtObject {
         importOnboarding()
     }
     function undo() { record("undo") }
-    function copyValue(value, message, validUntil, sensitive) { record("copyValue", [value, message]) }
+    property var copyHook: null
+    function copyValue(value, message, validUntil, sensitive) {
+        record("copyValue", [value, message])
+        if (copyHook) {
+            copyHook()
+        }
+    }
     function openUrl(url) { record("openUrl", [url]) }
     function notify(message) { record("notify", [message]) }
     function markBackgroundNotified() { record("markBackgroundNotified") }

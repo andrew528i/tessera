@@ -13,6 +13,7 @@ import uniffi.tessera.AutofillScreen
 import uniffi.tessera.AutofillVerdict
 import uniffi.tessera.CheckoutSection
 import uniffi.tessera.CheckoutPart
+import uniffi.tessera.CheckoutPhone
 import uniffi.tessera.checkoutDialCode
 import uniffi.tessera.checkoutShape
 import uniffi.tessera.checkoutSection
@@ -61,6 +62,7 @@ data class Form(
 
     companion object {
         private const val WIFI_FORM = "l_wifidialog"
+        private const val MAX_PHONE_HINTS = 12
         private const val WIFI_NAME = "ssid"
         private const val DIALOG_TITLE = "alertTitle"
         private const val PAGE_TITLE = "collapsing_toolbar"
@@ -95,6 +97,7 @@ data class Form(
             var heading: String? = null
             var webauthn = false
             var section: CheckoutSection? = null
+            val dialTexts = mutableListOf<String>()
             fun visit(node: AssistStructure.ViewNode, shown: Boolean) {
                 val visible = shown && node.visibility == View.VISIBLE && (node.htmlInfo != null || node.width > 0 && node.height > 0) && !htmlHidden(node)
                 when (node.idEntry) {
@@ -107,6 +110,7 @@ data class Form(
                 if (visible && !isInput(node)) {
                     node.text?.toString()?.trim()?.takeIf(String::isNotEmpty)?.let { text ->
                         checkoutSection(text)?.let { section = it }
+                        if (checkoutDialCode(text) != null) dialTexts += text
                         if (screenTexts.sumOf { it.length } < MAX_SCREEN_TEXT) screenTexts += text
                         if (node.isClickable || node.className?.endsWith("Button") == true || node.htmlInfo?.tag.equals("button", true)) buttonTexts += text
                     }
@@ -141,6 +145,9 @@ data class Form(
             val found = classifyCheckout(checkoutFields, sections).withIndex().mapNotNull { (index, part) -> part?.let { Triple(it, checkout[index], checkoutFields[index]) } }
             val cards = found.map { (part, node) -> part to node }
             val codeField = found.any { it.first == CheckoutPart.PHONE_CODE }
+            val country = found.firstOrNull { it.first == CheckoutPart.COUNTRY && it.second.autofillType == View.AUTOFILL_TYPE_LIST }?.second?.let { node ->
+                node.autofillValue?.takeIf { it.isList }?.listValue?.let { node.autofillOptions?.getOrNull(it)?.toString() }
+            }
             fields.removeAll { node -> cards.any { it.second === node } }
             val screen = screenTexts.joinToString("\n")
             val buttonText = buttonTexts.joinToString(" ")
@@ -181,6 +188,7 @@ data class Form(
                         dial = value(listOf(node))?.takeIf { checkoutDialCode(it) != null },
                         keepDial = node.htmlInfo == null,
                         codeField = codeField,
+                        phone = if (part == CheckoutPart.PHONE) phoneSignals(node, dialTexts, country) else null,
                     )
                 },
                 webauthn = webauthn,
@@ -276,6 +284,14 @@ data class Form(
                 "autofill",
                 "form activity=$activity domain=$domain manual=$manual fields=${fields.size} cards=${cards.size} hiddenLogins=0 ${screenName(verdict.screen)} steps=${verdict.steps} notes=$notes screen=${screen.take(160)}\n$described$cardLines",
             )
+        }
+
+        private fun phoneSignals(node: AssistStructure.ViewNode, dialTexts: List<String>, country: String?): CheckoutPhone {
+            val attributes = attributes(node)
+            val marked = attributes.filterKeys { it.startsWith("data-") || it == "class" || it == "pattern" || it == "placeholder" || it == "title" || it == "aria-label" }
+                .map { (name, value) -> if (name == "pattern" || name == "placeholder") value else "$name=$value" }
+            val hints = (marked + listOfNotNull(node.hint, node.contentDescription?.toString()) + dialTexts).filter { it.isNotBlank() }.distinct().take(MAX_PHONE_HINTS)
+            return CheckoutPhone(attributes["autocomplete"].orEmpty(), hints, maxLength(node), country)
         }
 
         private fun maxLength(node: AssistStructure.ViewNode): Int =

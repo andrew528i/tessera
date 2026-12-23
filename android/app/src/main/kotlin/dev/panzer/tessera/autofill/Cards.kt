@@ -17,6 +17,7 @@ import dev.panzer.tessera.ui.CARD_HOLDER
 import dev.panzer.tessera.ui.CARD_NUMBER
 import uniffi.tessera.CheckoutCard
 import uniffi.tessera.CheckoutPart
+import uniffi.tessera.CheckoutPhone
 import uniffi.tessera.CheckoutShape
 import uniffi.tessera.ExpiryLayout
 import uniffi.tessera.checkoutOption
@@ -31,6 +32,7 @@ data class CardField(
     val dial: String? = null,
     val keepDial: Boolean = false,
     val codeField: Boolean = false,
+    val phone: CheckoutPhone? = null,
 ) {
     val first: Boolean get() = options != null && (part == CheckoutPart.COUNTRY || part == CheckoutPart.REGION || part == CheckoutPart.PHONE_CODE)
 
@@ -43,6 +45,12 @@ data class CardField(
         putString(DIAL, dial)
         putBoolean(KEEP_DIAL, keepDial)
         putBoolean(CODE_FIELD, codeField)
+        phone?.let {
+            putString(PHONE_AUTOCOMPLETE, it.autocomplete)
+            putStringArrayList(PHONE_HINTS, ArrayList(it.hints))
+            putInt(PHONE_MAX_LENGTH, it.maxLength)
+            putString(PHONE_COUNTRY, it.country)
+        }
     }
 
     companion object {
@@ -54,6 +62,10 @@ data class CardField(
         private const val DIAL = "dial"
         private const val KEEP_DIAL = "keepDial"
         private const val CODE_FIELD = "codeField"
+        private const val PHONE_AUTOCOMPLETE = "phoneAutocomplete"
+        private const val PHONE_HINTS = "phoneHints"
+        private const val PHONE_MAX_LENGTH = "phoneMaxLength"
+        private const val PHONE_COUNTRY = "phoneCountry"
 
         fun from(bundle: Bundle): CardField? {
             val id = bundle.getParcelable(ID, AutofillId::class.java) ?: return null
@@ -68,6 +80,9 @@ data class CardField(
                 bundle.getString(DIAL),
                 bundle.getBoolean(KEEP_DIAL),
                 bundle.getBoolean(CODE_FIELD),
+                bundle.getStringArrayList(PHONE_HINTS)?.let { hints ->
+                    CheckoutPhone(bundle.getString(PHONE_AUTOCOMPLETE).orEmpty(), hints, bundle.getInt(PHONE_MAX_LENGTH, -1), bundle.getString(PHONE_COUNTRY))
+                },
             )
         }
     }
@@ -93,5 +108,5 @@ object Cards {
     fun option(field: CardField, card: CheckoutCard): Int? = field.options?.let { checkoutOption(field.part, it, card)?.toInt() }
 
     fun text(field: CardField, card: CheckoutCard): String? =
-        checkoutText(field.part, CheckoutShape(field.layout, field.joined), card, field.dial, field.keepDial, field.codeField)
+        checkoutText(field.part, CheckoutShape(field.layout, field.joined), card, field.dial, field.keepDial, field.codeField, field.phone ?: CheckoutPhone("", emptyList(), -1, null))
 }

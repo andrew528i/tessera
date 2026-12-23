@@ -125,4 +125,15 @@ class CheckoutRebuildTest {
         assertTrue("the country stays: $filled", "country=AM" in filled)
         assertTrue("the phone has its dialling code once: $filled", Regex("phone=(\\+374 )?91 ?482 ?827 ").containsMatchIn(filled))
     }
+
+    @Test
+    fun aMaskThatAddsTheDiallingCodeItselfGetsOnlyTheNationalNumber() {
+        device.wait(Until.findObject(By.text("No thanks")), 1_500)?.click()
+        shell("am start -W -f 0x10008000 -n $target/dev.panzer.tessera.WebFormActivity --es page masked")
+        shows(Regex("^web: nothing yet"), "the page did not open")
+        input("Card number").click()
+        pick("Travel card").click()
+        val filled = shows(Regex("number=4111111111111111 .*phone="), "the card fills the masked checkout")
+        assertTrue("the mask's own +374 stays once and the national number follows: $filled", Regex("phone=\\+374 91482827(\\s|$)").containsMatchIn(filled))
+    }
 }

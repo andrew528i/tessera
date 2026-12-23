@@ -141,6 +141,15 @@ public class WebFormActivity extends Activity {
                     + "var p=f.querySelector('[name=phone]');p.addEventListener('input',function(){if(p.value.indexOf(code)!=0)p.value=code+p.value.replace(/\\D/g,'')})}"
                     + "render('DE');</script>";
                 break;
+            case "masked":
+                body = "<form id=f onsubmit='return false'><input name=number autocomplete=cc-number inputmode=numeric placeholder='Card number'>"
+                    + "<input name=expiry autocomplete=cc-exp placeholder='MM / YY'><input name=cvc autocomplete=cc-csc placeholder=CVC>"
+                    + "<h2>Billing address</h2><select name=kind aria-label='Phone type'><option>Mobile</option><option>Home</option></select>"
+                    + "<input name=phone type=tel class='iti__tel-input' data-intl-tel-input-id=0 aria-label='Phone number' placeholder='+374 77 123456'><button>Pay</button></form>"
+                    + "<script>var p=document.querySelector('[name=phone]');"
+                    + "p.addEventListener('focus',function(){if(!p.value)p.value='+374 '});"
+                    + "p.addEventListener('input',function(){p.value='+374 '+p.value.replace(/\\D/g,'')})</script>";
+                break;
             default:
                 body = "<form onsubmit='return false'><input name=email type=email autocomplete=email placeholder='Email' value='" + email + "'>"
                     + "<input name=password type=password autocomplete=new-password placeholder='Create a password'>"

@@ -1,6 +1,7 @@
 package dev.panzer.tessera
 
 import android.content.Intent
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.printToString
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -89,11 +91,21 @@ class EntryChecksTest {
         }
     }
 
-    private fun waitGone(tag: String, millis: Long = 15_000) = compose.waitUntil(millis) { !compose.exists(tag) }
+    private fun waitGone(tag: String, millis: Long = 15_000) {
+        try {
+            compose.waitUntil(millis) { !compose.exists(tag) }
+        } catch (timeout: ComposeTimeoutException) {
+            throw AssertionError("\"$tag\" did not go away, the screen shows:\n" + compose.onRoot().printToString(), timeout)
+        }
+    }
 
     private fun text(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("") { it.text }
 
     private fun typed(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+
+    private fun tapSave() {
+        compose.onNodeWithTag("save").performSemanticsAction(SemanticsActions.OnClick)
+    }
 
     private fun shot(name: String) {
         compose.waitForIdle()
@@ -123,7 +135,7 @@ class EntryChecksTest {
         compose.onNodeWithTag("edit:username").performTextInput("someone@example.com")
         compose.onNodeWithTag("save").assertIsEnabled()
         waitGone("saveReason")
-        compose.onNodeWithTag("save").performClick()
+        tapSave()
         waitGone("save")
         assertEquals("someone@example.com", fields("someone@example.com")["username"])
     }
@@ -139,7 +151,7 @@ class EntryChecksTest {
         assertEquals(app.getString(R.string.problem_card_characters), text("edit:card.number:problem"))
         assertEquals(app.getString(R.string.problem_expiry), text("edit:card.expiry:problem"))
         shot("card-problems")
-        compose.onNodeWithTag("save").performClick()
+        tapSave()
         waitFor("fixProblems")
         val named = app.getString(R.string.edit_problems_text, app.getString(R.string.field_card_number) + " · " + app.getString(R.string.field_card_expiry))
         assertEquals("the dialog names the fields", named, text("problemsText"))
@@ -147,13 +159,30 @@ class EntryChecksTest {
         compose.onNodeWithTag("fixProblems").performClick()
         waitGone("fixProblems")
         compose.onNodeWithTag("save").assertIsDisplayed()
-        compose.onNodeWithTag("save").performClick()
+        tapSave()
         waitFor("saveAnyway")
         compose.onNodeWithTag("saveAnyway").performClick()
         waitGone("save")
         val saved = fields("Odd card")
         assertEquals("letters are never dropped", "abcd 1234", saved["card.number"])
         assertEquals("1399", saved["card.expiry"])
+    }
+
+    @Test
+    fun billingFieldsShowOnceAndNeverRaiseAQuestion() {
+        newEntry("Card")
+        compose.onNodeWithTag("edit:title").performTextInput("Billing card")
+        compose.onNodeWithTag("edit:card.number").performTextInput("4111111111111111")
+        compose.onNodeWithTag("billingToggle").performScrollTo().performClick()
+        waitFor("edit:card.billing.postal")
+        assertEquals(1, compose.onAllNodes(hasTestTag("edit:card.billing.postal"), useUnmergedTree = true).fetchSemanticsNodes().size)
+        compose.onNodeWithTag("edit:card.billing.postal").performScrollTo().performTextInput("x")
+        compose.onNodeWithTag("edit:card.billing.email").performScrollTo().performTextInput("not an email")
+        assertFalse(compose.exists("edit:card.billing.postal:problem") || compose.exists("edit:card.billing.email:problem"))
+        tapSave()
+        waitGone("save")
+        assertFalse("optional billing fields never ask", compose.exists("fixProblems"))
+        assertEquals("x", fields("Billing card")["card.billing.postal"])
     }
 
     @Test
@@ -167,7 +196,7 @@ class EntryChecksTest {
         compose.onNodeWithTag("edit:card.expiry").performTextInput("0829")
         assertFalse(compose.exists("edit:card.number:problem"))
         shot("card-type")
-        compose.onNodeWithTag("save").performClick()
+        tapSave()
         waitGone("save")
         assertEquals("4111111111111111", fields("Visa card")["card.number"])
     }
@@ -181,7 +210,7 @@ class EntryChecksTest {
         waitFor("edit:urls:0:problem")
         assertEquals(app.getString(R.string.problem_website_domain), text("edit:urls:0:problem"))
         shot("website-problem")
-        compose.onNodeWithTag("save").performClick()
+        tapSave()
         waitFor("saveAnyway")
         compose.onNodeWithTag("saveAnyway").performClick()
         waitGone("save")
@@ -193,7 +222,7 @@ class EntryChecksTest {
         newEntry("Login")
         compose.onNodeWithTag("edit:title").performTextInput("Two factor")
         compose.onNodeWithTag("edit:totp").performScrollTo().performTextInput("hello world")
-        compose.onNodeWithTag("save").performClick()
+        tapSave()
         waitFor("edit:totp:problem")
         val message = app.getString(R.string.core_totp_not_a_key)
         assertEquals(message, text("edit:totp:problem"))
@@ -222,7 +251,7 @@ class EntryChecksTest {
         compose.onNodeWithTag("edit").performClick()
         waitFor("edit:notes")
         compose.onNodeWithTag("edit:notes").performScrollTo().performTextInput("kept in the drawer")
-        compose.onNodeWithTag("save").performClick()
+        tapSave()
         waitGone("save")
         assertFalse("no question for values saved before", compose.exists("fixProblems"))
         assertEquals("kept in the drawer", fields("Old card")["notes"])

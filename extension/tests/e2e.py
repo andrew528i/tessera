@@ -141,7 +141,7 @@ class Browser:
 
     def popup(self):
         self.m.context("chrome")
-        self.m.keys(CTRL, SHIFT, "L")
+        self.m.keys(ALT, SHIFT, "T")
         wait("the popup", lambda: self.m.run(
             f"const popup = {POPUP};"
             "return popup && popup.contentDocument?.readyState === 'complete' && popup.contentDocument.getElementById('vault') ? true : null;"))
@@ -157,8 +157,9 @@ class Browser:
                 "const list = page.getElementById('list');"
                 "const vault = page.getElementById('vault');"
                 "const pill = vault.hidden ? '' : vault.textContent;"
-                "if (!state.hidden) return {state: page.getElementById('state-title').textContent,"
-                " body: page.getElementById('state-body').textContent, vault: pill};"
+                "if (!state.hidden && state.dataset.state === 'loading') return null;"
+                "if (!state.hidden) return {state: state.querySelector('h2')?.textContent ?? '',"
+                " body: state.querySelector('p')?.textContent ?? '', code: state.querySelector('.code')?.textContent ?? '', vault: pill};"
                 "if (!list.hidden) return {logins: [...list.querySelectorAll('.title')].map((node) => node.textContent),"
                 " active: list.querySelector('[aria-selected=true] .title')?.textContent, section: page.getElementById('section').textContent,"
                 " searching: page.activeElement === page.getElementById('search'), vault: pill};"
@@ -179,13 +180,18 @@ class Browser:
         if not self.shots:
             return
         self.m.context("chrome")
-        picture = self.m.run(
-            f"const popup = {POPUP};"
-            "return popup.browsingContext.currentWindowGlobal.drawSnapshot(null, 1, 'white').then((bitmap) => {"
-            " const canvas = document.createElementNS('http://www.w3.org/1999/xhtml', 'canvas');"
-            " canvas.width = bitmap.width; canvas.height = bitmap.height;"
-            " canvas.getContext('2d').drawImage(bitmap, 0, 0);"
-            " return canvas.toDataURL('image/png'); });")
+        time.sleep(0.3)
+        try:
+            picture = self.m.run(
+                f"const popup = {POPUP};"
+                "return popup.browsingContext.currentWindowGlobal.drawSnapshot(null, 1, 'white').then((bitmap) => {"
+                " const canvas = document.createElementNS('http://www.w3.org/1999/xhtml', 'canvas');"
+                " canvas.width = bitmap.width; canvas.height = bitmap.height;"
+                " canvas.getContext('2d').drawImage(bitmap, 0, 0);"
+                " return canvas.toDataURL('image/png'); });")
+        except RuntimeError as error:
+            print(f"note  no screenshot {name}: {error}", flush=True)
+            return
         (self.shots / f"{name}.png").write_bytes(base64.b64decode(picture.split(",", 1)[1]))
 
     def shot_page(self, name):
@@ -311,10 +317,14 @@ def main():
     arguments = parser.parse_args()
 
     pages = pathlib.Path(__file__).resolve().parent / "pages"
-    server = http.server.ThreadingHTTPServer(("", arguments.port), functools.partial(Quiet, directory=str(pages)))
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    servers = [http.server.ThreadingHTTPServer((address, arguments.port), functools.partial(Quiet, directory=str(pages))) for address in ("127.0.0.1", "127.0.0.2")]
+    for server in servers:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
     site = f"http://127.0.0.1:{arguments.port}"
     other = f"http://localhost:{arguments.port}"
+    plain = f"http://127.0.0.2:{arguments.port}"
+    messages = json.loads((pathlib.Path(arguments.extension) / "_locales/en/messages.json").read_text())
+    english = lambda key: messages[key]["message"]
     shots = pathlib.Path(arguments.shots) if arguments.shots else None
     if shots:
         shots.mkdir(parents=True, exist_ok=True)
@@ -327,7 +337,6 @@ def main():
                                ("totp", "otpauth://totp/Second?secret=JBSWY3DPEHPK3PXP")]),
         create(desk, "card", [("title", CARD), ("card.holder", "Alex Doe"), ("card.number", "4111 1111 1111 1111"), ("card.expiry", "08/29"), ("card.cvv", "123")]),
     ]
-    desk.call({"op": "lock"})
 
     written = install_manifests(arguments.host)
     profile = tempfile.TemporaryDirectory(prefix="tessera-e2e-")
@@ -359,17 +368,43 @@ def main():
         b = Browser(m, shots)
         empty = lambda found: all(not field["value"] for field in found.values())
 
-        def locked():
+        def pairing():
             b.open(site + "/login.html")
             b.popup()
-            state = b.popup_state()
+            state = b.popup_state(lambda state: state.get("code"))
+            b.shot_popup("popup-pair")
+            code = state["code"].replace(" ", "")
+            pending = desk.call({"op": "browser-pending"})
+            check("the popup shows the code Tessera Desktop shows", [entry["code"] for entry in pending] == [code], (state, pending))
+            check("the request names the browser", pending and pending[0]["name"] == "Firefox", pending)
+            desk.call({"op": "browser-answer", "code": code, "allow": True})
+            state = b.popup_state(lambda state: "logins" in state)
+            check("after Allow the popup goes on to the logins", state.get("vault") == english("stateUnlocked"), state)
+            b.close_popup()
+
+        def locked():
+            desk.call({"op": "lock"})
+            b.open(site + "/login.html")
+            b.popup()
+            state = b.popup_state(lambda state: "state" in state and state["state"] != english("loadingTitle"))
             b.shot_popup("popup-locked")
-            check("a locked vault shows the locked popup", state.get("state") and state.get("vault"), state)
-            check("the locked popup says how to unlock", state.get("body"), state)
+            check("a locked vault shows the locked popup", state.get("state") == english("lockedTitle") and state.get("vault") == english("stateLocked"), state)
+            check("the locked popup says how to unlock", state.get("body") == english("lockedBody"), state)
             b.close_popup()
             b.click("document.getElementById('username')")
             check("no inline icon while Tessera is locked", b.no_icon())
             check("nothing is filled while locked", empty(b.fields()))
+            desk.call({"op": "unlock", "password": arguments.password})
+
+        def lock_while_open():
+            b.open(site + "/login.html")
+            b.popup()
+            b.popup_state(lambda state: "logins" in state)
+            desk.call({"op": "lock"})
+            state = b.popup_state(lambda state: state.get("state") == english("lockedTitle"))
+            check("the popup notices when Tessera locks while it is open", state.get("vault") == english("stateLocked"), state)
+            b.close_popup()
+            desk.call({"op": "unlock", "password": arguments.password})
 
         def popup_fill():
             b.open(site + "/login.html")
@@ -526,6 +561,77 @@ def main():
             code = wait("the code fill", lambda: b.values("return document.getElementById('code').value || null;"))
             check("a two-factor field gets the one-time code", len(code) == 6 and code.isdigit(), code)
 
+        def search_enter_race():
+            b.open(site + "/login.html")
+            b.popup()
+            b.popup_state(lambda state: "logins" in state)
+            b.type("second")
+            b.press(ENTER)
+            b.closed("the popup to close after a fast Enter")
+            values = b.fields()
+            check("Enter right after typing fills the login that was typed", values["username"]["value"] == SECOND_USERNAME, values)
+
+        def code_less_login():
+            b.open(site + "/combined.html")
+            b.click("document.getElementById('password')")
+            menu = b.open_menu()
+            b.click_at(menu["left"] + 60, menu["top"] + 40 + 23)
+            found = wait("the combined fill", lambda: (lambda found: found if found["password"]["value"] else None)(b.fields("#username, #password, #code")))
+            first_has_code = found["username"]["value"] == SECOND_USERNAME
+            check("a login fills its username and password on a form with a code field", found["password"]["value"] in (PASSWORD, SECOND_PASSWORD), found)
+            check("the code field gets a code only from a login that has one", bool(found["code"]["value"]) == first_has_code, found)
+            b.open(site + "/combined.html")
+            b.click("document.getElementById('username')")
+            menu = b.open_menu()
+            b.click_at(menu["left"] + 60, menu["top"] + 40 + 23 + 46)
+            found = wait("the second combined fill", lambda: (lambda found: found if found["password"]["value"] else None)(b.fields("#username, #password, #code")))
+            check("the other login fills too, with or without a code", found["password"]["value"] in (PASSWORD, SECOND_PASSWORD) and bool(found["code"]["value"]) == (found["username"]["value"] == SECOND_USERNAME), found)
+
+        def fast_and_double():
+            b.open(site + "/login.html")
+            b.click("document.getElementById('username')")
+            b.icon()
+            b.keys(ALT, DOWN)
+            b.keys(ALT, DOWN)
+            wait("the menu from the keyboard", lambda: b.inline()["menu"])
+            time.sleep(0.15)
+            b.keys(ENTER)
+            values = wait("the fast fill", lambda: (lambda found: found if found["password"]["value"] else None)(b.fields()))
+            check("Alt+Down and Enter right away fills instead of blaming the page", values["password"]["value"] in (PASSWORD, SECOND_PASSWORD), values)
+            m.context("content")
+            frames = m.call("WebDriver:ExecuteScript", script="return document.querySelector('tessera-inline').openOrClosedShadowRoot.querySelectorAll('iframe').length;", args=[], sandbox="system")["value"]
+            check("a double Alt+Down leaves no second menu behind", frames == 0, frames)
+
+        def menu_error_state():
+            b.open(site + "/login.html")
+            b.click("document.getElementById('password')")
+            menu = b.open_menu()
+            desk.call({"op": "lock"})
+            b.click_at(menu["left"] + 60, menu["top"] + 40 + 23)
+            time.sleep(1.5)
+            box = b.inline()["menu"]
+            b.shot_page("inline-locked")
+            check("a fill that fails shows its reason in a menu tall enough for it", box and box["height"] >= 130, box)
+            desk.call({"op": "unlock", "password": arguments.password})
+
+        def formless():
+            b.open(site + "/formless.html")
+            wait("the late form", lambda: b.values("return document.getElementById('password') ? true : null;"))
+            b.click("document.getElementById('search')")
+            check("no icon in a header search box next to a form-less login", b.no_icon())
+            b.click("document.getElementById('newsletter')")
+            check("no icon in a footer newsletter box next to a form-less login", b.no_icon())
+            b.click("document.getElementById('username')")
+            b.pick()
+            values = wait("the form-less fill", lambda: (lambda found: found if found["password"]["value"] else None)(b.fields("#username, #password, #search, #newsletter")))
+            check("a login without a form element is filled", values["password"]["value"] in (PASSWORD, SECOND_PASSWORD), values)
+            check("the search and newsletter boxes stay empty", not values["search"]["value"] and not values["newsletter"]["value"], values)
+
+        def insecure_card():
+            b.open(plain + "/checkout.html")
+            b.click("document.getElementById('number')")
+            check("no card icon on a card form without TLS", b.no_icon())
+
         def cards():
             b.open(site + "/checkout.html")
             b.click("document.getElementById('number')")
@@ -546,19 +652,22 @@ def main():
             split = wait("the split card fill", lambda: b.values("return document.getElementById('number').value ? ['number', 'month', 'year', 'cvc'].map((id) => document.getElementById(id).value) : null;"))
             check("split month and year selects are chosen", split == ["4111111111111111", "8", "29", "123"], split)
 
+        guarded("pairing", pairing)
         guarded("locked", locked)
-        desk.call({"op": "unlock", "password": arguments.password})
         if arguments.only_shots:
             guarded("popup", popup_fill)
             guarded("popup search", popup_search_and_copy)
             guarded("inline login", inline_login)
             guarded("multi-step", multi_step_reload)
             guarded("cards", cards)
+            guarded("menu error state", menu_error_state)
         else:
             for name, run in [("popup", popup_fill), ("popup search", popup_search_and_copy), ("popup states", popup_states),
                               ("inline login", inline_login), ("inline negative", inline_negative), ("clickjacking", inline_clickjacking),
                               ("multi-step", multi_step_reload), ("single page", multi_step_spa), ("shadow and frames", shadow_and_frames),
-                              ("one-time code", one_time_code), ("cards", cards)]:
+                              ("one-time code", one_time_code), ("cards", cards), ("lock while open", lock_while_open),
+                              ("fast Enter in search", search_enter_race), ("code-less login", code_less_login), ("fast and double", fast_and_double),
+                              ("menu error state", menu_error_state), ("form-less page", formless), ("insecure card", insecure_card)]:
                 guarded(name, run)
     finally:
         try:
@@ -574,7 +683,8 @@ def main():
             desk.call({"op": "trash", "id": entry})
             desk.call({"op": "purge", "id": entry})
         desk.close()
-        server.shutdown()
+        for server in servers:
+            server.shutdown()
 
     failed = [name for name, passed in checks if not passed]
     print(f"{len(checks) - len(failed)} of {len(checks)} checks passed")

@@ -75,7 +75,8 @@ Every target goes through `desktop/isolated.sh`: its own `dbus-run-session`, pri
 | Suite | Command |
 | --- | --- |
 | Rust workspace: core, net, api, daemon, cli, ffi, icons | `cargo test --workspace` |
-| Tessera Desktop: Rust, translations, smoke, Qt Quick, real binary e2e | `nix build .#tessera-desktop` |
+| Tessera Desktop: Rust, translations, smoke, Qt Quick | `nix build .#tessera-desktop` |
+| Tessera Desktop: the real binary end to end over AT-SPI | `nix build .#checks.x86_64-linux.desktop-e2e` |
 | Android unit tests, both `full` and `play` | `make -C android test` |
 | Android device tests on an emulator | `make -C android check` |
 | NixOS VM with two computers syncing | `nix flake check` |

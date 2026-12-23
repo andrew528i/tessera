@@ -33,6 +33,7 @@
         }
         // nixpkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
           integration = import ./nix/vm-check.nix { inherit (pkgs) testers; };
+          desktop-e2e = self.packages.${pkgs.stdenv.hostPlatform.system}.tessera-desktop.passthru.tests.e2e;
         }
       );
 

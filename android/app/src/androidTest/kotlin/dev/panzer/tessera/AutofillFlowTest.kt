@@ -346,6 +346,8 @@ class AutofillFlowTest {
             leave()
             form("dialer,password")
             field("Dial").click()
+            assertTrue("a dialer next to a password gets no suggestion itself", !device.wait(Until.hasObject(By.text("Pick another login")), 3_000))
+            field("Password").click()
             pick("Team chat")
             dismiss()
             leave()

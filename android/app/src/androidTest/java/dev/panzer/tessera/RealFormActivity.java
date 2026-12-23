@@ -107,6 +107,8 @@ public class RealFormActivity extends Activity {
                 return InputType.TYPE_CLASS_PHONE;
             case "date":
                 return InputType.TYPE_CLASS_DATETIME | InputType.TYPE_DATETIME_VARIATION_DATE;
+            case "decimal":
+                return InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL;
             case "message":
                 return InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES;
             case "none":

@@ -149,19 +149,46 @@ class RealFormsTest {
         device.pressBack()
     }
 
+    private fun judged(spec: String, focus: Int = 0): String {
+        val before = launch(spec)
+        field(focus)
+        waitJournal("$spec is read") { text -> text.length > before && text.substring(before).contains("form activity=") }
+        return journal().substring(before).also { device.pressBack() }
+    }
+
     @Test
-    fun messageBoxesAndTerminalsGetNoSuggestions() {
-        for (spec in listOf("f:hint=Message #general,input=message", "f:hint=Написать сообщение,input=text", "f:input=message")) {
-            val before = launch(spec)
-            field(0)
-            waitJournal("$spec is read") { text -> text.length > before && text.substring(before).contains("form activity=") }
-            assertEquals("$spec is offered logins", listOf("Other"), roles(journal().substring(before)))
-            device.pressBack()
+    fun onlyFieldsWithLoginEvidenceGetSuggestions() {
+        val nothing = listOf(
+            "bank transfer amount" to ("t:Transfer|f:hint=Recipient,input=text|f:hint=Amount,input=decimal|f:hint=Message to the recipient,input=text" to 1),
+            "bank transfer message" to ("t:Transfer|f:hint=Recipient,input=text|f:hint=Amount,input=decimal|f:hint=Message to the recipient,input=text" to 2),
+            "bank amount without a label" to ("t:Transfer|f:input=text|f:input=decimal|f:input=text" to 1),
+            "bank comment without a label" to ("t:Transfer|f:input=text|f:input=decimal|f:input=text" to 2),
+            "six digit amount" to ("t:Transfer|f:input=number,max=6" to 0),
+            "chat" to ("f:hint=Message #general,input=message" to 0),
+            "russian chat" to ("f:hint=Написать сообщение,input=text" to 0),
+            "notes app" to ("f:hint=Title,input=text|f:input=message" to 1),
+            "notes title" to ("f:hint=Title,input=text|f:input=message" to 0),
+            "search bar" to ("f:hint=Search,input=text" to 0),
+            "profile" to ("t:Profile|f:hint=Name,input=personName|f:hint=Email,input=email" to 1),
+            "lone field without context" to ("f:input=text" to 0),
+            "lone email without context" to ("f:hint=Email,input=email" to 0),
+            "recipient email on a sign-in screen" to ("t:real_sign_in|f:hint=Recipient email,input=email,hints=emailAddress" to 0),
+            "promo code on a sign-in screen" to ("t:real_sign_in|f:hint=Promo code,input=text" to 0),
+            "amount on a sign-in screen" to ("t:real_sign_in|f:hint=Сумма,input=decimal" to 0),
+        )
+        for ((name, case) in nothing) {
+            val (spec, focus) = case
+            val segment = judged(spec, focus)
+            assertTrue("$name is offered something: ${roles(segment)}", roles(segment).none { it == "Username" || it == "Password" || it == "Code" })
         }
-        val unnamed = launch("f:input=text")
-        field(0)
-        assertEquals(listOf("Username"), roles(fresh(unnamed)))
-        device.pressBack()
+        val email = judged("t:real_sign_in|f:hint=Email,input=email")
+        assertEquals("a lone email in a sign-in flow", listOf("Username"), roles(email))
+        val unnamed = judged("t:real_sign_in|f:input=text|b:Next")
+        assertEquals("an unnamed field on a sign-in screen", listOf("Username"), roles(unnamed))
+        val account = judged("f:hint=Account number,input=text|f:hint=Password,input=password,hints=password")
+        assertEquals("a password in the form wins over a doubtful label", listOf("Username", "Password"), roles(account))
+        val code = judged("t:real_code_sms|f:input=number,max=6")
+        assertEquals("a numeric code on a code screen", listOf("Code"), roles(code))
     }
 
     @Test
@@ -242,8 +269,8 @@ class RealFormsTest {
     }
 
     @Test
-    fun bareTextFieldsAreUsernamesButSearchFieldsAreNot() {
-        val bare = launch("f:input=text")
+    fun aBareTextFieldOnASignInScreenIsAUsernameButASearchFieldIsNot() {
+        val bare = launch("t:real_sign_in|f:input=text")
         field(0)
         val first = fresh(bare)
         assertEquals(listOf("Username"), roles(first))

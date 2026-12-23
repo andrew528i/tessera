@@ -589,7 +589,6 @@ impl Controller {
                     Ok(()) => {
                         controller.clear_throttle();
                         controller.last_activity = controller.clock.uptime();
-                        eprintln!("Vault unlocked. Loading entries…");
                         controller.ui(Update::StatusText("Vault unlocked. Loading entries…".into()));
                         controller.refresh_status();
                         controller.request_entries(token);
@@ -2598,9 +2597,12 @@ impl Controller {
                         controller.mutation_finished(token, &message);
                         controller.refresh_status();
                     }
-                    Ok(_) => {}
+                    Ok(_) => {
+                        controller.mutation_stopped();
+                        controller.unlock_required();
+                    }
                     Err(failure) if failure.locked() => {
-                        controller.reading_value = false;
+                        controller.mutation_stopped();
                         controller.unlock_required();
                     }
                     Err(failure) => {
@@ -2710,16 +2712,13 @@ impl Controller {
         self.pending_details = None;
         let token = self.session_generation;
         self.cancel_pending_value();
-        let spinning = self.loading_entries || self.reading_value;
         self.loading_entries = false;
         self.refreshing = false;
         self.refresh_again = false;
         self.entries_shown = false;
         self.reading_value = false;
         self.locking = true;
-        if spinning {
-            self.ui(Update::Loading(false));
-        }
+        self.ui(Update::Loading(false));
         self.pending_screens.clear();
         self.preview_generation += 1;
         self.preview_running = false;
@@ -2751,10 +2750,13 @@ impl Controller {
             return;
         }
         match entries {
-            Ok((entries, groups)) => self.entries_loaded(token, entries, groups),
+            Ok((entries, groups)) if self.client.unlocked() => self.entries_loaded(entries, groups),
+            Ok(_) => {
+                self.entries_stopped();
+                self.unlock_required();
+            }
             Err(failure) if failure.locked() => {
-                self.loading_entries = false;
-                self.refreshing = false;
+                self.entries_stopped();
                 self.unlock_required();
             }
             Err(failure) => {
@@ -2764,12 +2766,15 @@ impl Controller {
         }
     }
 
-    fn entries_loaded(&mut self, token: u64, mut entries: Vec<Value>, groups: Vec<String>) {
-        if token != self.session_generation || !self.client.unlocked() {
-            return;
+    fn entries_stopped(&mut self) {
+        if std::mem::take(&mut self.loading_entries) {
+            self.ui(Update::Loading(false));
         }
-        self.loading_entries = false;
         self.refreshing = false;
+    }
+
+    fn entries_loaded(&mut self, mut entries: Vec<Value>, groups: Vec<String>) {
+        self.entries_stopped();
         self.entries_shown = true;
         self.search_generation += 1;
         self.ui(Update::UnlockVisible(false));
@@ -3200,7 +3205,7 @@ impl Controller {
                         after(controller);
                     }
                     Err(failure) if failure.locked() => {
-                        controller.reading_value = false;
+                        controller.mutation_stopped();
                         controller.unlock_required();
                     }
                     Err(failure) => {
@@ -3241,7 +3246,7 @@ impl Controller {
                         after(controller, value);
                     }
                     Err(failure) if failure.locked() => {
-                        controller.reading_value = false;
+                        controller.mutation_stopped();
                         controller.unlock_required();
                     }
                     Err(failure) => {
@@ -3255,11 +3260,20 @@ impl Controller {
         );
     }
 
+    fn mutation_stopped(&mut self) {
+        self.reading_value = false;
+        self.ui(Update::Loading(false));
+    }
+
     fn mutation_finished(&mut self, token: u64, message: &str) {
-        if token != self.session_generation || !self.client.unlocked() {
+        if token != self.session_generation {
             return;
         }
-        self.reading_value = false;
+        self.mutation_stopped();
+        if !self.client.unlocked() {
+            self.unlock_required();
+            return;
+        }
         self.ui(Update::MutationFinished(message.to_owned()));
         self.load_entries(true);
     }
@@ -3268,7 +3282,7 @@ impl Controller {
         if token != self.session_generation || self.locking {
             return;
         }
-        self.reading_value = false;
+        self.mutation_stopped();
         let message = failure.message().to_owned();
         self.reload_error = message.clone();
         self.ui(Update::Error(message));
@@ -5584,6 +5598,63 @@ mod tests {
         assert!(fixture.controller.client.unlocked());
         let refused = fixture._daemon.as_ref().unwrap().request(&[json!({ "op": "unlock", "password": HIDDEN })]);
         assert_eq!(refused["error"]["code"], json!("wrong-password"), "{refused}");
+    }
+
+    #[test]
+    fn the_ordinary_vault_unlocks_after_a_hidden_session_and_shows_its_entries() {
+        let mut fixture = hidden_fixture();
+        fixture.controller.save_entry(json!({ "kind": "login", "title": "Hidden entry", "values": { "password": "secret" } }));
+        fixture.settle();
+        fixture.controller.lock_session(true);
+        fixture.settle();
+        fixture.controller.unlock(Zeroizing::new(crate::testing::MASTER.into()));
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update.starts_with("entries ")), "{events:?}");
+        assert_eq!(events.iter().rfind(|update| update.starts_with("loading ")).map(String::as_str), Some("loading false"), "the unlock spinner stops: {events:?}");
+        assert!(fixture.controller.client.unlocked() && !fixture.controller.hidden_space(), "{events:?}");
+        fixture.controller.lock_session(true);
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update == "loading false") && !events.iter().any(|update| update == "loading true"), "a locked screen never shows Unlocking…: {events:?}");
+        fixture.controller.unlock(Zeroizing::new(crate::testing::MASTER.into()));
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update.starts_with("entries ")), "the next unlock goes through: {events:?}");
+    }
+
+    #[test]
+    fn a_change_to_the_vault_ends_its_spinner() {
+        let mut fixture = Fixture::unlocked();
+        let path = fixture.controller.client.save_entry(&json!({ "kind": "login", "title": "Mail", "values": { "password": "secret" } })).unwrap();
+        fixture.controller.delete_entries(vec![path]);
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update.starts_with("done ")), "{events:?}");
+        assert_eq!(events.iter().rfind(|update| update.starts_with("loading ")).map(String::as_str), Some("loading false"), "{events:?}");
+        assert!(!fixture.controller.reading_value);
+    }
+
+    #[test]
+    fn an_entry_list_that_arrives_after_the_session_closed_ends_the_spinner() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.lock_session(true);
+        fixture.settle();
+        fixture.controller.unlock(Zeroizing::new(crate::testing::MASTER.into()));
+        for effect in fixture.controller.take_effects() {
+            let Effect::Work(work) = effect else { continue };
+            let replies = Mutex::new(Vec::new());
+            work(&|reply| replies.lock().unwrap().push(reply));
+            for reply in replies.into_inner().unwrap() {
+                reply(&mut fixture.controller);
+            }
+        }
+        assert!(fixture.controller.client.unlocked() && fixture.controller.loading_entries);
+        fixture.controller.take_effects();
+        let token = fixture.controller.session_generation;
+        let entries = fixture.controller.client.entries();
+        assert!(entries.is_ok());
+        fixture.controller.client.lock_session();
+        fixture.controller.entries_answered(token, entries);
+        let events = updates(&fixture.controller.take_effects());
+        assert!(!fixture.controller.loading_entries, "{events:?}");
+        assert!(events.iter().any(|update| update == "loading false") && events.iter().any(|update| update == "unlock"), "{events:?}");
     }
 
     #[test]

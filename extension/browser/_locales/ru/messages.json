@@ -184,9 +184,6 @@
   "noTitle": {
     "message": "Без названия"
   },
-  "inlineButton": {
-    "message": "Заполнить с Tessera (Alt+стрелка вниз)"
-  },
   "continueAs": {
     "message": "Продолжить как $VALUE$",
     "placeholders": {

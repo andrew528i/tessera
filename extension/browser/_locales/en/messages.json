@@ -184,9 +184,6 @@
   "noTitle": {
     "message": "Untitled"
   },
-  "inlineButton": {
-    "message": "Fill with Tessera (Alt+Down)"
-  },
   "continueAs": {
     "message": "Continue as $VALUE$",
     "placeholders": {

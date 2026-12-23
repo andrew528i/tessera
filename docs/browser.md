@@ -9,7 +9,7 @@ The first time you open the Tessera button, the popup shows a six-digit code and
 ## Using it
 
 - **Toolbar popup:** click the Tessera button or press **Ctrl+Shift+L** in Firefox or **Alt+Shift+T** in Brave and other Chromium browsers (change them in `about:addons` > Manage Extension Shortcuts or `brave://extensions/shortcuts`). In a login field, Alt+Down opens Tessera's menu from the keyboard. The popup shows whether Tessera is unlocked, puts the logins of the current site first ("Suggested for ...") and searches all your logins as you type. Enter fills the selected login; the arrow keys move; each row also copies the username, the password or the one-time code. Copied values leave the clipboard after 15 seconds if they are still there (not if you quit the browser before that).
-- **In the page:** on sign-in, password, two-factor and payment fields Tessera shows its small icon inside the field. Click it, or press Alt+Down in the field, and pick a login or a card from the menu. Search boxes, newsletter and comment forms, chat boxes and address forms without a card never get the icon.
+- **In the page:** when you click or Tab into a sign-in, password, two-factor or card number field, Tessera's menu opens right under it with the matching logins or cards (the Tessera logo and the site sit in its header). Pick one with the mouse, or press Down and Enter. Escape or a click elsewhere closes it, and it stays closed on that field until you click the field again or press Alt+Down. Nothing opens when Tessera has no login for the site, when a page moves the focus by itself, or in search boxes, newsletter and comment forms, chat boxes and address forms without a card. While Tessera is locked, the menu offers Unlock Tessera once per page.
 - **Two-step sign-ins:** when the username and the password are on separate pages (Google, Microsoft, Apple), the login you picked on the first page comes first on the next one, for five minutes, in the same tab and on the same site. A two-factor field gets the one-time code of that login.
 - **Cards:** the card number, the holder, the expiry (one field or month and year, inputs or lists), the security code and the billing address of the card are filled in the form you clicked, on secure (https) pages only. A delivery address (under a "Delivery" or "Shipping" heading, or marked as shipping) is left alone. Cards are recognised by the same rules as on Android (`core/src/checkout.rs`).
 
@@ -50,7 +50,7 @@ make -C extension build install-host HOST=/usr/local/bin/tessera-browser-host
 
 ## Security
 
-- The page never sees your logins: the in-page icon and menu live in a closed shadow root and an extension frame the page cannot read. The menu only reacts to real clicks and keys, and it fills nothing if the page covered, hid or made it transparent. The icon itself tells a page that Tessera has a login or a card for it.
+- The page never sees your logins: the in-page menu lives in a closed shadow root and an extension frame the page cannot read. It opens only after your own click or Tab into the field, only reacts to real clicks and keys, and fills nothing if the page covered, hid or made it transparent. A page that watches for the menu can still tell that Tessera has a login or a card for it.
 - The site comes from the browser's own address of the tab, never from the page, and it is checked again in the page right before filling. If the page navigated in between, nothing is filled.
 - Card numbers and security codes leave Tessera only when you pick a card in the menu on a secure page.
 - Pairing: the extension keeps a random key in its own storage; Tessera stores only a digest of it and answers browser requests only with a paired key. The helper also refuses to run unless a browser started it.
@@ -59,7 +59,7 @@ make -C extension build install-host HOST=/usr/local/bin/tessera-browser-host
 
 ## When something does not work
 
-- No icon in a field: the browser is not paired yet, no saved login matches this site, or (for cards) the page is not https. Open the Tessera button to see which.
+- No menu under a field: the browser is not paired yet, no saved login matches this site, or (for cards) the page is not https. Open the Tessera button to see which.
 - "Tessera can't be reached": the helper is not installed for this browser (see above) or the browser was not restarted after installing it.
 - "The Tessera daemon is not running": start the daemon (`services.tessera` on NixOS).
 - "Tessera needs an update": the daemon is older than the extension.

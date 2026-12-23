@@ -184,9 +184,6 @@
   "noTitle": {
     "message": "Sans titre"
   },
-  "inlineButton": {
-    "message": "Remplir avec Tessera (Alt+Flèche bas)"
-  },
   "continueAs": {
     "message": "Continuer en tant que $VALUE$",
     "placeholders": {

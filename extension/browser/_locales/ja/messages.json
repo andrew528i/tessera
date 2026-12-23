@@ -184,9 +184,6 @@
   "noTitle": {
     "message": "無題"
   },
-  "inlineButton": {
-    "message": "Tessera で入力 (Alt+下矢印)"
-  },
   "continueAs": {
     "message": "$VALUE$ として続行",
     "placeholders": {

@@ -6,8 +6,8 @@
   const LOGIN_ROLES = new Set(["username", "password"]);
   const MENU_WIDTH = 320;
   const MENU_HEIGHT = { least: 96, most: 340 };
-  const BUTTON = 28;
   const SETTLE_MILLIS = 400;
+  const GESTURE_MILLIS = 1000;
   const RETRY_MILLIS = 3000;
   const LIKELY = /pass|login|log-in|signin|sign-in|user|email|e-mail|mail|account|ident|phone|otp|one-time|2fa|code|card|cc-|cvc|cvv|csc|expir|логин|почт|пароль|карт|passwort|kennwort|benutzer|correo|contraseña|tarjeta|mot de passe|identifiant|carte|utente|carta|hasło|karta|senha|cartão|パスワード|メール|カード/i;
   const host = document.createElement("tessera-inline");
@@ -15,25 +15,8 @@
   const style = document.createElement("style");
   style.textContent = `
     :host { all: initial; position: fixed; inset: 0 auto auto 0; z-index: 2147483647; }
-    button { all: initial; position: fixed; display: grid; place-items: center; box-sizing: border-box; width: ${BUTTON}px; height: ${BUTTON}px;
-      border-radius: 8px; cursor: pointer; background: #ffffff; border: 1px solid #c5cbd3; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
-    button:hover { border-color: #2f6feb; }
-    button:focus-visible { outline: 2px solid #2f6feb; outline-offset: 1px; }
-    .light { fill: #c5cbd3; } .accent { fill: #2f6feb; } .muted { fill: #626873; }
-    @media (prefers-color-scheme: dark) {
-      button { background: #1c1f23; border-color: #474e59; }
-      button:hover { border-color: #3d8bfd; }
-      .light { fill: #edeff2; } .accent { fill: #3d8bfd; } .muted { fill: #8c919a; }
-    }
-    svg { width: 18px; height: 18px; }
     iframe { all: initial; position: fixed; border: 0; border-radius: 12px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.26); color-scheme: normal; }
   `;
-  const button = document.createElement("button");
-  button.type = "button";
-  button.title = extension.i18n.getMessage("inlineButton");
-  button.setAttribute("aria-label", button.title);
-  button.innerHTML =
-    '<svg viewBox="0 0 96 96" aria-hidden="true"><rect x="4" y="4" width="40" height="40" rx="9" class="light"/><rect x="52" y="4" width="40" height="40" rx="9" class="accent"/><rect x="4" y="52" width="40" height="40" rx="9" class="muted"/><rect x="52" y="52" width="40" height="40" rx="9" class="light"/></svg>';
   shadow.append(style);
   const state = {
     elements: [],
@@ -49,8 +32,13 @@
     signature: null,
     retry: false,
     retried: 0,
-    counts: { login: 0, card: 0 },
+    locked: false,
+    lockedOffered: false,
+    invited: null,
+    focusMenu: false,
   };
+  const gesture = { target: null, at: 0, tabbed: 0 };
+  const dismissed = new WeakSet();
   const listening = new WeakSet();
 
   function offerFor(role, reply) {
@@ -95,20 +83,21 @@
       if (!page.form.fields.length || !worthAsking(page.form)) {
         state.planned = [];
         state.offers.clear();
-        hideButton();
+        leave();
         return;
       }
       const reply = await runtime.sendMessage({ op: "inline", form: page.form });
       state.retry = Boolean(reply?.retry);
       state.retried = Date.now();
-      state.counts = { login: Math.max(reply?.logins ?? 0, reply?.continued ? 1 : 0), card: reply?.cards ?? 0 };
+      state.locked = Boolean(reply?.locked);
       state.planned = (reply?.roles ?? []).map((role, index) => ({ index, role, offer: offerFor(role, reply) })).filter((plan) => plan.offer);
       remap(elements);
       const active = deepActive();
       if (active && state.offers.has(active)) {
-        showButton(active);
+        state.field = active;
+        invite();
       } else if (state.field && !state.offers.has(state.field)) {
-        hideButton();
+        leave();
       }
     } catch {
       state.offers.clear();
@@ -165,15 +154,10 @@
       return;
     }
     if (!state.field.isConnected) {
-      hideButton();
+      leave();
       return;
     }
     const box = frameBox(state.field);
-    const size = Math.min(BUTTON, Math.max(16, box.height - 4));
-    button.style.width = `${size}px`;
-    button.style.height = `${size}px`;
-    button.style.left = `${Math.round(box.right - size - 4)}px`;
-    button.style.top = `${Math.round(box.top + (box.height - size) / 2)}px`;
     if (state.menu) {
       const left = Math.max(8, Math.min(box.left, innerWidth - MENU_WIDTH - 16));
       const below = box.bottom + 6;
@@ -189,19 +173,32 @@
     }
   }
 
-  function showButton(field) {
-    state.field = field;
-    attach();
-    if (!button.isConnected) {
-      shadow.append(button);
-    }
-    place();
-  }
-
-  function hideButton() {
+  function leave() {
     closeMenu();
     state.field = null;
-    button.remove();
+    state.invited = null;
+  }
+
+  function dismiss() {
+    if (state.menu && state.field) {
+      dismissed.add(state.field);
+    }
+    closeMenu();
+  }
+
+  function invite() {
+    const field = state.field;
+    const offer = state.offers.get(field);
+    if (!offer || state.invited !== field || field.localName !== "input" || dismissed.has(field) || state.menu) {
+      return;
+    }
+    if (state.locked) {
+      if (state.lockedOffered) {
+        return;
+      }
+      state.lockedOffered = true;
+    }
+    openMenu(false);
   }
 
   function closeMenu() {
@@ -209,13 +206,21 @@
       state.menu.remove();
       state.menu = null;
       state.token = null;
+      state.shownAt = 0;
+      state.focusMenu = false;
       runtime.sendMessage({ op: "page-close" }).catch(() => {});
     }
   }
 
   async function openMenu(focus) {
     const offer = state.offers.get(state.field);
+    if (focus) {
+      state.focusMenu = true;
+    }
     if (!offer || state.menu || state.opening) {
+      if (focus && state.menu && state.shownAt) {
+        state.menu.focus();
+      }
       return;
     }
     state.opening = true;
@@ -233,11 +238,12 @@
       menu.style.height = `${MENU_HEIGHT.least}px`;
       menu.addEventListener("load", () => {
         state.shownAt = performance.now();
-        if (focus) {
+        if (state.focusMenu) {
           menu.focus();
         }
       });
       state.menu = menu;
+      attach();
       shadow.append(menu);
       place();
     } finally {
@@ -277,33 +283,35 @@
     return token === state.token && unobscured();
   }
 
-  button.addEventListener("pointerdown", (event) => event.preventDefault());
-  button.addEventListener("click", (event) => {
-    if (!event.isTrusted) {
-      return;
+  function byUser(target) {
+    const now = performance.now();
+    if (now - gesture.tabbed < GESTURE_MILLIS) {
+      return true;
     }
-    if (state.menu) {
-      closeMenu();
-    } else {
-      openMenu(false);
-    }
-  });
+    const pointed = gesture.target;
+    return Boolean(pointed) && now - gesture.at < GESTURE_MILLIS && (pointed === target || [...(target.labels ?? [])].some((label) => label.contains(pointed)));
+  }
 
   function focused(event) {
     const target = event.composedPath()[0];
     if (target === host) {
       return;
     }
-    if (!state.offers.has(target) && (target?.localName === "input" || target?.localName === "select") && state.planned.length) {
+    if (target?.localName !== "input" && target?.localName !== "select") {
+      return;
+    }
+    if (state.field !== target) {
+      closeMenu();
+      state.focusMenu = false;
+    }
+    state.field = target;
+    state.invited = byUser(target) ? target : null;
+    if (!state.offers.has(target) && state.planned.length) {
       refresh();
     }
     if (state.offers.has(target)) {
-      if (state.field !== target) {
-        closeMenu();
-      }
-      showButton(target);
-    } else if (target?.localName === "input" || target?.localName === "select") {
-      hideButton();
+      invite();
+    } else {
       scan(state.retry && Date.now() - state.retried > RETRY_MILLIS);
     }
   }
@@ -315,22 +323,60 @@
     }
     setTimeout(() => {
       const active = deepActive();
-      if (!state.menu && active !== state.field && active !== host) {
-        hideButton();
+      if (active !== state.field && active !== host) {
+        leave();
       }
     }, 150);
   }
 
+  function pointed(event) {
+    if (!event.isTrusted) {
+      return;
+    }
+    const target = event.composedPath()[0];
+    if (target === host || event.composedPath().includes(host)) {
+      return;
+    }
+    gesture.target = target;
+    gesture.at = performance.now();
+    if (state.menu && target !== state.field) {
+      dismiss();
+    }
+    if (target === state.field && state.offers.has(target) && !state.menu) {
+      dismissed.delete(target);
+      state.invited = target;
+      invite();
+    }
+  }
+
   function pressed(event) {
-    if (!event.isTrusted || event.composedPath()[0] !== state.field) {
+    if (!event.isTrusted) {
+      return;
+    }
+    if (event.key === "Tab") {
+      gesture.tabbed = performance.now();
+      return;
+    }
+    if (event.composedPath()[0] !== state.field) {
       return;
     }
     if (event.altKey && event.key === "ArrowDown") {
       event.preventDefault();
+      dismissed.delete(state.field);
+      state.invited = state.field;
+      openMenu(true);
+    } else if (event.key === "ArrowDown" && state.menu) {
+      event.preventDefault();
       openMenu(true);
     } else if (event.key === "Escape" && state.menu) {
       event.preventDefault();
-      closeMenu();
+      dismiss();
+    }
+  }
+
+  function typed(event) {
+    if (event.isTrusted && event.composedPath()[0] === state.field && state.menu) {
+      dismiss();
     }
   }
 
@@ -342,19 +388,11 @@
     target.addEventListener("focusin", focused, true);
     target.addEventListener("focusout", blurred, true);
     target.addEventListener("keydown", pressed, true);
+    target.addEventListener("pointerdown", pointed, true);
+    target.addEventListener("input", typed, true);
   }
 
   listen(document);
-
-  document.addEventListener(
-    "pointerdown",
-    (event) => {
-      if (state.menu && !event.composedPath().includes(host)) {
-        closeMenu();
-      }
-    },
-    true,
-  );
 
   document.addEventListener(
     "load",
@@ -388,10 +426,10 @@
   let timer = 0;
   let first = 0;
   new MutationObserver((changes) => {
-    if ((state.field || state.menu) && !host.isConnected) {
+    if (state.menu && !host.isConnected) {
       attach();
     }
-    if (state.field) {
+    if (state.menu) {
       place();
     }
     if (!changes.some(relevant)) {
@@ -419,6 +457,9 @@
       place();
     } else if (message?.op === "close") {
       const field = state.field;
+      if (field) {
+        dismissed.add(field);
+      }
       closeMenu();
       field?.focus();
     }

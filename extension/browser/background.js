@@ -99,9 +99,9 @@ async function visible(tabId, token) {
   }
 }
 
-async function close(tabId) {
+async function close(tabId, filled = false) {
   await keep("menu", tabId, null);
-  extension.tabs.sendMessage(tabId, { op: "close" }, { frameId: 0 }).catch(() => {});
+  extension.tabs.sendMessage(tabId, { op: "close", filled }, { frameId: 0 }).catch(() => {});
 }
 
 async function choose(message, sender) {
@@ -131,7 +131,7 @@ async function choose(message, sender) {
     } else {
       await remember(tabId, page.origin, chosen, outcome === "partly");
     }
-    await close(tabId);
+    await close(tabId, true);
     return { ok: true };
   }
   if (outcome === "locked") {
@@ -225,6 +225,14 @@ async function menuSize(message, sender) {
   return null;
 }
 
+async function menuHighlight(message, sender) {
+  const menu = fromMenu(sender) ? await session("menu", sender.tab.id) : null;
+  if (menu && menu.token === message.token) {
+    extension.tabs.sendMessage(sender.tab.id, { op: "highlight", token: menu.token }, { frameId: 0 }).catch(() => {});
+  }
+  return null;
+}
+
 async function menuClose(message, sender) {
   const menu = fromMenu(sender) ? await session("menu", sender.tab.id) : null;
   if (menu && menu.token === message.token) {
@@ -248,6 +256,8 @@ extension.runtime.onMessage.addListener((message, sender, reply) => {
         return menuUnlock(message, sender);
       case "menu-size":
         return menuSize(message, sender);
+      case "menu-highlight":
+        return menuHighlight(message, sender);
       case "menu-close":
         return menuClose(message, sender);
       case "page-close":

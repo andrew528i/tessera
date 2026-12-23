@@ -165,6 +165,15 @@ function tesseraPage(mode, origin, signature, values) {
     }
     field.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
   }
+  const typedTargets = targets.filter(({ wanted }) => wanted !== "select");
+  const resting = typedTargets.find(({ field }) => field.type === "password")?.field ?? typedTargets.at(-1)?.field;
+  if (resting) {
+    resting.focus();
+    if (["text", "password", "search", "tel", "url"].includes(resting.type)) {
+      resting.setSelectionRange(resting.value.length, resting.value.length);
+    }
+  }
+  globalThis.tesseraFilledFields = new WeakSet(targets.map(({ field }) => field));
   globalThis.tesseraFilled = {
     at: performance.now(),
     indexes: targets.filter(({ wanted }) => wanted !== "select").map(({ field }) => inputs.indexOf(field)),

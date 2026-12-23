@@ -8,6 +8,7 @@
   const MENU_HEIGHT = { least: 96, most: 340 };
   const SETTLE_MILLIS = 400;
   const GESTURE_MILLIS = 1000;
+  const MENU_ORIGIN = new URL(extension.runtime.getURL("menu.html")).origin;
   const RETRY_MILLIS = 3000;
   const LIKELY = /pass|login|log-in|signin|sign-in|user|email|e-mail|mail|account|ident|phone|otp|one-time|2fa|code|card|cc-|cvc|cvv|csc|expir|логин|почт|пароль|карт|passwort|kennwort|benutzer|correo|contraseña|tarjeta|mot de passe|identifiant|carte|utente|carta|hasło|karta|senha|cartão|パスワード|メール|カード/i;
   const host = document.createElement("tessera-inline");
@@ -35,7 +36,9 @@
     locked: false,
     lockedOffered: false,
     invited: null,
-    focusMenu: false,
+    highlightFirst: false,
+    highlighted: false,
+    queued: [],
   };
   const gesture = { target: null, at: 0, tabbed: 0 };
   const dismissed = new WeakSet();
@@ -162,8 +165,12 @@
       const left = Math.max(8, Math.min(box.left, innerWidth - MENU_WIDTH - 16));
       const below = box.bottom + 6;
       const height = parseInt(state.menu.style.height, 10);
-      state.menu.style.left = `${Math.round(left)}px`;
-      state.menu.style.top = `${Math.round(below + height > innerHeight - 8 && box.top > height + 8 ? box.top - height - 6 : below)}px`;
+      const x = `${Math.round(left)}px`;
+      const y = `${Math.round(below + height > innerHeight - 8 && box.top > height + 8 ? box.top - height - 6 : below)}px`;
+      if (state.menu.style.left !== x || state.menu.style.top !== y) {
+        state.menu.style.left = x;
+        state.menu.style.top = y;
+      }
     }
   }
 
@@ -189,7 +196,7 @@
   function invite() {
     const field = state.field;
     const offer = state.offers.get(field);
-    if (!offer || state.invited !== field || field.localName !== "input" || dismissed.has(field) || state.menu) {
+    if (!offer || state.invited !== field || field.localName !== "input" || dismissed.has(field) || globalThis.tesseraFilledFields?.has(field) || state.menu) {
       return;
     }
     if (state.locked) {
@@ -201,13 +208,41 @@
     openMenu(false);
   }
 
+  function follow(menu) {
+    if (state.menu !== menu) {
+      return;
+    }
+    place();
+    requestAnimationFrame(() => follow(menu));
+  }
+
+  function tell(message) {
+    if (!state.menu || !state.token) {
+      return;
+    }
+    if (!state.shownAt) {
+      state.queued.push(message);
+      return;
+    }
+    state.menu.contentWindow?.postMessage({ ...message, token: state.token }, MENU_ORIGIN);
+  }
+
+  function steer(key) {
+    if (key !== "Enter") {
+      state.highlighted = true;
+    }
+    tell({ op: "menu-key", key });
+  }
+
   function closeMenu() {
     if (state.menu) {
       state.menu.remove();
       state.menu = null;
       state.token = null;
       state.shownAt = 0;
-      state.focusMenu = false;
+      state.highlightFirst = false;
+      state.highlighted = false;
+      state.queued = [];
       runtime.sendMessage({ op: "page-close" }).catch(() => {});
     }
   }
@@ -215,11 +250,11 @@
   async function openMenu(focus) {
     const offer = state.offers.get(state.field);
     if (focus) {
-      state.focusMenu = true;
+      state.highlightFirst = true;
     }
     if (!offer || state.menu || state.opening) {
-      if (focus && state.menu && state.shownAt) {
-        state.menu.focus();
+      if (focus && state.menu) {
+        steer("ArrowDown");
       }
       return;
     }
@@ -238,14 +273,18 @@
       menu.style.height = `${MENU_HEIGHT.least}px`;
       menu.addEventListener("load", () => {
         state.shownAt = performance.now();
-        if (state.focusMenu) {
-          menu.focus();
+        const queued = state.queued;
+        state.queued = [];
+        queued.forEach(tell);
+        if (state.highlightFirst && !queued.length) {
+          steer("ArrowDown");
         }
       });
       state.menu = menu;
       attach();
       shadow.append(menu);
       place();
+      follow(menu);
     } finally {
       state.opening = false;
     }
@@ -288,6 +327,9 @@
     if (now - gesture.tabbed < GESTURE_MILLIS) {
       return true;
     }
+    if (target.ownerDocument?.defaultView?.navigator.userActivation?.isActive) {
+      return true;
+    }
     const pointed = gesture.target;
     return Boolean(pointed) && now - gesture.at < GESTURE_MILLIS && (pointed === target || [...(target.labels ?? [])].some((label) => label.contains(pointed)));
   }
@@ -302,7 +344,7 @@
     }
     if (state.field !== target) {
       closeMenu();
-      state.focusMenu = false;
+      state.highlightFirst = false;
     }
     state.field = target;
     state.invited = byUser(target) ? target : null;
@@ -344,6 +386,7 @@
     }
     if (target === state.field && state.offers.has(target) && !state.menu) {
       dismissed.delete(target);
+      globalThis.tesseraFilledFields?.delete(target);
       state.invited = target;
       invite();
     }
@@ -360,25 +403,45 @@
     if (event.composedPath()[0] !== state.field) {
       return;
     }
-    if (event.altKey && event.key === "ArrowDown") {
+    const plain = !event.ctrlKey && !event.metaKey && !event.shiftKey;
+    const handled = (() => {
+      if (event.altKey && event.key === "ArrowDown") {
+        dismissed.delete(state.field);
+        state.invited = state.field;
+        openMenu(true);
+        return true;
+      }
+      if (!state.menu || !plain || event.altKey) {
+        return false;
+      }
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        steer(event.key);
+        return true;
+      }
+      if (event.key === "Enter" && state.highlighted) {
+        steer("Enter");
+        return true;
+      }
+      if (event.key === "Escape") {
+        dismiss();
+        return true;
+      }
+      return false;
+    })();
+    if (handled) {
       event.preventDefault();
-      dismissed.delete(state.field);
-      state.invited = state.field;
-      openMenu(true);
-    } else if (event.key === "ArrowDown" && state.menu) {
-      event.preventDefault();
-      openMenu(true);
-    } else if (event.key === "Escape" && state.menu) {
-      event.preventDefault();
-      dismiss();
+      event.stopPropagation();
     }
   }
+
 
   function typed(event) {
     if (event.isTrusted) {
       globalThis.tesseraTyped = performance.now();
     }
-    if (event.isTrusted && event.composedPath()[0] === state.field && state.menu) {
+    if (event.isTrusted && event.composedPath()[0] === state.field && state.menu && state.field.type !== "password") {
+      tell({ op: "menu-filter", text: state.field.value.slice(0, 200) });
+    } else if (event.isTrusted && event.composedPath()[0] === state.field && state.menu) {
       dismiss();
     }
   }
@@ -390,7 +453,7 @@
     listening.add(target);
     target.addEventListener("focusin", focused, true);
     target.addEventListener("focusout", blurred, true);
-    target.addEventListener("keydown", pressed, true);
+    (target.defaultView ?? target).addEventListener("keydown", pressed, true);
     target.addEventListener("pointerdown", pointed, true);
     target.addEventListener("input", typed, true);
   }
@@ -458,13 +521,17 @@
     if (message?.op === "size" && state.menu && message.token === state.token) {
       state.menu.style.height = `${Math.round(Math.min(MENU_HEIGHT.most, Math.max(MENU_HEIGHT.least, message.height)))}px`;
       place();
+    } else if (message?.op === "highlight" && state.menu && message.token === state.token) {
+      state.highlighted = true;
     } else if (message?.op === "close") {
       const field = state.field;
       if (field) {
         dismissed.add(field);
       }
       closeMenu();
-      field?.focus();
+      if (!message.filled) {
+        field?.focus();
+      }
     }
     return false;
   });

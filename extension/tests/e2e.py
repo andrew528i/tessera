@@ -20,6 +20,7 @@ TAB = "\ue004"
 EXTENSION_ID = "tessera@panzer.dev"
 ALT = "\ue00a"
 DOWN = "\ue015"
+UP = "\ue013"
 TITLE = "Tessera test site"
 USERNAME = "e2e@example.com"
 PASSWORD = "e2e-Secret-Password-1"
@@ -137,7 +138,8 @@ MENU = (
     "if (!state || !list) return null;"
     "return {state: state.hidden ? '' : state.dataset.state, unlock: page.getElementById('unlock')?.textContent ?? '',"
     " mark: page.querySelector('.bar svg.mark')?.getAttribute('viewBox') ?? '', brand: page.querySelector('.bar h1')?.textContent ?? '',"
-    " rows: list.hidden ? [] : [...list.querySelectorAll('.title')].map((node) => node.textContent)};"
+    " rows: list.hidden ? [] : [...list.querySelectorAll('.title')].map((node) => node.textContent),"
+    " active: list.hidden ? null : list.querySelector('[aria-selected=true] .title')?.textContent ?? null};"
 )
 
 
@@ -253,6 +255,11 @@ class Browser:
     def keys(self, *values):
         self.m.context("content")
         self.m.keys(*values)
+
+    def type_page(self, text):
+        self.m.context("content")
+        for character in text:
+            self.m.keys(character)
 
     def menu_view(self):
         self.m.context("content")
@@ -757,6 +764,70 @@ def main():
                 check(f"first and last name are filled from the saved name ({what})", (found["first"], found["last"]) == ("Anna", "Petrosyan"), found)
                 check(f"the phone keeps one dialling code ({what})", found["phone"].replace(" ", "") == "+37491482827", found)
 
+        def keyboard():
+            accounts = {TITLE: USERNAME, SECOND: SECOND_USERNAME}
+            b.open(site + "/login.html")
+            b.click("document.getElementById('username')")
+            b.auto_menu()
+            time.sleep(1.0)
+            view = b.menu_view()
+            check("nothing is highlighted before the first arrow", view and view["active"] is None, view)
+            b.keys(DOWN)
+            first = wait("the first highlight", lambda: (lambda view: view if view and view["active"] else None)(b.menu_view()))
+            check("Down in the field highlights the first item", first["active"] == first["rows"][0], first)
+            b.keys(DOWN)
+            second = wait("the second highlight", lambda: (lambda view: view if view and view["active"] == view["rows"][1] else None)(b.menu_view()))
+            b.keys(UP)
+            back = wait("the highlight back up", lambda: (lambda view: view if view and view["active"] == view["rows"][0] else None)(b.menu_view()))
+            check("Down and Up move the highlight", second["active"] == second["rows"][1] and back["active"] == back["rows"][0], (second, back))
+            check("the caret stays in the page field", b.values("return document.activeElement.id;") == "username")
+            b.keys(ENTER)
+            filled = wait("the keyboard fill", lambda: b.values("return document.getElementById('username').value || null;"))
+            check("Enter fills the highlighted login", filled == accounts[back["rows"][0]], (filled, back))
+            rest = b.values("const field = document.activeElement; return {id: field.id, caret: field.selectionStart, length: field.value.length};")
+            check("after the fill the caret waits at the end of the password", rest["id"] == "password" and rest["caret"] == rest["length"] > 0, rest)
+            check("the menu does not come back after the fill", b.no_menu())
+            b.open(site + "/login.html")
+            b.click("document.getElementById('username')")
+            b.auto_menu()
+            time.sleep(1.0)
+            b.type_page("sec")
+            narrowed = wait("the filtered list", lambda: (lambda view: view if view and view["rows"] == [SECOND] else None)(b.menu_view()))
+            check("typing in the field filters the menu", narrowed["rows"] == [SECOND], narrowed)
+            b.type_page("zz")
+            check("a filter with no match closes the menu", wait("the menu to close", lambda: b.inline()["menu"] is None))
+            check("typing never loses a key", b.values("return document.getElementById('username').value;") == "seczz")
+            b.open(site + "/login.html")
+            b.click("document.getElementById('username')")
+            b.auto_menu()
+            time.sleep(1.0)
+            b.keys(ESCAPE)
+            wait("the menu to close", lambda: b.inline()["menu"] is None)
+            check("Escape keeps the caret in the field", b.values("return document.activeElement.id;") == "username")
+            b.keys("a")
+            check("typing after Escape goes into the field and opens nothing", b.values("return document.getElementById('username').value;") == "a" and b.no_menu())
+
+        def modal_and_late():
+            b.open(site + "/modal.html")
+            b.click("document.getElementById('open')")
+            menu = b.auto_menu()
+            time.sleep(1.0)
+            menu = b.inline()["menu"]
+            field = b.values("const r = document.getElementById('login').getBoundingClientRect(); return {left: r.left, bottom: r.bottom, focused: document.activeElement.id};")
+            check("a modal that focuses its field after the click opens the menu once", field["focused"] == "login", field)
+            check("the menu follows the field while the modal slides in", menu and 0 <= menu["top"] - field["bottom"] <= 12 and abs(menu["left"] - field["left"]) <= 2, (menu, field))
+            b.keys(DOWN)
+            wait("the first highlight", lambda: (lambda view: view if view and view["active"] else None)(b.menu_view()))
+            b.keys(ENTER)
+            filled = wait("the modal fill", lambda: b.values("return document.getElementById('login').value || null;"))
+            state = b.values("return {arrows: document.body.dataset.siteArrows || '0', submitted: document.body.dataset.submitted || ''};")
+            check("arrows and Enter go to the menu, not to the site's own key handler", filled in (USERNAME, SECOND_USERNAME) and state == {"arrows": "0", "submitted": ""}, (filled, state))
+            b.open(site + "/late.html")
+            wait("the late field", lambda: b.values("return document.getElementById('username') ? true : null;"))
+            b.click("document.getElementById('username')")
+            b.auto_menu()
+            check("a field rendered late opens the menu on the first click", True)
+
         guarded("pairing", pairing)
         guarded("locked", locked)
         if arguments.only_shots:
@@ -773,7 +844,7 @@ def main():
                               ("multi-step", multi_step_reload), ("single page", multi_step_spa), ("shadow and frames", shadow_and_frames),
                               ("one-time code", one_time_code), ("cards", cards), ("lock while open", lock_while_open),
                               ("fast Enter in search", search_enter_race), ("code-less login", code_less_login), ("fast and double", fast_and_double),
-                              ("menu error state", menu_error_state), ("form-less page", formless), ("insecure card", insecure_card), ("billing address", billing), ("rebuilt checkout", rebuilt_checkout)]:
+                              ("menu error state", menu_error_state), ("form-less page", formless), ("insecure card", insecure_card), ("billing address", billing), ("rebuilt checkout", rebuilt_checkout), ("keyboard", keyboard), ("modal and late field", modal_and_late)]:
                 if not arguments.only or name in arguments.only:
                     guarded(name, run)
     finally:

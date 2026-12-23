@@ -1,6 +1,6 @@
 "use strict";
 
-const COPY_KEYS = { username: "Ctrl+Shift+C", password: "Ctrl+C", code: "Ctrl+Alt+C" };
+const COPY_KEYS = { username: "Ctrl+Alt+U", password: "Ctrl+C", code: "Ctrl+Alt+C" };
 const COPIED = { username: "copiedUsername", password: "copiedPassword", code: "copiedCode" };
 const LOCKED = new Set(["locked", "no_vault"]);
 const UNLOCK_POLL_MILLIS = 1500;
@@ -256,9 +256,9 @@ async function keys(event) {
     if (login && !node("list").hidden) {
       run(login);
     }
-  } else if (event.code === "KeyC" && (event.ctrlKey || event.metaKey) && input.selectionStart === input.selectionEnd) {
+  } else if ((event.ctrlKey || event.metaKey) && !event.shiftKey && (event.code === "KeyC" || (event.code === "KeyU" && event.altKey)) && input.selectionStart === input.selectionEnd) {
     const login = listed()[view.active];
-    const field = event.altKey ? "code" : event.shiftKey ? "username" : "password";
+    const field = event.code === "KeyU" ? "username" : event.altKey ? "code" : "password";
     const present = { username: login?.username, password: login?.password, code: login?.totp }[field];
     if (login && present && !node("list").hidden) {
       event.preventDefault();

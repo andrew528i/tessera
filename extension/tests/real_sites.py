@@ -75,6 +75,8 @@ class WebSocket:
         answer = b""
         while b"\r\n\r\n" not in answer:
             answer += self.sock.recv(4096)
+        if not answer.startswith(b"HTTP/1.1 101"):
+            raise RuntimeError("the browser refused the DevTools connection: " + answer.split(b"\r\n", 1)[0].decode())
         self.buffer = answer.split(b"\r\n\r\n", 1)[1]
 
     def send(self, text):
@@ -129,7 +131,10 @@ class Chromium:
         self.counter += 1
         self.socket.send(json.dumps({"id": self.counter, "method": method, "params": params}))
         while True:
-            reply = json.loads(self.socket.receive())
+            try:
+                reply = json.loads(self.socket.receive())
+            except TimeoutError:
+                raise RuntimeError(f"{method} got no answer") from None
             if reply.get("id") == self.counter:
                 if "error" in reply:
                     raise RuntimeError(f"{method}: {reply['error']}")
@@ -419,14 +424,16 @@ def main():
             manifest = hosts / "dev.panzer.tessera.json"
             manifest.write_text(json.dumps({"name": "dev.panzer.tessera", "description": "Tessera browser helper", "path": arguments.host, "type": "stdio", "allowed_origins": [f"chrome-extension://{CHROMIUM_ID}/"]}))
             written = [manifest]
-            process = subprocess.Popen(["brave-browser", "--remote-debugging-port=9333", f"--user-data-dir={profile.name}", f"--load-extension={arguments.extension}", "--no-first-run", "--no-default-browser-check", "--window-size=1280,860", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={**os.environ, "TESSERA_SOCKET": arguments.socket})
+            process = subprocess.Popen(["brave-browser", "--remote-debugging-port=9333", "--remote-allow-origins=*", f"--user-data-dir={profile.name}", f"--load-extension={arguments.extension}", "--no-first-run", "--no-default-browser-check", "--password-store=basic", "--window-size=1280,860", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={**os.environ, "TESSERA_SOCKET": arguments.socket})
             browser = Chromium(9333)
             wait("the DevTools port", devtools_ready, 30)
-            browser.attach()
-            browser.open(f"chrome-extension://{CHROMIUM_ID}/popup.html")
+            popup = json.loads(urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:9333/json/new?chrome-extension://{CHROMIUM_ID}/popup.html", method="PUT"), timeout=10).read())
             pending = wait("the pairing request", lambda: desk.call({"op": "browser-pending"}) or None, 20)
             desk.call({"op": "browser-answer", "code": pending[0]["code"], "allow": True})
             time.sleep(2)
+            urllib.request.urlopen(f"http://127.0.0.1:9333/json/close/{popup['id']}", timeout=10).read()
+            time.sleep(1)
+            browser.attach()
         for site in sites:
             try:
                 results, frames = check_site(browser, site, out, arguments.browser)
@@ -435,6 +442,9 @@ def main():
             rows.append({"site": site["name"], "browser": arguments.browser, "results": results, "frames": frames})
             print(json.dumps(rows[-1]), flush=True)
     finally:
+        if arguments.browser == "brave" and devtools_ready():
+            closer = WebSocket(json.loads(devtools_ready())["webSocketDebuggerUrl"])
+            closer.send(json.dumps({"id": 1, "method": "Browser.close"}))
         if process:
             process.terminate()
             process.wait(timeout=30)

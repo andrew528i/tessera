@@ -1616,6 +1616,18 @@ fn shape_of(path: &PathBuf) -> Shape {
     shape(path, 0)
 }
 
+fn rewrap_on(path: &PathBuf, id: tessera_core::Id, outer: &tessera_core::crypto::Key) {
+    let db = rusqlite::Connection::open(path).unwrap();
+    let (hash, vector, epoch, blob): (Vec<u8>, Vec<u8>, u32, Vec<u8>) =
+        db.query_row("SELECT hash, vector, epoch, blob FROM versions WHERE id = ?1", [id], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))).unwrap();
+    let inner = hidden::outer_open(outer, epoch, id, &blob).unwrap();
+    let copy = hidden::copy_chaff(outer, epoch, id, &inner).unwrap();
+    let vector = hidden::derive([&tessera_core::vector::Vector::from_bytes(&vector).unwrap()], tessera_core::Id::random().unwrap()).unwrap();
+    db.execute("DELETE FROM versions WHERE id = ?1 AND hash = ?2", rusqlite::params![id, hash]).unwrap();
+    drop(db);
+    insert_raw(path, id, &vector, epoch, &copy);
+}
+
 fn insert_raw(path: &Path, id: tessera_core::Id, vector: &tessera_core::vector::Vector, epoch: u32, blob: &[u8]) {
     let db = rusqlite::Connection::open(path).unwrap();
     let seq: i64 = db.query_row("SELECT value FROM meta WHERE key = 'seq'", [], |row| row.get::<_, Vec<u8>>(0)).map(|bytes| i64::from_be_bytes(bytes.try_into().unwrap())).unwrap() + 1;
@@ -1963,9 +1975,9 @@ fn a_space_created_by_release_1_2_survives_locked_saves_landing_on_its_rows() {
     let mut root = tessera_core::Item::new(keys.root, Kind::InboxKey, stamp);
     root.set("custom.hidden", Some("1".into()), false, stamp);
     root.set("custom.over", Some("0".into()), false, stamp);
-    insert_raw(&fixture.path, keys.root, &[(device, 9_000)].into_iter().collect(), header.epoch, &hidden::seal_hidden(&outer, &keys, header.epoch, &root).unwrap());
     let legacy = shape_free_single(&fixture.path);
     rusqlite::Connection::open(&fixture.path).unwrap().execute("DELETE FROM versions WHERE id = ?1", [legacy]).unwrap();
+    insert_raw(&fixture.path, keys.root, &[(device, 9_000)].into_iter().collect(), header.epoch, &hidden::seal_hidden(&outer, &keys, header.epoch, &root).unwrap());
     let later = tessera_core::clock::Stamp { millis: 1_700_000_000_100, counter: 0, device };
     let mut entry = tessera_core::Item::new(legacy, Kind::Login, later);
     entry.set(field::TITLE, Some("From 1.2".into()), false, later);
@@ -2227,6 +2239,7 @@ fn a_recreated_root_on_the_old_root_row_still_drops_the_deleted_space_offline_en
     }
     drop(db);
     let old_root = old_root.unwrap();
+    rewrap_on(&other, old_root, &outer);
     let mut ordinary = Vault::unlock(&fixture.path, ORDINARY).unwrap();
     ordinary.create_hidden_space_open(HIDDEN).unwrap();
     drop(ordinary);

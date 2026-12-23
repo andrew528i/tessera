@@ -329,6 +329,17 @@ fn merge_rows_with(keys: &Keys, space: Space, hidden: Option<&HiddenKeys>, outer
             incarnation.0.push(item);
             incarnation.1.push(row);
         }
+        let buried: BTreeSet<String> = incarnations.values().flat_map(|(items, _)| items.iter().filter(|item| hidden::is_root(item)).flat_map(hidden::dead_tags)).collect();
+        let dead_roots: Vec<Stamp> = incarnations
+            .iter()
+            .filter(|(created, (items, _))| items.iter().any(hidden::is_root) && hidden::space_tag(**created).is_ok_and(|tag| buried.contains(&tag)))
+            .map(|(created, _)| *created)
+            .collect();
+        for created in dead_roots {
+            if let Some((_, rows)) = incarnations.remove(&created) {
+                gone.extend(rows);
+            }
+        }
         let rooted = incarnations.iter().find(|(_, (items, _))| items.iter().any(hidden::is_root)).map(|(created, _)| *created);
         let first_live = rooted.or_else(|| incarnations.keys().next().copied());
         let first_gone = targets.first().copied();

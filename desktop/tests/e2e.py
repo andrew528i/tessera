@@ -333,11 +333,13 @@ class Desktop:
             return node
         return None
 
-    def is_quick(self, frame):
+    def is_quick(self, frame, depth=2):
         for index in range(frame.childCount):
             try:
                 child = frame.getChildAtIndex(index)
-                if child is not None and child.get_accessible_id() == QUICK_ID:
+                if child is None:
+                    continue
+                if child.get_accessible_id() == QUICK_ID or (depth > 1 and self.is_quick(child, depth - 1)):
                     return True
             except Exception:
                 continue

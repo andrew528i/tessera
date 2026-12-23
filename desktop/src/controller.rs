@@ -99,7 +99,7 @@ pub enum Effect {
     Later(Duration, Reply),
     Soon(Reply),
     MarkUsed(String),
-    Copy { value: Zeroizing<String>, secret: bool },
+    Copy { value: Zeroizing<String> },
     ClearClipboard(Zeroizing<String>),
     Type { text: Zeroizing<String>, expected: String, valid_until: f64 },
     CancelTyping,
@@ -3001,7 +3001,7 @@ impl Controller {
         if value.is_empty() {
             return;
         }
-        self.effects.push(Effect::Copy { value: value.clone(), secret });
+        self.effects.push(Effect::Copy { value: value.clone() });
         self.clipboard_generation += 1;
         if !secret {
             self.clipboard_value = None;
@@ -3584,10 +3584,10 @@ mod tests {
             .collect()
     }
 
-    fn copies(effects: &[Effect]) -> Vec<(String, bool)> {
+    fn copies(effects: &[Effect]) -> Vec<String> {
         effects
             .iter()
-            .filter_map(|effect| if let Effect::Copy { value, secret } = effect { Some((value.to_string(), *secret)) } else { None })
+            .filter_map(|effect| if let Effect::Copy { value } = effect { Some(value.to_string()) } else { None })
             .collect()
     }
 
@@ -3944,7 +3944,7 @@ mod tests {
         controller.value_fetched(token, "/Work/GitHub", "password", secret("secret"), "copy", 0.0);
         let effects = controller.take_effects();
         assert_eq!(marked(&effects), ["/Work/GitHub"]);
-        assert_eq!(copies(&effects), [("secret".to_owned(), true)]);
+        assert_eq!(copies(&effects), ["secret"]);
         assert!(updates(&effects).contains(&"hide".to_owned()));
     }
 
@@ -4182,14 +4182,19 @@ mod tests {
     }
 
     #[test]
-    fn secrets_and_codes_are_copied_with_the_secret_hint_and_public_values_without() {
+    fn secrets_and_codes_are_cleared_later_and_public_values_are_not() {
         let mut fixture = Fixture::offline();
         let controller = &mut fixture.controller;
         let token = pending(controller);
         controller.value_fetched(token, "", "password", secret("secret"), "copy", 0.0);
         controller.select_sms(secret("482913"), "copy".into());
+        let effects = controller.take_effects();
+        assert_eq!(copies(&effects), ["secret", "482913"]);
+        assert_eq!(later(effects).len(), 2, "a secret and a code each get a clearing timer");
         controller.copy_with_message(secret("public"), String::new(), 0.0, false);
-        assert_eq!(copies(&controller.take_effects()), [("secret".to_owned(), true), ("482913".to_owned(), true), ("public".to_owned(), false)]);
+        let effects = controller.take_effects();
+        assert_eq!(copies(&effects), ["public"]);
+        assert!(later(effects).is_empty(), "a public value stays on the clipboard");
     }
 
     #[test]
@@ -4198,7 +4203,7 @@ mod tests {
         let controller = &mut fixture.controller;
         controller.select_sms(secret("482913"), "copy".into());
         let effects = controller.take_effects();
-        assert_eq!(copies(&effects), [("482913".to_owned(), true)]);
+        assert_eq!(copies(&effects), ["482913"]);
         assert!(updates(&effects).contains(&"hide".to_owned()) && marked(&effects).is_empty());
         controller.typing_active = true;
         controller.select_sms(secret("482913"), "type".into());
@@ -4231,7 +4236,7 @@ mod tests {
         let controller = &mut fixture.controller;
         controller.copy_with_message(secret("octocat"), String::new(), 0.0, false);
         let effects = controller.take_effects();
-        assert_eq!(copies(&effects), [("octocat".to_owned(), false)]);
+        assert_eq!(copies(&effects), ["octocat"]);
         assert!(later(effects).is_empty(), "a username is not cleared after a timeout");
         assert!(controller.clipboard().is_none());
         controller.copy_with_message(secret("secret"), String::new(), 0.0, true);
@@ -4253,7 +4258,7 @@ mod tests {
         assert_eq!(updates(&effects).last().unwrap(), "typing failed true true Auto-Type was not allowed. Copy the value instead.");
         controller.accept_copy_offer();
         let effects = controller.take_effects();
-        assert_eq!(copies(&effects), [("secret".to_owned(), true)]);
+        assert_eq!(copies(&effects), ["secret"]);
         assert_eq!(updates(&effects), ["withdraw copy"], "the overlay stays to confirm the copy");
         assert_eq!(later(effects).len(), 1, "the copied secret is cleared like any other");
         controller.accept_copy_offer();
@@ -4969,11 +4974,11 @@ mod tests {
         let mut fixture = Fixture::unlocked();
         fixture.controller.use_generated(String::new(), secret("fresh-secret"), "Shop".into(), "copy".into());
         let effects = fixture.settle();
-        assert_eq!(copies(&effects), [("fresh-secret".to_owned(), true)]);
+        assert_eq!(copies(&effects), ["fresh-secret"]);
         let kept = fixture.controller.client.generated().unwrap();
         assert_eq!((&kept[0]["password"], &kept[0]["place"]), (&json!("fresh-secret"), &json!("Shop")));
         fixture.controller.use_generated(kept[0]["id"].as_str().unwrap().into(), secret("fresh-secret"), "Shop".into(), "copy".into());
-        assert_eq!(copies(&fixture.settle()), [("fresh-secret".to_owned(), true)]);
+        assert_eq!(copies(&fixture.settle()), ["fresh-secret"]);
         assert_eq!(fixture.controller.client.generated().unwrap().len(), 1, "a kept password is not kept twice");
         fixture.controller.client.lock_session();
         fixture.controller.use_generated(String::new(), secret("lost-secret"), "Shop".into(), "type".into());

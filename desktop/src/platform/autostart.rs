@@ -44,8 +44,24 @@ pub fn set(enabled: bool, exec: &str, icon: &str) -> std::io::Result<()> {
     }
 }
 
+const LAUNCHER: &str = "tessera-desktop";
+const STORE: &str = "/nix/store";
+
 pub fn program() -> String {
-    std::env::current_exe().map_or_else(|_| "tessera-desktop".to_owned(), |path| path.to_string_lossy().into_owned())
+    launcher(std::env::current_exe().ok(), std::env::var_os("PATH"))
+}
+
+fn launcher(exe: Option<PathBuf>, search: Option<std::ffi::OsString>) -> String {
+    if let Some(exe) = exe.filter(|exe| !exe.starts_with(STORE)) {
+        return exe.to_string_lossy().into_owned();
+    }
+    search
+        .iter()
+        .flat_map(std::env::split_paths)
+        .filter(|directory| directory.is_absolute() && !directory.starts_with(STORE))
+        .map(|directory| directory.join(LAUNCHER))
+        .find(|candidate| candidate.is_file())
+        .map_or_else(|| LAUNCHER.to_owned(), |candidate| candidate.to_string_lossy().into_owned())
 }
 
 pub const ICON: &str = "dev.panzer.tessera.Desktop";
@@ -77,6 +93,18 @@ mod tests {
         assert!(enabled_in(config.path()));
         fs::remove_file(&path).unwrap();
         assert!(!enabled_in(config.path()));
+    }
+
+    #[test]
+    fn a_nix_store_binary_starts_through_the_launcher_on_the_path() {
+        let profile = tempfile::tempdir().unwrap();
+        let wrapped = PathBuf::from("/nix/store/abc-tessera-desktop-1.3.0/bin/.tessera-desktop-wrapped");
+        assert_eq!(launcher(Some(wrapped.clone()), None), "tessera-desktop", "never the store path of the wrapped binary");
+        let search = std::env::join_paths(["/nix/store/abc-tessera-desktop-1.3.0/bin".into(), profile.path().to_path_buf()]).unwrap();
+        assert_eq!(launcher(Some(wrapped.clone()), Some(search.clone())), "tessera-desktop", "a profile without the launcher is skipped");
+        fs::write(profile.path().join("tessera-desktop"), "").unwrap();
+        assert_eq!(launcher(Some(wrapped), Some(search)), profile.path().join("tessera-desktop").to_string_lossy(), "the launcher in a stable profile");
+        assert_eq!(launcher(Some(PathBuf::from("/usr/bin/tessera-desktop")), None), "/usr/bin/tessera-desktop", "an ordinary install keeps its own path");
     }
 
     #[test]

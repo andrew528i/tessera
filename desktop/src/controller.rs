@@ -2004,7 +2004,9 @@ impl Controller {
     }
 
     pub fn apply_autostart(&mut self, enabled: bool) {
-        self.effects.push(Effect::ApplyAutostart(enabled));
+        if !(self.settings.autostart_managed && enabled) {
+            self.effects.push(Effect::ApplyAutostart(enabled));
+        }
     }
 
     pub fn set_tray_icon(&mut self, enabled: bool) {
@@ -3855,6 +3857,21 @@ mod tests {
         assert_eq!(cleared(&effects), ["secret"]);
         assert!(effects.iter().any(|effect| matches!(effect, Effect::Quit)));
         assert!(!controller.main.visible);
+    }
+
+    #[test]
+    fn a_managed_autostart_is_left_to_the_system_configuration() {
+        let directory = tempfile::tempdir().unwrap();
+        let cache = tempfile::tempdir().unwrap();
+        let managed = Settings { autostart: true, autostart_managed: true, ..Settings::default() };
+        let client = Client::new(cache.path().join("missing.sock"));
+        let mut controller = Controller::with_settings(Arc::new(client), Arc::new(WebsiteIcons::new(cache.path())), Box::new(FakeClock::at(NOW)), managed, directory.path().to_path_buf());
+        controller.apply_autostart(true);
+        controller.set_autostart(false);
+        assert!(!controller.take_effects().iter().any(|effect| matches!(effect, Effect::ApplyAutostart(_))), "the app never writes or removes a managed entry it is told to keep");
+        controller.settings.autostart = false;
+        controller.apply_autostart(false);
+        assert!(controller.take_effects().iter().any(|effect| matches!(effect, Effect::ApplyAutostart(false))), "a managed off removes an old entry the app wrote itself");
     }
 
     #[test]

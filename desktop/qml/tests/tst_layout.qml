@@ -69,23 +69,27 @@ OverlayTestCase {
         compare(copiedValues.length, copied, "Space does not copy from the hidden details")
     }
 
-    function test_height_follows_result_count() {
-        open("octocat")
-        const oneResultHeight = root.panelHeight
+    function test_typing_keeps_the_window_height_and_only_the_list_size_sets_it() {
         open("")
-        const severalResultsHeight = root.panelHeight
-        verify(oneResultHeight < severalResultsHeight, oneResultHeight + " < " + severalResultsHeight)
+        const listHeight = root.panelHeight
+        for (const query of ["o", "oct", "octocat", "zzzz", ""]) {
+            open(query)
+            compare(root.panelHeight, listHeight, "typing \"" + query + "\" does not resize the window")
+        }
         root.setEntries([].concat(...Array(12).fill(entries)), ["Personal", "Work"])
         open("")
-        const manyResultsHeight = root.panelHeight
-        verify(manyResultsHeight > severalResultsHeight, manyResultsHeight + " > " + severalResultsHeight)
-        verify(manyResultsHeight <= root.fixedHeight, manyResultsHeight + " <= " + root.fixedHeight)
+        const manyHeight = root.panelHeight
+        verify(manyHeight > listHeight, "a longer list gets a taller window: " + manyHeight + " > " + listHeight)
+        verify(manyHeight <= root.fixedHeight, manyHeight + " <= " + root.fixedHeight)
+        open("octocat")
+        compare(root.panelHeight, manyHeight, "and keeps it while searching")
     }
 
     function test_the_window_is_the_panel_and_grows_downwards_from_a_fixed_top() {
         const top = root.y
-        open("octocat")
+        open("")
         const small = root.height
+        root.setEntries([].concat(...Array(12).fill(entries)), ["Personal", "Work"])
         open("")
         const large = root.height
         verify(large > small, large + " > " + small)

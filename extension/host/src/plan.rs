@@ -1,5 +1,5 @@
 use tessera_core::browser::{self, Role};
-use tessera_core::checkout::{self, Around, Card, Filled, Part};
+use tessera_core::checkout::{self, Around, Card, Filled, Part, Phone};
 
 use crate::message::Page;
 
@@ -38,6 +38,8 @@ pub struct CardValue {
     pub value: String,
     pub prefix: Option<String>,
     pub first: bool,
+    pub code: Option<String>,
+    pub national: Option<String>,
 }
 
 pub fn card_values(page: &Page, roles: &[Option<Role>], anchor: Option<usize>, card: &Card) -> Vec<CardValue> {
@@ -47,6 +49,11 @@ pub fn card_values(page: &Page, roles: &[Option<Role>], anchor: Option<usize>, c
     };
     let members: Vec<usize> = (0..roles.len()).filter(|index| page.groups[*index] == group).collect();
     let code_field = members.iter().any(|index| roles[*index] == Some(Role::Card(Part::PhoneCode)));
+    let country = members.iter().find_map(|index| {
+        let chosen = page.choices[*index].get(page.selected[*index]?).filter(|_| roles[*index] == Some(Role::Card(Part::Country)))?;
+        Some(if checkout::country_dial(&chosen.value).is_some() { chosen.value.clone() } else { chosen.text.clone() })
+    });
+    let parts = checkout::phone_parts(card);
     members
         .into_iter()
         .filter_map(|index| {
@@ -54,14 +61,25 @@ pub fn card_values(page: &Page, roles: &[Option<Role>], anchor: Option<usize>, c
                 return None;
             };
             let dial = page.dials[index].as_deref();
-            let around = Around { dial, keep_dial: false, code_field };
+            let described = &page.input.fields[index];
+            let hints: Vec<String> = page.hints[index]
+                .iter()
+                .cloned()
+                .chain([&described.placeholder, &described.title, &described.aria_label, &described.html_label].into_iter().flatten().cloned())
+                .collect();
+            let phone = Phone { autocomplete: &described.autocomplete, hints: &hints, max_length: described.max_length, country: country.as_deref() };
+            let around = Around { dial, keep_dial: false, code_field, phone };
             let (kind, value) = match checkout::value(part, &page.input.fields[index], &page.choices[index], card, &around)? {
                 Filled::Text(text) => ("text", text),
                 Filled::Option(option) => ("select", option.to_string()),
             };
             let prefix = dial.filter(|_| part == Part::Phone && kind == "text" && !value.trim_start().starts_with('+')).map(str::to_owned);
             let first = kind == "select" && matches!(part, Part::Country | Part::Region | Part::PhoneCode);
-            Some(CardValue { index, kind, value, prefix, first })
+            let (code, national) = match (&parts, part == Part::Phone && kind == "text") {
+                (Some((code, national)), true) => (Some(code.clone()), Some(national.clone())),
+                _ => (None, None),
+            };
+            Some(CardValue { index, kind, value, prefix, first, code, national })
         })
         .collect()
 }
@@ -182,5 +200,34 @@ mod tests {
         assert_eq!(shown, [(2, "1", true), (3, "91 482 827", false)]);
         let refused = r#"{"op":"judge","origin":"https://example.com","form":{"fields":[{"dial":"ring me"}]}}"#;
         assert!(parse(refused.as_bytes()).is_err(), "only a dialling code may travel as a field value");
+    }
+
+    #[test]
+    fn the_page_around_an_empty_phone_field_decides_its_shape() {
+        let card = Card { phone: Some("+374 91 482 827".into()), ..Card::default() };
+        let phone_of = |extra: &str, country: &str| {
+            let checkout = page(
+                &format!(
+                    r#"[{{"type":"text","name":"number","autocomplete":"cc-number"}},
+                        {{"type":"text","name":"exp","autocomplete":"cc-exp"}},
+                        {{"type":"select","label":"Country","options":[{{"value":"DE","text":"Germany"}},{{"value":"AM","text":"Armenia"}}],"selected":{country}}},
+                        {{"type":"select","label":"Phone type","options":[{{"value":"m","text":"Mobile"}}],"selected":0}},
+                        {{"type":"tel","label":"Phone number"{extra}}}]"#
+                ),
+                "Checkout",
+                "Pay",
+            );
+            let values = card_values(&checkout, &roles(&checkout), Some(0), &card);
+            let found = values.into_iter().find(|found| found.index == 4).expect("the phone is filled");
+            (found.value, found.code, found.national)
+        };
+        assert_eq!(phone_of("", "1").0, "91 482 827", "the form's chosen country is the phone's country");
+        assert_eq!(phone_of("", "0").0, "+374 91 482 827", "another chosen country keeps the whole number");
+        assert_eq!(phone_of(r#","hints":["iti iti--allow-dropdown","+374"]"#, "-1").0, "91 482 827", "a flag next to the field shows the code");
+        assert_eq!(phone_of(r#","placeholder":"+374 77 123456""#, "-1").0, "91 482 827", "a placeholder carries the code");
+        let (_, code, national) = phone_of("", "-1");
+        assert_eq!((code.as_deref(), national.as_deref()), (Some("374"), Some("91 482 827")), "the page can repair a code it doubled itself");
+        let too_many = r#"{"op":"judge","origin":"https://example.com","form":{"fields":[{"hints":["1","2","3","4","5","6","7","8","9"]}]}}"#;
+        assert!(parse(too_many.as_bytes()).is_err());
     }
 }

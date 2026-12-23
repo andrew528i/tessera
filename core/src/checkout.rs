@@ -313,6 +313,70 @@ pub struct Around<'a> {
     pub dial: Option<&'a str>,
     pub keep_dial: bool,
     pub code_field: bool,
+    pub phone: Phone<'a>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Phone<'a> {
+    pub autocomplete: &'a str,
+    pub hints: &'a [String],
+    pub max_length: i32,
+    pub country: Option<&'a str>,
+}
+
+static COUNTRIES: LazyLock<Vec<(&'static str, &'static str, String)>> = LazyLock::new(|| {
+    include_str!("countries.txt")
+        .lines()
+        .filter_map(|line| {
+            let mut parts = line.splitn(3, ' ');
+            Some((parts.next()?, parts.next()?, parts.next()?.trim().to_lowercase()))
+        })
+        .collect()
+});
+static PLUS_CODE: LazyLock<Regex> = LazyLock::new(|| pattern(r"\+\s?\(?\s?(\d[\d\s().-]{0,18})"));
+static NAMED_CODE: LazyLock<Regex> = LazyLock::new(|| pattern(r"(?i)(?:dial|calling|country|phone|tel).?code\W{0,3}\+?(\d{1,4})(?:\D|$)"));
+static MASK: LazyLock<Regex> = LazyLock::new(|| {
+    pattern(r"iti__|(?:^|[^a-z])iti(?:[^a-z]|$)|intl.?tel|phone.?input|tel.?input|react.?tel|vue.?tel|inputmask|imask|cleave|mask")
+});
+
+static DIGIT_RUN: LazyLock<Regex> = LazyLock::new(|| pattern(r"^\^?(?:\\d|\[0-9\])\{(\d+)(?:,(\d+))?\}\$?$"));
+
+fn digit_limit(pattern: &str) -> Option<usize> {
+    let found = DIGIT_RUN.captures(pattern.trim())?;
+    found.get(2).or(found.get(1))?.as_str().parse().ok()
+}
+
+pub fn country_dial(country: &str) -> Option<String> {
+    if let Some(code) = codes_in(country).into_iter().next() {
+        return Some(code);
+    }
+    let wanted = country.trim().to_lowercase();
+    if wanted.is_empty() {
+        return None;
+    }
+    COUNTRIES
+        .iter()
+        .find(|(iso, _, name)| iso.eq_ignore_ascii_case(&wanted) || *name == wanted || wanted.starts_with(&format!("{name} ")))
+        .map(|(_, code, _)| (*code).to_owned())
+}
+
+fn codes_in(text: &str) -> Vec<String> {
+    PLUS_CODE
+        .captures_iter(text)
+        .filter_map(|found| {
+            let run = found.get(1)?.as_str();
+            let digits: String = run.chars().filter(char::is_ascii_digit).collect();
+            let first: String = run.chars().take_while(char::is_ascii_digit).collect();
+            if digits.len() <= 4 {
+                Some(digits)
+            } else if first.len() <= 4 && first.len() < digits.len() {
+                Some(first)
+            } else {
+                calling_code(&digits).map(|length| digits[..length].to_owned())
+            }
+        })
+        .chain(NAMED_CODE.captures_iter(text).map(|found| found[1].to_owned()))
+        .collect()
 }
 
 const SHORT_CODES: [&str; 44] = [
@@ -366,19 +430,48 @@ fn split_phone(stored: &str, hint: Option<&str>) -> Number {
 
 fn phone_text(card: &Card, around: &Around) -> Option<String> {
     let stored = present(&card.phone)?;
-    let dial = around.dial.and_then(dial_code);
-    let number = split_phone(stored, dial.as_deref());
-    let national = number.code.as_ref().filter(|code| match &dial {
-        Some(dial) => *code == dial,
-        None => around.code_field,
-    });
-    if national.is_none() || number.national.is_empty() {
+    let shown = around.dial.and_then(dial_code);
+    let hinted: Vec<String> = around.phone.hints.iter().flat_map(|hint| codes_in(hint)).collect();
+    let chosen = around.phone.country.and_then(country_dial);
+    let hint = shown.clone().or_else(|| hinted.first().cloned()).or_else(|| chosen.clone());
+    let number = split_phone(stored, hint.as_deref());
+    let Some(code) = number.code.as_deref().filter(|_| !number.national.is_empty()) else {
+        return Some(stored.to_owned());
+    };
+    let autocomplete = around.phone.autocomplete.to_lowercase();
+    let asked_national = autocomplete.split_whitespace().any(|token| token == "tel-national" || token == "tel-local");
+    let other = shown.as_deref().is_some_and(|shown| shown != code)
+        || (!hinted.is_empty() && !hinted.iter().any(|found| found == code))
+        || chosen.as_deref().is_some_and(|chosen| chosen != code);
+    if other && !asked_national {
+        return Some(stored.to_owned());
+    }
+    let masked = around.phone.hints.iter().any(|hint| MASK.is_match(&hint.to_lowercase()));
+    let billing = present(&card.country).and_then(country_dial);
+    let national_digits = number.national.chars().filter(char::is_ascii_digit).count();
+    let all_digits = national_digits + code.len();
+    let limit = usize::try_from(around.phone.max_length).ok().filter(|limit| *limit > 0);
+    let too_long = limit.is_some_and(|limit| stored.chars().count() > limit && number.national.chars().count() <= limit)
+        || around.phone.hints.iter().filter_map(|hint| digit_limit(hint)).any(|most| national_digits <= most && all_digits > most);
+    let national = asked_national
+        || shown.as_deref() == Some(code)
+        || hinted.iter().any(|found| found == code)
+        || chosen.as_deref() == Some(code)
+        || around.code_field
+        || too_long
+        || (masked && billing.as_deref() == Some(code));
+    if !national {
         return Some(stored.to_owned());
     }
     Some(match (around.keep_dial, around.dial) {
-        (true, Some(dial)) => format!("{} {}", dial.trim(), number.national),
+        (true, Some(dial)) if shown.as_deref() == Some(code) => format!("{} {}", dial.trim(), number.national),
         _ => number.national,
     })
+}
+
+pub fn phone_parts(card: &Card) -> Option<(String, String)> {
+    let number = split_phone(present(&card.phone)?, None);
+    number.code.filter(|_| !number.national.is_empty()).map(|code| (code, number.national))
 }
 
 fn names(card: &Card) -> Option<(String, Option<String>)> {
@@ -818,6 +911,62 @@ mod tests {
         assert_eq!(dial_code(" +374 "), Some("374".into()));
         assert_eq!(dial_code("(+44)"), Some("44".into()));
         assert_eq!(dial_code("+374 91"), None);
+    }
+
+    #[test]
+    fn every_page_signal_decides_between_the_national_and_the_full_number() {
+        let card = |stored: &str| Card { phone: Some(stored.into()), ..Card::default() };
+        let armenian = card("+374 91 482 827");
+        let fill = |card: &Card, phone: Phone| value(Part::Phone, &field("tel", "phone", "Phone number", ""), &[], card, &Around { phone, ..Around::default() });
+        let national = Some(Filled::Text("91 482 827".into()));
+        let full = Some(Filled::Text("+374 91 482 827".into()));
+        let hints = |texts: &[&str]| texts.iter().map(|text| (*text).to_owned()).collect::<Vec<_>>();
+        assert_eq!(fill(&armenian, Phone::default()), full, "with nothing to go on the whole number is safe");
+        assert_eq!(fill(&armenian, Phone { autocomplete: "billing tel-national", ..Phone::default() }), national);
+        assert_eq!(fill(&armenian, Phone { autocomplete: "tel-local", ..Phone::default() }), national);
+        let placeholder = hints(&["+374 __ ___ ___"]);
+        assert_eq!(fill(&armenian, Phone { hints: &placeholder, ..Phone::default() }), national, "a placeholder showing the code");
+        let pattern = hints(&[r"\+374 \d{2} \d{6}"]);
+        assert_eq!(fill(&armenian, Phone { hints: &pattern, ..Phone::default() }), national, "a pattern carrying the code");
+        let flag = hints(&["iti iti--allow-dropdown", "Armenia (Հայաստան): +374"]);
+        assert_eq!(fill(&armenian, Phone { hints: &flag, ..Phone::default() }), national, "an intl-tel-input flag button next to the field");
+        let data = hints(&["data-dial-code=374", "data-country=am"]);
+        assert_eq!(fill(&armenian, Phone { hints: &hints(&["data-dial-code=374"]), ..Phone::default() }), national, "a data attribute with the code");
+        assert_eq!(fill(&armenian, Phone { hints: &hints(&["dialCode=374 hidden"]), ..Phone::default() }), national, "a hidden input that keeps the code");
+        assert_eq!(fill(&armenian, Phone { hints: &data, country: Some("am"), ..Phone::default() }), national, "the form's chosen country by its code");
+        assert_eq!(fill(&armenian, Phone { country: Some("Armenia"), ..Phone::default() }), national, "the form's chosen country by its name");
+        assert_eq!(fill(&armenian, Phone { country: Some("Armenia (+374)"), ..Phone::default() }), national);
+        assert_eq!(fill(&armenian, Phone { country: Some("United States"), ..Phone::default() }), full, "another country keeps the whole number");
+        let american = hints(&["United States: +1"]);
+        assert_eq!(fill(&armenian, Phone { hints: &american, ..Phone::default() }), full, "a flag showing another country keeps the whole number");
+        assert_eq!(fill(&armenian, Phone { max_length: 10, ..Phone::default() }), national, "the whole number does not fit, the national one does");
+        assert_eq!(fill(&armenian, Phone { max_length: 20, ..Phone::default() }), full);
+        let only_national = hints(&[r"\d{8}"]);
+        assert_eq!(fill(&armenian, Phone { hints: &only_national, ..Phone::default() }), national, "a pattern that fits only the national digits");
+        assert_eq!(fill(&armenian, Phone { hints: &hints(&["^[0-9]{6,11}$"]), ..Phone::default() }), full, "a pattern that fits the whole number keeps it");
+        let addon = hints(&["+374"]);
+        assert_eq!(fill(&armenian, Phone { hints: &addon, ..Phone::default() }), national, "a fixed prefix shown next to the field");
+        let masked = hints(&["phone-input form-control", "data-inputmask"]);
+        assert_eq!(fill(&armenian, Phone { hints: &masked, ..Phone::default() }), full, "a mask alone does not say which country it expects");
+        let billed = Card { country: Some("Armenia".into()), ..armenian.clone() };
+        assert_eq!(fill(&billed, Phone { hints: &masked, ..Phone::default() }), national, "a mask on a form for the billing country takes the national number");
+        assert_eq!(fill(&card("091 482 827"), Phone { country: Some("Armenia"), ..Phone::default() }), Some(Filled::Text("091 482 827".into())), "no code is ever made up");
+        assert_eq!(fill(&card("+7 999 123-45-67"), Phone { country: Some("RU"), ..Phone::default() }), Some(Filled::Text("999 123-45-67".into())));
+        assert_eq!(country_dial("de"), Some("49".into()));
+        assert_eq!(country_dial("Kosovo"), Some("383".into()));
+        assert_eq!(country_dial("Narnia"), None);
+        assert_eq!(codes_in("+1 (555) 123-4567"), ["1"]);
+        assert_eq!(codes_in("+37491482827"), ["374"]);
+        assert_eq!(codes_in("(+44)"), ["44"]);
+    }
+
+    #[test]
+    fn a_stored_phone_splits_into_its_code_and_national_number() {
+        let parts = |stored: &str| phone_parts(&Card { phone: Some(stored.into()), ..Card::default() });
+        assert_eq!(parts("+374 91 482 827"), Some(("374".into(), "91 482 827".into())));
+        assert_eq!(parts("0037491482827"), Some(("374".into(), "91482827".into())));
+        assert_eq!(parts("091 482 827"), None, "a national number has no code to repair");
+        assert_eq!(parts("+374"), None);
     }
 
     #[test]

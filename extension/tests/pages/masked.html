@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Checkout with a phone mask</title></head>
+<body>
+  <h1>Checkout</h1>
+  <form id="checkout" onsubmit="return false">
+    <h2>Payment</h2>
+    <label>Card number <input id="number" autocomplete="cc-number" inputmode="numeric"></label>
+    <label>Expiry <input id="expiry" autocomplete="cc-exp" placeholder="MM / YY"></label>
+    <label>CVC <input id="cvc" autocomplete="cc-csc" maxlength="4"></label>
+    <h2>Contact</h2>
+    <label>Phone type <select id="kind"><option>Mobile</option><option>Home</option></select></label>
+    <div id="wrap"><div id="flag"><div id="dial"></div></div><label>Phone number <input id="phone" type="tel"></label></div>
+    <button>Pay</button>
+  </form>
+  <script>
+    const bare = new URLSearchParams(location.search).has("bare");
+    const phone = document.getElementById("phone");
+    if (!bare) {
+      document.getElementById("wrap").className = "iti iti--allow-dropdown";
+      document.getElementById("flag").className = "iti__selected-flag";
+      document.getElementById("flag").title = "Armenia (Հայաստան): +374";
+      document.getElementById("dial").className = "iti__selected-dial-code";
+      document.getElementById("dial").textContent = "+374";
+      phone.className = "iti__tel-input";
+    }
+    phone.addEventListener("focus", () => {
+      if (!phone.value) {
+        phone.value = "+374 ";
+      }
+    });
+    phone.addEventListener("input", () => {
+      phone.value = "+374 " + phone.value.replace(/\D/g, "");
+    });
+  </script>
+</body>
+</html>

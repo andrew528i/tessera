@@ -138,7 +138,7 @@ fn fill(socket: &Path, token: Secret, origin: String, id: Id, page: &Page, ancho
     };
     let values: Vec<Value> = [("text", targets.username, secret.username), ("password", targets.password, secret.password), ("text", targets.code, code_value)]
         .into_iter()
-        .filter_map(|(kind, index, value)| Some(Value { index: index?, kind, value: value?, prefix: None, first: false }))
+        .filter_map(|(kind, index, value)| Some(Value { index: index?, kind, value: value?, prefix: None, first: false, code: None, national: None }))
         .collect();
     let reason = values.is_empty().then_some("nothing_saved");
     Ok(Filled { values, reason })
@@ -169,7 +169,15 @@ fn fill_card(socket: &Path, token: Secret, origin: &str, id: Id, page: &Page, an
     let roles = plan::roles(page);
     let values: Vec<Value> = plan::card_values(page, &roles, anchor, &card)
         .into_iter()
-        .map(|found| Value { index: found.index, kind: found.kind, value: Zeroizing::new(found.value), prefix: found.prefix, first: found.first })
+        .map(|found| Value {
+            index: found.index,
+            kind: found.kind,
+            value: Zeroizing::new(found.value),
+            prefix: found.prefix,
+            first: found.first,
+            code: found.code,
+            national: found.national.map(Zeroizing::new),
+        })
         .collect();
     let reason = values.is_empty().then_some("no_form");
     Ok(Filled { values, reason })

@@ -61,6 +61,41 @@ function tesseraPage(mode, origin, signature, values) {
     }
     return -1;
   };
+  const phoneHints = (field) => {
+    if (field.localName !== "input" || !(field.type === "tel" || /tel|phone|mobile/i.test(`${field.name} ${field.id} ${field.getAttribute("autocomplete") ?? ""}`))) {
+      return [];
+    }
+    const found = [];
+    const pattern = field.getAttribute("pattern");
+    if (pattern) {
+      found.push(pattern);
+    }
+    for (let node = field, depth = 0; node && depth < 3; node = node.parentElement, depth += 1) {
+      const attributes = [...node.attributes].filter((attribute) => attribute.name.startsWith("data-") || attribute.name === "class");
+      found.push(attributes.map((attribute) => `${attribute.name}=${attribute.value}`).join(" "));
+      if (depth > 0) {
+        for (const near of node.querySelectorAll("*")) {
+          const fixed = near.localName === "input" && (near.readOnly || near.disabled) ? near.value : "";
+          const text = (fixed || (near.children.length ? "" : near.innerText || near.getAttribute("title") || "")).trim();
+          if (near !== field && text.length < 60 && /\+\s?\d{1,4}/.test(text)) {
+            found.push(text);
+          }
+        }
+      }
+      for (const side of ["::before", "::after"]) {
+        const content = getComputedStyle(node, side).content;
+        if (/\+\s?\d{1,4}/.test(content)) {
+          found.push(content.replace(/^"|"$/g, ""));
+        }
+      }
+    }
+    for (const hidden of (field.form ?? field.ownerDocument).querySelectorAll("input[type=hidden]")) {
+      if (/dial|calling|country.?code|phone.?code/i.test(`${hidden.name} ${hidden.id}`) && /^\+?\d{1,4}$/.test(hidden.value.trim())) {
+        found.push(`${hidden.name || hidden.id}=${hidden.value.trim()}`);
+      }
+    }
+    return [...new Set(found.map((text) => clip(text)).filter(Boolean))].slice(0, 8);
+  };
   const words = (node) => clip(node.innerText || node.value || node.getAttribute("aria-label") || "", 100);
   const texts = (root, selector, length) => clip([...root.querySelectorAll(selector)].map(words).join(" "), length);
   const label = (field) => {
@@ -99,6 +134,8 @@ function tesseraPage(mode, origin, signature, values) {
       inputmode: clip(field.inputMode),
       max_length: field.localName === "select" ? -1 : Math.max(field.maxLength, -1),
       dial: field.localName === "input" && /^\s*\(?\s*\+\s?\d{1,4}\s*\)?[\s-]*$/.test(field.value) ? field.value.trim().slice(0, 12) : "",
+      hints: phoneHints(field),
+      selected: field.localName === "select" ? field.selectedIndex : -1,
       focused: field.getRootNode().activeElement === field || document.activeElement === field,
       group: group(field),
       options: field.localName === "select" ? [...field.options].slice(0, 400).map((option) => ({ value: clip(option.value), text: clip(option.text) })) : [],
@@ -131,7 +168,7 @@ function tesseraPage(mode, origin, signature, values) {
   if (location.origin !== origin || signed !== signature) {
     return false;
   }
-  const targets = values.map(({ index, kind: wanted, value, prefix }) => ({ field: inputs[index], wanted, value, prefix }));
+  const targets = values.map(({ index, kind: wanted, value, prefix, code, national }) => ({ field: inputs[index], wanted, value, prefix, code, national }));
   const fits = ({ field, wanted, value }) => {
     if (!field) {
       return false;
@@ -149,7 +186,7 @@ function tesseraPage(mode, origin, signature, values) {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, value);
     field.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
   };
-  for (const { field, wanted, value, prefix } of targets) {
+  for (const { field, wanted, value, prefix, code, national } of targets) {
     if (wanted === "select") {
       if (field.selectedIndex === Number(value)) {
         continue;
@@ -161,6 +198,8 @@ function tesseraPage(mode, origin, signature, values) {
       write(field, value);
       if (prefix && !digits(field.value).startsWith(digits(prefix))) {
         write(field, `${prefix.trim()} ${value}`);
+      } else if (code && national && digits(field.value).startsWith(`${code}${code}`)) {
+        write(field, national);
       }
     }
     field.dispatchEvent(new Event("change", { bubbles: true, composed: true }));

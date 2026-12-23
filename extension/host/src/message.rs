@@ -10,6 +10,7 @@ use zeroize::Zeroizing;
 pub const MAX_MESSAGE: usize = 256 * 1024;
 pub const MAX_REPLY: usize = 1000 * 1000;
 pub const MAX_FIELDS: usize = 200;
+const MAX_HINTS: usize = 8;
 pub const MAX_TEXT: usize = 256;
 pub const MAX_PAGE_TEXT: usize = 4096;
 pub const MAX_QUERY: usize = 200;
@@ -32,6 +33,8 @@ pub struct Page {
     pub choices: Vec<Vec<Choice>>,
     pub sections: Vec<Option<Section>>,
     pub dials: Vec<Option<String>>,
+    pub hints: Vec<Vec<String>>,
+    pub selected: Vec<Option<usize>>,
 }
 
 #[derive(Debug)]
@@ -142,6 +145,14 @@ struct Described {
     options: Vec<Offered>,
     #[serde(default)]
     dial: String,
+    #[serde(default)]
+    hints: Vec<String>,
+    #[serde(default = "no_selection")]
+    selected: i32,
+}
+
+fn no_selection() -> i32 {
+    -1
 }
 
 #[derive(Deserialize)]
@@ -183,6 +194,10 @@ pub struct Value {
     pub prefix: Option<String>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub first: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub national: Option<Secret>,
 }
 
 #[derive(Debug, Serialize)]
@@ -284,8 +299,10 @@ fn checked_form(form: Form) -> Result<Page, Refusal> {
         return Err(Refusal::Invalid);
     }
     let groups = form.fields.iter().map(|described| described.group).collect();
-    let mut choices = Vec::with_capacity(form.fields.len());
+    let mut choices: Vec<Vec<Choice>> = Vec::with_capacity(form.fields.len());
     let mut dials = Vec::with_capacity(form.fields.len());
+    let mut hints = Vec::with_capacity(form.fields.len());
+    let mut selected = Vec::with_capacity(form.fields.len());
     let mut fields = Vec::with_capacity(form.fields.len());
     for (index, mut described) in form.fields.into_iter().enumerate() {
         if described.options.len() > MAX_OPTIONS || described.options.iter().any(|option| too_long(&option.value) || too_long(&option.text)) {
@@ -297,6 +314,12 @@ fn checked_form(form: Form) -> Result<Page, Refusal> {
             return Err(Refusal::Invalid);
         }
         dials.push(Some(dial).filter(|dial| !dial.is_empty()));
+        let phone_hints = std::mem::take(&mut described.hints);
+        if phone_hints.len() > MAX_HINTS || phone_hints.iter().any(|hint| too_long(hint)) || described.selected < -1 {
+            return Err(Refusal::Invalid);
+        }
+        hints.push(phone_hints);
+        selected.push(usize::try_from(described.selected).ok().filter(|chosen| *chosen < choices[index].len()));
         fields.push(field(index, described)?);
     }
     let sections = sections(fields.len(), &form.headings);
@@ -307,6 +330,8 @@ fn checked_form(form: Form) -> Result<Page, Refusal> {
         choices,
         sections,
         dials,
+        hints,
+        selected,
     })
 }
 

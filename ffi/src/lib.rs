@@ -2728,9 +2728,18 @@ impl CheckoutCard {
     }
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq, uniffi::Record)]
+pub struct CheckoutPhone {
+    pub autocomplete: String,
+    pub hints: Vec<String>,
+    pub max_length: i32,
+    pub country: Option<String>,
+}
+
 #[uniffi::export]
-pub fn checkout_text(part: CheckoutPart, shape: CheckoutShape, card: CheckoutCard, dial: Option<String>, keep_dial: bool, code_field: bool) -> Option<String> {
-    let around = checkout::Around { dial: dial.as_deref(), keep_dial, code_field };
+pub fn checkout_text(part: CheckoutPart, shape: CheckoutShape, card: CheckoutCard, dial: Option<String>, keep_dial: bool, code_field: bool, phone: CheckoutPhone) -> Option<String> {
+    let phone_signals = checkout::Phone { autocomplete: &phone.autocomplete, hints: &phone.hints, max_length: phone.max_length, country: phone.country.as_deref() };
+    let around = checkout::Around { dial: dial.as_deref(), keep_dial, code_field, phone: phone_signals };
     checkout::text(part.core(), shape.layout.map(ExpiryLayout::core), shape.joined, &card.core(), &around)
 }
 

@@ -757,6 +757,18 @@ def main():
                 check(f"first and last name are filled from the saved name ({what})", (found["first"], found["last"]) == ("Anna", "Petrosyan"), found)
                 check(f"the phone keeps one dialling code ({what})", found["phone"].replace(" ", "") == "+37491482827", found)
 
+        def masked_checkout():
+            created.append(create(desk, "card", [("title", "Masked Visa"), ("card.holder", "A PETROSYAN"), ("card.number", "4000 0566 5566 5556"), ("card.expiry", "11/30"),
+                                                 ("card.cvv", "456"), ("card.billing.phone", "+374 91 482 827"), ("card.billing.country", "Armenia")]))
+            for query, what in (("", "an intl-tel-input style mask"), ("?bare=1", "a mask without any marker")):
+                b.open(site + f"/masked.html{query}")
+                b.click("document.getElementById('number')")
+                menu = b.open_menu()
+                view = wait("the card list", lambda: (lambda view: view if view and view["rows"] else None)(b.menu_view()))
+                b.click_at(menu["left"] + 60, menu["top"] + 40 + 23 + view["rows"].index("Masked Visa") * 46)
+                found = wait("the masked fill", lambda: (lambda found: found if found[0] else None)(b.values("return ['number', 'phone'].map((id) => document.getElementById(id).value);")))
+                check(f"{what}: the page's own +374 stays once", found[1] == "+374 91482827", found)
+
         guarded("pairing", pairing)
         guarded("locked", locked)
         if arguments.only_shots:
@@ -773,7 +785,7 @@ def main():
                               ("multi-step", multi_step_reload), ("single page", multi_step_spa), ("shadow and frames", shadow_and_frames),
                               ("one-time code", one_time_code), ("cards", cards), ("lock while open", lock_while_open),
                               ("fast Enter in search", search_enter_race), ("code-less login", code_less_login), ("fast and double", fast_and_double),
-                              ("menu error state", menu_error_state), ("form-less page", formless), ("insecure card", insecure_card), ("billing address", billing), ("rebuilt checkout", rebuilt_checkout)]:
+                              ("menu error state", menu_error_state), ("form-less page", formless), ("insecure card", insecure_card), ("billing address", billing), ("rebuilt checkout", rebuilt_checkout), ("masked phone", masked_checkout)]:
                 if not arguments.only or name in arguments.only:
                     guarded(name, run)
     finally:

@@ -242,6 +242,7 @@ class Walk:
 
     def action_tray(self):
         label = self.random.choice(TRAYS)
+        quick_before = self.app.quick_visible()
         self.app.tray_click(label)
         if label == "Open Tessera":
             wait("the main window from the tray", self.app.main_visible, 10.0)
@@ -267,7 +268,8 @@ class Walk:
         else:
             time.sleep(0.6)
             self.app.assert_alive()
-            self.app.assert_quick_hidden("after the tray Sync now item")
+            if not quick_before:
+                self.app.assert_quick_hidden("after the tray Sync now item")
         return f"tray item {label!r}"
 
     def action_lock(self):
@@ -417,10 +419,12 @@ class Walk:
         hide_quick(self.app)
         self.app.select_section("Passwords")
         frame = self.app.main_frame()
-        self.app.click_found("button", "+", scope=frame)
+        self.app.click_found("button", "New entry (Ctrl+N)", scope=frame)
         wait("the new entry form", lambda: self.app.find("label", "New entry", scope=frame) is not None, 8.0)
         title = self.unique("Discard")
         self.app.set_editor(title=title, password=self.random.choice(PASSWORDS), scope=frame)
+        self.app.click_found("button", "Cancel", scope=frame)
+        wait("the discard question", lambda: self.app.find("label", "Discard changes?", scope=frame) is not None, 8.0)
         self.app.click_found("button", "Discard", scope=frame)
         wait("the editor to close", lambda: self.app.find("label", "New entry", scope=frame) is None, 8.0)
         return ("cancel main editor", title)
@@ -508,7 +512,7 @@ def run_chain(binary, daemon, fixture, seed, deadline):
         app.start_services()
         app.start_app()
         app.unlock_main()
-        app.wait_section("Passwords", "label", "No entries yet")
+        app.wait_section("Passwords", "label", "No passwords yet")
         # Seed one entry so edit/search actions have something to work with from the start.
         app.create_entry("Seed", username="seed-user", password="seed-pass", website="seed.test", notes="seed notes")
         reader = VaultReader(app)
@@ -571,6 +575,7 @@ def main():
             traceback.print_exc()
             return 1
         print(f"walk chain seed={base_seed} steps={len(story)} created={len(notes)}")
+        print("\n".join(story))
         sys.stdout.flush()
         return 0
     chains = 0

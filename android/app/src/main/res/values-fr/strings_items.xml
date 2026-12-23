@@ -76,6 +76,8 @@
     <string name="item_app_not_installed">L\'appli %1$s n\'est pas installée sur ce téléphone</string>
     <string name="item_more">Autres champs</string>
     <string name="item_edited_ago">Modifié %1$s</string>
+    <string name="item_bare">Rien d\'enregistré ici pour l\'instant</string>
+    <string name="item_bare_add">Ajouter des détails</string>
 
     <string name="item_files">Fichiers</string>
     <string name="item_save_file">Enregistrer %1$s</string>

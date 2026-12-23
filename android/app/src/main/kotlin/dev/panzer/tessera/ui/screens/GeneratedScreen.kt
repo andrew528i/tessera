@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -44,6 +43,7 @@ import dev.panzer.tessera.data.Clipboard
 import dev.panzer.tessera.data.GeneratedPassword
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.components.Avatar
+import dev.panzer.tessera.ui.components.CopyButton
 import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.Panel
 import dev.panzer.tessera.ui.components.QuietButton
@@ -146,7 +146,7 @@ private fun GeneratedRow(item: GeneratedPassword, onCopy: () -> Unit, onSave: ()
                     overflow = TextOverflow.Ellipsis,
                 )
                 IconAction(if (shown) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, if (shown) stringResource(R.string.generated_hide) else stringResource(R.string.generated_show), { shown = !shown }, tint = Palette.muted)
-                IconAction(Icons.Rounded.ContentCopy, stringResource(R.string.generated_copy), onCopy, tint = Palette.muted, tag = "copyGenerated:$title")
+                CopyButton(stringResource(R.string.generated_copy), onCopy, tint = Palette.muted, tag = "copyGenerated:$title")
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 QuietButton(stringResource(R.string.generated_save_as_login), onClick = onSave, tag = "saveGenerated:$title")

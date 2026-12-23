@@ -76,6 +76,8 @@
     <string name="item_app_not_installed">La app %1$s no está instalada en este teléfono</string>
     <string name="item_more">Más</string>
     <string name="item_edited_ago">Editado %1$s</string>
+    <string name="item_bare">Aún no hay nada guardado aquí</string>
+    <string name="item_bare_add">Añadir detalles</string>
 
     <string name="item_files">Archivos</string>
     <string name="item_save_file">Guardar %1$s</string>

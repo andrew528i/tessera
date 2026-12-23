@@ -3,6 +3,7 @@ package dev.panzer.tessera.ui.screens
 import android.content.Context
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animate
@@ -10,9 +11,14 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -114,6 +120,8 @@ import dev.panzer.tessera.ui.components.Panel
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.SearchField
+import dev.panzer.tessera.ui.components.pressedScale
+import dev.panzer.tessera.ui.components.scaled
 import dev.panzer.tessera.ui.rememberFound
 import dev.panzer.tessera.ui.rememberSearch
 import dev.panzer.tessera.ui.components.SelectableRow
@@ -195,6 +203,10 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
     val tags = remember(entries) { entries.flatMap { it.tags }.distinct().sorted() }
     val tag = tags.firstOrNull { it.name == tagName }
     val narrowed = query.isNotBlank() || tag != null
+    BackHandler(enabled = !selecting && (query.isNotEmpty() || tag != null)) {
+        query = ""
+        tagName = null
+    }
     LaunchedEffect(entries) {
         if (selectedIds.isNotEmpty()) {
             val alive = entries.map { it.id }.toSet()
@@ -220,8 +232,13 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
     val add = stringResource(R.string.vault_add)
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            Column(Modifier.statusBarsPadding().padding(start = 20.dp, end = 8.dp, top = 12.dp)) {
-                if (selecting) {
+            AnimatedContent(
+                targetState = selecting,
+                transitionSpec = { fadeIn(tween(HEADER_MILLIS)) togetherWith fadeOut(tween(HEADER_MILLIS)) },
+                modifier = Modifier.statusBarsPadding().padding(start = 20.dp, end = 8.dp, top = 12.dp),
+                label = "header",
+            ) { selectingNow ->
+                if (selectingNow) {
                     Column(Modifier.testTag("selectionBar")) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconAction(Icons.Rounded.Close, stringResource(R.string.vault_selected_close), onClick = { leaveSelection() }, tint = Palette.text, tag = "selectionClose")
@@ -251,6 +268,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
                                 color = Palette.accent,
                                 tag = "selectionMove",
                                 flush = true,
+                                enabled = selectedIds.isNotEmpty(),
                             )
                             Spacer(Modifier.width(18.dp))
                             QuietButton(
@@ -271,6 +289,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
                                 color = Palette.danger,
                                 tag = "selectionTrash",
                                 flush = true,
+                                enabled = selectedIds.isNotEmpty(),
                             )
                         }
                     }
@@ -394,16 +413,20 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
                 }
             }
         }
-        if (!selecting) {
+        AnimatedVisibility(
+            visible = !selecting,
+            enter = scaleIn(initialScale = 0.6f) + fadeIn(),
+            exit = scaleOut(targetScale = 0.6f) + fadeOut(),
+            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(24.dp),
+        ) {
+            val source = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .navigationBarsPadding()
-                    .padding(24.dp)
+                    .scaled(pressedScale(source, pressed = 0.9f))
                     .size(62.dp)
                     .clip(CircleShape)
                     .background(Palette.accent)
-                    .clickable(role = Role.Button, onClickLabel = add) {
+                    .clickable(interactionSource = source, indication = LocalIndication.current, role = Role.Button, onClickLabel = add) {
                         choosingGroup = (filter as? GroupFilter.Group)?.id
                         choosing = true
                     }
@@ -873,7 +896,7 @@ private fun KindRow(title: String, icon: ImageVector, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(vertical = 14.dp, horizontal = 6.dp)
             .testTag("kind:$title"),
         verticalAlignment = Alignment.CenterVertically,
@@ -888,4 +911,5 @@ private fun KindRow(title: String, icon: ImageVector, onClick: () -> Unit) {
 }
 
 private const val FRESH_MILLIS = 1600L
+private const val HEADER_MILLIS = 180
 private const val STALE_MILLIS = 3 * 24 * 60 * 60_000L

@@ -10,10 +10,18 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
@@ -37,16 +46,25 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -65,9 +83,12 @@ import dev.panzer.tessera.ui.components.DisabledReason
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.TesseraTextField
+import dev.panzer.tessera.ui.components.rememberShake
 import dev.panzer.tessera.ui.components.rememberThrottle
+import dev.panzer.tessera.ui.components.shaking
 import dev.panzer.tessera.ui.theme.Palette
 import dev.panzer.tessera.ui.theme.TesseraTheme
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -114,12 +135,13 @@ abstract class SheetActivity : FragmentActivity() {
             }
             LaunchedEffect(Unit) { start() }
             BackHandler { finish() }
+            val drag = remember { SheetDrag() }
             TesseraTheme(settings.theme) {
                 Box(
                     Modifier
                         .fillMaxSize()
                         .keepsAwake(app)
-                        .background(Color.Black.copy(alpha = if (step == Step.Fingerprint) 0f else 0.45f))
+                        .background(Color.Black.copy(alpha = if (step == Step.Fingerprint) 0f else SCRIM_ALPHA * (1f - drag.progress)))
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { if (step == Step.Content) finish() },
                 ) {
                     AnimatedVisibility(
@@ -128,7 +150,7 @@ abstract class SheetActivity : FragmentActivity() {
                         exit = slideOutVertically { it },
                         modifier = Modifier.align(Alignment.BottomCenter),
                     ) {
-                        Sheet {
+                        Sheet(drag) {
                             when (step) {
                                 Step.Password -> PasswordStep()
                                 Step.Content -> Content()
@@ -206,10 +228,26 @@ abstract class SheetActivity : FragmentActivity() {
     }
 
     @Composable
-    private fun Sheet(content: @Composable () -> Unit) {
+    private fun Sheet(drag: SheetDrag, content: @Composable () -> Unit) {
+        val scope = rememberCoroutineScope()
+        val fling = with(LocalDensity.current) { DISMISS_VELOCITY.toPx() }
         Column(
             Modifier
                 .fillMaxWidth()
+                .onSizeChanged { drag.height = it.height.toFloat() }
+                .offset { IntOffset(0, drag.offset.value.roundToInt()) }
+                .draggable(
+                    state = rememberDraggableState { delta -> scope.launch { drag.offset.snapTo((drag.offset.value + delta).coerceAtLeast(0f)) } },
+                    orientation = Orientation.Vertical,
+                    onDragStopped = { velocity ->
+                        if (drag.offset.value > drag.height * DISMISS_FRACTION || velocity > fling) {
+                            drag.offset.animateTo(drag.height, tween(DISMISS_MILLIS))
+                            finish()
+                        } else {
+                            drag.offset.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow))
+                        }
+                    },
+                )
                 .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                 .background(Palette.surface)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
@@ -220,8 +258,14 @@ abstract class SheetActivity : FragmentActivity() {
         ) {
             Box(Modifier.size(width = 40.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(Palette.outline))
             Spacer(Modifier.size(12.dp))
-            content()
+            Box(Modifier.animateContentSize()) { content() }
         }
+    }
+
+    private class SheetDrag {
+        val offset = Animatable(0f)
+        var height by mutableFloatStateOf(0f)
+        val progress: Float get() = if (height > 0f) (offset.value / height).coerceIn(0f, 1f) else 0f
     }
 
     @Composable
@@ -234,6 +278,8 @@ abstract class SheetActivity : FragmentActivity() {
         val canUseFingerprint = settings.biometric && app.biometric.available && app.biometric.enrolled
         val focus = remember { FocusRequester() }
         val throttle = rememberThrottle()
+        val shake = rememberShake()
+        val view = LocalView.current
         LaunchedEffect(Unit) { focus.requestFocus() }
 
         fun unlock() {
@@ -247,7 +293,11 @@ abstract class SheetActivity : FragmentActivity() {
                         entered()
                         proceed()
                     }
-                    .onFailure { if (!throttle.adopt(it)) error = describe(this@SheetActivity, it) }
+                    .onFailure {
+                        if (!throttle.adopt(it)) error = describe(this@SheetActivity, it)
+                        busy = false
+                        shake.play(view)
+                    }
                 busy = false
             }
         }
@@ -263,8 +313,10 @@ abstract class SheetActivity : FragmentActivity() {
                 onValueChange = {
                     password = it
                     passwordTouched = true
+                    error = null
                 },
                 label = stringResource(R.string.unlock_password),
+                modifier = Modifier.shaking(shake),
                 secret = true,
                 imeAction = if (throttle.active) ImeAction.None else ImeAction.Go,
                 onDone = { unlock() },
@@ -272,7 +324,7 @@ abstract class SheetActivity : FragmentActivity() {
                 focusRequester = focus,
             )
             val shownError = if (throttle.active) getString(R.string.error_throttled, throttle.seconds) else error
-            shownError?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium) }
+            shownError?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
             DisabledReason(stringResource(R.string.reason_master_password), tag = "sheetUnlockReason", show = password.isEmpty() && passwordTouched)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 if (canUseFingerprint) {
@@ -285,3 +337,8 @@ abstract class SheetActivity : FragmentActivity() {
         }
     }
 }
+
+private const val SCRIM_ALPHA = 0.45f
+private const val DISMISS_FRACTION = 0.3f
+private const val DISMISS_MILLIS = 180
+private val DISMISS_VELOCITY = 1200.dp

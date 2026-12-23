@@ -11,15 +11,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -35,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import dev.panzer.tessera.R
 import dev.panzer.tessera.data.GeneratedPassword
 import dev.panzer.tessera.ui.components.Avatar
+import dev.panzer.tessera.ui.components.CopyButton
 import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.Panel
 import dev.panzer.tessera.ui.components.QuietButton
@@ -43,7 +42,6 @@ import dev.panzer.tessera.ui.components.ago
 import dev.panzer.tessera.ui.components.rememberNow
 import dev.panzer.tessera.ui.theme.Mono
 import dev.panzer.tessera.ui.theme.Palette
-import kotlinx.coroutines.delay
 
 @Composable
 internal fun RecentPasswordsSection(
@@ -78,13 +76,6 @@ internal fun RecentPasswordBody(
     val context = LocalContext.current
     val now = rememberNow()
     var shown by remember(item.id) { mutableStateOf(false) }
-    var copied by remember(item.id) { mutableStateOf(false) }
-    LaunchedEffect(copied) {
-        if (copied) {
-            delay(1600)
-            copied = false
-        }
-    }
     val title = recentTitle(item)
     val useLabel = stringResource(R.string.recent_passwords_use_named, title)
     val place = item.domain ?: item.packageName ?: stringResource(R.string.generated_made_on_computer).takeIf { item.place != null } ?: stringResource(R.string.generated_unknown_app)
@@ -120,16 +111,9 @@ internal fun RecentPasswordBody(
                 tint = Palette.muted,
                 tag = "recentShow:${item.id}",
             )
-            IconAction(
-                if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
-                if (copied) stringResource(R.string.generated_copied) else stringResource(R.string.recent_passwords_copy_named, title),
-                {
-                    copied = true
-                    onCopy(item)
-                },
-                tint = if (copied) Palette.accent else Palette.muted,
-                tag = "recentCopy:${item.id}",
-            )
+            key(item.id) {
+                CopyButton(stringResource(R.string.recent_passwords_copy_named, title), { onCopy(item) }, tint = Palette.muted, tag = "recentCopy:${item.id}")
+            }
             if (onUse != null) {
                 QuietButton(
                     stringResource(R.string.recent_passwords_use),

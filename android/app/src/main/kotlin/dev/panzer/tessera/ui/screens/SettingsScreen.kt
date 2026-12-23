@@ -131,7 +131,19 @@ internal fun Header(title: String, onBack: () -> Unit, titleModifier: Modifier =
 }
 
 @Composable
-private fun Toggle(checked: Boolean, onChange: (Boolean) -> Unit, tag: String) {
+private fun ToggleRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit, tag: String, onClick: (() -> Unit)? = null) {
+    SettingRow(
+        title = title,
+        subtitle = subtitle,
+        onClick = onClick,
+        toggled = checked,
+        onToggle = onChange,
+        trailing = { Toggle(checked, if (onClick != null) onChange else null, tag) },
+    )
+}
+
+@Composable
+private fun Toggle(checked: Boolean, onChange: ((Boolean) -> Unit)?, tag: String) {
     Switch(
         checked = checked,
         onCheckedChange = onChange,
@@ -223,13 +235,12 @@ fun SettingsScreen(
                         Divider()
                         SettingRow(stringResource(R.string.settings_devices), null, onClick = onDevices, tag = "devices")
                         Divider()
-                        SettingRow(
+                        ToggleRow(
                             title = stringResource(R.string.settings_background_sync),
                             subtitle = stringResource(R.string.settings_background_sync_wifi),
-                            onClick = null,
-                            trailing = {
-                                Toggle(settings.backgroundSync, { scope.launch(Dispatchers.Main.immediate) { app.settings.setBackgroundSync(it) } }, tag = "backgroundSyncToggle")
-                            },
+                            checked = settings.backgroundSync,
+                            onChange = { scope.launch(Dispatchers.Main.immediate) { app.settings.setBackgroundSync(it) } },
+                            tag = "backgroundSyncToggle",
                         )
                     }
                 }
@@ -282,41 +293,40 @@ fun SettingsScreen(
                     SectionLabel(stringResource(R.string.settings_sms_section))
                     Panel {
                         Column {
-                            SettingRow(
+                            ToggleRow(
                                 title = stringResource(R.string.settings_sms_codes),
                                 subtitle = if (sms.blocked && !grants.sms) stringResource(R.string.setup_blocked_help) else null,
                                 onClick = if (sms.blocked && !grants.sms) grants::appInfo else null,
-                                trailing = {
-                                    Toggle(settings.smsCodes && grants.sms, { enabled ->
-                                        when {
-                                            enabled && !grants.sms -> sms.launch()
-                                            else -> scope.launch(Dispatchers.Main.immediate) { app.settings.setSmsCodes(enabled) }
-                                        }
-                                    }, tag = "smsToggle")
+                                checked = settings.smsCodes && grants.sms,
+                                onChange = { enabled ->
+                                    when {
+                                        enabled && !grants.sms -> sms.launch()
+                                        else -> scope.launch(Dispatchers.Main.immediate) { app.settings.setSmsCodes(enabled) }
+                                    }
                                 },
+                                tag = "smsToggle",
                             )
                             Divider()
-                            SettingRow(
+                            ToggleRow(
                                 title = stringResource(R.string.settings_sms_notification),
                                 subtitle = if (notifications.blocked && !grants.notifications) stringResource(R.string.setup_blocked_help) else null,
                                 onClick = if (notifications.blocked && !grants.notifications) grants::appInfo else null,
-                                trailing = {
-                                    Toggle(settings.smsNotification && grants.notifications, { enabled ->
-                                        when {
-                                            enabled && !grants.notifications -> notifications.launch()
-                                            else -> scope.launch(Dispatchers.Main.immediate) { app.settings.setSmsNotification(enabled) }
-                                        }
-                                    }, tag = "smsNotificationToggle")
+                                checked = settings.smsNotification && grants.notifications,
+                                onChange = { enabled ->
+                                    when {
+                                        enabled && !grants.notifications -> notifications.launch()
+                                        else -> scope.launch(Dispatchers.Main.immediate) { app.settings.setSmsNotification(enabled) }
+                                    }
                                 },
+                                tag = "smsNotificationToggle",
                             )
                             Divider()
-                            SettingRow(
+                            ToggleRow(
                                 title = stringResource(R.string.settings_sms_relay),
                                 subtitle = null,
-                                onClick = null,
-                                trailing = {
-                                    Toggle(settings.smsRelay, { scope.launch(Dispatchers.Main.immediate) { app.settings.setSmsRelay(it) } }, tag = "smsRelayToggle")
-                                },
+                                checked = settings.smsRelay,
+                                onChange = { scope.launch(Dispatchers.Main.immediate) { app.settings.setSmsRelay(it) } },
+                                tag = "smsRelayToggle",
                             )
                         }
                     }
@@ -356,34 +366,34 @@ fun SettingsScreen(
                                 },
                                 tag = "enrollFingerprint",
                             )
-                        } else SettingRow(
+                        } else ToggleRow(
                             title = stringResource(R.string.settings_biometric),
                             subtitle = null,
-                            onClick = null,
-                            trailing = {
-                                Toggle(settings.biometric && biometric.enrolled, { enabled ->
-                                    scope.launch(Dispatchers.Main.immediate) {
-                                        if (enabled) {
-                                            runCatching {
-                                                val outcome = biometric.authenticate(activity, biometric.encrypter(), activity.getString(R.string.settings_biometric_turn_on))
-                                                if (outcome !is Biometric.Outcome.Passed) return@launch
-                                                biometric.store(outcome.cipher, vault.keySecret())
-                                                app.settings.setBiometric(true)
-                                            }.onFailure { onMessage(describe(activity, it)) }
-                                        } else {
-                                            biometric.disable()
-                                            app.settings.setBiometric(false)
-                                        }
+                            checked = settings.biometric && biometric.enrolled,
+                            onChange = { enabled ->
+                                scope.launch(Dispatchers.Main.immediate) {
+                                    if (enabled) {
+                                        runCatching {
+                                            val outcome = biometric.authenticate(activity, biometric.encrypter(), activity.getString(R.string.settings_biometric_turn_on))
+                                            if (outcome !is Biometric.Outcome.Passed) return@launch
+                                            biometric.store(outcome.cipher, vault.keySecret())
+                                            app.settings.setBiometric(true)
+                                        }.onFailure { onMessage(describe(activity, it)) }
+                                    } else {
+                                        biometric.disable()
+                                        app.settings.setBiometric(false)
                                     }
-                                }, tag = "biometricToggle")
+                                }
                             },
+                            tag = "biometricToggle",
                         )
                         Divider()
-                        SettingRow(
+                        ToggleRow(
                             title = stringResource(R.string.settings_block_screenshots),
                             subtitle = null,
-                            onClick = null,
-                            trailing = { Toggle(settings.secureScreen, { scope.launch(Dispatchers.Main.immediate) { app.settings.setSecureScreen(it) } }, tag = "secureToggle") },
+                            checked = settings.secureScreen,
+                            onChange = { scope.launch(Dispatchers.Main.immediate) { app.settings.setSecureScreen(it) } },
+                            tag = "secureToggle",
                         )
                         Divider()
                         if (vault.isHidden()) {
@@ -408,19 +418,18 @@ fun SettingsScreen(
                             tag = "theme",
                         )
                         Divider()
-                    SettingRow(
-                        title = stringResource(R.string.settings_website_icons),
-                        subtitle = stringResource(R.string.settings_website_icons_subtitle),
-                        onClick = null,
-                        trailing = {
-                            Toggle(settings.websiteIcons, { enabled ->
+                        ToggleRow(
+                            title = stringResource(R.string.settings_website_icons),
+                            subtitle = stringResource(R.string.settings_website_icons_subtitle),
+                            checked = settings.websiteIcons,
+                            onChange = { enabled ->
                                 scope.launch(Dispatchers.Main.immediate) {
                                     app.settings.setWebsiteIcons(enabled)
                                     if (!enabled) WebsiteIcons.clear(activity)
                                 }
-                            }, tag = "iconsToggle")
-                        },
-                    )
+                            },
+                            tag = "iconsToggle",
+                        )
                     }
                 }
             }

@@ -76,6 +76,8 @@
     <string name="item_app_not_installed">Приложение %1$s не установлено на этом телефоне</string>
     <string name="item_more">Дополнительно</string>
     <string name="item_edited_ago">Изменено %1$s</string>
+    <string name="item_bare">Здесь пока ничего не сохранено</string>
+    <string name="item_bare_add">Добавить данные</string>
 
     <string name="item_files">Файлы</string>
     <string name="item_save_file">Сохранить %1$s</string>

@@ -72,6 +72,7 @@
     <string name="quick_open">Tessera で開く</string>
     <string name="quick_one_time_code">ワンタイムコード</string>
     <string name="quick_copy">%1$sをコピー</string>
+    <string name="quick_nothing_to_copy">コピーできる項目はありません</string>
     <string name="autofill_sheet_locked">Tessera のロック解除時に追加されます</string>
     <string name="autofill_saved_title">Tessera に保存しました</string>
     <string name="autofill_updated_title">Tessera でパスワードを更新しました</string>

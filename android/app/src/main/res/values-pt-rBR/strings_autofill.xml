@@ -76,6 +76,7 @@
     <string name="quick_open">Abrir no Tessera</string>
     <string name="quick_one_time_code">Código de uso único</string>
     <string name="quick_copy">Copiar %1$s</string>
+    <string name="quick_nothing_to_copy">Nada para copiar aqui</string>
     <string name="autofill_sheet_locked">Adicionado ao desbloquear o Tessera</string>
     <string name="autofill_saved_title">Salvo no Tessera</string>
     <string name="autofill_updated_title">Senha atualizada no Tessera</string>

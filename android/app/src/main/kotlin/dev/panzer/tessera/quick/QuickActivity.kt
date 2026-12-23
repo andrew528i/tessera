@@ -5,6 +5,11 @@ import android.content.Intent
 import android.view.HapticFeedbackConstants
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,7 +23,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +37,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,6 +57,7 @@ import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.MainActivity
 import dev.panzer.tessera.ui.SheetActivity
 import dev.panzer.tessera.ui.components.Avatar
+import dev.panzer.tessera.ui.components.CopyButton
 import dev.panzer.tessera.ui.components.Countdown
 import dev.panzer.tessera.ui.components.EntryChoice
 import dev.panzer.tessera.ui.components.IconAction
@@ -70,6 +78,7 @@ class QuickActivity : SheetActivity() {
 
     private var chosen by mutableStateOf<String?>(null)
     private var copied by mutableStateOf<String?>(null)
+    private var query by mutableStateOf("")
 
     override fun proceed() {
         step = Step.Content
@@ -88,13 +97,17 @@ class QuickActivity : SheetActivity() {
             chosen = null
         }
         Column(Modifier.heightIn(max = 600.dp)) {
-            if (id == null) Finder() else Details(id)
+            AnimatedContent(id, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "quick") { shown ->
+                Column {
+                    if (shown == null) Finder() else Details(shown)
+                }
+            }
             copied?.let {
                 Text(
                     it,
                     color = Palette.muted,
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp).testTag("quickCopied"),
+                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }.testTag("quickCopied"),
                 )
             }
         }
@@ -104,7 +117,6 @@ class QuickActivity : SheetActivity() {
     private fun Finder() {
         val vault = TesseraApplication.of(this).vault
         val entries by vault.entries.collectAsStateWithLifecycle()
-        var query by remember { mutableStateOf("") }
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) { focus.requestFocus() }
         val found = rememberSearch(
@@ -202,13 +214,20 @@ class QuickActivity : SheetActivity() {
         }
         Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             val values = details.fields.associate { it.name to it.value }
-            quickFields(details.entry.kind, details.entry.tags).forEach { spec ->
-                val value = values[spec.name]
-                if (!value.isNullOrEmpty()) {
-                    val label = stringResource(spec.label)
-                    QuickRow(label, if (spec.secret) "•".repeat(10) else value, spec.monospace, "quickCopy:${spec.name}") {
-                        copy(label, value, spec.secret)
-                    }
+            val copyable = quickFields(details.entry.kind, details.entry.tags).filter { !values[it.name].isNullOrEmpty() }
+            if (copyable.isEmpty() && code == null) {
+                Text(
+                    stringResource(R.string.quick_nothing_to_copy),
+                    color = Palette.muted,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp).testTag("quickNothing"),
+                )
+            }
+            copyable.forEach { spec ->
+                val value = values.getValue(spec.name)
+                val label = stringResource(spec.label)
+                QuickRow(label, if (spec.secret) "•".repeat(10) else value, spec.monospace, "quickCopy:${spec.name}") {
+                    copy(label, value, spec.secret)
                 }
             }
             code?.let { current ->
@@ -222,7 +241,7 @@ class QuickActivity : SheetActivity() {
 
     @Composable
     private fun QuickRow(label: String, shown: String, monospace: Boolean, tag: String, trailing: @Composable (() -> Unit)? = null, onCopy: () -> Unit) {
-        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clickable(onClick = onCopy).padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(label, color = Palette.muted, style = MaterialTheme.typography.labelMedium)
                 Text(
@@ -235,7 +254,7 @@ class QuickActivity : SheetActivity() {
                 )
             }
             trailing?.invoke()
-            IconAction(Icons.Rounded.ContentCopy, stringResource(R.string.quick_copy, label), onCopy, tint = Palette.accent, tag = tag)
+            CopyButton(stringResource(R.string.quick_copy, label), onCopy, tag = tag)
         }
     }
 

@@ -1,4 +1,5 @@
 mod agent;
+mod browsers;
 mod features;
 mod local;
 mod legacy;

@@ -128,13 +128,19 @@ pub enum Request {
     Activity,
     ExportFile { password: Secret, path: String, #[serde(default)] overwrite: bool },
     Search { query: String, candidates: Vec<SearchCandidate> },
-    PageLogins { origin: String },
-    PageFill { origin: String, id: Id },
-    PageSearch { query: String },
-    PageValue { id: Id, field: String },
-    PageIcons { hosts: Vec<String> },
-    PageCards,
-    PageCard { id: Id },
+    PageState { token: Secret },
+    PageLogins { token: Secret, origin: String },
+    PageFill { token: Secret, origin: String, id: Id },
+    PageSearch { token: Secret, query: String },
+    PageValue { token: Secret, id: Id, field: String },
+    PageIcons { token: Secret, hosts: Vec<String> },
+    PageCards { token: Secret },
+    PageCard { token: Secret, id: Id },
+    BrowserPair { name: String, token: Secret },
+    BrowserPending,
+    BrowserAnswer { code: String, allow: bool },
+    Browsers,
+    RemoveBrowser { id: String },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -757,6 +763,25 @@ pub struct PageLogin {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BrowserPairing {
+    pub paired: bool,
+    pub code: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BrowserPendingView {
+    pub code: String,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BrowserView {
+    pub id: String,
+    pub name: String,
+    pub added: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PageCardView {
     pub id: Id,
     pub title: String,
@@ -984,6 +1009,7 @@ pub enum ErrorCode {
     Corrupt,
     Throttled { seconds: u32 },
     Internal,
+    Unpaired,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]

@@ -13,6 +13,7 @@ use tokio::net::TcpListener;
 use tokio::runtime::Handle;
 use tokio::sync::{Notify, broadcast};
 
+use crate::browsers::Browsers;
 use crate::legacy::LegacyPeer;
 use crate::nearby::{Nearby, lan_address};
 use crate::push::Push;
@@ -122,6 +123,8 @@ pub struct Shared {
     pub wake: Notify,
     pub push: Option<Push>,
     keys: Mutex<KeyRing>,
+    browser_vault: Mutex<Option<(u64, Vault)>>,
+    pub browsers: Browsers,
     status: Mutex<SyncStatus>,
     syncing: tokio::sync::Mutex<()>,
 }
@@ -173,6 +176,8 @@ impl Shared {
             wake: Notify::new(),
             push: None,
             keys: Mutex::new(KeyRing::default()),
+            browser_vault: Mutex::new(None),
+            browsers: Browsers::load(&state),
             status: Mutex::new(SyncStatus::default()),
             syncing: tokio::sync::Mutex::new(()),
         })
@@ -196,20 +201,40 @@ impl Shared {
 
     pub fn unregister(&self, id: u64) {
         lock(&self.keys).sessions.remove(&id);
+        let mut cached = lock(&self.browser_vault);
+        if cached.as_ref().is_some_and(|(ring, _)| *ring == id) {
+            *cached = None;
+        }
     }
 
     pub fn keys(&self) -> Option<Keys> {
         lock(&self.keys).sessions.values().map(|(keys, _)| keys).max_by_key(|keys| keys.epoch()).cloned()
     }
 
-    pub fn ordinary_keys(&self) -> Option<Keys> {
+    fn ordinary_session(&self) -> Option<(u64, Keys)> {
         lock(&self.keys)
             .sessions
-            .values()
-            .filter(|(_, space)| *space == Space::Ordinary)
-            .map(|(keys, _)| keys)
-            .max_by_key(|keys| keys.epoch())
-            .cloned()
+            .iter()
+            .filter(|(_, (_, space))| *space == Space::Ordinary)
+            .max_by_key(|(_, (keys, _))| keys.epoch())
+            .map(|(id, (keys, _))| (*id, keys.clone()))
+    }
+
+    pub fn with_browser_vault<T>(&self, run: impl FnOnce(&mut Vault) -> std::result::Result<T, ApiError>) -> std::result::Result<T, ApiError> {
+        let (ring, keys) = self.ordinary_session().ok_or_else(locked)?;
+        let mut cached = lock(&self.browser_vault);
+        if cached.as_ref().is_none_or(|(id, _)| *id != ring) {
+            *cached = None;
+            *cached = Some((ring, Vault::with_keys_read(&self.replica, keys)?));
+        }
+        let Some((_, vault)) = cached.as_mut() else {
+            return Err(locked());
+        };
+        let reply = run(vault);
+        if reply.as_ref().is_err_and(|error| error.code == ErrorCode::Rekeyed) {
+            *cached = None;
+        }
+        reply
     }
 
     pub fn members(&self) -> Result<Members> {

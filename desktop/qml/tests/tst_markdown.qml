@@ -228,11 +228,12 @@ OverlayTestCase {
         root.searchBusy = () => busy
         root.searchEntries = (candidates, query) => []
         open("colosseum")
-        verify(!child("quickEmptyState").visible, "no verdict while the notes are searched")
+        verify(!child("quickEmptyVerdict").visible, "no verdict while the notes are searched")
+        verify(child("quickEmptyState").visible, "the list area keeps its place meanwhile")
         busy = false
         root.searchFinished()
         settle()
-        verify(child("quickEmptyState").visible, "the verdict comes with the answer")
+        verify(child("quickEmptyVerdict").visible, "the verdict comes with the answer")
     }
 
     function test_note_text_matches_refresh_the_quick_list() {

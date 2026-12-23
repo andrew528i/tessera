@@ -13,7 +13,7 @@ Window {
     height: 660
     minimumWidth: compact ? compactWidth : 720
     minimumHeight: compact ? compactHeight : 480
-    visible: api ? api.mainVisible : false
+    visible: api ? api.mainVisible && ready : false
     title: qsTr("Tessera")
     color: theme.window
     property var api: null
@@ -159,6 +159,9 @@ Window {
     readonly property bool enlarged: visibility === Window.Maximized || visibility === Window.FullScreen
     property bool compact: false
     property bool reshaping: false
+    property bool ready: false
+    property bool sized: false
+    Timer { id: readyTimer; interval: 1500; running: !main.ready && !!main.api && main.api.mainVisible; onTriggered: main.ready = true }
     onLockedChanged: {
         if (visible) {
             contentFade.stop()
@@ -197,6 +200,14 @@ Window {
         normalizing = false
         Qt.callLater(fitToLock)
     }
+    function resizeTo(newWidth, newHeight) {
+        if (visible) {
+            setGeometry(x, y, newWidth, newHeight)
+        } else {
+            width = newWidth
+            height = newHeight
+        }
+    }
     function fitToLock() {
         if (normalizing) {
             return
@@ -218,12 +229,12 @@ Window {
                 }
                 compact = true
                 if (width !== compactWidth || height !== compactHeight) {
-                    setGeometry(x, y, compactWidth, compactHeight)
+                    resizeTo(compactWidth, compactHeight)
                 }
             }
         } else {
             if (roomyWidth > 0 && !enlarged) {
-                setGeometry(x, y, roomyWidth, roomyHeight)
+                resizeTo(roomyWidth, roomyHeight)
                 roomyWidth = 0
                 roomyHeight = 0
                 if (roomyVisibility !== Window.Windowed) {
@@ -346,14 +357,19 @@ Window {
         if (main.api) {
             main.section = main.api.mainSection
         }
-        main.width = Number(geometry.value("width", 980))
-        main.height = Number(geometry.value("height", 660))
+        roomyWidth = Number(geometry.value("width", 980))
+        roomyHeight = Number(geometry.value("height", 660))
         const x = Number(geometry.value("x", -1))
         const y = Number(geometry.value("y", -1))
         if (x >= 0 && y >= 0) {
             main.x = x
             main.y = y
         }
+        roomyX = main.x
+        roomyY = main.y
+        compact = true
+        main.width = compactWidth
+        main.height = compactHeight
         reloadSettings()
         reloadStatus()
     }
@@ -430,6 +446,11 @@ Window {
         status = JSON.parse(api.statusJson())
         if (status.known === true) {
             locked = !!status.vault && status.unlocked !== true
+            if (!sized) {
+                sized = true
+                fitToLock()
+                ready = true
+            }
         }
         const unlocked = !!(status.known && status.vault && status.unlocked)
         if (unlocked && !wasUnlocked) {

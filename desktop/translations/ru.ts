@@ -850,6 +850,10 @@
         <source>Billing address</source>
         <translation>Платёжный адрес</translation>
     </message>
+    <message>
+        <source>Nothing else is saved in this entry yet.</source>
+        <translation>В этой записи пока больше ничего нет.</translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>

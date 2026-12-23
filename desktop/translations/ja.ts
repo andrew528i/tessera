@@ -844,6 +844,10 @@
         <source>Billing address</source>
         <translation>請求先住所</translation>
     </message>
+    <message>
+        <source>Nothing else is saved in this entry yet.</source>
+        <translation>この項目には、まだ名前以外に何も保存されていません。</translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>

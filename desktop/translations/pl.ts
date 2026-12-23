@@ -850,6 +850,10 @@
         <source>Billing address</source>
         <translation>Adres rozliczeniowy</translation>
     </message>
+    <message>
+        <source>Nothing else is saved in this entry yet.</source>
+        <translation>W tym wpisie nie zapisano jeszcze nic więcej.</translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>

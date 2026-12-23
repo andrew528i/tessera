@@ -634,6 +634,17 @@ ColumnLayout {
             width: fieldsFlick.width - (fieldsFlick.interactive ? theme.spaceXl : 0)
             spacing: details.embedded ? theme.spaceXxl : theme.spaceM
 
+            Label {
+                objectName: "detailsNothingSaved"
+                visible: details.fieldsLoaded && details.fields.length === 0 && details.attachments.length === 0 && !details.entry.hasTotp
+                Layout.fillWidth: true
+                Layout.leftMargin: theme.spaceXs
+                text: qsTr("Nothing else is saved in this entry yet.")
+                wrapMode: Text.WordWrap
+                color: theme.placeholderText
+                font.pixelSize: theme.fontSmall
+            }
+
             Panel {
                 visible: !details.fieldsLoaded || details.mainFields.length > 0 || !!details.entry.hasTotp
 

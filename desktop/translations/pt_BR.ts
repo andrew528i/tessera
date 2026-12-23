@@ -847,6 +847,10 @@
         <source>Billing address</source>
         <translation>Endereço de cobrança</translation>
     </message>
+    <message>
+        <source>Nothing else is saved in this entry yet.</source>
+        <translation>Nada mais foi salvo neste item ainda.</translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>

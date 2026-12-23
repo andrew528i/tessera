@@ -8,7 +8,7 @@
   const MENU_HEIGHT = { least: 96, most: 340 };
   const SETTLE_MILLIS = 400;
   const GESTURE_MILLIS = 1000;
-  const MENU_ORIGIN = new URL(extension.runtime.getURL("menu.html")).origin;
+  const MENU_ORIGIN = extension.runtime.getURL("").replace(/\/$/, "");
   const RETRY_MILLIS = 3000;
   const LIKELY = /pass|login|log-in|signin|sign-in|user|email|e-mail|mail|account|ident|phone|otp|one-time|2fa|code|card|cc-|cvc|cvv|csc|expir|логин|почт|пароль|карт|passwort|kennwort|benutzer|correo|contraseña|tarjeta|mot de passe|identifiant|carte|utente|carta|hasło|karta|senha|cartão|パスワード|メール|カード/i;
   const host = document.createElement("tessera-inline");

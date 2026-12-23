@@ -119,12 +119,17 @@ class Chromium:
         self.port = port
         self.counter = 0
         self.socket = None
+        self.field = None
+        self.events = []
 
     def attach(self):
         targets = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{self.port}/json").read())
         page = next(target for target in targets if target["type"] == "page" and not target["url"].startswith("chrome-extension://"))
         self.socket = WebSocket(page["webSocketDebuggerUrl"])
         self.call("Page.enable")
+        self.call("Page.bringToFront")
+        self.call("Runtime.enable")
+        self.call("Log.enable")
         self.call("DOM.enable")
 
     def call(self, method, **params):
@@ -135,6 +140,8 @@ class Chromium:
                 reply = json.loads(self.socket.receive())
             except TimeoutError:
                 raise RuntimeError(f"{method} got no answer") from None
+            if reply.get("method") in ("Runtime.exceptionThrown", "Log.entryAdded"):
+                self.events.append(json.dumps(reply.get("params"))[:300])
             if reply.get("id") == self.counter:
                 if "error" in reply:
                     raise RuntimeError(f"{method}: {reply['error']}")
@@ -149,6 +156,14 @@ class Chromium:
         return result.get("result", {}).get("value")
 
     def menu(self):
+        if self.field:
+            shown = self.run(
+                f"const f = {self.field}; if (!f) return false; const r = f.getBoundingClientRect();"
+                "const below = document.elementFromPoint(r.left + 30, r.bottom + 30); const above = document.elementFromPoint(r.left + 30, r.top - 30);"
+                "return [below, above].some((hit) => hit && hit.localName === 'tessera-inline');"
+            )
+            if not shown:
+                return None
         document = self.call("DOM.getDocument", depth=-1, pierce=True)["root"]
         stack = [document]
         while stack:
@@ -188,6 +203,7 @@ class Chromium:
 class Firefox:
     def __init__(self, marionette):
         self.m = marionette
+        self.field = None
 
     def open(self, url):
         self.m.context("content")
@@ -251,6 +267,7 @@ def field_state(browser, expression):
 def check_site(browser, site, out, label):
     results = {}
     frames = []
+    browser.field = site["field"]
 
     def shot(name):
         path = out / f"{label}-{site['name']}-{len(frames) + 1:02d}-{name}.png"
@@ -440,6 +457,8 @@ def main():
             except Exception as error:
                 results, frames = {"error": repr(error)[:160]}, []
             rows.append({"site": site["name"], "browser": arguments.browser, "results": results, "frames": frames})
+            if getattr(browser, "events", None):
+                print("events", browser.events[-8:], flush=True)
             print(json.dumps(rows[-1]), flush=True)
     finally:
         if arguments.browser == "brave" and devtools_ready():

@@ -1,0 +1,148 @@
+"use strict";
+
+function tesseraPage(mode, origin, signature, values) {
+  const skipped = new Set(["hidden", "submit", "button", "reset", "image", "file", "checkbox", "radio", "range", "color", "search"]);
+  const clip = (text, length = 200) => String(text ?? "").replace(/\s+/g, " ").trim().slice(0, length);
+  const top = location.origin;
+  const roots = [];
+  const forms = [];
+  const fields = [];
+  const walk = (root) => {
+    roots.push(root);
+    for (const node of root.querySelectorAll("*")) {
+      if (node.shadowRoot) {
+        walk(node.shadowRoot);
+      }
+      if (node.localName === "iframe") {
+        try {
+          const inner = node.contentDocument;
+          if (inner && inner.location.origin === top) {
+            walk(inner);
+          }
+        } catch {
+          continue;
+        }
+      }
+      if ((node.localName === "input" && !skipped.has(node.type)) || node.localName === "select") {
+        fields.push(node);
+      }
+    }
+  };
+  const shown = (field) => {
+    if (field.disabled || field.readOnly) {
+      return false;
+    }
+    const box = field.getBoundingClientRect();
+    const view = field.ownerDocument.defaultView;
+    if (box.width < 2 || box.height < 2 || box.right + view.scrollX <= 0 || box.bottom + view.scrollY <= 0) {
+      return false;
+    }
+    return field.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  };
+  walk(document);
+  const inputs = fields.filter(shown).slice(0, 200);
+  const kind = (field) => (field.localName === "select" ? "select" : field.type);
+  const signed = inputs.map((field) => [kind(field), field.name, field.id].join("\u0001")).join("\u0002");
+  const containers = [];
+  const group = (field) => {
+    if (field.form) {
+      if (!forms.includes(field.form)) {
+        forms.push(field.form);
+      }
+      return forms.indexOf(field.form);
+    }
+    for (let node = field.parentElement; node && node !== field.ownerDocument.body; node = node.parentElement) {
+      if (node.querySelector("button, input[type=submit], [role=button]")) {
+        if (!containers.includes(node)) {
+          containers.push(node);
+        }
+        return 1000 + containers.indexOf(node);
+      }
+    }
+    return -1;
+  };
+  const words = (node) => clip(node.innerText || node.value || node.getAttribute("aria-label") || "", 100);
+  const texts = (root, selector, length) => clip([...root.querySelectorAll(selector)].map(words).join(" "), length);
+  const label = (field) => {
+    const named = [...(field.labels ?? [])].map((node) => node.innerText);
+    const by = field.getAttribute("aria-labelledby");
+    if (by) {
+      named.push(...by.split(/\s+/).map((id) => field.getRootNode().getElementById?.(id)?.innerText ?? ""));
+    }
+    return clip(named.join(" "));
+  };
+
+  if (mode === "elements") {
+    return inputs;
+  }
+
+  const headings = () =>
+    roots
+      .flatMap((root) => [...root.querySelectorAll("h1, h2, h3, h4, h5, h6, legend, [role=heading]")])
+      .slice(0, 200)
+      .map((node) => ({
+        text: clip(node.innerText, 60),
+        at: inputs.findIndex((field) => field.getRootNode() === node.getRootNode() && node.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING),
+      }))
+      .filter((heading) => heading.text && heading.at >= 0);
+
+  if (mode === "describe") {
+    const described = inputs.map((field) => ({
+      type: kind(field),
+      name: clip(field.name),
+      id: clip(field.id),
+      autocomplete: clip(field.getAttribute("autocomplete")),
+      placeholder: clip(field.placeholder),
+      label: label(field),
+      aria_label: clip(field.getAttribute("aria-label")),
+      title: clip(field.title),
+      inputmode: clip(field.inputMode),
+      max_length: field.localName === "select" ? -1 : Math.max(field.maxLength, -1),
+      focused: field.getRootNode().activeElement === field || document.activeElement === field,
+      group: group(field),
+      options: field.localName === "select" ? [...field.options].slice(0, 400).map((option) => ({ value: clip(option.value), text: clip(option.text) })) : [],
+    }));
+    return {
+      origin: top,
+      signature: signed,
+      form: {
+        fields: described,
+        screen: clip([document.title, ...roots.map((root) => texts(root, "h1, h2, legend", 400))].join(" "), 1000),
+        buttons: clip(roots.map((root) => texts(root, "button, input[type=submit], [role=button]", 400)).join(" "), 1000),
+        forms: [
+          ...forms.map((form, index) => ({ group: index, buttons: texts(form, "button, input[type=submit], [role=button]", 500) })),
+          ...containers.map((node, index) => ({ group: 1000 + index, buttons: texts(node, "button, input[type=submit], [role=button]", 500) })),
+        ].slice(0, 200),
+        headings: headings(),
+      },
+    };
+  }
+
+  if (location.origin !== origin || signed !== signature) {
+    return false;
+  }
+  const targets = values.map(({ index, kind: wanted, value }) => ({ field: inputs[index], wanted, value }));
+  const fits = ({ field, wanted, value }) => {
+    if (!field) {
+      return false;
+    }
+    if (wanted === "select") {
+      return field.localName === "select" && Number.isInteger(Number(value)) && Number(value) < field.options.length;
+    }
+    return field.localName === "input" && (wanted !== "password" || field.type === "password" || field.type === "text");
+  };
+  if (!targets.every(fits)) {
+    return false;
+  }
+  for (const { field, wanted, value } of targets) {
+    if (wanted === "select") {
+      field.selectedIndex = Number(value);
+    } else {
+      field.focus();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, value);
+    }
+    field.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    field.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+  }
+  return true;
+}

@@ -1,3 +1,5 @@
+const MAX_HOST: usize = 253;
+
 const SECOND_LEVEL: [&str; 10] = ["co", "com", "org", "net", "gov", "ac", "edu", "or", "ne", "go"];
 
 const SHARED_HOSTING: [&str; 17] = [
@@ -79,6 +81,72 @@ pub fn site(url: &str) -> Option<String> {
 pub fn app(url: &str) -> Option<String> {
     let trimmed = url.trim().to_lowercase();
     trimmed.strip_prefix("androidapp://").map(str::trim).filter(|package| !package.is_empty()).map(str::to_owned)
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Origin {
+    pub secure: bool,
+    pub host: String,
+    pub port: Option<u16>,
+}
+
+pub fn origin(text: &str) -> Option<Origin> {
+    let (secure, authority) = match text.split_once("://")? {
+        ("https", authority) => (true, authority),
+        ("http", authority) => (false, authority),
+        _ => return None,
+    };
+    let (host, port) = if let Some(rest) = authority.strip_prefix('[') {
+        let (inside, after) = rest.split_once(']')?;
+        if inside.is_empty() || !inside.chars().all(|character| matches!(character, '0'..='9' | 'a'..='f' | ':' | '.')) {
+            return None;
+        }
+        (inside, after)
+    } else {
+        let (host, after) = authority.find(':').map_or((authority, ""), |at| authority.split_at(at));
+        let labels_ok = host.split('.').all(|label| {
+            !label.is_empty() && label.len() <= 63 && !label.starts_with('-') && !label.ends_with('-')
+                && label.chars().all(|character| character.is_ascii_lowercase() || character.is_ascii_digit() || character == '-')
+        });
+        if host.is_empty() || host.len() > MAX_HOST || !labels_ok {
+            return None;
+        }
+        (host, after)
+    };
+    let port = match port.strip_prefix(':') {
+        None if port.is_empty() => None,
+        Some(digits) if (1..=5).contains(&digits.len()) && !digits.starts_with('0') && digits.chars().all(|character| character.is_ascii_digit()) => {
+            let number: u16 = digits.parse().ok()?;
+            (number != default_port(secure)).then_some(number)
+        }
+        _ => return None,
+    };
+    Some(Origin { secure, host: host.to_owned(), port })
+}
+
+pub fn port(url: &str) -> Option<u16> {
+    let url = url.trim().to_lowercase();
+    let (scheme, rest) = url.split_once("://").unwrap_or(("", &url));
+    let authority = rest.split(['/', '?', '#', '\\']).next().unwrap_or("");
+    let authority = authority.rsplit_once('@').map_or(authority, |(_, authority)| authority);
+    let digits = match authority.strip_prefix('[') {
+        Some(rest) => rest.split_once("]:")?.1,
+        None => authority.split_once(':')?.1,
+    };
+    if !digits.chars().all(|character| character.is_ascii_digit()) {
+        return None;
+    }
+    let number: u16 = digits.parse().ok()?;
+    let secure = match scheme {
+        "http" => false,
+        "" | "https" => true,
+        _ => return Some(number),
+    };
+    (number != default_port(secure)).then_some(number)
+}
+
+fn default_port(secure: bool) -> u16 {
+    if secure { 443 } else { 80 }
 }
 
 pub fn same_site(left: &str, right: &str) -> bool {
@@ -196,5 +264,64 @@ mod tests {
         assert_eq!(site("https://[::1]evil.com"), None);
         assert_eq!(site("https://bank.com:abc"), None);
         assert_eq!(site("https://bank.com:80"), Some("bank.com".to_owned()));
+    }
+
+    #[test]
+    fn a_page_origin_is_exactly_what_a_browser_reports() {
+        let page = |secure: bool, host: &str, port: Option<u16>| Some(Origin { secure, host: host.to_owned(), port });
+        assert_eq!(origin("https://example.com"), page(true, "example.com", None));
+        assert_eq!(origin("http://127.0.0.1:8000"), page(false, "127.0.0.1", Some(8000)));
+        assert_eq!(origin("https://xn--80ak6aa92e.com:8443"), page(true, "xn--80ak6aa92e.com", Some(8443)));
+        assert_eq!(origin("http://[::1]:8080"), page(false, "::1", Some(8080)));
+        assert_eq!(origin("https://example.com:443"), page(true, "example.com", None));
+        assert_eq!(origin("http://example.com:80"), page(false, "example.com", None));
+        for refused in [
+            "",
+            "null",
+            "example.com",
+            "file:///etc/passwd",
+            "moz-extension://abc",
+            "chrome-extension://fmjicmdijbdlkanalofapibkigndflbh",
+            "ftp://example.com",
+            "HTTPS://example.com",
+            "https://Example.com",
+            "https://example.com/",
+            "https://example.com/login",
+            "https://example.com?x",
+            "https://user@example.com",
+            "https://evil.com\\@bank.com",
+            "https://example.com.",
+            "https://.example.com",
+            "https://exa mple.com",
+            "https://-example.com",
+            "https://example.com:",
+            "https://example.com:0",
+            "https://example.com:080",
+            "https://example.com:65536",
+            "https://example.com:+80",
+            "https://[::1",
+            "https://[]",
+            "https://[::1]x",
+            "https://[::G]",
+        ] {
+            assert_eq!(origin(refused), None, "{refused}");
+        }
+        assert_eq!(origin(&format!("https://{}.com", "a".repeat(64))), None);
+        assert_eq!(origin(&format!("https://{}com", "a.".repeat(130))), None);
+    }
+
+    #[test]
+    fn a_saved_port_is_kept_unless_it_is_the_default_of_its_scheme() {
+        assert_eq!(port("https://example.com"), None);
+        assert_eq!(port("example.com"), None);
+        assert_eq!(port("https://example.com:443/login"), None);
+        assert_eq!(port("http://example.com:80"), None);
+        assert_eq!(port("http://example.com:443"), Some(443));
+        assert_eq!(port("example.com:8443"), Some(8443));
+        assert_eq!(port("https://user:secret@example.com:8443/x"), Some(8443));
+        assert_eq!(port("http://[::1]:8080/"), Some(8080));
+        assert_eq!(port("http://[::1]/"), None);
+        assert_eq!(port("https://example.com:+80"), None);
+        assert_eq!(port("https://example.com:99999"), None);
     }
 }

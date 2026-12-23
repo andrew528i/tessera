@@ -15,7 +15,7 @@ use base64::engine::general_purpose::STANDARD;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tessera_api::{
-    ActivityView, AppView, Code, Created, DeviceView, Entry, ErrorCode, ExportedFile, ExportedPasskey, FieldInput, FileImportReport, Generated,
+    ActivityView, AppView, BrowserPendingView, BrowserView, Code, Created, DeviceView, Entry, ErrorCode, ExportedFile, ExportedPasskey, FieldInput, FileImportReport, Generated,
     GeneratedView, GroupView, HealthView, HiddenDeleted, ImportChoices, ImportPreviewView, ImportRowDetailsView, InviteView, ItemView, ListenView, Moved, MoveRef,
     Placement, Request, Response, Revealed, SearchCandidate, Secret, SmsCode, Status, Style, SyncReport, UndoPreviewView, Undone, VersionView, WebsiteIconView,
 };
@@ -188,6 +188,14 @@ fn daemon_failure(request: &Request, error: tessera_api::ApiError) -> Failure {
         },
         ErrorCode::Network if matches!(request, Request::Pair { .. }) => Failure::Message {
             message: crate::native::tr(network),
+            raw: error.message,
+        },
+        ErrorCode::NotFound if matches!(request, Request::BrowserAnswer { .. }) => Failure::Message {
+            message: crate::native::tr("This pairing request has expired. Ask again from the browser."),
+            raw: error.message,
+        },
+        ErrorCode::NotFound if matches!(request, Request::RemoveBrowser { .. }) => Failure::Message {
+            message: crate::native::tr("This browser was already removed."),
             raw: error.message,
         },
         ErrorCode::WrongPassword if matches!(request, Request::ChangePassword { .. }) => {
@@ -1064,6 +1072,26 @@ impl Client {
         self.call::<Value>(&mut session, &Request::RemoveDevice { fingerprint: fingerprint.to_owned() }, REQUEST_TIMEOUT).map(drop)
     }
 
+    pub fn browser_requests(&self) -> Outcome<Vec<BrowserPendingView>> {
+        let mut session = guard(&self.session);
+        self.call(&mut session, &Request::BrowserPending, REQUEST_TIMEOUT)
+    }
+
+    pub fn answer_browser(&self, code: &str, allow: bool) -> Outcome<()> {
+        let mut session = guard(&self.session);
+        self.call::<Value>(&mut session, &Request::BrowserAnswer { code: code.to_owned(), allow }, REQUEST_TIMEOUT).map(drop)
+    }
+
+    pub fn browsers(&self) -> Outcome<Vec<BrowserView>> {
+        let mut session = guard(&self.session);
+        self.call(&mut session, &Request::Browsers, REQUEST_TIMEOUT)
+    }
+
+    pub fn remove_browser(&self, id: &str) -> Outcome<()> {
+        let mut session = guard(&self.session);
+        self.call::<Value>(&mut session, &Request::RemoveBrowser { id: id.to_owned() }, REQUEST_TIMEOUT).map(drop)
+    }
+
     pub fn history(&self, path: &str) -> Outcome<Vec<VersionView>> {
         let mut session = guard(&self.session);
         self.call(&mut session, &Request::History { id: id(path)? }, REQUEST_TIMEOUT)
@@ -1617,6 +1645,29 @@ mod tests {
             }
             other => panic!("expected a duplicate, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn a_browser_is_paired_only_after_its_code_is_allowed_and_can_be_removed() {
+        let vault = Vault::new();
+        let ask = |name: &str, token: &str| vault.daemon.request(&[json!({ "op": "browser-pair", "name": name, "token": token })])["ok"]["code"].as_str().unwrap().to_owned();
+        let firefox = ask("Firefox", "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG");
+        let brave = ask("Brave", "0123456789abcdefghijklmnopqrstuvwxyzABCDEFG");
+
+        let pending = vault.client.browser_requests().unwrap();
+        assert_eq!(pending.iter().map(|request| (request.code.as_str(), request.name.as_str())).collect::<Vec<_>>(), [(firefox.as_str(), "Firefox"), (brave.as_str(), "Brave")]);
+        vault.client.answer_browser(&firefox, true).unwrap();
+        vault.client.answer_browser(&brave, false).unwrap();
+        assert!(vault.client.browser_requests().unwrap().is_empty(), "answered requests are no longer pending");
+
+        let paired = vault.client.browsers().unwrap();
+        assert_eq!(paired.iter().map(|browser| browser.name.as_str()).collect::<Vec<_>>(), ["Firefox"], "only the allowed browser is paired");
+        assert!(paired[0].added > 0);
+        assert_eq!(vault.client.answer_browser(&firefox, true).unwrap_err().message(), "This pairing request has expired. Ask again from the browser.");
+
+        vault.client.remove_browser(&paired[0].id).unwrap();
+        assert!(vault.client.browsers().unwrap().is_empty());
+        assert_eq!(vault.client.remove_browser(&paired[0].id).unwrap_err().message(), "This browser was already removed.");
     }
 
     #[test]

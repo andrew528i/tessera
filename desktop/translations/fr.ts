@@ -4813,6 +4813,14 @@
         <source>Open the vault with the master password to change it</source>
         <translation>Ouvrez le coffre-fort avec le mot de passe principal pour le modifier</translation>
     </message>
+    <message>
+        <source>Browsers</source>
+        <translation>Navigateurs</translation>
+    </message>
+    <message>
+        <source>Browsers where the Tessera extension fills your logins</source>
+        <translation>Navigateurs où l&apos;extension Tessera remplit vos identifiants</translation>
+    </message>
 </context>
 <context>
     <name>Sidebar</name>
@@ -6608,6 +6616,27 @@
         <source>Saving the entry</source>
         <translation>Sauvegarde de l'entrée</translation>
     </message>
+    <message>
+        <location filename="None" line="+1"/>
+        <source>The TOTP secret must be valid Base32</source>
+        <translation>Le secret TOTP doit être valide en Base32</translation>
+    </message>
+    <message>
+        <source>This pairing request has expired. Ask again from the browser.</source>
+        <translation>Cette demande d&apos;appairage a expiré. Refaites la demande depuis le navigateur.</translation>
+    </message>
+    <message>
+        <source>This browser was already removed.</source>
+        <translation>Ce navigateur a déjà été supprimé.</translation>
+    </message>
+    <message>
+        <source>%1 wants to connect to Tessera</source>
+        <translation>%1 veut se connecter à Tessera</translation>
+    </message>
+    <message>
+        <source>Open Tessera to allow or refuse it.</source>
+        <translation>Ouvrez Tessera pour l&apos;autoriser ou le refuser.</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>
@@ -6796,6 +6825,92 @@
     <message>
         <source>Scan this code with your phone&apos;s camera to join the network</source>
         <translation>Scannez ce code avec l&apos;appareil photo de votre téléphone pour rejoindre le réseau</translation>
+    </message>
+</context>
+<context>
+    <name>BrowserPairing</name>
+    <message>
+        <source>Allow this browser?</source>
+        <translation>Autoriser ce navigateur ?</translation>
+    </message>
+    <message>
+        <source>Allow</source>
+        <translation>Autoriser</translation>
+    </message>
+    <message>
+        <source>Don&apos;t allow</source>
+        <translation>Ne pas autoriser</translation>
+    </message>
+    <message>
+        <source>Allow it only if your browser&apos;s Tessera window shows the same code.</source>
+        <translation>Autorisez-le uniquement si la fenêtre Tessera de votre navigateur affiche le même code.</translation>
+    </message>
+    <message>
+        <source>Browser paired: %1</source>
+        <translation>Navigateur appairé : %1</translation>
+    </message>
+    <message>
+        <source>Browser not paired: %1</source>
+        <translation>Navigateur non appairé : %1</translation>
+    </message>
+    <message>
+        <source>This pairing request has expired. Ask again from the browser.</source>
+        <translation>Cette demande d&apos;appairage a expiré. Refaites la demande depuis le navigateur.</translation>
+    </message>
+</context>
+<context>
+    <name>BrowsersPage</name>
+    <message>
+        <source>Paired %1</source>
+        <translation>Appairé le %1</translation>
+    </message>
+    <message>
+        <source>Browser removed: %1</source>
+        <translation>Navigateur supprimé : %1</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Retour</translation>
+    </message>
+    <message>
+        <source>Browsers</source>
+        <translation>Navigateurs</translation>
+    </message>
+    <message>
+        <source>To pair another browser, open the Tessera extension in it.</source>
+        <translation>Pour appairer un autre navigateur, ouvrez-y l&apos;extension Tessera.</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Retirer</translation>
+    </message>
+    <message>
+        <source>Remove %1</source>
+        <translation>Retirer %1</translation>
+    </message>
+    <message>
+        <source>No browsers are paired. Open the Tessera extension in your browser to pair it.</source>
+        <translation>Aucun navigateur n&apos;est appairé. Ouvrez l&apos;extension Tessera dans votre navigateur pour l&apos;appairer.</translation>
+    </message>
+    <message>
+        <source>Could not load</source>
+        <translation>Impossible de charger</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Réessayer</translation>
+    </message>
+    <message>
+        <source>Remove %1?</source>
+        <translation>Supprimer %1 ?</translation>
+    </message>
+    <message>
+        <source>It can no longer fill logins until you pair it again.</source>
+        <translation>Il ne pourra plus remplir d&apos;identifiants tant que vous ne l&apos;aurez pas appairé à nouveau.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annuler</translation>
     </message>
 </context>
 </TS>

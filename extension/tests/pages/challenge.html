@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Welcome</title></head>
+<body>
+  <h1>Welcome</h1>
+  <form onsubmit="return false">
+    <label>Enter your password <input type="password" id="password" name="Passwd" autocomplete="current-password"></label>
+    <label><input type="checkbox" id="show"> Show password</label>
+    <button type="submit">Next</button>
+  </form>
+  <script>
+    document.getElementById("show").addEventListener("change", (event) => {
+      document.getElementById("password").type = event.target.checked ? "text" : "password";
+    });
+  </script>
+</body>
+</html>

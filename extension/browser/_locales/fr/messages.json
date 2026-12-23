@@ -1,0 +1,266 @@
+{
+  "extensionName": {
+    "message": "Tessera"
+  },
+  "extensionDescription": {
+    "message": "Remplit les identifiants et les cartes depuis Tessera, le gestionnaire de mots de passe post-quantique de cet ordinateur."
+  },
+  "actionTitle": {
+    "message": "Tessera : remplir un identifiant"
+  },
+  "commandOpen": {
+    "message": "Ouvrir Tessera pour remplir un identifiant"
+  },
+  "filling": {
+    "message": "Remplissage de « $VALUE$ »…",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noUsername": {
+    "message": "Aucun nom d'utilisateur"
+  },
+  "lockedTitle": {
+    "message": "Tessera est verrouillé"
+  },
+  "lockedBody": {
+    "message": "Déverrouillez-le dans l'app Tessera de cet ordinateur. Vos identifiants apparaîtront ici aussitôt."
+  },
+  "emptyTitle": {
+    "message": "Aucun identifiant pour $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "emptyBody": {
+    "message": "Recherchez parmi tous vos identifiants ci-dessus, ou ajoutez-en un dans l'app Tessera avec l'adresse de ce site."
+  },
+  "unsupportedTitle": {
+    "message": "Rien à remplir ici"
+  },
+  "unsupportedBody": {
+    "message": "Tessera remplit les identifiants uniquement sur les sites web. Recherchez ci-dessus pour en copier un."
+  },
+  "missingTitle": {
+    "message": "Tessera est injoignable"
+  },
+  "missingBody": {
+    "message": "Le navigateur ne peut pas lancer l'assistant de navigateur de Tessera. Installez-le comme l'indique le guide, puis redémarrez le navigateur."
+  },
+  "notRunningTitle": {
+    "message": "Le démon Tessera ne fonctionne pas"
+  },
+  "notRunningBody": {
+    "message": "Démarrez le démon Tessera sur cet ordinateur comme l'indique le guide, puis rouvrez cette fenêtre."
+  },
+  "noVaultTitle": {
+    "message": "Tessera n'est pas encore configuré"
+  },
+  "noVaultBody": {
+    "message": "Créez ou rejoignez d'abord un coffre-fort dans l'app Tessera."
+  },
+  "noFormTitle": {
+    "message": "Aucun formulaire de connexion sur cette page"
+  },
+  "noFormBody": {
+    "message": "Ouvrez la page du formulaire de connexion, puis réessayez."
+  },
+  "signupTitle": {
+    "message": "C'est un formulaire d'inscription"
+  },
+  "signupBody": {
+    "message": "Pour l'instant, Tessera remplit uniquement les formulaires de connexion."
+  },
+  "nothingSavedTitle": {
+    "message": "Rien à remplir"
+  },
+  "nothingSavedBody": {
+    "message": "Cet identifiant n'a ni nom d'utilisateur ni mot de passe pour les champs de cette page."
+  },
+  "notFoundTitle": {
+    "message": "Cet identifiant n'existe plus"
+  },
+  "notFoundBody": {
+    "message": "Il a été modifié ou supprimé. Rouvrez Tessera pour voir les identifiants actuels."
+  },
+  "changedTitle": {
+    "message": "La page a changé"
+  },
+  "changedBody": {
+    "message": "Rien n'a été rempli. Rouvrez Tessera pour remplir l'identifiant."
+  },
+  "failedTitle": {
+    "message": "Une erreur s'est produite"
+  },
+  "failedBody": {
+    "message": "Tessera n'a pas répondu. Réessayez dans un instant."
+  },
+  "stateUnlocked": {
+    "message": "Débloqué"
+  },
+  "stateLocked": {
+    "message": "Verrouillé"
+  },
+  "searchPlaceholder": {
+    "message": "Rechercher dans tous les identifiants"
+  },
+  "searchLabel": {
+    "message": "Rechercher des identifiants"
+  },
+  "suggestedFor": {
+    "message": "Suggestions pour $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "results": {
+    "message": "Résultats de recherche"
+  },
+  "noResultsTitle": {
+    "message": "Aucun résultat pour « $VALUE$ »",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noResultsBody": {
+    "message": "Essayez un autre mot ou ajoutez l'identifiant dans l'app Tessera."
+  },
+  "fill": {
+    "message": "Remplir"
+  },
+  "fillLogin": {
+    "message": "Remplir $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "copyUsername": {
+    "message": "Copier le nom d'utilisateur"
+  },
+  "copyPassword": {
+    "message": "Copier le mot de passe"
+  },
+  "copyCode": {
+    "message": "Copier le code à usage unique"
+  },
+  "copiedUsername": {
+    "message": "Nom d'utilisateur copié."
+  },
+  "copiedPassword": {
+    "message": "Mot de passe copié."
+  },
+  "copiedCode": {
+    "message": "Code à usage unique copié."
+  },
+  "clearsSoon": {
+    "message": "Le presse-papiers sera vidé dans $VALUE$ secondes.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "copyFailed": {
+    "message": "Impossible de copier. Réessayez."
+  },
+  "otherSiteHint": {
+    "message": "Enregistré pour $VALUE$. Tessera ne remplit un identifiant que sur son propre site ; ici, vous pouvez le copier.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTitle": {
+    "message": "Sans titre"
+  },
+  "inlineButton": {
+    "message": "Remplir avec Tessera (Alt+Flèche bas)"
+  },
+  "continueAs": {
+    "message": "Continuer en tant que $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "hiddenTitle": {
+    "message": "Rien n'a été rempli"
+  },
+  "hiddenBody": {
+    "message": "La page a masqué ou recouvert ce menu. Rouvrez-le depuis le champ."
+  },
+  "insecureTitle": {
+    "message": "Page non sécurisée"
+  },
+  "insecureBody": {
+    "message": "Tessera remplit les cartes uniquement sur les pages avec une connexion sécurisée (https)."
+  },
+  "guide": {
+    "message": "Ouvrir le guide"
+  },
+  "loadingTitle": {
+    "message": "Recherche des identifiants…"
+  },
+  "pairTitle": {
+    "message": "Associer ce navigateur à Tessera"
+  },
+  "pairBody": {
+    "message": "Tessera Desktop demande s'il faut autoriser ce navigateur. Autorisez-le seulement s'il affiche ce code :"
+  },
+  "pairWaiting": {
+    "message": "En attente de votre réponse dans Tessera Desktop. S'il est verrouillé, déverrouillez-le d'abord."
+  },
+  "unpairedTitle": {
+    "message": "Ce navigateur n'est pas associé"
+  },
+  "unpairedBody": {
+    "message": "Ouvrez Tessera depuis le bouton de la barre d'outils pour l'associer."
+  },
+  "outdatedTitle": {
+    "message": "Tessera doit être mis à jour"
+  },
+  "outdatedBody": {
+    "message": "Mettez Tessera à jour sur cet ordinateur pour que cette extension puisse l'utiliser."
+  },
+  "busyTitle": {
+    "message": "Trop de demandes"
+  },
+  "busyBody": {
+    "message": "D'autres navigateurs attendent une autorisation. Répondez-y dans Tessera Desktop, puis réessayez."
+  },
+  "otherSiteToast": {
+    "message": "Enregistré pour $VALUE$. Tessera le remplit seulement là-bas ; ici, utilisez les boutons de copie.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "unlock": {
+    "message": "Déverrouiller Tessera"
+  },
+  "unlockFailed": {
+    "message": "Impossible d'ouvrir Tessera. Ouvrez-le depuis vos applications et déverrouillez-le."
+  },
+  "menuEmptyBody": {
+    "message": "Ajoutez-en un dans l'app Tessera avec l'adresse de ce site."
+  },
+  "noCardsTitle": {
+    "message": "Aucune carte enregistrée"
+  },
+  "noCardsBody": {
+    "message": "Ajoutez une carte dans l'app Tessera pour la remplir ici."
+  }
+}

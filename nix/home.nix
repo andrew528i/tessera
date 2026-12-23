@@ -7,6 +7,10 @@
 
 let
   cfg = config.programs.tessera-desktop;
+  browser = config.programs.tessera-browser;
+  host = "dev.panzer.tessera.json";
+  firefoxHost = "${browser.package}/lib/mozilla/native-messaging-hosts/${host}";
+  chromiumHost = "${browser.package}/etc/chromium/native-messaging-hosts/${host}";
 in
 {
   imports = [
@@ -35,21 +39,43 @@ in
     };
   };
 
-  config = lib.mkIf cfg.enable {
-    home.packages = [ cfg.package ];
-    home.file.".config/tessera-desktop/managed.ini" = lib.mkIf (cfg.shortcut != null || cfg.autostart != null) {
-      text = lib.concatStringsSep "\n" (
-        [ "[general]" ]
-        ++ lib.optional (cfg.shortcut != null) "shortcut=${cfg.shortcut}"
-        ++ lib.optional (cfg.autostart != null) "autostart=${lib.boolToString cfg.autostart}"
-      ) + "\n";
+  options.programs.tessera-browser = {
+    enable = lib.mkEnableOption "the helper that lets the Tessera browser extension fill logins in Firefox, Brave, Chromium and Chrome";
+    package = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.callPackage ./package.nix { };
+      defaultText = lib.literalMD "Tessera built from this repository";
+      description = "The Tessera package the browser helper and the extension come from. The extension itself is in its share/tessera/browser folder.";
     };
-    home.activation.tesseraDesktopServices = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
-      bus="/run/user/$(id -u)/bus"
-      if [ -S "$bus" ]; then
-        run ${lib.getExe' pkgs.systemd "busctl"} --address="unix:path=$bus" call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus ReloadConfig \
-          || echo "Tessera Desktop: the session bus did not reload its services, the old version starts until the next login" >&2
-      fi
-    '';
   };
+
+  config = lib.mkMerge [
+    (lib.mkIf browser.enable {
+      home.packages = [ browser.package ];
+      home.file = {
+        ".mozilla/native-messaging-hosts/${host}".source = firefoxHost;
+        ".config/mozilla/native-messaging-hosts/${host}".source = firefoxHost;
+        ".config/BraveSoftware/Brave-Browser/NativeMessagingHosts/${host}".source = chromiumHost;
+        ".config/chromium/NativeMessagingHosts/${host}".source = chromiumHost;
+        ".config/google-chrome/NativeMessagingHosts/${host}".source = chromiumHost;
+      };
+    })
+    (lib.mkIf cfg.enable {
+      home.packages = [ cfg.package ];
+      home.file.".config/tessera-desktop/managed.ini" = lib.mkIf (cfg.shortcut != null || cfg.autostart != null) {
+        text = lib.concatStringsSep "\n" (
+          [ "[general]" ]
+          ++ lib.optional (cfg.shortcut != null) "shortcut=${cfg.shortcut}"
+          ++ lib.optional (cfg.autostart != null) "autostart=${lib.boolToString cfg.autostart}"
+        ) + "\n";
+      };
+      home.activation.tesseraDesktopServices = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+        bus="/run/user/$(id -u)/bus"
+        if [ -S "$bus" ]; then
+          run ${lib.getExe' pkgs.systemd "busctl"} --address="unix:path=$bus" call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus ReloadConfig \
+            || echo "Tessera Desktop: the session bus did not reload its services, the old version starts until the next login" >&2
+        fi
+      '';
+    })
+  ];
 }

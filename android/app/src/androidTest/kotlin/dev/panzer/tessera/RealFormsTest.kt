@@ -285,7 +285,7 @@ class RealFormsTest {
         field(0)
         val segment = fresh(before)
         assertTrue(offered(segment), offered(segment).contains("matches=1"))
-        waitJournal("the entry without a username is skipped") { journal().substring(before).contains("no dataset for No login name: the entry has nothing for fields usernames=1 passwords=0") }
+        waitJournal("the entry without a username is skipped") { journal().substring(before).contains("no dataset for an entry: it has nothing for fields usernames=1 passwords=0") }
         device.pressBack()
     }
 
@@ -307,7 +307,7 @@ class RealFormsTest {
         field(0)
         val segment = fresh(before)
         assertTrue(offered(segment), offered(segment).contains("local=true"))
-        waitJournal("the saved email is not offered on a local-part field") { journal().substring(before).contains("not offering Proton login on a username field with a fixed domain") }
+        waitJournal("the saved email is not offered on a local-part field") { journal().substring(before).contains("not offering an entry on a username field with a fixed domain") }
         device.pressBack()
     }
 

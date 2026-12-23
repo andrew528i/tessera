@@ -196,6 +196,11 @@ QtObject {
     function addDevice(name) { record("addDevice", [name]) }
     function renameDevice(fingerprint, name) { record("renameDevice", [fingerprint, name]) }
     function removeDevice(fingerprint) { record("removeDevice", [fingerprint]) }
+    function loadBrowserRequests() { record("loadBrowserRequests") }
+    function answerBrowser(code, allow) { record("answerBrowser", [code, allow]) }
+    function notifyBrowser(name) { record("notifyBrowser", [name]) }
+    function loadBrowsers() { record("loadBrowsers") }
+    function removeBrowser(id) { record("removeBrowser", [id]) }
     function deleteEntries(paths) { record("deleteEntries", [paths]) }
     function restoreEntries(paths) { record("restoreEntries", [paths]) }
     function purgeEntry(path) { record("purgeEntry", [path]) }

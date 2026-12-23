@@ -1,0 +1,266 @@
+{
+  "extensionName": {
+    "message": "Tessera"
+  },
+  "extensionDescription": {
+    "message": "Füllt Anmeldungen und Karten aus Tessera aus, dem Post-Quanten-Passwortmanager auf diesem Computer."
+  },
+  "actionTitle": {
+    "message": "Tessera: Anmeldung ausfüllen"
+  },
+  "commandOpen": {
+    "message": "Tessera öffnen, um eine Anmeldung auszufüllen"
+  },
+  "filling": {
+    "message": "„$VALUE$“ wird ausgefüllt…",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noUsername": {
+    "message": "Kein Benutzername"
+  },
+  "lockedTitle": {
+    "message": "Tessera ist gesperrt"
+  },
+  "lockedBody": {
+    "message": "Entsperren Sie Tessera in der Tessera-App auf diesem Computer. Ihre Anmeldungen erscheinen danach sofort hier."
+  },
+  "emptyTitle": {
+    "message": "Keine Anmeldungen für $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "emptyBody": {
+    "message": "Durchsuchen Sie oben alle Anmeldungen oder legen Sie in der Tessera-App eine mit der Adresse dieser Website an."
+  },
+  "unsupportedTitle": {
+    "message": "Hier gibt es nichts auszufüllen"
+  },
+  "unsupportedBody": {
+    "message": "Tessera füllt Anmeldungen nur auf Websites aus. Suchen Sie oben, um eine Anmeldung zu kopieren."
+  },
+  "missingTitle": {
+    "message": "Tessera ist nicht erreichbar"
+  },
+  "missingBody": {
+    "message": "Der Browser kann den Browser-Helfer von Tessera nicht starten. Installieren Sie ihn wie in der Anleitung beschrieben und starten Sie den Browser neu."
+  },
+  "notRunningTitle": {
+    "message": "Der Tessera-Daemon läuft nicht"
+  },
+  "notRunningBody": {
+    "message": "Starten Sie den Tessera-Daemon auf diesem Computer wie in der Anleitung beschrieben und öffnen Sie dies dann erneut."
+  },
+  "noVaultTitle": {
+    "message": "Tessera ist noch nicht eingerichtet"
+  },
+  "noVaultBody": {
+    "message": "Erstellen Sie zuerst in der Tessera-App einen Tresor oder treten Sie einem bei."
+  },
+  "noFormTitle": {
+    "message": "Kein Anmeldeformular auf dieser Seite"
+  },
+  "noFormBody": {
+    "message": "Öffnen Sie die Seite mit dem Anmeldeformular und versuchen Sie es erneut."
+  },
+  "signupTitle": {
+    "message": "Das ist ein Registrierungsformular"
+  },
+  "signupBody": {
+    "message": "Tessera füllt vorerst nur Anmeldeformulare aus."
+  },
+  "nothingSavedTitle": {
+    "message": "Nichts auszufüllen"
+  },
+  "nothingSavedBody": {
+    "message": "Diese Anmeldung hat keinen Benutzernamen und kein Passwort für die Felder auf dieser Seite."
+  },
+  "notFoundTitle": {
+    "message": "Diese Anmeldung gibt es nicht mehr"
+  },
+  "notFoundBody": {
+    "message": "Sie wurde geändert oder gelöscht. Öffnen Sie Tessera erneut, um die aktuellen Anmeldungen zu sehen."
+  },
+  "changedTitle": {
+    "message": "Die Seite hat sich geändert"
+  },
+  "changedBody": {
+    "message": "Es wurde nichts ausgefüllt. Öffnen Sie Tessera erneut, um die Anmeldung auszufüllen."
+  },
+  "failedTitle": {
+    "message": "Etwas ist schiefgelaufen"
+  },
+  "failedBody": {
+    "message": "Tessera hat nicht geantwortet. Versuchen Sie es gleich noch einmal."
+  },
+  "stateUnlocked": {
+    "message": "Entsperrt"
+  },
+  "stateLocked": {
+    "message": "Gesperrt"
+  },
+  "searchPlaceholder": {
+    "message": "Alle Anmeldungen durchsuchen"
+  },
+  "searchLabel": {
+    "message": "Anmeldungen durchsuchen"
+  },
+  "suggestedFor": {
+    "message": "Vorschläge für $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "results": {
+    "message": "Suchergebnisse"
+  },
+  "noResultsTitle": {
+    "message": "Nichts gefunden für „$VALUE$“",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noResultsBody": {
+    "message": "Versuchen Sie ein anderes Wort oder legen Sie die Anmeldung in der Tessera-App an."
+  },
+  "fill": {
+    "message": "Ausfüllen"
+  },
+  "fillLogin": {
+    "message": "$VALUE$ ausfüllen",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "copyUsername": {
+    "message": "Benutzernamen kopieren"
+  },
+  "copyPassword": {
+    "message": "Passwort kopieren"
+  },
+  "copyCode": {
+    "message": "Einmalcode kopieren"
+  },
+  "copiedUsername": {
+    "message": "Benutzername kopiert."
+  },
+  "copiedPassword": {
+    "message": "Passwort kopiert."
+  },
+  "copiedCode": {
+    "message": "Einmalcode kopiert."
+  },
+  "clearsSoon": {
+    "message": "Die Zwischenablage wird in $VALUE$ Sekunden geleert.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "copyFailed": {
+    "message": "Kopieren fehlgeschlagen. Versuchen Sie es erneut."
+  },
+  "otherSiteHint": {
+    "message": "Gespeichert für $VALUE$. Tessera füllt eine Anmeldung nur auf ihrer eigenen Website aus, hier können Sie sie kopieren.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTitle": {
+    "message": "Ohne Titel"
+  },
+  "inlineButton": {
+    "message": "Mit Tessera ausfüllen (Alt+Pfeil nach unten)"
+  },
+  "continueAs": {
+    "message": "Weiter als $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "hiddenTitle": {
+    "message": "Es wurde nichts ausgefüllt"
+  },
+  "hiddenBody": {
+    "message": "Die Seite hat dieses Menü verdeckt oder ausgeblendet. Öffnen Sie es erneut über das Feld."
+  },
+  "insecureTitle": {
+    "message": "Keine sichere Seite"
+  },
+  "insecureBody": {
+    "message": "Tessera füllt Karten nur auf Seiten mit sicherer Verbindung (https) aus."
+  },
+  "guide": {
+    "message": "Anleitung öffnen"
+  },
+  "loadingTitle": {
+    "message": "Anmeldungen werden gesucht…"
+  },
+  "pairTitle": {
+    "message": "Diesen Browser mit Tessera verbinden"
+  },
+  "pairBody": {
+    "message": "Tessera Desktop fragt, ob dieser Browser erlaubt werden soll. Erlauben Sie ihn nur, wenn dort dieser Code steht:"
+  },
+  "pairWaiting": {
+    "message": "Warten auf Ihre Antwort in Tessera Desktop. Ist es gesperrt, entsperren Sie es zuerst."
+  },
+  "unpairedTitle": {
+    "message": "Dieser Browser ist nicht verbunden"
+  },
+  "unpairedBody": {
+    "message": "Öffnen Sie Tessera über die Schaltfläche in der Symbolleiste, um ihn zu verbinden."
+  },
+  "outdatedTitle": {
+    "message": "Tessera muss aktualisiert werden"
+  },
+  "outdatedBody": {
+    "message": "Aktualisieren Sie Tessera auf diesem Computer, damit diese Erweiterung es nutzen kann."
+  },
+  "busyTitle": {
+    "message": "Zu viele Anfragen"
+  },
+  "busyBody": {
+    "message": "Andere Browser warten auf eine Freigabe. Beantworten Sie diese in Tessera Desktop und versuchen Sie es dann erneut."
+  },
+  "otherSiteToast": {
+    "message": "Gespeichert für $VALUE$. Tessera füllt sie nur dort aus; nutzen Sie hier die Kopierschaltflächen.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "unlock": {
+    "message": "Tessera entsperren"
+  },
+  "unlockFailed": {
+    "message": "Tessera konnte nicht geöffnet werden. Öffnen Sie es über Ihre Apps und entsperren Sie es."
+  },
+  "menuEmptyBody": {
+    "message": "Fügen Sie in der Tessera-App eine mit der Adresse dieser Website hinzu."
+  },
+  "noCardsTitle": {
+    "message": "Keine Karten gespeichert"
+  },
+  "noCardsBody": {
+    "message": "Fügen Sie in der Tessera-App eine Karte hinzu, um sie hier auszufüllen."
+  }
+}

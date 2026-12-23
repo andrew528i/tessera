@@ -487,6 +487,21 @@ pub mod qobject {
         #[cxx_name = "addDevice"]
         fn add_device(self: Pin<&mut Backend>, name: &QString);
         #[qinvokable]
+        #[cxx_name = "loadBrowserRequests"]
+        fn load_browser_requests(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "answerBrowser"]
+        fn answer_browser(self: Pin<&mut Backend>, code: &QString, allow: bool);
+        #[qinvokable]
+        #[cxx_name = "notifyBrowser"]
+        fn notify_browser(self: &Backend, name: &QString);
+        #[qinvokable]
+        #[cxx_name = "loadBrowsers"]
+        fn load_browsers(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "removeBrowser"]
+        fn remove_browser(self: Pin<&mut Backend>, id: &QString);
+        #[qinvokable]
         #[cxx_name = "loadListen"]
         fn load_listen(self: Pin<&mut Backend>);
         #[qinvokable]
@@ -1505,6 +1520,31 @@ impl qobject::Backend {
     pub fn add_device(self: Pin<&mut Self>, name: &QString) {
         let name = name.to_string();
         self.drive(move |controller| controller.invite(name));
+    }
+
+    pub fn load_browser_requests(self: Pin<&mut Self>) {
+        self.drive(Controller::load_browser_requests);
+    }
+
+    pub fn notify_browser(&self, name: &QString) {
+        let summary = crate::native::trn("%1 wants to connect to Tessera", &[&name.to_string()]);
+        let body = crate::native::tr("Open Tessera to allow or refuse it.");
+        let action = crate::native::tr("Open Tessera");
+        thread::spawn(move || platform::notify_open(&summary, &body, &action));
+    }
+
+    pub fn answer_browser(self: Pin<&mut Self>, code: &QString, allow: bool) {
+        let code = code.to_string();
+        self.drive(move |controller| controller.answer_browser(code, allow));
+    }
+
+    pub fn load_browsers(self: Pin<&mut Self>) {
+        self.drive(Controller::load_browsers);
+    }
+
+    pub fn remove_browser(self: Pin<&mut Self>, id: &QString) {
+        let id = id.to_string();
+        self.drive(move |controller| controller.remove_browser(id));
     }
 
     pub fn load_listen(self: Pin<&mut Self>) {

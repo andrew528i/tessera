@@ -1,0 +1,746 @@
+#!/usr/bin/env python3
+import argparse
+import base64
+import functools
+import http.server
+import json
+import os
+import pathlib
+import socket
+import subprocess
+import tempfile
+import threading
+import time
+
+CTRL = "\ue009"
+SHIFT = "\ue008"
+ENTER = "\ue007"
+ESCAPE = "\ue00c"
+EXTENSION_ID = "tessera@panzer.dev"
+ALT = "\ue00a"
+DOWN = "\ue015"
+TITLE = "Tessera test site"
+USERNAME = "e2e@example.com"
+PASSWORD = "e2e-Secret-Password-1"
+SECOND = "Second account"
+SECOND_USERNAME = "second@example.com"
+SECOND_PASSWORD = "e2e-Second-Password-2"
+CARD = "Test Visa"
+
+
+class Daemon:
+    def __init__(self, path):
+        self.socket = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.socket.connect(path)
+        self.reader = self.socket.makefile("rb")
+
+    def call(self, request):
+        self.socket.sendall(json.dumps(request).encode() + b"\n")
+        reply = json.loads(self.reader.readline())
+        if "error" in reply:
+            raise RuntimeError(f"{request['op']}: {reply['error']}")
+        return reply["ok"]
+
+    def close(self):
+        self.reader.close()
+        self.socket.close()
+
+
+class Marionette:
+    def __init__(self, port):
+        deadline = time.time() + 60
+        while True:
+            try:
+                self.socket = socket.create_connection(("127.0.0.1", port), timeout=60)
+                break
+            except OSError:
+                if time.time() > deadline:
+                    raise
+                time.sleep(0.5)
+        self.buffer = b""
+        self.counter = 0
+        self.receive()
+
+    def receive(self):
+        while b":" not in self.buffer:
+            self.buffer += self.read()
+        length, _, rest = self.buffer.partition(b":")
+        length = int(length)
+        while len(rest) < length:
+            rest += self.read()
+        self.buffer = rest[length:]
+        return json.loads(rest[:length])
+
+    def read(self):
+        chunk = self.socket.recv(65536)
+        if not chunk:
+            raise RuntimeError("Firefox closed the Marionette connection")
+        return chunk
+
+    def call(self, name, **parameters):
+        self.counter += 1
+        body = json.dumps([0, self.counter, name, parameters]).encode()
+        self.socket.sendall(str(len(body)).encode() + b":" + body)
+        while True:
+            _, counter, error, result = self.receive()
+            if counter == self.counter:
+                break
+        if error:
+            raise RuntimeError(f"{name}: {error.get('error')}: {error.get('message')}")
+        return result
+
+    def context(self, value):
+        self.call("Marionette:SetContext", value=value)
+
+    def run(self, script, *args):
+        return self.call("WebDriver:ExecuteScript", script=script, args=list(args))["value"]
+
+    def find(self, selector):
+        return self.call("WebDriver:FindElement", using="css selector", value=selector)["value"]
+
+    def keys(self, *values):
+        down = [{"type": "keyDown", "value": value} for value in values]
+        up = [{"type": "keyUp", "value": value} for value in reversed(values)]
+        self.call("WebDriver:PerformActions", actions=[{"type": "key", "id": "keyboard", "actions": down + up}])
+        self.call("WebDriver:ReleaseActions")
+
+
+def wait(what, check, seconds=15):
+    deadline = time.time() + seconds
+    while True:
+        value = check()
+        if value:
+            return value
+        if time.time() > deadline:
+            raise AssertionError(f"timed out waiting for {what}")
+        time.sleep(0.2)
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+POPUP = "document.querySelector('browser.webextension-popup-browser')"
+INLINE = (
+    "const host = document.querySelector('tessera-inline');"
+    "const root = host && host.openOrClosedShadowRoot;"
+    "const box = (node) => { if (!node || !node.isConnected) return null; const r = node.getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2, top: r.top, left: r.left, width: r.width, height: r.height}; };"
+    "return {button: box(root && root.querySelector('button')), menu: box(root && root.querySelector('iframe'))};"
+)
+
+MENU = (
+    "const page = document.querySelector('tessera-inline')?.openOrClosedShadowRoot?.querySelector('iframe')?.contentDocument;"
+    "if (!page || page.readyState !== 'complete') return null;"
+    "const state = page.getElementById('state'); const list = page.getElementById('list');"
+    "return {state: state.hidden ? '' : state.dataset.state, unlock: page.getElementById('unlock')?.textContent ?? '',"
+    " rows: list.hidden ? [] : [...list.querySelectorAll('.title')].map((node) => node.textContent)};"
+)
+
+
+class Browser:
+    def __init__(self, marionette, shots):
+        self.m = marionette
+        self.shots = shots
+
+    def open(self, url):
+        self.m.context("content")
+        self.m.call("WebDriver:Navigate", url=url)
+
+    def popup(self):
+        self.m.context("chrome")
+        self.m.keys(CTRL, SHIFT, "L")
+        wait("the popup", lambda: self.m.run(
+            f"const popup = {POPUP};"
+            "return popup && popup.contentDocument?.readyState === 'complete' && popup.contentDocument.getElementById('vault') ? true : null;"))
+
+    def popup_run(self, script):
+        self.m.context("chrome")
+        return self.m.run(f"const page = {POPUP}?.contentDocument; if (!page) return null; {script}")
+
+    def popup_state(self, ready=lambda state: True):
+        def read():
+            state = self.popup_run(
+                "const state = page.getElementById('state');"
+                "const list = page.getElementById('list');"
+                "const vault = page.getElementById('vault');"
+                "const pill = vault.hidden ? '' : vault.textContent;"
+                "if (!state.hidden && state.dataset.state === 'loading') return null;"
+                "if (!state.hidden) return {state: state.querySelector('h2')?.textContent ?? '',"
+                " body: state.querySelector('p')?.textContent ?? '', code: state.querySelector('.code')?.textContent ?? '', vault: pill,"
+                " unlock: state.querySelector('#unlock')?.textContent ?? '', focused: page.activeElement?.id ?? ''};"
+                "if (!list.hidden) return {logins: [...list.querySelectorAll('.title')].map((node) => node.textContent),"
+                " active: list.querySelector('[aria-selected=true] .title')?.textContent, section: page.getElementById('section').textContent,"
+                " searching: page.activeElement === page.getElementById('search'), vault: pill};"
+                "return null;")
+            return state if state and ready(state) else None
+        return wait("the popup to settle", read)
+
+    def press(self, *keys):
+        self.m.context("chrome")
+        self.m.keys(*keys)
+
+    def type(self, text):
+        self.m.context("chrome")
+        for character in text:
+            self.m.keys(character)
+
+    def shot_popup(self, name):
+        if not self.shots:
+            return
+        self.m.context("chrome")
+        time.sleep(0.3)
+        try:
+            picture = self.m.run(
+                f"const popup = {POPUP};"
+                "return popup.browsingContext.currentWindowGlobal.drawSnapshot(null, 1, 'white').then((bitmap) => {"
+                " const canvas = document.createElementNS('http://www.w3.org/1999/xhtml', 'canvas');"
+                " canvas.width = bitmap.width; canvas.height = bitmap.height;"
+                " canvas.getContext('2d').drawImage(bitmap, 0, 0);"
+                " return canvas.toDataURL('image/png'); });")
+        except RuntimeError as error:
+            print(f"note  no screenshot {name}: {error}", flush=True)
+            return
+        (self.shots / f"{name}.png").write_bytes(base64.b64decode(picture.split(",", 1)[1]))
+
+    def shot_page(self, name):
+        if not self.shots:
+            return
+        self.m.context("content")
+        picture = self.m.call("WebDriver:TakeScreenshot", full=False)["value"]
+        (self.shots / f"{name}.png").write_bytes(base64.b64decode(picture))
+
+    def closed(self, what):
+        self.m.context("chrome")
+        wait(what, lambda: self.m.run(f"return {POPUP} ? null : true;"))
+
+    def close_popup(self):
+        self.press(ESCAPE)
+        self.closed("the popup to close")
+
+    def choose(self):
+        self.press(ENTER)
+        self.closed("the popup to close after filling")
+
+    def values(self, script):
+        self.m.context("content")
+        return self.m.run(script)
+
+    def fields(self, selector="#username, #password, #trap, #trap-password", root="document"):
+        return self.values(
+            f"return Object.fromEntries([...{root}.querySelectorAll('{selector}')]"
+            ".map((input) => [input.id, {value: input.value, typed: input.dataset.typed || ''}]));")
+
+    def inline(self):
+        self.m.context("content")
+        return self.m.call("WebDriver:ExecuteScript", script=INLINE, args=[], sandbox="system")["value"]
+
+    def click_at(self, x, y):
+        self.m.context("content")
+        actions = [{"type": "pointerMove", "x": int(x), "y": int(y), "origin": "viewport"}, {"type": "pointerDown", "button": 0}, {"type": "pointerUp", "button": 0}]
+        self.m.call("WebDriver:PerformActions", actions=[{"type": "pointer", "id": "mouse", "parameters": {"pointerType": "mouse"}, "actions": actions}])
+        self.m.call("WebDriver:ReleaseActions")
+
+    def click(self, script):
+        box = self.values(f"const node = {script}; node.scrollIntoView({{block: 'center'}}); const r = node.getBoundingClientRect();"
+                          "const frame = node.ownerDocument.defaultView.frameElement; const o = frame ? frame.getBoundingClientRect() : {left: 0, top: 0};"
+                          "return {x: o.left + r.left + Math.min(20, r.width / 2), y: o.top + r.top + r.height / 2};")
+        self.click_at(box["x"], box["y"])
+
+    def keys(self, *values):
+        self.m.context("content")
+        self.m.keys(*values)
+
+    def menu_view(self):
+        self.m.context("content")
+        return self.m.call("WebDriver:ExecuteScript", script=MENU, args=[], sandbox="system")["value"]
+
+    def icon(self):
+        return wait("the Tessera icon in the field", lambda: self.inline()["button"])
+
+    def no_icon(self):
+        time.sleep(1.2)
+        return self.inline()["button"] is None
+
+    def open_menu(self):
+        button = self.icon()
+        self.click_at(button["x"], button["y"])
+        menu = wait("the inline menu", lambda: self.inline()["menu"])
+        time.sleep(1.0)
+        return menu
+
+    def pick(self, row=0):
+        menu = self.open_menu()
+        self.click_at(menu["left"] + 60, menu["top"] + 40 + 23 + row * 46)
+
+
+def firefox_profile(directory, marionette_port, dark, language):
+    prefs = {
+        "marionette.port": marionette_port,
+        "browser.shell.checkDefaultBrowser": False,
+        "browser.startup.homepage_override.mstone": "ignore",
+        "browser.aboutwelcome.enabled": False,
+        "datareporting.policy.dataSubmissionEnabled": False,
+        "toolkit.telemetry.reportingpolicy.firstRun": False,
+        "app.update.disabledForTesting": True,
+        "extensions.autoDisableScopes": 0,
+        "intl.locale.requested": language,
+        "ui.systemUsesDarkTheme": 1 if dark else 0,
+        "extensions.webextensions.remote": False,
+    }
+    lines = [f"user_pref({json.dumps(name)}, {json.dumps(value)});" for name, value in prefs.items()]
+    (directory / "user.js").write_text("\n".join(lines) + "\n")
+
+
+def install_manifests(host):
+    manifest = {
+        "name": "dev.panzer.tessera",
+        "description": "Tessera browser helper",
+        "path": host,
+        "type": "stdio",
+        "allowed_extensions": [EXTENSION_ID],
+    }
+    written = []
+    for folder in (pathlib.Path.home() / ".mozilla/native-messaging-hosts", pathlib.Path.home() / ".config/mozilla/native-messaging-hosts"):
+        path = folder / "dev.panzer.tessera.json"
+        if path.exists():
+            continue
+        folder.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(manifest, indent=2) + "\n")
+        written.append(path)
+    return written
+
+
+def create(desk, kind, fields):
+    return desk.call({"op": "create", "kind": kind, "fields": [{"name": name, "value": value} for name, value in fields]})["id"]
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Fill logins and cards end to end with the Tessera extension in headless Firefox")
+    parser.add_argument("--host", required=True, help="full path of tessera-browser-host")
+    parser.add_argument("--extension", required=True, help="the Firefox build of the extension")
+    parser.add_argument("--password", default="correct horse battery")
+    parser.add_argument("--socket", default=os.environ.get("TESSERA_SOCKET", "/run/tessera/tessera.sock"))
+    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--marionette", type=int, default=2829)
+    parser.add_argument("--shots", help="save screenshots of the popup and the inline menu into this folder")
+    parser.add_argument("--dark", action="store_true", help="run with the dark theme")
+    parser.add_argument("--language", default="en-US", help="the browser language, for example ru")
+    parser.add_argument("--only-shots", action="store_true", help="only take the screenshots, skip the slow checks")
+    arguments = parser.parse_args()
+
+    pages = pathlib.Path(__file__).resolve().parent / "pages"
+    servers = [http.server.ThreadingHTTPServer((address, arguments.port), functools.partial(Quiet, directory=str(pages))) for address in ("127.0.0.1", "127.0.0.2")]
+    for server in servers:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+    site = f"http://127.0.0.1:{arguments.port}"
+    other = f"http://localhost:{arguments.port}"
+    plain = f"http://127.0.0.2:{arguments.port}"
+    folder = {"en-US": "en", "pt-BR": "pt_BR"}.get(arguments.language, arguments.language)
+    messages = json.loads((pathlib.Path(arguments.extension) / f"_locales/{folder}/messages.json").read_text())
+    english = lambda key: messages[key]["message"]
+    shots = pathlib.Path(arguments.shots) if arguments.shots else None
+    if shots:
+        shots.mkdir(parents=True, exist_ok=True)
+
+    desk = Daemon(arguments.socket)
+    desk.call({"op": "unlock", "password": arguments.password})
+    created = [
+        create(desk, "login", [("title", TITLE), ("username", USERNAME), ("password", PASSWORD), ("urls", site + "/login")]),
+        create(desk, "login", [("title", SECOND), ("username", SECOND_USERNAME), ("password", SECOND_PASSWORD), ("urls", site),
+                               ("totp", "otpauth://totp/Second?secret=JBSWY3DPEHPK3PXP")]),
+        create(desk, "card", [("title", CARD), ("card.holder", "Alex Doe"), ("card.number", "4111 1111 1111 1111"), ("card.expiry", "08/29"), ("card.cvv", "123")]),
+    ]
+
+    written = install_manifests(arguments.host)
+    profile = tempfile.TemporaryDirectory(prefix="tessera-e2e-")
+    firefox_profile(pathlib.Path(profile.name), arguments.marionette, arguments.dark, arguments.language)
+    firefox = subprocess.Popen(
+        ["firefox", "--headless", "--marionette", "--remote-allow-system-access", "--no-remote", "--profile", profile.name, "about:blank"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={**os.environ, "MOZ_HEADLESS": "1", "MOZ_HEADLESS_WIDTH": "1280", "MOZ_HEADLESS_HEIGHT": "800"})
+    checks = []
+
+    def check(name, condition, detail=""):
+        checks.append((name, bool(condition)))
+        print(("ok    " if condition else "FAIL  ") + name + (f" ({detail})" if detail and not condition else ""), flush=True)
+
+    def guarded(name, run):
+        try:
+            run()
+        except Exception as error:
+            check(name, False, repr(error))
+
+    m = None
+    try:
+        m = Marionette(arguments.marionette)
+        m.call("WebDriver:NewSession", capabilities={})
+        langpack = pathlib.Path(f"/usr/lib64/firefox/langpacks/langpack-{arguments.language}@firefox.mozilla.org.xpi")
+        if langpack.exists():
+            m.call("Addon:Install", path=str(langpack), temporary=True)
+            time.sleep(3)
+        m.call("Addon:Install", path=arguments.extension, temporary=True)
+        b = Browser(m, shots)
+        empty = lambda found: all(not field["value"] for field in found.values())
+
+        def pairing():
+            b.open(site + "/login.html")
+            b.popup()
+            state = b.popup_state(lambda state: state.get("code"))
+            b.shot_popup("popup-pair")
+            code = state["code"].replace(" ", "")
+            pending = desk.call({"op": "browser-pending"})
+            check("the popup shows the code Tessera Desktop shows", [entry["code"] for entry in pending] == [code], (state, pending))
+            check("the request names the browser", pending and pending[0]["name"] == "Firefox", pending)
+            desk.call({"op": "browser-answer", "code": code, "allow": True})
+            state = b.popup_state(lambda state: "logins" in state)
+            check("after Allow the popup goes on to the logins", state.get("vault") == english("stateUnlocked"), state)
+            b.close_popup()
+
+        def locked():
+            desk.call({"op": "lock"})
+            b.open(site + "/login.html")
+            b.popup()
+            state = b.popup_state(lambda state: "state" in state and state["state"] != english("loadingTitle"))
+            b.shot_popup("popup-locked")
+            check("a locked vault shows the locked popup", state.get("state") == english("lockedTitle") and state.get("vault") == english("stateLocked"), state)
+            check("the locked popup says how to unlock", state.get("body") == english("lockedBody"), state)
+            check("the locked popup offers Unlock Tessera with the focus on it", state.get("unlock") == english("unlock") and state.get("focused") == "unlock", state)
+            desk.call({"op": "unlock", "password": arguments.password})
+            state = b.popup_state(lambda state: "logins" in state)
+            check("the popup lists the logins by itself after unlocking", sorted(state.get("logins", [])) == sorted([TITLE, SECOND]), state)
+            b.close_popup()
+            desk.call({"op": "lock"})
+            b.open(site + "/login.html")
+            b.click("document.getElementById('username')")
+            b.icon()
+            check("the inline icon stays on a login field while Tessera is locked", True)
+            b.open_menu()
+            view = wait("the locked menu", lambda: (lambda view: view if view and view["state"] == "locked" else None)(b.menu_view()))
+            b.shot_page("inline-locked-menu")
+            check("the locked menu offers Unlock Tessera", view["unlock"] == english("unlock"), view)
+            check("nothing is filled while locked", empty(b.fields()))
+            desk.call({"op": "unlock", "password": arguments.password})
+            view = wait("the menu after unlocking", lambda: (lambda view: view if view and view["rows"] else None)(b.menu_view()))
+            check("the menu lists the logins by itself after unlocking", sorted(view["rows"]) == sorted([TITLE, SECOND]), view)
+
+        def lock_while_open():
+            b.open(site + "/login.html")
+            b.popup()
+            b.popup_state(lambda state: "logins" in state)
+            desk.call({"op": "lock"})
+            state = b.popup_state(lambda state: state.get("state") == english("lockedTitle"))
+            check("the popup notices when Tessera locks while it is open", state.get("vault") == english("stateLocked"), state)
+            b.close_popup()
+            desk.call({"op": "unlock", "password": arguments.password})
+
+        def popup_fill():
+            b.open(site + "/login.html")
+            b.popup()
+            state = b.popup_state()
+            b.shot_popup("popup-logins")
+            check("the popup suggests both logins of this site", sorted(state.get("logins", [])) == sorted([TITLE, SECOND]), state)
+            check("the search field has the focus and the first login is selected", state.get("searching") and state.get("active") in (TITLE, SECOND), state)
+            first = state.get("active")
+            b.choose()
+            values = b.fields()
+            wanted = (USERNAME, PASSWORD) if first == TITLE else (SECOND_USERNAME, SECOND_PASSWORD)
+            check("Enter fills the selected login", (values["username"]["value"], values["password"]["value"]) == wanted, values)
+            check("the page saw typing events", values["username"]["typed"] == "yes" and values["password"]["typed"] == "yes", values)
+            check("hidden and off-screen fields stay empty", values["trap"]["value"] == "" and values["trap-password"]["value"] == "", values)
+            m.context("content")
+            m.call("WebDriver:SwitchToFrame", element=m.find("#frame"))
+            framed = b.fields("#username, #password")
+            m.call("WebDriver:SwitchToParentFrame")
+            check("a cross-origin frame stays empty", empty(framed), framed)
+
+        def popup_search_and_copy():
+            b.open(other + "/login.html")
+            b.popup()
+            state = b.popup_state()
+            b.shot_popup("popup-empty")
+            check("another origin gets no suggestions", state.get("state") and "localhost" in state["state"], state)
+            b.type("second")
+            state = b.popup_state(lambda state: "logins" in state)
+            b.shot_popup("popup-search")
+            check("search finds a login of another site", state.get("logins") == [SECOND], state)
+            b.popup_run("page.querySelector('[aria-selected=true] .ghost:nth-of-type(2)').click(); return true;")
+            toast = wait("the copy toast", lambda: b.popup_run("return page.getElementById('toast').textContent || null;"))
+            check("copying says when the clipboard clears", "15" in toast, toast)
+            m.context("chrome")
+            copied = m.run("return navigator.clipboard.readText();")
+            check("the password is on the clipboard", copied == SECOND_PASSWORD, copied)
+            b.close_popup()
+            time.sleep(16)
+            m.context("chrome")
+            cleared = m.run("return navigator.clipboard.readText();")
+            check("the clipboard is cleared after 15 seconds", cleared == "", cleared)
+            check("a login of another site is never filled", empty(b.fields()))
+
+        def popup_states():
+            b.open(site + "/signup.html")
+            b.popup()
+            b.popup_state(lambda state: "logins" in state)
+            b.press(ENTER)
+            state = b.popup_state(lambda state: "state" in state)
+            check("a sign-up form is not filled with a saved password", state.get("state"), state)
+            b.close_popup()
+            check("the sign-up fields stay empty", empty(b.fields("#new, #confirm")))
+            b.open("about:blank")
+            b.popup()
+            state = b.popup_state()
+            b.shot_popup("popup-unsupported")
+            check("a browser page offers search but no fill", state.get("state"), state)
+            b.close_popup()
+
+        def inline_login():
+            b.open(site + "/login.html")
+            b.click("document.getElementById('username')")
+            b.icon()
+            menu = b.open_menu()
+            b.shot_page("inline-login")
+            check("the inline menu opens under the field", menu["width"] >= 300, menu)
+            b.click_at(menu["left"] + 60, menu["top"] + 40 + 23)
+            values = wait("the inline fill", lambda: (lambda found: found if found["password"]["value"] else None)(b.fields()))
+            check("the inline menu fills the login", values["username"]["value"] in (USERNAME, SECOND_USERNAME) and values["password"]["value"], values)
+            check("the menu closes after filling", wait("the menu to close", lambda: b.inline()["menu"] is None))
+
+        def inline_negative():
+            b.open(site + "/plain.html")
+            for field in ("search", "newsletter", "author", "chat"):
+                b.click(f"document.getElementById('{field}')")
+                check(f"no icon in the {field} field", b.no_icon())
+
+        def inline_clickjacking():
+            b.open(site + "/login.html")
+            b.click("document.getElementById('password')")
+            menu = b.open_menu()
+            m.context("content")
+            m.call("WebDriver:ExecuteScript", script="document.querySelector('tessera-inline').style.opacity = '0.01'; return true;", args=[], sandbox="system")
+            time.sleep(0.5)
+            b.click_at(menu["left"] + 60, menu["top"] + 40 + 23)
+            time.sleep(1.5)
+            check("a menu made transparent by the page fills nothing", empty(b.fields()))
+            b.open(site + "/login.html")
+            b.click("document.getElementById('username')")
+            button = b.icon()
+            b.values(f"document.elementFromPoint({button['x']}, {button['y']}).dispatchEvent(new MouseEvent('click', {{bubbles: true, composed: true}})); return true;")
+            time.sleep(1)
+            check("a click made up by the page opens no menu", b.inline()["menu"] is None)
+
+        def multi_step_reload():
+            b.open(site + "/identifier.html")
+            b.click("document.getElementById('identifierId')")
+            b.icon()
+            b.keys(ALT, DOWN)
+            menu = wait("the menu from the keyboard", lambda: b.inline()["menu"])
+            time.sleep(1.0)
+            b.shot_page("inline-username-step")
+            b.click_at(menu["left"] + 60, menu["top"] + 40 + 23 + 46)
+            filled = wait("the username step", lambda: b.values("return document.getElementById('identifierId').value || null;"))
+            check("a username-only first step is filled", filled in (USERNAME, SECOND_USERNAME), filled)
+            chosen = SECOND_PASSWORD if filled == SECOND_USERNAME else PASSWORD
+            b.values("document.querySelector('form').submit(); return true;")
+            wait("the password step", lambda: b.values("return document.getElementById('password') ? true : null;"))
+            b.click("document.getElementById('password')")
+            menu = b.open_menu()
+            b.shot_page("inline-password-step")
+            b.click_at(menu["left"] + 60, menu["top"] + 40 + 23)
+            password = wait("the password step fill", lambda: b.values("return document.getElementById('password').value || null;"))
+            check("the next page offers the login chosen on the first step first", password == chosen, password)
+            b.click("document.getElementById('show')")
+            b.values("document.getElementById('password').value = ''; return true;")
+            b.click("document.getElementById('password')")
+            b.pick()
+            shown = wait("the shown password fill", lambda: b.values("return document.getElementById('password').value || null;"))
+            check("a password shown as text is still filled", shown == chosen, shown)
+
+        def multi_step_spa():
+            b.open(site + "/steps.html")
+            wait("the late form", lambda: b.values("return document.getElementById('username') ? true : null;"))
+            b.click("document.getElementById('username')")
+            b.pick()
+            filled = wait("the SPA username", lambda: b.values("return document.getElementById('username').value || null;"))
+            check("a form rendered late by script is filled", filled in (USERNAME, SECOND_USERNAME), filled)
+            b.click("document.getElementById('next')")
+            wait("the SPA password step", lambda: b.values("return document.getElementById('password') ? true : null;"))
+            b.click("document.getElementById('password')")
+            b.pick()
+            password = wait("the SPA password", lambda: b.values("return document.getElementById('password').value || null;"))
+            check("the password step after a route change is filled", password in (PASSWORD, SECOND_PASSWORD), password)
+
+        def shadow_and_frames():
+            b.open(site + "/shadow.html")
+            b.click("document.querySelector('login-box').shadowRoot.getElementById('username')")
+            b.pick()
+            found = wait("the shadow fill", lambda: b.values("const root = document.querySelector('login-box').shadowRoot; return root.getElementById('password').value ? [root.getElementById('username').value, root.getElementById('password').value] : null;"))
+            check("fields inside an open shadow root are filled", found[1] in (PASSWORD, SECOND_PASSWORD), found)
+            b.open(site + "/framed.html")
+            wait("the frame", lambda: b.values("const d = document.getElementById('inner').contentDocument; return d && d.getElementById('username') ? true : null;"))
+            b.click("document.getElementById('inner').contentDocument.getElementById('username')")
+            b.pick()
+            found = wait("the framed fill", lambda: b.values("const d = document.getElementById('inner').contentDocument; return d.getElementById('password').value ? [d.getElementById('username').value, d.getElementById('password').value] : null;"))
+            check("fields in a same-origin frame with autocomplete off are filled", found[1] in (PASSWORD, SECOND_PASSWORD), found)
+
+        def one_time_code():
+            b.open(site + "/code.html")
+            b.click("document.getElementById('code')")
+            b.pick()
+            code = wait("the code fill", lambda: b.values("return document.getElementById('code').value || null;"))
+            check("a two-factor field gets the one-time code", len(code) == 6 and code.isdigit(), code)
+
+        def search_enter_race():
+            b.open(site + "/login.html")
+            b.popup()
+            b.popup_state(lambda state: "logins" in state)
+            b.type("second")
+            b.press(ENTER)
+            b.closed("the popup to close after a fast Enter")
+            values = b.fields()
+            check("Enter right after typing fills the login that was typed", values["username"]["value"] == SECOND_USERNAME, values)
+
+        def code_less_login():
+            b.open(site + "/combined.html")
+            b.click("document.getElementById('password')")
+            menu = b.open_menu()
+            b.click_at(menu["left"] + 60, menu["top"] + 40 + 23)
+            found = wait("the combined fill", lambda: (lambda found: found if found["password"]["value"] else None)(b.fields("#username, #password, #code")))
+            first_has_code = found["username"]["value"] == SECOND_USERNAME
+            check("a login fills its username and password on a form with a code field", found["password"]["value"] in (PASSWORD, SECOND_PASSWORD), found)
+            check("the code field gets a code only from a login that has one", bool(found["code"]["value"]) == first_has_code, found)
+            b.open(site + "/combined.html")
+            b.click("document.getElementById('username')")
+            menu = b.open_menu()
+            b.click_at(menu["left"] + 60, menu["top"] + 40 + 23 + 46)
+            found = wait("the second combined fill", lambda: (lambda found: found if found["password"]["value"] else None)(b.fields("#username, #password, #code")))
+            check("the other login fills too, with or without a code", found["password"]["value"] in (PASSWORD, SECOND_PASSWORD) and bool(found["code"]["value"]) == (found["username"]["value"] == SECOND_USERNAME), found)
+
+        def fast_and_double():
+            b.open(site + "/login.html")
+            b.click("document.getElementById('username')")
+            b.icon()
+            b.keys(ALT, DOWN)
+            b.keys(ALT, DOWN)
+            wait("the menu from the keyboard", lambda: b.inline()["menu"])
+            time.sleep(0.15)
+            b.keys(ENTER)
+            values = wait("the fast fill", lambda: (lambda found: found if found["password"]["value"] else None)(b.fields()))
+            check("Alt+Down and Enter right away fills instead of blaming the page", values["password"]["value"] in (PASSWORD, SECOND_PASSWORD), values)
+            m.context("content")
+            frames = m.call("WebDriver:ExecuteScript", script="return document.querySelector('tessera-inline').openOrClosedShadowRoot.querySelectorAll('iframe').length;", args=[], sandbox="system")["value"]
+            check("a double Alt+Down leaves no second menu behind", frames == 0, frames)
+
+        def menu_error_state():
+            b.open(site + "/login.html")
+            b.click("document.getElementById('password')")
+            menu = b.open_menu()
+            desk.call({"op": "lock"})
+            b.click_at(menu["left"] + 60, menu["top"] + 40 + 23)
+            time.sleep(1.5)
+            box = b.inline()["menu"]
+            b.shot_page("inline-locked")
+            check("a fill that fails shows its reason in a menu tall enough for it", box and box["height"] >= 130, box)
+            view = b.menu_view()
+            check("a fill refused because Tessera locked offers Unlock Tessera", view and view["state"] == "locked" and view["unlock"] == english("unlock"), view)
+            desk.call({"op": "unlock", "password": arguments.password})
+            view = wait("the menu after unlocking", lambda: (lambda view: view if view and view["rows"] else None)(b.menu_view()))
+            check("the menu comes back with the logins after unlocking", len(view["rows"]) == 2, view)
+
+        def formless():
+            b.open(site + "/formless.html")
+            wait("the late form", lambda: b.values("return document.getElementById('password') ? true : null;"))
+            b.click("document.getElementById('search')")
+            check("no icon in a header search box next to a form-less login", b.no_icon())
+            b.click("document.getElementById('newsletter')")
+            check("no icon in a footer newsletter box next to a form-less login", b.no_icon())
+            b.click("document.getElementById('username')")
+            b.pick()
+            values = wait("the form-less fill", lambda: (lambda found: found if found["password"]["value"] else None)(b.fields("#username, #password, #search, #newsletter")))
+            check("a login without a form element is filled", values["password"]["value"] in (PASSWORD, SECOND_PASSWORD), values)
+            check("the search and newsletter boxes stay empty", not values["search"]["value"] and not values["newsletter"]["value"], values)
+
+        def insecure_card():
+            b.open(plain + "/checkout.html")
+            b.click("document.getElementById('number')")
+            check("no card icon on a card form without TLS", b.no_icon())
+
+        def cards():
+            b.open(site + "/checkout.html")
+            b.click("document.getElementById('number')")
+            menu = b.open_menu()
+            b.shot_page("inline-card")
+            b.click_at(menu["left"] + 60, menu["top"] + 40 + 23)
+            found = wait("the card fill", lambda: (lambda found: found if found["number"]["value"] else None)(b.fields("#number, #expiry, #cvc, #holder, #email, #postal")))
+            check("the card number, expiry, code and holder are filled", [found[name]["value"] for name in ("number", "expiry", "cvc", "holder")] == ["4111111111111111", "08/29", "123", "Alex Doe"], found)
+            check("billing fields without saved values stay empty", found["email"]["value"] == "" and found["postal"]["value"] == "", found)
+            m.context("content")
+            m.call("WebDriver:SwitchToFrame", element=m.find("#processor"))
+            processor = b.fields("#number")
+            m.call("WebDriver:SwitchToParentFrame")
+            check("a payment processor frame of another origin stays empty", empty(processor), processor)
+            b.open(site + "/split.html")
+            b.click("document.getElementById('number')")
+            b.pick()
+            split = wait("the split card fill", lambda: b.values("return document.getElementById('number').value ? ['number', 'month', 'year', 'cvc'].map((id) => document.getElementById(id).value) : null;"))
+            check("split month and year selects are chosen", split == ["4111111111111111", "8", "29", "123"], split)
+
+        def billing():
+            created.append(create(desk, "card", [("title", "Billing Visa"), ("card.holder", "Alex Doe"), ("card.number", "5555 5555 5555 4444"), ("card.expiry", "09/30"),
+                                                 ("card.cvv", "321"), ("card.billing.name", "Alex Billing"), ("card.billing.email", "alex@example.com"),
+                                                 ("card.billing.line1", "Unter den Linden 1"), ("card.billing.city", "Berlin"), ("card.billing.postal", "10117"),
+                                                 ("card.billing.country", "Germany")]))
+            b.open(site + "/billing.html")
+            b.click("document.getElementById('number')")
+            menu = b.open_menu()
+            view = wait("the card list", lambda: (lambda view: view if view and view["rows"] else None)(b.menu_view()))
+            b.click_at(menu["left"] + 60, menu["top"] + 40 + 23 + view["rows"].index("Billing Visa") * 46)
+            ids = ["number", "expiry", "cvc", "bill-name", "bill-email", "bill-street", "bill-city", "bill-zip", "bill-country", "ship-name", "ship-street", "ship-city", "ship-zip"]
+            found = wait("the billing fill", lambda: (lambda found: found if found["number"] else None)(
+                b.values(f"return Object.fromEntries({json.dumps(ids)}.map((id) => [id, document.getElementById(id).value]));")))
+            check("the card fills its number, expiry and code next to a billing address", [found[name] for name in ("number", "expiry", "cvc")] == ["5555555555554444", "09/30", "321"], found)
+            check("the billing address comes from the card's saved address",
+                  [found[name] for name in ("bill-name", "bill-email", "bill-street", "bill-city", "bill-zip", "bill-country")]
+                  == ["Alex Billing", "alex@example.com", "Unter den Linden 1", "Berlin", "10117", "DE"], found)
+            check("the delivery address under its own heading stays empty", not any(found[name] for name in ("ship-name", "ship-street", "ship-city", "ship-zip")), found)
+
+        guarded("pairing", pairing)
+        guarded("locked", locked)
+        if arguments.only_shots:
+            guarded("popup", popup_fill)
+            guarded("popup search", popup_search_and_copy)
+            guarded("inline login", inline_login)
+            guarded("multi-step", multi_step_reload)
+            guarded("cards", cards)
+            guarded("billing address", billing)
+            guarded("menu error state", menu_error_state)
+        else:
+            for name, run in [("popup", popup_fill), ("popup search", popup_search_and_copy), ("popup states", popup_states),
+                              ("inline login", inline_login), ("inline negative", inline_negative), ("clickjacking", inline_clickjacking),
+                              ("multi-step", multi_step_reload), ("single page", multi_step_spa), ("shadow and frames", shadow_and_frames),
+                              ("one-time code", one_time_code), ("cards", cards), ("lock while open", lock_while_open),
+                              ("fast Enter in search", search_enter_race), ("code-less login", code_less_login), ("fast and double", fast_and_double),
+                              ("menu error state", menu_error_state), ("form-less page", formless), ("insecure card", insecure_card), ("billing address", billing)]:
+                guarded(name, run)
+    finally:
+        try:
+            m.call("Marionette:Quit", flags=["eForceQuit"])
+        except Exception:
+            firefox.terminate()
+        firefox.wait(timeout=30)
+        profile.cleanup()
+        for path in written:
+            path.unlink()
+        desk.call({"op": "unlock", "password": arguments.password})
+        for entry in created:
+            desk.call({"op": "trash", "id": entry})
+            desk.call({"op": "purge", "id": entry})
+        desk.close()
+        for server in servers:
+            server.shutdown()
+
+    failed = [name for name, passed in checks if not passed]
+    print(f"{len(checks) - len(failed)} of {len(checks)} checks passed")
+    raise SystemExit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()

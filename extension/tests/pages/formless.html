@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Sign in</title></head>
+<body>
+  <header><input type="text" id="search" name="q" placeholder="Search the shop" aria-label="Search the shop"><button>Search</button></header>
+  <div id="app"></div>
+  <footer><label>Newsletter <input type="email" id="newsletter" name="newsletter" placeholder="Your email"></label><button>Subscribe</button></footer>
+  <script>
+    setTimeout(() => {
+      document.getElementById("app").innerHTML = '<h1>Sign in</h1><div class="card"><input type="email" id="username" name="email" placeholder="Email" autocomplete="username"><input type="password" id="password" name="password" placeholder="Password" autocomplete="current-password"><div role="button" tabindex="0">Sign in</div></div>';
+    }, 500);
+  </script>
+</body>
+</html>

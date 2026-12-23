@@ -195,6 +195,65 @@ pub fn notify(summary: &str, body: &str) {
     }
 }
 
+pub fn notify_open(summary: &str, body: &str, action: &str) {
+    if let Err(error) = super::guard::check("desktop notifications") {
+        eprintln!("{error}");
+        return;
+    }
+    let shown = future::block_on(async {
+        let connection = Connection::session().await?;
+        let rule = MatchRule::builder().msg_type(MessageType::Signal).interface("org.freedesktop.Notifications").build()?;
+        let mut signals = MessageStream::for_match_rule(rule, &connection, None).await?;
+        let hints: HashMap<&str, Variant<'_>> = HashMap::from([("desktop-entry", Variant::from(SERVICE))]);
+        let reply = connection
+            .call_method(
+                Some("org.freedesktop.Notifications"),
+                "/org/freedesktop/Notifications",
+                Some("org.freedesktop.Notifications"),
+                "Notify",
+                &("Tessera", 0u32, SERVICE, summary, body, vec!["default", action], hints, -1i32),
+            )
+            .await?;
+        let id: u32 = reply.body().deserialize()?;
+        let mut token = String::new();
+        while let Some(message) = signals.next().await {
+            let Ok(message) = message else {
+                continue;
+            };
+            let member = message.header().member().map(|member| member.as_str().to_owned()).unwrap_or_default();
+            match member.as_str() {
+                "ActivationToken" => {
+                    if let Ok((got, given)) = message.body().deserialize::<(u32, String)>()
+                        && got == id
+                    {
+                        token = given;
+                    }
+                }
+                "ActionInvoked" => {
+                    if let Ok((got, _)) = message.body().deserialize::<(u32, String)>()
+                        && got == id
+                    {
+                        if let Some(sink) = TRAY_SINK.get() {
+                            sink(Event::Open(std::mem::take(&mut token)));
+                        }
+                        break;
+                    }
+                }
+                "NotificationClosed" => {
+                    if message.body().deserialize::<(u32, u32)>().is_ok_and(|(got, _)| got == id) {
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        zbus::Result::Ok(())
+    });
+    if let Err(error) = shown {
+        eprintln!("{summary} {body} ({error})");
+    }
+}
+
 pub fn on_vpn() -> bool {
     let Ok(interfaces) = fs::read_dir("/sys/class/net") else {
         return false;

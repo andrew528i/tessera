@@ -115,3 +115,10 @@ path = "fuzz_targets/icons.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "browser"
+path = "fuzz_targets/browser.rs"
+test = false
+doc = false
+bench = false

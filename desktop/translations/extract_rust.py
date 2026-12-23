@@ -27,7 +27,7 @@ EXCLUDE = {
     'connection','flush','keyboard mapping','key','Super','Super+P','Super+Shift+P','Layout','Model','Options','LevelThree','Mod5',
     'Cannot bind the global shortcut: {}','The global shortcut is not bound: {}','This desktop does not offer shortcut settings',
     'GNOME window tracking cannot reach the accessibility bus','GNOME window tracking cannot read the accessibility tree',
-    'Ignored a window report that did not come from KWin','The desktop ended the global shortcut session',
+    'Ignored a window report that did not come from KWin','ActivationToken','ActionInvoked','NotificationClosed','The desktop ended the global shortcut session',
     'Cannot remember the remote input permission: {error}',
     'Cannot remember the keyboard layout: {error}','Cannot switch the keyboard layout back to the one in use before Auto-Type',
     'Switched the keyboard layout back after an interrupted Auto-Type','No keyboard layout of this session can type a character of the value',

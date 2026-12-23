@@ -810,6 +810,9 @@ ApplicationWindow {
         entryDetails.loading = false
         status = message
         statusError = true
+        if (unlockVisible && message.length > 0) {
+            unlockShake.start()
+        }
         if (!visible) {
             show()
             raise()
@@ -1896,6 +1899,7 @@ ApplicationWindow {
             Rectangle {
                 id: unlockPanel
                 objectName: "unlockPanel"
+                transform: Shake { id: unlockShake }
                 visible: window.unlockVisible && window.vaultExists
                 Layout.fillWidth: true
                 Layout.preferredHeight: 42
@@ -2083,7 +2087,7 @@ ApplicationWindow {
                     height: 48
                     radius: theme.radiusM
                     color: selected ? theme.selection
-                        : entryMouse.containsMouse ? theme.midlight : "transparent"
+                        : entryMouse.pressed ? theme.mid : entryMouse.containsMouse ? theme.midlight : "transparent"
                     Accessible.role: Accessible.ListItem
                     Accessible.name: entryTitle.text
                     Accessible.description: entrySubtitle.text

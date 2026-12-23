@@ -8,6 +8,17 @@ Item {
     required property var main
     function resetEditor() { entryPane.resetEditor() }
     function scrollToEntry(index) { entryList.positionViewAtIndex(index, ListView.Contain) }
+    function typeToSearch(event) {
+        const typed = event.text
+        const modified = (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) !== 0
+        if (!visible || main.editing || main.creatingEntry || modified || !/^[^\u0000-\u0020\u007f]/.test(typed)) {
+            return
+        }
+        searchField.text = searchField.text + typed
+        searchField.focusInput()
+        event.accepted = true
+    }
+    Keys.onPressed: event => page.typeToSearch(event)
     function moveByKeyboard(step, extend) {
         entryList.pointerFocus = false
         main.moveSelection(step, extend)
@@ -156,7 +167,12 @@ Item {
             placeholder: qsTr("Search")
             onPreviousRequested: function() { main.moveSelection(-1, false) }
             onEdited: function(text) { main.searchText = text }
-            onEscapePressed: function() { searchField.clear(); main.searchText = "" }
+            onEscapePressed: function() {
+                searchField.clear()
+                main.searchText = ""
+                entryList.pointerFocus = false
+                entryList.forceActiveFocus()
+            }
             onNextRequested: function() { main.moveSelection(1, false) }
         }
 

@@ -2758,6 +2758,29 @@ TestCase {
         verify(!named("entryListFocus").visible, "the next click hides it again")
     }
 
+    function test_typing_on_the_list_starts_a_search() {
+        const list = named("mainEntryList")
+        const input = named("searchInput")
+        list.forceActiveFocus()
+        settle()
+        keyClick(Qt.Key_G)
+        keyClick(Qt.Key_I)
+        keyClick(Qt.Key_T)
+        settle()
+        verify(input.activeFocus, "the search field takes the keyboard")
+        compare(input.text, "git")
+        compare(main.searchText, "git")
+        compare(main.filtered().map(entry => entry.title), ["GitHub", "GitLab"], "the list is filtered")
+        keyClick(Qt.Key_Escape)
+        compare(input.text, "", "Escape clears the search")
+        verify(list.activeFocus, "and gives the keyboard back to the list")
+        keyClick(Qt.Key_F, Qt.ControlModifier)
+        keyClick(Qt.Key_Escape)
+        list.forceActiveFocus()
+        keyClick(Qt.Key_A, Qt.ControlModifier)
+        compare(input.text, "", "shortcuts with Ctrl are not typed into the search")
+    }
+
     function test_search_can_be_cleared_by_escape_and_its_clear_button_is_focusable() {
         const input = named("searchInput")
         verify(input.activeFocusOnTab, "Tab reaches the search field")
@@ -3107,7 +3130,8 @@ TestCase {
         compare(field.echoMode, TextInput.Normal, "the reveal toggle shows the password")
         main.lastError = "Wrong password"
         settle()
-        verify(named("unlockHint").visible === false, "the hint is hidden while an error shows")
+        compare(named("unlockHint").text, "Wrong password", "the error takes the hint line, so nothing moves")
+        compare(unlock.mapToItem(main.contentItem, 0, 0).y, unlockTop, "an error does not move the Unlock button")
         compare(field.selectedText, "correct horse", "a wrong password is selected, so typing replaces it")
         main.clearSecrets()
         settle()

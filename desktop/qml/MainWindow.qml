@@ -1640,6 +1640,7 @@ Window {
         Accessible.name: main.title
         Keys.onTabPressed: main.focusFromHome(true, Qt.TabFocusReason)
         Keys.onBacktabPressed: main.focusFromHome(false, Qt.BacktabFocusReason)
+        Keys.onPressed: event => passwords.typeToSearch(event)
     }
 
     function focusFromHome(forward, reason) {

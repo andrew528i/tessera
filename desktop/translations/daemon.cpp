@@ -52,5 +52,4 @@ QT_TRANSLATE_NOOP("rust", "this Firefox profile has a primary password; export t
 QT_TRANSLATE_NOOP("rust", "the hidden password needs at least 8 characters")
 QT_TRANSLATE_NOOP("rust", "the hidden password must be different from the ordinary one")
 QT_TRANSLATE_NOOP("rust", "this vault already has a hidden space with that password")
-QT_TRANSLATE_NOOP("rust", "every device needs to update before the hidden space can change")
 QT_TRANSLATE_NOOP("rust", "Open the vault with the master password to add a device")

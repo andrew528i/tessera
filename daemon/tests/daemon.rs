@@ -1024,6 +1024,8 @@ fn the_device_name_typed_when_creating_a_vault_is_kept() {
     let devices: Vec<DeviceView> = client.call(&Request::Devices).unwrap();
     let me = devices.iter().find(|device| device.this).unwrap();
     assert_eq!(me.name, "Desk by the window");
+    assert_eq!((me.release.as_deref(), me.protocol), (Some(tessera_core::RELEASE), tessera_core::members::APP_VERSION), "the daemon publishes its release in its profile");
+    assert!(me.last_seen.is_some() && !me.behind && !me.outdated && !me.silent, "{me:?}");
     drop(client);
 
     daemon.restart();

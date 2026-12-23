@@ -48,3 +48,4 @@ pub use hidden::Space;
 pub use vault::{Change, ConflictChoice, Group, GroupTarget, ImportChoices, ImportPreview, ImportReport, Placement, PreviewRow, RowDetails, RowExisting, RowField, RowStatus, RowVersion, UndoPreview, Vault};
 
 pub const SSH_KEYS: bool = false;
+pub const RELEASE: &str = env!("CARGO_PKG_VERSION");

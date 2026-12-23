@@ -922,9 +922,11 @@ pub struct Status {
     pub hidden_status: Option<HiddenView>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HiddenView {
     pub waiting_for_devices: bool,
+    #[serde(default)]
+    pub waiting_for: Vec<String>,
     pub weaker_deniability: bool,
     pub entries: u32,
     pub opaque_rows: u32,
@@ -947,6 +949,18 @@ pub struct DeviceView {
     pub added: u64,
     pub seen: Option<u64>,
     pub addresses: Vec<String>,
+    #[serde(default)]
+    pub release: Option<String>,
+    #[serde(default)]
+    pub protocol: u32,
+    #[serde(default)]
+    pub last_seen: Option<u64>,
+    #[serde(default)]
+    pub behind: bool,
+    #[serde(default)]
+    pub outdated: bool,
+    #[serde(default)]
+    pub silent: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

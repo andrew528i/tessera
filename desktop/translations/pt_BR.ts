@@ -523,6 +523,29 @@
         <source>Open the vault with the master password to add a device</source>
         <translation>Abra o cofre com a senha mestra para adicionar um dispositivo</translation>
     </message>
+    <message>
+        <source>Needs an update</source>
+        <translation>Precisa de atualização</translation>
+    </message>
+    <message>
+        <source>Version %1</source>
+        <translation>Versão %1</translation>
+    </message>
+    <message>
+        <source>Older version</source>
+        <translation>Versão antiga</translation>
+    </message>
+    <message>
+        <source>Not seen for a long time</source>
+        <translation>Não visto há muito tempo</translation>
+    </message>
+    <message numerus="yes">
+        <source>Not seen for %n days</source>
+        <translation>
+            <numerusform>Não visto há %n dia</numerusform>
+            <numerusform>Não visto há %n dias</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>DuplicateDialog</name>
@@ -811,6 +834,14 @@
     <message>
         <source>Link</source>
         <translation>Link</translation>
+    </message>
+    <message>
+        <source>Share network</source>
+        <translation>Compartilhar rede</translation>
+    </message>
+    <message>
+        <source>Wi-Fi</source>
+        <translation>Wi-Fi</translation>
     </message>
 </context>
 <context>
@@ -1285,6 +1316,30 @@
     <message>
         <source>This note is too long to format and is shown as plain text.</source>
         <translation>Esta nota é muito longa para formatar e é mostrada como texto simples.</translation>
+    </message>
+    <message>
+        <source>Wi-Fi</source>
+        <translation>Wi-Fi</translation>
+    </message>
+    <message>
+        <source>Edit Wi-Fi network</source>
+        <translation>Editar rede Wi-Fi</translation>
+    </message>
+    <message>
+        <source>Add the network name to save this Wi-Fi network.</source>
+        <translation>Adicione o nome da rede para salvar esta rede Wi-Fi.</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Rede</translation>
+    </message>
+    <message>
+        <source>network name</source>
+        <translation>Nome da rede</translation>
+    </message>
+    <message>
+        <source>leave empty for an open network</source>
+        <translation>Deixe vazia para rede aberta</translation>
     </message>
 </context>
 <context>
@@ -3303,6 +3358,18 @@
         <source>The vault locked, so other devices can no longer connect.</source>
         <translation>O cofre foi bloqueado, então outros dispositivos não podem mais se conectar.</translation>
     </message>
+    <message>
+        <source>Update your other devices to change this hidden space.</source>
+        <translation>Atualize seus outros dispositivos para alterar este espaço oculto.</translation>
+    </message>
+    <message>
+        <source>Update these devices to change this hidden space: %1.</source>
+        <translation>Atualize estes dispositivos para alterar este espaço oculto: %1.</translation>
+    </message>
+    <message>
+        <source>If one is no longer in use, open Tessera with the master password and remove it in Devices.</source>
+        <translation>Se algum não estiver mais em uso, abra o Tessera com a senha mestra e remova-o em Dispositivos.</translation>
+    </message>
 </context>
 <context>
     <name>NewerFormatDialog</name>
@@ -3935,6 +4002,10 @@
             <numerusform>Copiado. A área de transferência será limpa em %n segundo.</numerusform>
             <numerusform>Copiado. A área de transferência será limpa em %n segundos.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Card or details</source>
+        <translation>Cartão ou detalhes</translation>
     </message>
 </context>
 <context>
@@ -6350,11 +6421,6 @@
         <translation>Essa senha já é usada por outro espaço oculto</translation>
     </message>
     <message>
-        <location filename="daemon.cpp" line="55" />
-        <source>every device needs to update before the hidden space can change</source>
-        <translation>Atualize todos os outros dispositivos antes de alterar um espaço oculto</translation>
-    </message>
-    <message>
         <location filename="daemon.cpp" line="56" />
         <source>Open the vault with the master password to add a device</source>
         <translation>Abra o cofre com a senha mestra para adicionar um dispositivo</translation>
@@ -6375,6 +6441,18 @@
         <location filename="rust.cpp"/>
         <source>Undone</source>
         <translation>Desfeito</translation>
+    </message>
+    <message>
+        <source>Network name is required</source>
+        <translation>O nome da rede é obrigatório</translation>
+    </message>
+    <message>
+        <source>This Wi-Fi network is already saved. Change its name to keep both, or open the saved one instead.</source>
+        <translation>Esta rede Wi-Fi já está salva. Mude o nome para manter as duas ou abra a salva.</translation>
+    </message>
+    <message>
+        <source>Update these devices to change this hidden space: %1.</source>
+        <translation>Atualize estes dispositivos para alterar este espaço oculto: %1.</translation>
     </message>
 </context>
 <context>
@@ -6545,6 +6623,25 @@
         <location filename="../qml/UndoImportDialog.qml"/>
         <source>Nothing will change</source>
         <translation>Nada mudará</translation>
+    </message>
+</context>
+<context>
+    <name>ShareNetworkDialog</name>
+    <message>
+        <source>Share network</source>
+        <translation>Compartilhar rede</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Fechar</translation>
+    </message>
+    <message>
+        <source>QR code for %1</source>
+        <translation>Código QR de %1</translation>
+    </message>
+    <message>
+        <source>Scan this code with your phone&apos;s camera to join the network</source>
+        <translation>Escaneie este código com a câmera do seu celular para entrar na rede</translation>
     </message>
 </context>
 </TS>

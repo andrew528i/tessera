@@ -108,49 +108,13 @@ AppDialog {
                 color: theme.placeholderText
                 font.pixelSize: theme.fontSmall
             }
-            Rectangle {
+            QrCode {
                 visible: main.invite !== null
                 Layout.alignment: Qt.AlignHCenter
-                width: qrCanvas.width + 24
-                height: qrCanvas.height + 24
-                radius: theme.radiusL
-                color: "#ffffff"
-                Item {
-                    id: qrCanvas
-                    objectName: "addDeviceQr"
-                    anchors.centerIn: parent
-                    property string rows: main.invite !== null && main.api ? main.api.qrMatrix(main.invite.link) : ""
-                    property int side: rows.length > 0 ? rows.split("\n").length : 0
-                    property int limit: Math.min(280, Math.max(180, main.height - 300))
-                    property int cell: side > 0 ? Math.max(1, Math.floor(limit / side)) : 1
-                    property var cells: {
-                        const out = []
-                        const lines = rows.length > 0 ? rows.split("\n") : []
-                        for (let y = 0; y < lines.length; ++y) {
-                            for (let x = 0; x < lines[y].length; ++x) {
-                                if (lines[y][x] === "1") {
-                                    out.push({ "x": x, "y": y })
-                                }
-                            }
-                        }
-                        return out
-                    }
-                    width: side * cell
-                    height: side * cell
-                    Accessible.role: Accessible.Graphic
-                    Accessible.name: qsTr("Pairing code")
-                    Repeater {
-                        model: qrCanvas.cells
-                        Rectangle {
-                            required property var modelData
-                            x: modelData.x * qrCanvas.cell
-                            y: modelData.y * qrCanvas.cell
-                            width: qrCanvas.cell
-                            height: qrCanvas.cell
-                            color: "#141619"
-                        }
-                    }
-                }
+                codeObjectName: "addDeviceQr"
+                name: qsTr("Pairing code")
+                rows: main.invite !== null && main.api ? main.api.qrMatrix(main.invite.link) : ""
+                limit: Math.min(280, Math.max(180, main.height - 300))
             }
             Label {
                 visible: main.invite !== null

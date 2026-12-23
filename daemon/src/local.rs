@@ -550,6 +550,7 @@ impl Session {
                     hidden = true;
                     hidden_status = vault.hidden_status().ok().flatten().map(|status| HiddenView {
                         waiting_for_devices: status.waiting_for_devices,
+                        waiting_for: status.waiting_for,
                         weaker_deniability: status.weaker_deniability,
                         entries: status.entries as u32,
                         opaque_rows: status.opaque_rows as u32,
@@ -927,6 +928,7 @@ impl Session {
 fn devices(shared: &Shared) -> Reply {
     let members = shared.members()?;
     let seen: std::collections::BTreeMap<String, u64> = shared.server.lock().unwrap_or_else(std::sync::PoisonError::into_inner).seen()?.into_iter().collect();
+    let now = now_millis();
     let mut views: Vec<DeviceView> = members
         .devices
         .values()
@@ -941,6 +943,12 @@ fn devices(shared: &Shared) -> Reply {
             added: member.added,
             seen: seen.get(&member.fingerprint).copied(),
             addresses: member.addresses.clone(),
+            release: member.release.clone(),
+            protocol: member.version,
+            last_seen: member.last_seen(seen.get(&member.fingerprint).copied(), now),
+            behind: member.behind(),
+            outdated: member.outdated(),
+            silent: member.silent(seen.get(&member.fingerprint).copied(), now),
         })
         .collect();
     views.sort_by_key(|view| (!view.this, view.name.to_lowercase()));

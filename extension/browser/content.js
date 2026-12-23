@@ -375,6 +375,9 @@
   }
 
   function typed(event) {
+    if (event.isTrusted) {
+      globalThis.tesseraTyped = performance.now();
+    }
     if (event.isTrusted && event.composedPath()[0] === state.field && state.menu) {
       dismiss();
     }

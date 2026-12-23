@@ -36,8 +36,9 @@ public class WebFormActivity extends Activity {
     }
 
     private static String html(String page, String email) {
-        String script = "<script>function report(){var v=[];document.querySelectorAll('input').forEach(function(i){v.push(i.name+'='+i.value)});page.report(v.join(' '))}"
-            + "document.addEventListener('input',report);</script>";
+        String script = "<script>function report(){var v=[];document.querySelectorAll('input,select').forEach(function(i){v.push(i.name+'='+i.value)});"
+            + "if(typeof rebuilt!='undefined')v.push('rebuilt='+rebuilt);page.report(v.join(' '))}"
+            + "document.addEventListener('input',report);document.addEventListener('change',report);</script>";
         String style = "<style>body{font:22px sans-serif;padding:24px;margin-top:180px}input{display:block;font-size:22px;margin:12px 0;width:90%}"
             + ".boxes input{display:inline-block;width:40px;margin:4px}</style>";
         String body;
@@ -127,6 +128,18 @@ public class WebFormActivity extends Activity {
                     + "<input type=hidden name=passwd>"
                     + "<input name=password type=password autocomplete=current-password style='display:none'>"
                     + "<button>Next</button></form>";
+                break;
+            case "checkout":
+                body = "<form id=f onsubmit='return false'></form><script>var rebuilt=0;"
+                    + "function render(country){var code=country=='AM'?'+374 ':'+49 ';var f=document.getElementById('f');"
+                    + "f.innerHTML=\"<input name=number autocomplete=cc-number inputmode=numeric placeholder='Card number'>\""
+                    + "+\"<input name=expiry autocomplete=cc-exp placeholder='MM / YY'><input name=cvc autocomplete=cc-csc placeholder=CVC>\""
+                    + "+\"<h2>Billing address</h2><select name=country aria-label=Country><option value=DE>Germany</option><option value=AM>Armenia</option></select>\""
+                    + "+\"<input name=first placeholder='First name'><input name=last placeholder='Last name'>\""
+                    + "+\"<input name=phone type=tel aria-label='Phone number' value='\"+code+\"'><input name=city placeholder=City><button>Pay</button>\";"
+                    + "var s=f.querySelector('select');s.value=country;s.addEventListener('change',function(){var c=s.value;setTimeout(function(){rebuilt++;render(c);report()},0)});"
+                    + "var p=f.querySelector('[name=phone]');p.addEventListener('input',function(){if(p.value.indexOf(code)!=0)p.value=code+p.value.replace(/\\D/g,'')})}"
+                    + "render('DE');</script>";
                 break;
             default:
                 body = "<form onsubmit='return false'><input name=email type=email autocomplete=email placeholder='Email' value='" + email + "'>"

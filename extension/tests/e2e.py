@@ -739,6 +739,24 @@ def main():
                   == ["Alex Billing", "alex@example.com", "Unter den Linden 1", "Berlin", "10117", "DE"], found)
             check("the delivery address under its own heading stays empty", not any(found[name] for name in ("ship-name", "ship-street", "ship-city", "ship-zip")), found)
 
+        def rebuilt_checkout():
+            created.append(create(desk, "card", [("title", "Yerevan Visa"), ("card.holder", "A PETROSYAN"), ("card.number", "4000 0566 5566 5556"), ("card.expiry", "11/30"),
+                                                 ("card.cvv", "456"), ("card.billing.name", "Anna Petrosyan"), ("card.billing.phone", "+374 91 482 827"),
+                                                 ("card.billing.city", "Yerevan"), ("card.billing.country", "Armenia")]))
+            ids = ["number", "expiry", "cvc", "country", "first", "last", "phone", "city"]
+            read = f"return Object.assign(Object.fromEntries({json.dumps(ids)}.map((id) => [id, document.getElementById(id).value])), {{rebuilt: document.body.dataset.rebuilt}});"
+            for delay, what in ((0, "right away"), (800, "a moment later")):
+                b.open(site + f"/rerender.html?delay={delay}")
+                b.click("document.getElementById('number')")
+                menu = b.open_menu()
+                view = wait("the card list", lambda: (lambda view: view if view and view["rows"] else None)(b.menu_view()))
+                b.click_at(menu["left"] + 60, menu["top"] + 40 + 23 + view["rows"].index("Yerevan Visa") * 46)
+                found = wait("the whole form after the rebuild", lambda: (lambda found: found if found["rebuilt"] == "1" and found["number"] and found["city"] else None)(b.values(read)), 10)
+                check(f"a form rebuilt {what} by the country change ends up fully filled",
+                      [found[name] for name in ("number", "expiry", "cvc", "country", "city")] == ["4000056655665556", "11/30", "456", "AM", "Yerevan"], found)
+                check(f"first and last name are filled from the saved name ({what})", (found["first"], found["last"]) == ("Anna", "Petrosyan"), found)
+                check(f"the phone keeps one dialling code ({what})", found["phone"].replace(" ", "") == "+37491482827", found)
+
         guarded("pairing", pairing)
         guarded("locked", locked)
         if arguments.only_shots:
@@ -755,7 +773,7 @@ def main():
                               ("multi-step", multi_step_reload), ("single page", multi_step_spa), ("shadow and frames", shadow_and_frames),
                               ("one-time code", one_time_code), ("cards", cards), ("lock while open", lock_while_open),
                               ("fast Enter in search", search_enter_race), ("code-less login", code_less_login), ("fast and double", fast_and_double),
-                              ("menu error state", menu_error_state), ("form-less page", formless), ("insecure card", insecure_card), ("billing address", billing)]:
+                              ("menu error state", menu_error_state), ("form-less page", formless), ("insecure card", insecure_card), ("billing address", billing), ("rebuilt checkout", rebuilt_checkout)]:
                 if not arguments.only or name in arguments.only:
                     guarded(name, run)
     finally:

@@ -12,7 +12,9 @@ import uniffi.tessera.AutofillRole
 import uniffi.tessera.AutofillScreen
 import uniffi.tessera.AutofillVerdict
 import uniffi.tessera.CheckoutSection
-import uniffi.tessera.checkoutLayout
+import uniffi.tessera.CheckoutPart
+import uniffi.tessera.checkoutDialCode
+import uniffi.tessera.checkoutShape
 import uniffi.tessera.checkoutSection
 import uniffi.tessera.classifyCheckout
 import uniffi.tessera.classifyForm
@@ -137,7 +139,8 @@ data class Form(
                 if (!quiet) Diagnostics.log("autofill", "a Wi-Fi password form, network name ${if (network.isEmpty()) "missing" else "found"}")
             }
             val found = classifyCheckout(checkoutFields, sections).withIndex().mapNotNull { (index, part) -> part?.let { Triple(it, checkout[index], checkoutFields[index]) } }
-            val cards = found.map { (part, node) -> Cards.part(part) to node }
+            val cards = found.map { (part, node) -> part to node }
+            val codeField = found.any { it.first == CheckoutPart.PHONE_CODE }
             fields.removeAll { node -> cards.any { it.second === node } }
             val screen = screenTexts.joinToString("\n")
             val buttonText = buttonTexts.joinToString(" ")
@@ -168,12 +171,16 @@ data class Form(
                 network = network,
                 focused = focused?.autofillId,
                 cards = found.map { (part, node, field) ->
+                    val shape = checkoutShape(part, field)
                     CardField(
                         id = node.autofillId!!,
-                        part = Cards.part(part),
-                        layout = checkoutLayout(part, field),
-                        joined = Cards.joined(Cards.part(part), maxLength(node)),
+                        part = part,
+                        layout = shape.layout,
+                        joined = shape.joined,
                         options = node.autofillOptions?.map { it.toString() }.takeIf { node.autofillType == View.AUTOFILL_TYPE_LIST },
+                        dial = value(listOf(node))?.takeIf { checkoutDialCode(it) != null },
+                        keepDial = node.htmlInfo == null,
+                        codeField = codeField,
                     )
                 },
                 webauthn = webauthn,
@@ -250,7 +257,7 @@ data class Form(
             activity: String?,
             fields: List<AssistStructure.ViewNode>,
             verdict: AutofillVerdict,
-            cards: List<Pair<CardPart, AssistStructure.ViewNode>>,
+            cards: List<Pair<CheckoutPart, AssistStructure.ViewNode>>,
             domain: String?,
             focused: AssistStructure.ViewNode?,
             manual: Boolean,

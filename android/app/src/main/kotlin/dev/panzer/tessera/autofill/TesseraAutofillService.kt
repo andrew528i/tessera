@@ -49,7 +49,6 @@ import dev.panzer.tessera.data.Networks
 import dev.panzer.tessera.data.PasswordService
 import dev.panzer.tessera.data.Prompts
 import dev.panzer.tessera.data.SmsCodes
-import dev.panzer.tessera.ui.CARD_EXPIRY
 import dev.panzer.tessera.ui.CARD_NUMBER
 import dev.panzer.tessera.ui.MainActivity
 import dev.panzer.tessera.ui.PASSWORD
@@ -76,7 +75,6 @@ import uniffi.tessera.VerifiedHosts
 import uniffi.tessera.Tag
 import uniffi.tessera.TesseraException
 import uniffi.tessera.maskedValue
-import uniffi.tessera.parseCardExpiry
 import uniffi.tessera.splitCode
 
 class TesseraAutofillService : AutofillService() {
@@ -191,6 +189,19 @@ class TesseraAutofillService : AutofillService() {
         forgetUsed(runCatching { fillEventHistory }.getOrNull())
     }
 
+    private fun rememberChosenCard(target: Target) {
+        if (TesseraApplication.of(this).vault.isHidden()) return
+        @Suppress("DEPRECATION")
+        val history = runCatching { fillEventHistory }.getOrNull() ?: return
+        val state = clientStateOf(history) ?: return
+        if (!sameTarget(resolveTarget(Target(state.getString(STATE_DOMAIN), state.getString(STATE_PACKAGE))), resolveTarget(target))) return
+        history.events.orEmpty()
+            .filter { it.type == FillEventHistory.Event.TYPE_DATASET_SELECTED || it.type == FillEventHistory.Event.TYPE_DATASET_AUTHENTICATION_SELECTED }
+            .mapNotNull { it.datasetId?.takeIf { id -> id.startsWith(CARD_DATASET) }?.removePrefix(CARD_DATASET) }
+            .lastOrNull()
+            ?.let { RecentCards.remember(target, it) }
+    }
+
     private fun clientStateOf(history: FillEventHistory?): Bundle? {
         history?.clientState?.let { return it }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
@@ -213,6 +224,7 @@ class TesseraAutofillService : AutofillService() {
         val state = clientStateOf(history)
         val target = state?.let { Target(it.getString(STATE_DOMAIN), it.getString(STATE_PACKAGE)) } ?: return
         if (chosen.isNotEmpty()) TesseraApplication.of(this).vault.touchSession(target)
+        if (!TesseraApplication.of(this).vault.isHidden()) cards.lastOrNull()?.let { card -> RecentCards.remember(target, card) }
         logins.lastOrNull()?.let { login -> RecentLogins.remember(target, login.substringAfter(ENTRY_SEPARATOR, ""), login.substringBefore(ENTRY_SEPARATOR)) }
     }
 
@@ -332,22 +344,29 @@ class TesseraAutofillService : AutofillService() {
         } else {
             withContext(Dispatchers.IO) { app.index.cards() }
         }
-        known.sortedByDescending { it.first.used ?: 0uL }.forEach { (entry, ending) ->
+        rememberChosenCard(form.target)
+        val again = RecentCards.recall(form.target)
+        known.sortedWith(compareByDescending<Pair<uniffi.tessera.Entry, String?>> { it.first.id == again }.thenByDescending { it.first.used ?: 0uL }).forEach { (entry, ending) ->
+            val title = if (entry.id == again) getString(R.string.autofill_fill_again, entry.title) else entry.title
             val id = CARD_DATASET + entry.id
             val dataset = if (unlocked) {
                 runCatching {
                     val fields = app.vault.item(entry.id).fields.associate { it.name to it.value }
                     val shown = fields[CARD_NUMBER]?.let { maskedValue(CARD_NUMBER, it) } ?: getString(R.string.kind_card)
-                    card(inline.next(entry.title, shown, icon = entryTile(this, entry.title, entry.urls)), form.cards, fields, id)
+                    card(inline.next(title, shown, icon = entryTile(this, entry.title, entry.urls)), form.cards, fields, id)
                 }.onFailure { Diagnostics.log("autofill", "could not offer a card", it) }.getOrNull()
             } else {
-                AutofillActivity.authenticated(this, inline.next(entry.title, ending ?: getString(R.string.kind_card), icon = entryTile(this, entry.title, entry.urls)), form, AutofillActivity.Mode.Card, entry.id, id = id)
+                AutofillActivity.authenticated(this, inline.next(title, ending ?: getString(R.string.kind_card), icon = entryTile(this, entry.title, entry.urls)), form, AutofillActivity.Mode.Card, entry.id, id = id)
             }
             dataset?.let {
                 builder.addDataset(it)
                 offered++
             }
         }
+        builder.setClientState(Bundle().apply {
+            putString(STATE_DOMAIN, form.target.domain)
+            putString(STATE_PACKAGE, form.target.packageName)
+        })
         return if (offered > 0) builder.build() else null
     }
 
@@ -565,10 +584,9 @@ class TesseraAutofillService : AutofillService() {
             val builder = Dataset.Builder(presentations)
             if (id != null) builder.setId(id)
             var any = false
-            val expiry = fields[CARD_EXPIRY]?.let(::parseCardExpiry)
-            cards.forEach { field ->
-                val value = field.options?.let { options -> Cards.option(field.part, options, expiry, fields)?.let(AutofillValue::forList) }
-                    ?: Cards.text(field.part, field.layout, field.joined, fields)?.takeIf { field.options == null }?.let(AutofillValue::forText)
+            val card = Cards.card(fields)
+            cards.sortedByDescending { it.first }.forEach { field ->
+                val value = if (field.options != null) Cards.option(field, card)?.let(AutofillValue::forList) else Cards.text(field, card)?.let(AutofillValue::forText)
                 if (value != null) {
                     builder.setField(field.id, Field.Builder().setValue(value).setFilter(ANY).build())
                     any = true

@@ -15,8 +15,11 @@ pub enum Part {
     Month,
     Year,
     Name,
+    GivenName,
+    FamilyName,
     Email,
     Phone,
+    PhoneCode,
     Line1,
     Line2,
     City,
@@ -108,8 +111,17 @@ static REGION: LazyLock<Regex> = LazyLock::new(|| {
 });
 static COUNTRY: LazyLock<Regex> = LazyLock::new(|| pattern(r"country|(?:^|[^a-z])(land|pa[ií]s|pays|paese|kraj)(?:[^a-z]|$)|страна|国"));
 static COUNTRY_CODE: LazyLock<Regex> = LazyLock::new(|| pattern(r"(country|calling|dial|phone).?(code|prefix)|vorwahl|indicatif|prefijo|prefisso|код страны"));
-static NAME: LazyLock<Regex> = LazyLock::new(|| {
-    pattern(r"(?:^|[^a-z])name(?:[^a-z]|$)|vollst[aä]ndiger name|nombre completo|nom complet|nome completo|imi[eę] i nazwisko|имя и фамилия|фио|氏名")
+static PHONE_KIND: LazyLock<Regex> = LazyLock::new(|| pattern(r"(phone|tel).?type|type.?of.?(phone|number)|telefontyp|tipo de tel[eé]fono|type de t[eé]l[eé]phone|тип телефона"));
+static GIVEN: LazyLock<Regex> = LazyLock::new(|| {
+    pattern(r"first.?name|given.?name|fore.?name|(?:^|[^a-z])fname(?:[^a-z]|$)|vorname|pr[eé]nom|primer nombre|nome pr[oó]prio|^\s*名\s*$|(?:^|[^a-z])first(?:[^a-z]|$)|(?:^|[^a-z])given(?:[^a-z]|$)")
+});
+static FAMILY: LazyLock<Regex> = LazyLock::new(|| {
+    pattern(r"last.?name|family.?name|sur.?name|(?:^|[^a-z])lname(?:[^a-z]|$)|nachname|familienname|nom de famille|apellido|cognome|sobrenome|nazwisko|фамили|姓|(?:^|[^a-z])last(?:[^a-z]|$)|(?:^|[^a-z])family(?:[^a-z]|$)")
+});
+static BARE_NAME: LazyLock<Regex> = LazyLock::new(|| pattern(r"(?:^|[^a-z])(name|nom|nombre|nome)(?:[^a-z]|$)|имя|imi[eę]|名前"));
+static ENGLISH_NAME: LazyLock<Regex> = LazyLock::new(|| pattern(r"(?:^|[^a-z])name(?:[^a-z]|$)"));
+static FULL_NAME: LazyLock<Regex> = LazyLock::new(|| {
+    pattern(r"full.?name|your.?name|vollst[aä]ndiger name|nombre completo|nom complet|nome completo|imi[eę] i nazwisko|имя и фамилия|фамилия.?имя|фио|氏名|姓名")
 });
 static PARTIAL_NAME: LazyLock<Regex> = LazyLock::new(|| pattern(r"first|last|given|family|middle|user|company|vorname|nachname|firma|nombre de usuario|pr[eé]nom"));
 static SHIPPING: LazyLock<Regex> = LazyLock::new(|| {
@@ -139,6 +151,9 @@ fn hinted_card(tokens: &[String]) -> Option<Part> {
 fn hinted_billing(tokens: &[String]) -> Option<Part> {
     tokens.iter().find_map(|token| match token.as_str() {
         "name" | "personname" => Some(Part::Name),
+        "given-name" | "persongivenname" => Some(Part::GivenName),
+        "family-name" | "personfamilyname" => Some(Part::FamilyName),
+        "tel-country-code" | "phonecountrycode" => Some(Part::PhoneCode),
         "emailaddress" | "email" => Some(Part::Email),
         "phone" | "phonenumber" | "phonenational" | "tel" | "tel-national" => Some(Part::Phone),
         "postaladdress" | "postaladdressstreetaddress" | "street-address" | "address-line1" => Some(Part::Line1),
@@ -173,6 +188,8 @@ fn worded_card(words: &str) -> Option<Part> {
 
 fn worded_billing(words: &str) -> Option<Part> {
     if COUNTRY_CODE.is_match(words) {
+        Some(Part::PhoneCode)
+    } else if PHONE_KIND.is_match(words) {
         None
     } else if POSTAL.is_match(words) {
         Some(Part::Postal)
@@ -190,11 +207,19 @@ fn worded_billing(words: &str) -> Option<Part> {
         Some(Part::Region)
     } else if COUNTRY.is_match(words) {
         Some(Part::Country)
-    } else if NAME.is_match(words) && !PARTIAL_NAME.is_match(words) {
+    } else if FULL_NAME.is_match(words) {
         Some(Part::Name)
+    } else if GIVEN.is_match(words) {
+        Some(Part::GivenName)
+    } else if FAMILY.is_match(words) {
+        Some(Part::FamilyName)
     } else {
         None
     }
+}
+
+fn bare_name(words: &str) -> bool {
+    BARE_NAME.is_match(words) && !PARTIAL_NAME.is_match(words)
 }
 
 fn typed_billing(field: &Field) -> Option<Part> {
@@ -232,6 +257,7 @@ pub fn classify(fields: &[Field], sections: &[Option<Section>]) -> Vec<Option<Pa
     let mut hinted = Vec::new();
     let mut worded = Vec::new();
     let mut found: Vec<(Option<Part>, Option<Part>, bool)> = Vec::with_capacity(fields.len());
+    let mut bare = Vec::new();
     for (index, field) in fields.iter().enumerate() {
         if !field.visible {
             found.push((None, None, false));
@@ -247,7 +273,20 @@ pub fn classify(fields: &[Field], sections: &[Option<Section>]) -> Vec<Option<Pa
             None
         };
         let marked = billing.is_some() && hinted_billing(&tokens).is_some() && tokens.iter().any(|token| token == "billing");
+        if card.is_none() && billing.is_none() && !shipping(&tokens, &words, section) && bare_name(&words) {
+            bare.push((index, ENGLISH_NAME.is_match(&words)));
+        }
         found.push((card, billing, marked));
+    }
+    let named = |wanted: Part| found.iter().any(|(_, billing, _)| *billing == Some(wanted));
+    let (given, family) = (named(Part::GivenName), named(Part::FamilyName));
+    for (index, english) in bare {
+        found[index].1 = match (given, family) {
+            (false, true) => Some(Part::GivenName),
+            (true, false) => Some(Part::FamilyName),
+            (false, false) if english => Some(Part::Name),
+            _ => None,
+        };
     }
     let card_form = card_form(&hinted, &worded);
     found.into_iter().map(|(card, billing, marked)| if card_form { card.or(billing) } else if marked { billing } else { None }).collect()
@@ -269,30 +308,129 @@ fn present(value: &Option<String>) -> Option<&str> {
     value.as_deref().map(str::trim).filter(|value| !value.is_empty())
 }
 
-pub fn value(part: Part, field: &Field, choices: &[Choice], card: &Card) -> Option<Filled> {
-    if field.html_type() == "select" {
-        return option(part, choices, card).map(Filled::Option);
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Around<'a> {
+    pub dial: Option<&'a str>,
+    pub keep_dial: bool,
+    pub code_field: bool,
+}
+
+const SHORT_CODES: [&str; 44] = [
+    "20", "27", "30", "31", "32", "33", "34", "36", "39", "40", "41", "43", "44", "45", "46", "47", "48", "49", "51", "52", "53", "54", "55", "56", "57", "58",
+    "60", "61", "62", "63", "64", "65", "66", "81", "82", "84", "86", "90", "91", "92", "93", "94", "95", "98",
+];
+
+static DIAL: LazyLock<Regex> = LazyLock::new(|| pattern(r"^\s*\(?\s*\+\s?(\d{1,4})\s*\)?[\s-]*$"));
+
+pub fn dial_code(text: &str) -> Option<String> {
+    DIAL.captures(text).map(|found| found[1].to_owned())
+}
+
+struct Number {
+    code: Option<String>,
+    national: String,
+}
+
+fn calling_code(digits: &str) -> Option<usize> {
+    match digits.as_bytes() {
+        [b'1' | b'7', ..] => Some(1),
+        [_, _, _, ..] if SHORT_CODES.contains(&&digits[..2]) => Some(2),
+        [_, _, _, _, ..] => Some(3),
+        _ => None,
     }
-    let expiry = || present(&card.expiry).and_then(Expiry::parse);
-    let text = match part {
-        Part::Number => present(&card.number).map(|number| number.chars().filter(char::is_ascii_digit).collect()),
+}
+
+fn split_phone(stored: &str, hint: Option<&str>) -> Number {
+    let text = stored.trim();
+    let rest = text.strip_prefix('+').or_else(|| text.strip_prefix("00"));
+    let Some(rest) = rest else {
+        return Number { code: None, national: text.to_owned() };
+    };
+    let digits: String = rest.chars().filter(char::is_ascii_digit).collect();
+    let Some(length) = hint.filter(|code| digits.starts_with(*code)).map(str::len).or_else(|| calling_code(&digits)) else {
+        return Number { code: None, national: text.to_owned() };
+    };
+    let mut seen = 0;
+    let cut = rest
+        .char_indices()
+        .find_map(|(at, character)| {
+            if character.is_ascii_digit() {
+                seen += 1;
+            }
+            (seen == length).then(|| at + character.len_utf8())
+        })
+        .unwrap_or(rest.len());
+    let national = rest[cut..].trim_start_matches([' ', '-', '.', '/', ')', '\u{a0}']).trim_end().to_owned();
+    Number { code: Some(digits[..length].to_owned()), national }
+}
+
+fn phone_text(card: &Card, around: &Around) -> Option<String> {
+    let stored = present(&card.phone)?;
+    let dial = around.dial.and_then(dial_code);
+    let number = split_phone(stored, dial.as_deref());
+    let national = number.code.as_ref().filter(|code| match &dial {
+        Some(dial) => *code == dial,
+        None => around.code_field,
+    });
+    if national.is_none() || number.national.is_empty() {
+        return Some(stored.to_owned());
+    }
+    Some(match (around.keep_dial, around.dial) {
+        (true, Some(dial)) => format!("{} {}", dial.trim(), number.national),
+        _ => number.national,
+    })
+}
+
+fn names(card: &Card) -> Option<(String, Option<String>)> {
+    let full = present(&card.name).or(present(&card.holder))?;
+    let words: Vec<&str> = full.split_whitespace().collect();
+    match words.split_last() {
+        Some((last, rest)) if !rest.is_empty() => Some((rest.join(" "), Some((*last).to_owned()))),
+        _ => Some((full.to_owned(), None)),
+    }
+}
+
+pub fn joined(part: Part, field: &Field) -> bool {
+    part == Part::Expiry && field.max_length == 4
+}
+
+fn card_number(number: &str) -> String {
+    if number.chars().all(|character| character.is_ascii_digit() || character == ' ' || character == '-') {
+        number.chars().filter(char::is_ascii_digit).collect()
+    } else {
+        number.to_owned()
+    }
+}
+
+pub fn text(part: Part, layout: Option<ExpiryLayout>, joined: bool, card: &Card, around: &Around) -> Option<String> {
+    match part {
+        Part::Number => present(&card.number).map(card_number),
         Part::Holder => present(&card.holder).map(str::to_owned),
         Part::Code => present(&card.code).map(str::to_owned),
         Part::Expiry | Part::Month | Part::Year => {
-            let rendered = expiry()?.render(layout(part, field)?);
-            Some(if part == Part::Expiry && field.max_length == 4 { rendered.replace('/', "") } else { rendered })
+            let rendered = Expiry::parse(present(&card.expiry)?)?.render(layout?);
+            Some(if joined { rendered.chars().filter(char::is_ascii_digit).collect() } else { rendered })
         }
         Part::Name => present(&card.name).or(present(&card.holder)).map(str::to_owned),
+        Part::GivenName => names(card).map(|(given, _)| given),
+        Part::FamilyName => names(card).and_then(|(_, family)| family),
         Part::Email => present(&card.email).map(str::to_owned),
-        Part::Phone => present(&card.phone).map(str::to_owned),
+        Part::Phone => phone_text(card, around),
+        Part::PhoneCode => split_phone(present(&card.phone)?, None).code.map(|code| format!("+{code}")),
         Part::Line1 => present(&card.line1).map(str::to_owned),
         Part::Line2 => present(&card.line2).map(str::to_owned),
         Part::City => present(&card.city).map(str::to_owned),
         Part::Region => present(&card.region).map(str::to_owned),
         Part::Postal => present(&card.postal).map(str::to_owned),
         Part::Country => present(&card.country).map(str::to_owned),
-    };
-    text.map(Filled::Text)
+    }
+}
+
+pub fn value(part: Part, field: &Field, choices: &[Choice], card: &Card, around: &Around) -> Option<Filled> {
+    if field.html_type() == "select" {
+        return option(part, choices, card).map(Filled::Option);
+    }
+    text(part, layout(part, field), joined(part, field), card, around).map(Filled::Text)
 }
 
 fn digits(text: &str) -> Option<u16> {
@@ -315,6 +453,17 @@ pub fn option(part: Part, choices: &[Choice], card: &Card) -> Option<usize> {
             choices.iter().position(|choice| {
                 let found = digits(&choice.value).or_else(|| digits(&choice.text));
                 found == Some(year) || found == Some(year % 100)
+            })
+        }
+        Part::PhoneCode => {
+            let code = split_phone(present(&card.phone)?, None).code;
+            let coded = code.as_ref().and_then(|code| {
+                let marked = Regex::new(&format!(r"\+\s?{code}(?:\D|$)")).ok()?;
+                choices.iter().position(|choice| marked.is_match(&choice.text) || marked.is_match(&choice.value) || choice.value.trim() == code.as_str())
+            });
+            coded.or_else(|| {
+                let country = present(&card.country)?.to_lowercase();
+                choices.iter().position(|choice| choice.text.to_lowercase().contains(&country))
             })
         }
         Part::Country | Part::Region => {
@@ -400,8 +549,10 @@ mod tests {
     #[test]
     fn values_take_the_shape_of_their_field() {
         let card = card();
-        let text = |part, field: Field| value(part, &field, &[], &card);
+        let text = |part, field: Field| value(part, &field, &[], &card, &Around::default());
         assert_eq!(text(Part::Number, field("text", "cc", "", "cc-number")), Some(Filled::Text("4111111111111111".into())));
+        let odd = Card { number: Some("not a number".into()), ..card.clone() };
+        assert_eq!(value(Part::Number, &field("text", "cc", "", "cc-number"), &[], &odd, &Around::default()), Some(Filled::Text("not a number".into())), "only a number made of digits loses its spaces");
         assert_eq!(text(Part::Expiry, field("text", "exp", "MM/YY", "cc-exp")), Some(Filled::Text("08/29".into())));
         assert_eq!(text(Part::Expiry, field("text", "exp", "MM/YYYY", "cc-exp")), Some(Filled::Text("08/2029".into())));
         let mut joined = field("text", "exp", "MMYY", "cc-exp");
@@ -420,16 +571,16 @@ mod tests {
         let choices = |pairs: &[(&str, &str)]| pairs.iter().map(|(value, text)| Choice { value: (*value).into(), text: (*text).into() }).collect::<Vec<_>>();
         let select = field("select", "x", "", "");
         let months = choices(&[("", "Month"), ("1", "01 - January"), ("8", "08 - August")]);
-        assert_eq!(value(Part::Month, &select, &months, &card), Some(Filled::Option(2)));
+        assert_eq!(value(Part::Month, &select, &months, &card, &Around::default()), Some(Filled::Option(2)));
         let named = choices(&[("", "Month"), ("jan", "January"), ("aug", "August")]);
-        assert_eq!(value(Part::Month, &select, &named, &card), Some(Filled::Option(2)));
+        assert_eq!(value(Part::Month, &select, &named, &card, &Around::default()), Some(Filled::Option(2)));
         let years = choices(&[("", "Year"), ("28", "2028"), ("29", "2029")]);
-        assert_eq!(value(Part::Year, &select, &years, &card), Some(Filled::Option(2)));
+        assert_eq!(value(Part::Year, &select, &years, &card, &Around::default()), Some(Filled::Option(2)));
         let countries = choices(&[("", "Country"), ("FR", "France"), ("DE", "Germany")]);
-        assert_eq!(value(Part::Country, &select, &countries, &card), Some(Filled::Option(2)));
+        assert_eq!(value(Part::Country, &select, &countries, &card, &Around::default()), Some(Filled::Option(2)));
         let by_name = Card { country: Some("germany".into()), ..card.clone() };
-        assert_eq!(value(Part::Country, &select, &countries, &by_name), Some(Filled::Option(2)));
-        assert_eq!(value(Part::Country, &select, &choices(&[("US", "United States")]), &card), None);
+        assert_eq!(value(Part::Country, &select, &countries, &by_name, &Around::default()), Some(Filled::Option(2)));
+        assert_eq!(value(Part::Country, &select, &choices(&[("US", "United States")]), &card, &Around::default()), None);
     }
 
     fn tokens_of(hints: &[&str], autocomplete: &str) -> Vec<String> {
@@ -558,7 +709,6 @@ mod tests {
             ("country", Part::Country),
             ("land", Part::Country),
             ("full name", Part::Name),
-            ("name", Part::Name),
             ("postal address", Part::Line1),
             ("adresse postale", Part::Line1),
             ("dirección postal", Part::Line1),
@@ -567,7 +717,10 @@ mod tests {
         ] {
             assert_eq!(worded_billing(words), Some(part), "{words}");
         }
-        for words in ["first name", "username", "port", "shortcut", "message", "country code", "phone prefix", "nom", "nombre", "prénom"] {
+        for (words, part) in [("first name", Part::GivenName), ("prénom", Part::GivenName), ("country code", Part::PhoneCode), ("phone prefix", Part::PhoneCode)] {
+            assert_eq!(worded_billing(words), Some(part), "{words}");
+        }
+        for words in ["username", "port", "shortcut", "message", "nom", "nombre", "name", "phone type"] {
             assert_eq!(worded_billing(words), None, "{words}");
         }
     }
@@ -583,5 +736,104 @@ mod tests {
         ];
         let sections = [Some(Section::Shipping), Some(Section::Shipping), Some(Section::Billing), Some(Section::Billing), Some(Section::Billing)];
         assert_eq!(classify(&fields, &sections), [None, None, Some(Part::Number), Some(Part::Line1), Some(Part::Postal)]);
+    }
+
+    fn card_fields() -> Vec<Field> {
+        vec![field("text", "cc", "", "cc-number"), field("text", "exp", "", "cc-exp"), field("text", "cvc", "", "cc-csc")]
+    }
+
+    fn placeholder(text: &str) -> Field {
+        Field { placeholder: Some(text.into()), html_type: "text".into(), visible: true, web: true, max_length: -1, ..Field::default() }
+    }
+
+    #[test]
+    fn separate_first_and_last_name_fields_are_found_in_every_language() {
+        let names = |labels: [&str; 2]| {
+            let mut fields = card_fields();
+            fields.extend(labels.iter().map(|label| field("text", "", label, "")));
+            classify(&fields, &[])[3..].to_vec()
+        };
+        let split = [Some(Part::GivenName), Some(Part::FamilyName)];
+        for labels in [
+            ["First name", "Last name"],
+            ["Given name", "Family name"],
+            ["Vorname", "Nachname"],
+            ["Prénom", "Nom"],
+            ["Nombre", "Apellidos"],
+            ["Nome", "Cognome"],
+            ["Nome", "Sobrenome"],
+            ["Imię", "Nazwisko"],
+            ["Имя", "Фамилия"],
+            ["名", "姓"],
+        ] {
+            assert_eq!(names(labels), split, "{labels:?}");
+        }
+        assert_eq!(names(["Nom", "Prénom"]), [Some(Part::FamilyName), Some(Part::GivenName)], "a bare Nom next to a first-name field is the family name");
+        let mut hinted = card_fields();
+        hinted.push(field("text", "x", "", "billing given-name"));
+        hinted.push(Field { hints: vec!["personFamilyName".into()], visible: true, max_length: -1, ..Field::default() });
+        assert_eq!(classify(&hinted, &[])[3..], [Some(Part::GivenName), Some(Part::FamilyName)]);
+        let mut placeheld = card_fields();
+        placeheld.extend([placeholder("First name"), placeholder("Last name")]);
+        assert_eq!(classify(&placeheld, &[])[3..], [Some(Part::GivenName), Some(Part::FamilyName)], "a WebView field with only a placeholder");
+        let mut alone = card_fields();
+        alone.push(field("text", "", "Name", ""));
+        alone.push(field("text", "", "Nom", ""));
+        assert_eq!(classify(&alone[..4], &[])[3], Some(Part::Name), "a bare Name alone is the full name");
+        assert_eq!(classify(&[card_fields(), vec![field("text", "", "Nom", "")]].concat(), &[])[3], None, "a bare Nom alone is not the full name");
+    }
+
+    #[test]
+    fn the_full_name_splits_into_given_and_family_names() {
+        let card = Card { name: Some("Anna Maria Petrosyan".into()), holder: Some("A M PETROSYAN".into()), ..Card::default() };
+        let text = |part, card: &Card| value(part, &field("text", "", "", ""), &[], card, &Around::default());
+        assert_eq!(text(Part::GivenName, &card), Some(Filled::Text("Anna Maria".into())));
+        assert_eq!(text(Part::FamilyName, &card), Some(Filled::Text("Petrosyan".into())));
+        let holder = Card { holder: Some("Alex Doe".into()), ..Card::default() };
+        assert_eq!(text(Part::GivenName, &holder), Some(Filled::Text("Alex".into())), "the holder signs the bill when no name is saved");
+        let single = Card { name: Some("Cher".into()), ..Card::default() };
+        assert_eq!(text(Part::GivenName, &single), Some(Filled::Text("Cher".into())));
+        assert_eq!(text(Part::FamilyName, &single), None);
+    }
+
+    #[test]
+    fn a_phone_field_with_its_dialling_code_gets_the_national_number_once() {
+        let phone = |stored: &str, around: Around| {
+            let card = Card { phone: Some(stored.into()), ..Card::default() };
+            value(Part::Phone, &field("tel", "phone", "Phone number", ""), &[], &card, &around)
+        };
+        let text = |value: &str| Some(Filled::Text(value.into()));
+        let prefilled = Around { dial: Some("+374 "), ..Around::default() };
+        assert_eq!(phone("+374 91 482 827", prefilled), text("91 482 827"));
+        assert_eq!(phone("+37491482827", prefilled), text("91482827"));
+        assert_eq!(phone("0037491482827", prefilled), text("91482827"));
+        assert_eq!(phone("091 482 827", prefilled), text("091 482 827"), "a national number is filled as it is");
+        assert_eq!(phone("+49 30 1234567", prefilled), text("+49 30 1234567"), "another country keeps its own code");
+        assert_eq!(phone("+374 91 482 827", Around { keep_dial: true, ..prefilled }), text("+374 91 482 827"), "a native field without a mask keeps the code it shows");
+        let coded = Around { code_field: true, ..Around::default() };
+        assert_eq!(phone("+374 91 482 827", coded), text("91 482 827"), "a separate dialling code field takes the code");
+        assert_eq!(phone("+1 (415) 555-0100", coded), text("(415) 555-0100"));
+        assert_eq!(phone("+374 91 482 827", Around::default()), text("+374 91 482 827"));
+        assert_eq!(phone("91 482 827", Around::default()), text("91 482 827"), "no code is made up");
+        assert_eq!(dial_code(" +374 "), Some("374".into()));
+        assert_eq!(dial_code("(+44)"), Some("44".into()));
+        assert_eq!(dial_code("+374 91"), None);
+    }
+
+    #[test]
+    fn a_dialling_code_select_gets_the_phones_country() {
+        let choices = |pairs: &[(&str, &str)]| pairs.iter().map(|(value, text)| Choice { value: (*value).into(), text: (*text).into() }).collect::<Vec<_>>();
+        let select = field("select", "code", "Country code", "");
+        let card = Card { phone: Some("+374 91 482 827".into()), country: Some("Armenia".into()), ..Card::default() };
+        let codes = choices(&[("", "Code"), ("+37", "Ex (+37)"), ("+374", "Armenia (+374)"), ("+3741", "Other (+3741)")]);
+        assert_eq!(value(Part::PhoneCode, &select, &codes, &card, &Around::default()), Some(Filled::Option(2)));
+        let plain = choices(&[("1", "United States"), ("374", "Armenia")]);
+        assert_eq!(value(Part::PhoneCode, &select, &plain, &card, &Around::default()), Some(Filled::Option(1)));
+        let national = Card { phone: Some("091 482 827".into()), ..card.clone() };
+        assert_eq!(value(Part::PhoneCode, &select, &plain, &national, &Around::default()), Some(Filled::Option(1)), "without a code the billing country decides");
+        assert_eq!(value(Part::PhoneCode, &field("text", "cc", "Country code", ""), &[], &card, &Around::default()), Some(Filled::Text("+374".into())));
+        let mut form = card_fields();
+        form.extend([field("select", "type", "Phone type", ""), field("select", "code", "Country code", ""), field("tel", "phone", "Phone number", "")]);
+        assert_eq!(classify(&form, &[])[3..], [None, Some(Part::PhoneCode), Some(Part::Phone)]);
     }
 }

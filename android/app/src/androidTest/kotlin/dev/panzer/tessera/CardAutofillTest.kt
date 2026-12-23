@@ -7,6 +7,7 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import dev.panzer.tessera.data.Stage
+import java.util.regex.Pattern
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -18,6 +19,10 @@ import uniffi.tessera.Kind
 
 @RunWith(AndroidJUnit4::class)
 class CardAutofillTest {
+    private companion object {
+        val TRAVEL_CARD: Pattern = Pattern.compile("(Fill again: )?Travel card")
+    }
+
     @get:Rule
     val clean = LeavesNoEntries()
 
@@ -41,6 +46,10 @@ class CardAutofillTest {
     private fun pick(text: String): UiObject2 =
         device.wait(Until.findObject(By.text(text)), 15_000)
             ?: error("no \"$text\" on screen, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
+
+    private fun card(): UiObject2 =
+        device.wait(Until.findObject(By.text(TRAVEL_CARD)), 15_000)
+            ?: error("no Travel card on screen, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
 
     private fun filled(expected: String) {
         device.wait(Until.findObject(By.text("filled: $expected")), 10_000) ?: error("the form does not show $expected but " + device.findObject(By.textStartsWith("filled:"))?.text)
@@ -95,26 +104,26 @@ class CardAutofillTest {
 
             form("cardhints,billhints")
             field("Card number").click()
-            pick("Travel card").click()
+            card().click()
             filled("/// card=4111111111111111/Jane Doe/08/29///123 bill=$address")
             leave()
 
             form("cardwords,billwords")
             field("ZIP code").click()
-            pick("Travel card").click()
+            card().click()
             filled("/// card=4111111111111111///08/29/123 bill=$address")
             leave()
 
             form("cardwords,billwords,shipwords")
             field("Card number").click()
-            pick("Travel card").click()
+            card().click()
             filled("/// card=4111111111111111///08/29/123 bill=$address")
             assertTrue("the delivery address stays empty", !device.hasObject(By.textContains(" ship=")))
             leave()
 
             form("contact,username,password")
             field("Phone").click()
-            assertTrue("a login form with a phone field is not a checkout", device.wait(Until.findObject(By.text("Travel card")), 3_000) == null)
+            assertTrue("a login form with a phone field is not a checkout", device.wait(Until.findObject(By.text(TRAVEL_CARD)), 3_000) == null)
             leave()
         } finally {
             shell("settings delete secure autofill_service")
@@ -168,21 +177,21 @@ class CardAutofillTest {
             field("Card number").click()
             pick("•••• •••• •••• 1111")
             assertTrue("no login is offered on a card form", !device.hasObject(By.text("Shop login")) && !device.hasObject(By.text("Pick another login")))
-            pick("Travel card").click()
+            card().click()
             filled("/// card=4111111111111111/Jane Doe/08/29///123")
             leave()
 
             form("username,password")
             field("Username").click()
             pick("Shop login")
-            assertTrue("no card is offered on a login form", !device.hasObject(By.text("Travel card")))
+            assertTrue("no card is offered on a login form", !device.hasObject(By.text(TRAVEL_CARD)))
             leave()
 
             app.vault.lock()
             form("cardwords")
             field("Card number").click()
             pick("•••• •••• •••• 1111")
-            pick("Travel card").click()
+            card().click()
             pick("Master password")
             sheetField().click()
             shell("input text ${password!!.replace(" ", "%s")}")

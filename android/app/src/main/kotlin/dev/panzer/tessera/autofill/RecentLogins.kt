@@ -122,6 +122,30 @@ object RecentLogins {
     }
 }
 
+object RecentCards {
+    private const val KEEP_MILLIS = 5 * 60_000L
+    private val cards = mutableMapOf<String, Pair<String, Long>>()
+
+    private fun key(target: Target): String? = target.domain?.let { "web:" + Matcher.base(it.removePrefix("www.")) } ?: target.packageName?.let { "app:$it" }
+
+    @Synchronized
+    fun remember(target: Target, entryId: String, now: Long = System.currentTimeMillis()) {
+        val key = key(target) ?: return
+        cards[key] = entryId to now
+    }
+
+    @Synchronized
+    fun recall(target: Target, now: Long = System.currentTimeMillis()): String? {
+        cards.entries.removeAll { now - it.value.second !in 0 until KEEP_MILLIS }
+        return key(target)?.let { cards[it]?.first }
+    }
+
+    @Synchronized
+    fun clear() {
+        cards.clear()
+    }
+}
+
 data class LoginGuess(val username: String?, val source: String)
 
 object ConfirmedSaves {

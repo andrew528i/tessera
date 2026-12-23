@@ -2583,8 +2583,11 @@ pub enum CheckoutPart {
     Month,
     Year,
     Name,
+    GivenName,
+    FamilyName,
     Email,
     Phone,
+    PhoneCode,
     Line1,
     Line2,
     City,
@@ -2603,6 +2606,9 @@ impl CheckoutPart {
             checkout::Part::Month => Self::Month,
             checkout::Part::Year => Self::Year,
             checkout::Part::Name => Self::Name,
+            checkout::Part::GivenName => Self::GivenName,
+            checkout::Part::FamilyName => Self::FamilyName,
+            checkout::Part::PhoneCode => Self::PhoneCode,
             checkout::Part::Email => Self::Email,
             checkout::Part::Phone => Self::Phone,
             checkout::Part::Line1 => Self::Line1,
@@ -2623,6 +2629,9 @@ impl CheckoutPart {
             Self::Month => checkout::Part::Month,
             Self::Year => checkout::Part::Year,
             Self::Name => checkout::Part::Name,
+            Self::GivenName => checkout::Part::GivenName,
+            Self::FamilyName => checkout::Part::FamilyName,
+            Self::PhoneCode => checkout::Part::PhoneCode,
             Self::Email => checkout::Part::Email,
             Self::Phone => checkout::Part::Phone,
             Self::Line1 => checkout::Part::Line1,
@@ -2664,9 +2673,70 @@ pub fn classify_checkout(fields: Vec<AutofillField>, sections: Vec<Option<Checko
     checkout::classify(&fields, &sections).into_iter().map(|part| part.map(CheckoutPart::of)).collect()
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct CheckoutShape {
+    pub layout: Option<ExpiryLayout>,
+    pub joined: bool,
+}
+
 #[uniffi::export]
-pub fn checkout_layout(part: CheckoutPart, field: AutofillField) -> Option<ExpiryLayout> {
-    checkout::layout(part.core(), &field.core()).map(ExpiryLayout::of)
+pub fn checkout_shape(part: CheckoutPart, field: AutofillField) -> CheckoutShape {
+    let field = field.core();
+    CheckoutShape { layout: checkout::layout(part.core(), &field).map(ExpiryLayout::of), joined: checkout::joined(part.core(), &field) }
+}
+
+#[uniffi::export]
+pub fn checkout_dial_code(text: String) -> Option<String> {
+    checkout::dial_code(&text)
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, uniffi::Record)]
+pub struct CheckoutCard {
+    pub number: Option<String>,
+    pub holder: Option<String>,
+    pub expiry: Option<String>,
+    pub code: Option<String>,
+    pub name: Option<String>,
+    pub email: Option<String>,
+    pub phone: Option<String>,
+    pub line1: Option<String>,
+    pub line2: Option<String>,
+    pub city: Option<String>,
+    pub region: Option<String>,
+    pub postal: Option<String>,
+    pub country: Option<String>,
+}
+
+impl CheckoutCard {
+    fn core(self) -> Zeroizing<checkout::Card> {
+        Zeroizing::new(checkout::Card {
+            number: self.number,
+            holder: self.holder,
+            expiry: self.expiry,
+            code: self.code,
+            name: self.name,
+            email: self.email,
+            phone: self.phone,
+            line1: self.line1,
+            line2: self.line2,
+            city: self.city,
+            region: self.region,
+            postal: self.postal,
+            country: self.country,
+        })
+    }
+}
+
+#[uniffi::export]
+pub fn checkout_text(part: CheckoutPart, shape: CheckoutShape, card: CheckoutCard, dial: Option<String>, keep_dial: bool, code_field: bool) -> Option<String> {
+    let around = checkout::Around { dial: dial.as_deref(), keep_dial, code_field };
+    checkout::text(part.core(), shape.layout.map(ExpiryLayout::core), shape.joined, &card.core(), &around)
+}
+
+#[uniffi::export]
+pub fn checkout_option(part: CheckoutPart, options: Vec<String>, card: CheckoutCard) -> Option<u32> {
+    let choices: Vec<checkout::Choice> = options.into_iter().map(|text| checkout::Choice { value: text.clone(), text }).collect();
+    checkout::option(part.core(), &choices, &card.core()).and_then(|index| u32::try_from(index).ok())
 }
 
 #[uniffi::export]

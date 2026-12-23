@@ -387,10 +387,10 @@ impl Shared {
             return Ok(false);
         };
         let addresses: Vec<String> = self.listening().into_iter().collect();
-        if profile_matches(member, &addresses) {
+        if profile_matches(member, &addresses, now_millis()) {
             return Ok(false);
         }
-        let claim = Claim::Profile { fingerprint: self.me.clone(), kind: DeviceKind::Desktop, addresses, push: None, version: tessera_core::members::APP_VERSION };
+        let claim = Claim::Profile { fingerprint: self.me.clone(), kind: DeviceKind::Desktop, addresses, push: None, version: tessera_core::members::APP_VERSION, release: Some(tessera_core::RELEASE.to_owned()) };
         let statement = sign_device(claim, now_millis(), self.identity.spki(), |message| self.identity.sign(message))?;
         drop(replica);
         lock(&self.server).add_statement(&statement)?;
@@ -516,11 +516,8 @@ impl Shared {
     }
 }
 
-fn profile_matches(member: &Member, addresses: &[String]) -> bool {
-    member.kind == DeviceKind::Desktop
-        && member.addresses == addresses
-        && member.push.is_none()
-        && member.version == tessera_core::members::APP_VERSION
+fn profile_matches(member: &Member, addresses: &[String], now: u64) -> bool {
+    member.kind == DeviceKind::Desktop && member.addresses == addresses && member.push.is_none() && member.profile_current(now)
 }
 
 pub fn address(host: &str, port: u16) -> String {

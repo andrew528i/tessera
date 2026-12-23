@@ -55,6 +55,11 @@ Rectangle {
             pane.editedClock = Date.now()
             slowTimer.restart()
         }
+        function onCardPageRequested(index) {
+            if (detailsPanel.isCard) {
+                detailsPanel.showCardPage(index)
+            }
+        }
         function onDetailsTabChanged() {
             pane.openVersion = ""
         }
@@ -139,6 +144,8 @@ Rectangle {
             totpPeriod: main.detailsEntry.totpPeriod || 30
             editedText: main.detailsEntry.modified ? qsTr("Edited %1").arg(main.timeAgo(main.detailsEntry.modified, pane.editedClock)) : ""
             cardFace: (number, url, tile) => JSON.parse(main.api.cardFace(number, url, tile))
+            wifiNetwork: (title, username) => main.api.wifiNetwork(title, username)
+            wifiCode: (network, password) => main.api.wifiCode(network, password)
             renderMarkdown: (text, link, code) => JSON.parse(main.api.markdown(text, link, code))
             onCopyRequested: function(value, message, validUntil, sensitive) { main.api.copyValue(value, message, validUntil, sensitive) }
             onWebsiteOpenRequested: url => main.api.openUrl(url)

@@ -442,6 +442,16 @@ impl Controller {
         self.ui(Update::TargetContext { caption, class, desktop });
     }
 
+    pub fn wifi_network(title: &str, username: &str) -> String {
+        let unnamed = |name: &str| name == "network" || name.strip_prefix("network ").is_some_and(|number| !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit()));
+        let network = if username.is_empty() { title.strip_prefix("Wi-Fi ").filter(|name| !unnamed(name)).unwrap_or_default() } else { username };
+        network.to_owned()
+    }
+
+    pub fn wifi_code(network: &str, password: &str) -> String {
+        if network.is_empty() { String::new() } else { qr::rows(&format::wifi_payload(network, password)) }
+    }
+
     pub fn card_face(&self, number: &str, url: &str, tile: &str) -> String {
         let network = CardNetwork::of(number);
         let tile = u32::from_str_radix(tile.trim_start_matches('#'), 16).unwrap_or_default();
@@ -581,7 +591,6 @@ impl Controller {
                     Ok(()) => {
                         controller.clear_throttle();
                         controller.last_activity = controller.clock.uptime();
-                        eprintln!("Vault unlocked. Loading entries…");
                         controller.ui(Update::StatusText("Vault unlocked. Loading entries…".into()));
                         controller.refresh_status();
                         controller.request_entries(token);
@@ -2609,9 +2618,12 @@ impl Controller {
                         controller.mutation_finished(token, &message);
                         controller.refresh_status();
                     }
-                    Ok(_) => {}
+                    Ok(_) => {
+                        controller.mutation_stopped();
+                        controller.unlock_required();
+                    }
                     Err(failure) if failure.locked() => {
-                        controller.reading_value = false;
+                        controller.mutation_stopped();
                         controller.unlock_required();
                     }
                     Err(failure) => {
@@ -2721,16 +2733,13 @@ impl Controller {
         self.pending_details = None;
         let token = self.session_generation;
         self.cancel_pending_value();
-        let spinning = self.loading_entries || self.reading_value;
         self.loading_entries = false;
         self.refreshing = false;
         self.refresh_again = false;
         self.entries_shown = false;
         self.reading_value = false;
         self.locking = true;
-        if spinning {
-            self.ui(Update::Loading(false));
-        }
+        self.ui(Update::Loading(false));
         self.pending_screens.clear();
         self.preview_generation += 1;
         self.preview_running = false;
@@ -2762,10 +2771,13 @@ impl Controller {
             return;
         }
         match entries {
-            Ok((entries, groups)) => self.entries_loaded(token, entries, groups),
+            Ok((entries, groups)) if self.client.unlocked() => self.entries_loaded(entries, groups),
+            Ok(_) => {
+                self.entries_stopped();
+                self.unlock_required();
+            }
             Err(failure) if failure.locked() => {
-                self.loading_entries = false;
-                self.refreshing = false;
+                self.entries_stopped();
                 self.unlock_required();
             }
             Err(failure) => {
@@ -2775,12 +2787,15 @@ impl Controller {
         }
     }
 
-    fn entries_loaded(&mut self, token: u64, mut entries: Vec<Value>, groups: Vec<String>) {
-        if token != self.session_generation || !self.client.unlocked() {
-            return;
+    fn entries_stopped(&mut self) {
+        if std::mem::take(&mut self.loading_entries) {
+            self.ui(Update::Loading(false));
         }
-        self.loading_entries = false;
         self.refreshing = false;
+    }
+
+    fn entries_loaded(&mut self, mut entries: Vec<Value>, groups: Vec<String>) {
+        self.entries_stopped();
         self.entries_shown = true;
         self.search_generation += 1;
         self.ui(Update::UnlockVisible(false));
@@ -3211,7 +3226,7 @@ impl Controller {
                         after(controller);
                     }
                     Err(failure) if failure.locked() => {
-                        controller.reading_value = false;
+                        controller.mutation_stopped();
                         controller.unlock_required();
                     }
                     Err(failure) => {
@@ -3252,7 +3267,7 @@ impl Controller {
                         after(controller, value);
                     }
                     Err(failure) if failure.locked() => {
-                        controller.reading_value = false;
+                        controller.mutation_stopped();
                         controller.unlock_required();
                     }
                     Err(failure) => {
@@ -3266,11 +3281,20 @@ impl Controller {
         );
     }
 
+    fn mutation_stopped(&mut self) {
+        self.reading_value = false;
+        self.ui(Update::Loading(false));
+    }
+
     fn mutation_finished(&mut self, token: u64, message: &str) {
-        if token != self.session_generation || !self.client.unlocked() {
+        if token != self.session_generation {
             return;
         }
-        self.reading_value = false;
+        self.mutation_stopped();
+        if !self.client.unlocked() {
+            self.unlock_required();
+            return;
+        }
         self.ui(Update::MutationFinished(message.to_owned()));
         self.load_entries(true);
     }
@@ -3279,7 +3303,7 @@ impl Controller {
         if token != self.session_generation || self.locking {
             return;
         }
-        self.reading_value = false;
+        self.mutation_stopped();
         let message = failure.message().to_owned();
         self.reload_error = message.clone();
         self.ui(Update::Error(message));
@@ -5053,6 +5077,28 @@ mod tests {
     }
 
     #[test]
+    fn a_wifi_network_is_shared_as_a_code_phones_join_with() {
+        let decoded = |code: String| {
+            let rows: Vec<Vec<bool>> = code.lines().map(|row| row.chars().map(|cell| cell == '1').collect()).collect();
+            let scale = 6;
+            let picture = image::GrayImage::from_fn((rows.len() * scale) as u32, (rows.len() * scale) as u32, |x, y| {
+                image::Luma([if rows[y as usize / scale][x as usize / scale] { 0 } else { 255 }])
+            });
+            let mut prepared = rqrr::PreparedImage::prepare(picture);
+            prepared.detect_grids()[0].decode().unwrap().1
+        };
+        assert_eq!(Controller::wifi_network("Wi-Fi Home", "Home; 5 GHz"), "Home; 5 GHz");
+        assert_eq!(decoded(Controller::wifi_code("Home; 5 GHz", "correct horse")), "WIFI:T:WPA;S:Home\\; 5 GHz;P:correct horse;;");
+        assert_eq!(Controller::wifi_network("Wi-Fi Guest", ""), "Guest", "a network saved without a name keeps it in the title, as on the phone");
+        assert_eq!(decoded(Controller::wifi_code("Guest", "")), "WIFI:T:nopass;S:Guest;;");
+        for title in ["Wi-Fi network", "Wi-Fi network 2", "Router"] {
+            assert_eq!(Controller::wifi_network(title, ""), "", "{title} names no network to share");
+        }
+        assert_eq!(Controller::wifi_network("Wi-Fi network 2", "Studio"), "Studio");
+        assert_eq!(Controller::wifi_code("", "secret"), "", "no code without a network");
+    }
+
+    #[test]
     fn a_card_face_names_its_network_and_falls_back_to_its_colors() {
         let fixture = Fixture::unlocked();
         let face: Value = serde_json::from_str(&fixture.controller.card_face("4111 1111 1111 1111", "", "#445566")).unwrap();
@@ -5606,6 +5652,63 @@ mod tests {
         assert!(fixture.controller.client.unlocked());
         let refused = fixture._daemon.as_ref().unwrap().request(&[json!({ "op": "unlock", "password": HIDDEN })]);
         assert_eq!(refused["error"]["code"], json!("wrong-password"), "{refused}");
+    }
+
+    #[test]
+    fn the_ordinary_vault_unlocks_after_a_hidden_session_and_shows_its_entries() {
+        let mut fixture = hidden_fixture();
+        fixture.controller.save_entry(json!({ "kind": "login", "title": "Hidden entry", "values": { "password": "secret" } }));
+        fixture.settle();
+        fixture.controller.lock_session(true);
+        fixture.settle();
+        fixture.controller.unlock(Zeroizing::new(crate::testing::MASTER.into()));
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update.starts_with("entries ")), "{events:?}");
+        assert_eq!(events.iter().rfind(|update| update.starts_with("loading ")).map(String::as_str), Some("loading false"), "the unlock spinner stops: {events:?}");
+        assert!(fixture.controller.client.unlocked() && !fixture.controller.hidden_space(), "{events:?}");
+        fixture.controller.lock_session(true);
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update == "loading false") && !events.iter().any(|update| update == "loading true"), "a locked screen never shows Unlocking…: {events:?}");
+        fixture.controller.unlock(Zeroizing::new(crate::testing::MASTER.into()));
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update.starts_with("entries ")), "the next unlock goes through: {events:?}");
+    }
+
+    #[test]
+    fn a_change_to_the_vault_ends_its_spinner() {
+        let mut fixture = Fixture::unlocked();
+        let path = fixture.controller.client.save_entry(&json!({ "kind": "login", "title": "Mail", "values": { "password": "secret" } })).unwrap();
+        fixture.controller.delete_entries(vec![path]);
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update.starts_with("done ")), "{events:?}");
+        assert_eq!(events.iter().rfind(|update| update.starts_with("loading ")).map(String::as_str), Some("loading false"), "{events:?}");
+        assert!(!fixture.controller.reading_value);
+    }
+
+    #[test]
+    fn an_entry_list_that_arrives_after_the_session_closed_ends_the_spinner() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.lock_session(true);
+        fixture.settle();
+        fixture.controller.unlock(Zeroizing::new(crate::testing::MASTER.into()));
+        for effect in fixture.controller.take_effects() {
+            let Effect::Work(work) = effect else { continue };
+            let replies = Mutex::new(Vec::new());
+            work(&|reply| replies.lock().unwrap().push(reply));
+            for reply in replies.into_inner().unwrap() {
+                reply(&mut fixture.controller);
+            }
+        }
+        assert!(fixture.controller.client.unlocked() && fixture.controller.loading_entries);
+        fixture.controller.take_effects();
+        let token = fixture.controller.session_generation;
+        let entries = fixture.controller.client.entries();
+        assert!(entries.is_ok());
+        fixture.controller.client.lock_session();
+        fixture.controller.entries_answered(token, entries);
+        let events = updates(&fixture.controller.take_effects());
+        assert!(!fixture.controller.loading_entries, "{events:?}");
+        assert!(events.iter().any(|update| update == "loading false") && events.iter().any(|update| update == "unlock"), "{events:?}");
     }
 
     #[test]

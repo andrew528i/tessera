@@ -18,7 +18,7 @@ pub mod ffi {
         #[rust_name = "watch_control_key"]
         fn watchControlKey();
         #[rust_name = "copy_text"]
-        fn copyText(text: &QString, secret: bool);
+        fn copyText(text: &QString);
         #[rust_name = "clear_clipboard_if"]
         fn clearClipboardIf(text: &QString) -> bool;
         #[rust_name = "any_window_active"]
@@ -55,7 +55,16 @@ fn tray_action(id: &QString) {
     crate::platform::tray_action(&id.to_string());
 }
 
+const HIDDEN_WAITING: &str = "devices to update before the hidden space can change: ";
+
 pub fn tr(text: &str) -> String {
+    if let Some(names) = text.strip_prefix(HIDDEN_WAITING) {
+        return translate("Update these devices to change this hidden space: %1.").replace("%1", names);
+    }
+    translate(text)
+}
+
+fn translate(text: &str) -> String {
     ffi::translate_text(&QString::from("rust"), &QString::from(text)).to_string()
 }
 
@@ -87,3 +96,4 @@ pub fn trn(text: &str, args: &[&str]) -> String {
     }
     out
 }
+

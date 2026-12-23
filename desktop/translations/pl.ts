@@ -523,6 +523,30 @@
         <source>Open the vault with the master password to add a device</source>
         <translation>Otwórz sejf hasłem głównym, aby dodać urządzenie</translation>
     </message>
+    <message>
+        <source>Needs an update</source>
+        <translation>Wymaga aktualizacji</translation>
+    </message>
+    <message>
+        <source>Version %1</source>
+        <translation>Wersja %1</translation>
+    </message>
+    <message>
+        <source>Older version</source>
+        <translation>Starsza wersja</translation>
+    </message>
+    <message>
+        <source>Not seen for a long time</source>
+        <translation>Dawno niewidziane</translation>
+    </message>
+    <message numerus="yes">
+        <source>Not seen for %n days</source>
+        <translation>
+            <numerusform>Niewidziane od %n dnia</numerusform>
+            <numerusform>Niewidziane od %n dni</numerusform>
+            <numerusform>Niewidziane od %n dni</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>DuplicateDialog</name>
@@ -813,6 +837,14 @@
     <message>
         <source>Link</source>
         <translation>Link</translation>
+    </message>
+    <message>
+        <source>Share network</source>
+        <translation>Udostępnij sieć</translation>
+    </message>
+    <message>
+        <source>Wi-Fi</source>
+        <translation>Wi-Fi</translation>
     </message>
     <message>
         <source>Billing address</source>
@@ -1292,6 +1324,30 @@
     <message>
         <source>This note is too long to format and is shown as plain text.</source>
         <translation>Ta notatka jest zbyt długa do sformatowania i jest wyświetlana jako zwykły tekst.</translation>
+    </message>
+    <message>
+        <source>Wi-Fi</source>
+        <translation>Wi-Fi</translation>
+    </message>
+    <message>
+        <source>Edit Wi-Fi network</source>
+        <translation>Edytuj sieć Wi-Fi</translation>
+    </message>
+    <message>
+        <source>Add the network name to save this Wi-Fi network.</source>
+        <translation>Dodaj nazwę sieci, aby zapisać tę sieć Wi-Fi.</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Sieć</translation>
+    </message>
+    <message>
+        <source>network name</source>
+        <translation>Nazwa sieci</translation>
+    </message>
+    <message>
+        <source>leave empty for an open network</source>
+        <translation>Zostaw puste dla sieci otwartej</translation>
     </message>
     <message>
         <source>Email</source>
@@ -3395,6 +3451,18 @@
         <source>The vault locked, so other devices can no longer connect.</source>
         <translation>Skarbiec został zablokowany, więc inne urządzenia nie mogą się już połączyć.</translation>
     </message>
+    <message>
+        <source>Update your other devices to change this hidden space.</source>
+        <translation>Zaktualizuj inne urządzenia, aby zmienić tę ukrytą przestrzeń.</translation>
+    </message>
+    <message>
+        <source>Update these devices to change this hidden space: %1.</source>
+        <translation>Zaktualizuj te urządzenia, aby zmienić tę ukrytą przestrzeń: %1.</translation>
+    </message>
+    <message>
+        <source>If one is no longer in use, open Tessera with the master password and remove it in Devices.</source>
+        <translation>Jeśli któreś nie jest już używane, otwórz Tessera hasłem głównym i usuń je w sekcji Urządzenia.</translation>
+    </message>
 </context>
 <context>
     <name>NewerFormatDialog</name>
@@ -4028,6 +4096,10 @@
             <numerusform>Skopiowano. Schowek zostanie wyczyszczony za %n sekundy.</numerusform>
             <numerusform>Skopiowano. Schowek zostanie wyczyszczony za %n sekund.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Card or details</source>
+        <translation>Karta lub szczegóły</translation>
     </message>
 </context>
 <context>
@@ -6444,11 +6516,6 @@
         <translation>To hasło jest już używane przez inną ukrytą przestrzeń</translation>
     </message>
     <message>
-        <location filename="daemon.cpp" line="55" />
-        <source>every device needs to update before the hidden space can change</source>
-        <translation>Zaktualizuj wszystkie inne urządzenia, zanim zmienisz ukrytą przestrzeń</translation>
-    </message>
-    <message>
         <location filename="daemon.cpp" line="56" />
         <source>Open the vault with the master password to add a device</source>
         <translation>Otwórz sejf hasłem głównym, aby dodać urządzenie</translation>
@@ -6469,6 +6536,22 @@
         <location filename="rust.cpp"/>
         <source>Undone</source>
         <translation>Cofnięto</translation>
+    </message>
+    <message>
+        <source>Network name is required</source>
+        <translation>Nazwa sieci jest wymagana</translation>
+    </message>
+    <message>
+        <source>This Wi-Fi network is already saved. Change its name to keep both, or open the saved one instead.</source>
+        <translation>Ta sieć Wi-Fi jest już zapisana. Zmień jej nazwę, aby zachować obie, albo otwórz zapisaną.</translation>
+    </message>
+    <message>
+        <source>Update these devices to change this hidden space: %1.</source>
+        <translation>Zaktualizuj te urządzenia, aby zmienić tę ukrytą przestrzeń: %1.</translation>
+    </message>
+    <message>
+        <source>every device needs to update before the hidden space can change</source>
+        <translation>Zaktualizuj wszystkie inne urządzenia, zanim zmienisz ukrytą przestrzeń</translation>
     </message>
     <message>
         <source>Name</source>
@@ -6695,6 +6778,25 @@
         <location filename="../qml/UndoImportDialog.qml"/>
         <source>Nothing will change</source>
         <translation>Nic się nie zmieni</translation>
+    </message>
+</context>
+<context>
+    <name>ShareNetworkDialog</name>
+    <message>
+        <source>Share network</source>
+        <translation>Udostępnij sieć</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Zamknij</translation>
+    </message>
+    <message>
+        <source>QR code for %1</source>
+        <translation>Kod QR sieci %1</translation>
+    </message>
+    <message>
+        <source>Scan this code with your phone&apos;s camera to join the network</source>
+        <translation>Zeskanuj ten kod aparatem telefonu, aby połączyć się z siecią</translation>
     </message>
 </context>
 </TS>

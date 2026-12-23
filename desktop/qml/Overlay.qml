@@ -8,20 +8,21 @@ import "Groups.js" as Groups
 ApplicationWindow {
     id: window
     objectName: "overlayWindow"
-    readonly property int panelWidth: 580
-    width: panelWidth
+    readonly property int windowWidth: 580
+    readonly property int panelWidth: unlockVisible ? 440 : windowWidth
+    width: windowWidth
     height: panelHeight
-    minimumWidth: panelWidth
-    maximumWidth: panelWidth
+    minimumWidth: windowWidth
+    maximumWidth: windowWidth
     visible: false
     title: qsTr("Tessera")
     flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
     color: "transparent"
-    x: Screen.virtualX + Math.round((screenWidth - panelWidth) / 2)
+    x: Screen.virtualX + Math.round((screenWidth - windowWidth) / 2)
     y: Screen.virtualY + preferredY
     readonly property int preferredY: Math.round(Math.max(24, screenHeight / 2 - 240))
     readonly property int fixedHeight: Math.max(320, screenHeight - preferredY - 24)
-    readonly property real dialogHeight: Math.max(duplicateDialog.visible ? duplicateDialog.implicitHeight : 0, groupDeleteDialog.visible ? groupDeleteDialog.implicitHeight : 0)
+    readonly property real dialogHeight: Math.max(duplicateDialog.visible ? duplicateDialog.implicitHeight : 0, groupDeleteDialog.visible ? groupDeleteDialog.implicitHeight : 0, entryDetails.dialogHeight)
     readonly property real menuHeight: moreMenu.visible ? moreButton.mapToItem(panel, 0, moreButton.height).y + moreMenu.implicitHeight + theme.spaceXxl : 0
     readonly property real targetHeight: Math.max(106, Math.min(fixedHeight, Math.max(mainColumn.implicitHeight + 2 * theme.sheetPaddingV, dialogHeight + 2 * theme.spaceXxl, menuHeight)))
     readonly property real panelHeight: Math.ceil(targetHeight)
@@ -63,6 +64,8 @@ ApplicationWindow {
     property var totpReplacement: (oldValue, newValue, site) => ""
     property var fieldProblem: (name, value) => ""
     property var renderMarkdown: (text, link, code) => ({ "blocks": [], "links": [], "head": "", "plain": text, "tooLarge": false })
+    property var wifiNetwork: (title, username) => ""
+    property var wifiCode: (network, password) => ""
     property var looksMarkdown: text => false
     property var searchBusy: () => false
     property int searchRevision: 0
@@ -163,6 +166,21 @@ ApplicationWindow {
         return Qt.rgba(color.r, color.g, color.b, opacity)
     }
 
+    Connections {
+        target: window.activeFocusItem
+        ignoreUnknownSignals: true
+        function onVisibleChanged() {
+            const hidden = window.activeFocusItem
+            if (!hidden || hidden.visible) {
+                return
+            }
+            window.focusCurrentField()
+            if (window.activeFocusItem === hidden) {
+                hidden.focus = false
+            }
+        }
+    }
+
     function focusCurrentField() {
         if (unlockVisible) {
             masterPassword.forceActiveFocus()
@@ -227,6 +245,7 @@ ApplicationWindow {
                 { "keys": "Ctrl+Enter", "label": qsTr("Open URL"), "action": "open" },
                 { "keys": "Enter", "label": entryDetails.entry.kind === "login" ? qsTr("Type password") : qsTr("Copy %1").arg(entryDetails.primaryLabel || qsTr("value")), "action": "details-enter" },
             ].concat(entryDetails.entry.kind === "card" ? [
+                { "keys": "← / →", "label": qsTr("Card or details"), "action": "" },
                 { "keys": "Ctrl+1…5", "label": qsTr("Type number, expiry, CVV, holder, PIN"), "action": "" },
                 { "keys": "Ctrl+Alt+1…5", "label": qsTr("Copy them instead"), "action": "" }
             ] : [
@@ -241,13 +260,13 @@ ApplicationWindow {
             ]).concat(common)
         }
         if (currentView === "editor") {
-            const login = entryForm.kind === "login"
+            const login = entryForm.hasPassword
             return [
                 { "keys": "Ctrl+Enter", "label": qsTr("Save"), "action": "save" }
             ].concat(login ? [
                 { "keys": "Ctrl+G", "label": qsTr("Generate"), "action": "generate" }
             ] : []).concat(entryForm.creating ? [
-                { "keys": "Alt+1…" + entryForm.kinds.length, "label": qsTr("Entry type"), "action": "" }
+                { "keys": entryForm.kinds.indexOf("ssh") >= 0 ? "Alt+1…5" : "Alt+1…3, Alt+5", "label": qsTr("Entry type"), "action": "" }
             ] : []).concat([
                 { "keys": "Ctrl+W", "label": qsTr("Discard"), "action": "cancel" },
                 { "keys": "Esc", "label": qsTr("Keep draft"), "action": "keep-draft" },
@@ -1114,7 +1133,8 @@ ApplicationWindow {
             "site": entry.site,
             "hasPassword": entry.hasPassword,
             "hasTotp": entry.hasTotp,
-            "totpPeriod": entry.totpPeriod
+            "totpPeriod": entry.totpPeriod,
+            "tags": entry.tags
         }
         entryDetails.icon = entry.icon
         entryDetails.fields = []
@@ -1207,7 +1227,7 @@ ApplicationWindow {
             return
         }
         const group = entryForm.normalizedGroup()
-        const title = entryForm.title.trim()
+        const title = entryForm.title.trim() || entryForm.networkTitle
         let error = ""
         if (!title) {
             error = qsTr("Title is required")
@@ -1547,7 +1567,10 @@ ApplicationWindow {
     Rectangle {
         id: panel
         objectName: "panel"
-        anchors.fill: parent
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: window.panelWidth
         radius: theme.radiusL
         color: theme.window
         border.color: theme.mid
@@ -1635,6 +1658,9 @@ ApplicationWindow {
                 id: entryDetails
                 objectName: "entryDetails"
                 cardFace: window.cardFace
+                maxDialogHeight: window.fixedHeight
+                wifiNetwork: window.wifiNetwork
+                wifiCode: window.wifiCode
                 renderMarkdown: window.renderMarkdown
                 clipboardSeconds: window.clipboardSeconds
                 throttleSeconds: window.throttleSeconds
@@ -2417,6 +2443,7 @@ ApplicationWindow {
     Shortcut { sequence: "Alt+2"; enabled: window.view === "editor"; onActivated: entryForm.chooseKind("note") }
     Shortcut { sequence: "Alt+3"; enabled: window.view === "editor"; onActivated: entryForm.chooseKind("card") }
     Shortcut { sequence: "Alt+4"; enabled: window.view === "editor"; onActivated: entryForm.chooseKind("ssh") }
+    Shortcut { sequence: "Alt+5"; enabled: window.view === "editor"; onActivated: entryForm.chooseKind("wifi") }
     Shortcut { sequence: "Ctrl+G"; onActivated: window.generateAction() }
     Shortcut { sequence: "Ctrl+Alt+G"; enabled: window.view === "generated"; onActivated: generatedView.settingsOpen = !generatedView.settingsOpen }
     Shortcut { sequence: "Ctrl+W"; enabled: window.view === "editor"; onActivated: window.requestDiscard() }

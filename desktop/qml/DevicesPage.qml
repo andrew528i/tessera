@@ -14,17 +14,38 @@ Item {
         const now = main.status.now ? Number(main.status.now) : Date.now()
         return now - Number(device.seen) <= 5 * 60 * 1000
     }
-    function deviceStatus(device) {
+    function lastContact(device) {
         if (device.this) {
             return qsTr("This computer")
         }
         if (page.recentlySeen(device)) {
             return qsTr("Online now")
         }
-        if (device.seen) {
-            return qsTr("Synced %1").arg(main.timeAgo(device.seen))
+        const heard = device.last_seen || device.seen
+        if (heard) {
+            return qsTr("Synced %1").arg(main.timeAgo(heard))
         }
         return qsTr("Not synced with this computer yet")
+    }
+    function deviceStatus(device) {
+        return page.lastContact(device) + "  ·  " + (device.release ? qsTr("Version %1").arg(device.release) : qsTr("Older version"))
+    }
+    function silentFor(device) {
+        if (!device.last_seen) {
+            return qsTr("Not seen for a long time")
+        }
+        const now = main.status.now ? Number(main.status.now) : Date.now()
+        const days = Math.max(1, Math.floor((now - Number(device.last_seen)) / (24 * 60 * 60 * 1000)))
+        return qsTr("Not seen for %n days", "", days)
+    }
+    function deviceWarning(device) {
+        if (device.this) {
+            return ""
+        }
+        return [
+            device.behind || device.outdated ? qsTr("Needs an update") : "",
+            device.silent ? page.silentFor(device) : ""
+        ].filter(part => part.length > 0).join("  ·  ")
     }
 
     ColumnLayout {
@@ -74,7 +95,7 @@ Item {
                 Rectangle {
                     visible: main.devicesLoaded && !main.devicesFailed && main.devices.length > 0
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Math.max(64, Math.min(main.devices.length * 64, page.height - 160))
+                    Layout.preferredHeight: Math.max(64, Math.min(devicesList.contentHeight, page.height - 160))
                     onHeightChanged: devicesList.forceLayout()
                     radius: theme.radiusM
                     color: theme.base
@@ -91,14 +112,17 @@ Item {
                         spacing: 0
                         model: main.devices
                         delegate: Rectangle {
+                            id: deviceRow
                             required property var modelData
                             required property int index
                             objectName: "deviceRow:" + modelData.name
+                            readonly property string warning: page.deviceWarning(modelData)
                             width: devicesList.width
-                            height: 64
+                            height: Math.max(64, rowContent.implicitHeight + 2 * theme.spaceXl)
                             color: "transparent"
 
                             RowLayout {
+                                id: rowContent
                                 anchors.fill: parent
                                 anchors.leftMargin: theme.spaceXxl
                                 anchors.rightMargin: theme.spaceXl
@@ -127,6 +151,15 @@ Item {
                                         elide: Text.ElideRight
                                         text: page.deviceStatus(modelData)
                                         color: !modelData.this && page.recentlySeen(modelData) ? theme.synced : theme.placeholderText
+                                        font.pixelSize: theme.fontSmall
+                                    }
+                                    Label {
+                                        objectName: "deviceWarning:" + modelData.name
+                                        visible: text.length > 0
+                                        Layout.fillWidth: true
+                                        elide: Text.ElideRight
+                                        text: deviceRow.warning
+                                        color: theme.warningText
                                         font.pixelSize: theme.fontSmall
                                     }
                                 }

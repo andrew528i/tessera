@@ -150,6 +150,21 @@ class RealFormsTest {
     }
 
     @Test
+    fun messageBoxesAndTerminalsGetNoSuggestions() {
+        for (spec in listOf("f:hint=Message #general,input=message", "f:hint=Написать сообщение,input=text", "f:input=message")) {
+            val before = launch(spec)
+            field(0)
+            waitJournal("$spec is read") { text -> text.length > before && text.substring(before).contains("form activity=") }
+            assertEquals("$spec is offered logins", listOf("Other"), roles(journal().substring(before)))
+            device.pressBack()
+        }
+        val unnamed = launch("f:input=text")
+        field(0)
+        assertEquals(listOf("Username"), roles(fresh(unnamed)))
+        device.pressBack()
+    }
+
+    @Test
     fun aPhoneFieldWithANumberWordAndAPasswordHintIsNotAUsername() {
         val before = launch(
             "t:real_sign_in|f:hint=Phone number,input=phone,hints=current-password|f:hint=Email,input=email,hints=email|f:hint=Password,input=password,hints=password",

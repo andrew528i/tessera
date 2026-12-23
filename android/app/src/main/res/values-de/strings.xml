@@ -47,7 +47,6 @@
     <string name="core_totp_link_encoding">Der 2FA-Link ist nicht in UTF-8</string>
     <string name="core_totp_period_range">Der 2FA-Zeitraum muss 1 bis 300 Sekunden betragen</string>
     <string name="core_totp_period_number">Der 2FA-Zeitraum muss eine Zahl sein</string>
-    <string name="core_totp_secret_base32">Der 2FA-Schlüssel ist kein gültiger base32-Wert</string>
     <string name="core_totp_secret_short">Der 2FA-Schlüssel ist zu kurz</string>
     <string name="core_backup_newer">Dieses Backup stammt von einer neueren Tessera-Version (Format %1$s)</string>
     <string name="core_device_holds_vault">Dieses Gerät hat bereits einen Tresor</string>

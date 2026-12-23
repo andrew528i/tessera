@@ -21,7 +21,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use cxx_qt_lib::{QQmlApplicationEngine, QUrl};
 
 const MAIN: &str = "qrc:/qt/qml/dev/panzer/tessera/desktop/qml/Main.qml";
-const USAGE: &str = "Usage: tessera-desktop [--quick | --scan-qr | --service] [FILE]\n\nWithout options it opens Tessera, or shows the copy that already runs.\nFILE  opens Tessera Desktop's import with that file.\n--quick  opens the quick overlay.\n--scan-qr  reads a TOTP QR code from a part of the screen you select and adds it to an entry.\n--service  starts Tessera without opening its window, as D-Bus does on demand.";
+const USAGE: &str = "Usage: tessera-desktop [--quick | --scan-qr | --service | --version] [FILE]\n\nWithout options it opens Tessera, or shows the copy that already runs.\nFILE  opens Tessera Desktop's import with that file.\n--quick  opens the quick overlay.\n--scan-qr  reads a TOTP QR code from a part of the screen you select and adds it to an entry.\n--service  starts Tessera without opening its window, as D-Bus does on demand.\n--version  prints the version.";
 
 static BROKEN: AtomicBool = AtomicBool::new(false);
 
@@ -47,6 +47,10 @@ fn main() -> ExitCode {
         ["--scan-qr"] => scan(),
         ["--help" | "-h"] => {
             println!("{USAGE}");
+            ExitCode::SUCCESS
+        }
+        ["--version" | "-V"] => {
+            println!("tessera-desktop {}", tessera_core::RELEASE);
             ExitCode::SUCCESS
         }
         [file] if !file.starts_with('-') => match file_path(file) {
@@ -136,5 +140,13 @@ fn scan() -> ExitCode {
             platform::notify("Could not import TOTP", &error);
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_desktop_crate_carries_the_product_release() {
+        assert_eq!(env!("CARGO_PKG_VERSION"), tessera_core::RELEASE, "desktop/Cargo.toml repeats the version of the root Cargo.toml");
     }
 }

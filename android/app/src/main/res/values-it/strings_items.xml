@@ -13,6 +13,18 @@
     <string name="field_card_expiry">Scadenza, MM/AA</string>
     <string name="field_card_cvv">CVV</string>
     <string name="field_card_pin">PIN</string>
+    <string name="field_billing_address">Indirizzo di fatturazione</string>
+    <string name="field_billing_name">Nome</string>
+    <string name="edit_billing_name">Nome, se diverso dal titolare</string>
+    <string name="field_billing_email">E-mail</string>
+    <string name="field_billing_phone">Telefono</string>
+    <string name="field_billing_line1">Indirizzo, riga 1</string>
+    <string name="field_billing_line2">Indirizzo, riga 2</string>
+    <string name="field_billing_city">Città</string>
+    <string name="field_billing_region">Provincia</string>
+    <string name="field_billing_postal">CAP</string>
+    <string name="field_billing_country">Paese</string>
+    <string name="edit_billing_optional">Facoltativo, per i moduli di pagamento</string>
     <string name="card_view">Carta</string>
     <string name="card_details">Dettagli</string>
     <string name="card_tap_hint">Tocca un valore sulla carta per copiarlo, o la carta per girarla.</string>
@@ -133,7 +145,6 @@
     <string name="edit_scan_hint">Il sito lo mostra quando attivi l\'accesso in due passaggi</string>
     <string name="edit_scan_not_totp">Questo non è un codice 2FA. Prova il codice QR nelle impostazioni di accesso in due passaggi del sito.</string>
     <string name="edit_totp_added">Segreto 2FA aggiunto</string>
-    <string name="edit_totp_invalid">Il segreto 2FA non è valido: %1$s</string>
     <string name="edit_camera_needed">Tessera ha bisogno della fotocamera per scansionare il codice</string>
     <string name="edit_camera_off">Fotocamera disattivata per Tessera</string>
     <string name="edit_camera_off_explanation">Android non lo chiede più. Apri Informazioni app → Autorizzazioni → Fotocamera e consentila lì.</string>

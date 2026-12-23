@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="edit_save_needs_something">保存するには、少なくとも 1 つの項目を入力してください。</string>
+    <string name="problem_card_number">カード番号は 12～19 桁です。</string>
+    <string name="problem_card_characters">カード番号には数字だけを使います。</string>
+    <string name="problem_expiry">月と年を入力してください（例：08/29）。</string>
+    <string name="problem_website_spaces">ウェブサイトにスペースは使えません。</string>
+    <string name="problem_website_address">ウェブサイトのアドレスには名前が必要です（例：github.com）。</string>
+    <string name="problem_website_domain">完全なウェブサイトのアドレスを入力してください（例：github.com）。</string>
+    <string name="core_totp_not_a_key">2FA キーではないようです。ウェブサイトのセットアップキーをコピーするか、その QR コードをスキャンしてください。</string>
+    <string name="edit_problems_title">このまま保存しますか？</string>
+    <string name="edit_problems_text">正しくないように見える項目があります: %1$s。修正するか、このまま保存してください。</string>
+    <string name="edit_problems_fix">修正</string>
+    <string name="edit_problems_save">このまま保存</string>
+    <string name="edit_card_type">カードの種類：%1$s</string>
+    <string name="setup_biometric_text">マスターパスワードの代わりに指紋や顔で Tessera を開きます。</string>
+    <string name="setup_try_title">自動入力を試す</string>
+    <string name="setup_try_text">Tessera がサンプルのログインフォームに入力する様子を確認します。</string>
+    <string name="setup_try_action">試す</string>
+    <string name="sample_title">サンプルのログイン</string>
+    <string name="sample_intro">メールの欄をタップしてください。キーボードの上か欄の下に、Tessera がサンプルのログインを表示します。</string>
+    <string name="sample_email">メール</string>
+    <string name="sample_password">パスワード</string>
+    <string name="sample_login">サンプルのログイン</string>
+    <string name="sample_filled">Tessera が入力しました。アプリやブラウザでも同じようにログイン情報が入力されます。</string>
+    <string name="sample_done">完了</string>
+    <string name="devices_version">バージョン %1$s</string>
+    <string name="devices_needs_update">更新が必要です</string>
+    <string name="devices_silent_long">長い間見られていません</string>
+    <string name="hidden_warning_waiting_named">この隠しスペースを変更するには、次の端末を更新してください: %1$s。使っていない端末があれば、マスターパスワードで Tessera を開き、「デバイス」から削除してください。</string>
+    <plurals name="devices_silent_days">
+        <item quantity="other">%d 日間見られていません</item>
+    </plurals>
+    <string name="sample_waiting">何も表示されませんか？自動入力に Tessera が選ばれているか確認してください。</string>
+    <string name="devices_remove_named">%1$s を削除</string>
+</resources>

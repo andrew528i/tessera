@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -81,6 +82,7 @@ data class MarkdownItem(
     val level: Int = 0,
     val ordered: Boolean = false,
     val number: Int? = null,
+    val line: Int = 0,
 )
 
 sealed interface MarkdownBlock {
@@ -172,7 +174,7 @@ fun parseMarkdown(source: String): List<MarkdownBlock> {
         }
         val first = listMarker(line)
         if (first != null) {
-            val items = mutableListOf<Pair<ListMarker, MutableList<String>>>()
+            val items = mutableListOf<Triple<ListMarker, Int, MutableList<String>>>()
             while (index < lines.size) {
                 val current = lines[index]
                 val currentTrimmed = current.trim()
@@ -187,16 +189,16 @@ fun parseMarkdown(source: String): List<MarkdownBlock> {
                 val marker = listMarker(current)
                 if (marker != null && marker.level == first.level && marker.ordered != first.ordered) break
                 if (marker != null) {
-                    items += marker to mutableListOf(marker.content)
+                    items += Triple(marker, index, mutableListOf(marker.content))
                     index++
                     continue
                 }
                 if (headingOf(currentTrimmed) != null || fenceOf(currentTrimmed) != null || isRule(currentTrimmed) || quoteStart(currentTrimmed)) break
                 if (items.isEmpty()) break
-                items.last().second += currentTrimmed
+                items.last().third += currentTrimmed
                 index++
             }
-            val parsed = items.map { (marker, body) ->
+            val parsed = items.map { (marker, line, body) ->
                 var text = body.joinToString("\n").trim()
                 var checked: Boolean? = null
                 if (!marker.ordered) {
@@ -206,7 +208,7 @@ fun parseMarkdown(source: String): List<MarkdownBlock> {
                         text = task.groupValues[2]
                     }
                 }
-                MarkdownItem(parseInline(text), checked, marker.level, marker.ordered, marker.number)
+                MarkdownItem(parseInline(text), checked, marker.level, marker.ordered, marker.number, line)
             }
             blocks += MarkdownBlock.ListBlock(parsed)
             continue
@@ -503,11 +505,11 @@ private fun annotated(spans: List<MarkdownSpan>, onLink: (String) -> Unit): Anno
 }
 
 @Composable
-fun MarkdownView(text: String, onLink: (String) -> Unit, modifier: Modifier = Modifier, tag: String = "markdown") {
+fun MarkdownView(text: String, onLink: (String) -> Unit, modifier: Modifier = Modifier, tag: String = "markdown", onTask: ((MarkdownItem, Boolean) -> Unit)? = null) {
     val blocks = remember(text) { parseMarkdown(text) }
     SelectionContainer {
         Column(modifier.testTag(tag), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            blocks.forEach { block -> MarkdownBlockView(block, onLink) }
+            blocks.forEach { block -> MarkdownBlockView(block, onLink, onTask) }
         }
     }
 }
@@ -531,7 +533,7 @@ private fun TableRow(cells: List<List<MarkdownSpan>>, widths: List<Dp>, header: 
 }
 
 @Composable
-private fun MarkdownBlockView(block: MarkdownBlock, onLink: (String) -> Unit) {
+private fun MarkdownBlockView(block: MarkdownBlock, onLink: (String) -> Unit, onTask: ((MarkdownItem, Boolean) -> Unit)?) {
     val doneLabel = stringResource(R.string.markdown_done)
     val todoLabel = stringResource(R.string.markdown_todo)
     val line = Palette.muted
@@ -562,6 +564,7 @@ private fun MarkdownBlockView(block: MarkdownBlock, onLink: (String) -> Unit) {
                     verticalAlignment = Alignment.Top,
                     modifier = Modifier
                         .padding(start = (item.level * 16).dp)
+                        .then(if (checked != null && onTask != null) Modifier.toggleable(checked, interactionSource = null, indication = null, role = Role.Checkbox) { onTask(item, it) } else Modifier)
                         .semantics(mergeDescendants = checked != null) {
                             collectionItemInfo = CollectionItemInfo(index, 1, 0, 1)
                             if (checked != null) {

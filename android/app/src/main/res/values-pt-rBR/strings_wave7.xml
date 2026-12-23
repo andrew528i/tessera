@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="edit_save_needs_something">Preencha pelo menos um campo para salvar.</string>
+    <string name="problem_card_number">Números de cartão têm de 12 a 19 dígitos.</string>
+    <string name="problem_card_characters">Números de cartão contêm só dígitos.</string>
+    <string name="problem_expiry">Digite o mês e o ano, por exemplo 08/29.</string>
+    <string name="problem_website_spaces">Um site não pode conter espaços.</string>
+    <string name="problem_website_address">Um endereço de site precisa de um nome, por exemplo github.com.</string>
+    <string name="problem_website_domain">Digite um endereço de site completo, por exemplo github.com.</string>
+    <string name="core_totp_not_a_key">Isso não parece uma chave 2FA. Copie a chave de configuração do site ou escaneie o código QR dele.</string>
+    <string name="edit_problems_title">Salvar mesmo assim?</string>
+    <string name="edit_problems_text">Estes campos não parecem certos: %1$s. Corrija-os ou salve o item como está.</string>
+    <string name="edit_problems_fix">Corrigir</string>
+    <string name="edit_problems_save">Salvar mesmo assim</string>
+    <string name="edit_card_type">Tipo de cartão: %1$s</string>
+    <string name="setup_biometric_text">Abra o Tessera com a digital ou o rosto em vez da senha mestra.</string>
+    <string name="setup_try_title">Experimente o preenchimento</string>
+    <string name="setup_try_text">Veja o Tessera preencher um formulário de login de exemplo.</string>
+    <string name="setup_try_action">Experimentar</string>
+    <string name="sample_title">Login de exemplo</string>
+    <string name="sample_intro">Toque no campo de e-mail. O Tessera oferece um login de exemplo acima do teclado ou abaixo do campo.</string>
+    <string name="sample_email">E-mail</string>
+    <string name="sample_password">Senha</string>
+    <string name="sample_login">Login de exemplo</string>
+    <string name="sample_filled">Preenchido pelo Tessera. Seus logins são preenchidos do mesmo jeito em apps e navegadores.</string>
+    <string name="sample_done">Concluído</string>
+    <string name="devices_version">Versão %1$s</string>
+    <string name="devices_needs_update">Precisa de atualização</string>
+    <string name="devices_silent_long">Não visto há muito tempo</string>
+    <string name="hidden_warning_waiting_named">Atualize estes dispositivos para alterar este espaço oculto: %1$s. Se algum não estiver mais em uso, abra o Tessera com a senha mestra e remova-o em Dispositivos.</string>
+    <plurals name="devices_silent_days">
+        <item quantity="one">Não visto há %d dia</item>
+        <item quantity="other">Não visto há %d dias</item>
+    </plurals>
+    <string name="sample_waiting">Nada aparece? Verifique se o Tessera está escolhido para o preenchimento automático.</string>
+    <string name="devices_remove_named">Remover %1$s</string>
+</resources>

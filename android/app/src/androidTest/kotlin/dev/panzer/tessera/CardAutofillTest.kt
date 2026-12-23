@@ -43,7 +43,7 @@ class CardAutofillTest {
             ?: error("no \"$text\" on screen, visible: " + device.findObjects(By.textContains("")).joinToString { it.text.orEmpty() })
 
     private fun filled(expected: String) {
-        device.wait(Until.findObject(By.text("filled: $expected")), 10_000) ?: error("the form does not show $expected")
+        device.wait(Until.findObject(By.text("filled: $expected")), 10_000) ?: error("the form does not show $expected but " + device.findObject(By.textStartsWith("filled:"))?.text)
     }
 
     private fun sheetField(): UiObject2 =
@@ -52,6 +52,75 @@ class CardAutofillTest {
     private fun leave() {
         device.pressBack()
         device.pressBack()
+    }
+
+    @Test
+    fun checkoutFormsGetTheBillingAddressOfTheChosenCard() {
+        val password = arguments.getString("password")
+        val link = arguments.getString("link2")
+        assumeTrue("needs a test hub, run make check", password != null && link != null)
+        if (app.vault.stage.value == Stage.Unpaired) runBlocking { app.vault.pair(link!!, "autofill test") }
+        shell("settings put secure autofill_service ${app.packageName}/dev.panzer.tessera.autofill.TesseraAutofillService")
+        val keyboard = shell("settings get secure default_input_method").trim()
+        val plain = "${InstrumentationRegistry.getInstrumentation().context.packageName}/dev.panzer.tessera.PlainKeyboard"
+        shell("ime enable $plain")
+        shell("ime set $plain")
+        try {
+            runBlocking {
+                if (app.vault.stage.value != Stage.Unlocked) {
+                    app.vault.unlock(password!!)
+                    app.vault.enter()
+                }
+                app.vault.create(
+                    Kind.CARD,
+                    listOf(
+                        FieldValue("title", "Travel card", false),
+                        FieldValue("card.holder", "Jane Doe", false),
+                        FieldValue("card.number", "4111 1111 1111 1111", true),
+                        FieldValue("card.expiry", "08/29", false),
+                        FieldValue("card.cvv", "123", true),
+                        FieldValue("card.billing.email", "jane@example.com", false),
+                        FieldValue("card.billing.phone", "+49 30 1234567", false),
+                        FieldValue("card.billing.line1", "Unter den Linden 1", false),
+                        FieldValue("card.billing.line2", "Apt 4", false),
+                        FieldValue("card.billing.city", "Berlin", false),
+                        FieldValue("card.billing.region", "Berlin", false),
+                        FieldValue("card.billing.postal", "10117", false),
+                        FieldValue("card.billing.country", "Germany", false),
+                    ),
+                    null,
+                )
+            }
+            val address = "Jane Doe|jane@example.com|+49 30 1234567|Unter den Linden 1|Apt 4|Berlin|Berlin|10117|Germany"
+
+            form("cardhints,billhints")
+            field("Card number").click()
+            pick("Travel card").click()
+            filled("/// card=4111111111111111/Jane Doe/08/29///123 bill=$address")
+            leave()
+
+            form("cardwords,billwords")
+            field("ZIP code").click()
+            pick("Travel card").click()
+            filled("/// card=4111111111111111///08/29/123 bill=$address")
+            leave()
+
+            form("cardwords,billwords,shipwords")
+            field("Card number").click()
+            pick("Travel card").click()
+            filled("/// card=4111111111111111///08/29/123 bill=$address")
+            assertTrue("the delivery address stays empty", !device.hasObject(By.textContains(" ship=")))
+            leave()
+
+            form("contact,username,password")
+            field("Phone").click()
+            assertTrue("a login form with a phone field is not a checkout", device.wait(Until.findObject(By.text("Travel card")), 3_000) == null)
+            leave()
+        } finally {
+            shell("settings delete secure autofill_service")
+            shell("ime set $keyboard")
+            shell("ime disable $plain")
+        }
     }
 
     @Test

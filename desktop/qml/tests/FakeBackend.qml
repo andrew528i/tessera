@@ -94,7 +94,7 @@ QtObject {
     function markdown(text, link, code) {
         record("markdown", [text, link, code])
         const links = []
-        const blocks = text.split("\n").filter(line => line.trim().length > 0).map(line => {
+        const blocks = text.split("\n").map((line, at) => [line, at]).filter(([line]) => line.trim().length > 0).map(([line, at]) => {
             const found = /^(.*)\[(.+)\]\((.+)\)(.*)$/.exec(line)
             if (found) {
                 links.push({ "target": found[3], "shown": found[3], "open": /^https?:\/\//.test(found[3]) })
@@ -104,7 +104,7 @@ QtObject {
                 return { "kind": "heading", "level": 1, "html": line.slice(2), "text": line.slice(2) }
             }
             if (line.startsWith("- [")) {
-                return { "kind": "list", "items": [{ "html": line.slice(6), "text": line.slice(6), "checked": line[3] === "x", "level": 0, "marker": "" }] }
+                return { "kind": "list", "items": [{ "html": line.slice(6), "text": line.slice(6), "checked": line[3] === "x", "level": 0, "marker": "", "line": at }] }
             }
             return { "kind": "paragraph", "html": line, "text": line }
         })
@@ -214,6 +214,7 @@ QtObject {
     function saveEntry(request) { record("saveEntry", [request]) }
     function saveEntryFrom(editor, request) { record("saveEntryFrom", [editor, request]); fake.saveEntry(request) }
     function revertVersion(path, version, message) { record("revertVersion", [path, version, message]) }
+    function markTask(path, revision, line, done, label) { record("markTask", [path, revision, line, done, label]) }
     function changePassword(current, fresh, confirm) { record("changePassword", [current, fresh, confirm]) }
     function createHiddenSpace(hidden, confirm) { record("createHiddenSpace", [hidden, confirm]) }
     function deleteHiddenSpace(password) { record("deleteHiddenSpace", [password]) }

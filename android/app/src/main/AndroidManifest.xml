@@ -116,6 +116,12 @@
         </service>
 
         <activity
+            android:name=".ui.SampleActivity"
+            android:screenOrientation="portrait"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".quick.QuickActivity"
             android:screenOrientation="portrait"
             android:theme="@style/Theme.Tessera.Sheet"

@@ -77,7 +77,7 @@ pub fn normalize(value: &str, title: &str, period: i64, digits: i64, algorithm: 
     let secret: String = secret.split_whitespace().collect::<String>().to_uppercase();
     if !base32(&secret) {
         if !retained.is_empty() || uri {
-            return Err(Failure::from("The TOTP secret must be valid Base32"));
+            return Err(Failure::from("This doesn't look like a 2FA key. Copy the setup key from the website, or scan its QR code."));
         }
         return Ok(value.to_owned());
     }

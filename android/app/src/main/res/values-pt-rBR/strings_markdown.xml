@@ -11,6 +11,10 @@
     <string name="markdown_image_unnamed">Imagem</string>
     <string name="markdown_done">Concluído</string>
     <string name="markdown_todo">A fazer</string>
+    <string name="markdown_task_done">“%1$s” marcado como concluído</string>
+    <string name="markdown_task_open">“%1$s” marcado como a fazer</string>
+    <string name="markdown_task_done_unnamed">Item marcado como concluído</string>
+    <string name="markdown_task_open_unnamed">Item marcado como a fazer</string>
     <string name="edit_options">Opções</string>
     <string name="edit_preview">Pré-visualização</string>
     <string name="edit_hide_preview">Ocultar pré-visualização</string>

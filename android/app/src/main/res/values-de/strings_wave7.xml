@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="edit_save_needs_something">Zum Speichern mindestens ein Feld ausfüllen.</string>
+    <string name="problem_card_number">Kartennummern haben 12 bis 19 Ziffern.</string>
+    <string name="problem_card_characters">Kartennummern enthalten nur Ziffern.</string>
+    <string name="problem_expiry">Monat und Jahr eingeben, zum Beispiel 08/29.</string>
+    <string name="problem_website_spaces">Eine Website darf keine Leerzeichen enthalten.</string>
+    <string name="problem_website_address">Eine Website-Adresse braucht einen Namen, zum Beispiel github.com.</string>
+    <string name="problem_website_domain">Vollständige Website-Adresse eingeben, zum Beispiel github.com.</string>
+    <string name="core_totp_not_a_key">Das sieht nicht wie ein 2FA-Schlüssel aus. Den Einrichtungsschlüssel von der Website kopieren oder ihren QR-Code scannen.</string>
+    <string name="edit_problems_title">Trotzdem speichern?</string>
+    <string name="edit_problems_text">Diese Felder sehen nicht richtig aus: %1$s. Korrigieren oder den Eintrag so speichern.</string>
+    <string name="edit_problems_fix">Korrigieren</string>
+    <string name="edit_problems_save">Trotzdem speichern</string>
+    <string name="edit_card_type">Kartentyp: %1$s</string>
+    <string name="setup_biometric_text">Tessera mit Fingerabdruck oder Gesicht statt mit dem Master-Passwort öffnen.</string>
+    <string name="setup_try_title">Autofill ausprobieren</string>
+    <string name="setup_try_text">Sehen, wie Tessera ein Beispiel-Anmeldeformular ausfüllt.</string>
+    <string name="setup_try_action">Ausprobieren</string>
+    <string name="sample_title">Beispiel-Anmeldung</string>
+    <string name="sample_intro">Auf das E-Mail-Feld tippen. Tessera bietet über der Tastatur oder unter dem Feld ein Beispiel-Login an.</string>
+    <string name="sample_email">E-Mail</string>
+    <string name="sample_password">Passwort</string>
+    <string name="sample_login">Beispiel-Login</string>
+    <string name="sample_filled">Von Tessera ausgefüllt. Ihre Logins werden in Apps und Browsern genauso ausgefüllt.</string>
+    <string name="sample_done">Fertig</string>
+    <string name="devices_version">Version %1$s</string>
+    <string name="devices_needs_update">Braucht ein Update</string>
+    <string name="devices_silent_long">Lange nicht gesehen</string>
+    <string name="hidden_warning_waiting_named">Diese Geräte aktualisieren, um diesen versteckten Bereich zu ändern: %1$s. Wird eines nicht mehr verwendet, Tessera mit dem Master-Passwort öffnen und es unter Geräte entfernen.</string>
+    <plurals name="devices_silent_days">
+        <item quantity="one">Seit %d Tag nicht gesehen</item>
+        <item quantity="other">Seit %d Tagen nicht gesehen</item>
+    </plurals>
+    <string name="sample_waiting">Nichts erscheint? Prüfen, ob Tessera für Autofill ausgewählt ist.</string>
+    <string name="devices_remove_named">%1$s entfernen</string>
+</resources>

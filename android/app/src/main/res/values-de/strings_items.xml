@@ -13,6 +13,18 @@
     <string name="field_card_expiry">Ablaufdatum, MM/JJ</string>
     <string name="field_card_cvv">CVV</string>
     <string name="field_card_pin">PIN</string>
+    <string name="field_billing_address">Rechnungsadresse</string>
+    <string name="field_billing_name">Name</string>
+    <string name="edit_billing_name">Name, falls nicht der Karteninhaber</string>
+    <string name="field_billing_email">E-Mail</string>
+    <string name="field_billing_phone">Telefon</string>
+    <string name="field_billing_line1">Adresszeile 1</string>
+    <string name="field_billing_line2">Adresszeile 2</string>
+    <string name="field_billing_city">Ort</string>
+    <string name="field_billing_region">Bundesland/Region</string>
+    <string name="field_billing_postal">Postleitzahl</string>
+    <string name="field_billing_country">Land</string>
+    <string name="edit_billing_optional">Optional, für Zahlungsformulare</string>
     <string name="card_view">Karte</string>
     <string name="card_details">Details</string>
     <string name="card_tap_hint">Tippen Sie auf einen Wert auf der Karte, um ihn zu kopieren, oder auf die Karte selbst, um sie umzudrehen.</string>
@@ -133,7 +145,6 @@
     <string name="edit_scan_hint">Die Website zeigt ihn an, wenn Sie die Zwei-Faktor-Anmeldung aktivieren</string>
     <string name="edit_scan_not_totp">Das ist kein 2FA-Code. Versuchen Sie es mit dem QR-Code aus den Zwei-Faktor-Einstellungen der Website.</string>
     <string name="edit_totp_added">2FA-Schlüssel hinzugefügt</string>
-    <string name="edit_totp_invalid">Der 2FA-Schlüssel ist ungültig: %1$s</string>
     <string name="edit_camera_needed">Tessera braucht die Kamera, um den Code zu scannen</string>
     <string name="edit_camera_off">Kamera ist für Tessera deaktiviert</string>
     <string name="edit_camera_off_explanation">Android fragt nicht mehr danach. Öffnen Sie App-Info → Berechtigungen → Kamera und erlauben Sie sie dort.</string>

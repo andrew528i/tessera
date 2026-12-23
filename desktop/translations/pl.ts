@@ -846,6 +846,10 @@
         <source>Wi-Fi</source>
         <translation>Wi-Fi</translation>
     </message>
+    <message>
+        <source>Billing address</source>
+        <translation>Adres rozliczeniowy</translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>
@@ -1344,6 +1348,55 @@
     <message>
         <source>leave empty for an open network</source>
         <translation>Zostaw puste dla sieci otwartej</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>E-mail</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>Telefon</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>Adres, wiersz 1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>Adres, wiersz 2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>Miasto</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>Województwo</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>Kod pocztowy</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>Kraj</translation>
+    </message>
+    <message>
+        <source>Billing address</source>
+        <translation>Adres rozliczeniowy</translation>
+    </message>
+    <message>
+        <source>Add a billing address</source>
+        <translation>Dodaj adres rozliczeniowy</translation>
+    </message>
+    <message>
+        <source>if not the card holder</source>
+        <translation>jeśli inne niż posiadacza karty</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <comment>person</comment>
+        <translation>Imię i nazwisko</translation>
     </message>
 </context>
 <context>
@@ -2958,6 +3011,42 @@
         <location filename="../qml/ImportExport.qml" line="2581" />
         <source>Enter this space&apos;s password to show hidden fields</source>
         <translation>Wpisz hasło tej przestrzeni, aby pokazać ukryte pola</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Imię i nazwisko</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>E-mail</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>Telefon</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>Adres, wiersz 1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>Adres, wiersz 2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>Miasto</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>Województwo</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>Kod pocztowy</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>Kraj</translation>
     </message>
 </context>
 <context>
@@ -5182,6 +5271,11 @@
         <translation>Adres strony potrzebuje nazwy, na przykład github.com.</translation>
     </message>
     <message>
+        <location line="+1" />
+        <source>Enter a full website address, for example github.com.</source>
+        <translation>Wpisz pełny adres strony, na przykład github.com.</translation>
+    </message>
+    <message>
         <location line="+2" />
         <source>Action needed - recover your changes</source>
         <translation>Wymagane działanie — odzyskaj zmiany</translation>
@@ -5648,8 +5742,8 @@
     </message>
     <message>
         <location line="+1" />
-        <source>The TOTP secret must be valid Base32</source>
-        <translation>Sekret TOTP musi być prawidłowy Base32</translation>
+        <source>This doesn&apos;t look like a 2FA key. Copy the setup key from the website, or scan its QR code.</source>
+        <translation>To nie wygląda na klucz 2FA. Skopiuj klucz konfiguracji ze strony lub zeskanuj jej kod QR.</translation>
     </message>
     <message>
         <location line="+1" />
@@ -6467,6 +6561,71 @@
     <message>
         <source>Update these devices to change this hidden space: %1.</source>
         <translation>Zaktualizuj te urządzenia, aby zmienić tę ukrytą przestrzeń: %1.</translation>
+    </message>
+    <message>
+        <source>every device needs to update before the hidden space can change</source>
+        <translation>Zaktualizuj wszystkie inne urządzenia, zanim zmienisz ukrytą przestrzeń</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Imię i nazwisko</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>E-mail</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>Telefon</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>Adres, wiersz 1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>Adres, wiersz 2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>Miasto</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>Województwo</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>Kod pocztowy</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>Kraj</translation>
+    </message>
+    <message>
+        <source>Marked “%1” as done</source>
+        <translation>Oznaczono „%1” jako gotowe</translation>
+    </message>
+    <message>
+        <source>Marked “%1” as not done</source>
+        <translation>Oznaczono „%1” jako do zrobienia</translation>
+    </message>
+    <message>
+        <source>Marked an item as done</source>
+        <translation>Oznaczono pozycję jako gotową</translation>
+    </message>
+    <message>
+        <source>Marked an item as not done</source>
+        <translation>Oznaczono pozycję jako do zrobienia</translation>
+    </message>
+    <message>
+        <source>Saving the entry</source>
+        <translation>Zapisywanie wpisu</translation>
+    </message>
+    <message>
+        <location filename="None" line="+1"/>
+        <source>The TOTP secret must be valid Base32</source>
+        <translation>Sekret TOTP musi być prawidłowy Base32</translation>
     </message>
     <message>
         <source>This pairing request has expired. Ask again from the browser.</source>

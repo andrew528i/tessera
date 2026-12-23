@@ -1,0 +1,6 @@
+1,2,3,7	# Trip\r\n- [ ] Passport\r\n  * [x] Visa  \n+ [X]\n- [ ]tickets\n1. [ ] numbered\n> - [ ] quoted\n-   [ ] spaced
+0,1,2	- [ ] one\r\n- [x] two\r- [ ] three
+3,9	```\n- [ ] code\n```\n- [ ] real\n~~~\n- [ ] tilde\n```\n- [ ] still code\n~~~\n- [ ] after\n```\n- [ ] open
+1,3	Shopping\n- [ ] milk\n\n- [x] bread\ncontinued text
+2	| a | b |\n|---|---|\n- [ ] after the table
+	Plain words\n- [] not a box\n- [y] not a box either\n* [ ]x

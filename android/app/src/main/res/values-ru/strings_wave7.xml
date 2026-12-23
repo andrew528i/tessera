@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="edit_save_needs_something">Чтобы сохранить, заполните хотя бы одно поле.</string>
+    <string name="problem_card_number">В номере карты от 12 до 19 цифр.</string>
+    <string name="problem_card_characters">Номер карты состоит только из цифр.</string>
+    <string name="problem_expiry">Введите месяц и год, например 08/29.</string>
+    <string name="problem_website_spaces">В адресе сайта не может быть пробелов.</string>
+    <string name="problem_website_address">Адресу сайта нужно имя, например github.com.</string>
+    <string name="problem_website_domain">Введите полный адрес сайта, например github.com.</string>
+    <string name="core_totp_not_a_key">Это не похоже на ключ 2FA. Скопируйте ключ настройки с сайта или отсканируйте его QR-код.</string>
+    <string name="edit_problems_title">Всё равно сохранить?</string>
+    <string name="edit_problems_text">Эти поля выглядят неверно: %1$s. Исправьте их или сохраните запись как есть.</string>
+    <string name="edit_problems_fix">Исправить</string>
+    <string name="edit_problems_save">Сохранить так</string>
+    <string name="edit_card_type">Тип карты: %1$s</string>
+    <string name="setup_biometric_text">Открывайте Tessera отпечатком пальца или лицом вместо мастер-пароля.</string>
+    <string name="setup_try_title">Попробовать автозаполнение</string>
+    <string name="setup_try_text">Посмотрите, как Tessera заполняет пример формы входа.</string>
+    <string name="setup_try_action">Попробовать</string>
+    <string name="sample_title">Пример входа</string>
+    <string name="sample_intro">Нажмите на поле почты. Tessera предложит пример логина над клавиатурой или под полем.</string>
+    <string name="sample_email">Почта</string>
+    <string name="sample_password">Пароль</string>
+    <string name="sample_login">Пример логина</string>
+    <string name="sample_filled">Заполнено Tessera. Ваши логины заполняются так же в приложениях и браузерах.</string>
+    <string name="sample_done">Готово</string>
+    <string name="devices_version">Версия %1$s</string>
+    <string name="devices_needs_update">Нужно обновить</string>
+    <string name="devices_silent_long">Давно не появлялось</string>
+    <string name="hidden_warning_waiting_named">Обновите эти устройства, чтобы менять скрытое пространство: %1$s. Если какое-то больше не используется, откройте Tessera с мастер-паролем и удалите его в разделе «Устройства».</string>
+    <plurals name="devices_silent_days">
+        <item quantity="one">Не появлялось %d день</item>
+        <item quantity="few">Не появлялось %d дня</item>
+        <item quantity="many">Не появлялось %d дней</item>
+        <item quantity="other">Не появлялось %d дня</item>
+    </plurals>
+    <string name="sample_waiting">Ничего не появилось? Проверьте, что Tessera выбрана для автозаполнения.</string>
+    <string name="devices_remove_named">Удалить %1$s</string>
+</resources>

@@ -81,7 +81,7 @@ class FirstFrameTest {
         compose.setContent {
             CompositionLocalProvider(LocalVeil provides veil) {
                 TesseraTheme(ThemeMode.DARK) {
-                    ItemScreen(id = id, onBack = {}, onEdit = {}, onHistory = {}, onMessage = {})
+                    ItemScreen(id = id, onBack = {}, onEdit = {}, onHistory = {}, onMessage = {}, onUndoable = { _, _ -> })
                 }
             }
         }
@@ -113,7 +113,7 @@ class FirstFrameTest {
         compose.setContent {
             CompositionLocalProvider(LocalVeil provides veil) {
                 TesseraTheme(ThemeMode.DARK) {
-                    ItemScreen(id = id, onBack = {}, onEdit = {}, onHistory = {}, onMessage = {})
+                    ItemScreen(id = id, onBack = {}, onEdit = {}, onHistory = {}, onMessage = {}, onUndoable = { _, _ -> })
                 }
             }
         }

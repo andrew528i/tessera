@@ -23,6 +23,7 @@ use crate::settings::{self, Settings};
 use crate::tray::{TrayModel, TrayState};
 use crate::{qr, totp};
 
+const TASK_LABEL_CHARS: usize = 40;
 const SEARCH_MEMORY: Duration = Duration::from_secs(300);
 const SEARCHES_KEPT: usize = 8;
 const TOTP_MARGIN: f64 = 4.0;
@@ -99,7 +100,7 @@ pub enum Effect {
     Later(Duration, Reply),
     Soon(Reply),
     MarkUsed(String),
-    Copy { value: Zeroizing<String>, secret: bool },
+    Copy { value: Zeroizing<String> },
     ClearClipboard(Zeroizing<String>),
     Type { text: Zeroizing<String>, expected: String, valid_until: f64 },
     CancelTyping,
@@ -132,6 +133,7 @@ enum Undo {
     Restore(Vec<String>),
     Move(Vec<(String, Option<Id>)>),
     Group { name: String, paths: Vec<String> },
+    Task { path: String, revision: String, line: u32, done: bool, label: String },
 }
 
 #[derive(PartialEq, Eq)]
@@ -592,7 +594,6 @@ impl Controller {
                     Ok(()) => {
                         controller.clear_throttle();
                         controller.last_activity = controller.clock.uptime();
-                        eprintln!("Vault unlocked. Loading entries…");
                         controller.ui(Update::StatusText("Vault unlocked. Loading entries…".into()));
                         controller.refresh_status();
                         controller.request_entries(token);
@@ -2457,6 +2458,21 @@ impl Controller {
         self.mutate_outcome("Restoring", move |client| client.revert(&path, &version).map(|()| ((), message)), |_, ()| {});
     }
 
+    pub fn mark_task(&mut self, path: String, revision: String, line: u32, done: bool, label: String) {
+        self.ui(Update::UndoAvailable(false));
+        self.pending_undo = None;
+        let target = path.clone();
+        let message = task_message(&label, done);
+        self.mutate_outcome(
+            "Saving the entry",
+            move |client| client.mark_task(&target, &revision, line, done).map(|revision| (revision, message)),
+            move |controller, revision| {
+                controller.pending_undo = Some(Undo::Task { path, revision, line, done: !done, label });
+                controller.ui(Update::UndoAvailable(true));
+            },
+        );
+    }
+
     pub fn restore_entries(&mut self, paths: Vec<String>) {
         self.ui(Update::UndoAvailable(false));
         self.pending_undo = None;
@@ -2576,6 +2592,10 @@ impl Controller {
                     |_, ()| {},
                 );
             }
+            Undo::Task { path, revision, line, done, label } => {
+                let message = task_message(&label, done);
+                self.mutate_outcome("Saving the entry", move |client| client.mark_task(&path, &revision, line, done).map(|_| ((), message)), |_, ()| {});
+            }
             Undo::Group { name, paths } => self.mutate_outcome(
                 "Restoring the group",
                 move |client| {
@@ -2684,9 +2704,12 @@ impl Controller {
                         controller.mutation_finished(token, &message);
                         controller.refresh_status();
                     }
-                    Ok(_) => {}
+                    Ok(_) => {
+                        controller.mutation_stopped();
+                        controller.unlock_required();
+                    }
                     Err(failure) if failure.locked() => {
-                        controller.reading_value = false;
+                        controller.mutation_stopped();
                         controller.unlock_required();
                     }
                     Err(failure) => {
@@ -2797,16 +2820,13 @@ impl Controller {
         self.pending_details = None;
         let token = self.session_generation;
         self.cancel_pending_value();
-        let spinning = self.loading_entries || self.reading_value;
         self.loading_entries = false;
         self.refreshing = false;
         self.refresh_again = false;
         self.entries_shown = false;
         self.reading_value = false;
         self.locking = true;
-        if spinning {
-            self.ui(Update::Loading(false));
-        }
+        self.ui(Update::Loading(false));
         self.pending_screens.clear();
         self.preview_generation += 1;
         self.preview_running = false;
@@ -2838,10 +2858,13 @@ impl Controller {
             return;
         }
         match entries {
-            Ok((entries, groups)) => self.entries_loaded(token, entries, groups),
+            Ok((entries, groups)) if self.client.unlocked() => self.entries_loaded(entries, groups),
+            Ok(_) => {
+                self.entries_stopped();
+                self.unlock_required();
+            }
             Err(failure) if failure.locked() => {
-                self.loading_entries = false;
-                self.refreshing = false;
+                self.entries_stopped();
                 self.unlock_required();
             }
             Err(failure) => {
@@ -2851,12 +2874,15 @@ impl Controller {
         }
     }
 
-    fn entries_loaded(&mut self, token: u64, mut entries: Vec<Value>, groups: Vec<String>) {
-        if token != self.session_generation || !self.client.unlocked() {
-            return;
+    fn entries_stopped(&mut self) {
+        if std::mem::take(&mut self.loading_entries) {
+            self.ui(Update::Loading(false));
         }
-        self.loading_entries = false;
         self.refreshing = false;
+    }
+
+    fn entries_loaded(&mut self, mut entries: Vec<Value>, groups: Vec<String>) {
+        self.entries_stopped();
         self.entries_shown = true;
         self.search_generation += 1;
         self.ui(Update::UnlockVisible(false));
@@ -3088,7 +3114,7 @@ impl Controller {
         if value.is_empty() {
             return;
         }
-        self.effects.push(Effect::Copy { value: value.clone(), secret });
+        self.effects.push(Effect::Copy { value: value.clone() });
         self.clipboard_generation += 1;
         if !secret {
             self.clipboard_value = None;
@@ -3273,7 +3299,7 @@ impl Controller {
         self.reading_value = true;
         self.ui(Update::Loading(true));
         self.ui(Update::StatusError(false));
-        self.ui(Update::StatusText(crate::native::trn("%1…", &[message])));
+        self.ui(Update::StatusText(crate::native::trn("%1…", &[&crate::native::tr(message)])));
         let client = self.client.clone();
         self.work(
             move || operation(&client),
@@ -3287,7 +3313,7 @@ impl Controller {
                         after(controller);
                     }
                     Err(failure) if failure.locked() => {
-                        controller.reading_value = false;
+                        controller.mutation_stopped();
                         controller.unlock_required();
                     }
                     Err(failure) => {
@@ -3314,7 +3340,7 @@ impl Controller {
         self.reading_value = true;
         self.ui(Update::Loading(true));
         self.ui(Update::StatusError(false));
-        self.ui(Update::StatusText(crate::native::trn("%1…", &[progress])));
+        self.ui(Update::StatusText(crate::native::trn("%1…", &[&crate::native::tr(progress)])));
         let client = self.client.clone();
         self.work(
             move || operation(&client),
@@ -3328,7 +3354,7 @@ impl Controller {
                         after(controller, value);
                     }
                     Err(failure) if failure.locked() => {
-                        controller.reading_value = false;
+                        controller.mutation_stopped();
                         controller.unlock_required();
                     }
                     Err(failure) => {
@@ -3342,11 +3368,20 @@ impl Controller {
         );
     }
 
+    fn mutation_stopped(&mut self) {
+        self.reading_value = false;
+        self.ui(Update::Loading(false));
+    }
+
     fn mutation_finished(&mut self, token: u64, message: &str) {
-        if token != self.session_generation || !self.client.unlocked() {
+        if token != self.session_generation {
             return;
         }
-        self.reading_value = false;
+        self.mutation_stopped();
+        if !self.client.unlocked() {
+            self.unlock_required();
+            return;
+        }
         self.ui(Update::MutationFinished(message.to_owned()));
         self.load_entries(true);
     }
@@ -3355,7 +3390,7 @@ impl Controller {
         if token != self.session_generation || self.locking {
             return;
         }
-        self.reading_value = false;
+        self.mutation_stopped();
         let message = failure.message().to_owned();
         self.reload_error = message.clone();
         self.ui(Update::Error(message));
@@ -3527,6 +3562,21 @@ fn busy() -> String {
     crate::native::tr("Tessera is busy. Try again in a moment.")
 }
 
+fn task_message(label: &str, done: bool) -> String {
+    let label = label.trim();
+    let shown = if label.chars().count() > TASK_LABEL_CHARS {
+        format!("{}\u{2026}", label.chars().take(TASK_LABEL_CHARS - 1).collect::<String>().trim_end())
+    } else {
+        label.to_owned()
+    };
+    match (shown.is_empty(), done) {
+        (true, true) => crate::native::tr("Marked an item as done"),
+        (true, false) => crate::native::tr("Marked an item as not done"),
+        (false, true) => crate::native::trn("Marked “%1” as done", &[&shown]),
+        (false, false) => crate::native::trn("Marked “%1” as not done", &[&shown]),
+    }
+}
+
 fn entry_count(count: usize) -> String {
     if count == 1 {
         crate::native::tr("1 entry")
@@ -3681,10 +3731,10 @@ mod tests {
             .collect()
     }
 
-    fn copies(effects: &[Effect]) -> Vec<(String, bool)> {
+    fn copies(effects: &[Effect]) -> Vec<String> {
         effects
             .iter()
-            .filter_map(|effect| if let Effect::Copy { value, secret } = effect { Some((value.to_string(), *secret)) } else { None })
+            .filter_map(|effect| if let Effect::Copy { value } = effect { Some(value.to_string()) } else { None })
             .collect()
     }
 
@@ -4041,7 +4091,7 @@ mod tests {
         controller.value_fetched(token, "/Work/GitHub", "password", secret("secret"), "copy", 0.0);
         let effects = controller.take_effects();
         assert_eq!(marked(&effects), ["/Work/GitHub"]);
-        assert_eq!(copies(&effects), [("secret".to_owned(), true)]);
+        assert_eq!(copies(&effects), ["secret"]);
         assert!(updates(&effects).contains(&"hide".to_owned()));
     }
 
@@ -4279,14 +4329,19 @@ mod tests {
     }
 
     #[test]
-    fn secrets_and_codes_are_copied_with_the_secret_hint_and_public_values_without() {
+    fn secrets_and_codes_are_cleared_later_and_public_values_are_not() {
         let mut fixture = Fixture::offline();
         let controller = &mut fixture.controller;
         let token = pending(controller);
         controller.value_fetched(token, "", "password", secret("secret"), "copy", 0.0);
         controller.select_sms(secret("482913"), "copy".into());
+        let effects = controller.take_effects();
+        assert_eq!(copies(&effects), ["secret", "482913"]);
+        assert_eq!(later(effects).len(), 2, "a secret and a code each get a clearing timer");
         controller.copy_with_message(secret("public"), String::new(), 0.0, false);
-        assert_eq!(copies(&controller.take_effects()), [("secret".to_owned(), true), ("482913".to_owned(), true), ("public".to_owned(), false)]);
+        let effects = controller.take_effects();
+        assert_eq!(copies(&effects), ["public"]);
+        assert!(later(effects).is_empty(), "a public value stays on the clipboard");
     }
 
     #[test]
@@ -4295,7 +4350,7 @@ mod tests {
         let controller = &mut fixture.controller;
         controller.select_sms(secret("482913"), "copy".into());
         let effects = controller.take_effects();
-        assert_eq!(copies(&effects), [("482913".to_owned(), true)]);
+        assert_eq!(copies(&effects), ["482913"]);
         assert!(updates(&effects).contains(&"hide".to_owned()) && marked(&effects).is_empty());
         controller.typing_active = true;
         controller.select_sms(secret("482913"), "type".into());
@@ -4328,7 +4383,7 @@ mod tests {
         let controller = &mut fixture.controller;
         controller.copy_with_message(secret("octocat"), String::new(), 0.0, false);
         let effects = controller.take_effects();
-        assert_eq!(copies(&effects), [("octocat".to_owned(), false)]);
+        assert_eq!(copies(&effects), ["octocat"]);
         assert!(later(effects).is_empty(), "a username is not cleared after a timeout");
         assert!(controller.clipboard().is_none());
         controller.copy_with_message(secret("secret"), String::new(), 0.0, true);
@@ -4350,7 +4405,7 @@ mod tests {
         assert_eq!(updates(&effects).last().unwrap(), "typing failed true true Auto-Type was not allowed. Copy the value instead.");
         controller.accept_copy_offer();
         let effects = controller.take_effects();
-        assert_eq!(copies(&effects), [("secret".to_owned(), true)]);
+        assert_eq!(copies(&effects), ["secret"]);
         assert_eq!(updates(&effects), ["withdraw copy"], "the overlay stays to confirm the copy");
         assert_eq!(later(effects).len(), 1, "the copied secret is cleared like any other");
         controller.accept_copy_offer();
@@ -4984,6 +5039,24 @@ mod tests {
     }
 
     #[test]
+    fn ticking_a_checklist_item_says_what_happened_and_undo_unticks_it() {
+        let mut fixture = Fixture::unlocked();
+        let client = fixture.controller.client.clone();
+        let path = client.save_entry(&json!({ "kind": "note", "title": "Trip", "values": { "notes": "# Rome\n- [ ] Passport" } })).unwrap();
+        let revision = client.details(&path).unwrap().0.into_iter().find(|field| field["name"] == "notes").unwrap()["revision"].as_str().unwrap().to_owned();
+        fixture.controller.mark_task(path.clone(), revision, 1, true, "Passport".into());
+        let effects = fixture.settle();
+        assert!(updates(&effects).contains(&"done Marked “Passport” as done".to_owned()), "{:?}", updates(&effects));
+        assert_eq!(client.editable(&path).unwrap().values["notes"], "# Rome\n- [x] Passport");
+        fixture.controller.undo();
+        let effects = fixture.settle();
+        assert!(updates(&effects).contains(&"done Marked “Passport” as not done".to_owned()), "{:?}", updates(&effects));
+        assert_eq!(client.editable(&path).unwrap().values["notes"], "# Rome\n- [ ] Passport");
+        assert_eq!(task_message(&"a".repeat(60), true), format!("Marked “{}…” as done", "a".repeat(39)));
+        assert_eq!(task_message("  ", false), "Marked an item as not done");
+    }
+
+    #[test]
     fn undoing_a_group_delete_restores_the_group_and_its_entries() {
         let mut fixture = Fixture::unlocked();
         let client = fixture.controller.client.clone();
@@ -5097,11 +5170,11 @@ mod tests {
         let mut fixture = Fixture::unlocked();
         fixture.controller.use_generated(String::new(), secret("fresh-secret"), "Shop".into(), "copy".into());
         let effects = fixture.settle();
-        assert_eq!(copies(&effects), [("fresh-secret".to_owned(), true)]);
+        assert_eq!(copies(&effects), ["fresh-secret"]);
         let kept = fixture.controller.client.generated().unwrap();
         assert_eq!((&kept[0]["password"], &kept[0]["place"]), (&json!("fresh-secret"), &json!("Shop")));
         fixture.controller.use_generated(kept[0]["id"].as_str().unwrap().into(), secret("fresh-secret"), "Shop".into(), "copy".into());
-        assert_eq!(copies(&fixture.settle()), [("fresh-secret".to_owned(), true)]);
+        assert_eq!(copies(&fixture.settle()), ["fresh-secret"]);
         assert_eq!(fixture.controller.client.generated().unwrap().len(), 1, "a kept password is not kept twice");
         fixture.controller.client.lock_session();
         fixture.controller.use_generated(String::new(), secret("lost-secret"), "Shop".into(), "type".into());
@@ -5712,6 +5785,63 @@ mod tests {
         assert!(fixture.controller.client.unlocked());
         let refused = fixture._daemon.as_ref().unwrap().request(&[json!({ "op": "unlock", "password": HIDDEN })]);
         assert_eq!(refused["error"]["code"], json!("wrong-password"), "{refused}");
+    }
+
+    #[test]
+    fn the_ordinary_vault_unlocks_after_a_hidden_session_and_shows_its_entries() {
+        let mut fixture = hidden_fixture();
+        fixture.controller.save_entry(json!({ "kind": "login", "title": "Hidden entry", "values": { "password": "secret" } }));
+        fixture.settle();
+        fixture.controller.lock_session(true);
+        fixture.settle();
+        fixture.controller.unlock(Zeroizing::new(crate::testing::MASTER.into()));
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update.starts_with("entries ")), "{events:?}");
+        assert_eq!(events.iter().rfind(|update| update.starts_with("loading ")).map(String::as_str), Some("loading false"), "the unlock spinner stops: {events:?}");
+        assert!(fixture.controller.client.unlocked() && !fixture.controller.hidden_space(), "{events:?}");
+        fixture.controller.lock_session(true);
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update == "loading false") && !events.iter().any(|update| update == "loading true"), "a locked screen never shows Unlocking…: {events:?}");
+        fixture.controller.unlock(Zeroizing::new(crate::testing::MASTER.into()));
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update.starts_with("entries ")), "the next unlock goes through: {events:?}");
+    }
+
+    #[test]
+    fn a_change_to_the_vault_ends_its_spinner() {
+        let mut fixture = Fixture::unlocked();
+        let path = fixture.controller.client.save_entry(&json!({ "kind": "login", "title": "Mail", "values": { "password": "secret" } })).unwrap();
+        fixture.controller.delete_entries(vec![path]);
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update.starts_with("done ")), "{events:?}");
+        assert_eq!(events.iter().rfind(|update| update.starts_with("loading ")).map(String::as_str), Some("loading false"), "{events:?}");
+        assert!(!fixture.controller.reading_value);
+    }
+
+    #[test]
+    fn an_entry_list_that_arrives_after_the_session_closed_ends_the_spinner() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.lock_session(true);
+        fixture.settle();
+        fixture.controller.unlock(Zeroizing::new(crate::testing::MASTER.into()));
+        for effect in fixture.controller.take_effects() {
+            let Effect::Work(work) = effect else { continue };
+            let replies = Mutex::new(Vec::new());
+            work(&|reply| replies.lock().unwrap().push(reply));
+            for reply in replies.into_inner().unwrap() {
+                reply(&mut fixture.controller);
+            }
+        }
+        assert!(fixture.controller.client.unlocked() && fixture.controller.loading_entries);
+        fixture.controller.take_effects();
+        let token = fixture.controller.session_generation;
+        let entries = fixture.controller.client.entries();
+        assert!(entries.is_ok());
+        fixture.controller.client.lock_session();
+        fixture.controller.entries_answered(token, entries);
+        let events = updates(&fixture.controller.take_effects());
+        assert!(!fixture.controller.loading_entries, "{events:?}");
+        assert!(events.iter().any(|update| update == "loading false") && events.iter().any(|update| update == "unlock"), "{events:?}");
     }
 
     #[test]

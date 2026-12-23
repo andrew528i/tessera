@@ -8,16 +8,17 @@ import "Groups.js" as Groups
 ApplicationWindow {
     id: window
     objectName: "overlayWindow"
-    readonly property int panelWidth: 580
-    width: panelWidth
+    readonly property int windowWidth: 580
+    readonly property int panelWidth: unlockVisible ? 440 : windowWidth
+    width: windowWidth
     height: panelHeight
-    minimumWidth: panelWidth
-    maximumWidth: panelWidth
+    minimumWidth: windowWidth
+    maximumWidth: windowWidth
     visible: false
     title: qsTr("Tessera")
     flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
     color: "transparent"
-    x: Screen.virtualX + Math.round((screenWidth - panelWidth) / 2)
+    x: Screen.virtualX + Math.round((screenWidth - windowWidth) / 2)
     y: Screen.virtualY + preferredY
     readonly property int preferredY: Math.round(Math.max(24, screenHeight / 2 - 240))
     readonly property int fixedHeight: Math.max(320, screenHeight - preferredY - 24)
@@ -51,6 +52,8 @@ ApplicationWindow {
     property bool hiddenSpace: false
     property bool vaultExists: true
     property bool undoAvailable: false
+    property bool taskPending: false
+    property bool taskUndo: false
     property bool focusFollowsMouse: false
     property bool anotherAppActive: Qt.application.state !== Qt.ApplicationActive
     property bool hadFocus: false
@@ -130,6 +133,7 @@ ApplicationWindow {
     signal entryDeleteRequested(string path)
     signal openInMainRequested(string path)
     signal passkeyExportRequested(string path, string password, string file)
+    signal taskMarkRequested(string path, string revision, int line, bool done, string label)
     signal groupCreateRequested(string path)
     signal groupRenameRequested(string oldPath, string newPath)
     signal groupDeleteRequested(string path, string target)
@@ -160,6 +164,21 @@ ApplicationWindow {
 
     function translucent(color, opacity) {
         return Qt.rgba(color.r, color.g, color.b, opacity)
+    }
+
+    Connections {
+        target: window.activeFocusItem
+        ignoreUnknownSignals: true
+        function onVisibleChanged() {
+            const hidden = window.activeFocusItem
+            if (!hidden || hidden.visible) {
+                return
+            }
+            window.focusCurrentField()
+            if (window.activeFocusItem === hidden) {
+                hidden.focus = false
+            }
+        }
     }
 
     function focusCurrentField() {
@@ -781,6 +800,11 @@ ApplicationWindow {
     }
 
     function showError(message) {
+        if (taskPending && view === "details") {
+            detailsRequested(entryDetails.entry.path, !!entryDetails.entry.hasTotp, false, entryDetails.totpPeriod)
+        }
+        taskPending = false
+        taskUndo = false
         savingEntry = false
         loading = false
         entryDetails.loading = false
@@ -1078,6 +1102,15 @@ ApplicationWindow {
 
     function mutationFinished(message) {
         hideHelp()
+        if (taskPending && view === "details") {
+            taskPending = false
+            taskUndo = true
+            notify(message)
+            detailsRequested(entryDetails.entry.path, !!entryDetails.entry.hasTotp, false, entryDetails.totpPeriod)
+            return
+        }
+        taskPending = false
+        taskUndo = false
         if (view !== "groups") {
             view = "list"
         }
@@ -1534,7 +1567,10 @@ ApplicationWindow {
     Rectangle {
         id: panel
         objectName: "panel"
-        anchors.fill: parent
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: window.panelWidth
         radius: theme.radiusL
         color: theme.window
         border.color: theme.mid
@@ -1630,6 +1666,10 @@ ApplicationWindow {
                 throttleSeconds: window.throttleSeconds
                 throttleMessage: window.throttleMessage
                 onPasskeyExportRequested: (path, password, file) => window.passkeyExportRequested(path, password, file)
+                onTaskMarkRequested: (path, revision, line, done, label) => {
+                    window.taskPending = true
+                    window.taskMarkRequested(path, revision, line, done, label)
+                }
                 visible: window.view === "details" && !window.unlockVisible
                 Layout.fillWidth: true
                 maxFieldsHeight: Math.max(160, window.fixedHeight - 230)
@@ -2225,7 +2265,10 @@ ApplicationWindow {
                     compact: true
                     fontSize: theme.fontTiny
                     text: qsTr("Undo")
-                    onClicked: window.undoRequested()
+                    onClicked: {
+                        window.taskPending = window.taskUndo && window.view === "details"
+                        window.undoRequested()
+                    }
                 }
                 OverlayButton {
                     id: copyInsteadButton

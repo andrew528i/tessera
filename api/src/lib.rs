@@ -38,6 +38,7 @@ pub enum Request {
     Used { id: Id },
     Create { kind: Kind, fields: Vec<FieldInput>, #[serde(default)] group: Option<Id> },
     Update { id: Id, fields: Vec<FieldInput>, #[serde(default)] revision: Option<String> },
+    MarkTask { id: Id, revision: String, line: u32, done: bool },
     Move { id: Id, group: Option<Id> },
     MoveMany { moves: Vec<MoveRef> },
     Trash { id: Id },

@@ -47,7 +47,6 @@
     <string name="core_totp_link_encoding">Le lien 2FA n\'est pas en UTF-8</string>
     <string name="core_totp_period_range">La période 2FA doit être comprise entre 1 et 300 secondes</string>
     <string name="core_totp_period_number">La période 2FA doit être un nombre</string>
-    <string name="core_totp_secret_base32">Le secret 2FA n\'est pas un base32 valide</string>
     <string name="core_totp_secret_short">Le secret 2FA est trop court</string>
     <string name="core_backup_newer">Cette sauvegarde a été créée par une version plus récente de Tessera (format %1$s)</string>
     <string name="core_device_holds_vault">Cet appareil contient déjà un coffre-fort</string>

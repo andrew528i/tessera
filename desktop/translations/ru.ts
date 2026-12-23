@@ -846,6 +846,10 @@
         <source>Wi-Fi</source>
         <translation>Wi-Fi</translation>
     </message>
+    <message>
+        <source>Billing address</source>
+        <translation>Платёжный адрес</translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>
@@ -1344,6 +1348,55 @@
     <message>
         <source>leave empty for an open network</source>
         <translation>Оставьте пустым для открытой сети</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>Эл. почта</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>Телефон</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>Адрес, строка 1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>Адрес, строка 2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>Город</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>Регион</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>Почтовый индекс</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>Страна</translation>
+    </message>
+    <message>
+        <source>Billing address</source>
+        <translation>Платёжный адрес</translation>
+    </message>
+    <message>
+        <source>Add a billing address</source>
+        <translation>Добавить платёжный адрес</translation>
+    </message>
+    <message>
+        <source>if not the card holder</source>
+        <translation>если не владелец карты</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <comment>person</comment>
+        <translation>Имя</translation>
     </message>
 </context>
 <context>
@@ -2958,6 +3011,42 @@
         <location filename="../qml/ImportExport.qml" line="2581" />
         <source>Enter this space&apos;s password to show hidden fields</source>
         <translation>Чтобы показать скрытые поля, введите пароль этого пространства</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Имя</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>Эл. почта</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>Телефон</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>Адрес, строка 1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>Адрес, строка 2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>Город</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>Регион</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>Почтовый индекс</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>Страна</translation>
     </message>
 </context>
 <context>
@@ -5182,6 +5271,11 @@
         <translation>Адресу сайту нужно имя, например github.com.</translation>
     </message>
     <message>
+        <location line="+1" />
+        <source>Enter a full website address, for example github.com.</source>
+        <translation>Введите полный адрес сайта, например github.com.</translation>
+    </message>
+    <message>
         <location line="+2" />
         <source>Action needed - recover your changes</source>
         <translation>Требуется действие – восстановить изменения</translation>
@@ -5648,8 +5742,8 @@
     </message>
     <message>
         <location line="+1" />
-        <source>The TOTP secret must be valid Base32</source>
-        <translation>Секрет TOTP должен быть действительным Base32.</translation>
+        <source>This doesn&apos;t look like a 2FA key. Copy the setup key from the website, or scan its QR code.</source>
+        <translation>Это не похоже на ключ 2FA. Скопируйте ключ настройки с сайта или отсканируйте его QR-код.</translation>
     </message>
     <message>
         <location line="+1" />
@@ -6467,6 +6561,71 @@
     <message>
         <source>Update these devices to change this hidden space: %1.</source>
         <translation>Обновите эти устройства, чтобы менять скрытое пространство: %1.</translation>
+    </message>
+    <message>
+        <source>every device needs to update before the hidden space can change</source>
+        <translation>Обновите все остальные устройства, прежде чем менять скрытое пространство</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Имя</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>Эл. почта</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>Телефон</translation>
+    </message>
+    <message>
+        <source>Address line 1</source>
+        <translation>Адрес, строка 1</translation>
+    </message>
+    <message>
+        <source>Address line 2</source>
+        <translation>Адрес, строка 2</translation>
+    </message>
+    <message>
+        <source>City</source>
+        <translation>Город</translation>
+    </message>
+    <message>
+        <source>State or region</source>
+        <translation>Регион</translation>
+    </message>
+    <message>
+        <source>Postal code</source>
+        <translation>Почтовый индекс</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>Страна</translation>
+    </message>
+    <message>
+        <source>Marked “%1” as done</source>
+        <translation>Отмечено: «%1»</translation>
+    </message>
+    <message>
+        <source>Marked “%1” as not done</source>
+        <translation>Отметка снята: «%1»</translation>
+    </message>
+    <message>
+        <source>Marked an item as done</source>
+        <translation>Пункт отмечен</translation>
+    </message>
+    <message>
+        <source>Marked an item as not done</source>
+        <translation>Отметка снята</translation>
+    </message>
+    <message>
+        <source>Saving the entry</source>
+        <translation>Сохранение записи</translation>
+    </message>
+    <message>
+        <location filename="None" line="+1"/>
+        <source>The TOTP secret must be valid Base32</source>
+        <translation>Секрет TOTP должен быть действительным Base32.</translation>
     </message>
     <message>
         <source>This pairing request has expired. Ask again from the browser.</source>

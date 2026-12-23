@@ -755,6 +755,25 @@ fn importing_a_tessera_backup_keeps_note_options() {
 }
 
 #[test]
+fn importing_a_tessera_backup_keeps_and_previews_the_billing_address() {
+    let (_old, mut source) = new_vault();
+    source
+        .create_item(Kind::Card, &[Change::set(field::TITLE, "Visa"), Change::set(field::CARD_HOLDER, "Anna"), Change::set(field::BILLING_CITY, "Berlin"), Change::set(field::BILLING_LINE1, "Unter den Linden 1")])
+        .unwrap();
+    let sealed = source.backup(VAULT_WORD, kdf(), NOW).unwrap();
+    let parsed = import::read(Format::TesseraBackup, &sealed, Some(&unlock(Some(VAULT_WORD), None))).unwrap();
+
+    let (_dir, mut fresh) = new_vault();
+    let key = fresh.import_preview(&parsed).unwrap().rows[0].key.clone();
+    let details = fresh.import_row_details(&parsed, &key).unwrap();
+    let names: Vec<&str> = details.fields.iter().map(|field| field.name.as_str()).collect();
+    assert_eq!(names, [field::TITLE, field::CARD_HOLDER, field::BILLING_LINE1, field::BILLING_CITY], "billing follows the card fields");
+    fresh.import_drafts(&parsed, &Placement::KeepFolders, "phone", NOW).unwrap();
+    let imported = fresh.entries().unwrap()[0].id;
+    assert_eq!(fresh.item(imported).unwrap().value(field::BILLING_CITY), Some("Berlin"));
+}
+
+#[test]
 fn an_option_on_a_non_note_in_a_backup_is_dropped_without_failing_the_import() {
     let (_old, mut source) = new_vault();
     let login = source.create_item(Kind::Login, &[Change::set(field::TITLE, "Mail"), Change::set(field::USERNAME, "me")]).unwrap();

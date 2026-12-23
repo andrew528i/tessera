@@ -19,7 +19,7 @@ class OrientationTest {
             .activities
             .orEmpty()
             .filter { it.name.startsWith("${TesseraApplication::class.java.packageName}.") }
-        assertEquals(5, activities.size)
+        assertEquals(6, activities.size)
         activities.forEach {
             assertEquals(it.name, ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, it.screenOrientation)
         }

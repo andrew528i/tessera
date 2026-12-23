@@ -13,6 +13,18 @@
     <string name="field_card_expiry">有効期限（MM/YY）</string>
     <string name="field_card_cvv">CVV</string>
     <string name="field_card_pin">PIN</string>
+    <string name="field_billing_address">請求先住所</string>
+    <string name="field_billing_name">氏名</string>
+    <string name="edit_billing_name">氏名（カード名義人と異なる場合）</string>
+    <string name="field_billing_email">メールアドレス</string>
+    <string name="field_billing_phone">電話番号</string>
+    <string name="field_billing_line1">住所1</string>
+    <string name="field_billing_line2">住所2</string>
+    <string name="field_billing_city">市区町村</string>
+    <string name="field_billing_region">都道府県・州</string>
+    <string name="field_billing_postal">郵便番号</string>
+    <string name="field_billing_country">国</string>
+    <string name="edit_billing_optional">任意。支払いフォームへの入力用</string>
     <string name="card_view">カード</string>
     <string name="card_details">詳細</string>
     <string name="card_tap_hint">カード上の値をタップするとコピーでき、カード自体をタップすると裏返ります。</string>
@@ -133,7 +145,6 @@
     <string name="edit_scan_hint">サイトで 2 段階認証をオンにすると表示されます</string>
     <string name="edit_scan_not_totp">2FA のコードではありません。サイトの 2 段階認証の設定に表示される QR コードを使ってください。</string>
     <string name="edit_totp_added">2FA シークレットを追加しました</string>
-    <string name="edit_totp_invalid">2FA シークレットが無効です：%1$s</string>
     <string name="edit_camera_needed">コードをスキャンするには、Tessera にカメラへのアクセスを許可してください</string>
     <string name="edit_camera_off">Tessera のカメラはオフになっています</string>
     <string name="edit_camera_off_explanation">Android ではこの許可を求められなくなりました。[アプリ情報] → [権限] → [カメラ] を開いて許可してください。</string>

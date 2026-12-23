@@ -13,6 +13,18 @@
     <string name="field_card_expiry">Ważna do, MM/RR</string>
     <string name="field_card_cvv">CVV</string>
     <string name="field_card_pin">PIN</string>
+    <string name="field_billing_address">Adres rozliczeniowy</string>
+    <string name="field_billing_name">Imię i nazwisko</string>
+    <string name="edit_billing_name">Imię i nazwisko, jeśli inne niż posiadacza karty</string>
+    <string name="field_billing_email">E-mail</string>
+    <string name="field_billing_phone">Telefon</string>
+    <string name="field_billing_line1">Adres, wiersz 1</string>
+    <string name="field_billing_line2">Adres, wiersz 2</string>
+    <string name="field_billing_city">Miasto</string>
+    <string name="field_billing_region">Województwo</string>
+    <string name="field_billing_postal">Kod pocztowy</string>
+    <string name="field_billing_country">Kraj</string>
+    <string name="edit_billing_optional">Opcjonalnie, do formularzy płatności</string>
     <string name="card_view">Karta</string>
     <string name="card_details">Szczegóły</string>
     <string name="card_tap_hint">Stuknij wartość na karcie, aby ją skopiować, lub samą kartę, aby ją odwrócić.</string>
@@ -133,7 +145,6 @@
     <string name="edit_scan_hint">Strona pokazuje go, gdy włączasz logowanie dwuetapowe</string>
     <string name="edit_scan_not_totp">To nie jest kod 2FA. Spróbuj kodu QR z ustawień logowania dwuetapowego na stronie.</string>
     <string name="edit_totp_added">Dodano klucz tajny 2FA</string>
-    <string name="edit_totp_invalid">Klucz tajny 2FA jest nieprawidłowy: %1$s</string>
     <string name="edit_camera_needed">Tessera potrzebuje aparatu, aby zeskanować kod</string>
     <string name="edit_camera_off">Aparat jest wyłączony dla Tessery</string>
     <string name="edit_camera_off_explanation">Android już o to nie pyta. Otwórz Informacje o aplikacji → Uprawnienia → Aparat i zezwól tam.</string>

@@ -57,7 +57,7 @@ object CoreMessages {
         "the TOTP link is not UTF-8" to R.string.core_totp_link_encoding,
         "the TOTP period must be 1 to 300 seconds" to R.string.core_totp_period_range,
         "the TOTP period must be a number" to R.string.core_totp_period_number,
-        "the TOTP secret is not valid base32" to R.string.core_totp_secret_base32,
+        "This doesn't look like a 2FA key. Copy the setup key from the website, or scan its QR code." to R.string.core_totp_not_a_key,
         "the TOTP secret is too short" to R.string.core_totp_secret_short,
         "this backup was made by a newer Tessera (format {})" to R.string.core_backup_newer,
         "this device already holds a vault" to R.string.core_device_holds_vault,
@@ -170,6 +170,8 @@ object CoreMessages {
         "the ordinary master password is changed from the ordinary space",
         "the hidden inbox key is malformed",
         "the signature is wrong",
+        "the entry has no Markdown note",
+        "the line is not a checklist item",
     )
 
     private val patterns: List<Pair<Regex, Int>> = translated.map { (template, message) ->

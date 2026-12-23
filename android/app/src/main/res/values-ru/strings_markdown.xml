@@ -11,6 +11,10 @@
     <string name="markdown_image_unnamed">Изображение</string>
     <string name="markdown_done">Готово</string>
     <string name="markdown_todo">Не сделано</string>
+    <string name="markdown_task_done">Отмечено: «%1$s»</string>
+    <string name="markdown_task_open">Отметка снята: «%1$s»</string>
+    <string name="markdown_task_done_unnamed">Пункт отмечен</string>
+    <string name="markdown_task_open_unnamed">Отметка снята</string>
     <string name="edit_options">Параметры</string>
     <string name="edit_preview">Просмотр</string>
     <string name="edit_hide_preview">Скрыть просмотр</string>

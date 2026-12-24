@@ -31,6 +31,7 @@ fn event(line: &str) -> Option<Event> {
     Some(match command {
         "show" => Event::Show,
         "quick" => Event::Quick,
+        "quit" => Event::Quit,
         "open" => Event::Open(String::new()),
         "file" if !value.is_empty() => Event::OpenFile(value.to_owned()),
         "totp" if !value.is_empty() => Event::ImportTotp(value.to_owned()),

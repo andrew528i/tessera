@@ -20,6 +20,25 @@ foreach ($library in 'vcruntime140.dll', 'vcruntime140_1.dll', 'msvcp140.dll', '
     Copy-Item (Join-Path $runtime $library) $Target
 }
 
+foreach ($browser in 'chromium', 'firefox') {
+    (Get-Content -Raw (Join-Path $root "extension/host/$browser.json")).Replace('@HOST@', 'tessera-browser-host.exe') | Set-Content -NoNewline (Join-Path $Target "$browser.json")
+}
+
+$licenses = New-Item -ItemType Directory -Force (Join-Path $Target 'licenses')
+Copy-Item (Join-Path $root 'LICENSE') (Join-Path $licenses 'MIT.txt')
+Copy-Item (Join-Path $root 'desktop/LICENSE') (Join-Path $licenses 'GPL-3.0.txt')
+Copy-Item (Join-Path $PSScriptRoot 'LGPL-3.0.txt') $licenses
+Set-Content (Join-Path $licenses 'README.txt') @'
+Tessera Desktop is free software under the GNU General Public License 3.0 or later (GPL-3.0.txt).
+Its background program, command line and browser helper are under the MIT License (MIT.txt).
+Source code: https://github.com/andrew528i/tessera
+
+Qt 6.11.3 is used under the GNU Lesser General Public License 3.0 (LGPL-3.0.txt). Its libraries are the separate Qt6*.dll files, which you may replace.
+Source code: https://download.qt.io/official_releases/qt/6.11/6.11.3/single/
+
+The Noto Sans fonts are used under the SIL Open Font License 1.1 (fonts\OFL.txt).
+'@
+
 $fonts = New-Item -ItemType Directory -Force (Join-Path $Target 'fonts')
 $noto = 'https://raw.githubusercontent.com/notofonts/notofonts.github.io/5b8d3fe826672e27798b74bb5216d58eb9cb554a/fonts/NotoSans/hinted/ttf'
 $files = [ordered]@{

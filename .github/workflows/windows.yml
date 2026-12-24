@@ -93,6 +93,8 @@ jobs:
         run: ./.github/report.ps1 { ./desktop/windows/package.ps1 dist }
       - name: Defender
         run: ./.github/report.ps1 { ./desktop/windows/scan.ps1 dist }
+      - name: Installer
+        run: ./.github/report.ps1 { ./desktop/windows/installer.ps1 dist installer }
       - name: First start
         run: ./.github/report.ps1 { ./desktop/windows/look.ps1 dist shots }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -101,6 +103,7 @@ jobs:
           name: tessera-windows-x64
           path: |
             dist
+            installer
             shots
           retention-days: 5
       - name: Rust tests

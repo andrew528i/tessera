@@ -19,11 +19,15 @@ mod totp;
 
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use cxx_qt_lib::{QQmlApplicationEngine, QUrl};
 
 const MAIN: &str = "qrc:/qt/qml/dev/panzer/tessera/desktop/qml/Main.qml";
-const USAGE: &str = "Usage: tessera-desktop [--quick | --scan-qr | --service | --version] [FILE]\n\nWithout options it opens Tessera, or shows the copy that already runs.\nFILE  opens Tessera Desktop's import with that file.\n--quick  opens the quick overlay.\n--scan-qr  reads a TOTP QR code from a part of the screen you select and adds it to an entry.\n--service  starts Tessera without opening its window, as D-Bus does on demand.\n--version  prints the version.";
+const USAGE: &str = "Usage: tessera-desktop [--quick | --quit | --scan-qr | --service | --version] [FILE]\n\nWithout options it opens Tessera, or shows the copy that already runs.\nFILE  opens Tessera Desktop's import with that file.\n--quick  opens the quick overlay.\n--quit  ends the running Tessera, and fails when none runs.\n--scan-qr  reads a TOTP QR code from a part of the screen you select and adds it to an entry.\n--service  starts Tessera without opening its window, as D-Bus does on demand.\n--version  prints the version.";
+const QUIT: Duration = Duration::from_secs(20);
+const POLL: Duration = Duration::from_millis(100);
 
 static BROKEN: AtomicBool = AtomicBool::new(false);
 
@@ -47,6 +51,7 @@ fn main() -> ExitCode {
     match arguments.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         [] => run(true, None),
         ["--quick"] => quick(),
+        ["--quit"] => quit(),
         ["--service"] => run(false, None),
         ["--scan-qr"] => scan(),
         ["--help" | "-h"] => {
@@ -100,6 +105,21 @@ fn quick() -> ExitCode {
     backend::OPEN_AT_START.store(false, Ordering::SeqCst);
     backend::OPEN_QUICK_AT_START.store(true, Ordering::SeqCst);
     launch()
+}
+
+fn quit() -> ExitCode {
+    if !platform::quit_running() {
+        return ExitCode::FAILURE;
+    }
+    let asked = Instant::now();
+    while platform::running() {
+        if asked.elapsed() > QUIT {
+            eprintln!("The running Tessera did not end");
+            return ExitCode::FAILURE;
+        }
+        thread::sleep(POLL);
+    }
+    ExitCode::SUCCESS
 }
 
 fn launch() -> ExitCode {

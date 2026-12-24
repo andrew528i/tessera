@@ -14,7 +14,7 @@ use std::sync::{Arc, OnceLock};
 
 pub use system::{
     DEFAULT_SHORTCUT, Desktop, Typer, autostart, cache_dir, config_dir, confirm_quit, file_dialog, guard, hand_over, import_totp, newer_install, notify, notify_open, on_vpn, open_permission, open_running, permissions,
-    quick_running, raise_main, raise_quick, raise_running, register_app, running, screenshot, show_running, still_active,
+    quick_running, quit_running, raise_main, raise_quick, raise_running, register_app, running, screenshot, show_running, still_active,
 };
 
 type Sink = Arc<dyn Fn(Event) + Send + Sync>;
@@ -52,6 +52,7 @@ pub enum Event {
     Show,
     Quick,
     Close,
+    Quit,
     Target { window: String, caption: String, class: String, desktop: String, external: bool },
     ImportTotp(String),
     OpenFile(String),

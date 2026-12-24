@@ -19,12 +19,14 @@ use windows_sys::Win32::NetworkManagement::IpHelper::{
 };
 use windows_sys::Win32::NetworkManagement::Ndis::IfOperStatusUp;
 use windows_sys::Win32::Networking::WinSock::AF_UNSPEC;
+use windows_sys::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
 
 use super::{Event, SINK, Sink};
 
 pub use target::still_active;
 pub use typing::Typer;
 
+const APP: &str = "dev.panzer.tessera.Desktop";
 pub const DEFAULT_SHORTCUT: &str = "Super+Shift+P";
 
 unsafe extern "C" {
@@ -45,7 +47,9 @@ pub fn cache_dir() -> PathBuf {
     home().join("Cache")
 }
 
-pub fn register_app() {}
+pub fn register_app() {
+    unsafe { SetCurrentProcessExplicitAppUserModelID(tessera_core::windows::wide(APP).as_ptr()) };
+}
 
 pub fn running() -> bool {
     instance::running()
@@ -57,6 +61,10 @@ pub fn show_running() -> bool {
 
 pub fn quick_running() -> bool {
     instance::send("quick", "").is_ok()
+}
+
+pub fn quit_running() -> bool {
+    instance::send("quit", "").is_ok()
 }
 
 pub fn raise_running() -> bool {

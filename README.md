@@ -17,21 +17,46 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/hero.png" width="100%" alt="Tessera: saving a login, autofill in Chrome, a live 2FA code, the vault, a bank card, a strong password for a new account and the devices list">
+  <img src="docs/images/hero.png" width="100%" alt="Tessera on three phones: a bank card with its billing address, the vault with website icons, and a GitHub login offered under the username field in Chrome">
 </p>
 
-<p align="center">
-  <img src="docs/images/every-day.png" width="24%" alt="The vault list with real website icons and groups">
-  <img src="docs/images/autofill.png" width="24%" alt="Logins offered under the username field in Chrome">
-  <img src="docs/images/save.png" width="24%" alt="Tessera's save sheet offering to update a saved login with a new password">
-  <img src="docs/images/select.png" width="24%" alt="Several entries selected with actions to move them to a group or the trash">
-</p>
+## On the phone
+
+<table>
+  <tr>
+    <td align="center" width="25%"><img src="docs/images/every-day.png" alt="The vault list with website icons, tags and groups"><br><sub>Every login in one place</sub></td>
+    <td align="center" width="25%"><img src="docs/images/autofill.png" alt="A GitHub login offered under the username field in Chrome"><br><sub>Fills logins in apps and browsers</sub></td>
+    <td align="center" width="25%"><img src="docs/images/card.png" alt="A Visa card with its billing address"><br><sub>Cards fill checkout forms</sub></td>
+    <td align="center" width="25%"><img src="docs/images/codes.png" alt="A GitHub login with a live one-time code"><br><sub>Two-factor codes built in</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="25%"><img src="docs/images/note.png" alt="A Markdown note with a ticked checklist and a table"><br><sub>Markdown notes with checklists</sub></td>
+    <td align="center" width="25%"><img src="docs/images/wifi.png" alt="Tessera saying it saved the password of a Wi-Fi network typed in Android Settings"><br><sub>Saves Wi-Fi passwords</sub></td>
+    <td align="center" width="25%"><img src="docs/images/devices.png" alt="The devices of the vault with their version and last sync"><br><sub>Your devices, synced directly</sub></td>
+    <td align="center" width="25%"><img src="docs/images/welcome.png" alt="The welcome screen: create a vault, move from another password manager or join another device"><br><sub>No account to create</sub></td>
+  </tr>
+</table>
+
+<!--
+## On the computer
+
+Tessera Desktop shots land here as docs/images/desktop-main.png (the main window) and docs/images/desktop-quick.png (the quick window over another app):
+
+<table>
+  <tr>
+    <td align="center" width="62%"><img src="docs/images/desktop-main.png" alt="Tessera Desktop: the vault, a selected login and its details"><br><sub>The same vault on Linux</sub></td>
+    <td align="center" width="38%"><img src="docs/images/desktop-quick.png" alt="The quick window over another app, ready to type a login"><br><sub>One shortcut types your login</sub></td>
+  </tr>
+</table>
+
+## In the browser
+
+docs/images/extension-menu.png: Tessera's menu inside a sign-in field in Firefox or Brave, with the demo vault.
 
 <p align="center">
-  <img src="docs/images/import.png" width="24%" alt="Import preview comparing an entry in Tessera and in the file, with its earlier versions">
-  <img src="docs/images/light.png" width="24%" alt="The vault in the light theme">
-  <img src="docs/images/settings.png" width="24%" alt="Settings with the lock, appearance and import and export rows">
+  <img src="docs/images/extension-menu.png" width="80%" alt="Tessera's menu inside the username field of a sign-in page, offering the saved login">
 </p>
+-->
 
 ## Install
 
@@ -59,15 +84,15 @@ Full instructions for each platform are in [Computer](docs/desktop.md) and [Andr
 
 ## Features
 
-- Autofill in apps and browsers, a strong password on every sign-up, save prompts for logins and Wi-Fi passwords, passkeys through Credential Manager
-- Logins, notes (Markdown with headings, lists, checklists, tables and links), cards, TOTP codes, groups, multi-select, History, Trash, password check and a password generator
-- Search goes through note bodies on the phone and the computer and forgives typos and skipped letters in a title; protected notes are never searched
-- Encrypted backups, import from other password managers with a review before anything changes and source logos on every list
-- Sync directly between your devices, with post-quantum cryptography end to end; a locked device still relays encrypted changes
-- Tessera Desktop on KDE Plasma, GNOME and X11 desktops such as Cinnamon: one shortcut opens a quick window that types the username, password or code into the app you were in, under any of your keyboard layouts
-- Light and dark themes, one lock setting for every surface, nine interface languages
-- Any number of hidden spaces: each has its own password and opens a separate set of entries inside the same vault; long-press the Settings title (press and hold on Desktop) to create or delete one
-- A browser extension for Firefox and Brave on Linux: logins and cards from a menu in the field or the toolbar, two-step sign-ins, paired with Tessera Desktop
+- Autofill in apps and browsers, only in real login, password, code and card fields; a strong password on every sign-up and save prompts for logins and Wi-Fi passwords
+- Cards fill checkout forms with their billing address: first and last name, phone and country, and one tap to fill again when the form changes
+- Logins, cards, Wi-Fi networks, notes in Markdown with checklists you tick, TOTP codes and passkeys through Credential Manager
+- Groups, multi-select, History, Trash, a password check and a generator; search reads note text and forgives typos
+- Sync directly between your devices with post-quantum cryptography; the device list shows each device's version and last sync
+- Tessera Desktop on KDE Plasma, GNOME and X11 desktops such as Cinnamon: one shortcut opens a quick window that types your login into the app you were in, under any keyboard layout
+- A browser extension for Firefox and Brave on Linux, paired with Tessera Desktop: logins and cards from a menu in the field, two-step sign-ins
+- Any number of hidden spaces, each with its own password, on the phone and the computer; long-press the Settings title to manage them
+- Encrypted backups and import from other password managers with a review first; light and dark themes, nine languages
 
 ## Documentation
 

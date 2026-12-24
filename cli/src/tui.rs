@@ -710,6 +710,7 @@ mod tests {
             options: Vec::new(),
             markdown: false,
             passkey_added: None,
+            changes: None,
             passkeys: Vec::new(),
         });
         let screen = |view: &View| {

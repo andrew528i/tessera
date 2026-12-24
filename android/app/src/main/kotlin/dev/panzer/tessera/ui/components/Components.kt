@@ -442,6 +442,7 @@ fun FieldRow(
     onClick: (() -> Unit)? = onCopy,
     trailing: @Composable (() -> Unit)? = null,
     masked: String = "••••••••••••",
+    badge: String? = null,
 ) {
     var revealed by remember(value) { mutableStateOf(false) }
     Row(
@@ -452,7 +453,13 @@ fun FieldRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = Palette.muted)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, style = MaterialTheme.typography.labelMedium, color = Palette.muted)
+                if (badge != null) {
+                    Spacer(Modifier.width(8.dp))
+                    Text(badge, style = MaterialTheme.typography.labelSmall, color = Palette.accent, modifier = Modifier.testTag("fieldBadge"))
+                }
+            }
             Spacer(Modifier.height(3.dp))
             if (protected) {
                 if (revealed) {

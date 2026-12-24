@@ -3,6 +3,8 @@
 const SHEET = extension.runtime.getURL("sheet.html");
 const PASSKEY_FALLBACK = new Set(["missing", "not_running", "unpaired", "no_vault", "outdated", "busy", "failed", "invalid"]);
 const PASSKEY_REFUSALS = new Set(["not_allowed", "invalid_state", "not_supported", "security", "data"]);
+const PASSKEY_RELATED_BYTES = 64 * 1024;
+const PASSKEY_HOST = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/;
 
 function fromSheet(sender) {
   if (sender.id !== extension.runtime.id || !sender.tab || typeof sender.url !== "string") {
@@ -71,8 +73,38 @@ function passkeyChosen(pending, key) {
   return chosen ? { id: chosen.id, ...(chosen.credential ? { credential: chosen.credential } : {}) } : null;
 }
 
-function passkeyAsk(op, pending, extra = {}) {
-  return ask({ op, origin: pending.origin, request: pending.request, ...(pending.topOrigin ? { top_origin: pending.topOrigin } : {}), ...extra });
+async function passkeyRelated(pending) {
+  let options;
+  try {
+    options = JSON.parse(pending.request);
+  } catch {
+    return null;
+  }
+  const rpId = pending.kind === "create" ? options?.rp?.id : options?.rpId;
+  if (typeof rpId !== "string" || !PASSKEY_HOST.test(rpId)) {
+    return null;
+  }
+  try {
+    const response = await fetch(`https://${rpId}/.well-known/webauthn`, { credentials: "omit", redirect: "error", referrerPolicy: "no-referrer", cache: "no-store" });
+    const type = (response.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+    if (!response.ok || type !== "application/json" || Number(response.headers.get("content-length") ?? 0) > PASSKEY_RELATED_BYTES) {
+      return null;
+    }
+    const body = await response.text();
+    return body.length <= PASSKEY_RELATED_BYTES ? body : null;
+  } catch {
+    return null;
+  }
+}
+
+async function passkeyAsk(op, pending, extra = {}) {
+  const asked = (related) => ask({ op, origin: pending.origin, request: pending.request, ...(pending.topOrigin ? { top_origin: pending.topOrigin } : {}), ...(related ? { related } : {}), ...extra });
+  const answer = await asked(pending.related);
+  if (answer.error !== "security" || pending.related !== undefined) {
+    return answer;
+  }
+  pending.related = await passkeyRelated(pending);
+  return pending.related ? asked(pending.related) : answer;
 }
 
 async function passkeyDone(tabId, id, values) {
@@ -109,7 +141,8 @@ async function passkeyRequest(message, sender) {
     return { error: "not_allowed" };
   }
   const topOrigin = cross ? top : null;
-  const listed = await ask({ op: "passkeys", origin, request: message.request, create, ...(topOrigin ? { top_origin: topOrigin } : {}) });
+  const asking = { origin, request: message.request, topOrigin, kind: create ? "create" : "get" };
+  const listed = await passkeyAsk("passkeys", asking, { create });
   if (PASSKEY_FALLBACK.has(listed.error) || listed.error === "not_supported") {
     return { fallback: true };
   }
@@ -133,6 +166,7 @@ async function passkeyRequest(message, sender) {
     top,
     topOrigin,
     request: message.request,
+    related: asking.related,
     rpId: listed.ok?.rp_id ?? null,
     user: create ? passkeyUser(message.request) : "",
     secondStep: Boolean(listed.ok?.second_step),

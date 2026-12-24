@@ -58,6 +58,7 @@ data class TesseraColors(
     val teal: Color,
     val coral: Color,
     val steel: Color,
+    val changed: Color,
 )
 
 val DarkColors = TesseraColors(
@@ -82,6 +83,7 @@ val DarkColors = TesseraColors(
     teal = Color(0xFF4FC1C9),
     coral = Color(0xFFF2876B),
     steel = Color(0xFF9BB0C9),
+    changed = Color(0x243D8BFD),
 )
 
 val LightColors = TesseraColors(
@@ -106,6 +108,7 @@ val LightColors = TesseraColors(
     teal = Color(0xFF16858D),
     coral = Color(0xFFCC583A),
     steel = Color(0xFF4C6B8A),
+    changed = Color(0x1A2F6FEB),
 )
 
 val LocalTesseraColors = staticCompositionLocalOf { DarkColors }
@@ -132,6 +135,7 @@ object Palette {
     val teal: Color @Composable @ReadOnlyComposable get() = LocalTesseraColors.current.teal
     val coral: Color @Composable @ReadOnlyComposable get() = LocalTesseraColors.current.coral
     val steel: Color @Composable @ReadOnlyComposable get() = LocalTesseraColors.current.steel
+    val changed: Color @Composable @ReadOnlyComposable get() = LocalTesseraColors.current.changed
     val letter: Color = Color(0xFFEDEFF2)
     val tiles = listOf(
         Color(0xFF4A6178),

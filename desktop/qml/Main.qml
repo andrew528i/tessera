@@ -128,6 +128,10 @@ Item {
                 overlay.setDetailsError(parsed.path || "", parsed.error || "")
             } else if (screen === "editorError") {
                 overlay.editorLoadFailed(parsed.path || "")
+            } else if (screen === "history") {
+                overlay.setHistory(parsed)
+            } else if (screen === "historyVersion") {
+                overlay.setHistoryVersion(parsed)
             }
             mainWindow.handleScreen(screen, parsed)
         }
@@ -245,6 +249,9 @@ Item {
         onCopyValueRequested: (value, message, validUntil, sensitive) => backend.copyValue(value, message, validUntil, sensitive)
         onUrlOpenRequested: url => backend.openUrl(url)
         onDetailsRequested: (path, hasTotp, silent, totpPeriod) => backend.loadDetails(path, hasTotp, silent, totpPeriod)
+        onHistoryRequested: path => backend.loadHistory(path)
+        onHistoryVersionRequested: (path, version) => backend.loadHistoryVersion(path, version)
+        onVersionRestoreRequested: (path, version, message) => backend.revertVersion(path, version, message)
         onEditRequested: path => backend.editEntry(path)
         onEditorTotpCaptureRequested: (path, site, oldTotp) => backend.captureEditorTotp("quick", path, site, oldTotp)
         onEditorTotpDiscardedRequested: path => backend.discardEditorTotp("quick", path)

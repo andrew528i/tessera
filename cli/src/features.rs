@@ -81,6 +81,7 @@ mod tests {
             options: Vec::new(),
             markdown: false,
             passkey_added: None,
+            changes: None,
             passkeys: Vec::new(),
         });
         assert_eq!(view.attachments.is_empty(), !FILES);

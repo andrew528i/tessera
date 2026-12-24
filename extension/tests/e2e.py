@@ -1027,7 +1027,7 @@ def main():
             for stale in entries():
                 desk.call({"op": "trash", "id": stale["id"]})
                 desk.call({"op": "purge", "id": stale["id"]})
-            notice_of = lambda title: wait(f"the notice {title}", lambda: (lambda notice: notice if notice and title in notice["text"] else None)(b.inline()["notice"]), 10)
+            notice_of = lambda title: wait(f"the notice {title}", lambda: (lambda notice: notice if notice and title in notice["text"] else None)((b.inline() or {}).get("notice")), 10)
 
             def press(notice, label):
                 button = notice["buttons"][label]

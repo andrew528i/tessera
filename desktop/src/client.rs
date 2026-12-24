@@ -21,7 +21,7 @@ use tessera_api::{
 };
 use tessera_core::format::{masked_value, shown_value};
 use tessera_core::clock::Stamp;
-use tessera_core::item::{option, passkey_field};
+use tessera_core::item::{option, passkey_field, FieldChange};
 use tessera_core::{Id, Kind, Tag};
 use zeroize::Zeroizing;
 
@@ -444,16 +444,22 @@ impl Client {
             let label = if passkey.label.trim().is_empty() { crate::native::tr("Passkey") } else { passkey.label.trim().to_owned() };
             fields.push(json!({ "name": format!("passkey{suffix}"), "label": label, "value": passkey_line(passkey), "secret": false, "multiline": false, "passkeyRow": true, "credential": key, "passkeyLabel": passkey.label, "site": passkey.rp_id }));
             let mut detail = |name: &str, label: String, value: String| {
-                fields.push(json!({ "name": format!("passkey.{name}{suffix}"), "label": label, "value": value, "secret": false, "multiline": false, "passkeyDetail": true, "credential": key }));
+                let copyable = matches!(name, "name" | "id");
+                fields.push(json!({ "name": format!("passkey.{name}{suffix}"), "label": label, "value": value, "secret": false, "multiline": false, "passkeyDetail": true, "credential": key, "noCopy": !copyable }));
             };
             if !passkey.discoverable {
                 detail("use", crate::native::tr("Use"), crate::native::tr("Only for the second step"));
             }
-            if !passkey.user_name.is_empty() {
+            if !passkey.user_name.is_empty() && values.get("username").is_none_or(|username| *username != passkey.user_name) {
                 detail("name", crate::native::tr("Username"), passkey.user_name.clone());
             }
             detail("id", crate::native::tr("Key ID"), passkey.credential.clone());
-            detail("added", crate::native::tr(if passkey.added.updated { "Updated" } else { "Added" }), crate::native::day(passkey.added.millis));
+            let day = crate::native::day(passkey.added.millis);
+            detail("added", crate::native::tr(if passkey.added.updated { "Updated" } else { "Added" }), day.clone());
+            fields.push(json!({
+                "name": format!("passkey.actions{suffix}"), "label": "", "value": "", "secret": false, "multiline": false, "passkeyDetail": true, "passkeyActions": true,
+                "credential": key, "passkeyLabel": passkey.label.trim(), "site": passkey.rp_id, "added": day,
+            }));
         }
         let attachments = if features::FILES {
             item.attachments.iter().map(|attachment| json!({ "name": attachment.name, "size": size_text(attachment.size) })).collect()
@@ -1125,9 +1131,9 @@ impl Client {
         let mut shown = Vec::new();
         for version in versions {
             let (fields, differs, protected) = self.version_fields(&mut session, path, &version, &current, wifi, false)?;
-            shown.push(json!({ "version": version.version, "at": version.at, "differs": differs, "fields": fields, "loaded": !protected }));
+            shown.push(json!({ "version": version.version, "at": version.at, "differs": differs, "changes": shown_changes(version.changes.as_deref(), wifi), "fields": fields, "loaded": !protected }));
         }
-        Ok(json!({ "path": path, "versions": shown }))
+        Ok(json!({ "path": path, "now": shown_changes(item.changes.as_deref(), wifi), "versions": shown }))
     }
 
     pub fn history_version(&self, path: &str, version: &str) -> Outcome<Vec<Value>> {
@@ -1508,9 +1514,21 @@ fn field_label(name: &str, wifi: bool) -> String {
         "title" => "Title",
         "totp" => "2FA secret",
         "urls" => "Websites",
+        "option.markdown" => "Markdown",
+        "passkey" => "Passkey",
         _ => label(name),
     };
     crate::native::tr(raw)
+}
+
+fn shown_changes(changes: Option<&[FieldChange]>, wifi: bool) -> Option<Vec<Value>> {
+    changes.map(|changes| {
+        changes
+            .iter()
+            .filter(|change| in_history(&change.name))
+            .map(|change| json!({ "name": change.name, "label": field_label(&change.name, wifi), "kind": change.kind }))
+            .collect()
+    })
 }
 
 fn in_history(name: &str) -> bool {
@@ -1603,6 +1621,9 @@ mod tests {
         assert_eq!(versions.len(), 2, "{history}");
         assert_eq!(versions[0]["differs"], json!(["Password"]));
         assert_eq!(versions[1]["differs"], json!(["Username", "Password"]));
+        assert_eq!(versions[0]["changes"], json!([{ "name": "username", "label": "Username", "kind": "changed" }]), "a version says what the save that made it changed");
+        assert!(versions[1]["changes"].is_null(), "the oldest kept version has nothing to compare with: {}", versions[1]["changes"]);
+        assert_eq!(history["now"], json!([{ "name": "password", "label": "Password", "kind": "changed" }]), "the latest save is named too");
         let field = |version: &Value, name: &str| version["fields"].as_array().unwrap().iter().find(|field| field["name"] == name).cloned().unwrap();
         assert_eq!(field(&versions[1], "username")["value"], "me");
         assert_eq!(field(&versions[1], "username")["differs"], true);
@@ -2267,11 +2288,8 @@ mod tests {
             .collect();
         assert_eq!(
             passkeys,
-            [
-                (json!("passkey"), json!("shop.test  ·  me@shop.test")),
-                (json!("passkey.name"), json!("me@shop.test")),
-                (json!("passkey.id"), json!("AAEC")),
-            ]
+            [(json!("passkey"), json!("shop.test  ·  me@shop.test")), (json!("passkey.id"), json!("AAEC")), (json!("passkey.actions"), json!(""))],
+            "the key's account is the entry's username, so it is not repeated"
         );
         let added = fields.iter().find(|field| field["name"] == "passkey.added").expect("the day the key was added");
         assert_eq!(added["label"], "Added");

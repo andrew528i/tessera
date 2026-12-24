@@ -879,6 +879,14 @@
         <source>Signing in to %1 with this passkey stops working. History keeps a copy. Remove it on the site too.</source>
         <translation>Die Anmeldung bei %1 mit diesem Passkey funktioniert dann nicht mehr. Der Verlauf behält eine Kopie. Entfernen Sie ihn auch auf der Website.</translation>
     </message>
+    <message>
+        <source>Remove %1?</source>
+        <translation>%1 entfernen?</translation>
+    </message>
+    <message>
+        <source>Remove the passkey added on %1?</source>
+        <translation>Den am %1 hinzugefügten Passkey entfernen?</translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>
@@ -4144,6 +4152,10 @@
         <source>Copy the code</source>
         <translation>Kopieren Sie den Code</translation>
     </message>
+    <message>
+        <source>History</source>
+        <translation>Verlauf</translation>
+    </message>
 </context>
 <context>
     <name>OverlayButton</name>
@@ -6734,6 +6746,14 @@
         <source>Passkey for %1 removed</source>
         <translation>Passkey für %1 entfernt</translation>
     </message>
+    <message>
+        <source>Formatting</source>
+        <translation>Formatierung</translation>
+    </message>
+    <message>
+        <source>Markdown</source>
+        <translation>Markdown</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>
@@ -7027,6 +7047,129 @@
     <message>
         <source>Return</source>
         <translation>Eingabe</translation>
+    </message>
+</context>
+<context>
+    <name>HistoryView</name>
+    <message>
+        <source>Changed %1</source>
+        <translation>Geändert: %1</translation>
+    </message>
+    <message>
+        <source>Added %1</source>
+        <translation>Hinzugefügt: %1</translation>
+    </message>
+    <message>
+        <source>Removed %1</source>
+        <translation>Entfernt: %1</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Zurück</translation>
+    </message>
+    <message>
+        <source>Earlier versions</source>
+        <translation>Frühere Versionen</translation>
+    </message>
+    <message>
+        <source>Loading history…</source>
+        <translation>Verlauf wird geladen…</translation>
+    </message>
+    <message>
+        <source>Click a version to see what it held. Fields changed by that save are marked.</source>
+        <translation>Klicken Sie auf eine Version, um zu sehen, was sie enthielt. Felder, die bei diesem Speichern geändert wurden, sind markiert.</translation>
+    </message>
+    <message>
+        <source>Different from now: %1</source>
+        <translation>Anders als jetzt: %1</translation>
+    </message>
+    <message>
+        <source>Same as now</source>
+        <translation>Wie die aktuelle Version</translation>
+    </message>
+    <message>
+        <source>Loading…</source>
+        <translation>Laden…</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Erneut versuchen</translation>
+    </message>
+    <message>
+        <source>%1 · was this</source>
+        <translation>%1 · damals so</translation>
+    </message>
+    <message>
+        <source>Added</source>
+        <translation>Hinzugefügt</translation>
+    </message>
+    <message>
+        <source>Changed</source>
+        <translation>Geändert</translation>
+    </message>
+    <message>
+        <source>Not set</source>
+        <translation>Nicht festgelegt</translation>
+    </message>
+    <message>
+        <source>Hide %1</source>
+        <translation>%1 ausblenden</translation>
+    </message>
+    <message>
+        <source>Show %1</source>
+        <translation>%1 anzeigen</translation>
+    </message>
+    <message>
+        <source>%1 copied for 15 seconds.</source>
+        <translation>%1 wurde 15 Sekunden lang kopiert.</translation>
+    </message>
+    <message>
+        <source>Copy %1</source>
+        <translation>%1 kopieren</translation>
+    </message>
+    <message>
+        <source>Removed: %1</source>
+        <translation>Entfernt: %1</translation>
+    </message>
+    <message>
+        <source>Restore this version</source>
+        <translation>Diese Version wiederherstellen</translation>
+    </message>
+    <message>
+        <source>No earlier versions yet</source>
+        <translation>Noch keine früheren Versionen</translation>
+    </message>
+    <message>
+        <source>When you change this entry, the values it had before are kept here.</source>
+        <translation>Wenn Sie diesen Eintrag ändern, bleiben die vorherigen Werte hier erhalten.</translation>
+    </message>
+    <message>
+        <source>Could not load</source>
+        <translation>Konnte nicht geladen werden</translation>
+    </message>
+    <message>
+        <source>Oldest saved version</source>
+        <translation>Älteste gespeicherte Version</translation>
+    </message>
+    <message>
+        <source>No visible changes</source>
+        <translation>Keine sichtbaren Änderungen</translation>
+    </message>
+    <message>
+        <source>Changed: %1</source>
+        <translation>Geändert: %1</translation>
+    </message>
+    <message>
+        <source>Added: %1</source>
+        <translation>Hinzugefügt: %1</translation>
+    </message>
+    <message>
+        <source>Now</source>
+        <translation>Jetzt</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>Link</translation>
     </message>
 </context>
 </TS>

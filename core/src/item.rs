@@ -114,6 +114,81 @@ pub const ORDERED_FIELDS: [&str; 23] = [
 ];
 
 const META_FIELDS: [&str; 4] = [field::GROUP, field::TRASHED, field::SOURCE, field::SPACE];
+const UNTRACKED_FIELDS: [&str; 10] = [
+    field::WEBSITE_HOST,
+    field::WEBSITE_ICON,
+    field::WEBSITE_QUALITY,
+    field::APP_ICON,
+    field::POSITION,
+    field::GENERATED_PLACE,
+    field::GENERATED_DOMAIN,
+    field::GENERATED_PACKAGE,
+    field::INBOX_KEY,
+    field::INBOX_PUBLIC,
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FieldChangeKind {
+    Added,
+    Changed,
+    Removed,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FieldChange {
+    pub name: String,
+    pub kind: FieldChangeKind,
+}
+
+pub fn field_changes(
+    before: &BTreeMap<String, Value>,
+    before_options: Option<&BTreeMap<String, String>>,
+    after: &BTreeMap<String, Value>,
+    after_options: Option<&BTreeMap<String, String>>,
+) -> Vec<FieldChange> {
+    let tracked = |name: &&String| !UNTRACKED_FIELDS.contains(&name.as_str()) && !META_FIELDS.contains(&name.as_str());
+    let mut names: Vec<&String> = before.keys().chain(after.keys()).filter(tracked).collect();
+    names.sort();
+    names.dedup();
+    let mut keys: Vec<FieldChangeKind> = Vec::new();
+    let mut changes: Vec<FieldChange> = names
+        .into_iter()
+        .filter_map(|name| {
+            let kind = match (before.get(name), after.get(name)) {
+                (None, Some(_)) => FieldChangeKind::Added,
+                (Some(_), None) => FieldChangeKind::Removed,
+                (Some(old), Some(new)) if old != new => FieldChangeKind::Changed,
+                _ => return None,
+            };
+            if let Some((_, part)) = passkey_field(name) {
+                keys.push(if part == "key" { kind } else { FieldChangeKind::Changed });
+                return None;
+            }
+            Some(FieldChange { name: name.clone(), kind })
+        })
+        .collect();
+    if !keys.is_empty() {
+        let whole = |wanted: FieldChangeKind| keys.contains(&wanted) && keys.iter().all(|kind| *kind == wanted || *kind == FieldChangeKind::Changed);
+        let kind = if whole(FieldChangeKind::Added) {
+            FieldChangeKind::Added
+        } else if whole(FieldChangeKind::Removed) {
+            FieldChangeKind::Removed
+        } else {
+            FieldChangeKind::Changed
+        };
+        changes.push(FieldChange { name: PASSKEY.to_owned(), kind });
+    }
+    if let (Some(before), Some(after)) = (before_options, after_options) {
+        let chosen = |options: &BTreeMap<String, String>, name: &str| options.get(name).filter(|value| value.as_str() != option::DETECTED).cloned();
+        for name in option::ALL {
+            if chosen(before, name) != chosen(after, name) {
+                changes.push(FieldChange { name: name.to_string(), kind: FieldChangeKind::Changed });
+            }
+        }
+    }
+    changes
+}
 const SECRET_FIELDS: [&str; 9] = [
     field::PASSWORD,
     field::TOTP,
@@ -125,6 +200,8 @@ const SECRET_FIELDS: [&str; 9] = [
     field::PASSKEY_KEY,
     field::INBOX_KEY,
 ];
+
+pub const PASSKEY: &str = "passkey";
 
 pub const PASSKEY_PARTS: [&str; 7] = ["rp", "id", "user", "name", "key", "discoverable", "label"];
 
@@ -722,6 +799,23 @@ impl Item {
         Ok(merged)
     }
 
+    pub fn version_changes(&self) -> Vec<Option<Vec<FieldChange>>> {
+        self.history
+            .iter()
+            .enumerate()
+            .map(|(index, version)| {
+                let previous = index.checked_sub(1).map(|earlier| &self.history[earlier])?;
+                Some(field_changes(&previous.fields, previous.options.as_ref(), &version.fields, version.options.as_ref()))
+            })
+            .collect()
+    }
+
+    pub fn current_changes(&self) -> Option<Vec<FieldChange>> {
+        let newest = self.history.last()?;
+        let options = self.options();
+        Some(field_changes(&newest.fields, newest.options.as_ref(), &self.content(), Some(&options)))
+    }
+
     fn trim_history(&mut self) {
         if self.history.len() > MAX_HISTORY {
             self.history.drain(..self.history.len() - MAX_HISTORY);
@@ -940,6 +1034,122 @@ mod tests {
         right.merge(&first).unwrap();
         assert_eq!(left, right);
         assert_eq!(left.format, crate::format::CURRENT + 1);
+    }
+
+    fn changed(changes: &Option<Vec<FieldChange>>) -> Vec<(&str, FieldChangeKind)> {
+        changes.as_ref().map(|list| list.iter().map(|change| (change.name.as_str(), change.kind)).collect()).unwrap_or_default()
+    }
+
+    #[test]
+    fn each_version_names_what_its_save_changed_without_values() {
+        let mut item = login();
+        item.set(field::TITLE, Some("GitHub".into()), false, stamp(10, 1));
+        item.set(field::PASSWORD, Some("first-secret".into()), true, stamp(10, 1));
+        item.remember(stamp(20, 1));
+        item.set(field::PASSWORD, Some("second-secret".into()), true, stamp(20, 1));
+        item.set(field::URLS, Some("https://github.com".into()), false, stamp(20, 1));
+        item.set(field::WEBSITE_ICON, Some("icon".into()), false, stamp(20, 1));
+        item.remember(stamp(30, 1));
+        item.set(field::URLS, None, false, stamp(30, 1));
+        item.set(&format!("{CUSTOM_PREFIX}PIN"), Some("1234".into()), true, stamp(30, 1));
+        let versions = item.version_changes();
+        assert_eq!(versions.len(), 2);
+        assert_eq!(versions[0], None, "the oldest kept version has nothing to compare with");
+        assert_eq!(changed(&versions[1]), [(field::PASSWORD, FieldChangeKind::Changed), (field::URLS, FieldChangeKind::Added)], "the website icon is bookkeeping");
+        assert_eq!(changed(&item.current_changes()), [("custom.PIN", FieldChangeKind::Added), (field::URLS, FieldChangeKind::Removed)]);
+        let json = serde_json::to_string(&(versions, item.current_changes())).unwrap();
+        assert!(!json.contains("secret") && !json.contains("1234"), "only names and kinds, never values: {json}");
+        assert_eq!(login().current_changes(), None, "an entry without history has nothing to compare");
+    }
+
+    #[test]
+    fn every_passkey_change_reads_as_one_passkey_change_without_raw_field_names() {
+        let mut item = login();
+        let key = |item: &mut Item, slot: Option<&str>, value: Option<&str>, at: u64| {
+            for part in ["rp", "id", "user"] {
+                item.set(&passkey_field_name(slot, part), value.map(|_| format!("{part}-{}", slot.unwrap_or("first"))), false, stamp(at, 1));
+            }
+            item.set(&passkey_field_name(slot, "key"), value.map(str::to_owned), true, stamp(at, 1));
+        };
+        key(&mut item, None, Some("k1"), 10);
+        key(&mut item, Some("AAEC"), Some("k1"), 10);
+        item.remember(stamp(20, 1));
+        key(&mut item, Some("AAED"), Some("k2"), 20);
+        key(&mut item, Some("AAEE"), Some("k3"), 20);
+        assert_eq!(changed(&item.current_changes()), [(PASSKEY, FieldChangeKind::Added)], "two keys added at once are one passkey change");
+        item.remember(stamp(30, 1));
+        item.set(&passkey_field_name(Some("AAED"), "label"), Some("Laptop".into()), false, stamp(30, 1));
+        assert_eq!(changed(&item.current_changes()), [(PASSKEY, FieldChangeKind::Changed)], "a new name changes the passkey");
+        item.remember(stamp(40, 1));
+        key(&mut item, Some("AAEE"), None, 40);
+        key(&mut item, None, None, 40);
+        key(&mut item, Some("AAEC"), None, 40);
+        assert_eq!(changed(&item.current_changes()), [(PASSKEY, FieldChangeKind::Removed)]);
+        item.remember(stamp(50, 1));
+        key(&mut item, Some("AAED"), None, 50);
+        key(&mut item, Some("AAEF"), Some("k4"), 50);
+        assert_eq!(changed(&item.current_changes()), [(PASSKEY, FieldChangeKind::Changed)], "one key out and another in at once is a change");
+        let names: Vec<String> = item.version_changes().into_iter().flatten().flatten().map(|change| change.name).collect();
+        assert!(names.iter().all(|name| !name.starts_with("passkey.")), "{names:?}");
+    }
+
+    #[test]
+    fn the_oldest_version_kept_after_trimming_is_not_compared() {
+        let mut item = login();
+        for round in 0..15u64 {
+            item.set(field::PASSWORD, Some(format!("p{round}")), true, stamp(round * 2 + 10, 1));
+            item.remember(stamp(round * 2 + 11, 1));
+        }
+        let versions = item.version_changes();
+        assert_eq!(versions.len(), MAX_HISTORY);
+        assert_eq!(versions[0], None);
+        assert!(versions[1..].iter().all(|changes| changed(changes) == [(field::PASSWORD, FieldChangeKind::Changed)]));
+    }
+
+    #[test]
+    fn detected_markdown_is_not_a_change_but_a_chosen_one_is() {
+        let mut note = Item::new(Id([5; 16]), Kind::Note, stamp(1, 1));
+        note.set(field::NOTES, Some("plain".into()), false, stamp(10, 1));
+        note.remember(stamp(20, 1));
+        note.set(field::NOTES, Some("# Heading".into()), false, stamp(20, 1));
+        note.set_option(option::MARKDOWN, Some(option::DETECTED.into()), stamp(20, 1));
+        note.remember(stamp(30, 1));
+        note.set_option(option::MARKDOWN, Some(option::OFF.into()), stamp(30, 1));
+        assert_eq!(changed(&note.version_changes()[1]), [(field::NOTES, FieldChangeKind::Changed)]);
+        assert_eq!(changed(&note.current_changes()), [(option::MARKDOWN, FieldChangeKind::Changed)]);
+    }
+
+    #[test]
+    fn versions_merged_from_two_devices_compare_in_time_order() {
+        let mut start = login();
+        start.set(field::USERNAME, Some("alex".into()), false, stamp(10, 1));
+        start.set(field::PASSWORD, Some("start".into()), true, stamp(10, 1));
+        let mut phone = start.clone();
+        phone.remember(stamp(20, 1));
+        phone.set(field::PASSWORD, Some("phone".into()), true, stamp(20, 1));
+        let mut laptop = start.clone();
+        laptop.remember(stamp(30, 2));
+        laptop.set(field::USERNAME, Some("alex.m".into()), false, stamp(30, 2));
+        phone.merge(&laptop).unwrap();
+        let versions = phone.version_changes();
+        assert_eq!(versions[0], None);
+        assert!(versions[1..].iter().all(|changes| !changed(changes).is_empty()), "every later version names a change: {versions:?}");
+        let mut names: Vec<&str> = versions.iter().flat_map(|changes| changed(changes)).map(|(name, _)| name).collect();
+        let current = phone.current_changes();
+        names.extend(changed(&current).into_iter().map(|(name, _)| name));
+        assert!(names.contains(&field::PASSWORD) && names.contains(&field::USERNAME), "{names:?}");
+    }
+
+    #[test]
+    fn a_restore_shows_the_fields_it_brought_back() {
+        let mut item = login();
+        item.set(field::PASSWORD, Some("old".into()), true, stamp(10, 1));
+        item.set(field::NOTES, Some("keep".into()), false, stamp(10, 1));
+        item.remember(stamp(20, 1));
+        item.set(field::PASSWORD, Some("new".into()), true, stamp(20, 1));
+        item.remember(stamp(30, 1));
+        item.set(field::PASSWORD, Some("old".into()), true, stamp(30, 1));
+        assert_eq!(changed(&item.current_changes()), [(field::PASSWORD, FieldChangeKind::Changed)]);
     }
 
     #[test]

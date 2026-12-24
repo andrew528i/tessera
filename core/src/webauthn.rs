@@ -51,11 +51,16 @@ pub struct Caller {
     pub package: Option<String>,
     pub client_data_hash: Option<Vec<u8>>,
     pub top_origin: Option<String>,
+    pub related: Option<String>,
 }
 
 impl Caller {
     pub fn web(origin: &str) -> Self {
-        Self { origin: origin.to_owned(), package: None, client_data_hash: None, top_origin: None }
+        Self { origin: origin.to_owned(), package: None, client_data_hash: None, top_origin: None, related: None }
+    }
+
+    pub fn related(self, well_known: Option<String>) -> Self {
+        Self { related: well_known, ..self }
     }
 
     pub fn framed(origin: &str, top_origin: &str) -> Self {
@@ -362,6 +367,7 @@ fn rp_id(named: Option<&str>, caller: &Caller) -> Result<String, Refusal> {
     };
     if let Some(host) = host
         && !may_use(&host, &rp_id)
+        && !caller.related.as_deref().is_some_and(|well_known| related_origin(&caller.origin, &rp_id, well_known))
     {
         return Err(refuse(Reason::Security, format!("{host} cannot use passkeys of {rp_id}")));
     }
@@ -373,6 +379,47 @@ pub fn may_use(host: &str, rp_id: &str) -> bool {
         return false;
     }
     host == rp_id || (host.ends_with(&format!(".{rp_id}")) && psl::domain_str(rp_id).is_some())
+}
+
+pub const MAX_RELATED_LABELS: usize = 5;
+pub const MAX_RELATED_BYTES: usize = 64 * 1024;
+
+pub fn related_origin(caller_origin: &str, rp_id: &str, well_known: &str) -> bool {
+    let Some(caller) = site::origin(caller_origin).filter(|caller| caller.secure) else {
+        return false;
+    };
+    if well_known.len() > MAX_RELATED_BYTES || site::origin(&format!("https://{rp_id}")).is_none_or(|parsed| parsed.host != rp_id || parsed.port.is_some()) || psl::domain_str(rp_id).is_none() {
+        return false;
+    }
+    let Ok(document) = serde_json::from_str::<Value>(well_known) else {
+        return false;
+    };
+    let Some(origins) = document.get("origins").and_then(Value::as_array) else {
+        return false;
+    };
+    let mut labels: Vec<String> = Vec::new();
+    for item in origins.iter().filter_map(Value::as_str) {
+        let Some(origin) = site::origin(item.strip_suffix('/').unwrap_or(item)) else {
+            continue;
+        };
+        let Some(label) = psl::domain(origin.host.as_bytes()).and_then(|domain| {
+            let suffix = domain.suffix().as_bytes().len();
+            let whole = domain.as_bytes();
+            std::str::from_utf8(&whole[..whole.len().saturating_sub(suffix + 1)]).ok().filter(|label| !label.is_empty()).map(str::to_owned)
+        }) else {
+            continue;
+        };
+        if labels.len() >= MAX_RELATED_LABELS && !labels.contains(&label) {
+            continue;
+        }
+        if origin == caller {
+            return true;
+        }
+        if !labels.contains(&label) {
+            labels.push(label);
+        }
+    }
+    false
 }
 
 pub fn request_rp_id(request: &str, caller: &Caller) -> Result<String, Refusal> {
@@ -676,6 +723,26 @@ mod tests {
     }
 
     #[test]
+    fn a_site_may_use_the_passkeys_of_another_site_that_lists_it_in_its_well_known_file() {
+        let get = |rp_id: &str| json!({ "rpId": rp_id, "challenge": "c2lnbg" }).to_string();
+        let live = "https://login.live.com";
+        let listed = json!({ "origins": ["https://login.microsoft.com", "https://login.live.com/", "https://account.live.com"] }).to_string();
+        let caller = |origin: &str, well_known: Option<&str>| Caller::web(origin).related(well_known.map(str::to_owned));
+        assert_eq!(reason(request_rp_id(&get("login.microsoft.com"), &caller(live, None))), Reason::Security, "without the file it is another site");
+        assert_eq!(request_rp_id(&get("login.microsoft.com"), &caller(live, Some(&listed))).unwrap(), "login.microsoft.com");
+        assert_eq!(reason(request_rp_id(&get("login.microsoft.com"), &caller("https://evil.live.com", Some(&listed)))), Reason::Security, "only the exact origins listed");
+        assert_eq!(reason(request_rp_id(&get("login.microsoft.com"), &caller("http://login.live.com", Some(&listed)))), Reason::Security);
+        assert_eq!(reason(request_rp_id(&get("com"), &caller(live, Some(&listed)))), Reason::Security, "a public suffix is never a relying party");
+        let crowded = json!({ "origins": ["https://a.example", "https://b.example", "https://c.example", "https://d.example", "https://e.example", "https://login.live.com"] }).to_string();
+        assert!(!related_origin(live, "login.microsoft.com", &crowded), "at most five site labels are read");
+        let repeats = json!({ "origins": ["https://a.example", "https://www.a.example", "https://a.co.uk", "https://b.example", "https://c.example", "https://d.example", "https://login.live.com"] }).to_string();
+        assert!(related_origin(live, "login.microsoft.com", &repeats), "one label counts once");
+        for broken in ["", "not json", "{\"origins\": \"https://login.live.com\"}", "[]", &format!("{{\"origins\": [\"{live}\"], \"pad\": \"{}\"}}", "x".repeat(MAX_RELATED_BYTES))] {
+            assert!(!related_origin(live, "login.microsoft.com", broken), "{} bytes refused", broken.len());
+        }
+    }
+
+    #[test]
     fn the_spec_test_vector_key_signs_and_encodes_like_the_spec() {
         let private_key = pkcs8_without_public_key(&hex(SPEC_KEY));
         let pair = EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &private_key).expect("a PKCS#8 key without its public point, as Java writes it, is read");
@@ -710,7 +777,7 @@ mod tests {
         let browser = Caller::web("https://login.example.com");
         let hash = decode(android["appHash"].as_str().unwrap()).unwrap();
         let hashed = Caller { client_data_hash: Some(hash.clone()), ..browser.clone() };
-        let app = Caller { origin: "android:apk-key-hash:abc".into(), package: Some("com.example.app".into()), client_data_hash: None, top_origin: None };
+        let app = Caller { origin: "android:apk-key-hash:abc".into(), package: Some("com.example.app".into()), client_data_hash: None, top_origin: None, related: None };
         for (name, caller) in [("signed", &browser), ("signedWithHash", &hashed), ("signedForApk", &app)] {
             let before = &android[name]["response"];
             let signed_hash = if caller.client_data_hash.is_some() { hash.clone() } else { sha256(&bytes(before, "clientDataJSON")) };
@@ -824,7 +891,7 @@ mod tests {
         assert!(privileged.get("clientDataJSON").is_none(), "a browser that hashed its own client data gets none back");
         assert!(verifies(&point, &privileged, &[7, 7, 7]));
 
-        let app = Caller { origin: "android:apk-key-hash:abc".into(), package: Some("com.example.app".into()), client_data_hash: None, top_origin: None };
+        let app = Caller { origin: "android:apk-key-hash:abc".into(), package: Some("com.example.app".into()), client_data_hash: None, top_origin: None, related: None };
         let native = response(&authenticate(&get(Some("example.com"), &[]), &app, &key).unwrap());
         let client: Value = serde_json::from_slice(&bytes(&native, "clientDataJSON")).unwrap();
         assert_eq!(client["origin"], "android:apk-key-hash:abc");
@@ -865,7 +932,7 @@ mod tests {
             assert_eq!(reason(request_rp_id(&get(Some(rp_id), &[]), &Caller::web(origin))), Reason::Security, "{origin} must not use {rp_id}");
         }
         assert_eq!(request_rp_id(&get(None, &[]), &Caller::web("https://www.example.com:8443")).as_deref(), Ok("www.example.com"), "without an rpId the page's host is the rpId");
-        let app = Caller { origin: "android:apk-key-hash:abc".into(), package: Some("com.example.app".into()), client_data_hash: None, top_origin: None };
+        let app = Caller { origin: "android:apk-key-hash:abc".into(), package: Some("com.example.app".into()), client_data_hash: None, top_origin: None, related: None };
         assert_eq!(request_rp_id(&get(Some("example.com"), &[]), &app).as_deref(), Ok("example.com"), "an Android app names its site as before");
         assert_eq!(reason(request_rp_id(&get(None, &[]), &app)), Reason::Security);
     }

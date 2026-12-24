@@ -6,6 +6,7 @@ use std::path::Path;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use tessera_core::clock::Stamp;
+use tessera_core::item::FieldChange;
 use tessera_core::{Id, Kind, Tag};
 use zeroize::Zeroizing;
 
@@ -151,9 +152,9 @@ pub enum Request {
     BrowserAnswer { code: String, allow: bool },
     Browsers,
     RemoveBrowser { id: String },
-    PagePasskeys { token: Secret, origin: String, request: String, #[serde(default)] create: bool, #[serde(default)] top_origin: Option<String> },
-    PagePasskeySign { token: Secret, origin: String, id: Id, request: String, #[serde(default)] top_origin: Option<String>, #[serde(default)] credential: Option<String> },
-    PagePasskeyCreate { token: Secret, origin: String, request: String, #[serde(default)] top_origin: Option<String> },
+    PagePasskeys { token: Secret, origin: String, request: String, #[serde(default)] create: bool, #[serde(default)] top_origin: Option<String>, #[serde(default)] related: Option<String> },
+    PagePasskeySign { token: Secret, origin: String, id: Id, request: String, #[serde(default)] top_origin: Option<String>, #[serde(default)] credential: Option<String>, #[serde(default)] related: Option<String> },
+    PagePasskeyCreate { token: Secret, origin: String, request: String, #[serde(default)] top_origin: Option<String>, #[serde(default)] related: Option<String> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -741,6 +742,8 @@ pub struct ItemView {
     pub markdown: bool,
     #[serde(default)]
     pub passkey_added: Option<tessera_core::webauthn::Added>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub changes: Option<Vec<FieldChange>>,
     #[serde(default)]
     pub passkeys: Vec<PasskeyView>,
 }
@@ -953,6 +956,8 @@ pub struct VersionView {
     pub version: Stamp,
     pub at: u64,
     pub fields: Vec<FieldView>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub changes: Option<Vec<FieldChange>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -876,6 +876,14 @@
         <source>Signing in to %1 with this passkey stops working. History keeps a copy. Remove it on the site too.</source>
         <translation>このパスキーで %1 にログインできなくなります。履歴にコピーが残ります。サイト側でも削除してください。</translation>
     </message>
+    <message>
+        <source>Remove %1?</source>
+        <translation>%1 を削除しますか？</translation>
+    </message>
+    <message>
+        <source>Remove the passkey added on %1?</source>
+        <translation>%1 に追加したパスキーを削除しますか？</translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>
@@ -4139,6 +4147,10 @@
         <source>Copy the code</source>
         <translation>コードをコピーします</translation>
     </message>
+    <message>
+        <source>History</source>
+        <translation>履歴</translation>
+    </message>
 </context>
 <context>
     <name>OverlayButton</name>
@@ -6728,6 +6740,14 @@
         <source>Passkey for %1 removed</source>
         <translation>%1 のパスキーを削除しました</translation>
     </message>
+    <message>
+        <source>Formatting</source>
+        <translation>書式</translation>
+    </message>
+    <message>
+        <source>Markdown</source>
+        <translation>Markdown</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>
@@ -7002,6 +7022,129 @@
     <message>
         <source>Cancel</source>
         <translation>キャンセル</translation>
+    </message>
+</context>
+<context>
+    <name>HistoryView</name>
+    <message>
+        <source>Changed %1</source>
+        <translation>変更: %1</translation>
+    </message>
+    <message>
+        <source>Added %1</source>
+        <translation>追加: %1</translation>
+    </message>
+    <message>
+        <source>Removed %1</source>
+        <translation>削除: %1</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>戻る</translation>
+    </message>
+    <message>
+        <source>Earlier versions</source>
+        <translation>以前のバージョン</translation>
+    </message>
+    <message>
+        <source>Loading history…</source>
+        <translation>履歴を読み込み中…</translation>
+    </message>
+    <message>
+        <source>Click a version to see what it held. Fields changed by that save are marked.</source>
+        <translation>バージョンをクリックすると当時の内容が表示されます。その保存で変更された項目には印が付きます。</translation>
+    </message>
+    <message>
+        <source>Different from now: %1</source>
+        <translation>現在との違い：%1</translation>
+    </message>
+    <message>
+        <source>Same as now</source>
+        <translation>現在と同じ</translation>
+    </message>
+    <message>
+        <source>Loading…</source>
+        <translation>読み込み中…</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>もう一度試す</translation>
+    </message>
+    <message>
+        <source>%1 · was this</source>
+        <translation>%1 · 変更前</translation>
+    </message>
+    <message>
+        <source>Added</source>
+        <translation>追加</translation>
+    </message>
+    <message>
+        <source>Changed</source>
+        <translation>変更</translation>
+    </message>
+    <message>
+        <source>Not set</source>
+        <translation>未設定</translation>
+    </message>
+    <message>
+        <source>Hide %1</source>
+        <translation>%1を非表示</translation>
+    </message>
+    <message>
+        <source>Show %1</source>
+        <translation>%1を表示</translation>
+    </message>
+    <message>
+        <source>%1 copied for 15 seconds.</source>
+        <translation>%1 は 15 秒間コピーされました。</translation>
+    </message>
+    <message>
+        <source>Copy %1</source>
+        <translation>%1をコピー</translation>
+    </message>
+    <message>
+        <source>Removed: %1</source>
+        <translation>削除：%1</translation>
+    </message>
+    <message>
+        <source>Restore this version</source>
+        <translation>このバージョンを復元</translation>
+    </message>
+    <message>
+        <source>No earlier versions yet</source>
+        <translation>以前のバージョンはまだありません</translation>
+    </message>
+    <message>
+        <source>When you change this entry, the values it had before are kept here.</source>
+        <translation>この項目を変更すると、以前の値がここに残ります。</translation>
+    </message>
+    <message>
+        <source>Could not load</source>
+        <translation>読み込めませんでした</translation>
+    </message>
+    <message>
+        <source>Oldest saved version</source>
+        <translation>保存されている最も古いバージョン</translation>
+    </message>
+    <message>
+        <source>No visible changes</source>
+        <translation>見える変更はありません</translation>
+    </message>
+    <message>
+        <source>Changed: %1</source>
+        <translation>変更：%1</translation>
+    </message>
+    <message>
+        <source>Added: %1</source>
+        <translation>追加：%1</translation>
+    </message>
+    <message>
+        <source>Now</source>
+        <translation>現在</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>リンク</translation>
     </message>
 </context>
 </TS>

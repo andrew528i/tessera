@@ -165,7 +165,7 @@ Window {
     property size afterSetup: Qt.size(980, 660)
     onSetupChanged: Qt.callLater(setup ? enterSetup : leaveSetup)
     function enterSetup() {
-        if (!setup || setupSize.width > 0 || visibility !== Window.Windowed) {
+        if (!setup || setupSize.width > 0 || visibility === Window.Maximized || visibility === Window.FullScreen) {
             return
         }
         if (roomyWidth > 0) {

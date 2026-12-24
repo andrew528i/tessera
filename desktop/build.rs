@@ -89,6 +89,10 @@ const QML: [&str; 82] = [
 ];
 
 fn main() {
+    let native = match std::env::var("CARGO_CFG_TARGET_OS").as_deref() {
+        Ok("linux") => "cpp/native_linux.cpp",
+        system => panic!("Tessera Desktop has no platform code for {system:?}"),
+    };
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut resources_files: Vec<QResourceFile> = [
         "qml/Search.js",
@@ -130,15 +134,18 @@ fn main() {
     let resources = QResources::new().resource(QResource::new().files(files));
     println!("cargo::rerun-if-changed=data/kwin-target.js");
     println!("cargo::rerun-if-changed=data/kwin-raise.js");
-    println!("cargo::rustc-link-arg=-Wl,--push-state,--no-as-needed");
-    println!("cargo::rustc-link-arg=-lQt6Widgets");
-    println!("cargo::rustc-link-arg=-lQt6Quick");
-    println!("cargo::rustc-link-arg=-Wl,--pop-state");
+    if native == "cpp/native_linux.cpp" {
+        println!("cargo::rustc-link-arg=-Wl,--push-state,--no-as-needed");
+        println!("cargo::rustc-link-arg=-lQt6Widgets");
+        println!("cargo::rustc-link-arg=-lQt6Quick");
+        println!("cargo::rustc-link-arg=-Wl,--pop-state");
+    }
     CxxQtBuilder::new_qml_module(QmlModule::new("dev.panzer.tessera.desktop").qml_files(QML))
         .qt_module("Quick")
         .qt_module("Widgets")
         .files(["src/backend.rs", "src/native.rs"])
         .cpp_file("cpp/native.cpp")
+        .cpp_file(native)
         .cpp_file("cpp/highlighter.cpp")
         .qrc_resources(resources)
         .build();

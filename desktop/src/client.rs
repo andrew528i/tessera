@@ -3,9 +3,7 @@ use std::fmt;
 use std::fs;
 use std::io::{BufReader, Write};
 use std::net::Shutdown;
-use std::os::unix::fs::OpenOptionsExt;
-use std::os::unix::net::UnixStream;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -14,6 +12,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
+use tessera_api::local::Stream;
 use tessera_api::{
     ActivityView, AppView, BrowserPendingView, BrowserView, Code, Created, DeviceView, Entry, ErrorCode, ExportedFile, ExportedPasskey, FieldInput, FileImportReport, Generated,
     GeneratedView, GroupView, HealthView, HiddenDeleted, ImportChoices, ImportPreviewView, ImportRowDetailsView, InviteView, ItemView, ListenView, Moved, MoveRef,
@@ -22,7 +21,7 @@ use tessera_api::{
 use tessera_core::format::{masked_value, shown_value};
 use tessera_core::clock::Stamp;
 use tessera_core::item::{option, FieldChange};
-use tessera_core::{Id, Kind, Tag};
+use tessera_core::{Id, Kind, Tag, files};
 use zeroize::Zeroizing;
 
 use crate::{features, totp};
@@ -239,7 +238,7 @@ pub struct Editable {
 pub struct Client {
     socket: PathBuf,
     session: Mutex<Session>,
-    stream: Mutex<Option<UnixStream>>,
+    stream: Mutex<Option<Stream>>,
     cancelled: AtomicBool,
     open: AtomicBool,
     ended: AtomicBool,
@@ -259,8 +258,8 @@ impl Session {
 }
 
 struct Connection {
-    reader: BufReader<UnixStream>,
-    writer: UnixStream,
+    reader: BufReader<Stream>,
+    writer: Stream,
 }
 
 impl Client {
@@ -303,7 +302,7 @@ impl Client {
         self.cancelled.store(false, Ordering::SeqCst);
         self.ended.store(false, Ordering::SeqCst);
         self.close(&mut session);
-        let stream = UnixStream::connect(&self.socket).map_err(|_| Failure::from("The Tessera daemon is not running"))?;
+        let stream = Stream::connect(&self.socket).map_err(|_| Failure::from("The Tessera daemon is not running"))?;
         let (Ok(writer), Ok(watched)) = (stream.try_clone(), stream.try_clone()) else {
             return Err(Failure::from("The Tessera daemon is not running"));
         };
@@ -499,13 +498,7 @@ impl Client {
             let mut session = guard(&self.session);
             self.call(&mut session, &Request::ExportPasskey { id: id(path)?, password: Zeroizing::new(password.to_owned()) }, REQUEST_TIMEOUT)?
         };
-        let mut output = fs::OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .mode(0o600)
-            .open(file)
-            .map_err(|error| cannot_write(&error))?;
+        let mut output = files::create_private(Path::new(file), false).map_err(|error| cannot_write(&error))?;
         output.write_all(exported.file.as_bytes()).map_err(|error| cannot_write(&error))
     }
 
@@ -653,7 +646,7 @@ impl Client {
         let name = target.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_else(|| "export".into());
         let temporary = parent.join(format!(".{name}.{}.tmp", Id::random().map_err(|error| Failure::from(error.to_string().as_str()))?));
         let written = (|| -> std::io::Result<()> {
-            let mut file = fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&temporary)?;
+            let mut file = files::create_private(&temporary, true)?;
             file.write_all(&bytes)?;
             file.sync_all()?;
             fs::rename(&temporary, target)
@@ -980,7 +973,7 @@ impl Client {
 
     fn alone<T: DeserializeOwned>(&self, request: &Request, timeout: Duration) -> Outcome<T> {
         let unavailable = || Failure::from("The Tessera daemon is not running");
-        let stream = UnixStream::connect(&self.socket).map_err(|_| unavailable())?;
+        let stream = Stream::connect(&self.socket).map_err(|_| unavailable())?;
         let mut writer = stream.try_clone().map_err(|_| unavailable())?;
         let mut reader = BufReader::new(stream);
         let _ = writer.set_read_timeout(Some(timeout));
@@ -1537,7 +1530,6 @@ fn guard<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 #[cfg(test)]
 mod tests {
     use std::os::unix::fs::PermissionsExt;
-    use std::path::Path;
     use std::thread;
     use std::time::Duration;
 

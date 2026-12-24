@@ -2,6 +2,8 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+pub use crate::platform::config_dir;
+
 pub const DEFAULT_SHORTCUT: &str = "Super+Shift+P";
 pub const OLD_DEFAULT_SHORTCUT: &str = "Super+P";
 pub const CONSENTS: [&str; 4] = ["unasked", "asked", "granted", "declined"];
@@ -57,15 +59,6 @@ impl Default for Settings {
             theme: "system".to_owned(),
         }
     }
-}
-
-pub fn config_dir() -> PathBuf {
-    std::env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .filter(|path| path.is_absolute())
-        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))
-        .unwrap_or_else(std::env::temp_dir)
-        .join("tessera-desktop")
 }
 
 pub fn settings_path(directory: &Path) -> PathBuf {

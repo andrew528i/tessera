@@ -1,9 +1,18 @@
+mod atspi;
+pub mod autostart;
+pub mod file_dialog;
+pub mod guard;
+pub mod hotkey;
+mod keymap;
+mod typing;
+mod x11;
+
 use std::collections::HashMap;
 use std::fs;
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError, mpsc};
+use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::thread;
 use std::time::Duration;
 
@@ -15,28 +24,45 @@ use zbus::message::{Header, Type as MessageType};
 use zbus::zvariant::Variant;
 use zbus::{Connection, MatchRule, MessageStream};
 
-use super::Event;
+use super::{Event, SINK, Sink};
+
+pub use typing::Typer;
 
 const SERVICE: &str = "dev.panzer.tessera.Desktop";
 const PATH: &str = "/Desktop";
 const SERVICE_FILE: &str = "dbus-1/services/dev.panzer.tessera.Desktop.service";
-const KWIN_SCRIPT: &str = include_str!("../../data/kwin-target.js");
+const KWIN_SCRIPT: &str = include_str!("../../../data/kwin-target.js");
 const KWIN_SCRIPT_NAME: &str = "tessera-desktop-target";
-const KWIN_RAISE: &str = include_str!("../../data/kwin-raise.js");
+const KWIN_RAISE: &str = include_str!("../../../data/kwin-raise.js");
 const KWIN_RAISE_NAME: &str = "tessera-desktop-raise";
-const KWIN_RAISE_QUICK: &str = include_str!("../../data/kwin-raise-quick.js");
+const KWIN_RAISE_QUICK: &str = include_str!("../../../data/kwin-raise-quick.js");
 const KWIN_RAISE_QUICK_NAME: &str = "tessera-desktop-raise-quick";
 const SNAPSHOT_WAIT: Duration = Duration::from_millis(250);
 const KWIN_RELOAD_TRIES: u32 = 10;
 const KWIN_RELOAD_PAUSE: Duration = Duration::from_millis(500);
 const SCREEN_LOCKS: [&str; 3] = ["org.freedesktop.ScreenSaver", "org.kde.screensaver", "org.gnome.ScreenSaver"];
 
-type Sink = Arc<dyn Fn(Event) + Send + Sync>;
-
 static SNAPSHOTS: AtomicU64 = AtomicU64::new(0);
 
+pub fn config_dir() -> PathBuf {
+    std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))
+        .unwrap_or_else(std::env::temp_dir)
+        .join("tessera-desktop")
+}
+
+pub fn cache_dir() -> PathBuf {
+    std::env::var_os("XDG_CACHE_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".cache")))
+        .unwrap_or_else(std::env::temp_dir)
+        .join("tessera-desktop")
+}
+
 pub fn register_app() {
-    if let Err(error) = super::guard::check("the desktop portal registration") {
+    if let Err(error) = guard::check("the desktop portal registration") {
         eprintln!("{error}");
         return;
     }
@@ -50,14 +76,14 @@ pub fn register_app() {
 }
 
 pub fn running() -> bool {
-    if super::guard::check("the running Desktop service").is_err() {
+    if guard::check("the running Desktop service").is_err() {
         return false;
     }
     future::block_on(async { owned(&Connection::session().await?).await }).unwrap_or(false)
 }
 
 pub fn show_running() -> bool {
-    if super::guard::check("the running Desktop service").is_err() {
+    if guard::check("the running Desktop service").is_err() {
         return false;
     }
     future::block_on(async {
@@ -72,7 +98,7 @@ pub fn show_running() -> bool {
 }
 
 pub fn quick_running() -> bool {
-    if super::guard::check("the running Desktop service").is_err() {
+    if guard::check("the running Desktop service").is_err() {
         return false;
     }
     future::block_on(async {
@@ -87,7 +113,7 @@ pub fn quick_running() -> bool {
 }
 
 pub fn raise_running() -> bool {
-    if super::guard::check("the running Desktop service").is_err() {
+    if guard::check("the running Desktop service").is_err() {
         return false;
     }
     future::block_on(async {
@@ -105,7 +131,7 @@ pub fn raise_running() -> bool {
 }
 
 pub fn open_running(path: &str) -> bool {
-    if super::guard::check("the running Desktop service").is_err() {
+    if guard::check("the running Desktop service").is_err() {
         return false;
     }
     future::block_on(async {
@@ -130,7 +156,7 @@ async fn owned(connection: &Connection) -> zbus::Result<bool> {
 }
 
 pub fn import_totp(uri: &str) -> Result<(), String> {
-    super::guard::check("the running Desktop service")?;
+    guard::check("the running Desktop service")?;
     future::block_on(async {
         let connection = Connection::session().await?;
         connection.call_method(Some(SERVICE), PATH, Some(SERVICE), "importTotp", &(uri,)).await
@@ -140,7 +166,7 @@ pub fn import_totp(uri: &str) -> Result<(), String> {
 }
 
 pub fn hand_over() {
-    if let Err(error) = super::guard::check("the running Desktop service") {
+    if let Err(error) = guard::check("the running Desktop service") {
         eprintln!("{error}");
         return;
     }
@@ -176,7 +202,7 @@ fn program(service: &str) -> Option<&str> {
 }
 
 pub fn notify(summary: &str, body: &str) {
-    if let Err(error) = super::guard::check("desktop notifications") {
+    if let Err(error) = guard::check("desktop notifications") {
         eprintln!("{error}");
         return;
     }
@@ -199,7 +225,7 @@ pub fn notify(summary: &str, body: &str) {
 }
 
 pub fn notify_open(summary: &str, body: &str, action: &str) {
-    if let Err(error) = super::guard::check("desktop notifications") {
+    if let Err(error) = guard::check("desktop notifications") {
         eprintln!("{error}");
         return;
     }
@@ -236,7 +262,7 @@ pub fn notify_open(summary: &str, body: &str, action: &str) {
                     if let Ok((got, _)) = message.body().deserialize::<(u32, String)>()
                         && got == id
                     {
-                        if let Some(sink) = TRAY_SINK.get() {
+                        if let Some(sink) = SINK.get() {
                             sink(Event::Open(std::mem::take(&mut token)));
                         }
                         break;
@@ -268,7 +294,7 @@ pub fn on_vpn() -> bool {
 }
 
 pub fn screenshot(interactive: bool) -> Result<Option<PathBuf>, String> {
-    super::guard::check("the screen capture portal")?;
+    guard::check("the screen capture portal")?;
     let taken = future::block_on(async { Screenshot::request().interactive(interactive).modal(true).send().await?.response() });
     match taken {
         Ok(screenshot) => url::Url::parse(screenshot.uri().as_str())
@@ -284,14 +310,6 @@ pub fn screenshot(interactive: bool) -> Result<Option<PathBuf>, String> {
     }
 }
 
-static TRAY_SINK: OnceLock<Sink> = OnceLock::new();
-
-pub fn tray_action(id: &str) {
-    if let Some(sink) = TRAY_SINK.get() {
-        sink(Event::Tray(id.to_owned()));
-    }
-}
-
 pub struct Desktop {
     connection: Connection,
     windows: bool,
@@ -301,9 +319,9 @@ pub struct Desktop {
 
 impl Desktop {
     pub fn start(sink: impl Fn(Event) + Send + Sync + 'static) -> Result<Self, String> {
-        super::guard::check("the Desktop service")?;
+        guard::check("the Desktop service")?;
         let kwin = kwin_running();
-        let snapshots = !kwin && (super::x11::available() || super::atspi::available());
+        let snapshots = !kwin && (x11::available() || atspi::available());
         let sink: Sink = if snapshots { with_snapshots(Arc::new(sink)) } else { Arc::new(sink) };
         let reporter = Arc::new(Mutex::new(String::new()));
         let service = Service { sink: sink.clone(), reporter: reporter.clone() };
@@ -311,9 +329,9 @@ impl Desktop {
             .map_err(|error| format!("Cannot register the {SERVICE} service: {error}"))?;
         watch_locks(sink.clone());
         watch_motion(sink.clone());
-        let _ = TRAY_SINK.set(sink.clone());
-        super::typing::repair_layout();
-        super::x11::repair_keymap();
+        let _ = SINK.set(sink.clone());
+        typing::repair_layout();
+        x11::repair_keymap();
         let kwin = kwin && follow_kwin(&connection, &reporter);
         if kwin {
             watch_kwin(connection.clone(), reporter, sink.clone());
@@ -491,26 +509,26 @@ fn target(found: Option<(String, String, String, String)>) -> Event {
 }
 
 fn snapshot() -> Event {
-    let found = if super::x11::available() {
-        super::x11::active_target()
+    let found = if x11::available() {
+        x11::active_target()
     } else {
-        super::atspi::active_target().map(|found| found.map(|(window, caption, class)| (window, caption, class, String::new())))
+        atspi::active_target().map(|found| found.map(|(window, caption, class)| (window, caption, class, String::new())))
     };
     target(found.flatten())
 }
 
 pub fn still_active(window: &str) -> bool {
     if window.starts_with("x11:") {
-        super::x11::is_active(window)
+        x11::is_active(window)
     } else if window.starts_with("atspi:") {
-        super::atspi::is_active(window)
+        atspi::is_active(window)
     } else {
         true
     }
 }
 
 fn kwin_running() -> bool {
-    if super::guard::check("the KWin window script").is_err() {
+    if guard::check("the KWin window script").is_err() {
         return false;
     }
     future::block_on(async { owner(&Connection::session().await?, "org.kde.KWin").await }).is_ok()
@@ -587,16 +605,16 @@ fn kwin_script() -> String {
     KWIN_SCRIPT.replace("__TESSERA_PID__", &std::process::id().to_string())
 }
 
-pub fn raise_on_kwin() {
+pub fn raise_main() {
     run_kwin_once("kwin-raise.js", KWIN_RAISE, KWIN_RAISE_NAME);
 }
 
-pub fn raise_quick_on_kwin() {
+pub fn raise_quick() {
     run_kwin_once("kwin-raise-quick.js", KWIN_RAISE_QUICK, KWIN_RAISE_QUICK_NAME);
 }
 
 fn run_kwin_once(file: &str, content: &str, name: &str) {
-    if super::guard::check("the KWin window script").is_err() {
+    if guard::check("the KWin window script").is_err() {
         return;
     }
     let Ok(script) = write_kwin_script(file, content) else {

@@ -1,7 +1,6 @@
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
 use std::os::unix::fs::MetadataExt;
-use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
@@ -10,6 +9,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use tempfile::TempDir;
+use tessera_api::local::Stream;
 
 use crate::client::Client;
 use crate::controller::Clock;
@@ -70,7 +70,7 @@ impl Daemon {
             .spawn()
             .unwrap_or_else(|error| panic!("the tests need tesserad, set TESSERAD or put it on PATH ({}: {error})", binary.to_string_lossy()));
         let deadline = Instant::now() + Duration::from_secs(20);
-        while UnixStream::connect(socket).is_err() {
+        while Stream::connect(socket).is_err() {
             if process.try_wait().unwrap().is_some() {
                 return None;
             }
@@ -81,7 +81,7 @@ impl Daemon {
     }
 
     pub fn request(&self, requests: &[Value]) -> Value {
-        let stream = UnixStream::connect(&self.socket).unwrap();
+        let stream = Stream::connect(&self.socket).unwrap();
         let mut writer = stream.try_clone().unwrap();
         let mut reader = BufReader::new(stream);
         let mut reply = Value::Null;

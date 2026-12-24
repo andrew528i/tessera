@@ -179,10 +179,6 @@ impl Table {
     }
 }
 
-pub fn supported(character: char) -> bool {
-    character == '\n' || character == '\t' || !character.is_control()
-}
-
 pub fn keysym(character: char) -> u32 {
     match character {
         '\n' => RETURN,
@@ -283,12 +279,6 @@ mod tests {
     fn a_character_no_layout_can_produce_is_reported_before_anything_is_typed() {
         assert_eq!(plan("ab中", &tables(&["us"]), 0), Err('中'));
         assert_eq!(plan("x", &[None], 0), Err('x'));
-    }
-
-    #[test]
-    fn control_characters_are_refused_rather_than_typed_as_keys() {
-        assert!(supported('\n') && supported('\t') && supported('a') && supported('я') && supported('€'));
-        assert!(!supported('\u{0000}') && !supported('\u{0007}') && !supported('\u{007f}') && !supported('\u{0085}'));
     }
 
     #[test]

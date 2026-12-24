@@ -1307,7 +1307,7 @@ TestCase {
         compare(show({ "shortcutState": "manual", "shortcutBackend": "manual" }), "Bind Super+Shift+P in your desktop settings")
         verify(!named("shortcutRetry").visible, "without a shortcut service there is nothing to retry")
         compare(named("shortcutCommand").text, "tessera-desktop --quick")
-        compare(show({ "shortcutState": "off", "shortcutReason": "conflict", "shortcutBackend": "x11", "shortcutConfigurable": false }), "Super+Shift+P is off: another program uses it")
+        compare(show({ "shortcutState": "off", "shortcutReason": "conflict", "shortcutBackend": "system", "shortcutConfigurable": false }), "Super+Shift+P is off: another program uses it")
         verify(named("shortcutRetry").visible && !named("shortcutConfigure").visible)
     }
 

@@ -1,4 +1,89 @@
 {
+  "passkeyRow": {
+    "message": "Ключ доступа · $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeySignInTitle": {
+    "message": "Войти с ключом доступа"
+  },
+  "passkeySaveTitle": {
+    "message": "Сохранить ключ доступа"
+  },
+  "passkeySaveBody": {
+    "message": "Для $VALUE$. Tessera хранит его вместе с логинами, поэтому он работает и на телефоне.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeySave": {
+    "message": "Сохранить ключ доступа"
+  },
+  "passkeySecurityKey": {
+    "message": "Использовать аппаратный ключ"
+  },
+  "passkeyCancel": {
+    "message": "Отмена"
+  },
+  "passkeyClose": {
+    "message": "Закрыть"
+  },
+  "passkeyLabel": {
+    "message": "Ключ доступа"
+  },
+  "passkeyLoadingTitle": {
+    "message": "Ищем ключи доступа…"
+  },
+  "passkeyHiddenTitle": {
+    "message": "Ничего не передано"
+  },
+  "passkeyHiddenBody": {
+    "message": "Страница закрыла это окно. Убедитесь, что оно видно целиком, и попробуйте снова."
+  },
+  "passkeyLockedBody": {
+    "message": "Разблокируйте её в приложении Tessera на этом компьютере, чтобы пользоваться ключами доступа здесь."
+  },
+  "passkeySavedTitle": {
+    "message": "Ключ доступа сохранён"
+  },
+  "passkeyCreated": {
+    "message": "Сохранён как новый логин «$VALUE$».",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyAdded": {
+    "message": "Добавлен в логин «$VALUE$».",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyReplaced": {
+    "message": "Ключ доступа в «$VALUE$» заменён. Старый остался в истории.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyExistsTitle": {
+    "message": "Ключ доступа здесь уже есть"
+  },
+  "passkeyExistsBody": {
+    "message": "Tessera уже хранит ключ доступа для этого аккаунта. Войдите с ним."
+  },
+  "passkeyBrokenBody": {
+    "message": "Ничего не передано. Попробуйте снова или используйте аппаратный ключ."
+  },
   "extensionName": {
     "message": "Tessera"
   },

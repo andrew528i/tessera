@@ -1,4 +1,89 @@
 {
+  "passkeyRow": {
+    "message": "Chave de acesso · $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeySignInTitle": {
+    "message": "Entrar com uma chave de acesso"
+  },
+  "passkeySaveTitle": {
+    "message": "Salvar uma chave de acesso"
+  },
+  "passkeySaveBody": {
+    "message": "Para $VALUE$. O Tessera guarda a chave com seus logins, então ela também funciona no seu celular.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeySave": {
+    "message": "Salvar chave de acesso"
+  },
+  "passkeySecurityKey": {
+    "message": "Usar uma chave de segurança"
+  },
+  "passkeyCancel": {
+    "message": "Cancelar"
+  },
+  "passkeyClose": {
+    "message": "Fechar"
+  },
+  "passkeyLabel": {
+    "message": "Chave de acesso"
+  },
+  "passkeyLoadingTitle": {
+    "message": "Procurando chaves de acesso…"
+  },
+  "passkeyHiddenTitle": {
+    "message": "Nada foi compartilhado"
+  },
+  "passkeyHiddenBody": {
+    "message": "A página cobriu esta janela. Verifique se ela está totalmente visível e tente de novo."
+  },
+  "passkeyLockedBody": {
+    "message": "Desbloqueie-o no app Tessera deste computador para usar suas chaves de acesso aqui."
+  },
+  "passkeySavedTitle": {
+    "message": "Chave de acesso salva"
+  },
+  "passkeyCreated": {
+    "message": "Salva como novo login “$VALUE$”.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyAdded": {
+    "message": "Adicionada ao login “$VALUE$”.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyReplaced": {
+    "message": "A chave de acesso de “$VALUE$” foi substituída. A anterior está no histórico.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyExistsTitle": {
+    "message": "Você já tem uma chave de acesso aqui"
+  },
+  "passkeyExistsBody": {
+    "message": "O Tessera já guarda uma chave de acesso para esta conta. Entre com ela."
+  },
+  "passkeyBrokenBody": {
+    "message": "Nada foi compartilhado. Tente de novo ou use uma chave de segurança."
+  },
   "extensionName": {
     "message": "Tessera"
   },

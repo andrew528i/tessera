@@ -1,4 +1,89 @@
 {
+  "passkeyRow": {
+    "message": "Passkey · $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeySignInTitle": {
+    "message": "Mit Passkey anmelden"
+  },
+  "passkeySaveTitle": {
+    "message": "Passkey speichern"
+  },
+  "passkeySaveBody": {
+    "message": "Für $VALUE$. Tessera bewahrt ihn bei Ihren Anmeldungen auf, damit er auch auf Ihrem Smartphone funktioniert.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeySave": {
+    "message": "Passkey speichern"
+  },
+  "passkeySecurityKey": {
+    "message": "Stattdessen Sicherheitsschlüssel verwenden"
+  },
+  "passkeyCancel": {
+    "message": "Abbrechen"
+  },
+  "passkeyClose": {
+    "message": "Schließen"
+  },
+  "passkeyLabel": {
+    "message": "Passkey"
+  },
+  "passkeyLoadingTitle": {
+    "message": "Passkeys werden gesucht…"
+  },
+  "passkeyHiddenTitle": {
+    "message": "Nichts wurde weitergegeben"
+  },
+  "passkeyHiddenBody": {
+    "message": "Die Seite hat dieses Fenster verdeckt. Sorgen Sie dafür, dass es ganz sichtbar ist, und versuchen Sie es erneut."
+  },
+  "passkeyLockedBody": {
+    "message": "Entsperren Sie Tessera in der App auf diesem Computer, um Ihre Passkeys hier zu verwenden."
+  },
+  "passkeySavedTitle": {
+    "message": "Passkey gespeichert"
+  },
+  "passkeyCreated": {
+    "message": "Als neue Anmeldung „$VALUE$“ gespeichert.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyAdded": {
+    "message": "Zur Anmeldung „$VALUE$“ hinzugefügt.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyReplaced": {
+    "message": "Passkey in „$VALUE$“ ersetzt. Der alte steht im Verlauf.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyExistsTitle": {
+    "message": "Sie haben hier bereits einen Passkey"
+  },
+  "passkeyExistsBody": {
+    "message": "Tessera bewahrt für dieses Konto bereits einen Passkey auf. Melden Sie sich stattdessen damit an."
+  },
+  "passkeyBrokenBody": {
+    "message": "Nichts wurde weitergegeben. Versuchen Sie es erneut oder verwenden Sie einen Sicherheitsschlüssel."
+  },
   "extensionName": {
     "message": "Tessera"
   },

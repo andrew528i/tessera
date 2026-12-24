@@ -1,4 +1,89 @@
 {
+  "passkeyRow": {
+    "message": "パスキー · $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeySignInTitle": {
+    "message": "パスキーでサインイン"
+  },
+  "passkeySaveTitle": {
+    "message": "パスキーを保存"
+  },
+  "passkeySaveBody": {
+    "message": "$VALUE$ 用。Tessera がログインと一緒に保管するので、スマートフォンでも使えます。",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeySave": {
+    "message": "パスキーを保存"
+  },
+  "passkeySecurityKey": {
+    "message": "代わりにセキュリティキーを使う"
+  },
+  "passkeyCancel": {
+    "message": "キャンセル"
+  },
+  "passkeyClose": {
+    "message": "閉じる"
+  },
+  "passkeyLabel": {
+    "message": "パスキー"
+  },
+  "passkeyLoadingTitle": {
+    "message": "パスキーを探しています…"
+  },
+  "passkeyHiddenTitle": {
+    "message": "何も共有されていません"
+  },
+  "passkeyHiddenBody": {
+    "message": "このウィンドウがページに隠されました。全体が見えることを確認して、もう一度お試しください。"
+  },
+  "passkeyLockedBody": {
+    "message": "このコンピューターの Tessera アプリでロックを解除すると、ここでパスキーを使えます。"
+  },
+  "passkeySavedTitle": {
+    "message": "パスキーを保存しました"
+  },
+  "passkeyCreated": {
+    "message": "新しいログイン「$VALUE$」として保存しました。",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyAdded": {
+    "message": "ログイン「$VALUE$」に追加しました。",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyReplaced": {
+    "message": "「$VALUE$」のパスキーを置き換えました。古いものは履歴にあります。",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyExistsTitle": {
+    "message": "このサイトのパスキーはすでにあります"
+  },
+  "passkeyExistsBody": {
+    "message": "Tessera はこのアカウントのパスキーをすでに保管しています。そのパスキーでサインインしてください。"
+  },
+  "passkeyBrokenBody": {
+    "message": "何も共有されていません。もう一度試すか、セキュリティキーを使ってください。"
+  },
   "extensionName": {
     "message": "Tessera"
   },

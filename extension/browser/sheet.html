@@ -1,0 +1,33 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="tessera.css">
+  <link rel="stylesheet" href="sheet.css">
+  <script src="page.js" defer></script>
+  <script src="common.js" defer></script>
+  <script src="ui.js" defer></script>
+  <script src="sheet.js" defer></script>
+</head>
+<body class="menu sheet">
+  <header class="bar">
+    <svg class="mark" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <rect x="0" y="0" width="7" height="7" rx="1.75" class="mark-light"/>
+      <rect x="9" y="0" width="7" height="7" rx="1.75" class="mark-accent"/>
+      <rect x="0" y="9" width="7" height="7" rx="1.75" class="mark-muted"/>
+      <rect x="9" y="9" width="7" height="7" rx="1.75" class="mark-light"/>
+    </svg>
+    <h1 data-text="extensionName"></h1>
+    <span id="site" class="site"></span>
+  </header>
+  <h2 id="heading" class="heading"></h2>
+  <p id="detail" class="detail" hidden></p>
+  <div id="list" role="listbox" tabindex="0" aria-labelledby="heading" hidden></div>
+  <section id="state" class="state" role="status" aria-live="polite" hidden></section>
+  <footer class="buttons">
+    <button id="save" class="primary" type="button" data-text="passkeySave" hidden></button>
+    <button id="device" class="secondary" type="button" data-text="passkeySecurityKey"></button>
+    <button id="cancel" class="secondary" type="button" data-text="passkeyCancel"></button>
+  </footer>
+</body>
+</html>

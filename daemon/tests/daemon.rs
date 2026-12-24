@@ -1283,6 +1283,16 @@ fn a_browser_page_gets_only_its_own_logins_while_a_session_is_unlocked() {
     assert_eq!((card.number.as_deref().map(String::as_str), card.code.as_deref().map(String::as_str)), (Some("4111 1111 1111 1111"), Some("123")));
     assert_eq!(browser.call::<PageCardSecret>(&Request::PageCard { token: secret(BROWSER), id: github }).unwrap_err().code, ErrorCode::NotFound, "a login is not a card");
 
+    let used_of = |client: &mut Client, id| client.call::<Vec<Entry>>(&Request::List).unwrap().into_iter().find(|entry| entry.id == id).and_then(|entry| entry.used);
+    assert_eq!((used_of(&mut desk, github), used_of(&mut desk, visa)), (None, None), "filling, searching, listing and copying read nothing into the recent list");
+    let used = |client: &mut Client, id| client.call::<()>(&Request::PageUsed { token: secret(BROWSER), id });
+    used(&mut browser, github).unwrap();
+    used(&mut browser, visa).unwrap();
+    assert!(used_of(&mut desk, github).is_some() && used_of(&mut desk, visa).is_some(), "a fill the page confirmed lifts the login and the card to the top on every client");
+    assert_eq!(used(&mut browser, note).unwrap_err().code, ErrorCode::NotFound, "only logins and cards the extension can fill");
+    assert_eq!(used(&mut browser, trashed).unwrap_err().code, ErrorCode::NotFound);
+    assert_eq!(browser.call::<()>(&Request::PageUsed { token: secret("someone else"), id: github }).unwrap_err().code, ErrorCode::Unpaired);
+
     let icons = |client: &mut Client, hosts: Vec<String>| client.call::<Vec<WebsiteIconView>>(&Request::PageIcons { token: secret(BROWSER), hosts });
     assert!(icons(&mut browser, vec!["github.com".into()]).unwrap().is_empty());
     assert_eq!(icons(&mut browser, vec!["github.com".into(); 51]).unwrap_err().code, ErrorCode::Invalid);
@@ -1295,6 +1305,7 @@ fn a_browser_page_gets_only_its_own_logins_while_a_session_is_unlocked() {
     assert_eq!(search(&mut browser, "git").unwrap_err().code, ErrorCode::Locked);
     assert_eq!(value(&mut browser, github, "password").unwrap_err().code, ErrorCode::Locked);
     assert_eq!(browser.call::<Vec<PageCardView>>(&Request::PageCards { token: secret(BROWSER) }).unwrap_err().code, ErrorCode::Locked);
+    assert_eq!(used(&mut browser, github).unwrap_err().code, ErrorCode::Locked, "nothing is marked while Tessera is locked");
     unlock(&mut desk, "correct horse battery").unwrap();
     assert_eq!(logins(&mut browser, "https://github.com").unwrap().len(), 2);
     drop(desk);

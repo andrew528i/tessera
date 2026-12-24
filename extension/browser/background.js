@@ -130,6 +130,7 @@ async function choose(message, sender) {
   }
   const outcome = await fillTab(tabId, page.origin, chosen, { anchor: menu.anchor, card });
   if (outcome === "filled" || outcome === "partly") {
+    ask({ op: "used", id: chosen.id });
     if (card) {
       refillOnce(tabId, page.origin, chosen).catch(() => {});
     } else {
@@ -267,7 +268,11 @@ extension.runtime.onMessage.addListener((message, sender, reply) => {
       case "page-close":
         return fromPage(sender) ? keep("menu", sender.tab.id, null).then(() => null) : null;
       case "filled":
-        return fromPopup(sender) && Number.isInteger(message.tabId) && message.login ? remember(message.tabId, message.origin, message.login, Boolean(message.partial)).then(() => null) : null;
+        if (fromPopup(sender) && Number.isInteger(message.tabId) && message.login) {
+          ask({ op: "used", id: message.login.id });
+          return remember(message.tabId, message.origin, message.login, Boolean(message.partial)).then(() => null);
+        }
+        return null;
       case "forget":
         if ((fromPopup(sender) || fromMenu(sender)) && typeof message.value === "string") {
           forget(message.value).catch(() => {});

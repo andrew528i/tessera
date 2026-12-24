@@ -47,6 +47,7 @@ pub enum Command {
     Value { token: Secret, id: Id, field: Copied },
     Icons { token: Secret, hosts: Vec<String> },
     Cards { token: Secret },
+    Used { token: Secret, id: Id },
     Judge { origin: String, page: Page, previous: Option<String> },
     Fill { token: Secret, origin: String, id: Id, page: Page, anchor: Option<usize>, code: bool },
     FillCard { token: Secret, origin: String, id: Id, page: Page, anchor: Option<usize> },
@@ -81,6 +82,7 @@ enum Message {
     Value { token: Secret, id: Id, field: Copied },
     Icons { token: Secret, hosts: Vec<String> },
     Cards { token: Secret },
+    Used { token: Secret, id: Id },
     Judge { origin: String, form: Form, #[serde(default)] previous: Option<String> },
     Fill { token: Secret, origin: String, id: Id, form: Form, #[serde(default)] anchor: Option<usize>, #[serde(default)] code: bool },
     FillCard { token: Secret, origin: String, id: Id, form: Form, #[serde(default)] anchor: Option<usize> },
@@ -251,6 +253,7 @@ pub fn parse(bytes: &[u8]) -> Result<Command, Refusal> {
         Message::State { token } => Command::State { token: checked_token(token)? },
         Message::Unlock { token } => Command::Unlock { token: checked_token(token)? },
         Message::Cards { token } => Command::Cards { token: checked_token(token)? },
+        Message::Used { token, id } => Command::Used { token: checked_token(token)?, id },
         Message::Logins { token, origin } => Command::Logins { token: checked_token(token)?, origin: checked_origin(origin)? },
         Message::Search { token, query } if !query.trim().is_empty() && query.chars().count() <= MAX_QUERY => Command::Search { token: checked_token(token)?, query },
         Message::Search { .. } => return Err(Refusal::Invalid),
@@ -459,6 +462,8 @@ mod tests {
         assert!(matches!(command(&with_token(r#"{"op":"unlock"}"#)), Ok(Command::Unlock { .. })));
         assert_eq!(command(r#"{"op":"unlock"}"#).unwrap_err(), Refusal::Invalid, "opening Tessera needs the pairing key too");
         assert!(matches!(command(&with_token(r#"{"op":"cards"}"#)), Ok(Command::Cards { .. })));
+        assert!(matches!(command(&with_token(&format!(r#"{{"op":"used","id":"{}"}}"#, Id([7; 16])))), Ok(Command::Used { .. })));
+        assert_eq!(command(&with_token(r#"{"op":"used","id":"github"}"#)).unwrap_err(), Refusal::Invalid, "only a real entry id is marked as used");
         assert!(matches!(command(&with_token(r#"{"op":"pair","name":"Firefox"}"#)), Ok(Command::Pair { .. })));
         assert_eq!(command(r#"{"op":"state"}"#).unwrap_err(), Refusal::Invalid, "every vault request carries the pairing key");
         assert_eq!(command(r#"{"op":"state","token":"short"}"#).unwrap_err(), Refusal::Invalid);

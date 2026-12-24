@@ -163,6 +163,7 @@ impl Session {
             Request::PageIcons { token, hosts } => self.page("icons", &token, |vault| page_icons(vault, &hosts)),
             Request::PageCards { token } => self.page("cards", &token, page_cards),
             Request::PageCard { token, id } => self.page("card", &token, |vault| page_card(vault, id)),
+            Request::PageUsed { token, id } => self.page("used", &token, |vault| page_used(vault, id)),
             Request::BrowserPair { name, token } => self.browser_pair(&name, &token),
             request => self.unlocked(request),
         }
@@ -535,6 +536,7 @@ impl Session {
             | Request::PageIcons { .. }
             | Request::PageCards { .. }
             | Request::PageCard { .. }
+            | Request::PageUsed { .. }
             | Request::BrowserPair { .. } => unreachable!("handled before unlocking"),
             Request::BrowserPending => ok(self.shared.browsers.pending()),
             Request::BrowserAnswer { code, allow } => {
@@ -994,6 +996,12 @@ fn page_card(vault: &mut Vault, id: tessera_core::Id) -> Reply {
         postal: secret(field::BILLING_POSTAL),
         country: secret(field::BILLING_COUNTRY),
     })
+}
+
+fn page_used(vault: &mut Vault, id: tessera_core::Id) -> Reply {
+    vault.entries()?.into_iter().find(|item| item.id == id && matches!(item.kind, Kind::Login | Kind::Card)).ok_or(Error::NotFound)?;
+    vault.mark_used(id)?;
+    done()
 }
 
 fn page_fill(vault: &mut Vault, origin: &str, id: tessera_core::Id) -> Reply {

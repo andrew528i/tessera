@@ -137,6 +137,7 @@ pub enum Request {
     PageIcons { token: Secret, hosts: Vec<String> },
     PageCards { token: Secret },
     PageCard { token: Secret, id: Id },
+    PageUsed { token: Secret, id: Id },
     BrowserPair { name: String, token: Secret },
     BrowserPending,
     BrowserAnswer { code: String, allow: bool },

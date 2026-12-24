@@ -74,6 +74,7 @@ fn answer(socket: &Path, command: Command, output: &mut impl std::io::Write) -> 
         }
         Command::Icons { token, hosts } => send(output, call::<Vec<WebsiteIconView>>(socket, &Request::PageIcons { token, hosts }).map(icons)),
         Command::Cards { token } => send(output, call::<Vec<PageCardView>>(socket, &Request::PageCards { token })),
+        Command::Used { token, id } => send(output, call::<()>(socket, &Request::PageUsed { token, id })),
         Command::Judge { origin, page, previous } => send(output, Ok::<_, &str>(judge(&origin, &page, previous.as_deref()))),
         Command::Fill { token, origin, id, page, anchor, code } => send(output, fill(socket, token, origin, id, &page, anchor, code)),
         Command::FillCard { token, origin, id, page, anchor } => send(output, fill_card(socket, token, &origin, id, &page, anchor)),

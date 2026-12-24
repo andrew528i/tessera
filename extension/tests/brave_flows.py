@@ -141,7 +141,7 @@ def main():
         created.append(create([("title", "Fresh codes"), ("username", "fresh@example.com"), ("password", "brave-Fresh-3"), ("urls", OTHER), ("totp", "otpauth://totp/Fresh?secret=JBSWY3DPEHPK3PXP")]))
         b.tap("document.querySelector('h1')")
         b.tap("document.getElementById('code')")
-        check("a code added while the page is open is offered on the next open", wait("the fresh menu", lambda: b.opened() or None, 8))
+        check("a code added while the page is open reaches the field by itself", wait("the fresh code", lambda: value("document.getElementById('code')") or None, 10))
 
         b.open(SITE + "/twostep.html?step=code")
         b.tap("document.getElementById('username')")

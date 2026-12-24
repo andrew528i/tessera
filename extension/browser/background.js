@@ -54,6 +54,7 @@ async function recall(tabId) {
 }
 
 async function remember(tabId, origin, login, partial) {
+  await keep("coded", tabId, null);
   await keep("remembered", tabId, { origin, id: login.id, totp: Boolean(login.totp), partial, at: Date.now() });
 }
 
@@ -92,10 +93,13 @@ async function inline(form, sender) {
   }
   const continued = memory && judged.ok.continues ? logins.ok.find((login) => login.id === memory.id) : undefined;
   await keep("page", tabId, { origin, logins: phoneFirst(logins.ok, phoneLogins), phone: phoneLogins, cards: cards.ok, continued: continued?.id ?? null, partial: Boolean(memory?.partial) });
-  const coding = Boolean(judged.ok.sure_code && continued?.totp && !memory.coded);
+  const codes = logins.ok.filter((login) => login.totp);
+  const target = continued ? (continued.totp ? continued : null) : codes.length === 1 ? codes[0] : null;
+  const done = await session("coded", tabId);
+  const coding = Boolean(judged.ok.sure_code && target && !(done && done.origin === origin && done.id === target.id && Date.now() - done.at < REMEMBER_MILLIS));
   if (coding) {
-    await keep("remembered", tabId, { ...memory, coded: true });
-    autoCode(tabId, origin, continued).catch(() => {});
+    await keep("coded", tabId, { origin, id: target.id, at: Date.now() });
+    autoCode(tabId, origin, target).catch(() => {});
   }
   return {
     coding,
@@ -510,7 +514,7 @@ extension.runtime.onMessage.addListener((message, sender, reply) => {
 });
 
 extension.tabs.onRemoved.addListener((tabId) => {
-  for (const name of ["page", "remembered", "menu", "prompt", "typed"]) {
+  for (const name of ["page", "remembered", "menu", "prompt", "typed", "coded"]) {
     keep(name, tabId, null).catch(() => {});
   }
 });

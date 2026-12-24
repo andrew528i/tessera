@@ -914,8 +914,8 @@ def main():
             created.append(fresh)
             b.click("document.querySelector('h1')")
             b.click("document.getElementById('code')")
-            view = wait("the fresh code", lambda: (lambda view: view if view and view["rows"] else None)(b.menu_view()), 8)
-            check("a code added in the app while the page is open is offered on the next open", view["rows"] == ["Fresh codes"], view)
+            code = wait("the fresh code", lambda: b.values("return document.getElementById('code').value || null;"), 10)
+            check("a code added in the app while the page is open reaches the field, the site's only one is filled by itself", len(code) == 6 and code.isdigit(), code)
 
         def code_after_login():
             def sign_in(step, title):
@@ -960,9 +960,24 @@ def main():
             rows = wait("the code rows", lambda: (lambda view: view if view and len(view["rows"]) == 2 else None)(b.menu_view()))["rows"]
             check("the menu puts the code of the login just used first", rows[0] == SECOND, rows)
             sign_in("code", SECOND)
-            b.open(other + "/code.html")
+            b.open(plain + "/code.html")
             time.sleep(3)
             check("no code is filled by itself on another site", code_of() == "")
+            single = create(desk, "login", [("title", "Single codes"), ("username", "single@example.com"), ("password", "e2e-Single-6"), ("urls", plain),
+                                            ("totp", "otpauth://totp/Single?secret=JBSWY3DPEHPK3PXP")])
+            created.append(single)
+            b.open(plain + "/code.html")
+            code = wait("the only code of the site", lambda: code_of() or None, 10)
+            check("the code of a site's only login with one is filled by itself", len(code) == 6 and code.isdigit(), code)
+            check("its notice names that login", english("codeFilled").replace("$TITLE$", "Single codes") in wait("the notice", lambda: b.inline()["notice"])["text"])
+            created.append(create(desk, "login", [("title", "Second codes"), ("username", "two@example.com"), ("password", "e2e-Two-7"), ("urls", plain),
+                                                  ("totp", "otpauth://totp/Two?secret=JBSWY3DPEHPK3PXP")]))
+            b.open(plain + "/code.html")
+            time.sleep(3)
+            check("two logins with a code and none chosen fill nothing by themselves", code_of() == "")
+            b.click("document.getElementById('code')")
+            rows = wait("both codes", lambda: (lambda view: view if view and len(view["rows"]) == 2 else None)(b.menu_view()))["rows"]
+            check("the menu lists both instead", sorted(rows) == ["Second codes", "Single codes"], rows)
 
         def saving():
             fresh = f"http://127.0.0.3:{arguments.port}"

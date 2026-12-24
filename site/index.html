@@ -26,8 +26,45 @@
   <link rel="icon" href="images/logo.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
+  <script src="main.js" defer></script>
 </head>
 <body>
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-autofill" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="8" rx="2"/><path d="M7 9v2"/><path d="M13 15l2 6 1.4-2.6L19 17l-6-2z"/></symbol>
+    <symbol id="i-strong" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8"/><path d="M16 7l2 2"/><path d="M14 9l1.5 1.5"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v10"/><path d="M8 10l4 4 4-4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 8 8"/><path d="M12 8v4l2.5 2"/></symbol>
+    <symbol id="i-sms" viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4 3v-3H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M8 10.5h.01M12 10.5h.01M16 10.5h.01"/></symbol>
+    <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/><path d="M7 14h3"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3.5 9.5a12 12 0 0 1 17 0"/><path d="M6.5 12.5a7.5 7.5 0 0 1 11 0"/><path d="M9.5 15.5a3 3 0 0 1 5 0"/><path d="M12 19h.01"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M8.5 12l1.5 1.5 3-3"/><path d="M8.5 17h7"/></symbol>
+    <symbol id="i-passkey" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 9.5-4.9"/><circle cx="17" cy="14" r="2.5"/><path d="M17 16.5V21"/><path d="M17 19h2"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></symbol>
+    <symbol id="i-widget" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4 12h16"/><path d="M12 4a12 12 0 0 1 0 16a12 12 0 0 1 0-16z"/></symbol>
+    <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></symbol>
+    <symbol id="i-language" viewBox="0 0 24 24"><path d="M4 6h9"/><path d="M8.5 4v2"/><path d="M11 6c-.8 3.5-3.2 6.2-6 7.5"/><path d="M6.5 9c1 1.8 2.6 3.2 4.5 4"/><path d="M13 20l3.5-8 3.5 8"/><path d="M14.3 17h4.4"/></symbol>
+    <symbol id="i-quantum" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10c-4-1.8-7-5.5-7-10V6z"/><rect x="9" y="11" width="6" height="5" rx="1"/><path d="M10 11V9.5a2 2 0 0 1 4 0V11"/></symbol>
+    <symbol id="i-hidden" viewBox="0 0 24 24"><path d="M3 12s3.5-6 9-6c1.6 0 3 .5 4.2 1.2"/><path d="M21 12s-3.5 6-9 6c-1.6 0-3-.5-4.2-1.2"/><path d="M10 14a3 3 0 0 1 4-4"/><path d="M4 20L20 4"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10c-4-1.8-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14v2"/></symbol>
+    <symbol id="i-noaccount" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/><path d="M4 4l16 16"/></symbol>
+    <symbol id="i-source" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5"/><path d="M16 7l5 5-5 5"/><path d="M14 4l-4 16"/></symbol>
+    <symbol id="i-sync" viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-14 5.3"/><path d="M4 12a8 8 0 0 1 14-5.3"/><path d="M18 3v4h-4"/><path d="M6 21v-4h4"/></symbol>
+    <symbol id="i-devices" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="10" rx="1.5"/><path d="M6 19h6"/><path d="M9 15v4"/><rect x="17" y="9" width="5" height="10" rx="1.5"/></symbol>
+    <symbol id="i-merge" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 7v10"/><path d="M6 8c0 3 3 4 10 4"/></symbol>
+    <symbol id="i-qr" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 18v2"/></symbol>
+    <symbol id="i-offline" viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .6-8A6 6 0 0 0 6.3 9.2A4.5 4.5 0 0 0 7 18z"/><path d="M12 10v5"/><path d="M10 13l2 2 2-2"/></symbol>
+    <symbol id="i-backup" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9"/><path d="M10 13h4"/></symbol>
+    <symbol id="i-import" viewBox="0 0 24 24"><path d="M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5"/><path d="M3 4l9 9"/><path d="M12 7v6H6"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/><path d="M12 8v4l3 2"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V4h8l9 9-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3"/><path d="M12 15h5"/></symbol>
+  </svg>
+
   <a class="skip" href="#main">Skip to content</a>
 
   <header class="top">
@@ -42,9 +79,9 @@
         <span>Tessera</span>
       </a>
       <nav class="nav" aria-label="Sections">
-        <a class="nav-link" href="#platforms">Platforms</a>
+        <a class="nav-link" href="#see">See it work</a>
+        <a class="nav-link" href="#everything">Features</a>
         <a class="nav-link" href="#security">Security</a>
-        <a class="nav-link" href="#faq">Questions</a>
         <a class="nav-get" href="#get">Get Tessera</a>
       </nav>
     </div>
@@ -52,6 +89,7 @@
 
   <main id="main">
     <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-light" aria-hidden="true"></div>
       <div class="hero-text">
         <h1 id="hero-title">Your passwords live on your own devices.</h1>
         <div class="hero-side">
@@ -65,15 +103,24 @@
       </div>
 
       <div class="stage" role="img" aria-label="The same vault in three places: Tessera Desktop on Linux showing a GitHub login with its live one-time code, the Android app listing logins with website icons, and Tessera's menu offering that login under the GitHub sign-in field in a browser">
-        <figure class="shot shot-window stage-window">
-          <img src="images/desktop-main.png" alt="" width="1368" height="900" fetchpriority="high">
-        </figure>
-        <figure class="shot shot-phone stage-phone">
-          <img src="images/every-day.png" alt="" width="534" height="1044">
-        </figure>
-        <figure class="shot shot-menu stage-menu">
-          <img src="images/extension-menu.png" alt="" width="1356" height="996">
-        </figure>
+        <div class="layer layer-back">
+          <figure class="shot shot-window stage-window">
+            <picture>
+              <source srcset="images/desktop-main-light.png" media="(prefers-color-scheme: light)">
+              <img src="images/desktop-main.png" alt="" width="1368" height="900" fetchpriority="high">
+            </picture>
+          </figure>
+        </div>
+        <div class="layer layer-mid">
+          <figure class="shot shot-phone stage-phone">
+            <img src="images/every-day.png" alt="" width="534" height="1044">
+          </figure>
+        </div>
+        <div class="layer layer-front">
+          <figure class="shot shot-menu stage-menu">
+            <img src="images/extension-menu.png" alt="" width="1356" height="996">
+          </figure>
+        </div>
       </div>
     </section>
 
@@ -83,91 +130,347 @@
         <p>The phone, the computer and the browser work from the same vault, and every device keeps all of it.</p>
       </div>
 
-      <div class="mosaic">
-        <article class="tile tile-light" aria-labelledby="android-title">
-          <div class="tile-text">
-            <h3 id="android-title">Android</h3>
-            <p>Logins appear right under the field or above the keyboard, in apps and in Chrome, Vanadium and other browsers. One-time codes count down next to their login, cards fill checkout forms with their billing address, and Wi-Fi passwords you type in Settings are offered for saving.</p>
+      <div class="platform-tabs" role="tablist" aria-label="Platforms" hidden>
+        <button type="button" role="tab" id="tab-android" aria-controls="panel-android" aria-selected="true">Android</button>
+        <button type="button" role="tab" id="tab-desktop" aria-controls="panel-desktop" aria-selected="false" tabindex="-1">Desktop</button>
+        <button type="button" role="tab" id="tab-browser" aria-controls="panel-browser" aria-selected="false" tabindex="-1">Browser</button>
+      </div>
+
+      <div class="platform-panels">
+        <article class="platform" id="panel-android" role="tabpanel" aria-labelledby="tab-android">
+          <div class="platform-text">
+            <h3>Android</h3>
+            <p>Logins appear right under the field or above the keyboard, in apps and in Chrome, Vanadium and other browsers.</p>
+            <ul class="ticks">
+              <li>Suggestions only where they belong, never in a search box or an amount</li>
+              <li>Live two-step codes, passkeys through Credential Manager</li>
+              <li>Cards fill checkout forms with their billing address</li>
+              <li>Wi-Fi passwords offered for saving as you type them in Settings</li>
+            </ul>
           </div>
-          <div class="tile-media media-android">
-            <figure class="shot shot-phone">
-              <img src="images/autofill.png" alt="A GitHub login offered under the username field in Chrome" width="534" height="1044" loading="lazy" decoding="async">
-            </figure>
-            <figure class="shot shot-phone">
-              <img src="images/card.png" alt="A Visa card in Tessera with its billing address below" width="534" height="1044" loading="lazy" decoding="async">
-            </figure>
+          <div class="platform-stage stage-android">
+            <figure class="shot shot-phone p-back-left"><img src="images/codes.png" alt="A GitHub login with a live one-time code" width="534" height="1044" loading="lazy" decoding="async"></figure>
+            <figure class="shot shot-phone p-back-right"><img src="images/wifi.png" alt="Tessera saying it saved the password of a Wi-Fi network typed in Android Settings, with Undo" width="534" height="1044" loading="lazy" decoding="async"></figure>
+            <figure class="shot shot-phone p-front"><img src="images/autofill.png" alt="A GitHub login offered under the username field in Chrome" width="534" height="1044" loading="lazy" decoding="async"></figure>
           </div>
         </article>
 
-        <article class="tile tile-blue" aria-labelledby="vault-title">
-          <div class="tile-text">
-            <h3 id="vault-title">Every device keeps the whole vault</h3>
-            <p>Add a phone or a computer with a QR code from any device you already have. Changes made on one reach the others directly, as soon as they are on the same network.</p>
+        <article class="platform" id="panel-desktop" role="tabpanel" aria-labelledby="tab-desktop">
+          <div class="platform-text">
+            <h3>Linux desktop</h3>
+            <p>The main window holds the same vault as your phone, and one shortcut opens the quick window over any app.</p>
+            <ul class="ticks">
+              <li>Types the login or the code into the app you were in, under any keyboard layout</li>
+              <li>Cards, Markdown notes, History, Trash and the password check</li>
+              <li>Import and export with the same review as the phone</li>
+              <li>KDE Plasma, GNOME and X11 desktops such as Cinnamon, in nine languages</li>
+            </ul>
           </div>
-          <div class="tile-media media-vault">
-            <figure class="shot shot-phone">
-              <img src="images/devices.png" alt="The devices of a vault: this phone and a workstation that is online now, both on version 1.3.1" width="534" height="1044" loading="lazy" decoding="async">
-            </figure>
-          </div>
-        </article>
-
-        <article class="tile tile-gray" aria-labelledby="desktop-title">
-          <div class="tile-text">
-            <h3 id="desktop-title">Linux desktop</h3>
-            <p>The main window holds the same vault as your phone. One shortcut opens the quick window, which types the login or the code into the app you were in, whichever keyboard layout is active. On KDE Plasma, GNOME and X11 desktops such as Cinnamon.</p>
-          </div>
-          <div class="tile-media media-desktop">
-            <figure class="shot shot-window">
-              <img src="images/desktop-main.png" alt="Tessera Desktop with the vault list and a GitHub login showing its one-time code" width="1368" height="900" loading="lazy" decoding="async">
-            </figure>
-            <figure class="shot shot-quick">
-              <img src="images/desktop-quick.png" alt="The quick window searching the vault over another app" width="760" height="646" loading="lazy" decoding="async">
-            </figure>
+          <div class="platform-stage stage-desktop">
+            <figure class="shot shot-window d-main"><img src="images/desktop-main.png" alt="Tessera Desktop with the vault list and a GitHub login showing its one-time code" width="1368" height="900" loading="lazy" decoding="async"></figure>
+            <figure class="shot shot-quick d-quick"><img src="images/desktop-quick.png" alt="The quick window searching the vault over another app" width="760" height="646" loading="lazy" decoding="async"></figure>
           </div>
         </article>
 
-        <article class="tile tile-light" aria-labelledby="browser-title">
-          <div class="tile-text">
-            <h3 id="browser-title">Firefox and Brave</h3>
-            <p>Click into a sign-in field and Tessera's menu opens under it. It fills logins, keeps the login you picked across two-step sign-ins, adds the one-time code and fills checkout forms with your card. The page itself never sees your logins.</p>
+        <article class="platform" id="panel-browser" role="tabpanel" aria-labelledby="tab-browser">
+          <div class="platform-text">
+            <h3>Firefox and Brave</h3>
+            <p>Click into a sign-in field and Tessera's menu opens under it, with the logins saved for that site.</p>
+            <ul class="ticks">
+              <li>Keeps the login you picked across two-step sign-ins</li>
+              <li>Fills the one-time code on the next page</li>
+              <li>Fills checkout forms with your card and its billing address</li>
+              <li>The page never sees your logins; nothing is filled until you ask</li>
+            </ul>
           </div>
-          <div class="tile-media media-browser">
-            <figure class="shot shot-menu">
-              <img src="images/extension-menu.png" alt="Tessera's menu under the username field of the GitHub sign-in page, offering the saved login" width="1356" height="996" loading="lazy" decoding="async">
-            </figure>
+          <div class="platform-stage stage-browser">
+            <figure class="shot shot-menu b-menu"><img src="images/extension-menu.png" alt="Tessera's menu under the username field of the GitHub sign-in page, offering the saved login" width="1356" height="996" loading="lazy" decoding="async"></figure>
           </div>
         </article>
       </div>
     </section>
 
-    <section class="why" aria-labelledby="why-title">
-      <div class="section-head">
-        <h2 id="why-title">What makes it different</h2>
+    <div id="see" class="showcases">
+      <div class="showcases-head">
+        <h2>See it work</h2>
+        <p>The demos below are small copies of the real screens, running in this page with sample data. Try them.</p>
       </div>
-      <div class="why-list">
-        <div class="why-item">
-          <h3>Your devices are the vault</h3>
-          <p>There is no Tessera server holding your passwords. Phones and computers on the same network find each other by their keys and sync directly. Each one works offline, and any of them can bring in a new device, even if all the others are gone.</p>
+
+      <section class="feature" aria-labelledby="fill-title">
+        <div class="feature-text">
+          <h3 id="fill-title">A sign-in in two clicks</h3>
+          <p>Tessera's menu opens under the field you clicked, with the logins saved for that site. Pick one and the username and password go in. When the next page asks for a one-time code, the same login offers its code.</p>
+          <p class="feature-fine">Nothing is filled when a page loads, only after you ask, and the page never sees what is in the menu.</p>
         </div>
-        <div class="why-item">
-          <h3>Post-quantum from end to end</h3>
-          <p>Devices talk over TLS 1.3 with ML-KEM-1024 key exchange and ML-DSA-87 identities, and the vault is sealed with AES-256 behind Argon2id. There is no RSA or elliptic curve anywhere in the protocol.</p>
+        <div class="feature-visual">
+          <div class="demo demo-fill" data-demo="fill">
+            <div class="browser-bar" aria-hidden="true"><span></span><span></span><span></span><div class="browser-url">harbor.example/login</div></div>
+            <div class="fill-page">
+              <div class="fill-logo" aria-hidden="true">H</div>
+              <div data-step="one" class="fill-step">
+                <p class="fill-title">Sign in to Harbor</p>
+                <label class="fill-label" for="fill-username">Email</label>
+                <div class="fill-anchor">
+                  <input class="fill-input" id="fill-username" data-username type="text" readonly autocomplete="off" placeholder="Click here">
+                  <div class="menu" data-menu="login" hidden>
+                    <div class="menu-head"><svg class="mark" width="14" height="14" viewBox="0 0 96 96" aria-hidden="true"><rect class="mark-ink" x="4" y="4" width="40" height="40" rx="9"/><rect x="52" y="4" width="40" height="40" rx="9" fill="#3d8bfd"/><rect x="4" y="52" width="40" height="40" rx="9" fill="#8c919a"/><rect class="mark-ink" x="52" y="52" width="40" height="40" rx="9"/></svg><b>Tessera</b><span>harbor.example</span></div>
+                    <button type="button" class="menu-row"><span class="menu-icon" aria-hidden="true">H</span><span class="menu-lines"><b>Harbor</b><span>alex.morgan@example.com</span></span></button>
+                  </div>
+                </div>
+                <label class="fill-label" for="fill-password">Password</label>
+                <input class="fill-input" id="fill-password" data-password type="password" readonly autocomplete="off">
+                <span class="fill-button" aria-hidden="true">Sign in</span>
+              </div>
+              <div data-step="two" class="fill-step" hidden>
+                <p class="fill-title">Two-step verification</p>
+                <label class="fill-label" for="fill-code">Code from your authenticator app</label>
+                <div class="fill-anchor">
+                  <input class="fill-input fill-code" id="fill-code" data-otp type="text" readonly autocomplete="off" placeholder="Click here">
+                  <div class="menu" data-menu="code" hidden>
+                    <div class="menu-head"><svg class="mark" width="14" height="14" viewBox="0 0 96 96" aria-hidden="true"><rect class="mark-ink" x="4" y="4" width="40" height="40" rx="9"/><rect x="52" y="4" width="40" height="40" rx="9" fill="#3d8bfd"/><rect x="4" y="52" width="40" height="40" rx="9" fill="#8c919a"/><rect class="mark-ink" x="52" y="52" width="40" height="40" rx="9"/></svg><b>Tessera</b><span>harbor.example</span></div>
+                    <button type="button" class="menu-row"><span class="menu-icon" aria-hidden="true">H</span><span class="menu-lines"><b>Harbor</b><span>One-time code</span></span></button>
+                  </div>
+                </div>
+                <span class="fill-button" aria-hidden="true">Verify</span>
+              </div>
+              <div data-step="done" class="fill-step fill-done" hidden>
+                <p class="fill-title">You are signed in</p>
+                <p class="fill-sub">Two clicks, nothing typed.</p>
+              </div>
+            </div>
+            <div class="demo-foot">
+              <p class="demo-status" data-status aria-live="polite"></p>
+              <button type="button" class="demo-replay" data-replay>Play again</button>
+            </div>
+          </div>
         </div>
-        <div class="why-item">
-          <h3>Hidden spaces, described honestly</h3>
-          <p>Extra passwords can each open a separate space inside the same vault, for when someone forces you to unlock it. One copy of the vault does not prove they exist. Several copies taken over time can, and they do not help against malware or a watched screen.</p>
+      </section>
+
+      <section class="feature feature-flip" aria-labelledby="codes-title">
+        <div class="feature-text">
+          <h3 id="codes-title">Two-step codes, built in</h3>
+          <p>Add the secret to a login and its code counts down right next to the password, on the phone, on the computer and in the browser. Codes in separate boxes are filled one character at a time.</p>
+          <p class="feature-fine">The build from GitHub can also offer codes that arrive by SMS or in mail notifications, above the keyboard and on your computer. They stay in memory for five minutes and are never saved.</p>
         </div>
-        <div class="why-item">
-          <h3>Nothing gets lost</h3>
-          <p>Edits made on two devices at once merge field by field instead of overwriting each other. Every change keeps the earlier version in History, deleted entries wait 30 days in the trash, and one encrypted file backs up everything.</p>
+        <div class="feature-visual feature-layered">
+          <figure class="shot shot-phone backshot">
+            <img src="images/codes.png" alt="" width="534" height="1044" loading="lazy" decoding="async">
+          </figure>
+          <div class="demo demo-code" data-demo="code">
+            <div class="entry-head">
+              <span class="entry-icon" aria-hidden="true">H</span>
+              <div><p class="entry-title">Harbor</p><p class="entry-meta">Login in Personal</p></div>
+              <span class="tag tag-totp">2FA</span>
+            </div>
+            <div class="fields">
+              <div class="field-row"><div><p class="field-label">Username</p><p class="field-value">alex.morgan@example.com</p></div></div>
+              <div class="field-row"><div><p class="field-label">Password</p><p class="field-value field-dots" aria-label="Hidden password">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</p></div></div>
+              <div class="field-row">
+                <div><p class="field-label">One-time code (sample)</p><p class="field-code" data-code aria-live="off">000 000</p></div>
+                <div class="ring" aria-hidden="true">
+                  <svg viewBox="0 0 36 36"><circle class="ring-track" cx="18" cy="18" r="15"/><circle class="ring-arc" data-arc cx="18" cy="18" r="15"/></svg>
+                  <span data-seconds>30</span>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="why-item">
-          <h3>Open source</h3>
-          <p>The app, the sync protocol, the desktop tools and the extension are all on GitHub. One Rust core runs the vault, the sync and the cryptography on every platform, so every client follows the same rules.</p>
+      </section>
+
+      <section class="feature" aria-labelledby="note-title">
+        <div class="feature-text">
+          <h3 id="note-title">Notes in Markdown, with checklists you tick</h3>
+          <p>Headings, lists, tables and links show up formatted on the phone and the computer, with nothing loaded from the network. Tick a box and the note saves it, with the earlier version kept in History.</p>
+          <p class="feature-fine">Search finds a note by the words in it, even with a typo.</p>
         </div>
-        <div class="why-item">
-          <h3>Nobody is watching</h3>
-          <p>No account, no ads, no analytics, no tracking. Website icons come from the websites themselves, never through a third party. This page loads nothing from anyone else either.</p>
+        <div class="feature-visual feature-layered">
+          <figure class="shot shot-window backwindow">
+            <img src="images/desktop-note.png" alt="" width="1368" height="900" loading="lazy" decoding="async">
+          </figure>
+          <div class="demo demo-note" data-demo="note">
+            <p class="note-h">Trip to Lisbon</p>
+            <p class="note-p">Flight <b>TP 1351</b>, Friday 08:40</p>
+            <div class="checklist">
+              <button type="button" role="checkbox" aria-checked="true" class="check">Passport</button>
+              <button type="button" role="checkbox" aria-checked="false" class="check">Boarding passes</button>
+              <button type="button" role="checkbox" aria-checked="false" class="check">Travel insurance</button>
+              <button type="button" role="checkbox" aria-checked="false" class="check">Power adapter</button>
+            </div>
+            <table class="note-table">
+              <thead><tr><th scope="col">Night</th><th scope="col">Hotel</th></tr></thead>
+              <tbody><tr><td>Fri</td><td>Casa do Rio</td></tr><tr><td>Sat</td><td>Alfama Rooms</td></tr></tbody>
+            </table>
+            <div class="toast" data-toast role="status" hidden>
+              <span data-message></span>
+              <button type="button" data-undo>Undo</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="feature feature-flip" aria-labelledby="hidden-title">
+        <div class="feature-text">
+          <h3 id="hidden-title">Hidden spaces, behind the same password field</h3>
+          <p>Another password opens a separate space inside the same vault, for the day someone forces you to unlock Tessera. You can have as many as you like, each with its own password. There is no menu item for them and nothing in the ordinary vault points to them.</p>
+          <p class="feature-fine">One copy of the vault does not prove a hidden space exists. Several copies taken over time can, and it does not help against malware or someone watching your screen. <a href="https://github.com/andrew528i/tessera/blob/master/docs/hidden-space.md#honest-limits">The limits are written down plainly.</a></p>
+        </div>
+        <div class="feature-visual feature-layered">
+          <figure class="shot shot-phone backshot">
+            <img src="images/hidden-space.png" alt="" width="534" height="1044" loading="lazy" decoding="async">
+          </figure>
+          <div class="demo demo-hidden" data-demo="hidden">
+            <div class="unlock">
+              <p class="unlock-label">Master password</p>
+              <p class="unlock-field" data-field aria-hidden="true">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</p>
+              <div class="unlock-choices" role="group" aria-label="Unlock with">
+                <button type="button" data-space="ordinary" aria-pressed="true">Ordinary<span class="wide-only"> password</span></button>
+                <button type="button" data-space="hidden" aria-pressed="false">Hidden<span class="wide-only"> password</span></button>
+              </div>
+            </div>
+            <p class="visually-hidden" data-status aria-live="polite">The ordinary vault is open</p>
+            <div class="vault-head"><p>Tessera</p><span>Synced just now</span></div>
+            <ul class="vault-list" data-list="ordinary">
+              <li><span class="vault-icon" style="--tile:#3f5a73">G</span><span><b>GitHub</b><small>alex-morgan</small></span></li>
+              <li><span class="vault-icon" style="--tile:#4f6b5c">S</span><span><b>Spotify</b><small>alex.morgan@example.com</small></span></li>
+              <li><span class="vault-icon" style="--tile:#7a5c45">T</span><span><b>Trip to Lisbon</b><small>Note</small></span></li>
+              <li><span class="vault-icon" style="--tile:#746843">V</span><span><b>Visa Platinum</b><small>&bull;&bull;&bull;&bull; 1111</small></span></li>
+            </ul>
+            <ul class="vault-list" data-list="hidden" hidden>
+              <li><span class="vault-icon" style="--tile:#46696e">P</span><span><b>Private mail</b><small>a.m@example.org</small></span></li>
+              <li><span class="vault-icon" style="--tile:#6e504a">J</span><span><b>Journal</b><small>Note</small></span></li>
+              <li><span class="vault-icon" style="--tile:#56664a">S</span><span><b>Savings</b><small>&bull;&bull;&bull;&bull; 4242</small></span></li>
+              <li><span class="vault-icon" style="--tile:#6b6250">L</span><span><b>Lawyer</b><small>+44 7700 900456</small></span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="feature" aria-labelledby="check-title">
+        <div class="feature-text">
+          <h3 id="check-title">A password check that says what to fix</h3>
+          <p>Tessera lists the passwords you use on more than one site and the ones that are easy to guess, and says why each one matters. When you change one, the old password stays in History.</p>
+          <p class="feature-fine">The check runs inside the vault on your own device; no password or hash is sent anywhere to compare.</p>
+        </div>
+        <div class="feature-visual feature-shots feature-check">
+          <figure class="shot shot-window check-window">
+            <img src="images/desktop-check.png" alt="Tessera Desktop's password check listing two reused and two weak passwords" width="1368" height="900" loading="lazy" decoding="async">
+          </figure>
+          <figure class="shot shot-phone shot-lead">
+            <img src="images/check.png" alt="The same password check on the phone" width="534" height="1044" loading="lazy" decoding="async">
+          </figure>
+        </div>
+      </section>
+
+      <section class="feature feature-flip" aria-labelledby="checkout-title">
+        <div class="feature-text">
+          <h3 id="checkout-title">Cards that fill the whole checkout</h3>
+          <p>Pick a card in a payment form and Tessera fills the number, the holder, the expiry and the security code. Its billing address goes into the billing fields, lists included, and a delivery address is left alone. In apps on Android and in Firefox and Brave.</p>
+          <p class="feature-fine">On the phone, tap the card to turn it over or copy a value. Card numbers leave Tessera only on secure pages.</p>
+        </div>
+        <div class="feature-visual feature-shots">
+          <figure class="shot shot-card-window shot-follow">
+            <img src="images/desktop-card.png" alt="The Visa card and its billing address in Tessera Desktop" width="1368" height="1140" loading="lazy" decoding="async">
+          </figure>
+          <figure class="shot shot-phone shot-lead">
+            <img src="images/card.png" alt="The same Visa card on the phone, with Copy CVV and Copy PIN" width="534" height="1044" loading="lazy" decoding="async">
+          </figure>
+        </div>
+      </section>
+
+      <section class="feature" aria-labelledby="quick-title">
+        <div class="feature-text">
+          <h3 id="quick-title">Types into any app, under any keyboard layout</h3>
+          <p>On Linux, one shortcut opens the quick window over whatever you are doing. It offers the entry for the focused window and types the username, the password or the code there, with the exact characters, whichever of your layouts is active. If typing is not possible, it says so and offers to copy instead.</p>
+          <p class="feature-fine">On KDE Plasma and GNOME through the desktop's own permission, on X11 desktops such as Cinnamon directly.</p>
+        </div>
+        <div class="feature-visual">
+          <figure class="shot shot-quick shot-solo">
+            <img src="images/desktop-quick.png" alt="The quick window searching the vault, with GitHub selected" width="760" height="646" loading="lazy" decoding="async">
+          </figure>
+        </div>
+      </section>
+
+      <section class="feature feature-flip" aria-labelledby="sync-title">
+        <div class="feature-text">
+          <h3 id="sync-title">Synced device to device, with no server</h3>
+          <p>Your phone and computers find each other on the same network and sync directly over post-quantum TLS. When two of them change the same entry, the edits merge field by field. Every device keeps the whole vault, works offline and catches up when it meets another one again.</p>
+          <p class="feature-fine">The device list shows each device's version and when it was last heard from. Any device can add a new one with a QR code.</p>
+        </div>
+        <div class="feature-visual">
+          <div class="mesh" role="img" aria-label="A phone, a laptop and a workstation, each connected directly to the other two, with no server in the middle">
+            <svg viewBox="0 0 480 360" aria-hidden="true">
+              <path id="m-ab" class="mesh-line" d="M120 250 L240 90"/>
+              <path id="m-bc" class="mesh-line" d="M240 90 L360 250"/>
+              <path id="m-ac" class="mesh-line" d="M120 250 L360 250"/>
+              <circle class="mesh-pulse" r="4"><animateMotion dur="3.2s" repeatCount="indefinite" path="M120 250 L240 90"/></circle>
+              <circle class="mesh-pulse" r="4"><animateMotion dur="3.8s" repeatCount="indefinite" path="M360 250 L240 90"/></circle>
+              <circle class="mesh-pulse" r="4"><animateMotion dur="4.4s" repeatCount="indefinite" path="M120 250 L360 250"/></circle>
+            </svg>
+            <div class="mesh-node" style="--x:25%;--y:69%"><svg class="icon"><use href="#i-devices"/></svg><b>Pixel 9</b><span>This phone</span></div>
+            <div class="mesh-node" style="--x:50%;--y:25%"><svg class="icon"><use href="#i-devices"/></svg><b>Workstation</b><span>Online now</span></div>
+            <div class="mesh-node" style="--x:75%;--y:69%"><svg class="icon"><use href="#i-devices"/></svg><b>Laptop</b><span>Seen today</span></div>
+            <p class="mesh-center">No server in between</p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section id="everything" class="everything" aria-labelledby="everything-title">
+      <div class="section-head">
+        <h2 id="everything-title">Everything it does</h2>
+        <p>The full list is long. These are the parts people use every day, and the ones they are glad to find.</p>
+      </div>
+      <div class="groups">
+        <div class="group">
+          <h3>Everyday</h3>
+          <ul class="items">
+            <li><svg class="icon"><use href="#i-autofill"/></svg><div><b>Autofill in apps and browsers</b><span>Suggestions only in real login, code and card fields, never in a search box or an amount.</span></div></li>
+            <li><svg class="icon"><use href="#i-strong"/></svg><div><b>A strong password on every sign-up</b><span>Filled at once and saved after you submit, so it is never lost halfway through a form.</span></div></li>
+            <li><svg class="icon"><use href="#i-save"/></svg><div><b>Save prompts</b><span>For new logins and changed passwords; the old password stays in History.</span></div></li>
+            <li><svg class="icon"><use href="#i-code"/></svg><div><b>Two-step codes</b><span>Live codes next to their login, filled into the next step in the browser.</span></div></li>
+            <li><svg class="icon"><use href="#i-sms"/></svg><div><b>Codes from SMS and mail</b><span>Offered above the keyboard and on your computer, in the build from GitHub.</span></div></li>
+            <li><svg class="icon"><use href="#i-card"/></svg><div><b>Cards with a billing address</b><span>Fill checkout forms in apps and browsers.</span></div></li>
+            <li><svg class="icon"><use href="#i-wifi"/></svg><div><b>Wi-Fi passwords</b><span>Offered for saving as you type them in Android Settings, shared as a QR code from the computer.</span></div></li>
+            <li><svg class="icon"><use href="#i-note"/></svg><div><b>Markdown notes</b><span>Checklists you tick, tables and links, rendered offline.</span></div></li>
+            <li><svg class="icon"><use href="#i-passkey"/></svg><div><b>Passkeys</b><span>Through Credential Manager on Android 14 and newer.</span></div></li>
+            <li><svg class="icon"><use href="#i-search"/></svg><div><b>Search that forgives typos</b><span>Finds a title with a skipped letter and a note by its text.</span></div></li>
+            <li><svg class="icon"><use href="#i-widget"/></svg><div><b>Quick Settings tile and widget</b><span>Search the vault without opening the app.</span></div></li>
+            <li><svg class="icon"><use href="#i-theme"/></svg><div><b>Light and dark, nine languages</b><span>Follows the system theme on the phone and the computer.</span></div></li>
+          </ul>
+        </div>
+        <div class="group">
+          <h3>Security</h3>
+          <ul class="items">
+            <li><svg class="icon"><use href="#i-quantum"/></svg><div><b>Post-quantum</b><span>ML-KEM-1024 and ML-DSA-87 between devices, AES-256 and Argon2id for the vault.</span></div></li>
+            <li><svg class="icon"><use href="#i-hidden"/></svg><div><b>Hidden spaces</b><span>Any number, each opened with its own password, with the limits documented.</span></div></li>
+            <li><svg class="icon"><use href="#i-check"/></svg><div><b>Password check</b><span>Finds weak and reused passwords.</span></div></li>
+            <li><svg class="icon"><use href="#i-lock"/></svg><div><b>Locks your way</b><span>Fingerprint unlock, one clear auto-lock setting, screenshots blocked.</span></div></li>
+            <li><svg class="icon"><use href="#i-noaccount"/></svg><div><b>No account, no ads, no tracking</b><span>There is no Tessera server to sign up to.</span></div></li>
+            <li><svg class="icon"><use href="#i-source"/></svg><div><b>Open source</b><span>MIT, with Tessera Desktop under GPL-3.0.</span></div></li>
+          </ul>
+        </div>
+        <div class="group">
+          <h3>Across devices</h3>
+          <ul class="items">
+            <li><svg class="icon"><use href="#i-sync"/></svg><div><b>Direct sync</b><span>Device to device on the same network, no server.</span></div></li>
+            <li><svg class="icon"><use href="#i-merge"/></svg><div><b>Field-by-field merge</b><span>Edits on two devices never overwrite each other.</span></div></li>
+            <li><svg class="icon"><use href="#i-devices"/></svg><div><b>Device list</b><span>Each device's version and when it was last seen.</span></div></li>
+            <li><svg class="icon"><use href="#i-qr"/></svg><div><b>Pair with a QR code</b><span>Valid five minutes, for one device.</span></div></li>
+            <li><svg class="icon"><use href="#i-offline"/></svg><div><b>Works offline</b><span>Every device has the whole vault.</span></div></li>
+            <li><svg class="icon"><use href="#i-backup"/></svg><div><b>Encrypted backups</b><span>One <code>.tessera</code> file restores or merges everything.</span></div></li>
+          </ul>
+        </div>
+        <div class="group">
+          <h3>Power users</h3>
+          <ul class="items">
+            <li><svg class="icon"><use href="#i-import"/></svg><div><b>Import with a preview</b><span>From 1Password, Bitwarden, KeePassXC, Apple Passwords, Chrome and Firefox; every entry shown before anything changes.</span></div></li>
+            <li><svg class="icon"><use href="#i-history"/></svg><div><b>History</b><span>Every older version of an entry, ready to restore.</span></div></li>
+            <li><svg class="icon"><use href="#i-trash"/></svg><div><b>Trash for 30 days</b><span>Deleted entries wait before they go for good.</span></div></li>
+            <li><svg class="icon"><use href="#i-undo"/></svg><div><b>Undo</b><span>After moving or deleting several entries at once.</span></div></li>
+            <li><svg class="icon"><use href="#i-tag"/></svg><div><b>Groups, tags and icons</b><span>Website icons fetched from the sites themselves and shared between devices.</span></div></li>
+            <li><svg class="icon"><use href="#i-keyboard"/></svg><div><b>Quick window</b><span>Types into any app under any keyboard layout.</span></div></li>
+            <li><svg class="icon"><use href="#i-terminal"/></svg><div><b>Command line and terminal UI</b><span>Everything the phone can do, from a shell.</span></div></li>
+          </ul>
         </div>
       </div>
     </section>

@@ -159,7 +159,7 @@ Item {
                         codeObjectName: "joinQr"
                         name: qsTr("Code to scan with the device that has your vault")
                         rows: page.join.link && page.main.api ? page.main.api.qrMatrix(page.join.link) : ""
-                        limit: Math.max(200, Math.min(340, page.height - 330))
+                        limit: Math.max(200, Math.min(400, page.height - 262))
                     }
                     TesseraBusyIndicator {
                         visible: page.stage === "starting"

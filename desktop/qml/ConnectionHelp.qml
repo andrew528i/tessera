@@ -14,7 +14,7 @@ ColumnLayout {
         visible: !help.open
         variant: "quiet"
         compact: true
-        Layout.alignment: Qt.AlignHCenter
+        Layout.fillWidth: true
         text: qsTr("Nothing happens after scanning?")
         onClicked: help.open = true
     }

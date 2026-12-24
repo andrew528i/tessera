@@ -23,9 +23,28 @@ OverlayTestCase {
         return /^(# |- )|\*\*/m.test(text)
     }
 
+    function listEdit(text, cursor) {
+        const start = text.lastIndexOf("\n", cursor - 1) + 1
+        const end = text.indexOf("\n", cursor) < 0 ? text.length : text.indexOf("\n", cursor)
+        const line = text.slice(start, end)
+        const item = /^(\s*)([-*+]|\d+[.)])( +)(\[[ xX]\] ?)?/.exec(line)
+        const fences = (text.slice(0, start).match(/^\s*```/gm) || []).length
+        if (!item || /^\s*([-*_])(\s*\1){2,}\s*$/.test(line) || cursor < start + item[0].length || fences % 2 === 1) {
+            return {}
+        }
+        if (line.slice(item[0].length).trim().length === 0) {
+            return { "text": text.slice(0, start) + text.slice(end), "cursor": start }
+        }
+        const number = /^\d+/.exec(item[2])
+        const marker = item[1] + (number ? (Number(number[0]) + 1) + item[2].slice(number[0].length) : item[2]) + item[3] + (item[4] ? "[ ] " : "")
+        const head = text.slice(0, cursor) + "\n" + marker
+        return { "text": head + text.slice(cursor, end).replace(/^[ \t]+/, "") + text.slice(end), "cursor": head.length }
+    }
+
     function prepare() {
         root.renderMarkdown = render
         root.looksMarkdown = looks
+        root.listEdit = listEdit
     }
 
     function toggleOption() {
@@ -104,20 +123,42 @@ OverlayTestCase {
         prepare()
         root.startAdd()
         click(item("entryKindButton:note"))
+        child("entryForm").markdownChoice = "on"
         const notes = child("entryNotesField")
-        const type = text => {
+        const type = (text, cursor = text.length) => {
             notes.text = text
-            notes.cursorPosition = text.length
+            notes.cursorPosition = cursor
             notes.forceActiveFocus()
             keyClick(Qt.Key_Return)
             return notes.text
         }
         compare(type("- milk"), "- milk\n- ")
+        compare(notes.cursorPosition, notes.text.length, "the cursor waits after the new marker")
         compare(type("- milk\n- "), "- milk\n", "Enter on an empty item ends the list")
         compare(type("1. first"), "1. first\n2. ")
         compare(type("- [x] passport"), "- [x] passport\n- [ ] ", "a checklist goes on with an empty box")
-        compare(type("  * nested"), "  * nested\n  * ")
+        compare(type("  *   nested"), "  *   nested\n  *   ", "the gap after the marker is kept")
         compare(type("plain line"), "plain line\n", "other text gets a plain new line")
+        compare(type("```\n- not a list"), "```\n- not a list\n", "nothing happens inside a code block")
+        compare(type("😀 - x\n- 😀 milk"), "😀 - x\n- 😀 milk\n- ", "an emoji before the cursor counts in UTF-16")
+        compare(type("- milk", 1), "-\n milk", "the cursor inside the marker is a plain new line")
+
+        notes.text = "- milk"
+        notes.cursorPosition = notes.text.length
+        keyClick(Qt.Key_Return)
+        compare(notes.text, "- milk\n- ")
+        notes.undo()
+        compare(notes.text, "- milk", "one undo takes back the whole step")
+
+        notes.text = "- milk and bread"
+        notes.select(7, 16)
+        keyClick(Qt.Key_Return)
+        compare(notes.text, "- milk \n- ", "the selection goes first, then the list goes on")
+        compare(notes.cursorPosition, notes.text.length)
+
+        child("entryForm").markdownChoice = "off"
+        verify(!child("entryForm").markdownOn)
+        compare(type("- milk"), "- milk\n", "plain text gets no list help")
     }
 
     function test_a_new_note_in_markdown_is_detected_and_the_choice_is_saved_only_when_made() {

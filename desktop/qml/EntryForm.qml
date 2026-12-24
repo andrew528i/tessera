@@ -41,6 +41,7 @@ ColumnLayout {
     property var fieldProblem: (name, value) => ""
     property var renderMarkdown: (text, link, code) => ({ "blocks": [], "links": [], "head": "", "plain": text, "tooLarge": false })
     property var looksMarkdown: text => false
+    property var listEdit: (text, cursor) => ({})
     property var highlightMarkdown: (document, colors) => {}
     property string originalMarkdown: ""
     property bool originalFormatted: false
@@ -1004,26 +1005,31 @@ ColumnLayout {
 
     function continueList(area) {
         if (area.selectedText.length > 0) {
+            area.remove(area.selectionStart, area.selectionEnd)
+        }
+        const edit = listEdit(area.text, area.cursorPosition)
+        if (edit.text === undefined) {
             return false
         }
-        const text = area.text
-        const at = area.cursorPosition
-        const start = text.lastIndexOf("\n", at - 1) + 1
-        const lineEnd = text.indexOf("\n", at) < 0 ? text.length : text.indexOf("\n", at)
-        const item = /^(\s*)([-*+]|\d+[.)])(\s+)(\[[ xX]\]\s+)?(.*)$/.exec(text.slice(start, at))
-        if (!item) {
-            return false
+        const before = area.text
+        const after = edit.text
+        let head = 0
+        while (head < before.length && head < after.length && before[head] === after[head]) {
+            ++head
         }
-        if (item[5].trim().length === 0 && text.slice(at, lineEnd).trim().length === 0) {
-            area.remove(start, lineEnd)
-            area.cursorPosition = start
-            return true
+        let tail = 0
+        while (tail < before.length - head && tail < after.length - head && before[before.length - 1 - tail] === after[after.length - 1 - tail]) {
+            ++tail
         }
-        const number = /^\d+/.exec(item[2])
-        const marker = number ? (Number(number[0]) + 1) + item[2].slice(number[0].length) : item[2]
-        const next = "\n" + item[1] + marker + item[3] + (item[4] ? "[ ] " : "")
-        area.insert(at, next)
-        area.cursorPosition = at + next.length
+        const removed = before.length - head - tail
+        const inserted = after.slice(head, after.length - tail)
+        if (removed > 0) {
+            area.remove(head, head + removed)
+        }
+        if (inserted.length > 0) {
+            area.insert(head, inserted)
+        }
+        area.cursorPosition = edit.cursor
         return true
     }
 
@@ -1602,7 +1608,7 @@ ColumnLayout {
                     first: true
                     tall: true
                     stacked: form.kind === "note"
-                    LongField { id: notesField; name: "entryNotesField"; label: qsTr("Notes"); continuesLists: form.kind === "note"; placeholder: form.kind === "note" ? qsTr("Write anything") : qsTr("optional"); lines: form.kind === "note" ? 7 : 2 }
+                    LongField { id: notesField; name: "entryNotesField"; label: qsTr("Notes"); continuesLists: form.kind === "note" && form.markdownOn; placeholder: form.kind === "note" ? qsTr("Write anything") : qsTr("optional"); lines: form.kind === "note" ? 7 : 2 }
                 }
             }
 

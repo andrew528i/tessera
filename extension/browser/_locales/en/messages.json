@@ -501,5 +501,17 @@
   },
   "editFailed": {
     "message": "The changes were not saved. Try again."
+  },
+  "editChangedMeanwhile": {
+    "message": "This login was changed on another device while you were editing. Load the new values: what you typed stays."
+  },
+  "loadNewValues": {
+    "message": "Load the new values"
+  },
+  "editGone": {
+    "message": "This login is no longer in Tessera."
+  },
+  "websiteInvalid": {
+    "message": "The website must be a web address, like example.com."
   }
 }

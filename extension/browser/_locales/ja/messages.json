@@ -501,5 +501,17 @@
   },
   "editFailed": {
     "message": "変更は保存されませんでした。もう一度お試しください。"
+  },
+  "editChangedMeanwhile": {
+    "message": "編集中に、このログインが別のデバイスで変更されました。新しい値を読み込んでください。入力した内容はそのまま残ります。"
+  },
+  "loadNewValues": {
+    "message": "新しい値を読み込む"
+  },
+  "editGone": {
+    "message": "このログインはもう Tessera にありません。"
+  },
+  "websiteInvalid": {
+    "message": "ウェブサイトは example.com のようなウェブアドレスにしてください。"
   }
 }

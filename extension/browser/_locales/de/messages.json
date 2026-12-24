@@ -501,5 +501,17 @@
   },
   "editFailed": {
     "message": "Die Änderungen wurden nicht gespeichert. Versuchen Sie es erneut."
+  },
+  "editChangedMeanwhile": {
+    "message": "Diese Anmeldung wurde inzwischen auf einem anderen Gerät geändert. Laden Sie die neuen Werte, Ihre Eingaben bleiben erhalten."
+  },
+  "loadNewValues": {
+    "message": "Neue Werte laden"
+  },
+  "editGone": {
+    "message": "Diese Anmeldung ist nicht mehr in Tessera."
+  },
+  "websiteInvalid": {
+    "message": "Die Website muss eine Webadresse sein, zum Beispiel example.com."
   }
 }

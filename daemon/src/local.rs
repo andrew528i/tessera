@@ -16,7 +16,7 @@ use serde_json::Value;
 use tessera_api::{
     ActivityView, ApiError, AppView, Code, Created, DeviceView, EntryRef, ErrorCode, Exported, ExportedFile, ExportedPasskey, FieldInput, WebsiteIconView,
     File, FileImportReport, Generated, GeneratedView, GroupView, HealthView, HiddenDeleted, HiddenView, ImportPreviewView, ImportReport, InviteView,
-    BrowserPairing, Moved, PageCardSecret, PageCardView, PageEditInput, PageEditView, PageEdited, PageLogin, PageSaveInput, PageSaveMatch, PageSaved, PageSecret, Request, Response, Revealed, Secret, SmsCode, Status, Style, UndoPreviewView, Undone, WeakView, read_line,
+    BrowserPairing, Moved, PageCardSecret, PageCardView, PageEditView, PageEdited, PageFieldChange, PageLogin, PageSaveInput, PageSaveMatch, PageSaved, PageSecret, Request, Response, Revealed, Secret, SmsCode, Status, Style, UndoPreviewView, Undone, WeakView, read_line,
 };
 use tessera_core::clock::now_millis;
 use tessera_core::crypto::KdfParams;
@@ -27,7 +27,7 @@ use tessera_core::item::field;
 use tessera_core::totp::Totp;
 use tessera_core::members::{Claim, DeviceKind};
 use tessera_core::sync::{self, Replica};
-use tessera_core::{Change, Error, Item, Kind, Vault, backup, save, search};
+use tessera_core::{Change, Error, FieldEdit, Item, Kind, Vault, backup, save, search};
 use tessera_net::invites::INVITE_MILLIS;
 use tessera_net::{Invite, PeerClient};
 use zeroize::Zeroizing;
@@ -178,7 +178,7 @@ impl Session {
             Request::PageSave { token, origin, save, update, as_new } => self.page("save", &token, |vault| page_save(vault, &origin, save, update, as_new)),
             Request::PageUnsave { token, id } => self.page("unsave", &token, |vault| page_unsave(vault, id)),
             Request::PageEditable { token, id } => self.page("editable", &token, |vault| page_editable(vault, id)),
-            Request::PageEdit { token, id, edit } => self.page("edit", &token, |vault| page_edit(vault, id, edit)),
+            Request::PageEdit { token, id, changes } => self.page("edit", &token, |vault| page_edit(vault, id, &changes)),
             Request::BrowserPair { name, token } => self.browser_pair(&name, &token),
             Request::PagePasskeys { token, origin, request, create, top_origin } => {
                 self.page("passkeys", &token, |vault| ok(passkeys::list(vault, &origin, top_origin.as_deref(), &request, create)?))
@@ -1096,52 +1096,58 @@ fn page_unsave(vault: &mut Vault, id: tessera_core::Id) -> Reply {
 fn page_editable(vault: &mut Vault, id: tessera_core::Id) -> Reply {
     let item = vault.entries()?.into_iter().find(|item| item.id == id && item.kind == Kind::Login).ok_or(Error::NotFound)?;
     ok(PageEditView {
+        title: item.value(field::TITLE).unwrap_or_default().to_owned(),
         username: item.value(field::USERNAME).unwrap_or_default().to_owned(),
         password: Zeroizing::new(item.value(field::PASSWORD).unwrap_or_default().to_owned()),
         website: views::urls(item).into_iter().next().unwrap_or_default(),
     })
 }
 
-fn page_edit(vault: &mut Vault, id: tessera_core::Id, edit: PageEditInput) -> Reply {
-    let title = edit.title.trim();
-    if title.is_empty() {
-        return Err(ApiError::new(ErrorCode::Invalid, "a login needs a title"));
+fn page_edit(vault: &mut Vault, id: tessera_core::Id, changes: &[PageFieldChange]) -> Reply {
+    if changes.iter().filter(|change| change.field == "website").count() > 1 {
+        return Err(ApiError::new(ErrorCode::Invalid, "only one website is edited at a time"));
     }
-    let item = vault.entries()?.into_iter().find(|item| item.id == id && item.kind == Kind::Login).ok_or(Error::NotFound)?;
-    let urls = views::urls(item);
-    let website = edit.website.trim();
-    let mut lines: Vec<String> = urls.clone();
-    match (lines.first_mut(), website.is_empty()) {
-        (Some(first), false) => *first = website.to_owned(),
-        (Some(_), true) => {
-            lines.remove(0);
-        }
-        (None, false) => lines.push(website.to_owned()),
-        (None, true) => {}
-    }
-    let text = |value: &str| (!value.is_empty()).then(|| value.to_owned());
-    let mut changes = Vec::new();
+    vault.entries()?.into_iter().find(|item| item.id == id && item.kind == Kind::Login).ok_or(Error::NotFound)?;
+    let filled = |value: &str| (!value.is_empty()).then(|| value.to_owned());
+    let mut edits = Vec::new();
     let mut changed = Vec::new();
-    if item.value(field::TITLE).unwrap_or_default() != title {
-        changes.push(Change::set(field::TITLE, title));
-        changed.push("title".to_owned());
+    for change in changes {
+        let (name, protected) = match change.field.as_str() {
+            "title" => (field::TITLE, false),
+            "username" => (field::USERNAME, false),
+            "password" => (field::PASSWORD, true),
+            "website" => (field::URLS, false),
+            _ => return Err(ApiError::new(ErrorCode::Invalid, "only the title, username, password and website are edited here")),
+        };
+        let after = match change.field.as_str() {
+            "password" => change.after.to_string(),
+            "website" if !change.after.trim().is_empty() => web_address(change.after.trim())?,
+            _ => change.after.trim().to_owned(),
+        };
+        if name == field::TITLE && after.is_empty() {
+            return Err(ApiError::new(ErrorCode::Invalid, "a login needs a title"));
+        }
+        if after != change.before.as_str() {
+            changed.push(change.field.clone());
+        }
+        edits.push(FieldEdit { name: name.to_owned(), before: filled(&change.before), after: filled(&after), protected });
     }
-    if item.value(field::USERNAME).unwrap_or_default() != edit.username.trim() {
-        changes.push(Change { name: field::USERNAME.to_owned(), value: text(edit.username.trim()), protected: false });
-        changed.push("username".to_owned());
+    vault.edit_fields(id, &edits).map_err(|error| match error {
+        Error::Conflict => ApiError::new(ErrorCode::Conflict, "this login was changed meanwhile"),
+        error => error.into(),
+    })?;
+    let title = vault.item(id)?.value(field::TITLE).unwrap_or_default().to_owned();
+    ok(PageEdited { id, title, changed })
+}
+
+fn web_address(text: &str) -> Result<String, ApiError> {
+    let address = if text.contains("://") { text.to_owned() } else { format!("https://{text}") };
+    let scheme = address.split_once("://").map(|(scheme, _)| scheme.to_ascii_lowercase());
+    let host = tessera_core::site::host(&address);
+    if !matches!(scheme.as_deref(), Some("https" | "http")) || tessera_core::websites::host_key(&host).is_err() {
+        return Err(ApiError::new(ErrorCode::Invalid, "the website is not a web address"));
     }
-    if item.value(field::PASSWORD).unwrap_or_default() != edit.password.as_str() {
-        changes.push(Change { name: field::PASSWORD.to_owned(), value: text(&edit.password), protected: true });
-        changed.push("password".to_owned());
-    }
-    if lines != urls {
-        changes.push(Change { name: field::URLS.to_owned(), value: text(&lines.join("\n")), protected: false });
-        changed.push("website".to_owned());
-    }
-    if !changes.is_empty() {
-        vault.update(id, &changes)?;
-    }
-    ok(PageEdited { id, title: title.to_owned(), changed })
+    Ok(address)
 }
 
 fn page_used(vault: &mut Vault, id: tessera_core::Id) -> Reply {

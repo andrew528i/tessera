@@ -501,5 +501,17 @@
   },
   "editFailed": {
     "message": "Les modifications n’ont pas été enregistrées. Réessayez."
+  },
+  "editChangedMeanwhile": {
+    "message": "Cet identifiant a été modifié sur un autre appareil pendant votre modification. Chargez les nouvelles valeurs : ce que vous avez saisi est conservé."
+  },
+  "loadNewValues": {
+    "message": "Charger les nouvelles valeurs"
+  },
+  "editGone": {
+    "message": "Cet identifiant n’est plus dans Tessera."
+  },
+  "websiteInvalid": {
+    "message": "Le site web doit être une adresse web, comme example.com."
   }
 }

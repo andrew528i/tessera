@@ -407,10 +407,11 @@ body.popup .actions .ghost {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-l);
+  gap: var(--space-m);
   min-height: 0;
-  padding: var(--space-m) var(--space-xxl) var(--space-l);
+  padding: var(--space-s) var(--space-xxl) var(--space-l);
   overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .editor h2 {
@@ -421,7 +422,7 @@ body.popup .actions .ghost {
 .editor label {
   display: flex;
   flex-direction: column;
-  gap: var(--space-xs);
+  gap: 2px;
   color: var(--muted);
   font-size: var(--font-small);
   font-weight: 600;
@@ -458,9 +459,14 @@ body.popup .actions .ghost {
 }
 
 .problem {
+  padding: var(--space-m) var(--space-l);
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-m);
+  background: var(--raised);
   color: var(--text);
   font-size: var(--font-small);
 }
+
 
 .editor-actions {
   display: flex;

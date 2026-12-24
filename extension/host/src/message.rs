@@ -1,7 +1,7 @@
 use std::io::{Read, Write};
 
 use serde::{Deserialize, Serialize};
-use tessera_api::{PageEditInput, PageSaveInput, Secret};
+use tessera_api::{PageFieldChange, PageSaveInput, Secret};
 use tessera_core::Id;
 use tessera_core::checkout::{self, Choice, Section};
 use tessera_core::form::{Field, FieldKind, Input};
@@ -54,7 +54,7 @@ pub enum Command {
     Save { token: Secret, origin: String, save: PageSaveInput, update: Option<Id>, as_new: bool },
     Unsave { token: Secret, id: Id },
     Editable { token: Secret, id: Id },
-    Edit { token: Secret, id: Id, edit: PageEditInput },
+    Edit { token: Secret, id: Id, changes: Vec<PageFieldChange> },
     Generate { token: Secret },
     Judge { origin: String, page: Page, previous: Option<String> },
     Fill { token: Secret, origin: String, id: Id, page: Page, anchor: Option<usize>, code: bool },
@@ -98,7 +98,7 @@ enum Message {
     Save { token: Secret, origin: String, save: PageSaveInput, #[serde(default)] update: Option<Id>, #[serde(default)] as_new: bool },
     Unsave { token: Secret, id: Id },
     Editable { token: Secret, id: Id },
-    Edit { token: Secret, id: Id, edit: PageEditInput },
+    Edit { token: Secret, id: Id, changes: Vec<PageFieldChange> },
     Generate { token: Secret },
     Judge { origin: String, form: Form, #[serde(default)] previous: Option<String> },
     Fill { token: Secret, origin: String, id: Id, form: Form, #[serde(default)] anchor: Option<usize>, #[serde(default)] code: bool },
@@ -282,7 +282,7 @@ pub fn parse(bytes: &[u8]) -> Result<Command, Refusal> {
         }
         Message::Unsave { token, id } => Command::Unsave { token: checked_token(token)?, id },
         Message::Editable { token, id } => Command::Editable { token: checked_token(token)?, id },
-        Message::Edit { token, id, edit } => Command::Edit { token: checked_token(token)?, id, edit: checked_edit(edit)? },
+        Message::Edit { token, id, changes } => Command::Edit { token: checked_token(token)?, id, changes: checked_changes(changes)? },
         Message::Generate { token } => Command::Generate { token: checked_token(token)? },
         Message::Logins { token, origin } => Command::Logins { token: checked_token(token)?, origin: checked_origin(origin)? },
         Message::Search { token, query } if !query.trim().is_empty() && query.chars().count() <= MAX_QUERY => Command::Search { token: checked_token(token)?, query },
@@ -341,11 +341,13 @@ fn checked_save(save: PageSaveInput) -> Result<PageSaveInput, Refusal> {
     if fits { Ok(save) } else { Err(Refusal::Invalid) }
 }
 
-fn checked_edit(edit: PageEditInput) -> Result<PageEditInput, Refusal> {
-    let fits = [&edit.title, &edit.username].iter().all(|text| text.chars().count() <= MAX_TEXT)
-        && edit.password.chars().count() <= MAX_SECRET
-        && edit.website.chars().count() <= MAX_PAGE_TEXT;
-    if fits { Ok(edit) } else { Err(Refusal::Invalid) }
+fn checked_changes(changes: Vec<PageFieldChange>) -> Result<Vec<PageFieldChange>, Refusal> {
+    let fits = changes.len() <= 4
+        && changes.iter().all(|change| {
+            let limit = if change.field == "password" { MAX_SECRET } else { MAX_PAGE_TEXT };
+            matches!(change.field.as_str(), "title" | "username" | "password" | "website") && change.before.chars().count() <= limit && change.after.chars().count() <= limit
+        });
+    if fits { Ok(changes) } else { Err(Refusal::Invalid) }
 }
 
 fn checked_origin(origin: String) -> Result<String, Refusal> {
@@ -540,9 +542,9 @@ mod tests {
         assert_eq!(command(&with_token(&format!(r#"{{"op":"save","origin":"https://github.com","save":{{"password":"{}"}}}}"#, "x".repeat(MAX_SECRET + 1)))).unwrap_err(), Refusal::Invalid);
         assert_eq!(command(&with_token(&format!(r#"{{"op":"save","origin":"chrome://settings",{save}}}"#))).unwrap_err(), Refusal::Invalid, "only a web page is saved for");
         assert!(matches!(command(&with_token(r#"{"op":"generate"}"#)), Ok(Command::Generate { .. })));
-        let edit = format!(r#""id":"{}","edit":{{"title":"GitHub","username":"alex","password":"edited-Secret-1","website":"https://github.com"}}"#, Id([7; 16]));
-        assert!(matches!(command(&with_token(&format!(r#"{{"op":"edit",{edit}}}"#))), Ok(Command::Edit { .. })));
-        assert_eq!(command(&with_token(&format!(r#"{{"op":"edit","id":"{}","edit":{{"title":"{}","username":"","password":"","website":""}}}}"#, Id([7; 16]), "t".repeat(MAX_TEXT + 1)))).unwrap_err(), Refusal::Invalid, "a title has a sane length");
+        let edit = format!(r#""id":"{}","changes":[{{"field":"title","before":"github.com","after":"GitHub"}}]"#, Id([7; 16]));
+        assert!(matches!(command(&with_token(&format!(r#"{{"op":"edit",{edit}}}"#))), Ok(Command::Edit { changes, .. }) if changes.len() == 1));
+        assert_eq!(command(&with_token(&format!(r#"{{"op":"edit","id":"{}","changes":[{{"field":"notes","before":"","after":"x"}}]}}"#, Id([7; 16])))).unwrap_err(), Refusal::Invalid, "only the four login fields are edited from the browser");
         assert!(matches!(command(&with_token(&format!(r#"{{"op":"editable","id":"{}"}}"#, Id([7; 16])))), Ok(Command::Editable { .. })));
         assert!(matches!(command(&with_token(&format!(r#"{{"op":"unsave","id":"{}"}}"#, Id([7; 16])))), Ok(Command::Unsave { .. })));
         assert!(matches!(command(&with_token(r#"{"op":"pair","name":"Firefox"}"#)), Ok(Command::Pair { .. })));

@@ -501,5 +501,17 @@
   },
   "editFailed": {
     "message": "Le modifiche non sono state salvate. Riprova."
+  },
+  "editChangedMeanwhile": {
+    "message": "Questo accesso è stato modificato su un altro dispositivo mentre lo modificavi. Carica i nuovi valori: quello che hai scritto resta."
+  },
+  "loadNewValues": {
+    "message": "Carica i nuovi valori"
+  },
+  "editGone": {
+    "message": "Questo accesso non è più in Tessera."
+  },
+  "websiteInvalid": {
+    "message": "Il sito web deve essere un indirizzo web, come example.com."
   }
 }

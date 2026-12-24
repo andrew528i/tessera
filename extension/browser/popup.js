@@ -314,6 +314,20 @@ async function watch() {
   setTimeout(watch, 3000);
 }
 
+const EDITED = { title: "edit-title", username: "edit-username", password: "edit-password", website: "edit-website" };
+
+function edited(name) {
+  const value = node(EDITED[name]).value;
+  return name === "password" ? value : value.trim();
+}
+
+function problem(message, reload = false) {
+  node("edit-problem").textContent = message;
+  node("edit-problem").hidden = !message;
+  node("edit-reload").hidden = !reload;
+  node("edit-save").hidden = reload;
+}
+
 async function openEditor(login) {
   const reply = await ask({ op: "editable", id: login.id });
   if (reply.error) {
@@ -321,13 +335,13 @@ async function openEditor(login) {
     return;
   }
   view.editing = login;
-  node("editing").textContent = text("editLogin", login.title || login.host || "");
-  node("edit-title").value = login.title ?? "";
-  node("edit-username").value = reply.ok.username;
-  node("edit-password").value = reply.ok.password;
+  view.loaded = reply.ok;
+  node("editing").textContent = text("editLogin", reply.ok.title || login.host || "");
+  for (const [name, id] of Object.entries(EDITED)) {
+    node(id).value = reply.ok[name];
+  }
   node("edit-password").type = "password";
-  node("edit-website").value = reply.ok.website;
-  node("edit-problem").hidden = true;
+  problem("");
   for (const id of ["search-box", "content", "never"]) {
     node(id).hidden = true;
   }
@@ -336,8 +350,25 @@ async function openEditor(login) {
   node("edit-title").focus();
 }
 
+async function reloadEditor() {
+  const reply = await ask({ op: "editable", id: view.editing.id });
+  if (reply.error) {
+    problem(text(reply.error === "not_found" ? "editGone" : "editFailed"));
+    return;
+  }
+  for (const [name, id] of Object.entries(EDITED)) {
+    if (edited(name) === view.loaded[name]) {
+      node(id).value = reply.ok[name];
+    }
+  }
+  view.loaded = reply.ok;
+  problem("");
+  node("edit-title").focus();
+}
+
 function closeEditor() {
   view.editing = null;
+  view.loaded = null;
   node("editor").hidden = true;
   node("edit-password").value = "";
   node("search-box").hidden = false;
@@ -352,20 +383,29 @@ async function saveEditor(event) {
   if (!login || view.busy) {
     return;
   }
-  const title = node("edit-title").value.trim();
-  if (!title) {
-    node("edit-problem").textContent = text("editTitleNeeded");
-    node("edit-problem").hidden = false;
+  if (!edited("title")) {
+    problem(text("editTitleNeeded"));
     node("edit-title").focus();
     return;
   }
+  const changes = Object.keys(EDITED)
+    .filter((name) => edited(name) !== view.loaded[name])
+    .map((name) => ({ field: name, before: view.loaded[name], after: edited(name) }));
+  if (!changes.length) {
+    closeEditor();
+    toast(text("editNothing"));
+    return;
+  }
   view.busy = true;
-  const edit = { title, username: node("edit-username").value.trim(), password: node("edit-password").value, website: node("edit-website").value.trim() };
-  const reply = await ask({ op: "edit", id: login.id, edit });
+  const reply = await ask({ op: "edit", id: login.id, changes });
   view.busy = false;
+  if (reply.error === "changed_meanwhile") {
+    problem(text("editChangedMeanwhile"), true);
+    return;
+  }
   if (reply.error) {
-    node("edit-problem").textContent = text("editFailed");
-    node("edit-problem").hidden = false;
+    const website = changes.some((change) => change.field === "website");
+    problem(text(reply.error === "not_found" ? "editGone" : reply.error === "invalid" && website ? "websiteInvalid" : "editFailed"));
     return;
   }
   const changed = reply.ok.changed.map((name) => text(FIELD_NAMES[name]));
@@ -442,6 +482,7 @@ addEventListener("focus", () => {
 node("offer").addEventListener("click", (event) => event.isTrusted && offerAgain());
 node("editor").addEventListener("submit", (event) => (event.isTrusted ? saveEditor(event) : event.preventDefault()));
 node("edit-cancel").addEventListener("click", (event) => event.isTrusted && closeEditor());
+node("edit-reload").addEventListener("click", (event) => event.isTrusted && reloadEditor());
 node("edit-show").addEventListener("click", (event) => {
   if (event.isTrusted) {
     const field = node("edit-password");

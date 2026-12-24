@@ -501,5 +501,17 @@
   },
   "editFailed": {
     "message": "Zmiany nie zostały zapisane. Spróbuj ponownie."
+  },
+  "editChangedMeanwhile": {
+    "message": "To logowanie zostało zmienione na innym urządzeniu podczas edycji. Wczytaj nowe wartości: to, co wpisano, zostanie."
+  },
+  "loadNewValues": {
+    "message": "Wczytaj nowe wartości"
+  },
+  "editGone": {
+    "message": "Tego logowania nie ma już w Tessera."
+  },
+  "websiteInvalid": {
+    "message": "Witryna musi być adresem internetowym, np. example.com."
   }
 }

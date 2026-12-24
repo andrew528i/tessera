@@ -41,7 +41,7 @@
     <string name="guest_copying">Der Tresor wird auf %1$s kopiert…</string>
     <string name="guest_added">%1$s wurde hinzugefügt</string>
     <string name="guest_added_text">Das Master-Passwort auf %1$s eingeben, um den Tresor dort zu öffnen.</string>
-    <string name="guest_blocked">Andere Geräte können es noch nicht erreichen, %1$s zeigt, was zu tun ist.</string>
+    <string name="guest_blocked">Die Firewall lässt andere Geräte nicht herein. %1$s zeigt, wie sie sich öffnen lässt.</string>
     <string name="guest_known">%1$s ist bereits im Tresor.</string>
     <string name="guest_declined">%1$s wurde nicht hinzugefügt</string>
     <string name="guest_taken">Ein anderes Gerät hat diesen Code bereits verwendet</string>
@@ -67,8 +67,12 @@
     <string name="hint_check">Beide müssen im selben Netzwerk sein. Tessera versucht es weiter und macht von selbst weiter.</string>
     <string name="hint_goes_on">Der Code bleibt gescannt. Sobald das Netzwerk da ist, macht Tessera von selbst weiter.</string>
     <string name="hint_reason_network">Eines nutzt ein anderes WLAN oder ein Gastnetz</string>
-    <string name="hint_reason_vpn_here">Auf diesem Telefon ist VPN an, kurz ausschalten</string>
-    <string name="hint_reason_vpn_there">Auf dem neuen Gerät ist VPN an</string>
+    <string name="hint_reason_vpn_here">Dieses Telefon nutzt ein VPN, kurz ausschalten</string>
+    <string name="hint_reason_vpn_there">Das neue Gerät nutzt ein VPN</string>
+    <string name="twin_question">Im Tresor gab es schon ein Gerät „%1$s“. Ist es dasselbe Gerät, neu eingerichtet?</string>
+    <string name="twin_remove">Ja, alten Eintrag entfernen</string>
+    <string name="twin_keep">Nein, beide behalten</string>
+    <string name="twin_removed">Der alte Eintrag „%1$s“ wurde entfernt.</string>
     <string name="hint_reason_firewall">Eine Firewall auf dem Computer blockiert die Verbindung</string>
     <string name="hint_cable">Ein Computer kann auch per Kabel mit demselben Router verbunden sein.</string>
     <string name="hint_open_wifi">WLAN-Einstellungen öffnen</string>

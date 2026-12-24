@@ -132,6 +132,7 @@ import dev.panzer.tessera.ui.components.Ungated
 import dev.panzer.tessera.ui.components.ago
 import dev.panzer.tessera.ui.components.groupFilter
 import dev.panzer.tessera.ui.components.heldTint
+import dev.panzer.tessera.ui.components.offlineLine
 import dev.panzer.tessera.ui.components.rememberGroupFling
 import dev.panzer.tessera.ui.components.rememberGroupTabs
 import dev.panzer.tessera.ui.components.rememberNow
@@ -582,11 +583,12 @@ private fun SyncLine(sync: SyncState, newerFormat: Boolean, onNewerFormat: () ->
         }
     }
     val stale = sync.last > 0 && now - sync.last > STALE_MILLIS
+    val offline = offlineLine(context, sync, now)
     val color by animateColorAsState(
         when {
             newerFormat -> Palette.warning
-            (sync.error != null || stale) && !sync.running -> Palette.warning
-            fresh && !sync.running -> Palette.synced
+            (sync.error != null || (stale && offline == null)) && !sync.running -> Palette.warning
+            fresh && !sync.running && offline == null -> Palette.synced
             else -> Palette.muted
         },
         tween(if (fresh) 250 else 700),
@@ -596,6 +598,7 @@ private fun SyncLine(sync: SyncState, newerFormat: Boolean, onNewerFormat: () ->
         newerFormat -> stringResource(R.string.sync_newer_format)
         sync.running -> stringResource(R.string.sync_running)
         sync.error != null -> stringResource(R.string.sync_failed)
+        offline != null -> offline
         stale -> stringResource(R.string.sync_stale, ago(context, sync.last, now))
         sync.last > 0 -> stringResource(R.string.sync_synced, ago(context, sync.last, now))
         else -> stringResource(R.string.sync_never)

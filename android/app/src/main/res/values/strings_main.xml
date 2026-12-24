@@ -76,6 +76,8 @@
     <string name="sync_failed">Sync failed · details in Settings</string>
     <string name="sync_stale">Last synced %1$s · see Devices</string>
     <string name="sync_synced">Synced %1$s</string>
+    <string name="sync_offline_one">%1$s is offline · synced %2$s</string>
+    <string name="sync_offline_some">Some devices are offline · synced %1$s</string>
     <string name="sync_never">Not synced yet</string>
 
     <string name="setup_back">Back</string>

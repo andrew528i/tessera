@@ -82,6 +82,8 @@
     <string name="sync_failed">Ошибка синхронизации · подробности в настройках</string>
     <string name="sync_stale">Синхронизировано %1$s · см. «Устройства»</string>
     <string name="sync_synced">Синхронизировано %1$s</string>
+    <string name="sync_offline_one">%1$s не в сети · синхронизировано %2$s</string>
+    <string name="sync_offline_some">Некоторые устройства не в сети · синхронизировано %1$s</string>
     <string name="sync_never">Ещё не синхронизировано</string>
 
     <string name="setup_back">Назад</string>

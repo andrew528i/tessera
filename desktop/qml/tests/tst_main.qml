@@ -1546,7 +1546,7 @@ TestCase {
         verify(!named("guestReasons").visible)
         guest("unreachable", { "name": "", "obstacle": "no-answer", "vpn": true })
         compare(named("addDeviceTitle").text, "The new device does not answer")
-        verify(named("guestReasons").visible && named("guestReasons").children[0].text.indexOf("VPN is on on this computer") > 0, "what is known for sure comes first")
+        verify(named("guestReasons").visible && named("guestReasons").children[0].text.indexOf("This computer uses a VPN") === 0, "what is known for sure comes first")
         guest("unreachable", { "name": "", "obstacle": "other-network", "vpn": true })
         verify(named("guestReasons").children[0].text.indexOf("another Wi-Fi") > 0)
         guest("lost")
@@ -1555,7 +1555,18 @@ TestCase {
         compare(named("addDeviceTitle").text, "Copying your vault to Laptop…")
         guest("joined", { "reached": false })
         compare(named("addDeviceTitle").text, "Laptop was added")
-        verify(named("guestText").text.indexOf("Other devices cannot reach it yet") > 0)
+        verify(named("guestBlocked").visible, "the firewall is a quiet second line")
+        main.handleScreen("devices", [
+            { "fingerprint": "self", "name": "Desk", "kind": "desktop", "this": true, "added": 1, "addresses": [] },
+            { "fingerprint": "old", "name": "Laptop", "kind": "desktop", "this": false, "added": 2, "addresses": [] },
+            { "fingerprint": "new", "name": "Laptop", "kind": "desktop", "this": false, "added": 3, "addresses": [], "twin": "old" }
+        ])
+        settle()
+        verify(named("twinText").visible && named("twinText").text.indexOf("Is it the same device") > 0)
+        compare(fake.last("removeDevice"), null, "nothing is removed by itself")
+        press("twinRemove")
+        compare(fake.last("removeDevice"), ["removeDevice", "old"])
+        compare(named("twinText").text, "The old entry “Laptop” was removed.")
         guest("taken")
         press("guestAgain")
         compare(fake.last("guestStop"), ["guestStop"])
@@ -1665,11 +1676,11 @@ TestCase {
     }
 
     function historyForTest(path) {
-        return { "path": path, "versions": [
-            { "version": { "m": 2000, "c": 1, "d": "00000000000000000000000000000000" }, "at": 2000000000000 - 600000, "differs": [], "fields": [
+        return { "path": path, "now": [{ "name": "password", "label": "Password", "kind": "changed" }], "versions": [
+            { "version": { "m": 2000, "c": 1, "d": "00000000000000000000000000000000" }, "at": 2000000000000 - 600000, "differs": [], "changes": [{ "name": "username", "label": "Username", "kind": "changed" }], "fields": [
                 { "name": "username", "label": "Username", "value": "octocat", "shown": "octocat", "masked": "••••••••••", "secret": false, "multiline": false, "differs": false }
             ] },
-            { "version": { "m": 1000, "c": 1, "d": "00000000000000000000000000000000" }, "at": 2000000000000 - 3600000, "differs": ["Username", "Password"], "fields": [
+            { "version": { "m": 1000, "c": 1, "d": "00000000000000000000000000000000" }, "at": 2000000000000 - 3600000, "differs": ["Username", "Password"], "changes": [{ "name": "password", "label": "Password", "kind": "changed" }, { "name": "urls", "label": "Website", "kind": "added" }, { "name": "notes", "label": "Notes", "kind": "removed" }], "fields": [
                 { "name": "username", "label": "Username", "value": "old-cat", "shown": "old-cat", "masked": "••••••••••", "secret": false, "multiline": false, "differs": true },
                 { "name": "password", "label": "Password", "value": "hunter2", "shown": "hunter2", "masked": "••••••••••", "secret": true, "multiline": false, "differs": true }
             ] }
@@ -1688,14 +1699,24 @@ TestCase {
         main.handleScreen("history", historyForTest("/Work/GitHub"))
         settle()
         tryVerify(() => named("versionSummary:1") !== null, 3000, "the versions are listed")
-        compare(named("versionSummary:0").text, "Same as now")
-        compare(named("versionSummary:1").text, "Different from now: Username, Password")
+        compare(named("versionNowSummary").text, "Changed: Password", "the list starts with what the latest save changed")
+        compare(named("versionSummary:0").text, "Changed: Username", "each version says what that save changed")
+        compare(named("versionDiffers:0").text, "Same as now")
+        compare(named("versionSummary:1").text, "Changed: Password  ·  Added: Website  ·  Removed: Notes")
+        compare(named("versionDiffers:1").text, "Different from now: Username, Password")
+        verify(named("versionSummary:1").color !== named("versionDiffers:1").color, "changed in that save and different from now never look alike")
         verify(named("versionDate:1").text.length > 0)
         verify(named("restoreVersion:1000") === null || !effectivelyVisible(named("restoreVersion:1000")), "a closed version shows no actions")
         press("version:1")
         settle()
         compare(named("versionValue:username").text, "old-cat")
         compare(named("versionValue:password").text, "••••••••••")
+        tryVerify(() => effectivelyVisible(named("versionChangeTint:password")), 2000, "the field changed by that save is tinted")
+        compare(named("versionChange:password").text, "Changed")
+        verify(!effectivelyVisible(named("versionChangeTint:username")), "a field only different from now is not marked as changed there")
+        compare(named("versionLabel:username").text, "Username", "an open version does not repeat what the Different from now line says")
+        tryVerify(() => effectivelyVisible(named("versionRemoved:1")), 2000)
+        compare(named("versionRemoved:1").text, "Removed: Notes")
         press("versionShow:password")
         compare(named("versionValue:password").text, "hunter2")
         press("versionCopy:password")
@@ -1708,6 +1729,29 @@ TestCase {
         compare(JSON.parse(restored[2]), { "m": 1000, "c": 1, "d": "00000000000000000000000000000000" })
         verify(restored[3].indexOf("GitHub") >= 0, "the message names the restored entry: " + restored[3])
         compare(main.detailsTab, "details")
+    }
+
+    function test_a_markdown_note_in_a_version_is_formatted_and_tinted_when_it_changed() {
+        main.selectEntry("/Work/GitHub")
+        main.setDetails("/Work/GitHub", detailsFieldsForTest().concat([{ "name": "notes", "label": "Notes", "value": "# Plan\n- [x] done", "shown": "# Plan\n- [x] done", "masked": "", "secret": false, "multiline": true, "markdown": true }]), [], "", 0)
+        settle()
+        main.openHistory()
+        main.handleScreen("history", { "path": "/Work/GitHub", "now": [], "versions": [
+            { "version": { "m": 3000, "c": 1, "d": "00" }, "at": 2000000000000, "differs": ["Notes"], "changes": [{ "name": "notes", "label": "Notes", "kind": "changed" }], "fields": [
+                { "name": "notes", "label": "Notes", "value": "# Plan\n- [ ] done", "shown": "# Plan\n- [ ] done", "masked": "", "secret": false, "multiline": true, "differs": true }
+            ] },
+            { "version": { "m": 2000, "c": 1, "d": "00" }, "at": 2000000000000 - 60000, "differs": ["Notes"], "fields": [] }
+        ] })
+        settle()
+        compare(named("versionNowSummary").text, "No visible changes")
+        compare(named("versionSummary:1").text, "Oldest saved version")
+        press("version:0")
+        tryVerify(() => named("versionNote") !== null && effectivelyVisible(named("versionNote")), 2000, "the note is formatted like in the details")
+        const note = named("versionNote")
+        compare(note.interactive, false, "checklists in an old version cannot be ticked")
+        verify(note.color.a > 0 && note.color.a < 0.5, "the whole note carries the change tint: " + note.color)
+        compare(note.badge, "Changed", "the change is the same accent word as on other fields")
+        verify(!effectivelyVisible(named("versionValue:notes")), "the raw Markdown is not shown as well")
     }
 
     function test_history_never_shows_another_entrys_versions() {
@@ -2062,6 +2106,26 @@ TestCase {
         compare(statusX, sections[0].mapToItem(sidebar, 0, 0).x, "the status line shares the content edge with the sections")
         const markX = mark.mapToItem(sidebar, 0, 0).x
         verify(statusX < markX, "the status line sits on the content edge, not under the title beside the mark: " + statusX + " vs " + markX)
+    }
+
+    function test_a_device_that_is_switched_off_is_a_quiet_line_and_a_real_failure_is_red() {
+        fake.info = Object.assign({}, fake.info, { "offline": ["Workstation"], "syncError": "" })
+        main.reloadStatus()
+        settle()
+        const status = named("statusLine")
+        verify(status.text.startsWith("Workstation is offline · synced ") && status.text.endsWith("ago"), status.text)
+        verify(status.text.indexOf("127.0.0.1") < 0 && status.text.indexOf("os error") < 0, "no transport details in the sidebar")
+        verify(!Qt.colorEqual(status.color, named("sidebarLockButton").dangerColor), "an everyday state is not an alarm")
+        fake.info = Object.assign({}, fake.info, { "offline": ["Workstation", "Phone"] })
+        main.reloadStatus()
+        settle()
+        verify(status.text.startsWith("Some devices are offline · synced "), status.text)
+        fake.info = Object.assign({}, fake.info, { "offline": [], "syncError": "Phone: the vault there is damaged" })
+        main.reloadStatus()
+        settle()
+        verify(Qt.colorEqual(status.color, named("sidebarLockButton").dangerColor), "something to act on stays red")
+        fake.info = Object.assign({}, fake.info, { "offline": [], "syncError": "" })
+        main.reloadStatus()
     }
 
     function test_ctrl_a_and_shift_arrows_select_the_passwords_list() {

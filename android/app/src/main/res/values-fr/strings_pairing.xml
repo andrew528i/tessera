@@ -41,7 +41,7 @@
     <string name="guest_copying">Copie de votre coffre-fort vers %1$s…</string>
     <string name="guest_added">%1$s a été ajouté</string>
     <string name="guest_added_text">Saisissez votre mot de passe principal sur %1$s pour y ouvrir le coffre-fort.</string>
-    <string name="guest_blocked">Les autres appareils ne peuvent pas encore le joindre, %1$s indique quoi faire.</string>
+    <string name="guest_blocked">Son pare-feu bloque les autres appareils. %1$s montre comment l’ouvrir.</string>
     <string name="guest_known">%1$s est déjà dans votre coffre-fort.</string>
     <string name="guest_declined">%1$s n’a pas été ajouté</string>
     <string name="guest_taken">Un autre appareil a déjà utilisé ce code</string>
@@ -67,8 +67,12 @@
     <string name="hint_check">Vérifiez que les deux sont sur le même réseau. Tessera continue d’essayer et reprendra tout seul.</string>
     <string name="hint_goes_on">Le code reste scanné. Tessera reprendra tout seul dès que le réseau sera là.</string>
     <string name="hint_reason_network">L’un des deux utilise un autre Wi-Fi ou un réseau invité</string>
-    <string name="hint_reason_vpn_here">Le VPN est activé sur ce téléphone, désactivez-le un moment</string>
-    <string name="hint_reason_vpn_there">Le VPN est activé sur le nouvel appareil</string>
+    <string name="hint_reason_vpn_here">Ce téléphone utilise un VPN, désactivez-le un moment</string>
+    <string name="hint_reason_vpn_there">Le nouvel appareil utilise un VPN</string>
+    <string name="twin_question">Votre coffre-fort contenait déjà un « %1$s ». Est-ce le même appareil, réinstallé ?</string>
+    <string name="twin_remove">Oui, retirer l’ancienne entrée</string>
+    <string name="twin_keep">Non, garder les deux</string>
+    <string name="twin_removed">L’ancienne entrée « %1$s » a été retirée.</string>
     <string name="hint_reason_firewall">Un pare-feu bloque la connexion sur l’ordinateur</string>
     <string name="hint_cable">Un ordinateur peut aussi être relié par câble au même routeur.</string>
     <string name="hint_open_wifi">Ouvrir les réglages Wi-Fi</string>

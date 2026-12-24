@@ -133,8 +133,25 @@ class PairingFlowTest {
         assertEquals(JoinStage.JOINED, spare.joinStatus().stage)
         spare.unlock(PASSWORD)
         assertEquals(listOf("Mail"), spare.entries().map { it.title })
+        assertFalse("a new name raises no question", compose.exists("twinQuestion"))
         click("guestDone")
         waitFor("device:Spare phone")
+
+        spare.lock()
+        spare.wipe()
+        spare = Tessera(directory.path)
+        spare.joinStart("Spare phone")
+        click("addDevice")
+        ScannedCodes.show(checkNotNull(spare.joinStatus().link))
+        click("guestScan")
+        click("guestAllow")
+        waitFor("twinQuestion")
+        shot("host-5-twin")
+        assertEquals("nothing is removed by itself", 3, runBlocking { app.vault.devices() }.size)
+        click("twinRemove")
+        waitFor("twinSaid")
+        assertEquals(2, runBlocking { app.vault.devices() }.size)
+        assertTrue(runBlocking { app.vault.devices() }.any { it.fingerprint == spare.fingerprint() })
     }
 
     private fun openAddDevice() {

@@ -651,6 +651,7 @@ impl Session {
             listening: self.shared.listening(),
             last_sync: sync.last,
             sync_error: sync.error,
+            offline: sync.offline,
             recovery,
             newer_format,
             hidden,
@@ -692,6 +693,7 @@ impl Session {
         if Vault::is_set_up(&self.shared.replica)? {
             return Err(ApiError::new(ErrorCode::Invalid, "this device already holds a vault"));
         }
+        joining::stop(&self.shared);
         check_password(password)?;
         if let Some(hidden) = hidden {
             if hidden.as_bytes() == password.as_bytes() {
@@ -775,6 +777,10 @@ impl Session {
             let mut replica = Replica::open(&shared.replica)?;
             sync::sync(&mut replica, &invite.peer, &mut client).await
         })?;
+        if joining::waiting(&self.shared) {
+            joining::stop(&self.shared);
+            self.shared.keep_listening();
+        }
         self.shared.set_name(name);
         self.shared.publish_profile()?;
         self.shared.wake.notify_one();
@@ -785,6 +791,7 @@ impl Session {
         if Vault::is_set_up(&self.shared.replica)? {
             return Err(ApiError::new(ErrorCode::Invalid, "this device already holds a vault"));
         }
+        joining::stop(&self.shared);
         let bytes = STANDARD
             .decode(data.as_bytes())
             .map_err(|_| ApiError::new(ErrorCode::Invalid, "the backup is not base64"))?;
@@ -927,6 +934,7 @@ fn devices(shared: &Shared) -> Reply {
             behind: member.behind(),
             outdated: member.outdated(),
             silent: member.silent(seen.get(&member.fingerprint).copied(), now),
+            twin: members.older_twin(&member.fingerprint).filter(|twin| twin.fingerprint != shared.me).map(|twin| twin.fingerprint.clone()),
         })
         .collect();
     views.sort_by_key(|view| (!view.this, view.name.to_lowercase()));

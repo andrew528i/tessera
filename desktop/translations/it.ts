@@ -165,12 +165,17 @@
 <context>
     <name>AddDeviceDialog</name>
     <message>
-        <location filename="../qml/AddDeviceDialog.qml" line="+114" />
+        <location filename="../qml/AddDeviceDialog.qml" line="+120" />
         <source>Add a device</source>
         <translation>Aggiungi un dispositivo</translation>
     </message>
     <message>
-        <location line="-61" />
+        <location line="-72" />
+        <source>Paste the link from the new device first</source>
+        <translation>Incolla prima il link del nuovo dispositivo</translation>
+    </message>
+    <message>
+        <location line="+11" />
         <source>This device already has a vault. Scan the code that Tessera shows on the new device.</source>
         <translation>Questo dispositivo ha già una cassaforte. Scansiona il codice che Tessera mostra sul nuovo dispositivo.</translation>
     </message>
@@ -285,7 +290,12 @@
         <translation>Mostra a questa fotocamera il codice sullo schermo del nuovo dispositivo.</translation>
     </message>
     <message>
-        <location line="+18" />
+        <location line="+11" />
+        <source>The new device shows its link after “I already use Tessera on another device” → “Use a link”.</source>
+        <translation>Il nuovo dispositivo mostra il suo link dopo «Uso già Tessera su un altro dispositivo» → «Usa un link».</translation>
+    </message>
+    <message>
+        <location line="+7" />
         <source>Link from the new device</source>
         <translation>Link del nuovo dispositivo</translation>
     </message>
@@ -295,28 +305,18 @@
         <translation>Continua</translation>
     </message>
     <message>
-        <location line="+18" />
-        <location line="+2" />
-        <source>Copied</source>
-        <translation>Copiata</translation>
-    </message>
-    <message>
-        <location line="-220" />
-        <source>Paste the link from the new device first</source>
-        <translation>Incolla prima il link del nuovo dispositivo</translation>
-    </message>
-    <message>
-        <location line="+183" />
-        <source>The new device shows its link after “I already use Tessera on another device” → “Use a link”.</source>
-        <translation>Il nuovo dispositivo mostra il suo link dopo «Uso già Tessera su un altro dispositivo» → «Usa un link».</translation>
-    </message>
-    <message>
-        <location line="+28" />
+        <location line="+11" />
         <source>Or give the link of this vault to the new device</source>
         <translation>Oppure passa il link di questa cassaforte al nuovo dispositivo</translation>
     </message>
     <message>
         <location line="+7" />
+        <location line="+2" />
+        <source>Copied</source>
+        <translation>Copiata</translation>
+    </message>
+    <message>
+        <location line="-2" />
         <source>Copy link</source>
         <translation>Copia il link</translation>
     </message>
@@ -362,17 +362,11 @@
     </message>
     <message>
         <location line="+1" />
-        <source>Other devices cannot reach it yet, %1 shows what to do.</source>
-        <translation>Gli altri dispositivi non riescono ancora a raggiungerlo: %1 mostra cosa fare.</translation>
+        <source>If that was not you, choose Start over on the new device and scan its new code.</source>
+        <translation>Se non sei stato tu, scegli Ricomincia sul nuovo dispositivo e scansiona il nuovo codice.</translation>
     </message>
     <message>
         <location line="+1" />
-        <location line="+46" />
-        <source>Your devices can now connect to this computer to stay in sync. You can change this in Settings.</source>
-        <translation>Ora i tuoi dispositivi possono connettersi a questo computer per restare sincronizzati. Puoi cambiarlo nelle Impostazioni.</translation>
-    </message>
-    <message>
-        <location line="-44" />
         <source>Open the code on the new device again and scan it.</source>
         <translation>Apri di nuovo il codice sul nuovo dispositivo e scansionalo.</translation>
     </message>
@@ -388,8 +382,8 @@
     </message>
     <message>
         <location line="+21" />
-        <source>VPN is on on this computer, turn it off for a moment</source>
-        <translation>La VPN è attiva su questo computer, disattivala un momento</translation>
+        <source>This computer uses a VPN, turn it off for a moment</source>
+        <translation>Questo computer usa una VPN, disattivala un momento</translation>
     </message>
     <message>
         <location line="+1" />
@@ -398,8 +392,8 @@
     </message>
     <message>
         <location line="+1" />
-        <source>VPN is on on the new device</source>
-        <translation>La VPN è attiva sul nuovo dispositivo</translation>
+        <source>The new device uses a VPN</source>
+        <translation>Il nuovo dispositivo usa una VPN</translation>
     </message>
     <message>
         <location line="+0" />
@@ -412,7 +406,32 @@
         <translation>Inserisci la password principale sul nuovo dispositivo per aprire lì la cassaforte.</translation>
     </message>
     <message>
+        <location line="+10" />
+        <source>Its firewall keeps other devices out. %1 shows how to open it.</source>
+        <translation>Il suo firewall blocca gli altri dispositivi. %1 mostra come aprirlo.</translation>
+    </message>
+    <message>
         <location line="+14" />
+        <source>The old entry “%1” was removed.</source>
+        <translation>La voce vecchia «%1» è stata rimossa.</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>There was already a “%1” in your vault. Is it the same device, set up again?</source>
+        <translation>Nella cassaforte c’era già un «%1». È lo stesso dispositivo, configurato di nuovo?</translation>
+    </message>
+    <message>
+        <location line="+10" />
+        <source>Yes, remove the old entry</source>
+        <translation>Sì, rimuovi la voce vecchia</translation>
+    </message>
+    <message>
+        <location line="+7" />
+        <source>No, keep both</source>
+        <translation>No, tieni entrambi</translation>
+    </message>
+    <message>
+        <location line="+12" />
         <source>Back</source>
         <translation>Indietro</translation>
     </message>
@@ -437,7 +456,7 @@
         <translation>Aggiungi</translation>
     </message>
     <message>
-        <location line="-216" />
+        <location line="-254" />
         <source>Could not check the connection setting</source>
         <translation>Impossibile verificare l&apos;impostazione di connessione</translation>
     </message>
@@ -452,12 +471,7 @@
         <translation>Codice di associazione</translation>
     </message>
     <message>
-        <location line="+158" />
-        <source>If that was not you, choose Start over on the new device and scan its new code.</source>
-        <translation>Se non sei stato tu, scegli Ricomincia sul nuovo dispositivo e scansiona il nuovo codice.</translation>
-    </message>
-    <message>
-        <location line="+71" />
+        <location line="+267" />
         <source>Done</source>
         <translation>Fatto</translation>
     </message>
@@ -1126,11 +1140,12 @@
     </message>
     <message>
         <location line="+457" />
+        <location line="+116" />
         <source>History</source>
         <translation>Cronologia</translation>
     </message>
     <message>
-        <location line="+115" />
+        <location line="-1" />
         <source>Open in window</source>
         <translation>Apri nella finestra</translation>
     </message>
@@ -1186,7 +1201,7 @@
 <context>
     <name>EntryForm</name>
     <message>
-        <location filename="../qml/EntryForm.qml" line="+80" />
+        <location filename="../qml/EntryForm.qml" line="+83" />
         <source>Login</source>
         <translation>Login</translation>
     </message>
@@ -1211,23 +1226,23 @@
         <translation>Il titolo è obbligatorio</translation>
     </message>
     <message>
-        <location line="+155" />
-        <location line="+1032" />
-        <location line="+266" />
-        <location line="+130" />
+        <location line="+238" />
+        <location line="+1070" />
+        <location line="+190" />
+        <location line="+150" />
         <source>Hide</source>
         <translation>Nascondi</translation>
     </message>
     <message>
-        <location line="-1428" />
-        <location line="+1032" />
-        <location line="+266" />
-        <location line="+130" />
+        <location line="-1410" />
+        <location line="+1070" />
+        <location line="+190" />
+        <location line="+150" />
         <source>Show</source>
         <translation>Mostra</translation>
     </message>
     <message>
-        <location line="-734" />
+        <location line="-678" />
         <source>New entry</source>
         <translation>Nuovo elemento</translation>
     </message>
@@ -1255,18 +1270,18 @@
     </message>
     <message>
         <location line="+8" />
-        <location line="+658" />
+        <location line="+602" />
         <source>Add</source>
         <translation>Aggiungi</translation>
     </message>
     <message>
-        <location line="-955" />
+        <location line="-899" />
         <location line="+305" />
         <source>Cancel</source>
         <translation>Annulla</translation>
     </message>
     <message>
-        <location line="-1139" />
+        <location line="-1260" />
         <source>Add a title to save this entry.</source>
         <translation>Aggiungi un titolo per salvare questo elemento.</translation>
     </message>
@@ -1276,7 +1291,7 @@
         <translation>Generale</translation>
     </message>
     <message>
-        <location line="+974" />
+        <location line="+1095" />
         <source>%1 · new</source>
         <translation>%1 · nuovo</translation>
     </message>
@@ -1304,12 +1319,12 @@
     </message>
     <message>
         <location line="+2" />
-        <location line="+298" />
+        <location line="+222" />
         <source>optional</source>
         <translation>Facoltative</translation>
     </message>
     <message>
-        <location line="-277" />
+        <location line="-201" />
         <source>Generate</source>
         <translation>Genera</translation>
     </message>
@@ -1375,7 +1390,7 @@
         <translation>Verrà rimossa al salvataggio. Il sito continua a elencare questa passkey finché non la rimuovi anche lì.</translation>
     </message>
     <message>
-        <location line="+15" />
+        <location line="-1398" />
         <location line="+21" />
         <source>Websites</source>
         <translation>Siti web</translation>
@@ -1388,17 +1403,18 @@
     </message>
     <message>
         <location line="+0" />
-        <location line="+339" />
+        <location line="+1696" />
         <source>Remove %1</source>
         <translation>Rimuovi %1</translation>
     </message>
     <message>
-        <location line="-328" />
+        <location line="-1685" />
+        <location line="+1423" />
         <source>Add website</source>
         <translation>Aggiungi un sito web</translation>
     </message>
     <message>
-        <location line="+10" />
+        <location line="-76" />
         <location line="+3" />
         <source>Public key</source>
         <translation>Chiave pubblica</translation>
@@ -1420,12 +1436,12 @@
         <translation>-----INIZIA APRI CHIAVE PRIVATA-----</translation>
     </message>
     <message>
-        <location line="+503" />
+        <location line="+523" />
         <source>Move to trash</source>
         <translation>Sposta nel cestino</translation>
     </message>
     <message>
-        <location line="-497" />
+        <location line="-517" />
         <source>Not set</source>
         <translation>Non impostato</translation>
     </message>
@@ -1452,7 +1468,7 @@
         <translation>Scrivi qualsiasi cosa</translation>
     </message>
     <message>
-        <location line="+82" />
+        <location line="+102" />
         <location line="+5" />
         <source>One-time code</source>
         <translation>Codice monouso</translation>
@@ -1483,7 +1499,7 @@
         <translation>Leggere un codice QR dallo schermo</translation>
     </message>
     <message>
-        <location line="-1613" />
+        <location line="-1678" />
         <source>Edit login</source>
         <translation>Modifica accesso</translation>
     </message>
@@ -1503,12 +1519,12 @@
         <translation>Modifica chiave SSH</translation>
     </message>
     <message>
-        <location line="+859" />
+        <location line="+980" />
         <source>Edit</source>
         <translation>Modifica</translation>
     </message>
     <message numerus="yes">
-        <location line="+594" />
+        <location line="+518" />
         <source>Hidden · %n line(s)</source>
         <translation>
             <numerusform>Nascosta · %n riga</numerusform>
@@ -1516,7 +1532,7 @@
         </translation>
     </message>
     <message>
-        <location line="+101" />
+        <location line="+121" />
         <source>Add a one-time code</source>
         <translation>Aggiungi un codice monouso</translation>
     </message>
@@ -1569,7 +1585,7 @@
         <translation>Nome del campo</translation>
     </message>
     <message>
-        <location line="-895" />
+        <location line="-839" />
         <source>Add entry</source>
         <translation>Nuovo elemento</translation>
     </message>
@@ -1579,7 +1595,7 @@
         <translation>Salva</translation>
     </message>
     <message>
-        <location line="-274" />
+        <location line="-305" />
         <source>Replace the code for %1 at %2?</source>
         <translation>Sostituire il codice per %1 su %2?</translation>
     </message>
@@ -1599,7 +1615,7 @@
         <translation>Mantieni quello vecchio</translation>
     </message>
     <message>
-        <location line="+897" />
+        <location line="+852" />
         <source>Hide preview</source>
         <translation>Nascondi anteprima</translation>
     </message>
@@ -1609,7 +1625,7 @@
         <translation>Anteprima</translation>
     </message>
     <message>
-        <location line="+13" />
+        <location line="+33" />
         <source>Nothing to preview yet.</source>
         <translation>Ancora niente da mostrare.</translation>
     </message>
@@ -1636,7 +1652,7 @@
         <translation>Rilevato</translation>
     </message>
     <message>
-        <location line="-1089" />
+        <location line="-1063" />
         <source>%1 copied</source>
         <translation>Copiato: %1</translation>
     </message>
@@ -1646,12 +1662,12 @@
         <translation>Link</translation>
     </message>
     <message>
-        <location line="+707" />
+        <location line="+681" />
         <source>This note is too long to format and is shown as plain text.</source>
         <translation>Questa nota è troppo lunga per la formattazione e viene mostrata come testo semplice.</translation>
     </message>
     <message>
-        <location line="-1530" />
+        <location line="-1595" />
         <source>Wi-Fi</source>
         <translation>Wi-Fi</translation>
     </message>
@@ -1666,7 +1682,7 @@
         <translation>Aggiungi il nome della rete per salvare questa rete Wi-Fi.</translation>
     </message>
     <message>
-        <location line="+1153" />
+        <location line="+1274" />
         <location line="+6" />
         <source>Network</source>
         <translation>Rete</translation>
@@ -1682,7 +1698,7 @@
         <translation>Lascia vuota per una rete aperta</translation>
     </message>
     <message>
-        <location line="-1243" />
+        <location line="-1367" />
         <source>Email</source>
         <translation>E-mail</translation>
     </message>
@@ -1722,7 +1738,7 @@
         <translation>Paese</translation>
     </message>
     <message>
-        <location line="+1319" />
+        <location line="+1443" />
         <source>Billing address</source>
         <translation>Indirizzo di fatturazione</translation>
     </message>
@@ -1732,7 +1748,7 @@
         <translation>Aggiungi indirizzo di fatturazione</translation>
     </message>
     <message>
-        <location line="-1308" />
+        <location line="-1432" />
         <source>if not the card holder</source>
         <translation>se diverso dal titolare</translation>
     </message>
@@ -1743,7 +1759,7 @@
         <translation>Nome</translation>
     </message>
     <message>
-        <location line="+625" />
+        <location line="+718" />
         <source>The 2FA code is filled in. Add what is missing, then save.</source>
         <translation>Il codice 2FA è inserito. Completa ciò che manca, poi salva.</translation>
     </message>
@@ -1751,7 +1767,7 @@
 <context>
     <name>EntryPane</name>
     <message>
-        <location filename="../qml/EntryPane.qml" line="+112" />
+        <location filename="../qml/EntryPane.qml" line="+104" />
         <source>Select an entry to see its details</source>
         <translation>Seleziona una voce per visualizzarne i dettagli</translation>
     </message>
@@ -1762,100 +1778,21 @@
     </message>
     <message>
         <location line="+27" />
-        <location line="+175" />
         <source>Loading…</source>
         <translation>Caricamento…</translation>
     </message>
     <message>
-        <location line="-167" />
-        <location line="+311" />
+        <location line="+8" />
         <source>Could not load</source>
         <translation>Impossibile caricare</translation>
     </message>
     <message>
-        <location line="-309" />
-        <location line="+189" />
-        <location line="+122" />
+        <location line="+2" />
         <source>Try again</source>
         <translation>Riprova</translation>
     </message>
     <message>
-        <location line="-286" />
-        <source>Back</source>
-        <translation>Indietro</translation>
-    </message>
-    <message>
-        <location line="+8" />
-        <source>Earlier versions</source>
-        <translation>Versioni precedenti</translation>
-    </message>
-    <message>
-        <location line="+21" />
-        <source>Loading history…</source>
-        <translation>Caricamento cronologia…</translation>
-    </message>
-    <message>
-        <location line="+0" />
-        <source>Click a version to see what it held.</source>
-        <translation>Fai clic su una versione per vederne i valori.</translation>
-    </message>
-    <message>
-        <location line="+92" />
-        <source>Different from now: %1</source>
-        <translation>Diversa da quella attuale: %1</translation>
-    </message>
-    <message>
-        <location line="+0" />
-        <source>Same as now</source>
-        <translation>Uguale a quella attuale</translation>
-    </message>
-    <message>
-        <location line="+55" />
-        <source>%1 · was this</source>
-        <translation>%1 · era così</translation>
-    </message>
-    <message>
-        <location line="+36" />
-        <source>Not set</source>
-        <translation>Non impostato</translation>
-    </message>
-    <message>
-        <location line="+16" />
-        <source>Hide %1</source>
-        <translation>Nascondi %1</translation>
-    </message>
-    <message>
-        <location line="+0" />
-        <source>Show %1</source>
-        <translation>Mostra %1</translation>
-    </message>
-    <message>
-        <location line="+9" />
-        <source>%1 copied for 15 seconds.</source>
-        <translation>%1 copiato per 15 secondi.</translation>
-    </message>
-    <message>
-        <location line="+3" />
-        <source>Copy %1</source>
-        <translation>Copia %1</translation>
-    </message>
-    <message>
-        <location line="+19" />
-        <source>Restore this version</source>
-        <translation>Ripristina questa versione</translation>
-    </message>
-    <message>
-        <location line="+17" />
-        <source>No earlier versions yet</source>
-        <translation>Ancora nessuna versione precedente</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>When you change this entry, the values it had before are kept here.</source>
-        <translation>Quando modifichi questo elemento, i valori precedenti restano qui.</translation>
-    </message>
-    <message>
-        <location line="+53" />
+        <location line="+68" />
         <source>The scanned code was not saved.</source>
         <translation>Il codice scansionato non è stato salvato.</translation>
     </message>
@@ -2419,6 +2356,145 @@
         <location line="-117" />
         <source>Hidden password (at least 8 characters)</source>
         <translation>Password nascosta (almeno 8 caratteri)</translation>
+    </message>
+</context>
+<context>
+    <name>HistoryView</name>
+    <message>
+        <location filename="../qml/HistoryView.qml" line="+98" />
+        <source>Back</source>
+        <translation>Indietro</translation>
+    </message>
+    <message>
+        <location line="+9" />
+        <source>Earlier versions</source>
+        <translation>Versioni precedenti</translation>
+    </message>
+    <message>
+        <location line="+21" />
+        <source>Loading history…</source>
+        <translation>Caricamento cronologia…</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>Click a version to see what it held. Fields changed by that save are marked.</source>
+        <translation>Fai clic su una versione per vedere cosa conteneva. I campi modificati da quel salvataggio sono evidenziati.</translation>
+    </message>
+    <message>
+        <location line="+155" />
+        <source>Different from now: %1</source>
+        <translation>Diversa da quella attuale: %1</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>Same as now</source>
+        <translation>Uguale a quella attuale</translation>
+    </message>
+    <message>
+        <location line="+19" />
+        <source>Loading…</source>
+        <translation>Caricamento…</translation>
+    </message>
+    <message>
+        <location line="+24" />
+        <location line="+190" />
+        <source>Try again</source>
+        <translation>Riprova</translation>
+    </message>
+    <message>
+        <location line="-155" />
+        <location line="+59" />
+        <source>Added</source>
+        <translation>Aggiunto</translation>
+    </message>
+    <message>
+        <location line="-59" />
+        <location line="+59" />
+        <source>Changed</source>
+        <translation>Modificato</translation>
+    </message>
+    <message>
+        <location line="+9" />
+        <source>Not set</source>
+        <translation>Non impostato</translation>
+    </message>
+    <message>
+        <location line="+16" />
+        <source>Hide %1</source>
+        <translation>Nascondi %1</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>Show %1</source>
+        <translation>Mostra %1</translation>
+    </message>
+    <message>
+        <location line="-78" />
+        <location line="+87" />
+        <location line="+75" />
+        <source>%1 copied for 15 seconds.</source>
+        <translation>%1 copiato per 15 secondi.</translation>
+    </message>
+    <message>
+        <location line="-72" />
+        <source>Copy %1</source>
+        <translation>Copia %1</translation>
+    </message>
+    <message>
+        <location line="-393" />
+        <location line="+407" />
+        <source>Removed: %1</source>
+        <translation>Rimosso: %1</translation>
+    </message>
+    <message>
+        <location line="+21" />
+        <source>Restore this version</source>
+        <translation>Ripristina questa versione</translation>
+    </message>
+    <message>
+        <location line="+14" />
+        <source>No earlier versions yet</source>
+        <translation>Ancora nessuna versione precedente</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>When you change this entry, the values it had before are kept here.</source>
+        <translation>Quando modifichi questo elemento, i valori precedenti restano qui.</translation>
+    </message>
+    <message>
+        <location line="+7" />
+        <source>Could not load</source>
+        <translation>Impossibile caricare</translation>
+    </message>
+    <message>
+        <location line="-464" />
+        <source>Oldest saved version</source>
+        <translation>Versione salvata più vecchia</translation>
+    </message>
+    <message>
+        <location line="+3" />
+        <source>No visible changes</source>
+        <translation>Nessuna modifica visibile</translation>
+    </message>
+    <message>
+        <location line="+5" />
+        <source>Changed: %1</source>
+        <translation>Modificato: %1</translation>
+    </message>
+    <message>
+        <location line="+3" />
+        <source>Added: %1</source>
+        <translation>Aggiunto: %1</translation>
+    </message>
+    <message>
+        <location line="+115" />
+        <source>Now</source>
+        <translation>Adesso</translation>
+    </message>
+    <message>
+        <location line="+353" />
+        <source>Link</source>
+        <translation>Link</translation>
     </message>
 </context>
 <context>
@@ -3483,7 +3559,12 @@
 <context>
     <name>JoinPage</name>
     <message>
-        <location filename="../qml/JoinPage.qml" line="+53" />
+        <location filename="../qml/JoinPage.qml" line="+42" />
+        <source>Paste the link from the other device first</source>
+        <translation>Incolla prima il link dell’altro dispositivo</translation>
+    </message>
+    <message>
+        <location line="+11" />
         <source>This is the code of another new device. Scan the code of a device that already has your vault.</source>
         <translation>Questo è il codice di un altro dispositivo nuovo. Scansiona quello di un dispositivo che ha già la cassaforte.</translation>
     </message>
@@ -3563,7 +3644,12 @@
         <translation>Sul dispositivo che ha la cassaforte, apri Dispositivi → Aggiungi un dispositivo e mostra il codice a questa fotocamera.</translation>
     </message>
     <message>
-        <location line="+23" />
+        <location line="+15" />
+        <source>The device that has your vault shows its link under Devices → Add a device.</source>
+        <translation>Il dispositivo che ha la cassaforte mostra il suo link in Dispositivi → Aggiungi un dispositivo.</translation>
+    </message>
+    <message>
+        <location line="+8" />
         <source>Link from the other device</source>
         <translation>Link dell’altro dispositivo</translation>
     </message>
@@ -3578,28 +3664,18 @@
         <translation>Unisciti alla cassaforte</translation>
     </message>
     <message>
-        <location line="+25" />
-        <location line="+2" />
-        <source>Copied</source>
-        <translation>Copiata</translation>
-    </message>
-    <message>
-        <location line="-246" />
-        <source>Paste the link from the other device first</source>
-        <translation>Incolla prima il link dell’altro dispositivo</translation>
-    </message>
-    <message>
-        <location line="+201" />
-        <source>The device that has your vault shows its link under Devices → Add a device.</source>
-        <translation>Il dispositivo che ha la cassaforte mostra il suo link in Dispositivi → Aggiungi un dispositivo.</translation>
-    </message>
-    <message>
-        <location line="+36" />
+        <location line="+18" />
         <source>Or give this computer’s link to the other device</source>
         <translation>Oppure passa il link di questo computer all’altro dispositivo</translation>
     </message>
     <message>
         <location line="+7" />
+        <location line="+2" />
+        <source>Copied</source>
+        <translation>Copiata</translation>
+    </message>
+    <message>
+        <location line="-2" />
         <source>Copy link</source>
         <translation>Copia il link</translation>
     </message>
@@ -3677,7 +3753,7 @@
         <translation>Sincronizzazione non riuscita: {reason}</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+3" />
         <source>Action needed - recover your changes</source>
         <translation>Azione necessaria: ripristina le modifiche</translation>
     </message>
@@ -3702,7 +3778,7 @@
         <translation>Tessera - sincronizzazione non riuscita: {reason}</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+3" />
         <source>Tessera - recovery needed</source>
         <translation>Tessera - recupero necessario</translation>
     </message>
@@ -3767,36 +3843,56 @@
         <translation>{n} giorni fa</translation>
     </message>
     <message>
-        <location line="-24" />
+        <location line="-28" />
         <source>This computer has no vault yet</source>
         <translation>Questo computer non dispone ancora di un vault</translation>
     </message>
     <message>
-        <location line="+7" />
+        <location line="+9" />
         <source>Tessera - not set up yet</source>
         <translation>Tessera - non ancora configurata</translation>
     </message>
     <message>
-        <location line="+10" />
+        <location line="+12" />
         <source>Set up Tessera…</source>
         <translation>Configura Tessera…</translation>
+    </message>
+    <message>
+        <location line="-16" />
+        <source>{reason} is offline · synced {ago}</source>
+        <translation>{reason} è offline · sincronizzato {ago}</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Some devices are offline · synced {ago}</source>
+        <translation>Alcuni dispositivi sono offline · sincronizzato {ago}</translation>
+    </message>
+    <message>
+        <location line="+7" />
+        <source>Tessera - {reason} is offline · synced {ago}</source>
+        <translation>Tessera - {reason} è offline · sincronizzato {ago}</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Tessera - some devices are offline · synced {ago}</source>
+        <translation>Tessera - alcuni dispositivi sono offline · sincronizzato {ago}</translation>
     </message>
 </context>
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../qml/MainWindow.qml" line="+17" />
+        <location filename="../qml/MainWindow.qml" line="+18" />
         <source>Tessera</source>
         <translation>Tessera</translation>
     </message>
     <message>
-        <location line="+257" />
-        <location line="+1301" />
+        <location line="+258" />
+        <location line="+1304" />
         <source>System default</source>
         <translation>Predefinito del sistema</translation>
     </message>
     <message>
-        <location line="-1300" />
+        <location line="-1303" />
         <source>15 minutes</source>
         <translation>15 minuti</translation>
     </message>
@@ -3906,7 +4002,7 @@
         <translation>Tessera continua a correre in sottofondo. Aprilo con il collegamento o dal menu dell&apos;applicazione.</translation>
     </message>
     <message>
-        <location line="+866" />
+        <location line="+868" />
         <source>New group</source>
         <translation>Nuovo gruppo</translation>
     </message>
@@ -3916,18 +4012,18 @@
         <translation>Rinomina gruppo</translation>
     </message>
     <message>
-        <location line="+347" />
+        <location line="+337" />
         <location line="+1" />
         <source>Copied</source>
         <translation>Copiata</translation>
     </message>
     <message>
-        <location line="+353" />
+        <location line="+376" />
         <source>Syncing…</source>
         <translation>Sincronizzazione…</translation>
     </message>
     <message>
-        <location line="-97" />
+        <location line="-109" />
         <source>Undo</source>
         <translation>Annulla</translation>
     </message>
@@ -3947,7 +4043,7 @@
         <translation>Cosa fare</translation>
     </message>
     <message>
-        <location line="+55" />
+        <location line="+64" />
         <source>No vault on this computer</source>
         <translation>Questo dispositivo non ha ancora una cassaforte</translation>
     </message>
@@ -3967,18 +4063,18 @@
         <translation>Necessario il recupero</translation>
     </message>
     <message>
-        <location line="+16" />
+        <location line="+19" />
         <source>Last sync failed - %1</source>
         <translation>Ultima sincronizzazione non riuscita: %1</translation>
     </message>
     <message>
-        <location line="+3" />
+        <location line="+6" />
         <source>Last synced %1</source>
         <translation>Ultima sincronizzazione: %1</translation>
     </message>
     <message>
-        <location line="-11" />
-        <location line="+13" />
+        <location line="-14" />
+        <location line="+16" />
         <source>Not synced yet</source>
         <translation>Non ancora sincronizzato</translation>
     </message>
@@ -4003,7 +4099,7 @@
         <translation>Salva · +%1 −%2</translation>
     </message>
     <message>
-        <location line="-53" />
+        <location line="-56" />
         <source>Synced · Update ›</source>
         <translation>Allineato · Aggiorna ›</translation>
     </message>
@@ -4013,7 +4109,7 @@
         <translation>Allineato · %1</translation>
     </message>
     <message>
-        <location line="-1702" />
+        <location line="-1717" />
         <source>System</source>
         <translation>Sistema</translation>
     </message>
@@ -4028,7 +4124,7 @@
         <translation>Scuro</translation>
     </message>
     <message>
-        <location line="+1019" />
+        <location line="+1021" />
         <source>Enter a name for the group.</source>
         <translation>Inserisci un nome per il gruppo.</translation>
     </message>
@@ -4049,13 +4145,13 @@
         <translation>I nomi dei gruppi sono limitati a 64 caratteri</translation>
     </message>
     <message>
-        <location line="-626" />
+        <location line="-627" />
         <location line="+396" />
         <source>The vault locked, so other devices can no longer connect.</source>
         <translation>Il caveau si è bloccato, quindi gli altri dispositivi non possono più connettersi.</translation>
     </message>
     <message>
-        <location line="+364" />
+        <location line="+365" />
         <source>Update your other devices to change this hidden space.</source>
         <translation>Aggiorna gli altri dispositivi per modificare questo spazio nascosto.</translation>
     </message>
@@ -4068,6 +4164,16 @@
         <location line="+0" />
         <source>If one is no longer in use, open Tessera with the master password and remove it in Devices.</source>
         <translation>Se uno non è più in uso, apri Tessera con la password principale e rimuovilo in Dispositivi.</translation>
+    </message>
+    <message>
+        <location line="+529" />
+        <source>%1 is offline · synced %2</source>
+        <translation>%1 è offline · sincronizzato %2</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>Some devices are offline · synced %1</source>
+        <translation>Alcuni dispositivi sono offline · sincronizzato %1</translation>
     </message>
 </context>
 <context>
@@ -4101,7 +4207,7 @@
 <context>
     <name>MarkdownNote</name>
     <message>
-        <location filename="../qml/MarkdownNote.qml" line="+57" />
+        <location filename="../qml/MarkdownNote.qml" line="+68" />
         <source>Hide %1</source>
         <translation>Nascondi %1</translation>
     </message>
@@ -4170,30 +4276,30 @@
 <context>
     <name>Overlay</name>
     <message>
-        <location filename="../qml/Overlay.qml" line="+18" />
+        <location filename="../qml/Overlay.qml" line="+19" />
         <source>Tessera</source>
         <translation>Tessera</translation>
     </message>
     <message>
-        <location line="+93" />
+        <location line="+94" />
         <source>All</source>
         <translation>Tutto</translation>
     </message>
     <message>
-        <location line="+166" />
-        <location line="+35" />
+        <location line="+173" />
+        <location line="+36" />
         <source>Hotkeys</source>
         <translation>Tasti di scelta rapida</translation>
     </message>
     <message>
-        <location line="-34" />
-        <location line="+35" />
+        <location line="-35" />
+        <location line="+36" />
         <source>Lock session</source>
         <translation>Blocca</translation>
     </message>
     <message>
-        <location line="-31" />
-        <location line="+88" />
+        <location line="-32" />
+        <location line="+89" />
         <source>Edit</source>
         <translation>Modifica</translation>
     </message>
@@ -4281,12 +4387,12 @@
     </message>
     <message>
         <location line="-20" />
-        <location line="+1610" />
+        <location line="+1698" />
         <source>Entry type</source>
         <translation>Tipo di voce</translation>
     </message>
     <message>
-        <location line="-1608" />
+        <location line="-1696" />
         <source>Discard</source>
         <translation>Ignora</translation>
     </message>
@@ -4307,20 +4413,20 @@
     </message>
     <message>
         <location line="+7" />
-        <location line="+1766" />
+        <location line="+1854" />
         <source>Type</source>
         <translation>Digitare</translation>
     </message>
     <message>
-        <location line="-1765" />
+        <location line="-1853" />
         <location line="+33" />
         <location line="+5" />
-        <location line="+1736" />
+        <location line="+1824" />
         <source>Copy</source>
         <translation>Copia</translation>
     </message>
     <message>
-        <location line="-1772" />
+        <location line="-1860" />
         <source>Generator settings</source>
         <translation>Impostazioni del generatore</translation>
     </message>
@@ -4381,12 +4487,12 @@
         <translation>PIN</translation>
     </message>
     <message>
-        <location line="+1999" />
+        <location line="+2087" />
         <source>Copy instead</source>
         <translation>Copia invece</translation>
     </message>
     <message>
-        <location line="-1996" />
+        <location line="-2084" />
         <source>Username</source>
         <translation>Nome utente</translation>
     </message>
@@ -4402,19 +4508,19 @@
     </message>
     <message>
         <location line="+3" />
-        <location line="+1701" />
+        <location line="+1789" />
         <source>Code</source>
         <translation>Codice</translation>
     </message>
     <message>
-        <location line="-1699" />
-        <location line="+1498" />
+        <location line="-1787" />
+        <location line="+1586" />
         <location line="+1" />
         <source>New entry</source>
         <translation>Nuovo elemento</translation>
     </message>
     <message>
-        <location line="-1497" />
+        <location line="-1585" />
         <source>Details</source>
         <translation>Dettagli</translation>
     </message>
@@ -4444,7 +4550,7 @@
         <translation>Registro</translation>
     </message>
     <message>
-        <location line="+1506" />
+        <location line="+1594" />
         <location line="+1" />
         <source>More actions</source>
         <translation>Altre azioni</translation>
@@ -4455,7 +4561,7 @@
         <translation>Registro (Ctrl+Shift+A)</translation>
     </message>
     <message>
-        <location line="+680" />
+        <location line="+681" />
         <source>Move to trash?</source>
         <translation>Spostare nel cestino?</translation>
     </message>
@@ -4470,12 +4576,12 @@
         <translation>Sposta nel cestino</translation>
     </message>
     <message>
-        <location line="-2201" />
+        <location line="-2290" />
         <source>Generated passwords</source>
         <translation>Password generate</translation>
     </message>
     <message>
-        <location line="+141" />
+        <location line="+142" />
         <source>%1 match in All groups</source>
         <translation>%1 corrisponde in tutti i gruppi</translation>
     </message>
@@ -4490,7 +4596,7 @@
         <translation>Niente nemmeno negli altri gruppi</translation>
     </message>
     <message>
-        <location line="+103" />
+        <location line="+158" />
         <location line="+99" />
         <source>QR scanned. Select an entry and press Enter to add or replace its TOTP.</source>
         <translation>QR scansionato. Seleziona una voce e premi Invio per aggiungere o sostituire il suo TOTP.</translation>
@@ -4546,7 +4652,7 @@
         <translation>Voce salvata</translation>
     </message>
     <message>
-        <location line="+367" />
+        <location line="+399" />
         <source>Generated passwords (Ctrl+P)</source>
         <translation>Password generate (Ctrl+P)</translation>
     </message>
@@ -4668,7 +4774,7 @@
         <translation>Sblocca Tessera</translation>
     </message>
     <message>
-        <location line="+100" />
+        <location line="+101" />
         <source>This entry already exists</source>
         <translation>Questo elemento esiste già</translation>
     </message>
@@ -4689,12 +4795,12 @@
         <translation>Apri quello salvato</translation>
     </message>
     <message>
-        <location line="-2281" />
+        <location line="-2371" />
         <source>Open in window</source>
         <translation>Apri nella finestra</translation>
     </message>
     <message>
-        <location line="+1509" />
+        <location line="+1598" />
         <source>The scanned code was not saved.</source>
         <translation>Il codice scansionato non è stato salvato.</translation>
     </message>
@@ -4709,7 +4815,7 @@
         <translation>Cerca</translation>
     </message>
     <message>
-        <location line="-981" />
+        <location line="-1013" />
         <source>Copied</source>
         <translation>Copiato</translation>
     </message>
@@ -4722,12 +4828,12 @@
         </translation>
     </message>
     <message>
-        <location line="-551" />
+        <location line="-607" />
         <source>Card or details</source>
         <translation>Carta o dettagli</translation>
     </message>
     <message>
-        <location line="+1621" />
+        <location line="+1709" />
         <source>Lock now</source>
         <translation>Blocca ora</translation>
     </message>
@@ -4740,6 +4846,11 @@
         <location line="+9" />
         <source>Copy the code</source>
         <translation>Copia il codice</translation>
+    </message>
+    <message>
+        <location line="-1910" />
+        <source>History</source>
+        <translation>Cronologia</translation>
     </message>
 </context>
 <context>
@@ -5609,7 +5720,7 @@
 <context>
     <name>TesseraPalette</name>
     <message>
-        <location filename="../qml/TesseraPalette.qml" line="+96" />
+        <location filename="../qml/TesseraPalette.qml" line="+97" />
         <source>Note</source>
         <translation>Nota</translation>
     </message>
@@ -5883,12 +5994,7 @@
         <translation>Sblocca</translation>
     </message>
     <message>
-        <location line="+11" />
-        <source>Your devices can now connect to this computer to stay in sync. You can change this in Settings.</source>
-        <translation>Ora i tuoi dispositivi possono connettersi a questo computer per restare sincronizzati. Puoi cambiarlo nelle Impostazioni.</translation>
-    </message>
-    <message>
-        <location line="-21" />
+        <location line="-10" />
         <source>Enter your master password</source>
         <translation>Inserisci la tua password principale</translation>
     </message>
@@ -6412,7 +6518,7 @@
         <translation>Inserisci mese e anno, ad esempio 08/29.</translation>
     </message>
     <message>
-        <location line="+33" />
+        <location line="+34" />
         <source>Master password changed</source>
         <translation>La password principale è cambiata</translation>
     </message>
@@ -6542,7 +6648,7 @@
         <translation>Impostazioni…</translation>
     </message>
     <message>
-        <location line="+2" />
+        <location line="+3" />
         <source>Sync failed - {reason}</source>
         <translation>Sincronizzazione non riuscita: {reason}</translation>
     </message>
@@ -6597,7 +6703,7 @@
         <translation>Tessera - recupero necessario</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+2" />
         <source>Tessera - sync failed: {reason}</source>
         <translation>Tessera - sincronizzazione non riuscita: {reason}</translation>
     </message>
@@ -6612,7 +6718,7 @@
         <translation>Tessera - sbloccata · sincronizzata {ago}</translation>
     </message>
     <message>
-        <location line="+3" />
+        <location line="+4" />
         <source>Tessera is locked</source>
         <translation>Tessera è bloccata</translation>
     </message>
@@ -7182,17 +7288,17 @@
         <translation>Le voci sono limitate a 1 MiB</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="-199" />
+        <location filename="rust.cpp" line="-203" />
         <source>Code saved to %1</source>
         <translation>Codice salvato in %1</translation>
     </message>
     <message>
-        <location line="+86" />
+        <location line="+87" />
         <source>Saving the code…</source>
         <translation>Salvataggio del codice…</translation>
     </message>
     <message>
-        <location line="-101" />
+        <location line="-102" />
         <source>Auto-Type cannot type this value. Copy it instead.</source>
         <translation>Auto-Type non può digitare questo valore. Copialo invece.</translation>
     </message>
@@ -7247,7 +7353,7 @@
         <translation>Gruppo «%1» ripristinato</translation>
     </message>
     <message>
-        <location line="+19" />
+        <location line="+20" />
         <source>Moving</source>
         <translation>Spostamento</translation>
     </message>
@@ -7287,7 +7393,7 @@
         <translation>Password aggiornata in Tessera</translation>
     </message>
     <message>
-        <location line="-27" />
+        <location line="-28" />
         <source>Login updated in Tessera</source>
         <translation>Login aggiornato in Tessera</translation>
     </message>
@@ -7297,17 +7403,17 @@
         <translation>Voce aggiornata in Tessera</translation>
     </message>
     <message>
-        <location line="+126" />
+        <location line="+130" />
         <source>The old password is in History</source>
         <translation>La vecchia password è in Cronologia</translation>
     </message>
     <message>
-        <location line="-121" />
+        <location line="-125" />
         <source>General</source>
         <translation>Generale</translation>
     </message>
     <message>
-        <location line="+126" />
+        <location line="+130" />
         <source>The scanned code was not saved.</source>
         <translation>Il codice scansionato non è stato salvato.</translation>
     </message>
@@ -7327,17 +7433,17 @@
         <translation>Questo computer non dispone ancora di un vault</translation>
     </message>
     <message>
-        <location line="-52" />
+        <location line="-54" />
         <source>Tessera - not set up yet</source>
         <translation>Tessera - non ancora configurata</translation>
     </message>
     <message>
-        <location line="-14" />
+        <location line="-15" />
         <source>Set up Tessera…</source>
         <translation>Configura Tessera…</translation>
     </message>
     <message>
-        <location line="-114" />
+        <location line="-115" />
         <source>A file with that name already exists</source>
         <translation>Esiste già un file con questo nome</translation>
     </message>
@@ -7352,7 +7458,7 @@
         <translation>Inserisci la password principale del backup</translation>
     </message>
     <message>
-        <location line="+97" />
+        <location line="+101" />
         <source>Tessera could not accept connections on this computer. Another program may be using the port.</source>
         <translation>Tessera non ha potuto accettare connessioni su questo computer. Un altro programma potrebbe usare la porta.</translation>
     </message>
@@ -7417,7 +7523,7 @@
         <translation>Password errata</translation>
     </message>
     <message>
-        <location line="-203" />
+        <location line="-207" />
         <source>Auto-Type is not available here. Copy the value instead.</source>
         <translation>Auto-Type non è disponibile qui. Copia invece il valore.</translation>
     </message>
@@ -7427,7 +7533,7 @@
         <translation>Auto-Type non è stato consentito. Copia invece il valore.</translation>
     </message>
     <message>
-        <location line="+136" />
+        <location line="+140" />
         <source>The desktop did not answer the Auto-Type permission request. Copy the value instead.</source>
         <translation>Il desktop non ha risposto alla richiesta di autorizzazione di Auto-Type. Copia invece il valore.</translation>
     </message>
@@ -7457,7 +7563,7 @@
         <translation>Impossibile aprire le impostazioni delle scorciatoie del desktop.</translation>
     </message>
     <message>
-        <location line="-134" />
+        <location line="-138" />
         <source>Caps Lock is on and could not be turned off for Auto-Type. Copy the value instead.</source>
         <translation>Bloc Maiusc è attivo e non è stato possibile disattivarlo per Auto-Type. Copia invece il valore.</translation>
     </message>
@@ -7507,22 +7613,22 @@
         <translation>Immagine: %1</translation>
     </message>
     <message>
-        <location line="+23" />
+        <location line="+24" />
         <source>Notes could not be searched. Titles, usernames and websites are still searched.</source>
         <translation>Impossibile cercare nelle note. Titoli, nomi utente e siti web vengono ancora cercati.</translation>
     </message>
     <message>
-        <location line="+115" />
+        <location line="+118" />
         <source>Undone</source>
         <translation>Annullato</translation>
     </message>
     <message>
-        <location line="-118" />
+        <location line="-121" />
         <source>Network name is required</source>
         <translation>Il nome della rete è obbligatorio</translation>
     </message>
     <message>
-        <location line="+100" />
+        <location line="+103" />
         <source>This Wi-Fi network is already saved. Change its name to keep both, or open the saved one instead.</source>
         <translation>Questa rete Wi-Fi è già salvata. Cambia il nome per tenerle entrambe, oppure apri quella salvata.</translation>
     </message>
@@ -7532,22 +7638,22 @@
         <translation>Aggiorna questi dispositivi per modificare questo spazio nascosto: %1.</translation>
     </message>
     <message>
-        <location line="-130" />
+        <location line="-133" />
         <source>Name</source>
         <translation>Nome</translation>
     </message>
     <message>
-        <location line="-43" />
+        <location line="-44" />
         <source>Email</source>
         <translation>E-mail</translation>
     </message>
     <message>
-        <location line="+60" />
+        <location line="+61" />
         <source>Phone</source>
         <translation>Telefono</translation>
     </message>
     <message>
-        <location line="-88" />
+        <location line="-89" />
         <source>Address line 1</source>
         <translation>Indirizzo, riga 1</translation>
     </message>
@@ -7562,22 +7668,22 @@
         <translation>Città</translation>
     </message>
     <message>
-        <location line="+93" />
+        <location line="+95" />
         <source>State or region</source>
         <translation>Provincia</translation>
     </message>
     <message>
-        <location line="-23" />
+        <location line="-24" />
         <source>Postal code</source>
         <translation>CAP</translation>
     </message>
     <message>
-        <location line="-67" />
+        <location line="-68" />
         <source>Country</source>
         <translation>Paese</translation>
     </message>
     <message>
-        <location line="+41" />
+        <location line="+42" />
         <source>Marked “%1” as done</source>
         <translation>«%1» segnato come fatto</translation>
     </message>
@@ -7602,7 +7708,7 @@
         <translation>Salvataggio della voce</translation>
     </message>
     <message>
-        <location line="+77" />
+        <location line="+80" />
         <source>This pairing request has expired. Ask again from the browser.</source>
         <translation>Questa richiesta di accoppiamento è scaduta. Richiedila di nuovo dal browser.</translation>
     </message>
@@ -7612,12 +7718,12 @@
         <translation>Questo browser è già stato rimosso.</translation>
     </message>
     <message>
-        <location line="-183" />
+        <location line="-187" />
         <source>%1 wants to connect to Tessera</source>
         <translation>%1 vuole connettersi a Tessera</translation>
     </message>
     <message>
-        <location line="+89" />
+        <location line="+90" />
         <source>Open Tessera to allow or refuse it.</source>
         <translation>Apri Tessera per consentirlo o rifiutarlo.</translation>
     </message>
@@ -7637,24 +7743,49 @@
         <translation>Salvato con il codice 2FA</translation>
     </message>
     <message>
-        <location line="+99" />
+        <location line="+102" />
         <source>Use</source>
         <translation>Uso</translation>
     </message>
     <message>
-        <location line="-126" />
+        <location line="-129" />
         <source>Only for the second step</source>
         <translation>Solo per il secondo passaggio</translation>
     </message>
     <message>
-        <location line="-78" />
+        <location line="-79" />
         <source>Added</source>
         <translation>Aggiunta</translation>
     </message>
     <message>
-        <location line="+203" />
+        <location line="+207" />
         <source>Updated</source>
         <translation>Aggiornata</translation>
+    </message>
+    <message>
+        <location line="-145" />
+        <source>Markdown</source>
+        <translation>Markdown</translation>
+    </message>
+    <message>
+        <location line="+163" />
+        <source>{reason} is offline · synced {ago}</source>
+        <translation>{reason} è offline · sincronizzato {ago}</translation>
+    </message>
+    <message>
+        <location line="-111" />
+        <source>Some devices are offline · synced {ago}</source>
+        <translation>Alcuni dispositivi sono offline · sincronizzato {ago}</translation>
+    </message>
+    <message>
+        <location line="+18" />
+        <source>Tessera - {reason} is offline · synced {ago}</source>
+        <translation>Tessera - {reason} è offline · sincronizzato {ago}</translation>
+    </message>
+    <message>
+        <location line="-4" />
+        <source>Tessera - some devices are offline · synced {ago}</source>
+        <translation>Tessera - alcuni dispositivi sono offline · sincronizzato {ago}</translation>
     </message>
 </context>
 </TS>

@@ -60,7 +60,7 @@ val kindFields: Map<Kind, List<FieldSpec>> = mapOf(
         FieldSpec(TOTP, R.string.field_totp_secret, secret = true),
         notes,
     ),
-    Kind.NOTE to listOf(FieldSpec(NOTES, R.string.field_note, multiline = true)),
+    Kind.NOTE to listOf(FieldSpec(NOTES, R.string.field_note, multiline = true), FieldSpec(URLS, R.string.field_websites, multiline = true, keyboard = KeyboardType.Uri)),
     Kind.CARD to listOf(
         FieldSpec(CARD_HOLDER, R.string.field_card_holder),
         FieldSpec(CARD_NUMBER, R.string.field_card_number, secret = true, monospace = true, keyboard = KeyboardType.Number),

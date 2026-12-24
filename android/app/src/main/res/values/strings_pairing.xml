@@ -41,7 +41,7 @@
     <string name="guest_copying">Copying your vault to %1$s…</string>
     <string name="guest_added">%1$s was added</string>
     <string name="guest_added_text">Enter your master password on %1$s to open the vault there.</string>
-    <string name="guest_blocked">Other devices cannot reach it yet, %1$s shows what to do.</string>
+    <string name="guest_blocked">Its firewall keeps other devices out. %1$s shows how to open it.</string>
     <string name="guest_known">%1$s is already in your vault.</string>
     <string name="guest_declined">%1$s was not added</string>
     <string name="guest_taken">Another device already used this code</string>
@@ -67,8 +67,12 @@
     <string name="hint_check">Check that both are in the same network. Tessera keeps trying and goes on by itself.</string>
     <string name="hint_goes_on">The code stays scanned. Tessera goes on by itself as soon as the network is there.</string>
     <string name="hint_reason_network">One of them uses another Wi-Fi or a guest network</string>
-    <string name="hint_reason_vpn_here">VPN is on on this phone, turn it off for a moment</string>
-    <string name="hint_reason_vpn_there">VPN is on on the new device</string>
+    <string name="hint_reason_vpn_here">This phone uses a VPN, turn it off for a moment</string>
+    <string name="hint_reason_vpn_there">The new device uses a VPN</string>
+    <string name="twin_question">There was already a “%1$s” in your vault. Is it the same device, set up again?</string>
+    <string name="twin_remove">Yes, remove the old entry</string>
+    <string name="twin_keep">No, keep both</string>
+    <string name="twin_removed">The old entry “%1$s” was removed.</string>
     <string name="hint_reason_firewall">A firewall on the computer blocks the connection</string>
     <string name="hint_cable">A computer may also use a cable to the same router.</string>
     <string name="hint_open_wifi">Open Wi-Fi settings</string>

@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
 use tessera_api::{ApiError, ErrorCode, ListenView, SyncReport};
@@ -118,7 +118,7 @@ pub struct Shared {
     listen_change: Mutex<()>,
     pub next_session: std::sync::atomic::AtomicU64,
     pub changes: broadcast::Sender<Event>,
-    pub nearby: Option<Nearby>,
+    nearby: OnceLock<Option<Nearby>>,
     pub server: Arc<Mutex<Replica>>,
     pub trust: Arc<Trust>,
     pub invites: Arc<Invites>,
@@ -126,7 +126,7 @@ pub struct Shared {
     pub legacy: Vec<LegacyDevice>,
     pub legacy_peer: Option<LegacyPeer>,
     pub handle: Handle,
-    pub wake: Notify,
+    pub wake: Arc<Notify>,
     pub push: Option<Push>,
     keys: Mutex<KeyRing>,
     browser_vault: Mutex<Option<(u64, Vault)>>,
@@ -171,7 +171,7 @@ impl Shared {
                 temporary: None,
             }),
             changes,
-            nearby: None,
+            nearby: OnceLock::new(),
             server,
             trust,
             invites: Arc::new(Invites::default()),
@@ -179,7 +179,7 @@ impl Shared {
             legacy,
             legacy_peer,
             handle,
-            wake: Notify::new(),
+            wake: Arc::default(),
             push: None,
             keys: Mutex::new(KeyRing::default()),
             browser_vault: Mutex::new(None),
@@ -241,6 +241,19 @@ impl Shared {
             *cached = None;
         }
         reply
+    }
+
+    pub fn nearby(&self) -> Option<&Nearby> {
+        self.nearby
+            .get_or_init(|| {
+                let wake = self.wake.clone();
+                Nearby::start(move || wake.notify_one()).map_err(|error| eprintln!("tesserad: other devices cannot find this one by its key: {error}")).ok()
+            })
+            .as_ref()
+    }
+
+    pub fn has_other_devices(&self) -> bool {
+        self.members().is_ok_and(|members| members.devices.keys().any(|fingerprint| *fingerprint != self.me))
     }
 
     pub fn members(&self) -> Result<Members> {
@@ -311,7 +324,7 @@ impl Shared {
             listen.stop = Some(bound);
             listen.enabled = true;
             listen.temporary = if temporary { session } else { None };
-            if let Some(nearby) = &self.nearby {
+            if let Some(nearby) = self.nearby() {
                 let _ = nearby.advertise(&self.me, port);
             }
         } else {
@@ -320,7 +333,7 @@ impl Shared {
                 self.close_listen(listening);
             }
             let mut listen = lock(&self.listen);
-            if let Some(nearby) = &self.nearby {
+            if let Some(Some(nearby)) = self.nearby.get() {
                 nearby.unadvertise();
             }
             listen.enabled = false;
@@ -359,7 +372,7 @@ impl Shared {
             let port = listen.port;
             let stop = self.spawn_listen(listen)?;
             lock(&self.listen).stop = Some(stop);
-            if let Some(nearby) = &self.nearby {
+            if let Some(nearby) = self.nearby() {
                 let _ = nearby.advertise(&self.me, port);
             }
         }
@@ -402,7 +415,7 @@ impl Shared {
             .values()
             .filter(|member| member.fingerprint != self.me && member.kind == DeviceKind::Desktop)
             .flat_map(|member| {
-                let found = self.nearby.as_ref().map(|nearby| nearby.addresses(&member.fingerprint)).unwrap_or_default();
+                let found = self.nearby().map(|nearby| nearby.addresses(&member.fingerprint)).unwrap_or_default();
                 let mut seen = std::collections::BTreeSet::new();
                 let addresses: Vec<String> = found.into_iter().chain(member.addresses.iter().cloned()).filter(|address| seen.insert(address.clone())).collect();
                 addresses.into_iter().map(|address| Target { fingerprint: member.fingerprint.clone(), name: member.name.clone(), address })
@@ -575,4 +588,20 @@ pub fn address(host: &str, port: u16) -> String {
 
 pub fn locked() -> ApiError {
     ApiError::new(ErrorCode::Locked, "the vault is locked")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_computer_without_other_devices_never_looks_around_the_network() {
+        let directory = tempfile::TempDir::new().unwrap();
+        let identity = Identity::load_or_create(&directory.path().join("identity.pk8")).unwrap();
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let shared = Shared::new(directory.path().to_path_buf(), identity, "Desk".into(), None, Vec::new(), None, runtime.handle().clone()).unwrap();
+        assert!(!shared.has_other_devices());
+        assert!(shared.targets().unwrap().is_empty());
+        assert!(shared.nearby.get().is_none());
+    }
 }

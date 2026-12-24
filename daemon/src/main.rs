@@ -28,7 +28,6 @@ use tokio::sync::broadcast;
 
 use crate::legacy::LegacyPeer;
 use crate::push::Push;
-use crate::nearby::Nearby;
 use crate::state::{Listen, Shared};
 
 const TAKEOVER: Duration = Duration::from_secs(10);
@@ -163,7 +162,6 @@ fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
     let name = tessera_core::members::device_name(&args.name.unwrap_or_else(|| system::host_name().unwrap_or_else(|| "Desktop".into())))?;
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
     let mut shared = Shared::new(args.state.clone(), identity, name, listen, legacy, legacy_peer, runtime.handle().clone())?;
-    shared.nearby = Nearby::start(&shared.me, None).map_err(|error| eprintln!("tesserad: other devices cannot find this one by its key: {error}")).ok();
     let shared_for_push: Arc<std::sync::OnceLock<Arc<Shared>>> = Arc::new(std::sync::OnceLock::new());
     if let Some(credentials) = &args.push_credentials {
         let lookup = shared_for_push.clone();
@@ -172,6 +170,9 @@ fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
     }
     let shared = Arc::new(shared);
     let _ = shared_for_push.set(shared.clone());
+    if shared.has_other_devices() {
+        shared.nearby();
+    }
     shared.start_configured_listen().map_err(|error| format!("the daemon cannot listen for other devices: {}", error.message))?;
     let owner = uid(&args.owner)?;
     local::listen(shared.clone(), &args.socket, owner)?;

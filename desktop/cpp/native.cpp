@@ -11,13 +11,11 @@
 #include <QtCore/QMetaObject>
 #include <QtCore/QTranslator>
 #include <QtQml/QQmlEngine>
-#include <QtCore/QMimeData>
 #include <QtCore/QPointer>
 #include <QtCore/QTimer>
 #include <QtCore/QUrl>
 #include <QtCore/QVariant>
 #include <QtGui/QAction>
-#include <QtGui/QClipboard>
 #include <QtGui/QPalette>
 #include <QtGui/QDesktopServices>
 #include <QtGui/QGuiApplication>
@@ -149,6 +147,9 @@ QList<QAction*> traySeparators;
 
 QIcon trayIcon(int state)
 {
+    if (const QIcon own = platform::trayIcon(state); !own.isNull()) {
+        return own;
+    }
     QIcon theme(QIcon::fromTheme(QStringLiteral("dev.panzer.tessera.Desktop")));
     QPixmap source = theme.pixmap(64, 64);
     if (source.isNull()) {
@@ -205,10 +206,7 @@ void watchControlKey()
 
 void copyText(const QString& text)
 {
-    auto* data = new QMimeData;
-    data->setText(text);
-    platform::markSecret(data);
-    QGuiApplication::clipboard()->setMimeData(data);
+    platform::copySecret(text);
 }
 
 void applyTheme(bool dark)
@@ -282,6 +280,7 @@ void prepareApplication()
     QApplication::setQuitOnLastWindowClosed(false);
     auto* watcher = new WindowWatcher(QCoreApplication::instance());
     QCoreApplication::instance()->installEventFilter(watcher);
+    platform::prepare();
 }
 
 int execApplication()
@@ -298,7 +297,9 @@ void trayShow(const QString& labels, const QString& tooltip, int iconState)
 {
     if (!tray) {
         tray = new QSystemTrayIcon;
-        tray->connect(tray, &QSystemTrayIcon::activated, trayClicked);
+        if (platform::trayClickToggles()) {
+            tray->connect(tray, &QSystemTrayIcon::activated, trayClicked);
+        }
         trayMenu = new QMenu;
         trayMenu->setToolTipsVisible(false);
         tray->setContextMenu(trayMenu);
@@ -342,20 +343,7 @@ void trayHide()
 
 bool clearClipboardIf(const QString& text)
 {
-    auto* clipboard = QGuiApplication::clipboard();
-    const QString current = clipboard->text();
-    if (!current.isEmpty()) {
-        if (current != text) {
-            return false;
-        }
-        clipboard->clear();
-        return true;
-    }
-    if (!clipboard->ownsClipboard()) {
-        return false;
-    }
-    clipboard->clear();
-    return true;
+    return platform::clearSecretIf(text);
 }
 
 bool anyWindowActive()

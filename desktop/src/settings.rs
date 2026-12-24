@@ -2,9 +2,8 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub use crate::platform::config_dir;
+pub use crate::platform::{DEFAULT_SHORTCUT, config_dir};
 
-pub const DEFAULT_SHORTCUT: &str = "Super+Shift+P";
 pub const OLD_DEFAULT_SHORTCUT: &str = "Super+P";
 pub const CONSENTS: [&str; 4] = ["unasked", "asked", "granted", "declined"];
 pub const DEFAULT_LOCK_AFTER: u32 = 24 * 60;

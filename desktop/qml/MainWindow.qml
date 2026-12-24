@@ -6,6 +6,7 @@ import QtQuick.Window
 import "Groups.js" as Groups
 import "Theme.js" as ThemeJs
 import "Versions.js" as Versions
+import "Keys.js" as Shown
 
 Window {
     id: main
@@ -1554,23 +1555,11 @@ Window {
     }
 
     function recordShortcutKey(event) {
-        let modifier = ""
         const mods = event.modifiers
+        const modifier = Shown.recorded((mods & Qt.MetaModifier) !== 0, (mods & Qt.ControlModifier) !== 0, (mods & Qt.AltModifier) !== 0, (mods & Qt.ShiftModifier) !== 0)
         const key = event.key
         if (key === Qt.Key_Control || key === Qt.Key_Shift || key === Qt.Key_Alt || key === Qt.Key_Meta || key === Qt.Key_Super_L || key === Qt.Key_Super_R) {
             return
-        }
-        if ((mods & Qt.MetaModifier) !== 0) {
-            modifier += "Super+"
-        }
-        if ((mods & Qt.ControlModifier) !== 0) {
-            modifier += "Ctrl+"
-        }
-        if ((mods & Qt.AltModifier) !== 0) {
-            modifier += "Alt+"
-        }
-        if ((mods & Qt.ShiftModifier) !== 0) {
-            modifier += "Shift+"
         }
         if (modifier.length === 0) {
             return

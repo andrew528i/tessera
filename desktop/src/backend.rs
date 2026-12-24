@@ -65,7 +65,7 @@ pub mod qobject {
         fn error_shown(self: Pin<&mut Backend>, message: QString);
         #[qsignal]
         #[cxx_name = "typingFailed"]
-        fn typing_failed(self: Pin<&mut Backend>, message: QString, offer_copy: bool, secret: bool);
+        fn typing_failed(self: Pin<&mut Backend>, message: QString, offer_copy: bool, secret: bool, permission: bool);
         #[qsignal]
         #[cxx_name = "copyWithdrawn"]
         fn copy_withdrawn(self: Pin<&mut Backend>);
@@ -572,6 +572,12 @@ pub mod qobject {
         #[cxx_name = "changePassword"]
         fn change_password(self: Pin<&mut Backend>, current: &QString, fresh: &QString, confirm: &QString);
         #[qinvokable]
+        #[cxx_name = "permissionsJson"]
+        fn permissions_json(self: &Backend) -> QString;
+        #[qinvokable]
+        #[cxx_name = "openPermission"]
+        fn open_permission(self: &Backend, id: &QString);
+        #[qinvokable]
         #[cxx_name = "createHiddenSpace"]
         fn create_hidden_space(self: Pin<&mut Backend>, hidden: &QString, confirm: &QString);
         #[qinvokable]
@@ -736,6 +742,7 @@ impl Backend {
                 self.as_mut().quick_deactivated();
                 return;
             }
+            Event::Tray(ref id) if id == "quit" && !platform::confirm_quit() => return,
             Event::Open(ref token) if !token.is_empty() => native::use_activation_token(&QString::from(token.as_str())),
             _ => {}
         }
@@ -751,6 +758,7 @@ impl Backend {
             Event::Locked => controller.screen_locked(),
             Event::Tray(id) => controller.tray_action(&id),
             Event::Open(_) => controller.open_main(String::new()),
+            Event::TypingAllowed => controller.typing_allowed(),
             Event::ShortcutStatus(token, status) => controller.shortcut_changed(token, status),
             Event::FocusFollowsMouse(_) | Event::ReducedMotion(_) | Event::QuickDeactivated => {}
         });
@@ -931,7 +939,7 @@ impl Backend {
             Update::Screen { screen, data } => self.screen_ready(text(screen), text(&data)),
             Update::ScreenFailed { screen } => self.screen_failed(text(screen)),
             Update::UndoAvailable(available) => self.as_mut().set_undo_available(available),
-            Update::TypingFailed { message, offer_copy, secret } => self.typing_failed(text(&crate::native::tr(&message)), offer_copy, secret),
+            Update::TypingFailed { message, offer_copy, secret, permission } => self.typing_failed(text(&crate::native::tr(&message)), offer_copy, secret, permission),
             Update::WithdrawCopy => self.copy_withdrawn(),
             Update::Throttled(seconds) => {
                 let message = if seconds > 0 { crate::native::trn("Too many wrong passwords. Try again in %1 s", &[&seconds.to_string()]) } else { String::new() };
@@ -1284,6 +1292,7 @@ impl qobject::Backend {
         let capabilities = crate::platform::shortcut::capabilities();
         let value = serde_json::json!({
             "shortcut": settings.shortcut,
+            "shortcutDefault": crate::settings::DEFAULT_SHORTCUT,
             "shortcutManaged": settings.shortcut_managed,
             "shortcutBackend": match capabilities.backend {
                 crate::platform::shortcut::Backend::Portal => "portal",
@@ -1406,7 +1415,17 @@ impl qobject::Backend {
     }
 
     pub fn quit_app(self: Pin<&mut Self>) {
-        self.drive(Controller::quit);
+        if platform::confirm_quit() {
+            self.drive(Controller::quit);
+        }
+    }
+
+    pub fn permissions_json(&self) -> QString {
+        QString::from(&Value::from(platform::permissions()).to_string())
+    }
+
+    pub fn open_permission(&self, id: &QString) {
+        platform::open_permission(&id.to_string());
     }
 
     pub fn generate_and_copy(self: Pin<&mut Self>) {

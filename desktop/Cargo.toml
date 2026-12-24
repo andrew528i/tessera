@@ -34,6 +34,9 @@ futures-lite = "2.7"
 x11rb = { version = "0.14", features = ["xtest"] }
 zbus = { version = "6.6", default-features = false, features = ["default-rt", "proxy", "service"] }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
+
 [build-dependencies]
 cxx-qt-build = "0.10"
 qt-build-utils = "0.10"

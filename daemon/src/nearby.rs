@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use mdns_sd::{ServiceDaemon, ServiceEvent, ServiceInfo};
+use mdns_sd::{ResolvedService, ServiceDaemon, ServiceEvent, ServiceInfo};
 
 use crate::state::address;
 
@@ -18,7 +18,7 @@ pub struct Nearby {
 }
 
 impl Nearby {
-    pub fn start(fingerprint: &str, port: Option<u16>) -> Result<Self, String> {
+    pub fn start(changed: impl Fn() + Send + 'static) -> Result<Self, String> {
         let mdns = ServiceDaemon::new().map_err(|error| error.to_string())?;
         let events = mdns.browse(TYPE).map_err(|error| error.to_string())?;
         let found = Arc::new(Mutex::new(BTreeMap::new()));
@@ -30,14 +30,8 @@ impl Nearby {
                 while let Ok(event) = events.recv() {
                     match event {
                         ServiceEvent::ServiceResolved(service) => {
-                            let Some(owner) = service.get_property_val_str(FINGERPRINT).map(str::to_owned) else {
-                                continue;
-                            };
-                            let ips: Vec<IpAddr> = service.get_addresses().iter().map(|ip| ip.to_ip_addr()).collect();
-                            let addresses = reachable(&ips, service.get_port());
-                            if !addresses.is_empty() {
-                                owners.insert(service.get_fullname().to_owned(), owner.clone());
-                                lock(&seen).insert(owner, addresses);
+                            if remember(&mut owners, &seen, &service) {
+                                changed();
                             }
                         }
                         ServiceEvent::ServiceRemoved(_, fullname) => {
@@ -50,11 +44,7 @@ impl Nearby {
                 }
             })
             .map_err(|error| error.to_string())?;
-        let nearby = Self { mdns, advertised: Mutex::default(), found };
-        if let Some(port) = port {
-            nearby.advertise(fingerprint, port)?;
-        }
-        Ok(nearby)
+        Ok(Self { mdns, advertised: Mutex::default(), found })
     }
 
     pub fn advertise(&self, fingerprint: &str, port: u16) -> Result<(), String> {
@@ -86,6 +76,19 @@ impl Nearby {
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn remember(owners: &mut BTreeMap<String, String>, found: &Mutex<BTreeMap<String, Vec<String>>>, service: &ResolvedService) -> bool {
+    let Some(owner) = service.get_property_val_str(FINGERPRINT).map(str::to_owned) else {
+        return false;
+    };
+    let ips: Vec<IpAddr> = service.get_addresses().iter().map(|ip| ip.to_ip_addr()).collect();
+    let addresses = reachable(&ips, service.get_port());
+    if addresses.is_empty() {
+        return false;
+    }
+    owners.insert(service.get_fullname().to_owned(), owner.clone());
+    lock(found).insert(owner, addresses.clone()).is_none_or(|known| known != addresses)
 }
 
 fn instance(fingerprint: &str) -> String {
@@ -145,6 +148,19 @@ fn rank(ip: Ipv4Addr) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_or_moved_device_is_reported_once_so_the_waiting_sync_starts_again() {
+        let service = |ip: &str| {
+            ServiceInfo::new(TYPE, "tessera-ab", "tessera-ab.local.", ip, 7700, &[(FINGERPRINT, "phone")][..]).unwrap().as_resolved_service()
+        };
+        let (mut owners, found) = (BTreeMap::new(), Mutex::new(BTreeMap::new()));
+        assert!(remember(&mut owners, &found, &service("192.168.1.20")), "the first address of a device");
+        assert!(!remember(&mut owners, &found, &service("192.168.1.20")), "the same announcement again changes nothing");
+        assert!(remember(&mut owners, &found, &service("192.168.1.77")), "the device moved to another address");
+        assert!(!remember(&mut owners, &found, &service("127.0.0.1")), "an address nobody can reach is no news");
+        assert_eq!(lock(&found)["phone"], ["192.168.1.77:7700"]);
+    }
 
     #[test]
     fn the_home_network_address_is_chosen_over_bridges_tunnels_and_public_ones() {

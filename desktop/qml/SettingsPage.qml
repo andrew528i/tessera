@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import "Keys.js" as Shown
 
 Item {
     id: settingsRoot
@@ -10,9 +11,9 @@ Item {
     readonly property string shortcutCommand: "tessera-desktop --quick"
     readonly property string shortcutState: main.settings.shortcutState || ""
     readonly property string shortcutText: {
-        const shortcut = main.settings.shortcut || ""
+        const shortcut = Shown.combination(main.settings.shortcut || "")
         if (main.recordingShortcut) {
-            return main.recordedShortcut.length > 0 ? main.recordedShortcut : qsTr("Press the keys, Enter to keep, Esc to cancel")
+            return main.recordedShortcut.length > 0 ? Shown.combination(main.recordedShortcut) : qsTr("Press the keys, Enter to keep, Esc to cancel")
         }
         if (shortcut.length === 0) {
             return qsTr("No shortcut")
@@ -21,7 +22,7 @@ Item {
         case "pending":
             return qsTr("Waiting for your answer in the desktop dialog…")
         case "bound":
-            return main.settings.shortcutActive || shortcut
+            return Shown.combination(main.settings.shortcutActive || "") || shortcut
         case "manual":
             return qsTr("Bind %1 in your desktop settings").arg(shortcut)
         case "off":
@@ -43,6 +44,17 @@ Item {
             return shortcut
         }
     }
+
+    property var permissions: []
+
+    function readPermissions() {
+        const found = main.api && main.api.permissionsJson ? main.api.permissionsJson() : "[]"
+        if (found !== JSON.stringify(permissions)) {
+            permissions = JSON.parse(found)
+        }
+    }
+
+    Timer { interval: 1500; repeat: true; triggeredOnStart: true; running: settingsRoot.visible && (settingsRoot.permissions.length > 0 || !triggered); property bool triggered: false; onTriggered: { triggered = true; settingsRoot.readPermissions() } }
 
     readonly property var flick: settingsScroll.contentItem
     property bool hiddenOpen: false
@@ -376,6 +388,41 @@ Item {
                     subtitle: main.status.hidden === true ? qsTr("Open the vault with the master password to change it") : qsTr("The password that locks and unlocks Tessera")
                     enabled: main.status.hidden !== true
                     onClicked: main.openChangePassword()
+                }
+            }
+
+            Label { visible: permissionsCard.visible; text: qsTr("Permissions"); color: theme.windowText; font.pixelSize: theme.fontLarge; font.weight: Font.DemiBold; Layout.topMargin: theme.spaceS }
+            SettingsCard {
+                id: permissionsCard
+                objectName: "permissionsCard"
+                visible: settingsRoot.permissions.length > 0
+                Repeater {
+                    model: settingsRoot.permissions.map(permission => permission.id)
+                    ColumnLayout {
+                        id: permissionRow
+                        required property int index
+                        required property string modelData
+                        readonly property string state: (settingsRoot.permissions[index] || {}).state || ""
+                        Layout.fillWidth: true
+                        spacing: 0
+                        SettingsDivider { visible: permissionRow.index > 0 }
+                        SettingsRow {
+                            icon: permissionRow.modelData === "accessibility" ? "keyboard" : "window"
+                            label: permissionRow.modelData === "accessibility" ? qsTr("Typing into other apps") : qsTr("Notifications")
+                            subtitle: permissionRow.state === "granted" ? qsTr("Allowed")
+                                : permissionRow.state === "unasked" ? qsTr("Tessera asks when it first needs this")
+                                : permissionRow.modelData === "accessibility" ? qsTr("Off. Allow Tessera under Accessibility and it can type logins for you.")
+                                : qsTr("Off. Tessera cannot tell you when a browser wants to connect.")
+                            OverlayButton {
+                                objectName: "permission-" + permissionRow.modelData
+                                Layout.alignment: Qt.AlignVCenter
+                                visible: permissionRow.state === "off" || permissionRow.state === "denied"
+                                compact: true
+                                text: qsTr("Open settings")
+                                onClicked: main.api.openPermission(permissionRow.modelData)
+                            }
+                        }
+                    }
                 }
             }
 

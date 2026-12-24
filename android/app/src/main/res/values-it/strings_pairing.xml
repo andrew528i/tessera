@@ -41,7 +41,7 @@
     <string name="guest_copying">Copia della cassaforte su %1$s…</string>
     <string name="guest_added">%1$s è stato aggiunto</string>
     <string name="guest_added_text">Inserisci la password principale su %1$s per aprire lì la cassaforte.</string>
-    <string name="guest_blocked">Gli altri dispositivi non riescono ancora a raggiungerlo: %1$s mostra cosa fare.</string>
+    <string name="guest_blocked">Il suo firewall blocca gli altri dispositivi. %1$s mostra come aprirlo.</string>
     <string name="guest_known">%1$s è già nella cassaforte.</string>
     <string name="guest_declined">%1$s non è stato aggiunto</string>
     <string name="guest_taken">Un altro dispositivo ha già usato questo codice</string>
@@ -67,8 +67,12 @@
     <string name="hint_check">Controlla che entrambi siano sulla stessa rete. Tessera continua a provare e proseguirà da solo.</string>
     <string name="hint_goes_on">Il codice resta scansionato. Tessera proseguirà da solo appena la rete sarà disponibile.</string>
     <string name="hint_reason_network">Uno dei due usa un altro Wi-Fi o una rete ospiti</string>
-    <string name="hint_reason_vpn_here">La VPN è attiva su questo telefono, disattivala un momento</string>
-    <string name="hint_reason_vpn_there">La VPN è attiva sul nuovo dispositivo</string>
+    <string name="hint_reason_vpn_here">Questo telefono usa una VPN, disattivala un momento</string>
+    <string name="hint_reason_vpn_there">Il nuovo dispositivo usa una VPN</string>
+    <string name="twin_question">Nella cassaforte c’era già un «%1$s». È lo stesso dispositivo, configurato di nuovo?</string>
+    <string name="twin_remove">Sì, rimuovi la voce vecchia</string>
+    <string name="twin_keep">No, tieni entrambi</string>
+    <string name="twin_removed">La voce vecchia «%1$s» è stata rimossa.</string>
     <string name="hint_reason_firewall">Un firewall sul computer blocca la connessione</string>
     <string name="hint_cable">Un computer può anche essere collegato via cavo allo stesso router.</string>
     <string name="hint_open_wifi">Apri le impostazioni Wi-Fi</string>

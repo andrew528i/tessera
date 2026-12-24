@@ -3880,6 +3880,7 @@ impl Batch<'_> {
     }
 
     pub fn save(&mut self, mut item: Item) -> Result<()> {
+        item.forget_unchanged(self.stamp);
         if let Some(tag) = self.tag.as_ref().filter(|_| self.space == Space::Hidden && !hidden::is_root(&item) && !hidden::is_tombstone(&item))
             && item.value(field::SPACE) != Some(tag.as_str())
         {
@@ -4593,6 +4594,24 @@ mod tests {
     use crate::members::DeviceKind;
 
     #[test]
+    fn a_note_keeps_its_websites_like_a_login() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut vault = Vault::create(&directory.path().join("replica.db"), b"password", test_kdf()).unwrap();
+        let note = vault
+            .create_item(Kind::Note, &[Change::set(field::TITLE, "Recovery codes"), Change::set(field::NOTES, "# Codes"), Change::set(field::URLS, "github.com\n https://github.com/settings \n")])
+            .unwrap();
+        assert_eq!(vault.item(note).unwrap().value(field::URLS), Some("https://github.com\nhttps://github.com/settings"), "the same website rules as a login");
+        vault.update(note, &[Change::set(field::URLS, "https://github.com\nhttps://docs.github.com")]).unwrap();
+        vault.update(note, &[Change::set(field::URLS, "")]).unwrap();
+        let item = vault.item(note).unwrap();
+        assert_eq!(item.value(field::URLS), None, "an empty list removes the field");
+        let kinds: Vec<_> = item.version_changes().into_iter().flatten().flatten().map(|change| (change.name, change.kind)).collect();
+        assert_eq!(kinds, [(field::URLS.to_string(), crate::item::FieldChangeKind::Changed)]);
+        assert_eq!(item.current_changes().unwrap()[0].kind, crate::item::FieldChangeKind::Removed);
+        assert_eq!(item.tags(), [crate::Tag::Note], "websites do not turn a note into a login");
+    }
+
+    #[test]
     fn a_legacy_vault_gets_a_signing_key_without_cutting_off_open_sessions() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("replica.db");
@@ -5243,6 +5262,18 @@ mod tests {
         assert_eq!(item.value(field::USERNAME), Some("me"));
         assert!(item.value(field::TOTP).is_some_and(|uri| uri.starts_with("otpauth://totp/Shop?secret=JBSWY3DPEHPK3PXP")));
         assert_eq!(item.value(field::NOTES), Some("keep me"));
+    }
+
+    #[test]
+    fn saving_an_entry_without_a_change_keeps_no_version() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut vault = Vault::create(&directory.path().join("replica.db"), b"password", test_kdf()).unwrap();
+        let id = vault.create_item(Kind::Login, &[Change::set(field::TITLE, "GitHub"), Change::secret(field::PASSWORD, "same")]).unwrap();
+        vault.update(id, &[Change::secret(field::PASSWORD, "same")]).unwrap();
+        vault.update(id, &[Change::set(field::TITLE, "GitHub")]).unwrap();
+        assert!(vault.item(id).unwrap().history.is_empty(), "saving the same values is not a version");
+        vault.update(id, &[Change::secret(field::PASSWORD, "other")]).unwrap();
+        assert_eq!(vault.item(id).unwrap().history.len(), 1);
     }
 
     #[test]

@@ -105,17 +105,6 @@ Item {
             enabled: mainUnlockPassword.text.length > 0 && !main.loading && !main.throttled
             onClicked: page.submit()
         }
-        Label {
-            objectName: "joinedListening"
-            visible: page.host.length > 0
-            Layout.fillWidth: true
-            Layout.topMargin: theme.spaceS
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.WordWrap
-            text: qsTr("Your devices can now connect to this computer to stay in sync. You can change this in Settings.")
-            color: theme.placeholderText
-            font.pixelSize: theme.fontSmall
-        }
     }
 
     function submit() {

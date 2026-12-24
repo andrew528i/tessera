@@ -12,6 +12,10 @@ AppDialog {
     readonly property string state: guest ? guest.state : ""
     readonly property string shown: guest ? "guest" : main.joiningResult.length > 0 ? "joined" : mode
     readonly property bool finished: state === "joined" || shown === "joined"
+    readonly property var added: finished ? main.devices.find(device => device.fingerprint === main.joinedFingerprint) || null : null
+    readonly property var twin: added && added.twin ? main.devices.find(device => device.fingerprint === added.twin) || null : null
+    property bool twinKept: false
+    property string twinRemoved: ""
     readonly property bool ended: finished || state === "taken" || state === "cancelled" || state === "expired" || state === "declined"
     readonly property string obstacle: guest && guest.obstacle ? guest.obstacle : ""
     readonly property bool silent: obstacle === "no-answer" || obstacle === "other-network"
@@ -32,6 +36,8 @@ AppDialog {
         scanBusy = false
         linkField.text = ""
         cameraScanner.problem = ""
+        twinKept = false
+        twinRemoved = ""
     }
     function expect(text) {
         const link = text.trim()
@@ -297,8 +303,6 @@ AppDialog {
                         case "connecting":
                         case "copying": return qsTr("Keep both devices on and Tessera open on them.")
                         case "joined": return qsTr("Enter your master password on %1 to open the vault there.").arg(name)
-                            + (dialog.guest.reached === false ? "\n\n" + qsTr("Other devices cannot reach it yet, %1 shows what to do.").arg(name) : "")
-                            + (main.listen.enabled && !main.listen.managed ? "\n\n" + qsTr("Your devices can now connect to this computer to stay in sync. You can change this in Settings.") : "")
                         case "taken": return qsTr("If that was not you, choose Start over on the new device and scan its new code.")
                         case "cancelled": return qsTr("Open the code on the new device again and scan it.")
                         case "lost": return qsTr("Tessera tries again by itself. Keep both devices on and on the same network.")
@@ -323,9 +327,9 @@ AppDialog {
                 spacing: theme.spaceS
                 Repeater {
                     model: {
-                        const here = dialog.guest && dialog.guest.vpn ? [qsTr("VPN is on on this computer, turn it off for a moment")] : []
+                        const here = dialog.guest && dialog.guest.vpn ? [qsTr("This computer uses a VPN, turn it off for a moment")] : []
                         const network = [qsTr("One of them uses another Wi-Fi, a guest network or mobile data")]
-                        const rest = [qsTr("VPN is on on the new device")].concat(dialog.obstacle === "no-answer" ? [qsTr("A firewall on the new computer blocks the connection")] : [])
+                        const rest = [qsTr("The new device uses a VPN")].concat(dialog.obstacle === "no-answer" ? [qsTr("A firewall on the new computer blocks the connection")] : [])
                         return dialog.obstacle === "no-answer" ? here.concat(network, rest) : network.concat(here, rest)
                     }
                     delegate: Label {
@@ -344,9 +348,49 @@ AppDialog {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 text: qsTr("Enter your master password on the new device to open the vault there.")
-                    + (main.listen.enabled && !main.listen.managed ? "\n\n" + qsTr("Your devices can now connect to this computer to stay in sync. You can change this in Settings.") : "")
                 color: theme.placeholderText
                 font.pixelSize: theme.fontBody
+            }
+
+            Label {
+                objectName: "guestBlocked"
+                visible: dialog.state === "joined" && dialog.guest.reached === false
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: dialog.guest ? qsTr("Its firewall keeps other devices out. %1 shows how to open it.").arg(dialog.guest.name) : ""
+                color: theme.placeholderText
+                font.pixelSize: theme.fontSmall
+            }
+            ColumnLayout {
+                objectName: "twinQuestion"
+                visible: dialog.twinRemoved.length > 0 || dialog.twin !== null && !dialog.twinKept
+                Layout.fillWidth: true
+                spacing: theme.spaceL
+                Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: theme.mid }
+                Label {
+                    objectName: "twinText"
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: dialog.twinRemoved.length > 0 ? qsTr("The old entry “%1” was removed.").arg(dialog.twinRemoved)
+                        : qsTr("There was already a “%1” in your vault. Is it the same device, set up again?").arg(dialog.twin ? dialog.twin.name : "")
+                    color: theme.windowText
+                    font.pixelSize: theme.fontBody
+                }
+                Flow {
+                    visible: dialog.twinRemoved.length === 0
+                    Layout.fillWidth: true
+                    spacing: theme.spaceM
+                    OverlayButton {
+                        objectName: "twinRemove"
+                        text: qsTr("Yes, remove the old entry")
+                        onClicked: {
+                            const twin = dialog.twin
+                            dialog.twinRemoved = twin.name
+                            main.api.removeDevice(twin.fingerprint)
+                        }
+                    }
+                    OverlayButton { objectName: "twinKeep"; variant: "quiet"; text: qsTr("No, keep both"); onClicked: dialog.twinKept = true }
+                }
             }
 
             RowLayout {

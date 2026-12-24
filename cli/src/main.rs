@@ -1539,6 +1539,7 @@ mod tests {
             behind: false,
             outdated: false,
             silent: false,
+            twin: None,
         }
     }
 

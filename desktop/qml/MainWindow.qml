@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import QtQuick.Window
 import "Groups.js" as Groups
 import "Theme.js" as ThemeJs
+import "Versions.js" as Versions
 
 Window {
     id: main
@@ -79,6 +80,7 @@ Window {
     property var invite: null
     property var baselineDevices: []
     property string joiningResult: ""
+    property string joinedFingerprint: ""
     property double inviteNow: 0
     property double inviteShownAt: 0
     property double countdownNow: Date.now()
@@ -1090,6 +1092,7 @@ Window {
                 main.guest = data
                 main.guestAnswered("")
                 if (joined) {
+                    main.joinedFingerprint = data.fingerprint
                     main.temporaryListen = false
                     main.refreshListen()
                     main.api.loadDevices()
@@ -1476,6 +1479,7 @@ Window {
             const known = baselineDevices.map(device => device.fingerprint)
             const joined = devices.find(device => !device.this && known.indexOf(device.fingerprint) < 0)
             if (joined) {
+                joinedFingerprint = joined.fingerprint
                 joiningResult = qsTr("%1 was added").arg(joined.name)
                 invite = null
                 pollTimer.stop()
@@ -1584,18 +1588,7 @@ Window {
     }
 
     function versionKey(version) {
-        let value = version
-        if (typeof value === "string") {
-            try {
-                value = JSON.parse(value)
-            } catch (error) {
-                return value
-            }
-        }
-        if (!value || typeof value !== "object") {
-            return String(value || "")
-        }
-        return JSON.stringify(Object.keys(value).sort().map(key => [key, value[key]]))
+        return Versions.key(version)
     }
 
     function loadHistoryVersion(version) {
@@ -1969,6 +1962,15 @@ Window {
         event.accepted = true
     }
 
+    function offlineLine() {
+        const offline = status.offline || []
+        if (offline.length === 0 || !status.lastSync) {
+            return ""
+        }
+        const ago = Groups.ago(Math.max(0, Math.floor(((status.now || Date.now()) - status.lastSync) / 1000)))
+        return offline.length === 1 ? qsTr("%1 is offline · synced %2").arg(offline[0]).arg(ago) : qsTr("Some devices are offline · synced %1").arg(ago)
+    }
+
     function statusLine() {
         if (!status.known) {
             return ""
@@ -1985,6 +1987,9 @@ Window {
         if (status.recovery) {
             return qsTr("Recovery needed")
         }
+        if (offlineLine().length > 0) {
+            return offlineLine()
+        }
         if (status.newerFormat === true) {
             return qsTr("Synced · Update ›")
         }
@@ -2000,6 +2005,9 @@ Window {
         }
         if (status.syncError && status.syncError.length > 0) {
             return qsTr("Last sync failed - %1").arg(status.syncError)
+        }
+        if (offlineLine().length > 0) {
+            return offlineLine()
         }
         if (status.lastSync) {
             return qsTr("Last synced %1").arg(Groups.ago(Math.max(0, Math.floor(((status.now || Date.now()) - status.lastSync) / 1000))))

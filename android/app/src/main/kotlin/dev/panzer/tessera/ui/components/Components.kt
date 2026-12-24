@@ -108,6 +108,7 @@ import dev.panzer.tessera.data.Apps
 import dev.panzer.tessera.data.Search
 import dev.panzer.tessera.data.Tags
 import dev.panzer.tessera.data.WebsiteIcons
+import dev.panzer.tessera.ui.continueMarkdownList
 import dev.panzer.tessera.ui.theme.ChoiceShape
 import dev.panzer.tessera.ui.theme.Mono
 import dev.panzer.tessera.ui.theme.Palette
@@ -337,6 +338,7 @@ fun TesseraTextField(
     problem: String? = null,
     insist: Boolean = false,
     highlight: VisualTransformation? = null,
+    markdownLists: Boolean = false,
 ) {
     val app = TesseraApplication.of(LocalContext.current)
     var revealed by remember { mutableStateOf(false) }
@@ -361,8 +363,9 @@ fun TesseraTextField(
         ) {
             BasicTextField(
                 value = current,
-                onValueChange = { next ->
+                onValueChange = { entered ->
                     app.touched()
+                    val next = (if (markdownLists && (!secret || revealed)) continueMarkdownList(current, entered) else null) ?: entered
                     val cleaned = typed?.invoke(next.text) ?: next.text
                     editing = when {
                         cleaned == next.text -> next
@@ -402,7 +405,7 @@ fun TesseraTextField(
                         secret -> KeyboardType.Password
                         else -> keyboardType
                     },
-                    imeAction = imeAction,
+                    imeAction = if (singleLine) imeAction else ImeAction.Default,
                     autoCorrectEnabled = !secret && keyboardType == KeyboardType.Text && capitalize,
                     capitalization = if (capitalize) KeyboardCapitalization.Sentences else KeyboardCapitalization.None,
                 ),
@@ -442,6 +445,7 @@ fun FieldRow(
     onClick: (() -> Unit)? = onCopy,
     trailing: @Composable (() -> Unit)? = null,
     masked: String = "••••••••••••",
+    badge: String? = null,
 ) {
     var revealed by remember(value) { mutableStateOf(false) }
     Row(
@@ -452,7 +456,13 @@ fun FieldRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = Palette.muted)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, style = MaterialTheme.typography.labelMedium, color = Palette.muted)
+                if (badge != null) {
+                    Spacer(Modifier.width(8.dp))
+                    Text(badge, style = MaterialTheme.typography.labelSmall, color = Palette.accent, modifier = Modifier.testTag("fieldBadge"))
+                }
+            }
             Spacer(Modifier.height(3.dp))
             if (protected) {
                 if (revealed) {

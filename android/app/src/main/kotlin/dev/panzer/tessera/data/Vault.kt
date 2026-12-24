@@ -107,6 +107,7 @@ private operator fun SyncResult.plus(other: SyncResult) = SyncResult(
     peers = peers + other.peers,
     reached = reached + other.reached,
     failures = failures + other.failures,
+    offline = (offline + other.offline).distinct(),
     inbox = inbox + other.inbox,
 )
 
@@ -124,7 +125,7 @@ private fun visible(tag: Tag): Boolean = when (tag) {
     else -> true
 }
 
-data class SyncState(val running: Boolean = false, val last: Long = 0, val error: String? = null)
+data class SyncState(val running: Boolean = false, val last: Long = 0, val error: String? = null, val offline: List<String> = emptyList())
 
 data class ItemOpening(val item: ItemDetails, val code: Result<Code>?)
 
@@ -1046,7 +1047,7 @@ class Vault(
             val now = System.currentTimeMillis()
             settings.setLastSync(now)
             settings.setLastFetch(now)
-            _sync.value = SyncState(running = false, last = now, error = null)
+            _sync.value = SyncState(running = false, last = now, error = null, offline = result.offline)
             if (core.isUnlocked()) reload()
             result
         } catch (cancelled: CancellationException) {
@@ -1056,7 +1057,7 @@ class Vault(
             val away = error is NoPeers || error is TesseraException.Network
             val line = "failed: ${error.message ?: error.javaClass.simpleName}"
             if (away) Diagnostics.logAnySpace("sync", line) else Diagnostics.log("sync", line)
-            _sync.update { it.copy(running = false, error = if (away) null else describe(context, error)) }
+            _sync.update { it.copy(running = false, error = if (away) null else describe(context, error), offline = (error as? NoPeers)?.offline ?: it.offline) }
             throw error
         }
     }
@@ -1067,7 +1068,7 @@ class Vault(
         val now = System.currentTimeMillis()
         settings.setLastSync(now)
         settings.setLastFetch(now)
-        _sync.update { if (it.running) it else it.copy(last = now, error = null) }
+        _sync.update { if (it.running) it else it.copy(last = now, error = null, offline = result.offline) }
         if (result.received > 0u && core.isUnlocked()) reload()
         result.received.toInt()
     }
@@ -1081,14 +1082,14 @@ class Vault(
         } else {
             val second = reach(others.filter { !it.desktop }, files = files, listed = !background, only = only)
             when {
-                first == null -> second ?: throw NoPeers()
+                first == null -> second ?: throw NoPeers(others.map { it.name }.distinct())
                 second == null -> first
                 else -> first + second
             }
         }
         if (result.peers == 0u) {
             Diagnostics.logAnySpace("sync", "nobody reachable: ${result.failures}")
-            throw NoPeers()
+            throw NoPeers(others.map { it.name }.distinct())
         }
         return result
     }

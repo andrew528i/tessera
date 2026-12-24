@@ -41,7 +41,7 @@
     <string name="guest_copying">Copiando o seu cofre para %1$s…</string>
     <string name="guest_added">%1$s foi adicionado</string>
     <string name="guest_added_text">Digite a sua senha mestra em %1$s para abrir o cofre lá.</string>
-    <string name="guest_blocked">Os outros dispositivos ainda não conseguem acessá-lo; %1$s mostra o que fazer.</string>
+    <string name="guest_blocked">O firewall dele bloqueia os outros dispositivos. %1$s mostra como liberar o acesso.</string>
     <string name="guest_known">%1$s já está no seu cofre.</string>
     <string name="guest_declined">%1$s não foi adicionado</string>
     <string name="guest_taken">Outro dispositivo já usou este código</string>
@@ -67,8 +67,12 @@
     <string name="hint_check">Verifique se os dois estão na mesma rede. O Tessera continua tentando e segue sozinho.</string>
     <string name="hint_goes_on">O código continua escaneado. O Tessera segue sozinho assim que houver rede.</string>
     <string name="hint_reason_network">Um deles usa outro Wi-Fi ou uma rede de convidados</string>
-    <string name="hint_reason_vpn_here">A VPN está ligada neste celular, desligue-a por um momento</string>
-    <string name="hint_reason_vpn_there">A VPN está ligada no novo dispositivo</string>
+    <string name="hint_reason_vpn_here">Este celular usa uma VPN, desligue-a por um momento</string>
+    <string name="hint_reason_vpn_there">O novo dispositivo usa uma VPN</string>
+    <string name="twin_question">Seu cofre já tinha um “%1$s”. É o mesmo dispositivo, configurado de novo?</string>
+    <string name="twin_remove">Sim, remover a entrada antiga</string>
+    <string name="twin_keep">Não, manter os dois</string>
+    <string name="twin_removed">A entrada antiga “%1$s” foi removida.</string>
     <string name="hint_reason_firewall">Um firewall no computador bloqueia a conexão</string>
     <string name="hint_cable">Um computador também pode estar ligado por cabo ao mesmo roteador.</string>
     <string name="hint_open_wifi">Abrir configurações de Wi-Fi</string>

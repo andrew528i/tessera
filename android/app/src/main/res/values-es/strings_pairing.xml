@@ -41,7 +41,7 @@
     <string name="guest_copying">Copiando tu bóveda a %1$s…</string>
     <string name="guest_added">%1$s se ha añadido</string>
     <string name="guest_added_text">Escribe tu contraseña maestra en %1$s para abrir la bóveda allí.</string>
-    <string name="guest_blocked">Los demás dispositivos aún no pueden conectarse a él; %1$s muestra qué hacer.</string>
+    <string name="guest_blocked">Su cortafuegos no deja entrar a otros dispositivos. %1$s muestra cómo abrirlo.</string>
     <string name="guest_known">%1$s ya está en tu bóveda.</string>
     <string name="guest_declined">%1$s no se ha añadido</string>
     <string name="guest_taken">Otro dispositivo ya usó este código</string>
@@ -67,8 +67,12 @@
     <string name="hint_check">Comprueba que los dos están en la misma red. Tessera sigue intentándolo y continuará solo.</string>
     <string name="hint_goes_on">El código sigue escaneado. Tessera continuará solo en cuanto haya red.</string>
     <string name="hint_reason_network">Uno usa otra red Wi-Fi o una red de invitados</string>
-    <string name="hint_reason_vpn_here">La VPN está activada en este teléfono, desactívala un momento</string>
-    <string name="hint_reason_vpn_there">La VPN está activada en el dispositivo nuevo</string>
+    <string name="hint_reason_vpn_here">Este teléfono usa una VPN, desactívala un momento</string>
+    <string name="hint_reason_vpn_there">El dispositivo nuevo usa una VPN</string>
+    <string name="twin_question">En tu bóveda ya había un «%1$s». ¿Es el mismo dispositivo, configurado de nuevo?</string>
+    <string name="twin_remove">Sí, quitar la entrada antigua</string>
+    <string name="twin_keep">No, conservar ambos</string>
+    <string name="twin_removed">Se quitó la entrada antigua «%1$s».</string>
     <string name="hint_reason_firewall">Un cortafuegos del ordenador bloquea la conexión</string>
     <string name="hint_cable">Un ordenador también puede estar conectado por cable al mismo router.</string>
     <string name="hint_open_wifi">Abrir los ajustes de Wi-Fi</string>

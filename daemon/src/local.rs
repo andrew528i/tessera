@@ -651,6 +651,7 @@ impl Session {
             listening: self.shared.listening(),
             last_sync: sync.last,
             sync_error: sync.error,
+            offline: sync.offline,
             recovery,
             newer_format,
             hidden,
@@ -927,6 +928,7 @@ fn devices(shared: &Shared) -> Reply {
             behind: member.behind(),
             outdated: member.outdated(),
             silent: member.silent(seen.get(&member.fingerprint).copied(), now),
+            twin: members.older_twin(&member.fingerprint).filter(|twin| twin.fingerprint != shared.me).map(|twin| twin.fingerprint.clone()),
         })
         .collect();
     views.sort_by_key(|view| (!view.this, view.name.to_lowercase()));

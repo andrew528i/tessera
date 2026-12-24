@@ -41,7 +41,7 @@
     <string name="guest_copying">Kopiowanie sejfu na %1$s…</string>
     <string name="guest_added">Dodano: %1$s</string>
     <string name="guest_added_text">Wpisz hasło główne na %1$s, aby otworzyć tam sejf.</string>
-    <string name="guest_blocked">Inne urządzenia nie mogą się jeszcze z nim połączyć, %1$s pokazuje, co zrobić.</string>
+    <string name="guest_blocked">Zapora nie wpuszcza innych urządzeń. %1$s pokazuje, jak ją otworzyć.</string>
     <string name="guest_known">%1$s jest już w sejfie.</string>
     <string name="guest_declined">Nie dodano: %1$s</string>
     <string name="guest_taken">Inne urządzenie już użyło tego kodu</string>
@@ -67,8 +67,12 @@
     <string name="hint_check">Sprawdź, czy oba urządzenia są w tej samej sieci. Tessera próbuje dalej i sama będzie kontynuować.</string>
     <string name="hint_goes_on">Kod pozostaje zeskanowany. Gdy sieć będzie dostępna, Tessera sama będzie kontynuować.</string>
     <string name="hint_reason_network">Jedno z nich używa innego Wi-Fi lub sieci dla gości</string>
-    <string name="hint_reason_vpn_here">VPN na tym telefonie jest włączony, wyłącz go na chwilę</string>
-    <string name="hint_reason_vpn_there">VPN jest włączony na nowym urządzeniu</string>
+    <string name="hint_reason_vpn_here">Ten telefon używa VPN, wyłącz go na chwilę</string>
+    <string name="hint_reason_vpn_there">Nowe urządzenie używa VPN</string>
+    <string name="twin_question">W sejfie było już urządzenie „%1$s”. Czy to to samo urządzenie, skonfigurowane od nowa?</string>
+    <string name="twin_remove">Tak, usuń stary wpis</string>
+    <string name="twin_keep">Nie, zachowaj oba</string>
+    <string name="twin_removed">Stary wpis „%1$s” został usunięty.</string>
     <string name="hint_reason_firewall">Zapora na komputerze blokuje połączenie</string>
     <string name="hint_cable">Komputer może też być podłączony kablem do tego samego routera.</string>
     <string name="hint_open_wifi">Otwórz ustawienia Wi-Fi</string>

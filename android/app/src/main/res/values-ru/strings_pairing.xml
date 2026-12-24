@@ -41,7 +41,7 @@
     <string name="guest_copying">Копирование хранилища на %1$s…</string>
     <string name="guest_added">Добавлено: %1$s</string>
     <string name="guest_added_text">Введите мастер-пароль на %1$s, чтобы открыть там хранилище.</string>
-    <string name="guest_blocked">Другие устройства пока не могут к нему подключиться, на %1$s показано, что сделать.</string>
+    <string name="guest_blocked">Брандмауэр не пускает другие устройства. На %1$s показано, как его открыть.</string>
     <string name="guest_known">%1$s уже есть в хранилище.</string>
     <string name="guest_declined">Не добавлено: %1$s</string>
     <string name="guest_taken">Этот код уже использован другим устройством</string>
@@ -67,8 +67,12 @@
     <string name="hint_check">Проверьте, что оба устройства в одной сети. Tessera продолжает попытки и продолжит сама.</string>
     <string name="hint_goes_on">Код уже отсканирован. Как только появится сеть, Tessera продолжит сама.</string>
     <string name="hint_reason_network">Одно из них в другой сети Wi-Fi или в гостевой</string>
-    <string name="hint_reason_vpn_here">На этом телефоне включён VPN, выключите его ненадолго</string>
-    <string name="hint_reason_vpn_there">На новом устройстве включён VPN</string>
+    <string name="hint_reason_vpn_here">Этот телефон использует VPN, выключите его ненадолго</string>
+    <string name="hint_reason_vpn_there">Новое устройство использует VPN</string>
+    <string name="twin_question">В хранилище уже было устройство «%1$s». Это то же устройство, настроенное заново?</string>
+    <string name="twin_remove">Да, удалить старую запись</string>
+    <string name="twin_keep">Нет, оставить оба</string>
+    <string name="twin_removed">Старая запись «%1$s» удалена.</string>
     <string name="hint_reason_firewall">Брандмауэр на компьютере блокирует подключение</string>
     <string name="hint_cable">Компьютер может быть подключён к тому же роутеру и кабелем.</string>
     <string name="hint_open_wifi">Открыть настройки Wi-Fi</string>

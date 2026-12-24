@@ -82,6 +82,8 @@
     <string name="sync_failed">Synchronizacja nie powiodła się · szczegóły w Ustawieniach</string>
     <string name="sync_stale">Ostatnia synchronizacja %1$s · zobacz Urządzenia</string>
     <string name="sync_synced">Zsynchronizowano %1$s</string>
+    <string name="sync_offline_one">%1$s jest offline · zsynchronizowano %2$s</string>
+    <string name="sync_offline_some">Niektóre urządzenia są offline · zsynchronizowano %1$s</string>
     <string name="sync_never">Jeszcze nie zsynchronizowano</string>
 
     <string name="setup_back">Wstecz</string>

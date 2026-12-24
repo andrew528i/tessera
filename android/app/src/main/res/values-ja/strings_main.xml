@@ -73,6 +73,8 @@
     <string name="sync_failed">同期に失敗しました · 詳細は設定で確認</string>
     <string name="sync_stale">最終同期：%1$s · デバイスを確認</string>
     <string name="sync_synced">同期済み：%1$s</string>
+    <string name="sync_offline_one">%1$s はオフライン · 同期 %2$s</string>
+    <string name="sync_offline_some">一部のデバイスがオフライン · 同期 %1$s</string>
     <string name="sync_never">未同期</string>
 
     <string name="setup_back">戻る</string>

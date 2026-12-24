@@ -39,4 +39,4 @@ object Addresses {
     fun wifi(context: Context): String? = LocalNetwork.place(context)?.address
 }
 
-class NoPeers : Exception("No other device of the vault is reachable")
+class NoPeers(val offline: List<String> = emptyList()) : Exception("No other device of the vault is reachable")

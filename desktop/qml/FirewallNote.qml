@@ -68,7 +68,7 @@ Rectangle {
                 readOnly: true
                 selectByMouse: true
                 wrapMode: TextEdit.WrapAnywhere
-                text: note.firewall && note.firewall.command ? note.firewall.command : ""
+                text: note.firewall && note.firewall.command ? note.firewall.command.split(" && ").join(" &&\n") : ""
                 color: theme.windowText
                 selectionColor: theme.highlight
                 selectedTextColor: theme.highlightedText

@@ -50,7 +50,7 @@ pub fn item(item: &Item, groups: &[Group], used: &BTreeMap<Id, u64>) -> ItemView
             .live_attachments()
             .map(|(id, attachment)| AttachmentView { id: *id, name: attachment.name.clone(), size: attachment.size })
             .collect(),
-        history: item.history.len(),
+        history: item.visible_history().len(),
         revision: tessera_core::item::revision(item),
         options: item.options().into_iter().map(|(name, value)| OptionView { name, value }).collect(),
         markdown: item.markdown(),
@@ -60,7 +60,7 @@ pub fn item(item: &Item, groups: &[Group], used: &BTreeMap<Id, u64>) -> ItemView
 }
 
 pub fn history(item: &Item) -> Vec<VersionView> {
-    item.history
+    item.visible_history()
         .iter()
         .zip(item.version_changes())
         .rev()

@@ -21,7 +21,7 @@ use tessera_api::{
 };
 use tessera_core::format::{masked_value, shown_value};
 use tessera_core::clock::Stamp;
-use tessera_core::item::option;
+use tessera_core::item::{option, FieldChange};
 use tessera_core::{Id, Kind, Tag};
 use zeroize::Zeroizing;
 
@@ -1127,9 +1127,9 @@ impl Client {
         let mut shown = Vec::new();
         for version in versions {
             let (fields, differs, protected) = self.version_fields(&mut session, path, &version, &current, wifi, false)?;
-            shown.push(json!({ "version": version.version, "at": version.at, "differs": differs, "fields": fields, "loaded": !protected }));
+            shown.push(json!({ "version": version.version, "at": version.at, "differs": differs, "changes": shown_changes(version.changes.as_deref(), wifi), "fields": fields, "loaded": !protected }));
         }
-        Ok(json!({ "path": path, "versions": shown }))
+        Ok(json!({ "path": path, "now": shown_changes(item.changes.as_deref(), wifi), "versions": shown }))
     }
 
     pub fn history_version(&self, path: &str, version: &str) -> Outcome<Vec<Value>> {
@@ -1489,6 +1489,7 @@ fn form_fields(kind: Kind) -> impl Iterator<Item = &'static str> {
         Kind::Login => &["username", "password", "urls"],
         Kind::Card => &["card.holder", "card.number", "card.expiry", "card.cvv", "card.pin", "urls"],
         Kind::Ssh => &["ssh.public", "ssh.private", "ssh.passphrase"],
+        Kind::Note => &["urls"],
         _ => &[],
     };
     let billing: &[&str] = if kind == Kind::Card { &BILLING_FIELDS } else { &[] };
@@ -1512,9 +1513,21 @@ fn field_label(name: &str, wifi: bool) -> String {
         "title" => "Title",
         "totp" => "2FA secret",
         "urls" => "Websites",
+        "option.markdown" => "Markdown",
+        "passkey" => "Passkey",
         _ => label(name),
     };
     crate::native::tr(raw)
+}
+
+fn shown_changes(changes: Option<&[FieldChange]>, wifi: bool) -> Option<Vec<Value>> {
+    changes.map(|changes| {
+        changes
+            .iter()
+            .filter(|change| in_history(&change.name))
+            .map(|change| json!({ "name": change.name, "label": field_label(&change.name, wifi), "kind": change.kind }))
+            .collect()
+    })
 }
 
 fn in_history(name: &str) -> bool {
@@ -1607,6 +1620,9 @@ mod tests {
         assert_eq!(versions.len(), 2, "{history}");
         assert_eq!(versions[0]["differs"], json!(["Password"]));
         assert_eq!(versions[1]["differs"], json!(["Username", "Password"]));
+        assert_eq!(versions[0]["changes"], json!([{ "name": "username", "label": "Username", "kind": "changed" }]), "a version says what the save that made it changed");
+        assert!(versions[1]["changes"].is_null(), "the oldest kept version has nothing to compare with: {}", versions[1]["changes"]);
+        assert_eq!(history["now"], json!([{ "name": "password", "label": "Password", "kind": "changed" }]), "the latest save is named too");
         let field = |version: &Value, name: &str| version["fields"].as_array().unwrap().iter().find(|field| field["name"] == name).cloned().unwrap();
         assert_eq!(field(&versions[1], "username")["value"], "me");
         assert_eq!(field(&versions[1], "username")["differs"], true);
@@ -2091,6 +2107,25 @@ mod tests {
         let plain = vault.save("Plain", "login", "", "", "", json!({ "username": "me", "notes": "- [ ] not a note" })).unwrap();
         let notes = vault.client.details(&plain).unwrap().0.into_iter().find(|field| field["name"] == "notes").unwrap();
         assert_eq!(notes["revision"], "", "only a formatted note can be ticked");
+    }
+
+    #[test]
+    fn a_note_keeps_its_websites_like_a_login_and_names_them_in_history() {
+        let vault = Vault::new();
+        let note = vault.save("Recovery", "note", "", "", "", json!({ "notes": "Codes in the safe", "urls": "github.com\nhttps://github.com/settings" })).unwrap();
+        let entry = vault.entries().into_iter().find(|entry| entry["path"] == note.as_str()).unwrap();
+        assert_eq!((&entry["kind"], &entry["url"]), (&json!("note"), &json!("https://github.com")), "the list knows the site, so the icon follows the login scheme");
+        assert_eq!(entry["urls"], "https://github.com\nhttps://github.com/settings");
+        assert_eq!(entry["hasPassword"], false, "a note is never offered for typing");
+        let websites: Vec<Value> = vault.client.details(&note).unwrap().0.into_iter().filter(|field| field["name"].as_str().is_some_and(|name| name.starts_with("website:"))).map(|field| field["value"].clone()).collect();
+        assert_eq!(websites, [json!("https://github.com"), json!("https://github.com/settings")]);
+        let editable = vault.client.editable(&note).unwrap();
+        assert_eq!(editable.values["urls"], "https://github.com\nhttps://github.com/settings");
+        vault.save("Recovery", "note", "", &note, &editable.snapshot, json!({ "urls": "" })).unwrap();
+        let entry = vault.entries().into_iter().find(|entry| entry["path"] == note.as_str()).unwrap();
+        assert_eq!(entry["url"], "", "without websites the note shows its own tile again");
+        let history = vault.client.history_view(&note).unwrap();
+        assert_eq!(history["now"], json!([{ "name": "urls", "label": "Websites", "kind": "removed" }]));
     }
 
     #[test]

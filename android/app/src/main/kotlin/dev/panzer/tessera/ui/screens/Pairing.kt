@@ -498,6 +498,7 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
             added != null -> {
                 Headline(stringResource(R.string.guest_added, added), "deviceJoined", Palette.synced)
                 Said(stringResource(R.string.guest_added_text, added))
+                Twin(added)
                 PrimaryButton(text = stringResource(R.string.guest_done), onClick = onBack, tag = "guestDone")
             }
             scanning -> {
@@ -538,6 +539,37 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
 }
 
 @Composable
+private fun ColumnScope.Twin(name: String) {
+    val context = LocalContext.current
+    val vault = TesseraApplication.of(context).vault
+    val scope = rememberCoroutineScope()
+    var twin by remember { mutableStateOf<String?>(null) }
+    var said by remember { mutableStateOf<String?>(null) }
+    val removed = stringResource(R.string.twin_removed, name)
+    LaunchedEffect(name) {
+        while (twin == null && said == null) {
+            twin = runCatching { vault.devices() }.getOrDefault(emptyList()).filter { it.name == name }.firstNotNullOfOrNull { it.twin }
+            delay(2 * POLL_MILLIS)
+        }
+    }
+    said?.takeIf { it.isNotEmpty() }?.let { Said(it, tag = "twinSaid") }
+    val old = twin ?: return
+    if (said != null) return
+    Said(stringResource(R.string.twin_question, name), Palette.text, "twinQuestion")
+    OutlinedButton(
+        stringResource(R.string.twin_remove),
+        onClick = {
+            scope.launch(Dispatchers.Main.immediate) {
+                runCatching { vault.removeDevice(old) }.onSuccess { said = removed }.onFailure { said = describe(context, it) }
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+        tag = "twinRemove",
+    )
+    QuietButton(stringResource(R.string.twin_keep), onClick = { said = "" }, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "twinKeep")
+}
+
+@Composable
 private fun ColumnScope.Guest(guest: GuestInfo, obstacle: NetworkObstacle?, error: String?, onAnswer: (Boolean) -> Unit, onAgain: () -> Unit, onDone: () -> Unit) {
     if (obstacle != null) {
         NetworkHint(obstacle, scanned = true)
@@ -563,7 +595,7 @@ private fun ColumnScope.Guest(guest: GuestInfo, obstacle: NetworkObstacle?, erro
         GuestStage.ASKING -> stringResource(if (guest.desktop) R.string.guest_ask_computer else R.string.guest_ask_phone)
         GuestStage.CONNECTING, GuestStage.COPYING -> stringResource(R.string.guest_keep_open)
         GuestStage.UNREACHABLE -> stringResource(R.string.guest_unreachable_text).let { if (guest.known) "$known $it" else it }
-        GuestStage.JOINED -> stringResource(R.string.guest_added_text, name).let { if (guest.reached == false) "$it $blocked" else it }
+        GuestStage.JOINED -> stringResource(R.string.guest_added_text, name)
         GuestStage.TAKEN -> stringResource(R.string.guest_taken_text)
         GuestStage.CANCELLED, GuestStage.EXPIRED -> stringResource(R.string.guest_again_text)
         GuestStage.LOST -> stringResource(R.string.guest_lost_text)
@@ -572,6 +604,10 @@ private fun ColumnScope.Guest(guest: GuestInfo, obstacle: NetworkObstacle?, erro
     Icon(if (guest.desktop) Icons.Rounded.Computer else Icons.Rounded.Smartphone, contentDescription = null, tint = Palette.muted, modifier = Modifier.size(40.dp).align(Alignment.CenterHorizontally))
     Headline(title, "guestTitle", if (guest.stage == GuestStage.JOINED) Palette.synced else Palette.text)
     text?.let { Said(it, tag = "guestMessage") }
+    if (guest.stage == GuestStage.JOINED) {
+        if (guest.reached == false) Said(blocked, Palette.faint, "guestBlocked")
+        Twin(guest.name)
+    }
     error?.let { Said(it, Palette.danger, "guestError") }
     when (guest.stage) {
         GuestStage.ASKING -> {

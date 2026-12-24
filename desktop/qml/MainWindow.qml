@@ -175,8 +175,8 @@ Window {
     readonly property bool enlarged: visibility === Window.Maximized || visibility === Window.FullScreen
     property bool compact: false
     readonly property bool setup: !!status.known && !status.vault
-    readonly property int setupWidth: Math.min(520, Screen.desktopAvailableWidth - 2 * theme.spaceHuge)
-    readonly property int setupHeight: Math.min(660, Screen.desktopAvailableHeight - 2 * theme.spaceHuge)
+    readonly property int setupWidth: Screen.desktopAvailableWidth > 0 ? Math.min(520, Screen.desktopAvailableWidth - 2 * theme.spaceHuge) : 520
+    readonly property int setupHeight: Screen.desktopAvailableHeight > 0 ? Math.min(660, Screen.desktopAvailableHeight - 2 * theme.spaceHuge) : 660
     property size setupSize: Qt.size(0, 0)
     property size afterSetup: Qt.size(980, 660)
     onSetupChanged: Qt.callLater(setup ? enterSetup : leaveSetup)
@@ -197,7 +197,8 @@ Window {
         const untouched = setupSize.width > 0 && visibility === Window.Windowed && width === setupSize.width && height === setupSize.height
         setupSize = Qt.size(0, 0)
         if (untouched && !locked) {
-            resizeTo(Math.min(afterSetup.width, Screen.desktopAvailableWidth - 2 * theme.spaceHuge), Math.min(afterSetup.height, Screen.desktopAvailableHeight - 2 * theme.spaceHuge))
+            const room = Screen.desktopAvailableWidth > 0 ? Qt.size(Screen.desktopAvailableWidth - 2 * theme.spaceHuge, Screen.desktopAvailableHeight - 2 * theme.spaceHuge) : afterSetup
+            resizeTo(Math.min(afterSetup.width, room.width), Math.min(afterSetup.height, room.height))
         }
         Qt.callLater(fitToLock)
     }

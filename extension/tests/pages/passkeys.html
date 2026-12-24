@@ -78,6 +78,7 @@
       }
       conditional = new AbortController();
       try {
+        await new Promise((done) => setTimeout(done, Number(params.get("conditional"))));
         const options = await post("/authenticate/begin");
         report("waiting", "waiting for a passkey");
         await verify(await navigator.credentials.get({ mediation: "conditional", signal: conditional.signal, publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options.publicKey) }));

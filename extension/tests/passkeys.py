@@ -341,8 +341,21 @@ def firefox_checks(run):
         run.check("choosing one signs in without another dialog", state["text"] == f"signed in as {ALICE}", state)
         run.check("and fills nothing into the field", b.run("return document.getElementById('username').value;") == "", "")
 
+    def late_conditional():
+        b.open(SITE + "/passkeys.html?conditional=6000")
+        run.press("username")
+        before = run.menu()
+        marked = {run.text("passkeyRow", ALICE), run.text("passkeyRow", BOB)}
+        run.check("a menu opened before the page asks lists plain logins", before and not marked & {row["subtitle"] for row in before}, before)
+        run.status({"waiting"})
+        after = wait("the passkeys in the open menu", lambda: marked <= {row["subtitle"] for row in run.menu()} and run.menu(), 6)
+        run.shot("late-conditional-menu")
+        run.tap(next(row for row in after if row["subtitle"] == run.text("passkeyRow", ALICE)))
+        state = run.status({"signed-in", "error", "rejected"})
+        run.check("the open menu picks up the passkeys and signs in", state["text"] == f"signed in as {ALICE}", state)
+
     for name, step in [("foreign", foreign), ("create", create), ("sign in", sign_in), ("keyboard", keyboard), ("cancel", cancel), ("security key", security_key),
-                       ("exists", exists), ("second account", second_account), ("locked", locked), ("covered", covered), ("conditional", conditional)]:
+                       ("exists", exists), ("second account", second_account), ("locked", locked), ("covered", covered), ("conditional", conditional), ("late conditional", late_conditional)]:
         run.guarded(name, step)
 
 

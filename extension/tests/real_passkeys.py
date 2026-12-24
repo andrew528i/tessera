@@ -49,10 +49,9 @@ def webauthn_io(run):
     def autofill():
         b.open("https://webauthn.io/")
         run.press("input-email")
-        rows = run.menu()
+        passkey = wait("the passkey in Tessera's menu", lambda: next((row for row in run.menu() if row["subtitle"] == f"Passkey · {user}"), None), 15)
         run.shot("webauthn-io-autofill")
-        passkey = next((row for row in rows if row["subtitle"] == f"Passkey · {user}"), None)
-        run.check("webauthn.io: the username field offers the passkey in Tessera's menu", passkey, rows)
+        run.check("webauthn.io: the username field offers the passkey in Tessera's menu", passkey)
         run.tap(passkey)
         wait("webauthn.io to sign in from the menu", lambda: "logged in" in text().lower(), 20)
         run.shot("webauthn-io-autofill-signed-in")

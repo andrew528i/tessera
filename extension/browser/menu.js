@@ -83,9 +83,12 @@ async function choose(item) {
 }
 
 function render(items, details) {
+  const active = menu.items[menu.active]?.id;
+  const shown = filtered(items);
   menu.all = items;
   menu.details = details;
-  draw(filtered(items));
+  menu.active = shown.findIndex((item) => item.id === active);
+  draw(shown);
 }
 
 function filtered(items) {
@@ -208,10 +211,10 @@ async function load() {
   }
 }
 
-async function start() {
+function start() {
   translate();
   show("loading");
-  await load();
+  load();
   if (!menu.seen) {
     new IntersectionObserver(
       (entries) => {
@@ -253,6 +256,12 @@ addEventListener("message", (event) => {
     menu.enter = true;
   } else if (message.key === "Enter" && node("unlock")) {
     node("unlock").run();
+  }
+});
+
+extension.runtime.onMessage.addListener((message) => {
+  if (message?.op === "menu-refresh" && message.token === token) {
+    load();
   }
 });
 

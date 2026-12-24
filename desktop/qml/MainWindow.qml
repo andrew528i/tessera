@@ -496,6 +496,7 @@ Window {
         }
         if (name === "devices") {
             refreshDevices()
+            api.loadListen()
         } else if (name === "trash") {
             api.loadTrash()
         } else if (name === "health") {
@@ -1700,7 +1701,18 @@ Window {
     readonly property bool opened: status.known === true && status.vault === true && status.unlocked === true
     onOpenedChanged: if (opened) firewallTimer.restart()
     Timer { id: firewallTimer; interval: 12000; onTriggered: if (main.opened) main.api.loadListen() }
-    Timer { id: statusTimer; interval: 30000; repeat: true; running: true; onTriggered: main.api.requestStatus() }
+    Timer {
+        id: statusTimer
+        interval: 30000
+        repeat: true
+        running: true
+        onTriggered: {
+            main.api.requestStatus()
+            if (main.opened && main.listen.firewall) {
+                main.api.loadListen()
+            }
+        }
+    }
 
     signal focusSearchRequested()
     signal editorResetRequested()

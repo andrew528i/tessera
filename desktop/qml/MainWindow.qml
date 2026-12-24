@@ -12,8 +12,8 @@ Window {
     objectName: "mainWindow"
     width: 980
     height: 660
-    minimumWidth: setup ? 360 : compact ? compactWidth : 720
-    minimumHeight: setup ? 480 : compact ? compactHeight : 480
+    minimumWidth: setup || setupSize.width > 0 ? 360 : compact ? compactWidth : 720
+    minimumHeight: setup || setupSize.width > 0 ? 480 : compact ? compactHeight : 480
     visible: api ? api.mainVisible && ready : false
     title: qsTr("Tessera")
     color: theme.window

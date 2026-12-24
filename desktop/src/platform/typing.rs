@@ -151,7 +151,7 @@ async fn type_into_portal(text: &str, restore: &Mutex<Option<String>>, live: &im
         let token = load_token().or_else(|| restore.lock().unwrap_or_else(PoisonError::into_inner).clone());
         let devices = SelectDevicesOptions::default()
             .set_devices(DeviceType::KEYBOARD)
-            .set_persist_mode(PersistMode::Application)
+            .set_persist_mode(PersistMode::ExplicitlyRevoked)
             .set_restore_token(token.as_deref());
         requested(live, async { portal.select_devices(&session, devices).await?.response() }).await?;
         let started = requested(live, async { portal.start(&session, None, StartOptions::default()).await?.response() }).await?;

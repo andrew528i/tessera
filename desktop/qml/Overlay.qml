@@ -11,7 +11,7 @@ ApplicationWindow {
     readonly property int windowWidth: 580
     readonly property int panelWidth: unlockVisible ? 440 : windowWidth
     width: windowWidth
-    height: panelHeight
+    height: fixedHeight
     minimumWidth: windowWidth
     maximumWidth: windowWidth
     visible: false
@@ -26,6 +26,38 @@ ApplicationWindow {
     readonly property real menuHeight: moreMenu.visible ? moreButton.mapToItem(panel, 0, moreButton.height).y + moreMenu.implicitHeight + theme.spaceXxl : 0
     readonly property real targetHeight: Math.max(106, Math.min(fixedHeight, Math.max(mainColumn.implicitHeight + 2 * theme.sheetPaddingV, dialogHeight + 2 * theme.spaceXxl, menuHeight)))
     readonly property real panelHeight: Math.ceil(targetHeight)
+    property real shownHeight: panelHeight
+    property var movingReveals: ({})
+    property int revealsMoving: 0
+    property int revealKeys: 0
+    property var setInputRegion: (x, y, width, height) => {}
+
+    Behavior on shownHeight {
+        enabled: window.visible && !theme.reducedMotion && window.revealsMoving === 0
+        NumberAnimation { duration: theme.motionQuick; easing.type: Easing.OutCubic }
+    }
+
+    onShownHeightChanged: updateInputRegion()
+    onPanelWidthChanged: updateInputRegion()
+
+    function updateInputRegion() {
+        if (visible) {
+            setInputRegion(Math.round((windowWidth - panelWidth) / 2), 0, panelWidth, Math.ceil(shownHeight))
+        }
+    }
+
+    function revealKey() {
+        return revealKeys++
+    }
+
+    function noteMoving(key, moving) {
+        if (moving) {
+            movingReveals[key] = true
+        } else {
+            delete movingReveals[key]
+        }
+        revealsMoving = Object.keys(movingReveals).length
+    }
 
     property string status: ""
     property bool statusError: false
@@ -121,7 +153,7 @@ ApplicationWindow {
     readonly property int rowPitch: 50
     readonly property int maxListHeight: rowPitch * Math.max(2, Math.min(7, Math.floor((screenHeight - 258) / rowPitch))) - 2
     property int listRows: 0
-    readonly property int listAreaHeight: Math.max(rowPitch * 3 - 2, Math.min(maxListHeight - (helpVisible ? helpGrid.implicitHeight + 10 : 0), listRows * rowPitch - 2))
+    readonly property int listAreaHeight: Math.max(rowPitch * 3 - 2, Math.min(maxListHeight - (helpReveal.visible ? helpReveal.implicitHeight + mainColumn.spacing : 0), listRows * rowPitch - 2))
         - (tagStrip.shown ? tagStrip.Layout.preferredHeight + theme.spaceL : 0)
     readonly property color errorColor: theme.danger
 
@@ -1546,6 +1578,7 @@ ApplicationWindow {
     onVisibleChanged: {
         if (visible) {
             hadFocus = false
+            updateInputRegion()
             Qt.callLater(focusCurrentField)
         } else {
             hiddenAt = Date.now()
@@ -1592,9 +1625,9 @@ ApplicationWindow {
         Accessible.name: window.title
         Accessible.id: "quickWindow"
         anchors.top: parent.top
-        anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
         width: window.panelWidth
+        height: window.shownHeight
         radius: theme.radiusL
         color: theme.window
         border.color: theme.mid
@@ -1749,7 +1782,7 @@ ApplicationWindow {
                     window.notify(qsTr("The scanned code was not saved."))
                 }
                 onCancelRequested: window.requestDiscard()
-                maxCardsHeight: Math.max(160, window.fixedHeight - 166 - (window.helpVisible ? helpGrid.implicitHeight + 10 : 0))
+                maxCardsHeight: Math.max(160, window.fixedHeight - 166 - (helpReveal.visible ? helpReveal.implicitHeight + mainColumn.spacing : 0))
                 onCloseRequested: window.closeEditor()
             }
 
@@ -2318,66 +2351,69 @@ ApplicationWindow {
                 }
             }
 
-            GridLayout {
-                id: helpGrid
-                visible: window.helpVisible
-                Layout.fillWidth: true
-                Layout.preferredHeight: visible ? implicitHeight : 0
-                columns: 2
-                columnSpacing: 6
-                rowSpacing: 6
+            Reveal {
+                id: helpReveal
+                objectName: "helpReveal"
+                open: window.helpVisible
 
-                Repeater {
-                    model: window.helpModel(window.unlockVisible ? "unlock" : window.view)
+                GridLayout {
+                    id: helpGrid
+                    columns: 2
+                    columnSpacing: 6
+                    rowSpacing: 6
 
-                    delegate: Rectangle {
-                        id: hint
-                        required property var modelData
-                        objectName: "help:" + modelData.action
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 34
-                        radius: theme.radiusM
-                        opacity: window.loading ? 0.5 : 1
-                        color: hintMouse.pressed ? theme.mid : hintMouse.containsMouse ? theme.midlight : theme.base
+                    Repeater {
+                        model: window.helpModel(window.unlockVisible ? "unlock" : window.view)
 
-                        Label {
-                            anchors.left: parent.left
-                            anchors.leftMargin: theme.spaceL
-                            anchors.right: keys.left
-                            anchors.rightMargin: theme.spaceS
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: hint.modelData.label
-                            elide: Text.ElideRight
-                            color: theme.windowText
-                            font.pixelSize: theme.fontCaption
-                        }
-                        Rectangle {
-                            id: keys
-                            anchors.right: parent.right
-                            anchors.rightMargin: theme.spaceS
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: keyText.implicitWidth + 12
-                            height: 22
-                            radius: theme.radiusS
-                            color: theme.window
-                            border.width: 1
-                            border.color: theme.mid
+                        delegate: Rectangle {
+                            id: hint
+                            required property var modelData
+                            objectName: "help:" + modelData.action
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 34
+                            radius: theme.radiusM
+                            opacity: window.loading ? 0.5 : 1
+                            color: hintMouse.pressed ? theme.mid : hintMouse.containsMouse ? theme.midlight : theme.base
 
                             Label {
-                                id: keyText
-                                anchors.centerIn: parent
-                                text: hint.modelData.keys
-                                color: theme.placeholderText
-                                font.pixelSize: theme.fontTiny
-                                font.family: "monospace"
+                                anchors.left: parent.left
+                                anchors.leftMargin: theme.spaceL
+                                anchors.right: keys.left
+                                anchors.rightMargin: theme.spaceS
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: hint.modelData.label
+                                elide: Text.ElideRight
+                                color: theme.windowText
+                                font.pixelSize: theme.fontCaption
                             }
-                        }
-                        MouseArea {
-                            id: hintMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            enabled: !window.loading
-                            onClicked: window.helpAction(hint.modelData.action)
+                            Rectangle {
+                                id: keys
+                                anchors.right: parent.right
+                                anchors.rightMargin: theme.spaceS
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: keyText.implicitWidth + 12
+                                height: 22
+                                radius: theme.radiusS
+                                color: theme.window
+                                border.width: 1
+                                border.color: theme.mid
+
+                                Label {
+                                    id: keyText
+                                    anchors.centerIn: parent
+                                    text: hint.modelData.keys
+                                    color: theme.placeholderText
+                                    font.pixelSize: theme.fontTiny
+                                    font.family: "monospace"
+                                }
+                            }
+                            MouseArea {
+                                id: hintMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                enabled: !window.loading
+                                onClicked: window.helpAction(hint.modelData.action)
+                            }
                         }
                     }
                 }

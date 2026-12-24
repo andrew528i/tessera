@@ -49,7 +49,7 @@ ColumnLayout {
         return result
     }
     readonly property var listedFields: fieldsLoaded
-        ? fields.filter(item => !item.name.startsWith("card.billing.") && !(isCard && item.name.startsWith("card.")) && (passkeyOpen || !item.passkeyDetail)) : []
+        ? fields.filter(item => !item.name.startsWith("card.billing.") && !(isCard && item.name.startsWith("card."))) : []
     readonly property var cardDetailFields: isCard ? fields.filter(item => item.name.startsWith("card.") && !item.name.startsWith("card.billing.")) : []
     readonly property var regularFields: fieldsLoaded ? listedFields.filter(item => !item.app) : []
     readonly property var appFields: fieldsLoaded ? listedFields.filter(item => !!item.app) : []
@@ -272,18 +272,19 @@ ColumnLayout {
         Layout.preferredHeight: theme.controlHeight
     }
 
-    component FieldRow: Item {
+    component FieldRow: Reveal {
         id: row
         required property var modelData
         required property int index
+        open: !modelData.passkeyDetail || details.passkeyOpen
+        fitItem: false
         property string label: modelData.label
         property bool shown: false
         readonly property bool website: modelData.name.startsWith("website:")
         readonly property bool app: !!modelData.app
         readonly property string valueText: modelData.secret && !shown ? modelData.masked || "••••••••••" : modelData.shown || modelData.value
         objectName: "detailsField:" + modelData.name
-        Layout.fillWidth: true
-        implicitHeight: Math.max(details.embedded ? 56 : 40, line.implicitHeight + (details.embedded ? 2 * theme.spaceXl : 14))
+        fullHeight: Math.max(details.embedded ? 56 : 40, line.implicitHeight + (details.embedded ? 2 * theme.spaceXl : 14))
 
         Rectangle {
             visible: row.index > 0
@@ -853,15 +854,19 @@ ColumnLayout {
                 }
             }
 
-            OverlayButton {
-                objectName: "detailsPasskeyExport"
-                visible: details.passkeyOpen && !!details.field("passkey")
-                variant: "quiet"
-                compact: true
-                text: qsTr("Export to a file…")
-                onClicked: {
-                    details.passkeyExporting = true
-                    passkeyPassword.forceActiveFocus()
+            Reveal {
+                open: details.passkeyOpen && !!details.field("passkey")
+                fitItem: false
+
+                OverlayButton {
+                    objectName: "detailsPasskeyExport"
+                    variant: "quiet"
+                    compact: true
+                    text: qsTr("Export to a file…")
+                    onClicked: {
+                        details.passkeyExporting = true
+                        passkeyPassword.forceActiveFocus()
+                    }
                 }
             }
 
@@ -934,60 +939,63 @@ ColumnLayout {
         }
     }
 
-    ColumnLayout {
-        objectName: "passkeyExportPanel"
-        visible: details.passkeyExporting
-        Layout.fillWidth: true
-        spacing: theme.spaceM
+    Reveal {
+        open: details.passkeyExporting
 
-        Label {
+        ColumnLayout {
+            objectName: "passkeyExportPanel"
             Layout.fillWidth: true
-            Layout.leftMargin: theme.spaceXl
-            Layout.rightMargin: theme.spaceXl
-            text: qsTr("The file holds the passkey itself. Anyone who gets it can sign in as you, so import it into the other password manager right away and then delete the file.")
-            wrapMode: Text.WordWrap
-            color: theme.windowText
-            font.pixelSize: theme.fontCaption
-        }
-        TesseraTextField {
-            id: passkeyPassword
-            objectName: "passkeyExportPassword"
-            Layout.fillWidth: true
-            Layout.leftMargin: theme.spaceXl
-            Layout.rightMargin: theme.spaceXl
-            echoMode: TextInput.Password
-            placeholderText: qsTr("Master password")
-            enabled: throttleSeconds === 0
-            onAccepted: if (text && throttleSeconds === 0) passkeyFile.open()
-        }
-        Label {
-            objectName: "passkeyExportThrottle"
-            visible: details.throttleSeconds > 0
-            Layout.fillWidth: true
-            Layout.leftMargin: theme.spaceXl
-            Layout.rightMargin: theme.spaceXl
-            wrapMode: Text.WordWrap
-            text: details.throttleMessage
-            color: theme.danger
-            font.pixelSize: theme.fontCaption
-        }
-        RowLayout {
-            Layout.fillWidth: true
-            Item { Layout.fillWidth: true }
-            OverlayButton {
-                objectName: "passkeyExportCancel"
-                text: qsTr("Cancel")
-                onClicked: {
-                    passkeyPassword.text = ""
-                    details.passkeyExporting = false
-                }
+            spacing: theme.spaceM
+
+            Label {
+                Layout.fillWidth: true
+                Layout.leftMargin: theme.spaceXl
+                Layout.rightMargin: theme.spaceXl
+                text: qsTr("The file holds the passkey itself. Anyone who gets it can sign in as you, so import it into the other password manager right away and then delete the file.")
+                wrapMode: Text.WordWrap
+                color: theme.windowText
+                font.pixelSize: theme.fontCaption
             }
-            OverlayButton {
-                objectName: "passkeyExportConfirm"
-                variant: "primary"
-                enabled: passkeyPassword.text.length > 0 && throttleSeconds === 0
-                text: qsTr("Export…")
-                onClicked: passkeyFile.open()
+            TesseraTextField {
+                id: passkeyPassword
+                objectName: "passkeyExportPassword"
+                Layout.fillWidth: true
+                Layout.leftMargin: theme.spaceXl
+                Layout.rightMargin: theme.spaceXl
+                echoMode: TextInput.Password
+                placeholderText: qsTr("Master password")
+                enabled: throttleSeconds === 0
+                onAccepted: if (text && throttleSeconds === 0) passkeyFile.open()
+            }
+            Label {
+                objectName: "passkeyExportThrottle"
+                visible: details.throttleSeconds > 0
+                Layout.fillWidth: true
+                Layout.leftMargin: theme.spaceXl
+                Layout.rightMargin: theme.spaceXl
+                wrapMode: Text.WordWrap
+                text: details.throttleMessage
+                color: theme.danger
+                font.pixelSize: theme.fontCaption
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Item { Layout.fillWidth: true }
+                OverlayButton {
+                    objectName: "passkeyExportCancel"
+                    text: qsTr("Cancel")
+                    onClicked: {
+                        passkeyPassword.text = ""
+                        details.passkeyExporting = false
+                    }
+                }
+                OverlayButton {
+                    objectName: "passkeyExportConfirm"
+                    variant: "primary"
+                    enabled: passkeyPassword.text.length > 0 && throttleSeconds === 0
+                    text: qsTr("Export…")
+                    onClicked: passkeyFile.open()
+                }
             }
         }
     }

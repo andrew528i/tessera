@@ -285,20 +285,60 @@ OverlayTestCase {
         ]), [], "", 0)
         settle()
         compare(detailsText("passkey"), "github.com  ·  octocat")
-        compare(findItem("detailsField:passkey.id"), null, "the details stay folded")
+        verify(!item("detailsField:passkey.id").visible, "the details stay folded")
         verify(!item("detailsPasskeyExport").visible)
         click(item("detailsPasskeyMore"))
         settle()
         compare(detailsText("passkey.id"), "AAEC")
+        tryVerify(() => item("detailsPasskeyExport").visible)
         item("detailsPasskeyExport").clicked()
-        verify(item("passkeyExportPanel").visible)
+        tryVerify(() => item("passkeyExportPanel").visible)
         verify(!item("passkeyExportConfirm").enabled, "no export without the master password")
         item("passkeyExportPassword").text = "correct horse battery"
         verify(item("passkeyExportConfirm").enabled)
         child("entryDetails").finishPasskeyExport("file:///home/me/My%20Shop.passkey")
         compare(passkeyExports, [["/Work/GitHub", "correct horse battery", "/home/me/My Shop.passkey"]])
-        verify(!item("passkeyExportPanel").visible)
+        tryVerify(() => !item("passkeyExportPanel").visible)
         compare(item("passkeyExportPassword").text, "", "the password is not kept")
+    }
+
+    function test_passkey_more_reveals_in_place_without_moving_or_rebuilding_rows() {
+        root.showDetails()
+        root.setDetails("/Work/GitHub", githubFields().concat([
+            field("passkey", "Passkey", "github.com  ·  octocat"),
+            withChanges(field("passkey.name", "Username", "octocat"), { "passkeyDetail": true }),
+            withChanges(field("passkey.id", "Key ID", "AAEC"), { "passkeyDetail": true }),
+            field("custom.Recovery", "Recovery", "later")
+        ]), [], "", 0)
+        settle()
+        const panel = child("panel")
+        const above = item("detailsField:passkey")
+        const hidden = item("detailsField:passkey.id")
+        const below = item("detailsField:custom.Recovery")
+        const top = () => above.mapToItem(panel, 0, 0).y
+        const under = () => below.mapToItem(panel, 0, 0).y
+        const windowHeight = root.height
+        for (const opening of [true, false]) {
+            const frames = []
+            const record = () => frames.push({ "panel": panel.height, "above": top(), "below": under() })
+            root.frameSwapped.connect(record)
+            const start = { "panel": panel.height, "above": top(), "below": under() }
+            click(item("detailsPasskeyMore"))
+            tryVerify(() => frames.length > 3 && root.revealsMoving === 0, 3000, "the reveal runs over several frames")
+            wait(200)
+            root.frameSwapped.disconnect(record)
+            verify(frames.length > 3, "animated, not a jump: " + frames.length + " frames")
+            for (let index = 0; index < frames.length; ++index) {
+                const frame = frames[index]
+                const before = index > 0 ? frames[index - 1] : start
+                compare(frame.above, start.above, "the row above never moves")
+                verify(opening ? frame.panel >= before.panel : frame.panel <= before.panel, "the panel height moves one way: " + JSON.stringify(frames))
+                verify(opening ? frame.below >= before.below : frame.below <= before.below, "the row below slides one way: " + JSON.stringify(frames))
+            }
+            compare(root.height, windowHeight, "the window itself is never resized")
+            compare(item("detailsField:passkey.id"), hidden, "the rows are the same items, not rebuilt")
+            verify(item("detailsField:passkey.id").visible === opening)
+        }
     }
 
     function test_details_show_any_fields_and_copy_the_main_secret() {

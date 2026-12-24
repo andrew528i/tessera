@@ -260,11 +260,11 @@ OverlayTestCase {
         child("entryFormFlick").reveal(options)
         click(options)
         settle()
-        verify(child("totpAdvancedPanel").visible, "one tap reveals the technical options")
+        tryVerify(() => child("totpAdvancedPanel").visible, 1000, "one tap reveals the technical options")
         compare(options.iconName, "chevronDown")
         click(options)
         settle()
-        verify(!child("totpAdvancedPanel").visible)
+        tryVerify(() => !child("totpAdvancedPanel").visible, 1000)
         totp.text = ""
         settle()
         verify(!options.visible, "the disclosure disappears when there is no code")

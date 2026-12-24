@@ -85,13 +85,13 @@ OverlayTestCase {
         compare(root.panelHeight, manyHeight, "and keeps it while searching")
     }
 
-    function test_the_window_is_the_panel_and_grows_downwards_from_a_fixed_top() {
+    function test_the_panel_grows_downwards_from_a_fixed_top() {
         const top = root.y
         open("")
-        const small = root.height
+        const small = root.panelHeight
         root.setEntries([].concat(...Array(12).fill(entries)), ["Personal", "Work"])
         open("")
-        const large = root.height
+        const large = root.panelHeight
         verify(large > small, large + " > " + small)
         compare(root.width, root.panelWidth)
         compare(root.y, top)
@@ -99,22 +99,22 @@ OverlayTestCase {
         click(child("generatorSettingsButton"))
         settle()
         compare(root.y, top)
-        compare(root.height, root.panelHeight)
+        compare(child("panel").height, root.panelHeight)
         verify(root.y + root.height <= Screen.virtualY + root.screenHeight, "the window stays on the screen")
     }
 
     function test_a_dialog_taller_than_the_panel_grows_the_window_instead_of_being_cut() {
         root.showUnlock()
         settle()
-        const listHeight = root.height
+        const listHeight = root.panelHeight
         root.showDuplicate("/Work/GitHub", "")
         tryVerify(() => root.dialogHeight > 0, 2000, "the dialog opens")
         settle()
         verify(root.dialogHeight + 2 * 16 > listHeight, root.dialogHeight + " is taller than the unlock panel " + listHeight)
-        compare(root.height, Math.ceil(root.dialogHeight + 2 * 16))
+        compare(root.panelHeight, Math.ceil(root.dialogHeight + 2 * 16))
         root.duplicateOpen = false
         settle()
-        compare(root.height, listHeight)
+        compare(root.panelHeight, listHeight)
     }
 
     function test_rows_keep_equal_side_margins_when_the_list_scrolls() {

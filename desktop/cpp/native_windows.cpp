@@ -1,13 +1,18 @@
 #include "platform.h"
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QDir>
 #include <QtCore/QMimeData>
 #include <QtCore/QSettings>
 #include <QtGui/QClipboard>
 #include <QtGui/QFont>
+#include <QtGui/QFontDatabase>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QIcon>
+#include <QtGui/QImage>
+#include <QtGui/QPixmap>
 #include <QtGui/QWindow>
+#include <QtWidgets/QApplication>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QPushButton>
@@ -32,8 +37,26 @@ void prepare()
 {
     QSettings::setDefaultFormat(QSettings::IniFormat);
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, qEnvironmentVariable("LOCALAPPDATA") + QStringLiteral("/Tessera"));
+    const QDir fonts(QCoreApplication::applicationDirPath() + QStringLiteral("/fonts"));
+    int loaded = 0;
+    for (const QString& file : fonts.entryList({QStringLiteral("*.ttf")}, QDir::Files)) {
+        loaded += QFontDatabase::addApplicationFont(fonts.filePath(file)) >= 0;
+    }
+    if (loaded) {
+        QFont font(QStringLiteral("Noto Sans"));
+        font.setPointSize(10);
+        QApplication::setFont(font);
+    }
     QFont::insertSubstitutions(QStringLiteral("monospace"), {QStringLiteral("Cascadia Mono"), QStringLiteral("Consolas")});
-    QGuiApplication::setWindowIcon(QIcon(QStringLiteral(":/qt/qml/dev/panzer/tessera/desktop/qml/icons/source-tessera.svg")));
+    QIcon logo;
+    for (const int size : {16, 20, 24, 32, 40, 48, 64, 256}) {
+        const auto icon = static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr), L"IDI_ICON1", IMAGE_ICON, size, size, LR_DEFAULTCOLOR));
+        if (icon) {
+            logo.addPixmap(QPixmap::fromImage(QImage::fromHICON(icon)));
+            DestroyIcon(icon);
+        }
+    }
+    QGuiApplication::setWindowIcon(logo);
 }
 
 void applyWindow(QWindow* window, bool dark)

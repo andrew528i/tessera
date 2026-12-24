@@ -3,6 +3,10 @@ use std::path::Path;
 use cxx_qt_build::{CxxQtBuilder, QmlModule};
 use qt_build_utils::{QResource, QResourceFile, QResources};
 
+#[cfg(windows)]
+#[path = "windows/resource.rs"]
+mod resource;
+
 const QML: [&str; 82] = [
     "qml/AppDialog.qml",
     "qml/Main.qml",
@@ -173,4 +177,6 @@ fn main() {
         builder
     };
     builder.build();
+    #[cfg(windows)]
+    resource::embed("..", "tessera-desktop", "Tessera");
 }

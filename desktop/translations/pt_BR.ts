@@ -6678,6 +6678,22 @@
         <source>Saved with the 2FA code</source>
         <translation>Salvo com o código 2FA</translation>
     </message>
+    <message>
+        <source>Use</source>
+        <translation>Uso</translation>
+    </message>
+    <message>
+        <source>Only for the second step</source>
+        <translation>Só para a segunda etapa</translation>
+    </message>
+    <message>
+        <source>Added</source>
+        <translation>Adicionada</translation>
+    </message>
+    <message>
+        <source>Updated</source>
+        <translation>Atualizada</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>

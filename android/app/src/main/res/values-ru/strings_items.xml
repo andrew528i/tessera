@@ -64,6 +64,9 @@
     <string name="item_passkey">Ключ доступа</string>
     <string name="item_passkey_user">Имя пользователя</string>
     <string name="item_passkey_id">ID ключа</string>
+    <string name="item_passkey_second_step">Только для второго шага</string>
+    <string name="item_passkey_added">Добавлен %1$s</string>
+    <string name="item_passkey_updated">Обновлён %1$s</string>
     <string name="item_passkey_export">Экспортировать в файл…</string>
     <string name="item_passkey_exported">Ключ доступа сохранён в файл</string>
     <string name="passkey_export_title">Экспортировать ключ доступа?</string>

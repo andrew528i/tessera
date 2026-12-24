@@ -64,6 +64,9 @@
     <string name="item_passkey">Passkey</string>
     <string name="item_passkey_user">Username</string>
     <string name="item_passkey_id">Key ID</string>
+    <string name="item_passkey_second_step">Only for the second step</string>
+    <string name="item_passkey_added">Added %1$s</string>
+    <string name="item_passkey_updated">Updated %1$s</string>
     <string name="item_passkey_export">Export to a file…</string>
     <string name="item_passkey_exported">Passkey saved to the file</string>
     <string name="passkey_export_title">Export this passkey?</string>

@@ -1519,7 +1519,7 @@ fn a_frame_of_another_site_and_a_second_step_key_are_answered_by_the_spec() {
     let mut listed = |request: String| browser.call::<PagePasskeys>(&Request::PagePasskeys { token: secret(BROWSER), origin: origin.into(), request, create: false, top_origin: None }).unwrap().passkeys;
     let open = listed(sign_request("example.com", &[]));
     assert_eq!(open.iter().map(|passkey| passkey.id).collect::<Vec<_>>(), [login.id], "a sign-in without a list offers only the sign-in key");
-    assert!(open[0].twin && open[0].discoverable && open[0].added > 0);
+    assert!(open[0].discoverable && open[0].added > 0);
     let named = listed(sign_request("example.com", &[&kept_id]));
     assert_eq!((named.len(), named[0].discoverable), (1, false));
 

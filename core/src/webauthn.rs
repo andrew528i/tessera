@@ -132,10 +132,6 @@ impl StoredPasskey {
     pub fn offered(&self, allowed: &[Vec<u8>]) -> bool {
         if allowed.is_empty() { self.discoverable } else { allowed.contains(&self.credential_id) }
     }
-
-    pub fn twin(&self, all: &[StoredPasskey]) -> bool {
-        all.iter().any(|other| other.id != self.id && other.rp_id == self.rp_id && other.user_name.to_lowercase() == self.user_name.to_lowercase())
-    }
 }
 
 pub fn added(item: &Item) -> Option<Added> {

@@ -3,9 +3,11 @@ package dev.panzer.tessera
 import dev.panzer.tessera.credentials.Base64Url
 import dev.panzer.tessera.credentials.Caller
 import dev.panzer.tessera.credentials.Passkeys
+import dev.panzer.tessera.credentials.StoredPasskey
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -34,6 +36,16 @@ class WebAuthnTest {
         assertNull(passkeyRequestRpId(request(rpId = "github.io"), Caller("https://me.github.io", null, null).core()))
         assertEquals("an app names its own site, as before", "example.com", passkeyRequestRpId(request(), Caller("android:apk-key-hash:abc", "com.example.app", null).core()))
         assertNull(passkeyRequestRpId("not json", Caller("https://example.com", null, null).core()))
+    }
+
+    @Test
+    fun aSecondStepKeyIsOfferedOnlyWhenTheSiteNamesIt() {
+        val kept = StoredPasskey("1", "Bitwarden", "bitwarden.com", credentialId, "jane", discoverable = false)
+        val login = StoredPasskey("2", "Bitwarden", "bitwarden.com", byteArrayOf(9), "jane")
+        assertFalse(kept.offered(emptyList()))
+        assertTrue(kept.offered(listOf(credentialId)))
+        assertTrue(login.offered(emptyList()))
+        assertFalse(login.offered(listOf(credentialId)))
     }
 
     @Test

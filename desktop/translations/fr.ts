@@ -4116,6 +4116,10 @@
         <source>Copy the code</source>
         <translation>Copiez le code</translation>
     </message>
+    <message>
+        <source>History</source>
+        <translation>Historique</translation>
+    </message>
 </context>
 <context>
     <name>OverlayButton</name>
@@ -6694,6 +6698,14 @@
         <source>Updated</source>
         <translation>Mise à jour</translation>
     </message>
+    <message>
+        <source>Formatting</source>
+        <translation>Mise en forme</translation>
+    </message>
+    <message>
+        <source>Markdown</source>
+        <translation>Markdown</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>
@@ -6987,6 +6999,129 @@
     <message>
         <source>Return</source>
         <translation>Retour</translation>
+    </message>
+</context>
+<context>
+    <name>HistoryView</name>
+    <message>
+        <source>Changed %1</source>
+        <translation>Modifié : %1</translation>
+    </message>
+    <message>
+        <source>Added %1</source>
+        <translation>Ajouté : %1</translation>
+    </message>
+    <message>
+        <source>Removed %1</source>
+        <translation>Supprimé : %1</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Retour</translation>
+    </message>
+    <message>
+        <source>Earlier versions</source>
+        <translation>Versions précédentes</translation>
+    </message>
+    <message>
+        <source>Loading history…</source>
+        <translation>Chargement de l’historique…</translation>
+    </message>
+    <message>
+        <source>Click a version to see what it held. Fields changed by that save are marked.</source>
+        <translation>Cliquez sur une version pour voir ce qu’elle contenait. Les champs modifiés par cet enregistrement sont signalés.</translation>
+    </message>
+    <message>
+        <source>Different from now: %1</source>
+        <translation>Diffère de la version actuelle : %1</translation>
+    </message>
+    <message>
+        <source>Same as now</source>
+        <translation>Identique à la version actuelle</translation>
+    </message>
+    <message>
+        <source>Loading…</source>
+        <translation>Chargement…</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Réessayer</translation>
+    </message>
+    <message>
+        <source>%1 · was this</source>
+        <translation>%1 · ancienne valeur</translation>
+    </message>
+    <message>
+        <source>Added</source>
+        <translation>Ajouté</translation>
+    </message>
+    <message>
+        <source>Changed</source>
+        <translation>Modifié</translation>
+    </message>
+    <message>
+        <source>Not set</source>
+        <translation>Non défini</translation>
+    </message>
+    <message>
+        <source>Hide %1</source>
+        <translation>Masquer %1</translation>
+    </message>
+    <message>
+        <source>Show %1</source>
+        <translation>Afficher %1</translation>
+    </message>
+    <message>
+        <source>%1 copied for 15 seconds.</source>
+        <translation>%1 copié pendant 15 secondes.</translation>
+    </message>
+    <message>
+        <source>Copy %1</source>
+        <translation>Copier %1</translation>
+    </message>
+    <message>
+        <source>Removed: %1</source>
+        <translation>Supprimé : %1</translation>
+    </message>
+    <message>
+        <source>Restore this version</source>
+        <translation>Restaurer cette version</translation>
+    </message>
+    <message>
+        <source>No earlier versions yet</source>
+        <translation>Aucune version précédente pour l’instant</translation>
+    </message>
+    <message>
+        <source>When you change this entry, the values it had before are kept here.</source>
+        <translation>Quand vous modifiez cet élément, ses valeurs précédentes sont conservées ici.</translation>
+    </message>
+    <message>
+        <source>Could not load</source>
+        <translation>Impossible de charger</translation>
+    </message>
+    <message>
+        <source>Oldest saved version</source>
+        <translation>Plus ancienne version enregistrée</translation>
+    </message>
+    <message>
+        <source>No visible changes</source>
+        <translation>Aucun changement visible</translation>
+    </message>
+    <message>
+        <source>Changed: %1</source>
+        <translation>Modifié : %1</translation>
+    </message>
+    <message>
+        <source>Added: %1</source>
+        <translation>Ajouté : %1</translation>
+    </message>
+    <message>
+        <source>Now</source>
+        <translation>Maintenant</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>Lien</translation>
     </message>
 </context>
 </TS>

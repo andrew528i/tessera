@@ -4116,6 +4116,10 @@
         <source>Copy the code</source>
         <translation>Copy the code</translation>
     </message>
+    <message>
+        <source>History</source>
+        <translation>History</translation>
+    </message>
 </context>
 <context>
     <name>OverlayButton</name>
@@ -6694,6 +6698,14 @@
         <source>Updated</source>
         <translation>Updated</translation>
     </message>
+    <message>
+        <source>Formatting</source>
+        <translation>Formatting</translation>
+    </message>
+    <message>
+        <source>Markdown</source>
+        <translation>Markdown</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>
@@ -6968,6 +6980,129 @@
     <message>
         <source>Cancel</source>
         <translation>Cancel</translation>
+    </message>
+</context>
+<context>
+    <name>HistoryView</name>
+    <message>
+        <source>Changed %1</source>
+        <translation>Changed %1</translation>
+    </message>
+    <message>
+        <source>Added %1</source>
+        <translation>Added %1</translation>
+    </message>
+    <message>
+        <source>Removed %1</source>
+        <translation>Removed %1</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Back</translation>
+    </message>
+    <message>
+        <source>Earlier versions</source>
+        <translation>Earlier versions</translation>
+    </message>
+    <message>
+        <source>Loading history…</source>
+        <translation>Loading history…</translation>
+    </message>
+    <message>
+        <source>Click a version to see what it held. Fields changed by that save are marked.</source>
+        <translation>Click a version to see what it held. Fields changed by that save are marked.</translation>
+    </message>
+    <message>
+        <source>Different from now: %1</source>
+        <translation>Different from now: %1</translation>
+    </message>
+    <message>
+        <source>Same as now</source>
+        <translation>Same as now</translation>
+    </message>
+    <message>
+        <source>Loading…</source>
+        <translation>Loading…</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Try again</translation>
+    </message>
+    <message>
+        <source>%1 · was this</source>
+        <translation>%1 · was this</translation>
+    </message>
+    <message>
+        <source>Added</source>
+        <translation>Added</translation>
+    </message>
+    <message>
+        <source>Changed</source>
+        <translation>Changed</translation>
+    </message>
+    <message>
+        <source>Not set</source>
+        <translation>Not set</translation>
+    </message>
+    <message>
+        <source>Hide %1</source>
+        <translation>Hide %1</translation>
+    </message>
+    <message>
+        <source>Show %1</source>
+        <translation>Show %1</translation>
+    </message>
+    <message>
+        <source>%1 copied for 15 seconds.</source>
+        <translation>%1 copied for 15 seconds.</translation>
+    </message>
+    <message>
+        <source>Copy %1</source>
+        <translation>Copy %1</translation>
+    </message>
+    <message>
+        <source>Removed: %1</source>
+        <translation>Removed: %1</translation>
+    </message>
+    <message>
+        <source>Restore this version</source>
+        <translation>Restore this version</translation>
+    </message>
+    <message>
+        <source>No earlier versions yet</source>
+        <translation>No earlier versions yet</translation>
+    </message>
+    <message>
+        <source>When you change this entry, the values it had before are kept here.</source>
+        <translation>When you change this entry, the values it had before are kept here.</translation>
+    </message>
+    <message>
+        <source>Could not load</source>
+        <translation>Could not load</translation>
+    </message>
+    <message>
+        <source>Oldest saved version</source>
+        <translation>Oldest saved version</translation>
+    </message>
+    <message>
+        <source>No visible changes</source>
+        <translation>No visible changes</translation>
+    </message>
+    <message>
+        <source>Changed: %1</source>
+        <translation>Changed: %1</translation>
+    </message>
+    <message>
+        <source>Added: %1</source>
+        <translation>Added: %1</translation>
+    </message>
+    <message>
+        <source>Now</source>
+        <translation>Now</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>Link</translation>
     </message>
 </context>
 </TS>

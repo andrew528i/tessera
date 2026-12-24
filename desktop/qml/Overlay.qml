@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import QtQuick.Window
 import "Search.js" as Search
 import "Groups.js" as Groups
+import "Versions.js" as Versions
 
 ApplicationWindow {
     id: window
@@ -128,6 +129,8 @@ ApplicationWindow {
     property bool editorDraftAvailable: false
     property bool savingEntry: false
     property string editorIcon: ""
+    property var historyVersions: ({})
+    property string historyError: ""
     property bool reloadAfterUnlock: false
     property bool pendingEditorReload: false
     property bool pendingEditorSave: false
@@ -163,6 +166,9 @@ ApplicationWindow {
     signal copyValueRequested(string value, string message, double validUntil, bool sensitive)
     signal urlOpenRequested(string url)
     signal detailsRequested(string path, bool hasTotp, bool silent, int totpPeriod)
+    signal historyRequested(string path)
+    signal historyVersionRequested(string path, string version)
+    signal versionRestoreRequested(string path, string version, string message)
     signal editRequested(string path)
     signal editorTotpCaptureRequested(string path, string site, string oldTotp)
     signal editorTotpDiscardedRequested(string path)
@@ -235,6 +241,8 @@ ApplicationWindow {
             importExportView.forceActiveFocus()
         } else if (view === "activity") {
             activityView.forceActiveFocus()
+        } else if (view === "history") {
+            historyView.forceActiveFocus()
         }
     }
 
@@ -281,6 +289,7 @@ ApplicationWindow {
             return [
                 { "keys": "Ctrl+E", "label": qsTr("Edit"), "action": "edit" },
                 { "keys": "Ctrl+Shift+O", "label": qsTr("Open in window"), "action": "open-window" },
+                { "keys": "Ctrl+H", "label": qsTr("History"), "action": "history" },
                 { "keys": "Ctrl+Enter", "label": qsTr("Open URL"), "action": "open" },
                 { "keys": "Enter", "label": entryDetails.entry.kind === "login" ? qsTr("Type password") : qsTr("Copy %1").arg(entryDetails.primaryLabel || qsTr("value")), "action": "details-enter" },
             ].concat(entryDetails.entry.kind === "card" ? [
@@ -416,6 +425,7 @@ ApplicationWindow {
         case "forget-generated": generatedView.deleteCurrent(); break
         case "back": detailsAction(); break
         case "edit": editDetails(); break
+        case "history": showHistory(); break
         case "edit-current": startEdit(currentEntry()); break
         case "details-enter": detailsEnter(); break
         case "next-group": cycleGroup(false); break
@@ -547,6 +557,55 @@ ApplicationWindow {
         }
     }
 
+    function showHistory() {
+        if (view !== "details" || entryDetails.loading || !entryDetails.entry.path) {
+            return
+        }
+        hideHelp()
+        historyVersions = ({})
+        historyError = ""
+        historyView.openVersion = ""
+        view = "history"
+        historyRequested(entryDetails.entry.path)
+        Qt.callLater(focusCurrentField)
+    }
+
+    function setHistory(data) {
+        if (!data || data.path !== entryDetails.entry.path) {
+            return
+        }
+        historyError = data.error || ""
+        historyVersions = data.error ? ({}) : data
+        if (!data.error) {
+            historyView.reloaded()
+        }
+    }
+
+    function setHistoryVersion(data) {
+        if (data && data.path === entryDetails.entry.path) {
+            updateHistoryVersion(data.version, data.error ? { "loadError": data.error } : { "fields": data.fields, "loaded": true })
+        }
+    }
+
+    function updateHistoryVersion(version, change) {
+        if (!historyVersions.versions || historyVersions.path !== entryDetails.entry.path) {
+            return
+        }
+        const key = Versions.key(version)
+        historyVersions = Object.assign({}, historyVersions, { "versions": historyVersions.versions.map(shown => Versions.key(shown.version) === key ? Object.assign({}, shown, change) : shown) })
+    }
+
+    function loadHistoryVersion(version) {
+        updateHistoryVersion(version, { "loadError": "" })
+        historyVersionRequested(entryDetails.entry.path, JSON.stringify(version))
+    }
+
+    function restoreVersion(version, message) {
+        taskPending = true
+        view = "details"
+        versionRestoreRequested(entryDetails.entry.path, JSON.stringify(version), message || "")
+    }
+
     function editDetails() {
         if (view === "details" && !entryDetails.loading) {
             startEdit(entryDetails.entry)
@@ -574,6 +633,11 @@ ApplicationWindow {
             importExportView.back()
         } else if (view === "activity" && activityView.confirming) {
             activityView.cancelUndo()
+        } else if (view === "history") {
+            if (!historyView.closeOpenVersion()) {
+                view = "details"
+                Qt.callLater(focusCurrentField)
+            }
         } else if (view === "details" || view === "groups" || view === "generated" || view === "activity") {
             detailsAction()
         } else if (search.text.length > 0) {
@@ -1725,7 +1789,7 @@ ApplicationWindow {
             EntryDetails {
                 id: entryDetails
                 objectName: "entryDetails"
-                shortcuts: ({ "copy": copyPrimaryShortcut.nativeText, "copyTotp": copyTotpShortcut.nativeText, "back": escapeShortcut.nativeText, "openWindow": openWindowShortcut.nativeText, "edit": editShortcut.nativeText })
+                shortcuts: ({ "copy": copyPrimaryShortcut.nativeText, "copyTotp": copyTotpShortcut.nativeText, "back": escapeShortcut.nativeText, "openWindow": openWindowShortcut.nativeText, "edit": editShortcut.nativeText, "history": historyShortcut.nativeText })
                 cardFace: window.cardFace
                 maxDialogHeight: window.fixedHeight
                 wifiNetwork: window.wifiNetwork
@@ -1756,6 +1820,37 @@ ApplicationWindow {
                 onCopyRequested: function(value, message, validUntil, sensitive) {
                     window.rememberUse(entryDetails.entry.path)
                     window.copyValueRequested(value, message, validUntil, sensitive)
+                }
+                onHistoryRequested: window.showHistory()
+            }
+
+            HistoryView {
+                id: historyView
+                objectName: "quickHistory"
+                visible: window.view === "history" && !window.unlockVisible
+                Layout.fillWidth: true
+                embedded: false
+                maxListHeight: Math.max(160, window.fixedHeight - 200)
+                versions: window.historyVersions.path === entryDetails.entry.path ? window.historyVersions.versions : null
+                nowChanges: window.historyVersions.path === entryDetails.entry.path ? window.historyVersions.now : null
+                markdownNotes: !!entryDetails.formattedNote
+                renderMarkdown: window.renderMarkdown
+                onLinkOpenRequested: url => window.urlOpenRequested(url)
+                error: window.historyError
+                entryTitle: entryDetails.entry.title || ""
+                shortcuts: ({ "back": escapeShortcut.nativeText })
+                onBackRequested: window.view = "details"
+                onVersionRequested: version => window.loadHistoryVersion(version)
+                onRetryRequested: {
+                    window.view = "details"
+                    window.showHistory()
+                }
+                onCopyRequested: (value, message, sensitive) => window.copyValueRequested(value, message, 0, sensitive)
+                onRestoreRequested: (version, title, when) => {
+                    quickRestore.version = version
+                    quickRestore.entryTitle = title
+                    quickRestore.when = when
+                    quickRestore.open()
                 }
             }
 
@@ -2539,6 +2634,7 @@ ApplicationWindow {
     Shortcut { sequence: "Return"; enabled: window.view === "generated" && !copyInsteadButton.activeFocus; onActivated: generatedView.deleteId ? generatedView.deleteCurrent() : generatedView.use("type") }
     Shortcut { sequence: "Enter"; enabled: window.view === "generated" && !copyInsteadButton.activeFocus; onActivated: generatedView.deleteId ? generatedView.deleteCurrent() : generatedView.use("type") }
     Shortcut { sequence: "Ctrl+H"; enabled: window.view === "generated"; onActivated: generatedView.revealed = !generatedView.revealed }
+    Shortcut { id: historyShortcut; sequence: "Ctrl+H"; enabled: window.view === "details" && !window.unlockVisible; onActivated: window.showHistory() }
     Shortcut { sequence: "Up"; enabled: window.view === "generated"; onActivated: generatedView.moveSelection(-1) }
     Shortcut { sequence: "Down"; enabled: window.view === "generated"; onActivated: generatedView.moveSelection(1) }
     Shortcut { sequence: "Up"; enabled: window.view === "groups" && !groupManager.busyEditing(); onActivated: groupManager.moveSelection(-1) }
@@ -2589,6 +2685,12 @@ ApplicationWindow {
         id: escapeShortcut
         sequence: "Escape"
         onActivated: window.escapeAction()
+    }
+
+    RestoreVersionDialog {
+        id: quickRestore
+        objectName: "quickRestoreDialog"
+        main: window
     }
 
     GroupDeleteDialog {

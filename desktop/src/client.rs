@@ -21,7 +21,7 @@ use tessera_api::{
 };
 use tessera_core::format::{masked_value, shown_value};
 use tessera_core::clock::Stamp;
-use tessera_core::item::option;
+use tessera_core::item::{option, FieldChange};
 use tessera_core::{Id, Kind, Tag};
 use zeroize::Zeroizing;
 
@@ -1112,9 +1112,9 @@ impl Client {
         let mut shown = Vec::new();
         for version in versions {
             let (fields, differs, protected) = self.version_fields(&mut session, path, &version, &current, wifi, false)?;
-            shown.push(json!({ "version": version.version, "at": version.at, "differs": differs, "fields": fields, "loaded": !protected }));
+            shown.push(json!({ "version": version.version, "at": version.at, "differs": differs, "changes": shown_changes(version.changes.as_deref(), wifi), "fields": fields, "loaded": !protected }));
         }
-        Ok(json!({ "path": path, "versions": shown }))
+        Ok(json!({ "path": path, "now": shown_changes(item.changes.as_deref(), wifi), "versions": shown }))
     }
 
     pub fn history_version(&self, path: &str, version: &str) -> Outcome<Vec<Value>> {
@@ -1497,9 +1497,21 @@ fn field_label(name: &str, wifi: bool) -> String {
         "title" => "Title",
         "totp" => "2FA secret",
         "urls" => "Websites",
+        "option.markdown" => "Markdown",
+        "passkey" => "Passkey",
         _ => label(name),
     };
     crate::native::tr(raw)
+}
+
+fn shown_changes(changes: Option<&[FieldChange]>, wifi: bool) -> Option<Vec<Value>> {
+    changes.map(|changes| {
+        changes
+            .iter()
+            .filter(|change| in_history(&change.name))
+            .map(|change| json!({ "name": change.name, "label": field_label(&change.name, wifi), "kind": change.kind }))
+            .collect()
+    })
 }
 
 fn in_history(name: &str) -> bool {
@@ -1592,6 +1604,9 @@ mod tests {
         assert_eq!(versions.len(), 2, "{history}");
         assert_eq!(versions[0]["differs"], json!(["Password"]));
         assert_eq!(versions[1]["differs"], json!(["Username", "Password"]));
+        assert_eq!(versions[0]["changes"], json!([{ "name": "username", "label": "Username", "kind": "changed" }]), "a version says what the save that made it changed");
+        assert!(versions[1]["changes"].is_null(), "the oldest kept version has nothing to compare with: {}", versions[1]["changes"]);
+        assert_eq!(history["now"], json!([{ "name": "password", "label": "Password", "kind": "changed" }]), "the latest save is named too");
         let field = |version: &Value, name: &str| version["fields"].as_array().unwrap().iter().find(|field| field["name"] == name).cloned().unwrap();
         assert_eq!(field(&versions[1], "username")["value"], "me");
         assert_eq!(field(&versions[1], "username")["differs"], true);

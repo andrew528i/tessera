@@ -173,6 +173,8 @@ function passkeyMessage(message, sender) {
   switch (message?.op) {
     case "passkey-request":
       return fromPage(sender) ? passkeyRequest(message, sender) : null;
+    case "passkey-reset":
+      return fromPage(sender) ? keep("passkey", sender.tab.id, null).then(() => null) : null;
     case "passkey-abort":
       return fromPage(sender) ? passkeyAbort(message, sender) : null;
     case "passkey-items":

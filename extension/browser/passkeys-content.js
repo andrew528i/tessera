@@ -53,6 +53,8 @@
     return token === sheet.token && tesseraUncovered(sheet.frame, host, SHEET_WIDTH - 1, SHEET_HEIGHT.least - 1);
   }
 
+  runtime.sendMessage({ op: "passkey-reset" }).catch(() => {});
+
   addEventListener("message", async (event) => {
     const message = event.data;
     if (event.source !== window || message?.channel !== CHANNEL || message.from !== "page" || typeof message.id !== "string") {

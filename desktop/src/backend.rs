@@ -31,6 +31,7 @@ pub mod qobject {
         #[qobject]
         #[qml_element]
         #[qproperty(bool, window_visible, cxx_name = "windowVisible")]
+        #[qproperty(bool, window_active, cxx_name = "windowActive")]
         #[qproperty(QString, window_status, cxx_name = "windowStatus")]
         #[qproperty(bool, main_visible, cxx_name = "mainVisible")]
         #[qproperty(QString, main_section, cxx_name = "mainSection")]
@@ -589,6 +590,7 @@ pub static OPEN_FILE: Mutex<Option<String>> = Mutex::new(None);
 
 pub struct BackendRust {
     window_visible: bool,
+    window_active: bool,
     window_status: QString,
     main_visible: bool,
     main_section: QString,
@@ -634,6 +636,7 @@ impl Default for BackendRust {
         let events: Arc<dyn Fn(Event) + Send + Sync> = Arc::new(|_| {});
         Self {
             window_visible: false,
+            window_active: false,
             window_status: QString::default(),
             main_visible: false,
             main_section: QString::default(),
@@ -730,6 +733,7 @@ impl Backend {
                 return;
             }
             Event::QuickDeactivated => {
+                self.as_mut().drive(Controller::quick_deactivated);
                 self.as_mut().quick_deactivated();
                 return;
             }
@@ -737,9 +741,10 @@ impl Backend {
             _ => {}
         }
         let opened = matches!(event, Event::Open(_));
+        let behind = matches!(event, Event::Quick) && *self.window_visible() && !*self.window_active();
         self.as_mut().drive(move |controller| match event {
             Event::Show => controller.show(),
-            Event::Quick => controller.show_unlock(),
+            Event::Quick => controller.quick(),
             Event::Close => controller.close(),
             Event::Target { window, caption, class, desktop, external } => controller.target_changed(window, caption, class, desktop, external),
             Event::ImportTotp(uri) => controller.import_totp(&uri),
@@ -754,10 +759,13 @@ impl Backend {
             native::use_activation_token(&QString::default());
             platform::raise_on_kwin();
         }
+        if behind && *self.window_visible() {
+            platform::raise_quick_on_kwin();
+        }
     }
 
     fn drive(mut self: Pin<&mut Self>, action: impl FnOnce(&mut Controller)) {
-        let window = Window { visible: *self.window_visible(), status: self.window_status().to_string() };
+        let window = Window { visible: *self.window_visible(), active: *self.window_active(), status: self.window_status().to_string() };
         let mut state = self.as_mut().rust_mut();
         state.controller.window = window;
         action(&mut state.controller);

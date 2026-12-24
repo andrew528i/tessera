@@ -15,13 +15,14 @@ use serde::{Deserialize, Serialize};
 
 pub use links::{declared, manifest_icons, manifest_icons_from, parse, square, well_known, Candidate, Declared, SourceKind};
 pub use tile::{app_tile, opaque, tile, SIZE};
-pub use web::{Http, Page, Web, BROWSER};
+pub use web::{Failure, Http, Page, Trust, Web, BROWSER};
 
 const SMALLEST: u32 = 16;
 const FULL: u32 = 192;
 const SHARP: u32 = 96;
 const OPAQUE_BONUS: u32 = 64;
 const VECTOR_SCORE: u32 = 100_000;
+const MONOCHROME_SCORE: u32 = 1;
 const RULES: &str = "3";
 const VIA_VPN: &str = "vpn";
 const DIRECT: &str = "direct";
@@ -37,6 +38,8 @@ pub struct Quality {
     pub opaque: bool,
     #[serde(default)]
     pub vector: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unverified: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -46,11 +49,15 @@ struct StoredQuality {
     pixels: u32,
     opaque: bool,
     vector: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    unverified: bool,
 }
 
 impl Quality {
     pub fn score(&self) -> u32 {
-        if self.vector {
+        if self.monochrome() {
+            MONOCHROME_SCORE
+        } else if self.vector {
             VECTOR_SCORE
         } else {
             self.pixels.saturating_add(if self.opaque { OPAQUE_BONUS } else { 0 })
@@ -58,7 +65,15 @@ impl Quality {
     }
 
     pub fn good(&self) -> bool {
-        self.vector || self.pixels >= SHARP
+        !self.monochrome() && !self.unverified && (self.vector || self.pixels >= SHARP)
+    }
+
+    fn monochrome(&self) -> bool {
+        self.source == SourceKind::MaskIcon
+    }
+
+    fn scalable(&self) -> bool {
+        self.vector && !self.monochrome()
     }
 
     fn priority(&self) -> u8 {
@@ -72,8 +87,8 @@ impl Quality {
         }
     }
 
-    fn rank(&self) -> (u8, u32, u32, u8, u8) {
-        (u8::from(self.vector), self.score(), self.pixels, u8::from(self.opaque), self.priority())
+    fn rank(&self) -> (u8, u8, u32, u32, u8, u8) {
+        (u8::from(!self.unverified), u8::from(self.scalable()), self.score(), self.pixels, u8::from(self.opaque), self.priority())
     }
 }
 
@@ -163,7 +178,7 @@ impl<W: Web> Icons<W> {
     }
 
     pub fn adopt(&self, host: &str, png: &[u8], quality: &Quality) -> bool {
-        if !valid_tile(png) {
+        if quality.unverified || !valid_tile(png) {
             return false;
         }
         let lock = self.lock(host);
@@ -208,7 +223,7 @@ impl<W: Web> Icons<W> {
         let last = *guard(&self.attempts)
             .entry(host.to_owned())
             .or_insert_with(|| Attempt { at: modified(&marker), via_vpn: fs::read_to_string(&marker).is_ok_and(|text| text == VIA_VPN) });
-        if !sharpen_due(current.pixels, last.at, last.via_vpn, vpn, now()) {
+        if !sharpen_due(current.good(), last.at, last.via_vpn, vpn, now()) {
             return None;
         }
         let Some(better) = self.best(host).filter(|found| found.quality > current) else {
@@ -293,6 +308,7 @@ impl<W: Web> Icons<W> {
             pixels: stored.pixels,
             opaque: stored.opaque,
             vector: stored.vector,
+            unverified: stored.unverified,
         })
     }
 
@@ -302,7 +318,7 @@ impl<W: Web> Icons<W> {
 
     pub fn quality_json(&self, host: &str) -> Option<String> {
         let quality = self.quality(host)?;
-        let stored = StoredQuality { source: quality.source, pixels: quality.pixels, opaque: quality.opaque, vector: quality.vector };
+        let stored = StoredQuality { source: quality.source, pixels: quality.pixels, opaque: quality.opaque, vector: quality.vector, unverified: quality.unverified };
         serde_json::to_string(&stored).ok()
     }
 
@@ -338,9 +354,9 @@ impl<W: Web> Icons<W> {
         if let Ok(text) = fs::read_to_string(self.file(host, "quality"))
             && let Ok(stored) = serde_json::from_str::<StoredQuality>(&text)
         {
-            return Some(Quality { source: stored.source, pixels: stored.pixels, opaque: stored.opaque, vector: stored.vector });
+            return Some(Quality { source: stored.source, pixels: stored.pixels, opaque: stored.opaque, vector: stored.vector, unverified: stored.unverified });
         }
-        Some(Quality { source: SourceKind::WellKnown, pixels: shortest(image), opaque: opaque(image), vector: false })
+        Some(Quality { source: SourceKind::WellKnown, pixels: shortest(image), opaque: opaque(image), vector: false, unverified: false })
     }
 
     fn fetched(&self, host: &str, vpn: bool) -> Option<RgbaImage> {
@@ -367,7 +383,7 @@ impl<W: Web> Icons<W> {
             let _ = fs::write(self.file(host, "png"), encoded.into_inner());
         }
         let quality = picture.quality;
-        let stored = StoredQuality { source: quality.source, pixels: quality.pixels, opaque: quality.opaque, vector: quality.vector };
+        let stored = StoredQuality { source: quality.source, pixels: quality.pixels, opaque: quality.opaque, vector: quality.vector, unverified: quality.unverified };
         if let Ok(text) = serde_json::to_string(&stored) {
             let _ = fs::write(self.file(host, "quality"), text);
         }
@@ -378,6 +394,14 @@ impl<W: Web> Icons<W> {
         } else {
             let _ = fs::remove_file(self.file(host, "small"));
             guard(&self.attempts).remove(host);
+        }
+    }
+
+    fn reach<T>(&self, source: Option<SourceKind>, fetch: impl Fn(Trust) -> Result<T, Failure>) -> Option<(T, Trust)> {
+        match fetch(Trust::Verified) {
+            Ok(found) => Some((found, Trust::Verified)),
+            Err(failure) if retry_unverified(failure, source) => fetch(Trust::Unverified).ok().map(|found| (found, Trust::Unverified)),
+            Err(_) => None,
         }
     }
 
@@ -404,7 +428,12 @@ impl<W: Web> Icons<W> {
         let mut chosen: Option<Picture> = None;
         let mut downloads = 0usize;
         for site in sites {
-            let page = self.web.page(&format!("https://{site}/"));
+            if chosen.as_ref().is_some_and(|found| found.quality.good()) {
+                break;
+            }
+            let page = self.reach(None, |trust| self.web.page(&format!("https://{site}/"), trust));
+            let listed_by = page.as_ref().map_or(Trust::Verified, |(_, trust)| *trust);
+            let page = page.map(|(page, _)| page);
             let mut candidates: Vec<Candidate> = Vec::new();
             if let Some(page) = &page
                 && let Some(html) = &page.html
@@ -412,11 +441,13 @@ impl<W: Web> Icons<W> {
                 let parsed = declared(html, &page.address);
                 candidates.extend(parsed.icons);
                 if let Some(listed) = parsed.manifest
-                    && let Some(bytes) = self.web.download(listed.as_str())
+                    && let Some((bytes, _)) = self.reach(None, |trust| self.web.download(listed.as_str(), trust))
                 {
                     candidates.extend(manifest_icons(&String::from_utf8_lossy(&bytes), &listed));
                 }
-                candidates.extend(parsed.pictures);
+                if listed_by == Trust::Verified {
+                    candidates.extend(parsed.pictures);
+                }
             }
             let mut hosts = vec![site.clone()];
             for visited in page.as_ref().map(|page| page.hosts.clone()).unwrap_or_default() {
@@ -442,14 +473,18 @@ impl<W: Web> Icons<W> {
                     continue;
                 }
                 downloads += 1;
-                let Some(found) = self.web.download(&candidate.address).and_then(|bytes| picture(&bytes, candidate.source)) else {
+                let Some((bytes, trust)) = self.reach(Some(candidate.source), |trust| self.web.download(&candidate.address, trust)) else {
                     continue;
                 };
-                let vector = found.quality.vector;
+                let Some(mut found) = picture(&bytes, candidate.source) else {
+                    continue;
+                };
+                found.quality.unverified = trust == Trust::Unverified || listed_by == Trust::Unverified;
+                let scalable = found.quality.scalable();
                 if chosen.as_ref().is_none_or(|current| found.quality > current.quality) {
                     chosen = Some(found);
                 }
-                if vector {
+                if scalable {
                     self.web.clear_cookies();
                     return chosen;
                 }
@@ -460,9 +495,13 @@ impl<W: Web> Icons<W> {
     }
 }
 
-pub fn sharpen_due(size: u32, last_attempt: Option<u64>, last_via_vpn: bool, on_vpn: bool, now: u64) -> bool {
+pub fn retry_unverified(failure: Failure, source: Option<SourceKind>) -> bool {
+    failure == Failure::Untrusted && source != Some(SourceKind::OpenGraph)
+}
+
+pub fn sharpen_due(good: bool, last_attempt: Option<u64>, last_via_vpn: bool, on_vpn: bool, now: u64) -> bool {
     match last_attempt {
-        _ if size >= SHARP => false,
+        _ if good => false,
         None => true,
         Some(_) if last_via_vpn && !on_vpn => true,
         Some(at) => now.saturating_sub(at) >= millis(SHARPEN),
@@ -511,7 +550,7 @@ fn picture(bytes: &[u8], source: SourceKind) -> Option<Picture> {
     let head = head.trim_start();
     if head.starts_with("<svg") || (head.starts_with("<?xml") && head.contains("<svg")) {
         return drawn(&String::from_utf8_lossy(bytes)).map(|image| {
-            let quality = Quality { source, pixels: FULL, opaque: opaque(&image), vector: true };
+            let quality = Quality { source, pixels: FULL, opaque: opaque(&image), vector: true, unverified: false };
             Picture { image, quality }
         });
     }
@@ -522,7 +561,7 @@ fn picture(bytes: &[u8], source: SourceKind) -> Option<Picture> {
     if width < SMALLEST || height < SMALLEST || !square(width, height) {
         return None;
     }
-    let quality = Quality { source, pixels: width.min(height), opaque: opaque(&image), vector: false };
+    let quality = Quality { source, pixels: width.min(height), opaque: opaque(&image), vector: false, unverified: false };
     Some(Picture { image, quality })
 }
 
@@ -595,6 +634,8 @@ mod tests {
         pages: Mutex<HashMap<String, String>>,
         files: Mutex<HashMap<String, Vec<u8>>>,
         downloads: AtomicUsize,
+        failing: Mutex<HashMap<String, Failure>>,
+        unverified: Mutex<Vec<String>>,
     }
 
     impl Fake {
@@ -607,16 +648,36 @@ mod tests {
         }
     }
 
-    impl Web for Fake {
-        fn page(&self, address: &str) -> Option<Page> {
-            let parsed = url::Url::parse(address).ok()?;
-            let html = guard(&self.pages).get(address).cloned();
-            Some(Page { html, hosts: vec![parsed.host_str()?.to_owned()], address: parsed })
+    impl Fake {
+        fn fail(&self, host: &str, failure: Failure) {
+            guard(&self.failing).insert(host.to_owned(), failure);
         }
 
-        fn download(&self, address: &str) -> Option<Vec<u8>> {
+        fn reached(&self, address: &str, trust: Trust) -> Result<url::Url, Failure> {
+            let parsed = url::Url::parse(address).map_err(|_| Failure::Other)?;
+            let host = parsed.host_str().ok_or(Failure::Other)?.to_owned();
+            match guard(&self.failing).get(&host).copied() {
+                Some(Failure::Untrusted) if trust == Trust::Unverified => {
+                    guard(&self.unverified).push(address.to_owned());
+                    Ok(parsed)
+                }
+                Some(failure) => Err(failure),
+                None => Ok(parsed),
+            }
+        }
+    }
+
+    impl Web for Fake {
+        fn page(&self, address: &str, trust: Trust) -> Result<Page, Failure> {
+            let parsed = self.reached(address, trust)?;
+            let html = guard(&self.pages).get(address).cloned();
+            Ok(Page { html, hosts: vec![parsed.host_str().ok_or(Failure::Other)?.to_owned()], address: parsed })
+        }
+
+        fn download(&self, address: &str, trust: Trust) -> Result<Vec<u8>, Failure> {
+            self.reached(address, trust)?;
             self.downloads.fetch_add(1, Ordering::SeqCst);
-            guard(&self.files).get(address).cloned()
+            guard(&self.files).get(address).cloned().ok_or(Failure::Other)
         }
     }
 
@@ -663,12 +724,12 @@ mod tests {
     fn a_blurry_icon_is_looked_up_again_once_the_vpn_is_off() {
         let hour = 60 * 60 * 1000;
         let now = 1_800_000_000_000;
-        assert!(sharpen_due(32, None, false, false, now), "an icon found before this rule existed gets one more try");
-        assert!(sharpen_due(32, Some(now - hour), true, false, now), "leaving the VPN is reason enough to try again at once");
-        assert!(!sharpen_due(32, Some(now - hour), true, true, now), "still on the VPN it waits a day");
-        assert!(!sharpen_due(32, Some(now - hour), false, false, now), "a try without the VPN is not repeated within a day");
-        assert!(sharpen_due(32, Some(now - 25 * hour), false, false, now));
-        assert!(!sharpen_due(96, None, true, false, now), "sharp icons are never fetched again");
+        assert!(sharpen_due(false, None, false, false, now), "an icon found before this rule existed gets one more try");
+        assert!(sharpen_due(false, Some(now - hour), true, false, now), "leaving the VPN is reason enough to try again at once");
+        assert!(!sharpen_due(false, Some(now - hour), true, true, now), "still on the VPN it waits a day");
+        assert!(!sharpen_due(false, Some(now - hour), false, false, now), "a try without the VPN is not repeated within a day");
+        assert!(sharpen_due(false, Some(now - 25 * hour), false, false, now));
+        assert!(!sharpen_due(true, None, true, false, now), "sharp icons are never fetched again");
     }
 
     #[test]
@@ -679,6 +740,90 @@ mod tests {
         assert!(icons.load("network.example", false).is_some());
         assert_eq!(icons.size("network.example"), Some(64));
         assert!(icons.load("www.network.example", false).is_some(), "a host with www is asked once, not twice");
+    }
+
+    const PINNED_TAB: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M2 1h12v8l-6 6-6-6z"/></svg>"##;
+
+    #[test]
+    fn a_one_colour_pinned_tab_icon_loses_to_a_sharp_picture_and_is_looked_up_again() {
+        let fake = Fake::default();
+        fake.serve_page("https://vault.example.com/", r##"<link rel="mask-icon" href="/pinned.svg" color="#175DDC"><link rel="apple-touch-icon" href="/touch.png">"##);
+        fake.serve("https://vault.example.com/pinned.svg", PINNED_TAB.as_bytes().to_vec());
+        fake.serve("https://vault.example.com/touch.png", png(180));
+        let (_directory, icons) = store_with(fake);
+        assert!(icons.load("vault.example.com", false).is_some());
+        assert_eq!(icons.quality("vault.example.com").unwrap().source, SourceKind::AppleTouch, "the coloured picture wins over the black outline");
+        let pinned = quality_of(PINNED_TAB.as_bytes(), SourceKind::MaskIcon).unwrap();
+        assert!(!pinned.good(), "a pinned tab outline alone is worth another look later");
+        assert!(pinned < quality_of(&png(16), SourceKind::Icon).unwrap(), "even the smallest coloured favicon beats it");
+    }
+
+    #[test]
+    fn a_subdomain_keeps_its_own_sharp_icon_and_the_main_domain_is_only_a_fallback() {
+        let fake = Fake::default();
+        fake.serve("https://vault.example.com/apple-touch-icon.png", png(180));
+        fake.serve("https://example.com/apple-touch-icon.png", png(512));
+        fake.serve("https://small.example.org/favicon.ico", png(32));
+        fake.serve("https://example.org/apple-touch-icon.png", png(180));
+        let (_directory, icons) = store_with(fake);
+        assert!(icons.load("vault.example.com", false).is_some());
+        assert_eq!(icons.size("vault.example.com"), Some(180), "the subdomain's own icon is kept although the main site has a bigger one");
+        assert!(icons.load("small.example.org", false).is_some());
+        assert_eq!(icons.size("small.example.org"), Some(180), "a blurry subdomain icon falls back to the main domain");
+    }
+
+    #[test]
+    fn a_shared_sharp_tile_replaces_a_stored_pinned_tab_outline() {
+        let fake = Fake::default();
+        fake.serve_page("https://pinned.example/", r#"<link rel="mask-icon" href="/pinned.svg">"#);
+        fake.serve("https://pinned.example/pinned.svg", PINNED_TAB.as_bytes().to_vec());
+        let (_directory, icons) = store_with(fake);
+        assert!(icons.load("pinned.example", false).is_some());
+        let shared = icons.load_data("pinned.example", false).unwrap();
+        let sharp = Quality { source: SourceKind::Manifest, pixels: 192, opaque: true, vector: false, unverified: false };
+        assert!(icons.adopt("pinned.example", &shared.png, &sharp), "another device's sharp picture is taken");
+        assert!(!icons.adopt("pinned.example", &shared.png, &quality_of(PINNED_TAB.as_bytes(), SourceKind::MaskIcon).unwrap()), "the outline never replaces it again");
+    }
+
+    #[test]
+    fn only_a_certificate_trust_problem_allows_an_unverified_retry_and_never_for_banners() {
+        assert!(retry_unverified(Failure::Untrusted, Some(SourceKind::AppleTouch)));
+        assert!(retry_unverified(Failure::Untrusted, Some(SourceKind::Manifest)));
+        assert!(retry_unverified(Failure::Untrusted, Some(SourceKind::WellKnown)));
+        assert!(retry_unverified(Failure::Untrusted, None), "the page and manifest that list the icons");
+        assert!(!retry_unverified(Failure::Untrusted, Some(SourceKind::OpenGraph)), "a share banner is not an icon resource");
+        assert!(!retry_unverified(Failure::Other, Some(SourceKind::AppleTouch)), "a refused or timed out connection is not retried");
+    }
+
+    #[test]
+    fn a_site_with_an_untrusted_certificate_gets_an_unverified_icon_that_a_verified_one_replaces() {
+        let fake = Fake::default();
+        fake.fail("bank.example", Failure::Untrusted);
+        fake.serve_page("https://bank.example/", r#"<link rel="apple-touch-icon" href="/touch.png"><meta property="og:image" content="/banner.png">"#);
+        fake.serve("https://bank.example/touch.png", png(180));
+        fake.serve("https://bank.example/banner.png", png(600));
+        let (_directory, icons) = store_with(fake);
+        assert!(icons.load("bank.example", false).is_some(), "the icon still loads");
+        let quality = icons.quality("bank.example").unwrap();
+        assert!(quality.unverified, "it is marked as fetched without a trusted certificate");
+        assert_eq!(quality.pixels, 180, "the share banner is never fetched without verification");
+        assert!(!quality.good(), "it is looked up again later");
+        assert!(!guard(&icons.web.unverified).iter().any(|address| address.contains("banner")));
+        assert!(!icons.adopt("bank.example", &icons.load_data("bank.example", false).unwrap().png, &quality), "an unverified icon is never adopted from elsewhere");
+        let verified = Quality { source: SourceKind::Icon, pixels: 32, opaque: false, vector: false, unverified: false };
+        assert!(verified > quality, "any verified icon outranks an unverified one");
+        assert!(icons.adopt("bank.example", &icons.load_data("bank.example", false).unwrap().png, &verified), "a device that trusts the chain replaces it");
+        assert!(!icons.quality("bank.example").unwrap().unverified);
+    }
+
+    #[test]
+    fn a_connection_error_is_never_retried_without_verification() {
+        let fake = Fake::default();
+        fake.fail("down.example", Failure::Other);
+        fake.serve("https://down.example/apple-touch-icon.png", png(180));
+        let (_directory, icons) = store_with(fake);
+        assert!(icons.load("down.example", false).is_none());
+        assert!(guard(&icons.web.unverified).is_empty(), "nothing was asked without verification");
     }
 
     #[test]
@@ -780,21 +925,21 @@ mod tests {
     }
 
     impl Web for &CookieProbe {
-        fn page(&self, address: &str) -> Option<Page> {
-            let parsed = url::Url::parse(address).ok()?;
-            let host = parsed.host_str()?.to_owned();
+        fn page(&self, address: &str, _: Trust) -> Result<Page, Failure> {
+            let parsed = url::Url::parse(address).map_err(|_| Failure::Other)?;
+            let host = parsed.host_str().ok_or(Failure::Other)?.to_owned();
             let had = guard(&self.jar).contains_key(&host);
             guard(&self.sent).push((host.clone(), had));
             guard(&self.jar).insert(host.clone(), "session=1".to_owned());
-            Some(Page { html: Some(String::new()), hosts: vec![host], address: parsed })
+            Ok(Page { html: Some(String::new()), hosts: vec![host], address: parsed })
         }
 
-        fn download(&self, address: &str) -> Option<Vec<u8>> {
-            let parsed = url::Url::parse(address).ok()?;
-            let host = parsed.host_str()?.to_owned();
+        fn download(&self, address: &str, _: Trust) -> Result<Vec<u8>, Failure> {
+            let parsed = url::Url::parse(address).map_err(|_| Failure::Other)?;
+            let host = parsed.host_str().ok_or(Failure::Other)?.to_owned();
             let had = guard(&self.jar).contains_key(&host);
             guard(&self.sent).push((host, had));
-            None
+            Err(Failure::Other)
         }
 
         fn clear_cookies(&self) {
@@ -834,13 +979,13 @@ mod tests {
 
     #[test]
     fn an_opaque_icon_scores_above_a_transparent_one_of_the_same_size() {
-        let transparent = Quality { source: SourceKind::Icon, pixels: 180, opaque: false, vector: false };
-        let solid = Quality { source: SourceKind::AppleTouch, pixels: 180, opaque: true, vector: false };
-        let vector = Quality { source: SourceKind::Icon, pixels: 192, opaque: false, vector: true };
+        let transparent = Quality { source: SourceKind::Icon, pixels: 180, opaque: false, vector: false, unverified: false };
+        let solid = Quality { source: SourceKind::AppleTouch, pixels: 180, opaque: true, vector: false, unverified: false };
+        let vector = Quality { source: SourceKind::Icon, pixels: 192, opaque: false, vector: true, unverified: false };
         let _unused = (SourceKind::Icon, SourceKind::AppleTouch, SourceKind::Manifest, SourceKind::MaskIcon, SourceKind::OpenGraph, SourceKind::WellKnown);
         assert!(solid > transparent);
         assert!(vector > solid);
-        assert!(solid > Quality { source: SourceKind::Icon, pixels: 192, opaque: false, vector: false }, "an opaque apple-touch wins over a slightly larger transparent favicon");
-        assert!(Quality { source: SourceKind::Icon, pixels: 512, opaque: false, vector: false } > solid);
+        assert!(solid > Quality { source: SourceKind::Icon, pixels: 192, opaque: false, vector: false, unverified: false }, "an opaque apple-touch wins over a slightly larger transparent favicon");
+        assert!(Quality { source: SourceKind::Icon, pixels: 512, opaque: false, vector: false, unverified: false } > solid);
     }
 }

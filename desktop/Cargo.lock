@@ -2308,6 +2308,7 @@ dependencies = [
  "image",
  "regex",
  "resvg",
+ "rustls",
  "serde",
  "serde_json",
  "ureq",

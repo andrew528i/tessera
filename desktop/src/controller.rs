@@ -25,6 +25,7 @@ use crate::{qr, totp};
 
 const TASK_LABEL_CHARS: usize = 40;
 const SEARCH_MEMORY: Duration = Duration::from_secs(300);
+const QUICK_FOCUS_SETTLE: Duration = Duration::from_millis(400);
 const SEARCHES_KEPT: usize = 8;
 const TOTP_MARGIN: f64 = 4.0;
 const TYPING_DELAY: Duration = Duration::from_millis(200);
@@ -120,6 +121,7 @@ pub trait Clock: Send {
 #[derive(Default)]
 pub struct Window {
     pub visible: bool,
+    pub active: bool,
     pub status: String,
 }
 
@@ -214,6 +216,7 @@ pub struct Controller {
     pub shortcut_backend: shortcuts::Backend,
     target: String,
     own_window_active: bool,
+    quick_left: Option<Duration>,
     pub shortcut_state: String,
     pub shortcut_active: String,
     pub shortcut_reason: String,
@@ -309,6 +312,7 @@ impl Controller {
             shortcut_backend: shortcuts::Backend::Manual,
             target: String::new(),
             own_window_active: false,
+            quick_left: None,
             shortcut_state: String::new(),
             shortcut_active: String::new(),
             shortcut_reason: String::new(),
@@ -398,6 +402,19 @@ impl Controller {
 
     pub fn show_unlock(&mut self) {
         self.reveal();
+    }
+
+    pub fn quick(&mut self) {
+        let just_left = self.quick_left.take().is_some_and(|at| self.clock.uptime().saturating_sub(at) < QUICK_FOCUS_SETTLE);
+        if just_left || (self.window.visible && self.window.active) {
+            self.close();
+        } else {
+            self.reveal();
+        }
+    }
+
+    pub fn quick_deactivated(&mut self) {
+        self.quick_left = self.window.visible.then(|| self.clock.uptime());
     }
 
     fn reveal(&mut self) {
@@ -3931,6 +3948,42 @@ mod tests {
     }
 
     #[test]
+    fn the_quick_shortcut_toggles_the_active_quick_window_and_raises_an_inactive_one() {
+        let mut fixture = Fixture::offline();
+        fixture.controller.quick();
+        assert!(updates(&fixture.controller.take_effects()).iter().any(|event| event == "open "), "a hidden quick window opens");
+        assert!(fixture.controller.window.visible);
+        fixture.controller.window.active = true;
+        fixture.controller.quick();
+        assert_eq!(updates(&fixture.controller.take_effects()), ["hide"], "pressed again while active it hides the same way as Escape");
+        assert!(!fixture.controller.window.visible);
+        fixture.controller.window = Window { visible: true, active: false, status: String::new() };
+        fixture.controller.quick();
+        let events = updates(&fixture.controller.take_effects());
+        assert!(events.iter().any(|event| event == "open "), "a quick window behind another window is raised, not hidden: {events:?}");
+        assert!(!events.iter().any(|event| event == "hide"));
+    }
+
+    #[test]
+    fn the_quick_shortcut_does_not_reopen_a_window_its_own_key_press_just_deactivated() {
+        let mut fixture = Fixture::offline();
+        fixture.controller.window = Window { visible: true, active: true, status: String::new() };
+        fixture.controller.quick_deactivated();
+        fixture.controller.window = Window::default();
+        fixture.clock.pass(Duration::from_millis(100));
+        fixture.controller.quick();
+        assert_eq!(updates(&fixture.controller.take_effects()), ["hide"], "the press that took the focus away stays a close");
+        fixture.controller.quick();
+        assert!(updates(&fixture.controller.take_effects()).iter().any(|event| event == "open "), "the next press opens it again");
+        fixture.controller.window = Window { visible: true, active: false, status: String::new() };
+        fixture.controller.quick_deactivated();
+        fixture.controller.window = Window::default();
+        fixture.clock.pass(QUICK_FOCUS_SETTLE);
+        fixture.controller.quick();
+        assert!(updates(&fixture.controller.take_effects()).iter().any(|event| event == "open "), "an old focus change does not swallow the shortcut");
+    }
+
+    #[test]
     fn open_in_window_closes_the_quick_panel_and_opens_the_entry_in_the_main_window() {
         let mut fixture = Fixture::unlocked();
         let path = fixture.controller.client.save_entry(&json!({ "kind": "login", "title": "Mail", "values": { "password": "secret" } })).unwrap();
@@ -5509,7 +5562,7 @@ mod tests {
             .unwrap();
         let mut png = std::io::Cursor::new(Vec::new());
         image::RgbaImage::from_pixel(192, 192, image::Rgba([88, 204, 2, 255])).write_to(&mut png, image::ImageFormat::Png).unwrap();
-        let quality = tessera_core::websites::Quality { source: tessera_icons::SourceKind::Manifest, pixels: 192, opaque: true, vector: false };
+        let quality = tessera_core::websites::Quality { source: tessera_icons::SourceKind::Manifest, pixels: 192, opaque: true, vector: false, unverified: false };
         let replica = fixture._daemon.as_ref().unwrap().state().join("replica.db");
         let mut core = tessera_core::Vault::unlock(&replica, crate::testing::MASTER.as_bytes()).unwrap();
         core.remember_website_icon("hidden.example.com", &png.into_inner(), &quality).unwrap();
@@ -5665,7 +5718,7 @@ mod tests {
         image::RgbaImage::from_pixel(192, 192, image::Rgba([88, 204, 2, 255]))
             .write_to(&mut png, image::ImageFormat::Png)
             .unwrap();
-        let quality = tessera_core::websites::Quality { source: tessera_icons::SourceKind::Manifest, pixels: 192, opaque: true, vector: false };
+        let quality = tessera_core::websites::Quality { source: tessera_icons::SourceKind::Manifest, pixels: 192, opaque: true, vector: false, unverified: false };
         let replica = fixture._daemon.as_ref().unwrap().state().join("replica.db");
         let mut core = tessera_core::Vault::unlock(&replica, crate::testing::MASTER.as_bytes()).unwrap();
         core.remember_website_icon("shared.example", &png.into_inner(), &quality).unwrap();

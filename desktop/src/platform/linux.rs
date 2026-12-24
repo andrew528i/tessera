@@ -24,6 +24,8 @@ const KWIN_SCRIPT: &str = include_str!("../../data/kwin-target.js");
 const KWIN_SCRIPT_NAME: &str = "tessera-desktop-target";
 const KWIN_RAISE: &str = include_str!("../../data/kwin-raise.js");
 const KWIN_RAISE_NAME: &str = "tessera-desktop-raise";
+const KWIN_RAISE_QUICK: &str = include_str!("../../data/kwin-raise-quick.js");
+const KWIN_RAISE_QUICK_NAME: &str = "tessera-desktop-raise-quick";
 const SNAPSHOT_WAIT: Duration = Duration::from_millis(250);
 const KWIN_RELOAD_TRIES: u32 = 10;
 const KWIN_RELOAD_PAUSE: Duration = Duration::from_millis(500);
@@ -586,17 +588,25 @@ fn kwin_script() -> String {
 }
 
 pub fn raise_on_kwin() {
+    run_kwin_once("kwin-raise.js", KWIN_RAISE, KWIN_RAISE_NAME);
+}
+
+pub fn raise_quick_on_kwin() {
+    run_kwin_once("kwin-raise-quick.js", KWIN_RAISE_QUICK, KWIN_RAISE_QUICK_NAME);
+}
+
+fn run_kwin_once(file: &str, content: &str, name: &str) {
     if super::guard::check("the KWin window script").is_err() {
         return;
     }
-    let Ok(script) = write_kwin_script("kwin-raise.js", KWIN_RAISE) else {
+    let Ok(script) = write_kwin_script(file, content) else {
         return;
     };
     let _ = future::block_on(async {
         let connection = Connection::session().await?;
         let scripting = zbus::Proxy::new(&connection, "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting").await?;
-        scripting.call_method("unloadScript", &(KWIN_RAISE_NAME,)).await?;
-        scripting.call_method("loadScript", &(script.to_string_lossy().as_ref(), KWIN_RAISE_NAME)).await?;
+        scripting.call_method("unloadScript", &(name,)).await?;
+        scripting.call_method("loadScript", &(script.to_string_lossy().as_ref(), name)).await?;
         scripting.call_method("start", &()).await
     });
 }

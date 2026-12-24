@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::Deserialize;
-use tessera_icons::{quality_of, IconData, Icons, Page, Quality, SourceKind, Web, SIZE};
+use tessera_icons::{quality_of, Failure, IconData, Icons, Page, Quality, SourceKind, Trust, Web, SIZE};
 
 #[derive(Deserialize)]
 struct Index {
@@ -71,8 +71,8 @@ impl FixtureWeb {
     }
 }
 
-impl Web for FixtureWeb {
-    fn page(&self, address: &str) -> Option<Page> {
+impl FixtureWeb {
+    fn recorded_page(&self, address: &str) -> Option<Page> {
         guard(&self.hosts_asked).push(address.to_owned());
         let page = self.fixture.pages.get(address)?;
         let html = page.file.as_ref().and_then(|file| fs::read(self.base.join(file)).ok()).map(|bytes| String::from_utf8_lossy(&bytes).into_owned());
@@ -89,14 +89,24 @@ impl Web for FixtureWeb {
         Some(Page { html, address: url, hosts })
     }
 
-    fn download(&self, address: &str) -> Option<Vec<u8>> {
-        self.downloads.fetch_add(1, Ordering::SeqCst);
+    fn recorded_file(&self, address: &str) -> Option<Vec<u8>> {
         let response = self.fixture.responses.get(address)?;
         if response.status != 200 {
             return None;
         }
         let file = response.file.as_ref()?;
         fs::read(self.base.join(file)).ok()
+    }
+}
+
+impl Web for FixtureWeb {
+    fn page(&self, address: &str, _: Trust) -> Result<Page, Failure> {
+        self.recorded_page(address).ok_or(Failure::Other)
+    }
+
+    fn download(&self, address: &str, _: Trust) -> Result<Vec<u8>, Failure> {
+        self.downloads.fetch_add(1, Ordering::SeqCst);
+        self.recorded_file(address).ok_or(Failure::Other)
     }
 
     fn clear_cookies(&self) {
@@ -185,6 +195,19 @@ fn an_ico_with_several_frames_uses_the_largest_frame() {
     let (_directory, icons) = load("en.wikipedia.org");
     assert!(icons.load("en.wikipedia.org", false).is_some());
     assert!(icons.quality("en.wikipedia.org").unwrap().pixels >= 48);
+}
+
+#[test]
+fn an_app_icon_with_its_own_white_plate_fills_the_whole_tile() {
+    let (_directory, icons) = load("lk.seven-sky.net");
+    let tile = icons.load("lk.seven-sky.net", false).unwrap();
+    assert_eq!(icons.quality("lk.seven-sky.net").unwrap().pixels, 192, "the largest manifest icon is used");
+    let logo: Vec<u32> = tile.enumerate_pixels().filter(|(_, _, pixel)| pixel.0[1] < 128).map(|(x, _, _)| x).collect();
+    let width = logo.iter().max().unwrap() - logo.iter().min().unwrap();
+    assert!(width as f32 > SIZE as f32 * 0.6, "the logo is drawn large, not as a small sticker on a light tile: {width} px wide");
+    for (x, y) in [(0, 0), (SIZE - 1, SIZE - 1), (2, SIZE / 2)] {
+        assert!(tile.get_pixel(x, y).0[..3].iter().all(|channel| *channel >= 230), "the icon's own light plate reaches the edge at {x},{y}");
+    }
 }
 
 #[test]

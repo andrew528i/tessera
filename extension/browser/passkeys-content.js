@@ -11,7 +11,7 @@
   const shadow = host.attachShadow({ mode: "closed" });
   const style = document.createElement("style");
   style.textContent = `
-    :host { ${TESSERA_HOST_STYLE} inset: 16px 16px auto auto !important; }
+    :host { ${tesseraHostStyle()} inset: 16px 16px auto auto !important; }
     iframe { all: initial; display: block; width: ${SHEET_WIDTH}px; border: 0; border-radius: 12px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3); color-scheme: normal; }
   `;
   shadow.append(style);

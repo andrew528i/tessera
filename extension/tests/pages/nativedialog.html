@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Sign in</title>
+  <style>:not(:defined) { visibility: hidden; }</style>
+</head>
+<body>
+  <h1>Shop</h1>
+  <button id="open" type="button">Sign in</button>
+  <dialog id="dialog">
+    <form onsubmit="return false">
+      <label>Email <input type="email" id="username" name="email" autocomplete="username"></label>
+      <label>Password <input type="password" id="password" name="password" autocomplete="current-password"></label>
+      <button type="submit">Sign in</button>
+    </form>
+  </dialog>
+  <script>
+    document.getElementById("open").addEventListener("click", () => document.getElementById("dialog").showModal());
+  </script>
+</body>
+</html>

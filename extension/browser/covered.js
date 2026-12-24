@@ -20,7 +20,9 @@ function tesseraUncovered(frame, host, width, height) {
   return [[0.5, 0.5], [0.2, 0.3], [0.8, 0.8]].every(([x, y]) => document.elementFromPoint(box.left + box.width * x, box.top + box.height * y) === host);
 }
 
-const TESSERA_HOST_STYLE = "all: initial !important; display: block !important; visibility: visible !important; opacity: 1 !important; filter: none !important; position: fixed !important; z-index: 2147483647 !important;";
+function tesseraHostStyle() {
+  return "all: initial !important; display: block !important; visibility: visible !important; opacity: 1 !important; filter: none !important; position: fixed !important; z-index: 2147483647 !important;";
+}
 
 function tesseraHost(name) {
   const host = document.createElement(name);

@@ -102,6 +102,7 @@ ColumnLayout {
     signal totpCaptureRequested()
     signal edited()
     signal totpDiscarded()
+    signal totpWaiting(string message)
     signal linkOpenRequested(string url)
     signal copyValueRequested(string value, string message, bool sensitive)
     signal cancelRequested()
@@ -622,10 +623,41 @@ ColumnLayout {
             totpReplaceDialog.open()
             return
         }
-        applyTotp(value)
+        applyCapturedTotp(value)
     }
 
+    function applyCapturedTotp(value) {
+        const others = !creating && changed()
+        applyTotp(value)
+        const label = otpauthLabel(value)
+        if (titleField.text.trim().length === 0 && label.issuer.length > 0) {
+            titleField.text = label.issuer
+        }
+        if (kind === "login" && usernameField.text.trim().length === 0 && label.account.length > 0) {
+            usernameField.text = label.account
+        }
+        edited()
+        if (canSave) {
+            submit(true, true, others)
+        } else {
+            totpWaiting(qsTr("The 2FA code is filled in. Add what is missing, then save."))
+        }
+    }
 
+    function otpauthLabel(uri) {
+        const match = /^otpauth:\/\/totp\/([^?]*)(?:\?(.*))?$/i.exec(uri.trim())
+        if (!match) {
+            return { "issuer": "", "account": "" }
+        }
+        const decode = text => { try { return decodeURIComponent(text.replace(/\+/g, " ")).trim() } catch (error) { return "" } }
+        const label = decode(match[1])
+        const colon = label.indexOf(":")
+        const param = (match[2] || "").split("&").map(pair => pair.split("=")).find(pair => pair[0].toLowerCase() === "issuer")
+        return {
+            "issuer": param && param[1] ? decode(param[1]) : colon > 0 ? label.slice(0, colon).trim() : "",
+            "account": colon >= 0 ? label.slice(colon + 1).trim() : label
+        }
+    }
 
     function applyTotp(value) {
         totpField.text = value
@@ -650,8 +682,8 @@ ColumnLayout {
             } else {
                 const uri = form.pendingTotpUri
                 form.pendingTotpUri = ""
-                form.applyTotp(uri)
                 form.replaceConfirmedUri = uri
+                form.applyCapturedTotp(uri)
             }
         }
         onRejected: {
@@ -803,7 +835,7 @@ ColumnLayout {
         return kind === "wifi" && (typed.length === 0 || typed === "Wi-Fi " + (originalValues["username"] || "").trim())
     }
 
-    function submit(confirmedReplace) {
+    function submit(confirmedReplace, captured, others) {
         if (groupField.creating) {
             groupField.finishNew(true)
         }
@@ -844,6 +876,10 @@ ColumnLayout {
         }
         if (dropPasskey) {
             request["removePasskey"] = true
+        }
+        if (captured) {
+            request["capturedTotp"] = true
+            request["otherChanges"] = !!others
         }
         if (kind === "note" && markdownChoice.length > 0 && markdownChoice !== originalMarkdown) {
             request["markdown"] = markdownChoice

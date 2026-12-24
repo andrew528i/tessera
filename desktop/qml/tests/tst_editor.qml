@@ -41,12 +41,17 @@ OverlayTestCase {
 
         root.loading = true
         root.hide()
+        const saves = savedEntries.length
         root.setEditorTotp("/Work/GitHub", imported, false, "", "", "GitHub")
-        root.showStatus("TOTP imported from the screen. Review and save the entry.")
         settle()
         const form = child("entryForm")
         verify(root.visible)
         compare(form.totpUri, imported)
+        compare(savedEntries.length, saves + 1, "a read 2FA code saves the entry right away")
+        const saved = savedEntries[savedEntries.length - 1]
+        compare(saved.capturedTotp, true)
+        compare(saved.otherChanges, false, "nothing else was edited")
+        compare(saved.values.totp, imported)
         compare(form.originalSnapshot, "snapshot /Work/GitHub")
         compare(child("entryPasswordField").text, "secret")
         compare(child("entryTotpPeriod").value, 45)

@@ -530,6 +530,7 @@ Rectangle {
         onSaveRequested: function(request) { main.api.saveEntryFrom("main", JSON.stringify(request)) }
         onGenerateRequested: {}
         onTotpCaptureRequested: main.api.captureEditorTotp("main", editorForm.originalPath, editorForm.title.trim(), editorForm.totpUri)
+        onTotpWaiting: message => main.showMessage(message, false)
         onTotpDiscarded: {
             main.api.discardEditorTotp("main", editorForm.originalPath)
             main.showMessage(qsTr("The scanned code was not saved."), false)

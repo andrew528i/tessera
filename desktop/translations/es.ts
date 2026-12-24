@@ -1398,6 +1398,10 @@
         <comment>person</comment>
         <translation>Nombre</translation>
     </message>
+    <message>
+        <source>The 2FA code is filled in. Add what is missing, then save.</source>
+        <translation>El código 2FA está rellenado. Completa lo que falta y guarda.</translation>
+    </message>
 </context>
 <context>
     <name>EntryPane</name>
@@ -6645,6 +6649,18 @@
     <message>
         <source>Open Tessera to allow or refuse it.</source>
         <translation>Abra Tessera para permitirlo o rechazarlo.</translation>
+    </message>
+    <message>
+        <source>Saved to Tessera with the 2FA code</source>
+        <translation>Guardado en Tessera con el código 2FA</translation>
+    </message>
+    <message>
+        <source>Saved with the 2FA code and your other changes</source>
+        <translation>Guardado con el código 2FA y tus otros cambios</translation>
+    </message>
+    <message>
+        <source>Saved with the 2FA code</source>
+        <translation>Guardado con el código 2FA</translation>
     </message>
 </context>
 <context>

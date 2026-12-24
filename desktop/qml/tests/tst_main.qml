@@ -2055,16 +2055,44 @@ TestCase {
         settle()
         main.setEditorValues("/Work/GitHub", { "username": "octocat", "password": "secret", "urls": "https://github.com", "totp": "" }, "snapshot")
         settle()
+        named("entryUsernameField").text = "octocat2"
         const uri = "otpauth://totp/GitHub?secret=JBSWY3DPEHPK3PXP"
         main.setEditorTotp("/Work/GitHub", uri, false, "", "", "GitHub")
         settle()
         compare(named("entryTotpField").text, uri)
+        const saved = fake.last("saveEntryFrom")
+        verify(saved !== null, "the read code saves the entry without pressing Save")
+        const request = JSON.parse(saved[2])
+        compare(request.values.totp, uri)
+        compare(request.values.username, "octocat2", "the other unsaved edit goes into the same save")
+        compare(request.capturedTotp, true)
+        compare(request.otherChanges, true)
         main.setEditorTotp("/Work/GitLab", "otpauth://totp/GitLab?secret=KRSXG5DSMRVXIZLT", false, "", "", "GitLab")
         settle()
         compare(fake.last("reofferTotp"), ["reofferTotp", "otpauth://totp/GitLab?secret=KRSXG5DSMRVXIZLT"])
         compare(named("entryTotpField").text, uri)
         main.cancelEditor()
         settle()
+    }
+
+    function test_a_code_read_into_a_new_entry_saves_only_when_the_entry_can_be_saved() {
+        main.startNew("")
+        settle()
+        const path = main.pendingEditorPath
+        const before = fake.count("saveEntryFrom")
+        main.setEditorTotp(path, "otpauth://totp/?secret=JBSWY3DPEHPK3PXP", false, "", "", "")
+        settle()
+        compare(fake.count("saveEntryFrom"), before, "a new entry without a title is not saved")
+        compare(main.messageText, "The 2FA code is filled in. Add what is missing, then save.")
+        verify(main.creatingEntry, "the editor stays open")
+        named("entryTotpField").text = ""
+        main.setEditorTotp(path, "otpauth://totp/Steam:alexmorgan_42?secret=KRSXG5DSMRVXIZLT&issuer=Steam", false, "", "", "")
+        settle()
+        compare(fake.count("saveEntryFrom"), before + 1, "the issuer gives the title, so it saves")
+        const request = JSON.parse(fake.last("saveEntryFrom")[2])
+        compare(request.title, "Steam")
+        compare(request.values.username, "alexmorgan_42")
+        compare(request.capturedTotp, true)
     }
 
     function test_duplicate_dialog_opens_the_saved_entry_or_keeps_editing() {

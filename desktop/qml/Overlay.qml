@@ -1732,6 +1732,7 @@ ApplicationWindow {
                 }
                 onGenerateRequested: window.generateRequested(generatedView.styleSpec.name, generatedView.styleLength)
                 onTotpCaptureRequested: window.editorTotpCaptureRequested(entryForm.originalPath, entryForm.title.trim(), entryForm.totpUri)
+                onTotpWaiting: message => window.notify(message)
                 onTotpDiscarded: {
                     window.editorTotpDiscardedRequested(entryForm.originalPath)
                     window.notify(qsTr("The scanned code was not saved."))

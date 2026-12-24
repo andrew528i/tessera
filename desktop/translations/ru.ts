@@ -1402,6 +1402,10 @@
         <comment>person</comment>
         <translation>Имя</translation>
     </message>
+    <message>
+        <source>The 2FA code is filled in. Add what is missing, then save.</source>
+        <translation>Код 2FA заполнен. Добавьте недостающее и сохраните.</translation>
+    </message>
 </context>
 <context>
     <name>EntryPane</name>
@@ -6651,6 +6655,18 @@
     <message>
         <source>Open Tessera to allow or refuse it.</source>
         <translation>Откройте Tessera, чтобы разрешить или отклонить.</translation>
+    </message>
+    <message>
+        <source>Saved to Tessera with the 2FA code</source>
+        <translation>Сохранено в Tessera вместе с кодом 2FA</translation>
+    </message>
+    <message>
+        <source>Saved with the 2FA code and your other changes</source>
+        <translation>Сохранено вместе с кодом 2FA и остальными изменениями</translation>
+    </message>
+    <message>
+        <source>Saved with the 2FA code</source>
+        <translation>Сохранено вместе с кодом 2FA</translation>
     </message>
 </context>
 <context>

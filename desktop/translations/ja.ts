@@ -1394,6 +1394,10 @@
         <comment>person</comment>
         <translation>氏名</translation>
     </message>
+    <message>
+        <source>The 2FA code is filled in. Add what is missing, then save.</source>
+        <translation>2FA コードを入力しました。足りない項目を入力してから保存してください。</translation>
+    </message>
 </context>
 <context>
     <name>EntryPane</name>
@@ -6639,6 +6643,18 @@
     <message>
         <source>Open Tessera to allow or refuse it.</source>
         <translation>Tessera を開いて許可するか拒否してください。</translation>
+    </message>
+    <message>
+        <source>Saved to Tessera with the 2FA code</source>
+        <translation>2FA コードと一緒に Tessera に保存しました</translation>
+    </message>
+    <message>
+        <source>Saved with the 2FA code and your other changes</source>
+        <translation>2FA コードとほかの変更を保存しました</translation>
+    </message>
+    <message>
+        <source>Saved with the 2FA code</source>
+        <translation>2FA コードを保存しました</translation>
     </message>
 </context>
 <context>

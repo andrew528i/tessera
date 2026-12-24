@@ -282,6 +282,7 @@ Item {
     Backend {
         id: backend
         windowVisible: overlay.visible
+        windowActive: overlay.active
         windowStatus: overlay.status
 
         onHideRequested: overlay.hide()

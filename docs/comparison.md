@@ -9,22 +9,24 @@ Each cell of the comparison on the landing page, with the official source it com
 | Where the vault is kept | Your own devices | [source](https://github.com/andrew528i/tessera/blob/master/docs/sync.md) |
 | Works without an account | Yes | [source](https://github.com/andrew528i/tessera/blob/master/docs/features.md) |
 | Syncs device to device, no server | Yes, On the same network | [source](https://github.com/andrew528i/tessera/blob/master/docs/sync.md) |
+| Works fully offline | Yes, Every device has the whole vault | [source](https://github.com/andrew528i/tessera/blob/master/docs/sync.md) |
 | Price for one person | Free | [source](https://github.com/andrew528i/tessera/blob/master/LICENSE) |
 | Post-quantum encryption | Yes, ML‑KEM‑1024, ML‑DSA‑87 | [source](https://github.com/andrew528i/tessera/blob/master/docs/security.md) |
 | Open source app | Yes, MIT and GPL-3.0 | [source](https://github.com/andrew528i/tessera/blob/master/README.md#license) |
 | Published independent audit | No, Not yet | [source](https://github.com/andrew528i/tessera/blob/master/SECURITY.md) |
-| Hidden spaces or travel mode | Yes, Several, limits documented | [source](https://github.com/andrew528i/tessera/blob/master/docs/hidden-space.md) |
+| Hidden spaces or travel mode | Yes, Several, one password field | [source](https://github.com/andrew528i/tessera/blob/master/docs/hidden-space.md) |
 | Password health check | Partly, Weak and reused, no breach check | [source](https://github.com/andrew528i/tessera/blob/master/docs/features.md) |
 | Autofill in apps and browsers | Yes | [source](https://github.com/andrew528i/tessera/blob/master/docs/android.md) |
+| Quick window over any app | Yes, Linux, types under any layout | [source](https://github.com/andrew528i/tessera/blob/master/docs/desktop.md) |
 | Passkeys on the phone | Yes, Android 14 and newer | [source](https://github.com/andrew528i/tessera/blob/master/docs/android.md) |
-| Passkeys on the computer | No, Coming later | [source](https://github.com/andrew528i/tessera/blob/master/docs/browser.md) |
+| Passkeys on the computer | Yes, Firefox and Brave extension | [source](https://github.com/andrew528i/tessera/blob/master/docs/browser.md) |
 | Built-in 2FA codes | Yes | [source](https://github.com/andrew528i/tessera/blob/master/docs/features.md) |
 | 2FA code filled after sign-in | Yes | [source](https://github.com/andrew528i/tessera/blob/master/docs/browser.md) |
-| Codes from SMS or notifications | Yes, GitHub build | [source](https://github.com/andrew528i/tessera/blob/master/docs/android.md) |
+| Codes from SMS or notifications | Yes, Android, GitHub build | [source](https://github.com/andrew528i/tessera/blob/master/docs/android.md) |
 | Cards with a billing address at checkout | Yes, Apps and browsers | [source](https://github.com/andrew528i/tessera/blob/master/docs/browser.md) |
 | Wi-Fi passwords from system settings | Yes, Android | [source](https://github.com/andrew528i/tessera/blob/master/docs/android.md) |
 | Markdown notes with checklists | Yes | [source](https://github.com/andrew528i/tessera/blob/master/docs/features.md) |
-| Earlier versions of an entry | Yes, Every version | [source](https://github.com/andrew528i/tessera/blob/master/docs/sync.md) |
+| Earlier versions of an entry | Yes, Last 10 versions, every field | [source](https://github.com/andrew528i/tessera/blob/master/docs/features.md) |
 | Trash for deleted entries | Yes, 30 days, with Undo | [source](https://github.com/andrew528i/tessera/blob/master/docs/features.md) |
 | Import from other managers | Yes, With a preview | [source](https://github.com/andrew528i/tessera/blob/master/docs/import.md) |
 | Encrypted backup file you keep | Yes, .tessera file | [source](https://github.com/andrew528i/tessera/blob/master/docs/import.md) |
@@ -46,6 +48,7 @@ Each cell of the comparison on the landing page, with the official source it com
 | Where the vault is kept | Your devices and iCloud | [source](https://support.apple.com/guide/security/icloud-keychain-security-overview-sec1c89c6f3b/web) |
 | Works without an account | Partly, Apple Account to sync | [source](https://support.apple.com/guide/passwords/the-passwords-app-mchl901b1b95/mac) |
 | Syncs device to device, no server | No, Through Apple servers | [source](https://support.apple.com/guide/security/icloud-keychain-security-overview-sec1c89c6f3b/web) |
+| Works fully offline | Yes, Kept on the device | [source](https://support.apple.com/en-us/109016) |
 | Price for one person | Free with Apple devices | [source](https://support.apple.com/guide/icloud-windows/icw2babf5e03) |
 | Post-quantum encryption | Not documented | [source](https://support.apple.com/guide/security/secc7c82e533/web) |
 | Open source app | No | [source](https://support.apple.com/guide/passwords/welcome/mac) |
@@ -53,6 +56,7 @@ Each cell of the comparison on the landing page, with the official source it com
 | Hidden spaces or travel mode | No | [source](https://support.apple.com/guide/passwords/welcome/mac) |
 | Password health check | Yes | [source](https://support.apple.com/guide/passwords/recommendations-mchl506a0d14/mac) |
 | Autofill in apps and browsers | Yes | [source](https://support.apple.com/guide/passwords/verification-codes-mchl873a6e72/mac) |
+| Quick window over any app | Partly, Menu bar search on Mac | [source](https://support.apple.com/guide/passwords/menu-bar-mchldd5eb88d/mac) |
 | Passkeys on the phone | Yes | [source](https://support.apple.com/guide/passwords/passkeys-mchl4af65d1a/mac) |
 | Passkeys on the computer | Partly, Mac; Windows not documented | [source](https://support.apple.com/guide/passwords/passkeys-mchl4af65d1a/mac) |
 | Built-in 2FA codes | Yes | [source](https://support.apple.com/guide/passwords/verification-codes-mchl873a6e72/mac) |
@@ -83,6 +87,7 @@ Each cell of the comparison on the landing page, with the official source it com
 | Where the vault is kept | 1Password cloud | [source](https://1password.com/features/zero-knowledge-encryption) |
 | Works without an account | No | [source](https://1password.com/pricing/password-manager) |
 | Syncs device to device, no server | No | [source](https://1password.com/features/zero-knowledge-encryption) |
+| Works fully offline | Yes | [source](https://releases.1password.com/mac/stable/) |
 | Price for one person | $3.99 a month, billed yearly | [source](https://1password.com/pricing/password-manager) |
 | Post-quantum encryption | Partly, Web TLS and passkeys, not the vault | [source](https://1password.com/blog/post-quantum-cryptography) |
 | Open source app | No | [source](https://github.com/1Password) |
@@ -90,6 +95,7 @@ Each cell of the comparison on the landing page, with the official source it com
 | Hidden spaces or travel mode | Partly, Travel Mode | [source](https://support.1password.com/travel-mode/) |
 | Password health check | Yes | [source](https://1password.com/pricing/password-manager) |
 | Autofill in apps and browsers | Yes | [source](https://support.1password.com/android-autofill) |
+| Quick window over any app | Yes, Mac and Windows | [source](https://support.1password.com/windows-auto-type/) |
 | Passkeys on the phone | Yes | [source](https://support.1password.com/save-use-passkeys/) |
 | Passkeys on the computer | Yes | [source](https://support.1password.com/save-use-passkeys/) |
 | Built-in 2FA codes | Yes | [source](https://support.1password.com/one-time-passwords/) |
@@ -120,6 +126,7 @@ Each cell of the comparison on the landing page, with the official source it com
 | Where the vault is kept | Bitwarden cloud or self-hosted | [source](https://bitwarden.com/help/self-host-bitwarden/) |
 | Works without an account | No | [source](https://bitwarden.com/help/create-bitwarden-account/) |
 | Syncs device to device, no server | No, Through a server | [source](https://bitwarden.com/help/self-host-bitwarden/) |
+| Works fully offline | Partly, Read-only | [source](https://bitwarden.com/help/using-bitwarden-offline/) |
 | Price for one person | Free; Premium $19.80 a year | [source](https://bitwarden.com/pricing/) |
 | Post-quantum encryption | Partly, TLS and signatures, not the vault | [source](https://bitwarden.com/blog/delivering-post-quantum-cryptography/) |
 | Open source app | Yes, Apps and server | [source](https://github.com/bitwarden/) |
@@ -127,6 +134,7 @@ Each cell of the comparison on the landing page, with the official source it com
 | Hidden spaces or travel mode | No | [source](https://bitwarden.com/help/llms-full.txt) |
 | Password health check | Yes | [source](https://bitwarden.com/help/reports/) |
 | Autofill in apps and browsers | Yes | [source](https://bitwarden.com/help/auto-fill/) |
+| Quick window over any app | Not documented | [source](https://github.com/bitwarden/clients/releases/tag/desktop-v2026.11.1) |
 | Passkeys on the phone | Yes | [source](https://bitwarden.com/help/storing-passkeys/) |
 | Passkeys on the computer | Yes | [source](https://bitwarden.com/help/storing-passkeys/) |
 | Built-in 2FA codes | Partly, Premium | [source](https://bitwarden.com/help/integrated-authenticator/) |
@@ -157,6 +165,7 @@ Each cell of the comparison on the landing page, with the official source it com
 | Where the vault is kept | Proton cloud | [source](https://proton.me/pass/security) |
 | Works without an account | No | [source](https://proton.me/pass/pricing) |
 | Syncs device to device, no server | No | [source](https://proton.me/pass/security) |
+| Works fully offline | Partly, Paid plans | [source](https://proton.me/support/how-to-set-up-proton-pass-for-windows) |
 | Price for one person | Free; Plus $35.88 a year | [source](https://proton.me/pass/pricing) |
 | Post-quantum encryption | No, Planned | [source](https://proton.me/pass/security) |
 | Open source app | Yes, Apps | [source](https://proton.me/pass/security) |
@@ -164,6 +173,7 @@ Each cell of the comparison on the landing page, with the official source it com
 | Hidden spaces or travel mode | Not documented | [source](https://proton.me/support/use-pass-web) |
 | Password health check | Yes | [source](https://proton.me/pass/pricing) |
 | Autofill in apps and browsers | Yes | [source](https://proton.me/support/use-pass-android) |
+| Quick window over any app | Partly, Autotype from the item, no shortcut | [source](https://proton.me/support/pass-autotype) |
 | Passkeys on the phone | Yes | [source](https://proton.me/support/pass-use-passkeys) |
 | Passkeys on the computer | Yes, Extension | [source](https://proton.me/support/pass-use-passkeys) |
 | Built-in 2FA codes | Partly, Paid plans | [source](https://proton.me/support/pass-2fa) |
@@ -194,6 +204,7 @@ Each cell of the comparison on the landing page, with the official source it com
 | Where the vault is kept | Dashlane cloud | [source](https://support.dashlane.com/hc/en-us/articles/32877605633042) |
 | Works without an account | No | [source](https://support.dashlane.com/hc/en-us/articles/115005432325) |
 | Syncs device to device, no server | No | [source](https://support.dashlane.com/hc/en-us/articles/32877605633042) |
+| Works fully offline | Partly, After a previous sign-in | [source](https://support.dashlane.com/hc/en-us/articles/202625182) |
 | Price for one person | Paid only, 14-day trial | [source](https://support.dashlane.com/hc/en-us/articles/360001166969) |
 | Post-quantum encryption | Partly, Business SSO link only | [source](https://www.dashlane.com/blog/dashlanes-post-quantum-hardening-dec-2026) |
 | Open source app | Partly, Source-available, non-commercial | [source](https://github.com/Dashlane/android-apps) |
@@ -201,6 +212,7 @@ Each cell of the comparison on the landing page, with the official source it com
 | Hidden spaces or travel mode | No | [source](https://support.dashlane.com/hc/en-us/articles/360017489860) |
 | Password health check | Yes | [source](https://support.dashlane.com/hc/en-us/articles/40054307221906) |
 | Autofill in apps and browsers | Yes | [source](https://support.dashlane.com/hc/en-us/articles/202734501) |
+| Quick window over any app | No, No desktop app | [source](https://support.dashlane.com/hc/en-us/articles/26994895773842) |
 | Passkeys on the phone | Yes | [source](https://support.dashlane.com/hc/en-us/articles/32830330815762) |
 | Passkeys on the computer | Yes, Extension | [source](https://support.dashlane.com/hc/en-us/articles/32830330815762) |
 | Built-in 2FA codes | Yes | [source](https://support.dashlane.com/hc/en-us/articles/202625042) |
@@ -231,6 +243,7 @@ Each cell of the comparison on the landing page, with the official source it com
 | Where the vault is kept | One local file | [source](https://github.com/keepassxreboot/keepassxc/blob/develop/docs/topics/Welcome.adoc) |
 | Works without an account | Yes | [source](https://github.com/keepassxreboot/keepassxc/blob/develop/docs/topics/DatabaseOperations.adoc) |
 | Syncs device to device, no server | No, You move the file | [source](https://keepassxc.org/docs/) |
+| Works fully offline | Yes | [source](https://keepassxc.org/) |
 | Price for one person | Free | [source](https://keepassxc.org/docs/) |
 | Post-quantum encryption | No | [source](https://github.com/keepassxreboot/keepassxc/issues/11111) |
 | Open source app | Yes, GPL | [source](https://github.com/keepassxreboot/keepassxc/blob/develop/COPYING) |
@@ -238,6 +251,7 @@ Each cell of the comparison on the landing page, with the official source it com
 | Hidden spaces or travel mode | No | [source](https://github.com/keepassxreboot/keepassxc/blob/develop/docs/topics/Welcome.adoc) |
 | Password health check | Yes | [source](https://github.com/keepassxreboot/keepassxc/blob/develop/docs/topics/Welcome.adoc) |
 | Autofill in apps and browsers | Partly, Browsers and Auto-Type, no phone app | [source](https://github.com/keepassxreboot/keepassxc/blob/develop/docs/topics/AutoType.adoc) |
+| Quick window over any app | Yes, Global Auto-Type | [source](https://keepassxc.org/docs/KeePassXC_UserGuide) |
 | Passkeys on the phone | No, No phone app | [source](https://keepassxc.org/docs/) |
 | Passkeys on the computer | Yes | [source](https://github.com/keepassxreboot/keepassxc/blob/develop/docs/topics/Passkeys.adoc) |
 | Built-in 2FA codes | Yes | [source](https://github.com/keepassxreboot/keepassxc/blob/develop/docs/topics/DatabaseOperations.adoc) |

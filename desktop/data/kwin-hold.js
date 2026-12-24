@@ -49,6 +49,17 @@ function stop() {
     workspace.windowActivated.disconnect(settle)
     workspace.windowRemoved.disconnect(settle)
     workspace.currentDesktopChanged.disconnect(settle)
+    workspace.stackingOrderChanged.disconnect(restacked)
+}
+
+function restacked() {
+    var window = target()
+    var raisedNow = top()
+    if (!holding || !window || !raisedNow || raisedNow === window || raisedNow === topAtStart || earlier.indexOf(id(raisedNow)) < 0) {
+        return
+    }
+    stop()
+    workspace.activeWindow = raisedNow
 }
 
 function settle() {
@@ -74,4 +85,5 @@ function settle() {
 workspace.windowActivated.connect(settle)
 workspace.windowRemoved.connect(settle)
 workspace.currentDesktopChanged.connect(settle)
+workspace.stackingOrderChanged.connect(restacked)
 settle()

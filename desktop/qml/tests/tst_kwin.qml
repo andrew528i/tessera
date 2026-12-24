@@ -85,6 +85,7 @@ TestCase {
             windowActivated: signal(),
             windowRemoved: signal(),
             currentDesktopChanged: signal(),
+            stackingOrderChanged: signal(),
             windowList: () => windows
         }
         const script = readScript("kwin-hold.js").replace("__TARGET__", target.internalId).replace("__HOLD__", "60000")
@@ -92,6 +93,10 @@ TestCase {
         workspace.activate = function(window) {
             this.activeWindow = window
             this.windowActivated.handlers.slice().forEach(handler => handler(window))
+        }
+        workspace.raise = function(window) {
+            this.stackingOrder.push(this.stackingOrder.splice(this.stackingOrder.indexOf(window), 1)[0])
+            this.stackingOrderChanged.handlers.slice().forEach(handler => handler())
         }
         return workspace
     }
@@ -132,6 +137,13 @@ TestCase {
         tiled.activate(terminal)
         compare(tiled.activeWindow, login, "a window that was already on top when typing began is not taken for a click")
         compare(tiled.windowActivated.handlers.length, 1, "the hold goes on")
+
+        const clicked = runHold([notes, login], login)
+        clicked.activate(notes)
+        compare(clicked.activeWindow, login, "KWin activates a clicked window before it raises it")
+        clicked.raise(notes)
+        compare(clicked.activeWindow, notes, "once it is raised the click wins and the hold lets go")
+        compare(clicked.windowActivated.handlers.length, 0)
 
         const moved = runHold([notes, login], login)
         moved.currentDesktop = "two"

@@ -1,4 +1,42 @@
 {
+  "passkeySecondStep": {
+    "message": "Só para a segunda etapa"
+  },
+  "passkeySaveSecondStepBody": {
+    "message": "Para $VALUE$. Este site usa a chave só na segunda etapa, depois da sua senha.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyFrame": {
+    "message": "Pedido por $SITE$, um quadro dentro de $PAGE$.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "page": {
+        "content": "$2"
+      }
+    }
+  },
+  "passkeyAddedOn": {
+    "message": "Adicionada em $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyUpdatedOn": {
+    "message": "Atualizada em $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
   "passkeyRow": {
     "message": "Chave de acesso · $VALUE$",
     "placeholders": {

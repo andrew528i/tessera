@@ -1,0 +1,34 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Passkey frame test</title>
+</head>
+<body>
+  <h1>Passkey frame test</h1>
+  <p id="status" data-state="idle">idle</p>
+  <iframe id="frame" width="640" height="360"></iframe>
+  <script>
+    "use strict";
+    const params = new URLSearchParams(location.search);
+    const frame = document.getElementById("frame");
+    if (params.get("allow")) {
+      frame.allow = params.get("allow");
+    }
+    frame.src = params.get("src");
+    window.frameSpots = null;
+    addEventListener("message", (event) => {
+      if (event.source !== frame.contentWindow) {
+        return;
+      }
+      if (event.data?.tessera === "spots") {
+        window.frameSpots = event.data.spots;
+      } else if (event.data?.tessera === "status") {
+        const status = document.getElementById("status");
+        status.dataset.state = event.data.state;
+        status.textContent = event.data.text;
+      }
+    });
+  </script>
+</body>
+</html>

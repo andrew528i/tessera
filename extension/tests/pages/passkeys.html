@@ -23,6 +23,9 @@
     const report = (state, text) => {
       status.dataset.state = state;
       status.textContent = text;
+      if (parent !== window) {
+        parent.postMessage({ tessera: "status", state, text }, "*");
+      }
     };
     const post = async (path, body) => (await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) })).json();
     const failed = (error) => report("error", `${error.name}: ${error.message}`);
@@ -37,7 +40,7 @@
     document.getElementById("create").addEventListener("click", async () => {
       report("busy", "creating");
       try {
-        const options = await post("/register/begin", { username: document.getElementById("username").value || "alice@example.com" });
+        const options = await post("/register/begin", { username: document.getElementById("username").value || "alice@example.com", second_step: params.has("second") });
         if (timeout) {
           options.publicKey.timeout = timeout;
         }
@@ -51,14 +54,14 @@
 
     const verify = async (credential) => {
       const result = await post("/authenticate/complete", wrapped(credential).toJSON());
-      report(result.ok ? "signed-in" : "rejected", result.ok ? `signed in as ${result.user}` : result.error);
+      report(result.ok ? "signed-in" : "rejected", result.ok ? `signed in as ${result.user}${result.top ? ` from a frame of ${result.top}` : ""}` : result.error);
     };
 
     document.getElementById("signin").addEventListener("click", async () => {
       report("busy", "signing in");
       conditional?.abort();
       try {
-        const options = await post("/authenticate/begin");
+        const options = await post("/authenticate/begin", { username: params.get("user") });
         if (timeout) {
           options.publicKey.timeout = timeout;
         }
@@ -94,6 +97,13 @@
         }
       }
     })();
+    if (parent !== window) {
+      const spots = () => Object.fromEntries(["username", "create", "signin"].map((id) => {
+        const r = document.getElementById(id).getBoundingClientRect();
+        return [id, { x: r.left + r.width / 2, y: r.top + r.height / 2 }];
+      }));
+      parent.postMessage({ tessera: "spots", spots: spots() }, "*");
+    }
   </script>
 </body>
 </html>

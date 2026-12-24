@@ -23,6 +23,8 @@ PORT = 8790
 SITE = f"http://localhost:{PORT}"
 ALICE = "alice@example.com"
 BOB = "bob@example.com"
+CAROL = "carol@example.com"
+OTHER = f"http://127.0.0.1:{PORT}"
 SHEET = (
     "const frame = document.querySelector('tessera-passkey')?.openOrClosedShadowRoot?.querySelector('iframe');"
     "if (!frame) return null; const outer = frame.getBoundingClientRect();"
@@ -75,7 +77,7 @@ class RelyingParty:
                 options, state = self.server.register_begin(
                     PublicKeyCredentialUserEntity(name=name, id=handle, display_name=name),
                     mine,
-                    resident_key_requirement=ResidentKeyRequirement.REQUIRED,
+                    resident_key_requirement=ResidentKeyRequirement.DISCOURAGED if body.get("second_step") else ResidentKeyRequirement.REQUIRED,
                     user_verification=UserVerificationRequirement.PREFERRED,
                 )
                 self.pending[state["challenge"]] = (state, name)
@@ -86,7 +88,8 @@ class RelyingParty:
                 self.credentials.append((name, data.credential_data))
                 return {"ok": True, "user": name}
             if path == "/authenticate/begin":
-                options, state = self.server.authenticate_begin(user_verification=UserVerificationRequirement.PREFERRED)
+                named = [credential for owner, credential in self.credentials if owner == body.get("username")]
+                options, state = self.server.authenticate_begin(named or None, user_verification=UserVerificationRequirement.PREFERRED)
                 self.pending[state["challenge"]] = (state, None)
                 return dict(options)
             if path == "/authenticate/complete":
@@ -95,7 +98,8 @@ class RelyingParty:
                 self.server.authenticate_complete(state, [credential for _, credential in self.credentials], body)
                 if decode(body["response"]["userHandle"]) != self.users[owner]:
                     return {"ok": False, "error": "the user handle belongs to someone else"}
-                return {"ok": True, "user": owner}
+                client = json.loads(decode(body["response"]["clientDataJSON"]))
+                return {"ok": True, "user": owner, "top": client.get("topOrigin") if client.get("crossOrigin") else None}
         raise KeyError(path)
 
     def challenge(self, body):
@@ -161,6 +165,15 @@ class Run:
             return state if state and (wanted is None or state["state"] in wanted) else None
         return wait(f"the page status {wanted}", read, seconds)
 
+    def frame_press(self, element):
+        spot = wait("the frame to load", lambda: self.browser.run(
+            "const frame = document.getElementById('frame'); const spots = window.frameSpots; if (!spots) return null; const r = frame.getBoundingClientRect();"
+            f"return {{x: r.left + frame.clientLeft + spots['{element}'].x, y: r.top + frame.clientTop + spots['{element}'].y}};"))
+        self.browser.click(spot["x"], spot["y"])
+
+    def sheet_shown(self):
+        return bool(self.browser.run("return Boolean(document.querySelector('tessera-passkey'));"))
+
     def press(self, element):
         spot = self.browser.run(f"const node = document.getElementById('{element}'); const r = node.getBoundingClientRect(); return {{x: r.left + r.width / 2, y: r.top + r.height / 2}};")
         self.browser.click(spot["x"], spot["y"])
@@ -176,6 +189,17 @@ class Run:
 
 
 class FirefoxRun(Run):
+    def frame_press(self, element):
+        m = self.browser.m
+        m.context("content")
+        wait("the frame to load", lambda: self.browser.run("return Boolean(window.frameSpots);"))
+        m.call("WebDriver:SwitchToFrame", element=m.find("#frame"))
+        try:
+            found = m.find(f"#{element}")
+            m.call("WebDriver:ElementClick", id=found.get("element-6066-11e4-a52e-4f735466cecf") if isinstance(found, dict) else found)
+        finally:
+            m.call("WebDriver:SwitchToParentFrame")
+
     def sheet(self, ready=lambda view: True, seconds=15):
         def read():
             self.browser.m.context("content")
@@ -232,7 +256,7 @@ def firefox_checks(run):
         run.press("signin")
         view = run.sheet(lambda view: view["rows"])
         run.shot("signin-sheet")
-        run.check("Sign in lists the passkey by account", [(row["title"], row["subtitle"]) for row in view["rows"]] == [(ALICE, "Localhost")], view)
+        run.check("a sign-in row names the entry first and the account under it", [(row["title"], row["subtitle"]) for row in view["rows"]] == [("Localhost", ALICE)], view)
         run.tap(view["rows"][0]["at"])
         state = run.status({"signed-in", "rejected", "error"})
         run.check("the relying party verifies the signature", state["text"] == f"signed in as {ALICE}", state)
@@ -298,7 +322,8 @@ def firefox_checks(run):
         run.press("signin")
         view = run.sheet(lambda view: len(view["rows"]) == 2)
         run.shot("signin-two")
-        bob = next(row for row in view["rows"] if row["title"] == BOB)
+        run.check("two accounts of one site differ by their account line", sorted(row["subtitle"] for row in view["rows"]) == [ALICE, BOB], view)
+        bob = next(row for row in view["rows"] if row["subtitle"] == BOB)
         run.tap(bob["at"])
         state = run.status({"signed-in", "error", "rejected"})
         run.check("the chosen account signs in", state["text"] == f"signed in as {BOB}", state)
@@ -366,8 +391,51 @@ def firefox_checks(run):
         state = run.status({"signed-in", "error", "rejected"})
         run.check("the open menu picks up the passkeys and signs in", state["text"] == f"signed in as {ALICE}", state)
 
+    def second_step():
+        b.open(SITE + "/passkeys.html?second")
+        run.press("username")
+        b.type(CAROL)
+        run.press("create")
+        view = run.sheet(lambda view: view["save"])
+        run.shot("create-second-step")
+        run.check("the save sheet says a second-step key is only for the second step", view["detail"].startswith(run.text("passkeySaveSecondStepBody", CAROL)), view)
+        run.tap(view["save"])
+        state = run.status({"registered", "rejected", "error"})
+        run.check("the relying party accepts the second-step key", state["text"] == f"registered {CAROL}", state)
+        b.open(SITE + "/passkeys.html")
+        run.press("signin")
+        view = run.sheet(lambda view: view["rows"])
+        run.check("a sign-in without a list never offers a second-step key", CAROL not in " ".join(row["subtitle"] for row in view["rows"]), view)
+        run.tap(view["cancel"])
+        b.open(SITE + f"/passkeys.html?user={CAROL}")
+        run.press("signin")
+        view = run.sheet(lambda view: view["rows"])
+        run.shot("signin-second-step")
+        run.check("the second step offers it by name, marked plainly", [row["subtitle"] for row in view["rows"]] == [f"{CAROL} · {run.text('passkeySecondStep')}"], view)
+        run.tap(view["rows"][0]["at"])
+        state = run.status({"signed-in", "rejected", "error"})
+        run.check("and the relying party accepts it", state["text"] == f"signed in as {CAROL}", state)
+
+    def same_origin_frame():
+        b.open(SITE + "/framing.html?src=" + SITE + "/passkeys.html")
+        run.frame_press("signin")
+        view = run.sheet(lambda view: view["rows"])
+        run.shot("frame-same-origin")
+        run.check("a frame of the same site opens the sheet of the page, without a frame notice", not view["detail"], view)
+        run.tap(view["rows"][0]["at"])
+        state = run.status({"signed-in", "rejected", "error"})
+        run.check("its sign-in is accepted and is not marked cross-origin", state["state"] == "signed-in" and "frame of" not in state["text"], state)
+
+    def cross_origin_frame():
+        b.open(OTHER + "/framing.html?allow=publickey-credentials-get%20*&src=" + SITE + "/passkeys.html%3Ftimeout%3D2000")
+        run.frame_press("signin")
+        state = run.status({"signed-in", "rejected", "error"}, 30)
+        native = state["text"].startswith("NotAllowedError") and not state["text"].endswith("The operation either timed out or was not allowed.")
+        run.check("Firefox cannot tell Tessera a frame's permissions, so a frame of another site gets Firefox's own prompt", native and not run.sheet_shown(), state)
+
     for name, step in [("foreign", foreign), ("create", create), ("sign in", sign_in), ("keyboard", keyboard), ("cancel", cancel), ("security key", security_key),
-                       ("exists", exists), ("second account", second_account), ("locked", locked), ("covered", covered), ("conditional", conditional), ("late conditional", late_conditional)]:
+                       ("exists", exists), ("second account", second_account), ("locked", locked), ("covered", covered), ("conditional", conditional), ("late conditional", late_conditional),
+                       ("second step", second_step), ("same-origin frame", same_origin_frame), ("cross-origin frame", cross_origin_frame)]:
         run.guarded(name, step)
 
 
@@ -412,7 +480,30 @@ def brave_checks(run):
         state = run.status({"signed-in", "error", "rejected"})
         run.check("passkey autofill from Tessera's menu signs in", state["text"] == f"signed in as {ALICE}", state)
 
+    def frames():
+        b.open(SITE + "/framing.html?src=" + SITE + "/passkeys.html")
+        run.frame_press("signin")
+        wait("the sheet in the page", run.sheet_shown)
+        time.sleep(2.5)
+        run.shot("frame-same-origin")
+        b.key("Enter")
+        state = run.status({"signed-in", "rejected", "error"})
+        run.check("a frame of the same site signs in through the page's sheet", state["text"] == f"signed in as {ALICE}", state)
+        b.open(OTHER + "/framing.html?allow=publickey-credentials-get%20*&src=" + SITE + "/passkeys.html")
+        run.frame_press("signin")
+        wait("the sheet in the page", run.sheet_shown)
+        time.sleep(2.5)
+        run.shot("frame-cross-origin")
+        b.key("Enter")
+        state = run.status({"signed-in", "rejected", "error"})
+        run.check("a frame of another site allowed by the page signs in, marked cross-origin with the page as top origin", state["text"] == f"signed in as {ALICE} from a frame of {OTHER}", state)
+        b.open(OTHER + "/framing.html?src=" + SITE + "/passkeys.html%3Ftimeout%3D2000")
+        run.frame_press("signin")
+        state = run.status({"signed-in", "rejected", "error"}, 30)
+        run.check("a frame of another site the page did not allow gets no Tessera sheet", state["state"] == "error" and not run.sheet_shown(), state)
+
     run.guarded("brave", flow)
+    run.guarded("brave frames", frames)
 
 
 def main():

@@ -4,6 +4,7 @@ const token = location.hash.slice(1);
 const UNLOCK_POLL_MILLIS = 1500;
 const CLOSE_AFTER_MILLIS = 3000;
 const node = (id) => document.getElementById(id);
+const pictures = new Map();
 const sheet = { kind: null, passkeys: [], active: -1, busy: false, finished: false, seen: !("isVisible" in IntersectionObserverEntry.prototype) };
 const OUTCOMES = { created: "passkeyCreated", added: "passkeyAdded", replaced: "passkeyReplaced" };
 
@@ -94,18 +95,16 @@ function waitForUnlock() {
   setTimeout(load, UNLOCK_POLL_MILLIS);
 }
 
-function drawPasskeys(passkeys) {
+function drawPasskeys(passkeys, site) {
   node("list").replaceChildren(
     ...passkeys.map((passkey, index) => {
       const row = element("div", "row");
       row.id = `passkey-${index}`;
       row.setAttribute("role", "option");
       const words = element("span", "text");
-      words.append(element("span", "title", passkey.user_name || passkey.title || text("noTitle")), element("span", "subtitle", passkey.user_name ? passkey.title : text("passkeyLabel")));
-      const box = element("span", "tile");
-      box.style.background = tileColor(passkey.title);
-      box.append(icon("key"));
-      row.append(box, words);
+      const account = [passkey.user_name || text("noUsername"), passkey.hint].filter(Boolean).join(" · ");
+      words.append(element("span", "title", passkey.title || text("noTitle")), element("span", "subtitle", account));
+      row.append(tile({ title: passkey.title || site, host: site }, pictures), words);
       row.addEventListener("mouseenter", () => select(index));
       row.addEventListener("click", (event) => {
         if (event.isTrusted) {
@@ -116,7 +115,7 @@ function drawPasskeys(passkeys) {
     }),
   );
   node("list").hidden = false;
-  select(0);
+  select(Math.max(0, sheet.active));
   node("list").focus();
 }
 
@@ -143,16 +142,23 @@ async function load() {
   }
   node("state").hidden = true;
   node("heading").hidden = false;
+  const framed = reply.frame ? text("passkeyFrame", reply.frame, reply.page) : "";
   if (reply.kind === "create") {
     node("heading").textContent = text("passkeySaveTitle");
-    node("detail").textContent = text("passkeySaveBody", reply.user || text("noUsername"));
+    const body = text(reply.secondStep ? "passkeySaveSecondStepBody" : "passkeySaveBody", reply.user || text("noUsername"));
+    node("detail").textContent = [body, framed].filter(Boolean).join(" ");
     node("detail").hidden = false;
     node("save").hidden = false;
     node("save").focus();
   } else {
     node("heading").textContent = text("passkeySignInTitle");
+    node("detail").textContent = framed;
+    node("detail").hidden = !framed;
     sheet.passkeys = reply.passkeys;
-    drawPasskeys(reply.passkeys);
+    drawPasskeys(reply.passkeys, reply.site);
+    if (await loadPictures([{ host: reply.site }], pictures)) {
+      drawPasskeys(reply.passkeys, reply.site);
+    }
   }
   report();
 }

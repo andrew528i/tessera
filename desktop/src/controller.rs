@@ -105,6 +105,8 @@ pub enum Effect {
     ClearClipboard(Zeroizing<String>),
     Type { text: Zeroizing<String>, expected: String, valid_until: f64 },
     CancelTyping,
+    HoldFocus { window: String, typing: bool },
+    ReleaseFocus,
     OpenUrl(String),
     HandOver(String),
     BindShortcut { shortcut: Option<String>, token: u64 },
@@ -216,6 +218,8 @@ pub struct Controller {
     pub shortcut_backend: shortcuts::Backend,
     target: String,
     own_window_active: bool,
+    target_caption: String,
+    typing_caption: String,
     quick_left: Option<Duration>,
     pub shortcut_state: String,
     pub shortcut_active: String,
@@ -312,6 +316,8 @@ impl Controller {
             shortcut_backend: shortcuts::Backend::Manual,
             target: String::new(),
             own_window_active: false,
+            target_caption: String::new(),
+            typing_caption: String::new(),
             quick_left: None,
             shortcut_state: String::new(),
             shortcut_active: String::new(),
@@ -444,7 +450,17 @@ impl Controller {
 
     pub fn close(&mut self) {
         self.cancel_pending_value();
+        let active = self.window.active;
         self.ui(Update::Hide);
+        if active {
+            self.hold_focus(false);
+        }
+    }
+
+    fn hold_focus(&mut self, typing: bool) {
+        if self.follows_windows && !self.target.is_empty() {
+            self.effects.push(Effect::HoldFocus { window: self.target.clone(), typing });
+        }
     }
 
     pub fn lock(&mut self) {
@@ -467,6 +483,7 @@ impl Controller {
             self.last_search.clear();
             self.target = window;
         }
+        caption.clone_into(&mut self.target_caption);
         self.ui(Update::TargetContext { caption, class, desktop });
     }
 
@@ -1691,7 +1708,9 @@ impl Controller {
         if failure.message.is_empty() {
             return;
         }
-        self.typing_failed(failure.message, failure.offer_copy, value);
+        let named = failure.focus_lost.then(|| self.named_window("%1 lost the focus during Auto-Type. Typing stopped.")).flatten();
+        let message = named.unwrap_or(failure.message);
+        self.typing_failed(message, failure.offer_copy, value);
     }
 
     fn typing_failed(&mut self, message: String, offer_copy: bool, value: Option<(Zeroizing<String>, bool)>) {
@@ -3084,6 +3103,7 @@ impl Controller {
             return;
         }
         self.ui(Update::Hide);
+        self.hold_focus(action != "copy");
         if !path.is_empty() {
             self.mark_used(path.to_owned());
         }
@@ -3095,6 +3115,7 @@ impl Controller {
         self.typing_active = true;
         self.typing_value = Some((value.clone(), secret));
         let expected = self.target.clone();
+        self.target_caption.clone_into(&mut self.typing_caption);
         self.later(TYPING_DELAY, move |controller| controller.type_value(token, expected, value, valid_until));
     }
 
@@ -3129,7 +3150,8 @@ impl Controller {
         } else if self.follows_windows && expected.is_empty() {
             Some((crate::native::tr("Target window is unknown. Auto-Type stopped; nothing was copied."), true))
         } else if self.follows_windows && expected != self.target {
-            Some((crate::native::tr("Window changed. Auto-Type stopped; nothing was copied."), true))
+            let message = self.named_window("%1 is no longer the active window. Auto-Type stopped; nothing was copied.");
+            Some((message.unwrap_or_else(|| crate::native::tr("Window changed. Auto-Type stopped; nothing was copied.")), true))
         } else {
             None
         };
@@ -3142,8 +3164,16 @@ impl Controller {
         self.effects.push(Effect::Type { text: value, expected, valid_until });
     }
 
+    fn named_window(&self, template: &str) -> Option<String> {
+        let caption = self.typing_caption.trim();
+        (self.follows_windows && !caption.is_empty()).then(|| crate::native::tr(template).replace("%1", &format!("“{caption}”")))
+    }
+
     fn typing_finished(&mut self) {
         self.typing_active = false;
+        if self.follows_windows {
+            self.effects.push(Effect::ReleaseFocus);
+        }
         if !self.reading_value && !self.loading_entries {
             self.ui(Update::Loading(false));
         }
@@ -4562,6 +4592,67 @@ mod tests {
         controller.target_changed("overlay".into(), "Tessera".into(), "tessera".into(), "dev.panzer.tessera.Desktop".into(), false);
         controller.show_unlock();
         assert_eq!(controller.target, "browser", "a shortcut pressed while the overlay is open keeps the target");
+    }
+
+    fn returned(effects: &[Effect]) -> Vec<String> {
+        effects
+            .iter()
+            .filter_map(|effect| if let Effect::HoldFocus { window, typing } = effect { Some(format!("{window} {}", if *typing { "while typing" } else { "after closing" })) } else { None })
+            .collect()
+    }
+
+    #[test]
+    fn closing_the_quick_window_gives_the_focus_back_to_the_window_it_was_opened_from() {
+        let mut fixture = Fixture::offline();
+        let controller = &mut fixture.controller;
+        controller.follows_windows = true;
+        target(controller, "browser");
+        for (action, held) in [("type", "browser while typing"), ("copy", "browser after closing")] {
+            controller.window = Window { visible: true, active: true, status: String::new() };
+            let token = pending(controller);
+            controller.value_fetched(token, "/Work/GitHub", "password", secret("secret"), action, 0.0);
+            assert_eq!(returned(&controller.take_effects()), [held], "{action}: the login window keeps the focus, not the window under the pointer");
+        }
+        controller.typing_done(Ok(()));
+        assert!(controller.take_effects().iter().any(|effect| matches!(effect, Effect::ReleaseFocus)), "the hold ends with the typing");
+        controller.window = Window { visible: true, active: true, status: String::new() };
+        controller.close();
+        assert_eq!(returned(&controller.take_effects()), ["browser after closing"], "Escape returns to the window too");
+        controller.window = Window { visible: true, active: false, status: String::new() };
+        controller.close();
+        assert!(returned(&controller.take_effects()).is_empty(), "a window the user went to keeps the focus");
+        controller.follows_windows = false;
+        controller.window = Window { visible: true, active: true, status: String::new() };
+        controller.close();
+        assert!(returned(&controller.take_effects()).is_empty(), "without window tracking there is no window to return to");
+    }
+
+    #[test]
+    fn a_stopped_auto_type_names_the_window_it_expected() {
+        let mut fixture = Fixture::offline();
+        let controller = &mut fixture.controller;
+        controller.window.visible = true;
+        controller.follows_windows = true;
+        controller.target_changed("login".into(), " Sign in - Acme ".into(), "browser".into(), "browser.desktop".into(), true);
+        let token = pending(controller);
+        controller.value_fetched(token, "/Work/Acme", "password", secret("secret"), "type", 0.0);
+        let effects = controller.take_effects();
+        controller.target_changed("editor".into(), "Notes".into(), "editor".into(), "editor.desktop".into(), true);
+        controller.take_effects();
+        for reply in later(effects) {
+            reply(controller);
+        }
+        assert_eq!(updates(&controller.take_effects()).last().unwrap(), "typing failed true true “Sign in - Acme” is no longer the active window. Auto-Type stopped; nothing was copied.");
+
+        controller.target_changed("login".into(), "Sign in - Acme".into(), "browser".into(), "browser.desktop".into(), true);
+        let token = pending(controller);
+        controller.value_fetched(token, "/Work/Acme", "password", secret("secret"), "type", 0.0);
+        for reply in later(controller.take_effects()) {
+            reply(controller);
+        }
+        assert_eq!(typed(&controller.take_effects()), ["secret"]);
+        controller.typing_done(Err(crate::platform::TypeFailure::focus_lost("Window changed during Auto-Type. Typing stopped.".into())));
+        assert_eq!(updates(&controller.take_effects()).last().unwrap(), "typing failed true true “Sign in - Acme” lost the focus during Auto-Type. Typing stopped.");
     }
 
     #[test]

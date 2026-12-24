@@ -5269,6 +5269,16 @@
         <translation>Voci %1</translation>
     </message>
     <message>
+        <location line="+1" />
+        <source>%1 is no longer the active window. Auto-Type stopped; nothing was copied.</source>
+        <translation>%1 non è più la finestra attiva. La digitazione automatica è stata interrotta; nulla è stato copiato.</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>%1 lost the focus during Auto-Type. Typing stopped.</source>
+        <translation>%1 ha perso il focus durante la digitazione automatica. La digitazione si è interrotta.</translation>
+    </message>
+    <message>
         <location line="+6" />
         <source>%1…</source>
         <translation>%1…</translation>

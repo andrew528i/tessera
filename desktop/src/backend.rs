@@ -807,6 +807,8 @@ impl Backend {
                 native::clear_clipboard_if(&QString::from(value.as_str()));
             }
             Effect::Type { text, expected, valid_until } => self.type_text(text, expected, valid_until),
+            Effect::HoldFocus { window, typing } => platform::hold_focus_on_kwin(&window, typing),
+            Effect::ReleaseFocus => platform::release_focus_on_kwin(),
             Effect::CancelTyping => self.rust().typer.cancel(),
             Effect::OpenUrl(url) => native::open_url(&QString::from(&url)),
             Effect::HandOver(command) => {

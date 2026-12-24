@@ -5275,6 +5275,16 @@
         <translation>Wpisy %1</translation>
     </message>
     <message>
+        <location line="+1" />
+        <source>%1 is no longer the active window. Auto-Type stopped; nothing was copied.</source>
+        <translation>%1 nie jest już aktywnym oknem. Automatyczne wpisywanie zatrzymane; nic nie zostało skopiowane.</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>%1 lost the focus during Auto-Type. Typing stopped.</source>
+        <translation>%1 utraciło fokus podczas automatycznego pisania. Pisanie zatrzymane.</translation>
+    </message>
+    <message>
         <location line="+6" />
         <source>%1…</source>
         <translation>%1…</translation>

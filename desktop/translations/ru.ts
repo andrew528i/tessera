@@ -5275,6 +5275,16 @@
         <translation>Записей: %1</translation>
     </message>
     <message>
+        <location line="+1" />
+        <source>%1 is no longer the active window. Auto-Type stopped; nothing was copied.</source>
+        <translation>%1 больше не активное окно. Автоматический ввод остановлен; ничего не копировалось.</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>%1 lost the focus during Auto-Type. Typing stopped.</source>
+        <translation>%1 потеряло фокус во время автоматического ввода. Печатание прекратилось.</translation>
+    </message>
+    <message>
         <location line="+6" />
         <source>%1…</source>
         <translation>%1…</translation>

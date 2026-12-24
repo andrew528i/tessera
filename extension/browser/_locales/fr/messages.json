@@ -129,7 +129,7 @@
     "message": "Remplit les identifiants et les cartes depuis Tessera, le gestionnaire de mots de passe post-quantique de cet ordinateur."
   },
   "actionTitle": {
-    "message": "Tessera : remplir un identifiant"
+    "message": "Tessera : remplir un identifiant"
   },
   "commandOpen": {
     "message": "Ouvrir Tessera pour remplir un identifiant"
@@ -297,7 +297,7 @@
     "message": "Impossible de copier. Réessayez."
   },
   "otherSiteHint": {
-    "message": "Enregistré pour $VALUE$. Tessera ne remplit un identifiant que sur son propre site ; ici, vous pouvez le copier.",
+    "message": "Enregistré pour $VALUE$. Tessera ne remplit un identifiant que sur son propre site ; ici, vous pouvez le copier.",
     "placeholders": {
       "value": {
         "content": "$1"
@@ -337,7 +337,7 @@
     "message": "Associer ce navigateur à Tessera"
   },
   "pairBody": {
-    "message": "Tessera Desktop demande s'il faut autoriser ce navigateur. Autorisez-le seulement s'il affiche ce code :"
+    "message": "Tessera Desktop demande s'il faut autoriser ce navigateur. Autorisez-le seulement s'il affiche ce code :"
   },
   "pairWaiting": {
     "message": "En attente de votre réponse dans Tessera Desktop. S'il est verrouillé, déverrouillez-le d'abord."
@@ -361,7 +361,7 @@
     "message": "D'autres navigateurs attendent une autorisation. Répondez-y dans Tessera Desktop, puis réessayez."
   },
   "otherSiteToast": {
-    "message": "Enregistré pour $VALUE$. Tessera le remplit seulement là-bas ; ici, utilisez les boutons de copie.",
+    "message": "Enregistré pour $VALUE$. Tessera le remplit seulement là-bas ; ici, utilisez les boutons de copie.",
     "placeholders": {
       "value": {
         "content": "$1"
@@ -395,10 +395,10 @@
     "message": "Annuler"
   },
   "saveAsk": {
-    "message": "Enregistrer cet identifiant dans Tessera ?"
+    "message": "Enregistrer cet identifiant dans Tessera ?"
   },
   "updateAsk": {
-    "message": "Mettre à jour le mot de passe de $USER$ sur $SITE$ ?",
+    "message": "Mettre à jour le mot de passe de $USER$ sur $SITE$ ?",
     "placeholders": {
       "user": {
         "content": "$1"
@@ -483,7 +483,7 @@
     "message": "Enregistrer"
   },
   "editSaved": {
-    "message": "Modifications de $TITLE$ enregistrées : $FIELDS$. Les anciennes valeurs sont dans l’historique.",
+    "message": "Modifications de $TITLE$ enregistrées : $FIELDS$. Les anciennes valeurs sont dans l’historique.",
     "placeholders": {
       "title": {
         "content": "$1"
@@ -503,7 +503,7 @@
     "message": "Les modifications n’ont pas été enregistrées. Réessayez."
   },
   "editChangedMeanwhile": {
-    "message": "Cet identifiant a été modifié sur un autre appareil pendant votre modification. Chargez les nouvelles valeurs : ce que vous avez saisi est conservé."
+    "message": "Cet identifiant a été modifié sur un autre appareil pendant votre modification. Chargez les nouvelles valeurs : ce que vous avez saisi est conservé."
   },
   "loadNewValues": {
     "message": "Charger les nouvelles valeurs"

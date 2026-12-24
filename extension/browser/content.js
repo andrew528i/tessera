@@ -643,6 +643,7 @@
 
   globalThis.tesseraEarly = { keydown: pressed, pointerdown: pointed };
   globalThis.tesseraRescan = () => scan(true);
+  globalThis.tesseraRefreshMenu = () => tell({ op: "menu-refresh" });
   listen(document);
 
   document.addEventListener(

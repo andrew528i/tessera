@@ -79,6 +79,7 @@
       open(reply.sheet, message.id);
     } else if (reply.waiting) {
       globalThis.tesseraRescan?.();
+      globalThis.tesseraRefreshMenu?.();
     } else {
       answer(message.id, reply);
     }

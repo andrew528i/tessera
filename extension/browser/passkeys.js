@@ -68,14 +68,7 @@ async function passkeyRequest(message, sender) {
     passkeys: listed.ok?.passkeys ?? [],
     locked: listed.error === "locked",
   });
-  if (!conditional) {
-    return { sheet: token };
-  }
-  const menu = await session("menu", tabId);
-  if (menu?.kind === "login" && listed.ok?.passkeys.length) {
-    extension.runtime.sendMessage({ op: "menu-refresh", token: menu.token }).catch(() => {});
-  }
-  return { waiting: true };
+  return conditional ? { waiting: true } : { sheet: token };
 }
 
 async function sheetRecord(message, sender) {

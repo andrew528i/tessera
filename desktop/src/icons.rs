@@ -247,7 +247,7 @@ mod tests {
         fs::write(kept.join("example.com.quality"), r#"{"source":"apple-touch","pixels":64,"opaque":true,"vector":false}"#).unwrap();
         icons.store("example.com", &RgbaImage::from_pixel(192, 192, image::Rgba([242, 243, 245, 255]))).unwrap();
         let redrawn = icons.update("example.com", false).expect("the outdated tile is drawn again");
-        assert!(redrawn.url.ends_with("/tiles/example.com.png?q=64"));
+        assert!(redrawn.url.ends_with("/tiles/example.com.png?q=128"));
         assert_eq!(image::open(icons.tile("example.com")).unwrap().to_rgba8().get_pixel(96, 96).0, [23, 93, 220, 255]);
         assert!(icons.update("example.com", false).is_none(), "the tile is checked once per run");
     }

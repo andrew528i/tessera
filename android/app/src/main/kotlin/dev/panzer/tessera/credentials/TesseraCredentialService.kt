@@ -34,6 +34,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uniffi.tessera.Entry
+import uniffi.tessera.passkeyAllowed
+import uniffi.tessera.passkeyRequestRpId
 
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 class TesseraCredentialService : CredentialProviderService() {
@@ -131,12 +133,13 @@ class TesseraCredentialService : CredentialProviderService() {
         private class Offered(val entries: List<CredentialEntry>, val line: String)
 
         private fun passkeys(context: Context, entries: List<Entry>, info: CallingAppInfo?, option: BeginGetPublicKeyCredentialOption, unlocked: Boolean): Offered {
-            val origin = info?.let { runCatching { Passkeys.caller(context, it, null).origin }.getOrNull() }
-            val rpId = origin?.let { WebAuthn.requestRpId(option.requestJson, it) }
+            val passkeyCaller = info?.let { runCatching { Passkeys.caller(context, it, null) }.getOrNull() }
+            val origin = passkeyCaller?.origin
+            val rpId = passkeyCaller?.let { passkeyRequestRpId(option.requestJson, it.core()) }
             if (origin == null || rpId == null) {
                 return Offered(emptyList(), "${caller(context, info)} asked for a passkey, offered none: ${if (origin == null) "the caller is not trusted" else "the site does not match the page"}")
             }
-            val allowed = WebAuthn.allowed(option.requestJson)
+            val allowed = passkeyAllowed(option.requestJson)
             val stored = Passkeys.stored(entries, rpId)
             val offered = stored
                 .filter { stored -> allowed.isEmpty() || allowed.any { it.contentEquals(stored.credentialId) } }

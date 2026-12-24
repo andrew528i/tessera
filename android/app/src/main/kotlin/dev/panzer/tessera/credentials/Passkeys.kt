@@ -4,28 +4,36 @@ import android.content.Context
 import androidx.core.net.toUri
 import androidx.credentials.provider.CallingAppInfo
 import dev.panzer.tessera.autofill.Browsers
-import dev.panzer.tessera.autofill.Matcher
 import dev.panzer.tessera.autofill.Target
-import dev.panzer.tessera.data.Vault
-import dev.panzer.tessera.ui.TITLE
-import dev.panzer.tessera.ui.URLS
-import dev.panzer.tessera.ui.USERNAME
+import java.security.MessageDigest
+import java.util.Base64
 import uniffi.tessera.Entry
-import uniffi.tessera.FieldValue
 import uniffi.tessera.Kind
+import uniffi.tessera.PasskeyCaller
+import uniffi.tessera.PasskeyRefusal
 import uniffi.tessera.TesseraException
 
 class StoredPasskey(val entryId: String, val title: String, val rpId: String, val credentialId: ByteArray, val userName: String)
+
+class Caller(val origin: String, val packageName: String?, val clientDataHash: ByteArray?) {
+    fun core(): PasskeyCaller = PasskeyCaller(origin, packageName, clientDataHash)
+}
+
+object Base64Url {
+    fun encode(bytes: ByteArray): String = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+
+    fun decode(text: String): ByteArray = Base64.getUrlDecoder().decode(text)
+}
 
 object Passkeys {
     fun caller(context: Context, info: CallingAppInfo, clientDataHash: ByteArray?): Caller {
         if (!info.isOriginPopulated()) {
             val signer = info.signingInfo.apkContentsSigners.firstOrNull()
-                ?: throw WebAuthnException(WebAuthnException.Reason.Security, "${info.packageName} is not signed")
-            return Caller("android:apk-key-hash:" + Base64Url.encode(WebAuthn.sha256(signer.toByteArray())), info.packageName, null)
+                ?: throw TesseraException.Refused(PasskeyRefusal.SECURITY, "${info.packageName} is not signed")
+            return Caller("android:apk-key-hash:" + Base64Url.encode(sha256(signer.toByteArray())), info.packageName, null)
         }
         val origin = runCatching { info.getOrigin(Browsers.allowlist(context)) }.getOrNull()
-            ?: throw WebAuthnException(WebAuthnException.Reason.Security, "${info.packageName} is not a browser Tessera trusts")
+            ?: throw TesseraException.Refused(PasskeyRefusal.SECURITY, "${info.packageName} is not a browser Tessera trusts")
         return Caller(origin.trimEnd('/'), null, clientDataHash)
     }
 
@@ -44,38 +52,5 @@ object Passkeys {
             StoredPasskey(entry.id, entry.title, passkey.rp, credentialId, passkey.userName)
         }
 
-    suspend fun save(vault: Vault, passkey: Passkey): String {
-        val target = Target(passkey.rpId, null)
-        val holders = stored(vault.entries.value).map { it.entryId }.toSet()
-        val login = Matcher.rank(vault.entries.value.filter { it.kind == Kind.LOGIN }, target)
-            .firstOrNull { it.id !in holders && (it.username ?: "").equals(passkey.userName, ignoreCase = true) }
-        if (login != null) {
-            vault.update(login.id, passkey.fields(), login.groupId)
-            return login.title
-        }
-        val title = Matcher.title(target)
-        suspend fun create(named: String): String {
-            vault.create(
-                Kind.LOGIN,
-                listOf(
-                    FieldValue(TITLE, named, false),
-                    FieldValue(USERNAME, passkey.userName.ifEmpty { null }, false),
-                    FieldValue(URLS, Matcher.url(target), false),
-                ) + passkey.fields(),
-                null,
-            )
-            return named
-        }
-        return try {
-            create(title)
-        } catch (clash: TesseraException.Duplicate) {
-            val existing = vault.entries.value.firstOrNull { it.id == clash.id }
-            if (existing != null && Matcher.sameSite(existing, target)) {
-                vault.update(existing.id, passkey.fields(), existing.groupId)
-                existing.title
-            } else {
-                create("$title (${passkey.rpId})")
-            }
-        }
-    }
+    fun sha256(bytes: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(bytes)
 }

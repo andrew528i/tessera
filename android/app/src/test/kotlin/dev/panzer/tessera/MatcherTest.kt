@@ -54,15 +54,6 @@ class MatcherTest {
     }
 
     @Test
-    fun onlyTheSameSiteOrAppCountsAsTheSameLogin() {
-        val mail = login("Mail", "https://mail.ru")
-        assertEquals(true, Matcher.sameSite(mail, Target("e.mail.ru", null)))
-        assertEquals(false, Matcher.sameSite(mail, Target("mail.com", null)))
-        assertEquals(true, Matcher.sameSite(entries.first { it.title == "Slack" }, Target(null, "com.slack")))
-        assertEquals(false, Matcher.sameSite(login("Panzer", "https://elsewhere.example"), Target(null, "dev.panzer.app")))
-    }
-
-    @Test
     fun theLoginUsedLastComesFirstAmongEqualMatches() {
         val work = login("Work GitHub", "https://github.com").copy(used = 5u)
         assertEquals(listOf("Work GitHub", "GitHub"), Matcher.rank(entries + work, Target("github.com", null)).map { it.title })

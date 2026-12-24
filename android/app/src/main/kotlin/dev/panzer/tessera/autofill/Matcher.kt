@@ -22,7 +22,6 @@ data class Target(val domain: String?, val packageName: String?, val viaApp: Boo
 data class MatchResult(val id: String?, val title: String?, val reason: String, val related: Int, val choice: Boolean = false)
 
 object Matcher {
-    private const val SAME_SITE = 80
     private val noise = setOf("com", "org", "net", "android", "app", "apps", "mobile", "client", "ru", "io", "dev", "www", "google")
     private val none: (String) -> Collection<String> = { emptyList() }
 
@@ -47,8 +46,6 @@ object Matcher {
         if (entry.kind != Kind.LOGIN || entry.trashed != null) return 0
         return matchScore(entry.title, entry.urls, target.domain, target.packageName, target.viaApp, verifiedFor(entry, verified))
     }
-
-    fun sameSite(entry: Entry, target: Target): Boolean = score(entry, target) >= SAME_SITE
 
     fun belongs(entry: Entry, target: Target, verified: (String) -> Collection<String> = none): Boolean {
         if (entry.kind != Kind.LOGIN || entry.trashed != null) return false

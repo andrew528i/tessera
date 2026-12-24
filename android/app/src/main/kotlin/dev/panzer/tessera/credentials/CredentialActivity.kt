@@ -38,6 +38,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import uniffi.tessera.PasskeyRefusal
 import uniffi.tessera.TesseraException
 
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
@@ -128,16 +129,14 @@ class CredentialActivity : SheetActivity() {
         val id = intent.getStringExtra(ENTRY) ?: return null
         return try {
             val caller = Passkeys.caller(this, request.callingAppInfo, option.clientDataHash)
-            val passkey = Passkey.from(TesseraApplication.of(this).vault.item(id).fields.associate { it.name to it.value })
-                ?: throw WebAuthnException(WebAuthnException.Reason.NotAllowed, "This login has no passkey")
-            val json = WebAuthn.authenticate(option.requestJson, caller, passkey)
+            val json = TesseraApplication.of(this).vault.signPasskey(id, option.requestJson, caller.core())
             TesseraApplication.of(this).vault.markUsed(id)
             TesseraApplication.of(this).vault.touchSession(fillTarget())
             Diagnostics.log("passkey", "signed in with a passkey")
             Intent().also { PendingIntentHandler.setGetCredentialResponse(it, GetCredentialResponse(PublicKeyCredential(json))) }
-        } catch (refused: WebAuthnException) {
-            Diagnostics.log("passkey", "refused a sign-in: ${refused.message}")
-            Intent().also { PendingIntentHandler.setGetCredentialException(it, GetPublicKeyCredentialDomException(domError(refused), refused.message)) }
+        } catch (refused: TesseraException.Refused) {
+            Diagnostics.log("passkey", "refused a sign-in: ${refused.detail}")
+            Intent().also { PendingIntentHandler.setGetCredentialException(it, GetPublicKeyCredentialDomException(domError(refused.reason), refused.detail)) }
         }
     }
 
@@ -147,24 +146,23 @@ class CredentialActivity : SheetActivity() {
         val vault = TesseraApplication.of(this).vault
         return try {
             val caller = Passkeys.caller(this, request.callingAppInfo, created.clientDataHash)
-            val (passkey, json) = WebAuthn.register(created.requestJson, caller, Passkeys.stored(vault.entries.value))
-            val title = Passkeys.save(vault, passkey)
+            val saved = vault.createPasskey(created.requestJson, caller.core())
             vault.touchSession(fillTarget())
             Diagnostics.log("passkey", "saved a new passkey")
-            Toast.makeText(this, getString(R.string.credentials_passkey_saved, title), Toast.LENGTH_SHORT).show()
-            Intent().also { PendingIntentHandler.setCreateCredentialResponse(it, CreatePublicKeyCredentialResponse(json)) }
-        } catch (refused: WebAuthnException) {
-            Diagnostics.log("passkey", "refused to save a passkey: ${refused.message}")
-            Intent().also { PendingIntentHandler.setCreateCredentialException(it, CreatePublicKeyCredentialDomException(domError(refused), refused.message)) }
+            Toast.makeText(this, getString(R.string.credentials_passkey_saved, saved.title), Toast.LENGTH_SHORT).show()
+            Intent().also { PendingIntentHandler.setCreateCredentialResponse(it, CreatePublicKeyCredentialResponse(saved.json)) }
+        } catch (refused: TesseraException.Refused) {
+            Diagnostics.log("passkey", "refused to save a passkey: ${refused.detail}")
+            Intent().also { PendingIntentHandler.setCreateCredentialException(it, CreatePublicKeyCredentialDomException(domError(refused.reason), refused.detail)) }
         }
     }
 
-    private fun domError(refused: WebAuthnException): DomError = when (refused.reason) {
-        WebAuthnException.Reason.NotAllowed -> NotAllowedError()
-        WebAuthnException.Reason.InvalidState -> InvalidStateError()
-        WebAuthnException.Reason.NotSupported -> NotSupportedError()
-        WebAuthnException.Reason.Security -> SecurityError()
-        WebAuthnException.Reason.Data -> DataError()
+    private fun domError(reason: PasskeyRefusal): DomError = when (reason) {
+        PasskeyRefusal.NOT_ALLOWED -> NotAllowedError()
+        PasskeyRefusal.INVALID_STATE -> InvalidStateError()
+        PasskeyRefusal.NOT_SUPPORTED -> NotSupportedError()
+        PasskeyRefusal.SECURITY -> SecurityError()
+        PasskeyRefusal.DATA -> DataError()
     }
 
     companion object {

@@ -3745,6 +3745,10 @@
         <source>Use a link</source>
         <translation>Usar un enlace</translation>
     </message>
+    <message>
+        <source>Nothing happens after scanning?</source>
+        <translation>¿No pasa nada después de escanear?</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>
@@ -4955,31 +4959,6 @@
 <context>
     <name>PasswordsPage</name>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="+107" />
-        <source>Finish setting up</source>
-        <translation>Terminar de configurar</translation>
-    </message>
-    <message>
-        <location line="+3" />
-        <source>Open Tessera with %1 from anywhere.</source>
-        <translation>Abre Tessera con %1 desde cualquier lugar.</translation>
-    </message>
-    <message>
-        <location line="+5" />
-        <source>Use %1</source>
-        <translation>Utilice %1</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Start at login</source>
-        <translation>Empezar al iniciar sesión</translation>
-    </message>
-    <message>
-        <location line="-8" />
-        <source>Dismiss</source>
-        <translation>Descartar</translation>
-    </message>
-    <message>
         <location line="+29" />
         <source>Recover changes</source>
         <translation>Recuperar cambios</translation>
@@ -5148,16 +5127,6 @@
         <translation>Ya es el último grupo</translation>
     </message>
     <message>
-        <location line="-194" />
-        <source>Bind a key to %1 in your desktop settings to open Tessera from anywhere.</source>
-        <translation>Asigna una tecla a %1 en la configuración del escritorio para abrir Tessera desde cualquier lugar.</translation>
-    </message>
-    <message>
-        <location line="+0" />
-        <source>The shortcut is off. Turn it on to open Tessera from anywhere.</source>
-        <translation>El atajo está desactivado. Actívalo para abrir Tessera desde cualquier lugar.</translation>
-    </message>
-    <message>
         <location line="+47" />
         <source>This hidden space is getting large. Someone who studies your vault could suspect it is there.</source>
         <translation>Este espacio oculto está creciendo. Alguien que estudie tu bóveda podría sospechar que existe.</translation>
@@ -5166,6 +5135,78 @@
         <location line="+54" />
         <source>New entry</source>
         <translation>Nuevo elemento</translation>
+    </message>
+    <message>
+        <source>Add a phone</source>
+        <translation>Añadir un teléfono</translation>
+    </message>
+    <message>
+        <source>Add your phone</source>
+        <translation>Añada su teléfono</translation>
+    </message>
+    <message>
+        <source>Bind a key to %1 in your desktop settings.</source>
+        <translation>Asigne una tecla a %1 en los ajustes de su escritorio.</translation>
+    </message>
+    <message>
+        <source>Bring your passwords</source>
+        <translation>Traiga sus contraseñas</translation>
+    </message>
+    <message>
+        <source>Fill passwords in your browser</source>
+        <translation>Rellene contraseñas en su navegador</translation>
+    </message>
+    <message>
+        <source>Hide these steps. Settings can show them again.</source>
+        <translation>Ocultar estos pasos. Los Ajustes pueden mostrarlos de nuevo.</translation>
+    </message>
+    <message>
+        <source>Import them from another password manager or a browser.</source>
+        <translation>Impórtelas desde otro gestor de contraseñas o un navegador.</translation>
+    </message>
+    <message>
+        <source>Install the Tessera extension for Firefox or Brave.</source>
+        <translation>Instale la extensión de Tessera para Firefox o Brave.</translation>
+    </message>
+    <message>
+        <source>Next steps</source>
+        <translation>Próximos pasos</translation>
+    </message>
+    <message>
+        <source>Open Tessera from anywhere</source>
+        <translation>Abra Tessera desde cualquier lugar</translation>
+    </message>
+    <message>
+        <source>Set up</source>
+        <translation>Configurar</translation>
+    </message>
+    <message>
+        <source>So the shortcut and the browser extension always work.</source>
+        <translation>Así el atajo y la extensión del navegador siempre funcionan.</translation>
+    </message>
+    <message>
+        <source>Start Tessera when you log in</source>
+        <translation>Iniciar Tessera al iniciar sesión</translation>
+    </message>
+    <message>
+        <source>Turn on</source>
+        <translation>Activar</translation>
+    </message>
+    <message>
+        <source>With %1, in any app.</source>
+        <translation>Con %1, en cualquier aplicación.</translation>
+    </message>
+    <message>
+        <source>Your passwords on your phone too, kept in sync.</source>
+        <translation>Sus contraseñas también en su teléfono, siempre sincronizadas.</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>Ocultar</translation>
+    </message>
+    <message>
+        <source>Import</source>
+        <translation>Importar</translation>
     </message>
 </context>
 <context>
@@ -5638,6 +5679,10 @@
         <source>Browsers where the Tessera extension fills your logins</source>
         <translation>Navegadores en los que la extensión de Tessera rellena sus inicios de sesión</translation>
     </message>
+    <message>
+        <source>Show next steps</source>
+        <translation>Mostrar los próximos pasos</translation>
+    </message>
 </context>
 <context>
     <name>ShareNetworkDialog</name>
@@ -5980,11 +6025,6 @@
         <translation>Tessera</translation>
     </message>
     <message>
-        <location line="+10" />
-        <source>Your passwords live encrypted on your own devices and sync between them directly</source>
-        <translation>Tus contraseñas se guardan cifradas en tus propios dispositivos y se sincronizan directamente entre ellos</translation>
-    </message>
-    <message>
         <location line="+11" />
         <location line="+31" />
         <source>Create a new vault</source>
@@ -6001,45 +6041,9 @@
         <translation>Ya uso Tessera en otro dispositivo</translation>
     </message>
     <message>
-        <location line="+32" />
-        <source>Master password (at least 8 characters)</source>
-        <translation>Contraseña maestra (al menos 8 caracteres)</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Repeat the password</source>
-        <translation>repetir la contraseña</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <location line="+68" />
-        <source>Device name</source>
-        <translation>Nombre</translation>
-    </message>
-    <message>
-        <location line="-62" />
-        <source>Add a hidden space (optional)</source>
-        <translation>Añadir un espacio oculto (opcional)</translation>
-    </message>
-    <message>
-        <location line="+10" />
-        <source>Hidden password (at least 8 characters)</source>
-        <translation>Contraseña oculta (al menos 8 caracteres)</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Repeat the hidden password</source>
-        <translation>Repite la contraseña oculta</translation>
-    </message>
-    <message>
         <location line="+4" />
         <source>Creating…</source>
         <translation>Creando…</translation>
-    </message>
-    <message>
-        <location line="+0" />
-        <source>Create vault</source>
-        <translation>Crear la bóveda</translation>
     </message>
     <message>
         <location line="+1" />
@@ -6064,11 +6068,6 @@
         <translation>La contraseña oculta debe tener al menos 8 caracteres</translation>
     </message>
     <message>
-        <location line="+0" />
-        <source>The hidden password must be different from the ordinary one</source>
-        <translation>La contraseña oculta debe ser diferente de la normal</translation>
-    </message>
-    <message>
         <location line="+38" />
         <source>Choose the backup file</source>
         <translation>Elegir el archivo de copia de seguridad</translation>
@@ -6079,26 +6078,6 @@
         <location line="+76" />
         <source>Restore from a backup</source>
         <translation>Restaurar desde una copia de seguridad</translation>
-    </message>
-    <message>
-        <location line="-122" />
-        <source>After creating the vault you choose what to import from your other password manager.</source>
-        <translation>Después de crear la bóveda eliges qué importar de tu otro gestor de contraseñas.</translation>
-    </message>
-    <message>
-        <location line="+0" />
-        <source>Choose a master password. It opens the vault on every device, and nobody can recover it if it is lost, so keep it somewhere safe</source>
-        <translation>Elige una contraseña maestra. Abre la bóveda en todos tus dispositivos y nadie puede recuperarla si la pierdes, así que guárdala en un lugar seguro</translation>
-    </message>
-    <message>
-        <location line="+6" />
-        <source>Blank uses this computer&apos;s name</source>
-        <translation>Vacío: nombre de este equipo</translation>
-    </message>
-    <message>
-        <location line="+46" />
-        <source>Bring back a vault from a Tessera backup file. It starts here as a new vault, and you can add your other devices to it afterwards</source>
-        <translation>Recupera una bóveda desde un archivo de copia de seguridad de Tessera. Empieza aquí como una bóveda nueva y después puedes añadir tus otros dispositivos</translation>
     </message>
     <message>
         <location line="+8" />
@@ -6136,39 +6115,104 @@
         <translation>Todos los archivos</translation>
     </message>
     <message>
-        <location line="-207" />
-        <source>Type a master password to create the vault</source>
-        <translation>Escribe una contraseña maestra para crear la bóveda</translation>
+        <source>A hidden space is a second set of entries behind its own password. Unlocking with it shows only those entries, and nothing in the ordinary vault points to it. You can add more hidden spaces later.</source>
+        <translation>Un espacio oculto es un segundo conjunto de entradas tras su propia contraseña. Al desbloquear con ella solo se ven esas entradas, y nada en la bóveda normal apunta a él. Puede añadir más espacios ocultos más adelante.</translation>
     </message>
     <message>
-        <location line="+1" />
-        <source>Type the master password again to confirm it</source>
-        <translation>Escribe la contraseña maestra otra vez para confirmarla</translation>
+        <source>Also add a hidden space</source>
+        <translation>Añadir también un espacio oculto</translation>
     </message>
     <message>
-        <location line="+1" />
-        <source>Type a hidden password or turn the hidden space off</source>
-        <translation>Escribe una contraseña oculta o desactiva el espacio oculto</translation>
+        <source>Bring back your vault from a Tessera backup file. Afterwards you can add your other devices to it.</source>
+        <translation>Recupere su bóveda desde un archivo de copia de seguridad de Tessera. Después podrá añadir sus otros dispositivos.</translation>
     </message>
     <message>
-        <location line="+1" />
-        <source>Type the hidden password again to confirm it</source>
-        <translation>Escribe la contraseña oculta otra vez para confirmarla</translation>
+        <source>Choose a master password</source>
+        <translation>Elija una contraseña maestra</translation>
     </message>
     <message>
-        <location line="+3" />
-        <source>Choose a Tessera backup file to restore</source>
-        <translation>Elige un archivo de copia de seguridad de Tessera para restaurar</translation>
+        <source>Choose the Tessera backup file first</source>
+        <translation>Primero elija el archivo de copia de seguridad de Tessera</translation>
     </message>
     <message>
-        <location line="+1" />
-        <source>Enter the password you set when the backup was made</source>
-        <translation>Introduce la contraseña que fijaste al crear la copia</translation>
+        <source>Create the vault</source>
+        <translation>Crear la bóveda</translation>
     </message>
     <message>
-        <location line="+97" />
-        <source>A hidden space is a separate set of entries with its own password. You can make more than one. Nothing in the ordinary vault points to them.</source>
-        <translation>Un espacio oculto es un conjunto aparte de entradas con su propia contraseña. Puedes crear más de uno. Nada en la bóveda normal apunta a ellos.</translation>
+        <source>Create the vault and import</source>
+        <translation>Crear la bóveda e importar</translation>
+    </message>
+    <message>
+        <source>Fair password: a few more words make it much stronger</source>
+        <translation>Contraseña aceptable: unas palabras más la harán mucho más fuerte</translation>
+    </message>
+    <message>
+        <source>First a master password, then the import</source>
+        <translation>Primero una contraseña maestra, luego la importación</translation>
+    </message>
+    <message>
+        <source>Good password</source>
+        <translation>Buena contraseña</translation>
+    </message>
+    <message>
+        <source>It opens Tessera on all your devices. Nobody can reset it, not even us, so keep it somewhere safe.</source>
+        <translation>Abre Tessera en todos sus dispositivos. Nadie puede restablecerla, ni siquiera nosotros, así que guárdela en un lugar seguro.</translation>
+    </message>
+    <message>
+        <source>No hidden space</source>
+        <translation>Sin espacio oculto</translation>
+    </message>
+    <message>
+        <source>Repeat the hidden space password</source>
+        <translation>Repita la contraseña del espacio oculto</translation>
+    </message>
+    <message>
+        <source>Repeat the master password</source>
+        <translation>Repita la contraseña maestra</translation>
+    </message>
+    <message>
+        <source>Strong password</source>
+        <translation>Contraseña fuerte</translation>
+    </message>
+    <message>
+        <source>The hidden password must be different from the master password</source>
+        <translation>La contraseña oculta debe ser distinta de la contraseña maestra</translation>
+    </message>
+    <message>
+        <source>Type a master password</source>
+        <translation>Escriba una contraseña maestra</translation>
+    </message>
+    <message>
+        <source>Type a password for the hidden space, or close it</source>
+        <translation>Escriba una contraseña para el espacio oculto o ciérrelo</translation>
+    </message>
+    <message>
+        <source>Type the hidden password again</source>
+        <translation>Escriba de nuevo la contraseña oculta</translation>
+    </message>
+    <message>
+        <source>Type the master password again</source>
+        <translation>Escriba de nuevo la contraseña maestra</translation>
+    </message>
+    <message>
+        <source>Type the password you used when the backup was made</source>
+        <translation>Escriba la contraseña que usó al hacer la copia de seguridad</translation>
+    </message>
+    <message>
+        <source>Weak password: a short sentence of unusual words is easier to remember and much stronger</source>
+        <translation>Contraseña débil: una frase corta con palabras poco comunes es más fácil de recordar y mucho más fuerte</translation>
+    </message>
+    <message>
+        <source>Your passwords, encrypted on your own devices and synced between them directly.</source>
+        <translation>Sus contraseñas, cifradas en sus propios dispositivos y sincronizadas directamente entre ellos.</translation>
+    </message>
+    <message>
+        <source>Hidden space password</source>
+        <translation>Contraseña del espacio oculto</translation>
+    </message>
+    <message>
+        <source>Master password</source>
+        <translation>Contraseña maestra</translation>
     </message>
 </context>
 <context>

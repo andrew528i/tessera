@@ -2,21 +2,21 @@
 <resources>
     <string name="main_undo">Отменить</string>
 
-    <string name="start_subtitle">Ваши пароли хранятся в зашифрованном виде на ваших устройствах и синхронизируются между ними напрямую</string>
+    <string name="start_subtitle">Ваши пароли, зашифрованные на ваших устройствах и синхронизируемые между ними напрямую.</string>
     <string name="start_create">Создать хранилище</string>
     <string name="start_import">Перейти из другого менеджера паролей?</string>
     <string name="start_join">Я уже пользуюсь Tessera на другом устройстве</string>
     <string name="start_restore">Восстановить из резервной копии</string>
     <string name="start_device_name">Название этого телефона</string>
 
-    <string name="restore_subtitle">Верните хранилище из файла резервной копии. Здесь оно появится как новое, а другие устройства можно будет добавить к нему позже</string>
+    <string name="restore_subtitle">Верните хранилище из файла резервной копии Tessera. Потом к нему можно добавить другие устройства.</string>
     <string name="restore_choose">Выбрать файл резервной копии</string>
     <string name="restore_made">Создана %1$s</string>
     <string name="restore_choose_another">Выбрать другой файл</string>
     <string name="restore_password">Мастер-пароль резервной копии</string>
     <string name="restore_button">Восстановить хранилище</string>
 
-    <string name="create_subtitle">Придумайте мастер-пароль. Он открывает хранилище на всех устройствах, и восстановить его в случае потери никто не сможет, поэтому храните его в надёжном месте</string>
+    <string name="create_subtitle">Он открывает Tessera на всех ваших устройствах. Сбросить его не может никто, даже мы, поэтому храните его в надёжном месте.</string>
     <plurals name="create_password">
         <item quantity="one">Мастер-пароль, не менее %1$d символа</item>
         <item quantity="few">Мастер-пароль, не менее %1$d символов</item>
@@ -133,7 +133,7 @@
     <string name="browser_hint_row_title">Автозаполнение %1$s</string>
     <string name="setup_codes_title">Коды из уведомлений</string>
     <string name="setup_codes_text">Читает одноразовые коды и ссылки подтверждения в уведомлениях Gmail и других почтовых приложений и предлагает код, когда вы его вводите. Коды хранятся в памяти 5 минут и никогда не сохраняются.</string>
-    <string name="hidden_add_option">Добавить скрытое пространство (необязательно)</string>
+    <string name="hidden_add_option">Добавить и скрытое пространство</string>
     <string name="hidden_password">Скрытый пароль, не менее 8 символов</string>
     <string name="hidden_repeat">Повторите скрытый пароль</string>
     <string name="hidden_different">Скрытый пароль должен отличаться от мастер-пароля</string>

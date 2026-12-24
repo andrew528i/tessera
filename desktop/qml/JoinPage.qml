@@ -6,6 +6,8 @@ Item {
     id: page
     required property var main
     property bool active: false
+    property bool embedded: false
+    readonly property real contentHeight: column.implicitHeight
     property string mode: "code"
     property string linkError: ""
     property bool linkBusy: false
@@ -16,6 +18,13 @@ Item {
     readonly property string shownMode: arriving ? "progress" : mode
     signal backRequested()
 
+    function goBack() {
+        if (page.mode === "code") {
+            page.backRequested()
+        } else {
+            page.mode = "code"
+        }
+    }
     function start() {
         main.join = ({})
         main.api.joinStart()
@@ -105,28 +114,40 @@ Item {
         anchors.fill: parent
         contentWidth: width
         contentHeight: Math.max(height, column.implicitHeight)
+        interactive: !page.embedded
         boundsBehavior: Flickable.StopAtBounds
         clip: true
         ScrollBar.vertical: TesseraScrollBar {}
 
         ColumnLayout {
             id: column
-            width: Math.min(480, scroll.width - 2 * theme.spaceXxl)
+            width: page.embedded ? scroll.width : Math.min(480, scroll.width - 2 * theme.spaceXxl)
             x: (scroll.width - width) / 2
-            y: Math.max(0, (scroll.contentHeight - implicitHeight) / 2)
+            y: page.embedded ? 0 : Math.max(0, (scroll.contentHeight - implicitHeight) / 2)
             spacing: theme.spaceL
+
+            OverlayButton {
+                objectName: "joinBack"
+                visible: page.embedded && !page.arriving
+                variant: "quiet"
+                flush: true
+                iconName: "back"
+                text: qsTr("Back")
+                Layout.alignment: Qt.AlignLeft
+                onClicked: page.goBack()
+            }
 
             Label {
                 objectName: "joinTitle"
                 Layout.fillWidth: true
-                horizontalAlignment: Text.AlignHCenter
+                horizontalAlignment: page.embedded ? Text.AlignLeft : Text.AlignHCenter
                 wrapMode: Text.WordWrap
                 text: page.stage === "confirm" ? qsTr("Confirm on %1").arg(page.join.host)
                     : page.stage === "copying" ? qsTr("Copying your vault from %1…").arg(page.join.host)
                     : page.stage === "joined" ? qsTr("Your vault is on this computer")
                     : qsTr("Join your vault")
                 color: theme.windowText
-                font.pixelSize: theme.fontHeadline
+                font.pixelSize: page.embedded ? theme.fontTitle : theme.fontHeadline
                 font.weight: Font.DemiBold
             }
 
@@ -135,7 +156,7 @@ Item {
                 visible: page.shownMode === "code"
                 onImplicitHeightChanged: if (visible && page.stage === "waiting") page.codeHeight = implicitHeight
                 Layout.fillWidth: true
-                spacing: theme.spaceL
+                spacing: page.embedded ? theme.spaceM : theme.spaceL
 
                 Label {
                     id: instruction
@@ -174,7 +195,7 @@ Item {
                         codeObjectName: "joinQr"
                         name: qsTr("Code to scan with the device that has your vault")
                         rows: page.join.link && page.main.api ? page.main.api.qrMatrix(page.join.link) : ""
-                        limit: Math.max(200, Math.min(400, page.height - 220 - instruction.implicitHeight - (noteLine.visible ? noteLine.implicitHeight + theme.spaceL : 0)))
+                        limit: page.embedded ? Math.min(320, page.width - 2 * theme.spaceHuge) : Math.max(200, Math.min(400, page.height - 220 - instruction.implicitHeight - (noteLine.visible ? noteLine.implicitHeight + theme.spaceL : 0)))
                     }
                     TesseraBusyIndicator {
                         visible: page.stage === "starting"
@@ -216,7 +237,7 @@ Item {
                     color: theme.placeholderText
                     font.pixelSize: theme.fontSmall
                 }
-                ConnectionHelp { id: connectionHelp; visible: page.stage === "waiting"; Layout.fillWidth: true }
+                ConnectionHelp { id: connectionHelp; visible: page.stage === "waiting" && (!page.embedded || open); Layout.fillWidth: true }
             }
 
             CameraScanner {
@@ -226,7 +247,7 @@ Item {
                 visible: page.shownMode === "camera"
                 active: page.active && page.shownMode === "camera"
                 Layout.fillWidth: true
-                limit: Math.max(180, Math.min(320, page.height - 260))
+                limit: page.embedded ? page.width : Math.max(180, Math.min(320, page.height - 260))
                 instruction: qsTr("On the device that has your vault, open Devices → Add a device and show its code to this camera.")
                 onScanned: text => page.scanned(text)
             }
@@ -235,7 +256,7 @@ Item {
                 objectName: "joinLinkMode"
                 visible: page.shownMode === "link"
                 Layout.fillWidth: true
-                Layout.minimumHeight: Math.min(page.codeHeight, page.height - 160)
+                Layout.minimumHeight: page.embedded ? page.codeHeight : Math.min(page.codeHeight, page.height - 160)
                 spacing: theme.spaceL
 
                 Label {
@@ -334,10 +355,11 @@ Item {
                 spacing: theme.spaceM
 
                 OverlayButton {
-                    objectName: "joinBack"
+                    objectName: "joinBottomBack"
+                    visible: !page.embedded
                     iconName: "back"
                     text: qsTr("Back")
-                    onClicked: page.mode === "code" ? page.backRequested() : page.mode = "code"
+                    onClicked: page.goBack()
                 }
                 OverlayButton {
                     objectName: "joinUseCamera"
@@ -346,6 +368,13 @@ Item {
                     iconName: "camera"
                     text: qsTr("Scan with the camera")
                     onClicked: page.mode = "camera"
+                }
+                OverlayButton {
+                    objectName: "joinHelp"
+                    visible: page.embedded && page.mode === "code" && page.stage === "waiting" && !connectionHelp.open
+                    variant: "quiet"
+                    text: qsTr("Nothing happens after scanning?")
+                    onClicked: connectionHelp.open = true
                 }
                 OverlayButton {
                     objectName: "joinUseLink"

@@ -84,7 +84,10 @@ pub fn quick_running() -> bool {
         if !owned(&connection).await? {
             return Ok(false);
         }
-        connection.call_method(Some(SERVICE), PATH, Some(SERVICE), "quick", &()).await?;
+        let token = std::env::var("XDG_ACTIVATION_TOKEN").unwrap_or_default();
+        if token.is_empty() || connection.call_method(Some(SERVICE), PATH, Some(SERVICE), "quickActivated", &(token,)).await.is_err() {
+            connection.call_method(Some(SERVICE), PATH, Some(SERVICE), "quick", &()).await?;
+        }
         zbus::Result::Ok(true)
     })
     .unwrap_or(false)
@@ -361,6 +364,12 @@ impl Service {
 
     #[zbus(name = "quick")]
     fn quick(&self) {
+        (self.sink)(Event::Quick);
+    }
+
+    #[zbus(name = "quickActivated")]
+    fn quick_activated(&self, token: String) {
+        (self.sink)(Event::Activation(token));
         (self.sink)(Event::Quick);
     }
 

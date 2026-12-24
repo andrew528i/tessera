@@ -12,8 +12,8 @@ Window {
     objectName: "mainWindow"
     width: 980
     height: 660
-    minimumWidth: compact ? compactWidth : 720
-    minimumHeight: compact ? compactHeight : 480
+    minimumWidth: setup || setupSize.width > 0 ? 360 : compact ? compactWidth : 720
+    minimumHeight: setup || setupSize.width > 0 ? 480 : compact ? compactHeight : 480
     visible: api ? api.mainVisible && ready : false
     title: qsTr("Tessera")
     color: theme.window
@@ -176,6 +176,34 @@ Window {
     property int roomyVisibility: Window.Windowed
     readonly property bool enlarged: visibility === Window.Maximized || visibility === Window.FullScreen
     property bool compact: false
+    readonly property bool setup: !!status.known && !status.vault
+    readonly property int setupWidth: Screen.desktopAvailableWidth > 0 ? Math.min(520, Screen.desktopAvailableWidth - 2 * theme.spaceHuge) : 520
+    readonly property int setupHeight: Screen.desktopAvailableHeight > 0 ? Math.min(700, Screen.desktopAvailableHeight - 2 * theme.spaceHuge) : 700
+    property size setupSize: Qt.size(0, 0)
+    property size afterSetup: Qt.size(980, 660)
+    onSetupChanged: Qt.callLater(setup ? enterSetup : leaveSetup)
+    function enterSetup() {
+        if (!setup || setupSize.width > 0 || visibility === Window.Maximized || visibility === Window.FullScreen) {
+            return
+        }
+        if (roomyWidth > 0) {
+            afterSetup = Qt.size(roomyWidth, roomyHeight)
+        }
+        roomyWidth = 0
+        roomyHeight = 0
+        compact = false
+        resizeTo(setupWidth, setupHeight)
+        setupSize = Qt.size(setupWidth, setupHeight)
+    }
+    function leaveSetup() {
+        const untouched = setupSize.width > 0 && visibility === Window.Windowed && width === setupSize.width && height === setupSize.height
+        setupSize = Qt.size(0, 0)
+        if (untouched && !locked) {
+            const room = Screen.desktopAvailableWidth > 0 ? Qt.size(Screen.desktopAvailableWidth - 2 * theme.spaceHuge, Screen.desktopAvailableHeight - 2 * theme.spaceHuge) : afterSetup
+            resizeTo(Math.min(afterSetup.width, room.width), Math.min(afterSetup.height, room.height))
+        }
+        Qt.callLater(fitToLock)
+    }
     property bool reshaping: false
     property bool ready: false
     property bool sized: false
@@ -228,6 +256,13 @@ Window {
     }
     function fitToLock() {
         if (normalizing) {
+            return
+        }
+        if (setup) {
+            compact = false
+            if (reshaping) {
+                reshapeTimer.restart()
+            }
             return
         }
         if (locked) {
@@ -390,6 +425,15 @@ Window {
         main.height = compactHeight
         reloadSettings()
         reloadStatus()
+        if (setup) {
+            afterSetup = Qt.size(roomyWidth, roomyHeight)
+            roomyWidth = 0
+            roomyHeight = 0
+            compact = false
+            main.width = setupWidth
+            main.height = setupHeight
+            setupSize = Qt.size(setupWidth, setupHeight)
+        }
     }
 
     onClosing: function(close) {
@@ -466,7 +510,11 @@ Window {
             locked = !!status.vault && status.unlocked !== true
             if (!sized) {
                 sized = true
-                fitToLock()
+                if (setup) {
+                    enterSetup()
+                } else {
+                    fitToLock()
+                }
                 ready = true
             }
         }
@@ -1493,6 +1541,11 @@ Window {
 
     function userActivity() { if (api && api.touch) api.touch() }
     property bool temporaryListen: false
+    function openBrowsers() {
+        openSection("settings")
+        settingsPage.browsersOpen = true
+    }
+
     function openAddDevice() {
         temporaryListen = false
         baselineDevices = devices.slice()
@@ -1578,6 +1631,22 @@ Window {
             }
         }
         return qsTr("System default")
+    }
+
+    function currentLanguageName() {
+        const code = settings.language || "system"
+        for (let index = 1; index < languages.length; ++index) {
+            if (languages[index][0] === code) {
+                return languages[index][1]
+            }
+        }
+        const system = Qt.locale().name
+        for (let index = 1; index < languages.length; ++index) {
+            if (system === languages[index][0] || system.split("_")[0] === languages[index][0]) {
+                return languages[index][1]
+            }
+        }
+        return languages[1][1]
     }
 
     function openHistory() {
@@ -1868,6 +1937,7 @@ Window {
                     }
 
                     SettingsPage {
+                        id: settingsPage
                         main: main
                         anchors.fill: parent
                         visible: main.section === "settings"

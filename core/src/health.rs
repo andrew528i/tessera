@@ -26,6 +26,13 @@ pub struct Health {
     pub weak: Vec<Weak>,
 }
 
+pub fn password_strength(password: &str) -> u8 {
+    if password.is_empty() {
+        return 0;
+    }
+    u8::from(zxcvbn::zxcvbn(password, &[]).score())
+}
+
 impl Vault {
     pub fn health(&mut self) -> Result<Health> {
         let mut shared: BTreeMap<&str, Vec<Flagged>> = BTreeMap::new();
@@ -50,6 +57,13 @@ impl Vault {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_master_password_strength_is_the_same_score_the_health_check_uses() {
+        assert_eq!(password_strength(""), 0);
+        assert!(password_strength("password1") < STRONG_SCORE, "a common password is weak");
+        assert!(password_strength("correct horse battery staple violin") >= STRONG_SCORE, "a long passphrase is strong");
+    }
+
     use super::*;
     use crate::crypto::test_kdf;
     use crate::generator::{Style, generate};

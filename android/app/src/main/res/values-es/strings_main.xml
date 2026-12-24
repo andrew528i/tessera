@@ -2,21 +2,21 @@
 <resources>
     <string name="main_undo">Deshacer</string>
 
-    <string name="start_subtitle">Tus contraseñas se guardan cifradas en tus propios dispositivos y se sincronizan directamente entre ellos</string>
+    <string name="start_subtitle">Tus contraseñas, cifradas en tus propios dispositivos y sincronizadas directamente entre ellos.</string>
     <string name="start_create">Crear una bóveda nueva</string>
     <string name="start_import">¿Vienes de otro gestor de contraseñas?</string>
     <string name="start_join">Ya uso Tessera en otro dispositivo</string>
     <string name="start_restore">Restaurar desde una copia de seguridad</string>
     <string name="start_device_name">Nombre de este teléfono</string>
 
-    <string name="restore_subtitle">Recupera una bóveda desde un archivo de copia de seguridad. Aquí empieza como una bóveda nueva y luego puedes añadirle tus otros dispositivos</string>
+    <string name="restore_subtitle">Recupera tu bóveda desde un archivo de copia de seguridad de Tessera. Después podrás añadir tus otros dispositivos.</string>
     <string name="restore_choose">Elegir el archivo de copia de seguridad</string>
     <string name="restore_made">Creada el %1$s</string>
     <string name="restore_choose_another">Elegir otro archivo</string>
     <string name="restore_password">Contraseña maestra de la copia de seguridad</string>
     <string name="restore_button">Restaurar la bóveda</string>
 
-    <string name="create_subtitle">Elige una contraseña maestra. Abre la bóveda en todos tus dispositivos y nadie puede recuperarla si la pierdes, así que guárdala en un lugar seguro</string>
+    <string name="create_subtitle">Abre Tessera en todos tus dispositivos. Nadie puede restablecerla, ni siquiera nosotros, así que guárdala en un lugar seguro.</string>
     <plurals name="create_password">
         <item quantity="one">Contraseña maestra, mínimo %1$d carácter</item>
         <item quantity="many">Contraseña maestra, mínimo %1$d caracteres</item>
@@ -128,7 +128,7 @@
     <string name="browser_hint_row_title">Autocompletado de %1$s</string>
     <string name="setup_codes_title">Códigos de notificaciones</string>
     <string name="setup_codes_text">Lee códigos de un solo uso y enlaces de confirmación en notificaciones de Gmail y otras apps de correo, y ofrece el código mientras escribes. Los códigos se guardan en memoria 5 minutos y nunca se guardan.</string>
-    <string name="hidden_add_option">Añadir un espacio oculto (opcional)</string>
+    <string name="hidden_add_option">Añadir también un espacio oculto</string>
     <string name="hidden_password">Contraseña oculta, mínimo 8 caracteres</string>
     <string name="hidden_repeat">Repite la contraseña oculta</string>
     <string name="hidden_different">La contraseña oculta debe ser diferente de la contraseña maestra</string>

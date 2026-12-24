@@ -2,21 +2,21 @@
 <resources>
     <string name="main_undo">元に戻す</string>
 
-    <string name="start_subtitle">パスワードは暗号化されてあなた自身のデバイスに保存され、デバイス間で直接同期されます</string>
+    <string name="start_subtitle">あなたのパスワードを、自分のデバイス上で暗号化し、デバイス間で直接同期します。</string>
     <string name="start_create">新しい保管庫を作成</string>
     <string name="start_import">別のパスワード管理アプリから移行しますか？</string>
     <string name="start_join">別のデバイスで Tessera を使用中</string>
     <string name="start_restore">バックアップから復元</string>
     <string name="start_device_name">このスマートフォンの名前</string>
 
-    <string name="restore_subtitle">バックアップファイルから保管庫を復元します。ここでは新しい保管庫として始まり、あとから他のデバイスを追加できます</string>
+    <string name="restore_subtitle">Tessera のバックアップファイルから保管庫を復元します。その後、ほかのデバイスを追加できます。</string>
     <string name="restore_choose">バックアップファイルを選択</string>
     <string name="restore_made">作成日時：%1$s</string>
     <string name="restore_choose_another">別のファイルを選択</string>
     <string name="restore_password">バックアップのマスターパスワード</string>
     <string name="restore_button">保管庫を復元</string>
 
-    <string name="create_subtitle">マスターパスワードを決めてください。すべてのデバイスで保管庫を開くのに使います。忘れると誰にも復元できないため、安全な場所に控えておいてください</string>
+    <string name="create_subtitle">すべてのデバイスで Tessera を開くためのパスワードです。私たちを含め誰もリセットできないので、安全な場所に控えておいてください。</string>
     <plurals name="create_password">
         <item quantity="other">マスターパスワード（%1$d 文字以上）</item>
     </plurals>
@@ -124,7 +124,7 @@
     <string name="browser_hint_row_title">%1$s の自動入力</string>
     <string name="setup_codes_title">通知のコード</string>
     <string name="setup_codes_text">Gmail などのメールアプリの通知にあるワンタイムコードと確認リンクを読み取り、入力中にコードを提案します。コードは 5 分間メモリに保持され、保存されることはありません。</string>
-    <string name="hidden_add_option">隠しスペースを追加（任意）</string>
+    <string name="hidden_add_option">隠しスペースも作成する</string>
     <string name="hidden_password">隠しパスワード（8文字以上）</string>
     <string name="hidden_repeat">隠しパスワードを再入力</string>
     <string name="hidden_different">隠しパスワードはマスターパスワードと異なる必要があります</string>

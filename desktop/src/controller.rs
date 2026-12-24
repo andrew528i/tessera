@@ -424,7 +424,15 @@ impl Controller {
         self.quick_left = self.window.visible.then(|| self.clock.uptime());
     }
 
+    pub fn needs_setup(&self) -> bool {
+        self.status.as_ref().is_some_and(|status| !status.vault)
+    }
+
     fn reveal(&mut self) {
+        if self.needs_setup() {
+            self.open_main("welcome".to_owned());
+            return;
+        }
         self.last_activity = self.clock.uptime();
         self.cancel_pending_value();
         if self.follows_windows && self.own_window_active && !self.window.visible && !self.target.is_empty() {
@@ -1981,12 +1989,14 @@ impl Controller {
         } else {
             match (self.shortcut_backend, self.settings.shortcut_consent.as_str()) {
                 (shortcuts::Backend::Manual, _) => ("manual", "", false),
-                (shortcuts::Backend::X11, _) | (shortcuts::Backend::Portal, "granted" | "unasked") => ("pending", "", true),
+                (shortcuts::Backend::X11, _) | (shortcuts::Backend::Portal, "granted" | "requested") => ("pending", "", true),
+                (shortcuts::Backend::Portal, "unasked") if self.settings.shortcut_managed => ("pending", "", true),
+                (shortcuts::Backend::Portal, "unasked") => ("off", "", false),
                 (shortcuts::Backend::Portal, "declined") => ("off", shortcuts::Reason::Declined.code(), false),
                 (shortcuts::Backend::Portal, _) => ("off", shortcuts::Reason::NotAnswered.code(), false),
             }
         };
-        if bind && self.shortcut_backend == shortcuts::Backend::Portal && self.settings.shortcut_consent == "unasked" {
+        if bind && self.shortcut_backend == shortcuts::Backend::Portal && ["unasked", "requested"].contains(&self.settings.shortcut_consent.as_str()) {
             self.settings.shortcut_consent = "asked".to_owned();
             self.save_settings();
         }
@@ -2017,7 +2027,7 @@ impl Controller {
                 match reason {
                     shortcuts::Reason::Declined => Some("declined"),
                     shortcuts::Reason::Conflict | shortcuts::Reason::NoKeys => Some("granted"),
-                    shortcuts::Reason::Failed => Some("unasked"),
+                    shortcuts::Reason::Failed => Some("requested"),
                     _ => None,
                 }
             }
@@ -2054,7 +2064,7 @@ impl Controller {
     }
 
     fn rebind_shortcut(&mut self) {
-        self.settings.shortcut_consent = "unasked".to_owned();
+        self.settings.shortcut_consent = if self.shortcut_backend == shortcuts::Backend::Portal { "requested" } else { "unasked" }.to_owned();
         self.shortcut_requested.clear();
         self.shortcut_state.clear();
         self.save_settings();
@@ -2141,6 +2151,13 @@ impl Controller {
     pub fn dismiss_setup(&mut self) {
         if !self.settings.setup_done {
             self.settings.setup_done = true;
+            self.save_settings();
+        }
+    }
+
+    pub fn show_setup(&mut self) {
+        if self.settings.setup_done {
+            self.settings.setup_done = false;
             self.save_settings();
         }
     }
@@ -4819,7 +4836,10 @@ mod tests {
         };
         let status = |controller: &mut Controller, status| controller.shortcut_changed(controller.shortcut_generation, status);
         let mut controller = started("unasked");
-        assert_eq!(bound(&controller.take_effects()), [Some(settings::DEFAULT_SHORTCUT.to_owned())]);
+        assert_eq!(bound(&controller.take_effects()), [None], "a first start never opens the desktop's shortcut dialog by itself");
+        assert_eq!(controller.shortcut_state, "off");
+        controller.set_shortcut(settings::DEFAULT_SHORTCUT.into());
+        assert_eq!(bound(&controller.take_effects()), [Some(settings::DEFAULT_SHORTCUT.to_owned())], "the dialog opens once the person chooses the shortcut");
         assert_eq!((controller.shortcut_state.as_str(), controller.settings.shortcut_consent.as_str()), ("pending", "asked"));
         controller.apply_shortcut();
         assert!(bound(&controller.take_effects()).is_empty(), "no second dialog while the first waits");
@@ -4843,7 +4863,7 @@ mod tests {
         status(&mut controller, shortcuts::Status::Unbound(shortcuts::Reason::NoKeys));
         assert_eq!((controller.shortcut_state.as_str(), controller.shortcut_reason.as_str(), controller.settings.shortcut_consent.as_str()), ("off", "nokeys", "granted"));
         status(&mut controller, shortcuts::Status::Unbound(shortcuts::Reason::Failed));
-        assert_eq!(controller.settings.shortcut_consent, "unasked", "a desktop error is not taken for an unanswered dialog");
+        assert_eq!(controller.settings.shortcut_consent, "requested", "a desktop error is not taken for an unanswered dialog");
         assert_eq!(bound(&started(&controller.settings.shortcut_consent).take_effects()), [Some(settings::DEFAULT_SHORTCUT.to_owned())], "the next start tries again");
     }
 
@@ -6275,6 +6295,21 @@ mod tests {
         );
         let events = updates(&fixture.controller.take_effects());
         assert!(events.iter().any(|update| update.starts_with("error ")), "a busy vault reports why: {events:?}");
+    }
+
+    #[test]
+    fn the_shortcut_without_a_vault_opens_the_setup_window() {
+        let mut fixture = Fixture::empty_daemon();
+        fixture.controller.refresh_status();
+        fixture.settle();
+        assert!(fixture.controller.needs_setup());
+        fixture.controller.quick();
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update == "main welcome"), "the setup window opens instead of a quick window: {events:?}");
+        assert!(!events.iter().any(|update| update.starts_with("open ")), "no quick window without a vault: {events:?}");
+        fixture.controller.show();
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update == "main welcome"), "{events:?}");
     }
 
     #[test]

@@ -2,21 +2,21 @@
 <resources>
     <string name="main_undo">Cofnij</string>
 
-    <string name="start_subtitle">Twoje hasła są zaszyfrowane na Twoich własnych urządzeniach i synchronizują się bezpośrednio między nimi</string>
+    <string name="start_subtitle">Twoje hasła, zaszyfrowane na Twoich urządzeniach i synchronizowane bezpośrednio między nimi.</string>
     <string name="start_create">Utwórz nowy sejf</string>
     <string name="start_import">Przechodzisz z innego menedżera haseł?</string>
     <string name="start_join">Używam już Tessery na innym urządzeniu</string>
     <string name="start_restore">Przywróć z kopii zapasowej</string>
     <string name="start_device_name">Nazwa tego telefonu</string>
 
-    <string name="restore_subtitle">Odtwórz sejf z pliku kopii zapasowej. Powstanie tu jako nowy sejf, a potem możesz dodać do niego pozostałe urządzenia</string>
+    <string name="restore_subtitle">Przywróć swój sejf z pliku kopii zapasowej Tessera. Potem możesz dodać do niego inne urządzenia.</string>
     <string name="restore_choose">Wybierz plik kopii zapasowej</string>
     <string name="restore_made">Utworzono %1$s</string>
     <string name="restore_choose_another">Wybierz inny plik</string>
     <string name="restore_password">Hasło główne kopii zapasowej</string>
     <string name="restore_button">Przywróć sejf</string>
 
-    <string name="create_subtitle">Wybierz hasło główne. Otwiera sejf na każdym urządzeniu, a jeśli je zgubisz, nikt go nie odzyska, więc przechowuj je w bezpiecznym miejscu</string>
+    <string name="create_subtitle">Otwiera Tessera na wszystkich Twoich urządzeniach. Nikt nie może go zresetować, nawet my, więc przechowuj je w bezpiecznym miejscu.</string>
     <plurals name="create_password">
         <item quantity="one">Hasło główne, co najmniej %1$d znak</item>
         <item quantity="few">Hasło główne, co najmniej %1$d znaki</item>
@@ -133,7 +133,7 @@
     <string name="browser_hint_row_title">Autouzupełnianie %1$s</string>
     <string name="setup_codes_title">Kody z powiadomień</string>
     <string name="setup_codes_text">Odczytuje kody jednorazowe i linki potwierdzające z powiadomień Gmaila i innych aplikacji pocztowych i proponuje kod podczas wpisywania. Kody pozostają w pamięci przez 5 minut i nigdy nie są zapisywane.</string>
-    <string name="hidden_add_option">Dodaj ukrytą przestrzeń (opcjonalnie)</string>
+    <string name="hidden_add_option">Dodaj też ukrytą przestrzeń</string>
     <string name="hidden_password">Ukryte hasło, co najmniej 8 znaków</string>
     <string name="hidden_repeat">Powtórz ukryte hasło</string>
     <string name="hidden_different">Ukryte hasło musi różnić się od hasła głównego</string>

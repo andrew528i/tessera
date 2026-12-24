@@ -325,6 +325,15 @@ Item {
                     trailing: "▾"
                     onClicked: languageMenu.popup(languagePicker, languagePicker.width - languageMenu.width, languagePicker.height)
                 }
+                SettingsDivider { visible: main.settings.setupDone === true }
+                SettingsActionRow {
+                    objectName: "settingsShowSetup"
+                    visible: main.settings.setupDone === true
+                    iconName: "check"
+                    text: qsTr("Show next steps")
+                    trailing: ""
+                    onClicked: { main.api.showSetup(); main.openSection("passwords") }
+                }
                 SettingsDivider {}
                 SettingsActionRow {
                     objectName: "settingsQuit"

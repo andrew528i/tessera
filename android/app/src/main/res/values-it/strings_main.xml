@@ -2,21 +2,21 @@
 <resources>
     <string name="main_undo">Annulla</string>
 
-    <string name="start_subtitle">Le tue password restano cifrate sui tuoi dispositivi e si sincronizzano direttamente tra loro</string>
+    <string name="start_subtitle">Le tue password, cifrate sui tuoi dispositivi e sincronizzate direttamente tra loro.</string>
     <string name="start_create">Crea una nuova cassaforte</string>
     <string name="start_import">Passi da un altro gestore di password?</string>
     <string name="start_join">Uso già Tessera su un altro dispositivo</string>
     <string name="start_restore">Ripristina da un backup</string>
     <string name="start_device_name">Nome di questo telefono</string>
 
-    <string name="restore_subtitle">Recupera una cassaforte da un file di backup. Qui parte come una nuova cassaforte e in seguito puoi aggiungerci gli altri tuoi dispositivi</string>
+    <string name="restore_subtitle">Recupera la tua cassaforte da un file di backup di Tessera. Dopo potrai aggiungere gli altri tuoi dispositivi.</string>
     <string name="restore_choose">Scegli il file di backup</string>
     <string name="restore_made">Creato il %1$s</string>
     <string name="restore_choose_another">Scegli un altro file</string>
     <string name="restore_password">Password principale del backup</string>
     <string name="restore_button">Ripristina la cassaforte</string>
 
-    <string name="create_subtitle">Scegli una password principale. Apre la cassaforte su ogni dispositivo e, se la perdi, nessuno può recuperarla: conservala in un posto sicuro</string>
+    <string name="create_subtitle">Apre Tessera su tutti i tuoi dispositivi. Nessuno può reimpostarla, nemmeno noi, quindi conservala in un posto sicuro.</string>
     <plurals name="create_password">
         <item quantity="one">Password principale, almeno %1$d carattere</item>
         <item quantity="many">Password principale, almeno %1$d caratteri</item>
@@ -128,7 +128,7 @@
     <string name="browser_hint_row_title">Compilazione automatica %1$s</string>
     <string name="setup_codes_title">Codici dalle notifiche</string>
     <string name="setup_codes_text">Legge i codici monouso e i link di conferma nelle notifiche di Gmail e di altre app di posta e propone il codice mentre digiti. I codici restano in memoria per 5 minuti e non vengono mai salvati.</string>
-    <string name="hidden_add_option">Aggiungi uno spazio nascosto (facoltativo)</string>
+    <string name="hidden_add_option">Aggiungi anche uno spazio nascosto</string>
     <string name="hidden_password">Password nascosta, almeno 8 caratteri</string>
     <string name="hidden_repeat">Ripeti la password nascosta</string>
     <string name="hidden_different">La password nascosta deve essere diversa dalla password principale</string>

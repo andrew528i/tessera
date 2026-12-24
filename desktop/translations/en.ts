@@ -3745,6 +3745,10 @@
         <source>Use a link</source>
         <translation>Use a link</translation>
     </message>
+    <message>
+        <source>Nothing happens after scanning?</source>
+        <translation>Nothing happens after scanning?</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>
@@ -4955,31 +4959,6 @@
 <context>
     <name>PasswordsPage</name>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="+107" />
-        <source>Finish setting up</source>
-        <translation>Finish setting up</translation>
-    </message>
-    <message>
-        <location line="+3" />
-        <source>Open Tessera with %1 from anywhere.</source>
-        <translation>Open Tessera with %1 from anywhere.</translation>
-    </message>
-    <message>
-        <location line="+5" />
-        <source>Use %1</source>
-        <translation>Use %1</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Start at login</source>
-        <translation>Start at login</translation>
-    </message>
-    <message>
-        <location line="-8" />
-        <source>Dismiss</source>
-        <translation>Dismiss</translation>
-    </message>
-    <message>
         <location line="+29" />
         <source>Recover changes</source>
         <translation>Recover changes</translation>
@@ -5148,16 +5127,6 @@
         <translation>Already the last group</translation>
     </message>
     <message>
-        <location line="-194" />
-        <source>Bind a key to %1 in your desktop settings to open Tessera from anywhere.</source>
-        <translation>Bind a key to %1 in your desktop settings to open Tessera from anywhere.</translation>
-    </message>
-    <message>
-        <location line="+0" />
-        <source>The shortcut is off. Turn it on to open Tessera from anywhere.</source>
-        <translation>The shortcut is off. Turn it on to open Tessera from anywhere.</translation>
-    </message>
-    <message>
         <location line="+47" />
         <source>This hidden space is getting large. Someone who studies your vault could suspect it is there.</source>
         <translation>This hidden space is getting large. Someone who studies your vault could suspect it is there.</translation>
@@ -5166,6 +5135,78 @@
         <location line="+54" />
         <source>New entry</source>
         <translation>New entry</translation>
+    </message>
+    <message>
+        <source>Add a phone</source>
+        <translation>Add a phone</translation>
+    </message>
+    <message>
+        <source>Add your phone</source>
+        <translation>Add your phone</translation>
+    </message>
+    <message>
+        <source>Bind a key to %1 in your desktop settings.</source>
+        <translation>Bind a key to %1 in your desktop settings.</translation>
+    </message>
+    <message>
+        <source>Bring your passwords</source>
+        <translation>Bring your passwords</translation>
+    </message>
+    <message>
+        <source>Fill passwords in your browser</source>
+        <translation>Fill passwords in your browser</translation>
+    </message>
+    <message>
+        <source>Hide these steps. Settings can show them again.</source>
+        <translation>Hide these steps. Settings can show them again.</translation>
+    </message>
+    <message>
+        <source>Import them from another password manager or a browser.</source>
+        <translation>Import them from another password manager or a browser.</translation>
+    </message>
+    <message>
+        <source>Install the Tessera extension for Firefox or Brave.</source>
+        <translation>Install the Tessera extension for Firefox or Brave.</translation>
+    </message>
+    <message>
+        <source>Next steps</source>
+        <translation>Next steps</translation>
+    </message>
+    <message>
+        <source>Open Tessera from anywhere</source>
+        <translation>Open Tessera from anywhere</translation>
+    </message>
+    <message>
+        <source>Set up</source>
+        <translation>Set up</translation>
+    </message>
+    <message>
+        <source>So the shortcut and the browser extension always work.</source>
+        <translation>So the shortcut and the browser extension always work.</translation>
+    </message>
+    <message>
+        <source>Start Tessera when you log in</source>
+        <translation>Start Tessera when you log in</translation>
+    </message>
+    <message>
+        <source>Turn on</source>
+        <translation>Turn on</translation>
+    </message>
+    <message>
+        <source>With %1, in any app.</source>
+        <translation>With %1, in any app.</translation>
+    </message>
+    <message>
+        <source>Your passwords on your phone too, kept in sync.</source>
+        <translation>Your passwords on your phone too, kept in sync.</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>Hide</translation>
+    </message>
+    <message>
+        <source>Import</source>
+        <translation>Import</translation>
     </message>
 </context>
 <context>
@@ -5638,6 +5679,10 @@
         <source>Browsers where the Tessera extension fills your logins</source>
         <translation>Browsers where the Tessera extension fills your logins</translation>
     </message>
+    <message>
+        <source>Show next steps</source>
+        <translation>Show next steps</translation>
+    </message>
 </context>
 <context>
     <name>ShareNetworkDialog</name>
@@ -5980,11 +6025,6 @@
         <translation>Tessera</translation>
     </message>
     <message>
-        <location line="+10" />
-        <source>Your passwords live encrypted on your own devices and sync between them directly</source>
-        <translation>Your passwords live encrypted on your own devices and sync between them directly</translation>
-    </message>
-    <message>
         <location line="+11" />
         <location line="+31" />
         <source>Create a new vault</source>
@@ -6001,45 +6041,9 @@
         <translation>I already use Tessera on another device</translation>
     </message>
     <message>
-        <location line="+32" />
-        <source>Master password (at least 8 characters)</source>
-        <translation>Master password (at least 8 characters)</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Repeat the password</source>
-        <translation>Repeat the password</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <location line="+68" />
-        <source>Device name</source>
-        <translation>Device name</translation>
-    </message>
-    <message>
-        <location line="-62" />
-        <source>Add a hidden space (optional)</source>
-        <translation>Add a hidden space (optional)</translation>
-    </message>
-    <message>
-        <location line="+10" />
-        <source>Hidden password (at least 8 characters)</source>
-        <translation>Hidden password (at least 8 characters)</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Repeat the hidden password</source>
-        <translation>Repeat the hidden password</translation>
-    </message>
-    <message>
         <location line="+4" />
         <source>Creating…</source>
         <translation>Creating…</translation>
-    </message>
-    <message>
-        <location line="+0" />
-        <source>Create vault</source>
-        <translation>Create vault</translation>
     </message>
     <message>
         <location line="+1" />
@@ -6064,11 +6068,6 @@
         <translation>The hidden password needs at least 8 characters</translation>
     </message>
     <message>
-        <location line="+0" />
-        <source>The hidden password must be different from the ordinary one</source>
-        <translation>The hidden password must be different from the ordinary one</translation>
-    </message>
-    <message>
         <location line="+38" />
         <source>Choose the backup file</source>
         <translation>Choose the backup file</translation>
@@ -6079,26 +6078,6 @@
         <location line="+76" />
         <source>Restore from a backup</source>
         <translation>Restore from a backup</translation>
-    </message>
-    <message>
-        <location line="-122" />
-        <source>After creating the vault you choose what to import from your other password manager.</source>
-        <translation>After creating the vault you choose what to import from your other password manager.</translation>
-    </message>
-    <message>
-        <location line="+0" />
-        <source>Choose a master password. It opens the vault on every device, and nobody can recover it if it is lost, so keep it somewhere safe</source>
-        <translation>Choose a master password. It opens the vault on every device, and nobody can recover it if it is lost, so keep it somewhere safe</translation>
-    </message>
-    <message>
-        <location line="+6" />
-        <source>Blank uses this computer&apos;s name</source>
-        <translation>Blank uses this computer&apos;s name</translation>
-    </message>
-    <message>
-        <location line="+46" />
-        <source>Bring back a vault from a Tessera backup file. It starts here as a new vault, and you can add your other devices to it afterwards</source>
-        <translation>Bring back a vault from a Tessera backup file. It starts here as a new vault, and you can add your other devices to it afterwards</translation>
     </message>
     <message>
         <location line="+8" />
@@ -6136,39 +6115,104 @@
         <translation>All files</translation>
     </message>
     <message>
-        <location line="-207" />
-        <source>Type a master password to create the vault</source>
-        <translation>Type a master password to create the vault</translation>
+        <source>A hidden space is a second set of entries behind its own password. Unlocking with it shows only those entries, and nothing in the ordinary vault points to it. You can add more hidden spaces later.</source>
+        <translation>A hidden space is a second set of entries behind its own password. Unlocking with it shows only those entries, and nothing in the ordinary vault points to it. You can add more hidden spaces later.</translation>
     </message>
     <message>
-        <location line="+1" />
-        <source>Type the master password again to confirm it</source>
-        <translation>Type the master password again to confirm it</translation>
+        <source>Also add a hidden space</source>
+        <translation>Also add a hidden space</translation>
     </message>
     <message>
-        <location line="+1" />
-        <source>Type a hidden password or turn the hidden space off</source>
-        <translation>Type a hidden password or turn the hidden space off</translation>
+        <source>Bring back your vault from a Tessera backup file. Afterwards you can add your other devices to it.</source>
+        <translation>Bring back your vault from a Tessera backup file. Afterwards you can add your other devices to it.</translation>
     </message>
     <message>
-        <location line="+1" />
-        <source>Type the hidden password again to confirm it</source>
-        <translation>Type the hidden password again to confirm it</translation>
+        <source>Choose a master password</source>
+        <translation>Choose a master password</translation>
     </message>
     <message>
-        <location line="+3" />
-        <source>Choose a Tessera backup file to restore</source>
-        <translation>Choose a Tessera backup file to restore</translation>
+        <source>Choose the Tessera backup file first</source>
+        <translation>Choose the Tessera backup file first</translation>
     </message>
     <message>
-        <location line="+1" />
-        <source>Enter the password you set when the backup was made</source>
-        <translation>Enter the password you set when the backup was made</translation>
+        <source>Create the vault</source>
+        <translation>Create the vault</translation>
     </message>
     <message>
-        <location line="+97" />
-        <source>A hidden space is a separate set of entries with its own password. You can make more than one. Nothing in the ordinary vault points to them.</source>
-        <translation>A hidden space is a separate set of entries with its own password. You can make more than one. Nothing in the ordinary vault points to them.</translation>
+        <source>Create the vault and import</source>
+        <translation>Create the vault and import</translation>
+    </message>
+    <message>
+        <source>Fair password: a few more words make it much stronger</source>
+        <translation>Fair password: a few more words make it much stronger</translation>
+    </message>
+    <message>
+        <source>First a master password, then the import</source>
+        <translation>First a master password, then the import</translation>
+    </message>
+    <message>
+        <source>Good password</source>
+        <translation>Good password</translation>
+    </message>
+    <message>
+        <source>It opens Tessera on all your devices. Nobody can reset it, not even us, so keep it somewhere safe.</source>
+        <translation>It opens Tessera on all your devices. Nobody can reset it, not even us, so keep it somewhere safe.</translation>
+    </message>
+    <message>
+        <source>No hidden space</source>
+        <translation>No hidden space</translation>
+    </message>
+    <message>
+        <source>Repeat the hidden space password</source>
+        <translation>Repeat the hidden space password</translation>
+    </message>
+    <message>
+        <source>Repeat the master password</source>
+        <translation>Repeat the master password</translation>
+    </message>
+    <message>
+        <source>Strong password</source>
+        <translation>Strong password</translation>
+    </message>
+    <message>
+        <source>The hidden password must be different from the master password</source>
+        <translation>The hidden password must be different from the master password</translation>
+    </message>
+    <message>
+        <source>Type a master password</source>
+        <translation>Type a master password</translation>
+    </message>
+    <message>
+        <source>Type a password for the hidden space, or close it</source>
+        <translation>Type a password for the hidden space, or close it</translation>
+    </message>
+    <message>
+        <source>Type the hidden password again</source>
+        <translation>Type the hidden password again</translation>
+    </message>
+    <message>
+        <source>Type the master password again</source>
+        <translation>Type the master password again</translation>
+    </message>
+    <message>
+        <source>Type the password you used when the backup was made</source>
+        <translation>Type the password you used when the backup was made</translation>
+    </message>
+    <message>
+        <source>Weak password: a short sentence of unusual words is easier to remember and much stronger</source>
+        <translation>Weak password: a short sentence of unusual words is easier to remember and much stronger</translation>
+    </message>
+    <message>
+        <source>Your passwords, encrypted on your own devices and synced between them directly.</source>
+        <translation>Your passwords, encrypted on your own devices and synced between them directly.</translation>
+    </message>
+    <message>
+        <source>Hidden space password</source>
+        <translation>Hidden space password</translation>
+    </message>
+    <message>
+        <source>Master password</source>
+        <translation>Master password</translation>
     </message>
 </context>
 <context>

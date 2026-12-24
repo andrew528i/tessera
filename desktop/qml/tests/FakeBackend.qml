@@ -194,6 +194,8 @@ QtObject {
     function setTheme(theme) { prefs.theme = theme; record("setTheme", [theme]); commit() }
     function applyThemeDark(dark) { appliedThemeDark = dark; record("applyThemeDark", [dark]) }
     function dismissSetup() { prefs.setupDone = true; record("dismissSetup"); commit() }
+    function showSetup() { prefs.setupDone = false; record("showSetup"); commit() }
+    function passwordStrength(text) { return text.length >= 20 ? 4 : text.length >= 12 ? 3 : text.length >= 10 ? 2 : 1 }
     function setListen(enabled, temporary) { record("setListen", [enabled, !!temporary]) }
     function joinStart() { record("joinStart") }
     function joinStatus() { record("joinStatus") }

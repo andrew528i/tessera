@@ -33,7 +33,7 @@ ColumnLayout {
         radius: theme.radiusM
         color: theme.base
         border.width: field.activeFocus ? 2 : 1
-        border.color: field.activeFocus ? theme.highlight : (labeledRoot.error.length > 0 || (labeledRoot.issue.length > 0 && !field.activeFocus) ? theme.danger : theme.mid)
+        border.color: labeledRoot.error.length > 0 || labeledRoot.issue.length > 0 ? theme.danger : field.activeFocus ? theme.highlight : theme.mid
         TextInput {
             id: field
             objectName: labeledRoot.objectName.length > 0 ? labeledRoot.objectName + "Field" : ""
@@ -80,7 +80,7 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: (labeledRoot.errorLine && labeledRoot.error.length > 0) || labeledRoot.issue.length > 0
         text: labeledRoot.errorLine && labeledRoot.error.length > 0 ? labeledRoot.error : labeledRoot.issue
-        color: labeledRoot.error.length > 0 || !field.activeFocus ? theme.danger : theme.placeholderText
+        color: theme.danger
         font.pixelSize: theme.fontSmall
         wrapMode: Text.WordWrap
     }

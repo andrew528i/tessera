@@ -1,0 +1,5 @@
+Nouveautés 1.3.1 :
+- Suggestions seulement là où il faut : une liste de sécurité les écarte des montants de virement, messageries et recherches
+- Paiement : prénom et nom séparés, téléphone sans indicatif en double, Remplir à nouveau si le formulaire change
+- Plus fluide : retour au toucher, coche à la copie, messages et panneaux à balayer, retour prédictif
+- Corrections : un nouvel identifiant n'affiche plus le dernier élément ; les copies s'effacent partout de la même façon

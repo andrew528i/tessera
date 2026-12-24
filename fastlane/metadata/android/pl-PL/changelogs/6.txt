@@ -1,0 +1,5 @@
+Nowości w 1.3.1:
+- Podpowiedzi tylko tam, gdzie trzeba: lista bezpieczeństwa trzyma je z dala od kwot przelewów, czatów i wyszukiwania
+- Płatności: imię i nazwisko osobno, telefon bez podwójnego numeru kierunkowego, Wypełnij ponownie po zmianie formularza
+- Płynniej: reakcja na dotyk, znacznik przy kopiowaniu, komunikaty i arkusze do odsunięcia, przewidywany powrót
+- Poprawki: nowy login nie pokazuje już ostatniego wpisu; kopie są czyszczone wszędzie tak samo

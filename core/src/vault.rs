@@ -3127,12 +3127,13 @@ impl Vault {
 
     fn save_passkey(&mut self, passkey: &Passkey, known: &[StoredPasskey]) -> Result<(Id, String, PasskeySaved)> {
         let target = save::Target { domain: Some(passkey.rp_id.clone()), ..save::Target::default() };
-        let holds = |id: Id| known.iter().any(|stored| stored.id == id);
+        let held = |id: Id| known.iter().find(|stored| stored.id == id);
+        let same_site = |candidate: &Candidate| matches!(save::score(candidate, &target), save::EXACT | save::SAME_SITE);
         let name = passkey.user_name.to_lowercase();
         let candidates = self.candidates()?;
         let login = save::rank(&candidates, &target)
             .into_iter()
-            .find(|candidate| !holds(candidate.id) && candidate.username.as_deref().unwrap_or_default().to_lowercase() == name)
+            .find(|candidate| same_site(candidate) && held(candidate.id).is_none() && candidate.username.as_deref().unwrap_or_default().to_lowercase() == name)
             .map(|candidate| (candidate.id, candidate.title.clone()));
         if let Some((id, title)) = login {
             self.update(id, &passkey.changes())?;
@@ -3148,16 +3149,30 @@ impl Vault {
             changes.extend(passkey.changes());
             changes
         };
-        match self.create_item(Kind::Login, &fields(&title)) {
-            Ok(id) => Ok((id, title, PasskeySaved::Created)),
-            Err(Error::Duplicate { id }) => {
-                let existing = candidates.iter().find(|candidate| candidate.id == id && save::score(candidate, &target) >= save::SAME_SITE);
-                if let Some(existing) = existing {
+        let kind_title = format!("{title} ({})", if passkey.discoverable { "passkey" } else { "2FA" });
+        for named in [title.as_str(), kind_title.as_str()] {
+            match self.create_item(Kind::Login, &fields(named)) {
+                Ok(id) => return Ok((id, named.to_owned(), PasskeySaved::Created)),
+                Err(Error::Duplicate { id }) => {
+                    let Some(existing) = candidates.iter().find(|candidate| candidate.id == id && same_site(candidate)) else {
+                        break;
+                    };
+                    let kept = held(id);
+                    if kept.is_some_and(|stored| stored.discoverable != passkey.discoverable) {
+                        continue;
+                    }
                     self.update(id, &passkey.changes())?;
-                    let saved = if holds(id) { PasskeySaved::Replaced } else { PasskeySaved::Added };
+                    let saved = if kept.is_some() { PasskeySaved::Replaced } else { PasskeySaved::Added };
                     return Ok((id, existing.title.clone(), saved));
                 }
-                let named = format!("{title} ({})", passkey.rp_id);
+                Err(error) => return Err(error),
+            }
+        }
+        let named = format!("{title} ({})", passkey.rp_id);
+        match self.create_item(Kind::Login, &fields(&named)) {
+            Ok(id) => Ok((id, named, PasskeySaved::Created)),
+            Err(Error::Duplicate { .. }) => {
+                let named = format!("{kind_title} ({})", passkey.rp_id);
                 let id = self.create_item(Kind::Login, &fields(&named))?;
                 Ok((id, named, PasskeySaved::Created))
             }

@@ -87,11 +87,11 @@ fn answer(socket: &Path, command: Command, output: &mut impl std::io::Write) -> 
         Command::Judge { origin, page, previous } => send(output, Ok::<_, &str>(judge(&origin, &page, previous.as_deref()))),
         Command::Fill { token, origin, id, page, anchor, code } => send(output, fill(socket, token, origin, id, &page, anchor, code)),
         Command::FillCard { token, origin, id, page, anchor } => send(output, fill_card(socket, token, &origin, id, &page, anchor)),
-        Command::Passkeys { token, origin, request, create } => send(output, call::<PagePasskeys>(socket, &Request::PagePasskeys { token, origin, request, create })),
-        Command::PasskeySign { token, origin, id, request } => {
-            send(output, call::<PasskeySigned>(socket, &Request::PagePasskeySign { token, origin, id, request }).map(|signed| signed.credential))
+        Command::Passkeys { token, origin, request, create, top_origin } => send(output, call::<PagePasskeys>(socket, &Request::PagePasskeys { token, origin, request, create, top_origin })),
+        Command::PasskeySign { token, origin, id, request, top_origin } => {
+            send(output, call::<PasskeySigned>(socket, &Request::PagePasskeySign { token, origin, id, request, top_origin }).map(|signed| signed.credential))
         }
-        Command::PasskeyCreate { token, origin, request } => send(output, call::<PasskeyCreated>(socket, &Request::PagePasskeyCreate { token, origin, request })),
+        Command::PasskeyCreate { token, origin, request, top_origin } => send(output, call::<PasskeyCreated>(socket, &Request::PagePasskeyCreate { token, origin, request, top_origin })),
     }
 }
 

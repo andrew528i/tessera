@@ -55,6 +55,7 @@ pub mod field {
     pub const PASSKEY_USER: &str = "passkey.user";
     pub const PASSKEY_NAME: &str = "passkey.name";
     pub const PASSKEY_KEY: &str = "passkey.key";
+    pub const PASSKEY_DISCOVERABLE: &str = "passkey.discoverable";
     pub const GROUP: &str = "group";
     pub const TRASHED: &str = "trashed";
     pub const SOURCE: &str = "source";
@@ -136,8 +137,8 @@ pub fn is_known_field(name: &str) -> bool {
     use field::*;
     [
         TITLE, USERNAME, PASSWORD, URLS, NOTES, TOTP, CARD_HOLDER, CARD_NUMBER, CARD_EXPIRY, CARD_CVV, CARD_PIN,
-        SSH_PRIVATE, SSH_PUBLIC, SSH_PASSPHRASE, PASSKEY_RP, PASSKEY_ID, PASSKEY_USER, PASSKEY_NAME, PASSKEY_KEY, GROUP,
-        TRASHED,
+        SSH_PRIVATE, SSH_PUBLIC, SSH_PASSPHRASE, PASSKEY_RP, PASSKEY_ID, PASSKEY_USER, PASSKEY_NAME, PASSKEY_KEY, PASSKEY_DISCOVERABLE,
+        GROUP, TRASHED,
     ]
     .contains(&name)
         || is_billing_field(name)

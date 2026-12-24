@@ -178,12 +178,14 @@ impl Session {
             Request::PageSave { token, origin, save, update, as_new } => self.page("save", &token, |vault| page_save(vault, &origin, save, update, as_new)),
             Request::PageUnsave { token, id } => self.page("unsave", &token, |vault| page_unsave(vault, id)),
             Request::BrowserPair { name, token } => self.browser_pair(&name, &token),
-            Request::PagePasskeys { token, origin, request, create } => {
-                self.page("passkeys", &token, |vault| ok(passkeys::list(vault, &origin, &request, create)?))
+            Request::PagePasskeys { token, origin, request, create, top_origin } => {
+                self.page("passkeys", &token, |vault| ok(passkeys::list(vault, &origin, top_origin.as_deref(), &request, create)?))
             }
-            Request::PagePasskeySign { token, origin, id, request } => self.page("passkey", &token, |vault| ok(passkeys::sign(vault, &origin, id, &request)?)),
-            Request::PagePasskeyCreate { token, origin, request } => {
-                let reply = self.page("new passkey", &token, |vault| ok(passkeys::create(vault, &origin, &request)?));
+            Request::PagePasskeySign { token, origin, id, request, top_origin } => {
+                self.page("passkey", &token, |vault| ok(passkeys::sign(vault, &origin, top_origin.as_deref(), id, &request)?))
+            }
+            Request::PagePasskeyCreate { token, origin, request, top_origin } => {
+                let reply = self.page("new passkey", &token, |vault| ok(passkeys::create(vault, &origin, top_origin.as_deref(), &request)?));
                 if reply.is_ok() {
                     announce(&self.shared);
                 }

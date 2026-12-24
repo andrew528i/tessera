@@ -54,6 +54,7 @@ pub fn item(item: &Item, groups: &[Group], used: &BTreeMap<Id, u64>) -> ItemView
         revision: tessera_core::item::revision(item),
         options: item.options().into_iter().map(|(name, value)| OptionView { name, value }).collect(),
         markdown: item.markdown(),
+        passkey_added: tessera_core::webauthn::added(item),
     }
 }
 

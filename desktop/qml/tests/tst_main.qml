@@ -1867,7 +1867,10 @@ TestCase {
         main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
         main.handleScreen("invite", { "link": "tessera://PAIR?x=1", "expires": 2000000065000 })
         settle()
+        main.countdownNow = main.inviteShownAt
         compare(named("inviteCountdown").text, "Works once, 1:05 left")
+        main.countdownNow = main.inviteShownAt + 6000
+        compare(named("inviteCountdown").text, "Works once, 0:59 left")
     }
 
     function test_rows_show_the_website_icon_path_from_the_backend_and_update_it() {

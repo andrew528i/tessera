@@ -3653,6 +3653,18 @@ TestCase {
                 compare(named({ "choices": "welcomeChoices", "create": "welcomeCreate", "join": "welcomeJoin", "restore": "welcomeRestore" }[mode]).width, Math.min(named("welcome").width >= 1200 && named("welcome").height >= 800 ? 440 : 400, named("welcome").width - 32), "one column width at " + size)
             }
         }
+        main.welcomeMode = "join"
+        main.handleScreen("join", { "stage": "waiting", "link": "tessera://join?v=1", "expires": 1, "host": null, "note": null, "detail": null, "complete": false, "reached": null })
+        for (const size of [[520, 700], [960, 540]]) {
+            main.width = size[0]
+            main.height = size[1]
+            settle()
+            const code = named("joinQr")
+            const bottom = code.mapToItem(main.contentItem, 0, code.height).y
+            verify(code.width >= 280, "the code is large enough for a weak camera at " + size + ": " + code.width)
+            verify(bottom <= main.height, "the whole code is visible without scrolling at " + size)
+            verify(named("joinInstruction").width <= named("welcomeJoin").width + 0.5, "the instruction stays inside the column at " + size)
+        }
         main.welcomeMode = "choices"
         main.width = 980
         main.height = 660

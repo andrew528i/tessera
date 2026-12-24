@@ -32,12 +32,13 @@ object LocalNetwork {
         networks(manager).filter { (_, capabilities) -> capabilities.isLocal() }.forEach { (network, _) ->
             manager.getLinkProperties(network)?.linkAddresses?.map { it.address }?.firstOrNull { it is Inet4Address && !it.isLoopbackAddress }?.hostAddress?.let { return Place(it, network) }
         }
-        return shared()?.let { Place(it, null) }
+        val known = networks(manager).mapNotNull { (network, _) -> manager.getLinkProperties(network)?.interfaceName }.toSet()
+        return shared(known)?.let { Place(it, null) }
     }
 
-    private fun shared(): String? = runCatching {
+    private fun shared(known: Set<String>): String? = runCatching {
         NetworkInterface.getNetworkInterfaces().asSequence()
-            .filter { it.isUp && isShared(it.name) }
+            .filter { it.isUp && it.name !in known && isShared(it.name) }
             .flatMap { it.inetAddresses.asSequence() }
             .firstOrNull { it is Inet4Address && it.isSiteLocalAddress }
             ?.hostAddress

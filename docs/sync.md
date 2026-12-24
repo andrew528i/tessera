@@ -25,7 +25,7 @@ A computer that joined keeps accepting connections from the other devices, other
 | System | Line |
 | --- | --- |
 | NixOS | `services.tessera.listen.enable = true;` (opens TCP 7700 and UDP 5353) |
-| firewalld | `sudo firewall-cmd --permanent --add-port=7700/tcp --add-service=mdns && sudo firewall-cmd --reload` |
+| firewalld | `sudo firewall-cmd --permanent --add-port=7700/tcp && sudo firewall-cmd --permanent --add-service=mdns && sudo firewall-cmd --reload` |
 | ufw | `sudo ufw allow 7700/tcp && sudo ufw allow 5353/udp` |
 
 Adding, renaming and removing devices are statements signed with the vault's ML-DSA-87 key. Even a locked device can check them, and only someone who knows the master password can change who belongs to the vault. Removing a device means it can no longer sync.

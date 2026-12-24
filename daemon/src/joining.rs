@@ -250,7 +250,7 @@ pub fn firewall(port: u16) -> FirewallView {
     let (system, command) = if Path::new("/etc/NIXOS").exists() {
         ("nixos", Some("services.tessera.listen.enable = true;".to_owned()))
     } else if Path::new("/usr/sbin/firewalld").exists() {
-        ("firewalld", Some(format!("sudo firewall-cmd --permanent --add-port={port}/tcp --add-service=mdns && sudo firewall-cmd --reload")))
+        ("firewalld", Some(format!("sudo firewall-cmd --permanent --add-port={port}/tcp && sudo firewall-cmd --permanent --add-service=mdns && sudo firewall-cmd --reload")))
     } else if read("/etc/ufw/ufw.conf").lines().any(|line| line.trim() == "ENABLED=yes") {
         ("ufw", Some(format!("sudo ufw allow {port}/tcp && sudo ufw allow 5353/udp")))
     } else {

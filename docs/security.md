@@ -40,6 +40,10 @@ Phones fetch encrypted changes in the background without the master password and
 - **Push wake-ups:** while background sync is on, the phone gets a push token from Google's Firebase Cloud Messaging and shares it only with your own computers, so they can wake the phone when the vault changes. A wake-up message carries no vault data.
 - **No server, no analytics:** there is no Tessera account or Tessera server, no ads, no analytics and no tracking.
 
+## Windows
+
+On NixOS the daemon runs as a system user of its own, so another program you start cannot reach its memory or its files. On Windows Tessera installs without an administrator, and the price is that the daemon runs as you. Its pipe and its files refuse every other account of the computer, and the vault on the disk is always encrypted, but Windows does not separate programs of one person from each other: a malicious program running as you could read the memory of an unlocked Tessera, talk to it in its place, or delete the encrypted vault. Locking wipes the keys, so keep auto-lock on; Tessera also locks together with Windows, before sleep and when another person signs in.
+
 ## Hidden space
 
 A second password, and any number of further ones, can each open a separate set of entries inside the same vault. The aim is that one copy of the vault does not prove the spaces exist, not that nobody suspects them. Several copies taken over time (backups, the sync server's copy at two moments) can prove that a hidden space was used, and it does not protect against malware or a watched screen. The full threat model, storage and limits are in [hidden-space.md](hidden-space.md).

@@ -2306,6 +2306,7 @@ name = "tessera-icons"
 version = "1.3.1"
 dependencies = [
  "image",
+ "psl",
  "regex",
  "resvg",
  "rustls",

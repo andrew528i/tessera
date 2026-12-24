@@ -7,6 +7,7 @@ ColumnLayout {
     property string originalPath: ""
     property string iconSource: ""
     property int maxCardsHeight: 520
+    property var shortcuts: ({})
     property string cleanState: ""
     property string kind: "login"
     property bool creating: true
@@ -95,7 +96,7 @@ ColumnLayout {
         : !titled && kind === "wifi" ? qsTr("Add the network name to save this Wi-Fi network.")
         : !titled ? qsTr("Add a title to save this entry.")
         : validationError !== titleRequiredMessage ? validationError : ""
-    spacing: theme.spaceM
+    spacing: theme.spaceXxl
 
     signal saveRequested(var request)
     signal generateRequested()
@@ -237,8 +238,7 @@ ColumnLayout {
             implicitHeight: theme.controlHeightCompact
             iconName: secret.shown ? "eyeOff" : "eye"
             onClicked: secret.shown = !secret.shown
-            ToolTip.visible: hovered
-            ToolTip.text: secret.shown ? qsTr("Hide") : qsTr("Show")
+            hint: secret.shown ? qsTr("Hide") : qsTr("Show")
         }
     }
 
@@ -926,8 +926,8 @@ ColumnLayout {
             iconName: "back"
             Layout.preferredWidth: theme.controlHeight
             onClicked: form.cancelRequested()
-            ToolTip.visible: hovered
-            ToolTip.text: qsTr("Cancel")
+            hint: qsTr("Cancel")
+            shortcut: form.shortcuts.cancel || ""
         }
         Label {
             objectName: "entryFormHeading"
@@ -943,6 +943,7 @@ ColumnLayout {
             variant: "primary"
             iconName: "check"
             text: form.creating ? qsTr("Add entry") : qsTr("Save")
+            shortcut: form.shortcuts.save || ""
             enabled: form.canSave
             onClicked: form.submit()
         }
@@ -1208,7 +1209,7 @@ ColumnLayout {
                                 selectedTextColor: theme.highlightedText
                                 leftPadding: theme.spaceXl
                                 background: Rectangle {
-                                    radius: height / 2
+                                    radius: theme.radiusM
                                     color: theme.window
                                     border.width: newGroup.text.includes("/") ? 1 : 0
                                     border.color: form.dangerColor
@@ -1269,8 +1270,7 @@ ColumnLayout {
                         implicitHeight: theme.controlHeightCompact
                         iconName: form.showPassword ? "eyeOff" : "eye"
                         onClicked: form.showPassword = !form.showPassword
-                        ToolTip.visible: hovered
-                        ToolTip.text: form.showPassword ? qsTr("Hide") : qsTr("Show")
+                        hint: form.showPassword ? qsTr("Hide") : qsTr("Show")
                     }
                     OverlayButton {
                         objectName: "generatePasswordButton"
@@ -1280,8 +1280,7 @@ ColumnLayout {
                         iconName: "generate"
                         enabled: !form.busy
                         onClicked: form.generate()
-                        ToolTip.visible: hovered
-                        ToolTip.text: qsTr("Generate")
+                        hint: qsTr("Generate")
                     }
                 }
             }
@@ -1486,8 +1485,7 @@ ColumnLayout {
                                 iconName: "close"
                                 enabled: !form.busy
                                 onClicked: form.removeWebsite(index)
-                                ToolTip.visible: hovered
-                                ToolTip.text: qsTr("Remove %1").arg(modelData.trim() || qsTr("website"))
+                                hint: qsTr("Remove %1").arg(modelData.trim() || qsTr("website"))
                             }
                         }
                     }
@@ -1558,6 +1556,7 @@ ColumnLayout {
                     label: qsTr("Notes")
                     first: true
                     tall: true
+                    stacked: form.kind === "note"
                     LongField { id: notesField; name: "entryNotesField"; label: qsTr("Notes"); placeholder: form.kind === "note" ? qsTr("Write anything") : qsTr("optional"); lines: form.kind === "note" ? 7 : 2 }
                 }
             }
@@ -1567,6 +1566,7 @@ ColumnLayout {
                 visible: form.kind === "note"
                 variant: "quiet"
                 Layout.alignment: Qt.AlignLeft
+                Layout.topMargin: theme.spaceXs - form.spacing
                 compact: true
                 iconName: form.previewOpen ? "eyeOff" : "eye"
                 text: form.previewOpen ? qsTr("Hide preview") : qsTr("Preview")
@@ -1666,8 +1666,7 @@ ColumnLayout {
                         implicitHeight: theme.controlHeightCompact
                         iconName: form.showTotp ? "eyeOff" : "eye"
                         onClicked: form.showTotp = !form.showTotp
-                        ToolTip.visible: hovered
-                        ToolTip.text: form.showTotp ? qsTr("Hide") : qsTr("Show")
+                        hint: form.showTotp ? qsTr("Hide") : qsTr("Show")
                     }
                     OverlayButton {
                         objectName: "entryTotpQrButton"
@@ -1676,8 +1675,7 @@ ColumnLayout {
                         implicitHeight: theme.controlHeightCompact
                         implicitWidth: theme.controlHeightCompact
                         enabled: !form.busy
-                        ToolTip.text: qsTr("Read a QR code from the screen")
-                        ToolTip.visible: hovered
+                        hint: qsTr("Read a QR code from the screen")
                         onClicked: form.totpCaptureRequested()
                     }
                 }
@@ -1802,8 +1800,7 @@ ColumnLayout {
                                 enabled: !form.busy
                                 onClicked: form.setCustomHidden(index, !modelData.hidden)
                                 Accessible.name: modelData.hidden ? qsTr("Hidden") : qsTr("Visible")
-                                ToolTip.visible: hovered
-                                ToolTip.text: modelData.hidden ? qsTr("Hidden") : qsTr("Visible")
+                                hint: modelData.hidden ? qsTr("Hidden") : qsTr("Visible")
                             }
                             OverlayButton {
                                 objectName: "entryCustomRemove:" + index
@@ -1813,8 +1810,7 @@ ColumnLayout {
                                 iconName: "close"
                                 enabled: !form.busy
                                 onClicked: form.removeCustomField(index)
-                                ToolTip.visible: hovered
-                                ToolTip.text: qsTr("Remove %1").arg(modelData.name || qsTr("Value"))
+                                hint: qsTr("Remove %1").arg(modelData.name || qsTr("Value"))
                             }
                         }
                     }
@@ -1864,8 +1860,7 @@ ColumnLayout {
                             enabled: !form.busy
                             onClicked: form.newCustomHidden = !form.newCustomHidden
                             Accessible.name: form.newCustomHidden ? qsTr("Hidden") : qsTr("Visible")
-                            ToolTip.visible: hovered
-                            ToolTip.text: form.newCustomHidden ? qsTr("Hidden") : qsTr("Visible")
+                            hint: form.newCustomHidden ? qsTr("Hidden") : qsTr("Visible")
                         }
                         OverlayButton {
                             objectName: "entryCustomAdd"
@@ -2007,23 +2002,25 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: theme.spaceM
 
-        Label {
-            objectName: "entrySaveHint"
-            Layout.fillWidth: true
-            text: form.saveHint
-            wrapMode: Text.WordWrap
-            color: form.validationError && form.validationError !== form.titleRequiredMessage ? form.dangerColor : theme.placeholderText
-            font.pixelSize: theme.fontCaption
-        }
         OverlayButton {
             id: trashButton
             objectName: "entryTrashButton"
             visible: form.canTrash && !form.creating && form.originalPath.length > 0
-            variant: "danger"
+            variant: "dangerQuiet"
+            compact: true
             iconName: "trash"
             text: qsTr("Move to trash")
             enabled: !form.busy
             onClicked: form.trashRequested()
+        }
+        Label {
+            objectName: "entrySaveHint"
+            Layout.fillWidth: true
+            text: form.saveHint
+            horizontalAlignment: trashButton.visible ? Text.AlignRight : Text.AlignLeft
+            wrapMode: Text.WordWrap
+            color: form.validationError && form.validationError !== form.titleRequiredMessage ? form.dangerColor : theme.placeholderText
+            font.pixelSize: theme.fontCaption
         }
     }
 }

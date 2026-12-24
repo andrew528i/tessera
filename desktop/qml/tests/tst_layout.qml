@@ -34,7 +34,7 @@ OverlayTestCase {
         compare(button.width, panel.width)
         compare(button.y, panel.y + panel.height + 10)
         const column = child("mainColumn")
-        compare(root.panelHeight - (column.y + button.y + button.height), 14)
+        compare(root.panelHeight - (column.y + button.y + button.height), 16)
     }
 
     function test_the_locked_quick_window_is_as_narrow_as_its_form() {
@@ -131,7 +131,11 @@ OverlayTestCase {
         const row = entryList.itemAtIndex(0)
         const left = column.x + entryList.x + row.x
         const right = root.panelWidth - (left + row.width)
-        compare(left, 16)
-        compare(right, 16)
+        compare(left, 8)
+        compare(right, 8)
+        const icon = findChild(row, "entryIcon")
+        compare(icon.mapToItem(column, 0, 0).x, 0, "the row icon starts on the search field's left edge")
+        const search = child("overlaySearch")
+        compare(search.mapToItem(column, 0, 0).x, 0)
     }
 }

@@ -52,7 +52,7 @@ AbstractButton {
     }
 
     background: Rectangle {
-        radius: height / 2
+        radius: theme.radiusM
         color: pill.selected ? (pill.hovered ? Qt.lighter(theme.highlight, 1.08) : theme.highlight)
             : pill.pressed ? theme.mid
             : pill.hovered ? theme.midlight : theme.button

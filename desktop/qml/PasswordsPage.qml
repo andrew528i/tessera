@@ -165,6 +165,7 @@ Item {
             objectName: "mainSearch"
             Layout.fillWidth: true
             placeholder: qsTr("Search")
+            shortcut: main.shortcuts.search
             onPreviousRequested: function() { main.moveSelection(-1, false) }
             onEdited: function(text) { main.searchText = text }
             onEscapePressed: function() {
@@ -207,8 +208,8 @@ Item {
                 Layout.preferredWidth: main.width < 980 ? 28 : 32
                 Layout.preferredHeight: 28
                 onClicked: main.startNew(main.currentGroup)
-                ToolTip.visible: hovered
-                ToolTip.text: qsTr("New entry (Ctrl+N)")
+                hint: qsTr("New entry")
+                shortcut: main.shortcuts.new
             }
             OverlayButton {
                 id: groupMenuButton
@@ -218,8 +219,7 @@ Item {
                 Layout.preferredWidth: main.width < 980 ? 28 : 32
                 Layout.preferredHeight: 28
                 onClicked: groupMenu.popup(groupMenuButton, groupMenuButton.width - groupMenu.width, groupMenuButton.height)
-                ToolTip.visible: hovered
-                ToolTip.text: qsTr("Group menu")
+                hint: qsTr("Group menu")
             }
         }
 
@@ -381,7 +381,7 @@ Item {
                     Layout.fillHeight: main.filtered().length > 0
                     Rectangle {
                         objectName: "entryListFocus"
-                        anchors.fill: parent
+                        anchors.fill: entryList
                         visible: entryList.activeFocus && !entryList.pointerFocus
                         color: "transparent"
                         radius: theme.radiusM
@@ -394,6 +394,7 @@ Item {
                         property bool pointerFocus: false
                         objectName: "mainEntryList"
                         anchors.fill: parent
+                        anchors.leftMargin: -theme.spaceM
                         clip: true
                         ScrollBar.vertical: TesseraScrollBar {}
                         spacing: theme.spaceXxs
@@ -520,7 +521,7 @@ Item {
                                                 objectName: "entryTag:" + modelData.key
                                                 width: tagLabel.implicitWidth + 2 * theme.spaceS
                                                 height: 18
-                                                radius: height / 2
+                                                radius: theme.radiusS
                                                 color: Qt.rgba(tint.r, tint.g, tint.b, 0.14)
                                                 border.width: 1
                                                 border.color: Qt.rgba(tint.r, tint.g, tint.b, 0.28)

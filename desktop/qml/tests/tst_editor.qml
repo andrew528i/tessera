@@ -36,6 +36,7 @@ OverlayTestCase {
         compare(button.Accessible.name, "Read a QR code from the screen")
         let captures = []
         root.editorTotpCaptureRequested.connect((path, site, oldTotp) => captures.push([path, site, oldTotp]))
+        child("entryFormFlick").reveal(button)
         click(button)
         compare(captures, [["/Work/GitHub", "GitHub", original]])
 

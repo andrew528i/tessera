@@ -129,8 +129,7 @@ ColumnLayout {
             iconName: "back"
             Layout.preferredWidth: 40
             onClicked: generated.closeRequested()
-            ToolTip.visible: hovered
-            ToolTip.text: qsTr("Back")
+            hint: qsTr("Back")
         }
         Label {
             Layout.fillWidth: true
@@ -145,8 +144,7 @@ ColumnLayout {
             iconName: "settings"
             Layout.preferredWidth: 40
             onClicked: generated.settingsOpen = !generated.settingsOpen
-            ToolTip.visible: hovered
-            ToolTip.text: qsTr("Generator settings")
+            hint: qsTr("Generator settings")
         }
     }
 
@@ -182,7 +180,7 @@ ColumnLayout {
                         objectName: "generatorStyle:" + modelData.name
                         implicitWidth: styleLabel.implicitWidth + 22
                         implicitHeight: 28
-                        radius: height / 2
+                        radius: theme.radiusM
                         color: chosen ? theme.selection : "transparent"
                         border.width: 1
                         border.color: chosen ? theme.highlight : theme.mid

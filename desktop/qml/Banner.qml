@@ -72,8 +72,7 @@ Rectangle {
             Layout.preferredWidth: theme.controlHeightSmall
             Layout.preferredHeight: theme.controlHeightSmall
             onClicked: banner.closeRequested()
-            ToolTip.visible: hovered
-            ToolTip.text: qsTr("Close")
+            hint: qsTr("Close")
         }
     }
 }

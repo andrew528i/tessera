@@ -341,9 +341,9 @@ TestCase {
         compare(root.width, root.windowWidth)
         const column = child("mainColumn")
         compare(column.x, 16)
-        compare(column.y, 14)
+        compare(column.y, 16)
         compare(column.width, root.panelWidth - 32)
-        compare(root.panelHeight - (column.y + column.height), 14)
+        compare(root.panelHeight - (column.y + column.height), 16)
     }
 
     function phoneTile(title) {

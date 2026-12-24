@@ -4104,6 +4104,18 @@
         <source>Card or details</source>
         <translation>Card or details</translation>
     </message>
+    <message>
+        <source>Lock now</source>
+        <translation>Lock now</translation>
+    </message>
+    <message>
+        <source>Type the code</source>
+        <translation>Type the code</translation>
+    </message>
+    <message>
+        <source>Copy the code</source>
+        <translation>Copy the code</translation>
+    </message>
 </context>
 <context>
     <name>OverlayButton</name>
@@ -4385,6 +4397,10 @@
         <location filename="../qml/PasswordsPage.qml" line="141" />
         <source>This hidden space is getting large. Someone who studies your vault could suspect it is there.</source>
         <translation>This hidden space is getting large. Someone who studies your vault could suspect it is there.</translation>
+    </message>
+    <message>
+        <source>New entry</source>
+        <translation>New entry</translation>
     </message>
 </context>
 <context>

@@ -1,0 +1,72 @@
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+import "Hints.js" as Hints
+
+ToolTip {
+    id: hint
+    property Item target: parent
+    property string label: ""
+    property string keys: ""
+    property bool wanted: false
+    readonly property bool above: target && target.Window.window
+        && target.mapToItem(null, 0, target.height).y + implicitHeight + theme.spaceS > target.Window.window.height
+
+    x: target ? Math.round((target.width - width) / 2) : 0
+    y: target ? (above ? -height - theme.spaceS : target.height + theme.spaceS) : 0
+    padding: 0
+    margins: theme.spaceS
+    closePolicy: Popup.NoAutoClose
+    onVisibleChanged: if (!visible) Hints.hidden()
+    onWantedChanged: refresh()
+    onLabelChanged: refresh()
+    Component.onCompleted: refresh()
+    Component.onDestruction: if (visible) Hints.hidden()
+
+    function refresh() {
+        if (wanted && label.length > 0) {
+            if (!visible) {
+                delay = Hints.delay()
+                visible = true
+            }
+        } else {
+            visible = false
+        }
+    }
+
+    TesseraPalette { id: theme }
+
+    contentItem: RowLayout {
+        spacing: theme.spaceM
+
+        Label {
+            objectName: "hintLabel"
+            Layout.leftMargin: theme.spaceM
+            Layout.rightMargin: hint.keys.length > 0 ? 0 : theme.spaceM
+            Layout.topMargin: theme.spaceXs
+            Layout.bottomMargin: theme.spaceXs
+            Layout.maximumWidth: 280
+            text: hint.label
+            wrapMode: Text.WordWrap
+            color: theme.windowText
+            font.pixelSize: theme.fontCaption
+        }
+        Label {
+            objectName: "hintKeys"
+            visible: hint.keys.length > 0
+            Layout.rightMargin: theme.spaceM
+            text: hint.keys
+            color: theme.placeholderText
+            font.pixelSize: theme.fontCaption
+            font.family: "monospace"
+            font.letterSpacing: 0.3
+        }
+    }
+
+    background: Rectangle {
+        radius: theme.radiusS
+        color: theme.base
+        border.width: 1
+        border.color: theme.mid
+    }
+}

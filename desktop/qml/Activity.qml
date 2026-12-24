@@ -224,8 +224,7 @@ ColumnLayout {
             Layout.preferredWidth: 40
             enabled: !activity.busy
             onClicked: activity.closeRequested()
-            ToolTip.visible: hovered
-            ToolTip.text: qsTr("Back")
+            hint: qsTr("Back")
             Accessible.name: qsTr("Back")
         }
         Label {

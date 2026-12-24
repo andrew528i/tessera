@@ -13,6 +13,9 @@ Button {
     property int iconSize: 16
     property string iconName: ""
     property bool confirmed: false
+    property string hint: ""
+    property string shortcut: ""
+    readonly property string hintLabel: hint.length > 0 ? hint : text.length > 0 ? text : iconLabel()
     readonly property color dangerColor: theme.danger
     readonly property bool primary: variant === "primary"
     readonly property bool danger: variant === "danger"
@@ -33,10 +36,10 @@ Button {
     focusPolicy: Qt.TabFocus
     hoverEnabled: true
     Accessible.role: Accessible.Button
-    Accessible.name: control.text.length > 0 ? control.text : control.ToolTip.text.length > 0 ? control.ToolTip.text : control.iconLabel()
+    Accessible.name: control.text.length > 0 ? control.text : control.hintLabel
+    Accessible.description: control.shortcut
     Accessible.checkable: control.selected
     Accessible.checked: control.selected
-    ToolTip.delay: 500
     Keys.onReturnPressed: if (control.enabled) control.clicked()
     Keys.onEnterPressed: if (control.enabled) control.clicked()
 
@@ -141,5 +144,19 @@ Button {
             : control.danger ? Qt.rgba(control.dangerColor.r, control.dangerColor.g, control.dangerColor.b, 0.10)
             : control.pressed ? theme.mid
             : control.hovered ? theme.midlight : theme.button
+    }
+
+    Loader {
+        objectName: "buttonHintLoader"
+        active: (control.hovered && !control.pressed || control.visualFocus)
+            && (control.text.length === 0 || control.shortcut.length > 0 || control.hint.length > 0 && control.hint !== control.text)
+        sourceComponent: Hint {
+            objectName: "buttonHint"
+            parent: control
+            target: control
+            label: control.hintLabel
+            keys: control.shortcut
+            wanted: true
+        }
     }
 }

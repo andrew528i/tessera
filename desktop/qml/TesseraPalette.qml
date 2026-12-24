@@ -58,7 +58,7 @@ QtObject {
     readonly property int fieldHeight: 34
     readonly property int pageWidth: 680
     readonly property int dialogPadding: 18
-    readonly property int sheetPaddingV: 14
+    readonly property int sheetPaddingV: 16
     readonly property int rowPaddingV: 9
     readonly property int chipPaddingH: 9
     readonly property int dialogWidth: 420

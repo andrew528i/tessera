@@ -253,8 +253,7 @@ Item {
             compact: true
             iconName: "globe"
             text: main.currentLanguageLabel()
-            ToolTip.visible: hovered
-            ToolTip.text: qsTr("Language")
+            hint: qsTr("Language")
             onClicked: welcomeLanguageMenu.popup(welcomeLanguage, welcomeLanguage.width - welcomeLanguageMenu.width, welcomeLanguage.height)
         }
     }

@@ -4099,6 +4099,18 @@
         <source>Card or details</source>
         <translation>カードまたは詳細</translation>
     </message>
+    <message>
+        <source>Lock now</source>
+        <translation>今すぐロック</translation>
+    </message>
+    <message>
+        <source>Type the code</source>
+        <translation>コードを入力します</translation>
+    </message>
+    <message>
+        <source>Copy the code</source>
+        <translation>コードをコピーします</translation>
+    </message>
 </context>
 <context>
     <name>OverlayButton</name>
@@ -4380,6 +4392,10 @@
         <location filename="../qml/PasswordsPage.qml" line="141" />
         <source>This hidden space is getting large. Someone who studies your vault could suspect it is there.</source>
         <translation>この隠しスペースは大きくなっています。保管庫を詳しく調べる人は存在を疑うかもしれません。</translation>
+    </message>
+    <message>
+        <source>New entry</source>
+        <translation>新しい項目</translation>
     </message>
 </context>
 <context>

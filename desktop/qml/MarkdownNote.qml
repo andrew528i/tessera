@@ -54,8 +54,7 @@ Rectangle {
                 Layout.preferredHeight: theme.controlHeight
                 iconName: note.shown ? "eyeOff" : "eye"
                 onClicked: note.shown = !note.shown
-                ToolTip.visible: hovered
-                ToolTip.text: note.shown ? qsTr("Hide %1").arg(note.label) : qsTr("Show %1").arg(note.label)
+                hint: note.shown ? qsTr("Hide %1").arg(note.label) : qsTr("Show %1").arg(note.label)
             }
             OverlayButton {
                 objectName: "detailsMarkdownCopyIcon"
@@ -64,8 +63,7 @@ Rectangle {
                 Layout.preferredHeight: theme.controlHeight
                 iconName: "copy"
                 onClicked: note.copyRequested(note.document.plain, note.label)
-                ToolTip.visible: hovered
-                ToolTip.text: qsTr("Copy %1").arg(note.label)
+                hint: qsTr("Copy %1").arg(note.label)
             }
         }
 

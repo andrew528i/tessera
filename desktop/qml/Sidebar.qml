@@ -67,6 +67,7 @@ Rectangle {
                 Accessible.checkable: true
                 Accessible.checked: current
                 Accessible.selected: current
+                Accessible.description: main.shortcuts.sections[index] || ""
                 Accessible.onPressAction: main.selectSection(modelData[0])
                 Keys.onReturnPressed: main.selectSection(modelData[0])
                 Keys.onEnterPressed: main.selectSection(modelData[0])
@@ -92,6 +93,12 @@ Rectangle {
                         font.weight: sectionRow.current ? Font.DemiBold : Font.Normal
                         elide: Text.ElideRight
                     }
+                }
+                Hint {
+                    objectName: "sectionHint"
+                    label: sectionRow.modelData[1]
+                    keys: main.shortcuts.sections[sectionRow.index] || ""
+                    wanted: (sectionMouse.containsMouse && !sectionMouse.pressed || sectionRow.activeFocus) && keys.length > 0
                 }
                 MouseArea {
                     id: sectionMouse
@@ -150,9 +157,8 @@ Rectangle {
                 Layout.preferredHeight: 28
                 onClicked: main.api.lock()
                 Accessible.role: Accessible.Button
-                Accessible.name: qsTr("Lock")
-                ToolTip.visible: hovered
-                ToolTip.text: qsTr("Lock") + " (Ctrl+L)"
+                hint: qsTr("Lock")
+                shortcut: main.shortcuts.lock
             }
             OverlayButton {
                 objectName: "sidebarSyncButton"
@@ -163,9 +169,8 @@ Rectangle {
                 enabled: !!main.status.unlocked && !main.status.syncing
                 onClicked: main.api.syncNow()
                 Accessible.role: Accessible.Button
-                Accessible.name: main.status.syncing ? qsTr("Syncing…") : qsTr("Sync now")
-                ToolTip.visible: hovered
-                ToolTip.text: (main.status.syncing ? qsTr("Syncing…") : qsTr("Sync now")) + " (F5)"
+                hint: main.status.syncing ? qsTr("Syncing…") : qsTr("Sync now")
+                shortcut: main.shortcuts.sync
             }
             Item { Layout.fillWidth: true }
         }

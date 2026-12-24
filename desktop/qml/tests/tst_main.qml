@@ -2095,6 +2095,31 @@ TestCase {
         compare(request.capturedTotp, true)
     }
 
+    function test_buttons_show_their_real_shortcut_in_the_hint() {
+        settle()
+        const add = named("mainNewEntryButton")
+        mouseMove(add, add.width / 2, add.height / 2)
+        const addHint = findChild(add, "buttonHintLoader")
+        tryVerify(() => addHint.item && addHint.item.opened, 3000)
+        compare(findChild(addHint.item.contentItem, "hintLabel").text, "New entry")
+        compare(findChild(addHint.item.contentItem, "hintKeys").text, "Ctrl+N")
+        compare(add.Accessible.description, "Ctrl+N")
+        const lock = named("sidebarLockButton")
+        mouseMove(lock, lock.width / 2, lock.height / 2)
+        verify(!addHint.active, "the hint leaves with the pointer")
+        const lockHint = findChild(lock, "buttonHintLoader")
+        tryVerify(() => lockHint.item && lockHint.item.opened, 3000)
+        compare(findChild(lockHint.item.contentItem, "hintKeys").text, "Ctrl+L")
+        const sync = named("sidebarSyncButton")
+        mouseMove(sync, sync.width / 2, sync.height / 2)
+        const syncHint = findChild(sync, "buttonHintLoader")
+        tryVerify(() => syncHint.item !== null, 1000)
+        compare(syncHint.item.delay, 0, "moving to the next control shows its hint at once")
+        compare(findChild(syncHint.item.contentItem, "hintKeys").text, "F5")
+        mouseMove(named("mainEntryList"), 5, 5)
+        tryVerify(() => !syncHint.active, 1000)
+    }
+
     function test_duplicate_dialog_opens_the_saved_entry_or_keeps_editing() {
         settle()
         main.showDuplicate("/Work/GitHub", "This entry already exists. Open it from the list to change it.")
@@ -2382,7 +2407,8 @@ TestCase {
         const right = pane.mapToItem(main.contentItem, pane.width, 0).x
         verify(trash.mapToItem(main.contentItem, 0, trash.height).y <= bottom + 0.5, "Move to trash is inside the pane")
         verify(trash.mapToItem(main.contentItem, 0, trash.height).y >= bottom - 40, "Move to trash sits at the bottom")
-        verify(trash.mapToItem(main.contentItem, trash.width, 0).x >= right - 40, "Move to trash sits at the right")
+        const left = pane.mapToItem(main.contentItem, 0, 0).x
+        verify(trash.mapToItem(main.contentItem, 0, 0).x <= left + 40, "Move to trash sits at the left, away from Save")
         const save = named("saveEntryButton")
         verify(save.mapToItem(main.contentItem, 0, save.height).y <= pane.mapToItem(main.contentItem, 0, 0).y + 80, "Save is in the editor header")
         click(trash)

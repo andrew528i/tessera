@@ -108,7 +108,7 @@ Item {
                 x: 4
                 width: extraLabel.implicitWidth + 22
                 height: 28
-                radius: height / 2
+                radius: theme.radiusM
                 color: extraMouse.containsMouse ? theme.mid : "transparent"
                 border.width: 1
                 border.color: theme.mid
@@ -146,7 +146,7 @@ Item {
             objectName: strip.prefix + ":" + name
             width: Math.min(180, chipText.implicitWidth + 2 * theme.chipPaddingH)
             height: 28
-            radius: height / 2
+            radius: theme.radiusM
             color: selected ? tint : dropArea.containsDrag || (strip.reorderable && dropAreaG.groupDrag && dropAreaG.containsDrag) ? Qt.rgba(theme.highlight.r, theme.highlight.g, theme.highlight.b, 0.3) : chipMouse.containsMouse ? theme.mid : strip.chipColor
             border.width: list.activeFocus && list.currentIndex === chip.index ? 1 : 0
             border.color: theme.highlight

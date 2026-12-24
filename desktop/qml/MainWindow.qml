@@ -1640,21 +1640,30 @@ Window {
     property string pendingEditorTotpNew: ""
     property string pendingEditorTotpSite: ""
     readonly property bool shortcutsEnabled: visible && !recordingShortcut
-    Shortcut { sequence: "Ctrl+F"; enabled: main.shortcutsEnabled; onActivated: { main.section = "passwords"; main.focusSearchRequested() } }
-    Shortcut { sequence: "Ctrl+N"; enabled: main.shortcutsEnabled; onActivated: main.startNew("") }
-    Shortcut { sequence: "Ctrl+E"; enabled: main.shortcutsEnabled; onActivated: main.startEdit() }
+    readonly property var shortcuts: ({
+        "search": searchShortcut.nativeText,
+        "new": newShortcut.nativeText,
+        "edit": editShortcut.nativeText,
+        "sync": syncShortcut.nativeText,
+        "lock": lockShortcut.nativeText,
+        "sections": [sectionShortcut1, sectionShortcut2, sectionShortcut3, sectionShortcut4, sectionShortcut5, sectionShortcut6, sectionShortcut7].map(shortcut => shortcut.nativeText)
+    })
+
+    Shortcut { id: searchShortcut; sequence: "Ctrl+F"; enabled: main.shortcutsEnabled; onActivated: { main.section = "passwords"; main.focusSearchRequested() } }
+    Shortcut { id: newShortcut; sequence: "Ctrl+N"; enabled: main.shortcutsEnabled; onActivated: main.startNew("") }
+    Shortcut { id: editShortcut; sequence: "Ctrl+E"; enabled: main.shortcutsEnabled; onActivated: main.startEdit() }
     Shortcut { sequence: "Delete"; enabled: main.shortcutsEnabled && main.section === "passwords" && !main.editing; onActivated: main.deleteSelected() }
     Shortcut { sequence: "Ctrl+,"; enabled: main.shortcutsEnabled; onActivated: main.selectSection("settings") }
-    Shortcut { sequence: "F5"; enabled: main.shortcutsEnabled; onActivated: main.api.syncNow() }
-    Shortcut { sequence: "Ctrl+L"; enabled: main.shortcutsEnabled; onActivated: main.api.lock() }
+    Shortcut { id: syncShortcut; sequence: "F5"; enabled: main.shortcutsEnabled; onActivated: main.api.syncNow() }
+    Shortcut { id: lockShortcut; sequence: "Ctrl+L"; enabled: main.shortcutsEnabled; onActivated: main.api.lock() }
     Shortcut { sequence: "Ctrl+W"; enabled: main.shortcutsEnabled; onActivated: main.close() }
-    Shortcut { sequence: "Ctrl+1"; enabled: main.shortcutsEnabled && main.sectionNames.length > 0; onActivated: main.selectSection(main.sectionNames[0][0]) }
-    Shortcut { sequence: "Ctrl+2"; enabled: main.shortcutsEnabled && main.sectionNames.length > 1; onActivated: main.selectSection(main.sectionNames[1][0]) }
-    Shortcut { sequence: "Ctrl+3"; enabled: main.shortcutsEnabled && main.sectionNames.length > 2; onActivated: main.selectSection(main.sectionNames[2][0]) }
-    Shortcut { sequence: "Ctrl+4"; enabled: main.shortcutsEnabled && main.sectionNames.length > 3; onActivated: main.selectSection(main.sectionNames[3][0]) }
-    Shortcut { sequence: "Ctrl+5"; enabled: main.shortcutsEnabled && main.sectionNames.length > 4; onActivated: main.selectSection(main.sectionNames[4][0]) }
-    Shortcut { sequence: "Ctrl+6"; enabled: main.shortcutsEnabled && main.sectionNames.length > 5; onActivated: main.selectSection(main.sectionNames[5][0]) }
-    Shortcut { sequence: "Ctrl+7"; enabled: main.shortcutsEnabled && main.sectionNames.length > 6; onActivated: main.selectSection(main.sectionNames[6][0]) }
+    Shortcut { id: sectionShortcut1; sequence: "Ctrl+1"; enabled: main.shortcutsEnabled && main.sectionNames.length > 0; onActivated: main.selectSection(main.sectionNames[0][0]) }
+    Shortcut { id: sectionShortcut2; sequence: "Ctrl+2"; enabled: main.shortcutsEnabled && main.sectionNames.length > 1; onActivated: main.selectSection(main.sectionNames[1][0]) }
+    Shortcut { id: sectionShortcut3; sequence: "Ctrl+3"; enabled: main.shortcutsEnabled && main.sectionNames.length > 2; onActivated: main.selectSection(main.sectionNames[2][0]) }
+    Shortcut { id: sectionShortcut4; sequence: "Ctrl+4"; enabled: main.shortcutsEnabled && main.sectionNames.length > 3; onActivated: main.selectSection(main.sectionNames[3][0]) }
+    Shortcut { id: sectionShortcut5; sequence: "Ctrl+5"; enabled: main.shortcutsEnabled && main.sectionNames.length > 4; onActivated: main.selectSection(main.sectionNames[4][0]) }
+    Shortcut { id: sectionShortcut6; sequence: "Ctrl+6"; enabled: main.shortcutsEnabled && main.sectionNames.length > 5; onActivated: main.selectSection(main.sectionNames[5][0]) }
+    Shortcut { id: sectionShortcut7; sequence: "Ctrl+7"; enabled: main.shortcutsEnabled && main.sectionNames.length > 6; onActivated: main.selectSection(main.sectionNames[6][0]) }
     Shortcut { sequence: "Escape"; enabled: main.visible && main.recordingShortcut; onActivated: main.recordingShortcut = false }
 
     property Item focusLeft: null

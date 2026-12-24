@@ -96,8 +96,7 @@ FocusScope {
                 Layout.preferredWidth: theme.controlHeight
                 Accessible.name: qsTr("Back")
                 onClicked: page.closeRequested()
-                ToolTip.visible: hovered
-                ToolTip.text: qsTr("Back")
+                hint: qsTr("Back")
             }
             Label {
                 objectName: "browsersTitle"

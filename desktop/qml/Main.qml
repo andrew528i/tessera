@@ -173,9 +173,12 @@ Item {
                 overlay.showStatus(message)
             }
         }
-        function onDuplicateEntry(path, message) {
-            overlay.showDuplicate(path, message)
-            mainWindow.showDuplicate(path, message)
+        function onDuplicateEntry(editor, path, message) {
+            if (editor === "quick") {
+                overlay.showDuplicate(path, message)
+            } else {
+                mainWindow.showDuplicate(path, message)
+            }
         }
         function onEntrySaved(editor, path) {
             if (editor === "main") {

@@ -268,6 +268,6 @@ QtObject {
     signal changePasswordDone()
     signal changePasswordWrongCurrent()
     signal websiteIconReady(string site, string icon, int quality)
-    signal duplicateEntry(string path, string message)
+    signal duplicateEntry(string editor, string path, string message)
     signal importOnboarding()
 }

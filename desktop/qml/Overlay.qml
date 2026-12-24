@@ -1202,6 +1202,11 @@ ApplicationWindow {
         detailsRequested(entry.path, entry.hasTotp, false, entry.totpPeriod || 30)
     }
 
+    function knownIcon(path) {
+        const known = allEntries.find(entry => entry.path === path)
+        return known && known.icon ? known.icon : entryDetails.entry.path === path ? entryDetails.icon : ""
+    }
+
     function setWebsiteIcon(site, icon, quality) {
         const better = entry => (entry.site === site && !entry.icon)
             || (("\n" + (entry.sites || entry.site || "") + "\n").includes("\n" + site + "\n") && quality > (entry.iconQuality || 0))
@@ -1222,6 +1227,9 @@ ApplicationWindow {
         }
         if (better(entryDetails.entry)) {
             entryDetails.icon = icon
+        }
+        if (!entryForm.creating && entryForm.originalPath.length > 0) {
+            editorIcon = knownIcon(entryForm.originalPath) || editorIcon
         }
     }
 
@@ -1329,7 +1337,7 @@ ApplicationWindow {
         editorDraftAvailable = true
         status = ""
         statusError = false
-        editorIcon = entry.icon || ""
+        editorIcon = entry.icon || knownIcon(entry.path)
         entryForm.start(entry, false)
         reportEditorState()
         loading = true

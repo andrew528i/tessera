@@ -48,7 +48,7 @@
     <string name="settings_sms_section">Коды из SMS</string>
     <string name="settings_sms_codes">Предлагать коды из SMS</string>
     <string name="settings_sms_notification">Копировать из уведомления</string>
-    <string name="settings_sms_relay">Отправлять на компьютер дома</string>
+    <string name="settings_sms_relay">Отправлять на компьютер</string>
 
     <string name="settings_security_section">Безопасность</string>
     <string name="settings_biometric">Разблокировка по биометрии</string>

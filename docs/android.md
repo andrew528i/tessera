@@ -43,7 +43,7 @@ On first start, create a new vault (optionally with a hidden space, see below), 
 - **Theme:** System, Light or Dark. System follows the phone. The light theme covers every screen, sheet and dialog.
 - Blocked screenshots and a blurred preview in recent apps.
 - Website icons are fetched from the sites themselves like a browser does, shared between your devices through the vault, and never fetched for hidden entries.
-- Codes from SMS (`full` only): a code is offered above the keyboard as soon as it arrives and stays in memory for five minutes. It is never saved. A code can also be copied from the notification, and sent to your computer at home.
+- Codes from SMS (`full` only): a code is offered above the keyboard as soon as it arrives and stays in memory for five minutes. It is never saved. A code can also be copied from the notification, and sent to your computer when it is on the same network.
 - Codes from notifications (`full` only): optional notification access, off by default, reads one-time codes and confirmation links from Gmail and other mail apps, offers the code while you type and keeps it in memory for five minutes. A notification offers to copy the code, and a code can be relayed to your computer. The journal records the app name, never the digits.
 
 ## Organize

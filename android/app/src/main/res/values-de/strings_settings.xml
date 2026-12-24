@@ -44,7 +44,7 @@
     <string name="settings_sms_section">Codes aus SMS</string>
     <string name="settings_sms_codes">Codes aus SMS vorschlagen</string>
     <string name="settings_sms_notification">Aus einer Benachrichtigung kopieren</string>
-    <string name="settings_sms_relay">An den Computer zu Hause senden</string>
+    <string name="settings_sms_relay">An den Computer senden</string>
 
     <string name="settings_security_section">Sicherheit</string>
     <string name="settings_biometric">Mit Biometrie entsperren</string>

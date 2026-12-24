@@ -12,9 +12,9 @@
     <string name="error_not_found">Das gibt es nicht mehr</string>
     <string name="error_duplicate">Dieser Eintrag existiert bereits</string>
     <string name="edit_conflict">Der Eintrag wurde während der Bearbeitung geändert. Laden Sie es neu und versuchen Sie es erneut.</string>
-    <string name="error_network">Ihre anderen Geräte sind nicht erreichbar. Alles bleibt auf dem Smartphone und wird zu Hause synchronisiert.</string>
+    <string name="error_network">Die anderen Geräte sind nicht erreichbar. Alles bleibt auf dem Smartphone und wird synchronisiert, sobald die Geräte im selben Netzwerk sind.</string>
     <string name="error_corrupt">Die Tresordaten sind beschädigt</string>
-    <string name="error_no_peers">Nicht in Ihrem Heimnetz. Alles bleibt auf dem Smartphone und wird zu Hause synchronisiert.</string>
+    <string name="error_no_peers">Die anderen Geräte sind gerade nicht in diesem Netzwerk. Alles bleibt auf dem Smartphone und wird synchronisiert, sobald die Geräte im selben Netzwerk sind.</string>
     <string name="error_new_biometric">Auf dem Smartphone wurden neue biometrische Daten hinzugefügt. Entsperren Sie einmal mit dem Master-Passwort.</string>
     <string name="error_broken_biometric_key">Das Smartphone hat den biometrischen Schlüssel verloren. Entsperren Sie einmal mit dem Master-Passwort, um ihn neu einzurichten.</string>
 

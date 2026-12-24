@@ -100,7 +100,7 @@
     <string name="setup_passkeys_title">Ключи доступа</string>
     <string name="setup_passkeys_text">Сайты и приложения смогут сохранять ключи доступа в Tessera и входить с ними.</string>
     <string name="setup_network_title">Локальная сеть</string>
-    <string name="setup_network_text">Синхронизирует с вашими устройствами дома.</string>
+    <string name="setup_network_text">Синхронизирует с другими вашими устройствами, когда они в одной сети.</string>
     <string name="setup_camera_title">Камера</string>
     <string name="setup_camera_text">Сканирует QR-коды одноразовых кодов.</string>
     <string name="reminder_autofill_title">Tessera не заполняет пароли</string>
@@ -111,7 +111,7 @@
     <string name="reminder_missing_title">Tessera не хватает некоторых разрешений</string>
     <string name="reminder_later">Не сейчас</string>
     <string name="setup_sms_title">Коды из SMS</string>
-    <string name="setup_sms_text">Предлагает код подтверждения над клавиатурой, как только он придёт, а дома и на компьютере. Коды хранятся в памяти 5 минут и никогда не сохраняются.</string>
+    <string name="setup_sms_text">Предлагает код подтверждения над клавиатурой, как только он придёт, а также на компьютере, если он в той же сети. Коды хранятся в памяти 5 минут и никогда не сохраняются.</string>
     <string name="setup_notifications_title">Уведомления</string>
     <string name="setup_notifications_text">Показывает тихое уведомление, чтобы скопировать код, в приложениях, где автозаполнение не достаёт до поля кода.</string>
     <string name="setup_turn_on">Включить</string>

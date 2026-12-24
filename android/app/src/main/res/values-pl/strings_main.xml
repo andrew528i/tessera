@@ -100,7 +100,7 @@
     <string name="setup_passkeys_title">Klucze dostępu</string>
     <string name="setup_passkeys_text">Strony i aplikacje mogą zapisywać klucze dostępu w Tessera i logować Cię nimi.</string>
     <string name="setup_network_title">Sieć lokalna</string>
-    <string name="setup_network_text">Synchronizuje z Twoimi innymi urządzeniami w domu.</string>
+    <string name="setup_network_text">Synchronizuje z Twoimi innymi urządzeniami, gdy są w tej samej sieci.</string>
     <string name="setup_camera_title">Aparat</string>
     <string name="setup_camera_text">Skanuje kody QR kodów jednorazowych.</string>
     <string name="reminder_autofill_title">Tessera nie wypełnia haseł</string>
@@ -111,7 +111,7 @@
     <string name="reminder_missing_title">Tessera brakuje niektórych uprawnień</string>
     <string name="reminder_later">Nie teraz</string>
     <string name="setup_sms_title">Kody z SMS-ów</string>
-    <string name="setup_sms_text">Podsuwa kod weryfikacyjny nad klawiaturą, gdy tylko nadejdzie, a gdy jesteś w domu, także na komputerze. Kody są trzymane w pamięci przez 5 minut i nigdy nie są zapisywane.</string>
+    <string name="setup_sms_text">Podsuwa kod weryfikacyjny nad klawiaturą, gdy tylko nadejdzie, a także na komputerze, gdy jest w tej samej sieci. Kody są trzymane w pamięci przez 5 minut i nigdy nie są zapisywane.</string>
     <string name="setup_notifications_title">Powiadomienia</string>
     <string name="setup_notifications_text">Pokazuje ciche powiadomienie do skopiowania kodu w aplikacjach, w których autouzupełnianie nie sięga pola kodu.</string>
     <string name="setup_turn_on">Włącz</string>

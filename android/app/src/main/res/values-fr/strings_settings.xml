@@ -46,7 +46,7 @@
     <string name="settings_sms_section">Codes reçus par SMS</string>
     <string name="settings_sms_codes">Suggérer les codes reçus par SMS</string>
     <string name="settings_sms_notification">Copier depuis une notification</string>
-    <string name="settings_sms_relay">Envoyer à l\'ordinateur de la maison</string>
+    <string name="settings_sms_relay">Envoyer à votre ordinateur</string>
 
     <string name="settings_security_section">Sécurité</string>
     <string name="settings_biometric">Déverrouiller par biométrie</string>

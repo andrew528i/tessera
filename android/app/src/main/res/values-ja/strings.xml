@@ -12,9 +12,9 @@
     <string name="error_not_found">すでに存在しません</string>
     <string name="error_duplicate">この項目はすでにあります</string>
     <string name="edit_conflict">編集中にエントリが変更されました。リロードして再試行してください。</string>
-    <string name="error_network">他のデバイスに接続できません。データはすべてスマートフォンに残り、自宅で同期されます。</string>
+    <string name="error_network">他のデバイスに接続できません。データはすべてスマートフォンに残り、デバイスが同じネットワークにつながったときに同期されます。</string>
     <string name="error_corrupt">保管庫のデータが破損しています</string>
-    <string name="error_no_peers">自宅のネットワークに接続していません。データはすべてスマートフォンに残り、自宅で同期されます。</string>
+    <string name="error_no_peers">他のデバイスは今このネットワークにありません。データはすべてスマートフォンに残り、デバイスが同じネットワークにつながったときに同期されます。</string>
     <string name="error_new_biometric">スマートフォンに新しい生体認証データが追加されました。一度マスターパスワードでロック解除してください。</string>
     <string name="error_broken_biometric_key">スマートフォンから生体認証用の鍵が失われました。一度マスターパスワードでロック解除すると、再設定されます。</string>
 

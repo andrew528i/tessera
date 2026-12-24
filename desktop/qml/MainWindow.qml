@@ -1860,6 +1860,15 @@ Window {
         event.accepted = true
     }
 
+    function offlineLine() {
+        const offline = status.offline || []
+        if (offline.length === 0 || !status.lastSync) {
+            return ""
+        }
+        const ago = Groups.ago(Math.max(0, Math.floor(((status.now || Date.now()) - status.lastSync) / 1000)))
+        return offline.length === 1 ? qsTr("%1 is offline · synced %2").arg(offline[0]).arg(ago) : qsTr("Some devices are offline · synced %1").arg(ago)
+    }
+
     function statusLine() {
         if (!status.known) {
             return ""
@@ -1876,6 +1885,9 @@ Window {
         if (status.recovery) {
             return qsTr("Recovery needed")
         }
+        if (offlineLine().length > 0) {
+            return offlineLine()
+        }
         if (status.newerFormat === true) {
             return qsTr("Synced · Update ›")
         }
@@ -1891,6 +1903,9 @@ Window {
         }
         if (status.syncError && status.syncError.length > 0) {
             return qsTr("Last sync failed - %1").arg(status.syncError)
+        }
+        if (offlineLine().length > 0) {
+            return offlineLine()
         }
         if (status.lastSync) {
             return qsTr("Last synced %1").arg(Groups.ago(Math.max(0, Math.floor(((status.now || Date.now()) - status.lastSync) / 1000))))

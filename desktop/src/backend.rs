@@ -1329,6 +1329,7 @@ impl qobject::Backend {
             "listening": status.and_then(|status| status.listening.clone()),
             "lastSync": status.and_then(|status| status.last_sync).unwrap_or(0),
             "syncError": status.and_then(|status| status.sync_error.clone()).unwrap_or_default(),
+            "offline": status.map(|status| status.offline.clone()).unwrap_or_default(),
             "recovery": status.is_some_and(|status| status.recovery),
             "newerFormat": status.is_some_and(|status| status.newer_format),
             "hidden": status.is_some_and(|status| status.hidden),

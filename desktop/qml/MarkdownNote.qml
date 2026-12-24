@@ -5,6 +5,7 @@ import QtQuick.Layouts
 Rectangle {
     id: note
     property string label: ""
+    property string badge: ""
     property string source: ""
     property bool secret: false
     property bool shown: false
@@ -40,11 +41,21 @@ Rectangle {
             spacing: theme.spaceXs
 
             Label {
-                Layout.fillWidth: true
+                Layout.fillWidth: note.badge.length === 0
                 text: note.label
                 elide: Text.ElideRight
                 color: theme.placeholderText
                 font.pixelSize: theme.fontCaption
+            }
+            Label {
+                objectName: "noteBadge"
+                visible: note.badge.length > 0
+                Layout.fillWidth: true
+                Layout.leftMargin: theme.spaceXs
+                text: note.badge
+                color: theme.highlight
+                font.pixelSize: theme.fontCaption
+                font.weight: Font.DemiBold
             }
             OverlayButton {
                 objectName: "detailsMarkdownShow"

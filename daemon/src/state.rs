@@ -29,6 +29,7 @@ const NAME_FILE: &str = "name";
 pub struct SyncStatus {
     pub last: Option<u64>,
     pub error: Option<String>,
+    pub offline: Vec<String>,
 }
 
 #[derive(Default)]
@@ -502,6 +503,7 @@ impl Shared {
         let mut report = SyncReport::default();
         let mut reached = std::collections::BTreeSet::new();
         let mut failures = Vec::new();
+        let mut offline = Vec::new();
         for (target, task) in tasks {
             match task.await.map_err(|_| Error::Invalid("the sync task failed".into())).and_then(|result| result) {
                 Ok(done) => {
@@ -509,6 +511,10 @@ impl Shared {
                     report.sent += done.sent;
                     report.files += done.files;
                     reached.insert(target.fingerprint.clone());
+                }
+                Err(Error::Network(reason)) => {
+                    eprintln!("sync with {} failed: {reason}", target.name);
+                    offline.push(target.name.clone());
                 }
                 Err(error) => failures.push(format!("{}: {error}", target.name)),
             }
@@ -522,10 +528,11 @@ impl Shared {
             push.changed(None);
         }
         let mut status = lock(&self.status);
-        if failures.is_empty() || report.peers > 0 {
-            *status = SyncStatus { last: Some(now_millis()), error: (!failures.is_empty()).then(|| failures.join("; ")) };
+        if (failures.is_empty() && offline.is_empty()) || report.peers > 0 {
+            *status = SyncStatus { last: Some(now_millis()), error: (!failures.is_empty()).then(|| failures.join("; ")), offline };
         } else {
-            status.error = Some(failures.join("; "));
+            status.error = (!failures.is_empty()).then(|| failures.join("; "));
+            status.offline = offline;
         }
         Ok(report)
     }

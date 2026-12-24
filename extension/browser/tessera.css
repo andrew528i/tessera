@@ -343,6 +343,10 @@ h1 {
   text-align: center;
 }
 
+.state > * {
+  flex: none;
+}
+
 .state-icon {
   display: grid;
   place-items: center;

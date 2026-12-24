@@ -80,6 +80,9 @@ QtObject {
         return fake.calls.filter(call => call[0] === name).length
     }
     function settingsJson() { return JSON.stringify(fake.prefs) }
+    property var granted: []
+    function permissionsJson() { return JSON.stringify(fake.granted) }
+    function openPermission(id) { record("openPermission", [id]) }
     function statusJson() { return JSON.stringify(fake.info) }
     function importSources() { return JSON.stringify(fake.sources) }
     function trayAvailable() { return fake.tray }

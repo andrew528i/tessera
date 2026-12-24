@@ -1,7 +1,9 @@
-use std::io::Write;
+use std::io::{BufRead, BufReader, Write};
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::ptr;
+use std::time::{Duration, Instant};
 
 use tessera_api::local::{Stream, desktop_address};
 use windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE;
@@ -9,6 +11,8 @@ use windows_sys::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot
 use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW};
 use windows_sys::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow};
 
+const DESKTOP: &str = "tessera-desktop.exe";
+const START_WAIT: Duration = Duration::from_secs(10);
 const SHELL: &str = "cmd.exe";
 
 pub fn started_by(browser: impl Fn(&Path) -> bool) -> bool {
@@ -21,8 +25,29 @@ pub fn started_by(browser: impl Fn(&Path) -> bool) -> bool {
 }
 
 pub fn show_quick() -> Result<(), String> {
+    if ask_quick().is_ok() {
+        return Ok(());
+    }
+    let program = std::env::current_exe().map_err(|error| error.to_string())?.with_file_name(DESKTOP);
+    Command::new(program).arg("--service").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map_err(|error| error.to_string())?;
+    let deadline = Instant::now() + START_WAIT;
+    while Instant::now() < deadline {
+        if ask_quick().is_ok() {
+            return Ok(());
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    Err("it did not answer".to_owned())
+}
+
+fn ask_quick() -> std::io::Result<()> {
     unsafe { AllowSetForegroundWindow(ASFW_ANY) };
-    Stream::connect(desktop_address()).and_then(|mut desktop| desktop.write_all(b"quick\n")).map_err(|error| error.to_string())
+    let stream = Stream::connect(desktop_address())?;
+    stream.set_read_timeout(Some(START_WAIT))?;
+    (&stream).write_all(b"quick\n")?;
+    let mut answer = String::new();
+    BufReader::new(&stream).read_line(&mut answer)?;
+    if answer.trim() == "ok" { Ok(()) } else { Err(std::io::Error::other("Tessera Desktop refused the request")) }
 }
 
 fn parent(process: u32) -> Option<u32> {

@@ -28,6 +28,7 @@ use super::{Event, SINK, Sink};
 
 pub use typing::Typer;
 
+pub const DEFAULT_SHORTCUT: &str = "Super+Shift+P";
 const SERVICE: &str = "dev.panzer.tessera.Desktop";
 const PATH: &str = "/Desktop";
 const SERVICE_FILE: &str = "dbus-1/services/dev.panzer.tessera.Desktop.service";
@@ -163,6 +164,16 @@ pub fn import_totp(uri: &str) -> Result<(), String> {
     })
     .map(drop)
     .map_err(|error| error.to_string())
+}
+
+pub fn permissions() -> Vec<serde_json::Value> {
+    Vec::new()
+}
+
+pub fn open_permission(_id: &str) {}
+
+pub fn confirm_quit() -> bool {
+    true
 }
 
 pub fn hand_over() {

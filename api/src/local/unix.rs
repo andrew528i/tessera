@@ -13,6 +13,11 @@ pub fn default_socket() -> std::path::PathBuf {
     std::path::PathBuf::from("/run/tessera/tessera.sock")
 }
 
+#[cfg(target_os = "linux")]
+pub fn default_state() -> std::path::PathBuf {
+    std::path::PathBuf::from("/var/lib/tessera")
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct User(u32);
 

@@ -2,16 +2,21 @@
 
 #include <cstdint>
 
-class QMimeData;
+class QIcon;
+class QString;
 class QWindow;
 
 namespace tessera::platform {
 
+void prepare();
 void applyWindow(QWindow* window, bool dark);
 bool grabKeyboard(QWindow* window);
 void releaseKeyboard();
 std::uint64_t parentWindow(QWindow* window);
-void markSecret(QMimeData* data);
+void copySecret(const QString& text);
+bool clearSecretIf(const QString& text);
+QIcon trayIcon(int state);
+bool trayClickToggles();
 bool useSoftwareWithoutOpenGL();
 
 }

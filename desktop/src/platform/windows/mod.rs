@@ -25,7 +25,10 @@ use super::{Event, SINK, Sink};
 pub use target::still_active;
 pub use typing::Typer;
 
+pub const DEFAULT_SHORTCUT: &str = "Super+Shift+P";
+
 unsafe extern "C" {
+    fn tesseraConfirmQuit(title: *const u16, text: *const u16, quit: *const u16, cancel: *const u16, silence: *const u16) -> bool;
     fn tesseraNotify(summary: *const u16, body: *const u16);
     fn tesseraRaise(quick: bool);
 }
@@ -70,6 +73,24 @@ pub fn import_totp(uri: &str) -> Result<(), String> {
 }
 
 pub fn hand_over() {}
+
+pub fn permissions() -> Vec<serde_json::Value> {
+    Vec::new()
+}
+
+pub fn open_permission(_id: &str) {}
+
+pub fn confirm_quit() -> bool {
+    let [title, text, quit, cancel, silence] = [
+        "Quit Tessera?",
+        "Sync and filling in your browsers stop until you open Tessera again.",
+        "Quit",
+        "Cancel",
+        "Do not ask again",
+    ]
+    .map(|text| tessera_core::windows::wide(crate::native::tr(text)));
+    unsafe { tesseraConfirmQuit(title.as_ptr(), text.as_ptr(), quit.as_ptr(), cancel.as_ptr(), silence.as_ptr()) }
+}
 
 pub fn newer_install() -> Option<String> {
     None

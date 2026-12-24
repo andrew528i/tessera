@@ -89,7 +89,7 @@ pub enum Update {
     Screen { screen: &'static str, data: String },
     ScreenFailed { screen: &'static str },
     UndoAvailable(bool),
-    TypingFailed { message: String, offer_copy: bool, secret: bool },
+    TypingFailed { message: String, offer_copy: bool, secret: bool, permission: bool },
     WithdrawCopy,
     Throttled(u32),
     SearchReady,
@@ -1691,14 +1691,21 @@ impl Controller {
         if failure.message.is_empty() {
             return;
         }
-        self.typing_failed(failure.message, failure.offer_copy, value);
+        self.typing_failed(failure.message, failure.offer_copy, failure.permission, value);
     }
 
-    fn typing_failed(&mut self, message: String, offer_copy: bool, value: Option<(Zeroizing<String>, bool)>) {
+    fn typing_failed(&mut self, message: String, offer_copy: bool, permission: bool, value: Option<(Zeroizing<String>, bool)>) {
         eprintln!("Auto-Type stopped: {message}");
         self.offered = value.filter(|_| offer_copy);
         let secret = self.offered.as_ref().is_some_and(|(_, secret)| *secret);
-        self.ui(Update::TypingFailed { message, offer_copy: self.offered.is_some(), secret });
+        self.ui(Update::TypingFailed { message, offer_copy: self.offered.is_some(), secret, permission });
+    }
+
+    pub fn typing_allowed(&mut self) {
+        self.withdraw_copy_offer();
+        if self.window.visible {
+            self.ui(Update::Status("Auto-Type is allowed now. Choose the value again.".into()));
+        }
     }
 
     pub fn accept_copy_offer(&mut self) {
@@ -3136,7 +3143,7 @@ impl Controller {
         if let Some((message, offer_copy)) = refusal {
             self.typing_finished();
             let value = self.typing_value.take();
-            self.typing_failed(message, offer_copy, value);
+            self.typing_failed(message, offer_copy, false, value);
             return;
         }
         self.effects.push(Effect::Type { text: value, expected, valid_until });
@@ -3705,7 +3712,7 @@ mod tests {
                     Update::ClearSecrets => "clear secrets".to_owned(),
                     Update::Entries { entries, .. } => format!("entries {}", entries.len()),
                     Update::Error(message) => format!("error {message}"),
-                    Update::TypingFailed { message, offer_copy, secret } => format!("typing failed {offer_copy} {secret} {message}"),
+                    Update::TypingFailed { message, offer_copy, secret, .. } => format!("typing failed {offer_copy} {secret} {message}"),
                     Update::WithdrawCopy => "withdraw copy".to_owned(),
                     Update::Status(message) => format!("status {message}"),
                     Update::Duplicate { editor, path, .. } => format!("duplicate {editor} {path}"),

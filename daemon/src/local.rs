@@ -30,7 +30,7 @@ use tessera_net::invites::INVITE_MILLIS;
 use tessera_net::{Invite, PeerClient};
 use zeroize::Zeroizing;
 
-use crate::browsers;
+use crate::extensions;
 use crate::passkeys;
 use crate::state::{Shared, locked};
 use crate::system;
@@ -628,8 +628,8 @@ impl Session {
 
     fn browser_pair(&self, name: &str, token: &Secret) -> Reply {
         match self.shared.browsers.ask(name, token)? {
-            browsers::Asked::Paired => ok(BrowserPairing { paired: true, code: None }),
-            browsers::Asked::Waiting(code) => ok(BrowserPairing { paired: false, code: Some(code) }),
+            extensions::Asked::Paired => ok(BrowserPairing { paired: true, code: None }),
+            extensions::Asked::Waiting(code) => ok(BrowserPairing { paired: false, code: Some(code) }),
         }
     }
 

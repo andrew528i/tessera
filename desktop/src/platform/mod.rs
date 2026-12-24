@@ -6,12 +6,15 @@ mod system;
 #[cfg(windows)]
 #[path = "windows/mod.rs"]
 mod system;
+#[cfg(target_os = "macos")]
+#[path = "macos/mod.rs"]
+mod system;
 
 use std::sync::{Arc, OnceLock};
 
 pub use system::{
-    Desktop, Typer, autostart, cache_dir, config_dir, file_dialog, guard, hand_over, import_totp, newer_install, notify, notify_open, on_vpn, open_running, quick_running, raise_main,
-    raise_quick, raise_running, register_app, running, screenshot, show_running, still_active,
+    DEFAULT_SHORTCUT, Desktop, Typer, autostart, cache_dir, config_dir, confirm_quit, file_dialog, guard, hand_over, import_totp, newer_install, notify, notify_open, on_vpn, open_permission, open_running, permissions,
+    quick_running, raise_main, raise_quick, raise_running, register_app, running, screenshot, show_running, still_active,
 };
 
 type Sink = Arc<dyn Fn(Event) + Send + Sync>;
@@ -22,15 +25,21 @@ static SINK: OnceLock<Sink> = OnceLock::new();
 pub struct TypeFailure {
     pub message: String,
     pub offer_copy: bool,
+    pub permission: bool,
 }
 
 impl TypeFailure {
     pub fn stop(message: String) -> Self {
-        Self { message, offer_copy: false }
+        Self { message, offer_copy: false, permission: false }
     }
 
     pub fn offer(message: String) -> Self {
-        Self { message, offer_copy: true }
+        Self { message, offer_copy: true, permission: false }
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn permission(message: String) -> Self {
+        Self { message, offer_copy: true, permission: true }
     }
 
     pub fn window_changed() -> Self {
@@ -38,6 +47,7 @@ impl TypeFailure {
     }
 }
 
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub enum Event {
     Show,
     Quick,
@@ -52,6 +62,8 @@ pub enum Event {
     FocusFollowsMouse(bool),
     ReducedMotion(bool),
     QuickDeactivated,
+    #[cfg_attr(target_os = "linux", allow(dead_code))]
+    TypingAllowed,
 }
 
 pub fn typeable(character: char) -> bool {

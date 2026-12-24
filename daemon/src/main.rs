@@ -1,5 +1,5 @@
 mod agent;
-mod browsers;
+mod extensions;
 mod features;
 mod local;
 mod legacy;
@@ -23,13 +23,14 @@ use tokio::sync::broadcast;
 
 use crate::legacy::LegacyPeer;
 use crate::push::Push;
-use crate::nearby::Nearby;
 use crate::state::{Listen, Shared};
+
+const TAKEOVER: Duration = Duration::from_secs(10);
 
 #[derive(Parser)]
 #[command(name = "tesserad", version, about = "Tessera daemon: this device's replica, its peer server and the local socket")]
 struct Args {
-    #[arg(long, default_value_os_t = system::state_directory())]
+    #[arg(long, default_value_os_t = tessera_api::default_state())]
     state: PathBuf,
     #[arg(long, default_value_os_t = tessera_api::default_socket())]
     socket: PathBuf,
@@ -48,6 +49,8 @@ struct Args {
     push_credentials: Option<PathBuf>,
     #[arg(long, default_value_t = 300, help = "Seconds between background syncs while unlocked")]
     interval: u64,
+    #[arg(long, hide = true, help = "End when standard input closes, for the program that starts the daemon and must not outlive it")]
+    with_parent: bool,
 }
 
 fn main() -> ExitCode {
@@ -59,8 +62,10 @@ fn main() -> ExitCode {
     system::harden();
     let sockets: Vec<PathBuf> = std::iter::once(args.socket.clone()).chain(args.agent.clone()).collect();
     let result = run(args);
-    for socket in sockets {
-        let _ = std::fs::remove_file(socket);
+    if !matches!(&result, Err(error) if error.is::<AlreadyServed>()) {
+        for socket in sockets {
+            let _ = std::fs::remove_file(socket);
+        }
     }
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -92,8 +97,42 @@ fn migrate(state: &Path) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+#[derive(Debug)]
+struct AlreadyServed;
+
+impl std::fmt::Display for AlreadyServed {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("another tesserad already serves this vault")
+    }
+}
+
+impl std::error::Error for AlreadyServed {}
+
+fn only_daemon(state: &Path) -> Result<std::fs::File, Box<dyn std::error::Error>> {
+    let lock = std::fs::OpenOptions::new().write(true).create(true).truncate(false).open(state.join("tesserad.lock"))?;
+    let deadline = std::time::Instant::now() + TAKEOVER;
+    loop {
+        match lock.try_lock() {
+            Ok(()) => return Ok(lock),
+            Err(std::fs::TryLockError::WouldBlock) if std::time::Instant::now() < deadline => std::thread::sleep(Duration::from_millis(50)),
+            Err(std::fs::TryLockError::WouldBlock) => return Err(AlreadyServed.into()),
+            Err(std::fs::TryLockError::Error(error)) => return Err(error.into()),
+        }
+    }
+}
+
+fn parent_gone() -> tokio::sync::oneshot::Receiver<()> {
+    let (gone, waiting) = tokio::sync::oneshot::channel();
+    std::thread::spawn(move || {
+        let _ = std::io::copy(&mut std::io::stdin().lock(), &mut std::io::sink());
+        let _ = gone.send(());
+    });
+    waiting
+}
+
 fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
     system::create_state(&args.state)?;
+    let _lock = if args.with_parent { Some(only_daemon(&args.state)?) } else { None };
     let identity = Identity::load_or_create(&args.state.join("identity.pk8"))?;
     migrate(&args.state)?;
     let legacy = legacy_devices(&args.state.join("devices.json"))?;
@@ -102,7 +141,6 @@ fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
     let name = tessera_core::members::device_name(&args.name.unwrap_or_else(|| system::host_name().unwrap_or_else(|| "Desktop".into())))?;
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
     let mut shared = Shared::new(args.state.clone(), identity, name, listen, legacy, legacy_peer, runtime.handle().clone())?;
-    shared.nearby = Nearby::start(&shared.me, None).map_err(|error| eprintln!("tesserad: other devices cannot find this one by its key: {error}")).ok();
     let shared_for_push: Arc<std::sync::OnceLock<Arc<Shared>>> = Arc::new(std::sync::OnceLock::new());
     if let Some(credentials) = &args.push_credentials {
         let lookup = shared_for_push.clone();
@@ -111,6 +149,9 @@ fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
     }
     let shared = Arc::new(shared);
     let _ = shared_for_push.set(shared.clone());
+    if shared.has_other_devices() {
+        shared.nearby();
+    }
     shared.start_configured_listen().map_err(|error| format!("the daemon cannot listen for other devices: {}", error.message))?;
     #[cfg(unix)]
     let owner = User::named(&args.owner)?;
@@ -149,7 +190,17 @@ fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
                 let _ = syncer.sync_all().await;
             }
         });
-        system::stopped().await?;
+        let parent = args.with_parent.then(parent_gone);
+        let orphaned = async {
+            match parent {
+                Some(gone) => drop(gone.await),
+                None => std::future::pending().await,
+            }
+        };
+        tokio::select! {
+            stopped = system::stopped() => stopped?,
+            _ = orphaned => {}
+        }
         Ok::<_, Box<dyn std::error::Error>>(())
     })?;
     Ok(())

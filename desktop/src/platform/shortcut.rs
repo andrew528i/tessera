@@ -7,6 +7,7 @@ pub enum Backend {
     Manual,
 }
 
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reason {
     Declined,
@@ -30,6 +31,7 @@ impl Reason {
     }
 }
 
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Status {
     Pending,

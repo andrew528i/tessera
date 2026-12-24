@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import "../Keys.js" as Shown
 
 TestCase {
     id: testCase
@@ -1309,6 +1310,41 @@ TestCase {
         compare(named("shortcutCommand").text, "tessera-desktop --quick")
         compare(show({ "shortcutState": "off", "shortcutReason": "conflict", "shortcutBackend": "system", "shortcutConfigurable": false }), "Super+Shift+P is off: another program uses it")
         verify(named("shortcutRetry").visible && !named("shortcutConfigure").visible)
+    }
+
+    function test_shortcuts_are_shown_the_way_the_computer_shows_them() {
+        compare(Shown.hint("Esc / Ctrl+D", false), "Esc / Ctrl+D")
+        compare(Shown.hint("Ctrl+Alt+1…5", true), "⌥⌘1…5")
+        compare(Shown.hint("Journal (Ctrl+Shift+A)", true), "Journal (⇧⌘A)")
+        compare(Shown.hint("Strg+Umschalt+A", true), "⇧⌘A")
+        compare(Shown.hint("Ctrl+Enter", true), "⌘↩")
+        compare(Shown.hint("Copy", true), "Copy")
+        compare(Shown.combination("Super+Ctrl+P", true), "⌃⌘P")
+        compare(Shown.combination("Super+Ctrl+P", false), "Super+Ctrl+P")
+        compare(Shown.combination("", true), "")
+        compare(Shown.recorded(true, false, false, true, false), "Super+Shift+")
+        compare(Shown.recorded(true, false, false, true, true), "Ctrl+Shift+", "Qt calls the Control key of a Mac Meta")
+        compare(Shown.recorded(false, true, true, false, true), "Super+Alt+")
+    }
+
+    function test_permissions_are_shown_only_where_the_system_has_them_and_follow_it() {
+        main.selectSection("settings")
+        settle()
+        verify(!named("permissionsCard").visible, "Linux has no such list")
+        main.selectSection("passwords")
+        fake.granted = [{ "id": "accessibility", "state": "off" }, { "id": "notifications", "state": "unasked" }]
+        main.selectSection("settings")
+        settle()
+        tryVerify(() => named("permissionsCard").visible)
+        verify(!named("permission-notifications").visible, "a permission nobody asked for yet needs no button")
+        named("permission-accessibility").clicked()
+        compare(fake.last("openPermission"), ["openPermission", "accessibility"])
+        fake.granted = [{ "id": "accessibility", "state": "granted" }, { "id": "notifications", "state": "denied" }]
+        tryVerify(() => !named("permission-accessibility").visible, 4000, "a permission given in the system settings is noticed")
+        verify(named("permission-notifications").visible)
+        fake.granted = [{ "id": "accessibility", "state": "off" }, { "id": "notifications", "state": "denied" }]
+        tryVerify(() => named("permission-accessibility").visible, 4000, "and so is one that was taken back")
+        fake.granted = []
     }
 
     function test_recording_a_shortcut_never_keeps_the_keyboard() {

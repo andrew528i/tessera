@@ -29,7 +29,8 @@ static BROKEN: AtomicBool = AtomicBool::new(false);
 
 #[cfg(test)]
 #[used]
-#[cfg_attr(not(windows), unsafe(link_section = ".init_array"))]
+#[cfg_attr(target_os = "linux", unsafe(link_section = ".init_array"))]
+#[cfg_attr(target_os = "macos", unsafe(link_section = "__DATA,__mod_init_func"))]
 #[cfg_attr(windows, unsafe(link_section = ".CRT$XCU"))]
 static ISOLATION_GUARD: extern "C" fn() = stop_unless_isolated;
 

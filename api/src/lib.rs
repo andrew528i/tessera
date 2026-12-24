@@ -13,7 +13,26 @@ use zeroize::Zeroizing;
 
 use crate::local::Stream;
 #[cfg(any(target_os = "linux", windows))]
-pub use crate::local::default_socket;
+pub use crate::local::{default_socket, default_state};
+
+#[cfg(target_os = "macos")]
+pub fn home() -> PathBuf {
+    std::env::var_os("TESSERA_HOME")
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .or_else(|| std::env::home_dir().map(|home| home.join("Library/Application Support/Tessera")))
+        .unwrap_or_else(|| PathBuf::from("/var/empty/Tessera"))
+}
+
+#[cfg(target_os = "macos")]
+pub fn default_socket() -> PathBuf {
+    home().join("tessera.sock")
+}
+
+#[cfg(target_os = "macos")]
+pub fn default_state() -> PathBuf {
+    home().join("vault.noindex")
+}
 
 pub const MAX_LINE: u64 = (tessera_core::import::MAX_FILE as u64) * 4 + 1024 * 1024;
 

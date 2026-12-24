@@ -9,9 +9,9 @@ pub use unix::{Listener, Stream, User, peer};
 pub use windows::{Listener, Stream, User, desktop_address, peer};
 
 #[cfg(target_os = "linux")]
-pub use unix::default_socket;
+pub use unix::{default_socket, default_state};
 #[cfg(windows)]
-pub use windows::default_socket;
+pub use windows::{default_socket, default_state};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reach {

@@ -2,7 +2,9 @@
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QMimeData>
+#include <QtGui/QClipboard>
 #include <QtGui/QGuiApplication>
+#include <QtGui/QIcon>
 #include <QtGui/QOpenGLContext>
 #include <QtGui/QWindow>
 #include <QtGui/qguiapplication_platform.h>
@@ -70,6 +72,10 @@ const Xlib* xlib()
 
 }
 
+void prepare()
+{
+}
+
 void applyWindow(QWindow* window, bool dark)
 {
     const Xlib* x = xlib();
@@ -133,9 +139,40 @@ std::uint64_t parentWindow(QWindow* window)
     return window->winId();
 }
 
-void markSecret(QMimeData* data)
+void copySecret(const QString& text)
 {
+    auto* data = new QMimeData;
+    data->setText(text);
     data->setData(QStringLiteral("x-kde-passwordManagerHint"), QByteArrayLiteral("secret"));
+    QGuiApplication::clipboard()->setMimeData(data);
+}
+
+bool clearSecretIf(const QString& text)
+{
+    auto* clipboard = QGuiApplication::clipboard();
+    const QString current = clipboard->text();
+    if (!current.isEmpty()) {
+        if (current != text) {
+            return false;
+        }
+        clipboard->clear();
+        return true;
+    }
+    if (!clipboard->ownsClipboard()) {
+        return false;
+    }
+    clipboard->clear();
+    return true;
+}
+
+QIcon trayIcon(int)
+{
+    return {};
+}
+
+bool trayClickToggles()
+{
+    return true;
 }
 
 bool useSoftwareWithoutOpenGL()

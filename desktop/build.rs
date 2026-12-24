@@ -92,6 +92,7 @@ fn main() {
     let native = match std::env::var("CARGO_CFG_TARGET_OS").as_deref() {
         Ok("linux") => "cpp/native_linux.cpp",
         Ok("windows") => "cpp/native_windows.cpp",
+        Ok("macos") => "cpp/native_mac.mm",
         system => panic!("Tessera Desktop has no platform code for {system:?}"),
     };
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -100,6 +101,7 @@ fn main() {
         "qml/Theme.js",
         "qml/Versions.js",
         "qml/Hints.js",
+        "qml/Keys.js",
         "qml/Groups.js",
         "qml/Icons.js",
         "qml/qr-code.png",
@@ -145,13 +147,30 @@ fn main() {
         println!("cargo::rustc-link-lib=dwmapi");
         println!("cargo::rustc-link-lib=user32");
     }
-    CxxQtBuilder::new_qml_module(QmlModule::new("dev.panzer.tessera.desktop").qml_files(QML))
+    if native == "cpp/native_mac.mm" {
+        println!("cargo::rerun-if-changed=cpp/native_mac.mm");
+        println!("cargo::rerun-if-changed=cpp/platform.h");
+        for framework in ["AppKit", "ApplicationServices", "Carbon", "ScreenCaptureKit", "ServiceManagement", "UserNotifications"] {
+            println!("cargo::rustc-link-lib=framework={framework}");
+        }
+        println!("cargo::rustc-link-arg=-Wl,-rpath,@executable_path/../Frameworks");
+    }
+    let builder = CxxQtBuilder::new_qml_module(QmlModule::new("dev.panzer.tessera.desktop").qml_files(QML))
         .qt_module("Quick")
         .qt_module("Widgets")
         .files(["src/backend.rs", "src/native.rs"])
         .cpp_file("cpp/native.cpp")
         .cpp_file(native)
         .cpp_file("cpp/highlighter.cpp")
-        .qrc_resources(resources)
-        .build();
+        .qrc_resources(resources);
+    let builder = if native == "cpp/native_mac.mm" {
+        unsafe {
+            builder.cc_builder(|compiler| {
+                compiler.flag("-fobjc-arc");
+            })
+        }
+    } else {
+        builder
+    };
+    builder.build();
 }

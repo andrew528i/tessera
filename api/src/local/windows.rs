@@ -32,6 +32,10 @@ pub fn default_socket() -> PathBuf {
     address("tessera")
 }
 
+pub fn default_state() -> PathBuf {
+    std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_default().join("Tessera")
+}
+
 pub fn desktop_address() -> PathBuf {
     address("tessera-desktop")
 }

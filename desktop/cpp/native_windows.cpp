@@ -2,11 +2,12 @@
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QMimeData>
-#include <QtCore/QTimer>
+#include <QtCore/QSettings>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QWindow>
-#include <QtWidgets/QApplication>
-#include <QtWidgets/QSystemTrayIcon>
+#include <QtWidgets/QCheckBox>
+#include <QtWidgets/QMessageBox>
+#include <QtWidgets/QPushButton>
 
 #include <windows.h>
 #include <dwmapi.h>
@@ -55,6 +56,11 @@ void markSecret(QMimeData* data)
     data->setData(clipboardFormat("CanUploadToCloudClipboard"), no);
 }
 
+bool trayClickToggles()
+{
+    return true;
+}
+
 bool useSoftwareWithoutOpenGL()
 {
     return false;
@@ -83,4 +89,26 @@ extern "C" void tesseraRaise(bool quick)
             SetForegroundWindow(handle);
         }
     }
+}
+
+extern "C" bool tesseraConfirmQuit(const char16_t* title, const char16_t* text, const char16_t* quit, const char16_t* cancel, const char16_t* silence)
+{
+    const QString key = QStringLiteral("quitWithoutAsking");
+    if (QSettings().value(key).toBool()) {
+        return true;
+    }
+    QMessageBox question(QMessageBox::Question, QStringLiteral("Tessera"), QString::fromUtf16(title));
+    question.setInformativeText(QString::fromUtf16(text));
+    auto* confirmed = question.addButton(QString::fromUtf16(quit), QMessageBox::AcceptRole);
+    question.setDefaultButton(question.addButton(QString::fromUtf16(cancel), QMessageBox::RejectRole));
+    auto* always = new QCheckBox(QString::fromUtf16(silence));
+    question.setCheckBox(always);
+    question.exec();
+    if (question.clickedButton() != confirmed) {
+        return false;
+    }
+    if (always->isChecked()) {
+        QSettings().setValue(key, true);
+    }
+    return true;
 }

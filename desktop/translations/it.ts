@@ -165,7 +165,7 @@
 <context>
     <name>AddDeviceDialog</name>
     <message>
-        <location filename="../qml/AddDeviceDialog.qml" line="+101" />
+        <location filename="../qml/AddDeviceDialog.qml" line="+107" />
         <source>Add a device</source>
         <translation>Aggiungi un dispositivo</translation>
     </message>
@@ -190,9 +190,19 @@
         <translation>Connessione a %1…</translation>
     </message>
     <message>
+        <location line="+0" />
+        <source>Connecting to the new device…</source>
+        <translation>Connessione al nuovo dispositivo…</translation>
+    </message>
+    <message>
         <location line="+1" />
         <source>%1 cannot be reached</source>
         <translation>%1 non è raggiungibile</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>The new device cannot be reached</source>
+        <translation>Il nuovo dispositivo non è raggiungibile</translation>
     </message>
     <message>
         <location line="+1" />
@@ -260,38 +270,43 @@
         <translation>Mostra a questa fotocamera il codice sullo schermo del nuovo dispositivo.</translation>
     </message>
     <message>
-        <location line="+11" />
-        <source>Copy the link of this vault to the new device, or paste the link that the new device shows.</source>
-        <translation>Copia il link di questa cassaforte sul nuovo dispositivo oppure incolla il link mostrato dal nuovo dispositivo.</translation>
-    </message>
-    <message>
-        <location line="+7" />
+        <location line="+18" />
         <source>Link from the new device</source>
         <translation>Link del nuovo dispositivo</translation>
     </message>
     <message>
-        <location line="+20" />
+        <location line="+10" />
         <source>Continue</source>
         <translation>Continua</translation>
     </message>
     <message>
-        <location line="+7" />
+        <location line="+18" />
         <location line="+2" />
         <source>Copied</source>
         <translation>Copiata</translation>
     </message>
     <message>
-        <location line="-2" />
-        <source>Copy the link of this vault</source>
-        <translation>Copia il link di questa cassaforte</translation>
-    </message>
-    <message>
-        <location line="+11" />
+        <location line="-215" />
         <source>Paste the link from the new device first</source>
         <translation>Incolla prima il link del nuovo dispositivo</translation>
     </message>
     <message>
-        <location line="+24" />
+        <location line="+178" />
+        <source>The new device shows its link after “I already use Tessera on another device” → “Use a link”.</source>
+        <translation>Il nuovo dispositivo mostra il suo link dopo «Uso già Tessera su un altro dispositivo» → «Usa un link».</translation>
+    </message>
+    <message>
+        <location line="+28" />
+        <source>Or give the link of this vault to the new device</source>
+        <translation>Oppure passa il link di questa cassaforte al nuovo dispositivo</translation>
+    </message>
+    <message>
+        <location line="+7" />
+        <source>Copy link</source>
+        <translation>Copia il link</translation>
+    </message>
+    <message>
+        <location line="+27" />
         <source>This phone gets a copy of everything in your vault. Add it only if it is yours and you see it in front of you.</source>
         <translation>Questo telefono riceve una copia di tutta la cassaforte. Aggiungilo solo se è tuo e ce l’hai davanti.</translation>
     </message>
@@ -332,12 +347,7 @@
         <translation>Ora i tuoi dispositivi possono connettersi a questo computer per restare sincronizzati. Puoi cambiarlo nelle Impostazioni.</translation>
     </message>
     <message>
-        <location line="-23" />
-        <source>If that was not you, choose Start over on %1 and scan its new code.</source>
-        <translation>Se non sei stato tu, scegli Ricomincia su %1 e scansiona il nuovo codice.</translation>
-    </message>
-    <message>
-        <location line="+1" />
+        <location line="-22" />
         <source>Open the code on the new device again and scan it.</source>
         <translation>Apri di nuovo il codice sul nuovo dispositivo e scansionalo.</translation>
     </message>
@@ -382,7 +392,7 @@
         <translation>Aggiungi</translation>
     </message>
     <message>
-        <location line="-195" />
+        <location line="-188" />
         <source>Could not check the connection setting</source>
         <translation>Impossibile verificare l&apos;impostazione di connessione</translation>
     </message>
@@ -397,7 +407,12 @@
         <translation>Codice di associazione</translation>
     </message>
     <message>
-        <location line="+208" />
+        <location line="+152" />
+        <source>If that was not you, choose Start over on the new device and scan its new code.</source>
+        <translation>Se non sei stato tu, scegli Ricomincia sul nuovo dispositivo e scansiona il nuovo codice.</translation>
+    </message>
+    <message>
+        <location line="+49" />
         <source>Done</source>
         <translation>Fatto</translation>
     </message>
@@ -3423,7 +3438,7 @@
 <context>
     <name>JoinPage</name>
     <message>
-        <location filename="../qml/JoinPage.qml" line="+46" />
+        <location filename="../qml/JoinPage.qml" line="+53" />
         <source>This is the code of another new device. Scan the code of a device that already has your vault.</source>
         <translation>Questo è il codice di un altro dispositivo nuovo. Scansiona quello di un dispositivo che ha già la cassaforte.</translation>
     </message>
@@ -3453,7 +3468,7 @@
         <translation>Unisciti alla tua cassaforte</translation>
     </message>
     <message>
-        <location line="+18" />
+        <location line="+19" />
         <source>On your phone or another device that already has your vault, open Devices, choose Add a device and scan this code.</source>
         <translation>Sul telefono o su un altro dispositivo che ha già la cassaforte, apri Dispositivi, scegli Aggiungi un dispositivo e scansiona questo codice.</translation>
     </message>
@@ -3503,17 +3518,12 @@
         <translation>Sul dispositivo che ha la cassaforte, apri Dispositivi → Aggiungi un dispositivo e mostra il codice a questa fotocamera.</translation>
     </message>
     <message>
-        <location line="+13" />
-        <source>Open Devices → Add a device on the device that has your vault. Copy its link here, or copy the link of this computer there.</source>
-        <translation>Apri Dispositivi → Aggiungi un dispositivo sul dispositivo che ha la cassaforte. Copia qui il suo link, oppure copia lì il link di questo computer.</translation>
-    </message>
-    <message>
-        <location line="+7" />
+        <location line="+23" />
         <source>Link from the other device</source>
         <translation>Link dell’altro dispositivo</translation>
     </message>
     <message>
-        <location line="+20" />
+        <location line="+10" />
         <source>Joining…</source>
         <translation>Accesso in corso…</translation>
     </message>
@@ -3523,23 +3533,33 @@
         <translation>Unisciti alla cassaforte</translation>
     </message>
     <message>
-        <location line="+7" />
+        <location line="+25" />
         <location line="+2" />
         <source>Copied</source>
         <translation>Copiata</translation>
     </message>
     <message>
-        <location line="-2" />
-        <source>Copy the link of this computer</source>
-        <translation>Copia il link di questo computer</translation>
-    </message>
-    <message>
-        <location line="+12" />
+        <location line="-241" />
         <source>Paste the link from the other device first</source>
         <translation>Incolla prima il link dell’altro dispositivo</translation>
     </message>
     <message>
-        <location line="+17" />
+        <location line="+196" />
+        <source>The device that has your vault shows its link under Devices → Add a device.</source>
+        <translation>Il dispositivo che ha la cassaforte mostra il suo link in Dispositivi → Aggiungi un dispositivo.</translation>
+    </message>
+    <message>
+        <location line="+36" />
+        <source>Or give this computer’s link to the other device</source>
+        <translation>Oppure passa il link di questo computer all’altro dispositivo</translation>
+    </message>
+    <message>
+        <location line="+7" />
+        <source>Copy link</source>
+        <translation>Copia il link</translation>
+    </message>
+    <message>
+        <location line="+21" />
         <source>%1 scanned the code. Choose Add there, and your vault comes to this computer.</source>
         <translation>%1 ha scansionato il codice. Scegli Aggiungi lì e la cassaforte arriverà su questo computer.</translation>
     </message>

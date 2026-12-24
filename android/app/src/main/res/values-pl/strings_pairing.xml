@@ -45,7 +45,9 @@
     <string name="guest_known">%1$s jest już w sejfie.</string>
     <string name="guest_declined">Nie dodano: %1$s</string>
     <string name="guest_taken">Inne urządzenie już użyło tego kodu</string>
-    <string name="guest_taken_text">Jeśli to nie Ty, wybierz na %1$s Zacznij od nowa i zeskanuj nowy kod.</string>
+    <string name="guest_taken_text">Jeśli to nie Ty, wybierz na nowym urządzeniu Zacznij od nowa i zeskanuj nowy kod.</string>
+    <string name="guest_connecting_new">Łączenie z nowym urządzeniem…</string>
+    <string name="guest_unreachable_new">Nie można połączyć się z nowym urządzeniem</string>
     <string name="guest_cancelled">%1$s już nie czeka</string>
     <string name="guest_expired">Kod wygasł</string>
     <string name="guest_again_text">Otwórz ponownie kod na nowym urządzeniu i zeskanuj go.</string>

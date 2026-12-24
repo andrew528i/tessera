@@ -45,7 +45,9 @@
     <string name="guest_known">%1$s уже есть в хранилище.</string>
     <string name="guest_declined">Не добавлено: %1$s</string>
     <string name="guest_taken">Этот код уже использован другим устройством</string>
-    <string name="guest_taken_text">Если это были не вы, выберите «Начать заново» на %1$s и отсканируйте новый код.</string>
+    <string name="guest_taken_text">Если это были не вы, выберите «Начать заново» на новом устройстве и отсканируйте новый код.</string>
+    <string name="guest_connecting_new">Подключение к новому устройству…</string>
+    <string name="guest_unreachable_new">Не удаётся связаться с новым устройством</string>
     <string name="guest_cancelled">%1$s больше не ждёт</string>
     <string name="guest_expired">Срок действия кода истёк</string>
     <string name="guest_again_text">Снова откройте код на новом устройстве и отсканируйте его.</string>

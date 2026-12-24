@@ -45,7 +45,9 @@
     <string name="guest_known">%1$s est déjà dans votre coffre-fort.</string>
     <string name="guest_declined">%1$s n’a pas été ajouté</string>
     <string name="guest_taken">Un autre appareil a déjà utilisé ce code</string>
-    <string name="guest_taken_text">Si ce n’était pas vous, choisissez Recommencer sur %1$s et scannez le nouveau code.</string>
+    <string name="guest_taken_text">Si ce n’était pas vous, choisissez Recommencer sur le nouvel appareil et scannez son nouveau code.</string>
+    <string name="guest_connecting_new">Connexion au nouvel appareil…</string>
+    <string name="guest_unreachable_new">Le nouvel appareil est injoignable</string>
     <string name="guest_cancelled">%1$s n’attend plus</string>
     <string name="guest_expired">Le code a expiré</string>
     <string name="guest_again_text">Affichez à nouveau le code sur le nouvel appareil et scannez-le.</string>

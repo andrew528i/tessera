@@ -12,6 +12,7 @@ Item {
     readonly property var join: main.join
     readonly property string stage: join.failed ? "failed" : join.stage || "starting"
     readonly property bool arriving: stage === "confirm" || stage === "copying" || stage === "joined"
+    property real codeHeight: 0
     readonly property string shownMode: arriving ? "progress" : mode
     signal backRequested()
 
@@ -34,7 +35,12 @@ Item {
     }
     function openLink(text) {
         const link = text.trim()
-        if (link.length === 0 || linkBusy) {
+        if (linkBusy) {
+            return
+        }
+        if (link.length === 0) {
+            linkError = qsTr("Paste the link from the other device first")
+            linkField.field.forceActiveFocus()
             return
         }
         linkError = ""
@@ -42,9 +48,10 @@ Item {
         main.api.joinLink(link)
     }
     function scanned(text) {
-        if (text.indexOf("tessera://join?") === 0) {
+        const code = text.toLowerCase()
+        if (code.indexOf("tessera://join/") === 0) {
             cameraScanner.problem = qsTr("This is the code of another new device. Scan the code of a device that already has your vault.")
-        } else if (text.indexOf("tessera://pair?") !== 0) {
+        } else if (code.indexOf("tessera://pair?") !== 0) {
             cameraScanner.problem = qsTr("This is not a Tessera code.")
         } else {
             mode = "link"
@@ -121,6 +128,7 @@ Item {
             ColumnLayout {
                 objectName: "joinCodeMode"
                 visible: page.shownMode === "code"
+                onImplicitHeightChanged: if (visible && page.stage === "waiting") page.codeHeight = implicitHeight
                 Layout.fillWidth: true
                 spacing: theme.spaceL
 
@@ -150,7 +158,7 @@ Item {
                 Item {
                     visible: page.stage === "waiting" || page.stage === "starting"
                     Layout.alignment: Qt.AlignHCenter
-                    Layout.preferredWidth: joinQr.limit + 2 * theme.spaceHuge
+                    Layout.preferredWidth: page.stage === "waiting" ? joinQr.width : joinQr.limit
                     Layout.preferredHeight: Layout.preferredWidth
                     QrCode {
                         id: joinQr
@@ -159,7 +167,7 @@ Item {
                         codeObjectName: "joinQr"
                         name: qsTr("Code to scan with the device that has your vault")
                         rows: page.join.link && page.main.api ? page.main.api.qrMatrix(page.join.link) : ""
-                        limit: Math.max(200, Math.min(400, page.height - 262))
+                        limit: Math.max(200, Math.min(400, page.height - 256))
                     }
                     TesseraBusyIndicator {
                         visible: page.stage === "starting"
@@ -220,61 +228,64 @@ Item {
                 objectName: "joinLinkMode"
                 visible: page.shownMode === "link"
                 Layout.fillWidth: true
+                Layout.minimumHeight: Math.min(page.codeHeight, page.height - 160)
                 spacing: theme.spaceL
 
                 Label {
                     Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
-                    text: qsTr("Open Devices → Add a device on the device that has your vault. Copy its link here, or copy the link of this computer there.")
-                    color: theme.placeholderText
+                    text: qsTr("The device that has your vault shows its link under Devices → Add a device.")
+                    color: theme.windowText
                     font.pixelSize: theme.fontBody
                 }
                 LabeledField {
                     id: linkField
                     objectName: "joinLink"
+                    Layout.topMargin: theme.spaceS
                     label: qsTr("Link from the other device")
+                    error: page.linkError
                     onAccepted: page.openLink(text)
                     onEdited: page.linkError = ""
                 }
-                Label {
-                    objectName: "joinLinkError"
-                    visible: text.length > 0
+                OverlayButton {
+                    objectName: "joinLinkSubmit"
+                    variant: "primary"
                     Layout.fillWidth: true
-                    wrapMode: Text.WordWrap
-                    text: page.linkError
-                    color: theme.danger
-                    font.pixelSize: theme.fontSmall
+                    enabled: !page.linkBusy
+                    text: page.linkBusy ? qsTr("Joining…") : qsTr("Join the vault")
+                    onClicked: page.openLink(linkField.text)
+                }
+                Rectangle {
+                    visible: !!page.join.link
+                    Layout.fillWidth: true
+                    Layout.topMargin: theme.spaceXl
+                    Layout.bottomMargin: theme.spaceXl
+                    implicitHeight: 1
+                    color: theme.mid
                 }
                 RowLayout {
+                    visible: !!page.join.link
                     Layout.fillWidth: true
-                    spacing: theme.spaceM
-                    OverlayButton {
-                        objectName: "joinLinkSubmit"
-                        variant: "primary"
-                        enabled: linkField.text.trim().length > 0 && !page.linkBusy
-                        text: page.linkBusy ? qsTr("Joining…") : qsTr("Join the vault")
-                        onClicked: page.openLink(linkField.text)
+                    spacing: theme.spaceXl
+                    Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        text: qsTr("Or give this computer’s link to the other device")
+                        color: theme.placeholderText
+                        font.pixelSize: theme.fontBody
                     }
                     OverlayButton {
                         objectName: "joinCopyLink"
                         iconName: "copy"
-                        visible: !!page.join.link
-                        text: confirmed ? qsTr("Copied") : qsTr("Copy the link of this computer")
+                        text: confirmed ? qsTr("Copied") : qsTr("Copy link")
                         onClicked: {
-                            page.main.api.copyValue(page.join.link, qsTr("Copied"), Date.now() / 1000 + 60, true)
+                            page.main.api.copyValue(page.join.link, qsTr("Copied"), 0, true)
                             confirm()
                         }
                     }
                 }
-                Label {
-                    objectName: "joinLinkHint"
-                    visible: linkField.text.trim().length === 0
-                    Layout.fillWidth: true
-                    wrapMode: Text.WordWrap
-                    text: qsTr("Paste the link from the other device first")
-                    color: theme.placeholderText
-                    font.pixelSize: theme.fontSmall
-                }
+                Item { Layout.fillHeight: true }
             }
 
             ColumnLayout {
@@ -312,7 +323,7 @@ Item {
 
             RowLayout {
                 visible: !page.arriving
-                Layout.alignment: page.mode === "link" ? Qt.AlignLeft : Qt.AlignHCenter
+                Layout.alignment: Qt.AlignHCenter
                 spacing: theme.spaceM
 
                 OverlayButton {

@@ -6,8 +6,8 @@ Rectangle {
     property int limit: 280
     property alias codeObjectName: canvas.objectName
     property string name: ""
-    implicitWidth: canvas.width + 2 * theme.spaceHuge
-    implicitHeight: canvas.height + 2 * theme.spaceHuge
+    implicitWidth: canvas.width
+    implicitHeight: canvas.height
     radius: theme.radiusL
     color: theme.qrPaper
 

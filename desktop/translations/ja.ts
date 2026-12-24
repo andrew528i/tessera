@@ -165,7 +165,7 @@
 <context>
     <name>AddDeviceDialog</name>
     <message>
-        <location filename="../qml/AddDeviceDialog.qml" line="+101" />
+        <location filename="../qml/AddDeviceDialog.qml" line="+107" />
         <source>Add a device</source>
         <translation>デバイスを追加</translation>
     </message>
@@ -190,9 +190,19 @@
         <translation>%1 に接続しています…</translation>
     </message>
     <message>
+        <location line="+0" />
+        <source>Connecting to the new device…</source>
+        <translation>新しいデバイスに接続しています…</translation>
+    </message>
+    <message>
         <location line="+1" />
         <source>%1 cannot be reached</source>
         <translation>%1 に接続できません</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>The new device cannot be reached</source>
+        <translation>新しいデバイスに接続できません</translation>
     </message>
     <message>
         <location line="+1" />
@@ -260,38 +270,43 @@
         <translation>新しいデバイスの画面のコードを、このカメラに向けてください。</translation>
     </message>
     <message>
-        <location line="+11" />
-        <source>Copy the link of this vault to the new device, or paste the link that the new device shows.</source>
-        <translation>この保管庫のリンクを新しいデバイスに送るか、新しいデバイスに表示されたリンクを貼り付けてください。</translation>
-    </message>
-    <message>
-        <location line="+7" />
+        <location line="+18" />
         <source>Link from the new device</source>
         <translation>新しいデバイスのリンク</translation>
     </message>
     <message>
-        <location line="+20" />
+        <location line="+10" />
         <source>Continue</source>
         <translation>続ける</translation>
     </message>
     <message>
-        <location line="+7" />
+        <location line="+18" />
         <location line="+2" />
         <source>Copied</source>
         <translation>コピー済み</translation>
     </message>
     <message>
-        <location line="-2" />
-        <source>Copy the link of this vault</source>
-        <translation>この保管庫のリンクをコピー</translation>
-    </message>
-    <message>
-        <location line="+11" />
+        <location line="-215" />
         <source>Paste the link from the new device first</source>
         <translation>先に新しいデバイスのリンクを貼り付けてください</translation>
     </message>
     <message>
-        <location line="+24" />
+        <location line="+178" />
+        <source>The new device shows its link after “I already use Tessera on another device” → “Use a link”.</source>
+        <translation>新しいデバイスで「別のデバイスで Tessera を使用中」→「リンクを使う」を選ぶと、リンクが表示されます。</translation>
+    </message>
+    <message>
+        <location line="+28" />
+        <source>Or give the link of this vault to the new device</source>
+        <translation>または、この保管庫のリンクを新しいデバイスに送る</translation>
+    </message>
+    <message>
+        <location line="+7" />
+        <source>Copy link</source>
+        <translation>リンクをコピー</translation>
+    </message>
+    <message>
+        <location line="+27" />
         <source>This phone gets a copy of everything in your vault. Add it only if it is yours and you see it in front of you.</source>
         <translation>このスマートフォンは保管庫の全内容のコピーを受け取ります。自分のもので、目の前にある場合だけ追加してください。</translation>
     </message>
@@ -332,12 +347,7 @@
         <translation>ほかのデバイスがこのパソコンに接続して同期できるようになりました。この動作は「設定」で変更できます。</translation>
     </message>
     <message>
-        <location line="-23" />
-        <source>If that was not you, choose Start over on %1 and scan its new code.</source>
-        <translation>心当たりがない場合は、%1 で最初からやり直し、新しいコードを読み取ってください。</translation>
-    </message>
-    <message>
-        <location line="+1" />
+        <location line="-22" />
         <source>Open the code on the new device again and scan it.</source>
         <translation>新しいデバイスでもう一度コードを表示し、読み取ってください。</translation>
     </message>
@@ -382,7 +392,7 @@
         <translation>追加</translation>
     </message>
     <message>
-        <location line="-195" />
+        <location line="-188" />
         <source>Could not check the connection setting</source>
         <translation>接続設定を確認できませんでした</translation>
     </message>
@@ -397,7 +407,12 @@
         <translation>ペアリングコード</translation>
     </message>
     <message>
-        <location line="+208" />
+        <location line="+152" />
+        <source>If that was not you, choose Start over on the new device and scan its new code.</source>
+        <translation>心当たりがない場合は、新しいデバイスで最初からやり直し、新しいコードを読み取ってください。</translation>
+    </message>
+    <message>
+        <location line="+49" />
         <source>Done</source>
         <translation>完了</translation>
     </message>
@@ -3419,7 +3434,7 @@
 <context>
     <name>JoinPage</name>
     <message>
-        <location filename="../qml/JoinPage.qml" line="+46" />
+        <location filename="../qml/JoinPage.qml" line="+53" />
         <source>This is the code of another new device. Scan the code of a device that already has your vault.</source>
         <translation>これは別の新しいデバイスのコードです。すでに保管庫があるデバイスのコードを読み取ってください。</translation>
     </message>
@@ -3449,7 +3464,7 @@
         <translation>保管庫に参加</translation>
     </message>
     <message>
-        <location line="+18" />
+        <location line="+19" />
         <source>On your phone or another device that already has your vault, open Devices, choose Add a device and scan this code.</source>
         <translation>スマートフォンなど、すでに保管庫があるデバイスで「デバイス」を開き、「デバイスを追加」を選んで、このコードを読み取ってください。</translation>
     </message>
@@ -3499,17 +3514,12 @@
         <translation>保管庫があるデバイスで「デバイス」→「デバイスを追加」を開き、表示されたコードをこのカメラに向けてください。</translation>
     </message>
     <message>
-        <location line="+13" />
-        <source>Open Devices → Add a device on the device that has your vault. Copy its link here, or copy the link of this computer there.</source>
-        <translation>保管庫があるデバイスで「デバイス」→「デバイスを追加」を開いてください。そのリンクをここに貼り付けるか、このパソコンのリンクをそちらに貼り付けます。</translation>
-    </message>
-    <message>
-        <location line="+7" />
+        <location line="+23" />
         <source>Link from the other device</source>
         <translation>もう一方のデバイスのリンク</translation>
     </message>
     <message>
-        <location line="+20" />
+        <location line="+10" />
         <source>Joining…</source>
         <translation>参加しています…</translation>
     </message>
@@ -3519,23 +3529,33 @@
         <translation>保管庫に参加する</translation>
     </message>
     <message>
-        <location line="+7" />
+        <location line="+25" />
         <location line="+2" />
         <source>Copied</source>
         <translation>コピー済み</translation>
     </message>
     <message>
-        <location line="-2" />
-        <source>Copy the link of this computer</source>
-        <translation>このパソコンのリンクをコピー</translation>
-    </message>
-    <message>
-        <location line="+12" />
+        <location line="-241" />
         <source>Paste the link from the other device first</source>
         <translation>先にもう一方のデバイスのリンクを貼り付けてください</translation>
     </message>
     <message>
-        <location line="+17" />
+        <location line="+196" />
+        <source>The device that has your vault shows its link under Devices → Add a device.</source>
+        <translation>保管庫があるデバイスの「デバイス」→「デバイスを追加」にリンクが表示されます。</translation>
+    </message>
+    <message>
+        <location line="+36" />
+        <source>Or give this computer’s link to the other device</source>
+        <translation>または、このパソコンのリンクをもう一方のデバイスに送る</translation>
+    </message>
+    <message>
+        <location line="+7" />
+        <source>Copy link</source>
+        <translation>リンクをコピー</translation>
+    </message>
+    <message>
+        <location line="+21" />
         <source>%1 scanned the code. Choose Add there, and your vault comes to this computer.</source>
         <translation>%1 がコードを読み取りました。そちらで「追加」を選ぶと、保管庫がこのパソコンに届きます。</translation>
     </message>

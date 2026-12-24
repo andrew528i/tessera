@@ -165,7 +165,7 @@
 <context>
     <name>AddDeviceDialog</name>
     <message>
-        <location filename="../qml/AddDeviceDialog.qml" line="+101" />
+        <location filename="../qml/AddDeviceDialog.qml" line="+107" />
         <source>Add a device</source>
         <translation>Adicionar um dispositivo</translation>
     </message>
@@ -190,9 +190,19 @@
         <translation>Conectando a %1…</translation>
     </message>
     <message>
+        <location line="+0" />
+        <source>Connecting to the new device…</source>
+        <translation>Conectando ao novo dispositivo…</translation>
+    </message>
+    <message>
         <location line="+1" />
         <source>%1 cannot be reached</source>
         <translation>Não foi possível conectar a %1</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>The new device cannot be reached</source>
+        <translation>Não foi possível conectar ao novo dispositivo</translation>
     </message>
     <message>
         <location line="+1" />
@@ -260,38 +270,43 @@
         <translation>Mostre a esta câmera o código na tela do novo dispositivo.</translation>
     </message>
     <message>
-        <location line="+11" />
-        <source>Copy the link of this vault to the new device, or paste the link that the new device shows.</source>
-        <translation>Leve o link deste cofre para o novo dispositivo ou cole o link que o novo dispositivo mostra.</translation>
-    </message>
-    <message>
-        <location line="+7" />
+        <location line="+18" />
         <source>Link from the new device</source>
         <translation>Link do novo dispositivo</translation>
     </message>
     <message>
-        <location line="+20" />
+        <location line="+10" />
         <source>Continue</source>
         <translation>Continuar</translation>
     </message>
     <message>
-        <location line="+7" />
+        <location line="+18" />
         <location line="+2" />
         <source>Copied</source>
         <translation>Copiada</translation>
     </message>
     <message>
-        <location line="-2" />
-        <source>Copy the link of this vault</source>
-        <translation>Copiar o link deste cofre</translation>
-    </message>
-    <message>
-        <location line="+11" />
+        <location line="-215" />
         <source>Paste the link from the new device first</source>
         <translation>Cole primeiro o link do novo dispositivo</translation>
     </message>
     <message>
-        <location line="+24" />
+        <location line="+178" />
+        <source>The new device shows its link after “I already use Tessera on another device” → “Use a link”.</source>
+        <translation>O novo dispositivo mostra o link depois de “Já uso o Tessera em outro dispositivo” → “Usar um link”.</translation>
+    </message>
+    <message>
+        <location line="+28" />
+        <source>Or give the link of this vault to the new device</source>
+        <translation>Ou leve o link deste cofre para o novo dispositivo</translation>
+    </message>
+    <message>
+        <location line="+7" />
+        <source>Copy link</source>
+        <translation>Copiar o link</translation>
+    </message>
+    <message>
+        <location line="+27" />
         <source>This phone gets a copy of everything in your vault. Add it only if it is yours and you see it in front of you.</source>
         <translation>Este celular recebe uma cópia de tudo o que há no seu cofre. Adicione-o só se for seu e estiver na sua frente.</translation>
     </message>
@@ -332,12 +347,7 @@
         <translation>Seus dispositivos agora podem se conectar a este computador para ficar sincronizados. Você pode mudar isso em Configurações.</translation>
     </message>
     <message>
-        <location line="-23" />
-        <source>If that was not you, choose Start over on %1 and scan its new code.</source>
-        <translation>Se não foi você, escolha Começar de novo em %1 e escaneie o novo código.</translation>
-    </message>
-    <message>
-        <location line="+1" />
+        <location line="-22" />
         <source>Open the code on the new device again and scan it.</source>
         <translation>Abra o código de novo no novo dispositivo e escaneie-o.</translation>
     </message>
@@ -382,7 +392,7 @@
         <translation>Adicionar</translation>
     </message>
     <message>
-        <location line="-195" />
+        <location line="-188" />
         <source>Could not check the connection setting</source>
         <translation>Não foi possível verificar a configuração de conexão</translation>
     </message>
@@ -397,7 +407,12 @@
         <translation>Código de vinculação</translation>
     </message>
     <message>
-        <location line="+208" />
+        <location line="+152" />
+        <source>If that was not you, choose Start over on the new device and scan its new code.</source>
+        <translation>Se não foi você, escolha Começar de novo no novo dispositivo e escaneie o novo código.</translation>
+    </message>
+    <message>
+        <location line="+49" />
         <source>Done</source>
         <translation>Concluir</translation>
     </message>
@@ -3423,7 +3438,7 @@
 <context>
     <name>JoinPage</name>
     <message>
-        <location filename="../qml/JoinPage.qml" line="+46" />
+        <location filename="../qml/JoinPage.qml" line="+53" />
         <source>This is the code of another new device. Scan the code of a device that already has your vault.</source>
         <translation>Este é o código de outro dispositivo novo. Escaneie o de um dispositivo que já tenha o seu cofre.</translation>
     </message>
@@ -3453,7 +3468,7 @@
         <translation>Entrar no seu cofre</translation>
     </message>
     <message>
-        <location line="+18" />
+        <location line="+19" />
         <source>On your phone or another device that already has your vault, open Devices, choose Add a device and scan this code.</source>
         <translation>No celular ou em outro dispositivo que já tenha o seu cofre, abra Dispositivos, escolha Adicionar um dispositivo e escaneie este código.</translation>
     </message>
@@ -3503,17 +3518,12 @@
         <translation>No dispositivo que tem o seu cofre, abra Dispositivos → Adicionar um dispositivo e mostre o código a esta câmera.</translation>
     </message>
     <message>
-        <location line="+13" />
-        <source>Open Devices → Add a device on the device that has your vault. Copy its link here, or copy the link of this computer there.</source>
-        <translation>Abra Dispositivos → Adicionar um dispositivo no dispositivo que tem o seu cofre. Traga o link dele para cá ou leve para lá o link deste computador.</translation>
-    </message>
-    <message>
-        <location line="+7" />
+        <location line="+23" />
         <source>Link from the other device</source>
         <translation>Link do outro dispositivo</translation>
     </message>
     <message>
-        <location line="+20" />
+        <location line="+10" />
         <source>Joining…</source>
         <translation>Entrando…</translation>
     </message>
@@ -3523,23 +3533,33 @@
         <translation>Entrar no cofre</translation>
     </message>
     <message>
-        <location line="+7" />
+        <location line="+25" />
         <location line="+2" />
         <source>Copied</source>
         <translation>Copiada</translation>
     </message>
     <message>
-        <location line="-2" />
-        <source>Copy the link of this computer</source>
-        <translation>Copiar o link deste computador</translation>
-    </message>
-    <message>
-        <location line="+12" />
+        <location line="-241" />
         <source>Paste the link from the other device first</source>
         <translation>Cole primeiro o link do outro dispositivo</translation>
     </message>
     <message>
-        <location line="+17" />
+        <location line="+196" />
+        <source>The device that has your vault shows its link under Devices → Add a device.</source>
+        <translation>O dispositivo que tem o seu cofre mostra o link em Dispositivos → Adicionar um dispositivo.</translation>
+    </message>
+    <message>
+        <location line="+36" />
+        <source>Or give this computer’s link to the other device</source>
+        <translation>Ou leve o link deste computador para o outro dispositivo</translation>
+    </message>
+    <message>
+        <location line="+7" />
+        <source>Copy link</source>
+        <translation>Copiar o link</translation>
+    </message>
+    <message>
+        <location line="+21" />
         <source>%1 scanned the code. Choose Add there, and your vault comes to this computer.</source>
         <translation>%1 escaneou o código. Escolha Adicionar lá, e o seu cofre virá para este computador.</translation>
     </message>

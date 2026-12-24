@@ -238,7 +238,7 @@ fn colour(light: u8, blue: u8, red: u8) -> [u8; 3] {
 mod tests {
     use super::*;
 
-    const LINK: &str = "tessera://join?v=1&peer=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb&token=CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk&port=7700&at=192.168.1.20&kind=desktop&name=laptop";
+    const LINK: &str = "TESSERA://JOIN/AFYXOYLTONSXEZLUFZXW4ZJAORSXG5BAMNXWIZJAORUGC5BANFZSAYLMNVXXG5BAMFZSA3DPNZTSAYLTEB2GQZJAOJSWC3BAN5XGKLROFYXC4LROFYXC4LROFY";
 
     fn grey_code() -> (usize, Vec<u8>) {
         let rows = crate::qr::matrix(LINK);

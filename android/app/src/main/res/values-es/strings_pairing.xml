@@ -45,7 +45,9 @@
     <string name="guest_known">%1$s ya está en tu bóveda.</string>
     <string name="guest_declined">%1$s no se ha añadido</string>
     <string name="guest_taken">Otro dispositivo ya usó este código</string>
-    <string name="guest_taken_text">Si no fuiste tú, elige Empezar de nuevo en %1$s y escanea su código nuevo.</string>
+    <string name="guest_taken_text">Si no fuiste tú, elige Empezar de nuevo en el dispositivo nuevo y escanea su código nuevo.</string>
+    <string name="guest_connecting_new">Conectando con el dispositivo nuevo…</string>
+    <string name="guest_unreachable_new">No se puede conectar con el dispositivo nuevo</string>
     <string name="guest_cancelled">%1$s dejó de esperar</string>
     <string name="guest_expired">El código ha caducado</string>
     <string name="guest_again_text">Vuelve a abrir el código en el dispositivo nuevo y escanéalo.</string>

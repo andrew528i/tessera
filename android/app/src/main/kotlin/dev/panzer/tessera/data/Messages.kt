@@ -108,6 +108,7 @@ object CoreMessages {
     val internal: Set<String> = setOf(
         "this vault is already in use on this device",
         "the vault cannot be removed: {}",
+        "the new device has not answered yet",
         "a device fingerprint is malformed",
         "a device profile is malformed",
         "a device signs its own profile",

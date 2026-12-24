@@ -45,7 +45,9 @@
     <string name="guest_known">%1$s はすでに保管庫に追加されています。</string>
     <string name="guest_declined">%1$s は追加されませんでした</string>
     <string name="guest_taken">このコードは別のデバイスで使用済みです</string>
-    <string name="guest_taken_text">心当たりがない場合は、%1$s で最初からやり直し、新しいコードを読み取ってください。</string>
+    <string name="guest_taken_text">心当たりがない場合は、新しいデバイスで最初からやり直し、新しいコードを読み取ってください。</string>
+    <string name="guest_connecting_new">新しいデバイスに接続しています…</string>
+    <string name="guest_unreachable_new">新しいデバイスに接続できません</string>
     <string name="guest_cancelled">%1$s は待機を終了しました</string>
     <string name="guest_expired">コードの有効期限が切れました</string>
     <string name="guest_again_text">新しいデバイスでもう一度コードを表示し、読み取ってください。</string>

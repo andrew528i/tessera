@@ -45,7 +45,9 @@
     <string name="guest_known">%1$s è già nella cassaforte.</string>
     <string name="guest_declined">%1$s non è stato aggiunto</string>
     <string name="guest_taken">Un altro dispositivo ha già usato questo codice</string>
-    <string name="guest_taken_text">Se non sei stato tu, scegli Ricomincia su %1$s e scansiona il nuovo codice.</string>
+    <string name="guest_taken_text">Se non sei stato tu, scegli Ricomincia sul nuovo dispositivo e scansiona il nuovo codice.</string>
+    <string name="guest_connecting_new">Connessione al nuovo dispositivo…</string>
+    <string name="guest_unreachable_new">Il nuovo dispositivo non è raggiungibile</string>
     <string name="guest_cancelled">%1$s non è più in attesa</string>
     <string name="guest_expired">Il codice è scaduto</string>
     <string name="guest_again_text">Apri di nuovo il codice sul nuovo dispositivo e scansionalo.</string>

@@ -45,7 +45,9 @@
     <string name="guest_known">%1$s is already in your vault.</string>
     <string name="guest_declined">%1$s was not added</string>
     <string name="guest_taken">Another device already used this code</string>
-    <string name="guest_taken_text">If that was not you, choose Start over on %1$s and scan its new code.</string>
+    <string name="guest_taken_text">If that was not you, choose Start over on the new device and scan its new code.</string>
+    <string name="guest_connecting_new">Connecting to the new device…</string>
+    <string name="guest_unreachable_new">The new device cannot be reached</string>
     <string name="guest_cancelled">%1$s stopped waiting</string>
     <string name="guest_expired">The code has expired</string>
     <string name="guest_again_text">Open the code on the new device again and scan it.</string>

@@ -45,7 +45,9 @@
     <string name="guest_known">%1$s já está no seu cofre.</string>
     <string name="guest_declined">%1$s não foi adicionado</string>
     <string name="guest_taken">Outro dispositivo já usou este código</string>
-    <string name="guest_taken_text">Se não foi você, escolha Começar de novo em %1$s e escaneie o novo código.</string>
+    <string name="guest_taken_text">Se não foi você, escolha Começar de novo no novo dispositivo e escaneie o novo código.</string>
+    <string name="guest_connecting_new">Conectando ao novo dispositivo…</string>
+    <string name="guest_unreachable_new">Não foi possível conectar ao novo dispositivo</string>
     <string name="guest_cancelled">%1$s parou de esperar</string>
     <string name="guest_expired">O código expirou</string>
     <string name="guest_again_text">Abra o código de novo no novo dispositivo e escaneie-o.</string>

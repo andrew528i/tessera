@@ -165,7 +165,7 @@
 <context>
     <name>AddDeviceDialog</name>
     <message>
-        <location filename="../qml/AddDeviceDialog.qml" line="+101" />
+        <location filename="../qml/AddDeviceDialog.qml" line="+107" />
         <source>Add a device</source>
         <translation>Добавить устройство</translation>
     </message>
@@ -190,9 +190,19 @@
         <translation>Подключение к %1…</translation>
     </message>
     <message>
+        <location line="+0" />
+        <source>Connecting to the new device…</source>
+        <translation>Подключение к новому устройству…</translation>
+    </message>
+    <message>
         <location line="+1" />
         <source>%1 cannot be reached</source>
         <translation>Не удаётся связаться с %1</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>The new device cannot be reached</source>
+        <translation>Не удаётся связаться с новым устройством</translation>
     </message>
     <message>
         <location line="+1" />
@@ -260,38 +270,43 @@
         <translation>Покажите этой камере код с экрана нового устройства.</translation>
     </message>
     <message>
-        <location line="+11" />
-        <source>Copy the link of this vault to the new device, or paste the link that the new device shows.</source>
-        <translation>Перенесите ссылку этого хранилища на новое устройство или вставьте ссылку, которую показывает новое устройство.</translation>
-    </message>
-    <message>
-        <location line="+7" />
+        <location line="+18" />
         <source>Link from the new device</source>
         <translation>Ссылка с нового устройства</translation>
     </message>
     <message>
-        <location line="+20" />
+        <location line="+10" />
         <source>Continue</source>
         <translation>Продолжить</translation>
     </message>
     <message>
-        <location line="+7" />
+        <location line="+18" />
         <location line="+2" />
         <source>Copied</source>
         <translation>Скопировано</translation>
     </message>
     <message>
-        <location line="-2" />
-        <source>Copy the link of this vault</source>
-        <translation>Скопировать ссылку этого хранилища</translation>
-    </message>
-    <message>
-        <location line="+11" />
+        <location line="-215" />
         <source>Paste the link from the new device first</source>
         <translation>Сначала вставьте ссылку с нового устройства</translation>
     </message>
     <message>
-        <location line="+24" />
+        <location line="+178" />
+        <source>The new device shows its link after “I already use Tessera on another device” → “Use a link”.</source>
+        <translation>Новое устройство показывает ссылку после «Я уже пользуюсь Tessera на другом устройстве» → «По ссылке».</translation>
+    </message>
+    <message>
+        <location line="+28" />
+        <source>Or give the link of this vault to the new device</source>
+        <translation>Или передайте ссылку этого хранилища на новое устройство</translation>
+    </message>
+    <message>
+        <location line="+7" />
+        <source>Copy link</source>
+        <translation>Скопировать ссылку</translation>
+    </message>
+    <message>
+        <location line="+27" />
         <source>This phone gets a copy of everything in your vault. Add it only if it is yours and you see it in front of you.</source>
         <translation>Этот телефон получит копию всего хранилища. Добавляйте его, только если он ваш и находится перед вами.</translation>
     </message>
@@ -332,12 +347,7 @@
         <translation>Теперь ваши устройства могут подключаться к этому компьютеру для синхронизации. Это можно изменить в настройках.</translation>
     </message>
     <message>
-        <location line="-23" />
-        <source>If that was not you, choose Start over on %1 and scan its new code.</source>
-        <translation>Если это были не вы, выберите «Начать заново» на %1 и отсканируйте новый код.</translation>
-    </message>
-    <message>
-        <location line="+1" />
+        <location line="-22" />
         <source>Open the code on the new device again and scan it.</source>
         <translation>Снова откройте код на новом устройстве и отсканируйте его.</translation>
     </message>
@@ -382,7 +392,7 @@
         <translation>Добавить</translation>
     </message>
     <message>
-        <location line="-195" />
+        <location line="-188" />
         <source>Could not check the connection setting</source>
         <translation>Не удалось проверить настройку подключения</translation>
     </message>
@@ -397,7 +407,12 @@
         <translation>Код подключения</translation>
     </message>
     <message>
-        <location line="+208" />
+        <location line="+152" />
+        <source>If that was not you, choose Start over on the new device and scan its new code.</source>
+        <translation>Если это были не вы, выберите «Начать заново» на новом устройстве и отсканируйте новый код.</translation>
+    </message>
+    <message>
+        <location line="+49" />
         <source>Done</source>
         <translation>Готово</translation>
     </message>
@@ -3427,7 +3442,7 @@
 <context>
     <name>JoinPage</name>
     <message>
-        <location filename="../qml/JoinPage.qml" line="+46" />
+        <location filename="../qml/JoinPage.qml" line="+53" />
         <source>This is the code of another new device. Scan the code of a device that already has your vault.</source>
         <translation>Это код другого нового устройства. Отсканируйте код устройства, где уже есть хранилище.</translation>
     </message>
@@ -3457,7 +3472,7 @@
         <translation>Подключение к хранилищу</translation>
     </message>
     <message>
-        <location line="+18" />
+        <location line="+19" />
         <source>On your phone or another device that already has your vault, open Devices, choose Add a device and scan this code.</source>
         <translation>На телефоне или другом устройстве, где уже есть ваше хранилище, откройте «Устройства», выберите «Добавить устройство» и отсканируйте этот код.</translation>
     </message>
@@ -3507,17 +3522,12 @@
         <translation>На устройстве, где есть ваше хранилище, откройте «Устройства» → «Добавить устройство» и покажите код этой камере.</translation>
     </message>
     <message>
-        <location line="+13" />
-        <source>Open Devices → Add a device on the device that has your vault. Copy its link here, or copy the link of this computer there.</source>
-        <translation>Откройте «Устройства» → «Добавить устройство» на устройстве, где есть ваше хранилище. Вставьте его ссылку сюда или ссылку этого компьютера туда.</translation>
-    </message>
-    <message>
-        <location line="+7" />
+        <location line="+23" />
         <source>Link from the other device</source>
         <translation>Ссылка с другого устройства</translation>
     </message>
     <message>
-        <location line="+20" />
+        <location line="+10" />
         <source>Joining…</source>
         <translation>Подключение…</translation>
     </message>
@@ -3527,23 +3537,33 @@
         <translation>Подключиться</translation>
     </message>
     <message>
-        <location line="+7" />
+        <location line="+25" />
         <location line="+2" />
         <source>Copied</source>
         <translation>Скопировано</translation>
     </message>
     <message>
-        <location line="-2" />
-        <source>Copy the link of this computer</source>
-        <translation>Скопировать ссылку этого компьютера</translation>
-    </message>
-    <message>
-        <location line="+12" />
+        <location line="-241" />
         <source>Paste the link from the other device first</source>
         <translation>Сначала вставьте ссылку с другого устройства</translation>
     </message>
     <message>
-        <location line="+17" />
+        <location line="+196" />
+        <source>The device that has your vault shows its link under Devices → Add a device.</source>
+        <translation>Устройство, где есть ваше хранилище, показывает свою ссылку в разделе «Устройства» → «Добавить устройство».</translation>
+    </message>
+    <message>
+        <location line="+36" />
+        <source>Or give this computer’s link to the other device</source>
+        <translation>Или передайте ссылку этого компьютера на другое устройство</translation>
+    </message>
+    <message>
+        <location line="+7" />
+        <source>Copy link</source>
+        <translation>Скопировать ссылку</translation>
+    </message>
+    <message>
+        <location line="+21" />
         <source>%1 scanned the code. Choose Add there, and your vault comes to this computer.</source>
         <translation>%1: код отсканирован. Выберите там «Добавить», и хранилище появится на этом компьютере.</translation>
     </message>

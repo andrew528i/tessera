@@ -45,7 +45,9 @@
     <string name="guest_known">%1$s ist bereits im Tresor.</string>
     <string name="guest_declined">%1$s wurde nicht hinzugefügt</string>
     <string name="guest_taken">Ein anderes Gerät hat diesen Code bereits verwendet</string>
-    <string name="guest_taken_text">Falls das unbekannt ist: auf %1$s neu beginnen und den neuen Code scannen.</string>
+    <string name="guest_taken_text">Falls das unbekannt ist: auf dem neuen Gerät neu beginnen und den neuen Code scannen.</string>
+    <string name="guest_connecting_new">Verbindung mit dem neuen Gerät…</string>
+    <string name="guest_unreachable_new">Das neue Gerät ist nicht erreichbar</string>
     <string name="guest_cancelled">%1$s wartet nicht mehr</string>
     <string name="guest_expired">Der Code ist abgelaufen</string>
     <string name="guest_again_text">Den Code auf dem neuen Gerät erneut öffnen und scannen.</string>

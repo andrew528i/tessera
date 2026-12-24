@@ -37,6 +37,9 @@ fn choose<'a>(interfaces: impl Iterator<Item = (&'a str, IpAddr)>, limit: usize)
         IpAddr::V6(v6) => (1, u8::from(!v6.is_unique_local()), *ip),
     });
     chosen.dedup();
+    if chosen.iter().any(IpAddr::is_ipv4) {
+        chosen.retain(IpAddr::is_ipv4);
+    }
     chosen.truncate(limit);
     chosen
 }
@@ -115,7 +118,9 @@ mod tests {
             ("wlan0", "192.168.1.20"),
         ];
         let parsed = || interfaces.iter().map(|(name, ip)| (*name, ip.parse::<IpAddr>().unwrap()));
-        assert_eq!(choose(parsed(), 4), ips(&["192.168.1.20", "10.0.0.7", "fd00::7", "2001:db8::7"]));
+        assert_eq!(choose(parsed(), 4), ips(&["192.168.1.20", "10.0.0.7"]));
+        let modern = parsed().filter(|(_, ip)| ip.is_ipv6());
+        assert_eq!(choose(modern, 4), ips(&["fd00::7", "2001:db8::7"]), "IPv6 only where there is nothing shorter");
         assert_eq!(choose(parsed(), 1), ips(&["192.168.1.20"]));
     }
 

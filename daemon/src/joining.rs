@@ -170,7 +170,7 @@ pub fn expect(shared: &Arc<Shared>, vault: &Vault, link: &str, session: u64) -> 
     if members.removed.contains(&code.peer) {
         return Err(invalid("this device was removed from the vault and cannot join it again"));
     }
-    let known = members.contains(&code.peer);
+    let known = members.get(&code.peer).map(|member| member.name.clone());
     let tag = code.tag();
     let guest = shared.guests.expect(code, known)?;
     shared.listen_for_guest(session);
@@ -214,7 +214,7 @@ pub fn guest_status(shared: &Arc<Shared>) -> Outcome<Option<GuestView>> {
         GuestState::Lost => "lost",
         GuestState::Expired => "expired",
     };
-    Ok(Some(GuestView { fingerprint: view.fingerprint, name: view.name, kind: kind_text(view.kind).into(), known: view.known, state: state.into(), reached: view.reached }))
+    Ok(Some(GuestView { fingerprint: view.fingerprint, name: view.name, kind: view.kind.map(kind_text).unwrap_or_default().into(), known: view.known, state: state.into(), reached: view.reached }))
 }
 
 pub fn guest_stop(shared: &Arc<Shared>, session: u64) {

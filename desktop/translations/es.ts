@@ -165,7 +165,7 @@
 <context>
     <name>AddDeviceDialog</name>
     <message>
-        <location filename="../qml/AddDeviceDialog.qml" line="+101" />
+        <location filename="../qml/AddDeviceDialog.qml" line="+107" />
         <source>Add a device</source>
         <translation>Añadir un dispositivo</translation>
     </message>
@@ -190,9 +190,19 @@
         <translation>Conectando con %1…</translation>
     </message>
     <message>
+        <location line="+0" />
+        <source>Connecting to the new device…</source>
+        <translation>Conectando con el dispositivo nuevo…</translation>
+    </message>
+    <message>
         <location line="+1" />
         <source>%1 cannot be reached</source>
         <translation>No se puede conectar con %1</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>The new device cannot be reached</source>
+        <translation>No se puede conectar con el dispositivo nuevo</translation>
     </message>
     <message>
         <location line="+1" />
@@ -260,38 +270,43 @@
         <translation>Muestra a esta cámara el código de la pantalla del dispositivo nuevo.</translation>
     </message>
     <message>
-        <location line="+11" />
-        <source>Copy the link of this vault to the new device, or paste the link that the new device shows.</source>
-        <translation>Lleva el enlace de esta bóveda al dispositivo nuevo o pega el enlace que muestra el dispositivo nuevo.</translation>
-    </message>
-    <message>
-        <location line="+7" />
+        <location line="+18" />
         <source>Link from the new device</source>
         <translation>Enlace del dispositivo nuevo</translation>
     </message>
     <message>
-        <location line="+20" />
+        <location line="+10" />
         <source>Continue</source>
         <translation>Continuar</translation>
     </message>
     <message>
-        <location line="+7" />
+        <location line="+18" />
         <location line="+2" />
         <source>Copied</source>
         <translation>Copiada</translation>
     </message>
     <message>
-        <location line="-2" />
-        <source>Copy the link of this vault</source>
-        <translation>Copiar el enlace de esta bóveda</translation>
-    </message>
-    <message>
-        <location line="+11" />
+        <location line="-215" />
         <source>Paste the link from the new device first</source>
         <translation>Pega primero el enlace del dispositivo nuevo</translation>
     </message>
     <message>
-        <location line="+24" />
+        <location line="+178" />
+        <source>The new device shows its link after “I already use Tessera on another device” → “Use a link”.</source>
+        <translation>El dispositivo nuevo muestra su enlace en «Ya uso Tessera en otro dispositivo» → «Usar un enlace».</translation>
+    </message>
+    <message>
+        <location line="+28" />
+        <source>Or give the link of this vault to the new device</source>
+        <translation>O lleva el enlace de esta bóveda al dispositivo nuevo</translation>
+    </message>
+    <message>
+        <location line="+7" />
+        <source>Copy link</source>
+        <translation>Copiar el enlace</translation>
+    </message>
+    <message>
+        <location line="+27" />
         <source>This phone gets a copy of everything in your vault. Add it only if it is yours and you see it in front of you.</source>
         <translation>Este teléfono recibirá una copia de todo lo que hay en tu bóveda. Añádelo solo si es tuyo y lo tienes delante.</translation>
     </message>
@@ -332,12 +347,7 @@
         <translation>Tus dispositivos ya pueden conectarse a este ordenador para mantenerse sincronizados. Puedes cambiarlo en Ajustes.</translation>
     </message>
     <message>
-        <location line="-23" />
-        <source>If that was not you, choose Start over on %1 and scan its new code.</source>
-        <translation>Si no fuiste tú, elige Empezar de nuevo en %1 y escanea su código nuevo.</translation>
-    </message>
-    <message>
-        <location line="+1" />
+        <location line="-22" />
         <source>Open the code on the new device again and scan it.</source>
         <translation>Vuelve a abrir el código en el dispositivo nuevo y escanéalo.</translation>
     </message>
@@ -382,7 +392,7 @@
         <translation>Añadir</translation>
     </message>
     <message>
-        <location line="-195" />
+        <location line="-188" />
         <source>Could not check the connection setting</source>
         <translation>No se pudo comprobar la configuración de conexión</translation>
     </message>
@@ -397,7 +407,12 @@
         <translation>Código de vinculación</translation>
     </message>
     <message>
-        <location line="+208" />
+        <location line="+152" />
+        <source>If that was not you, choose Start over on the new device and scan its new code.</source>
+        <translation>Si no fuiste tú, elige Empezar de nuevo en el dispositivo nuevo y escanea su código nuevo.</translation>
+    </message>
+    <message>
+        <location line="+49" />
         <source>Done</source>
         <translation>Listo</translation>
     </message>
@@ -3423,7 +3438,7 @@
 <context>
     <name>JoinPage</name>
     <message>
-        <location filename="../qml/JoinPage.qml" line="+46" />
+        <location filename="../qml/JoinPage.qml" line="+53" />
         <source>This is the code of another new device. Scan the code of a device that already has your vault.</source>
         <translation>Este es el código de otro dispositivo nuevo. Escanea el de un dispositivo que ya tenga tu bóveda.</translation>
     </message>
@@ -3453,7 +3468,7 @@
         <translation>Unirse a tu bóveda</translation>
     </message>
     <message>
-        <location line="+18" />
+        <location line="+19" />
         <source>On your phone or another device that already has your vault, open Devices, choose Add a device and scan this code.</source>
         <translation>En tu teléfono u otro dispositivo que ya tenga tu bóveda, abre Dispositivos, elige Añadir un dispositivo y escanea este código.</translation>
     </message>
@@ -3503,17 +3518,12 @@
         <translation>En el dispositivo que tiene tu bóveda, abre Dispositivos → Añadir un dispositivo y muestra su código a esta cámara.</translation>
     </message>
     <message>
-        <location line="+13" />
-        <source>Open Devices → Add a device on the device that has your vault. Copy its link here, or copy the link of this computer there.</source>
-        <translation>Abre Dispositivos → Añadir un dispositivo en el dispositivo que tiene tu bóveda. Trae su enlace aquí o lleva allí el enlace de este ordenador.</translation>
-    </message>
-    <message>
-        <location line="+7" />
+        <location line="+23" />
         <source>Link from the other device</source>
         <translation>Enlace del otro dispositivo</translation>
     </message>
     <message>
-        <location line="+20" />
+        <location line="+10" />
         <source>Joining…</source>
         <translation>Uniéndose…</translation>
     </message>
@@ -3523,23 +3533,33 @@
         <translation>Unirse a la bóveda</translation>
     </message>
     <message>
-        <location line="+7" />
+        <location line="+25" />
         <location line="+2" />
         <source>Copied</source>
         <translation>Copiada</translation>
     </message>
     <message>
-        <location line="-2" />
-        <source>Copy the link of this computer</source>
-        <translation>Copiar el enlace de este ordenador</translation>
-    </message>
-    <message>
-        <location line="+12" />
+        <location line="-241" />
         <source>Paste the link from the other device first</source>
         <translation>Pega primero el enlace del otro dispositivo</translation>
     </message>
     <message>
-        <location line="+17" />
+        <location line="+196" />
+        <source>The device that has your vault shows its link under Devices → Add a device.</source>
+        <translation>El dispositivo que tiene tu bóveda muestra su enlace en Dispositivos → Añadir un dispositivo.</translation>
+    </message>
+    <message>
+        <location line="+36" />
+        <source>Or give this computer’s link to the other device</source>
+        <translation>O lleva el enlace de este ordenador al otro dispositivo</translation>
+    </message>
+    <message>
+        <location line="+7" />
+        <source>Copy link</source>
+        <translation>Copiar el enlace</translation>
+    </message>
+    <message>
+        <location line="+21" />
         <source>%1 scanned the code. Choose Add there, and your vault comes to this computer.</source>
         <translation>%1 escaneó el código. Elige Añadir allí y tu bóveda llegará a este ordenador.</translation>
     </message>

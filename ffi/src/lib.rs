@@ -1764,7 +1764,7 @@ impl Tessera {
         if members.removed.contains(&code.peer) {
             return Err(TesseraError::Invalid { detail: "this device was removed from the vault and cannot join it again".into() });
         }
-        let known = members.contains(&code.peer);
+        let known = members.get(&code.peer).map(|member| member.name.clone());
         let tag = code.tag();
         let service = self.service()?;
         let guest = self.guests.expect(code, known)?;
@@ -1786,7 +1786,7 @@ impl Tessera {
         let view = self.guests.view()?;
         Some(GuestInfo {
             name: view.name,
-            desktop: view.kind == DeviceKind::Desktop,
+            desktop: view.kind != Some(DeviceKind::Mobile),
             known: view.known,
             stage: match view.state {
                 GuestState::Asking => GuestStage::Asking,
@@ -3612,7 +3612,6 @@ mod tests {
         assert!(second.guest_expect(link.clone()).is_err(), "a device without a vault adds nobody");
         let tag = first.guest_expect(link).unwrap();
         assert_eq!(second.join_tags(), [tag]);
-        assert_eq!(first.guest_status().unwrap().stage, GuestStage::Asking);
         let wait = |what: &str, ready: &dyn Fn() -> bool| {
             assert!((0..300).any(|_| {
                 std::thread::sleep(std::time::Duration::from_millis(100));
@@ -3621,6 +3620,7 @@ mod tests {
         };
         wait("the new phone names the one that answered", &|| second.join_status().unwrap().host.as_deref() == Some("Pixel"));
         assert_eq!(second.join_status().unwrap().stage, JoinStage::Confirm);
+        wait("the first phone asks by name", &|| first.guest_status().is_some_and(|guest| guest.stage == GuestStage::Asking && guest.name == "Pixel 2" && !guest.desktop));
         first.guest_answer(true).unwrap();
         wait("the vault arrives", &|| second.join_status().unwrap().stage == JoinStage::Joined);
         wait("the first phone sees it", &|| first.guest_status().unwrap().stage == GuestStage::Joined);

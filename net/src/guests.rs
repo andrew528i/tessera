@@ -4,12 +4,12 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use tessera_core::clock::now_millis;
-use tessera_core::members::{Claim, DeviceKind, sign_vault};
+use tessera_core::members::{Claim, DeviceKind, device_name, sign_vault};
 use tessera_core::{Error, Header, Keys, Result};
 
 use crate::identity::Identity;
 use crate::lan;
-use crate::pairing::{JoinCode, Side, proof, proven};
+use crate::pairing::{JoinCode, Side, kind_from, proof, proven};
 use crate::pb::{GuestStage, HostAnswer, MeetReply, MeetRequest};
 
 pub const GUEST_LIFETIME: Duration = Duration::from_secs(5 * 60);
@@ -26,7 +26,8 @@ enum Decision {
 struct Guest {
     id: u64,
     code: JoinCode,
-    known: bool,
+    who: Option<(String, DeviceKind)>,
+    known: Option<String>,
     decision: Decision,
     decided: Instant,
     scanned: Instant,
@@ -55,7 +56,7 @@ pub enum GuestState {
 pub struct GuestView {
     pub fingerprint: String,
     pub name: String,
-    pub kind: DeviceKind,
+    pub kind: Option<DeviceKind>,
     pub known: bool,
     pub state: GuestState,
     pub reached: Option<bool>,
@@ -75,7 +76,7 @@ impl Guests {
         Self { me: identity.fingerprint(), identity, current: Mutex::default(), next: AtomicU64::new(1), inbound: AtomicBool::new(false) }
     }
 
-    pub fn expect(&self, code: JoinCode, known: bool) -> Result<u64> {
+    pub fn expect(&self, code: JoinCode, known: Option<String>) -> Result<u64> {
         if code.peer == self.me {
             return Err(Error::Invalid("this is the code of this device, scan the code of the other one".into()));
         }
@@ -84,6 +85,7 @@ impl Guests {
         *self.lock() = Some(Guest {
             id,
             code,
+            who: None,
             known,
             decision: Decision::Asked,
             decided: now,
@@ -101,7 +103,8 @@ impl Guests {
         let mut current = self.lock();
         let guest = current.as_mut().filter(|guest| !guest.expired()).ok_or_else(|| Error::Invalid("the pairing code is wrong or expired".into()))?;
         if matches!(guest.decision, Decision::Asked) {
-            let claim = Claim::Add { fingerprint: guest.code.peer.clone(), name: guest.code.name.clone(), kind: guest.code.kind };
+            let (name, kind) = guest.who.clone().ok_or_else(|| Error::Network("the new device has not answered yet".into()))?;
+            let claim = Claim::Add { fingerprint: guest.code.peer.clone(), name, kind };
             let statement = sign_vault(claim, now_millis(), &header, keys)?;
             guest.decision = Decision::Admitted(Box::new((statement, header)));
             guest.decided = Instant::now();
@@ -127,9 +130,9 @@ impl Guests {
     pub fn view(&self) -> Option<GuestView> {
         self.lock().as_ref().map(|guest| GuestView {
             fingerprint: guest.code.peer.clone(),
-            name: guest.code.name.clone(),
-            kind: guest.code.kind,
-            known: guest.known,
+            name: guest.who.as_ref().map(|(name, _)| name.clone()).or_else(|| guest.known.clone()).unwrap_or_default(),
+            kind: guest.who.as_ref().map(|(_, kind)| *kind),
+            known: guest.known.is_some(),
             state: guest.state(),
             reached: guest.reached,
             reaches_me: guest.reaches_me,
@@ -163,6 +166,11 @@ impl Guests {
         let guest = current.as_mut().filter(|guest| guest.code.peer == caller && !guest.expired())?;
         guest.heard = Some(Instant::now());
         guest.stage = request.stage();
+        if guest.who.is_none()
+            && let (Ok(name), Some(kind)) = (device_name(&request.name), kind_from(&request.kind))
+        {
+            guest.who = Some((name, kind));
+        }
         guest.reaches_me = request.reached.or(guest.reaches_me);
         Some(MeetReply {
             proof: proof(&guest.code.token, Side::Host, &self.me, caller),
@@ -226,11 +234,11 @@ impl Guest {
             (_, GuestStage::GuestCancelled) => return GuestState::Cancelled,
             (Decision::Declined, _) => return GuestState::Declined,
             _ if self.expired() => return GuestState::Expired,
-            (Decision::Asked, _) => return GuestState::Asking,
+            (Decision::Asked, _) if self.who.is_some() && self.heard.is_some_and(|heard| heard.elapsed() <= SILENT) => return GuestState::Asking,
             _ => {}
         }
         match self.heard {
-            None if self.decided.elapsed() > FOUND_WITHIN => GuestState::Unreachable,
+            None if self.scanned.elapsed() > FOUND_WITHIN => GuestState::Unreachable,
             None => GuestState::Connecting,
             Some(heard) if heard.elapsed() > SILENT => GuestState::Lost,
             Some(_) if self.stage == GuestStage::GuestCopying => GuestState::Copying,

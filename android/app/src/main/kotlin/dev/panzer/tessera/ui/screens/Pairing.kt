@@ -227,7 +227,7 @@ fun JoinScreen(initialLink: String?, onBack: () -> Unit) {
                 DisabledReason(stringResource(R.string.reason_pair_link), tag = "pairReason", show = link.isBlank() && linkTouched)
                 TesseraTextField(value = name, onValueChange = { name = it }, label = stringResource(R.string.start_device_name), imeAction = ImeAction.Done, onDone = { if (link.isNotBlank()) pair() }, tag = "deviceName")
                 error?.let { Said(it, Palette.danger, "pairError") }
-                PrimaryButton(text = stringResource(R.string.join_button), onClick = { pair() }, enabled = link.isNotBlank(), busy = busy, tag = "pair")
+                PrimaryButton(text = stringResource(R.string.join_button), onClick = { if (link.isBlank()) linkTouched = true else pair() }, busy = busy, tag = "pair")
             }
             else -> {
                 Said(stringResource(R.string.join_text), tag = "joinText")
@@ -290,6 +290,7 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
     var scanning by remember { mutableStateOf(false) }
     var round by remember { mutableIntStateOf(0) }
     var link by remember { mutableStateOf("") }
+    var linkTouched by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var invite by remember { mutableStateOf<InviteInfo?>(null) }
@@ -409,8 +410,8 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
                 Said(stringResource(R.string.guest_link_text))
                 TesseraTextField(value = link, onValueChange = { link = it; error = null }, label = stringResource(R.string.pair_link), monospace = true, tag = "guestLink")
                 error?.let { Said(it, Palette.danger, "scanError") }
-                DisabledReason(stringResource(R.string.reason_guest_link), tag = "guestLinkReason", show = link.isBlank())
-                PrimaryButton(text = stringResource(R.string.setup_continue), onClick = { expect(link) }, enabled = link.isNotBlank(), busy = busy, tag = "guestLinkSubmit")
+                DisabledReason(stringResource(R.string.reason_guest_link), tag = "guestLinkReason", show = link.isBlank() && linkTouched)
+                PrimaryButton(text = stringResource(R.string.setup_continue), onClick = { if (link.isBlank()) linkTouched = true else expect(link) }, busy = busy, tag = "guestLinkSubmit")
             }
             else -> {
                 Said(stringResource(R.string.guest_text), tag = "guestText")
@@ -428,8 +429,8 @@ private fun ColumnScope.Guest(guest: GuestInfo, error: String?, onAnswer: (Boole
     val name = guest.name
     val title = when (guest.stage) {
         GuestStage.ASKING -> stringResource(R.string.guest_ask, name)
-        GuestStage.CONNECTING -> stringResource(R.string.guest_connecting, name)
-        GuestStage.UNREACHABLE -> stringResource(R.string.guest_unreachable, name)
+        GuestStage.CONNECTING -> if (name.isEmpty()) stringResource(R.string.guest_connecting_new) else stringResource(R.string.guest_connecting, name)
+        GuestStage.UNREACHABLE -> if (name.isEmpty()) stringResource(R.string.guest_unreachable_new) else stringResource(R.string.guest_unreachable, name)
         GuestStage.COPYING -> stringResource(R.string.guest_copying, name)
         GuestStage.JOINED -> stringResource(R.string.guest_added, name)
         GuestStage.DECLINED -> stringResource(R.string.guest_declined, name)
@@ -445,7 +446,7 @@ private fun ColumnScope.Guest(guest: GuestInfo, error: String?, onAnswer: (Boole
         GuestStage.CONNECTING, GuestStage.COPYING -> stringResource(R.string.guest_keep_open)
         GuestStage.UNREACHABLE -> stringResource(R.string.guest_unreachable_text).let { if (guest.known) "$known $it" else it }
         GuestStage.JOINED -> stringResource(R.string.guest_added_text, name).let { if (guest.reached == false) "$it $blocked" else it }
-        GuestStage.TAKEN -> stringResource(R.string.guest_taken_text, name)
+        GuestStage.TAKEN -> stringResource(R.string.guest_taken_text)
         GuestStage.CANCELLED, GuestStage.EXPIRED -> stringResource(R.string.guest_again_text)
         GuestStage.LOST -> stringResource(R.string.guest_lost_text)
         GuestStage.DECLINED -> null

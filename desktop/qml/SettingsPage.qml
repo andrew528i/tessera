@@ -54,7 +54,7 @@ Item {
         }
     }
 
-    Timer { interval: 1500; repeat: true; triggeredOnStart: true; running: settingsRoot.visible && (settingsRoot.permissions.length > 0 || !triggered); property bool triggered: false; onTriggered: { triggered = true; settingsRoot.readPermissions() } }
+    Timer { interval: 1500; repeat: true; running: settingsRoot.visible && settingsRoot.permissions.length > 0; onTriggered: settingsRoot.readPermissions() }
 
     readonly property var flick: settingsScroll.contentItem
     property bool hiddenOpen: false
@@ -87,6 +87,7 @@ Item {
         hiddenOpen = false
         browsersOpen = false
         if (visible) {
+            readPermissions()
             resetScroll()
         }
     }

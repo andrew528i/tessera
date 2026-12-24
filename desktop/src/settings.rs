@@ -223,7 +223,7 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let settings = load(directory.path());
         assert_eq!(settings, Settings::default());
-        assert_eq!(settings.shortcut, "Super+Shift+P");
+        assert_eq!(settings.shortcut, DEFAULT_SHORTCUT);
         assert_eq!(settings.shortcut_consent, "unasked");
         assert_eq!(settings.lock_after, 1440);
         assert_eq!(settings.clipboard_seconds, 15);
@@ -237,7 +237,7 @@ mod tests {
         fs::write(settings_path(directory.path()), "[generator]\nstyle=words\nlength=5\n").unwrap();
         let settings = load(directory.path());
         assert_eq!((settings.generator_style.as_str(), settings.generator_length), ("words", 5));
-        assert_eq!(settings.shortcut, "Super+Shift+P", "the old file has no shortcut, the new default fills it");
+        assert_eq!(settings.shortcut, DEFAULT_SHORTCUT, "the old file has no shortcut, the new default fills it");
         save(directory.path(), &settings).unwrap();
         let text = fs::read_to_string(settings_path(directory.path())).unwrap();
         let generator = Ini::parse(&text);

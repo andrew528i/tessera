@@ -47,7 +47,7 @@ android {
         applicationId = "dev.panzer.tessera"
         minSdk = 33
         targetSdk = 37
-        versionCode = 5
+        versionCode = 6
         versionName = release
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

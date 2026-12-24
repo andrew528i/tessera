@@ -1,0 +1,5 @@
+New in 1.3.1:
+- Suggestions only where they belong: a safety list keeps them out of transfer amounts, chats and search
+- Checkout: first and last name filled separately, phone without a doubled country code, Fill again after the form changes
+- Smoother: press feedback, a check mark on copy, swipe away messages and sheets, predictive back
+- Fixes: a new login no longer shows the last entry; copies clear the same way everywhere

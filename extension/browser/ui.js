@@ -148,12 +148,12 @@ function translate() {
   }
 }
 
-async function loadPictures(logins, pictures) {
+async function loadPictures(logins, pictures, request = (hosts) => ask({ op: "icons", hosts })) {
   const hosts = [...new Set(logins.map((login) => login.host).filter((host) => host && !pictures.has(host)))].slice(0, 50);
   if (!hosts.length) {
     return false;
   }
-  const reply = await ask({ op: "icons", hosts });
+  const reply = (await request(hosts)) ?? {};
   for (const host of hosts) {
     pictures.set(host, reply.ok?.[host] ?? null);
   }

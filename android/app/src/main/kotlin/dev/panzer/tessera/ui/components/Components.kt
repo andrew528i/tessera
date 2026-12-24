@@ -402,7 +402,7 @@ fun TesseraTextField(
                         secret -> KeyboardType.Password
                         else -> keyboardType
                     },
-                    imeAction = imeAction,
+                    imeAction = if (singleLine) imeAction else ImeAction.Default,
                     autoCorrectEnabled = !secret && keyboardType == KeyboardType.Text && capitalize,
                     capitalization = if (capitalize) KeyboardCapitalization.Sentences else KeyboardCapitalization.None,
                 ),

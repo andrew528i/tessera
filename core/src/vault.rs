@@ -4639,6 +4639,24 @@ mod tests {
     use crate::members::DeviceKind;
 
     #[test]
+    fn a_note_keeps_its_websites_like_a_login() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut vault = Vault::create(&directory.path().join("replica.db"), b"password", test_kdf()).unwrap();
+        let note = vault
+            .create_item(Kind::Note, &[Change::set(field::TITLE, "Recovery codes"), Change::set(field::NOTES, "# Codes"), Change::set(field::URLS, "github.com\n https://github.com/settings \n")])
+            .unwrap();
+        assert_eq!(vault.item(note).unwrap().value(field::URLS), Some("https://github.com\nhttps://github.com/settings"), "the same website rules as a login");
+        vault.update(note, &[Change::set(field::URLS, "https://github.com\nhttps://docs.github.com")]).unwrap();
+        vault.update(note, &[Change::set(field::URLS, "")]).unwrap();
+        let item = vault.item(note).unwrap();
+        assert_eq!(item.value(field::URLS), None, "an empty list removes the field");
+        let kinds: Vec<_> = item.version_changes().into_iter().flatten().flatten().map(|change| (change.name, change.kind)).collect();
+        assert_eq!(kinds, [(field::URLS.to_string(), crate::item::FieldChangeKind::Changed)]);
+        assert_eq!(item.current_changes().unwrap()[0].kind, crate::item::FieldChangeKind::Removed);
+        assert_eq!(item.tags(), [crate::Tag::Note], "websites do not turn a note into a login");
+    }
+
+    #[test]
     fn a_legacy_vault_gets_a_signing_key_without_cutting_off_open_sessions() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("replica.db");

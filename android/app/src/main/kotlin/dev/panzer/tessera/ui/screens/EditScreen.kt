@@ -226,6 +226,7 @@ fun EditScreen(
     var attach by remember { mutableStateOf<Pair<String, TotpDestination>?>(null) }
     var replaceAsk by remember { mutableStateOf<Pair<String, String>?>(null) }
     var captured by remember { mutableStateOf<CapturedTotp?>(null) }
+    var noteWebsites by rememberSaveable { mutableStateOf(false) }
     var tags by remember { mutableStateOf(restored?.tags ?: emptyList<Tag>()) }
     var markdown by remember { mutableStateOf(restored?.markdown) }
     var originalMarkdown by remember { mutableStateOf(restored?.originalMarkdown) }
@@ -536,7 +537,19 @@ fun EditScreen(
             fieldsOf(kind, tags).forEach { spec ->
                 if (spec.name in BILLING_FIELDS) return@forEach
                 if (spec.name == URLS) {
-                    WebsitesField(values[URLS], problem = { problemOf(URLS, it) }, insist = checked) { values[URLS] = it }
+                    if (kind == Kind.NOTE && values[URLS].isNullOrBlank() && !noteWebsites) {
+                        Text(
+                            stringResource(R.string.edit_add_website),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Palette.accent,
+                            modifier = Modifier
+                                .clickable(role = Role.Button) { noteWebsites = true }
+                                .padding(vertical = 8.dp)
+                                .testTag("addNoteWebsite"),
+                        )
+                    } else {
+                        WebsitesField(values[URLS], problem = { problemOf(URLS, it) }, insist = checked, focusFirst = kind == Kind.NOTE && noteWebsites) { values[URLS] = it }
+                    }
                     return@forEach
                 }
                 TesseraTextField(
@@ -1204,7 +1217,7 @@ private fun SiteIcon(title: String, site: String?) {
 }
 
 @Composable
-private fun WebsitesField(text: String?, problem: (String) -> String?, insist: Boolean, onChange: (String) -> Unit) {
+private fun WebsitesField(text: String?, problem: (String) -> String?, insist: Boolean, focusFirst: Boolean = false, onChange: (String) -> Unit) {
     val rows = Websites.lines(text)
     val latestRows by rememberUpdatedState(rows)
     val latestChange by rememberUpdatedState(onChange)
@@ -1330,6 +1343,7 @@ private fun WebsitesField(text: String?, problem: (String) -> String?, insist: B
             added = false
         }
     }
+    LaunchedEffect(Unit) { if (focusFirst && rows.all { it.isBlank() }) newest.requestFocus() }
 }
 
 @Composable

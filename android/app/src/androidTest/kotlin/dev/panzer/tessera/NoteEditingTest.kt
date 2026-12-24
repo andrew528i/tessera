@@ -1,6 +1,7 @@
 package dev.panzer.tessera
 
 import android.content.res.Configuration
+import android.view.KeyEvent
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
@@ -11,7 +12,10 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.printToString
+import androidx.compose.ui.text.TextRange
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
@@ -228,6 +232,70 @@ class NoteEditingTest {
         waitFor("title")
         compose.waitUntil(10_000) { !compose.exists("tileIcon") }
         shot("icon", "04-note-after-removing")
+    }
+
+    @Test
+    fun enterContinuesAMarkdownListFromEveryKeyboardAndLeavesPastedTextAlone() {
+        val notes = compose.onNodeWithTag("edit:notes")
+        fun write(text: String, at: Int = text.length) {
+            notes.performTextReplacement(text)
+            notes.performTextInputSelection(TextRange(at))
+        }
+        fun committed(text: String, at: Int = text.length): String {
+            write(text, at)
+            notes.performTextInput("\n")
+            return typed("edit:notes")
+        }
+        for ((mode, folder) in listOf(ThemeMode.LIGHT to "light", ThemeMode.DARK to "dark")) {
+            setTheme(mode)
+            waitFor("add")
+            compose.onNodeWithTag("add").performClick()
+            waitFor("kind:Secure note")
+            compose.onNodeWithTag("kind:Secure note").performClick()
+            waitFor("edit:notes")
+            compose.onNodeWithTag("edit:title").performTextInput("Trip to Rome $folder")
+            assertEquals("- [x] Passport\n- [ ] ", committed("- [x] Passport"))
+            assertEquals("1. Flights\n2. ", committed("1. Flights"))
+            assertEquals("  * Hotel\n  * ", committed("  * Hotel"))
+            assertEquals("- milk\n", committed("- milk\n- "))
+            assertEquals("- Passport\n- Visa", committed("- Passport Visa", 10))
+            assertEquals("plain line\n", committed("plain line"))
+            assertEquals("```\n- inside code\n", committed("```\n- inside code"))
+
+            write("3. Tickets")
+            notes.performTextInputSelection(TextRange(5, 10))
+            notes.performTextInput("\n")
+            assertEquals("Enter replaces the selection and goes on with the list", "3. Ti\n4. ", typed("edit:notes"))
+
+            write("- milk")
+            notes.performTextInput("\n- pasted\n")
+            assertEquals("a pasted text is never touched", "- milk\n- pasted\n", typed("edit:notes"))
+
+            write("- [x] Passport")
+            device.pressEnter()
+            compose.waitUntil(5_000) { typed("edit:notes") == "- [x] Passport\n- [ ] " }
+            device.executeShellCommand("input text Visa")
+            compose.waitUntil(5_000) { typed("edit:notes") == "- [x] Passport\n- [ ] Visa" }
+            device.pressEnter()
+            compose.waitUntil(5_000) { typed("edit:notes") == "- [x] Passport\n- [ ] Visa\n- [ ] " }
+            device.pressKeyCode(KeyEvent.KEYCODE_Z, KeyEvent.META_CTRL_ON)
+            compose.waitUntil(5_000) { typed("edit:notes") == "- [x] Passport\n- [ ] Visa" }
+            device.pressEnter()
+            compose.waitUntil(5_000) { typed("edit:notes") == "- [x] Passport\n- [ ] Visa\n- [ ] " }
+            device.pressEnter()
+            compose.waitUntil(5_000) { typed("edit:notes") == "- [x] Passport\n- [ ] Visa\n" }
+            device.executeShellCommand("input text Hotel")
+            compose.waitUntil(5_000) { typed("edit:notes") == "- [x] Passport\n- [ ] Visa\nHotel" }
+            device.pressBack()
+            shot(folder, "05-list-continued")
+
+            compose.onNodeWithTag("optionMarkdown").performScrollTo().performClick()
+            assertEquals("with Markdown off Enter is a plain new line", "- milk\n", committed("- milk"))
+            compose.onNodeWithTag("cancel").performClick()
+            waitFor("discard")
+            compose.onNodeWithTag("discard").performClick()
+            waitFor("add")
+        }
     }
 
     private companion object {

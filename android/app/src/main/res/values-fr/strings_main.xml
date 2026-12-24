@@ -81,6 +81,8 @@
     <string name="sync_failed">Échec de la synchronisation · détails dans Paramètres</string>
     <string name="sync_stale">Dernière synchronisation %1$s · voir Appareils</string>
     <string name="sync_synced">Synchronisé %1$s</string>
+    <string name="sync_offline_one">%1$s est hors ligne · synchronisé %2$s</string>
+    <string name="sync_offline_some">Certains appareils sont hors ligne · synchronisé %1$s</string>
     <string name="sync_never">Pas encore synchronisé</string>
 
     <string name="setup_back">Retour</string>

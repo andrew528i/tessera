@@ -188,6 +188,19 @@ fn an_ico_with_several_frames_uses_the_largest_frame() {
 }
 
 #[test]
+fn an_app_icon_with_its_own_white_plate_fills_the_whole_tile() {
+    let (_directory, icons) = load("lk.seven-sky.net");
+    let tile = icons.load("lk.seven-sky.net", false).unwrap();
+    assert_eq!(icons.quality("lk.seven-sky.net").unwrap().pixels, 192, "the largest manifest icon is used");
+    let logo: Vec<u32> = tile.enumerate_pixels().filter(|(_, _, pixel)| pixel.0[1] < 128).map(|(x, _, _)| x).collect();
+    let width = logo.iter().max().unwrap() - logo.iter().min().unwrap();
+    assert!(width as f32 > SIZE as f32 * 0.6, "the logo is drawn large, not as a small sticker on a light tile: {width} px wide");
+    for (x, y) in [(0, 0), (SIZE - 1, SIZE - 1), (2, SIZE / 2)] {
+        assert!(tile.get_pixel(x, y).0[..3].iter().all(|channel| *channel >= 230), "the icon's own light plate reaches the edge at {x},{y}");
+    }
+}
+
+#[test]
 fn recorded_pages_are_served_without_any_live_network() {
     let (directory, icons) = load("gosuslugi.ru");
     assert!(icons.load("gosuslugi.ru", false).is_some());

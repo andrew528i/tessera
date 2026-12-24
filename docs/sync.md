@@ -11,7 +11,22 @@ Tessera has no server. Every phone and computer you add keeps a full encrypted c
 
 ## Pairing a device
 
-Any device of the vault can bring in a new one: Settings → Devices → Add device on a phone, or `tessera device add` on a computer. It shows a QR code and a link, valid for five minutes and for one device. Scan the code or paste the link on the new device; it joins the vault with everything in it.
+Any device of the vault can bring in a new one. Both have to be on the same network, and it does not matter which of them shows the code:
+
+- **The new device shows a code.** On a computer choose "I already use Tessera on another device" and a QR code appears at once; a phone can show one too. On a device that has the vault open Devices → Add a device and scan it, with the phone or with a computer's camera. It asks once, with the name of the new device, and then copies the vault over. The code lasts five minutes, renews itself on the screen and works once.
+- **The device with the vault shows a code.** Devices → Add a device, or `tessera device add` on a computer. Scan it on the new device. It lasts five minutes and works for one device.
+
+Every code also exists as a link, for computers without a camera. The new device then asks for the master password and says through which device it joined; until the vault is opened there, "Start over" leaves it again.
+
+After the scan both devices try to reach each other, so it is enough when one of them lets connections in. If they do not find each other, the usual reasons are a guest network that keeps devices apart, or a VPN on one of them.
+
+A computer that joined keeps accepting connections from the other devices, otherwise a phone could not sync with it later; Settings → Let other devices connect turns that off. Right after pairing the other device checks that it can really get in. If a firewall is in the way, Tessera says so under Devices, with the line that opens it:
+
+| System | Line |
+| --- | --- |
+| NixOS | `services.tessera.listen.enable = true;` (opens TCP 7700 and UDP 5353) |
+| firewalld | `sudo firewall-cmd --permanent --add-port=7700/tcp --add-service=mdns && sudo firewall-cmd --reload` |
+| ufw | `sudo ufw allow 7700/tcp && sudo ufw allow 5353/udp` |
 
 Adding, renaming and removing devices are statements signed with the vault's ML-DSA-87 key. Even a locked device can check them, and only someone who knows the master password can change who belongs to the vault. Removing a device means it can no longer sync.
 

@@ -1050,7 +1050,7 @@ ColumnLayout {
             shortcut: details.shortcuts.back || ""
         }
         OverlayButton { objectName: "detailsOpenWindowButton"; iconName: "open"; text: qsTr("Open in window"); shortcut: details.shortcuts.openWindow || ""; enabled: details.fieldsLoaded; onClicked: details.openInWindowRequested(details.entry.path) }
-        OverlayButton { objectName: "detailsHistoryButton"; variant: "quiet"; iconName: "history"; text: qsTr("History"); shortcut: details.shortcuts.history || ""; enabled: details.fieldsLoaded; onClicked: details.historyRequested() }
+        OverlayButton { objectName: "detailsHistoryButton"; iconName: "history"; text: qsTr("History"); shortcut: details.shortcuts.history || ""; enabled: details.fieldsLoaded; onClicked: details.historyRequested() }
         Item { Layout.fillWidth: true }
     }
 

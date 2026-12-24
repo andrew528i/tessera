@@ -367,7 +367,7 @@ OverlayTestCase {
         root.setHistory(quickHistory("/Work/GitHub"))
         settle()
         compare(child("historyList").count, 10, "ten versions are listed")
-        compare(item("versionSummary:1").text, "Changed Password  ·  Removed Notes")
+        compare(item("versionSummary:1").text, "Changed: Password  ·  Removed: Notes")
         compare(item("versionDiffers:1").text, "Different from now: Password")
         click(item("version:1"))
         compare(historyRequests[1].slice(0, 2), ["version", "/Work/GitHub"], "values load only when a version opens")

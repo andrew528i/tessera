@@ -6696,6 +6696,10 @@
         <source>Formatting</source>
         <translation>書式</translation>
     </message>
+    <message>
+        <source>Markdown</source>
+        <translation>Markdown</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>
@@ -7052,7 +7056,7 @@
     </message>
     <message>
         <source>Removed: %1</source>
-        <translation>削除: %1</translation>
+        <translation>削除：%1</translation>
     </message>
     <message>
         <source>Restore this version</source>
@@ -7069,6 +7073,30 @@
     <message>
         <source>Could not load</source>
         <translation>読み込めませんでした</translation>
+    </message>
+    <message>
+        <source>Oldest saved version</source>
+        <translation>保存されている最も古いバージョン</translation>
+    </message>
+    <message>
+        <source>No visible changes</source>
+        <translation>見える変更はありません</translation>
+    </message>
+    <message>
+        <source>Changed: %1</source>
+        <translation>変更：%1</translation>
+    </message>
+    <message>
+        <source>Added: %1</source>
+        <translation>追加：%1</translation>
+    </message>
+    <message>
+        <source>Now</source>
+        <translation>現在</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>リンク</translation>
     </message>
 </context>
 </TS>

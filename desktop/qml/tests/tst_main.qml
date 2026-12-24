@@ -1525,7 +1525,7 @@ TestCase {
     }
 
     function historyForTest(path) {
-        return { "path": path, "versions": [
+        return { "path": path, "now": [{ "name": "password", "label": "Password", "kind": "changed" }], "versions": [
             { "version": { "m": 2000, "c": 1, "d": "00000000000000000000000000000000" }, "at": 2000000000000 - 600000, "differs": [], "changes": [{ "name": "username", "label": "Username", "kind": "changed" }], "fields": [
                 { "name": "username", "label": "Username", "value": "octocat", "shown": "octocat", "masked": "••••••••••", "secret": false, "multiline": false, "differs": false }
             ] },
@@ -1548,9 +1548,10 @@ TestCase {
         main.handleScreen("history", historyForTest("/Work/GitHub"))
         settle()
         tryVerify(() => named("versionSummary:1") !== null, 3000, "the versions are listed")
-        compare(named("versionSummary:0").text, "Changed Username", "each version says what that save changed")
+        compare(named("versionNowSummary").text, "Changed: Password", "the list starts with what the latest save changed")
+        compare(named("versionSummary:0").text, "Changed: Username", "each version says what that save changed")
         compare(named("versionDiffers:0").text, "Same as now")
-        compare(named("versionSummary:1").text, "Changed Password  ·  Added Website  ·  Removed Notes")
+        compare(named("versionSummary:1").text, "Changed: Password  ·  Added: Website  ·  Removed: Notes")
         compare(named("versionDiffers:1").text, "Different from now: Username, Password")
         verify(named("versionSummary:1").color !== named("versionDiffers:1").color, "changed in that save and different from now never look alike")
         verify(named("versionDate:1").text.length > 0)
@@ -1562,7 +1563,7 @@ TestCase {
         tryVerify(() => effectivelyVisible(named("versionChangeTint:password")), 2000, "the field changed by that save is tinted")
         compare(named("versionChange:password").text, "Changed")
         verify(!effectivelyVisible(named("versionChangeTint:username")), "a field only different from now is not marked as changed there")
-        compare(named("versionLabel:username").text, "Username · was this")
+        compare(named("versionLabel:username").text, "Username", "an open version does not repeat what the Different from now line says")
         tryVerify(() => effectivelyVisible(named("versionRemoved:1")), 2000)
         compare(named("versionRemoved:1").text, "Removed: Notes")
         press("versionShow:password")
@@ -1577,6 +1578,29 @@ TestCase {
         compare(JSON.parse(restored[2]), { "m": 1000, "c": 1, "d": "00000000000000000000000000000000" })
         verify(restored[3].indexOf("GitHub") >= 0, "the message names the restored entry: " + restored[3])
         compare(main.detailsTab, "details")
+    }
+
+    function test_a_markdown_note_in_a_version_is_formatted_and_tinted_when_it_changed() {
+        main.selectEntry("/Work/GitHub")
+        main.setDetails("/Work/GitHub", detailsFieldsForTest().concat([{ "name": "notes", "label": "Notes", "value": "# Plan\n- [x] done", "shown": "# Plan\n- [x] done", "masked": "", "secret": false, "multiline": true, "markdown": true }]), [], "", 0)
+        settle()
+        main.openHistory()
+        main.handleScreen("history", { "path": "/Work/GitHub", "now": [], "versions": [
+            { "version": { "m": 3000, "c": 1, "d": "00" }, "at": 2000000000000, "differs": ["Notes"], "changes": [{ "name": "notes", "label": "Notes", "kind": "changed" }], "fields": [
+                { "name": "notes", "label": "Notes", "value": "# Plan\n- [ ] done", "shown": "# Plan\n- [ ] done", "masked": "", "secret": false, "multiline": true, "differs": true }
+            ] },
+            { "version": { "m": 2000, "c": 1, "d": "00" }, "at": 2000000000000 - 60000, "differs": ["Notes"], "fields": [] }
+        ] })
+        settle()
+        compare(named("versionNowSummary").text, "No visible changes")
+        compare(named("versionSummary:1").text, "Oldest saved version")
+        press("version:0")
+        tryVerify(() => named("versionNote") !== null && effectivelyVisible(named("versionNote")), 2000, "the note is formatted like in the details")
+        const note = named("versionNote")
+        compare(note.interactive, false, "checklists in an old version cannot be ticked")
+        verify(note.color.a > 0 && note.color.a < 0.5, "the whole note carries the change tint: " + note.color)
+        verify(note.label.indexOf("Changed") >= 0, note.label)
+        verify(!effectivelyVisible(named("versionValue:notes")), "the raw Markdown is not shown as well")
     }
 
     function test_history_never_shows_another_entrys_versions() {

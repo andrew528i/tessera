@@ -1832,6 +1832,10 @@ ApplicationWindow {
                 embedded: false
                 maxListHeight: Math.max(160, window.fixedHeight - 200)
                 versions: window.historyVersions.path === entryDetails.entry.path ? window.historyVersions.versions : null
+                nowChanges: window.historyVersions.path === entryDetails.entry.path ? window.historyVersions.now : null
+                markdownNotes: !!entryDetails.formattedNote
+                renderMarkdown: window.renderMarkdown
+                onLinkOpenRequested: url => window.urlOpenRequested(url)
                 error: window.historyError
                 entryTitle: entryDetails.entry.title || ""
                 shortcuts: ({ "back": escapeShortcut.nativeText })

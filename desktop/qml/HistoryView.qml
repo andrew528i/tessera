@@ -6,6 +6,9 @@ import "Versions.js" as Versions
 ColumnLayout {
     id: history
     property var versions: null
+    property var nowChanges: null
+    property bool markdownNotes: false
+    property var renderMarkdown: (text, link, code) => ({ "blocks": [], "links": [], "head": "", "plain": text, "tooLarge": false })
     property string error: ""
     property string entryTitle: ""
     property var dateLocale: Qt.locale()
@@ -21,6 +24,7 @@ ColumnLayout {
     signal copyRequested(string value, string message, bool sensitive)
     signal restoreRequested(var version, string entryTitle, string when)
     signal retryRequested()
+    signal linkOpenRequested(string url)
 
     spacing: embedded ? theme.spaceM : theme.spaceXxl
 
@@ -37,19 +41,27 @@ ColumnLayout {
         return (version.changes || []).filter(change => change.kind === kind).map(change => change.label)
     }
 
-    function changeSummary(version) {
+    function hasChanges(changes) {
+        return !!changes && changes.length > 0
+    }
+
+    function changeSummary(changes) {
+        if (!changes) {
+            return qsTr("Oldest saved version")
+        }
+        if (changes.length === 0) {
+            return qsTr("No visible changes")
+        }
+        const named = kind => changes.filter(change => change.kind === kind).map(change => change.label)
         const parts = []
-        const changed = labelsOf(version, "changed")
-        const added = labelsOf(version, "added")
-        const removed = labelsOf(version, "removed")
-        if (changed.length > 0) {
-            parts.push(qsTr("Changed %1").arg(changed.join(", ")))
+        if (named("changed").length > 0) {
+            parts.push(qsTr("Changed: %1").arg(named("changed").join(", ")))
         }
-        if (added.length > 0) {
-            parts.push(qsTr("Added %1").arg(added.join(", ")))
+        if (named("added").length > 0) {
+            parts.push(qsTr("Added: %1").arg(named("added").join(", ")))
         }
-        if (removed.length > 0) {
-            parts.push(qsTr("Removed %1").arg(removed.join(", ")))
+        if (named("removed").length > 0) {
+            parts.push(qsTr("Removed: %1").arg(named("removed").join(", ")))
         }
         return parts.join("  ·  ")
     }
@@ -132,6 +144,52 @@ ColumnLayout {
         interactive: contentHeight > height
         ScrollBar.vertical: TesseraScrollBar {}
         model: history.versions || []
+        header: Item {
+            width: historyList.width - (historyList.interactive ? theme.spaceXl : 0)
+            height: nowCard.implicitHeight + historyList.spacing
+
+            Rectangle {
+                id: nowCard
+                objectName: "versionNow"
+                width: parent.width
+                implicitHeight: nowColumn.implicitHeight + 2 * theme.spaceXl
+                height: implicitHeight
+                radius: theme.radiusL
+                color: theme.base
+                border.width: 1
+                border.color: theme.mid
+                Accessible.role: Accessible.StaticText
+                Accessible.name: nowTitle.text + ". " + nowSummary.text
+
+                ColumnLayout {
+                    id: nowColumn
+                    anchors.left: parent.left
+                    anchors.leftMargin: theme.spaceXl
+                    anchors.right: parent.right
+                    anchors.rightMargin: theme.spaceXl
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: theme.spaceXxs
+
+                    Label {
+                        id: nowTitle
+                        Layout.fillWidth: true
+                        text: qsTr("Now")
+                        color: theme.windowText
+                        font.pixelSize: theme.fontBody
+                        font.weight: Font.DemiBold
+                    }
+                    Label {
+                        id: nowSummary
+                        objectName: "versionNowSummary"
+                        Layout.fillWidth: true
+                        text: history.changeSummary(history.nowChanges)
+                        wrapMode: Text.WordWrap
+                        color: history.hasChanges(history.nowChanges) ? theme.highlight : theme.placeholderText
+                        font.pixelSize: theme.fontSmall
+                    }
+                }
+            }
+        }
         delegate: Rectangle {
             id: versionCard
             required property var modelData
@@ -141,7 +199,7 @@ ColumnLayout {
             readonly property bool pending: modelData.loaded === false
             readonly property string loadError: modelData.loadError || ""
             readonly property bool changed: modelData.differs.length > 0
-            readonly property string summary: history.changeSummary(modelData)
+            readonly property string summary: history.changeSummary(modelData.changes)
             readonly property var removed: history.labelsOf(modelData, "removed")
             property bool opened: false
             onOpenChanged: if (open) opened = true
@@ -212,11 +270,10 @@ ColumnLayout {
                                 Label {
                                     id: versionSummary
                                     objectName: "versionSummary:" + versionCard.index
-                                    visible: text.length > 0
                                     Layout.fillWidth: true
                                     text: versionCard.summary
                                     wrapMode: Text.WordWrap
-                                    color: theme.highlight
+                                    color: history.hasChanges(versionCard.modelData.changes) ? theme.highlight : theme.placeholderText
                                     font.pixelSize: theme.fontSmall
                                 }
                                 Label {
@@ -286,13 +343,33 @@ ColumnLayout {
                                 required property var modelData
                                 property bool shown: false
                                 readonly property string change: history.changeOf(versionCard.modelData, modelData.name)
+                                readonly property bool formatted: history.markdownNotes && modelData.name === "notes" && (modelData.value || "").trim().length > 0
                                 objectName: "versionField:" + modelData.name
                                 Layout.fillWidth: true
-                                implicitHeight: versionLine.implicitHeight + 2 * theme.spaceL
+                                implicitHeight: formatted ? versionNote.implicitHeight + 2 * theme.spaceS : versionLine.implicitHeight + 2 * theme.spaceL
+
+                                MarkdownNote {
+                                    id: versionNote
+                                    objectName: "versionNote"
+                                    visible: versionField.formatted
+                                    anchors.left: parent.left
+                                    anchors.leftMargin: theme.spaceS
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: theme.spaceS
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    label: versionField.change.length > 0 ? versionField.modelData.label + "  ·  " + (versionField.change === "added" ? qsTr("Added") : qsTr("Changed")) : versionField.modelData.label
+                                    source: versionField.formatted ? versionField.modelData.value : ""
+                                    secret: versionField.modelData.secret
+                                    renderMarkdown: history.renderMarkdown
+                                    interactive: false
+                                    color: versionField.change.length > 0 ? theme.changeTint : theme.base
+                                    onCopyRequested: (value, label) => history.copyRequested(value, qsTr("%1 copied for 15 seconds.").arg(label), versionField.modelData.secret)
+                                    onLinkRequested: link => versionLink.show(link)
+                                }
 
                                 Rectangle {
                                     objectName: "versionChangeTint:" + versionField.modelData.name
-                                    visible: versionField.change.length > 0
+                                    visible: versionField.change.length > 0 && !versionField.formatted
                                     anchors.fill: parent
                                     anchors.leftMargin: theme.spaceXs
                                     anchors.rightMargin: theme.spaceXs
@@ -311,6 +388,7 @@ ColumnLayout {
 
                                 RowLayout {
                                     id: versionLine
+                                    visible: !versionField.formatted
                                     anchors.left: parent.left
                                     anchors.leftMargin: theme.spaceXl
                                     anchors.right: parent.right
@@ -329,7 +407,7 @@ ColumnLayout {
                                             Label {
                                                 objectName: "versionLabel:" + versionField.modelData.name
                                                 Layout.fillWidth: versionField.change.length === 0
-                                                text: versionField.modelData.differs ? qsTr("%1 · was this").arg(versionField.modelData.label) : versionField.modelData.label
+                                                text: versionField.modelData.label
                                                 elide: Text.ElideRight
                                                 color: theme.placeholderText
                                                 font.pixelSize: theme.fontCaption
@@ -407,6 +485,7 @@ ColumnLayout {
                             objectName: "restoreVersion:" + versionCard.modelData.version.m
                             visible: versionCard.changed
                             Layout.margins: theme.spaceM
+                            Layout.leftMargin: theme.spaceXl - leftPadding
                             variant: "quiet"
                             iconName: "history"
                             text: qsTr("Restore this version")
@@ -440,5 +519,12 @@ ColumnLayout {
     Item {
         visible: history.embedded && history.versions === null && history.error.length === 0
         Layout.fillHeight: true
+    }
+
+    MarkdownLinkDialog {
+        id: versionLink
+        objectName: "versionLinkDialog"
+        onOpenRequested: target => history.linkOpenRequested(target)
+        onCopyRequested: target => history.copyRequested(target, qsTr("%1 copied for 15 seconds.").arg(qsTr("Link")), false)
     }
 }

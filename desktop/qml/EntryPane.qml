@@ -186,6 +186,10 @@ Rectangle {
         anchors.margins: main.width < 980 ? theme.spaceS : theme.spaceXxl
         visible: !main.editing && !main.creatingEntry && main.selectedPath.length > 0 && main.detailsTab === "history"
         versions: pane.history
+        nowChanges: main.historyVersions && main.historyVersions.path === main.selectedPath ? main.historyVersions.now : null
+        markdownNotes: main.detailsFields.some(field => field.name === "notes" && !!field.markdown)
+        renderMarkdown: (text, link, code) => JSON.parse(main.api.markdown(text, link, code))
+        onLinkOpenRequested: url => main.api.openUrl(url)
         error: main.historyError
         entryTitle: main.detailsEntry.title || ""
         dateLocale: pane.dateLocale

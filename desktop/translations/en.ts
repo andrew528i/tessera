@@ -6702,6 +6702,10 @@
         <source>Formatting</source>
         <translation>Formatting</translation>
     </message>
+    <message>
+        <source>Markdown</source>
+        <translation>Markdown</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>
@@ -7075,6 +7079,30 @@
     <message>
         <source>Could not load</source>
         <translation>Could not load</translation>
+    </message>
+    <message>
+        <source>Oldest saved version</source>
+        <translation>Oldest saved version</translation>
+    </message>
+    <message>
+        <source>No visible changes</source>
+        <translation>No visible changes</translation>
+    </message>
+    <message>
+        <source>Changed: %1</source>
+        <translation>Changed: %1</translation>
+    </message>
+    <message>
+        <source>Added: %1</source>
+        <translation>Added: %1</translation>
+    </message>
+    <message>
+        <source>Now</source>
+        <translation>Now</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>Link</translation>
     </message>
 </context>
 </TS>

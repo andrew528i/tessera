@@ -334,11 +334,12 @@ ColumnLayout {
 
             RowLayout {
                 visible: details.passkeyAction === ""
-                spacing: theme.spaceS
+                spacing: theme.spaceXxl
                 OverlayButton {
                     objectName: row.keyOpen ? "detailsPasskeyName" : ""
                     variant: "quiet"
                     compact: true
+                    flush: true
                     text: qsTr("Name…")
                     onClicked: {
                         nameField.text = row.modelData.passkeyLabel || ""
@@ -350,6 +351,7 @@ ColumnLayout {
                     objectName: row.keyOpen ? "detailsPasskeyExport" : ""
                     variant: "quiet"
                     compact: true
+                    flush: true
                     text: qsTr("Export to a file…")
                     onClicked: {
                         details.passkeyAction = "export"
@@ -360,6 +362,7 @@ ColumnLayout {
                     objectName: row.keyOpen ? "detailsPasskeyRemove" : ""
                     variant: "dangerQuiet"
                     compact: true
+                    flush: true
                     text: qsTr("Remove…")
                     onClicked: details.passkeyAction = "remove"
                 }

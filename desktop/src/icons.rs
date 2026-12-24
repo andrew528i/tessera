@@ -40,11 +40,11 @@ impl WebsiteIcons {
     pub fn update(&self, site: &str, vpn: bool) -> Option<Tile> {
         let first = self.seen.lock().unwrap_or_else(PoisonError::into_inner).insert(site.to_owned());
         let stored = self.tile(site).exists();
-        let fresh = if first && !stored { self.icons.load(site, vpn) } else { None };
-        if first && stored {
-            self.icons.cached(site);
-        }
-        let picture = fresh?;
+        let picture = match (first, stored) {
+            (true, false) => self.icons.load(site, vpn),
+            (true, true) => self.icons.cached(site).filter(|picture| self.outdated(site, picture)),
+            _ => None,
+        }?;
         let quality = self.icons.score(site).unwrap_or(1);
         match self.store(site, &picture) {
             Ok(path) => Some(Tile { site: site.to_owned(), url: url(&path, quality), quality }),
@@ -130,6 +130,10 @@ impl WebsiteIcons {
 
     fn app_tile(&self, package: &str) -> PathBuf {
         self.tiles.join(format!("app-{package}.png"))
+    }
+
+    fn outdated(&self, site: &str, picture: &RgbaImage) -> bool {
+        image::open(self.tile(site)).map_or(true, |known| known.to_rgba8() != rounded(picture))
     }
 
     fn tile(&self, site: &str) -> PathBuf {
@@ -231,5 +235,20 @@ mod tests {
         assert!(icons.shown("example.com").starts_with("file://"));
         assert!(icons.shown("example.com").ends_with("/tiles/example.com.png?q=0"));
         assert!(icons.update("example.com", false).is_none(), "a tile on disk is not fetched again");
+    }
+
+    #[test]
+    fn a_tile_drawn_by_an_older_version_is_redrawn_once_from_the_kept_picture() {
+        let cache = tempfile::tempdir().unwrap();
+        let icons = WebsiteIcons::new(cache.path());
+        let kept = cache.path().join("website-icons");
+        fs::create_dir_all(&kept).unwrap();
+        RgbaImage::from_pixel(64, 64, image::Rgba([23, 93, 220, 255])).save(kept.join("example.com.png")).unwrap();
+        fs::write(kept.join("example.com.quality"), r#"{"source":"apple-touch","pixels":64,"opaque":true,"vector":false}"#).unwrap();
+        icons.store("example.com", &RgbaImage::from_pixel(192, 192, image::Rgba([242, 243, 245, 255]))).unwrap();
+        let redrawn = icons.update("example.com", false).expect("the outdated tile is drawn again");
+        assert!(redrawn.url.ends_with("/tiles/example.com.png?q=64"));
+        assert_eq!(image::open(icons.tile("example.com")).unwrap().to_rgba8().get_pixel(96, 96).0, [23, 93, 220, 255]);
+        assert!(icons.update("example.com", false).is_none(), "the tile is checked once per run");
     }
 }

@@ -11,7 +11,7 @@ use tessera_core::crypto::KdfParams;
 use tessera_core::format::{self, CardNetwork as CoreCardNetwork, Expiry, ExpiryLayout as CoreExpiryLayout};
 use tessera_core::generated::Origin;
 use tessera_core::generator::{self, Kind as GeneratorKind};
-use tessera_core::item::{Value, field};
+use tessera_core::item::{FieldChange as CoreFieldChange, FieldChangeKind as CoreFieldChangeKind, Value, field};
 use tessera_core::inbox::{self, LockedLogin};
 use tessera_core::journal;
 use tessera_core::lock::{self as core_lock, Choice as CoreLockChoice, Events as CoreLockEvents};
@@ -486,6 +486,8 @@ pub struct ItemDetails {
     pub options: Vec<OptionValue>,
     #[uniffi(default)]
     pub markdown: bool,
+    #[uniffi(default)]
+    pub changes: Option<Vec<FieldChange>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -510,6 +512,36 @@ pub struct Version {
     pub counter: u32,
     pub device: String,
     pub fields: Vec<Field>,
+    #[uniffi(default)]
+    pub changes: Option<Vec<FieldChange>>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum FieldChangeKind {
+    Added,
+    Changed,
+    Removed,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct FieldChange {
+    pub name: String,
+    pub kind: FieldChangeKind,
+}
+
+fn field_changes(changes: Option<Vec<CoreFieldChange>>) -> Option<Vec<FieldChange>> {
+    changes.map(|list| {
+        list.into_iter()
+            .map(|change| FieldChange {
+                name: change.name,
+                kind: match change.kind {
+                    CoreFieldChangeKind::Added => FieldChangeKind::Added,
+                    CoreFieldChangeKind::Changed => FieldChangeKind::Changed,
+                    CoreFieldChangeKind::Removed => FieldChangeKind::Removed,
+                },
+            })
+            .collect()
+    })
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -1936,6 +1968,7 @@ impl Tessera {
                 revision: tessera_core::item::revision(item),
                 options: item.options().into_iter().map(|(name, value)| OptionValue { name, value }).collect(),
                 markdown: item.markdown(),
+                changes: field_changes(item.current_changes()),
             })
         })
     }
@@ -2130,16 +2163,18 @@ impl Tessera {
     pub fn history(&self, id: String) -> Outcome<Vec<Version>> {
         let target = self::id(&id)?;
         self.with(|vault| {
-            Ok(vault
-                .item(target)?
+            let item = vault.item(target)?;
+            Ok(item
                 .history
                 .iter()
+                .zip(item.version_changes())
                 .rev()
-                .map(|version| Version {
+                .map(|(version, changes)| Version {
                     millis: version.stamp.millis,
                     counter: version.stamp.counter,
                     device: version.stamp.device.to_string(),
                     fields: fields(&version.fields),
+                    changes: field_changes(changes),
                 })
                 .collect())
         })
@@ -3904,6 +3939,23 @@ mod tests {
         assert_eq!(details.options[0].name, "option.markdown");
         assert_eq!(details.options[0].value, "off");
         assert!(details.fields.iter().all(|field| field.name != "option.markdown"));
+    }
+
+    #[test]
+    fn history_names_what_each_save_changed_through_the_ffi() {
+        let directory = tempfile::TempDir::new().unwrap();
+        let tessera = Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
+        tessera.create_vault("correct horse battery".into(), "Pixel".into()).unwrap();
+        let value = |name: &str, value: &str, protected: bool| FieldValue { name: name.into(), value: Some(value.into()), protected };
+        let id = tessera.create(Kind::Login, vec![value("title", "GitHub", false), value("password", "first-secret", true)], None).unwrap();
+        tessera.update(id.clone(), vec![value("password", "second-secret", true), value("urls", "https://github.com", false)]).unwrap();
+        tessera.update(id.clone(), vec![value("username", "alex", false)]).unwrap();
+        let history = tessera.history(id.clone()).unwrap();
+        assert_eq!(history.len(), 2);
+        let names = |changes: &Option<Vec<FieldChange>>| changes.as_ref().map(|list| list.iter().map(|change| (change.name.clone(), change.kind)).collect::<Vec<_>>());
+        assert_eq!(names(&history[0].changes), Some(vec![("password".to_string(), FieldChangeKind::Changed), ("urls".to_string(), FieldChangeKind::Added)]), "newest first");
+        assert_eq!(names(&history[1].changes), None, "the oldest version has nothing to compare with");
+        assert_eq!(names(&tessera.item(id).unwrap().changes), Some(vec![("username".to_string(), FieldChangeKind::Added)]));
     }
 
     #[test]

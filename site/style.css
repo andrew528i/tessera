@@ -570,6 +570,7 @@ h2 {
 
 .platform-card {
   display: grid;
+  grid-template-rows: auto 1fr;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: clamp(22px, 2.4vw, 30px);
@@ -1662,9 +1663,7 @@ h2 {
   background: var(--synced);
 }
 
-.limits-no li::before {
-  border: 1.5px solid var(--muted);
-}
+
 
 .doc-links {
   display: flex;
@@ -1939,7 +1938,7 @@ h2 {
   }
 
   .security-lists {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .doc-links {
@@ -1950,6 +1949,7 @@ h2 {
 @media (min-width: 640px) and (max-width: 999px) {
   .platform-card {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto;
   }
 
   .platform-card .platform-stage {

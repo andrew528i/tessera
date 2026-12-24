@@ -490,8 +490,8 @@
 
     <section id="security" class="security" aria-labelledby="security-title">
       <div class="security-intro">
-        <h2 id="security-title">What it protects against, and what it does not</h2>
-        <p>A password manager should be plain about its limits. Here is the short version; the documents below have the details.</p>
+        <h2 id="security-title">What it protects against</h2>
+        <p>What keeps your vault safe, in short. The documents below have the details.</p>
         <table class="crypto">
           <caption>The cryptography</caption>
           <tbody>
@@ -512,15 +512,6 @@
             <li>Someone on the same network. They can see that two devices talk and how much they exchange, never what.</li>
             <li>Traffic recorded today for a quantum computer tomorrow.</li>
             <li>A stranger joining your vault. Only someone with the master password can change who belongs.</li>
-          </ul>
-        </div>
-        <div class="limits limits-no">
-          <h3>Not protected</h3>
-          <ul>
-            <li>A forgotten master password. There is no reset link and no recovery key, so keep it, and a backup, somewhere safe.</li>
-            <li>A device that is already compromised while the vault is unlocked on it.</li>
-            <li>A hidden space against malware, a watched screen, or someone comparing copies of the vault taken over time.</li>
-            <li>Push wake-ups. With background sync on, the phone is woken through Google's Firebase; the messages carry no vault data and the token goes only to your own computers.</li>
           </ul>
         </div>
         <ul class="doc-links">

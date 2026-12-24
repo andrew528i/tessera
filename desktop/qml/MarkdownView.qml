@@ -53,11 +53,6 @@ ColumnLayout {
         return ["\u2022", "\u25e6", "\u25aa"][level % 3]
     }
 
-    function linkShown(link) {
-        const found = link.length > 0 ? view.document.links[Number(link)] : null
-        return found ? found.shown : ""
-    }
-
     function activate(link) {
         const found = view.document.links[Number(link)]
         if (found && found.target) {
@@ -78,9 +73,6 @@ ColumnLayout {
         font.pixelSize: view.fontSize
         Accessible.role: Accessible.StaticText
         onLinkActivated: link => view.activate(link)
-        ToolTip.visible: view.linkShown(hoveredLink).length > 0
-        ToolTip.text: view.linkShown(hoveredLink)
-        ToolTip.delay: 400
 
         HoverHandler {
             cursorShape: parent.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.IBeamCursor

@@ -246,10 +246,6 @@ OverlayTestCase {
         verify(code.interactive && code.contentWidth > code.width, "a long code line scrolls sideways instead of wrapping")
         const heading = findChild(note, "markdownHeading")
         verify(heading.font.pixelSize > findChild(note, "markdownParagraph").font.pixelSize, "a heading is larger than the text")
-        const link = descendants(note).filter(item => item.objectName === "markdownParagraph" && item.Accessible.name.indexOf("Rome tours") >= 0)[0]
-        mouseMove(link, 8, link.height / 2)
-        tryVerify(() => link.hoveredLink === "0", 3000)
-        compare(link.ToolTip.text, "https://tours.example.com/rome", "hovering a link shows where it goes before any click")
     }
 
     function test_the_note_editor_is_highlighted_only_while_markdown_is_on() {

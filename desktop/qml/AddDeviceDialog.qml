@@ -297,8 +297,8 @@ AppDialog {
                         case "connecting":
                         case "copying": return qsTr("Keep both devices on and Tessera open on them.")
                         case "joined": return qsTr("Enter your master password on %1 to open the vault there.").arg(name)
-                            + (dialog.guest.reached === false ? " " + qsTr("Other devices cannot reach it yet, %1 shows what to do.").arg(name) : "")
-                            + (main.listen.enabled && !main.listen.managed ? " " + qsTr("Your devices can now connect to this computer to stay in sync. You can change this in Settings.") : "")
+                            + (dialog.guest.reached === false ? "\n\n" + qsTr("Other devices cannot reach it yet, %1 shows what to do.").arg(name) : "")
+                            + (main.listen.enabled && !main.listen.managed ? "\n\n" + qsTr("Your devices can now connect to this computer to stay in sync. You can change this in Settings.") : "")
                         case "taken": return qsTr("If that was not you, choose Start over on the new device and scan its new code.")
                         case "cancelled": return qsTr("Open the code on the new device again and scan it.")
                         case "lost": return qsTr("Tessera tries again by itself. Keep both devices on and on the same network.")
@@ -344,7 +344,7 @@ AppDialog {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 text: qsTr("Enter your master password on the new device to open the vault there.")
-                    + (main.listen.enabled && !main.listen.managed ? " " + qsTr("Your devices can now connect to this computer to stay in sync. You can change this in Settings.") : "")
+                    + (main.listen.enabled && !main.listen.managed ? "\n\n" + qsTr("Your devices can now connect to this computer to stay in sync. You can change this in Settings.") : "")
                 color: theme.placeholderText
                 font.pixelSize: theme.fontBody
             }

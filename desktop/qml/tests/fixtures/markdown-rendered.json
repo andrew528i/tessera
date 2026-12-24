@@ -55,6 +55,14 @@
         "kind": "list"
       },
       {
+        "html": "Bring water",
+        "kind": "quote",
+        "text": "Bring water"
+      },
+      {
+        "kind": "rule"
+      },
+      {
         "headers": [
           "Day",
           "Plan"
@@ -64,6 +72,10 @@
           [
             "Mon",
             "Old town"
+          ],
+          [
+            "Tue",
+            "Vatican"
           ]
         ],
         "widths": [
@@ -73,7 +85,7 @@
       },
       {
         "kind": "code",
-        "text": "metro B"
+        "text": "metro B\nThe Vatican Museums open at 9 and the last entry is two hours before closing, so book a slot online"
       },
       {
         "html": "<a href=\"0\" style=\"color:#3d8bfd;text-decoration:underline\">Rome tours</a> and <a href=\"1\" style=\"color:#3d8bfd;text-decoration:underline\">mail us</a>",
@@ -94,8 +106,8 @@
         "target": "mailto:trips@example.com"
       }
     ],
-    "plain": "Rome, May\n\nBook the Colosseum tour <script>alert(1)</script>\n\n☑ Passport\n☐ Tickets\n  • Vatican\n\n1. Fly\n\nDay  Plan\nMon  Old town\n\nmetro B\n\nRome tours (https://tours.example.com/rome) and mail us (mailto:trips@example.com)",
+    "plain": "Rome, May\n\nBook the Colosseum tour <script>alert(1)</script>\n\n☑ Passport\n☐ Tickets\n  • Vatican\n\n1. Fly\n\nBring water\n\nDay  Plan\nMon  Old town\nTue  Vatican\n\nmetro B\nThe Vatican Museums open at 9 and the last entry is two hours before closing, so book a slot online\n\nRome tours (https://tours.example.com/rome) and mail us (mailto:trips@example.com)",
     "tooLarge": false
   },
-  "source": "# Rome, May\nBook the **Colosseum** tour <script>alert(1)</script>\n\n- [x] Passport\n- [ ] Tickets\n  - Vatican\n1. Fly\n\n| Day | Plan |\n|---|---|\n| Mon | Old town |\n\n```\nmetro B\n```\n\n[Rome tours](https://tours.example.com/rome) and [mail us](mailto:trips@example.com)"
+  "source": "# Rome, May\nBook the **Colosseum** tour <script>alert(1)</script>\n\n- [x] Passport\n- [ ] Tickets\n  - Vatican\n1. Fly\n\n> Bring water\n\n---\n\n| Day | Plan |\n|---|---|\n| Mon | Old town |\n| Tue | Vatican |\n\n```\nmetro B\nThe Vatican Museums open at 9 and the last entry is two hours before closing, so book a slot online\n```\n\n[Rome tours](https://tours.example.com/rome) and [mail us](mailto:trips@example.com)"
 }

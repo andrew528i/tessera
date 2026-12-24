@@ -223,6 +223,35 @@ OverlayTestCase {
         findChild(dialog, "markdownLinkCancel").clicked()
     }
 
+    function test_every_block_of_the_real_renderer_gets_its_own_look() {
+        const request = new XMLHttpRequest()
+        request.open("GET", Qt.resolvedUrl("fixtures/markdown-rendered.json"), false)
+        request.send()
+        const fixture = JSON.parse(request.responseText)
+        root.renderMarkdown = (text, link, code) => fixture.document
+        root.setEntries(entries.concat([noteEntry()]), ["Personal", "Work"])
+        open("Trip")
+        root.showDetails()
+        root.setDetails("/Trip", [withChanges(field("notes", "Notes", fixture.source, false, true), { "markdown": true })], [], "", 0)
+        settle()
+        const note = child("detailsMarkdownNote")
+        tryVerify(() => findChild(note, "markdownTable") !== null, 3000)
+        verify(findChild(note, "markdownQuote").height > 0, "a quote is drawn as a block")
+        verify(findChild(note, "markdownRule") !== null)
+        compare(descendants(note).filter(item => item.text === "\u25e6").length, 1, "a nested item gets its own bullet")
+        const done = findChild(findChild(note, "markdownChecked"), "markdownItemText")
+        const todo = findChild(findChild(note, "markdownUnchecked"), "markdownItemText")
+        verify(!Qt.colorEqual(done.color, todo.color), "a done task is muted")
+        const code = findChild(note, "markdownCodeScroll")
+        verify(code.interactive && code.contentWidth > code.width, "a long code line scrolls sideways instead of wrapping")
+        const heading = findChild(note, "markdownHeading")
+        verify(heading.font.pixelSize > findChild(note, "markdownParagraph").font.pixelSize, "a heading is larger than the text")
+        const link = descendants(note).filter(item => item.objectName === "markdownParagraph" && item.Accessible.name.indexOf("Rome tours") >= 0)[0]
+        mouseMove(link, 8, link.height / 2)
+        tryVerify(() => link.hoveredLink === "0", 3000)
+        compare(link.ToolTip.text, "https://tours.example.com/rome", "hovering a link shows where it goes before any click")
+    }
+
     function test_the_note_editor_is_highlighted_only_while_markdown_is_on() {
         const calls = []
         root.highlightMarkdown = (document, colors) => calls.push([document, colors])

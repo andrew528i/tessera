@@ -46,7 +46,16 @@ ColumnLayout {
     }
 
     function headingSize(level) {
-        return level === 1 ? theme.fontTitle : level === 2 ? theme.fontLarge : level === 3 ? view.fontSize : theme.fontSmall
+        return level === 1 ? theme.fontHeadline : level === 2 ? theme.fontTitle : level === 3 ? theme.fontLarge : view.fontSize
+    }
+
+    function bullet(level) {
+        return ["\u2022", "\u25e6", "\u25aa"][level % 3]
+    }
+
+    function linkShown(link) {
+        const found = link.length > 0 ? view.document.links[Number(link)] : null
+        return found ? found.shown : ""
     }
 
     function activate(link) {
@@ -69,6 +78,9 @@ ColumnLayout {
         font.pixelSize: view.fontSize
         Accessible.role: Accessible.StaticText
         onLinkActivated: link => view.activate(link)
+        ToolTip.visible: view.linkShown(hoveredLink).length > 0
+        ToolTip.text: view.linkShown(hoveredLink)
+        ToolTip.delay: 400
 
         HoverHandler {
             cursorShape: parent.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.IBeamCursor
@@ -83,6 +95,7 @@ ColumnLayout {
             required property int at
             readonly property var modelData: view.document.blocks[at]
             Layout.fillWidth: true
+            Layout.topMargin: at > 0 && modelData.kind === "heading" ? (modelData.level <= 2 ? theme.spaceXl : theme.spaceS) : 0
             sourceComponent: ({
                 "heading": heading,
                 "paragraph": paragraph,
@@ -114,17 +127,27 @@ ColumnLayout {
             }
             Component {
                 id: quote
-                RowLayout {
+                Rectangle {
                     objectName: "markdownQuote"
-                    spacing: theme.spaceL
+                    implicitHeight: quoteText.implicitHeight + 2 * theme.spaceM
+                    radius: theme.radiusS
+                    color: Qt.rgba(theme.markup.r, theme.markup.g, theme.markup.b, 0.1)
 
                     Rectangle {
-                        Layout.fillHeight: true
-                        Layout.preferredWidth: 3
-                        radius: 1
-                        color: theme.faint
+                        anchors.left: parent.left
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        width: 3
+                        radius: 1.5
+                        color: theme.markup
                     }
                     RichLine {
+                        id: quoteText
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.leftMargin: theme.spaceXl + theme.spaceXxs
+                        anchors.rightMargin: theme.spaceXl
                         text: block.modelData.html
                         color: theme.placeholderText
                         Accessible.name: block.modelData.text
@@ -135,26 +158,46 @@ ColumnLayout {
                 id: code
                 Rectangle {
                     objectName: "markdownCode"
-                    implicitHeight: codeText.implicitHeight + 2 * theme.spaceXl
+                    implicitHeight: codeFlick.implicitHeight + 2 * theme.spaceL
                     radius: theme.radiusS
                     color: theme.midlight
+                    border.width: 1
+                    border.color: theme.mid
 
-                    TextEdit {
-                        id: codeText
+                    Flickable {
+                        id: codeFlick
+                        objectName: "markdownCodeScroll"
                         anchors.fill: parent
-                        anchors.margins: theme.spaceXl
-                        readOnly: true
-                        selectByMouse: true
-                        activeFocusOnTab: false
-                        textFormat: TextEdit.PlainText
-                        wrapMode: TextEdit.WrapAnywhere
-                        text: block.modelData.text
-                        color: theme.windowText
-                        selectionColor: theme.highlight
-                        selectedTextColor: theme.highlightedText
-                        font.family: "monospace"
-                        font.pixelSize: theme.fontSmall
-                        Accessible.role: Accessible.StaticText
+                        anchors.margins: theme.spaceL
+                        anchors.leftMargin: theme.spaceXl
+                        anchors.rightMargin: theme.spaceXl
+                        implicitHeight: codeText.implicitHeight + (interactive ? theme.spaceM : 0)
+                        contentWidth: codeText.implicitWidth
+                        contentHeight: codeText.implicitHeight
+                        flickableDirection: Flickable.HorizontalFlick
+                        interactive: contentWidth > width
+                        boundsBehavior: Flickable.StopAtBounds
+                        clip: true
+                        ScrollBar.horizontal: TesseraScrollBar {
+                            policy: codeFlick.interactive ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+                        }
+
+                        TextEdit {
+                            id: codeText
+                            readOnly: true
+                            selectByMouse: true
+                            activeFocusOnTab: false
+                            textFormat: TextEdit.PlainText
+                            wrapMode: TextEdit.NoWrap
+                            text: block.modelData.text
+                            color: theme.windowText
+                            selectionColor: theme.highlight
+                            selectedTextColor: theme.highlightedText
+                            font.family: "monospace"
+                            font.pixelSize: theme.fontSmall
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: block.modelData.text
+                        }
                     }
                 }
             }
@@ -162,7 +205,7 @@ ColumnLayout {
                 id: rule
                 Item {
                     objectName: "markdownRule"
-                    implicitHeight: theme.spaceM + 1
+                    implicitHeight: theme.spaceXl + 1
 
                     Rectangle {
                         anchors.left: parent.left
@@ -176,7 +219,9 @@ ColumnLayout {
             Component {
                 id: list
                 ColumnLayout {
+                    id: listColumn
                     objectName: "markdownList"
+                    readonly property real numberWidth: block.modelData.items.reduce((widest, entry) => Math.max(widest, metrics.advanceWidth(entry.marker)), theme.spaceXxl)
                     spacing: theme.spaceS
 
                     Repeater {
@@ -189,7 +234,7 @@ ColumnLayout {
                             readonly property bool task: modelData.checked !== null && modelData.checked !== undefined
                             objectName: task ? (modelData.checked ? "markdownChecked" : "markdownUnchecked") : "markdownItem"
                             Layout.fillWidth: true
-                            Layout.leftMargin: modelData.level * theme.spaceXxl
+                            Layout.leftMargin: modelData.level * theme.spaceHuge
                             spacing: theme.spaceM
                             Accessible.role: task ? Accessible.CheckBox : Accessible.ListItem
                             Accessible.checkable: task
@@ -250,14 +295,17 @@ ColumnLayout {
                             Label {
                                 visible: !item.task
                                 Layout.alignment: Qt.AlignTop
-                                Layout.minimumWidth: item.modelData.marker.length > 1 ? 2 * theme.spaceXl : theme.spaceXl
-                                text: item.modelData.marker
-                                color: theme.windowText
+                                Layout.preferredWidth: item.modelData.marker === "\u2022" ? theme.spaceXxl : listColumn.numberWidth
+                                horizontalAlignment: item.modelData.marker === "\u2022" ? Text.AlignHCenter : Text.AlignRight
+                                text: item.modelData.marker === "\u2022" ? view.bullet(item.modelData.level) : item.modelData.marker
+                                color: theme.placeholderText
                                 font.pixelSize: view.fontSize
                                 Accessible.ignored: true
                             }
                             RichLine {
+                                objectName: "markdownItemText"
                                 text: item.modelData.html
+                                color: item.task && item.modelData.checked ? theme.placeholderText : theme.windowText
                                 Accessible.ignored: true
                             }
                         }
@@ -305,7 +353,7 @@ ColumnLayout {
                                 implicitWidth: cells.implicitWidth
                                 implicitHeight: cells.implicitHeight
                                 radius: index === 0 ? theme.radiusS : 0
-                                color: index === 0 ? theme.midlight : "transparent"
+                                color: index === 0 ? theme.midlight : index % 2 === 0 ? Qt.rgba(theme.midlight.r, theme.midlight.g, theme.midlight.b, 0.5) : "transparent"
 
                                 Rectangle {
                                     visible: tableRow.index > 0

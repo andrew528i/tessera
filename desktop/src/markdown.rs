@@ -737,7 +737,7 @@ mod tests {
 
     #[test]
     fn the_qml_fixture_is_what_the_renderer_produces() {
-        let source = "# Rome, May\nBook the **Colosseum** tour <script>alert(1)</script>\n\n- [x] Passport\n- [ ] Tickets\n  - Vatican\n1. Fly\n\n| Day | Plan |\n|---|---|\n| Mon | Old town |\n\n```\nmetro B\n```\n\n[Rome tours](https://tours.example.com/rome) and [mail us](mailto:trips@example.com)";
+        let source = "# Rome, May\nBook the **Colosseum** tour <script>alert(1)</script>\n\n- [x] Passport\n- [ ] Tickets\n  - Vatican\n1. Fly\n\n> Bring water\n\n---\n\n| Day | Plan |\n|---|---|\n| Mon | Old town |\n| Tue | Vatican |\n\n```\nmetro B\nThe Vatican Museums open at 9 and the last entry is two hours before closing, so book a slot online\n```\n\n[Rome tours](https://tours.example.com/rome) and [mail us](mailto:trips@example.com)";
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/qml/tests/fixtures/markdown-rendered.json");
         let rendered = json!({ "source": source, "document": render(source, "#3d8bfd", "#282c32") });
         if std::env::var_os("TESSERA_UPDATE_FIXTURES").is_some() {

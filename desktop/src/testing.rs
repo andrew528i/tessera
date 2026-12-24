@@ -1,6 +1,5 @@
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
-use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
@@ -58,9 +57,9 @@ impl Daemon {
             .arg("--state")
             .arg(directory.path().join("state"))
             .arg("--socket")
-            .arg(socket)
-            .arg("--owner")
-            .arg(directory.path().metadata().unwrap().uid().to_string());
+            .arg(socket);
+        #[cfg(unix)]
+        command.arg("--owner").arg(std::os::unix::fs::MetadataExt::uid(&directory.path().metadata().unwrap()).to_string());
         if managed {
             let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
             command.arg("--listen").arg(format!("127.0.0.1:{port}")).arg("--advertise").arg("127.0.0.1");

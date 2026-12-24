@@ -2301,6 +2301,7 @@ dependencies = [
  "tessera-core",
  "tessera-icons",
  "url",
+ "windows-sys 0.61.2",
  "x11rb",
  "zbus",
  "zeroize",

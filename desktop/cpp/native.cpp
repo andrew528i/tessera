@@ -150,7 +150,7 @@ QIcon trayIcon(int state)
     if (const QIcon own = platform::trayIcon(state); !own.isNull()) {
         return own;
     }
-    QIcon theme(QIcon::fromTheme(QStringLiteral("dev.panzer.tessera.Desktop")));
+    QIcon theme(QIcon::fromTheme(QStringLiteral("dev.panzer.tessera.Desktop"), QGuiApplication::windowIcon()));
     QPixmap source = theme.pixmap(64, 64);
     if (source.isNull()) {
         source = QPixmap(64, 64);
@@ -267,6 +267,7 @@ void prepareApplication()
     if (!QCoreApplication::instance()) {
         new QApplication(argc, argv);
     }
+    platform::prepare();
     QCoreApplication::setApplicationName(QStringLiteral("Tessera"));
     QCoreApplication::setOrganizationName(QStringLiteral("tessera-desktop"));
     QCoreApplication::setOrganizationDomain(QStringLiteral("panzer.dev"));

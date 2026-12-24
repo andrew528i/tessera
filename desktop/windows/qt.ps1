@@ -9,7 +9,6 @@ $archives = [ordered]@{
     'qtbase-Windows-Windows_11_24H2-MSVC2022-Windows-Windows_11_24H2-X86_64' = '68be61b613b963daf206834fdcc57dd3b84baff3082e50679e5846ca4a7a8b86'
     'qtdeclarative-Windows-Windows_11_24H2-MSVC2022-Windows-Windows_11_24H2-X86_64' = '7c1bb872495144f154d24931b0b58f817defbfd4099b0ac99372062bdfd2ac81'
     'qtsvg-Windows-Windows_11_24H2-MSVC2022-Windows-Windows_11_24H2-X86_64' = 'e8c789e1a059601dd82114dd9560952891e7c8e94e1cb291166eb61d74800353'
-    'qttools-Windows-Windows_11_24H2-MSVC2022-Windows-Windows_11_24H2-X86_64' = 'b519f552424d8c748ed37c6b3a7615d29a1e3920383ee8ccf9b2066998341c2c'
     'd3dcompiler_47-x64' = 'be4292719fe0930c988236972bca7f5926db1342e1c85b247e1cef87b903fc9a'
 }
 

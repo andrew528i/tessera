@@ -491,6 +491,10 @@ void prepare()
     application->installEventFilter(new MacWatcher(application));
 }
 
+void prepare()
+{
+}
+
 void applyWindow(QWindow* window, bool dark)
 {
     g_dark = dark;

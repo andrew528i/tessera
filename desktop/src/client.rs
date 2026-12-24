@@ -1529,7 +1529,6 @@ fn guard<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 #[cfg(test)]
 mod tests {
-    use std::os::unix::fs::PermissionsExt;
     use std::thread;
     use std::time::Duration;
 
@@ -2290,7 +2289,8 @@ mod tests {
         assert!(!std::path::Path::new(file).exists());
         vault.client.export_passkey(&path, MASTER, file).unwrap();
         assert!(fs::read_to_string(file).unwrap().contains("\"relyingParty\": \"shop.test\""));
-        assert_eq!(fs::metadata(file).unwrap().permissions().mode() & 0o777, 0o600, "only the owner reads the file");
+        #[cfg(unix)]
+        assert_eq!(std::os::unix::fs::PermissionsExt::mode(&fs::metadata(file).unwrap().permissions()) & 0o777, 0o600, "only the owner reads the file");
 
         let editable = vault.client.editable(&path).unwrap();
         assert_eq!(editable.values["passkey"], "shop.test  ·  me@shop.test");
@@ -2499,7 +2499,8 @@ mod tests {
         assert!(!Path::new(backup_path).exists(), "a wrong password writes nothing");
         vault.client.export_file(MASTER, backup_path, false).unwrap();
         assert!(fs::metadata(&backup).unwrap().len() > 0);
-        assert_eq!(fs::metadata(&backup).unwrap().permissions().mode() & 0o777, 0o600);
+        #[cfg(unix)]
+        assert_eq!(std::os::unix::fs::PermissionsExt::mode(&fs::metadata(&backup).unwrap().permissions()) & 0o777, 0o600);
         let refused = vault.client.export_file(MASTER, backup_path, false).unwrap_err();
         assert!(refused.message().contains("already exists"));
         vault.client.export_file(MASTER, backup_path, true).unwrap();

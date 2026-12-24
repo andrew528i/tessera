@@ -3,7 +3,9 @@
 #include <QtCore/QCoreApplication>
 #include <QtCore/QMimeData>
 #include <QtCore/QSettings>
+#include <QtGui/QFont>
 #include <QtGui/QGuiApplication>
+#include <QtGui/QIcon>
 #include <QtGui/QWindow>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QMessageBox>
@@ -23,6 +25,14 @@ QString clipboardFormat(const char* name)
     return QStringLiteral("application/x-qt-windows-mime;value=\"%1\"").arg(QLatin1String(name));
 }
 
+}
+
+void prepare()
+{
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, qEnvironmentVariable("LOCALAPPDATA") + QStringLiteral("/Tessera"));
+    QFont::insertSubstitutions(QStringLiteral("monospace"), {QStringLiteral("Cascadia Mono"), QStringLiteral("Consolas")});
+    QGuiApplication::setWindowIcon(QIcon(QStringLiteral(":/qt/qml/dev/panzer/tessera/desktop/qml/icons/source-tessera.svg")));
 }
 
 void applyWindow(QWindow* window, bool dark)

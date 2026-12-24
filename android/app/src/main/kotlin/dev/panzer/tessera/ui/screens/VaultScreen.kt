@@ -139,6 +139,7 @@ import dev.panzer.tessera.ui.components.veiled
 import dev.panzer.tessera.ui.kindNames
 import dev.panzer.tessera.ui.quickFields
 import dev.panzer.tessera.ui.theme.Palette
+import dev.panzer.tessera.ui.theme.TagShape
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -818,7 +819,7 @@ internal fun Badge(text: String, modifier: Modifier = Modifier) {
         overflow = TextOverflow.Ellipsis,
         modifier = modifier
             .padding(start = 6.dp)
-            .clip(CircleShape)
+            .clip(TagShape)
             .background(Palette.raised)
             .padding(horizontal = 8.dp, vertical = 3.dp),
     )

@@ -146,7 +146,10 @@
     <string name="edit_scan_totp">2FA-QR-Code scannen</string>
     <string name="edit_scan_hint">Die Website zeigt ihn an, wenn Sie die Zwei-Faktor-Anmeldung aktivieren</string>
     <string name="edit_scan_not_totp">Das ist kein 2FA-Code. Versuchen Sie es mit dem QR-Code aus den Zwei-Faktor-Einstellungen der Website.</string>
-    <string name="edit_totp_added">2FA-Schlüssel hinzugefügt</string>
+    <string name="edit_totp_waiting">Der 2FA-Code ist eingetragen. Ergänzen Sie, was fehlt, und speichern Sie dann.</string>
+    <string name="edit_totp_saved_new">Mit dem 2FA-Code in Tessera gespeichert</string>
+    <string name="edit_totp_saved">Mit dem 2FA-Code gespeichert</string>
+    <string name="edit_totp_saved_with_changes">Mit dem 2FA-Code und Ihren anderen Änderungen gespeichert</string>
     <string name="edit_camera_needed">Tessera braucht die Kamera, um den Code zu scannen</string>
     <string name="edit_camera_off">Kamera ist für Tessera deaktiviert</string>
     <string name="edit_camera_off_explanation">Android fragt nicht mehr danach. Öffnen Sie App-Info → Berechtigungen → Kamera und erlauben Sie sie dort.</string>

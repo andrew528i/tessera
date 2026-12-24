@@ -146,7 +146,10 @@
     <string name="edit_scan_totp">Сканировать QR-код 2FA</string>
     <string name="edit_scan_hint">Сайт показывает его при включении двухфакторной аутентификации</string>
     <string name="edit_scan_not_totp">Это не код 2FA. Отсканируйте QR-код из настроек двухфакторной аутентификации на сайте.</string>
-    <string name="edit_totp_added">Секрет 2FA добавлен</string>
+    <string name="edit_totp_waiting">Код 2FA заполнен. Добавьте недостающее и сохраните.</string>
+    <string name="edit_totp_saved_new">Сохранено в Tessera вместе с кодом 2FA</string>
+    <string name="edit_totp_saved">Сохранено вместе с кодом 2FA</string>
+    <string name="edit_totp_saved_with_changes">Сохранено вместе с кодом 2FA и остальными изменениями</string>
     <string name="edit_camera_needed">Tessera нужен доступ к камере, чтобы отсканировать код</string>
     <string name="edit_camera_off">Доступ к камере для Tessera отключён</string>
     <string name="edit_camera_off_explanation">Android больше не запрашивает это разрешение. Откройте «О приложении» → «Разрешения» → «Камера» и разрешите доступ там.</string>

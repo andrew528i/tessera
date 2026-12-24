@@ -310,11 +310,9 @@ Item {
                 }
             }
 
-            Flow {
+            RowLayout {
                 visible: !page.arriving
-                Layout.alignment: Qt.AlignHCenter
-                Layout.maximumWidth: column.width
-                Layout.preferredWidth: Math.min(column.width, childrenRect.width)
+                Layout.alignment: page.mode === "link" ? Qt.AlignLeft : Qt.AlignHCenter
                 spacing: theme.spaceM
 
                 OverlayButton {
@@ -328,7 +326,7 @@ Item {
                     visible: page.mode === "code" && page.main.camera.present === true
                     variant: "quiet"
                     iconName: "camera"
-                    text: qsTr("Scan the other device instead")
+                    text: qsTr("Scan with the camera")
                     onClicked: page.mode = "camera"
                 }
                 OverlayButton {

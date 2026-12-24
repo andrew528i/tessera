@@ -3550,14 +3550,14 @@
         <translation>心当たりがない場合は最初からやり直す</translation>
     </message>
     <message>
-        <location line="+15" />
+        <location line="+13" />
         <source>Back</source>
         <translation>戻る</translation>
     </message>
     <message>
         <location line="+8" />
-        <source>Scan the other device instead</source>
-        <translation>代わりにもう一方のデバイスを読み取る</translation>
+        <source>Scan with the camera</source>
+        <translation>カメラで読み取る</translation>
     </message>
     <message>
         <location line="+7" />

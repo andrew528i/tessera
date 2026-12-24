@@ -3558,14 +3558,14 @@
         <translation>To nie Twoje urządzenie? Zacznij od nowa</translation>
     </message>
     <message>
-        <location line="+15" />
+        <location line="+13" />
         <source>Back</source>
         <translation>Wstecz</translation>
     </message>
     <message>
         <location line="+8" />
-        <source>Scan the other device instead</source>
-        <translation>Zeskanuj drugie urządzenie</translation>
+        <source>Scan with the camera</source>
+        <translation>Zeskanuj kamerą</translation>
     </message>
     <message>
         <location line="+7" />

@@ -3554,14 +3554,14 @@
         <translation>Non è il tuo dispositivo? Ricomincia</translation>
     </message>
     <message>
-        <location line="+15" />
+        <location line="+13" />
         <source>Back</source>
         <translation>Indietro</translation>
     </message>
     <message>
         <location line="+8" />
-        <source>Scan the other device instead</source>
-        <translation>Scansiona invece l’altro dispositivo</translation>
+        <source>Scan with the camera</source>
+        <translation>Scansiona con la fotocamera</translation>
     </message>
     <message>
         <location line="+7" />

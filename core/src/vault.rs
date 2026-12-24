@@ -3880,6 +3880,7 @@ impl Batch<'_> {
     }
 
     pub fn save(&mut self, mut item: Item) -> Result<()> {
+        item.forget_unchanged(self.stamp);
         if let Some(tag) = self.tag.as_ref().filter(|_| self.space == Space::Hidden && !hidden::is_root(&item) && !hidden::is_tombstone(&item))
             && item.value(field::SPACE) != Some(tag.as_str())
         {
@@ -5243,6 +5244,18 @@ mod tests {
         assert_eq!(item.value(field::USERNAME), Some("me"));
         assert!(item.value(field::TOTP).is_some_and(|uri| uri.starts_with("otpauth://totp/Shop?secret=JBSWY3DPEHPK3PXP")));
         assert_eq!(item.value(field::NOTES), Some("keep me"));
+    }
+
+    #[test]
+    fn saving_an_entry_without_a_change_keeps_no_version() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut vault = Vault::create(&directory.path().join("replica.db"), b"password", test_kdf()).unwrap();
+        let id = vault.create_item(Kind::Login, &[Change::set(field::TITLE, "GitHub"), Change::secret(field::PASSWORD, "same")]).unwrap();
+        vault.update(id, &[Change::secret(field::PASSWORD, "same")]).unwrap();
+        vault.update(id, &[Change::set(field::TITLE, "GitHub")]).unwrap();
+        assert!(vault.item(id).unwrap().history.is_empty(), "saving the same values is not a version");
+        vault.update(id, &[Change::secret(field::PASSWORD, "other")]).unwrap();
+        assert_eq!(vault.item(id).unwrap().history.len(), 1);
     }
 
     #[test]

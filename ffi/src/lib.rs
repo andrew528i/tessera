@@ -1955,7 +1955,7 @@ impl Tessera {
                         size: attachment.size,
                     })
                     .collect(),
-                history: item.history.len() as u32,
+                history: item.visible_history().len() as u32,
                 revision: tessera_core::item::revision(item),
                 options: item.options().into_iter().map(|(name, value)| OptionValue { name, value }).collect(),
                 markdown: item.markdown(),
@@ -2156,7 +2156,7 @@ impl Tessera {
         self.with(|vault| {
             let item = vault.item(target)?;
             Ok(item
-                .history
+                .visible_history()
                 .iter()
                 .zip(item.version_changes())
                 .rev()

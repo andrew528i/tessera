@@ -49,6 +49,7 @@ mod tests {
         });
         for word in ["one\n", "two\n", "three\n"] {
             let stream = Stream::connect(&address).unwrap();
+            assert_eq!(peer(&stream).unwrap(), User::current().unwrap());
             (&stream).write_all(word.as_bytes()).unwrap();
             let mut answer = String::new();
             (&stream).read_to_string(&mut answer).unwrap();

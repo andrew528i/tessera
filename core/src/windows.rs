@@ -34,7 +34,10 @@ unsafe fn sid_text(sid: PSID) -> io::Result<String> {
 pub fn user_sid() -> io::Result<String> {
     let mut token = ptr::null_mut();
     succeeded(unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) })?;
-    let token = unsafe { OwnedHandle::from_raw_handle(token) };
+    token_user(&unsafe { OwnedHandle::from_raw_handle(token) })
+}
+
+pub fn token_user(token: &impl AsRawHandle) -> io::Result<String> {
     let mut length = 0;
     unsafe { GetTokenInformation(token.as_raw_handle(), TokenUser, ptr::null_mut(), 0, &mut length) };
     let mut buffer = vec![0u64; (length as usize).div_ceil(size_of::<u64>())];
@@ -78,7 +81,7 @@ impl Access {
         Self::parse(&format!("O:{user}D:P(D;;GA;;;NU)(A;;GA;;;{user})"))
     }
 
-    fn parse(definition: &str) -> io::Result<Self> {
+    pub fn parse(definition: &str) -> io::Result<Self> {
         let mut descriptor = ptr::null_mut();
         succeeded(unsafe {
             ConvertStringSecurityDescriptorToSecurityDescriptorW(wide(definition).as_ptr(), SDDL_REVISION_1, &mut descriptor, ptr::null_mut())

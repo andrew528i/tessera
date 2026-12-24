@@ -39,5 +39,14 @@ jobs:
           restore-keys: workspace-${{ env.RUST }}-
       - name: Build
         run: ./.github/report.ps1 { cargo test --no-run -p tessera-core -p tessera-icons -p tessera-net -p tessera-api -p tessera-daemon -p tessera-cli -p tessera-browser-host }
+      - name: Another user cannot reach the daemon
+        run: |
+          $password = "T-$([guid]::NewGuid())"
+          "::add-mask::$password"
+          New-LocalUser tessera-other -Password (ConvertTo-SecureString $password -AsPlainText -Force) | Out-Null
+          Add-LocalGroupMember -SID S-1-5-32-545 -Member tessera-other
+          $env:TESSERA_OTHER_USER = 'tessera-other'
+          $env:TESSERA_OTHER_PASSWORD = $password
+          ./.github/report.ps1 { cargo test -p tessera-api -- --ignored another_user }
       - name: Test
         run: ./.github/report.ps1 { cargo test --no-fail-fast -p tessera-core -p tessera-icons -p tessera-net -p tessera-api -p tessera-daemon -p tessera-cli -p tessera-browser-host }

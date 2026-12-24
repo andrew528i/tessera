@@ -355,7 +355,7 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
             IconAction(Icons.Rounded.Edit, stringResource(R.string.item_edit), onEdit, tint = Palette.accent, tag = "edit")
         }
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(top = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Avatar(current.entry.title, size = 64.dp, websites = current.entry.urls, retryIcon = true)
                 Spacer(Modifier.width(16.dp))
                 Column {
@@ -364,9 +364,10 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
                         listOfNotNull(kindNames[kind]?.let { stringResource(it) }, current.entry.groupName ?: stringResource(R.string.entry_general)).joinToString("  ·  "),
                         style = MaterialTheme.typography.bodyMedium,
                         color = Palette.muted,
+                        modifier = Modifier.padding(top = 2.dp),
                     )
                     if (current.entry.tags.isNotEmpty()) {
-                        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             current.entry.tags.forEach { TagLabel(it) }
                         }
                     }

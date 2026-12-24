@@ -294,7 +294,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
                         }
                     }
                 } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Mark(28.dp, Modifier.testTag("titleMark"))
@@ -606,7 +606,7 @@ private fun SyncLine(sync: SyncState, newerFormat: Boolean, onNewerFormat: () ->
         maxLines = if (newerFormat) 2 else 1,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier
-            .padding(top = 2.dp, bottom = 14.dp)
+            .padding(top = 2.dp)
             .then(if (newerFormat) Modifier.clickable(role = Role.Button, onClick = onNewerFormat) else Modifier)
             .testTag("syncStatus"),
     )

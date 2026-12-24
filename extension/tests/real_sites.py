@@ -81,7 +81,7 @@ SITES = [
         "name": "x.com",
         "url": "https://x.com/i/flow/login",
         "login": "https://x.com",
-        "field": "document.querySelector('input[autocomplete=username]')",
+        "field": "document.querySelector('input[name=text], input[autocomplete~=username]')",
     },
 ]
 

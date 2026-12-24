@@ -299,6 +299,7 @@ void trayShow(const QString& labels, const QString& tooltip, int iconState)
     if (!tray) {
         tray = new QSystemTrayIcon;
         tray->connect(tray, &QSystemTrayIcon::activated, trayClicked);
+        tray->connect(tray, &QSystemTrayIcon::messageClicked, tray, [] { tessera::tray_action(QStringLiteral("open")); });
         trayMenu = new QMenu;
         trayMenu->setToolTipsVisible(false);
         tray->setContextMenu(trayMenu);
@@ -479,4 +480,11 @@ void useActivationToken(const QString& token)
     }
 }
 
+}
+
+extern "C" void tesseraShowMessage(const QString& summary, const QString& body)
+{
+    if (tessera::tray && tessera::tray->isVisible()) {
+        tessera::tray->showMessage(summary, body, tessera::tray->icon());
+    }
 }

@@ -91,6 +91,7 @@ const QML: [&str; 82] = [
 fn main() {
     let native = match std::env::var("CARGO_CFG_TARGET_OS").as_deref() {
         Ok("linux") => "cpp/native_linux.cpp",
+        Ok("windows") => "cpp/native_windows.cpp",
         system => panic!("Tessera Desktop has no platform code for {system:?}"),
     };
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -139,6 +140,10 @@ fn main() {
         println!("cargo::rustc-link-arg=-lQt6Widgets");
         println!("cargo::rustc-link-arg=-lQt6Quick");
         println!("cargo::rustc-link-arg=-Wl,--pop-state");
+    }
+    if native == "cpp/native_windows.cpp" {
+        println!("cargo::rustc-link-lib=dwmapi");
+        println!("cargo::rustc-link-lib=user32");
     }
     CxxQtBuilder::new_qml_module(QmlModule::new("dev.panzer.tessera.desktop").qml_files(QML))
         .qt_module("Quick")

@@ -3,6 +3,9 @@ pub mod shortcut;
 #[cfg(target_os = "linux")]
 #[path = "linux/mod.rs"]
 mod system;
+#[cfg(windows)]
+#[path = "windows/mod.rs"]
+mod system;
 
 use std::sync::{Arc, OnceLock};
 

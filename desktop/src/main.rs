@@ -1,3 +1,5 @@
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod backend;
 mod client;
 mod controller;
@@ -27,7 +29,8 @@ static BROKEN: AtomicBool = AtomicBool::new(false);
 
 #[cfg(test)]
 #[used]
-#[unsafe(link_section = ".init_array")]
+#[cfg_attr(not(windows), unsafe(link_section = ".init_array"))]
+#[cfg_attr(windows, unsafe(link_section = ".CRT$XCU"))]
 static ISOLATION_GUARD: extern "C" fn() = stop_unless_isolated;
 
 #[cfg(test)]

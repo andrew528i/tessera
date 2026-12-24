@@ -11,6 +11,10 @@ const SAME: u8 = 10;
 const BAND_SAME: u8 = 48;
 const LIGHT: u8 = 224;
 const PLATE_COVERAGE: f32 = 0.8;
+const FULL_BLEED_PIXELS: u32 = 96;
+const FLAT_EXTENT: f32 = 0.5;
+const FLAT_COVERAGE: f32 = 0.7;
+const FLAT_DETAIL: usize = 20;
 const PLATE_ASPECT: f32 = 0.9;
 const BAND_FROM: f32 = 0.02;
 const BAND_TO: f32 = 0.06;
@@ -106,7 +110,7 @@ pub fn tile(source: &RgbaImage) -> RgbaImage {
     }
     let glyph = bounds(source, whole).unwrap_or(whole);
     if let Some(fill) = plate(source, glyph, |pixel| pixel[3] >= VISIBLE) {
-        return draw(source, glyph, 1.0, fill);
+        return draw(source, glyph, plate_share(glyph), fill);
     }
     draw(source, glyph, GLYPH_SHARE, LIGHT_TILE)
 }
@@ -119,9 +123,44 @@ fn paper(source: &RgbaImage, whole: Area) -> Option<RgbaImage> {
     let content = |pixel: &Rgba<u8>| !close(*pixel, margin, SAME);
     let found = area_of(source, whole, content)?;
     if let Some(fill) = plate(source, found, content) {
-        return Some(draw(&outside_cleared(source, found, content), found, 1.0, fill));
+        return Some(draw(&outside_cleared(source, found, content), found, plate_share(found), fill));
     }
     ((found.longest() as f32) < whole.longest() as f32 * GLYPH_SHARE).then(|| draw(source, found, GLYPH_SHARE, margin))
+}
+
+pub fn flat(source: &RgbaImage) -> bool {
+    let whole = Area { left: 0, top: 0, right: source.width(), bottom: source.height() };
+    if whole.width() == 0 || whole.height() == 0 {
+        return false;
+    }
+    let margin = *source.get_pixel(0, 0);
+    let papered = opaque(source) && ring(whole).all(|(x, y)| close(*source.get_pixel(x, y), margin, SAME));
+    let content = |pixel: &Rgba<u8>| if papered { !close(*pixel, margin, SAME) } else { pixel[3] >= VISIBLE };
+    let Some(shape) = area_of(source, whole, content) else {
+        return false;
+    };
+    if (shape.longest() as f32) < whole.longest() as f32 * FLAT_EXTENT {
+        return false;
+    }
+    let mut pixels = Vec::new();
+    for y in shape.top..shape.bottom {
+        for x in shape.left..shape.right {
+            let pixel = source.get_pixel(x, y);
+            if content(pixel) && pixel[3] >= BORDER_OPAQUE {
+                pixels.push(*pixel);
+            }
+        }
+    }
+    let area = u64::from(shape.width()) * u64::from(shape.height());
+    if (pixels.len() as f32) < area as f32 * FLAT_COVERAGE {
+        return false;
+    }
+    let middle = average(pixels.iter());
+    pixels.iter().filter(|pixel| !close(**pixel, middle, SAME)).count() * FLAT_DETAIL <= pixels.len()
+}
+
+fn plate_share(plate: Area) -> f32 {
+    if plate.longest() >= FULL_BLEED_PIXELS { 1.0 } else { GLYPH_SHARE }
 }
 
 fn outside_cleared(source: &RgbaImage, area: Area, content: impl Fn(&Rgba<u8>) -> bool) -> RgbaImage {
@@ -432,6 +471,43 @@ mod tests {
         let rendered = tile(&designed);
         assert_eq!(*rendered.get_pixel(0, 0), purple, "a coloured full-bleed icon is drawn whole");
         assert_eq!(*rendered.get_pixel(SIZE / 2, SIZE / 2), WHITE);
+    }
+
+    #[test]
+    fn a_small_app_icon_keeps_the_glyph_size_on_its_own_colour_instead_of_showing_pixels() {
+        let blue = rgb(0, 97, 254);
+        let mut icon = canvas(32, CLEAR);
+        rounded_square(&mut icon, 1, 1, 30, 6, blue);
+        plus(&mut icon, 10, 10, 12, WHITE);
+        let rendered = tile(&icon);
+        assert_eq!(*rendered.get_pixel(0, 0), blue, "the tile takes the icon's own colour");
+        assert_eq!(*rendered.get_pixel(4, SIZE / 2), blue);
+        let white = (0..SIZE).filter(|x| *rendered.get_pixel(*x, SIZE / 2) == WHITE).count() as u32;
+        assert!(white <= 12 * 4, "the 32 px picture is not blown up to the whole tile: {white} px of white across");
+        let mut large = canvas(128, CLEAR);
+        rounded_square(&mut large, 4, 4, 120, 24, blue);
+        plus(&mut large, 40, 40, 48, WHITE);
+        let white = (0..SIZE).filter(|x| *tile(&large).get_pixel(*x, SIZE / 2) == WHITE).count() as u32;
+        assert!(white >= 48 * 3 / 2, "a sharp app icon still fills the tile: {white}");
+    }
+
+    #[test]
+    fn one_flat_blob_without_detail_is_recognised_but_real_marks_are_not() {
+        let mut disc = canvas(180, CLEAR);
+        circle(&mut disc, 0, 0, 180, BLACK);
+        assert!(flat(&disc), "a plain disc carries no logo");
+        assert!(flat(&tile(&disc)), "also once it sits on a tile from another device");
+        let mut logo = disc.clone();
+        plus(&mut logo, 50, 50, 80, WHITE);
+        assert!(!flat(&logo), "a disc with a mark in it is a logo");
+        let mut cutout = canvas(180, CLEAR);
+        circle(&mut cutout, 0, 0, 180, BLACK);
+        circle(&mut cutout, 45, 45, 90, CLEAR);
+        assert!(!flat(&cutout), "a one-colour mark with a cut-out shape is a logo");
+        let mut small = canvas(180, CLEAR);
+        circle(&mut small, 70, 70, 40, BLACK);
+        assert!(!flat(&small), "a small dot is a glyph, not a blank picture");
+        assert!(!flat(&canvas(64, rgb(0, 97, 254))), "a solid square has nothing to judge");
     }
 
     #[test]

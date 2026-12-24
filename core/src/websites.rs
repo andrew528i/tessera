@@ -43,12 +43,13 @@ impl Vault {
         if quality.unverified {
             return Ok(false);
         }
+        let quality = &tessera_icons::tile_quality(icon, quality);
         self.refresh()?;
         let id = website_id(&host)?;
         let existing = self.records(Kind::WebsiteIcon)?.into_iter().find(|item| item.id == id);
         if let Some(item) = &existing {
             if let Some(current) = item.value(field::WEBSITE_QUALITY).and_then(|text| serde_json::from_str::<Quality>(text).ok())
-                && current >= *quality
+                && current_quality(item, current) >= *quality
             {
                 return Ok(false);
             }
@@ -109,6 +110,13 @@ pub fn host_key(text: &str) -> Result<String> {
     Ok(host)
 }
 
+fn current_quality(item: &Item, quality: Quality) -> Quality {
+    match item.value(field::WEBSITE_ICON).and_then(|encoded| STANDARD.decode(encoded).ok()) {
+        Some(icon) => tessera_icons::tile_quality(&icon, &quality),
+        None => quality,
+    }
+}
+
 fn info(item: &Item) -> Option<WebsiteIcon> {
     let host = item.value(field::WEBSITE_HOST)?.to_owned();
     let icon = STANDARD.decode(item.value(field::WEBSITE_ICON)?).ok().filter(|bytes| bytes.len() <= MAX_WEBSITE_ICON)?;
@@ -143,7 +151,7 @@ mod tests {
     }
 
     fn quality(pixels: u32, opaque: bool, vector: bool) -> Quality {
-        Quality { source: SourceKind::AppleTouch, pixels, opaque, vector, unverified: false }
+        Quality { source: SourceKind::AppleTouch, pixels, opaque, vector, unverified: false, flat: false }
     }
 
     #[test]

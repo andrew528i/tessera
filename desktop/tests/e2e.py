@@ -649,7 +649,7 @@ class Desktop:
 
     def create_entry(self, title, username="", password="", website="", notes="", totp=""):
         frame = self.main_frame()
-        self.click_found("button", "New entry (Ctrl+N)", scope=frame)
+        self.click_found("button", "New entry", scope=frame)
         wait("the new entry form", lambda: self.find("label", "New entry", scope=frame) is not None, 8.0)
         self.assert_quick_hidden("when the new entry form opened")
         self.set_editor(title=title, username=username, password=password, website=website, notes=notes, totp=totp)

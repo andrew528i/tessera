@@ -1398,6 +1398,10 @@
         <comment>person</comment>
         <translation>Nome</translation>
     </message>
+    <message>
+        <source>The 2FA code is filled in. Add what is missing, then save.</source>
+        <translation>Il codice 2FA è inserito. Completa ciò che manca, poi salva.</translation>
+    </message>
 </context>
 <context>
     <name>EntryPane</name>
@@ -4100,6 +4104,18 @@
         <source>Card or details</source>
         <translation>Carta o dettagli</translation>
     </message>
+    <message>
+        <source>Lock now</source>
+        <translation>Blocca ora</translation>
+    </message>
+    <message>
+        <source>Type the code</source>
+        <translation>Digita il codice</translation>
+    </message>
+    <message>
+        <source>Copy the code</source>
+        <translation>Copia il codice</translation>
+    </message>
 </context>
 <context>
     <name>OverlayButton</name>
@@ -4381,6 +4397,10 @@
         <location filename="../qml/PasswordsPage.qml" line="141" />
         <source>This hidden space is getting large. Someone who studies your vault could suspect it is there.</source>
         <translation>Questo spazio nascosto sta diventando grande. Chi studia la tua cassaforte potrebbe sospettarne l&apos;esistenza.</translation>
+    </message>
+    <message>
+        <source>New entry</source>
+        <translation>Nuovo elemento</translation>
     </message>
 </context>
 <context>
@@ -6646,6 +6666,18 @@
         <source>Open Tessera to allow or refuse it.</source>
         <translation>Apri Tessera per consentirlo o rifiutarlo.</translation>
     </message>
+    <message>
+        <source>Saved to Tessera with the 2FA code</source>
+        <translation>Salvato in Tessera con il codice 2FA</translation>
+    </message>
+    <message>
+        <source>Saved with the 2FA code and your other changes</source>
+        <translation>Salvato con il codice 2FA e le altre modifiche</translation>
+    </message>
+    <message>
+        <source>Saved with the 2FA code</source>
+        <translation>Salvato con il codice 2FA</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>
@@ -6920,6 +6952,21 @@
     <message>
         <source>Cancel</source>
         <translation>Annulla</translation>
+    </message>
+</context>
+<context>
+    <name>QShortcut</name>
+    <message>
+        <source>Shift</source>
+        <translation>Maiusc</translation>
+    </message>
+    <message>
+        <source>Del</source>
+        <translation>Canc</translation>
+    </message>
+    <message>
+        <source>Return</source>
+        <translation>Invio</translation>
     </message>
 </context>
 </TS>

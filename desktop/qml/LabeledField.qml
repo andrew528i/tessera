@@ -71,8 +71,7 @@ ColumnLayout {
             x: parent.width - width - 2
             y: 2
             Accessible.name: labeledRoot.echo ? qsTr("Hide password") : qsTr("Show password")
-            ToolTip.visible: hovered
-            ToolTip.text: labeledRoot.echo ? qsTr("Hide password") : qsTr("Show password")
+            hint: labeledRoot.echo ? qsTr("Hide password") : qsTr("Show password")
             onClicked: { labeledRoot.echo = !labeledRoot.echo; field.forceActiveFocus() }
         }
     }

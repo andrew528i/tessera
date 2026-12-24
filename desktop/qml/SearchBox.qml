@@ -13,6 +13,7 @@ Rectangle {
     property alias text: fieldInput.text
     property alias input: fieldInput
     property string placeholder: ""
+    property string shortcut: ""
     readonly property bool active: fieldInput.activeFocus
 
     signal edited(string text)
@@ -25,6 +26,15 @@ Rectangle {
     signal controlReleased()
 
     TesseraPalette { id: theme }
+
+    HoverHandler { id: fieldHover }
+
+    Hint {
+        objectName: "searchHint"
+        label: field.placeholder
+        keys: field.shortcut
+        wanted: fieldHover.hovered && !fieldInput.activeFocus && keys.length > 0
+    }
 
     function focusInput() {
         fieldInput.forceActiveFocus()

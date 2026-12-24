@@ -1402,6 +1402,10 @@
         <comment>person</comment>
         <translation>Imię i nazwisko</translation>
     </message>
+    <message>
+        <source>The 2FA code is filled in. Add what is missing, then save.</source>
+        <translation>Kod 2FA jest wpisany. Uzupełnij brakujące pola i zapisz.</translation>
+    </message>
 </context>
 <context>
     <name>EntryPane</name>
@@ -4105,6 +4109,18 @@
         <source>Card or details</source>
         <translation>Karta lub szczegóły</translation>
     </message>
+    <message>
+        <source>Lock now</source>
+        <translation>Zablokuj teraz</translation>
+    </message>
+    <message>
+        <source>Type the code</source>
+        <translation>Wpisz kod</translation>
+    </message>
+    <message>
+        <source>Copy the code</source>
+        <translation>Skopiuj kod</translation>
+    </message>
 </context>
 <context>
     <name>OverlayButton</name>
@@ -4386,6 +4402,10 @@
         <location filename="../qml/PasswordsPage.qml" line="141" />
         <source>This hidden space is getting large. Someone who studies your vault could suspect it is there.</source>
         <translation>Ta ukryta przestrzeń się rozrasta. Ktoś, kto dokładnie zbada twój sejf, może ją podejrzewać.</translation>
+    </message>
+    <message>
+        <source>New entry</source>
+        <translation>Nowy wpis</translation>
     </message>
 </context>
 <context>
@@ -6651,6 +6671,18 @@
     <message>
         <source>Open Tessera to allow or refuse it.</source>
         <translation>Otwórz Tessera, aby zezwolić lub odmówić.</translation>
+    </message>
+    <message>
+        <source>Saved to Tessera with the 2FA code</source>
+        <translation>Zapisano w Tessera z kodem 2FA</translation>
+    </message>
+    <message>
+        <source>Saved with the 2FA code and your other changes</source>
+        <translation>Zapisano z kodem 2FA i pozostałymi zmianami</translation>
+    </message>
+    <message>
+        <source>Saved with the 2FA code</source>
+        <translation>Zapisano z kodem 2FA</translation>
     </message>
 </context>
 <context>

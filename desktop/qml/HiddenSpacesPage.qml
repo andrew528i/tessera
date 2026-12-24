@@ -128,8 +128,7 @@ FocusScope {
                     enabled: !hiddenRoot.busy
                     Accessible.name: qsTr("Back")
                     onClicked: hiddenRoot.closeRequested()
-                    ToolTip.visible: hovered
-                    ToolTip.text: qsTr("Back")
+                    hint: qsTr("Back")
                 }
                 Label {
                     objectName: "hiddenSpacesTitle"

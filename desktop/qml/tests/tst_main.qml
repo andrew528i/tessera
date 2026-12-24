@@ -1846,12 +1846,20 @@ TestCase {
         fake.commit()
         settle()
         verify(!named("setupAutostart").visible, "autostart set by the system configuration is not offered")
+        main.selectEntry("/Work/GitHub")
+        settle()
         press("setupDismiss")
         verify(fake.last("dismissSetup") !== null, JSON.stringify(fake.calls))
         fake.prefs = Object.assign({}, fake.prefs, { "setupDone": true })
         fake.commit()
         settle()
         verify(!named("setupUseShortcut").visible)
+        const pane = named("detailsPane")
+        const list = named("mainEntryList")
+        compare(pane.mapToItem(main.contentItem, 0, 0).y, list.mapToItem(main.contentItem, 0, 0).y, "the details pane starts with the list once the banner is gone")
+        verify(pane.mapToItem(main.contentItem, 0, pane.height).y <= main.contentItem.height + 0.5, "the pane stays inside the window")
+        const details = named("mainDetails")
+        verify(details.mapToItem(pane, 0, 0).y <= 24, "details start at the top of the pane, not lower")
     }
 
     function test_countdown_uses_the_real_invite_expiry_in_minutes_and_seconds() {
@@ -2055,16 +2063,69 @@ TestCase {
         settle()
         main.setEditorValues("/Work/GitHub", { "username": "octocat", "password": "secret", "urls": "https://github.com", "totp": "" }, "snapshot")
         settle()
+        named("entryUsernameField").text = "octocat2"
         const uri = "otpauth://totp/GitHub?secret=JBSWY3DPEHPK3PXP"
         main.setEditorTotp("/Work/GitHub", uri, false, "", "", "GitHub")
         settle()
         compare(named("entryTotpField").text, uri)
+        const saved = fake.last("saveEntryFrom")
+        verify(saved !== null, "the read code saves the entry without pressing Save")
+        const request = JSON.parse(saved[2])
+        compare(request.values.totp, uri)
+        compare(request.values.username, "octocat2", "the other unsaved edit goes into the same save")
+        compare(request.capturedTotp, true)
+        compare(request.otherChanges, true)
         main.setEditorTotp("/Work/GitLab", "otpauth://totp/GitLab?secret=KRSXG5DSMRVXIZLT", false, "", "", "GitLab")
         settle()
         compare(fake.last("reofferTotp"), ["reofferTotp", "otpauth://totp/GitLab?secret=KRSXG5DSMRVXIZLT"])
         compare(named("entryTotpField").text, uri)
         main.cancelEditor()
         settle()
+    }
+
+    function test_a_code_read_into_a_new_entry_saves_only_when_the_entry_can_be_saved() {
+        main.startNew("")
+        settle()
+        const path = main.pendingEditorPath
+        const before = fake.count("saveEntryFrom")
+        main.setEditorTotp(path, "otpauth://totp/?secret=JBSWY3DPEHPK3PXP", false, "", "", "")
+        settle()
+        compare(fake.count("saveEntryFrom"), before, "a new entry without a title is not saved")
+        compare(main.messageText, "The 2FA code is filled in. Add what is missing, then save.")
+        verify(main.creatingEntry, "the editor stays open")
+        named("entryTotpField").text = ""
+        main.setEditorTotp(path, "otpauth://totp/Steam:alexmorgan_42?secret=KRSXG5DSMRVXIZLT&issuer=Steam", false, "", "", "")
+        settle()
+        compare(fake.count("saveEntryFrom"), before + 1, "the issuer gives the title, so it saves")
+        const request = JSON.parse(fake.last("saveEntryFrom")[2])
+        compare(request.title, "Steam")
+        compare(request.values.username, "alexmorgan_42")
+        compare(request.capturedTotp, true)
+    }
+
+    function test_buttons_show_their_real_shortcut_in_the_hint() {
+        settle()
+        const add = named("mainNewEntryButton")
+        mouseMove(add, add.width / 2, add.height / 2)
+        const addHint = findChild(add, "buttonHintLoader")
+        tryVerify(() => addHint.item && addHint.item.opened, 3000)
+        compare(findChild(addHint.item.contentItem, "hintLabel").text, "New entry")
+        compare(findChild(addHint.item.contentItem, "hintKeys").text, "Ctrl+N")
+        compare(add.Accessible.description, "Ctrl+N")
+        const lock = named("sidebarLockButton")
+        mouseMove(lock, lock.width / 2, lock.height / 2)
+        verify(!addHint.active, "the hint leaves with the pointer")
+        const lockHint = findChild(lock, "buttonHintLoader")
+        tryVerify(() => lockHint.item && lockHint.item.opened, 3000)
+        compare(findChild(lockHint.item.contentItem, "hintKeys").text, "Ctrl+L")
+        const sync = named("sidebarSyncButton")
+        mouseMove(sync, sync.width / 2, sync.height / 2)
+        const syncHint = findChild(sync, "buttonHintLoader")
+        tryVerify(() => syncHint.item !== null, 1000)
+        compare(syncHint.item.delay, 0, "moving to the next control shows its hint at once")
+        compare(findChild(syncHint.item.contentItem, "hintKeys").text, "F5")
+        mouseMove(named("mainEntryList"), 5, 5)
+        tryVerify(() => !syncHint.active, 1000)
     }
 
     function test_duplicate_dialog_opens_the_saved_entry_or_keeps_editing() {
@@ -2354,7 +2415,8 @@ TestCase {
         const right = pane.mapToItem(main.contentItem, pane.width, 0).x
         verify(trash.mapToItem(main.contentItem, 0, trash.height).y <= bottom + 0.5, "Move to trash is inside the pane")
         verify(trash.mapToItem(main.contentItem, 0, trash.height).y >= bottom - 40, "Move to trash sits at the bottom")
-        verify(trash.mapToItem(main.contentItem, trash.width, 0).x >= right - 40, "Move to trash sits at the right")
+        const left = pane.mapToItem(main.contentItem, 0, 0).x
+        verify(trash.mapToItem(main.contentItem, 0, 0).x <= left + 40, "Move to trash sits at the left, away from Save")
         const save = named("saveEntryButton")
         verify(save.mapToItem(main.contentItem, 0, save.height).y <= pane.mapToItem(main.contentItem, 0, 0).y + 80, "Save is in the editor header")
         click(trash)

@@ -1398,6 +1398,10 @@
         <comment>person</comment>
         <translation>Name</translation>
     </message>
+    <message>
+        <source>The 2FA code is filled in. Add what is missing, then save.</source>
+        <translation>The 2FA code is filled in. Add what is missing, then save.</translation>
+    </message>
 </context>
 <context>
     <name>EntryPane</name>
@@ -4100,6 +4104,18 @@
         <source>Card or details</source>
         <translation>Card or details</translation>
     </message>
+    <message>
+        <source>Lock now</source>
+        <translation>Lock now</translation>
+    </message>
+    <message>
+        <source>Type the code</source>
+        <translation>Type the code</translation>
+    </message>
+    <message>
+        <source>Copy the code</source>
+        <translation>Copy the code</translation>
+    </message>
 </context>
 <context>
     <name>OverlayButton</name>
@@ -4381,6 +4397,10 @@
         <location filename="../qml/PasswordsPage.qml" line="141" />
         <source>This hidden space is getting large. Someone who studies your vault could suspect it is there.</source>
         <translation>This hidden space is getting large. Someone who studies your vault could suspect it is there.</translation>
+    </message>
+    <message>
+        <source>New entry</source>
+        <translation>New entry</translation>
     </message>
 </context>
 <context>
@@ -6645,6 +6665,18 @@
     <message>
         <source>Open Tessera to allow or refuse it.</source>
         <translation>Open Tessera to allow or refuse it.</translation>
+    </message>
+    <message>
+        <source>Saved to Tessera with the 2FA code</source>
+        <translation>Saved to Tessera with the 2FA code</translation>
+    </message>
+    <message>
+        <source>Saved with the 2FA code and your other changes</source>
+        <translation>Saved with the 2FA code and your other changes</translation>
+    </message>
+    <message>
+        <source>Saved with the 2FA code</source>
+        <translation>Saved with the 2FA code</translation>
     </message>
 </context>
 <context>

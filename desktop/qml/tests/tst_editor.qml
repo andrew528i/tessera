@@ -29,24 +29,31 @@ OverlayTestCase {
     function test_editor_qr_button_hides_overlay_and_fills_current_draft() {
         const original = "otpauth://totp/GitHub?secret=JBSWY3DPEHPK3PXP"
         const imported = "otpauth://totp/Imported?secret=KRSXG5DSMRVXIZLT&period=45&digits=8&algorithm=SHA256"
-        root.startEdit(entries[0])
+        root.startEdit(withChanges(entries[0], { "icon": "qrc:/github.png" }))
         loadEditor(entries[0], "secret", original)
+        compare(child("entryForm").iconSource, "qrc:/github.png", "the editor shows the entry's own icon")
         const button = child("entryTotpQrButton")
         verify(findChild(button, "buttonGlyph").visible, "the QR button draws the theme icon")
         compare(button.Accessible.name, "Read a QR code from the screen")
         let captures = []
         root.editorTotpCaptureRequested.connect((path, site, oldTotp) => captures.push([path, site, oldTotp]))
+        child("entryFormFlick").reveal(button)
         click(button)
         compare(captures, [["/Work/GitHub", "GitHub", original]])
 
         root.loading = true
         root.hide()
+        const saves = savedEntries.length
         root.setEditorTotp("/Work/GitHub", imported, false, "", "", "GitHub")
-        root.showStatus("TOTP imported from the screen. Review and save the entry.")
         settle()
         const form = child("entryForm")
         verify(root.visible)
         compare(form.totpUri, imported)
+        compare(savedEntries.length, saves + 1, "a read 2FA code saves the entry right away")
+        const saved = savedEntries[savedEntries.length - 1]
+        compare(saved.capturedTotp, true)
+        compare(saved.otherChanges, false, "nothing else was edited")
+        compare(saved.values.totp, imported)
         compare(form.originalSnapshot, "snapshot /Work/GitHub")
         compare(child("entryPasswordField").text, "secret")
         compare(child("entryTotpPeriod").value, 45)

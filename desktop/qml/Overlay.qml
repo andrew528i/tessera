@@ -92,6 +92,7 @@ ApplicationWindow {
     property string view: "list"
     property bool editorDraftAvailable: false
     property bool savingEntry: false
+    property string editorIcon: ""
     property bool reloadAfterUnlock: false
     property bool pendingEditorReload: false
     property bool pendingEditorSave: false
@@ -1293,6 +1294,7 @@ ApplicationWindow {
         editorDraftAvailable = true
         status = ""
         statusError = false
+        editorIcon = entry.icon || ""
         entryForm.start(entry, false)
         reportEditorState()
         loading = true
@@ -1429,6 +1431,10 @@ ApplicationWindow {
             path = entryForm.originalPath
             replace = false
         }
+        loading = false
+        show()
+        raise()
+        requestActivate()
         if (view === "editor" && entryForm.originalPath === path) {
             entryForm.setTotp(uri, replace, oldAccount, newAccount, site)
         } else {
@@ -1674,6 +1680,7 @@ ApplicationWindow {
             EntryDetails {
                 id: entryDetails
                 objectName: "entryDetails"
+                shortcuts: ({ "copy": copyPrimaryShortcut.nativeText, "copyTotp": copyTotpShortcut.nativeText, "back": escapeShortcut.nativeText, "openWindow": openWindowShortcut.nativeText, "edit": editShortcut.nativeText })
                 cardFace: window.cardFace
                 maxDialogHeight: window.fixedHeight
                 wifiNetwork: window.wifiNetwork
@@ -1689,7 +1696,7 @@ ApplicationWindow {
                 }
                 visible: window.view === "details" && !window.unlockVisible
                 Layout.fillWidth: true
-                maxFieldsHeight: Math.max(160, window.fixedHeight - 230)
+                maxFieldsHeight: Math.max(160, window.fixedHeight - 246)
                 onCloseRequested: {
                     window.clearDetailsSecrets()
                     window.view = "list"
@@ -1710,6 +1717,8 @@ ApplicationWindow {
             EntryForm {
                 id: entryForm
                 objectName: "entryForm"
+                shortcuts: ({ "save": primaryShortcut.nativeText, "cancel": escapeShortcut.nativeText })
+                iconSource: entryForm.creating ? "" : window.editorIcon
                 typedValue: window.typedValue
                 renderMarkdown: window.renderMarkdown
                 looksMarkdown: window.looksMarkdown
@@ -1732,12 +1741,13 @@ ApplicationWindow {
                 }
                 onGenerateRequested: window.generateRequested(generatedView.styleSpec.name, generatedView.styleLength)
                 onTotpCaptureRequested: window.editorTotpCaptureRequested(entryForm.originalPath, entryForm.title.trim(), entryForm.totpUri)
+                onTotpWaiting: message => window.notify(message)
                 onTotpDiscarded: {
                     window.editorTotpDiscardedRequested(entryForm.originalPath)
                     window.notify(qsTr("The scanned code was not saved."))
                 }
                 onCancelRequested: window.requestDiscard()
-                maxCardsHeight: Math.max(160, window.fixedHeight - 150 - (window.helpVisible ? helpGrid.implicitHeight + 10 : 0))
+                maxCardsHeight: Math.max(160, window.fixedHeight - 166 - (window.helpVisible ? helpGrid.implicitHeight + 10 : 0))
                 onCloseRequested: window.closeEditor()
             }
 
@@ -1810,8 +1820,8 @@ ApplicationWindow {
                         onClicked: window.startAdd()
                         Accessible.role: Accessible.Button
                         Accessible.name: qsTr("New entry")
-                        ToolTip.visible: hovered
-                        ToolTip.text: qsTr("New entry (Ctrl+N)")
+                        hint: qsTr("New entry")
+                        shortcut: newShortcut.nativeText
                     }
 
                     OverlayButton {
@@ -1825,8 +1835,7 @@ ApplicationWindow {
                         onClicked: moreMenu.popup(moreButton, moreButton.width - moreMenu.width, moreButton.height)
                         Accessible.role: Accessible.Button
                         Accessible.name: qsTr("More actions")
-                        ToolTip.visible: hovered
-                        ToolTip.text: qsTr("More actions")
+                        hint: qsTr("More actions")
                     }
 
                     TesseraMenu {
@@ -1850,8 +1859,8 @@ ApplicationWindow {
                         onClicked: window.lockRequested()
                         Accessible.role: Accessible.Button
                         Accessible.name: qsTr("Lock")
-                        ToolTip.visible: hovered
-                        ToolTip.text: qsTr("Lock now (Ctrl+L)")
+                        hint: qsTr("Lock now")
+                        shortcut: lockShortcut.nativeText
                     }
 
                 }
@@ -2038,8 +2047,8 @@ ApplicationWindow {
                         Layout.preferredHeight: 32
                         enabled: !window.loading
                         onClicked: window.chooseSms("type")
-                        ToolTip.visible: hovered
-                        ToolTip.text: qsTr("Type the code (Ctrl+0)")
+                        hint: qsTr("Type the code")
+                        shortcut: smsTypeShortcut.nativeText
                     }
                     OverlayButton {
                         objectName: "smsCopyButton"
@@ -2047,8 +2056,8 @@ ApplicationWindow {
                         Layout.preferredHeight: 32
                         enabled: !window.loading
                         onClicked: window.chooseSms("copy")
-                        ToolTip.visible: hovered
-                        ToolTip.text: qsTr("Copy the code (Ctrl+Alt+0)")
+                        hint: qsTr("Copy the code")
+                        shortcut: smsCopyShortcut.nativeText
                     }
                 }
             }
@@ -2058,6 +2067,8 @@ ApplicationWindow {
                 objectName: "entryList"
                 visible: window.view === "list" && !window.unlockVisible && entries.count > 0
                 Layout.fillWidth: true
+                Layout.leftMargin: -theme.spaceM
+                Layout.rightMargin: -theme.spaceM
                 Layout.preferredHeight: visible ? window.listAreaHeight : 0
                 model: ListModel { id: entries }
                 clip: true
@@ -2122,8 +2133,8 @@ ApplicationWindow {
 
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: theme.spaceXl
-                        anchors.rightMargin: theme.spaceXl
+                        anchors.leftMargin: theme.spaceM
+                        anchors.rightMargin: theme.spaceM
                         spacing: theme.spaceXl
 
                         EntryIcon {
@@ -2438,16 +2449,16 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+Alt+3"; onActivated: window.chooseSlot(3, "copy") }
     Shortcut { sequence: "Ctrl+Alt+4"; onActivated: window.chooseSlot(4, "copy") }
     Shortcut { sequence: "Ctrl+Alt+5"; onActivated: window.chooseSlot(5, "copy") }
-    Shortcut { sequence: "Ctrl+0"; onActivated: window.chooseSms("type") }
-    Shortcut { sequence: "Ctrl+Alt+0"; onActivated: window.chooseSms("copy") }
-    Shortcut { sequence: "Ctrl+Alt+C"; enabled: window.view === "details"; onActivated: entryDetails.copyPrimary() }
-    Shortcut { sequence: "Ctrl+Alt+T"; enabled: window.view === "details"; onActivated: window.copyDetailsTotp() }
-    Shortcut { sequence: "Ctrl+Return"; onActivated: window.primaryEnter() }
+    Shortcut { id: smsTypeShortcut; sequence: "Ctrl+0"; onActivated: window.chooseSms("type") }
+    Shortcut { id: smsCopyShortcut; sequence: "Ctrl+Alt+0"; onActivated: window.chooseSms("copy") }
+    Shortcut { id: copyPrimaryShortcut; sequence: "Ctrl+Alt+C"; enabled: window.view === "details"; onActivated: entryDetails.copyPrimary() }
+    Shortcut { id: copyTotpShortcut; sequence: "Ctrl+Alt+T"; enabled: window.view === "details"; onActivated: window.copyDetailsTotp() }
+    Shortcut { id: primaryShortcut; sequence: "Ctrl+Return"; onActivated: window.primaryEnter() }
     Shortcut { sequence: "Ctrl+Enter"; onActivated: window.primaryEnter() }
-    Shortcut { sequence: "Ctrl+N"; onActivated: window.newAction() }
+    Shortcut { id: newShortcut; sequence: "Ctrl+N"; onActivated: window.newAction() }
     Shortcut { sequence: "Ctrl+D"; onActivated: window.detailsAction() }
-    Shortcut { sequence: "Ctrl+E"; enabled: window.view === "details" || window.view === "list"; onActivated: window.view === "details" ? window.editDetails() : window.startEdit(window.currentEntry()) }
-    Shortcut { sequence: "Ctrl+Shift+O"; enabled: window.view === "details"; onActivated: window.openInMain() }
+    Shortcut { id: editShortcut; sequence: "Ctrl+E"; enabled: window.view === "details" || window.view === "list"; onActivated: window.view === "details" ? window.editDetails() : window.startEdit(window.currentEntry()) }
+    Shortcut { id: openWindowShortcut; sequence: "Ctrl+Shift+O"; enabled: window.view === "details"; onActivated: window.openInMain() }
     Shortcut { sequence: "Return"; enabled: window.view === "details" && !copyInsteadButton.activeFocus; onActivated: window.detailsEnter() }
     Shortcut { sequence: "Enter"; enabled: window.view === "details" && !copyInsteadButton.activeFocus; onActivated: window.detailsEnter() }
     Shortcut { sequence: "Return"; enabled: window.view === "groups" && !groupManager.creatingNew && !groupManager.editingPath; onActivated: groupManager.activate() }
@@ -2467,7 +2478,7 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+Alt+G"; enabled: window.view === "generated"; onActivated: generatedView.settingsOpen = !generatedView.settingsOpen }
     Shortcut { sequence: "Ctrl+W"; enabled: window.view === "editor"; onActivated: window.requestDiscard() }
     Shortcut { sequence: "Ctrl+H"; enabled: window.unlockVisible; onActivated: window.showMasterPassword = !window.showMasterPassword }
-    Shortcut { sequence: "Ctrl+L"; onActivated: window.lockRequested() }
+    Shortcut { id: lockShortcut; sequence: "Ctrl+L"; onActivated: window.lockRequested() }
     Shortcut { sequence: "Ctrl+C"; enabled: copyInsteadButton.visible; onActivated: window.acceptCopy() }
     Shortcut { sequence: "Delete"; onActivated: window.deleteAction() }
     Shortcut { sequence: "Ctrl+P"; enabled: window.view === "list"; onActivated: window.showGenerated() }
@@ -2527,6 +2538,7 @@ ApplicationWindow {
     }
 
     Shortcut {
+        id: escapeShortcut
         sequence: "Escape"
         onActivated: window.escapeAction()
     }

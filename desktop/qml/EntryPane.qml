@@ -123,6 +123,7 @@ Rectangle {
         EntryDetails {
             id: detailsPanel
             objectName: "mainDetails"
+            shortcuts: ({ "edit": main.shortcuts.edit })
             clipboardSeconds: main.settings.clipboardSeconds || 15
             visible: main.detailsLoaded
             Layout.fillWidth: true
@@ -204,8 +205,7 @@ Rectangle {
                 iconName: "back"
                 Layout.preferredWidth: theme.controlHeight
                 onClicked: main.detailsTab = "details"
-                ToolTip.visible: hovered
-                ToolTip.text: qsTr("Back")
+                hint: qsTr("Back")
             }
             ColumnLayout {
                 Layout.fillWidth: true
@@ -433,8 +433,7 @@ Rectangle {
                                     Layout.preferredWidth: theme.controlHeight
                                     iconName: versionField.shown ? "eyeOff" : "eye"
                                     onClicked: versionField.shown = !versionField.shown
-                                    ToolTip.visible: hovered
-                                    ToolTip.text: versionField.shown ? qsTr("Hide %1").arg(versionField.modelData.label) : qsTr("Show %1").arg(versionField.modelData.label)
+                                    hint: versionField.shown ? qsTr("Hide %1").arg(versionField.modelData.label) : qsTr("Show %1").arg(versionField.modelData.label)
                                 }
                                 OverlayButton {
                                     id: versionCopy
@@ -446,8 +445,7 @@ Rectangle {
                                         main.api.copyValue(versionField.modelData.value, qsTr("%1 copied for 15 seconds.").arg(versionField.modelData.label), 0, versionField.modelData.secret)
                                         versionCopy.confirm()
                                     }
-                                    ToolTip.visible: hovered
-                                    ToolTip.text: qsTr("Copy %1").arg(versionField.modelData.label)
+                                    hint: qsTr("Copy %1").arg(versionField.modelData.label)
                                 }
                             }
                         }
@@ -530,6 +528,7 @@ Rectangle {
         onSaveRequested: function(request) { main.api.saveEntryFrom("main", JSON.stringify(request)) }
         onGenerateRequested: {}
         onTotpCaptureRequested: main.api.captureEditorTotp("main", editorForm.originalPath, editorForm.title.trim(), editorForm.totpUri)
+        onTotpWaiting: message => main.showMessage(message, false)
         onTotpDiscarded: {
             main.api.discardEditorTotp("main", editorForm.originalPath)
             main.showMessage(qsTr("The scanned code was not saved."), false)

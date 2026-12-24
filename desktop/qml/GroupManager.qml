@@ -114,8 +114,7 @@ ColumnLayout {
             iconName: "back"
             Layout.preferredWidth: 40
             onClicked: manager.closeRequested()
-            ToolTip.visible: hovered
-            ToolTip.text: qsTr("Back")
+            hint: qsTr("Back")
         }
         Label {
             text: qsTr("Groups")

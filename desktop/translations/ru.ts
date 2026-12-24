@@ -1402,6 +1402,10 @@
         <comment>person</comment>
         <translation>Имя</translation>
     </message>
+    <message>
+        <source>The 2FA code is filled in. Add what is missing, then save.</source>
+        <translation>Код 2FA заполнен. Добавьте недостающее и сохраните.</translation>
+    </message>
 </context>
 <context>
     <name>EntryPane</name>
@@ -4105,6 +4109,18 @@
         <source>Card or details</source>
         <translation>Карта или поля</translation>
     </message>
+    <message>
+        <source>Lock now</source>
+        <translation>Заблокировать сейчас</translation>
+    </message>
+    <message>
+        <source>Type the code</source>
+        <translation>Введите код</translation>
+    </message>
+    <message>
+        <source>Copy the code</source>
+        <translation>Скопируйте код</translation>
+    </message>
 </context>
 <context>
     <name>OverlayButton</name>
@@ -4386,6 +4402,10 @@
         <location filename="../qml/PasswordsPage.qml" line="141" />
         <source>This hidden space is getting large. Someone who studies your vault could suspect it is there.</source>
         <translation>Скрытое пространство растёт. Тот, кто внимательно изучит хранилище, может заподозрить его существование.</translation>
+    </message>
+    <message>
+        <source>New entry</source>
+        <translation>Новая запись</translation>
     </message>
 </context>
 <context>
@@ -6651,6 +6671,18 @@
     <message>
         <source>Open Tessera to allow or refuse it.</source>
         <translation>Откройте Tessera, чтобы разрешить или отклонить.</translation>
+    </message>
+    <message>
+        <source>Saved to Tessera with the 2FA code</source>
+        <translation>Сохранено в Tessera вместе с кодом 2FA</translation>
+    </message>
+    <message>
+        <source>Saved with the 2FA code and your other changes</source>
+        <translation>Сохранено вместе с кодом 2FA и остальными изменениями</translation>
+    </message>
+    <message>
+        <source>Saved with the 2FA code</source>
+        <translation>Сохранено вместе с кодом 2FA</translation>
     </message>
 </context>
 <context>

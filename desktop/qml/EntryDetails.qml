@@ -22,6 +22,7 @@ ColumnLayout {
     property bool ready: false
     property bool fieldsLoaded: false
     property int maxFieldsHeight: 360
+    property var shortcuts: ({})
     property var cardFace: (number, url, tile) => ({ "label": "", "start": "#23262b", "end": "#454b55" })
     property var wifiNetwork: (title, username) => ""
     property var wifiCode: (network, password) => ""
@@ -67,7 +68,7 @@ ColumnLayout {
     property real maxDialogHeight: 0
     readonly property real dialogHeight: shareNetworkDialog.visible ? shareNetworkDialog.implicitHeight : 0
     property bool pageActive: true
-    spacing: embedded ? theme.spaceXxl : theme.spaceM
+    spacing: theme.spaceXxl
 
     signal editRequested()
     signal openInWindowRequested(string path)
@@ -256,7 +257,6 @@ ColumnLayout {
     }
 
     component SectionLabel: Label {
-        Layout.topMargin: theme.spaceXs
         Layout.leftMargin: theme.spaceXs
         color: theme.placeholderText
         font.pixelSize: theme.fontCaption
@@ -270,7 +270,6 @@ ColumnLayout {
         Layout.alignment: Qt.AlignVCenter
         Layout.preferredWidth: theme.controlHeight
         Layout.preferredHeight: theme.controlHeight
-        ToolTip.visible: hovered
     }
 
     component FieldRow: Item {
@@ -363,7 +362,7 @@ ColumnLayout {
                 Layout.alignment: row.modelData.multiline ? Qt.AlignTop : Qt.AlignVCenter
                 iconName: row.shown ? "eyeOff" : "eye"
                 onClicked: row.shown = !row.shown
-                ToolTip.text: row.shown ? qsTr("Hide %1").arg(row.label) : qsTr("Show %1").arg(row.label)
+                hint: row.shown ? qsTr("Hide %1").arg(row.label) : qsTr("Show %1").arg(row.label)
             }
             IconAction {
                 readonly property bool usable: row.website && !row.app && /^https?:\/\//i.test(row.modelData.value)
@@ -371,7 +370,7 @@ ColumnLayout {
                 visible: usable
                 iconName: "open"
                 onClicked: details.websiteOpenRequested(row.modelData.value)
-                ToolTip.text: qsTr("Open %1").arg(row.modelData.value)
+                hint: qsTr("Open %1").arg(row.modelData.value)
             }
             OverlayButton {
                 objectName: row.modelData.name === "passkey" ? "detailsPasskeyMore" : ""
@@ -391,16 +390,19 @@ ColumnLayout {
                 iconName: "copy"
                 confirmed: details.copiedKey === (details.entry.path || "") + "\n" + row.modelData.name
                 onClicked: details.copyAndMark(row.modelData.name, () => details.copyField(row.modelData))
-                ToolTip.text: copyAction.confirmed ? qsTr("%1 copied").arg(row.label) : qsTr("Copy %1").arg(row.label)
+                hint: copyAction.confirmed ? qsTr("%1 copied").arg(row.label) : qsTr("Copy %1").arg(row.label)
+                shortcut: row.modelData === details.primaryField() ? details.shortcuts.copy || "" : ""
             }
         }
     }
 
     RowLayout {
+        objectName: "detailsHeader"
         Layout.fillWidth: true
         spacing: theme.spaceXl
 
         EntryIcon {
+            id: headerIcon
             objectName: "detailsIcon"
             Layout.alignment: Qt.AlignTop
             title: details.entry.title || ""
@@ -408,11 +410,14 @@ ColumnLayout {
             size: details.embedded ? 52 : 42
         }
         ColumnLayout {
+            id: headerText
             Layout.fillWidth: true
-            Layout.alignment: Qt.AlignVCenter
+            Layout.alignment: Qt.AlignTop
+            Layout.topMargin: Math.max(0, Math.round((headerIcon.size - headerTitle.implicitHeight - headerKind.implicitHeight - spacing) / 2))
             spacing: theme.spaceXxs
 
             Label {
+                id: headerTitle
                 objectName: "detailsTitle"
                 Layout.fillWidth: true
                 text: details.entry.title || qsTr("Untitled")
@@ -422,6 +427,7 @@ ColumnLayout {
                 font.weight: Font.DemiBold
             }
             Label {
+                id: headerKind
                 objectName: "detailsKind"
                 Layout.fillWidth: true
                 text: [details.kindLabel, details.entry.group || qsTr("General")].filter(part => part).join("  ·  ")
@@ -446,7 +452,7 @@ ColumnLayout {
                         objectName: "detailsTag:" + modelData
                         width: tagText.implicitWidth + 2 * theme.spaceM
                         height: tagText.implicitHeight + theme.spaceXs
-                        radius: height / 2
+                        radius: theme.radiusS
                         color: Qt.rgba(tint.r, tint.g, tint.b, 0.12)
                         border.width: 1
                         border.color: Qt.rgba(tint.r, tint.g, tint.b, 0.24)
@@ -467,9 +473,11 @@ ColumnLayout {
             objectName: "detailsEditButton"
             visible: true
             Layout.alignment: Qt.AlignTop
+            Layout.topMargin: Math.max(0, Math.round(headerText.Layout.topMargin + headerTitle.implicitHeight / 2 - implicitHeight / 2))
             variant: "quiet"
             iconName: "edit"
             text: qsTr("Edit")
+            shortcut: details.shortcuts.edit || ""
             enabled: details.fieldsLoaded
             onClicked: details.editRequested()
         }
@@ -639,7 +647,7 @@ ColumnLayout {
         ColumnLayout {
             id: body
             width: fieldsFlick.width - (fieldsFlick.interactive ? theme.spaceXl : 0)
-            spacing: details.embedded ? theme.spaceXxl : theme.spaceM
+            spacing: theme.spaceXxl
 
             Label {
                 objectName: "detailsNothingSaved"
@@ -753,7 +761,8 @@ ColumnLayout {
                             enabled: details.totpShown
                             confirmed: details.copiedKey === (details.entry.path || "") + "\n" + "totp"
                             onClicked: details.copyAndMark("totp", () => details.copyTotp())
-                            ToolTip.text: totpCopyAction.confirmed ? qsTr("%1 copied").arg(qsTr("One-time code")) : qsTr("Copy %1").arg(qsTr("One-time code"))
+                            hint: totpCopyAction.confirmed ? qsTr("%1 copied").arg(qsTr("One-time code")) : qsTr("Copy %1").arg(qsTr("One-time code"))
+                            shortcut: details.shortcuts.copyTotp || ""
                         }
                     }
                 }
@@ -1019,6 +1028,7 @@ ColumnLayout {
     }
 
     RowLayout {
+        objectName: "detailsActions"
         visible: !details.embedded
         Layout.fillWidth: true
         spacing: theme.spaceS
@@ -1028,10 +1038,10 @@ ColumnLayout {
             iconName: "back"
             Layout.preferredWidth: 40
             onClicked: details.closeRequested()
-            ToolTip.visible: hovered
-            ToolTip.text: qsTr("Back")
+            hint: qsTr("Back")
+            shortcut: details.shortcuts.back || ""
         }
-        OverlayButton { objectName: "detailsOpenWindowButton"; iconName: "open"; text: qsTr("Open in window"); enabled: details.fieldsLoaded; onClicked: details.openInWindowRequested(details.entry.path) }
+        OverlayButton { objectName: "detailsOpenWindowButton"; iconName: "open"; text: qsTr("Open in window"); shortcut: details.shortcuts.openWindow || ""; enabled: details.fieldsLoaded; onClicked: details.openInWindowRequested(details.entry.path) }
         Item { Layout.fillWidth: true }
     }
 

@@ -163,6 +163,8 @@ struct SavedOutcome {
     created: bool,
     password_changed: bool,
     is_login: bool,
+    captured_totp: bool,
+    other_changes: bool,
 }
 
 fn saved_outcome_message(outcome: &SavedOutcome) -> String {
@@ -174,7 +176,13 @@ fn saved_outcome_message(outcome: &SavedOutcome) -> String {
         }
         detail.push_str(username);
     }
-    let head = if outcome.created {
+    let head = if outcome.captured_totp && outcome.created {
+        crate::native::tr("Saved to Tessera with the 2FA code")
+    } else if outcome.captured_totp && outcome.other_changes {
+        crate::native::tr("Saved with the 2FA code and your other changes")
+    } else if outcome.captured_totp {
+        crate::native::tr("Saved with the 2FA code")
+    } else if outcome.created {
         crate::native::tr("Saved to Tessera")
     } else if outcome.password_changed {
         crate::native::tr("Password updated in Tessera")
@@ -1502,6 +1510,8 @@ impl Controller {
         let created = request.get("originalPath").and_then(Value::as_str).unwrap_or_default().is_empty();
         let is_login = request.get("kind").and_then(Value::as_str).unwrap_or("login") == "login";
         let title = request.get("title").and_then(Value::as_str).unwrap_or_default().trim().to_owned();
+        let captured_totp = request.get("capturedTotp").and_then(Value::as_bool).unwrap_or(false);
+        let other_changes = request.get("otherChanges").and_then(Value::as_bool).unwrap_or(false);
         let values = request.get("values");
         let username_given = values
             .and_then(|values| values.get("username"))
@@ -1527,7 +1537,7 @@ impl Controller {
                         .map(|editable| editable.values.get("username").cloned().unwrap_or_default())
                         .unwrap_or_default(),
                 };
-                Ok(SavedOutcome { path, title, username, created, password_changed, is_login })
+                Ok(SavedOutcome { path, title, username, created, password_changed, is_login, captured_totp, other_changes })
             },
             move |controller, saved| {
                 if token != controller.session_generation {
@@ -3288,9 +3298,6 @@ impl Controller {
                 let new_account = totp.as_ref().map_or_else(|| site.clone(), |parsed| parsed.account_name(&site));
                 self.pending_capture = Some(PendingCapture { editor: editor.clone(), path: path.clone(), uri: Zeroizing::new(normalized.clone()) });
                 self.ui(Update::EditorTotp { editor, path, uri: normalized, replace, old_account, new_account, site });
-                if !replace {
-                    self.ui(Update::Status("TOTP imported from the screen. Review and save the entry.".into()));
-                }
             }
             Err(error) => self.ui(Update::Error(error)),
         }
@@ -4852,13 +4859,7 @@ mod tests {
         controller.editor_totp_captured(controller.editor_qr_generation, Ok(uri.clone()));
         assert!(!controller.editor_qr_active && !controller.reading_value);
         let shown = updates(&controller.take_effects());
-        assert_eq!(
-            shown,
-            [
-                format!("editor totp main /Work/GitHub {uri} false"),
-                "status TOTP imported from the screen. Review and save the entry.".into()
-            ]
-        );
+        assert_eq!(shown, [format!("editor totp main /Work/GitHub {uri} false")], "the editor saves or explains, no review prompt from here");
         assert!(shown.iter().all(|update| !update.contains("quick")));
         controller.note_editor("quick".into(), false, String::new());
         controller.note_editor("main".into(), false, String::new());

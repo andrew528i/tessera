@@ -5,7 +5,7 @@ const PASSKEY_FALLBACK = new Set(["missing", "not_running", "unpaired", "no_vaul
 const PASSKEY_REFUSALS = new Set(["not_allowed", "invalid_state", "not_supported", "security", "data"]);
 const PASSKEY_RELATED_BYTES = 64 * 1024;
 const PASSKEY_RELATED_MILLIS = 3000;
-const PASSKEY_RELATED_ORIGINS = !("browser" in globalThis);
+const PASSKEY_RELATED_ORIGINS = typeof globalThis.browser?.runtime?.getBrowserInfo !== "function";
 const PASSKEY_HOST = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/;
 const PASSKEY_PRIVATE_NAMES = new Set(["local", "localhost", "localdomain", "internal", "intranet", "private", "corp", "home", "lan", "arpa", "test", "example", "invalid", "onion", "alt"]);
 
@@ -335,7 +335,7 @@ async function conditionalPasskeys(tabId, origin) {
     return null;
   }
   if (pending.locked) {
-    const listed = await ask({ op: "passkeys", origin, request: pending.request, create: false });
+    const listed = await passkeyAsk("passkeys", pending, { create: false });
     if (listed.error) {
       return null;
     }
@@ -354,7 +354,9 @@ async function menuPasskeys(tabId, origin, logins) {
   const account = (passkey, fallback) => [passkey.user_name || fallback, passkey.hint].filter(Boolean).join(" · ") || null;
   const keys = passkeyLabelled(pending.passkeys).map((passkey) => {
     const login = logins.find((found) => found.id === passkey.id);
-    return { ...(login ?? { host: pending.rpId }), id: passkey.key, title: passkey.title, username: account(passkey, login?.username ?? null), passkey: true };
+    const named = account(passkey, login?.username ?? null);
+    const username = pending.related ? [text("passkeyRelatedMenu", pending.rpId), named].filter(Boolean).join(" · ") : named;
+    return { ...(login ?? { host: pending.rpId }), id: passkey.key, title: passkey.title, username, passkey: true };
   });
   return [...keys, ...logins.filter((login) => !held.has(login.id))];
 }

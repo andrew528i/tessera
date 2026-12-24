@@ -32,6 +32,14 @@
       }
     }
   },
+  "passkeyRelatedMenu": {
+    "message": "$SITE$ 用",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      }
+    }
+  },
   "passkeyAddedOn": {
     "message": "$VALUE$ に追加",
     "placeholders": {

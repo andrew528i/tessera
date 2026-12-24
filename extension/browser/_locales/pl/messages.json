@@ -32,6 +32,14 @@
       }
     }
   },
+  "passkeyRelatedMenu": {
+    "message": "dla $SITE$",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      }
+    }
+  },
   "passkeyAddedOn": {
     "message": "Dodano $VALUE$",
     "placeholders": {

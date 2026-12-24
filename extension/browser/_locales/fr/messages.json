@@ -32,6 +32,14 @@
       }
     }
   },
+  "passkeyRelatedMenu": {
+    "message": "pour $SITE$",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      }
+    }
+  },
   "passkeyAddedOn": {
     "message": "Ajoutée le $VALUE$",
     "placeholders": {

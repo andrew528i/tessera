@@ -32,6 +32,14 @@
       }
     }
   },
+  "passkeyRelatedMenu": {
+    "message": "для $SITE$",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      }
+    }
+  },
   "passkeyAddedOn": {
     "message": "Добавлен $VALUE$",
     "placeholders": {

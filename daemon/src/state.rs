@@ -13,7 +13,7 @@ use tokio::net::TcpListener;
 use tokio::runtime::Handle;
 use tokio::sync::{Notify, broadcast};
 
-use crate::browsers::Browsers;
+use crate::extensions::Browsers;
 use crate::legacy::LegacyPeer;
 use crate::nearby::{Nearby, lan_address};
 use crate::push::Push;

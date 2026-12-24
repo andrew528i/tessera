@@ -1,6 +1,6 @@
 # Browser extension
 
-The Tessera extension fills saved logins and cards in Firefox and in Brave (and other Chromium browsers). Saving new logins, the generator and passkeys come later.
+The Tessera extension fills saved logins and cards and signs in with passkeys in Firefox and in Brave (and other Chromium browsers). Saving new logins and the generator come later.
 
 ## Pair the browser first
 
@@ -12,6 +12,18 @@ The first time you open the Tessera button, the popup shows a six-digit code and
 - **In the page:** when you click or Tab into a sign-in, password, two-factor or card number field, Tessera's menu opens right under it with the matching logins or cards (the Tessera logo and the site sit in its header). Pick one with the mouse, or use Down and Up while the caret stays in the field and press Enter. Escape or a click elsewhere closes it, and it stays closed on that field until you click the field again or press Alt+Down. It also opens when a page focuses the field right after your click (a sign-in dialog, for example). Nothing opens when Tessera has no login for the site, when a page moves the focus by itself on load, or in search boxes, newsletter and comment forms, chat boxes and address forms without a card. While Tessera is locked, the menu offers Unlock Tessera once per page.
 - **Two-step sign-ins:** when the username and the password are on separate pages (Google, Microsoft, Apple), the login you picked on the first page comes first on the next one, for five minutes, in the same tab and on the same site. A two-factor field gets the one-time code of that login.
 - **Cards:** the card number, the holder, the expiry (one field or month and year, inputs or lists), the security code and the billing address of the card are filled in the form you clicked, on secure (https) pages only. A delivery address (under a "Delivery" or "Shipping" heading, or marked as shipping) is left alone. Separate first and last name fields get the saved name split in two, and a phone field that already shows a dialling code, or sits next to a dialling-code list, gets the number without its code. The country list is chosen first; when the page rebuilds the form after that, Tessera waits for it and fills the new fields, and if the page wipes the form a moment later, Tessera fills it once more unless you already typed in it. Cards are recognised by the same rules as on Android (`core/src/checkout.rs`).
+
+## Passkeys
+
+When a site offers "Sign in with a passkey" or "Create a passkey", Tessera answers instead of the browser's security key prompt. The passkeys are the same ones the phone keeps: a passkey made on the phone signs in on the computer and the other way round, because both sync as fields of a login.
+
+- **Sign in:** a Tessera sheet opens in the top right corner with the passkeys of this site, by account. Pick one with the mouse, or press Enter on the selected one; Escape or Cancel stops. When Tessera has no passkey for the site, the browser's own prompt opens right away.
+- **Passkey autofill:** on sites that suggest passkeys in the username field, your passkeys appear in Tessera's menu under the field, marked "Passkey". Picking one signs you in; nothing is typed into the field.
+- **Create:** the sheet names the account and offers Save passkey. The passkey goes into the login of the same account on this site, or a new login named after the site, and the sheet says which ("Added to the login …", "Saved as a new login …"). When a login already held a passkey for the same account, the new one replaces it and the old one stays in the login's History.
+- **Use a security key instead** hands the request to the browser, for a USB key or another device. Sites that ask only for key types Tessera does not make (anything but ES256) go to the browser without a sheet.
+- **Locked:** the sheet offers Unlock Tessera and lists the passkeys as soon as Tessera is unlocked.
+
+Passkeys are answered in the top page only; a sign-in inside a frame of the page goes to the browser.
 
 A login matches when its website is the page's host (`www.` does not matter) or a subdomain of the same site, on the same port. A page without TLS (`http://`) gets only logins saved with `http://` and exactly that address, such as a router at `http://192.168.1.1`.
 
@@ -55,6 +67,7 @@ make -C extension build install-host HOST=/usr/local/bin/tessera-browser-host
 - Card numbers and security codes leave Tessera only when you pick a card in the menu on a secure page.
 - Pairing: the extension keeps a random key in its own storage; Tessera stores only a digest of it and answers browser requests only with a paired key. The helper also refuses to run unless a browser started it.
 - What pairing protects against: a program running as you that simply talks to Tessera's socket while Tessera is unlocked gets nothing. What it does not protect against: malware running as you can read the browser profile (and the key in it), the browser's memory or your keystrokes, or install a browser extension of its own. Against that, only locking Tessera helps.
+- Passkeys: the private key never leaves the daemon. The page's request goes to the daemon, which checks that the site may use the passkey (the passkey's site must be the page's host or a parent domain of it that is not a public suffix, over https or on `localhost`), signs there and returns only the signature. A passkey is used or saved only after your own click or Enter in Tessera's sheet or menu, and nothing happens if the page covered or hid it. Tessera counts as having verified you, since it is unlocked.
 - Nothing about a hidden space ever reaches the browser.
 
 ## When something does not work
@@ -74,3 +87,5 @@ python3 extension/tests/e2e.py --host "$(command -v tessera-browser-host)" --ext
 ```
 
 It needs a running daemon with a vault (the test VMs after `tessera demo`) and adds and removes its own test login.
+
+The passkey logic lives in the core (`core/src/webauthn.rs`, tested against the WebAuthn specification's test vectors and passkeys the Android app made before the logic moved to the core). `extension/tests/passkeys.py` runs a small relying party that verifies registrations and sign-ins with the `fido2` library and drives Firefox (`--browser firefox`) or Brave (`--browser brave`) through creating, signing in, cancelling, the security-key fallback, a locked Tessera, a covered sheet and passkey autofill. `extension/tests/real_passkeys.py` registers and signs in on webauthn.io and passkeys.io.

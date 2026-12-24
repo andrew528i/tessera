@@ -3745,14 +3745,14 @@ TestCase {
             }
         }
         main.welcomeMode = "join"
-        main.handleScreen("join", { "stage": "waiting", "link": "tessera://join?v=1", "expires": 1, "host": null, "note": null, "detail": null, "complete": false, "reached": null })
+        main.handleScreen("join", { "stage": "waiting", "link": "tessera://join?v=1&n=" + "Qk9PS1NIRUxGLWxpbmstd2l0aC1hLXJlYWwtbGVuZ3Ro".repeat(3), "expires": 1, "host": null, "note": null, "detail": null, "complete": false, "reached": null })
         for (const size of [[520, 700], [960, 540]]) {
             main.width = size[0]
             main.height = size[1]
             settle()
             const code = named("joinQr")
             const bottom = code.mapToItem(main.contentItem, 0, code.height).y
-            verify(code.width >= 280, "the code is large enough for a weak camera at " + size + ": " + code.width)
+            verify(code.width >= 280 && code.width <= 340, "the code is large enough for a weak camera and stays inside the column at " + size + ": " + code.width)
             verify(bottom <= main.height, "the whole code is visible without scrolling at " + size)
             verify(named("joinInstruction").width <= named("welcomeJoin").width + 0.5, "the instruction stays inside the column at " + size)
         }

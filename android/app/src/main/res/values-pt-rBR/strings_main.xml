@@ -26,12 +26,8 @@
     <string name="create_mismatch">As senhas não coincidem</string>
     <string name="create_button">Criar o cofre</string>
 
-    <string name="pair_subtitle">Vincule este celular ao seu cofre usando qualquer um dos seus dispositivos: execute tessera device add em um computador ou abra Configurações → Dispositivos em um celular e depois escaneie o código</string>
     <string name="pair_cancel_scanning">Cancelar leitura</string>
-    <string name="pair_scan">Escanear o código QR</string>
-    <string name="pair_or_paste">ou cole o link</string>
     <string name="pair_link">Link de vinculação</string>
-    <string name="pair_button">Vincular</string>
 
     <string name="unlock_subtitle">Desbloqueie com sua senha mestra</string>
     <string name="unlock_prompt_title">Desbloquear o Tessera</string>

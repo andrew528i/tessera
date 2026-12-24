@@ -111,6 +111,8 @@ ColumnLayout {
     signal totpDiscarded()
     signal totpWaiting(string message)
     signal linkOpenRequested(string url)
+    property bool cameraPresent: false
+    signal totpScanRequested()
     signal copyValueRequested(string value, string message, bool sensitive)
     signal cancelRequested()
     signal closeRequested()
@@ -1738,6 +1740,17 @@ ColumnLayout {
                         iconName: form.showTotp ? "eyeOff" : "eye"
                         onClicked: form.showTotp = !form.showTotp
                         hint: form.showTotp ? qsTr("Hide") : qsTr("Show")
+                    }
+                    OverlayButton {
+                        objectName: "entryTotpCameraButton"
+                        visible: form.cameraPresent
+                        variant: "quiet"
+                        iconName: "camera"
+                        implicitHeight: theme.controlHeightCompact
+                        implicitWidth: theme.controlHeightCompact
+                        enabled: !form.busy
+                        hint: qsTr("Scan a QR code with the camera")
+                        onClicked: form.totpScanRequested()
                     }
                     OverlayButton {
                         objectName: "entryTotpQrButton"

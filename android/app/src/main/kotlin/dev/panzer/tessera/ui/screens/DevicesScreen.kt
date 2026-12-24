@@ -1,11 +1,8 @@
 package dev.panzer.tessera.ui.screens
 
 import android.net.InetAddresses
-import android.text.format.DateUtils
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -33,14 +29,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
@@ -49,7 +43,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -60,14 +53,12 @@ import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.Addresses
 import dev.panzer.tessera.data.AppSettings
-import dev.panzer.tessera.data.Clipboard
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.components.DisabledReason
 import dev.panzer.tessera.ui.components.Divider
 import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.Panel
 import dev.panzer.tessera.ui.components.PrimaryButton
-import dev.panzer.tessera.ui.components.QrCode
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.SectionLabel
 import dev.panzer.tessera.ui.components.TesseraTextField
@@ -80,7 +71,6 @@ import dev.panzer.tessera.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import uniffi.tessera.InviteInfo
 import uniffi.tessera.PeerInfo
 
 @Composable
@@ -311,98 +301,3 @@ private fun place(device: PeerInfo, answered: String?): String? {
 
 private const val PROBE_MILLIS = 10_000L
 private const val DAY_MILLIS = 24 * 60 * 60 * 1000L
-
-@Composable
-fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
-    val context = LocalContext.current
-    val resources = LocalResources.current
-    val vault = TesseraApplication.of(context).vault
-    val scope = rememberCoroutineScope()
-    var name by remember { mutableStateOf("") }
-    var invite by remember { mutableStateOf<InviteInfo?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var joined by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(invite) {
-        val known = runCatching { vault.devices() }.getOrDefault(emptyList()).map { it.fingerprint }.toSet()
-        var tick = 0
-        while (invite != null) {
-            now = System.currentTimeMillis()
-            if (++tick % 2 == 0) {
-                runCatching { vault.devices() }.getOrNull()?.firstOrNull { it.fingerprint !in known }?.let {
-                    joined = it.name
-                    invite = null
-                }
-            }
-            delay(1000)
-        }
-    }
-
-    fun create() {
-        busy = true
-        error = null
-        scope.launch(Dispatchers.Main.immediate) {
-            val host = Addresses.wifi(context)
-            if (host == null) {
-                error = resources.getString(R.string.devices_same_wifi)
-            } else {
-                runCatching { vault.invite(host, name.trim().ifEmpty { null }) }
-                    .onSuccess { invite = it }
-                    .onFailure { error = describe(context, it) }
-            }
-            busy = false
-        }
-    }
-
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconAction(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.devices_back), onBack, tag = "back")
-            Text(stringResource(R.string.devices_add), style = MaterialTheme.typography.titleLarge, color = Palette.text)
-        }
-        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            val current = invite
-            joined?.let { name ->
-                Text(stringResource(R.string.devices_joined, name), color = Palette.accent, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("deviceJoined"))
-            }
-            if (current == null || current.expires.toLong() <= now) {
-                Text(
-                    stringResource(R.string.devices_invite_intro),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Palette.muted,
-                )
-                TesseraTextField(name, { name = it }, stringResource(R.string.devices_new_name), tag = "newDeviceName")
-                error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("inviteError")) }
-                if (current != null) Text(stringResource(R.string.devices_invite_expired), color = Palette.warning, style = MaterialTheme.typography.bodyMedium)
-                PrimaryButton(text = if (current == null) stringResource(R.string.devices_show_code) else stringResource(R.string.devices_show_new_code), onClick = { create() }, busy = busy, tag = "showInvite")
-            } else {
-                BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    val side = minOf(maxWidth, 300.dp)
-                    QrCode(current.link, stringResource(R.string.devices_pairing_code), modifier = Modifier.padding(vertical = 8.dp).size(side), tag = "inviteCode")
-                }
-                Text(
-                    stringResource(R.string.devices_invite_scan),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Palette.muted,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text(
-                    "tessera pair '${current.link}'",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = Mono,
-                    color = Palette.text,
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Palette.raised).padding(12.dp).testTag("inviteLink"),
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val left = (current.expires.toLong() - now).coerceAtLeast(0) / 1000
-                    Text(stringResource(R.string.devices_invite_left, left / 60, left % 60), color = Palette.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                    QuietButton(stringResource(R.string.devices_copy_command), onClick = {
-                        Clipboard.copy(context, "tessera pair '${current.link}'", sensitive = true)
-                        onMessage(Clipboard.copied(context, resources.getString(R.string.devices_command), true))
-                    }, tag = "copyInvite")
-                }
-            }
-        }
-    }
-}

@@ -26,12 +26,8 @@
     <string name="create_mismatch">Les mots de passe ne correspondent pas</string>
     <string name="create_button">Créer le coffre-fort</string>
 
-    <string name="pair_subtitle">Rejoignez votre coffre-fort depuis n\'importe lequel de vos appareils : exécutez tessera device add sur un ordinateur ou ouvrez Paramètres → Appareils sur un téléphone, puis scannez le code</string>
     <string name="pair_cancel_scanning">Annuler le scan</string>
-    <string name="pair_scan">Scanner le code QR</string>
-    <string name="pair_or_paste">ou collez le lien</string>
     <string name="pair_link">Lien d\'association</string>
-    <string name="pair_button">Associer</string>
 
     <string name="unlock_subtitle">Déverrouillez avec votre mot de passe principal</string>
     <string name="unlock_prompt_title">Déverrouiller Tessera</string>

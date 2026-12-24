@@ -16,7 +16,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tessera_api::{
     ActivityView, AppView, BrowserPendingView, BrowserView, Code, Created, DeviceView, Entry, ErrorCode, ExportedFile, ExportedPasskey, FieldInput, FileImportReport, Generated,
-    GeneratedView, GroupView, HealthView, HiddenDeleted, ImportChoices, ImportPreviewView, ImportRowDetailsView, InviteView, ItemView, ListenView, Moved, MoveRef,
+    GeneratedView, GroupView, GuestView, HealthView, HiddenDeleted, ImportChoices, ImportPreviewView, ImportRowDetailsView, InviteView, ItemView, JoinView, ListenView, Moved, MoveRef,
     Placement, Request, Response, Revealed, SearchCandidate, Secret, SmsCode, Status, Style, SyncReport, UndoPreviewView, Undone, VersionView, WebsiteIconView,
 };
 use tessera_core::format::{masked_value, shown_value};
@@ -1067,6 +1067,21 @@ impl Client {
     pub fn invite(&self, name: Option<&str>) -> Outcome<InviteView> {
         let mut session = guard(&self.session);
         self.call(&mut session, &Request::Invite { name: name.map(str::to_owned) }, REQUEST_TIMEOUT)
+    }
+
+    pub fn join(&self, request: Request) -> Outcome<JoinView> {
+        let mut view: JoinView = self.alone(&request, REQUEST_TIMEOUT)?;
+        view.detail = view.detail.map(|detail| crate::native::tr(&detail));
+        Ok(view)
+    }
+
+    pub fn join_end(&self, request: Request) -> Outcome<()> {
+        self.alone::<Value>(&request, REQUEST_TIMEOUT).map(drop)
+    }
+
+    pub fn guest(&self, request: Request) -> Outcome<Option<GuestView>> {
+        let mut session = guard(&self.session);
+        self.call(&mut session, &request, REQUEST_TIMEOUT)
     }
 
     pub fn rename_device(&self, fingerprint: &str, name: &str) -> Outcome<()> {

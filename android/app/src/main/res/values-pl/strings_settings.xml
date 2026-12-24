@@ -231,17 +231,8 @@
     <string name="devices_synced">Zsynchronizowano %1$s</string>
     <string name="devices_never_synced">Jeszcze nie zsynchronizowano z tym telefonem</string>
     <string name="devices_same_wifi">Połącz się z tą samą siecią Wi-Fi co nowe urządzenie</string>
-    <string name="devices_joined">%1$s dołącza do sejfu i właśnie się synchronizuje.</string>
-    <string name="devices_invite_intro">Nowe urządzenie musi być w tej samej sieci Wi-Fi co ten telefon. Dostanie wszystko stąd, nawet jeśli Twoje pozostałe urządzenia są wyłączone.</string>
-    <string name="devices_new_name">Nazwa nowego urządzenia, opcjonalnie</string>
-    <string name="devices_invite_expired">Ostatni kod wygasł. Pokaż nowy, gdy drugie urządzenie będzie gotowe.</string>
-    <string name="devices_show_code">Pokaż kod</string>
     <string name="devices_show_new_code">Pokaż nowy kod</string>
     <string name="devices_pairing_code">Kod połączenia</string>
-    <string name="devices_invite_scan">Zeskanuj go w Tesserze na drugim telefonie. Na komputerze uruchom to polecenie, nie zamykając tu Tessery:</string>
-    <string name="devices_invite_left">Działa raz, zostało %1$d:%2$02d</string>
-    <string name="devices_copy_command">Kopiuj polecenie</string>
-    <string name="devices_command">Polecenie</string>
 
     <string name="generated_back">Wstecz</string>
     <string name="generated_title">Wygenerowane hasła</string>

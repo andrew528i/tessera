@@ -5,6 +5,7 @@ import QtQuick.Layouts
 Item {
     id: page
     required property var main
+    readonly property string host: main.status.joinedThrough || ""
     readonly property real contentHeight: column.implicitHeight
     function clearPassword() { mainUnlockPassword.text = "" }
     function focusField() {
@@ -37,10 +38,30 @@ Item {
             objectName: "unlockTitle"
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
-            text: qsTr("Unlock Tessera")
+            text: page.host.length > 0 ? qsTr("Your vault is on this computer") : qsTr("Unlock Tessera")
+            wrapMode: Text.WordWrap
             color: theme.windowText
             font.pixelSize: theme.fontTitle
             font.weight: Font.DemiBold
+        }
+        Label {
+            objectName: "joinedThrough"
+            visible: page.host.length > 0
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+            text: qsTr("Joined through %1. Enter the master password you use there.").arg(page.host)
+            color: theme.placeholderText
+            font.pixelSize: theme.fontBody
+        }
+        OverlayButton {
+            objectName: "joinedStartOver"
+            visible: page.host.length > 0
+            variant: "quiet"
+            compact: true
+            Layout.alignment: Qt.AlignHCenter
+            text: qsTr("Not yours? Start over")
+            onClicked: { page.clearPassword(); main.api.joinLeave() }
         }
         Item { Layout.preferredHeight: theme.spaceXs }
         LabeledField {

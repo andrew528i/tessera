@@ -60,6 +60,10 @@ object CoreMessages {
         "This doesn't look like a 2FA key. Copy the setup key from the website, or scan its QR code." to R.string.core_totp_not_a_key,
         "the TOTP secret is too short" to R.string.core_totp_secret_short,
         "this backup was made by a newer Tessera (format {})" to R.string.core_backup_newer,
+        "this code comes from a newer Tessera, update Tessera on this device" to R.string.core_code_newer,
+        "this is the code of this device, scan the code of the other one" to R.string.core_code_own,
+        "this is the code of a device that already has a vault, scan the code of the new device" to R.string.core_code_has_vault,
+        "this device was removed from the vault and cannot join it again" to R.string.core_device_removed,
         "this device already holds a vault" to R.string.core_device_holds_vault,
         "this device holds no vault yet" to R.string.core_device_holds_no_vault,
         "this is not a Tessera backup" to R.string.core_not_a_backup,
@@ -102,6 +106,9 @@ object CoreMessages {
     )
 
     val internal: Set<String> = setOf(
+        "this vault is already in use on this device",
+        "the vault cannot be removed: {}",
+        "the new device has not answered yet",
         "a device fingerprint is malformed",
         "a device profile is malformed",
         "a device signs its own profile",

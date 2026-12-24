@@ -252,11 +252,91 @@ TestCase {
 
         main.welcomeMode = "choices"
         press("welcomeJoinButton")
-        named("joinLink").field.text = "tessera://PAIR"
-        named("joinPassword").field.text = "correct horse"
-        named("joinName").field.text = "Desk"
-        press("joinSubmit")
-        compare(fake.last("joinVault"), ["joinVault", "tessera://PAIR", "correct horse", "Desk"])
+        verify(fake.last("joinStart") !== null, "the code is asked for at once")
+        press("joinBack")
+        verify(fake.last("joinStop") !== null, "leaving the page stops waiting")
+        verify(named("welcomeChoices").visible)
+    }
+
+    function openJoin() {
+        fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })
+        main.reloadStatus()
+        settle()
+        press("welcomeJoinButton")
+        settle()
+    }
+
+    function test_a_new_computer_shows_a_code_and_follows_the_other_device() {
+        openJoin()
+        main.handleScreen("join", { "stage": "waiting", "link": "TESSERA://JOIN/AE", "expires": 1, "host": null, "note": null, "detail": null, "complete": false, "reached": null })
+        settle()
+        verify(named("joinQr").visible && named("joinQr").width >= 150)
+        verify(named("joinInstruction").visible)
+        verify(!named("joinUseCamera").visible, "no camera, no camera option")
+        main.handleScreen("camera", { "present": true })
+        settle()
+        verify(named("joinUseCamera").visible)
+        main.handleScreen("join", { "stage": "confirm", "link": null, "host": "Pixel 9", "note": null })
+        settle()
+        compare(named("joinTitle").text, "Confirm on Pixel 9")
+        verify(!named("joinQr").visible, "a scanned code leaves the screen")
+        press("joinStartOver")
+        compare(fake.last("joinStop"), ["joinStop"])
+        main.handleScreen("join", { "stage": "waiting", "link": "TESSERA://JOIN/AE", "host": null, "note": "declined" })
+        settle()
+        verify(named("joinNote").visible && named("joinNote").text.indexOf("did not add") > 0, named("joinNote").text)
+        main.handleScreen("join", { "stage": "no-network", "link": null, "host": null, "note": null })
+        settle()
+        verify(named("joinProblem").visible && !named("joinQr").visible)
+        main.handleScreen("join", { "stage": "expired", "link": null, "host": null, "note": null })
+        settle()
+        press("joinRetry")
+        verify(fake.last("joinRenew") !== null)
+        main.handleScreen("join", { "stage": "copying", "link": null, "host": "Pixel 9", "note": null })
+        settle()
+        compare(named("joinTitle").text, "Copying your vault from Pixel 9…")
+        verify(!named("joinStartOver").visible)
+        main.handleScreen("join", { "stage": "joined", "link": null, "host": "Pixel 9", "note": null })
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": false, "joinedThrough": "Pixel 9" })
+        main.reloadStatus()
+        settle()
+        verify(named("joinedThrough").visible && named("joinedThrough").text.indexOf("Joined through Pixel 9.") === 0, "who answered is named before anything is typed")
+        press("joinedStartOver")
+        compare(fake.last("joinLeave"), ["joinLeave"])
+    }
+
+    function test_a_link_and_a_camera_join_too_and_wrong_codes_are_explained() {
+        openJoin()
+        main.handleScreen("camera", { "present": true })
+        settle()
+        press("joinUseLink")
+        press("joinLinkSubmit")
+        verify(named("joinLink").error.indexOf("Paste the link") === 0, "an empty field is marked instead of a dead button")
+        named("joinLink").field.text = " tessera://pair?host=1 "
+        press("joinLinkSubmit")
+        compare(fake.last("joinLink"), ["joinLink", "tessera://pair?host=1"])
+        main.handleScreen("joinLink", { "failed": "The other device is not reachable." })
+        settle()
+        compare(named("joinLink").error, "The other device is not reachable.")
+        press("joinBack")
+        press("joinUseCamera")
+        compare(fake.last("openCamera"), ["openCamera", ""])
+        main.handleScreen("camera", { "trouble": "busy" })
+        settle()
+        verify(named("cameraRetry").visible && named("cameraState").text.indexOf("Close other apps") > 0, named("cameraState").text)
+        main.handleScreen("camera", { "code": "https://example.com" })
+        settle()
+        compare(named("cameraProblem").text, "This is not a Tessera code.")
+        main.handleScreen("camera", { "code": "TESSERA://JOIN/AE" })
+        settle()
+        verify(named("cameraProblem").text.indexOf("another new device") > 0)
+        main.handleScreen("camera", { "sources": [{ "id": "a", "name": "Front" }, { "id": "b", "name": "Desk" }], "current": "a" })
+        settle()
+        verify(named("cameraChoice").visible, "several cameras can be chosen from")
+        main.handleScreen("camera", { "code": "tessera://pair?host=2" })
+        settle()
+        compare(fake.last("joinLink"), ["joinLink", "tessera://pair?host=2"])
+        verify(fake.last("closeCamera") !== null, "the camera stops once the code is read")
     }
 
     function test_welcome_offers_the_quiet_hidden_space_option() {
@@ -1229,13 +1309,13 @@ TestCase {
         main.openAddDevice()
         main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
         settle()
-        const showCode = named("showCodeButton")
-        tryVerify(() => showCode.visible && showCode.enabled, 3000)
-        showCode.forceActiveFocus()
-        verify(showCode.activeFocus)
-        main.handleScreen("invite", { "link": "tessera://PAIR?x=1", "expires": 2000000065000 })
+        const scan = named("addDeviceUseLink")
+        tryVerify(() => scan.visible && scan.enabled, 3000)
+        scan.forceActiveFocus()
+        verify(scan.activeFocus)
+        main.handleScreen("guest", { "fingerprint": "new", "name": "Laptop", "kind": "desktop", "known": false, "state": "asking", "reached": null })
         settle()
-        verify(!showCode.visible)
+        verify(!scan.visible)
         verify(main.activeFocusItem !== null && main.activeFocusItem.objectName !== "focusHome", "the keyboard stays in the dialog: " + main.activeFocusItem)
         verify(main.activeFocusItem.visible, "the focus is on something visible: " + main.activeFocusItem)
     }
@@ -1408,31 +1488,108 @@ TestCase {
         verify(fake.last("loadListen") !== null)
         main.handleScreen("listen", { "enabled": false, "managed": false, "address": "", "port": 7700 })
         settle()
-        press("addDeviceListenToggle")
-        compare(fake.last("setListen"), ["setListen", true, true])
+        compare(fake.last("setListen"), ["setListen", true, true], "opening the dialog lets the new device in for as long as it is open")
         main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
         settle()
-        named("addDeviceName").field.text = "New phone"
-        press("showCodeButton")
-        compare(fake.last("addDevice"), ["addDevice", "New phone"])
+        compare(fake.last("addDevice"), ["addDevice", ""])
         main.handleScreen("invite", { "link": "tessera://PAIR", "expires": 2000000060000 })
         settle()
         verify(named("addDeviceQr").visible)
         compare(named("addDeviceQr").width, named("addDeviceQr").height)
         verify(named("addDeviceQr").width > 100)
-        verify(named("inviteCountdown").text.indexOf("Works once,") === 0, named("inviteCountdown").text)
-        verify(/Works once, (1:00|0:59) left/.test(named("inviteCountdown").text), named("inviteCountdown").text)
-        press("copyPairingCommand")
-        compare(fake.last("copyValue")[1], "tessera pair 'tessera://PAIR'")
-        main.handleScreen("devices", [
-            { "fingerprint": "self", "name": "Desk", "kind": "desktop", "this": true, "added": 1, "seen": 2000000000000, "addresses": ["10.0.0.2:7700"] },
-            { "fingerprint": "phone1", "name": "Pixel 9", "kind": "mobile", "this": false, "added": 1, "seen": 1999990000000, "addresses": [] },
-            { "fingerprint": "phone2", "name": "Pixel 9", "kind": "mobile", "this": false, "added": 2, "seen": 2000000000000, "addresses": [] }
-        ])
-        compare(main.joiningResult, "Pixel 9 joined the vault and is syncing now.")
+        press("addDeviceUseLink")
+        press("copyPairingLink")
+        compare(fake.last("copyValue")[1], "tessera://PAIR")
+        press("addDeviceBack")
         press("cancelAddDevice")
         verify(!findChild(main, "addDeviceDialog").visible)
         compare(fake.last("setListen"), ["setListen", false, true], "cancelling releases only the listener it turned on")
+
+        press("addDeviceButton")
+        main.handleScreen("listen", { "enabled": false, "managed": false, "address": "", "port": 7700 })
+        main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
+        main.handleScreen("invite", { "link": "tessera://PAIR", "expires": 2000000060000 })
+        main.handleScreen("devices", [
+            { "fingerprint": "self", "name": "Desk", "kind": "desktop", "this": true, "added": 1, "seen": 2000000000000, "addresses": ["10.0.0.2:7700"] },
+            { "fingerprint": "phone1", "name": "Pixel 9", "kind": "mobile", "this": false, "added": 1, "seen": 1999990000000, "addresses": [] },
+            { "fingerprint": "phone2", "name": "Pixel 11", "kind": "mobile", "this": false, "added": 2, "seen": 2000000000000, "addresses": [] }
+        ])
+        settle()
+        compare(named("addDeviceTitle").text, "Pixel 11 was added")
+        compare(fake.last("setListen"), ["setListen", true, false], "a device that joined can come back to sync")
+        press("cancelAddDevice")
+        verify(!findChild(main, "addDeviceDialog").visible)
+    }
+
+    function guest(state, more) {
+        main.handleScreen("guest", Object.assign({ "fingerprint": "new", "name": "Laptop", "kind": "desktop", "known": false, "state": state, "reached": null }, more || {}))
+        settle()
+    }
+
+    function test_the_code_of_a_new_device_is_scanned_confirmed_once_and_followed() {
+        main.selectSection("devices")
+        settle()
+        press("addDeviceButton")
+        main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
+        main.handleScreen("camera", { "present": true })
+        settle()
+        press("addDeviceScan")
+        main.handleScreen("camera", { "code": "tessera://pair?host=1" })
+        settle()
+        verify(named("cameraProblem").text.indexOf("already has a vault") > 0)
+        main.handleScreen("camera", { "code": "TESSERA://JOIN/AE" })
+        settle()
+        compare(fake.last("guestExpect"), ["guestExpect", "TESSERA://JOIN/AE"])
+        guest("asking")
+        compare(named("addDeviceTitle").text, "Add “Laptop” to your vault?")
+        verify(named("guestText").text.indexOf("This computer gets a copy of everything") === 0)
+        press("guestAllow")
+        compare(fake.last("guestAnswer"), ["guestAnswer", true])
+        guest("connecting", { "name": "", "obstacle": "no-network", "vpn": false })
+        compare(named("addDeviceTitle").text, "This computer is not connected to a network")
+        verify(!named("guestReasons").visible)
+        guest("unreachable", { "name": "", "obstacle": "no-answer", "vpn": true })
+        compare(named("addDeviceTitle").text, "The new device does not answer")
+        verify(named("guestReasons").visible && named("guestReasons").children[0].text.indexOf("This computer uses a VPN") === 0, "what is known for sure comes first")
+        guest("unreachable", { "name": "", "obstacle": "other-network", "vpn": true })
+        verify(named("guestReasons").children[0].text.indexOf("another Wi-Fi") > 0)
+        guest("lost")
+        verify(named("guestText").text.indexOf("tries again by itself") > 0)
+        guest("copying")
+        compare(named("addDeviceTitle").text, "Copying your vault to Laptop…")
+        guest("joined", { "reached": false })
+        compare(named("addDeviceTitle").text, "Laptop was added")
+        verify(named("guestBlocked").visible, "the firewall is a quiet second line")
+        main.handleScreen("devices", [
+            { "fingerprint": "self", "name": "Desk", "kind": "desktop", "this": true, "added": 1, "addresses": [] },
+            { "fingerprint": "old", "name": "Laptop", "kind": "desktop", "this": false, "added": 2, "addresses": [] },
+            { "fingerprint": "new", "name": "Laptop", "kind": "desktop", "this": false, "added": 3, "addresses": [], "twin": "old" }
+        ])
+        settle()
+        verify(named("twinText").visible && named("twinText").text.indexOf("Is it the same device") > 0)
+        compare(fake.last("removeDevice"), null, "nothing is removed by itself")
+        press("twinRemove")
+        compare(fake.last("removeDevice"), ["removeDevice", "old"])
+        compare(named("twinText").text, "The old entry “Laptop” was removed.")
+        guest("taken")
+        press("guestAgain")
+        compare(fake.last("guestStop"), ["guestStop"])
+        verify(named("addDeviceInstruction").visible)
+        press("cancelAddDevice")
+    }
+
+    function test_a_blocked_computer_says_what_to_open_without_alarm() {
+        main.selectSection("devices")
+        settle()
+        verify(!named("firewallNote").visible)
+        main.handleScreen("listen", { "enabled": true, "managed": false, "address": "", "port": 7700, "firewall": { "system": "nixos", "command": "services.tessera.listen.enable = true;", "port": 7700 } })
+        settle()
+        verify(named("firewallNote").visible)
+        compare(named("firewallCommand").text, "services.tessera.listen.enable = true;")
+        press("firewallCopy")
+        compare(fake.last("copyValue")[1], "services.tessera.listen.enable = true;")
+        press("firewallDismiss")
+        compare(fake.last("firewallSeen"), ["firewallSeen"])
     }
 
     function test_auto_lock_while_add_a_device_is_open_closes_it_with_a_message() {
@@ -1441,7 +1598,6 @@ TestCase {
         press("addDeviceButton")
         main.handleScreen("listen", { "enabled": false, "managed": false, "address": "", "port": 7700 })
         settle()
-        press("addDeviceListenToggle")
         main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
         settle()
         verify(findChild(main, "addDeviceDialog").visible)
@@ -1457,7 +1613,6 @@ TestCase {
         press("addDeviceButton")
         main.handleScreen("listen", { "enabled": false, "managed": false, "address": "", "port": 7700 })
         settle()
-        press("addDeviceListenToggle")
         main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
         settle()
         main.handleScreen("listen", { "enabled": false, "managed": false, "address": "", "port": 7700 })
@@ -1895,15 +2050,19 @@ TestCase {
         verify(details.mapToItem(pane, 0, 0).y <= 24, "details start at the top of the pane, not lower")
     }
 
-    function test_countdown_uses_the_real_invite_expiry_in_minutes_and_seconds() {
+    function test_a_code_is_replaced_before_it_expires() {
         main.openAddDevice()
         main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
         main.handleScreen("invite", { "link": "tessera://PAIR?x=1", "expires": 2000000065000 })
         settle()
         main.countdownNow = main.inviteShownAt
-        compare(named("inviteCountdown").text, "Works once, 1:05 left")
-        main.countdownNow = main.inviteShownAt + 6000
-        compare(named("inviteCountdown").text, "Works once, 0:59 left")
+        compare(main.countdownSeconds, 65)
+        const asked = fake.count("addDevice")
+        main.countdownNow = main.inviteShownAt + 30000
+        compare(fake.count("addDevice"), asked, "a code that still lasts stays")
+        main.countdownNow = main.inviteShownAt + 36000
+        settle()
+        compare(fake.count("addDevice"), asked + 1, "the next code is asked for in time")
     }
 
     function test_rows_show_the_website_icon_path_from_the_backend_and_update_it() {
@@ -3791,14 +3950,12 @@ TestCase {
         verify(named("addDeviceListenError").visible, "the Add a device dialog shows the error")
         compare(named("addDeviceListenError").text, "The Tessera daemon is not running")
         verify(named("addDeviceListenRetry").visible, "the dialog offers Retry")
-        verify(!named("showCodeHint").visible, "the dialog no longer says Checking")
-        verify(!named("showCodeButton").enabled, "Show code stays disabled until listen is known")
         press("addDeviceListenRetry")
         settle()
         verify(!named("addDeviceListenError").visible, "Retry clears the error")
         main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
         settle()
-        verify(named("showCodeButton").enabled, "Show code works again after Retry")
+        compare(fake.last("addDevice"), ["addDevice", ""], "the code is asked for again after Retry")
         main.closeAddDevice()
         settle()
     }

@@ -209,17 +209,8 @@
     <string name="devices_synced">Synced %1$s</string>
     <string name="devices_never_synced">Not synced with this phone yet</string>
     <string name="devices_same_wifi">Connect to the same Wi-Fi as the new device</string>
-    <string name="devices_joined">%1$s joined the vault and is syncing now.</string>
-    <string name="devices_invite_intro">The new device has to be on the same Wi-Fi as this phone. It gets everything from here, even if your other devices are off.</string>
-    <string name="devices_new_name">Name of the new device, optional</string>
-    <string name="devices_invite_expired">The last code expired. Show a new one when the other device is ready.</string>
-    <string name="devices_show_code">Show the code</string>
     <string name="devices_show_new_code">Show a new code</string>
     <string name="devices_pairing_code">Pairing code</string>
-    <string name="devices_invite_scan">Scan it in Tessera on the other phone. On a computer run this while Tessera stays open here:</string>
-    <string name="devices_invite_left" tools:ignore="PluralsCandidate">Single use, %1$d:%2$02d left</string>
-    <string name="devices_copy_command">Copy command</string>
-    <string name="devices_command">Command</string>
 
     <string name="generated_back">Back</string>
     <string name="generated_title">Generated passwords</string>

@@ -8,7 +8,7 @@ use std::task::{Context, Poll};
 use std::time::Duration;
 
 use tessera_core::clock::now_millis;
-use tessera_core::members::{DeviceKind, Members, digest_of, fingerprint};
+use tessera_core::members::{Members, digest_of, fingerprint};
 use tessera_core::protocol::MAX_BLOB;
 use tessera_core::sync::Replica;
 use tessera_core::{Error, Header};
@@ -23,20 +23,27 @@ use tonic::transport::Server;
 use tonic::transport::server::Connected;
 use tonic::{Request, Response, Status, Streaming};
 
+use crate::client::PeerClient;
 use crate::codes::Codes;
 use crate::convert::{self, Assembler, status};
+use crate::guests::Guests;
 use crate::identity::Identity;
 use crate::invites::Invites;
+use crate::pairing::kind_from;
 use crate::pb::peer_server::{Peer as PeerApi, PeerServer};
 use crate::{MAX_MESSAGE, pb, tls};
 
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(300);
+const CALL_TIMEOUT: Duration = Duration::from_secs(4);
+const CHECK_TIMEOUT: Duration = Duration::from_secs(5);
+const REDIAL: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Debug)]
 pub struct Caller {
     pub key: Arc<Vec<u8>>,
     pub address: SocketAddr,
+    pub inbound: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -89,6 +96,7 @@ pub struct PeerService {
     codes: Arc<Codes>,
     events: broadcast::Sender<Event>,
     offered: Arc<Mutex<BTreeMap<String, Header>>>,
+    guests: Option<Arc<Guests>>,
 }
 
 impl PeerService {
@@ -99,7 +107,12 @@ impl PeerService {
         codes: Arc<Codes>,
         events: broadcast::Sender<Event>,
     ) -> Self {
-        Self { replica, trust, invites, codes, events, offered: Arc::default() }
+        Self { replica, trust, invites, codes, events, offered: Arc::default(), guests: None }
+    }
+
+    pub fn with_guests(mut self, guests: Arc<Guests>) -> Self {
+        self.guests = Some(guests);
+        self
     }
 
     async fn blocking<T: Send + 'static>(
@@ -147,6 +160,12 @@ type ChunkStream = Pin<Box<dyn Stream<Item = Result<pb::BlobChunk, Status>> + Se
 impl PeerApi for PeerService {
     async fn hello(&self, request: Request<pb::HelloRequest>) -> Result<Response<pb::Welcome>, Status> {
         let peer = self.member(&request).await?;
+        let inbound = request.extensions().get::<Caller>().is_some_and(|caller| caller.inbound);
+        if let Some(guests) = &self.guests
+            && inbound
+        {
+            guests.note_inbound();
+        }
         let hello = convert::hello_from(request.into_inner()).map_err(invalid)?;
         if let Some(header) = &hello.header {
             self.offered.lock().unwrap_or_else(PoisonError::into_inner).insert(peer.clone(), header.clone());
@@ -232,17 +251,17 @@ impl PeerApi for PeerService {
     async fn enroll(&self, request: Request<pb::EnrollRequest>) -> Result<Response<pb::EnrollReply>, Status> {
         let caller = request.extensions().get::<Caller>().cloned().ok_or_else(|| Status::unauthenticated("no device key"))?;
         let request = request.into_inner();
-        let kind = match request.kind.as_str() {
-            "mobile" => DeviceKind::Mobile,
-            "desktop" => DeviceKind::Desktop,
-            _ => return Err(Status::invalid_argument("unknown device kind")),
-        };
+        let kind = kind_from(&request.kind).ok_or_else(|| Status::invalid_argument("unknown device kind"))?;
         let device = fingerprint(&caller.key);
         let asking = device.clone();
         if self.blocking(move |replica| Ok(replica.members()?.removed.contains(&asking))).await? {
             return Err(Status::permission_denied("this device was removed from the vault and cannot join it again"));
         }
-        let (statement, header) = self.invites.redeem(&request.token, &device, &request.name, kind).map_err(status)?;
+        let admitted = self.guests.as_ref().and_then(|guests| guests.redeem(&device, &request.token));
+        let (statement, header) = match admitted {
+            Some(admission) => admission,
+            None => self.invites.redeem(&request.token, &device, &request.name, kind).map_err(status)?,
+        };
         let (header, statements) = self
             .blocking(move |replica| {
                 if replica.header()?.as_ref() != Some(&header) {
@@ -254,6 +273,43 @@ impl PeerApi for PeerService {
             .await?;
         let _ = self.events.send(Event::Enrolled { peer: device });
         Ok(Response::new(pb::EnrollReply { header: Some(convert::header_to(&header)), statements }))
+    }
+
+    async fn meet(&self, request: Request<pb::MeetRequest>) -> Result<Response<pb::MeetReply>, Status> {
+        let caller = request.extensions().get::<Caller>().cloned().ok_or_else(|| Status::unauthenticated("no device key"))?;
+        let request = request.into_inner();
+        let device = fingerprint(&caller.key);
+        let unknown = || Status::unauthenticated("this device did not scan the code");
+        let guests = self.guests.clone().ok_or_else(unknown)?;
+        let me = guests.identity().fingerprint();
+        let name = self.blocking(move |replica| Ok(replica.members()?.get(&me).map(|member| member.name.clone()))).await?.unwrap_or_default();
+        let reply = guests.meet(&device, &request, name).ok_or_else(unknown)?;
+        if let Ok(port) = u16::try_from(request.port)
+            && port != 0
+            && let Some((id, addresses)) = guests.to_check(&device, caller.address.ip())
+        {
+            tokio::spawn(async move {
+                let identity = guests.identity();
+                let mut attempts = tokio::task::JoinSet::new();
+                for ip in addresses {
+                    let (identity, device) = (identity.clone(), device.clone());
+                    attempts.spawn(async move {
+                        let connecting = PeerClient::connect(&SocketAddr::new(ip, port).to_string(), &device, &identity).await;
+                        connecting.is_ok()
+                    });
+                }
+                let reached = tokio::time::timeout(CHECK_TIMEOUT, async {
+                    while let Some(attempt) = attempts.join_next().await {
+                        if attempt.unwrap_or(false) {
+                            return true;
+                        }
+                    }
+                    false
+                });
+                guests.checked(id, reached.await.unwrap_or(false));
+            });
+        }
+        Ok(Response::new(reply))
     }
 
     async fn relay(&self, request: Request<pb::RelayRequest>) -> Result<Response<pb::Empty>, Status> {
@@ -285,6 +341,7 @@ impl PeerApi for PeerService {
 struct Connection {
     stream: TlsStream<TcpStream>,
     caller: Caller,
+    _open: Option<Arc<()>>,
 }
 
 impl Connected for Connection {
@@ -352,8 +409,8 @@ pub async fn serve(
                 let Some(key) = stream.get_ref().1.peer_certificates().and_then(|keys| keys.first()) else {
                     return;
                 };
-                let caller = Caller { key: Arc::new(key.to_vec()), address };
-                let _ = sender.send(Ok(Connection { stream, caller })).await;
+                let caller = Caller { key: Arc::new(key.to_vec()), address, inbound: true };
+                let _ = sender.send(Ok(Connection { stream, caller, _open: None })).await;
             });
         }
     });
@@ -364,13 +421,64 @@ pub async fn serve(
         let _ = accepting.await;
         let _ = closed.send(());
     };
+    let result = answer(service, receiver, shutdown).await;
+    accept_stop.abort();
+    result
+}
+
+async fn answer(
+    service: PeerService,
+    incoming: mpsc::Receiver<Result<Connection, io::Error>>,
+    shutdown: impl Future<Output = ()> + Send,
+) -> tessera_core::Result<()> {
     let api = PeerServer::new(service).max_decoding_message_size(MAX_MESSAGE).max_encoding_message_size(MAX_MESSAGE);
-    let result = Server::builder()
+    Server::builder()
         .timeout(REQUEST_TIMEOUT)
         .concurrency_limit_per_connection(32)
         .add_service(api)
-        .serve_with_incoming_shutdown(ReceiverStream::new(receiver), shutdown)
-        .await;
-    accept_stop.abort();
-    result.map_err(|failure| Error::Network(format!("the peer server stopped: {failure}")))
+        .serve_with_incoming_shutdown(ReceiverStream::new(incoming), shutdown)
+        .await
+        .map_err(|failure| Error::Network(format!("the peer server stopped: {failure}")))
+}
+
+pub async fn reach(service: PeerService, guest: u64) -> tessera_core::Result<()> {
+    let Some(guests) = service.guests.clone() else {
+        return Ok(());
+    };
+    let acceptor = TlsAcceptor::from(Arc::new(tls::server_config(&guests.identity())?));
+    let (sender, receiver) = mpsc::channel::<Result<Connection, io::Error>>(4);
+    let open = Arc::new(());
+    let dialling = async {
+        while let Some((peer, addresses)) = guests.targets(guest) {
+            if Arc::strong_count(&open) == 1 {
+                let mut attempts = tokio::task::JoinSet::new();
+                for address in addresses {
+                    attempts.spawn(call(address, peer.clone(), acceptor.clone()));
+                }
+                while let Some(attempt) = attempts.join_next().await {
+                    if let Ok(Some((stream, caller))) = attempt {
+                        let _ = sender.send(Ok(Connection { stream, caller, _open: Some(open.clone()) })).await;
+                        break;
+                    }
+                }
+            }
+            tokio::time::sleep(REDIAL).await;
+        }
+    };
+    let serving = answer(service, receiver, std::future::pending());
+    tokio::select! {
+        () = dialling => Ok(()),
+        result = serving => result,
+    }
+}
+
+async fn call(address: SocketAddr, peer: String, acceptor: TlsAcceptor) -> Option<(TlsStream<TcpStream>, Caller)> {
+    let tcp = tokio::time::timeout(CALL_TIMEOUT, TcpStream::connect(address)).await.ok()?.ok()?;
+    let _ = tcp.set_nodelay(true);
+    let stream = tokio::time::timeout(HANDSHAKE_TIMEOUT, acceptor.accept(tcp)).await.ok()?.ok()?;
+    let key = stream.get_ref().1.peer_certificates().and_then(|keys| keys.first())?.to_vec();
+    if fingerprint(&key) != peer {
+        return None;
+    }
+    Some((stream, Caller { key: Arc::new(key), address, inbound: false }))
 }

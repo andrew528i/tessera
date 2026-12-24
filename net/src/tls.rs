@@ -41,11 +41,19 @@ pub fn server_config(identity: &Identity) -> tessera_core::Result<ServerConfig> 
 }
 
 pub fn client_config(identity: &Identity, peer: &str) -> tessera_core::Result<ClientConfig> {
+    client_config_for(identity, Some(peer.to_owned()))
+}
+
+pub(crate) fn unproven_client_config(identity: &Identity) -> tessera_core::Result<ClientConfig> {
+    client_config_for(identity, None)
+}
+
+fn client_config_for(identity: &Identity, fingerprint: Option<String>) -> tessera_core::Result<ClientConfig> {
     let mut config = ClientConfig::builder_with_provider(provider())
         .with_protocol_versions(&[&TLS13])
         .map_err(|_| tessera_core::Error::Crypto)?
         .dangerous()
-        .with_custom_certificate_verifier(Arc::new(PinnedPeer { fingerprint: peer.to_owned() }))
+        .with_custom_certificate_verifier(Arc::new(ServerKey { fingerprint }))
         .with_client_cert_resolver(Arc::new(AlwaysResolvesClientRawPublicKeys::new(identity.certified())));
     config.alpn_protocols = vec![ALPN.to_vec()];
     Ok(config)
@@ -65,11 +73,11 @@ fn check_key(key: &CertificateDer<'_>) -> Result<(), Error> {
 }
 
 #[derive(Debug)]
-struct PinnedPeer {
-    fingerprint: String,
+struct ServerKey {
+    fingerprint: Option<String>,
 }
 
-impl ServerCertVerifier for PinnedPeer {
+impl ServerCertVerifier for ServerKey {
     fn verify_server_cert(
         &self,
         end_entity: &CertificateDer<'_>,
@@ -79,7 +87,8 @@ impl ServerCertVerifier for PinnedPeer {
         _now: UnixTime,
     ) -> Result<ServerCertVerified, Error> {
         check_key(end_entity)?;
-        if !intermediates.is_empty() || fingerprint(end_entity.as_ref()) != self.fingerprint {
+        let expected = self.fingerprint.as_ref().is_none_or(|pinned| fingerprint(end_entity.as_ref()) == *pinned);
+        if !intermediates.is_empty() || !expected {
             return Err(Error::InvalidCertificate(CertificateError::ApplicationVerificationFailure));
         }
         Ok(ServerCertVerified::assertion())

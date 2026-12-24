@@ -26,10 +26,13 @@
 #include <QtGui/QIcon>
 #include <QtGui/QWindow>
 #include <QtGui/QPainter>
+#include <QtGui/QPainterPath>
 #include <QtGui/QRegion>
 #include <QtQml/QQmlEngine>
 #include <QtQml/qqml.h>
 #include <QtGui/QPixmap>
+#include <QtGui/QImage>
+#include <QtQuick/QQuickPaintedItem>
 #include <QtQuick/QQuickWindow>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QMenu>
@@ -52,6 +55,50 @@ extern "C" void tesseraRetranslate()
 namespace tessera {
 
 namespace {
+
+class CameraPicture : public QQuickPaintedItem {
+public:
+    explicit CameraPicture(QQuickItem* parent = nullptr)
+        : QQuickPaintedItem(parent)
+    {
+        connect(&timer, &QTimer::timeout, this, [this] { refresh(); });
+        timer.start(40);
+    }
+
+    void paint(QPainter* painter) override
+    {
+        if (frame.isNull()) {
+            return;
+        }
+        const QSizeF shown = QSizeF(frame.size()).scaled(size(), Qt::KeepAspectRatioByExpanding);
+        QPainterPath card;
+        card.addRoundedRect(boundingRect(), 11, 11);
+        painter->setRenderHints(QPainter::SmoothPixmapTransform | QPainter::Antialiasing);
+        painter->setClipPath(card);
+        painter->translate(width(), 0);
+        painter->scale(-1, 1);
+        painter->drawImage(QRectF((width() - shown.width()) / 2, (height() - shown.height()) / 2, shown.width(), shown.height()), frame);
+    }
+
+private:
+    void refresh()
+    {
+        if (!isVisible()) {
+            return;
+        }
+        const CameraFrame next = camera_frame(serial);
+        if (next.width <= 0) {
+            return;
+        }
+        serial = next.serial;
+        frame = QImage(next.rgb.data(), next.width, next.height, next.width * 3, QImage::Format_RGB888).copy();
+        update();
+    }
+
+    QTimer timer;
+    QImage frame;
+    std::uint64_t serial = 0;
+};
 
 class ControlKeyWatcher : public QObject {
 public:
@@ -371,6 +418,7 @@ void prepareApplication()
     QApplication::setApplicationDisplayName(QStringLiteral("Tessera"));
     QGuiApplication::setDesktopFileName(QStringLiteral("dev.panzer.tessera.Desktop"));
     QApplication::setQuitOnLastWindowClosed(false);
+    qmlRegisterType<CameraPicture>("dev.panzer.tessera.camera", 1, 0, "CameraPicture");
     auto* watcher = new WindowWatcher(QCoreApplication::instance());
     QCoreApplication::instance()->installEventFilter(watcher);
 }

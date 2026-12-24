@@ -26,12 +26,8 @@
     <string name="create_mismatch">Le password non coincidono</string>
     <string name="create_button">Crea la cassaforte</string>
 
-    <string name="pair_subtitle">Entra nella tua cassaforte da uno qualsiasi dei tuoi dispositivi: esegui tessera device add su un computer o apri Impostazioni → Dispositivi su un telefono, poi scansiona il codice</string>
     <string name="pair_cancel_scanning">Annulla scansione</string>
-    <string name="pair_scan">Scansiona il codice QR</string>
-    <string name="pair_or_paste">oppure incolla il link</string>
     <string name="pair_link">Link di associazione</string>
-    <string name="pair_button">Associa</string>
 
     <string name="unlock_subtitle">Sblocca con la tua password principale</string>
     <string name="unlock_prompt_title">Sblocca Tessera</string>

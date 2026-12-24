@@ -26,12 +26,8 @@
     <string name="create_mismatch">Las contraseñas no coinciden</string>
     <string name="create_button">Crear la bóveda</string>
 
-    <string name="pair_subtitle">Únete a tu bóveda desde cualquiera de tus dispositivos: ejecuta tessera device add en una computadora o abre Ajustes → Dispositivos en un teléfono y luego escanea el código</string>
     <string name="pair_cancel_scanning">Cancelar escaneo</string>
-    <string name="pair_scan">Escanear el código QR</string>
-    <string name="pair_or_paste">o pega el enlace</string>
     <string name="pair_link">Enlace de vinculación</string>
-    <string name="pair_button">Vincular</string>
 
     <string name="unlock_subtitle">Desbloquea con tu contraseña maestra</string>
     <string name="unlock_prompt_title">Desbloquear Tessera</string>

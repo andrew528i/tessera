@@ -381,6 +381,14 @@ impl Members {
         self.devices.get(fingerprint)
     }
 
+    pub fn older_twin(&self, fingerprint: &str) -> Option<&Member> {
+        let member = self.devices.get(fingerprint)?;
+        self.devices
+            .values()
+            .filter(|other| other.added < member.added && other.kind == member.kind && other.name.trim().to_lowercase() == member.name.trim().to_lowercase())
+            .max_by_key(|other| other.added)
+    }
+
     pub fn behind(&self) -> Vec<&Member> {
         let mut behind: Vec<&Member> = self.devices.values().filter(|member| member.behind()).collect();
         behind.sort_by_key(|member| (member.name.to_lowercase(), member.fingerprint.clone()));
@@ -454,6 +462,19 @@ mod tests {
     fn add(device: &Device, name: &str, at: u64, header: &Header, keys: &Keys) -> Vec<u8> {
         sign_vault(Claim::Add { fingerprint: device.fingerprint(), name: name.into(), kind: DeviceKind::Desktop }, at, header, keys)
             .unwrap()
+    }
+
+    #[test]
+    fn a_device_set_up_again_points_at_its_older_entry_of_the_same_name() {
+        let (header, keys) = Header::create(b"pw", test_kdf()).unwrap();
+        let (first, second, other, phone) = (Device::new(), Device::new(), Device::new(), Device::new());
+        let mobile = sign_vault(Claim::Add { fingerprint: phone.fingerprint(), name: "laptop".into(), kind: DeviceKind::Mobile }, 5, &header, &keys).unwrap();
+        let statements = [mobile, add(&first, "Laptop", 10, &header, &keys), add(&second, "laptop ", 20, &header, &keys), add(&other, "Desk", 30, &header, &keys)];
+        let members = Members::compute(Some(&header), &statements);
+        assert_eq!(members.older_twin(&second.fingerprint()).map(|twin| twin.fingerprint.clone()), Some(first.fingerprint()));
+        for alone in [&first, &other, &phone] {
+            assert!(members.older_twin(&alone.fingerprint()).is_none(), "only the newer one of the same kind asks about the older");
+        }
     }
 
     #[test]

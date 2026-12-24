@@ -220,17 +220,8 @@
     <string name="devices_synced">Sincronizado %1$s</string>
     <string name="devices_never_synced">Ainda não sincronizado com este celular</string>
     <string name="devices_same_wifi">Conecte-se ao mesmo Wi-Fi do novo dispositivo</string>
-    <string name="devices_joined">%1$s entrou no cofre e já está sincronizando.</string>
-    <string name="devices_invite_intro">O novo dispositivo precisa estar no mesmo Wi-Fi que este celular. Ele recebe tudo daqui, mesmo que seus outros dispositivos estejam desligados.</string>
-    <string name="devices_new_name">Nome do novo dispositivo, opcional</string>
-    <string name="devices_invite_expired">O último código expirou. Mostre um novo quando o outro dispositivo estiver pronto.</string>
-    <string name="devices_show_code">Mostrar o código</string>
     <string name="devices_show_new_code">Mostrar um novo código</string>
     <string name="devices_pairing_code">Código de vinculação</string>
-    <string name="devices_invite_scan">Escaneie o código no Tessera do outro celular. Em um computador, execute isto com o Tessera aberto aqui:</string>
-    <string name="devices_invite_left">Vale uma vez, faltam %1$d:%2$02d</string>
-    <string name="devices_copy_command">Copiar comando</string>
-    <string name="devices_command">Comando</string>
 
     <string name="generated_back">Voltar</string>
     <string name="generated_title">Senhas geradas</string>

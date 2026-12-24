@@ -107,6 +107,8 @@ class VaultFlowTest {
         compose.waitUntil(30_000) { compose.exists("joinVault") || compose.exists("link") || compose.exists("password") }
         if (compose.exists("joinVault")) {
             compose.onNodeWithTag("joinVault").performClick()
+            waitFor("joinUseLink")
+            compose.onNodeWithTag("joinUseLink").performClick()
             waitFor("link")
         }
         if (compose.exists("link")) {

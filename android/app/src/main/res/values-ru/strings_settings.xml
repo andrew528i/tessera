@@ -231,17 +231,8 @@
     <string name="devices_synced">Синхронизировано %1$s</string>
     <string name="devices_never_synced">Ещё не синхронизировано с этим телефоном</string>
     <string name="devices_same_wifi">Подключитесь к той же сети Wi-Fi, что и новое устройство</string>
-    <string name="devices_joined">Устройство %1$s подключено к хранилищу и синхронизируется.</string>
-    <string name="devices_invite_intro">Новое устройство должно быть в той же сети Wi-Fi, что и этот телефон. Оно получит всё отсюда, даже если другие ваши устройства выключены.</string>
-    <string name="devices_new_name">Название нового устройства (необязательно)</string>
-    <string name="devices_invite_expired">Срок действия кода истёк. Покажите новый, когда другое устройство будет готово.</string>
-    <string name="devices_show_code">Показать код</string>
     <string name="devices_show_new_code">Показать новый код</string>
     <string name="devices_pairing_code">Код подключения</string>
-    <string name="devices_invite_scan">Отсканируйте его в Tessera на другом телефоне. На компьютере выполните эту команду, не закрывая Tessera здесь:</string>
-    <string name="devices_invite_left">Одноразовый, осталось %1$d:%2$02d</string>
-    <string name="devices_copy_command">Копировать команду</string>
-    <string name="devices_command">Команда</string>
 
     <string name="generated_back">Назад</string>
     <string name="generated_title">Созданные пароли</string>

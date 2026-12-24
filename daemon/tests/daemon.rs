@@ -6,8 +6,8 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 use tempfile::TempDir;
 use tessera_api::{
-    ApiError, BrowserPairing, BrowserPendingView, BrowserView, Client, Code, Created, DeviceView, Entry, EntryRef, ErrorCode, Exported, ExportedPasskey, FieldInput, Generated, GeneratedView, GroupView, HealthView,
-    HiddenDeleted, ImportReport, InviteView, ItemView, ListenView, MoveRef, Moved, PageCardSecret, PageCardView, PageEditView, PageEdited, PageFieldChange, PageLogin, PagePasskeys, PageSaveInput, PageSaveMatch, PageSaved, PageSecret, PasskeyCreated, PasskeySigned, Request, Revealed, SearchCandidate, SmsCode, Status, Style, SyncReport, WebsiteIconView,
+    ApiError, BrowserPairing, BrowserPendingView, BrowserView, Client, Code, Created, DeviceView, Entry, EntryRef, ErrorCode, Exported, ExportedPasskey, FieldInput, Generated, GeneratedView, GroupView, GuestView, HealthView,
+    HiddenDeleted, ImportReport, InviteView, ItemView, JoinView, ListenView, MoveRef, Moved, PageCardSecret, PageCardView, PageEditView, PageEdited, PageFieldChange, PageLogin, PagePasskeys, PageSaveInput, PageSaveMatch, PageSaved, PageSecret, PasskeyCreated, PasskeySigned, Request, Revealed, SearchCandidate, SmsCode, Status, Style, SyncReport, WebsiteIconView,
 };
 use tessera_core::Kind;
 use tessera_core::members::DeviceKind;
@@ -443,6 +443,9 @@ fn adding_a_device_is_refused_inside_a_hidden_space_with_a_plain_reason() {
     let refused = desk.call::<InviteView>(&Request::Invite { name: None }).unwrap_err();
     assert_eq!(refused.code, ErrorCode::Invalid);
     assert_eq!(refused.message, "Open the vault with the master password to add a device");
+    let scanned = desk.call::<GuestView>(&Request::GuestExpect { link: secret("TESSERA://JOIN/AE") }).unwrap_err();
+    assert_eq!(scanned.message, refused.message, "a scanned code is refused before it is even read");
+    assert_eq!(desk.call::<Option<GuestView>>(&Request::GuestStatus).unwrap(), None);
     assert!(desk.call::<Status>(&Request::Status).unwrap().unlocked, "the space stays open");
 }
 
@@ -498,6 +501,110 @@ fn a_desktop_listens_without_a_host_name_and_offers_only_a_reachable_address() {
         Ok(invite) => assert!(status.listening.is_some() && !invite.link.is_empty()),
         Err(error) => assert!(status.listening.is_none() && error.message.contains("no network address"), "{}", error.message),
     }
+}
+
+#[test]
+fn a_link_joins_too_while_the_code_is_on_the_screen_and_a_new_vault_ends_the_waiting() {
+    let desk = Daemon::start(Some(free_port()));
+    let mut host = desk.client();
+    host.call::<()>(&Request::Init { password: secret("correct horse battery"), name: Some("desk".into()) }).unwrap();
+    let laptop = Daemon::start(None);
+    let mut newcomer = laptop.client();
+    newcomer.call::<ListenView>(&Request::SetListen { enabled: false, port: Some(free_port()), temporary: false }).unwrap();
+    newcomer.call::<JoinView>(&Request::JoinStart).unwrap();
+    let link = host.call::<InviteView>(&Request::Invite { name: None }).unwrap().link;
+    newcomer.call::<()>(&Request::Pair { link, name: String::new() }).unwrap();
+    assert!(newcomer.call::<JoinView>(&Request::JoinStatus).is_err(), "the code is taken off the screen");
+    assert!(newcomer.call::<ListenView>(&Request::Listen).unwrap().enabled, "the others can come back to sync");
+
+    let own = Daemon::start(None);
+    let mut founder = own.client();
+    founder.call::<ListenView>(&Request::SetListen { enabled: false, port: Some(free_port()), temporary: false }).unwrap();
+    founder.call::<JoinView>(&Request::JoinStart).unwrap();
+    founder.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
+    assert!(founder.call::<JoinView>(&Request::JoinStatus).is_err());
+    assert!(founder.call::<ListenView>(&Request::SetListen { enabled: true, port: None, temporary: false }).unwrap().enabled, "the port is free again");
+}
+
+fn join_stage(client: &mut Client, wanted: &str) -> JoinView {
+    let started = Instant::now();
+    loop {
+        let view = client.call::<JoinView>(&Request::JoinStatus).unwrap();
+        if view.stage == wanted {
+            return view;
+        }
+        assert!(started.elapsed() < Duration::from_secs(30), "{view:?} never became {wanted}");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+fn let_in(newcomer: &mut Client, host: &mut Client, link: Zeroizing<String>) -> GuestView {
+    host.call::<GuestView>(&Request::GuestExpect { link }).unwrap();
+    assert_eq!(join_stage(newcomer, "confirm").host.as_deref(), Some("desk"));
+    let started = Instant::now();
+    let asked = loop {
+        let guest = host.call::<Option<GuestView>>(&Request::GuestStatus).unwrap().unwrap();
+        if guest.state == "asking" {
+            break guest;
+        }
+        assert!(started.elapsed() < Duration::from_secs(20), "{guest:?} was never asked about");
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    assert_eq!(asked.kind, "desktop");
+    host.call::<Option<GuestView>>(&Request::GuestAnswer { allow: true }).unwrap();
+    assert!(join_stage(newcomer, "joined").complete);
+    asked
+}
+
+#[test]
+fn a_new_computer_shows_a_code_joins_may_start_over_and_then_opens_the_vault() {
+    let desk = Daemon::start(Some(free_port()));
+    let mut host = desk.client();
+    host.call::<()>(&Request::Init { password: secret("correct horse battery"), name: Some("desk".into()) }).unwrap();
+    host.call::<Created>(&Request::Create { kind: Kind::Login, fields: vec![input(field::TITLE, "Mail")], group: None }).unwrap();
+
+    let laptop = Daemon::start(None);
+    let mut newcomer = laptop.client();
+    newcomer.call::<ListenView>(&Request::SetListen { enabled: false, port: Some(free_port()), temporary: false }).unwrap();
+    assert!(newcomer.call::<JoinView>(&Request::JoinStatus).is_err(), "nothing waits before it is asked to");
+    let shown = newcomer.call::<JoinView>(&Request::JoinStart).unwrap();
+    let Some(link) = shown.link else {
+        assert_eq!(shown.stage, "no-network", "a computer without a network says so");
+        return;
+    };
+    let refused = newcomer.call::<GuestView>(&Request::GuestExpect { link: link.clone() }).unwrap_err();
+    assert_eq!(refused.code, ErrorCode::Locked);
+    let old = host.call::<InviteView>(&Request::Invite { name: None }).unwrap().link;
+    let refused = host.call::<GuestView>(&Request::GuestExpect { link: old }).unwrap_err();
+    assert!(refused.message.contains("already has a vault"), "{refused}");
+
+    assert!(!let_in(&mut newcomer, &mut host, link).known);
+    let status = newcomer.call::<Status>(&Request::Status).unwrap();
+    assert!(status.vault && !status.unlocked);
+    assert_eq!(status.joined_through.as_deref(), Some("desk"));
+    assert_eq!(unlock(&mut newcomer, "some other password").unwrap_err().code, ErrorCode::WrongPassword);
+
+    newcomer.call::<()>(&Request::JoinLeave).unwrap();
+    let status = newcomer.call::<Status>(&Request::Status).unwrap();
+    assert!(!status.vault && status.joined_through.is_none(), "starting over leaves nothing behind");
+    assert!(!newcomer.call::<ListenView>(&Request::Listen).unwrap().enabled);
+
+    let link = newcomer.call::<JoinView>(&Request::JoinStart).unwrap().link.unwrap();
+    assert!(let_in(&mut newcomer, &mut host, link).known, "the host remembers a device it added before");
+    unlock(&mut newcomer, "correct horse battery").unwrap();
+    assert_eq!(titles(&mut newcomer), ["Mail"]);
+    assert!(newcomer.call::<Status>(&Request::Status).unwrap().joined_through.is_none());
+    assert!(newcomer.call::<()>(&Request::JoinLeave).is_err(), "an opened vault stays");
+    let started = Instant::now();
+    while newcomer.call::<JoinView>(&Request::JoinStatus).unwrap().reached.is_none() {
+        assert!(started.elapsed() < Duration::from_secs(20), "the host never checked the way back");
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    let listen = newcomer.call::<ListenView>(&Request::Listen).unwrap();
+    assert!(listen.enabled && listen.firewall.is_none(), "{listen:?}");
+    newcomer.call::<()>(&Request::JoinStop).unwrap();
+    assert!(newcomer.call::<ListenView>(&Request::Listen).unwrap().enabled, "the computer goes on accepting its own devices");
+    assert_eq!(host.call::<Vec<DeviceView>>(&Request::Devices).unwrap().len(), 2);
 }
 
 #[test]

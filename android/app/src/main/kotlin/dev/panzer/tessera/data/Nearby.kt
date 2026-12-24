@@ -1,5 +1,7 @@
 package dev.panzer.tessera.data
 
+import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
@@ -11,22 +13,51 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withTimeoutOrNull
 
-class Nearby(context: Context) {
+class Nearby(private val context: Context) {
     private val manager = context.getSystemService(NsdManager::class.java)
     private var announced: NsdManager.RegistrationListener? = null
+    private var hosting: NsdManager.RegistrationListener? = null
 
     @Synchronized
     fun announce(fingerprint: String, port: Int) {
         withdraw()
+        announced = register(NAME + fingerprint.take(NAME_LENGTH), TYPE, FINGERPRINT to fingerprint, port)
+    }
+
+    @Synchronized
+    fun withdraw() {
+        announced?.let(::unregister)
+        announced = null
+    }
+
+    @Synchronized
+    fun host(tag: String, port: Int) {
+        unhost()
+        hosting = register(HOST_NAME + tag, HOST_TYPE, TAG to tag, port)
+    }
+
+    @Synchronized
+    fun unhost() {
+        hosting?.let(::unregister)
+        hosting = null
+    }
+
+    private fun unregister(listener: NsdManager.RegistrationListener) {
+        val _ = runCatching { manager.unregisterService(listener) }
+    }
+
+    private fun register(name: String, type: String, attribute: Pair<String, String>, port: Int): NsdManager.RegistrationListener? {
+        if (!allowed()) return null
         val info = NsdServiceInfo().apply {
-            serviceName = NAME + fingerprint.take(NAME_LENGTH)
-            serviceType = TYPE
+            serviceName = name
+            serviceType = type
             setPort(port)
-            setAttribute(FINGERPRINT, fingerprint)
+            setAttribute(attribute.first, attribute.second)
         }
         val listener = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(info: NsdServiceInfo) = Unit
@@ -39,24 +70,28 @@ class Nearby(context: Context) {
 
             override fun onUnregistrationFailed(info: NsdServiceInfo, error: Int) = Unit
         }
-        runCatching { manager.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener) }
-            .onSuccess { announced = listener }
+        return runCatching { manager.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener) }
             .onFailure { Diagnostics.logAnySpace("nearby", "could not announce this phone", it) }
+            .map { listener }
+            .getOrNull()
     }
 
-    @Synchronized
-    fun withdraw() {
-        announced?.let { listener -> val _ = runCatching { manager.unregisterService(listener) } }
-        announced = null
-    }
+    fun devices(): Flow<Map<String, String>> = look(TYPE, FINGERPRINT)
 
-    fun devices(): Flow<Map<String, String>> = callbackFlow {
+    fun hosts(): Flow<Map<String, String>> = look(HOST_TYPE, TAG)
+
+    @SuppressLint("InlinedApi")
+    private fun allowed(): Boolean = Permissions.missing(context, Manifest.permission.ACCESS_LOCAL_NETWORK).isEmpty()
+
+    private fun look(type: String, attribute: String): Flow<Map<String, String>> = if (allowed()) search(type, attribute) else flowOf(emptyMap())
+
+    private fun search(type: String, attribute: String): Flow<Map<String, String>> = callbackFlow {
         val addresses = ConcurrentHashMap<String, String>()
         val owners = ConcurrentHashMap<String, String>()
         val watched = ConcurrentHashMap<String, Watch>()
         fun found(name: String, resolved: NsdServiceInfo, hosts: List<InetAddress>) {
             if (!watched.containsKey(name)) return
-            val fingerprint = resolved.attributes[FINGERPRINT]?.decodeToString() ?: return
+            val fingerprint = resolved.attributes[attribute]?.decodeToString() ?: return
             val address = Addresses.format(hosts, resolved.port) ?: return
             owners[name] = fingerprint
             addresses[fingerprint] = address
@@ -95,7 +130,7 @@ class Nearby(context: Context) {
 
             override fun onStopDiscoveryFailed(type: String, error: Int) = Unit
         }
-        manager.discoverServices(TYPE, NsdManager.PROTOCOL_DNS_SD, discovery)
+        manager.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, discovery)
         awaitClose {
             val _ = runCatching { manager.stopServiceDiscovery(discovery) }
             watched.values.forEach(Watch::stop)
@@ -105,7 +140,7 @@ class Nearby(context: Context) {
 
     suspend fun find(wanted: Set<String>, millis: Long = FIND_MILLIS): Map<String, String> {
         var latest = emptyMap<String, String>()
-        withTimeoutOrNull(millis) { devices().onEach { latest = it }.first { found -> wanted.all(found::containsKey) } }
+        withTimeoutOrNull(millis) { devices().onEach { latest = it }.firstOrNull { found -> wanted.all(found::containsKey) } }
         return latest.filterKeys { it in wanted }
     }
 
@@ -179,7 +214,10 @@ class Nearby(context: Context) {
 
     private companion object {
         const val TYPE = "_tessera._tcp"
+        const val HOST_TYPE = "_tessera-join._tcp"
         const val NAME = "tessera-"
+        const val HOST_NAME = "join-"
+        const val TAG = "tag"
         const val NAME_LENGTH = 16
         const val FINGERPRINT = "fp"
         const val FIND_MILLIS = 3_000L

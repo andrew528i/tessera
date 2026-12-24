@@ -13,7 +13,8 @@ use tonic::transport::{Channel, Endpoint, Uri};
 
 use crate::convert::{self, Assembler, error};
 use crate::codes::RelayedCode;
-use crate::identity::Identity;
+use crate::identity::{Identity, fingerprint};
+use crate::pairing::kind_text;
 use crate::pb;
 use crate::pb::peer_client::PeerClient as Grpc;
 use crate::{MAX_MESSAGE, tls};
@@ -42,26 +43,38 @@ impl PeerClient {
                 Ok::<_, std::io::Error>(TokioIo::new(tls))
             }
         });
-        let channel = Endpoint::from_static("http://peer.tessera")
-            .connect_timeout(CONNECT_TIMEOUT)
-            .timeout(REQUEST_TIMEOUT)
-            .http2_keep_alive_interval(Duration::from_secs(20))
-            .keep_alive_timeout(Duration::from_secs(10))
+        let channel = endpoint()
             .connect_with_connector(connector)
             .await
             .map_err(|failure| Error::Network(format!("{address} is not reachable: {}", describe(&failure))))?;
-        let grpc = Grpc::new(channel).max_decoding_message_size(MAX_MESSAGE).max_encoding_message_size(MAX_MESSAGE);
-        Ok(Self { grpc })
+        Ok(Self::over(channel))
+    }
+
+    pub(crate) async fn unproven(tcp: TcpStream, identity: &Identity) -> Result<(Self, String)> {
+        let failed = |failure: std::io::Error| Error::Network(failure.to_string());
+        tcp.set_nodelay(true).map_err(failed)?;
+        let config = Arc::new(tls::unproven_client_config(identity)?);
+        let name = ServerName::try_from(SERVER_NAME).expect("a valid server name");
+        let tls = TlsConnector::from(config).connect(name, tcp).await.map_err(failed)?;
+        let peer = tls.get_ref().1.peer_certificates().and_then(|keys| keys.first()).map(|key| fingerprint(key)).ok_or(Error::Crypto)?;
+        let mut stream = Some(TokioIo::new(tls));
+        let connector = tower::service_fn(move |_: Uri| std::future::ready(stream.take().ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotConnected))));
+        let channel = endpoint().connect_with_connector(connector).await.map_err(|failure| Error::Network(describe(&failure)))?;
+        Ok((Self::over(channel), peer))
+    }
+
+    fn over(channel: Channel) -> Self {
+        Self { grpc: Grpc::new(channel).max_decoding_message_size(MAX_MESSAGE).max_encoding_message_size(MAX_MESSAGE) }
+    }
+
+    pub(crate) async fn meet(&mut self, request: pb::MeetRequest) -> Result<pb::MeetReply> {
+        Ok(self.grpc.meet(request).await.map_err(error)?.into_inner())
     }
 
     pub async fn enroll(&mut self, token: &[u8], name: &str, kind: DeviceKind) -> Result<(Header, Vec<Vec<u8>>)> {
-        let kind = match kind {
-            DeviceKind::Desktop => "desktop",
-            DeviceKind::Mobile => "mobile",
-        };
         let reply = self
             .grpc
-            .enroll(pb::EnrollRequest { token: token.to_vec(), name: name.to_owned(), kind: kind.to_owned() })
+            .enroll(pb::EnrollRequest { token: token.to_vec(), name: name.to_owned(), kind: kind_text(kind).to_owned() })
             .await
             .map_err(error)?
             .into_inner();
@@ -88,6 +101,14 @@ impl PeerClient {
             })
             .collect())
     }
+}
+
+fn endpoint() -> Endpoint {
+    Endpoint::from_static("http://peer.tessera")
+        .connect_timeout(CONNECT_TIMEOUT)
+        .timeout(REQUEST_TIMEOUT)
+        .http2_keep_alive_interval(Duration::from_secs(20))
+        .keep_alive_timeout(Duration::from_secs(10))
 }
 
 fn describe(failure: &dyn std::error::Error) -> String {

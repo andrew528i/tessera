@@ -27,12 +27,8 @@
     <string name="create_mismatch">Hasła się nie zgadzają</string>
     <string name="create_button">Utwórz sejf</string>
 
-    <string name="pair_subtitle">Dołącz do sejfu z dowolnego swojego urządzenia: na komputerze uruchom tessera device add, a na telefonie otwórz Ustawienia → Urządzenia, a potem zeskanuj kod</string>
     <string name="pair_cancel_scanning">Anuluj skanowanie</string>
-    <string name="pair_scan">Zeskanuj kod QR</string>
-    <string name="pair_or_paste">lub wklej link</string>
     <string name="pair_link">Link do połączenia</string>
-    <string name="pair_button">Połącz</string>
 
     <string name="unlock_subtitle">Odblokuj hasłem głównym</string>
     <string name="unlock_prompt_title">Odblokuj Tesserę</string>

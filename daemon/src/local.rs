@@ -16,7 +16,7 @@ use serde_json::Value;
 use tessera_api::{
     ActivityView, ApiError, AppView, Code, Created, DeviceView, EntryRef, ErrorCode, Exported, ExportedFile, ExportedPasskey, FieldInput, WebsiteIconView,
     File, FileImportReport, Generated, GeneratedView, GroupView, HealthView, HiddenDeleted, HiddenView, ImportPreviewView, ImportReport, InviteView,
-    BrowserPairing, Moved, PageCardSecret, PageCardView, PageLogin, PageSecret, Request, Response, Revealed, Secret, SmsCode, Status, Style, UndoPreviewView, Undone, WeakView, read_line,
+    BrowserPairing, Moved, PageCardSecret, PageCardView, PageLogin, PageSaveInput, PageSaveMatch, PageSaved, PageSecret, Request, Response, Revealed, Secret, SmsCode, Status, Style, UndoPreviewView, Undone, WeakView, read_line,
 };
 use tessera_core::clock::now_millis;
 use tessera_core::crypto::KdfParams;
@@ -40,6 +40,7 @@ const IDLE: Duration = Duration::from_secs(24 * 60 * 60);
 const UNLOCK_SYNC: Duration = Duration::from_millis(1500);
 const MAX_PAGE_QUERY: usize = 200;
 const MAX_PAGE_RESULTS: usize = 50;
+const UNSAVE_MILLIS: u64 = 10 * 60 * 1000;
 
 type Reply = Result<Value, ApiError>;
 
@@ -164,6 +165,10 @@ impl Session {
             Request::PageCards { token } => self.page("cards", &token, page_cards),
             Request::PageCard { token, id } => self.page("card", &token, |vault| page_card(vault, id)),
             Request::PageUsed { token, id } => self.page("used", &token, |vault| page_used(vault, id)),
+            Request::PageCode { token, id } => self.page("code", &token, |vault| page_code(vault, id)),
+            Request::PageSaveCheck { token, origin, save } => self.page("save check", &token, |vault| page_save_check(vault, &origin, save)),
+            Request::PageSave { token, origin, save, update, as_new } => self.page("save", &token, |vault| page_save(vault, &origin, save, update, as_new)),
+            Request::PageUnsave { token, id } => self.page("unsave", &token, |vault| page_unsave(vault, id)),
             Request::BrowserPair { name, token } => self.browser_pair(&name, &token),
             request => self.unlocked(request),
         }
@@ -537,6 +542,10 @@ impl Session {
             | Request::PageCards { .. }
             | Request::PageCard { .. }
             | Request::PageUsed { .. }
+            | Request::PageCode { .. }
+            | Request::PageSaveCheck { .. }
+            | Request::PageSave { .. }
+            | Request::PageUnsave { .. }
             | Request::BrowserPair { .. } => unreachable!("handled before unlocking"),
             Request::BrowserPending => ok(self.shared.browsers.pending()),
             Request::BrowserAnswer { code, allow } => {
@@ -996,6 +1005,67 @@ fn page_card(vault: &mut Vault, id: tessera_core::Id) -> Reply {
         postal: secret(field::BILLING_POSTAL),
         country: secret(field::BILLING_COUNTRY),
     })
+}
+
+fn page_code(vault: &mut Vault, id: tessera_core::Id) -> Reply {
+    let item = vault.entries()?.into_iter().find(|item| item.id == id && item.kind == Kind::Login).ok_or(Error::NotFound)?;
+    let totp = Totp::parse(item.value(field::TOTP).ok_or(Error::NotFound)?)?;
+    let now = now_millis() / 1000;
+    ok(Code { code: Zeroizing::new(totp.code(now)), remaining: totp.remaining(now), period: totp.period })
+}
+
+fn page_save_request(origin: &str, save: PageSaveInput, update: Option<tessera_core::Id>, as_new: bool) -> Result<save::SaveRequest, ApiError> {
+    let page = page_origin(origin)?;
+    let plain = page.secure && page.port.is_none();
+    let target = save::Target { domain: Some(page.host.clone()), origin: (!plain).then(|| origin.to_owned()), ..save::Target::default() };
+    Ok(save::SaveRequest {
+        target,
+        title: page.host.strip_prefix("www.").unwrap_or(&page.host).to_owned(),
+        username: save.username.map(|name| name.trim().to_owned()).filter(|name| !name.is_empty()),
+        password: save.password,
+        current: save.current,
+        signup: save.signup,
+        changing: save.changing,
+        picked: None,
+        as_new,
+        group: None,
+        update,
+        id: None,
+    })
+}
+
+fn page_save_check(vault: &mut Vault, origin: &str, save: PageSaveInput) -> Reply {
+    let request = page_save_request(origin, save, None, false)?;
+    let found = vault.match_save(&request)?;
+    let entry = found.entry.map(|id| vault.item(id)).transpose()?;
+    ok(PageSaveMatch {
+        entry: found.entry,
+        title: found.title,
+        username: entry.and_then(|item| item.value(field::USERNAME)).map(str::to_owned),
+        same: entry.is_some_and(|item| item.value(field::PASSWORD) == Some(request.password.as_str())),
+        choice: found.choice,
+    })
+}
+
+fn page_save(vault: &mut Vault, origin: &str, save: PageSaveInput, update: Option<tessera_core::Id>, as_new: bool) -> Reply {
+    let request = page_save_request(origin, save, update, as_new)?;
+    let outcome = vault.save_login(&request)?;
+    let name = match outcome {
+        save::SaveOutcome::Created { .. } => "created",
+        save::SaveOutcome::UpdatedPassword { .. } => "updated",
+        save::SaveOutcome::AddedLogin { .. } => "added",
+        save::SaveOutcome::AlreadyHasPassword { .. } => "unchanged",
+    };
+    ok(PageSaved { id: outcome.id(), title: outcome.title().to_owned(), outcome: name.to_owned() })
+}
+
+fn page_unsave(vault: &mut Vault, id: tessera_core::Id) -> Reply {
+    let item = vault.entries()?.into_iter().find(|item| item.id == id && item.kind == Kind::Login).ok_or(Error::NotFound)?;
+    if now_millis().saturating_sub(item.created.millis) > UNSAVE_MILLIS {
+        return Err(ApiError::new(ErrorCode::Invalid, "only a login saved moments ago can be taken back from the browser"));
+    }
+    vault.trash_item(id)?;
+    done()
 }
 
 fn page_used(vault: &mut Vault, id: tessera_core::Id) -> Reply {

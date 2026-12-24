@@ -7,7 +7,7 @@ use serde_json::Value;
 use tempfile::TempDir;
 use tessera_api::{
     ApiError, BrowserPairing, BrowserPendingView, BrowserView, Client, Code, Created, DeviceView, Entry, EntryRef, ErrorCode, Exported, ExportedPasskey, FieldInput, Generated, GeneratedView, GroupView, HealthView,
-    HiddenDeleted, ImportReport, InviteView, ItemView, ListenView, MoveRef, Moved, PageCardSecret, PageCardView, PageLogin, PageSecret, Request, Revealed, SearchCandidate, SmsCode, Status, Style, SyncReport, WebsiteIconView,
+    HiddenDeleted, ImportReport, InviteView, ItemView, ListenView, MoveRef, Moved, PageCardSecret, PageCardView, PageLogin, PageSaveInput, PageSaveMatch, PageSaved, PageSecret, Request, Revealed, SearchCandidate, SmsCode, Status, Style, SyncReport, WebsiteIconView,
 };
 use tessera_core::Kind;
 use tessera_core::members::DeviceKind;
@@ -1274,6 +1274,14 @@ fn a_browser_page_gets_only_its_own_logins_while_a_session_is_unlocked() {
     let codes = desk.call::<Created>(&Request::Create { kind: Kind::Login, fields, group: None }).unwrap().id;
     let code = value(&mut browser, codes, "code").unwrap();
     assert!(code.value.len() == 6 && code.value.chars().all(|digit| digit.is_ascii_digit()), "{}", code.value.as_str());
+    let timed = |client: &mut Client, id| client.call::<Code>(&Request::PageCode { token: secret(BROWSER), id });
+    let timed_code = timed(&mut browser, codes).unwrap();
+    assert!(timed_code.code.len() == 6 && (1..=timed_code.period).contains(&timed_code.remaining), "a code comes with the seconds it has left");
+    assert_eq!(timed(&mut browser, github).unwrap_err().code, ErrorCode::NotFound);
+    assert_eq!(timed(&mut browser, note).unwrap_err().code, ErrorCode::NotFound);
+    desk.call::<()>(&Request::Update { id: github, fields: vec![input(field::TOTP, "otpauth://totp/GitHub?secret=JBSWY3DPEHPK3PXP")], revision: None }).unwrap();
+    assert!(logins(&mut browser, "https://github.com").unwrap()[0].totp, "a code added in the app reaches the open page at once");
+    assert_eq!(value(&mut browser, github, "code").unwrap().value.len(), 6);
 
     let fields = vec![input(field::TITLE, "Visa"), input(field::CARD_HOLDER, "Alex Doe"), input(field::CARD_NUMBER, "4111 1111 1111 1111"), input(field::CARD_EXPIRY, "08/29"), input(field::CARD_CVV, "123")];
     let visa = desk.call::<Created>(&Request::Create { kind: Kind::Card, fields, group: None }).unwrap().id;
@@ -1317,6 +1325,45 @@ fn a_browser_page_gets_only_its_own_logins_while_a_session_is_unlocked() {
 }
 
 #[test]
+fn a_browser_page_saves_a_sign_up_and_only_asks_before_it_changes_a_login() {
+    let daemon = Daemon::start(None);
+    let mut desk = daemon.client();
+    desk.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
+    let mut browser = daemon.client();
+    pair(&mut browser, &mut desk);
+    let input = |username: Option<&str>, password: &str, signup: bool| PageSaveInput { username: username.map(str::to_owned), password: secret(password), signup, ..PageSaveInput::default() };
+    let check = |client: &mut Client, origin: &str, save: PageSaveInput| client.call::<PageSaveMatch>(&Request::PageSaveCheck { token: secret(BROWSER), origin: origin.into(), save });
+    let save = |client: &mut Client, origin: &str, save: PageSaveInput, update| client.call::<PageSaved>(&Request::PageSave { token: secret(BROWSER), origin: origin.into(), save, update, as_new: false });
+    let password_on = |client: &mut Client, origin: &str, id| client.call::<PageSecret>(&Request::PageFill { token: secret(BROWSER), origin: origin.into(), id }).unwrap().password.map(|value| value.to_string());
+
+    assert_eq!(check(&mut browser, "https://github.com", input(Some("alex"), "first-Secret-1", true)).unwrap().entry, None, "a sign-up for a site Tessera does not know");
+    let saved = save(&mut browser, "https://github.com", input(Some("alex"), "first-Secret-1", true), None).unwrap();
+    assert_eq!((saved.outcome.as_str(), saved.title.as_str()), ("created", "github.com"));
+    assert_eq!(password_on(&mut browser, "https://github.com", saved.id).as_deref(), Some("first-Secret-1"), "the new login fills the site it was saved on");
+
+    let same = check(&mut browser, "https://github.com", input(Some("alex"), "first-Secret-1", false)).unwrap();
+    assert_eq!((same.entry, same.same, same.username.as_deref()), (Some(saved.id), true, Some("alex")), "the same login and password need nothing");
+    let changed = check(&mut browser, "https://github.com", input(Some("alex"), "second-Secret-2", false)).unwrap();
+    assert_eq!((changed.entry, changed.same), (Some(saved.id), false));
+    assert_eq!(password_on(&mut browser, "https://github.com", saved.id).as_deref(), Some("first-Secret-1"), "checking never changes the login");
+    let updated = save(&mut browser, "https://github.com", input(Some("alex"), "second-Secret-2", false), Some(saved.id)).unwrap();
+    assert_eq!((updated.id, updated.outcome.as_str()), (saved.id, "updated"));
+    assert_eq!(password_on(&mut browser, "https://github.com", saved.id).as_deref(), Some("second-Secret-2"));
+    let item: ItemView = desk.call(&Request::Item { id: saved.id }).unwrap();
+    assert!(item.history > 0, "the old password stays in History");
+    assert_eq!(check(&mut browser, "https://github.com", input(Some("sam"), "third-Secret-3", false)).unwrap().entry, None, "another account of the same site is a new login");
+
+    let local = save(&mut browser, "http://127.0.0.1:8770", input(Some("dev"), "local-Secret-4", true), None).unwrap();
+    assert_eq!(password_on(&mut browser, "http://127.0.0.1:8770", local.id).as_deref(), Some("local-Secret-4"), "a page without TLS keeps its own origin");
+    browser.call::<()>(&Request::PageUnsave { token: secret(BROWSER), id: local.id }).unwrap();
+    assert!(browser.call::<Vec<PageLogin>>(&Request::PageLogins { token: secret(BROWSER), origin: "http://127.0.0.1:8770".into() }).unwrap().is_empty(), "Undo takes a fresh save back");
+    assert_eq!(browser.call::<()>(&Request::PageUnsave { token: secret("someone else"), id: saved.id }).unwrap_err().code, ErrorCode::Unpaired);
+
+    desk.call::<()>(&Request::Lock).unwrap();
+    assert_eq!(save(&mut browser, "https://github.com", input(Some("alex"), "fourth-Secret-5", false), Some(saved.id)).unwrap_err().code, ErrorCode::Locked, "nothing is saved while Tessera is locked");
+}
+
+#[test]
 fn a_browser_page_never_sees_a_hidden_space() {
     let daemon = Daemon::start(None);
     let mut desk = daemon.client();
@@ -1333,6 +1380,9 @@ fn a_browser_page_never_sees_a_hidden_space() {
     let fill = |client: &mut Client, id| client.call::<PageSecret>(&Request::PageFill { token: secret(BROWSER), origin: "https://mail.example.com".into(), id });
     assert_eq!(logins(&mut browser).unwrap_err().code, ErrorCode::Locked, "an open hidden space looks like a locked vault to the browser");
     assert_eq!(fill(&mut browser, hidden).unwrap_err().code, ErrorCode::Locked);
+    let typed = PageSaveInput { username: Some("me@example.com".into()), password: secret("typed-Secret-1"), signup: true, ..PageSaveInput::default() };
+    let saving = Request::PageSave { token: secret(BROWSER), origin: "https://mail.example.com".into(), save: typed, update: None, as_new: false };
+    assert_eq!(browser.call::<PageSaved>(&saving).unwrap_err().code, ErrorCode::Locked, "nothing is saved into an open hidden space");
 
     let mut other = daemon.client();
     unlock(&mut other, "correct horse battery").unwrap();

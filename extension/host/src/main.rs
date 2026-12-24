@@ -5,9 +5,12 @@ use std::collections::BTreeMap;
 use std::io::{BufReader, BufWriter};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::time::Duration;
 
 use serde::Serialize;
-use tessera_api::{ApiError, BrowserPairing, Client, ErrorCode, PageCardSecret, PageCardView, PageLogin, PageSecret, Request, Revealed, Secret, WebsiteIconView};
+use tessera_api::{
+    ApiError, BrowserPairing, Client, Code, ErrorCode, Generated, PageCardSecret, PageCardView, PageLogin, PageSaveMatch, PageSaved, PageSecret, Request, Revealed, Secret, Style, WebsiteIconView,
+};
 use tessera_core::Id;
 use tessera_core::checkout::{self, Card};
 use zeroize::Zeroizing;
@@ -18,6 +21,7 @@ const FIREFOX_ID: &str = "tessera@panzer.dev";
 const CHROMIUM_ORIGIN: &str = "chrome-extension://fmjicmdijbdlkanalofapibkigndflbh/";
 const DESKTOP: &str = "dev.panzer.tessera.Desktop";
 const DESKTOP_PATH: &str = "/Desktop";
+const EXPIRING_SECONDS: u64 = 3;
 const BROWSERS: [&str; 10] = ["firefox", "librewolf", "waterfox", "floorp", "brave", "chrome", "chromium", "vivaldi", "msedge", "opera"];
 
 fn main() -> ExitCode {
@@ -75,6 +79,10 @@ fn answer(socket: &Path, command: Command, output: &mut impl std::io::Write) -> 
         Command::Icons { token, hosts } => send(output, call::<Vec<WebsiteIconView>>(socket, &Request::PageIcons { token, hosts }).map(icons)),
         Command::Cards { token } => send(output, call::<Vec<PageCardView>>(socket, &Request::PageCards { token })),
         Command::Used { token, id } => send(output, call::<()>(socket, &Request::PageUsed { token, id })),
+        Command::SaveCheck { token, origin, save } => send(output, call::<PageSaveMatch>(socket, &Request::PageSaveCheck { token, origin, save })),
+        Command::Save { token, origin, save, update, as_new } => send(output, call::<PageSaved>(socket, &Request::PageSave { token, origin, save, update, as_new })),
+        Command::Unsave { token, id } => send(output, call::<()>(socket, &Request::PageUnsave { token, id })),
+        Command::Generate { token } => send(output, generate(socket, token)),
         Command::Judge { origin, page, previous } => send(output, Ok::<_, &str>(judge(&origin, &page, previous.as_deref()))),
         Command::Fill { token, origin, id, page, anchor, code } => send(output, fill(socket, token, origin, id, &page, anchor, code)),
         Command::FillCard { token, origin, id, page, anchor } => send(output, fill_card(socket, token, &origin, id, &page, anchor)),
@@ -118,7 +126,9 @@ fn judge(origin: &str, page: &Page, previous: Option<&str>) -> Judged {
         let host = |text: &str| tessera_core::site::origin(text).map(|origin| origin.host);
         matches!((host(origin), host(previous)), (Some(now), Some(before)) if tessera_core::site::same_site(&now, &before))
     });
-    Judged { roles: plan::roles(page).into_iter().map(|role| role.map(|role| role.name())).collect(), continues }
+    let roles = plan::roles(page);
+    let sure_code = continues && plan::sure_code(page, &roles);
+    Judged { roles: roles.into_iter().map(|role| role.map(|role| role.name())).collect(), continues, sure_code }
 }
 
 fn fill(socket: &Path, token: Secret, origin: String, id: Id, page: &Page, anchor: Option<usize>, with_code: bool) -> Result<Filled, &'static str> {
@@ -129,16 +139,22 @@ fn fill(socket: &Path, token: Secret, origin: String, id: Id, page: &Page, ancho
     }
     let mut client = connect(socket)?;
     let secret: PageSecret = client.call(&Request::PageFill { token: token.clone(), origin, id }).map_err(code)?;
-    let code_value = match targets.code {
-        Some(_) if with_code => match client.call::<Revealed>(&Request::PageValue { token, id, field: "code".into() }) {
-            Ok(revealed) => Some(revealed.value),
+    let code_value = match targets.codes.first() {
+        Some(_) if with_code => match fresh_code(&mut client, token, id) {
+            Ok(code) => Some(code),
             Err(error) if matches!(error.code, ErrorCode::NotFound | ErrorCode::Invalid) => None,
             Err(error) => return Err(code(error)),
         },
         _ => None,
     };
-    let mut values: Vec<Value> = [("text", targets.username, secret.username), ("password", targets.password, secret.password), ("text", targets.code, code_value)]
+    let boxes = targets.codes.len() > 1 && code_value.as_ref().is_some_and(|code| code.chars().count() == targets.codes.len());
+    let code_values: Vec<(Option<usize>, Option<Secret>)> = match code_value {
+        Some(code) if boxes => targets.codes.iter().zip(code.chars()).map(|(index, digit)| (Some(*index), Some(Zeroizing::new(digit.to_string())))).collect(),
+        code => vec![(targets.codes.first().copied(), code)],
+    };
+    let mut values: Vec<Value> = [("text", targets.username, secret.username), ("password", targets.password, secret.password)]
         .into_iter()
+        .chain(code_values.into_iter().map(|(index, value)| ("text", index, value)))
         .filter_map(|(kind, index, value)| Some(Value { index: index?, kind, value: value?, prefix: None, first: false, code: None, national: None }))
         .collect();
     if let Some(username) = values.iter_mut().find(|value| Some(value.index) == targets.username) {
@@ -150,6 +166,21 @@ fn fill(socket: &Path, token: Secret, origin: String, id: Id, page: &Page, ancho
     }
     let reason = values.is_empty().then_some("nothing_saved");
     Ok(Filled { values, reason })
+}
+
+fn generate(socket: &Path, token: Secret) -> Result<Secret, &'static str> {
+    let mut client = connect(socket)?;
+    client.call::<()>(&Request::PageState { token }).map_err(code)?;
+    client.call::<Generated>(&Request::Generate { style: Style::Strong }).map(|generated| generated.password).map_err(code)
+}
+
+fn fresh_code(client: &mut Client, token: Secret, id: Id) -> Result<Secret, ApiError> {
+    let timed: Code = client.call(&Request::PageCode { token: token.clone(), id })?;
+    if timed.remaining > EXPIRING_SECONDS {
+        return Ok(timed.code);
+    }
+    std::thread::sleep(Duration::from_secs(timed.remaining) + Duration::from_millis(200));
+    Ok(client.call::<Code>(&Request::PageCode { token, id })?.code)
 }
 
 fn fill_card(socket: &Path, token: Secret, origin: &str, id: Id, page: &Page, anchor: Option<usize>) -> Result<Filled, &'static str> {

@@ -1,7 +1,7 @@
 use std::io::{Read, Write};
 
 use serde::{Deserialize, Serialize};
-use tessera_api::Secret;
+use tessera_api::{PageSaveInput, Secret};
 use tessera_core::Id;
 use tessera_core::checkout::{self, Choice, Section};
 use tessera_core::form::{Field, FieldKind, Input};
@@ -17,6 +17,7 @@ pub const MAX_QUERY: usize = 200;
 pub const MAX_HOSTS: usize = 50;
 pub const MAX_OPTIONS: usize = 400;
 pub const MAX_NAME: usize = 64;
+pub const MAX_SECRET: usize = 1024;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Refusal {
@@ -48,6 +49,10 @@ pub enum Command {
     Icons { token: Secret, hosts: Vec<String> },
     Cards { token: Secret },
     Used { token: Secret, id: Id },
+    SaveCheck { token: Secret, origin: String, save: PageSaveInput },
+    Save { token: Secret, origin: String, save: PageSaveInput, update: Option<Id>, as_new: bool },
+    Unsave { token: Secret, id: Id },
+    Generate { token: Secret },
     Judge { origin: String, page: Page, previous: Option<String> },
     Fill { token: Secret, origin: String, id: Id, page: Page, anchor: Option<usize>, code: bool },
     FillCard { token: Secret, origin: String, id: Id, page: Page, anchor: Option<usize> },
@@ -83,6 +88,10 @@ enum Message {
     Icons { token: Secret, hosts: Vec<String> },
     Cards { token: Secret },
     Used { token: Secret, id: Id },
+    SaveCheck { token: Secret, origin: String, save: PageSaveInput },
+    Save { token: Secret, origin: String, save: PageSaveInput, #[serde(default)] update: Option<Id>, #[serde(default)] as_new: bool },
+    Unsave { token: Secret, id: Id },
+    Generate { token: Secret },
     Judge { origin: String, form: Form, #[serde(default)] previous: Option<String> },
     Fill { token: Secret, origin: String, id: Id, form: Form, #[serde(default)] anchor: Option<usize>, #[serde(default)] code: bool },
     FillCard { token: Secret, origin: String, id: Id, form: Form, #[serde(default)] anchor: Option<usize> },
@@ -210,6 +219,7 @@ pub struct Value {
 pub struct Judged {
     pub roles: Vec<Option<&'static str>>,
     pub continues: bool,
+    pub sure_code: bool,
 }
 
 pub fn read(reader: &mut impl Read) -> Result<Option<Zeroizing<Vec<u8>>>, Refusal> {
@@ -254,6 +264,12 @@ pub fn parse(bytes: &[u8]) -> Result<Command, Refusal> {
         Message::Unlock { token } => Command::Unlock { token: checked_token(token)? },
         Message::Cards { token } => Command::Cards { token: checked_token(token)? },
         Message::Used { token, id } => Command::Used { token: checked_token(token)?, id },
+        Message::SaveCheck { token, origin, save } => Command::SaveCheck { token: checked_token(token)?, origin: checked_origin(origin)?, save: checked_save(save)? },
+        Message::Save { token, origin, save, update, as_new } => {
+            Command::Save { token: checked_token(token)?, origin: checked_origin(origin)?, save: checked_save(save)?, update, as_new }
+        }
+        Message::Unsave { token, id } => Command::Unsave { token: checked_token(token)?, id },
+        Message::Generate { token } => Command::Generate { token: checked_token(token)? },
         Message::Logins { token, origin } => Command::Logins { token: checked_token(token)?, origin: checked_origin(origin)? },
         Message::Search { token, query } if !query.trim().is_empty() && query.chars().count() <= MAX_QUERY => Command::Search { token: checked_token(token)?, query },
         Message::Search { .. } => return Err(Refusal::Invalid),
@@ -281,6 +297,14 @@ pub fn parse(bytes: &[u8]) -> Result<Command, Refusal> {
 fn checked_token(token: Secret) -> Result<Secret, Refusal> {
     let fits = (32..=128).contains(&token.len()) && token.chars().all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_'));
     if fits { Ok(token) } else { Err(Refusal::Invalid) }
+}
+
+fn checked_save(save: PageSaveInput) -> Result<PageSaveInput, Refusal> {
+    let secret = |value: &str| !value.is_empty() && value.chars().count() <= MAX_SECRET;
+    let fits = secret(&save.password)
+        && save.current.as_deref().is_none_or(|current| secret(current))
+        && save.username.as_deref().is_none_or(|name| name.chars().count() <= MAX_TEXT);
+    if fits { Ok(save) } else { Err(Refusal::Invalid) }
 }
 
 fn checked_origin(origin: String) -> Result<String, Refusal> {
@@ -464,6 +488,14 @@ mod tests {
         assert!(matches!(command(&with_token(r#"{"op":"cards"}"#)), Ok(Command::Cards { .. })));
         assert!(matches!(command(&with_token(&format!(r#"{{"op":"used","id":"{}"}}"#, Id([7; 16])))), Ok(Command::Used { .. })));
         assert_eq!(command(&with_token(r#"{"op":"used","id":"github"}"#)).unwrap_err(), Refusal::Invalid, "only a real entry id is marked as used");
+        let save = r#""save":{"username":"alex","password":"typed-Secret-1","signup":true}"#;
+        assert!(matches!(command(&with_token(&format!(r#"{{"op":"save_check","origin":"https://github.com",{save}}}"#))), Ok(Command::SaveCheck { save, .. }) if save.signup));
+        assert!(matches!(command(&with_token(&format!(r#"{{"op":"save","origin":"https://github.com",{save},"update":"{}"}}"#, Id([7; 16])))), Ok(Command::Save { update: Some(_), as_new: false, .. })));
+        assert_eq!(command(&with_token(r#"{"op":"save","origin":"https://github.com","save":{"username":"alex","password":""}}"#)).unwrap_err(), Refusal::Invalid, "an empty password is never saved");
+        assert_eq!(command(&with_token(&format!(r#"{{"op":"save","origin":"https://github.com","save":{{"password":"{}"}}}}"#, "x".repeat(MAX_SECRET + 1)))).unwrap_err(), Refusal::Invalid);
+        assert_eq!(command(&with_token(&format!(r#"{{"op":"save","origin":"chrome://settings",{save}}}"#))).unwrap_err(), Refusal::Invalid, "only a web page is saved for");
+        assert!(matches!(command(&with_token(r#"{"op":"generate"}"#)), Ok(Command::Generate { .. })));
+        assert!(matches!(command(&with_token(&format!(r#"{{"op":"unsave","id":"{}"}}"#, Id([7; 16])))), Ok(Command::Unsave { .. })));
         assert!(matches!(command(&with_token(r#"{"op":"pair","name":"Firefox"}"#)), Ok(Command::Pair { .. })));
         assert_eq!(command(r#"{"op":"state"}"#).unwrap_err(), Refusal::Invalid, "every vault request carries the pairing key");
         assert_eq!(command(r#"{"op":"state","token":"short"}"#).unwrap_err(), Refusal::Invalid);

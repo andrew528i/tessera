@@ -414,7 +414,7 @@ impl<W: Web> Icons<W> {
         if host.is_empty() {
             return None;
         }
-        let base = host.rsplit('.').take(2).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join(".");
+        let base = psl::domain_str(host).unwrap_or(host).to_owned();
         let mut sites = vec![host.to_owned()];
         if base != host && !base.is_empty() {
             sites.push(base.clone());
@@ -770,6 +770,17 @@ mod tests {
         assert_eq!(icons.size("vault.example.com"), Some(180), "the subdomain's own icon is kept although the main site has a bigger one");
         assert!(icons.load("small.example.org", false).is_some());
         assert_eq!(icons.size("small.example.org"), Some(180), "a blurry subdomain icon falls back to the main domain");
+    }
+
+    #[test]
+    fn the_main_domain_fallback_follows_the_public_suffix_list() {
+        let fake = Fake::default();
+        fake.serve("https://bank.example.co.uk/favicon.ico", png(16));
+        fake.serve("https://example.co.uk/apple-touch-icon.png", png(180));
+        fake.serve("https://co.uk/apple-touch-icon.png", png(512));
+        let (_directory, icons) = store_with(fake);
+        assert!(icons.load("bank.example.co.uk", false).is_some());
+        assert_eq!(icons.size("bank.example.co.uk"), Some(180), "the registrable domain is example.co.uk, never the suffix co.uk");
     }
 
     #[test]

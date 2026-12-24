@@ -6,6 +6,7 @@ license.workspace = true
 
 [dependencies]
 image = { version = "0.25", default-features = false, features = ["bmp", "gif", "ico", "jpeg", "png", "webp"] }
+psl = "2.1"
 regex = "1.13"
 serde = { version = "1.0", features = ["derive"] }
 resvg = { version = "0.51", default-features = false }

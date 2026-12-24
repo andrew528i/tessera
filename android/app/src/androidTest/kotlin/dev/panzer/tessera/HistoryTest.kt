@@ -179,4 +179,36 @@ class HistoryTest {
             waitFor("entries")
         }
     }
+
+    @Test
+    fun aMarkdownNoteInAnOpenedVersionLooksLikeItsDetails() {
+        val id = runBlocking {
+            val vault = app.vault
+            val created = vault.create(Kind.NOTE, listOf(value("title", "Team plan"), value("notes", "# Team account\n\n- [ ] Invite Anna\n- **Owner:** Alex")), null)
+            vault.update(created, listOf(value("notes", "# Team account\n\n- [x] Invite Anna\n- **Owner:** Anna Schmidt\n\nSee [the wiki](https://example.com/wiki)")), null)
+            vault.update(created, listOf(value("title", "Team plan 2027")), null)
+            created
+        }
+        assertTrue(runBlocking { app.vault.item(id) }.markdown)
+        for ((mode, folder) in listOf(ThemeMode.LIGHT to "light", ThemeMode.DARK to "dark")) {
+            setTheme(mode)
+            waitFor("entry:Team plan 2027")
+            compose.onNodeWithTag("entry:Team plan 2027").performClick()
+            waitFor("history")
+            compose.onNodeWithTag("history").performScrollTo().performClick()
+            openVersion(0)
+            waitFor("versionDetails")
+            assertTrue("the changed note is rendered and highlighted as a whole", compose.exists("changedField:notes"))
+            val shown = compose.onRoot(useUnmergedTree = true).printToString()
+            assertTrue("the heading is rendered, not its source", shown.contains("Team account") && !shown.contains("# Team account"))
+            assertTrue("bold text is rendered, not its source", !shown.contains("**Owner:**"))
+            shot(folder, "06-version-markdown-note")
+            compose.onNodeWithTag("back").performClick()
+            waitFor("versions")
+            compose.onNodeWithTag("back").performClick()
+            waitFor("title")
+            compose.onNodeWithTag("back").performClick()
+            waitFor("entries")
+        }
+    }
 }

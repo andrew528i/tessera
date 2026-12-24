@@ -47,6 +47,8 @@ import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.Clipboard
 import dev.panzer.tessera.data.describe
+import dev.panzer.tessera.ui.MarkdownLinkDialog
+import dev.panzer.tessera.ui.NOTES
 import dev.panzer.tessera.ui.PASSKEY
 import dev.panzer.tessera.ui.PASSKEY_RP
 import dev.panzer.tessera.ui.TITLE
@@ -60,6 +62,7 @@ import dev.panzer.tessera.ui.components.Ungated
 import dev.panzer.tessera.ui.components.veiled
 import dev.panzer.tessera.ui.kindFields
 import dev.panzer.tessera.ui.label
+import dev.panzer.tessera.ui.openWebLink
 import dev.panzer.tessera.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -192,7 +195,15 @@ private fun VersionDetails(current: ItemDetails, version: Version, onBack: () ->
     val view = LocalView.current
     val kind = current.entry.kind
     val changes = version.changes.orEmpty().associateBy { it.name }
-    val fields = ordered(kind, version.fields.filter { !it.name.startsWith(PASSKEY) && it.name != TITLE })
+    val note = version.fields.firstOrNull { it.name == NOTES }?.takeIf { kind == Kind.NOTE && current.markdown && it.value.isNotBlank() }
+    val fields = ordered(kind, version.fields.filter { !it.name.startsWith(PASSKEY) && it.name != TITLE && it != note })
+    var noteRevealed by remember(version) { mutableStateOf(false) }
+    var pendingLink by remember(version) { mutableStateOf<String?>(null) }
+    val copy = { name: String, value: String, protected: Boolean ->
+        view.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
+        Clipboard.copy(context, value, protected)
+        onMessage(Clipboard.copied(context, name, protected))
+    }
     val title = version.fields.firstOrNull { it.name == TITLE }?.value?.ifBlank { null } ?: current.entry.title
     val removed = version.changes.orEmpty().filter { it.kind == FieldChangeKind.REMOVED && !it.name.startsWith(PASSKEY) }
     val differs = differences(current, version)
@@ -241,11 +252,7 @@ private fun VersionDetails(current: ItemDetails, version: Version, onBack: () ->
                                 name,
                                 field.value,
                                 field.protected,
-                                onCopy = {
-                                    view.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
-                                    Clipboard.copy(context, field.value, field.protected)
-                                    onMessage(Clipboard.copied(context, name, field.protected))
-                                },
+                                onCopy = { copy(name, field.value, field.protected) },
                                 modifier = Modifier
                                     .let { if (change != null) it.background(Palette.changed) else it }
                                     .testTag(if (change != null) "changedField:${field.name}" else "versionField:${field.name}"),
@@ -264,6 +271,21 @@ private fun VersionDetails(current: ItemDetails, version: Version, onBack: () ->
                     }
                 }
             }
+            note?.let { markdown ->
+                val change = changes[NOTES]
+                MarkdownNoteCard(
+                    raw = markdown.value,
+                    sensitive = markdown.protected,
+                    revealed = noteRevealed,
+                    onReveal = { noteRevealed = !noteRevealed },
+                    onCopy = copy,
+                    onLink = { pendingLink = it },
+                    onTask = null,
+                    modifier = Modifier.testTag(if (change != null) "changedField:$NOTES" else "versionField:$NOTES"),
+                    tint = change?.let { Palette.changed },
+                    badge = change?.let { stringResource(if (it.kind == FieldChangeKind.ADDED) R.string.history_added else R.string.history_changed) },
+                )
+            }
             Column {
                 Text(nowLine(context, differs, kind), style = MaterialTheme.typography.bodyMedium, color = Palette.muted, modifier = Modifier.testTag("versionNowLine"))
                 if (differs.isNotEmpty()) {
@@ -272,6 +294,17 @@ private fun VersionDetails(current: ItemDetails, version: Version, onBack: () ->
             }
         }
     }
+    MarkdownLinkDialog(
+        pendingLink,
+        onDismiss = { pendingLink = null },
+        onOpen = { url ->
+            if (!openWebLink(context, url)) onMessage(context.getString(R.string.item_no_app_for_link, url))
+        },
+        onCopy = { target ->
+            Clipboard.copy(context, target, note?.protected == true)
+            onMessage(Clipboard.copied(context, context.getString(R.string.markdown_link_title), note?.protected == true))
+        },
+    )
 }
 
 @Composable

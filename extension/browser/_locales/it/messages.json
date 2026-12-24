@@ -411,5 +411,57 @@
   },
   "offeredAgain": {
     "message": "Tessera proporrà di nuovo di salvare gli accessi su questo sito."
+  },
+  "editLogin": {
+    "message": "Modifica $TITLE$",
+    "placeholders": {
+      "title": {
+        "content": "$1"
+      }
+    }
+  },
+  "fieldTitle": {
+    "message": "Titolo"
+  },
+  "fieldUsername": {
+    "message": "Nome utente"
+  },
+  "fieldPassword": {
+    "message": "Password"
+  },
+  "fieldWebsite": {
+    "message": "Sito web"
+  },
+  "showPassword": {
+    "message": "Mostra o nascondi la password"
+  },
+  "generatePassword": {
+    "message": "Crea una password sicura"
+  },
+  "cancel": {
+    "message": "Annulla"
+  },
+  "saveChanges": {
+    "message": "Salva"
+  },
+  "editSaved": {
+    "message": "Modifiche a $TITLE$ salvate: $FIELDS$. I valori precedenti sono nella cronologia.",
+    "placeholders": {
+      "title": {
+        "content": "$1"
+      },
+      "fields": {
+        "content": "$2"
+      }
+    }
+  },
+  "editNothing": {
+    "message": "Non è cambiato nulla, quindi non è stato salvato nulla."
+  },
+  "editTitleNeeded": {
+    "message": "Un accesso ha bisogno di un titolo."
+  },
+  "editFailed": {
+    "message": "Le modifiche non sono state salvate. Riprova."
   }
 }

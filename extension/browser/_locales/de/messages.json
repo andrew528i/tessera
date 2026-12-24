@@ -411,5 +411,57 @@
   },
   "offeredAgain": {
     "message": "Tessera bietet auf dieser Website wieder an, Anmeldungen zu speichern."
+  },
+  "editLogin": {
+    "message": "„$TITLE$“ bearbeiten",
+    "placeholders": {
+      "title": {
+        "content": "$1"
+      }
+    }
+  },
+  "fieldTitle": {
+    "message": "Titel"
+  },
+  "fieldUsername": {
+    "message": "Benutzername"
+  },
+  "fieldPassword": {
+    "message": "Passwort"
+  },
+  "fieldWebsite": {
+    "message": "Website"
+  },
+  "showPassword": {
+    "message": "Passwort zeigen oder verbergen"
+  },
+  "generatePassword": {
+    "message": "Starkes Passwort erstellen"
+  },
+  "cancel": {
+    "message": "Abbrechen"
+  },
+  "saveChanges": {
+    "message": "Speichern"
+  },
+  "editSaved": {
+    "message": "Änderungen an „$TITLE$“ gespeichert: $FIELDS$. Die alten Werte finden Sie im Verlauf.",
+    "placeholders": {
+      "title": {
+        "content": "$1"
+      },
+      "fields": {
+        "content": "$2"
+      }
+    }
+  },
+  "editNothing": {
+    "message": "Nichts wurde geändert, daher wurde nichts gespeichert."
+  },
+  "editTitleNeeded": {
+    "message": "Eine Anmeldung braucht einen Titel."
+  },
+  "editFailed": {
+    "message": "Die Änderungen wurden nicht gespeichert. Versuchen Sie es erneut."
   }
 }

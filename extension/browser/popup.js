@@ -1,6 +1,8 @@
 "use strict";
 
 const COPY_KEYS = { username: "Ctrl+Alt+U", password: "Ctrl+C", code: "Ctrl+Alt+C" };
+const EDIT_KEY = "Ctrl+E";
+const FIELD_NAMES = { title: "fieldTitle", username: "fieldUsername", password: "fieldPassword", website: "fieldWebsite" };
 const COPIED = { username: "copiedUsername", password: "copiedPassword", code: "copiedCode" };
 const LOCKED = new Set(["locked", "no_vault"]);
 const UNLOCK_POLL_MILLIS = 1500;
@@ -127,6 +129,7 @@ function row(login, index) {
   if (login.totp) {
     actions.append(actionButton("clock", text("copyCode"), COPY_KEYS.code, () => copy(login, "code")));
   }
+  actions.append(actionButton("pencil", text("editLogin", login.title || login.host || ""), EDIT_KEY, () => openEditor(login)));
   option.append(tile(login, pictures), words, actions);
   option.addEventListener("mouseenter", () => select(index));
   option.addEventListener("click", () => {
@@ -265,6 +268,12 @@ async function keys(event) {
       event.preventDefault();
       copy(login, field);
     }
+  } else if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.code === "KeyE") {
+    const login = listed()[view.active];
+    event.preventDefault();
+    if (login && !node("list").hidden) {
+      openEditor(login);
+    }
   } else if (event.key === "Escape" && input.value) {
     event.preventDefault();
     input.value = "";
@@ -303,6 +312,79 @@ async function watch() {
     return;
   }
   setTimeout(watch, 3000);
+}
+
+async function openEditor(login) {
+  const reply = await ask({ op: "editable", id: login.id });
+  if (reply.error) {
+    failed(reply.error);
+    return;
+  }
+  view.editing = login;
+  node("editing").textContent = text("editLogin", login.title || login.host || "");
+  node("edit-title").value = login.title ?? "";
+  node("edit-username").value = reply.ok.username;
+  node("edit-password").value = reply.ok.password;
+  node("edit-password").type = "password";
+  node("edit-website").value = reply.ok.website;
+  node("edit-problem").hidden = true;
+  for (const id of ["search-box", "content", "never"]) {
+    node(id).hidden = true;
+  }
+  node("editor").hidden = false;
+  toast("");
+  node("edit-title").focus();
+}
+
+function closeEditor() {
+  view.editing = null;
+  node("editor").hidden = true;
+  node("edit-password").value = "";
+  node("search-box").hidden = false;
+  node("content").hidden = false;
+  showNever();
+  node("search").focus();
+}
+
+async function saveEditor(event) {
+  event.preventDefault();
+  const login = view.editing;
+  if (!login || view.busy) {
+    return;
+  }
+  const title = node("edit-title").value.trim();
+  if (!title) {
+    node("edit-problem").textContent = text("editTitleNeeded");
+    node("edit-problem").hidden = false;
+    node("edit-title").focus();
+    return;
+  }
+  view.busy = true;
+  const edit = { title, username: node("edit-username").value.trim(), password: node("edit-password").value, website: node("edit-website").value.trim() };
+  const reply = await ask({ op: "edit", id: login.id, edit });
+  view.busy = false;
+  if (reply.error) {
+    node("edit-problem").textContent = text("editFailed");
+    node("edit-problem").hidden = false;
+    return;
+  }
+  const changed = reply.ok.changed.map((name) => text(FIELD_NAMES[name]));
+  closeEditor();
+  node("search").value = "";
+  view.query = "";
+  view.results = [];
+  await start();
+  toast(changed.length ? text("editSaved", reply.ok.title, changed.join(", ")) : text("editNothing"));
+}
+
+async function generateInEditor() {
+  const reply = await ask({ op: "generate" });
+  if (reply.ok) {
+    node("edit-password").value = reply.ok;
+    node("edit-password").type = "text";
+  } else {
+    failed(reply.error);
+  }
 }
 
 async function showNever() {
@@ -358,5 +440,20 @@ addEventListener("focus", () => {
 });
 
 node("offer").addEventListener("click", (event) => event.isTrusted && offerAgain());
+node("editor").addEventListener("submit", (event) => (event.isTrusted ? saveEditor(event) : event.preventDefault()));
+node("edit-cancel").addEventListener("click", (event) => event.isTrusted && closeEditor());
+node("edit-show").addEventListener("click", (event) => {
+  if (event.isTrusted) {
+    const field = node("edit-password");
+    field.type = field.type === "password" ? "text" : "password";
+  }
+});
+node("edit-generate").addEventListener("click", (event) => event.isTrusted && generateInEditor());
+node("editor").addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    closeEditor();
+  }
+});
 translate();
 start();

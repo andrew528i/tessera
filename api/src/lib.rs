@@ -142,6 +142,8 @@ pub enum Request {
     PageSaveCheck { token: Secret, origin: String, save: PageSaveInput },
     PageSave { token: Secret, origin: String, save: PageSaveInput, #[serde(default)] update: Option<Id>, #[serde(default)] as_new: bool },
     PageUnsave { token: Secret, id: Id },
+    PageEditable { token: Secret, id: Id },
+    PageEdit { token: Secret, id: Id, edit: PageEditInput },
     BrowserPair { name: String, token: Secret },
     BrowserPending,
     BrowserAnswer { code: String, allow: bool },
@@ -809,6 +811,28 @@ pub struct PageSaveInput {
     pub signup: bool,
     #[serde(default)]
     pub changing: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PageEditInput {
+    pub title: String,
+    pub username: String,
+    pub password: Secret,
+    pub website: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PageEditView {
+    pub username: String,
+    pub password: Secret,
+    pub website: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PageEdited {
+    pub id: Id,
+    pub title: String,
+    pub changed: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

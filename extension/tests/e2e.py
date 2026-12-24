@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 import threading
 import time
+import traceback
 
 CTRL = "\ue009"
 SHIFT = "\ue008"
@@ -385,7 +386,8 @@ def main():
         try:
             run()
         except Exception as error:
-            check(name, False, repr(error))
+            line = traceback.extract_tb(error.__traceback__)[-1].lineno
+            check(name, False, f"{error!r} at line {line}")
 
     m = None
     try:
@@ -1147,6 +1149,44 @@ def main():
             sign_in("someone@example.com", "Never-Secret-5")
             check("after Offer again a new login is asked about again", notice_of(english("saveAsk")) is not None)
 
+        def popup_editing():
+            target = create(desk, "login", [("title", "Edit me"), ("username", "edit@example.com"), ("password", "e2e-Edit-1"), ("urls", site + "/login")])
+            created.append(target)
+            b.open(site + "/login.html")
+            b.popup()
+            b.popup_state(lambda state: "logins" in state)
+            b.type("Edit me")
+            b.popup_state(lambda state: state.get("logins") == ["Edit me"])
+            b.press(CTRL, "e")
+            shown = wait("the editor", lambda: b.popup_run("const form = page.getElementById('editor'); return form.hidden ? null : ['edit-title', 'edit-username', 'edit-password', 'edit-website'].map((id) => page.getElementById(id).value);"))
+            b.shot_popup("popup-edit")
+            check("Ctrl+E opens the login with its current values", shown == ["Edit me", "edit@example.com", "e2e-Edit-1", site + "/login"], shown)
+            b.press(CTRL, "a")
+            b.type("Edited title")
+            b.popup_run("page.getElementById('edit-generate').focus(); return true;")
+            b.press(ENTER)
+            made = wait("the strong password", lambda: (lambda value: value if value != "e2e-Edit-1" else None)(b.popup_run("return page.getElementById('edit-password').value;")))
+            b.popup_run("page.getElementById('edit-title').focus(); return true;")
+            b.press(ENTER)
+            toast = wait("the outcome", lambda: b.popup_run("return page.getElementById('editor').hidden && page.getElementById('toast').textContent || null;"))
+            b.shot_popup("popup-edited")
+            item = desk.call({"op": "item", "id": target})
+            title = next(entry["title"] for entry in desk.call({"op": "list"}) if entry["id"] == target)
+            stored = desk.call({"op": "reveal", "id": target, "field": "password"})["value"]
+            check("Save stores the new title and the strong password", title == "Edited title" and stored == made and len(made) >= 16, (title, stored))
+            check("the old values stay in History", item["history"] > 0, item["history"])
+            names = ", ".join(english(name) for name in ("fieldTitle", "fieldPassword"))
+            check("the outcome says exactly what changed", toast == english("editSaved").replace("$TITLE$", "Edited title").replace("$FIELDS$", names), toast)
+            b.popup_state(lambda state: "logins" in state)
+            b.type("Edited title")
+            b.popup_state(lambda state: state.get("logins") == ["Edited title"])
+            b.press(CTRL, "e")
+            wait("the editor again", lambda: b.popup_run("return page.getElementById('editor').hidden ? null : true;"))
+            b.press(ENTER)
+            toast = wait("the outcome", lambda: b.popup_run("return page.getElementById('editor').hidden && page.getElementById('toast').textContent || null;"))
+            check("saving without changes says nothing was saved", toast == english("editNothing"), toast)
+            b.close_popup()
+
         guarded("pairing", pairing)
         guarded("locked", locked)
         if arguments.only_shots:
@@ -1164,7 +1204,7 @@ def main():
                               ("one-time code", one_time_code), ("cards", cards), ("lock while open", lock_while_open),
                               ("fast Enter in search", search_enter_race), ("code-less login", code_less_login), ("fast and double", fast_and_double),
                               ("menu error state", menu_error_state), ("form-less page", formless), ("insecure card", insecure_card), ("billing address", billing), ("rebuilt checkout", rebuilt_checkout), ("keyboard", keyboard), ("modal and late field", modal_and_late), ("dialling code beside", dial_beside), ("phone sign-in", phone_sign_in), ("masked phone", masked_checkout),
-                              ("keyboard opening", keyboard_open), ("fresh data", fresh_data), ("code after login", code_after_login), ("saving", saving)]:
+                              ("keyboard opening", keyboard_open), ("fresh data", fresh_data), ("code after login", code_after_login), ("saving", saving), ("popup editing", popup_editing)]:
                 if not arguments.only or name in arguments.only:
                     guarded(name, run)
     finally:

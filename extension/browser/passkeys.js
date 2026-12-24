@@ -25,22 +25,42 @@ function passkeyUser(request) {
   }
 }
 
-function passkeyDay(millis) {
-  return new Date(millis).toLocaleDateString(extension.i18n.getUILanguage(), { day: "numeric", month: "short", year: "numeric" });
-}
-
-function passkeyHint(passkey) {
-  if (passkey.discoverable === false) {
-    return text("passkeySecondStep");
+function passkeyDay(millis, withTime) {
+  const language = extension.i18n.getUILanguage();
+  const when = new Date(millis);
+  const time = when.toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit" });
+  if (!withTime) {
+    return when.toLocaleDateString(language, { day: "numeric", month: "short", year: "numeric" });
   }
-  if (passkey.twin && passkey.added) {
-    return text(passkey.updated ? "passkeyUpdatedOn" : "passkeyAddedOn", passkeyDay(passkey.added));
+  if (when.toDateString() === new Date().toDateString()) {
+    return `${new Intl.RelativeTimeFormat(language, { numeric: "auto" }).format(0, "day")}, ${time}`;
   }
-  return "";
+  return `${when.toLocaleDateString(language, { day: "numeric", month: "short" })}, ${time}`;
 }
 
 function passkeyLabelled(passkeys) {
-  return passkeys.map((passkey) => ({ ...passkey, hint: passkeyHint(passkey) }));
+  const account = (passkey) => (passkey.user_name || "").toLowerCase();
+  const sameDay = (left, right) => new Date(left.added).toDateString() === new Date(right.added).toDateString();
+  const groups = new Map();
+  for (const passkey of passkeys) {
+    groups.set(account(passkey), [...(groups.get(account(passkey)) ?? []), passkey]);
+  }
+  return [...groups.values()].flatMap((group) => {
+    const signIn = group.filter((passkey) => passkey.discoverable !== false);
+    return [...group]
+      .sort((left, right) => (right.added ?? 0) - (left.added ?? 0))
+      .map((passkey) => {
+        if (passkey.discoverable === false) {
+          return { ...passkey, hint: text("passkeySecondStep") };
+        }
+        const twins = signIn.filter((other) => other.id !== passkey.id);
+        if (!twins.length || !passkey.added) {
+          return { ...passkey, hint: "" };
+        }
+        const day = passkeyDay(passkey.added, twins.some((other) => sameDay(other, passkey)));
+        return { ...passkey, hint: text(passkey.updated ? "passkeyUpdatedOn" : "passkeyAddedOn", day) };
+      });
+  });
 }
 
 function passkeyAsk(op, pending, extra = {}) {
@@ -276,12 +296,12 @@ async function menuPasskeys(tabId, origin, logins) {
     return logins;
   }
   const held = new Set(pending.passkeys.map((passkey) => passkey.id));
-  const account = (passkey, fallback) => [passkey.user_name || fallback, passkeyHint(passkey)].filter(Boolean).join(" · ") || null;
-  const byId = new Map(pending.passkeys.map((passkey) => [passkey.id, passkey]));
+  const account = (passkey, fallback) => [passkey.user_name || fallback, passkey.hint].filter(Boolean).join(" · ") || null;
+  const byId = new Map(passkeyLabelled(pending.passkeys).map((passkey) => [passkey.id, passkey]));
   const marked = logins.map((login) => (held.has(login.id) ? { ...login, passkey: true, username: account(byId.get(login.id), login.username) } : login));
   const missing = pending.passkeys
     .filter((passkey) => !logins.some((login) => login.id === passkey.id))
-    .map((passkey) => ({ id: passkey.id, title: passkey.title, username: account(passkey, null), host: pending.rpId, passkey: true }));
+    .map((passkey) => ({ id: passkey.id, title: passkey.title, username: account(byId.get(passkey.id), null), host: pending.rpId, passkey: true }));
   return [...marked.filter((login) => login.passkey), ...missing, ...marked.filter((login) => !login.passkey)];
 }
 

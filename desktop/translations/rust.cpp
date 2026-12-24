@@ -1,5 +1,7 @@
 // Generated list of user-facing strings from Rust for lupdate. Regenerate with translations/extract_rust.py
 QT_TRANSLATE_NOOP("rust", "%1 entries")
+QT_TRANSLATE_NOOP("rust", "%1 is no longer the active window. Auto-Type stopped; nothing was copied.")
+QT_TRANSLATE_NOOP("rust", "%1 lost the focus during Auto-Type. Typing stopped.")
 QT_TRANSLATE_NOOP("rust", "%1 moved back")
 QT_TRANSLATE_NOOP("rust", "%1 moved to %2")
 QT_TRANSLATE_NOOP("rust", "%1 moved to General")

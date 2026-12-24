@@ -6179,6 +6179,16 @@
         <translation>Entradas %1</translation>
     </message>
     <message>
+        <location line="+1" />
+        <source>%1 is no longer the active window. Auto-Type stopped; nothing was copied.</source>
+        <translation>%1 ya no es la ventana activa. Auto-tipo detenido; no se copió nada.</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>%1 lost the focus during Auto-Type. Typing stopped.</source>
+        <translation>%1 perdió el foco durante el tipo automático. Se detuvo la escritura.</translation>
+    </message>
+    <message>
         <location line="+7" />
         <source>%1…</source>
         <translation>%1…</translation>

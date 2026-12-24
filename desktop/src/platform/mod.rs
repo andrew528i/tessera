@@ -21,7 +21,7 @@ pub mod x11;
 
 #[cfg(target_os = "linux")]
 pub use linux::{
-    Desktop, hand_over, import_totp, newer_install, notify, notify_open, on_vpn, open_running, quick_running, raise_on_kwin, raise_quick_on_kwin, raise_running, register_app, running,
+    Desktop, hand_over, hold_focus_on_kwin, import_totp, newer_install, notify, notify_open, on_vpn, open_running, quick_running, raise_on_kwin, raise_quick_on_kwin, raise_running, register_app, release_focus_on_kwin, running,
     screenshot, show_running, still_active, tray_action,
 };
 #[cfg(target_os = "linux")]
@@ -31,15 +31,20 @@ pub use typing::Typer;
 pub struct TypeFailure {
     pub message: String,
     pub offer_copy: bool,
+    pub focus_lost: bool,
 }
 
 impl TypeFailure {
     pub fn stop(message: String) -> Self {
-        Self { message, offer_copy: false }
+        Self { message, offer_copy: false, focus_lost: false }
     }
 
     pub fn offer(message: String) -> Self {
-        Self { message, offer_copy: true }
+        Self { message, offer_copy: true, focus_lost: false }
+    }
+
+    pub fn focus_lost(message: String) -> Self {
+        Self { message, offer_copy: true, focus_lost: true }
     }
 }
 

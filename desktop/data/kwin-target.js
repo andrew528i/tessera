@@ -26,7 +26,18 @@ function report() {
         send("targetChanged", "", "", "", "", false)
         return
     }
-    send("targetChanged", active.internalId.toString(), (active.caption || "").toString(), (active.resourceClass || "").toString(), (active.desktopFileName || "").toString(), active.normalWindow && active.pid !== OWN_PID)
+    send("targetChanged", active.internalId.toString(), (active.caption || "").toString(), (active.resourceClass || "").toString(), (active.desktopFileName || "").toString(), external(active))
+}
+
+function external(window) {
+    if (window.pid === OWN_PID) {
+        return false
+    }
+    if (window.normalWindow) {
+        return true
+    }
+    var parent = window.dialog ? window.transientFor : null
+    return !!parent && parent.normalWindow && parent.pid !== OWN_PID && parent.pid === window.pid
 }
 
 function track(window) {
@@ -152,6 +163,9 @@ function added(window) {
         })
     }
     watch(window)
+    if (window === quick && workspace.activeWindow && workspace.activeWindow !== window) {
+        track(workspace.activeWindow)
+    }
 }
 
 workspace.windowActivated.connect(activated)

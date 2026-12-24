@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import QtQuick.Window
 import "Groups.js" as Groups
 import "Theme.js" as ThemeJs
+import "Versions.js" as Versions
 
 Window {
     id: main
@@ -1512,18 +1513,7 @@ Window {
     }
 
     function versionKey(version) {
-        let value = version
-        if (typeof value === "string") {
-            try {
-                value = JSON.parse(value)
-            } catch (error) {
-                return value
-            }
-        }
-        if (!value || typeof value !== "object") {
-            return String(value || "")
-        }
-        return JSON.stringify(Object.keys(value).sort().map(key => [key, value[key]]))
+        return Versions.key(version)
     }
 
     function loadHistoryVersion(version) {

@@ -341,6 +341,86 @@ OverlayTestCase {
         }
     }
 
+    function quickHistory(path) {
+        const version = (m, at, differs, changes, fields) => ({ "version": { "m": m, "c": 1, "d": "00" }, "at": at, "differs": differs, "changes": changes, "loaded": fields !== null, "fields": fields || [] })
+        const value = (name, label, text, secret = false, differs = false) => ({ "name": name, "label": label, "value": text, "shown": text, "masked": "••••••••••", "secret": secret, "multiline": false, "differs": differs })
+        const versions = [version(3000, 2000000000000 - 60000, [], [{ "name": "username", "label": "Username", "kind": "changed" }], [value("username", "Username", "octocat")])]
+        versions.push(version(2000, 2000000000000 - 3600000, ["Password"], [{ "name": "password", "label": "Password", "kind": "changed" }, { "name": "notes", "label": "Notes", "kind": "removed" }], null))
+        for (let index = 0; index < 8; ++index) {
+            versions.push(version(1000 - index, 2000000000000 - 7200000 - index * 60000, ["Password"], [], [value("password", "Password", "old " + index, true, true)]))
+        }
+        return { "path": path, "versions": versions }
+    }
+
+    function test_quick_history_opens_from_details_highlights_changes_copies_and_restores() {
+        open("github")
+        root.showDetails()
+        root.setDetails("/Work/GitHub", githubFields(), [], "", 0)
+        settle()
+        const history = item("detailsHistoryButton")
+        compare(history.shortcut, "Ctrl+H", "the hint shows the real shortcut")
+        click(history)
+        compare(root.view, "history")
+        compare(historyRequests, [["history", "/Work/GitHub"]])
+        verify(!child("historyList").visible && !child("historyEmpty").visible, "nothing claims to be empty while it loads")
+        const windowHeight = root.height
+        root.setHistory(quickHistory("/Work/GitHub"))
+        settle()
+        compare(child("historyList").count, 10, "ten versions are listed")
+        compare(item("versionSummary:1").text, "Changed Password  ·  Removed Notes")
+        compare(item("versionDiffers:1").text, "Different from now: Password")
+        click(item("version:1"))
+        compare(historyRequests[1].slice(0, 2), ["version", "/Work/GitHub"], "values load only when a version opens")
+        root.setHistoryVersion({ "path": "/Work/GitHub", "version": { "m": 2000, "c": 1, "d": "00" }, "fields": [
+            { "name": "username", "label": "Username", "value": "octocat", "shown": "octocat", "masked": "••••••••••", "secret": false, "multiline": false, "differs": false },
+            { "name": "password", "label": "Password", "value": "hunter2", "shown": "hunter2", "masked": "••••••••••", "secret": true, "multiline": false, "differs": true }
+        ] })
+        settle()
+        const body = item("versionBody:1")
+        tryVerify(() => findChild(body, "versionValue:password") !== null && findChild(body, "versionValue:password").visible, 2000)
+        compare(findChild(body, "versionValue:password").text, "••••••••••", "secrets stay masked")
+        verify(findChild(body, "versionChangeTint:password").visible, "the field changed by that save is tinted")
+        verify(!findChild(body, "versionChangeTint:username").visible)
+        compare(findChild(body, "versionRemoved:1").text, "Removed in this version: Notes")
+        click(findChild(body, "versionShow:password"))
+        compare(findChild(body, "versionValue:password").text, "hunter2")
+        const copy = findChild(body, "versionCopy:password")
+        copy.forceActiveFocus()
+        keyClick(Qt.Key_Return)
+        compare(copiedValues[copiedValues.length - 1][0], "hunter2", "a value is copied from the version by keyboard")
+        compare(root.height, windowHeight, "the window keeps its size")
+        click(findChild(body, "restoreVersion:2000"))
+        const confirm = findChild(root, "quickRestoreDialog")
+        verifyDialogInPanel(confirm)
+        click(findChild(confirm, "restoreVersionAccept"))
+        const restore = historyRequests[historyRequests.length - 1]
+        compare(restore.slice(0, 3), ["restore", "/Work/GitHub", { "m": 2000, "c": 1, "d": "00" }])
+        compare(root.view, "details", "after Restore the details show again")
+        click(item("detailsHistoryButton"))
+        root.setHistory(quickHistory("/Work/GitHub"))
+        settle()
+        click(item("version:0"))
+        settle()
+        keyClick(Qt.Key_Escape)
+        compare(root.view, "history", "Escape closes the open version first")
+        compare(child("quickHistory").openVersion, "")
+        keyClick(Qt.Key_Escape)
+        compare(root.view, "details", "then goes back to the details")
+    }
+
+    function test_quick_history_without_versions_says_so() {
+        open("github")
+        root.showDetails()
+        root.setDetails("/Work/GitHub", githubFields(), [], "", 0)
+        settle()
+        root.showHistory()
+        root.setHistory({ "path": "/Work/GitLab", "versions": [] })
+        verify(!child("historyEmpty").visible, "a reply for another entry is ignored")
+        root.setHistory({ "path": "/Work/GitHub", "versions": [] })
+        settle()
+        verify(child("historyEmpty").visible)
+    }
+
     function test_details_show_any_fields_and_copy_the_main_secret() {
         const [note, card] = kindEntries()
         root.setEntries(entries.concat([note, withChanges(card, { "ending": "•••• •••• •••• 1111" })]), ["Personal", "Work"])

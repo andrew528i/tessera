@@ -1526,10 +1526,10 @@ TestCase {
 
     function historyForTest(path) {
         return { "path": path, "versions": [
-            { "version": { "m": 2000, "c": 1, "d": "00000000000000000000000000000000" }, "at": 2000000000000 - 600000, "differs": [], "fields": [
+            { "version": { "m": 2000, "c": 1, "d": "00000000000000000000000000000000" }, "at": 2000000000000 - 600000, "differs": [], "changes": [{ "name": "username", "label": "Username", "kind": "changed" }], "fields": [
                 { "name": "username", "label": "Username", "value": "octocat", "shown": "octocat", "masked": "••••••••••", "secret": false, "multiline": false, "differs": false }
             ] },
-            { "version": { "m": 1000, "c": 1, "d": "00000000000000000000000000000000" }, "at": 2000000000000 - 3600000, "differs": ["Username", "Password"], "fields": [
+            { "version": { "m": 1000, "c": 1, "d": "00000000000000000000000000000000" }, "at": 2000000000000 - 3600000, "differs": ["Username", "Password"], "changes": [{ "name": "password", "label": "Password", "kind": "changed" }, { "name": "urls", "label": "Website", "kind": "added" }, { "name": "notes", "label": "Notes", "kind": "removed" }], "fields": [
                 { "name": "username", "label": "Username", "value": "old-cat", "shown": "old-cat", "masked": "••••••••••", "secret": false, "multiline": false, "differs": true },
                 { "name": "password", "label": "Password", "value": "hunter2", "shown": "hunter2", "masked": "••••••••••", "secret": true, "multiline": false, "differs": true }
             ] }
@@ -1548,14 +1548,23 @@ TestCase {
         main.handleScreen("history", historyForTest("/Work/GitHub"))
         settle()
         tryVerify(() => named("versionSummary:1") !== null, 3000, "the versions are listed")
-        compare(named("versionSummary:0").text, "Same as now")
-        compare(named("versionSummary:1").text, "Different from now: Username, Password")
+        compare(named("versionSummary:0").text, "Changed Username", "each version says what that save changed")
+        compare(named("versionDiffers:0").text, "Same as now")
+        compare(named("versionSummary:1").text, "Changed Password  ·  Added Website  ·  Removed Notes")
+        compare(named("versionDiffers:1").text, "Different from now: Username, Password")
+        verify(named("versionSummary:1").color !== named("versionDiffers:1").color, "changed in that save and different from now never look alike")
         verify(named("versionDate:1").text.length > 0)
         verify(named("restoreVersion:1000") === null || !effectivelyVisible(named("restoreVersion:1000")), "a closed version shows no actions")
         press("version:1")
         settle()
         compare(named("versionValue:username").text, "old-cat")
         compare(named("versionValue:password").text, "••••••••••")
+        verify(effectivelyVisible(named("versionChangeTint:password")), "the field changed by that save is tinted")
+        compare(named("versionChange:password").text, "Changed")
+        verify(!effectivelyVisible(named("versionChangeTint:username")), "a field only different from now is not marked as changed there")
+        compare(named("versionLabel:username").text, "Username · was this")
+        tryVerify(() => effectivelyVisible(named("versionRemoved:1")), 2000)
+        compare(named("versionRemoved:1").text, "Removed in this version: Notes")
         press("versionShow:password")
         compare(named("versionValue:password").text, "hunter2")
         press("versionCopy:password")

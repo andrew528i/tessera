@@ -4121,6 +4121,10 @@
         <source>Copy the code</source>
         <translation>Skopiuj kod</translation>
     </message>
+    <message>
+        <source>History</source>
+        <translation>Historia</translation>
+    </message>
 </context>
 <context>
     <name>OverlayButton</name>
@@ -6958,6 +6962,105 @@
     <message>
         <source>Cancel</source>
         <translation>Anuluj</translation>
+    </message>
+</context>
+<context>
+    <name>HistoryView</name>
+    <message>
+        <source>Changed %1</source>
+        <translation>Zmieniono: %1</translation>
+    </message>
+    <message>
+        <source>Added %1</source>
+        <translation>Dodano: %1</translation>
+    </message>
+    <message>
+        <source>Removed %1</source>
+        <translation>Usunięto: %1</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Wstecz</translation>
+    </message>
+    <message>
+        <source>Earlier versions</source>
+        <translation>Wcześniejsze wersje</translation>
+    </message>
+    <message>
+        <source>Loading history…</source>
+        <translation>Wczytywanie historii…</translation>
+    </message>
+    <message>
+        <source>Click a version to see what it held. Fields changed by that save are marked.</source>
+        <translation>Kliknij wersję, aby zobaczyć, co zawierała. Pola zmienione przy tym zapisie są oznaczone.</translation>
+    </message>
+    <message>
+        <source>Different from now: %1</source>
+        <translation>Inaczej niż teraz: %1</translation>
+    </message>
+    <message>
+        <source>Same as now</source>
+        <translation>Tak samo jak teraz</translation>
+    </message>
+    <message>
+        <source>Loading…</source>
+        <translation>Ładowanie…</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Spróbuj ponownie</translation>
+    </message>
+    <message>
+        <source>%1 · was this</source>
+        <translation>%1 · było tak</translation>
+    </message>
+    <message>
+        <source>Added</source>
+        <translation>Dodano</translation>
+    </message>
+    <message>
+        <source>Changed</source>
+        <translation>Zmieniono</translation>
+    </message>
+    <message>
+        <source>Not set</source>
+        <translation>Nie ustawiono</translation>
+    </message>
+    <message>
+        <source>Hide %1</source>
+        <translation>Ukryj: %1</translation>
+    </message>
+    <message>
+        <source>Show %1</source>
+        <translation>Pokaż: %1</translation>
+    </message>
+    <message>
+        <source>%1 copied for 15 seconds.</source>
+        <translation>%1 kopiowany przez 15 sekund.</translation>
+    </message>
+    <message>
+        <source>Copy %1</source>
+        <translation>Kopiuj: %1</translation>
+    </message>
+    <message>
+        <source>Removed in this version: %1</source>
+        <translation>Usunięto w tej wersji: %1</translation>
+    </message>
+    <message>
+        <source>Restore this version</source>
+        <translation>Przywróć tę wersję</translation>
+    </message>
+    <message>
+        <source>No earlier versions yet</source>
+        <translation>Brak wcześniejszych wersji</translation>
+    </message>
+    <message>
+        <source>When you change this entry, the values it had before are kept here.</source>
+        <translation>Gdy zmienisz ten wpis, poprzednie wartości zostaną zachowane tutaj.</translation>
+    </message>
+    <message>
+        <source>Could not load</source>
+        <translation>Nie udało się wczytać</translation>
     </message>
 </context>
 </TS>

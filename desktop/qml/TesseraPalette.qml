@@ -18,6 +18,7 @@ QtObject {
     readonly property color highlightedText: dark ? "#ffffff" : "#ffffff"
     readonly property color selection: dark ? "#262c35" : "#e6e9ef"
     readonly property color danger: dark ? "#f05252" : "#d93a3a"
+    readonly property color changeTint: Qt.rgba(highlight.r, highlight.g, highlight.b, dark ? 0.16 : 0.10)
     readonly property color warning: dark ? "#f5b544" : "#b0730a"
     readonly property color warningText: dark ? "#f5b544" : "#8a5a00"
     readonly property color synced: dark ? "#6fc28b" : "#2a8a52"

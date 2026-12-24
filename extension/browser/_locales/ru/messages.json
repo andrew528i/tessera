@@ -270,5 +270,43 @@
   },
   "undoFill": {
     "message": "Отменить"
+  },
+  "saveAsk": {
+    "message": "Сохранить этот вход в Tessera?"
+  },
+  "updateAsk": {
+    "message": "Обновить пароль для $USER$ на $SITE$?",
+    "placeholders": {
+      "user": {
+        "content": "$1"
+      },
+      "site": {
+        "content": "$2"
+      }
+    }
+  },
+  "saveLogin": {
+    "message": "Сохранить"
+  },
+  "updatePassword": {
+    "message": "Обновить"
+  },
+  "notNow": {
+    "message": "Не сейчас"
+  },
+  "neverSite": {
+    "message": "Никогда для этого сайта"
+  },
+  "savedTitle": {
+    "message": "Сохранено в Tessera"
+  },
+  "updatedTitle": {
+    "message": "Пароль обновлён в Tessera"
+  },
+  "addedTitle": {
+    "message": "Логин добавлен в Tessera"
+  },
+  "strongPassword": {
+    "message": "Надёжный пароль"
   }
 }

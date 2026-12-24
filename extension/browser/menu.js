@@ -4,7 +4,7 @@ const token = location.hash.slice(1);
 const UNLOCK_POLL_MILLIS = 1500;
 const node = (id) => document.getElementById(id);
 const pictures = new Map();
-const menu = { items: [], all: null, details: null, query: "", active: -1, pending: 0, busy: false, seen: !("isVisible" in IntersectionObserverEntry.prototype) };
+const menu = { items: [], all: null, details: null, query: "", active: -1, pending: 0, enter: false, busy: false, seen: !("isVisible" in IntersectionObserverEntry.prototype) };
 
 function report() {
   const list = node("list");
@@ -15,6 +15,7 @@ function report() {
 }
 
 function show(state, value) {
+  menu.enter &&= state === "loading";
   node("list").hidden = true;
   showState(state, value);
   report();
@@ -24,6 +25,13 @@ function cardTile() {
   const box = element("span", "tile");
   box.style.background = tileColor("card");
   box.append(icon("card"));
+  return box;
+}
+
+function keyTile() {
+  const box = element("span", "tile");
+  box.style.background = tileColor("key");
+  box.append(icon("key"));
   return box;
 }
 
@@ -118,7 +126,7 @@ function draw(items) {
       row.setAttribute("role", "option");
       const words = element("span", "text");
       words.append(element("span", "title", item.title || text("noTitle")), element("span", "subtitle", details(item)));
-      row.append(item.number === undefined ? tile(item, pictures) : cardTile(), words);
+      row.append(item.generated ? keyTile() : item.number === undefined ? tile(item, pictures) : cardTile(), words);
       row.addEventListener("mouseenter", () => select(index, true));
       row.addEventListener("click", (event) => {
         if (event.isTrusted) {
@@ -136,6 +144,10 @@ function draw(items) {
     move(pending);
   }
   report();
+  if (menu.enter && menu.items[menu.active]) {
+    menu.enter = false;
+    choose(menu.items[menu.active]);
+  }
 }
 
 function waitForUnlock() {
@@ -170,7 +182,9 @@ async function load() {
     waitForUnlock();
     return;
   }
-  if (reply.kind === "card") {
+  if (reply.kind === "generate") {
+    render([{ id: "generated", title: text("strongPassword"), generated: reply.generated }], (item) => item.generated);
+  } else if (reply.kind === "card") {
     const cards = reply.cards.map((card) => ({ ...card, number: card.last ?? "" }));
     if (!cards.length) {
       show("no_cards");
@@ -234,6 +248,8 @@ addEventListener("message", (event) => {
     move(message.key === "ArrowDown" ? 1 : -1);
   } else if (message.key === "Enter" && menu.items[menu.active] && !node("list").hidden) {
     choose(menu.items[menu.active]);
+  } else if (message.key === "Enter" && node("list").hidden && node("state").dataset.state === "loading") {
+    menu.enter = true;
   } else if (message.key === "Enter" && node("unlock")) {
     node("unlock").run();
   }

@@ -270,5 +270,43 @@
   },
   "undoFill": {
     "message": "Annuler"
+  },
+  "saveAsk": {
+    "message": "Enregistrer cet identifiant dans Tessera ?"
+  },
+  "updateAsk": {
+    "message": "Mettre à jour le mot de passe de $USER$ sur $SITE$ ?",
+    "placeholders": {
+      "user": {
+        "content": "$1"
+      },
+      "site": {
+        "content": "$2"
+      }
+    }
+  },
+  "saveLogin": {
+    "message": "Enregistrer"
+  },
+  "updatePassword": {
+    "message": "Mettre à jour"
+  },
+  "notNow": {
+    "message": "Pas maintenant"
+  },
+  "neverSite": {
+    "message": "Jamais pour ce site"
+  },
+  "savedTitle": {
+    "message": "Enregistré dans Tessera"
+  },
+  "updatedTitle": {
+    "message": "Mot de passe mis à jour dans Tessera"
+  },
+  "addedTitle": {
+    "message": "Identifiant ajouté dans Tessera"
+  },
+  "strongPassword": {
+    "message": "Mot de passe fort"
   }
 }

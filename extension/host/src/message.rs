@@ -220,6 +220,7 @@ pub struct Judged {
     pub roles: Vec<Option<&'static str>>,
     pub continues: bool,
     pub sure_code: bool,
+    pub sign_ups: Vec<usize>,
 }
 
 pub fn read(reader: &mut impl Read) -> Result<Option<Zeroizing<Vec<u8>>>, Refusal> {

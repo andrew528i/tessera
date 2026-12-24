@@ -129,7 +129,8 @@ INLINE = (
     "const root = host && host.openOrClosedShadowRoot;"
     "const box = (node) => { if (!node || !node.isConnected) return null; const r = node.getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2, top: r.top, left: r.left, width: r.width, height: r.height}; };"
     "const notice = root && root.querySelector('.notice');"
-    "return {menu: box(root && root.querySelector('iframe')), notice: notice ? {text: notice.textContent, undo: box(notice.querySelector('button'))} : null};"
+    "return {menu: box(root && root.querySelector('iframe')), notice: notice ? {text: notice.querySelector('.words').textContent, ask: notice.classList.contains('ask'),"
+    " buttons: Object.fromEntries([...notice.querySelectorAll('button')].map((button) => [button.textContent, box(button)]))} : null};"
 )
 
 MENU = (
@@ -346,7 +347,7 @@ def main():
     arguments = parser.parse_args()
 
     pages = pathlib.Path(__file__).resolve().parent / "pages"
-    servers = [http.server.ThreadingHTTPServer((address, arguments.port), functools.partial(Quiet, directory=str(pages))) for address in ("127.0.0.1", "127.0.0.2")]
+    servers = [http.server.ThreadingHTTPServer((address, arguments.port), functools.partial(Quiet, directory=str(pages))) for address in ("127.0.0.1", "127.0.0.2", "127.0.0.3")]
     for server in servers:
         threading.Thread(target=server.serve_forever, daemon=True).start()
     site = f"http://127.0.0.1:{arguments.port}"
@@ -934,7 +935,8 @@ def main():
             b.shot_page("inline-code-filled")
             check("a calm notice names the login whose code was filled", english("codeFilled").replace("$TITLE$", SECOND) in notice["text"] and SECOND_USERNAME in notice["text"], notice)
             check("no menu covers the filled code", b.inline()["menu"] is None)
-            b.click_at(notice["undo"]["x"], notice["undo"]["y"])
+            undo = notice["buttons"][english("undoFill")]
+            b.click_at(undo["x"], undo["y"])
             check("Undo takes the code back out", wait("the code to go", lambda: code_of() == "" or None) and b.inline()["notice"] is None)
             sign_in("boxes", SECOND)
             b.click("document.getElementById('next')")
@@ -962,6 +964,107 @@ def main():
             time.sleep(3)
             check("no code is filled by itself on another site", code_of() == "")
 
+        def saving():
+            fresh = f"http://127.0.0.3:{arguments.port}"
+            entries = lambda: [entry for entry in desk.call({"op": "list"}) if any(url.startswith(fresh) for url in entry["urls"])]
+            entry_of = lambda name: next((entry for entry in entries() if entry["username"] == name), None)
+            password_of = lambda entry: desk.call({"op": "reveal", "id": entry["id"], "field": "password"})["value"]
+            notice_of = lambda title: wait(f"the notice {title}", lambda: (lambda notice: notice if notice and title in notice["text"] else None)(b.inline()["notice"]), 10)
+
+            def press(notice, label):
+                button = notice["buttons"][label]
+                b.click_at(button["x"], button["y"])
+
+            def type_into(field, text):
+                b.click(f"document.getElementById('{field}')")
+                b.keys(ESCAPE)
+                b.type_page(text)
+
+            def sign_in(name, password):
+                b.open(fresh + "/account.html")
+                type_into("username", name)
+                type_into("password", password)
+                b.click("document.getElementById('submit')")
+                wait("the next page", lambda: b.values("return document.title === 'Welcome' || null;"))
+
+            b.open(fresh + "/register.html")
+            type_into("username", "typed@example.com")
+            type_into("new", "Typed-Secret-77")
+            type_into("confirm", "Typed-Secret-77")
+            check("nothing is saved before the sign-up is sent", entry_of("typed@example.com") is None)
+            b.click("document.getElementById('submit')")
+            notice = notice_of(english("savedTitle"))
+            b.shot_page("save-signed-up")
+            typed = entry_of("typed@example.com")
+            check("a sign-up the user typed is saved once it is sent", typed and password_of(typed) == "Typed-Secret-77", typed)
+            press(notice, english("undoFill"))
+            wait("the save to be taken back", lambda: entry_of("typed@example.com") is None or None)
+            check("Undo takes the new login back out", entry_of("typed@example.com") is None)
+            desk.call({"op": "purge", "id": typed["id"]})
+
+            b.open(fresh + "/register.html")
+            type_into("username", "made@example.com")
+            b.click("document.getElementById('new')")
+            menu = b.auto_menu()
+            view = wait("the strong password row", lambda: (lambda view: view if view and view["rows"] else None)(b.menu_view()))
+            b.shot_page("save-strong-password")
+            check("a new-password field offers a strong password", view["rows"] == [english("strongPassword")], view)
+            time.sleep(1.0)
+            b.click_at(menu["left"] + 60, menu["top"] + 40 + 23)
+            filled = wait("the strong password", lambda: (lambda found: found if found[0] else None)(b.values("return [document.getElementById('new').value, document.getElementById('confirm').value];")))
+            check("both new-password fields get the same strong password", filled[0] == filled[1] and len(filled[0]) >= 16, filled)
+            notice_of(english("savedTitle"))
+            made = entry_of("made@example.com")
+            check("a generated password is saved at once, before the form is sent", made and password_of(made) == filled[0], made)
+            created.append(made["id"])
+            b.click("document.getElementById('submit')")
+            wait("the next page", lambda: b.values("return document.title === 'Welcome' || null;"))
+            time.sleep(2)
+            check("sending the sign-up afterwards keeps one login", [entry["username"] for entry in entries()].count("made@example.com") == 1)
+
+            sign_in("walk@example.com", "Walk-Secret-1")
+            notice = notice_of(english("saveAsk"))
+            b.shot_page("save-ask")
+            check("a sign-in with a login Tessera does not know only asks", entry_of("walk@example.com") is None and "walk@example.com" in notice["text"], notice)
+            press(notice, english("saveLogin"))
+            notice_of(english("savedTitle"))
+            walk = entry_of("walk@example.com")
+            check("Save stores the login", walk and password_of(walk) == "Walk-Secret-1", walk)
+            created.append(walk["id"])
+
+            sign_in("walk@example.com", "Other-Secret-2")
+            asked = english("updateAsk").replace("$USER$", "walk@example.com").replace("$SITE$", fresh.split("//")[1])
+            notice = notice_of(asked)
+            b.shot_page("save-update-ask")
+            check("a different password on sign-in never changes the login by itself", password_of(walk) == "Walk-Secret-1")
+            press(notice, english("notNow"))
+            time.sleep(1)
+            check("Not now keeps the stored password", password_of(walk) == "Walk-Secret-1")
+            sign_in("walk@example.com", "Other-Secret-2")
+            press(notice_of(asked), english("updatePassword"))
+            notice_of(english("updatedTitle"))
+            check("Update replaces the password and keeps the old one in History", password_of(walk) == "Other-Secret-2" and desk.call({"op": "item", "id": walk["id"]})["history"] > 0)
+            sign_in("walk@example.com", "Other-Secret-2")
+            time.sleep(2.5)
+            check("the same login and password ask nothing", not (b.inline()["notice"] or {}).get("ask"))
+
+            b.open(fresh + "/change.html")
+            type_into("current", "Other-Secret-2")
+            type_into("new", "Changed-Secret-3")
+            type_into("confirm", "Changed-Secret-3")
+            b.click("document.getElementById('submit')")
+            notice = notice_of(english("updateAsk").replace("$USER$", "walk@example.com").replace("$SITE$", fresh.split("//")[1]))
+            check("a password change form asks before it updates", password_of(walk) == "Other-Secret-2")
+            press(notice, english("updatePassword"))
+            notice_of(english("updatedTitle"))
+            check("the changed password is stored after Update", password_of(walk) == "Changed-Secret-3")
+
+            sign_in("never@example.com", "Never-Secret-4")
+            press(notice_of(english("saveAsk")), english("neverSite"))
+            sign_in("someone@example.com", "Never-Secret-5")
+            time.sleep(2.5)
+            check("Never for this site stops asking there", not (b.inline()["notice"] or {}).get("ask") and entry_of("someone@example.com") is None)
+
         guarded("pairing", pairing)
         guarded("locked", locked)
         if arguments.only_shots:
@@ -979,7 +1082,7 @@ def main():
                               ("one-time code", one_time_code), ("cards", cards), ("lock while open", lock_while_open),
                               ("fast Enter in search", search_enter_race), ("code-less login", code_less_login), ("fast and double", fast_and_double),
                               ("menu error state", menu_error_state), ("form-less page", formless), ("insecure card", insecure_card), ("billing address", billing), ("rebuilt checkout", rebuilt_checkout), ("keyboard", keyboard), ("modal and late field", modal_and_late), ("dialling code beside", dial_beside), ("phone sign-in", phone_sign_in), ("masked phone", masked_checkout),
-                              ("keyboard opening", keyboard_open), ("fresh data", fresh_data), ("code after login", code_after_login)]:
+                              ("keyboard opening", keyboard_open), ("fresh data", fresh_data), ("code after login", code_after_login), ("saving", saving)]:
                 if not arguments.only or name in arguments.only:
                     guarded(name, run)
     finally:

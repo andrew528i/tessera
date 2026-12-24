@@ -270,5 +270,43 @@
   },
   "undoFill": {
     "message": "Deshacer"
+  },
+  "saveAsk": {
+    "message": "¿Guardar este inicio de sesión en Tessera?"
+  },
+  "updateAsk": {
+    "message": "¿Actualizar la contraseña de $USER$ en $SITE$?",
+    "placeholders": {
+      "user": {
+        "content": "$1"
+      },
+      "site": {
+        "content": "$2"
+      }
+    }
+  },
+  "saveLogin": {
+    "message": "Guardar"
+  },
+  "updatePassword": {
+    "message": "Actualizar"
+  },
+  "notNow": {
+    "message": "Ahora no"
+  },
+  "neverSite": {
+    "message": "Nunca para este sitio"
+  },
+  "savedTitle": {
+    "message": "Guardado en Tessera"
+  },
+  "updatedTitle": {
+    "message": "Contraseña actualizada en Tessera"
+  },
+  "addedTitle": {
+    "message": "Usuario añadido en Tessera"
+  },
+  "strongPassword": {
+    "message": "Contraseña segura"
   }
 }

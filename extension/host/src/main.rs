@@ -126,9 +126,9 @@ fn judge(origin: &str, page: &Page, previous: Option<&str>) -> Judged {
         let host = |text: &str| tessera_core::site::origin(text).map(|origin| origin.host);
         matches!((host(origin), host(previous)), (Some(now), Some(before)) if tessera_core::site::same_site(&now, &before))
     });
-    let roles = plan::roles(page);
+    let (roles, sign_ups) = tessera_core::browser::judge_with_sign_ups(&page.input, &page.groups, &page.buttons, &page.sections);
     let sure_code = continues && plan::sure_code(page, &roles);
-    Judged { roles: roles.into_iter().map(|role| role.map(|role| role.name())).collect(), continues, sure_code }
+    Judged { roles: roles.into_iter().map(|role| role.map(|role| role.name())).collect(), continues, sure_code, sign_ups }
 }
 
 fn fill(socket: &Path, token: Secret, origin: String, id: Id, page: &Page, anchor: Option<usize>, with_code: bool) -> Result<Filled, &'static str> {

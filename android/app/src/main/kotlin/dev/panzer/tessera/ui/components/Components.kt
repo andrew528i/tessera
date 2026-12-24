@@ -334,6 +334,7 @@ fun TesseraTextField(
     shown: (String) -> String = { it },
     problem: String? = null,
     insist: Boolean = false,
+    highlight: VisualTransformation? = null,
 ) {
     val app = TesseraApplication.of(LocalContext.current)
     var revealed by remember { mutableStateOf(false) }
@@ -390,6 +391,7 @@ fun TesseraTextField(
                 visualTransformation = when {
                     typed != null -> Masked(shown, hidden = secret && !revealed)
                     secret && !revealed -> PasswordVisualTransformation()
+                    highlight != null -> highlight
                     else -> VisualTransformation.None
                 },
                 keyboardOptions = KeyboardOptions(

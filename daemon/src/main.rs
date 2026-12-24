@@ -4,6 +4,7 @@ mod features;
 mod local;
 mod legacy;
 mod nearby;
+mod passkeys;
 mod push;
 mod state;
 mod views;

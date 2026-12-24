@@ -142,6 +142,9 @@ pub enum Request {
     BrowserAnswer { code: String, allow: bool },
     Browsers,
     RemoveBrowser { id: String },
+    PagePasskeys { token: Secret, origin: String, request: String, #[serde(default)] create: bool },
+    PagePasskeySign { token: Secret, origin: String, id: Id, request: String },
+    PagePasskeyCreate { token: Secret, origin: String, request: String },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -806,6 +809,32 @@ pub struct PageCardSecret {
     pub region: Option<Secret>,
     pub postal: Option<Secret>,
     pub country: Option<Secret>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PagePasskey {
+    pub id: Id,
+    pub title: String,
+    pub user_name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PagePasskeys {
+    pub rp_id: String,
+    pub passkeys: Vec<PagePasskey>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PasskeySigned {
+    pub credential: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PasskeyCreated {
+    pub credential: String,
+    pub id: Id,
+    pub title: String,
+    pub saved: tessera_core::webauthn::PasskeySaved,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

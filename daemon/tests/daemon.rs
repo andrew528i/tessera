@@ -7,11 +7,12 @@ use serde_json::Value;
 use tempfile::TempDir;
 use tessera_api::{
     ApiError, BrowserPairing, BrowserPendingView, BrowserView, Client, Code, Created, DeviceView, Entry, EntryRef, ErrorCode, Exported, ExportedPasskey, FieldInput, Generated, GeneratedView, GroupView, HealthView,
-    HiddenDeleted, ImportReport, InviteView, ItemView, ListenView, MoveRef, Moved, PageCardSecret, PageCardView, PageLogin, PageSecret, Request, Revealed, SearchCandidate, SmsCode, Status, Style, SyncReport, WebsiteIconView,
+    HiddenDeleted, ImportReport, InviteView, ItemView, ListenView, MoveRef, Moved, PageCardSecret, PageCardView, PageLogin, PagePasskeys, PageSecret, PasskeyCreated, PasskeySigned, Request, Revealed, SearchCandidate, SmsCode, Status, Style, SyncReport, WebsiteIconView,
 };
 use tessera_core::Kind;
 use tessera_core::members::DeviceKind;
 use tessera_core::item::field;
+use tessera_core::webauthn::{PasskeySaved, Reason};
 use zeroize::Zeroizing;
 
 struct Daemon {
@@ -1333,4 +1334,106 @@ fn a_browser_page_never_sees_a_hidden_space() {
     let copied = browser.call::<Revealed>(&Request::PageValue { token: secret(BROWSER), id: hidden, field: "password".into() }).unwrap_err();
     assert_eq!(copied.code, ErrorCode::NotFound);
     assert_eq!(fill(&mut browser, ordinary).unwrap().password.as_deref().map(String::as_str), Some("Mail secret"));
+}
+
+fn passkey_request(rp_id: &str, user: &str, excluded: &[&str]) -> String {
+    serde_json::json!({
+        "rp": { "id": rp_id, "name": "Example" },
+        "user": { "id": "dXNlcg", "name": user, "displayName": user },
+        "challenge": "Y3JlYXRl",
+        "pubKeyCredParams": [{ "type": "public-key", "alg": -7 }],
+        "excludeCredentials": excluded.iter().map(|id| serde_json::json!({ "type": "public-key", "id": id })).collect::<Vec<_>>(),
+    })
+    .to_string()
+}
+
+fn sign_request(rp_id: &str, allowed: &[&str]) -> String {
+    serde_json::json!({ "rpId": rp_id, "challenge": "c2lnbg", "allowCredentials": allowed.iter().map(|id| serde_json::json!({ "type": "public-key", "id": id })).collect::<Vec<_>>() }).to_string()
+}
+
+fn base64url(text: &str) -> Vec<u8> {
+    use base64::Engine;
+    base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(text).unwrap()
+}
+
+#[test]
+fn a_browser_creates_and_uses_passkeys_that_never_leave_the_daemon() {
+    let daemon = Daemon::start(None);
+    let mut browser = daemon.client();
+    let origin = "https://login.example.com";
+    let listed = |client: &mut Client, request: String, create: bool| client.call::<PagePasskeys>(&Request::PagePasskeys { token: secret(BROWSER), origin: origin.into(), request, create });
+    let made = |client: &mut Client, request: String| client.call::<PasskeyCreated>(&Request::PagePasskeyCreate { token: secret(BROWSER), origin: origin.into(), request });
+    let signed = |client: &mut Client, id, request: String| client.call::<PasskeySigned>(&Request::PagePasskeySign { token: secret(BROWSER), origin: origin.into(), id, request });
+    assert_eq!(made(&mut browser, passkey_request("example.com", "jane@example.com", &[])).unwrap_err().code, ErrorCode::Unpaired);
+
+    let mut desk = daemon.client();
+    desk.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
+    pair(&mut browser, &mut desk);
+    let fields = vec![input(field::TITLE, "Example"), input(field::USERNAME, "Jane@example.com"), input(field::PASSWORD, "old secret"), input(field::URLS, "https://example.com")];
+    let login = desk.call::<Created>(&Request::Create { kind: Kind::Login, fields, group: None }).unwrap().id;
+
+    let created = made(&mut browser, passkey_request("example.com", "jane@example.com", &[])).unwrap();
+    assert_eq!((created.id, created.title.as_str(), created.saved), (login, "Example", PasskeySaved::Added), "the passkey joins the login of the same account");
+    let key = desk.call::<Revealed>(&Request::Reveal { id: login, field: field::PASSKEY_KEY.into(), version: None }).unwrap().value;
+    assert!(!created.credential.contains(key.as_str()), "the private key stays in the vault");
+    let item: ItemView = desk.call(&Request::Item { id: login }).unwrap();
+    let value = |name: &str| item.fields.iter().find(|found| found.name == name).and_then(|found| found.value.clone());
+    assert_eq!(value(field::PASSKEY_RP).as_deref(), Some("example.com"));
+    assert_eq!(value(field::PASSKEY_NAME).as_deref(), Some("jane@example.com"));
+    let password = desk.call::<Revealed>(&Request::Reveal { id: login, field: field::PASSWORD.into(), version: None }).unwrap().value;
+    assert_eq!(password.as_str(), "old secret", "the password is kept");
+    assert_eq!(item.history, 1, "the login before the passkey stays in its history");
+    let credential: Value = serde_json::from_str(&created.credential).unwrap();
+    let credential_id = credential["id"].as_str().unwrap().to_owned();
+    let public_key = base64url(credential["response"]["publicKey"].as_str().unwrap());
+
+    let found = listed(&mut browser, sign_request("example.com", &[]), false).unwrap();
+    assert_eq!(found.rp_id, "example.com");
+    assert_eq!(found.passkeys.iter().map(|passkey| (passkey.id, passkey.title.as_str(), passkey.user_name.as_str())).collect::<Vec<_>>(), [(login, "Example", "jane@example.com")]);
+    assert!(listed(&mut browser, sign_request("example.com", &["AAAA"]), false).unwrap().passkeys.is_empty(), "the site's allow list filters");
+    assert_eq!(listed(&mut browser, sign_request("evil.com", &[]), false).unwrap_err().code, ErrorCode::Refused { reason: Reason::Security });
+    assert_eq!(listed(&mut browser, passkey_request("example.com", "bob", &[]), true).unwrap().rp_id, "example.com");
+    let rsa = passkey_request("example.com", "bob", &[]).replace("-7", "-257");
+    assert_eq!(listed(&mut browser, rsa, true).unwrap_err().code, ErrorCode::Refused { reason: Reason::NotSupported }, "the browser hands a key type Tessera does not make to the security key");
+
+    let assertion: Value = serde_json::from_str(&signed(&mut browser, login, sign_request("example.com", &[&credential_id])).unwrap().credential).unwrap();
+    let response = &assertion["response"];
+    let client_data = base64url(response["clientDataJSON"].as_str().unwrap());
+    let client: Value = serde_json::from_slice(&client_data).unwrap();
+    assert_eq!((client["type"].as_str(), client["origin"].as_str()), (Some("webauthn.get"), Some(origin)));
+    let hash = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, &client_data);
+    let message = [base64url(response["authenticatorData"].as_str().unwrap()), hash.as_ref().to_vec()].concat();
+    let verified = aws_lc_rs::signature::UnparsedPublicKey::new(&aws_lc_rs::signature::ECDSA_P256_SHA256_ASN1, &public_key[26..]).verify(&message, &base64url(response["signature"].as_str().unwrap()));
+    assert!(verified.is_ok(), "the daemon signs for the key it created");
+    assert_eq!(signed(&mut browser, login, sign_request("other.example.com", &[])).unwrap_err().code, ErrorCode::Refused { reason: Reason::Security });
+    assert_eq!(signed(&mut browser, login, sign_request("example.com", &["AAAA"])).unwrap_err().code, ErrorCode::Refused { reason: Reason::NotAllowed });
+
+    assert_eq!(made(&mut browser, passkey_request("example.com", "jane@example.com", &[&credential_id])).unwrap_err().code, ErrorCode::Refused { reason: Reason::InvalidState });
+    let second = made(&mut browser, passkey_request("example.com", "bob@example.com", &[])).unwrap();
+    assert_eq!((second.title.as_str(), second.saved), ("Example", PasskeySaved::Created), "another account gets a new login");
+    assert!(titles(&mut desk).iter().filter(|title| *title == "Example").count() == 2, "the app sees the new login at once");
+    assert_eq!(listed(&mut browser, sign_request("example.com", &[]), false).unwrap().passkeys.len(), 2);
+
+    desk.call::<()>(&Request::Lock).unwrap();
+    assert_eq!(made(&mut browser, passkey_request("example.com", "carol@example.com", &[])).unwrap_err().code, ErrorCode::Locked);
+    assert_eq!(signed(&mut browser, login, sign_request("example.com", &[])).unwrap_err().code, ErrorCode::Locked);
+}
+
+#[test]
+fn a_browser_never_signs_with_a_hidden_space_passkey() {
+    let daemon = Daemon::start(None);
+    let mut desk = daemon.client();
+    desk.call::<()>(&Request::InitWithHidden { password: secret("correct horse battery"), hidden: secret("quiet hidden room"), name: None }).unwrap();
+    desk.call::<()>(&Request::Lock).unwrap();
+    unlock(&mut desk, "quiet hidden room").unwrap();
+    let mut browser = daemon.client();
+    pair(&mut browser, &mut desk);
+    let made = browser.call::<PasskeyCreated>(&Request::PagePasskeyCreate { token: secret(BROWSER), origin: "https://example.com".into(), request: passkey_request("example.com", "jane", &[]) });
+    assert_eq!(made.unwrap_err().code, ErrorCode::Locked, "an open hidden space looks locked, nothing is saved into it");
+    let mut other = daemon.client();
+    unlock(&mut other, "correct horse battery").unwrap();
+    let created = browser.call::<PasskeyCreated>(&Request::PagePasskeyCreate { token: secret(BROWSER), origin: "https://example.com".into(), request: passkey_request("example.com", "jane", &[]) }).unwrap();
+    assert!(titles(&mut desk).is_empty(), "the hidden space did not get the passkey");
+    let listed: PagePasskeys = browser.call(&Request::PagePasskeys { token: secret(BROWSER), origin: "https://example.com".into(), request: sign_request("example.com", &[]), create: false }).unwrap();
+    assert_eq!(listed.passkeys.iter().map(|passkey| passkey.id).collect::<Vec<_>>(), [created.id]);
 }

@@ -33,6 +33,7 @@ use tessera_net::{Invite, PeerClient};
 use zeroize::Zeroizing;
 
 use crate::browsers;
+use crate::passkeys;
 use crate::state::{Shared, locked};
 use crate::views;
 
@@ -130,6 +131,13 @@ impl Drop for Session {
     }
 }
 
+fn announce(shared: &Shared) {
+    shared.wake.notify_one();
+    if let Some(push) = &shared.push {
+        push.changed(None);
+    }
+}
+
 fn ok(value: impl Serialize) -> Reply {
     Ok(serde_json::to_value(value).expect("replies always serialize"))
 }
@@ -164,6 +172,17 @@ impl Session {
             Request::PageCards { token } => self.page("cards", &token, page_cards),
             Request::PageCard { token, id } => self.page("card", &token, |vault| page_card(vault, id)),
             Request::BrowserPair { name, token } => self.browser_pair(&name, &token),
+            Request::PagePasskeys { token, origin, request, create } => {
+                self.page("passkeys", &token, |vault| ok(passkeys::list(vault, &origin, &request, create)?))
+            }
+            Request::PagePasskeySign { token, origin, id, request } => self.page("passkey", &token, |vault| ok(passkeys::sign(vault, &origin, id, &request)?)),
+            Request::PagePasskeyCreate { token, origin, request } => {
+                let reply = self.page("new passkey", &token, |vault| ok(passkeys::create(vault, &origin, &request)?));
+                if reply.is_ok() {
+                    announce(&self.shared);
+                }
+                reply
+            }
             request => self.unlocked(request),
         }
     }
@@ -184,10 +203,7 @@ impl Session {
 
     fn changed(&mut self) {
         self.dirty = true;
-        self.shared.wake.notify_one();
-        if let Some(push) = &self.shared.push {
-            push.changed(None);
-        }
+        announce(&self.shared);
     }
 
     fn query(&mut self, request: Request) -> Reply {
@@ -535,7 +551,10 @@ impl Session {
             | Request::PageIcons { .. }
             | Request::PageCards { .. }
             | Request::PageCard { .. }
-            | Request::BrowserPair { .. } => unreachable!("handled before unlocking"),
+            | Request::BrowserPair { .. }
+            | Request::PagePasskeys { .. }
+            | Request::PagePasskeySign { .. }
+            | Request::PagePasskeyCreate { .. } => unreachable!("handled before unlocking"),
             Request::BrowserPending => ok(self.shared.browsers.pending()),
             Request::BrowserAnswer { code, allow } => {
                 self.shared.browsers.answer(&code, allow)?;
@@ -604,7 +623,7 @@ impl Session {
             self.shared.with_browser_vault(run)
         })();
         if let Err(error) = &reply
-            && !matches!(error.code, ErrorCode::Locked | ErrorCode::NotFound | ErrorCode::Unpaired)
+            && !matches!(error.code, ErrorCode::Locked | ErrorCode::NotFound | ErrorCode::Unpaired | ErrorCode::Refused { .. })
         {
             eprintln!("tesserad: browser request {name} failed: {:?}", error.code);
         }

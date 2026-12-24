@@ -138,6 +138,7 @@
       const active = deepActive();
       if (active && state.offers.has(active)) {
         if (reply?.coding) {
+          presented.add(active);
           state.invited = null;
         } else if (state.invited !== active && presentable(active)) {
           state.invited = active;

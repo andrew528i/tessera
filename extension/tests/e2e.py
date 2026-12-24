@@ -985,6 +985,7 @@ def main():
             b.open(plain + "/code.html")
             code = wait("the only code of the site", lambda: code_of() or None, 10)
             check("the code of a site's only login with one is filled by itself", len(code) == 6 and code.isdigit(), code)
+            check("the notice stands alone, without a menu over the filled code", b.no_menu())
             check("its notice names that login", english("codeFilled").replace("$TITLE$", "Single codes") in wait("the notice", lambda: b.inline()["notice"])["text"])
             created.append(create(desk, "login", [("title", "Second codes"), ("username", "two@example.com"), ("password", "e2e-Two-7"), ("urls", plain),
                                                   ("totp", "otpauth://totp/Two?secret=JBSWY3DPEHPK3PXP")]))

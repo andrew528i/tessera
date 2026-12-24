@@ -217,6 +217,7 @@ function tesseraPage(mode, origin, signature, values) {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, value);
     field.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
   };
+  globalThis.tesseraFilledFields = new WeakSet(targets.map(({ field }) => field));
   for (const { field, wanted, value, prefix, code, national } of targets) {
     if (wanted === "select") {
       if (field.selectedIndex === Number(value)) {
@@ -243,7 +244,6 @@ function tesseraPage(mode, origin, signature, values) {
       resting.setSelectionRange(resting.value.length, resting.value.length);
     }
   }
-  globalThis.tesseraFilledFields = new WeakSet(targets.map(({ field }) => field));
   globalThis.tesseraFilled = {
     at: performance.now(),
     indexes: targets.filter(({ wanted }) => wanted !== "select").map(({ field }) => inputs.indexOf(field)),

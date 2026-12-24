@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  if (!globalThis.CredentialsContainer || !globalThis.PublicKeyCredential || window.top !== window) {
+  if (!globalThis.CredentialsContainer || !globalThis.PublicKeyCredential) {
     return;
   }
   const CHANNEL = "tessera-webauthn";
@@ -92,37 +92,36 @@
     return value;
   }
 
-  function fields(target, values) {
-    Object.defineProperties(target, Object.fromEntries(Object.entries(values).map(([name, value]) => [name, { value, writable: true, configurable: true, enumerable: typeof value !== "function" }])));
-    return target;
+  function shaped(base, values, methods) {
+    const read = Object.entries(values).map(([name, value]) => [name, { get: { [name]: () => value }[name], enumerable: true, configurable: true }]);
+    const calls = Object.entries(methods).map(([name, value]) => [name, { value, writable: true, enumerable: true, configurable: true }]);
+    return Object.create(Object.create(base, Object.fromEntries([...read, ...calls])));
   }
 
   function credential(json, created) {
     const reply = json.response;
     const response = created
-      ? fields(Object.create(AuthenticatorAttestationResponse.prototype), {
-          clientDataJSON: decode(reply.clientDataJSON),
-          attestationObject: decode(reply.attestationObject),
-          getTransports: () => [...reply.transports],
-          getAuthenticatorData: () => decode(reply.authenticatorData),
-          getPublicKey: () => decode(reply.publicKey),
-          getPublicKeyAlgorithm: () => reply.publicKeyAlgorithm,
-        })
-      : fields(Object.create(AuthenticatorAssertionResponse.prototype), {
+      ? shaped(
+          AuthenticatorAttestationResponse.prototype,
+          { clientDataJSON: decode(reply.clientDataJSON), attestationObject: decode(reply.attestationObject) },
+          {
+            getTransports: () => [...reply.transports],
+            getAuthenticatorData: () => decode(reply.authenticatorData),
+            getPublicKey: () => decode(reply.publicKey),
+            getPublicKeyAlgorithm: () => reply.publicKeyAlgorithm,
+          },
+        )
+      : shaped(AuthenticatorAssertionResponse.prototype, {
           clientDataJSON: decode(reply.clientDataJSON),
           authenticatorData: decode(reply.authenticatorData),
           signature: decode(reply.signature),
           userHandle: reply.userHandle ? decode(reply.userHandle) : null,
-        });
-    return fields(Object.create(PublicKeyCredential.prototype), {
-      id: json.id,
-      rawId: decode(json.rawId),
-      type: json.type,
-      authenticatorAttachment: json.authenticatorAttachment,
-      response,
-      getClientExtensionResults: () => structuredClone(json.clientExtensionResults ?? {}),
-      toJSON: () => structuredClone(json),
-    });
+        }, {});
+    return shaped(
+      PublicKeyCredential.prototype,
+      { id: json.id, rawId: decode(json.rawId), type: json.type, authenticatorAttachment: json.authenticatorAttachment, response },
+      { getClientExtensionResults: () => structuredClone(json.clientExtensionResults ?? {}), toJSON: () => structuredClone(json) },
+    );
   }
 
   function failure(code) {

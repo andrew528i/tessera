@@ -4,7 +4,14 @@ const SHEET = extension.runtime.getURL("sheet.html");
 const PASSKEY_FALLBACK = new Set(["missing", "not_running", "unpaired", "no_vault", "outdated", "busy", "failed", "invalid"]);
 const PASSKEY_REFUSALS = new Set(["not_allowed", "invalid_state", "not_supported", "security", "data"]);
 const PASSKEY_RELATED_BYTES = 64 * 1024;
+const PASSKEY_RELATED_MILLIS = 3000;
+const PASSKEY_RELATED_ORIGINS = !("browser" in globalThis);
 const PASSKEY_HOST = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/;
+const PASSKEY_PRIVATE_NAMES = new Set(["local", "localhost", "localdomain", "internal", "intranet", "private", "corp", "home", "lan", "arpa", "test", "example", "invalid", "onion", "alt"]);
+
+function passkeyRelatedHost(rpId) {
+  return typeof rpId === "string" && PASSKEY_HOST.test(rpId) && !PASSKEY_PRIVATE_NAMES.has(rpId.slice(rpId.lastIndexOf(".") + 1));
+}
 
 function fromSheet(sender) {
   if (sender.id !== extension.runtime.id || !sender.tab || typeof sender.url !== "string") {
@@ -81,11 +88,13 @@ async function passkeyRelated(pending) {
     return null;
   }
   const rpId = pending.kind === "create" ? options?.rp?.id : options?.rpId;
-  if (typeof rpId !== "string" || !PASSKEY_HOST.test(rpId)) {
+  if (!passkeyRelatedHost(rpId) || !pending.origin.startsWith("https://")) {
     return null;
   }
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), PASSKEY_RELATED_MILLIS);
   try {
-    const response = await fetch(`https://${rpId}/.well-known/webauthn`, { credentials: "omit", redirect: "error", referrerPolicy: "no-referrer", cache: "no-store" });
+    const response = await fetch(`https://${rpId}/.well-known/webauthn`, { credentials: "omit", redirect: "error", referrerPolicy: "no-referrer", cache: "no-store", mode: "cors", signal: stop.signal });
     const type = (response.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
     if (!response.ok || type !== "application/json" || Number(response.headers.get("content-length") ?? 0) > PASSKEY_RELATED_BYTES) {
       return null;
@@ -94,13 +103,15 @@ async function passkeyRelated(pending) {
     return body.length <= PASSKEY_RELATED_BYTES ? body : null;
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
 async function passkeyAsk(op, pending, extra = {}) {
   const asked = (related) => ask({ op, origin: pending.origin, request: pending.request, ...(pending.topOrigin ? { top_origin: pending.topOrigin } : {}), ...(related ? { related } : {}), ...extra });
   const answer = await asked(pending.related);
-  if (answer.error !== "security" || pending.related !== undefined) {
+  if (answer.error !== "security" || pending.related !== undefined || !PASSKEY_RELATED_ORIGINS) {
     return answer;
   }
   pending.related = await passkeyRelated(pending);
@@ -211,6 +222,7 @@ async function passkeyItems(message, sender) {
     user: pending.user,
     secondStep: pending.secondStep,
     frame: pending.topOrigin ? new URL(pending.origin).host : null,
+    asking: pending.related ? new URL(pending.origin).host : null,
     page: new URL(pending.top).host,
     passkeys: passkeyLabelled(pending.passkeys),
   };

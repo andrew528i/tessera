@@ -21,6 +21,17 @@
       }
     }
   },
+  "passkeyRelatedSite": {
+    "message": "$PAGE$ が $SITE$ のパスキーを求めています。",
+    "placeholders": {
+      "page": {
+        "content": "$1"
+      },
+      "site": {
+        "content": "$2"
+      }
+    }
+  },
   "passkeyAddedOn": {
     "message": "$VALUE$ に追加",
     "placeholders": {

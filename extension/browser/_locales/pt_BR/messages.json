@@ -21,6 +21,17 @@
       }
     }
   },
+  "passkeyRelatedSite": {
+    "message": "$PAGE$ pede sua chave de acesso de $SITE$.",
+    "placeholders": {
+      "page": {
+        "content": "$1"
+      },
+      "site": {
+        "content": "$2"
+      }
+    }
+  },
   "passkeyAddedOn": {
     "message": "Adicionada em $VALUE$",
     "placeholders": {

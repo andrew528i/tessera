@@ -21,6 +21,17 @@
       }
     }
   },
+  "passkeyRelatedSite": {
+    "message": "$PAGE$ asks for your $SITE$ passkey.",
+    "placeholders": {
+      "page": {
+        "content": "$1"
+      },
+      "site": {
+        "content": "$2"
+      }
+    }
+  },
   "passkeyAddedOn": {
     "message": "Added $VALUE$",
     "placeholders": {

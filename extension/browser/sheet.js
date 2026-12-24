@@ -142,7 +142,7 @@ async function load() {
   }
   node("state").hidden = true;
   node("heading").hidden = false;
-  const framed = reply.frame ? text("passkeyFrame", reply.frame, reply.page) : "";
+  const framed = [reply.asking ? text("passkeyRelatedSite", reply.asking, reply.site) : "", reply.frame ? text("passkeyFrame", reply.frame, reply.page) : ""].filter(Boolean).join(" ");
   if (reply.kind === "create") {
     node("heading").textContent = text("passkeySaveTitle");
     const body = text(reply.secondStep ? "passkeySaveSecondStepBody" : "passkeySaveBody", reply.user || text("noUsername"));

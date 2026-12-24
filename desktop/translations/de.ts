@@ -4919,31 +4919,6 @@
 <context>
     <name>PasswordsPage</name>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="+107" />
-        <source>Finish setting up</source>
-        <translation>Einrichtung abschließen</translation>
-    </message>
-    <message>
-        <location line="+3" />
-        <source>Open Tessera with %1 from anywhere.</source>
-        <translation>Tessera mit %1 von überall öffnen.</translation>
-    </message>
-    <message>
-        <location line="+5" />
-        <source>Use %1</source>
-        <translation>%1 verwenden</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Start at login</source>
-        <translation>Beim Anmelden starten</translation>
-    </message>
-    <message>
-        <location line="-8" />
-        <source>Dismiss</source>
-        <translation>Ausblenden</translation>
-    </message>
-    <message>
         <location line="+29" />
         <source>Recover changes</source>
         <translation>Änderungen wiederherstellen</translation>
@@ -5110,16 +5085,6 @@
         <location line="+9" />
         <source>Already the last group</source>
         <translation>Bereits die letzte Gruppe</translation>
-    </message>
-    <message>
-        <location line="-194" />
-        <source>Bind a key to %1 in your desktop settings to open Tessera from anywhere.</source>
-        <translation>Legen Sie in den Desktop-Einstellungen eine Taste für %1 fest, um Tessera von überall zu öffnen.</translation>
-    </message>
-    <message>
-        <location line="+0" />
-        <source>The shortcut is off. Turn it on to open Tessera from anywhere.</source>
-        <translation>Das Tastenkürzel ist aus. Schalten Sie es ein, um Tessera von überall zu öffnen.</translation>
     </message>
     <message>
         <location line="+47" />
@@ -6012,11 +5977,6 @@
         <translation>Tessera</translation>
     </message>
     <message>
-        <location line="+10" />
-        <source>Your passwords live encrypted on your own devices and sync between them directly</source>
-        <translation>Ihre Passwörter liegen verschlüsselt auf Ihren eigenen Geräten und werden direkt untereinander synchronisiert</translation>
-    </message>
-    <message>
         <location line="+11" />
         <location line="+31" />
         <source>Create a new vault</source>
@@ -6033,45 +5993,9 @@
         <translation>Ich nutze Tessera schon auf einem anderen Gerät</translation>
     </message>
     <message>
-        <location line="+32" />
-        <source>Master password (at least 8 characters)</source>
-        <translation>Master-Passwort (mindestens 8 Zeichen)</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Repeat the password</source>
-        <translation>Wiederholen Sie das Passwort</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <location line="+68" />
-        <source>Device name</source>
-        <translation>Name</translation>
-    </message>
-    <message>
-        <location line="-62" />
-        <source>Add a hidden space (optional)</source>
-        <translation>Versteckten Bereich hinzufügen (optional)</translation>
-    </message>
-    <message>
-        <location line="+10" />
-        <source>Hidden password (at least 8 characters)</source>
-        <translation>Verstecktes Passwort (mindestens 8 Zeichen)</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Repeat the hidden password</source>
-        <translation>Verstecktes Passwort wiederholen</translation>
-    </message>
-    <message>
         <location line="+4" />
         <source>Creating…</source>
         <translation>Erstellen…</translation>
-    </message>
-    <message>
-        <location line="+0" />
-        <source>Create vault</source>
-        <translation>Tresor erstellen</translation>
     </message>
     <message>
         <location line="+1" />
@@ -6096,11 +6020,6 @@
         <translation>Das versteckte Passwort muss mindestens 8 Zeichen haben</translation>
     </message>
     <message>
-        <location line="+0" />
-        <source>The hidden password must be different from the ordinary one</source>
-        <translation>Das versteckte Passwort muss sich vom normalen unterscheiden</translation>
-    </message>
-    <message>
         <location line="+38" />
         <source>Choose the backup file</source>
         <translation>Backup-Datei auswählen</translation>
@@ -6111,26 +6030,6 @@
         <location line="+76" />
         <source>Restore from a backup</source>
         <translation>Aus einem Backup wiederherstellen</translation>
-    </message>
-    <message>
-        <location line="-122" />
-        <source>After creating the vault you choose what to import from your other password manager.</source>
-        <translation>Danach wählen Sie, was Sie aus Ihrem anderen Passwortmanager importieren.</translation>
-    </message>
-    <message>
-        <location line="+0" />
-        <source>Choose a master password. It opens the vault on every device, and nobody can recover it if it is lost, so keep it somewhere safe</source>
-        <translation>Wählen Sie ein Master-Passwort. Es öffnet den Tresor auf jedem Gerät, und niemand kann es wiederherstellen, wenn es verloren geht. Bewahren Sie es also sicher auf</translation>
-    </message>
-    <message>
-        <location line="+6" />
-        <source>Blank uses this computer&apos;s name</source>
-        <translation>Leer: Name dieses Computers</translation>
-    </message>
-    <message>
-        <location line="+46" />
-        <source>Bring back a vault from a Tessera backup file. It starts here as a new vault, and you can add your other devices to it afterwards</source>
-        <translation>Stellen Sie einen Tresor aus einer Tessera-Backup-Datei wieder her. Er beginnt hier als neuer Tresor, und Sie können danach Ihre anderen Geräte hinzufügen</translation>
     </message>
     <message>
         <location line="+8" />
@@ -6166,41 +6065,6 @@
         <location line="+0" />
         <source>All files</source>
         <translation>Alle Dateien</translation>
-    </message>
-    <message>
-        <location line="-207" />
-        <source>Type a master password to create the vault</source>
-        <translation>Geben Sie ein Master-Passwort ein, um den Tresor zu erstellen</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Type the master password again to confirm it</source>
-        <translation>Geben Sie das Master-Passwort zur Bestätigung erneut ein</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Type a hidden password or turn the hidden space off</source>
-        <translation>Geben Sie ein verstecktes Passwort ein oder schalten Sie den versteckten Bereich aus</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Type the hidden password again to confirm it</source>
-        <translation>Geben Sie das versteckte Passwort zur Bestätigung erneut ein</translation>
-    </message>
-    <message>
-        <location line="+3" />
-        <source>Choose a Tessera backup file to restore</source>
-        <translation>Wählen Sie eine Tessera-Backup-Datei zum Wiederherstellen</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Enter the password you set when the backup was made</source>
-        <translation>Geben Sie das Passwort ein, das beim Erstellen des Backups gesetzt wurde</translation>
-    </message>
-    <message>
-        <location line="+97" />
-        <source>A hidden space is a separate set of entries with its own password. You can make more than one. Nothing in the ordinary vault points to them.</source>
-        <translation>Ein versteckter Bereich ist ein eigener Satz Einträge mit eigenem Passwort. Sie können mehrere anlegen. Im normalen Tresor deutet nichts auf sie hin.</translation>
     </message>
     <message>
         <source>A hidden space is a second set of entries behind its own password. Unlocking with it shows only those entries, and nothing in the ordinary vault points to it. You can add more hidden spaces later.</source>

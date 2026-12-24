@@ -4924,31 +4924,6 @@
 <context>
     <name>PasswordsPage</name>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="+107" />
-        <source>Finish setting up</source>
-        <translation>Завершить настройку</translation>
-    </message>
-    <message>
-        <location line="+3" />
-        <source>Open Tessera with %1 from anywhere.</source>
-        <translation>Открывать Tessera сочетанием %1 из любого места.</translation>
-    </message>
-    <message>
-        <location line="+5" />
-        <source>Use %1</source>
-        <translation>Использовать %1</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Start at login</source>
-        <translation>Запускать при входе</translation>
-    </message>
-    <message>
-        <location line="-8" />
-        <source>Dismiss</source>
-        <translation>Скрыть</translation>
-    </message>
-    <message>
         <location line="+29" />
         <source>Recover changes</source>
         <translation>Восстановление изменений</translation>
@@ -5115,16 +5090,6 @@
         <location line="+9" />
         <source>Already the last group</source>
         <translation>Уже последняя группа</translation>
-    </message>
-    <message>
-        <location line="-194" />
-        <source>Bind a key to %1 in your desktop settings to open Tessera from anywhere.</source>
-        <translation>Назначьте клавишу для %1 в настройках рабочего стола, чтобы открывать Tessera из любого места.</translation>
-    </message>
-    <message>
-        <location line="+0" />
-        <source>The shortcut is off. Turn it on to open Tessera from anywhere.</source>
-        <translation>Сочетание клавиш выключено. Включите его, чтобы открывать Tessera из любого места.</translation>
     </message>
     <message>
         <location line="+47" />
@@ -6018,11 +5983,6 @@
         <translation>Tessera</translation>
     </message>
     <message>
-        <location line="+10" />
-        <source>Your passwords live encrypted on your own devices and sync between them directly</source>
-        <translation>Ваши пароли хранятся в&#xa0;зашифрованном виде на&#xa0;ваших устройствах и&#xa0;синхронизируются между ними напрямую</translation>
-    </message>
-    <message>
         <location line="+11" />
         <location line="+31" />
         <source>Create a new vault</source>
@@ -6039,45 +5999,9 @@
         <translation>Я уже пользуюсь Tessera на&#xa0;другом устройстве</translation>
     </message>
     <message>
-        <location line="+32" />
-        <source>Master password (at least 8 characters)</source>
-        <translation>Мастер-пароль (минимум 8 символов)</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Repeat the password</source>
-        <translation>Повторите пароль</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <location line="+68" />
-        <source>Device name</source>
-        <translation>Название</translation>
-    </message>
-    <message>
-        <location line="-62" />
-        <source>Add a hidden space (optional)</source>
-        <translation>Добавить скрытое пространство (необязательно)</translation>
-    </message>
-    <message>
-        <location line="+10" />
-        <source>Hidden password (at least 8 characters)</source>
-        <translation>Скрытый пароль (не менее 8 символов)</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Repeat the hidden password</source>
-        <translation>Повторите скрытый пароль</translation>
-    </message>
-    <message>
         <location line="+4" />
         <source>Creating…</source>
         <translation>Создание…</translation>
-    </message>
-    <message>
-        <location line="+0" />
-        <source>Create vault</source>
-        <translation>Создать хранилище</translation>
     </message>
     <message>
         <location line="+1" />
@@ -6102,11 +6026,6 @@
         <translation>Скрытый пароль должен содержать не менее 8 символов</translation>
     </message>
     <message>
-        <location line="+0" />
-        <source>The hidden password must be different from the ordinary one</source>
-        <translation>Скрытый пароль должен отличаться от обычного</translation>
-    </message>
-    <message>
         <location line="+38" />
         <source>Choose the backup file</source>
         <translation>Выбрать файл резервной копии</translation>
@@ -6117,26 +6036,6 @@
         <location line="+76" />
         <source>Restore from a backup</source>
         <translation>Восстановить из резервной копии</translation>
-    </message>
-    <message>
-        <location line="-122" />
-        <source>After creating the vault you choose what to import from your other password manager.</source>
-        <translation>После создания хранилища вы выберете, что импортировать из другого менеджера паролей.</translation>
-    </message>
-    <message>
-        <location line="+0" />
-        <source>Choose a master password. It opens the vault on every device, and nobody can recover it if it is lost, so keep it somewhere safe</source>
-        <translation>Придумайте мастер-пароль. Он открывает хранилище на&#xa0;всех устройствах, и&#xa0;восстановить его в&#xa0;случае потери никто не&#xa0;сможет, поэтому храните его в&#xa0;надёжном месте</translation>
-    </message>
-    <message>
-        <location line="+6" />
-        <source>Blank uses this computer&apos;s name</source>
-        <translation>Пусто — имя этого компьютера</translation>
-    </message>
-    <message>
-        <location line="+46" />
-        <source>Bring back a vault from a Tessera backup file. It starts here as a new vault, and you can add your other devices to it afterwards</source>
-        <translation>Восстановите хранилище из&#xa0;резервной копии Tessera. Здесь оно начнётся как новое хранилище, а&#xa0;другие устройства можно добавить позже</translation>
     </message>
     <message>
         <location line="+8" />
@@ -6172,41 +6071,6 @@
         <location line="+0" />
         <source>All files</source>
         <translation>Все файлы</translation>
-    </message>
-    <message>
-        <location line="-207" />
-        <source>Type a master password to create the vault</source>
-        <translation>Введите мастер-пароль, чтобы создать хранилище</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Type the master password again to confirm it</source>
-        <translation>Введите мастер-пароль ещё раз для подтверждения</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Type a hidden password or turn the hidden space off</source>
-        <translation>Введите скрытый пароль или отключите скрытое пространство</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Type the hidden password again to confirm it</source>
-        <translation>Введите скрытый пароль ещё раз для подтверждения</translation>
-    </message>
-    <message>
-        <location line="+3" />
-        <source>Choose a Tessera backup file to restore</source>
-        <translation>Выберите резервную копию Tessera для восстановления</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Enter the password you set when the backup was made</source>
-        <translation>Введите пароль, заданный при создании резервной копии</translation>
-    </message>
-    <message>
-        <location line="+97" />
-        <source>A hidden space is a separate set of entries with its own password. You can make more than one. Nothing in the ordinary vault points to them.</source>
-        <translation>В&#xa0;скрытом пространстве хранится отдельный набор записей со&#xa0;своим паролем. Их может быть несколько. В&#xa0;обычном хранилище ничто на них не указывает.</translation>
     </message>
     <message>
         <source>A hidden space is a second set of entries behind its own password. Unlocking with it shows only those entries, and nothing in the ordinary vault points to it. You can add more hidden spaces later.</source>

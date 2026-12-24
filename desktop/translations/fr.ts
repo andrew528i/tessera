@@ -4919,31 +4919,6 @@
 <context>
     <name>PasswordsPage</name>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="+107" />
-        <source>Finish setting up</source>
-        <translation>Terminer la configuration</translation>
-    </message>
-    <message>
-        <location line="+3" />
-        <source>Open Tessera with %1 from anywhere.</source>
-        <translation>Ouvrez Tessera avec %1 depuis n&apos;importe où.</translation>
-    </message>
-    <message>
-        <location line="+5" />
-        <source>Use %1</source>
-        <translation>Utiliser %1</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Start at login</source>
-        <translation>Commencez à la connexion</translation>
-    </message>
-    <message>
-        <location line="-8" />
-        <source>Dismiss</source>
-        <translation>Rejeter</translation>
-    </message>
-    <message>
         <location line="+29" />
         <source>Recover changes</source>
         <translation>Récupérer des modifications</translation>
@@ -5110,16 +5085,6 @@
         <location line="+9" />
         <source>Already the last group</source>
         <translation>Déjà le dernier groupe</translation>
-    </message>
-    <message>
-        <location line="-194" />
-        <source>Bind a key to %1 in your desktop settings to open Tessera from anywhere.</source>
-        <translation>Attribuez une touche à %1 dans les paramètres du bureau pour ouvrir Tessera depuis n&apos;importe où.</translation>
-    </message>
-    <message>
-        <location line="+0" />
-        <source>The shortcut is off. Turn it on to open Tessera from anywhere.</source>
-        <translation>Le raccourci est désactivé. Activez-le pour ouvrir Tessera depuis n&apos;importe où.</translation>
     </message>
     <message>
         <location line="+47" />
@@ -6012,11 +5977,6 @@
         <translation>Tessera</translation>
     </message>
     <message>
-        <location line="+10" />
-        <source>Your passwords live encrypted on your own devices and sync between them directly</source>
-        <translation>Vos mots de passe restent chiffrés sur vos propres appareils et se synchronisent directement entre eux</translation>
-    </message>
-    <message>
         <location line="+11" />
         <location line="+31" />
         <source>Create a new vault</source>
@@ -6033,45 +5993,9 @@
         <translation>J&apos;utilise déjà Tessera sur un autre appareil</translation>
     </message>
     <message>
-        <location line="+32" />
-        <source>Master password (at least 8 characters)</source>
-        <translation>Mot de passe principal (au moins 8 caractères)</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Repeat the password</source>
-        <translation>Répétez le mot de passe</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <location line="+68" />
-        <source>Device name</source>
-        <translation>Nom</translation>
-    </message>
-    <message>
-        <location line="-62" />
-        <source>Add a hidden space (optional)</source>
-        <translation>Ajouter un espace caché (facultatif)</translation>
-    </message>
-    <message>
-        <location line="+10" />
-        <source>Hidden password (at least 8 characters)</source>
-        <translation>Mot de passe caché (8 caractères minimum)</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Repeat the hidden password</source>
-        <translation>Répétez le mot de passe caché</translation>
-    </message>
-    <message>
         <location line="+4" />
         <source>Creating…</source>
         <translation>Création…</translation>
-    </message>
-    <message>
-        <location line="+0" />
-        <source>Create vault</source>
-        <translation>Créer le coffre-fort</translation>
     </message>
     <message>
         <location line="+1" />
@@ -6096,11 +6020,6 @@
         <translation>Le mot de passe caché doit comporter au moins 8 caractères</translation>
     </message>
     <message>
-        <location line="+0" />
-        <source>The hidden password must be different from the ordinary one</source>
-        <translation>Le mot de passe caché doit différer du mot de passe ordinaire</translation>
-    </message>
-    <message>
         <location line="+38" />
         <source>Choose the backup file</source>
         <translation>Choisir le fichier de sauvegarde</translation>
@@ -6111,26 +6030,6 @@
         <location line="+76" />
         <source>Restore from a backup</source>
         <translation>Restaurer une sauvegarde</translation>
-    </message>
-    <message>
-        <location line="-122" />
-        <source>After creating the vault you choose what to import from your other password manager.</source>
-        <translation>Après avoir créé le coffre-fort, vous choisissez ce qu&apos;il faut importer depuis votre autre gestionnaire de mots de passe.</translation>
-    </message>
-    <message>
-        <location line="+0" />
-        <source>Choose a master password. It opens the vault on every device, and nobody can recover it if it is lost, so keep it somewhere safe</source>
-        <translation>Choisissez un mot de passe principal. Il ouvre le coffre-fort sur tous vos appareils, et personne ne peut le récupérer en cas de perte : conservez-le en lieu sûr</translation>
-    </message>
-    <message>
-        <location line="+6" />
-        <source>Blank uses this computer&apos;s name</source>
-        <translation>Vide : nom de cet ordinateur</translation>
-    </message>
-    <message>
-        <location line="+46" />
-        <source>Bring back a vault from a Tessera backup file. It starts here as a new vault, and you can add your other devices to it afterwards</source>
-        <translation>Récupérez un coffre-fort à partir d’un fichier de sauvegarde Tessera. Il démarre ici comme un nouveau coffre-fort et vous pourrez y ajouter vos autres appareils ensuite</translation>
     </message>
     <message>
         <location line="+8" />
@@ -6166,41 +6065,6 @@
         <location line="+0" />
         <source>All files</source>
         <translation>Tous les fichiers</translation>
-    </message>
-    <message>
-        <location line="-207" />
-        <source>Type a master password to create the vault</source>
-        <translation>Saisissez un mot de passe principal pour créer le coffre-fort</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Type the master password again to confirm it</source>
-        <translation>Saisissez encore le mot de passe principal pour le confirmer</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Type a hidden password or turn the hidden space off</source>
-        <translation>Saisissez un mot de passe caché ou désactivez l’espace caché</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Type the hidden password again to confirm it</source>
-        <translation>Saisissez encore le mot de passe caché pour le confirmer</translation>
-    </message>
-    <message>
-        <location line="+3" />
-        <source>Choose a Tessera backup file to restore</source>
-        <translation>Choisissez un fichier de sauvegarde Tessera à restaurer</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Enter the password you set when the backup was made</source>
-        <translation>Saisissez le mot de passe défini lors de la création de la sauvegarde</translation>
-    </message>
-    <message>
-        <location line="+97" />
-        <source>A hidden space is a separate set of entries with its own password. You can make more than one. Nothing in the ordinary vault points to them.</source>
-        <translation>Un espace caché est un ensemble distinct d&apos;entrées avec son propre mot de passe. Vous pouvez en créer plusieurs. Rien dans le coffre-fort ordinaire ne les signale.</translation>
     </message>
     <message>
         <source>A hidden space is a second set of entries behind its own password. Unlocking with it shows only those entries, and nothing in the ordinary vault points to it. You can add more hidden spaces later.</source>

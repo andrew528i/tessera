@@ -4914,31 +4914,6 @@
 <context>
     <name>PasswordsPage</name>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="+107" />
-        <source>Finish setting up</source>
-        <translation>セットアップを完了する</translation>
-    </message>
-    <message>
-        <location line="+3" />
-        <source>Open Tessera with %1 from anywhere.</source>
-        <translation>どこからでも %1 で Tessera を開けます。</translation>
-    </message>
-    <message>
-        <location line="+5" />
-        <source>Use %1</source>
-        <translation>%1を使用する</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Start at login</source>
-        <translation>ログイン時に開始</translation>
-    </message>
-    <message>
-        <location line="-8" />
-        <source>Dismiss</source>
-        <translation>却下</translation>
-    </message>
-    <message>
         <location line="+29" />
         <source>Recover changes</source>
         <translation>変更を復元</translation>
@@ -5105,16 +5080,6 @@
         <location line="+9" />
         <source>Already the last group</source>
         <translation>すでに最後のグループです</translation>
-    </message>
-    <message>
-        <location line="-194" />
-        <source>Bind a key to %1 in your desktop settings to open Tessera from anywhere.</source>
-        <translation>デスクトップの設定で %1 にキーを割り当てると、どこからでも Tessera を開けます。</translation>
-    </message>
-    <message>
-        <location line="+0" />
-        <source>The shortcut is off. Turn it on to open Tessera from anywhere.</source>
-        <translation>ショートカットはオフです。オンにすると、どこからでも Tessera を開けます。</translation>
     </message>
     <message>
         <location line="+47" />
@@ -6006,11 +5971,6 @@
         <translation>Tessera</translation>
     </message>
     <message>
-        <location line="+10" />
-        <source>Your passwords live encrypted on your own devices and sync between them directly</source>
-        <translation>パスワードは暗号化されてあなた自身のデバイスに保存され、デバイス間で直接同期されます</translation>
-    </message>
-    <message>
         <location line="+11" />
         <location line="+31" />
         <source>Create a new vault</source>
@@ -6027,45 +5987,9 @@
         <translation>別のデバイスで Tessera を使用中</translation>
     </message>
     <message>
-        <location line="+32" />
-        <source>Master password (at least 8 characters)</source>
-        <translation>マスターパスワード（8文字以上）</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Repeat the password</source>
-        <translation>パスワードを繰り返してください</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <location line="+68" />
-        <source>Device name</source>
-        <translation>名前</translation>
-    </message>
-    <message>
-        <location line="-62" />
-        <source>Add a hidden space (optional)</source>
-        <translation>隠しスペースを追加（任意）</translation>
-    </message>
-    <message>
-        <location line="+10" />
-        <source>Hidden password (at least 8 characters)</source>
-        <translation>隠しパスワード（8文字以上）</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Repeat the hidden password</source>
-        <translation>隠しパスワードを再入力</translation>
-    </message>
-    <message>
         <location line="+4" />
         <source>Creating…</source>
         <translation>作成中…</translation>
-    </message>
-    <message>
-        <location line="+0" />
-        <source>Create vault</source>
-        <translation>保管庫を作成</translation>
     </message>
     <message>
         <location line="+1" />
@@ -6090,11 +6014,6 @@
         <translation>隠しパスワードは 8 文字以上にしてください</translation>
     </message>
     <message>
-        <location line="+0" />
-        <source>The hidden password must be different from the ordinary one</source>
-        <translation>隠しパスワードは通常のパスワードと異なる必要があります</translation>
-    </message>
-    <message>
         <location line="+38" />
         <source>Choose the backup file</source>
         <translation>バックアップファイルを選択</translation>
@@ -6105,26 +6024,6 @@
         <location line="+76" />
         <source>Restore from a backup</source>
         <translation>バックアップから復元</translation>
-    </message>
-    <message>
-        <location line="-122" />
-        <source>After creating the vault you choose what to import from your other password manager.</source>
-        <translation>保管庫を作成したあとに、他のパスワード管理アプリから何を取り込むか選びます。</translation>
-    </message>
-    <message>
-        <location line="+0" />
-        <source>Choose a master password. It opens the vault on every device, and nobody can recover it if it is lost, so keep it somewhere safe</source>
-        <translation>マスターパスワードを決めてください。すべてのデバイスで保管庫を開くのに使います。忘れると誰にも復元できないため、安全な場所に控えておいてください</translation>
-    </message>
-    <message>
-        <location line="+6" />
-        <source>Blank uses this computer&apos;s name</source>
-        <translation>空欄ではこのコンピューターの名前</translation>
-    </message>
-    <message>
-        <location line="+46" />
-        <source>Bring back a vault from a Tessera backup file. It starts here as a new vault, and you can add your other devices to it afterwards</source>
-        <translation>Tessera のバックアップファイルから保管庫を復元します。ここでは新しい保管庫として始まり、後から他のデバイスを追加できます</translation>
     </message>
     <message>
         <location line="+8" />
@@ -6160,41 +6059,6 @@
         <location line="+0" />
         <source>All files</source>
         <translation>すべてのファイル</translation>
-    </message>
-    <message>
-        <location line="-207" />
-        <source>Type a master password to create the vault</source>
-        <translation>保管庫を作成するにはマスターパスワードを入力してください</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Type the master password again to confirm it</source>
-        <translation>確認のためマスターパスワードをもう一度入力してください</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Type a hidden password or turn the hidden space off</source>
-        <translation>隠しパスワードを入力するか、隠しスペースをオフにしてください</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Type the hidden password again to confirm it</source>
-        <translation>確認のため隠しパスワードをもう一度入力してください</translation>
-    </message>
-    <message>
-        <location line="+3" />
-        <source>Choose a Tessera backup file to restore</source>
-        <translation>復元する Tessera のバックアップファイルを選択してください</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Enter the password you set when the backup was made</source>
-        <translation>バックアップ作成時に設定したパスワードを入力してください</translation>
-    </message>
-    <message>
-        <location line="+97" />
-        <source>A hidden space is a separate set of entries with its own password. You can make more than one. Nothing in the ordinary vault points to them.</source>
-        <translation>隠しスペースは独自のパスワードを持つ別のエントリーの集まりです。複数作成できます。通常の保管庫にはそれらを指し示すものは何もありません。</translation>
     </message>
     <message>
         <source>A hidden space is a second set of entries behind its own password. Unlocking with it shows only those entries, and nothing in the ordinary vault points to it. You can add more hidden spaces later.</source>

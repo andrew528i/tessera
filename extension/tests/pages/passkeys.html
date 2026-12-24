@@ -29,6 +29,18 @@
     };
     const post = async (path, body) => (await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) })).json();
     const failed = (error) => report("error", `${error.name}: ${error.message}`);
+    if (params.has("hide-undefined")) {
+      const hiding = document.createElement("style");
+      hiding.textContent = ":not(:defined) { visibility: hidden; }";
+      document.head.append(hiding);
+    }
+    if (params.has("modal")) {
+      const dialog = document.createElement("dialog");
+      dialog.id = "modal";
+      dialog.append(document.getElementById("signin"));
+      document.body.append(dialog);
+      dialog.showModal();
+    }
     window.shapes = [];
     const shape = (credential) => {
       const names = (target) => Reflect.ownKeys(target).map(String).sort();

@@ -42,7 +42,7 @@
     <string name="settings_sms_section">SMS のコード</string>
     <string name="settings_sms_codes">SMS のコードを候補に表示</string>
     <string name="settings_sms_notification">通知からコピー</string>
-    <string name="settings_sms_relay">自宅のパソコンに送信</string>
+    <string name="settings_sms_relay">パソコンに送信</string>
 
     <string name="settings_security_section">セキュリティ</string>
     <string name="settings_biometric">生体認証でロック解除</string>

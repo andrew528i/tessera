@@ -94,7 +94,7 @@
     <string name="setup_passkeys_title">Passkeys</string>
     <string name="setup_passkeys_text">Websites und Apps können Passkeys in Tessera speichern und Sie damit anmelden.</string>
     <string name="setup_network_title">Lokales Netzwerk</string>
-    <string name="setup_network_text">Synchronisiert zu Hause mit Ihren anderen Geräten.</string>
+    <string name="setup_network_text">Synchronisiert mit den anderen Geräten, wenn sie im selben Netzwerk sind.</string>
     <string name="setup_camera_title">Kamera</string>
     <string name="setup_camera_text">Scannt QR-Codes von Einmalcodes.</string>
     <string name="reminder_autofill_title">Tessera füllt keine Passwörter aus</string>
@@ -105,7 +105,7 @@
     <string name="reminder_missing_title">Tessera fehlen einige Berechtigungen</string>
     <string name="reminder_later">Nicht jetzt</string>
     <string name="setup_sms_title">Codes aus SMS</string>
-    <string name="setup_sms_text">Schlägt einen Bestätigungscode über der Tastatur vor, sobald er ankommt, und zu Hause auch auf Ihrem Computer. Codes bleiben 5 Minuten im Arbeitsspeicher und werden nie dauerhaft gespeichert.</string>
+    <string name="setup_sms_text">Schlägt einen Bestätigungscode über der Tastatur vor, sobald er ankommt, und auch auf dem Computer, wenn er im selben Netzwerk ist. Codes bleiben 5 Minuten im Arbeitsspeicher und werden nie dauerhaft gespeichert.</string>
     <string name="setup_notifications_title">Benachrichtigungen</string>
     <string name="setup_notifications_text">Zeigt eine lautlose Benachrichtigung zum Kopieren des Codes, für Apps, deren Codefeld Autofill nicht erreicht.</string>
     <string name="setup_turn_on">Aktivieren</string>

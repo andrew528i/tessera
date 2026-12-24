@@ -12,9 +12,9 @@
     <string name="error_not_found">Isso não existe mais</string>
     <string name="error_duplicate">Este item já existe</string>
     <string name="edit_conflict">A entrada foi alterada enquanto estava sendo editada. Recarregue-o e tente novamente.</string>
-    <string name="error_network">Seus outros dispositivos estão fora de alcance. Tudo fica no celular e é sincronizado em casa.</string>
+    <string name="error_network">Seus outros dispositivos estão fora de alcance. Tudo fica no celular e é sincronizado quando seus dispositivos estiverem na mesma rede.</string>
     <string name="error_corrupt">Os dados do cofre estão danificados</string>
-    <string name="error_no_peers">Você não está na rede de casa. Tudo fica no celular e é sincronizado em casa.</string>
+    <string name="error_no_peers">Seus outros dispositivos não estão nesta rede agora. Tudo fica no celular e é sincronizado quando seus dispositivos estiverem na mesma rede.</string>
     <string name="error_new_biometric">Novos dados biométricos foram adicionados ao celular. Desbloqueie uma vez com a senha mestra.</string>
     <string name="error_broken_biometric_key">O celular perdeu a chave biométrica. Desbloqueie uma vez com a senha mestra para configurá-la de novo.</string>
 

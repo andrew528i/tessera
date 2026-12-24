@@ -95,7 +95,7 @@
     <string name="setup_passkeys_title">Clés d\'accès</string>
     <string name="setup_passkeys_text">Permet aux sites et aux apps d\'enregistrer des clés d\'accès dans Tessera et de vous connecter avec.</string>
     <string name="setup_network_title">Réseau local</string>
-    <string name="setup_network_text">Synchronise avec vos autres appareils à la maison.</string>
+    <string name="setup_network_text">Synchronise avec vos autres appareils quand ils sont sur le même réseau.</string>
     <string name="setup_camera_title">Appareil photo</string>
     <string name="setup_camera_text">Scanne les codes QR des codes à usage unique.</string>
     <string name="reminder_autofill_title">Tessera ne remplit pas les mots de passe</string>
@@ -106,7 +106,7 @@
     <string name="reminder_missing_title">Il manque des autorisations à Tessera</string>
     <string name="reminder_later">Plus tard</string>
     <string name="setup_sms_title">Codes reçus par SMS</string>
-    <string name="setup_sms_text">Propose un code de validation au-dessus du clavier dès sa réception, et sur votre ordinateur quand vous êtes à la maison. Les codes restent en mémoire 5 minutes et ne sont jamais enregistrés.</string>
+    <string name="setup_sms_text">Propose un code de validation au-dessus du clavier dès sa réception, et sur votre ordinateur quand il est sur le même réseau. Les codes restent en mémoire 5 minutes et ne sont jamais enregistrés.</string>
     <string name="setup_notifications_title">Notifications</string>
     <string name="setup_notifications_text">Affiche une notification discrète pour copier le code, pour les applis dont le champ de code est hors de portée de la saisie automatique.</string>
     <string name="setup_turn_on">Activer</string>

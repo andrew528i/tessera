@@ -29,7 +29,34 @@
     };
     const post = async (path, body) => (await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) })).json();
     const failed = (error) => report("error", `${error.name}: ${error.message}`);
+    window.shapes = [];
+    const shape = (credential) => {
+      const names = (target) => Reflect.ownKeys(target).map(String).sort();
+      let cloned;
+      try {
+        cloned = Object.keys(structuredClone(credential)).length;
+      } catch (error) {
+        cloned = error.name;
+      }
+      const json = credential.toJSON();
+      return {
+        own: names(credential),
+        responseOwn: names(credential.response),
+        instance: credential instanceof PublicKeyCredential,
+        response: credential.response instanceof AuthenticatorResponse,
+        tag: Object.prototype.toString.call(credential),
+        json: Object.keys(json).sort(),
+        responseJson: Object.keys(json.response).sort(),
+        stringified: Object.keys(JSON.parse(JSON.stringify(credential))).sort(),
+        sameRaw: credential.rawId === credential.rawId && credential.rawId instanceof ArrayBuffer,
+        extensions: typeof credential.getClientExtensionResults(),
+        transports: typeof credential.response.getTransports === "function" ? Array.isArray(credential.response.getTransports()) : null,
+        cloned,
+        enumerable: (() => { const keys = []; for (const key in credential) keys.push(key); return keys.sort(); })(),
+      };
+    };
     const wrapped = (credential) => {
+      window.shapes.push(shape(credential));
       const json = credential.toJSON();
       credential.clientExtensionResults = credential.getClientExtensionResults();
       credential.toJSON = () => json;

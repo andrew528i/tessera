@@ -44,15 +44,30 @@ pub mod ffi {
         fn applyTheme(dark: bool);
         #[rust_name = "translate_text"]
         fn translate(context: &QString, text: &QString) -> QString;
+
+        include!("tessera-desktop/cpp/highlighter.h");
+        #[namespace = ""]
+        type QQuickTextDocument;
+
+        #[rust_name = "highlight_markdown"]
+        unsafe fn highlightMarkdown(document: *mut QQuickTextDocument, colors: &QString);
     }
 
     extern "Rust" {
         fn tray_action(id: &QString);
+        fn markdown_highlights(text: &QString) -> Vec<i32>;
     }
 }
 
 fn tray_action(id: &QString) {
     crate::platform::tray_action(&id.to_string());
+}
+
+fn markdown_highlights(text: &QString) -> Vec<i32> {
+    tessera_core::markdown::highlights_utf16(&text.to_string())
+        .into_iter()
+        .flat_map(|highlight| [highlight.style as i32, highlight.start as i32, highlight.end as i32])
+        .collect()
 }
 
 const HIDDEN_WAITING: &str = "devices to update before the hidden space can change: ";
@@ -97,3 +112,49 @@ pub fn trn(text: &str, args: &[&str]) -> String {
     out
 }
 
+
+#[cfg(test)]
+mod tests {
+    use std::ffi::{CStr, CString, c_char};
+
+    use serde_json::Value;
+
+    unsafe extern "C" {
+        fn tesseraDescribeMarkdownFormats(text: *const c_char, at: i32, inserted: *const c_char) -> *const c_char;
+    }
+
+    fn highlighted(text: &str, inserted: &str) -> Value {
+        let at = i32::try_from(text.encode_utf16().count()).unwrap();
+        let (text, inserted) = (CString::new(text).unwrap(), CString::new(inserted).unwrap());
+        let described = unsafe { CStr::from_ptr(tesseraDescribeMarkdownFormats(text.as_ptr(), at, inserted.as_ptr())) };
+        serde_json::from_str(described.to_str().unwrap()).unwrap()
+    }
+
+    fn format<'a>(described: &'a Value, text: &str) -> &'a Value {
+        described["ranges"].as_array().unwrap().iter().find(|range| range["text"] == text).unwrap_or_else(|| panic!("{text:?} has no format in {described}"))
+    }
+
+    #[test]
+    fn the_editor_highlighter_styles_markdown_and_never_touches_the_text() {
+        let note = "# Trip\n- [ ] Взять **паспорт**\n`metro` and [map](https://maps.example.com)\n---\n> water\nCity | Day";
+        let described = highlighted(note, "\n--- | ---");
+        assert_eq!(described["text"], format!("{note}\n--- | ---"), "only styling changes, never the text");
+        assert_eq!(described["undone"], note, "one undo takes back exactly the typed line, highlighting adds no step of its own");
+        assert_eq!(described["cleared"], true, "turning Markdown off removes every format");
+        let marker = format(&described, "#");
+        assert_eq!((marker["foreground"].as_str(), marker["weight"].as_i64()), (Some("#9bb0c9"), Some(600)), "a heading marker is muted and heavier");
+        assert_eq!(format(&described, " Trip")["weight"], 600);
+        assert_eq!((format(&described, "[ ]")["foreground"].as_str(), format(&described, "[ ]")["weight"].as_i64()), (Some("#3d8bfd"), Some(600)), "a task box stands out");
+        assert_eq!(format(&described, "**")["foreground"], "#9bb0c9");
+        assert_eq!(format(&described, "паспорт")["weight"], 700, "positions count UTF-16 units like Qt");
+        let code = format(&described, "metro");
+        assert_eq!((code["mono"].as_bool(), code["background"].as_str()), (Some(true), Some("#23272c")), "code is monospace on a surface");
+        let link = format(&described, "map");
+        assert_eq!((link["foreground"].as_str(), link["underline"].as_bool()), (Some("#3d8bfd"), Some(true)));
+        assert_eq!(format(&described, "https://maps.example.com")["foreground"], "#8c919a");
+        assert_eq!(format(&described, "---")["foreground"], "#666c76", "a rule has its own colour");
+        assert_eq!(format(&described, " water")["foreground"], "#8c919a");
+        assert_eq!(format(&described, "City ")["weight"], 600, "typing the delimiter row turns the line above into a table header");
+        assert!(described["ranges"].as_array().unwrap().iter().all(|range| range["text"] != "Взять "), "plain words keep the default format");
+    }
+}

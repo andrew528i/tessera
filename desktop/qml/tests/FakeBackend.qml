@@ -111,6 +111,7 @@ QtObject {
         return JSON.stringify({ "blocks": blocks, "links": links, "plain": text.replace(/[#*]/g, "").trim(), "tooLarge": text.length > 60000 })
     }
     function looksMarkdown(text) { return /^(# |- )|\*\*/m.test(text) }
+    function highlightMarkdown(document, colors) {}
     function typedValue(name, text) { return text }
     function typedShown(name, value) { return value }
     function fieldProblem(name, value) {

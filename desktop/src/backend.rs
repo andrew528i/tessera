@@ -23,6 +23,8 @@ pub mod qobject {
     unsafe extern "C++" {
         include!("cxx-qt-lib/qstring.h");
         type QString = cxx_qt_lib::QString;
+        include!("tessera-desktop/cpp/highlighter.h");
+        type QQuickTextDocument = crate::native::ffi::QQuickTextDocument;
     }
 
     extern "RustQt" {
@@ -232,6 +234,9 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "looksMarkdown"]
         fn looks_markdown(self: &Backend, text: &QString) -> bool;
+        #[qinvokable]
+        #[cxx_name = "highlightMarkdown"]
+        unsafe fn highlight_markdown(self: &Backend, document: *mut QQuickTextDocument, colors: &QString);
         #[qinvokable]
         #[cxx_name = "cardFace"]
         fn card_face(self: &Backend, number: &QString, url: &QString, tile: &QString) -> QString;
@@ -1018,6 +1023,10 @@ impl qobject::Backend {
 
     pub fn looks_markdown(&self, text: &QString) -> bool {
         tessera_core::markdown::looks(&text.to_string())
+    }
+
+    pub unsafe fn highlight_markdown(&self, document: *mut qobject::QQuickTextDocument, colors: &QString) {
+        unsafe { native::highlight_markdown(document, colors) }
     }
 
     pub fn card_face(&self, number: &QString, url: &QString, tile: &QString) -> QString {

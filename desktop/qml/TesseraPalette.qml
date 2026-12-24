@@ -14,6 +14,7 @@ QtObject {
     readonly property color placeholderText: dark ? "#8c919a" : "#626873"
     readonly property color faint: dark ? "#666c76" : "#6f7580"
     readonly property color highlight: dark ? "#3d8bfd" : "#2f6feb"
+    readonly property color markup: dark ? "#9bb0c9" : "#4c6b8a"
     readonly property color highlightedText: dark ? "#ffffff" : "#ffffff"
     readonly property color selection: dark ? "#262c35" : "#e6e9ef"
     readonly property color danger: dark ? "#f05252" : "#d93a3a"

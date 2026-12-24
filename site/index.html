@@ -130,61 +130,54 @@
         <p>The phone, the computer and the browser work from the same vault, and every device keeps all of it.</p>
       </div>
 
-      <div class="platform-tabs" role="tablist" aria-label="Platforms" hidden>
-        <button type="button" role="tab" id="tab-android" aria-controls="panel-android" aria-selected="true">Android</button>
-        <button type="button" role="tab" id="tab-desktop" aria-controls="panel-desktop" aria-selected="false" tabindex="-1">Desktop</button>
-        <button type="button" role="tab" id="tab-browser" aria-controls="panel-browser" aria-selected="false" tabindex="-1">Browser</button>
-      </div>
-
-      <div class="platform-panels">
-        <article class="platform" id="panel-android" role="tabpanel" aria-labelledby="tab-android">
+      <div class="platform-grid">
+        <article class="platform-card" aria-labelledby="android-title">
+          <div class="platform-stage stage-android">
+            <figure class="shot shot-phone p-back"><img src="images/codes.png" alt="A GitHub login with a live one-time code" width="534" height="1044" loading="lazy" decoding="async"></figure>
+            <figure class="shot shot-phone p-front"><img src="images/autofill.png" alt="A GitHub login offered under the username field in Chrome" width="534" height="1044" loading="lazy" decoding="async"></figure>
+          </div>
           <div class="platform-text">
-            <h3>Android</h3>
+            <h3 id="android-title">Android</h3>
             <p>Logins appear right under the field or above the keyboard, in apps and in Chrome, Vanadium and other browsers.</p>
             <ul class="ticks">
-              <li>Suggestions only where they belong, never in a search box or an amount</li>
-              <li>Live two-step codes, passkeys through Credential Manager</li>
+              <li>Suggestions only where they belong</li>
+              <li>Live two-step codes and passkeys</li>
               <li>Cards fill checkout forms with their billing address</li>
-              <li>Wi-Fi passwords offered for saving as you type them in Settings</li>
+              <li>Wi-Fi passwords offered for saving from Settings</li>
             </ul>
-          </div>
-          <div class="platform-stage stage-android">
-            <figure class="shot shot-phone p-back-left"><img src="images/codes.png" alt="A GitHub login with a live one-time code" width="534" height="1044" loading="lazy" decoding="async"></figure>
-            <figure class="shot shot-phone p-back-right"><img src="images/wifi.png" alt="Tessera saying it saved the password of a Wi-Fi network typed in Android Settings, with Undo" width="534" height="1044" loading="lazy" decoding="async"></figure>
-            <figure class="shot shot-phone p-front"><img src="images/autofill.png" alt="A GitHub login offered under the username field in Chrome" width="534" height="1044" loading="lazy" decoding="async"></figure>
           </div>
         </article>
 
-        <article class="platform" id="panel-desktop" role="tabpanel" aria-labelledby="tab-desktop">
-          <div class="platform-text">
-            <h3>Linux desktop</h3>
-            <p>The main window holds the same vault as your phone, and one shortcut opens the quick window over any app.</p>
-            <ul class="ticks">
-              <li>Types the login or the code into the app you were in, under any keyboard layout</li>
-              <li>Cards, Markdown notes, History, Trash and the password check</li>
-              <li>Import and export with the same review as the phone</li>
-              <li>KDE Plasma, GNOME and X11 desktops such as Cinnamon, in nine languages</li>
-            </ul>
-          </div>
+        <article class="platform-card" aria-labelledby="desktop-title">
           <div class="platform-stage stage-desktop">
             <figure class="shot shot-window d-main"><img src="images/desktop-main.png" alt="Tessera Desktop with the vault list and a GitHub login showing its one-time code" width="1368" height="900" loading="lazy" decoding="async"></figure>
             <figure class="shot shot-quick d-quick"><img src="images/desktop-quick.png" alt="The quick window searching the vault over another app" width="760" height="646" loading="lazy" decoding="async"></figure>
           </div>
-        </article>
-
-        <article class="platform" id="panel-browser" role="tabpanel" aria-labelledby="tab-browser">
           <div class="platform-text">
-            <h3>Firefox and Brave</h3>
-            <p>Click into a sign-in field and Tessera's menu opens under it, with the logins saved for that site.</p>
+            <h3 id="desktop-title">Linux desktop</h3>
+            <p>The same vault in a main window, and a quick window that one shortcut opens over any app.</p>
             <ul class="ticks">
-              <li>Keeps the login you picked across two-step sign-ins</li>
-              <li>Fills the one-time code on the next page</li>
-              <li>Fills checkout forms with your card and its billing address</li>
-              <li>The page never sees your logins; nothing is filled until you ask</li>
+              <li>Types logins and codes under any keyboard layout</li>
+              <li>Cards, Markdown notes, History and Trash</li>
+              <li>Import and export with a full review</li>
+              <li>KDE Plasma, GNOME and X11 desktops such as Cinnamon</li>
             </ul>
           </div>
+        </article>
+
+        <article class="platform-card" aria-labelledby="browser-title">
           <div class="platform-stage stage-browser">
             <figure class="shot shot-menu b-menu"><img src="images/extension-menu.png" alt="Tessera's menu under the username field of the GitHub sign-in page, offering the saved login" width="1356" height="996" loading="lazy" decoding="async"></figure>
+          </div>
+          <div class="platform-text">
+            <h3 id="browser-title">Firefox and Brave</h3>
+            <p>Click into a sign-in field and Tessera's menu opens under it, with the logins saved for that site.</p>
+            <ul class="ticks">
+              <li>Keeps your pick across two-step sign-ins</li>
+              <li>Fills the one-time code on the next page</li>
+              <li>Fills checkout forms with your card</li>
+              <li>The page never sees your logins</li>
+            </ul>
           </div>
         </article>
       </div>
@@ -203,7 +196,8 @@
           <p class="feature-fine">Nothing is filled when a page loads, only after you ask, and the page never sees what is in the menu.</p>
         </div>
         <div class="feature-visual">
-          <div class="demo demo-fill" data-demo="fill">
+          <div class="demo-wrap" data-demo="fill">
+          <div class="demo demo-fill">
             <div class="browser-bar" aria-hidden="true"><span></span><span></span><span></span><div class="browser-url">harbor.example/login</div></div>
             <div class="fill-page">
               <div class="fill-logo" aria-hidden="true">H</div>
@@ -228,7 +222,7 @@
                   <input class="fill-input fill-code" id="fill-code" data-otp type="text" readonly autocomplete="off" placeholder="Click here">
                   <div class="menu" data-menu="code" hidden>
                     <div class="menu-head"><svg class="mark" width="14" height="14" viewBox="0 0 96 96" aria-hidden="true"><rect class="mark-ink" x="4" y="4" width="40" height="40" rx="9"/><rect x="52" y="4" width="40" height="40" rx="9" fill="#3d8bfd"/><rect x="4" y="52" width="40" height="40" rx="9" fill="#8c919a"/><rect class="mark-ink" x="52" y="52" width="40" height="40" rx="9"/></svg><b>Tessera</b><span>harbor.example</span></div>
-                    <button type="button" class="menu-row"><span class="menu-icon" aria-hidden="true">H</span><span class="menu-lines"><b>Harbor</b><span>One-time code</span></span></button>
+                    <button type="button" class="menu-row"><span class="menu-icon" aria-hidden="true">H</span><span class="menu-lines"><b>Harbor</b><span>alex.morgan@example.com</span></span></button>
                   </div>
                 </div>
                 <span class="fill-button" aria-hidden="true">Verify</span>
@@ -238,10 +232,11 @@
                 <p class="fill-sub">Two clicks, nothing typed.</p>
               </div>
             </div>
-            <div class="demo-foot">
-              <p class="demo-status" data-status aria-live="polite"></p>
-              <button type="button" class="demo-replay" data-replay>Play again</button>
-            </div>
+          </div>
+          <div class="demo-controls">
+            <p class="demo-status" data-status aria-live="polite">Click the email field to start.</p>
+            <button type="button" class="demo-replay" data-replay>Play again</button>
+          </div>
           </div>
         </div>
       </section>
@@ -256,23 +251,28 @@
           <figure class="shot shot-phone backshot">
             <img src="images/codes.png" alt="" width="534" height="1044" loading="lazy" decoding="async">
           </figure>
+          <div class="demo-wrap">
           <div class="demo demo-code" data-demo="code">
             <div class="entry-head">
               <span class="entry-icon" aria-hidden="true">H</span>
-              <div><p class="entry-title">Harbor</p><p class="entry-meta">Login in Personal</p></div>
-              <span class="tag tag-totp">2FA</span>
+              <div class="entry-lines"><p class="entry-title">Harbor</p><p class="entry-meta">Login &middot; Personal</p><span class="tag tag-totp">2FA</span></div>
             </div>
             <div class="fields">
-              <div class="field-row"><div><p class="field-label">Username</p><p class="field-value">alex.morgan@example.com</p></div></div>
-              <div class="field-row"><div><p class="field-label">Password</p><p class="field-value field-dots" aria-label="Hidden password">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</p></div></div>
+              <div class="field-row"><div><p class="field-label">Username</p><p class="field-value">alex.morgan@example.com</p></div><svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></div>
+              <div class="field-row"><div><p class="field-label">Password</p><p class="field-value field-dots" aria-label="Password, not shown">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</p></div><span class="field-icons"><svg class="field-icon field-icon-muted" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></span></div>
               <div class="field-row">
-                <div><p class="field-label">One-time code (sample)</p><p class="field-code" data-code aria-live="off">000 000</p></div>
-                <div class="ring" aria-hidden="true">
-                  <svg viewBox="0 0 36 36"><circle class="ring-track" cx="18" cy="18" r="15"/><circle class="ring-arc" data-arc cx="18" cy="18" r="15"/></svg>
-                  <span data-seconds>30</span>
-                </div>
+                <div><p class="field-label">One-time code</p><p class="field-code" data-code aria-live="off">000 000</p></div>
+                <span class="field-icons">
+                  <span class="ring" aria-hidden="true">
+                    <svg viewBox="0 0 36 36"><circle class="ring-track" cx="18" cy="18" r="15"/><circle class="ring-arc" data-arc cx="18" cy="18" r="15"/></svg>
+                    <span data-seconds>30</span>
+                  </span>
+                  <svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+                </span>
               </div>
             </div>
+          </div>
+          <p class="demo-caption">A sample code. Like the real one, it changes every 30 seconds.</p>
           </div>
         </div>
       </section>
@@ -287,6 +287,7 @@
           <figure class="shot shot-window backwindow">
             <img src="images/desktop-note.png" alt="" width="1368" height="900" loading="lazy" decoding="async">
           </figure>
+          <div class="demo-wrap">
           <div class="demo demo-note" data-demo="note">
             <p class="note-h">Trip to Lisbon</p>
             <p class="note-p">Flight <b>TP 1351</b>, Friday 08:40</p>
@@ -305,42 +306,54 @@
               <button type="button" data-undo>Undo</button>
             </div>
           </div>
+          <p class="demo-caption">Tick a box. The real note keeps each change in History.</p>
+          </div>
         </div>
       </section>
 
       <section class="feature feature-flip" aria-labelledby="hidden-title">
         <div class="feature-text">
-          <h3 id="hidden-title">Hidden spaces, behind the same password field</h3>
-          <p>Another password opens a separate space inside the same vault, for the day someone forces you to unlock Tessera. You can have as many as you like, each with its own password. There is no menu item for them and nothing in the ordinary vault points to them.</p>
+          <h3 id="hidden-title">Several hidden spaces, one password field</h3>
+          <p>Each extra password opens its own space inside the same vault, for the day someone forces you to unlock Tessera. Type the ordinary password and you get the ordinary vault; type another and you get that space. You can make as many as you need, and nothing on screen tells them apart.</p>
+          <p>The ordinary vault has no menu item for them. The Hidden spaces screen, where you create and delete them, opens when you hold the Settings title.</p>
           <p class="feature-fine">One copy of the vault does not prove a hidden space exists. Several copies taken over time can, and it does not help against malware or someone watching your screen. <a href="https://github.com/andrew528i/tessera/blob/master/docs/hidden-space.md#honest-limits">The limits are written down plainly.</a></p>
         </div>
         <div class="feature-visual feature-layered">
           <figure class="shot shot-phone backshot">
             <img src="images/hidden-space.png" alt="" width="534" height="1044" loading="lazy" decoding="async">
           </figure>
-          <div class="demo demo-hidden" data-demo="hidden">
-            <div class="unlock">
-              <p class="unlock-label">Master password</p>
-              <p class="unlock-field" data-field aria-hidden="true">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</p>
-              <div class="unlock-choices" role="group" aria-label="Unlock with">
-                <button type="button" data-space="ordinary" aria-pressed="true">Ordinary<span class="wide-only"> password</span></button>
-                <button type="button" data-space="hidden" aria-pressed="false">Hidden<span class="wide-only"> password</span></button>
+          <div class="demo-wrap" data-demo="hidden">
+            <div class="demo demo-hidden">
+              <div class="unlock-screen" data-screen="lock">
+                <svg class="mark" width="44" height="44" viewBox="0 0 96 96" aria-hidden="true"><rect class="mark-ink" x="4" y="4" width="40" height="40" rx="9"/><rect x="52" y="4" width="40" height="40" rx="9" fill="#3d8bfd"/><rect x="4" y="52" width="40" height="40" rx="9" fill="#8c919a"/><rect class="mark-ink" x="52" y="52" width="40" height="40" rx="9"/></svg>
+                <p class="unlock-brand">Tessera</p>
+                <p class="unlock-sub">Unlock with your master password</p>
+                <p class="unlock-label">Master password</p>
+                <p class="unlock-field" data-field aria-hidden="true"></p>
+                <span class="unlock-button" aria-hidden="true">Unlock</span>
+              </div>
+              <div class="vault-screen" data-screen="vault" hidden>
+                <div class="vault-head"><svg class="mark" width="22" height="22" viewBox="0 0 96 96" aria-hidden="true"><rect class="mark-ink" x="4" y="4" width="40" height="40" rx="9"/><rect x="52" y="4" width="40" height="40" rx="9" fill="#3d8bfd"/><rect x="4" y="52" width="40" height="40" rx="9" fill="#8c919a"/><rect class="mark-ink" x="52" y="52" width="40" height="40" rx="9"/></svg><div><p>Tessera</p><span>Synced just now</span></div></div>
+                <ul class="vault-list" data-list="a">
+                  <li><span class="vault-icon" style="--tile:#3f5a73">G</span><span><b>GitHub</b><small>alex-morgan</small></span></li><li><span class="vault-icon" style="--tile:#4f6b5c">S</span><span><b>Spotify</b><small>alex.morgan@example.com</small></span></li><li><span class="vault-icon" style="--tile:#7a5c45">T</span><span><b>Trip to Lisbon</b><small>Note</small></span></li><li><span class="vault-icon" style="--tile:#746843">V</span><span><b>Visa Platinum</b><small>&bull;&bull;&bull;&bull; 1111</small></span></li>
+                </ul>
+                <ul class="vault-list" data-list="b" hidden>
+                  <li><span class="vault-icon" style="--tile:#46696e">P</span><span><b>Private mail</b><small>a.m@example.org</small></span></li><li><span class="vault-icon" style="--tile:#6e504a">J</span><span><b>Journal</b><small>Note</small></span></li><li><span class="vault-icon" style="--tile:#56664a">S</span><span><b>Savings</b><small>&bull;&bull;&bull;&bull; 4242</small></span></li><li><span class="vault-icon" style="--tile:#6b6250">L</span><span><b>Lawyer</b><small>+44 7700 900456</small></span></li>
+                </ul>
+                <ul class="vault-list" data-list="c" hidden>
+                  <li><span class="vault-icon" style="--tile:#5f6670">R</span><span><b>Recovery phrase</b><small>Note</small></span></li><li><span class="vault-icon" style="--tile:#4a6178">O</span><span><b>Old email</b><small>alex.m@example.net</small></span></li><li><span class="vault-icon" style="--tile:#7a5c45">H</span><span><b>Home router</b><small>Wi-Fi</small></span></li><li><span class="vault-icon" style="--tile:#4f6b5c">S</span><span><b>Signal</b><small>App</small></span></li>
+                </ul>
               </div>
             </div>
-            <p class="visually-hidden" data-status aria-live="polite">The ordinary vault is open</p>
-            <div class="vault-head"><p>Tessera</p><span>Synced just now</span></div>
-            <ul class="vault-list" data-list="ordinary">
-              <li><span class="vault-icon" style="--tile:#3f5a73">G</span><span><b>GitHub</b><small>alex-morgan</small></span></li>
-              <li><span class="vault-icon" style="--tile:#4f6b5c">S</span><span><b>Spotify</b><small>alex.morgan@example.com</small></span></li>
-              <li><span class="vault-icon" style="--tile:#7a5c45">T</span><span><b>Trip to Lisbon</b><small>Note</small></span></li>
-              <li><span class="vault-icon" style="--tile:#746843">V</span><span><b>Visa Platinum</b><small>&bull;&bull;&bull;&bull; 1111</small></span></li>
-            </ul>
-            <ul class="vault-list" data-list="hidden" hidden>
-              <li><span class="vault-icon" style="--tile:#46696e">P</span><span><b>Private mail</b><small>a.m@example.org</small></span></li>
-              <li><span class="vault-icon" style="--tile:#6e504a">J</span><span><b>Journal</b><small>Note</small></span></li>
-              <li><span class="vault-icon" style="--tile:#56664a">S</span><span><b>Savings</b><small>&bull;&bull;&bull;&bull; 4242</small></span></li>
-              <li><span class="vault-icon" style="--tile:#6b6250">L</span><span><b>Lawyer</b><small>+44 7700 900456</small></span></li>
-            </ul>
+            <div class="demo-controls demo-try">
+              <p class="demo-try-label" id="try-label">Try it, type:</p>
+              <div class="demo-chips" role="group" aria-labelledby="try-label">
+                <button type="button" data-password="a">Password A</button>
+                <button type="button" data-password="b">Password B</button>
+                <button type="button" data-password="c">Password C</button>
+              </div>
+            </div>
+            <p class="demo-caption" data-status aria-live="polite">Password A opens the ordinary vault, B and C each open a hidden space.</p>
           </div>
         </div>
       </section>
@@ -442,7 +455,7 @@
           <h3>Security</h3>
           <ul class="items">
             <li><svg class="icon"><use href="#i-quantum"/></svg><div><b>Post-quantum</b><span>ML-KEM-1024 and ML-DSA-87 between devices, AES-256 and Argon2id for the vault.</span></div></li>
-            <li><svg class="icon"><use href="#i-hidden"/></svg><div><b>Hidden spaces</b><span>Any number, each opened with its own password, with the limits documented.</span></div></li>
+            <li><svg class="icon"><use href="#i-hidden"/></svg><div><b>Several hidden spaces</b><span>Each opens with its own password at the same unlock field. The limits are documented.</span></div></li>
             <li><svg class="icon"><use href="#i-check"/></svg><div><b>Password check</b><span>Finds weak and reused passwords.</span></div></li>
             <li><svg class="icon"><use href="#i-lock"/></svg><div><b>Locks your way</b><span>Fingerprint unlock, one clear auto-lock setting, screenshots blocked.</span></div></li>
             <li><svg class="icon"><use href="#i-noaccount"/></svg><div><b>No account, no ads, no tracking</b><span>There is no Tessera server to sign up to.</span></div></li>

@@ -59,7 +59,7 @@
     const show = (box) => {
       const done = box.getAttribute("aria-checked") === "true";
       const item = box.textContent.trim();
-      message.textContent = done ? `Marked "${item}" as done` : `Marked "${item}" as not done`;
+      message.textContent = done ? `Marked \u201c${item}\u201d as done` : `Marked \u201c${item}\u201d as not done`;
       toast.hidden = false;
       last = box;
       clearTimeout(timer);
@@ -89,37 +89,71 @@
     if (!demo) {
       return;
     }
+    const lock = demo.querySelector("[data-screen='lock']");
+    const vault = demo.querySelector("[data-screen='vault']");
     const field = demo.querySelector("[data-field]");
-    const buttons = demo.querySelectorAll("[data-space]");
+    const buttons = [...demo.querySelectorAll("[data-password]")];
     const lists = demo.querySelectorAll("[data-list]");
     const status = demo.querySelector("[data-status]");
-    let busy = false;
-    const open = async (space) => {
-      if (busy) {
-        return;
-      }
-      busy = true;
-      buttons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.space === space)));
-      demo.classList.add("is-locked");
+    const lengths = { a: 12, b: 15, c: 10 };
+    const results = {
+      a: "Password A opened the ordinary vault.",
+      b: "Password B opened a hidden space.",
+      c: "Password C opened another hidden space.",
+    };
+    let run = 0;
+    const open = async (password) => {
+      const current = ++run;
+      buttons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.password === password)));
+      vault.hidden = true;
+      lock.hidden = false;
+      demo.classList.remove("is-pressed");
       field.textContent = "";
-      const count = 12;
-      for (let index = 0; index < count; index += 1) {
-        field.textContent += "\u2022";
+      for (let index = 0; index < lengths[password]; index += 1) {
         if (!still.matches) {
-          await wait(45);
+          await wait(55);
         }
+        if (current !== run) {
+          return;
+        }
+        field.textContent += "\u2022";
       }
       if (!still.matches) {
-        await wait(220);
+        await wait(250);
       }
+      demo.classList.add("is-pressed");
+      if (!still.matches) {
+        await wait(200);
+      }
+      if (current !== run) {
+        return;
+      }
+      demo.classList.remove("is-pressed");
       lists.forEach((list) => {
-        list.hidden = list.dataset.list !== space;
+        list.hidden = list.dataset.list !== password;
       });
-      status.textContent = space === "hidden" ? "The hidden space is open" : "The ordinary vault is open";
-      demo.classList.remove("is-locked");
-      busy = false;
+      lock.hidden = true;
+      vault.hidden = false;
+      status.textContent = results[password];
     };
-    buttons.forEach((button) => button.addEventListener("click", () => open(button.dataset.space)));
+    let manual = false;
+    buttons.forEach((button) => button.addEventListener("click", () => {
+      manual = true;
+      open(button.dataset.password);
+    }));
+    const play = async () => {
+      if (still.matches) {
+        return;
+      }
+      for (const password of ["a", "b", "c"]) {
+        if (manual) {
+          return;
+        }
+        await open(password);
+        await wait(2600);
+      }
+    };
+    whenSeen(demo, play);
   };
 
   const setupFill = () => {
@@ -152,7 +186,7 @@
       stepTwo.hidden = true;
       done.hidden = true;
       demo.classList.remove("is-pressed");
-      status.textContent = "";
+      status.textContent = "Click the email field to start.";
     };
 
     const fillLogin = async () => {
@@ -252,45 +286,6 @@
     whenSeen(demo, play);
   };
 
-  const setupTabs = () => {
-    const list = document.querySelector(".platform-tabs");
-    if (!list) {
-      return;
-    }
-    const tabs = [...list.querySelectorAll("[role='tab']")];
-    const select = (chosen, focus) => {
-      tabs.forEach((tab) => {
-        const on = tab === chosen;
-        tab.setAttribute("aria-selected", String(on));
-        tab.tabIndex = on ? 0 : -1;
-        document.getElementById(tab.getAttribute("aria-controls")).hidden = !on;
-      });
-      if (focus) {
-        chosen.focus();
-      }
-    };
-    tabs.forEach((tab, index) => {
-      tab.addEventListener("click", () => select(tab, false));
-      tab.addEventListener("keydown", (event) => {
-        const moves = { ArrowRight: 1, ArrowLeft: -1 };
-        if (event.key in moves) {
-          event.preventDefault();
-          select(tabs[(index + moves[event.key] + tabs.length) % tabs.length], true);
-        } else if (event.key === "Home") {
-          event.preventDefault();
-          select(tabs[0], true);
-        } else if (event.key === "End") {
-          event.preventDefault();
-          select(tabs[tabs.length - 1], true);
-        }
-      });
-    });
-    list.hidden = false;
-    document.querySelector(".platform-panels").classList.add("is-tabbed");
-    select(tabs[0], false);
-  };
-
-  setupTabs();
   setupCodes();
   setupNote();
   setupHidden();

@@ -67,6 +67,16 @@
     <string name="item_passkey_second_step">Tylko do drugiego kroku</string>
     <string name="item_passkey_added">Dodano %1$s</string>
     <string name="item_passkey_updated">Zaktualizowano %1$s</string>
+    <string name="item_passkeys">Klucze dostępu</string>
+    <string name="item_passkey_name">Nazwa</string>
+    <string name="item_passkey_name_title">Nazwij ten klucz dostępu</string>
+    <string name="item_passkey_name_explanation">Opcjonalnie. Nazwa taka jak Laptop lub 2FA pozwala odróżnić klucze i jest widoczna wszędzie, gdzie Tessera proponuje ten klucz.</string>
+    <string name="item_passkey_named">Klucz dostępu nazwany %1$s</string>
+    <string name="item_passkey_unnamed">Usunięto nazwę klucza dostępu</string>
+    <string name="item_passkey_remove">Usuń</string>
+    <string name="item_passkey_remove_question">Usunąć ten klucz dostępu?</string>
+    <string name="item_passkey_remove_explanation">Logowanie do %1$s tym kluczem przestanie działać. Historia zachowa kopię. Usuń go także w serwisie.</string>
+    <string name="item_passkey_removed">Usunięto klucz dostępu dla %1$s</string>
     <string name="item_passkey_export">Eksportuj do pliku…</string>
     <string name="item_passkey_exported">Klucz dostępu zapisany w pliku</string>
     <string name="passkey_export_title">Wyeksportować ten klucz dostępu?</string>

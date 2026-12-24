@@ -67,6 +67,16 @@
     <string name="item_passkey_second_step">Solo per il secondo passaggio</string>
     <string name="item_passkey_added">Aggiunta il %1$s</string>
     <string name="item_passkey_updated">Aggiornata il %1$s</string>
+    <string name="item_passkeys">Passkey</string>
+    <string name="item_passkey_name">Nome</string>
+    <string name="item_passkey_name_title">Nome della passkey</string>
+    <string name="item_passkey_name_explanation">Facoltativo. Un nome come Portatile o 2FA distingue le chiavi e compare ovunque Tessera proponga questa passkey.</string>
+    <string name="item_passkey_named">Passkey chiamata %1$s</string>
+    <string name="item_passkey_unnamed">Nome della passkey rimosso</string>
+    <string name="item_passkey_remove">Rimuovi</string>
+    <string name="item_passkey_remove_question">Rimuovere questa passkey?</string>
+    <string name="item_passkey_remove_explanation">L\'accesso a %1$s con questa chiave non funzionerà più. La cronologia ne conserva una copia. Rimuovila anche sul sito.</string>
+    <string name="item_passkey_removed">Passkey per %1$s rimossa</string>
     <string name="item_passkey_export">Esporta in un file…</string>
     <string name="item_passkey_exported">Passkey salvata nel file</string>
     <string name="passkey_export_title">Esportare questa passkey?</string>

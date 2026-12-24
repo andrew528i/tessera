@@ -67,6 +67,16 @@
     <string name="item_passkey_second_step">Только для второго шага</string>
     <string name="item_passkey_added">Добавлен %1$s</string>
     <string name="item_passkey_updated">Обновлён %1$s</string>
+    <string name="item_passkeys">Ключи доступа</string>
+    <string name="item_passkey_name">Название</string>
+    <string name="item_passkey_name_title">Название ключа</string>
+    <string name="item_passkey_name_explanation">Необязательно. Название вроде «Ноутбук» или «2FA» помогает различать ключи и видно везде, где Tessera предлагает этот ключ.</string>
+    <string name="item_passkey_named">Ключ доступа назван «%1$s»</string>
+    <string name="item_passkey_unnamed">Название ключа удалено</string>
+    <string name="item_passkey_remove">Удалить</string>
+    <string name="item_passkey_remove_question">Удалить ключ доступа?</string>
+    <string name="item_passkey_remove_explanation">Входить в %1$s с ним больше не получится. Копия останется в истории. Удалите его и на сайте.</string>
+    <string name="item_passkey_removed">Ключ доступа для %1$s удалён</string>
     <string name="item_passkey_export">Экспортировать в файл…</string>
     <string name="item_passkey_exported">Ключ доступа сохранён в файл</string>
     <string name="passkey_export_title">Экспортировать ключ доступа?</string>

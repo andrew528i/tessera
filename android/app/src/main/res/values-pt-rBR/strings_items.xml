@@ -67,6 +67,16 @@
     <string name="item_passkey_second_step">Só para a segunda etapa</string>
     <string name="item_passkey_added">Adicionada em %1$s</string>
     <string name="item_passkey_updated">Atualizada em %1$s</string>
+    <string name="item_passkeys">Chaves de acesso</string>
+    <string name="item_passkey_name">Nome</string>
+    <string name="item_passkey_name_title">Dar um nome a esta chave de acesso</string>
+    <string name="item_passkey_name_explanation">Opcional. Um nome como Notebook ou 2FA diferencia as chaves e aparece sempre que o Tessera oferece esta chave de acesso.</string>
+    <string name="item_passkey_named">Chave de acesso chamada %1$s</string>
+    <string name="item_passkey_unnamed">Nome da chave de acesso removido</string>
+    <string name="item_passkey_remove">Remover</string>
+    <string name="item_passkey_remove_question">Remover esta chave de acesso?</string>
+    <string name="item_passkey_remove_explanation">Entrar em %1$s com ela deixa de funcionar. O histórico guarda uma cópia. Remova-a também no site.</string>
+    <string name="item_passkey_removed">Chave de acesso de %1$s removida</string>
     <string name="item_passkey_export">Exportar para um arquivo…</string>
     <string name="item_passkey_exported">Chave de acesso salva no arquivo</string>
     <string name="passkey_export_title">Exportar esta chave de acesso?</string>

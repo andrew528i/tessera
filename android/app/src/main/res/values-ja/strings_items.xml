@@ -67,6 +67,16 @@
     <string name="item_passkey_second_step">2 段階目専用</string>
     <string name="item_passkey_added">%1$s に追加</string>
     <string name="item_passkey_updated">%1$s に更新</string>
+    <string name="item_passkeys">パスキー</string>
+    <string name="item_passkey_name">名前</string>
+    <string name="item_passkey_name_title">このパスキーに名前を付ける</string>
+    <string name="item_passkey_name_explanation">任意です。「ノート PC」や「2FA」のような名前でキーを区別でき、Tessera がこのパスキーを提示するときに表示されます。</string>
+    <string name="item_passkey_named">パスキーの名前を %1$s にしました</string>
+    <string name="item_passkey_unnamed">パスキーの名前を削除しました</string>
+    <string name="item_passkey_remove">削除</string>
+    <string name="item_passkey_remove_question">このパスキーを削除しますか？</string>
+    <string name="item_passkey_remove_explanation">このキーで %1$s にログインできなくなります。履歴にコピーが残ります。サイト側でも削除してください。</string>
+    <string name="item_passkey_removed">%1$s のパスキーを削除しました</string>
     <string name="item_passkey_export">ファイルにエクスポート…</string>
     <string name="item_passkey_exported">パスキーをファイルに保存しました</string>
     <string name="passkey_export_title">このパスキーをエクスポートしますか？</string>

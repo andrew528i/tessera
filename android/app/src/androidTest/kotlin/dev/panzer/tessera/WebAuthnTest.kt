@@ -132,7 +132,7 @@ class WebAuthnTest {
         val created = tessera.createPasskey(creation(), app.core())
         val credentialId = Base64Url.decode(JSONObject(created.json).getString("id"))
         val publicKey = Base64Url.decode(JSONObject(created.json).getJSONObject("response").getString("publicKey"))
-        val response = JSONObject(tessera.signPasskey(created.id, request("example.com", credentialId), app.core())).getJSONObject("response")
+        val response = JSONObject(tessera.signPasskey(created.id, null, request("example.com", credentialId), app.core())).getJSONObject("response")
         val data = Base64Url.decode(response.getString("authenticatorData"))
         val client = Base64Url.decode(response.getString("clientDataJSON"))
         assertArrayEquals(Passkeys.sha256("example.com".toByteArray()) + byteArrayOf(0x1D, 0, 0, 0, 0), data)
@@ -141,16 +141,16 @@ class WebAuthnTest {
         assertTrue(verify(publicKey, data + Passkeys.sha256(client), Base64Url.decode(response.getString("signature"))))
 
         val browser = Caller("https://login.example.com", null, Passkeys.sha256("browser client data".toByteArray()))
-        val signed = JSONObject(tessera.signPasskey(created.id, request(), browser.core())).getJSONObject("response")
+        val signed = JSONObject(tessera.signPasskey(created.id, null, request(), browser.core())).getJSONObject("response")
         assertFalse(signed.has("clientDataJSON"))
         assertTrue(
             verify(publicKey, Base64Url.decode(signed.getString("authenticatorData")) + browser.clientDataHash!!, Base64Url.decode(signed.getString("signature"))),
         )
 
-        assertEquals(PasskeyRefusal.NOT_ALLOWED, refused { tessera.signPasskey(created.id, request("other.com"), app.core()) })
-        assertEquals(PasskeyRefusal.NOT_ALLOWED, refused { tessera.signPasskey(created.id, request("example.com", ByteArray(16)), app.core()) })
-        assertEquals(PasskeyRefusal.SECURITY, refused { tessera.signPasskey(created.id, request(), Caller("https://evil.test", null, null).core()) })
-        assertEquals(PasskeyRefusal.SECURITY, refused { tessera.signPasskey(created.id, request(), Caller("https://notexample.com", null, null).core()) })
+        assertEquals(PasskeyRefusal.NOT_ALLOWED, refused { tessera.signPasskey(created.id, null, request("other.com"), app.core()) })
+        assertEquals(PasskeyRefusal.NOT_ALLOWED, refused { tessera.signPasskey(created.id, null, request("example.com", ByteArray(16)), app.core()) })
+        assertEquals(PasskeyRefusal.SECURITY, refused { tessera.signPasskey(created.id, null, request(), Caller("https://evil.test", null, null).core()) })
+        assertEquals(PasskeyRefusal.SECURITY, refused { tessera.signPasskey(created.id, null, request(), Caller("https://notexample.com", null, null).core()) })
     }
 
     @Test
@@ -180,7 +180,7 @@ class WebAuthnTest {
             ),
             null,
         )
-        val response = JSONObject(tessera.signPasskey(id, request("example.com", credentialId), app.core())).getJSONObject("response")
+        val response = JSONObject(tessera.signPasskey(id, null, request("example.com", credentialId), app.core())).getJSONObject("response")
         val signed = Base64Url.decode(response.getString("authenticatorData")) + Passkeys.sha256(Base64Url.decode(response.getString("clientDataJSON")))
         assertTrue("the key this phone's own crypto wrote is read by the core", verify(pair.public.encoded, signed, Base64Url.decode(response.getString("signature"))))
     }

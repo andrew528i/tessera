@@ -53,7 +53,7 @@
 
     <string name="entry_general">Général</string>
     <string name="entry_cancel">Annuler</string>
-    <string name="entry_remove">Retirer</string>
+    <string name="entry_remove">Supprimer</string>
     <string name="entry_remove_named">Retirer %1$s</string>
 
     <string name="item_back">Retour</string>
@@ -67,6 +67,16 @@
     <string name="item_passkey_second_step">Uniquement pour la deuxième étape</string>
     <string name="item_passkey_added">Ajoutée le %1$s</string>
     <string name="item_passkey_updated">Mise à jour le %1$s</string>
+    <string name="item_passkeys">Clés d\'accès</string>
+    <string name="item_passkey_name">Nom</string>
+    <string name="item_passkey_name_title">Nommer cette clé d\'accès</string>
+    <string name="item_passkey_name_explanation">Facultatif. Un nom comme Portable ou 2FA distingue les clés et s\'affiche partout où Tessera propose cette clé d\'accès.</string>
+    <string name="item_passkey_named">Clé d\'accès nommée %1$s</string>
+    <string name="item_passkey_unnamed">Nom de la clé d\'accès supprimé</string>
+    <string name="item_passkey_remove">Supprimer</string>
+    <string name="item_passkey_remove_question">Supprimer cette clé d\'accès ?</string>
+    <string name="item_passkey_remove_explanation">La connexion à %1$s avec cette clé ne fonctionnera plus. L\'historique en garde une copie. Supprimez-la aussi sur le site.</string>
+    <string name="item_passkey_removed">Clé d\'accès pour %1$s supprimée</string>
     <string name="item_passkey_export">Exporter dans un fichier…</string>
     <string name="item_passkey_exported">Clé d\'accès enregistrée dans le fichier</string>
     <string name="passkey_export_title">Exporter cette clé d\'accès ?</string>

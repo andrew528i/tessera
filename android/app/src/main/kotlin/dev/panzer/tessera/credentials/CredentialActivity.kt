@@ -129,7 +129,7 @@ class CredentialActivity : SheetActivity() {
         val id = intent.getStringExtra(ENTRY) ?: return null
         return try {
             val caller = Passkeys.caller(this, request.callingAppInfo, option.clientDataHash)
-            val json = TesseraApplication.of(this).vault.signPasskey(id, option.requestJson, caller.core())
+            val json = TesseraApplication.of(this).vault.signPasskey(id, intent.getStringExtra(CREDENTIAL), option.requestJson, caller.core())
             TesseraApplication.of(this).vault.markUsed(id)
             TesseraApplication.of(this).vault.touchSession(fillTarget())
             Diagnostics.log("passkey", "signed in with a passkey")
@@ -168,12 +168,13 @@ class CredentialActivity : SheetActivity() {
     companion object {
         private const val MODE = "mode"
         private const val ENTRY = "entry"
+        private const val CREDENTIAL = "credential"
         private val requests = AtomicInteger()
 
-        private fun pending(context: Context, mode: Mode, entry: String? = null): PendingIntent = PendingIntent.getActivity(
+        private fun pending(context: Context, mode: Mode, entry: String? = null, credential: String? = null): PendingIntent = PendingIntent.getActivity(
             context,
             requests.incrementAndGet(),
-            Intent(context, CredentialActivity::class.java).putExtra(MODE, mode.name).putExtra(ENTRY, entry),
+            Intent(context, CredentialActivity::class.java).putExtra(MODE, mode.name).putExtra(ENTRY, entry).putExtra(CREDENTIAL, credential),
             PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
@@ -183,7 +184,7 @@ class CredentialActivity : SheetActivity() {
 
         fun saving(context: Context) = pending(context, Mode.Save)
 
-        fun signingIn(context: Context, entry: String) = pending(context, Mode.Passkey, entry)
+        fun signingIn(context: Context, entry: String, credential: String) = pending(context, Mode.Passkey, entry, credential)
 
         fun savingPasskey(context: Context) = pending(context, Mode.SavePasskey)
     }

@@ -37,26 +37,27 @@
   </tr>
 </table>
 
-<!--
 ## On the computer
-
-Tessera Desktop shots land here as docs/images/desktop-main.png (the main window) and docs/images/desktop-quick.png (the quick window over another app):
 
 <table>
   <tr>
-    <td align="center" width="62%"><img src="docs/images/desktop-main.png" alt="Tessera Desktop: the vault, a selected login and its details"><br><sub>The same vault on Linux</sub></td>
-    <td align="center" width="38%"><img src="docs/images/desktop-quick.png" alt="The quick window over another app, ready to type a login"><br><sub>One shortcut types your login</sub></td>
+    <td align="center" width="56%"><img src="docs/images/desktop-main.png" alt="Tessera Desktop: the vault with website icons and a GitHub login with its live one-time code"><br><sub>The same vault on Linux</sub></td>
+    <td align="center" width="44%"><img src="docs/images/desktop-quick.png" alt="The quick window over the desktop, searching the vault"><br><sub>One shortcut finds and types a login</sub></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td align="center" width="36%"><img src="docs/images/desktop-card.png" alt="A Visa card and its billing address in Tessera Desktop"><br><sub>Cards with their billing address</sub></td>
+    <td align="center" width="64%"><img src="docs/images/desktop-devices.png" alt="The devices of the vault with their version"><br><sub>Every device and its version</sub></td>
   </tr>
 </table>
 
 ## In the browser
 
-docs/images/extension-menu.png: Tessera's menu inside a sign-in field in Firefox or Brave, with the demo vault.
-
 <p align="center">
-  <img src="docs/images/extension-menu.png" width="80%" alt="Tessera's menu inside the username field of a sign-in page, offering the saved login">
+  <img src="docs/images/extension-menu.png" width="70%" alt="Tessera's menu under the username field of the GitHub sign-in page, offering the saved login">
 </p>
--->
 
 ## Install
 

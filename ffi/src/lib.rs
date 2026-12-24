@@ -405,8 +405,6 @@ pub struct EntryPasskey {
     pub added: u64,
     #[uniffi(default = false)]
     pub updated: bool,
-    #[uniffi(default = false)]
-    pub twin: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -1770,14 +1768,7 @@ impl Tessera {
         self.with(|vault| {
             let groups = vault.groups()?;
             let used = vault.used()?;
-            let stored = webauthn::stored(vault.entries()?);
-            let mut entries: Vec<Entry> = vault.entries()?.into_iter().filter_map(|item| entry(item, &groups, &used)).collect();
-            for listed in &mut entries {
-                if let Some(passkey) = listed.passkey.as_mut() {
-                    passkey.twin = stored.iter().find(|held| held.id.to_string() == listed.id).is_some_and(|held| held.twin(&stored));
-                }
-            }
-            Ok(entries)
+            Ok(vault.entries()?.into_iter().filter_map(|item| entry(item, &groups, &used)).collect())
         })
     }
 
@@ -3263,7 +3254,6 @@ fn passkey(item: &Item) -> Option<EntryPasskey> {
         discoverable: webauthn::discoverable(item),
         added: added.millis,
         updated: added.updated,
-        twin: false,
     })
 }
 

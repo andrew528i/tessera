@@ -857,8 +857,6 @@ pub struct PagePasskey {
     pub added: u64,
     #[serde(default)]
     pub updated: bool,
-    #[serde(default)]
-    pub twin: bool,
 }
 
 fn yes() -> bool {

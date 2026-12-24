@@ -135,6 +135,11 @@ class Wave9PasskeyShotsTest {
         device.executeShellCommand("pm grant ${app.packageName} android.permission.POST_NOTIFICATIONS")
         login("Example shop", key(null, "AAEC", true, null) + key("AAEC", "AAEC", true, null))
         login("Bitwarden", key(null, "AAED", false, null) + key("AAED", "AAED", false, null) + key("AAEE", "AAEE", true, "Laptop"))
+        login(
+            "Five keys",
+            key(null, "AAF1", true, null) + key("AAF1", "AAF1", true, null) + key("AAF2", "AAF2", true, "Phone") + key("AAF3", "AAF3", false, null) +
+                key("AAF4", "AAF4", true, "Work laptop") + key("AAF5", "AAF5", true, null),
+        )
         for ((mode, folder) in listOf(ThemeMode.LIGHT to "light", ThemeMode.DARK to "dark")) {
             setTheme(mode)
             open("Example shop")
@@ -147,6 +152,22 @@ class Wave9PasskeyShotsTest {
             waitFor("passkeyAdded:1")
             compose.onNodeWithTag("removePasskey:1").performScrollTo()
             capture(folder, "two-keys")
+            device.pressBack()
+            open("Five keys")
+            compose.onNodeWithTag("passkeyToggle:4").performScrollTo()
+            capture(folder, "five-keys")
+            compose.onNodeWithTag("passkeyToggle:3").performClick()
+            compose.onNodeWithTag("namePasskey:3").performScrollTo().performClick()
+            waitFor("passkeyName")
+            capture(folder, "name-dialog")
+            device.pressBack()
+            compose.waitForIdle()
+            if (compose.exists("passkeyName")) device.pressBack()
+            compose.onNodeWithTag("removePasskey:3").performScrollTo().performClick()
+            waitFor("confirmRemovePasskey")
+            capture(folder, "remove-dialog")
+            device.pressBack()
+            compose.waitForIdle()
             device.pressBack()
         }
     }

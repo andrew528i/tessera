@@ -184,6 +184,333 @@ fn task_mark(line: &str) -> Option<usize> {
     Some(line.len() - task.len() + 1)
 }
 
+pub const MAX_FORMAT_BYTES: usize = 60 * 1024;
+const MAX_INLINE_DEPTH: usize = 8;
+const MAX_INLINE_STEPS: i64 = 20_000;
+const ESCAPABLE: &str = "\\`*_{}[]()#+-.!>~|";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Style {
+    Marker,
+    Heading,
+    Bold,
+    Italic,
+    Strike,
+    Code,
+    Link,
+    Url,
+    Task,
+    Rule,
+    Quote,
+    TableHeader,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Highlight {
+    pub style: Style,
+    pub start: usize,
+    pub end: usize,
+}
+
+pub fn highlights(text: &str) -> Vec<Highlight> {
+    let mut found = Vec::new();
+    if text.len() > MAX_FORMAT_BYTES {
+        return found;
+    }
+    let lines: Vec<(usize, &str)> = source_lines(text).collect();
+    let mut fence: Option<&str> = None;
+    let mut table = false;
+    let mut index = 0;
+    while index < lines.len() {
+        let (start, line) = lines[index];
+        index += 1;
+        let trimmed = line.trim();
+        let lead = start + line.len() - line.trim_start().len();
+        let whole = (lead, lead + trimmed.len());
+        if let Some(open) = fence {
+            if fence_marker(trimmed) == Some(open) {
+                fence = None;
+                push(&mut found, Style::Code, whole);
+                push(&mut found, Style::Marker, whole);
+            } else {
+                push(&mut found, Style::Code, (start, start + line.len()));
+            }
+            continue;
+        }
+        if trimmed.is_empty() {
+            table = false;
+            continue;
+        }
+        if table && trimmed.contains('|') && !rule(trimmed) {
+            table_row(&mut found, trimmed, lead);
+            continue;
+        }
+        table = false;
+        if let Some(open) = fence_marker(trimmed) {
+            fence = Some(open);
+            push(&mut found, Style::Code, whole);
+            push(&mut found, Style::Marker, whole);
+        } else if heading(trimmed) {
+            let hashes = trimmed.chars().take_while(|character| *character == '#').count();
+            push(&mut found, Style::Heading, whole);
+            push(&mut found, Style::Marker, (lead, lead + hashes));
+            let title = trimmed[hashes..].trim_start();
+            Inline::scan(&mut found, title, lead + trimmed.len() - title.len());
+        } else if rule(trimmed) {
+            push(&mut found, Style::Rule, whole);
+        } else if trimmed.contains('|') && lines.get(index).is_some_and(|(_, next)| table_rule(next.trim())) {
+            push(&mut found, Style::TableHeader, whole);
+            table_row(&mut found, trimmed, lead);
+            let (next_start, next) = lines[index];
+            let next_lead = next_start + next.len() - next.trim_start().len();
+            push(&mut found, Style::Marker, (next_lead, next_lead + next.trim().len()));
+            index += 1;
+            table = true;
+        } else if trimmed == ">" || trimmed.starts_with("> ") {
+            push(&mut found, Style::Quote, whole);
+            push(&mut found, Style::Marker, (lead, lead + 1));
+            let rest = trimmed[1..].trim_start();
+            Inline::scan(&mut found, rest, lead + trimmed.len() - rest.len());
+        } else if let Some(marker) = list_marker(trimmed) {
+            push(&mut found, Style::Marker, (lead, lead + marker));
+            let mut body = trimmed[marker..].trim_start();
+            if let Some(mark) = task_mark(line) {
+                push(&mut found, Style::Task, (start + mark - 1, start + mark + 2));
+                body = line[mark + 2..].trim();
+            }
+            Inline::scan(&mut found, body, lead + trimmed.len() - body.len());
+        } else {
+            Inline::scan(&mut found, trimmed, lead);
+        }
+    }
+    found.sort_by_key(|highlight| highlight.start);
+    found
+}
+
+pub fn highlights_utf16(text: &str) -> Vec<Highlight> {
+    let found = highlights(text);
+    if text.is_ascii() {
+        return found;
+    }
+    let mut units = vec![0; text.len() + 1];
+    let mut unit = 0;
+    for (index, character) in text.char_indices() {
+        units[index] = unit;
+        unit += character.len_utf16();
+    }
+    units[text.len()] = unit;
+    found.into_iter().map(|highlight| Highlight { start: units[highlight.start], end: units[highlight.end], ..highlight }).collect()
+}
+
+fn push(found: &mut Vec<Highlight>, style: Style, (start, end): (usize, usize)) {
+    if start < end {
+        found.push(Highlight { style, start, end });
+    }
+}
+
+fn list_marker(line: &str) -> Option<usize> {
+    if ["- ", "* ", "+ "].iter().any(|marker| line.starts_with(marker)) {
+        return Some(1);
+    }
+    let digits = line.chars().take_while(char::is_ascii_digit).count();
+    if digits == 0 || digits > 9 {
+        return None;
+    }
+    let rest = &line[digits..];
+    (rest.starts_with(". ") || rest.starts_with(") ")).then_some(digits + 1)
+}
+
+fn table_row(found: &mut Vec<Highlight>, row: &str, lead: usize) {
+    let mut cell = 0;
+    for (index, character) in row.char_indices() {
+        if character == '|' {
+            table_cell(found, &row[cell..index], lead + cell);
+            push(found, Style::Marker, (lead + index, lead + index + 1));
+            cell = index + 1;
+        }
+    }
+    table_cell(found, &row[cell..], lead + cell);
+}
+
+fn table_cell(found: &mut Vec<Highlight>, cell: &str, start: usize) {
+    Inline::scan(found, cell.trim(), start + cell.len() - cell.trim_start().len());
+}
+
+struct Inline<'a> {
+    characters: Vec<char>,
+    offsets: Vec<usize>,
+    base: usize,
+    budget: i64,
+    found: &'a mut Vec<Highlight>,
+}
+
+impl Inline<'_> {
+    fn scan(found: &mut Vec<Highlight>, text: &str, base: usize) {
+        if text.is_empty() {
+            return;
+        }
+        let mut offsets: Vec<usize> = text.char_indices().map(|(index, _)| index).collect();
+        offsets.push(text.len());
+        let characters: Vec<char> = text.chars().collect();
+        let end = characters.len();
+        Inline { characters, offsets, base, budget: MAX_INLINE_STEPS, found }.spans(0, end, 0);
+    }
+
+    fn mark(&mut self, style: Style, from: usize, to: usize) {
+        push(self.found, style, (self.base + self.offsets[from], self.base + self.offsets[to]));
+    }
+
+    fn at(&self, index: usize, end: usize) -> Option<char> {
+        (index < end).then(|| self.characters[index])
+    }
+
+    fn word_at(&self, index: usize, end: usize) -> bool {
+        self.at(index, end).is_some_and(char::is_alphanumeric)
+    }
+
+    fn closing(&mut self, open: usize, marker: &[char], word_boundary: bool, end: usize) -> Option<usize> {
+        let start = open + marker.len();
+        if word_boundary && open > 0 && self.characters[open - 1].is_alphanumeric() {
+            return None;
+        }
+        let mut index = start;
+        while index + marker.len() <= end {
+            self.budget -= 1;
+            if self.budget < 0 {
+                return None;
+            }
+            if self.characters[index..index + marker.len()] == *marker && self.characters[index - 1] != '\\' {
+                let inner = &self.characters[start..index];
+                let filled = inner.iter().any(|character| !character.is_whitespace());
+                if filled && !inner[0].is_whitespace() && !inner[inner.len() - 1].is_whitespace() && (!word_boundary || !self.word_at(index + marker.len(), end)) {
+                    return Some(index);
+                }
+            }
+            index += 1;
+        }
+        None
+    }
+
+    fn find(&mut self, wanted: char, from: usize, end: usize) -> Option<usize> {
+        for index in from..end {
+            self.budget -= 1;
+            if self.budget < 0 {
+                return None;
+            }
+            if self.characters[index] == wanted {
+                return Some(index);
+            }
+        }
+        None
+    }
+
+    fn target(&mut self, open: usize, end: usize) -> Option<usize> {
+        if self.at(open, end) != Some('(') {
+            return None;
+        }
+        let mut depth = 0;
+        for index in open..end {
+            self.budget -= 1;
+            if self.budget < 0 {
+                return None;
+            }
+            match self.characters[index] {
+                '(' => depth += 1,
+                ')' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return Some(index);
+                    }
+                }
+                _ => {}
+            }
+        }
+        None
+    }
+
+    fn wrapped(&mut self, style: Style, open: usize, close: usize, width: usize, depth: usize) {
+        self.mark(Style::Marker, open, open + width);
+        self.mark(style, open + width, close);
+        self.spans(open + width, close, depth + 1);
+        self.mark(Style::Marker, close, close + width);
+    }
+
+    fn spans(&mut self, from: usize, end: usize, depth: usize) {
+        if depth >= MAX_INLINE_DEPTH {
+            return;
+        }
+        let mut index = from;
+        while index < end {
+            if self.budget <= 0 {
+                return;
+            }
+            self.budget -= 1;
+            let character = self.characters[index];
+            let next = self.at(index + 1, end);
+            if character == '\\' && next.is_some_and(|next| ESCAPABLE.contains(next)) {
+                self.mark(Style::Marker, index, index + 1);
+                index += 2;
+            } else if character == '`' {
+                let run = self.characters[index..end].iter().take_while(|character| **character == '`').count();
+                let marker = vec!['`'; run];
+                match self.closing(index, &marker, false, end) {
+                    Some(close) => {
+                        self.mark(Style::Code, index, close + run);
+                        self.mark(Style::Marker, index, index + run);
+                        self.mark(Style::Marker, close, close + run);
+                        index = close + run;
+                    }
+                    None => index += run,
+                }
+            } else if (character == '*' || character == '_') && next == Some(character) {
+                match self.closing(index, &[character, character], character == '_', end) {
+                    Some(close) => {
+                        self.wrapped(Style::Bold, index, close, 2, depth);
+                        index = close + 2;
+                    }
+                    None => index += 2,
+                }
+            } else if character == '~' && next == Some('~') {
+                match self.closing(index, &['~', '~'], false, end) {
+                    Some(close) => {
+                        self.wrapped(Style::Strike, index, close, 2, depth);
+                        index = close + 2;
+                    }
+                    None => index += 2,
+                }
+            } else if character == '[' || (character == '!' && next == Some('[')) {
+                let label = if character == '!' { index + 2 } else { index + 1 };
+                let link = self.find(']', label, end).and_then(|close| self.target(close + 1, end).map(|stop| (close, stop)));
+                let named = link.is_some_and(|(close, stop)| character == '!' || self.characters[close + 2..stop].iter().any(|character| !character.is_whitespace()));
+                match link.filter(|_| named) {
+                    Some((close, stop)) => {
+                        self.mark(Style::Link, label, close);
+                        self.mark(Style::Marker, index, label);
+                        if character == '[' {
+                            self.spans(label, close, depth + 1);
+                        }
+                        self.mark(Style::Marker, close, close + 2);
+                        self.mark(Style::Url, close + 2, stop);
+                        self.mark(Style::Marker, stop, stop + 1);
+                        index = stop + 1;
+                    }
+                    None => index += 1,
+                }
+            } else if character == '*' || character == '_' {
+                match self.closing(index, &[character], true, end) {
+                    Some(close) => {
+                        self.wrapped(Style::Italic, index, close, 1, depth);
+                        index = close + 1;
+                    }
+                    None => index += 1,
+                }
+            } else {
+                index += 1;
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -288,5 +615,152 @@ mod tests {
         ] {
             assert!(!looks(text), "{text:?}");
         }
+    }
+
+    fn styled(text: &str) -> Vec<(Style, &str)> {
+        highlights(text).into_iter().map(|highlight| (highlight.style, &text[highlight.start..highlight.end])).collect()
+    }
+
+    fn has(text: &str, wanted: &[(Style, &str)]) {
+        let found = styled(text);
+        for pair in wanted {
+            assert!(found.contains(pair), "{pair:?} missing in {text:?}: {found:?}");
+        }
+    }
+
+    #[test]
+    fn every_construct_is_highlighted_with_its_markers() {
+        let note = "# Trip **to** Rome\n---\n- [ ] Passport\n  * [x] *Visa*\n1. Book `tour`\n> Bring ~~cash~~ water\n```js\nlet a = **1**;\n```\n| City | Day |\n|---|:-:|\n| Rome | [map](https://maps.example.com) |\nsee ![logo](logo.png) and \\*not\\* __this__";
+        has(note, &[
+            (Style::Heading, "# Trip **to** Rome"),
+            (Style::Marker, "#"),
+            (Style::Bold, "to"),
+            (Style::Marker, "**"),
+            (Style::Rule, "---"),
+            (Style::Marker, "-"),
+            (Style::Task, "[ ]"),
+            (Style::Marker, "*"),
+            (Style::Task, "[x]"),
+            (Style::Italic, "Visa"),
+            (Style::Marker, "1."),
+            (Style::Code, "`tour`"),
+            (Style::Marker, "`"),
+            (Style::Quote, "> Bring ~~cash~~ water"),
+            (Style::Marker, ">"),
+            (Style::Strike, "cash"),
+            (Style::Code, "```js"),
+            (Style::Marker, "```js"),
+            (Style::Code, "let a = **1**;"),
+            (Style::Code, "```"),
+            (Style::TableHeader, "| City | Day |"),
+            (Style::Marker, "|"),
+            (Style::Marker, "|---|:-:|"),
+            (Style::Link, "map"),
+            (Style::Marker, "["),
+            (Style::Marker, "]("),
+            (Style::Url, "https://maps.example.com"),
+            (Style::Marker, ")"),
+            (Style::Marker, "!["),
+            (Style::Link, "logo"),
+            (Style::Url, "logo.png"),
+            (Style::Marker, "\\"),
+            (Style::Bold, "this"),
+        ]);
+        let found = styled(note);
+        assert!(!found.contains(&(Style::Bold, "**1**")), "nothing inside a code block is parsed");
+        assert!(!found.iter().any(|(style, text)| *style == Style::Italic && text.contains("not")), "escaped markers stay literal");
+    }
+
+    #[test]
+    fn highlights_are_ordered_from_outer_to_inner() {
+        let found = highlights("**bold *both* bold**");
+        let bold = found.iter().position(|highlight| highlight.style == Style::Bold).unwrap();
+        let italic = found.iter().position(|highlight| highlight.style == Style::Italic).unwrap();
+        assert!(bold < italic, "an inner style comes after the one around it, so it wins when they are layered");
+        assert_eq!(styled("~~old~~")[1], (Style::Strike, "old"), "a style covers the words, its markers stay plain markers");
+        assert_eq!(found.last().unwrap().style, Style::Marker, "the closing marker comes last");
+    }
+
+    #[test]
+    fn task_boxes_sit_on_the_lines_the_core_marks() {
+        for case in include_str!("../tests/fixtures/markdown_tasks.txt").lines() {
+            let Some((expected, text)) = case.split_once('\t') else { continue };
+            let text = text.replace("\\r", "\r").replace("\\n", "\n");
+            let expected: Vec<usize> = expected.split(',').filter(|line| !line.is_empty()).map(|line| line.parse().unwrap()).collect();
+            let starts: Vec<usize> = source_lines(&text).map(|(start, _)| start).collect();
+            let lines: Vec<usize> = highlights(&text)
+                .iter()
+                .filter(|highlight| highlight.style == Style::Task)
+                .map(|highlight| starts.iter().rposition(|start| *start <= highlight.start).unwrap())
+                .collect();
+            assert_eq!(lines, expected, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn unfinished_syntax_stays_plain_while_typing() {
+        for text in ["**bold", "*it", "`code", "~~gone", "[link](https://exa", "[link]", "![logo](", "#", "# ", "#nospace", "-", "- [", "- [x", "1.", "|", "\\"] {
+            let found = styled(text);
+            assert!(found.iter().all(|(style, _)| *style == Style::Marker), "{text:?} gives only markers at most: {found:?}");
+        }
+        assert_eq!(styled("- [x"), vec![(Style::Marker, "-")]);
+        assert_eq!(styled("> "), vec![(Style::Quote, ">"), (Style::Marker, ">")], "an empty quote is still a quote, as in the renderers");
+        let opened = styled("```\nlet a = 1;\n# not a heading");
+        assert_eq!(opened.last(), Some(&(Style::Code, "# not a heading")), "an open fence runs to the end like in the renderers");
+    }
+
+    #[test]
+    fn typing_a_line_never_restyles_the_lines_above_it() {
+        let note = "# Plan\n- [ ] Pack *the* bag\n> **Remember** water\n1. Call [Anna](tel:123)\nPlain `words` and ~~more~~ here\n---\nДоброе **утро** 日本語 *テスト*";
+        let full = highlights(note);
+        for (cut, _) in note.char_indices().skip(1) {
+            let typed = &note[..cut];
+            let line_start = typed.rfind('\n').map_or(0, |at| at + 1);
+            let before: Vec<Highlight> = highlights(typed).into_iter().filter(|highlight| highlight.end <= line_start).collect();
+            let expected: Vec<Highlight> = full.iter().copied().filter(|highlight| highlight.end <= line_start).collect();
+            assert_eq!(before, expected, "typing {typed:?}");
+            for highlight in highlights(typed) {
+                assert!(highlight.start < highlight.end && typed.is_char_boundary(highlight.start) && typed.is_char_boundary(highlight.end), "{highlight:?} in {typed:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn unicode_and_line_endings_keep_ranges_on_characters() {
+        assert_eq!(styled("# Привет **мир**\r\n- [x] 日本語 `код`\r> цитата"), vec![
+            (Style::Heading, "# Привет **мир**"),
+            (Style::Marker, "#"),
+            (Style::Marker, "**"),
+            (Style::Bold, "мир"),
+            (Style::Marker, "**"),
+            (Style::Marker, "-"),
+            (Style::Task, "[x]"),
+            (Style::Code, "`код`"),
+            (Style::Marker, "`"),
+            (Style::Marker, "`"),
+            (Style::Quote, "> цитата"),
+            (Style::Marker, ">"),
+        ]);
+        let emoji = "😀 **мир**";
+        let units: Vec<(Style, usize, usize)> = highlights_utf16(emoji).iter().map(|highlight| (highlight.style, highlight.start, highlight.end)).collect();
+        assert_eq!(units, vec![(Style::Marker, 3, 5), (Style::Bold, 5, 8), (Style::Marker, 8, 10)], "clients get UTF-16 positions, an emoji counts twice");
+        assert_eq!(highlights_utf16("**a**"), highlights("**a**"));
+    }
+
+    #[test]
+    fn long_notes_highlight_fast_and_oversized_ones_stay_plain() {
+        let line = "- [ ] **Pack** the *bag* with `gear` and [map](https://example.com) | x\n";
+        let note = line.repeat(MAX_FORMAT_BYTES / line.len());
+        let started = std::time::Instant::now();
+        let found = highlights_utf16(&note);
+        assert!(started.elapsed() < std::time::Duration::from_millis(500), "a full-size note takes {:?}", started.elapsed());
+        assert_eq!(found.iter().filter(|highlight| highlight.style == Style::Task).count(), MAX_FORMAT_BYTES / line.len());
+        let walls = ["*_`[".repeat(MAX_FORMAT_BYTES / 4), format!("{}\n", "**_~~[a](".repeat(140)).repeat(MAX_FORMAT_BYTES / 1270)];
+        for wall in walls {
+            let started = std::time::Instant::now();
+            highlights(&wall);
+            assert!(started.elapsed() < std::time::Duration::from_secs(1), "a wall of markers takes {:?}", started.elapsed());
+        }
+        assert!(highlights(&"# a\n".repeat(MAX_FORMAT_BYTES / 4 + 1)).is_empty(), "notes too long to format are not highlighted either");
     }
 }

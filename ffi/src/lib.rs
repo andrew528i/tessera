@@ -2840,6 +2840,55 @@ pub fn split_code(code: String, boxes: u32) -> Vec<String> {
     tessera_core::code::split_code(&code, boxes as usize)
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum MarkdownStyle {
+    Marker,
+    Heading,
+    Bold,
+    Italic,
+    Strike,
+    Code,
+    Link,
+    Url,
+    Task,
+    Rule,
+    Quote,
+    TableHeader,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct MarkdownHighlight {
+    pub style: MarkdownStyle,
+    pub start: u32,
+    pub end: u32,
+}
+
+#[uniffi::export]
+pub fn markdown_highlights(text: String) -> Vec<MarkdownHighlight> {
+    use tessera_core::markdown::Style;
+    tessera_core::markdown::highlights_utf16(&text)
+        .into_iter()
+        .map(|highlight| MarkdownHighlight {
+            style: match highlight.style {
+                Style::Marker => MarkdownStyle::Marker,
+                Style::Heading => MarkdownStyle::Heading,
+                Style::Bold => MarkdownStyle::Bold,
+                Style::Italic => MarkdownStyle::Italic,
+                Style::Strike => MarkdownStyle::Strike,
+                Style::Code => MarkdownStyle::Code,
+                Style::Link => MarkdownStyle::Link,
+                Style::Url => MarkdownStyle::Url,
+                Style::Task => MarkdownStyle::Task,
+                Style::Rule => MarkdownStyle::Rule,
+                Style::Quote => MarkdownStyle::Quote,
+                Style::TableHeader => MarkdownStyle::TableHeader,
+            },
+            start: u32::try_from(highlight.start).unwrap_or(u32::MAX),
+            end: u32::try_from(highlight.end).unwrap_or(u32::MAX),
+        })
+        .collect()
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct VerifiedHosts {
     pub package: String,

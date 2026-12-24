@@ -122,6 +122,7 @@ import dev.panzer.tessera.ui.FieldSpec
 import dev.panzer.tessera.ui.MARKDOWN_OFF
 import dev.panzer.tessera.ui.MARKDOWN_ON
 import dev.panzer.tessera.ui.looksMarkdown
+import dev.panzer.tessera.ui.rememberMarkdownHighlighting
 import dev.panzer.tessera.ui.NOTES
 import dev.panzer.tessera.ui.PASSKEY
 import dev.panzer.tessera.ui.PASSKEY_NAME
@@ -478,6 +479,7 @@ fun EditScreen(
     val notesChanged = id == null || notes.trimEnd() != baseline[NOTES].orEmpty().trimEnd()
     val markdownOn = EditRules.markdownOn(originalMarkdown, markdown, markdownResolved, detected, notesChanged)
     val markdownDetected = EditRules.markdownDetected(originalMarkdown, markdown, markdownResolved, detected, notesChanged)
+    val markdownHighlighting = rememberMarkdownHighlighting()
     val toggleMarkdown: (Boolean) -> Unit = { on ->
         val base = EditRules.markdownBase(originalMarkdown, markdownResolved, detected, notesChanged)
         markdown = if (on == base) null else if (on) MARKDOWN_ON else MARKDOWN_OFF
@@ -550,6 +552,7 @@ fun EditScreen(
                         else -> null
                     },
                     insist = checked,
+                    highlight = markdownHighlighting.takeIf { spec.name == NOTES && markdownOn },
                     trailing = when (spec.name) {
                         PASSWORD -> {
                             { IconAction(Icons.Rounded.AutoAwesome, stringResource(R.string.edit_generate), onClick = { generating = true }, tint = Palette.accent, tag = "generate") }

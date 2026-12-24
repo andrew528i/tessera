@@ -135,6 +135,7 @@ fn main() {
         .qt_module("Widgets")
         .files(["src/backend.rs", "src/native.rs"])
         .cpp_file("cpp/native.cpp")
+        .cpp_file("cpp/highlighter.cpp")
         .qrc_resources(resources)
         .build();
 }

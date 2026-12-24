@@ -339,6 +339,27 @@ class MarkdownNoteTest {
         assertEquals("toggling back to the detected state stores no explicit value", "auto", option(id))
     }
 
+    private fun editableStyles(tag: String) =
+        compose.onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.spanStyles.orEmpty()
+
+    @Test
+    fun theNoteEditorHighlightsMarkdownOnlyWhileItIsOnAndNeverChangesTheText() {
+        createNote("Packing", "# Packing")
+        open("Packing")
+        waitFor("noteMarkdown")
+        compose.onNodeWithTag("edit").performClick()
+        waitFor("edit:notes")
+        compose.onNodeWithTag("edit:notes").performScrollTo().performTextInput("\n- [ ] Взять **паспорт** 日本語")
+        val typed = "# Packing\n- [ ] Взять **паспорт** 日本語"
+        compose.waitUntil(10_000) { editableText("edit:notes") == typed }
+        val bold = typed.indexOf("паспорт")
+        assertTrue("the typed Markdown is styled as it is written", editableStyles("edit:notes").any { it.item.fontWeight == FontWeight.Bold && it.start <= bold && it.end >= bold + "паспорт".length })
+        compose.onNodeWithTag("optionMarkdown").performScrollTo().performClick()
+        compose.onNodeWithTag("optionMarkdown").assertIsOff()
+        compose.waitUntil(10_000) { editableStyles("edit:notes").isEmpty() }
+        assertEquals("plain text is shown plain and stays the same", typed, editableText("edit:notes"))
+    }
+
     @Test
     fun aProtectedMarkdownNoteCopiesAsSensitive() {
         createNote("Secret note", "# Secret\n- code\n\nSee [mail](mailto:me@example.com)")

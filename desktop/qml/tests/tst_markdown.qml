@@ -223,6 +223,54 @@ OverlayTestCase {
         findChild(dialog, "markdownLinkCancel").clicked()
     }
 
+    function test_every_block_of_the_real_renderer_gets_its_own_look() {
+        const request = new XMLHttpRequest()
+        request.open("GET", Qt.resolvedUrl("fixtures/markdown-rendered.json"), false)
+        request.send()
+        const fixture = JSON.parse(request.responseText)
+        root.renderMarkdown = (text, link, code) => fixture.document
+        root.setEntries(entries.concat([noteEntry()]), ["Personal", "Work"])
+        open("Trip")
+        root.showDetails()
+        root.setDetails("/Trip", [withChanges(field("notes", "Notes", fixture.source, false, true), { "markdown": true })], [], "", 0)
+        settle()
+        const note = child("detailsMarkdownNote")
+        tryVerify(() => findChild(note, "markdownTable") !== null, 3000)
+        verify(findChild(note, "markdownQuote").height > 0, "a quote is drawn as a block")
+        verify(findChild(note, "markdownRule") !== null)
+        compare(descendants(note).filter(item => item.text === "\u25e6").length, 1, "a nested item gets its own bullet")
+        const done = findChild(findChild(note, "markdownChecked"), "markdownItemText")
+        const todo = findChild(findChild(note, "markdownUnchecked"), "markdownItemText")
+        verify(!Qt.colorEqual(done.color, todo.color), "a done task is muted")
+        const code = findChild(note, "markdownCodeScroll")
+        verify(code.interactive && code.contentWidth > code.width, "a long code line scrolls sideways instead of wrapping")
+        const heading = findChild(note, "markdownHeading")
+        verify(heading.font.pixelSize > findChild(note, "markdownParagraph").font.pixelSize, "a heading is larger than the text")
+    }
+
+    function test_the_note_editor_is_highlighted_only_while_markdown_is_on() {
+        const calls = []
+        root.highlightMarkdown = (document, colors) => calls.push([document, colors])
+        editNote("# Rome\n- [ ] Tickets", { "markdown": "auto", "formatted": true })
+        const area = child("entryNotesField")
+        verify(calls.length > 0, "a Markdown note is highlighted while it is edited")
+        compare(calls[calls.length - 1][0], area.textDocument, "the note field's own document is highlighted, its text is untouched")
+        const colors = JSON.parse(calls[calls.length - 1][1])
+        for (const name of ["marker", "link", "muted", "rule", "code"]) {
+            verify(/^#[0-9a-f]{6}$/.test(colors[name]), name + " comes from the palette")
+        }
+        compare(area.text, "# Rome\n- [ ] Tickets")
+        toggleOption()
+        compare(calls[calls.length - 1][1], "", "plain text turns the highlighting off")
+        toggleOption()
+        verify(calls[calls.length - 1][1].length > 0, "and back on")
+        root.discardEditor()
+        root.startAdd()
+        click(item("entryKindButton:login"))
+        child("entryNotesField").text = "# not formatted in a login"
+        compare(calls[calls.length - 1][1], "", "notes of other entries are never highlighted")
+    }
+
     function test_the_quick_list_does_not_say_nothing_matches_while_notes_are_searched() {
         let busy = true
         root.searchBusy = () => busy

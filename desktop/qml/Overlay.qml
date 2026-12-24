@@ -67,6 +67,7 @@ ApplicationWindow {
     property var wifiNetwork: (title, username) => ""
     property var wifiCode: (network, password) => ""
     property var looksMarkdown: text => false
+    property var highlightMarkdown: (document, colors) => {}
     property var searchBusy: () => false
     property int searchRevision: 0
     property var allEntries: []
@@ -1722,6 +1723,7 @@ ApplicationWindow {
                 typedValue: window.typedValue
                 renderMarkdown: window.renderMarkdown
                 looksMarkdown: window.looksMarkdown
+                highlightMarkdown: window.highlightMarkdown
                 onLinkOpenRequested: url => window.urlOpenRequested(url)
                 onCopyValueRequested: (value, message, sensitive) => window.copyValueRequested(value, message, 0, sensitive)
                 typedShown: window.typedShown

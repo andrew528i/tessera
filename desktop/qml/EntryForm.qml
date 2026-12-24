@@ -41,6 +41,7 @@ ColumnLayout {
     property var fieldProblem: (name, value) => ""
     property var renderMarkdown: (text, link, code) => ({ "blocks": [], "links": [], "head": "", "plain": text, "tooLarge": false })
     property var looksMarkdown: text => false
+    property var highlightMarkdown: (document, colors) => {}
     property string originalMarkdown: ""
     property bool originalFormatted: false
     property string markdownChoice: ""
@@ -50,6 +51,8 @@ ColumnLayout {
     readonly property bool notesChanged: creating || notesField.text.replace(/\s+$/, "") !== (originalValues["notes"] || "").replace(/\s+$/, "")
     readonly property bool markdownBase: originalMarkdown === "on" || (originalMarkdown !== "off" && (notesChanged ? kind === "note" && looksMarkdown(notesField.text) : originalFormatted))
     readonly property bool markdownOn: markdownChoice.length > 0 ? markdownChoice === "on" : markdownBase
+    readonly property string markdownColors: kind === "note" && markdownOn ? JSON.stringify({ "marker": theme.markup.toString(), "link": theme.highlight.toString(), "muted": theme.placeholderText.toString(), "rule": theme.faint.toString(), "code": theme.midlight.toString() }) : ""
+    onMarkdownColorsChanged: highlightMarkdown(notesField.area.textDocument, markdownColors)
     readonly property bool markdownDetected: markdownChoice.length === 0 && originalMarkdown !== "on" && originalMarkdown !== "off" && markdownBase
     property bool canTrash: false
     property string passkey: ""

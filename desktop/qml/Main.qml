@@ -221,6 +221,7 @@ Item {
         wifiCode: (network, password) => backend.wifiCode(network, password)
         renderMarkdown: (text, link, code) => JSON.parse(backend.markdown(text, link, code))
         looksMarkdown: text => backend.looksMarkdown(text)
+        highlightMarkdown: (document, colors) => backend.highlightMarkdown(document, colors)
         searchBusy: () => backend.searchBusy()
         fileExists: path => backend.fileExists(path)
         nextRequest: () => root.nextRequest()

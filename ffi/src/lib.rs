@@ -3004,6 +3004,17 @@ pub fn markdown_highlights(text: String) -> Vec<MarkdownHighlight> {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct MarkdownEdit {
+    pub text: String,
+    pub cursor: u32,
+}
+
+#[uniffi::export]
+pub fn markdown_continue_list(text: String, cursor: u32) -> Option<MarkdownEdit> {
+    tessera_core::markdown::continue_list_utf16(&text, cursor as usize).map(|edit| MarkdownEdit { text: edit.text, cursor: u32::try_from(edit.cursor).unwrap_or(u32::MAX) })
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct VerifiedHosts {
     pub package: String,
     pub hosts: Vec<String>,

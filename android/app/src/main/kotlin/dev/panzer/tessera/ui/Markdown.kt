@@ -3,6 +3,7 @@ package dev.panzer.tessera.ui
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -51,6 +51,7 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
@@ -509,16 +510,18 @@ fun MarkdownView(text: String, onLink: (String) -> Unit, modifier: Modifier = Mo
     val blocks = remember(text) { parseMarkdown(text) }
     SelectionContainer {
         Column(modifier.testTag(tag), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            blocks.forEach { block -> MarkdownBlockView(block, onLink, onTask) }
+            blocks.forEachIndexed { index, block -> MarkdownBlockView(block, onLink, onTask, first = index == 0) }
         }
     }
 }
 
+private val BULLETS = listOf("\u2022", "\u25e6", "\u25aa")
+
 private fun displayWidth(text: String): Int = text.sumOf { character -> if (character.code > 0x2E80) 2 else 1 }
 
 @Composable
-private fun TableRow(cells: List<List<MarkdownSpan>>, widths: List<Dp>, header: Boolean, onLink: (String) -> Unit) {
-    Row(Modifier.background(if (header) Palette.raised else Palette.surface)) {
+private fun TableRow(cells: List<List<MarkdownSpan>>, widths: List<Dp>, header: Boolean, striped: Boolean, onLink: (String) -> Unit) {
+    Row(Modifier.background(if (header) Palette.raised else if (striped) Palette.raised.copy(alpha = 0.5f) else Palette.surface)) {
         val style = if (header) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium
         cells.forEachIndexed { column, cell ->
             Text(
@@ -533,10 +536,9 @@ private fun TableRow(cells: List<List<MarkdownSpan>>, widths: List<Dp>, header: 
 }
 
 @Composable
-private fun MarkdownBlockView(block: MarkdownBlock, onLink: (String) -> Unit, onTask: ((MarkdownItem, Boolean) -> Unit)?) {
+private fun MarkdownBlockView(block: MarkdownBlock, onLink: (String) -> Unit, onTask: ((MarkdownItem, Boolean) -> Unit)?, first: Boolean) {
     val doneLabel = stringResource(R.string.markdown_done)
     val todoLabel = stringResource(R.string.markdown_todo)
-    val line = Palette.muted
     when (block) {
         is MarkdownBlock.Heading -> {
             val style = when (block.level) {
@@ -549,7 +551,7 @@ private fun MarkdownBlockView(block: MarkdownBlock, onLink: (String) -> Unit, on
                 annotated(block.spans, onLink),
                 style = style,
                 color = Palette.text,
-                modifier = Modifier.semantics { heading() }.testTag("md:heading"),
+                modifier = Modifier.padding(top = if (first) 0.dp else if (block.level <= 2) 10.dp else 4.dp).semantics { heading() }.testTag("md:heading"),
             )
         }
         is MarkdownBlock.Paragraph -> Text(annotated(block.spans, onLink), style = MaterialTheme.typography.bodyLarge, color = Palette.text, modifier = Modifier.testTag("md:paragraph"))
@@ -557,13 +559,15 @@ private fun MarkdownBlockView(block: MarkdownBlock, onLink: (String) -> Unit, on
             verticalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.testTag("md:list").semantics { collectionInfo = CollectionInfo(rowCount = block.items.size, columnCount = 1) },
         ) {
+            val digits = block.items.filter { it.ordered }.maxOfOrNull { (it.number ?: block.items.size).toString().length } ?: 1
+            val numberWidth = (digits * 10 + 10).dp
             block.items.forEachIndexed { index, item ->
                 val checked = item.checked
                 val state = if (checked == true) doneLabel else todoLabel
                 Row(
                     verticalAlignment = Alignment.Top,
                     modifier = Modifier
-                        .padding(start = (item.level * 16).dp)
+                        .padding(start = (item.level * 28).dp)
                         .then(if (checked != null && onTask != null) Modifier.toggleable(checked, interactionSource = null, indication = null, role = Role.Checkbox) { onTask(item, it) } else Modifier)
                         .semantics(mergeDescendants = checked != null) {
                             collectionItemInfo = CollectionItemInfo(index, 1, 0, 1)
@@ -586,31 +590,49 @@ private fun MarkdownBlockView(block: MarkdownBlock, onLink: (String) -> Unit, on
                                 .padding(top = 1.dp),
                         ) { SelectionMark(checked) }
                         else -> Text(
-                            if (item.ordered) "${item.number ?: (index + 1)}." else "\u2022",
+                            if (item.ordered) "${item.number ?: (index + 1)}." else BULLETS[item.level % BULLETS.size],
                             style = MaterialTheme.typography.bodyLarge,
-                            color = Palette.text,
-                            modifier = Modifier.widthIn(min = if (item.ordered) 28.dp else 20.dp),
+                            color = Palette.muted,
+                            textAlign = if (item.ordered) TextAlign.End else TextAlign.Center,
+                            modifier = Modifier.width(if (item.ordered) numberWidth else 20.dp),
                         )
                     }
                     Spacer(Modifier.width(8.dp))
-                    Text(annotated(item.spans, onLink), style = MaterialTheme.typography.bodyLarge, color = Palette.text, modifier = Modifier.weight(1f))
+                    Text(
+                        annotated(item.spans, onLink),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (checked == true) Palette.muted else Palette.text,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
         }
-        is MarkdownBlock.Quote -> Row(Modifier.height(IntrinsicSize.Min).testTag("md:quote")) {
-            Box(Modifier.width(3.dp).fillMaxHeight().background(line))
-            Spacer(Modifier.width(10.dp))
-            Text(annotated(block.spans, onLink), style = MaterialTheme.typography.bodyLarge, color = Palette.muted, modifier = Modifier.weight(1f))
+        is MarkdownBlock.Quote -> Row(
+            Modifier
+                .height(IntrinsicSize.Min)
+                .clip(MaterialTheme.shapes.extraSmall)
+                .background(Palette.steel.copy(alpha = 0.1f))
+                .testTag("md:quote"),
+        ) {
+            Box(Modifier.width(3.dp).fillMaxHeight().background(Palette.steel))
+            Text(
+                annotated(block.spans, onLink),
+                style = MaterialTheme.typography.bodyLarge,
+                color = Palette.muted,
+                modifier = Modifier.weight(1f).padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+            )
         }
         is MarkdownBlock.CodeBlock -> Box(
             Modifier
                 .fillMaxWidth()
                 .clip(MaterialTheme.shapes.small)
                 .background(Palette.raised)
+                .border(1.dp, Palette.outline, MaterialTheme.shapes.small)
+                .horizontalScroll(rememberScrollState())
                 .padding(14.dp),
         ) {
             SelectionContainer {
-                Text(block.text, style = MaterialTheme.typography.bodyMedium, fontFamily = Mono, color = Palette.text, modifier = Modifier.testTag("md:code"))
+                Text(block.text, style = MaterialTheme.typography.bodyMedium, fontFamily = Mono, color = Palette.text, softWrap = false, modifier = Modifier.testTag("md:code"))
             }
         }
         is MarkdownBlock.Table -> {
@@ -630,16 +652,16 @@ private fun MarkdownBlockView(block: MarkdownBlock, onLink: (String) -> Unit, on
                 val total = widths.fold(0.dp) { sum, width -> sum + width }
                 Box(Modifier.horizontalScroll(rememberScrollState())) {
                     Column(Modifier.width(total)) {
-                        TableRow(block.headers, widths, true, onLink)
-                        block.rows.forEach { cells ->
-                            Box(Modifier.width(total).height(1.dp).background(Palette.faint))
-                            TableRow(cells, widths, false, onLink)
+                        TableRow(block.headers, widths, header = true, striped = false, onLink = onLink)
+                        block.rows.forEachIndexed { row, cells ->
+                            Box(Modifier.width(total).height(1.dp).background(Palette.outline))
+                            TableRow(cells, widths, header = false, striped = row % 2 == 1, onLink = onLink)
                         }
                     }
                 }
             }
         }
-        MarkdownBlock.Rule -> Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(line).testTag("md:rule"))
+        MarkdownBlock.Rule -> Box(Modifier.fillMaxWidth().padding(vertical = 6.dp).height(1.dp).background(Palette.outline).testTag("md:rule"))
     }
 }
 

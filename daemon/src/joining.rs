@@ -127,6 +127,10 @@ pub fn renew(shared: &Arc<Shared>) -> Outcome<JoinView> {
     status(shared)
 }
 
+pub fn waiting(shared: &Shared) -> bool {
+    lock(&shared.arrival).is_some()
+}
+
 pub fn stop(shared: &Arc<Shared>) {
     let joined = lock(&shared.arrival).as_ref().and_then(|arrival| arrival.view().ok()).is_some_and(|view| view.stage == ArrivalStage::Joined);
     if !joined {

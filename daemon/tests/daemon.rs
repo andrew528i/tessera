@@ -503,6 +503,29 @@ fn a_desktop_listens_without_a_host_name_and_offers_only_a_reachable_address() {
     }
 }
 
+#[test]
+fn a_link_joins_too_while_the_code_is_on_the_screen_and_a_new_vault_ends_the_waiting() {
+    let desk = Daemon::start(Some(free_port()));
+    let mut host = desk.client();
+    host.call::<()>(&Request::Init { password: secret("correct horse battery"), name: Some("desk".into()) }).unwrap();
+    let laptop = Daemon::start(None);
+    let mut newcomer = laptop.client();
+    newcomer.call::<ListenView>(&Request::SetListen { enabled: false, port: Some(free_port()), temporary: false }).unwrap();
+    newcomer.call::<JoinView>(&Request::JoinStart).unwrap();
+    let link = host.call::<InviteView>(&Request::Invite { name: None }).unwrap().link;
+    newcomer.call::<()>(&Request::Pair { link, name: String::new() }).unwrap();
+    assert!(newcomer.call::<JoinView>(&Request::JoinStatus).is_err(), "the code is taken off the screen");
+    assert!(newcomer.call::<ListenView>(&Request::Listen).unwrap().enabled, "the others can come back to sync");
+
+    let own = Daemon::start(None);
+    let mut founder = own.client();
+    founder.call::<ListenView>(&Request::SetListen { enabled: false, port: Some(free_port()), temporary: false }).unwrap();
+    founder.call::<JoinView>(&Request::JoinStart).unwrap();
+    founder.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
+    assert!(founder.call::<JoinView>(&Request::JoinStatus).is_err());
+    assert!(founder.call::<ListenView>(&Request::SetListen { enabled: true, port: None, temporary: false }).unwrap().enabled, "the port is free again");
+}
+
 fn join_stage(client: &mut Client, wanted: &str) -> JoinView {
     let started = Instant::now();
     loop {

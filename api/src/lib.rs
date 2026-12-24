@@ -69,6 +69,16 @@ pub enum Request {
     Sync,
     Devices,
     Invite { #[serde(default)] name: Option<String> },
+    JoinStart,
+    JoinStatus,
+    JoinRenew,
+    JoinStop,
+    JoinLeave,
+    GuestExpect { link: Secret },
+    GuestAnswer { allow: bool },
+    GuestStatus,
+    GuestStop,
+    FirewallSeen,
     Codes,
     Generated,
     KeepGenerated { password: Secret, #[serde(default)] place: Option<String> },
@@ -680,6 +690,8 @@ pub struct ListenView {
     pub managed: bool,
     pub address: Option<String>,
     pub port: u16,
+    #[serde(default)]
+    pub firewall: Option<FirewallView>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1051,6 +1063,8 @@ pub struct Status {
     pub hidden: bool,
     #[serde(default)]
     pub hidden_status: Option<HiddenView>,
+    #[serde(default)]
+    pub joined_through: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -1098,6 +1112,35 @@ pub struct DeviceView {
 pub struct InviteView {
     pub link: Secret,
     pub expires: u64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct JoinView {
+    pub stage: String,
+    pub link: Option<Secret>,
+    pub expires: u64,
+    pub host: Option<String>,
+    pub note: Option<String>,
+    pub detail: Option<String>,
+    pub complete: bool,
+    pub reached: Option<bool>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GuestView {
+    pub fingerprint: String,
+    pub name: String,
+    pub kind: String,
+    pub known: bool,
+    pub state: String,
+    pub reached: Option<bool>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FirewallView {
+    pub system: String,
+    pub command: Option<String>,
+    pub port: u16,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -1,56 +1,31 @@
 use std::collections::BTreeMap;
-use std::net::{IpAddr, Ipv4Addr};
+use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use mdns_sd::{ServiceDaemon, ServiceEvent, ServiceInfo};
+use tessera_net::lan::{is_virtual, rank};
 
 use crate::state::address;
 
 const TYPE: &str = "_tessera._tcp.local.";
 const FINGERPRINT: &str = "fp";
 const NAME_BYTES: usize = 16;
-const VIRTUAL: [&str; 10] = ["docker", "veth", "virbr", "br-", "tun", "tap", "wg", "tailscale", "zt", "ygg"];
+const HOST_TYPE: &str = "_tessera-join._tcp.local.";
+const TAG: &str = "tag";
 
 pub struct Nearby {
     mdns: ServiceDaemon,
     advertised: Mutex<Option<String>>,
     found: Arc<Mutex<BTreeMap<String, Vec<String>>>>,
+    hosting: Mutex<Option<String>>,
+    hosts: Mutex<Option<Arc<Mutex<BTreeMap<String, Vec<String>>>>>>,
 }
 
 impl Nearby {
     pub fn start(fingerprint: &str, port: Option<u16>) -> Result<Self, String> {
         let mdns = ServiceDaemon::new().map_err(|error| error.to_string())?;
-        let events = mdns.browse(TYPE).map_err(|error| error.to_string())?;
-        let found = Arc::new(Mutex::new(BTreeMap::new()));
-        let seen = found.clone();
-        std::thread::Builder::new()
-            .name("tessera-nearby".into())
-            .spawn(move || {
-                let mut owners: BTreeMap<String, String> = BTreeMap::new();
-                while let Ok(event) = events.recv() {
-                    match event {
-                        ServiceEvent::ServiceResolved(service) => {
-                            let Some(owner) = service.get_property_val_str(FINGERPRINT).map(str::to_owned) else {
-                                continue;
-                            };
-                            let ips: Vec<IpAddr> = service.get_addresses().iter().map(|ip| ip.to_ip_addr()).collect();
-                            let addresses = reachable(&ips, service.get_port());
-                            if !addresses.is_empty() {
-                                owners.insert(service.get_fullname().to_owned(), owner.clone());
-                                lock(&seen).insert(owner, addresses);
-                            }
-                        }
-                        ServiceEvent::ServiceRemoved(_, fullname) => {
-                            if let Some(owner) = owners.remove(&fullname) {
-                                lock(&seen).remove(&owner);
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-            })
-            .map_err(|error| error.to_string())?;
-        let nearby = Self { mdns, advertised: Mutex::default(), found };
+        let found = watch(&mdns, TYPE, FINGERPRINT)?;
+        let nearby = Self { mdns, advertised: Mutex::default(), found, hosting: Mutex::default(), hosts: Mutex::default() };
         if let Some(port) = port {
             nearby.advertise(fingerprint, port)?;
         }
@@ -75,6 +50,42 @@ impl Nearby {
         }
     }
 
+    pub fn host(&self, tag: &str, port: u16) -> Result<(), String> {
+        self.unhost();
+        let name = format!("join-{tag}");
+        let info = ServiceInfo::new(HOST_TYPE, &name, &format!("{name}.local."), "", port, &[(TAG, tag)][..])
+            .map_err(|error| error.to_string())?
+            .enable_addr_auto();
+        let fullname = info.get_fullname().to_owned();
+        self.mdns.register(info).map_err(|error| error.to_string())?;
+        *lock(&self.hosting) = Some(fullname);
+        Ok(())
+    }
+
+    pub fn unhost(&self) {
+        if let Some(name) = lock(&self.hosting).take() {
+            let _ = self.mdns.unregister(&name);
+        }
+    }
+
+    pub fn hosts(&self, tags: &[String]) -> Vec<SocketAddr> {
+        let mut hosts = lock(&self.hosts);
+        if hosts.is_none() {
+            *hosts = watch(&self.mdns, HOST_TYPE, TAG).ok();
+        }
+        let Some(found) = hosts.as_ref() else {
+            return Vec::new();
+        };
+        let found = lock(found);
+        tags.iter().filter_map(|tag| found.get(tag)).flatten().filter_map(|address| address.parse().ok()).collect()
+    }
+
+    pub fn stop_hosts(&self) {
+        if lock(&self.hosts).take().is_some() {
+            let _ = self.mdns.stop_browse(HOST_TYPE);
+        }
+    }
+
     pub fn addresses(&self, fingerprint: &str) -> Vec<String> {
         let own = own_ips();
         lock(&self.found)
@@ -82,6 +93,40 @@ impl Nearby {
             .map(|addresses| addresses.iter().filter(|address| !is_own(address, &own)).cloned().collect())
             .unwrap_or_default()
     }
+}
+
+fn watch(mdns: &ServiceDaemon, service: &str, key: &'static str) -> Result<Arc<Mutex<BTreeMap<String, Vec<String>>>>, String> {
+    let events = mdns.browse(service).map_err(|error| error.to_string())?;
+    let found = Arc::new(Mutex::new(BTreeMap::new()));
+    let seen = found.clone();
+    std::thread::Builder::new()
+        .name("tessera-nearby".into())
+        .spawn(move || {
+            let mut owners: BTreeMap<String, String> = BTreeMap::new();
+            while let Ok(event) = events.recv() {
+                match event {
+                    ServiceEvent::ServiceResolved(service) => {
+                        let Some(owner) = service.get_property_val_str(key).map(str::to_owned) else {
+                            continue;
+                        };
+                        let ips: Vec<IpAddr> = service.get_addresses().iter().map(|ip| ip.to_ip_addr()).collect();
+                        let addresses = reachable(&ips, service.get_port());
+                        if !addresses.is_empty() {
+                            owners.insert(service.get_fullname().to_owned(), owner.clone());
+                            lock(&seen).insert(owner, addresses);
+                        }
+                    }
+                    ServiceEvent::ServiceRemoved(_, fullname) => {
+                        if let Some(owner) = owners.remove(&fullname) {
+                            lock(&seen).remove(&owner);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        })
+        .map_err(|error| error.to_string())?;
+    Ok(found)
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -124,22 +169,13 @@ pub fn lan_address() -> Option<String> {
 
 pub fn pick<'a>(interfaces: impl Iterator<Item = (&'a str, IpAddr)>) -> Option<String> {
     interfaces
-        .filter(|(name, _)| !VIRTUAL.iter().any(|prefix| name.starts_with(prefix)))
+        .filter(|(name, _)| !is_virtual(name))
         .filter_map(|(_, ip)| match ip {
             IpAddr::V4(v4) if !v4.is_loopback() && !v4.is_link_local() && !v4.is_unspecified() => Some(v4),
             _ => None,
         })
         .min_by_key(|v4| rank(*v4))
         .map(|v4| v4.to_string())
-}
-
-fn rank(ip: Ipv4Addr) -> u8 {
-    match ip.octets() {
-        [192, 168, ..] => 0,
-        [10, ..] => 1,
-        [172, second, ..] if (16..32).contains(&second) => 2,
-        _ => 3,
-    }
 }
 
 #[cfg(test)]

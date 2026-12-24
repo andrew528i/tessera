@@ -29,9 +29,10 @@ use tessera_core::members::{Claim, DeviceKind};
 use tessera_core::sync::{self, Replica};
 use tessera_core::{Change, Error, FieldEdit, Item, Kind, Vault, backup, save, search};
 use tessera_net::invites::INVITE_MILLIS;
-use tessera_net::{Invite, PeerClient};
+use tessera_net::{Invite, PeerClient, Scanned, arrival, pairing};
 use zeroize::Zeroizing;
 
+use crate::joining;
 use crate::browsers;
 use crate::passkeys;
 use crate::state::{Shared, locked};
@@ -159,6 +160,21 @@ impl Session {
                 done()
             }
             Request::Pair { link, name } => self.pair(&link, &name),
+            Request::JoinStart => ok(joining::start(&self.shared)?),
+            Request::JoinStatus => ok(joining::status(&self.shared)?),
+            Request::JoinRenew => ok(joining::renew(&self.shared)?),
+            Request::JoinStop => {
+                joining::stop(&self.shared);
+                done()
+            }
+            Request::JoinLeave => {
+                joining::leave(&self.shared)?;
+                done()
+            }
+            Request::FirewallSeen => {
+                self.shared.forget_firewall();
+                done()
+            }
             Request::RestoreBackup { data, password, name } => self.restore(&data, &password, &name),
             Request::Listen => ok(self.shared.listen_view()),
             Request::SetListen { enabled, port, temporary } => self.shared.set_listen(enabled, port, temporary, Some(self.id)).and_then(ok),
@@ -398,6 +414,13 @@ impl Session {
             }
             Request::Sync => self.shared.handle.block_on(self.shared.sync_all()).and_then(ok),
             Request::Devices => devices(&self.shared),
+            Request::GuestExpect { link } => ok(joining::expect(&self.shared, vault, &link, self.id)?),
+            Request::GuestAnswer { allow } => ok(joining::answer(&self.shared, allow.then(|| vault.invite_keys()).transpose()?)?),
+            Request::GuestStatus => ok(if vault.space() == tessera_core::Space::Ordinary { joining::guest_status(&self.shared)? } else { None }),
+            Request::GuestStop => {
+                joining::guest_stop(&self.shared, self.id);
+                done()
+            }
             Request::Invite { name } => invite(&self.shared, vault, name.as_deref()),
             Request::Codes => {
                 let codes: Vec<SmsCode> = self
@@ -548,6 +571,12 @@ impl Session {
             | Request::Unlock { .. }
             | Request::Lock
             | Request::Pair { .. }
+            | Request::JoinStart
+            | Request::JoinStatus
+            | Request::JoinRenew
+            | Request::JoinStop
+            | Request::JoinLeave
+            | Request::FirewallSeen
             | Request::RestoreBackup { .. }
             | Request::Listen
             | Request::SetListen { .. }
@@ -626,6 +655,7 @@ impl Session {
             newer_format,
             hidden,
             hidden_status,
+            joined_through: if self.vault.is_none() { arrival::joined_through(&self.shared.replica) } else { None },
         })
     }
 
@@ -688,6 +718,7 @@ impl Session {
         }
         let mut vault = Vault::unlock(&self.shared.replica, password.as_bytes())?;
         vault.hidden_inbox_public()?;
+        arrival::settle(&self.shared.replica);
         if vault.header()?.is_legacy() && (!self.shared.legacy.is_empty() || self.shared.legacy_peer.is_none()) {
             vault.upgrade_header(password.as_bytes(), &self.shared.legacy_claims())?;
             self.shared.publish_profile()?;
@@ -729,7 +760,10 @@ impl Session {
         if Vault::is_set_up(&self.shared.replica)? {
             return Err(ApiError::new(ErrorCode::Invalid, "this device already holds a vault"));
         }
-        let invite = Invite::parse(link)?;
+        let invite = match pairing::read(link)? {
+            Scanned::Pair(invite) => invite,
+            Scanned::Join(_) => return Err(ApiError::new(ErrorCode::Invalid, "this is the code of another new device, scan it with a device that already has your vault")),
+        };
         let name = if name.trim().is_empty() { self.shared.name() } else { tessera_core::members::device_name(name)? };
         let enrolled = name.clone();
         let shared = self.shared.clone();

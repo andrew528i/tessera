@@ -1011,6 +1011,7 @@ pub enum ErrorCode {
     Throttled { seconds: u32 },
     Internal,
     Unpaired,
+    Refused { reason: tessera_core::webauthn::Reason },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
@@ -1041,6 +1042,7 @@ impl From<tessera_core::Error> for ApiError {
             Error::Corrupt => ErrorCode::Corrupt,
             Error::Throttled { seconds } => ErrorCode::Throttled { seconds: *seconds },
             Error::Crypto | Error::Storage(_) => ErrorCode::Internal,
+            Error::Refused(refusal) => ErrorCode::Refused { reason: refusal.reason },
         };
         Self::new(code, error.to_string())
     }

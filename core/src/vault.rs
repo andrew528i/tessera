@@ -22,8 +22,9 @@ use crate::members::{Claim, Members, resign, sign_vault};
 use crate::order;
 use crate::protocol::{MAX_ATTACHMENT, Version};
 use crate::replica::{self, BlobRow, LIVE_BLOBS, Row};
-use crate::save::{Candidate, SaveOutcome, SaveRequest};
+use crate::save::{self, Candidate, SaveOutcome, SaveRequest};
 use crate::vector::Vector;
+use crate::webauthn::{self, Caller, CreatedPasskey, Passkey, PasskeySaved, Reason, Refusal, StoredPasskey};
 
 pub const TRASH_MILLIS: u64 = 30 * 24 * 60 * 60 * 1000;
 pub const MAX_GROUP_NAME: usize = 64;
@@ -3105,6 +3106,63 @@ impl Vault {
             }
             Ok(saved.outcome)
         })
+    }
+
+    pub fn passkeys(&mut self) -> Result<Vec<StoredPasskey>> {
+        Ok(webauthn::stored(self.entries()?))
+    }
+
+    pub fn sign_passkey(&mut self, id: Id, request: &str, caller: &Caller) -> Result<String> {
+        let item = self.entries()?.into_iter().find(|item| item.id == id && item.kind == Kind::Login).ok_or(Error::NotFound)?;
+        let passkey = Passkey::of(item).ok_or_else(|| Refusal { reason: Reason::NotAllowed, message: "This login has no passkey".into() })?;
+        Ok(webauthn::authenticate(request, caller, &passkey)?)
+    }
+
+    pub fn create_passkey(&mut self, request: &str, caller: &Caller) -> Result<CreatedPasskey> {
+        let known = self.passkeys()?;
+        let registered = webauthn::register(request, caller, &known)?;
+        let (id, title, saved) = self.save_passkey(&registered.passkey, &known)?;
+        Ok(CreatedPasskey { json: registered.json, id, title, saved })
+    }
+
+    fn save_passkey(&mut self, passkey: &Passkey, known: &[StoredPasskey]) -> Result<(Id, String, PasskeySaved)> {
+        let target = save::Target { domain: Some(passkey.rp_id.clone()), ..save::Target::default() };
+        let holds = |id: Id| known.iter().any(|stored| stored.id == id);
+        let name = passkey.user_name.to_lowercase();
+        let candidates = self.candidates()?;
+        let login = save::rank(&candidates, &target)
+            .into_iter()
+            .find(|candidate| !holds(candidate.id) && candidate.username.as_deref().unwrap_or_default().to_lowercase() == name)
+            .map(|candidate| (candidate.id, candidate.title.clone()));
+        if let Some((id, title)) = login {
+            self.update(id, &passkey.changes())?;
+            return Ok((id, title, PasskeySaved::Added));
+        }
+        let title = save::site_title(&passkey.rp_id);
+        let fields = |title: &str| {
+            let mut changes = vec![Change::set(field::TITLE, title)];
+            if !passkey.user_name.is_empty() {
+                changes.push(Change::set(field::USERNAME, passkey.user_name.as_str()));
+            }
+            changes.push(Change::set(field::URLS, target.url()));
+            changes.extend(passkey.changes());
+            changes
+        };
+        match self.create_item(Kind::Login, &fields(&title)) {
+            Ok(id) => Ok((id, title, PasskeySaved::Created)),
+            Err(Error::Duplicate { id }) => {
+                let existing = candidates.iter().find(|candidate| candidate.id == id && save::score(candidate, &target) >= save::SAME_SITE);
+                if let Some(existing) = existing {
+                    self.update(id, &passkey.changes())?;
+                    let saved = if holds(id) { PasskeySaved::Replaced } else { PasskeySaved::Added };
+                    return Ok((id, existing.title.clone(), saved));
+                }
+                let named = format!("{title} ({})", passkey.rp_id);
+                let id = self.create_item(Kind::Login, &fields(&named))?;
+                Ok((id, named, PasskeySaved::Created))
+            }
+            Err(error) => Err(error),
+        }
     }
 
     pub fn apply_inbox(&mut self, now: u64, device_name: &str) -> Result<Vec<inbox::AppliedRecord>> {

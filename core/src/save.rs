@@ -103,6 +103,13 @@ impl SaveOutcome {
     }
 }
 
+pub fn site_title(domain: &str) -> String {
+    let site = base(domain.strip_prefix("www.").unwrap_or(domain));
+    let name = site.split('.').next().unwrap_or_default();
+    let mut characters = name.chars();
+    characters.next().map(|first| first.to_uppercase().chain(characters).collect()).unwrap_or_default()
+}
+
 pub fn tokens(package: &str) -> Vec<String> {
     package.to_lowercase().split('.').filter(|token| token.len() >= 2 && !NOISE.contains(token)).map(str::to_owned).collect()
 }
@@ -411,6 +418,15 @@ mod tests {
             update: None,
             id: None,
         }
+    }
+
+    #[test]
+    fn a_new_login_is_named_after_its_site() {
+        assert_eq!(site_title("www.github.com"), "Github");
+        assert_eq!(site_title("login.bbc.co.uk"), "Bbc");
+        assert_eq!(site_title("über.example.de"), "Example");
+        assert_eq!(site_title("ärzte.de"), "Ärzte");
+        assert_eq!(site_title("localhost"), "Localhost");
     }
 
     #[test]

@@ -5,6 +5,15 @@ import QtQuick.Layouts
 AppDialog {
     id: dialog
     required property var main
+    property string mode: "code"
+    property string scanError: ""
+    property bool scanBusy: false
+    readonly property var guest: main.guest
+    readonly property string state: guest ? guest.state : ""
+    readonly property string shown: guest ? "guest" : main.joiningResult.length > 0 ? "joined" : mode
+    readonly property bool finished: state === "joined" || shown === "joined"
+    readonly property bool ended: finished || state === "taken" || state === "cancelled" || state === "expired" || state === "declined"
+    readonly property real room: dialog.parent ? dialog.parent.height : 600
     objectName: "addDeviceDialog"
     visible: main.addDeviceOpen
     preferredWidth: 520
@@ -13,12 +22,54 @@ AppDialog {
             main.closeAddDevice()
         }
     }
+    onVisibleChanged: if (visible) again()
+
+    function again() {
+        mode = "code"
+        scanError = ""
+        scanBusy = false
+        linkField.text = ""
+        cameraScanner.problem = ""
+    }
+    function expect(text) {
+        const link = text.trim()
+        if (link.length === 0 || scanBusy) {
+            return
+        }
+        scanError = ""
+        scanBusy = true
+        main.api.guestExpect(link)
+    }
+    function scanned(text) {
+        if (text.indexOf("tessera://pair?") === 0) {
+            cameraScanner.problem = qsTr("This device already has a vault. Scan the code that Tessera shows on the new device.")
+        } else if (text.indexOf("tessera://join?") !== 0) {
+            cameraScanner.problem = qsTr("This is not a Tessera code.")
+        } else {
+            expect(text)
+        }
+    }
 
     TesseraPalette { id: theme }
 
+    Connections {
+        target: dialog.main
+        function onGuestAnswered(error) {
+            dialog.scanBusy = false
+            dialog.scanError = error
+            cameraScanner.problem = error
+        }
+    }
+    Timer {
+        interval: 700
+        repeat: true
+        running: dialog.visible && dialog.guest !== null && (!dialog.ended || (dialog.state === "joined" && dialog.guest.reached === null))
+        onTriggered: dialog.main.api.guestStatus()
+    }
+
     Flickable {
         Layout.fillWidth: true
-        Layout.preferredHeight: Math.min(addColumn.implicitHeight, (dialog.parent ? dialog.parent.height : 600) - 2 * theme.spaceHuge - 2 * theme.dialogPadding)
+        Layout.preferredHeight: Math.min(addColumn.implicitHeight, dialog.room - 2 * theme.spaceHuge - 2 * theme.dialogPadding)
         contentWidth: width
         contentHeight: addColumn.implicitHeight
         clip: true
@@ -29,144 +80,272 @@ AppDialog {
             id: addColumn
             width: parent.width
             spacing: theme.spaceL
-            Label { text: main.joiningResult.length > 0 ? main.joiningResult : qsTr("Add a device"); color: main.joiningResult.length > 0 ? theme.synced : theme.windowText; font.pixelSize: theme.fontTitle; font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+
             Label {
-                visible: main.invite === null
+                objectName: "addDeviceTitle"
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: qsTr("The new device has to be on the same network as this computer. It copies your whole vault from this computer, even if your other devices are off.")
-                color: theme.placeholderText
-                font.pixelSize: theme.fontSmall
+                text: {
+                    const name = dialog.guest ? dialog.guest.name : ""
+                    switch (dialog.state) {
+                    case "asking": return qsTr("Add “%1” to your vault?").arg(name)
+                    case "connecting": return qsTr("Connecting to %1…").arg(name)
+                    case "unreachable": return qsTr("%1 cannot be reached").arg(name)
+                    case "copying": return qsTr("Copying your vault to %1…").arg(name)
+                    case "joined": return qsTr("%1 was added").arg(name)
+                    case "taken": return qsTr("Another device already used this code")
+                    case "cancelled": return qsTr("%1 stopped waiting").arg(name)
+                    case "lost": return qsTr("The connection to %1 was lost").arg(name)
+                    case "expired": return qsTr("The code has expired")
+                    case "declined": return qsTr("%1 was not added").arg(name)
+                    default: return main.joiningResult.length > 0 ? main.joiningResult : qsTr("Add a device")
+                    }
+                }
+                color: dialog.finished ? theme.synced : theme.windowText
+                font.pixelSize: theme.fontTitle
+                font.weight: Font.DemiBold
             }
-            RowLayout {
-                visible: main.invite === null && main.listenLoaded && !main.listen.enabled && !main.listen.managed
+
+            ColumnLayout {
+                visible: dialog.shown === "code"
                 Layout.fillWidth: true
-                spacing: theme.spaceM
+                spacing: theme.spaceL
+                Label {
+                    objectName: "addDeviceInstruction"
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: qsTr("Open Tessera on the new device, choose “I already use Tessera on another device” and scan this code.")
+                    color: theme.windowText
+                    font.pixelSize: theme.fontBody
+                }
+                Item {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.preferredWidth: addQr.limit + 2 * theme.spaceHuge
+                    Layout.preferredHeight: Layout.preferredWidth
+                    visible: !main.listenFailed
+                    QrCode {
+                        id: addQr
+                        anchors.centerIn: parent
+                        visible: main.invite !== null
+                        codeObjectName: "addDeviceQr"
+                        name: qsTr("Pairing code")
+                        rows: main.invite !== null && main.api ? main.api.qrMatrix(main.invite.link) : ""
+                        limit: Math.min(260, Math.max(170, dialog.room - 380))
+                    }
+                    TesseraBusyIndicator {
+                        visible: main.invite === null
+                        running: visible
+                        anchors.centerIn: parent
+                        width: 28
+                        height: 28
+                    }
+                }
+                RowLayout {
+                    visible: main.listenFailed
+                    Layout.fillWidth: true
+                    spacing: theme.spaceM
+                    Label {
+                        objectName: "addDeviceListenError"
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        text: main.lastError.length > 0 ? main.lastError : qsTr("Could not check the connection setting")
+                        color: theme.danger
+                        font.pixelSize: theme.fontSmall
+                    }
+                    OverlayButton { objectName: "addDeviceListenRetry"; compact: true; text: qsTr("Retry"); onClicked: main.refreshListen() }
+                }
                 Label {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
-                    text: qsTr("Other devices cannot add themselves until this computer accepts connections.")
+                    text: qsTr("Both devices need to be on the same network. The code renews itself and works for one device.")
                     color: theme.placeholderText
                     font.pixelSize: theme.fontSmall
                 }
-                OverlayButton {
-                    objectName: "addDeviceListenToggle"
-                    text: qsTr("Let other devices connect")
-                    onClicked: { if (!main.listen.enabled) main.temporaryListen = true; main.api.setListen(true, main.temporaryListen) }
-                }
-            }
-            Label {
-                visible: main.invite === null && main.listenLoaded && main.listen.managed && !main.listen.enabled
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                text: qsTr("Other devices cannot add themselves: set by your system configuration")
-                color: theme.placeholderText
-                font.pixelSize: theme.fontCaption
-            }
-            LabeledField {
-                id: addName
-                objectName: "addDeviceName"
-                label: qsTr("Device name (optional)")
-                visible: main.invite === null
-                Layout.fillWidth: true
-                onAccepted: if (main.listenLoaded && main.listen.enabled) main.api.addDevice(addName.text.trim())
-            }
-            RowLayout {
-                visible: main.invite === null
-                Layout.fillWidth: true
-                spacing: theme.spaceM
-                Item { Layout.fillWidth: true }
-                OverlayButton { objectName: "cancelAddDeviceIdle"; variant: "quiet"; text: qsTr("Cancel"); onClicked: main.closeAddDevice() }
-                OverlayButton {
-                    objectName: "showCodeButton"
-                    variant: "primary"
-                    enabled: main.listenLoaded && main.listen.enabled
-                    text: qsTr("Show code")
-                    onClicked: main.api.addDevice(addName.text.trim())
-                }
-            }
-            RowLayout {
-                visible: main.invite === null && main.listenFailed
-                Layout.fillWidth: true
-                spacing: theme.spaceM
+                Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: theme.mid }
                 Label {
-                    objectName: "addDeviceListenError"
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
-                    text: main.lastError.length > 0 ? main.lastError : qsTr("Could not check the connection setting")
+                    text: qsTr("Does the new device show a code itself?")
+                    color: theme.windowText
+                    font.pixelSize: theme.fontBody
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: theme.spaceM
+                    OverlayButton {
+                        objectName: "addDeviceScan"
+                        visible: main.camera.present === true
+                        iconName: "camera"
+                        text: qsTr("Scan it with the camera")
+                        onClicked: dialog.mode = "camera"
+                    }
+                    OverlayButton {
+                        objectName: "addDeviceUseLink"
+                        text: qsTr("Use a link")
+                        onClicked: {
+                            dialog.mode = "link"
+                            Qt.callLater(() => linkField.field.forceActiveFocus())
+                        }
+                    }
+                }
+            }
+
+            CameraScanner {
+                id: cameraScanner
+                objectName: "addDeviceCamera"
+                main: dialog.main
+                visible: dialog.shown === "camera"
+                active: dialog.visible && dialog.shown === "camera"
+                Layout.fillWidth: true
+                limit: Math.max(170, Math.min(300, dialog.room - 320))
+                instruction: qsTr("Show the code on the screen of the new device to this camera.")
+                onScanned: text => dialog.scanned(text)
+            }
+
+            ColumnLayout {
+                visible: dialog.shown === "link"
+                Layout.fillWidth: true
+                spacing: theme.spaceL
+                Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: qsTr("Copy the link of this vault to the new device, or paste the link that the new device shows.")
+                    color: theme.placeholderText
+                    font.pixelSize: theme.fontBody
+                }
+                LabeledField {
+                    id: linkField
+                    objectName: "guestLink"
+                    label: qsTr("Link from the new device")
+                    onAccepted: dialog.expect(text)
+                    onEdited: dialog.scanError = ""
+                }
+                Label {
+                    objectName: "guestLinkError"
+                    visible: text.length > 0
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: dialog.scanError
                     color: theme.danger
                     font.pixelSize: theme.fontSmall
                 }
-                OverlayButton { objectName: "addDeviceListenRetry"; compact: true; text: qsTr("Retry"); onClicked: main.refreshListen() }
-            }
-            Label {
-                objectName: "showCodeHint"
-                visible: main.invite === null && main.listenLoaded && !main.listen.enabled && !main.listen.managed && !main.wizardBusy
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                text: qsTr("Allow other devices to connect first")
-                color: theme.placeholderText
-                font.pixelSize: theme.fontSmall
-            }
-            QrCode {
-                visible: main.invite !== null
-                Layout.alignment: Qt.AlignHCenter
-                codeObjectName: "addDeviceQr"
-                name: qsTr("Pairing code")
-                rows: main.invite !== null && main.api ? main.api.qrMatrix(main.invite.link) : ""
-                limit: Math.min(280, Math.max(180, main.height - 300))
-            }
-            Label {
-                visible: main.invite !== null
-                Layout.fillWidth: true
-                text: qsTr("Scan it in Tessera on another device. On another computer run this while Tessera stays open here:")
-                color: theme.placeholderText
-                font.pixelSize: theme.fontSmall
-                wrapMode: Text.WordWrap
-            }
-            Rectangle {
-                visible: main.invite !== null
-                Layout.fillWidth: true
-                Layout.preferredHeight: commandLabel.implicitHeight + 20
-                radius: theme.radiusM
-                color: theme.base
-                border.width: 1
-                border.color: theme.mid
-                Label {
-                    id: commandLabel
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.leftMargin: theme.spaceL
-                    anchors.rightMargin: theme.spaceL
-                    text: main.invite !== null ? "tessera pair '" + main.invite.link + "'" : ""
-                    color: theme.windowText
-                    font.pixelSize: theme.fontCaption
-                    font.family: "monospace"
-                    wrapMode: Text.WrapAnywhere
-                    Accessible.role: Accessible.StaticText
-                    Accessible.name: text
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: theme.spaceM
+                    OverlayButton {
+                        objectName: "guestLinkSubmit"
+                        variant: "primary"
+                        enabled: linkField.text.trim().length > 0 && !dialog.scanBusy
+                        text: qsTr("Continue")
+                        onClicked: dialog.expect(linkField.text)
+                    }
+                    OverlayButton {
+                        objectName: "copyPairingLink"
+                        visible: main.invite !== null
+                        iconName: "copy"
+                        text: confirmed ? qsTr("Copied") : qsTr("Copy the link of this vault")
+                        onClicked: {
+                            main.api.copyValue(main.invite.link, qsTr("Copied"), 0, true)
+                            confirm()
+                        }
+                    }
                 }
-            }
-            RowLayout {
-                visible: main.invite !== null
-                Layout.fillWidth: true
-                spacing: theme.spaceM
                 Label {
-                    objectName: "inviteCountdown"
+                    visible: linkField.text.trim().length === 0
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
-                    text: qsTr("Works once, %1:%2 left").arg(Math.floor(main.countdownSeconds / 60)).arg((main.countdownSeconds % 60 < 10 ? "0" : "") + (main.countdownSeconds % 60))
-                    color: main.countdownSeconds <= 0 ? theme.warning : theme.placeholderText
+                    text: qsTr("Paste the link from the new device first")
+                    color: theme.placeholderText
                     font.pixelSize: theme.fontSmall
                 }
-                OverlayButton {
-                    objectName: "copyPairingCommand"
-                    compact: true
-                    text: qsTr("Copy command")
-                    onClicked: main.api.copyValue("tessera pair '" + main.invite.link + "'", qsTr("Copied"), Date.now() / 1000 + 15, true)
+            }
+
+            RowLayout {
+                visible: dialog.shown === "guest"
+                Layout.fillWidth: true
+                spacing: theme.spaceXl
+                DeviceIcon {
+                    visible: dialog.guest !== null
+                    kind: dialog.guest && dialog.guest.kind === "mobile" ? "mobile" : "computer"
+                    title: dialog.guest ? dialog.guest.name : ""
+                    size: 40
+                    Layout.alignment: Qt.AlignTop
                 }
-                OverlayButton { objectName: "cancelAddDevice"; variant: "primary"; text: qsTr("Done"); onClicked: main.closeAddDevice() }
+                Label {
+                    objectName: "guestText"
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: {
+                        const name = dialog.guest ? dialog.guest.name : ""
+                        switch (dialog.state) {
+                        case "asking": return dialog.guest.kind === "mobile" ? qsTr("This phone gets a copy of everything in your vault. Add it only if it is yours and you see it in front of you.")
+                            : qsTr("This computer gets a copy of everything in your vault. Add it only if it is yours and you see it in front of you.")
+                        case "unreachable": return (dialog.guest.known ? qsTr("%1 is already in your vault.").arg(name) + " " : "")
+                            + qsTr("Connect both devices to the same network, not to a guest one, and turn off VPN on both. Tessera keeps trying.")
+                        case "connecting":
+                        case "copying": return qsTr("Keep both devices on and Tessera open on them.")
+                        case "joined": return qsTr("Enter your master password on %1 to open the vault there.").arg(name)
+                            + (dialog.guest.reached === false ? " " + qsTr("Other devices cannot reach it yet, %1 shows what to do.").arg(name) : "")
+                            + (main.listen.enabled && !main.listen.managed ? " " + qsTr("Your devices can now connect to this computer to stay in sync. You can change this in Settings.") : "")
+                        case "taken": return qsTr("If that was not you, choose Start over on %1 and scan its new code.").arg(name)
+                        case "cancelled": return qsTr("Open the code on the new device again and scan it.")
+                        case "lost": return qsTr("Tessera tries again by itself. Keep both devices on and on the same network.")
+                        case "expired": return qsTr("Scan the code that the new device shows now.")
+                        default: return ""
+                        }
+                    }
+                    color: theme.placeholderText
+                    font.pixelSize: theme.fontBody
+                }
+                TesseraBusyIndicator {
+                    visible: dialog.state === "connecting" || dialog.state === "copying" || dialog.state === "unreachable" || dialog.state === "lost"
+                    running: visible
+                    Layout.preferredWidth: 24
+                    Layout.preferredHeight: 24
+                }
+            }
+            Label {
+                objectName: "joinedText"
+                visible: dialog.shown === "joined"
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: qsTr("Enter your master password on the new device to open the vault there.")
+                    + (main.listen.enabled && !main.listen.managed ? " " + qsTr("Your devices can now connect to this computer to stay in sync. You can change this in Settings.") : "")
+                color: theme.placeholderText
+                font.pixelSize: theme.fontBody
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.topMargin: theme.spaceXs
+                spacing: theme.spaceM
+                OverlayButton {
+                    objectName: "addDeviceBack"
+                    visible: dialog.shown === "camera" || dialog.shown === "link"
+                    iconName: "back"
+                    text: qsTr("Back")
+                    onClicked: dialog.mode = "code"
+                }
+                Item { Layout.fillWidth: true }
+                OverlayButton {
+                    objectName: "guestAgain"
+                    visible: dialog.state === "taken" || dialog.state === "cancelled" || dialog.state === "expired" || dialog.state === "declined"
+                    text: qsTr("Start again")
+                    onClicked: { main.dropGuest(); dialog.again() }
+                }
+                OverlayButton {
+                    objectName: "cancelAddDevice"
+                    variant: dialog.ended ? "primary" : "normal"
+                    text: dialog.ended ? qsTr("Done") : dialog.state === "asking" ? qsTr("Do not add") : qsTr("Cancel")
+                    onClicked: main.closeAddDevice()
+                }
+                OverlayButton {
+                    objectName: "guestAllow"
+                    visible: dialog.state === "asking"
+                    variant: "primary"
+                    text: qsTr("Add")
+                    onClicked: main.api.guestAnswer(true)
+                }
             }
         }
     }

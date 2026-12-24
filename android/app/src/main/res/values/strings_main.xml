@@ -25,12 +25,8 @@
     <string name="create_mismatch">The passwords do not match</string>
     <string name="create_button">Create the vault</string>
 
-    <string name="pair_subtitle">Join your vault from any of your devices: run tessera device add on a computer or open Settings → Devices on a phone, then scan the code</string>
     <string name="pair_cancel_scanning">Cancel scanning</string>
-    <string name="pair_scan">Scan the QR code</string>
-    <string name="pair_or_paste">or paste the link</string>
     <string name="pair_link">Pairing link</string>
-    <string name="pair_button">Pair</string>
 
     <string name="unlock_subtitle">Unlock with your master password</string>
     <string name="unlock_prompt_title">Unlock Tessera</string>

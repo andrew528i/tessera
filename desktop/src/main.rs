@@ -1,4 +1,5 @@
 mod backend;
+mod camera;
 mod client;
 mod controller;
 #[cfg(test)]

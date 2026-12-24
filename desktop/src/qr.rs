@@ -41,7 +41,11 @@ fn read(capture: &Path, place: &str) -> Result<String, String> {
         .iter()
         .find_map(|grid| grid.decode().ok().map(|(_, content)| content))
         .ok_or_else(|| crate::native::trn("No QR code was found %1.", &[place]))?;
-    let uri = uri.trim().to_owned();
+    totp(&uri)
+}
+
+pub fn totp(text: &str) -> Result<String, String> {
+    let uri = text.trim().to_owned();
     if !uri.to_lowercase().starts_with("otpauth://totp/") {
         return Err(crate::native::tr("The QR code does not contain a TOTP configuration."));
     }

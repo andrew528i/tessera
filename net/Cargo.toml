@@ -9,6 +9,7 @@ license.workspace = true
 aws-lc-rs = { version = "1.19", features = ["unstable"] }
 base64 = "0.23"
 hyper-util = { version = "0.1", features = ["tokio"] }
+if-addrs = "0.15"
 prost = "0.14"
 rustls = { version = "0.23.48", default-features = false, features = ["aws_lc_rs", "std"] }
 rustls-post-quantum = { version = "0.2.4", features = ["aws-lc-rs-unstable"] }

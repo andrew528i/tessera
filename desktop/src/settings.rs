@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 pub const DEFAULT_SHORTCUT: &str = "Super+Shift+P";
 pub const OLD_DEFAULT_SHORTCUT: &str = "Super+P";
-pub const CONSENTS: [&str; 4] = ["unasked", "asked", "granted", "declined"];
+pub const CONSENTS: [&str; 5] = ["unasked", "requested", "asked", "granted", "declined"];
 pub const DEFAULT_LOCK_AFTER: u32 = 24 * 60;
 pub const DEFAULT_CLIPBOARD: u32 = 15;
 pub const DEFAULT_GENERATOR_STYLE: &str = "strong";

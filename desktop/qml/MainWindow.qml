@@ -78,7 +78,6 @@ Window {
     property var listen: ({ "enabled": false, "managed": false, "address": "", "port": 7700 })
     property var invite: null
     property var baselineDevices: []
-    property string joiningName: ""
     property string joiningResult: ""
     property double inviteNow: 0
     property double inviteShownAt: 0
@@ -143,6 +142,23 @@ Window {
     property string duplicatePath: ""
     property string duplicateMessage: ""
     property bool wizardBusy: false
+    property var join: ({})
+    property var guest: null
+    property var camera: ({ "present": false, "sources": [], "current": "", "live": false, "trouble": "" })
+    signal cameraCodeRead(string text)
+    signal joinLinkAnswered(var data)
+    signal guestAnswered(string error)
+
+    function cameraOpening() {
+        camera = Object.assign({}, camera, { "live": false, "trouble": "" })
+    }
+
+    function dropGuest() {
+        if (guest !== null) {
+            api.guestStop()
+            guest = null
+        }
+    }
     property var totpOffer: null
     property string pendingImportPath: ""
     property bool pendingEditorReload: false
@@ -699,6 +715,7 @@ Window {
             addDeviceOpen = false
             temporaryListen = false
             invite = null
+            guest = null
             joiningResult = ""
             pollTimer.stop()
             countdownTimer.stop()
@@ -1085,10 +1102,12 @@ Window {
 
     function handleScreen(screen, data) {
         if (screen === "devices") {
-            main.setDevices(data)
+            if (!data.failed) {
+                main.setDevices(data)
+            }
         } else if (screen === "invite") {
             main.showInvite(data)
-        } else if (screen === "listen") {
+        } else if (screen === "listen" && !data.failed) {
             const wasEnabled = main.listen.enabled
             main.listen = data
             main.listenLoaded = true
@@ -1097,6 +1116,32 @@ Window {
                 main.temporaryListen = false
                 main.closeAddDevice(true)
                 main.showMessage(qsTr("The vault locked, so other devices can no longer connect."), true)
+            }
+            if (main.addDeviceOpen) {
+                main.prepareInvite()
+            }
+        } else if (screen === "join") {
+            main.join = data
+        } else if (screen === "joinLink") {
+            main.joinLinkAnswered(data)
+        } else if (screen === "guest") {
+            if (data && data.failed) {
+                main.guestAnswered(data.failed)
+            } else if (main.addDeviceOpen) {
+                const joined = data && data.state === "joined" && (!main.guest || main.guest.state !== "joined")
+                main.guest = data
+                main.guestAnswered("")
+                if (joined) {
+                    main.temporaryListen = false
+                    main.refreshListen()
+                    main.api.loadDevices()
+                }
+            }
+        } else if (screen === "camera") {
+            if (data.code !== undefined) {
+                main.cameraCodeRead(data.code)
+            } else {
+                main.camera = Object.assign({}, main.camera, data)
             }
         } else if (screen === "trash") {
             main.trash = data
@@ -1457,8 +1502,8 @@ Window {
     }
 
     function refreshDevicesIfJoining() {
-        if (invite !== null && joiningName.length > 0) {
-            api.loadDevices()
+        if (invite !== null) {
+            api.watchDevices()
         }
     }
 
@@ -1469,41 +1514,72 @@ Window {
         }
         devicesLoaded = true
         devicesFailed = false
-        if (invite !== null && baselineDevices.length >= 0) {
+        if (invite !== null && guest === null) {
             const known = baselineDevices.map(device => device.fingerprint)
             const joined = devices.find(device => !device.this && known.indexOf(device.fingerprint) < 0)
             if (joined) {
-                joiningResult = qsTr("%1 joined the vault and is syncing now.").arg(joined.name)
-                joinedTimer.start()
+                joiningResult = qsTr("%1 was added").arg(joined.name)
+                invite = null
+                pollTimer.stop()
+                if (temporaryListen) {
+                    temporaryListen = false
+                    api.setListen(true, false)
+                }
             }
         }
     }
 
     function userActivity() { if (api && api.touch) api.touch() }
     property bool temporaryListen: false
+    function openBrowsers() {
+        openSection("settings")
+        settingsPage.browsersOpen = true
+    }
+
     function openAddDevice() {
         temporaryListen = false
         baselineDevices = devices.slice()
         invite = null
-        joiningName = ""
         joiningResult = ""
-        refreshListen()
+        guest = null
         addDeviceOpen = true
+        refreshListen()
+        api.lookForCamera()
+    }
+    function prepareInvite() {
+        if (listen.enabled) {
+            if (invite === null && guest === null && joiningResult.length === 0) {
+                api.addDevice("")
+            }
+        } else if (!listen.managed && !temporaryListen) {
+            temporaryListen = true
+            api.setListen(true, true)
+        }
     }
     property bool addDeviceOpen: false
     readonly property bool screenErrorInline: (section === "devices" && devicesFailed) || (listenFailed && (section === "settings" || addDeviceOpen))
 
     function showInvite(data) {
+        if (!addDeviceOpen || data.failed) {
+            if (data.failed) {
+                lastError = data.failed
+                listenFailed = true
+            }
+            return
+        }
         inviteNow = main.status.now ? Number(main.status.now) : Date.now()
         inviteShownAt = Date.now()
         countdownNow = Date.now()
         invite = data
-        baselineDevices = devices.slice()
         pollTimer.restart()
         countdownTimer.restart()
     }
 
     function closeAddDevice(quiet) {
+        if (guest !== null) {
+            dropGuest()
+            temporaryListen = false
+        }
         addDeviceOpen = false
         invite = null
         joiningResult = ""
@@ -1680,7 +1756,14 @@ Window {
     Timer { id: messageTimer; objectName: "messageTimer"; interval: 6000; onTriggered: main.messageText = "" }
     Timer { id: pollTimer; interval: 2000; repeat: true; onTriggered: main.refreshDevicesIfJoining() }
     Timer { id: countdownTimer; interval: 1000; repeat: true; running: main.invite !== null; onTriggered: main.countdownNow = Date.now() }
-    Timer { id: joinedTimer; interval: 1600; onTriggered: main.closeAddDevice() }
+    onCountdownSecondsChanged: if (addDeviceOpen && invite !== null && countdownSeconds <= 30 && guest === null) prepareNextInvite()
+    function prepareNextInvite() {
+        invite = null
+        prepareInvite()
+    }
+    readonly property bool opened: status.known === true && status.vault === true && status.unlocked === true
+    onOpenedChanged: if (opened) firewallTimer.restart()
+    Timer { id: firewallTimer; interval: 12000; onTriggered: if (main.opened) main.api.loadListen() }
     Timer { id: statusTimer; interval: 30000; repeat: true; running: true; onTriggered: main.api.requestStatus() }
 
     signal focusSearchRequested()
@@ -1844,6 +1927,7 @@ Window {
                     }
 
                     SettingsPage {
+                        id: settingsPage
                         main: main
                         anchors.fill: parent
                         visible: main.section === "settings"
@@ -1884,6 +1968,15 @@ Window {
                     }
                 }
 
+                Banner {
+                    Layout.fillWidth: true
+                    text: main.opened && main.listen.firewall && main.section === "passwords" ? qsTr("Your other devices cannot reach this computer yet.") : ""
+                    textObjectName: "firewallBanner"
+                    actionText: qsTr("What to do")
+                    actionObjectName: "firewallBannerAction"
+                    onActionTriggered: main.selectSection("devices")
+                    onCloseRequested: main.api.firewallSeen()
+                }
                 Banner {
                     Layout.fillWidth: true
                     text: main.status.known && main.status.vault && main.status.unlocked && !main.changePasswordOpen && !main.screenErrorInline ? main.lastError : ""

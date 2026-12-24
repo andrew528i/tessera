@@ -24,12 +24,8 @@
     <string name="create_mismatch">パスワードが一致しません</string>
     <string name="create_button">保管庫を作成</string>
 
-    <string name="pair_subtitle">お使いのいずれかのデバイスから保管庫に参加します。パソコンでは tessera device add を実行し、スマートフォンでは [設定] → [デバイス] を開いて、表示されたコードをスキャンしてください</string>
     <string name="pair_cancel_scanning">スキャンをキャンセル</string>
-    <string name="pair_scan">QR コードをスキャン</string>
-    <string name="pair_or_paste">またはリンクを貼り付け</string>
     <string name="pair_link">ペアリングリンク</string>
-    <string name="pair_button">ペアリング</string>
 
     <string name="unlock_subtitle">マスターパスワードでロック解除</string>
     <string name="unlock_prompt_title">Tessera のロック解除</string>

@@ -29,6 +29,21 @@ Each field carries a hybrid logical clock stamp, so concurrent edits on two devi
 
 Adding, renaming and removing devices are statements signed with the vault's ML-DSA-87 key. Even a locked device can check them, and only someone who knows the master password can change who belongs to the vault. A password change starts a new key epoch on every device.
 
+## Pairing by the code of a new device
+
+The code a new device shows holds the fingerprint of its ML-DSA-87 key, a random 256-bit secret, its addresses, name and kind. It is valid for five minutes and for the first device that proves the secret.
+
+- **Who is who:** the connection is the usual TLS 1.3 with ML-KEM-1024 and ML-DSA-87 keys on both sides. The device with the vault accepts only the key from the code. The new device accepts the other one only with an HMAC-SHA512 over both fingerprints under the secret, compared in constant time, and proves the secret the same way before it gets anything. The secret itself never crosses the network.
+- **Who agrees:** the vault has to be open in its ordinary space, and the device asks once, with the name and kind of the new one. The answer signs one statement for exactly that key; the vault keys are not kept waiting.
+- **How they find each other:** after the scan the device with the vault calls the addresses in the code, but only those on its own networks, never host names or the internet. It also announces itself over mDNS under a tag made from the secret, which only the new device recognises. If a firewall swallows that too, the new device tries the hosts its system has just heard from (the neighbour table): only private and link-local addresses, at most 32 of them, only TCP port 7700 and only while a code is on the screen. Before a host has proven the secret it learns the public key of the new device and nothing else.
+
+What this does not close:
+
+- **Somebody photographs the code.** From the same network they can answer first and pull the new device into a vault of their own. They get nothing from yours: the new device says through which device it joined before you type anything, your password does not open their vault, "Start over" leaves it, and your own device reports that the code was already used.
+- **Somebody makes you scan their code.** If you agree to add their device, it gets an encrypted copy of the vault, and what remains is the strength of the master password. That is why the question names the device and says that it gets everything, why codes are read only by Tessera's own scanner or from a pasted link, and why the device has to be on your network. Remove a device you do not know and change the master password.
+
+There is no number to compare on both screens: the scanned code already ties the two devices together, and a number would stop neither of these.
+
 ## A locked device still relays
 
 Phones fetch encrypted changes in the background without the master password and decrypt them on the next unlock. A locked device stores, syncs and re-wraps opaque rows without opening them. Locked saves wait in the inbox and are applied at the next unlock, only for the space that made them.

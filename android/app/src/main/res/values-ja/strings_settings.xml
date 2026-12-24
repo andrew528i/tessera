@@ -198,17 +198,8 @@
     <string name="devices_synced">最終同期：%1$s</string>
     <string name="devices_never_synced">このスマートフォンとはまだ同期していません</string>
     <string name="devices_same_wifi">新しいデバイスと同じ Wi-Fi に接続してください</string>
-    <string name="devices_joined">%1$s が保管庫に参加し、同期を開始しました。</string>
-    <string name="devices_invite_intro">新しいデバイスはこのスマートフォンと同じ Wi-Fi に接続している必要があります。他のデバイスの電源がオフでも、ここからすべてのデータを受け取れます。</string>
-    <string name="devices_new_name">新しいデバイスの名前（省略可）</string>
-    <string name="devices_invite_expired">前回のコードは期限切れです。相手のデバイスの準備ができたら、新しいコードを表示してください。</string>
-    <string name="devices_show_code">コードを表示</string>
     <string name="devices_show_new_code">新しいコードを表示</string>
     <string name="devices_pairing_code">ペアリングコード</string>
-    <string name="devices_invite_scan">もう一方のスマートフォンの Tessera でスキャンしてください。パソコンの場合は、この画面で Tessera を開いたまま次のコマンドを実行してください：</string>
-    <string name="devices_invite_left">1 回のみ有効 · 残り %1$d:%2$02d</string>
-    <string name="devices_copy_command">コマンドをコピー</string>
-    <string name="devices_command">コマンド</string>
 
     <string name="generated_back">戻る</string>
     <string name="generated_title">生成したパスワード</string>

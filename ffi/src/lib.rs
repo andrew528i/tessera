@@ -24,7 +24,11 @@ use tessera_core::site;
 use tessera_core::sync::{self, Replica};
 use tessera_core::{Change, Error, Id, Item, Keys, Kind as CoreKind, Tag as CoreTag, Vault, backup, files};
 use tessera_net::invites::INVITE_MILLIS;
-use tessera_net::{Codes, Identity, Invite, Invites, PeerClient, PeerService, Trust, serve};
+use tessera_net::arrival::{self, ArrivalNote, CODE_LIFETIME};
+use tessera_net::pairing;
+use tessera_net::{
+    Arrival, ArrivalOptions, ArrivalStage, Codes, GuestState, Guests, Identity, Invite, Invites, PeerClient, PeerService, Scanned, Trust, reach, serve,
+};
 use tokio::runtime::Runtime;
 use tokio::sync::{broadcast, oneshot};
 use zeroize::Zeroizing;
@@ -1174,6 +1178,62 @@ pub struct InviteInfo {
     pub expires: u64,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum JoinStage {
+    Waiting,
+    NoNetwork,
+    Expired,
+    Confirm,
+    Copying,
+    Joined,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum JoinNote {
+    Declined,
+    Lost,
+    Failed { detail: String },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct JoinInfo {
+    pub stage: JoinStage,
+    pub link: Option<String>,
+    pub expires: u64,
+    pub host: Option<String>,
+    pub note: Option<JoinNote>,
+    pub complete: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum GuestStage {
+    Asking,
+    Connecting,
+    Unreachable,
+    Copying,
+    Joined,
+    Declined,
+    Taken,
+    Cancelled,
+    Lost,
+    Expired,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct GuestInfo {
+    pub name: String,
+    pub desktop: bool,
+    pub known: bool,
+    pub stage: GuestStage,
+    pub reached: Option<bool>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum CodeOwner {
+    NewDevice,
+    Vault,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 struct LegacyPeer {
     host: String,
@@ -1201,6 +1261,8 @@ pub struct Tessera {
     push: Mutex<Option<Option<String>>>,
     journal: Mutex<Option<PathBuf>>,
     hidden_last: Mutex<Option<Vec<u8>>>,
+    arrival: Mutex<Option<Arrival>>,
+    guests: Arc<Guests>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -1259,7 +1321,7 @@ impl Tessera {
     pub fn new(directory: String) -> Outcome<Arc<Self>> {
         let directory = Path::new(&directory);
         std::fs::create_dir_all(directory).map_err(|error| TesseraError::Internal { detail: error.to_string() })?;
-        let identity = Identity::load_or_create(&directory.join(IDENTITY_FILE))?;
+        let identity = Arc::new(Identity::load_or_create(&directory.join(IDENTITY_FILE))?);
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .enable_all()
@@ -1269,7 +1331,7 @@ impl Tessera {
             directory: directory.to_owned(),
             replica: directory.join(REPLICA_FILE),
             legacy: directory.join(LEGACY_FILE),
-            identity: Arc::new(identity),
+            identity: identity.clone(),
             runtime,
             vault: Mutex::new(None),
             syncing: Mutex::new(()),
@@ -1278,6 +1340,8 @@ impl Tessera {
             push: Mutex::new(None),
             journal: Mutex::new(None),
             hidden_last: Mutex::new(None),
+            arrival: Mutex::new(None),
+            guests: Arc::new(Guests::new(identity)),
         }))
     }
 
@@ -1590,6 +1654,167 @@ impl Tessera {
         Ok(SyncResult { received: report.received as u32, sent: report.sent as u32, files: report.files as u32, peers: 1, reached: vec![invite.peer], failures: Vec::new(), inbox: Vec::new() })
     }
 
+    pub fn code_owner(&self, link: String) -> Outcome<CodeOwner> {
+        Ok(match pairing::read(&link)? {
+            Scanned::Join(_) => CodeOwner::NewDevice,
+            Scanned::Pair(_) => CodeOwner::Vault,
+        })
+    }
+
+    pub fn join_start(&self, name: String) -> Outcome<()> {
+        let mut arrival = lock(&self.arrival);
+        if arrival.is_some() {
+            return Ok(());
+        }
+        if Vault::is_set_up(&self.replica)? {
+            return Err(TesseraError::Invalid { detail: "This phone already holds a vault".into() });
+        }
+        *lock(&self.hidden_last) = None;
+        let options = ArrivalOptions {
+            replica: self.replica.clone(),
+            name,
+            kind: DeviceKind::Mobile,
+            lifetime: CODE_LIFETIME,
+            neighbours: false,
+            settled: Arc::new(|| None),
+        };
+        let identity = self.identity.clone();
+        *arrival = Some(self.runtime.block_on(async move {
+            let mut listener = tokio::net::TcpListener::bind(("::", tessera_net::DEFAULT_PORT)).await;
+            if listener.is_err() {
+                listener = tokio::net::TcpListener::bind(("0.0.0.0", 0)).await;
+            }
+            let listener = listener.map_err(|error| TesseraError::Network { detail: error.to_string() })?;
+            Ok::<_, TesseraError>(Arrival::start(listener, identity, options)?)
+        })?);
+        Ok(())
+    }
+
+    pub fn join_tags(&self) -> Vec<String> {
+        lock(&self.arrival).as_ref().map(Arrival::tags).unwrap_or_default()
+    }
+
+    pub fn join_found(&self, addresses: Vec<String>) {
+        if let Some(arrival) = lock(&self.arrival).as_ref() {
+            arrival.found(addresses.iter().filter_map(|address| address.parse().ok()).collect());
+        }
+    }
+
+    pub fn join_status(&self) -> Outcome<JoinInfo> {
+        let arrival = lock(&self.arrival);
+        let view = arrival.as_ref().ok_or(TesseraError::NotFound)?.view()?;
+        Ok(JoinInfo {
+            stage: match view.stage {
+                ArrivalStage::Waiting => JoinStage::Waiting,
+                ArrivalStage::NoNetwork => JoinStage::NoNetwork,
+                ArrivalStage::Expired => JoinStage::Expired,
+                ArrivalStage::Confirm => JoinStage::Confirm,
+                ArrivalStage::Copying => JoinStage::Copying,
+                ArrivalStage::Joined => JoinStage::Joined,
+            },
+            link: view.link.map(|link| link.to_string()),
+            expires: view.expires,
+            host: view.host,
+            note: view.note.map(|note| match note {
+                ArrivalNote::Declined => JoinNote::Declined,
+                ArrivalNote::Lost => JoinNote::Lost,
+                ArrivalNote::Failed(detail) => JoinNote::Failed { detail },
+            }),
+            complete: view.complete,
+        })
+    }
+
+    pub fn join_renew(&self) {
+        if let Some(arrival) = lock(&self.arrival).as_ref() {
+            arrival.renew();
+        }
+    }
+
+    pub fn join_stop(&self) {
+        let arrival = lock(&self.arrival).take();
+        if let Some(arrival) = arrival {
+            self.runtime.block_on(arrival.stop());
+        }
+    }
+
+    pub fn joined_through(&self) -> Option<String> {
+        arrival::joined_through(&self.replica)
+    }
+
+    pub fn join_leave(&self) -> Outcome<()> {
+        if self.is_unlocked() {
+            return Err(TesseraError::Invalid { detail: "this vault is already in use on this device".into() });
+        }
+        self.join_stop();
+        self.stop_serving();
+        let _guard = lock(&self.syncing);
+        arrival::leave(&self.replica)?;
+        Ok(())
+    }
+
+    pub fn guest_expect(&self, link: String) -> Outcome<String> {
+        lock(&self.vault).as_ref().ok_or(TesseraError::Locked)?.invite_keys()?;
+        let code = match pairing::read(&link)? {
+            Scanned::Join(code) => code,
+            Scanned::Pair(_) => {
+                return Err(TesseraError::Invalid { detail: "this is the code of a device that already has a vault, scan the code of the new device".into() });
+            }
+        };
+        let members = self.open_replica()?.members()?;
+        if members.removed.contains(&code.peer) {
+            return Err(TesseraError::Invalid { detail: "this device was removed from the vault and cannot join it again".into() });
+        }
+        let known = members.contains(&code.peer);
+        let tag = code.tag();
+        let service = self.service()?;
+        let guest = self.guests.expect(code, known)?;
+        self.runtime.spawn(reach(service, guest));
+        Ok(tag)
+    }
+
+    pub fn guest_answer(&self, allow: bool) -> Outcome<()> {
+        if !allow {
+            self.guests.decline();
+            return Ok(());
+        }
+        let (header, keys) = lock(&self.vault).as_ref().ok_or(TesseraError::Locked)?.invite_keys()?;
+        self.guests.admit(header, &keys)?;
+        Ok(())
+    }
+
+    pub fn guest_status(&self) -> Option<GuestInfo> {
+        let view = self.guests.view()?;
+        Some(GuestInfo {
+            name: view.name,
+            desktop: view.kind == DeviceKind::Desktop,
+            known: view.known,
+            stage: match view.state {
+                GuestState::Asking => GuestStage::Asking,
+                GuestState::Connecting => GuestStage::Connecting,
+                GuestState::Unreachable => GuestStage::Unreachable,
+                GuestState::Copying => GuestStage::Copying,
+                GuestState::Joined => GuestStage::Joined,
+                GuestState::Declined => GuestStage::Declined,
+                GuestState::Taken => GuestStage::Taken,
+                GuestState::Cancelled => GuestStage::Cancelled,
+                GuestState::Lost => GuestStage::Lost,
+                GuestState::Expired => GuestStage::Expired,
+            },
+            reached: view.reached,
+        })
+    }
+
+    pub fn guest_stop(&self) {
+        self.guests.decline();
+        if let Some(guest) = self.guests.current() {
+            let guests = self.guests.clone();
+            self.runtime.spawn(async move {
+                tokio::time::sleep(FAREWELL).await;
+                guests.close(guest);
+            });
+        }
+    }
+
     pub fn peers(&self) -> Outcome<Vec<PeerInfo>> {
         let replica = self.open_replica()?;
         let members = replica.members()?;
@@ -1681,9 +1906,7 @@ impl Tessera {
             .map_err(|error| TesseraError::Network { detail: error.to_string() })?;
         let port = listener.local_addr().map_err(|error| TesseraError::Network { detail: error.to_string() })?.port();
         let address = if host.contains(':') { format!("[{host}]:{port}") } else { format!("{host}:{port}") };
-        let replica = Arc::new(Mutex::new(self.open_replica()?));
-        let events = broadcast::channel(16).0;
-        let service = PeerService::new(replica, Arc::new(Trust::new(Default::default())), self.invites.clone(), Arc::new(Codes::default()), events);
+        let service = self.service()?;
         let (stop, stopped) = oneshot::channel();
         let (done, closed) = oneshot::channel();
         let identity = self.identity.clone();
@@ -1755,6 +1978,7 @@ impl Tessera {
         } else {
             None
         };
+        arrival::settle(&self.replica);
         *lock(&self.hidden_last) = hidden;
         *lock(&self.vault) = Some(vault);
         Ok(())
@@ -2432,6 +2656,12 @@ impl Tessera {
             result.inbox = applied;
         }
         Ok(result)
+    }
+
+    fn service(&self) -> tessera_core::Result<PeerService> {
+        let replica = Arc::new(Mutex::new(self.open_replica()?));
+        let events = broadcast::channel(16).0;
+        Ok(PeerService::new(replica, Arc::new(Trust::new(Default::default())), self.invites.clone(), Arc::new(Codes::default()), events).with_guests(self.guests.clone()))
     }
 
     fn open_replica(&self) -> tessera_core::Result<Replica> {
@@ -3212,7 +3442,7 @@ pub fn wifi_qr_payload(ssid: String, password: String) -> String {
 
 const REPLICA_FILE: &str = "replica.db";
 const LEGACY_FILE: &str = "peer.json";
-const VAULT_FILES: &[&str] = &[REPLICA_FILE, "replica.db-wal", "replica.db-shm", "replica.db-journal", "replica.db.attempts", LEGACY_FILE];
+const VAULT_FILES: &[&str] = &[REPLICA_FILE, "replica.db-wal", "replica.db-shm", "replica.db-journal", "replica.db.attempts", "joined", LEGACY_FILE];
 const IDENTITY_FILE: &str = "identity.pk8";
 
 fn check_password(password: &str) -> Outcome<()> {
@@ -3226,6 +3456,7 @@ const DECOY_CHANCE: f64 = 1.0 / 3.0;
 const LOCK_DECOY_CHANCE: f64 = 1.0 / 2.0;
 
 const CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(4);
+const FAREWELL: std::time::Duration = std::time::Duration::from_secs(4);
 
 fn info(member: &Member, me: &str, seen: &std::collections::BTreeMap<String, u64>, now: u64) -> PeerInfo {
     let seen = seen.get(&member.fingerprint).copied();
@@ -3364,6 +3595,40 @@ mod tests {
         });
         finished.recv_timeout(std::time::Duration::from_secs(30)).expect("serving must never deadlock");
         worker.join().unwrap();
+    }
+
+    #[test]
+    fn a_phone_scans_the_code_of_a_new_phone_and_adds_it() {
+        let kdf = KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap();
+        let folder = |directory: &tempfile::TempDir| Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
+        let (one, two) = (tempfile::TempDir::new().unwrap(), tempfile::TempDir::new().unwrap());
+        let (first, second) = (folder(&one), folder(&two));
+        first.found("correct horse battery", "Pixel", kdf).unwrap();
+        second.join_start("Pixel 2".into()).unwrap();
+        let Some(link) = second.join_status().unwrap().link else {
+            return;
+        };
+        assert_eq!(first.code_owner(link.clone()).unwrap(), CodeOwner::NewDevice);
+        assert!(second.guest_expect(link.clone()).is_err(), "a device without a vault adds nobody");
+        let tag = first.guest_expect(link).unwrap();
+        assert_eq!(second.join_tags(), [tag]);
+        assert_eq!(first.guest_status().unwrap().stage, GuestStage::Asking);
+        let wait = |what: &str, ready: &dyn Fn() -> bool| {
+            assert!((0..300).any(|_| {
+                std::thread::sleep(std::time::Duration::from_millis(100));
+                ready()
+            }), "{what}");
+        };
+        wait("the new phone names the one that answered", &|| second.join_status().unwrap().host.as_deref() == Some("Pixel"));
+        assert_eq!(second.join_status().unwrap().stage, JoinStage::Confirm);
+        first.guest_answer(true).unwrap();
+        wait("the vault arrives", &|| second.join_status().unwrap().stage == JoinStage::Joined);
+        wait("the first phone sees it", &|| first.guest_status().unwrap().stage == GuestStage::Joined);
+        assert_eq!(second.joined_through().as_deref(), Some("Pixel"));
+        second.join_stop();
+        second.unlock("correct horse battery".into()).unwrap();
+        assert!(second.joined_through().is_none() && second.join_leave().is_err(), "an opened vault is not left by starting over");
+        assert_eq!(first.peers().unwrap().len(), 2);
     }
 
     #[test]

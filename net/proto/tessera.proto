@@ -13,6 +13,7 @@ service Peer {
   rpc Enroll(EnrollRequest) returns (EnrollReply);
   rpc Relay(RelayRequest) returns (Empty);
   rpc Codes(Empty) returns (CodeList);
+  rpc Meet(MeetRequest) returns (MeetReply);
 }
 
 message Empty {}
@@ -114,4 +115,31 @@ message RelayedCode {
 
 message CodeList {
   repeated RelayedCode codes = 1;
+}
+
+enum GuestStage {
+  GUEST_HERE = 0;
+  GUEST_COPYING = 1;
+  GUEST_DONE = 2;
+  GUEST_TAKEN = 3;
+  GUEST_CANCELLED = 4;
+}
+
+enum HostAnswer {
+  HOST_WAITING = 0;
+  HOST_ADMITTED = 1;
+  HOST_DECLINED = 2;
+}
+
+message MeetRequest {
+  GuestStage stage = 1;
+  uint32 port = 2;
+  optional bool reached = 3;
+}
+
+message MeetReply {
+  bytes proof = 1;
+  string name = 2;
+  HostAnswer answer = 3;
+  optional bool reached = 4;
 }

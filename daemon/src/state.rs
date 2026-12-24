@@ -3,17 +3,18 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use tessera_api::{ApiError, ErrorCode, ListenView, SyncReport};
+use tessera_api::{ApiError, ErrorCode, FirewallView, ListenView, SyncReport};
 use tessera_core::clock::now_millis;
 use tessera_core::members::{Claim, DeviceKind, Member, Members, sign_device};
 use tessera_core::sync::{self, Replica, Report};
 use tessera_core::{Error, Keys, Result, Space, Vault};
-use tessera_net::{Codes, Event, Identity, Invites, LegacyDevice, PeerClient, PeerService, RelayedCode, Trust, serve};
+use tessera_net::{Arrival, Codes, Event, Guests, Identity, Invites, LegacyDevice, PeerClient, PeerService, RelayedCode, Trust, serve};
 use tokio::net::TcpListener;
 use tokio::runtime::Handle;
 use tokio::sync::{Notify, broadcast};
 
 use crate::browsers::Browsers;
+use crate::joining;
 use crate::legacy::LegacyPeer;
 use crate::nearby::{Nearby, lan_address};
 use crate::push::Push;
@@ -132,10 +133,12 @@ pub struct Shared {
     browser_vault: Mutex<Option<(u64, Vault)>>,
     pub browsers: Browsers,
     status: Mutex<SyncStatus>,
-    syncing: tokio::sync::Mutex<()>,
+    pub syncing: tokio::sync::Mutex<()>,
+    pub arrival: Mutex<Option<Arrival>>,
+    pub guests: Arc<Guests>,
 }
 
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -156,10 +159,12 @@ impl Shared {
         let trust = Arc::new(Trust::new(tessera_net::legacy_fingerprints(&legacy)));
         let stored = stored_listen(&state);
         let (changes, _) = broadcast::channel(64);
+        let identity = Arc::new(identity);
+        let guests = Arc::new(Guests::new(identity.clone()));
         Ok(Self {
             me: identity.fingerprint(),
             replica,
-            identity: Arc::new(identity),
+            identity,
             name: Mutex::new(name),
             next_session: std::sync::atomic::AtomicU64::new(0),
             listen_change: Mutex::new(()),
@@ -186,6 +191,8 @@ impl Shared {
             browsers: Browsers::load(&state),
             status: Mutex::new(SyncStatus::default()),
             syncing: tokio::sync::Mutex::new(()),
+            arrival: Mutex::default(),
+            guests,
         })
     }
 
@@ -274,7 +281,7 @@ impl Shared {
 
     pub fn listen_view(&self) -> ListenView {
         let managed = lock(&self.listen).configured.is_some();
-        ListenView { enabled: self.active_listen().is_some(), managed, address: self.listening(), port: self.listen_port() }
+        ListenView { enabled: self.active_listen().is_some(), managed, address: self.listening(), port: self.listen_port(), firewall: self.firewall() }
     }
 
     pub fn set_listen(self: &Arc<Self>, enabled: bool, port: Option<u16>, temporary: bool, session: Option<u64>) -> std::result::Result<ListenView, ApiError> {
@@ -366,6 +373,80 @@ impl Shared {
         Ok(())
     }
 
+    pub fn service(&self) -> PeerService {
+        PeerService::new(self.server.clone(), self.trust.clone(), self.invites.clone(), self.codes.clone(), self.changes.clone())
+            .with_guests(self.guests.clone())
+    }
+
+    pub fn sync_port(&self) -> u16 {
+        self.active_listen().map_or_else(|| self.listen_port(), |listen| listen.port)
+    }
+
+    pub fn pause_listen(&self) {
+        let _change = lock(&self.listen_change);
+        let listening = lock(&self.listen).stop.take();
+        if let Some(listening) = listening {
+            self.close_listen(listening);
+        }
+    }
+
+    pub fn resume_listen(self: &Arc<Self>) {
+        let _change = lock(&self.listen_change);
+        if lock(&self.listen).stop.is_none()
+            && let Err(error) = self.start_configured_listen()
+        {
+            eprintln!("tesserad: {}", error.message);
+        }
+    }
+
+    pub fn keep_listening(self: &Arc<Self>) {
+        self.resume_listen();
+        if lock(&self.listen).configured.is_none()
+            && let Err(error) = self.apply_listen(true, None, false, None)
+        {
+            eprintln!("tesserad: {}", error.message);
+        }
+    }
+
+    pub fn stop_kept_listening(self: &Arc<Self>) {
+        if lock(&self.listen).configured.is_none() {
+            let _ = self.apply_listen(false, None, false, None);
+        }
+    }
+
+    pub fn listen_for_guest(self: &Arc<Self>, session: u64) {
+        if lock(&self.listen).configured.is_none()
+            && let Err(error) = self.apply_listen(true, None, true, Some(session))
+        {
+            eprintln!("tesserad: {}", error.message);
+        }
+    }
+
+    fn state(&self) -> PathBuf {
+        self.replica.parent().map(Path::to_path_buf).unwrap_or_default()
+    }
+
+    pub fn note_firewall(&self) {
+        let file = joining::firewall_file(&self.state());
+        if !file.exists()
+            && let Err(error) = std::fs::write(file, b"")
+        {
+            eprintln!("tesserad: cannot remember the firewall note: {error}");
+        }
+    }
+
+    pub fn forget_firewall(&self) {
+        let _ = std::fs::remove_file(joining::firewall_file(&self.state()));
+    }
+
+    fn firewall(&self) -> Option<FirewallView> {
+        joining::settle_firewall(self);
+        if self.guests.take_inbound() {
+            self.forget_firewall();
+        }
+        joining::firewall_file(&self.state()).exists().then(|| joining::firewall(self.sync_port()))
+    }
+
     fn close_listen(&self, listening: Listening) {
         let _ = listening.stop.send(());
         let closed = listening.closed;
@@ -380,7 +461,7 @@ impl Shared {
             let listener = TcpListener::bind((listen.bind.as_deref().unwrap_or("0.0.0.0"), listen.port))
                 .await
                 .map_err(|error| ApiError::new(ErrorCode::Network, format!("cannot listen on port {}: {error}", listen.port)))?;
-            let service = PeerService::new(shared.server.clone(), shared.trust.clone(), shared.invites.clone(), shared.codes.clone(), shared.changes.clone());
+            let service = shared.service();
             let boot = shared.clone();
             tokio::spawn(async move {
                 let shutdown = async move {

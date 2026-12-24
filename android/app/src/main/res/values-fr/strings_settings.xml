@@ -220,17 +220,8 @@
     <string name="devices_synced">Synchronisé %1$s</string>
     <string name="devices_never_synced">Pas encore synchronisé avec ce téléphone</string>
     <string name="devices_same_wifi">Connectez-vous au même Wi-Fi que le nouvel appareil</string>
-    <string name="devices_joined">%1$s a rejoint le coffre-fort et se synchronise.</string>
-    <string name="devices_invite_intro">Le nouvel appareil doit être sur le même Wi-Fi que ce téléphone. Il reçoit tout depuis celui-ci, même si vos autres appareils sont éteints.</string>
-    <string name="devices_new_name">Nom du nouvel appareil (facultatif)</string>
-    <string name="devices_invite_expired">Le dernier code a expiré. Affichez-en un nouveau quand l\'autre appareil est prêt.</string>
-    <string name="devices_show_code">Afficher le code</string>
     <string name="devices_show_new_code">Afficher un nouveau code</string>
     <string name="devices_pairing_code">Code d\'association</string>
-    <string name="devices_invite_scan">Scannez-le dans Tessera sur l\'autre téléphone. Sur un ordinateur, exécutez ceci en laissant Tessera ouvert ici :</string>
-    <string name="devices_invite_left">Valable une fois, encore %1$d:%2$02d</string>
-    <string name="devices_copy_command">Copier la commande</string>
-    <string name="devices_command">Commande</string>
 
     <string name="generated_back">Retour</string>
     <string name="generated_title">Mots de passe générés</string>

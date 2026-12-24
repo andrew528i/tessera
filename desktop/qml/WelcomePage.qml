@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Dialogs
 import QtQuick.Layouts
+import QtQuick.Window
 
 Item {
     id: welcomeRoot
@@ -11,10 +12,10 @@ Item {
     property bool repeatLeft: false
     property bool hiddenRepeatLeft: false
     property bool tried: false
-    readonly property int columnWidth: Math.min(400, width - 2 * theme.spaceXxl)
+    readonly property int columnWidth: Math.min(width >= 1200 && height >= 800 ? 440 : 400, width - 2 * theme.spaceXxl)
     readonly property int framePadding: 32
     readonly property bool framed: width >= columnWidth + 2 * framePadding + 2 * theme.spaceHuge && height >= 600
-    readonly property int topOffset: Math.max(theme.spaceHuge + theme.spaceXxl, Math.round((height - 600) / 2))
+    readonly property int topOffset: Math.max(theme.spaceHuge + theme.spaceXxl, Math.min(Math.round((height - 600) / 2), Math.round(height * 0.22)))
     readonly property int strength: createPassword.text.length > 0 && main.api && main.api.passwordStrength ? main.api.passwordStrength(createPassword.text) : 0
 
     function goto(mode) {
@@ -24,11 +25,28 @@ Item {
         scroller.contentY = 0
         Qt.callLater(focusStep)
     }
+    function reveal(item) {
+        if (!item || !scroller.interactive) {
+            return
+        }
+        let parentItem = item
+        while (parentItem && parentItem !== scroller.contentItem) {
+            parentItem = parentItem.parent
+        }
+        if (!parentItem) {
+            return
+        }
+        const top = item.mapToItem(scroller.contentItem, 0, 0).y
+        const bottom = top + item.height + theme.spaceL
+        if (bottom > scroller.contentY + scroller.height) {
+            scroller.contentY = Math.min(bottom - scroller.height, scroller.contentHeight - scroller.height)
+        } else if (top - theme.spaceL < scroller.contentY) {
+            scroller.contentY = Math.max(0, top - theme.spaceL)
+        }
+    }
     function focusStep() {
         if (main.welcomeMode === "create") {
             createPassword.field.forceActiveFocus()
-        } else if (main.welcomeMode === "join") {
-            joinLink.field.forceActiveFocus()
         } else if (main.welcomeMode === "restore") {
             restoreChoose.forceActiveFocus()
         } else {
@@ -40,8 +58,6 @@ Item {
         createRepeat.text = ""
         createHiddenPassword.text = ""
         createHiddenRepeat.text = ""
-        joinLink.text = ""
-        joinPassword.text = ""
         restorePassword.text = ""
         createHidden = false
         restorePath = ""
@@ -78,18 +94,6 @@ Item {
             return
         }
         main.api.initVault(createPassword.field.text, createRepeat.field.text, "", main.welcomeImport, createHidden ? createHiddenPassword.field.text : "", createHidden ? createHiddenRepeat.field.text : "")
-    }
-    function submitJoin() {
-        if (main.wizardBusy) {
-            return
-        }
-        tried = true
-        const missing = firstMissing([joinLink, joinPassword])
-        if (missing) {
-            missing.field.forceActiveFocus()
-            return
-        }
-        main.api.joinVault(joinLink.field.text, joinPassword.field.text, "")
     }
     function submitRestore() {
         if (main.wizardBusy) {
@@ -150,7 +154,7 @@ Item {
                 y: welcomeRoot.framed ? welcomeRoot.framePadding : 0
                 width: welcomeRoot.columnWidth
                 implicitHeight: main.welcomeMode === "create" ? createColumn.implicitHeight
-                    : main.welcomeMode === "join" ? joinColumn.implicitHeight
+                    : main.welcomeMode === "join" ? joinPage.contentHeight
                     : main.welcomeMode === "restore" ? restoreColumn.implicitHeight
                     : choicesColumn.implicitHeight
 
@@ -178,7 +182,7 @@ Item {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
-                        text: qsTr("Your passwords, encrypted on your own devices and synced between them directly")
+                        text: qsTr("Your passwords, encrypted on your own devices and synced between them directly.")
                         color: theme.placeholderText
                         font.pixelSize: theme.fontBody
                     }
@@ -272,7 +276,10 @@ Item {
                                 createHiddenRepeat.text = ""
                                 welcomeRoot.hiddenRepeatLeft = false
                                 if (welcomeRoot.createHidden) {
-                                    Qt.callLater(function() { createHiddenPassword.field.forceActiveFocus() })
+                                    Qt.callLater(function() {
+                                        createHiddenPassword.field.forceActiveFocus()
+                                        welcomeRoot.reveal(createSubmitButton)
+                                    })
                                 }
                             }
                         }
@@ -290,29 +297,19 @@ Item {
                         }
                     }
                     Label { objectName: "createError"; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.wizardError; color: theme.danger; font.pixelSize: theme.fontSmall }
-                    OverlayButton { objectName: "createSubmit"; variant: "primary"; Layout.fillWidth: true; Layout.preferredHeight: 38; text: main.wizardBusy ? qsTr("Creating…") : main.welcomeImport ? qsTr("Create the vault and import") : qsTr("Create the vault"); onClicked: welcomeRoot.submitCreate() }
+                    OverlayButton { id: createSubmitButton; objectName: "createSubmit"; variant: "primary"; Layout.fillWidth: true; Layout.preferredHeight: 38; text: main.wizardBusy ? qsTr("Creating…") : main.welcomeImport ? qsTr("Create the vault and import") : qsTr("Create the vault"); onClicked: welcomeRoot.submitCreate() }
                 }
 
-                ColumnLayout {
-                    id: joinColumn
+                JoinPage {
+                    id: joinPage
                     objectName: "welcomeJoin"
+                    main: welcomeRoot.main
+                    embedded: true
                     width: parent.width
-                    spacing: theme.spaceL
+                    height: contentHeight
                     visible: main.welcomeMode === "join"
-                    enabled: !main.wizardBusy
-                    OverlayButton { objectName: "joinBack"; variant: "quiet"; flush: true; iconName: "back"; text: qsTr("Back"); Layout.alignment: Qt.AlignLeft; onClicked: welcomeRoot.goto("choices") }
-                    Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Join your vault"); color: theme.windowText; font.pixelSize: theme.fontTitle; font.weight: Font.DemiBold }
-                    Label {
-                        Layout.fillWidth: true
-                        wrapMode: Text.WordWrap
-                        color: theme.placeholderText
-                        font.pixelSize: theme.fontSmall
-                        text: qsTr("On a device that already has Tessera, open Devices and choose Add a device. Then copy the pairing link here.")
-                    }
-                    LabeledField { id: joinLink; objectName: "joinLink"; label: qsTr("Pairing link"); issue: joinLink.text.length === 0 && welcomeRoot.tried ? qsTr("Paste the pairing link from the other device") : ""; onAccepted: joinPassword.field.forceActiveFocus() }
-                    LabeledField { id: joinPassword; objectName: "joinPassword"; label: qsTr("Master password"); secret: true; issue: joinPassword.text.length === 0 ? (welcomeRoot.tried ? qsTr("Type the master password of your vault") : "") : joinPassword.text.length < 8 && !joinPassword.field.activeFocus ? qsTr("The master password needs at least 8 characters") : ""; onAccepted: welcomeRoot.submitJoin() }
-                    Label { objectName: "joinError"; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.wizardError; color: theme.danger; font.pixelSize: theme.fontSmall }
-                    OverlayButton { objectName: "joinSubmit"; variant: "primary"; Layout.fillWidth: true; Layout.preferredHeight: 38; text: main.wizardBusy ? qsTr("Joining…") : qsTr("Join the vault"); onClicked: welcomeRoot.submitJoin() }
+                    active: visible && welcomeRoot.visible
+                    onBackRequested: welcomeRoot.goto("choices")
                 }
 
                 ColumnLayout {
@@ -329,7 +326,7 @@ Item {
                         wrapMode: Text.WordWrap
                         color: theme.placeholderText
                         font.pixelSize: theme.fontSmall
-                        text: qsTr("Bring back a vault from a Tessera backup file. It starts here as a new vault, and you can add your other devices to it afterwards")
+                        text: qsTr("Bring back your vault from a Tessera backup file. Afterwards you can add your other devices to it.")
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
@@ -397,6 +394,15 @@ Item {
             welcomeRoot.restorePath = welcomeRoot.localPath(selectedFile)
             main.wizardError = ""
             Qt.callLater(function() { restorePassword.field.forceActiveFocus() })
+        }
+    }
+
+    Connections {
+        target: welcomeRoot.Window.window
+        function onActiveFocusItemChanged() {
+            if (welcomeRoot.visible && welcomeRoot.Window.window) {
+                Qt.callLater(welcomeRoot.reveal, welcomeRoot.Window.window.activeFocusItem)
+            }
         }
     }
 

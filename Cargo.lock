@@ -4224,6 +4224,7 @@ dependencies = [
  "aws-lc-rs",
  "base64 0.23.1",
  "hyper-util",
+ "if-addrs",
  "prost",
  "rustls",
  "rustls-post-quantum",

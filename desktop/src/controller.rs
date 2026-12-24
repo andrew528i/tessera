@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde::Deserialize;
 use serde_json::Value;
 use tessera_api::{
-    ActivityView, FileImportReport, ImportPreviewView, Placement, Status, Style, UndoPreviewView,
+    ActivityView, FileImportReport, ImportPreviewView, Placement, Request, Status, Style, UndoPreviewView,
 };
 use tessera_core::{Id, Tag};
 use tessera_core::format::{self, CardNetwork};
@@ -16,6 +16,7 @@ use tessera_core::search::{self, Candidate};
 use tessera_core::totp::{Destination, Totp};
 use zeroize::Zeroizing;
 
+use crate::camera::{Report, Trouble};
 use crate::client::{Client, Editable, Failure, Outcome, SECRET_FIELDS};
 use crate::icons::{self, WebsiteIcons};
 use crate::platform::shortcut as shortcuts;
@@ -1066,15 +1067,14 @@ impl Controller {
         );
     }
 
-    #[cfg(test)]
-    pub(crate) fn start_editor_capture_for_test(&mut self, editor: String, path: String, site: String, old_totp: String) {
+    fn begin_editor_capture(&mut self, editor: String, path: String, site: String, old_totp: String) -> Option<u64> {
         let open = match editor.as_str() {
             "main" => self.editor_main.as_deref() == Some(path.as_str()),
             "quick" => self.editor_quick.as_deref() == Some(path.as_str()),
             _ => false,
         };
         if self.editor_qr_active || self.locking || self.reading_value || self.loading_entries || !open {
-            return;
+            return None;
         }
         self.editor_qr_generation += 1;
         self.editor_qr_active = true;
@@ -1084,6 +1084,12 @@ impl Controller {
         self.qr_path = path;
         self.qr_site = site;
         self.qr_old = Zeroizing::new(old_totp);
+        Some(self.editor_qr_generation)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn start_editor_capture_for_test(&mut self, editor: String, path: String, site: String, old_totp: String) {
+        self.begin_editor_capture(editor, path, site, old_totp);
     }
 
     #[cfg(test)]
@@ -1095,24 +1101,16 @@ impl Controller {
         self.editor_totp_captured(token, Ok(raw));
     }
 
-    pub fn capture_editor_totp(&mut self, editor: String, path: String, site: String, old_totp: String) {
-        let open = match editor.as_str() {
-            "main" => self.editor_main.as_deref() == Some(path.as_str()),
-            "quick" => self.editor_quick.as_deref() == Some(path.as_str()),
-            _ => false,
-        };
-        if self.editor_qr_active || self.locking || self.reading_value || self.loading_entries || !open {
-            return;
+    pub fn scanned_editor_totp(&mut self, editor: String, path: String, site: String, old_totp: String, text: String) {
+        if let Some(token) = self.begin_editor_capture(editor, path, site, old_totp) {
+            self.editor_totp_captured(token, qr::totp(&text));
         }
-        self.editor_qr_generation += 1;
-        self.editor_qr_active = true;
-        self.reading_value = true;
-        self.last_activity = self.clock.uptime();
-        self.qr_editor = editor;
-        self.qr_path = path;
-        self.qr_site = site;
-        self.qr_old = Zeroizing::new(old_totp);
-        let token = self.editor_qr_generation;
+    }
+
+    pub fn capture_editor_totp(&mut self, editor: String, path: String, site: String, old_totp: String) {
+        let Some(token) = self.begin_editor_capture(editor, path, site, old_totp) else {
+            return;
+        };
         self.ui(Update::Loading(true));
         self.ui(Update::Hide);
         self.work(
@@ -1948,12 +1946,14 @@ impl Controller {
         } else {
             match (self.shortcut_backend, self.settings.shortcut_consent.as_str()) {
                 (shortcuts::Backend::Manual, _) => ("manual", "", false),
-                (shortcuts::Backend::X11, _) | (shortcuts::Backend::Portal, "granted" | "unasked") => ("pending", "", true),
+                (shortcuts::Backend::X11, _) | (shortcuts::Backend::Portal, "granted" | "requested") => ("pending", "", true),
+                (shortcuts::Backend::Portal, "unasked") if self.settings.shortcut_managed => ("pending", "", true),
+                (shortcuts::Backend::Portal, "unasked") => ("off", "", false),
                 (shortcuts::Backend::Portal, "declined") => ("off", shortcuts::Reason::Declined.code(), false),
                 (shortcuts::Backend::Portal, _) => ("off", shortcuts::Reason::NotAnswered.code(), false),
             }
         };
-        if bind && self.shortcut_backend == shortcuts::Backend::Portal && self.settings.shortcut_consent == "unasked" {
+        if bind && self.shortcut_backend == shortcuts::Backend::Portal && ["unasked", "requested"].contains(&self.settings.shortcut_consent.as_str()) {
             self.settings.shortcut_consent = "asked".to_owned();
             self.save_settings();
         }
@@ -1984,7 +1984,7 @@ impl Controller {
                 match reason {
                     shortcuts::Reason::Declined => Some("declined"),
                     shortcuts::Reason::Conflict | shortcuts::Reason::NoKeys => Some("granted"),
-                    shortcuts::Reason::Failed => Some("unasked"),
+                    shortcuts::Reason::Failed => Some("requested"),
                     _ => None,
                 }
             }
@@ -2021,7 +2021,7 @@ impl Controller {
     }
 
     fn rebind_shortcut(&mut self) {
-        self.settings.shortcut_consent = "unasked".to_owned();
+        self.settings.shortcut_consent = if self.shortcut_backend == shortcuts::Backend::Portal { "requested" } else { "unasked" }.to_owned();
         self.shortcut_requested.clear();
         self.shortcut_state.clear();
         self.save_settings();
@@ -2112,6 +2112,13 @@ impl Controller {
         }
     }
 
+    pub fn show_setup(&mut self) {
+        if self.settings.setup_done {
+            self.settings.setup_done = false;
+            self.save_settings();
+        }
+    }
+
     pub fn init_vault(&mut self, password: Zeroizing<String>, confirm: Zeroizing<String>, name: String, import_after: bool, hidden: Zeroizing<String>, hidden_confirm: Zeroizing<String>) {
         if self.locking || self.reading_value || self.loading_entries || self.typing_active {
             return;
@@ -2148,36 +2155,6 @@ impl Controller {
                 client.unlock(&password)
             },
             import_after,
-        );
-    }
-
-    pub fn join_vault(&mut self, link: Zeroizing<String>, password: Zeroizing<String>, name: String) {
-        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
-            return;
-        }
-        let link = link.trim().to_owned();
-        if link.is_empty() {
-            self.failed("Paste the pairing link from the other device");
-            return;
-        }
-        if !link.starts_with("tessera://pair?") {
-            self.failed("This is not a Tessera pairing link");
-            return;
-        }
-        if password.is_empty() {
-            self.failed("Enter the master password");
-            return;
-        }
-        if password.chars().count() < 8 {
-            self.failed("The master password needs at least 8 characters");
-            return;
-        }
-        self.onboarding(
-            move |client| {
-                client.pair(&link, &name)?;
-                client.unlock(&password)
-            },
-            false,
         );
     }
 
@@ -2393,7 +2370,108 @@ impl Controller {
     }
 
     pub fn invite(&mut self, name: String) {
-        self.screen("invite", move |client| client.invite((!name.trim().is_empty()).then_some(name.trim())));
+        self.pairing("invite", move |client| client.invite((!name.trim().is_empty()).then_some(name.trim())));
+    }
+
+    fn pairing<T: serde::Serialize + Send + 'static>(&mut self, screen: &'static str, job: impl FnOnce(&Client) -> Outcome<T> + Send + 'static) {
+        let client = self.client.clone();
+        self.work(
+            move || job(&client),
+            move |controller, answered| match answered {
+                Ok(value) => controller.show_screen(screen, &value),
+                Err(failure) if failure.locked() && screen == "guest" => controller.unlock_required(),
+                Err(failure) => controller.show_screen(screen, &serde_json::json!({ "failed": failure.message() })),
+            },
+        );
+    }
+
+    pub fn join_start(&mut self) {
+        self.pairing("join", |client| client.join(Request::JoinStart));
+    }
+
+    pub fn join_status(&mut self) {
+        self.pairing("join", |client| client.join(Request::JoinStatus));
+    }
+
+    pub fn join_renew(&mut self) {
+        self.pairing("join", |client| client.join(Request::JoinRenew));
+    }
+
+    pub fn join_stop(&mut self) {
+        self.pairing("joinEnded", |client| client.join_end(Request::JoinStop));
+    }
+
+    pub fn join_link(&mut self, link: Zeroizing<String>) {
+        self.pairing("joinLink", move |client| client.pair(&link, ""));
+    }
+
+    pub fn join_leave(&mut self) {
+        let client = self.client.clone();
+        self.work(
+            move || client.join_end(Request::JoinLeave),
+            |controller, left| {
+                if let Err(failure) = left {
+                    controller.failed(failure.message());
+                }
+                controller.refresh_status();
+            },
+        );
+    }
+
+    pub fn firewall_seen(&mut self) {
+        self.pairing("listen", |client| {
+            client.join_end(Request::FirewallSeen)?;
+            client.listen()
+        });
+    }
+
+    pub fn guest_expect(&mut self, link: Zeroizing<String>) {
+        self.pairing("guest", move |client| client.guest(Request::GuestExpect { link }));
+    }
+
+    pub fn guest_answer(&mut self, allow: bool) {
+        self.pairing("guest", move |client| client.guest(Request::GuestAnswer { allow }));
+    }
+
+    pub fn guest_status(&mut self) {
+        self.pairing("guest", |client| client.guest(Request::GuestStatus));
+    }
+
+    pub fn guest_stop(&mut self) {
+        self.pairing("guest", |client| client.guest(Request::GuestStop));
+    }
+
+    pub fn look_for_camera(&mut self) {
+        self.work(
+            || Ok(crate::platform::camera::present()),
+            |controller, present: Outcome<bool>| controller.show_screen("camera", &serde_json::json!({ "present": present.unwrap_or(false) })),
+        );
+    }
+
+    pub fn camera_reported(&mut self, report: Report) {
+        let data = match report {
+            Report::Sources { sources, current } => serde_json::json!({ "sources": sources, "current": current }),
+            Report::Live => serde_json::json!({ "live": true }),
+            Report::Code(text) => serde_json::json!({ "code": text }),
+            Report::Trouble(trouble) => {
+                let trouble = match trouble {
+                    Trouble::Missing => "missing",
+                    Trouble::Refused => "refused",
+                    Trouble::Busy => "busy",
+                    Trouble::Failed(reason) => {
+                        eprintln!("The camera stopped: {reason}");
+                        "failed"
+                    }
+                };
+                serde_json::json!({ "trouble": trouble })
+            }
+        };
+        self.last_activity = self.clock.uptime();
+        self.show_screen("camera", &data);
+    }
+
+    pub fn watch_devices(&mut self) {
+        self.pairing("devices", |client| client.devices());
     }
 
     pub fn load_listen(&mut self) {
@@ -4044,6 +4122,7 @@ mod tests {
             newer_format: false,
             hidden: false,
             hidden_status: None,
+            joined_through: None,
         });
         let state = controller.tray_state(1_000_000);
         assert_eq!(state.icon, crate::tray::ICON_LOCKED, "a locked client stays locked even when the daemon reports a sync problem");
@@ -4072,6 +4151,7 @@ mod tests {
             newer_format: false,
             hidden: false,
             hidden_status: None,
+            joined_through: None,
         });
         controller.tray_action("open");
         let events = updates(&controller.take_effects());
@@ -4639,7 +4719,10 @@ mod tests {
         };
         let status = |controller: &mut Controller, status| controller.shortcut_changed(controller.shortcut_generation, status);
         let mut controller = started("unasked");
-        assert_eq!(bound(&controller.take_effects()), [Some(settings::DEFAULT_SHORTCUT.to_owned())]);
+        assert_eq!(bound(&controller.take_effects()), [None], "a first start never opens the desktop's shortcut dialog by itself");
+        assert_eq!(controller.shortcut_state, "off");
+        controller.set_shortcut(settings::DEFAULT_SHORTCUT.into());
+        assert_eq!(bound(&controller.take_effects()), [Some(settings::DEFAULT_SHORTCUT.to_owned())], "the dialog opens once the person chooses the shortcut");
         assert_eq!((controller.shortcut_state.as_str(), controller.settings.shortcut_consent.as_str()), ("pending", "asked"));
         controller.apply_shortcut();
         assert!(bound(&controller.take_effects()).is_empty(), "no second dialog while the first waits");
@@ -4663,7 +4746,7 @@ mod tests {
         status(&mut controller, shortcuts::Status::Unbound(shortcuts::Reason::NoKeys));
         assert_eq!((controller.shortcut_state.as_str(), controller.shortcut_reason.as_str(), controller.settings.shortcut_consent.as_str()), ("off", "nokeys", "granted"));
         status(&mut controller, shortcuts::Status::Unbound(shortcuts::Reason::Failed));
-        assert_eq!(controller.settings.shortcut_consent, "unasked", "a desktop error is not taken for an unanswered dialog");
+        assert_eq!(controller.settings.shortcut_consent, "requested", "a desktop error is not taken for an unanswered dialog");
         assert_eq!(bound(&started(&controller.settings.shortcut_consent).take_effects()), [Some(settings::DEFAULT_SHORTCUT.to_owned())], "the next start tries again");
     }
 
@@ -5539,6 +5622,7 @@ mod tests {
             newer_format: false,
             hidden: true,
             hidden_status: None,
+            joined_through: None,
         });
         let client = fixture.controller.client.clone();
         client
@@ -5586,6 +5670,7 @@ mod tests {
             newer_format: false,
             hidden: true,
             hidden_status: None,
+            joined_through: None,
         });
         assert!(fixture.controller.hidden_space(), "the hook follows the open space");
         fixture.controller.load_entries(false);
@@ -5772,14 +5857,6 @@ mod tests {
     }
 
     #[test]
-    fn joining_checks_the_link_before_the_master_password() {
-        let mut fixture = Fixture::offline();
-        fixture.controller.join_vault(Zeroizing::new("not a link".into()), Zeroizing::new(String::new()), "Desk".into());
-        let events = updates(&fixture.controller.take_effects());
-        assert!(events.iter().any(|update| update == "error This is not a Tessera pairing link"), "{events:?}");
-    }
-
-    #[test]
     fn restoring_a_backup_creates_a_vault_with_the_backup_password() {
         let mut fixture = Fixture::empty_daemon();
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../core/tests/fixtures/backup.tessera");
@@ -5805,18 +5882,55 @@ mod tests {
         assert!(controller.last_search_time.is_none());
     }
 
+    fn answers(fixture: &mut Fixture, screen: &str) -> Vec<Value> {
+        screens(&fixture.settle(), screen)
+    }
+
     #[test]
-    fn joining_a_vault_opens_it_with_the_master_password() {
+    fn joining_by_a_link_brings_the_vault_and_a_bad_link_is_explained() {
         let host = Daemon::start();
         host.client().save_entry(&json!({ "kind": "login", "title": "Shared login", "values": { "password": "secret" } })).unwrap();
         let invite = host.client().invite(Some("Desk")).unwrap();
         let mut fixture = Fixture::empty_daemon();
-        fixture.controller.join_vault(Zeroizing::new(invite.link.to_string()), Zeroizing::new(crate::testing::MASTER.into()), "Other".into());
-        let events = updates(&fixture.settle());
+        fixture.controller.join_link(Zeroizing::new("not a link".into()));
+        let refused = answers(&mut fixture, "joinLink");
+        assert_eq!(refused[0]["failed"], "this is not a Tessera pairing link");
+        fixture.controller.join_link(Zeroizing::new(format!("tessera pair '{}'", *invite.link)));
+        assert_eq!(answers(&mut fixture, "joinLink"), [Value::Null]);
         let status = fixture.controller.client.status().unwrap();
-        assert!(status.unlocked && status.vault, "joining leaves the vault open: {events:?}");
+        assert!(status.vault && !status.unlocked, "the master password is asked for next");
+        fixture.controller.client.unlock(crate::testing::MASTER).unwrap();
         let (entries, _) = fixture.controller.client.entries().unwrap();
-        assert_eq!(entries.len(), 1, "the joined entry is readable: {events:?}");
+        assert_eq!(entries.len(), 1);
+    }
+
+    #[test]
+    fn a_scanned_new_computer_is_added_after_one_answer() {
+        let mut host = Fixture::unlocked();
+        let mut newcomer = Fixture::empty_daemon();
+        newcomer.controller.join_start();
+        let shown = answers(&mut newcomer, "join");
+        let Some(link) = shown[0]["link"].as_str().map(str::to_owned) else {
+            assert_eq!(shown[0]["stage"], "no-network");
+            return;
+        };
+        host.controller.guest_expect(Zeroizing::new("https://example.com".into()));
+        assert_eq!(answers(&mut host, "guest")[0]["failed"], "this is not a Tessera pairing link");
+        host.controller.guest_expect(Zeroizing::new(link));
+        assert_eq!(answers(&mut host, "guest")[0]["state"], "asking");
+        host.controller.guest_answer(true);
+        let joined = (0..200).any(|_| {
+            thread::sleep(Duration::from_millis(100));
+            newcomer.controller.join_status();
+            answers(&mut newcomer, "join")[0]["stage"] == "joined"
+        });
+        assert!(joined, "the new computer gets the vault");
+        host.controller.guest_stop();
+        host.settle();
+        assert!(newcomer.controller.client.status().unwrap().joined_through.is_some());
+        newcomer.controller.join_leave();
+        newcomer.settle();
+        assert!(!newcomer.controller.client.status().unwrap().vault);
     }
 
     #[test]

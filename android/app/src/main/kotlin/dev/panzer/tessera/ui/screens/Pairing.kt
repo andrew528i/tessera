@@ -1,0 +1,473 @@
+package dev.panzer.tessera.ui.screens
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import dev.panzer.tessera.R
+import dev.panzer.tessera.TesseraApplication
+import dev.panzer.tessera.data.Addresses
+import dev.panzer.tessera.data.Clipboard
+import dev.panzer.tessera.data.CoreMessages
+import dev.panzer.tessera.data.Permissions
+import dev.panzer.tessera.data.describe
+import dev.panzer.tessera.ui.components.DisabledReason
+import dev.panzer.tessera.ui.components.IconAction
+import dev.panzer.tessera.ui.components.OutlinedButton
+import dev.panzer.tessera.ui.components.PrimaryButton
+import dev.panzer.tessera.ui.components.QrCode
+import dev.panzer.tessera.ui.components.QuietButton
+import dev.panzer.tessera.ui.components.TesseraTextField
+import dev.panzer.tessera.ui.theme.Palette
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import uniffi.tessera.CodeOwner
+import uniffi.tessera.GuestInfo
+import uniffi.tessera.GuestStage
+import uniffi.tessera.InviteInfo
+import uniffi.tessera.JoinInfo
+import uniffi.tessera.JoinNote
+import uniffi.tessera.JoinStage
+
+private enum class Way { Scan, Show, Link }
+
+private const val POLL_MILLIS = 700L
+private const val RENEW_MILLIS = 30_000L
+
+@Composable
+private fun PairingPage(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconAction(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.devices_back), onBack, tag = "back")
+            Text(title, style = MaterialTheme.typography.titleLarge, color = Palette.text)
+        }
+        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
+    }
+}
+
+@Composable
+private fun Said(text: String, color: Color = Palette.muted, tag: String = "") {
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = color, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag(tag))
+}
+
+@Composable
+private fun ColumnScope.Code(link: String, tag: String) {
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        QrCode(link, stringResource(R.string.devices_pairing_code), modifier = Modifier.padding(vertical = 8.dp).size(minOf(maxWidth, 320.dp)), tag = tag)
+    }
+}
+
+@Composable
+private fun ColumnScope.Working() {
+    CircularProgressIndicator(Modifier.size(32.dp).align(Alignment.CenterHorizontally), color = Palette.accent, strokeWidth = 3.dp)
+}
+
+@Composable
+@SuppressLint("InlinedApi")
+private fun rememberScanning(onDenied: () -> Unit, onReady: () -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (Permissions.missing(context, Manifest.permission.CAMERA).isEmpty()) onReady() else onDenied()
+    }
+    return {
+        val missing = Permissions.missing(context, Manifest.permission.CAMERA, Manifest.permission.ACCESS_LOCAL_NETWORK)
+        if (missing.isEmpty()) onReady() else launcher.launch(missing.toTypedArray())
+    }
+}
+
+@Composable
+private fun ColumnScope.Scanner(text: String, round: Int, onResult: (String) -> Unit, onCancel: () -> Unit) {
+    Said(text, tag = "scanText")
+    androidx.compose.runtime.key(round) {
+        QrScanner(onResult = onResult, modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.large).testTag("scanner"))
+    }
+    QuietButton(stringResource(R.string.pair_cancel_scanning), onClick = onCancel, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "cancelScan")
+}
+
+@Composable
+fun JoinScreen(initialLink: String?, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val vault = TesseraApplication.of(context).vault
+    val scope = rememberCoroutineScope()
+    var way by rememberSaveable { mutableStateOf(if (initialLink.isNullOrBlank()) Way.Scan else Way.Link) }
+    var link by rememberSaveable { mutableStateOf(initialLink.orEmpty()) }
+    var linkTouched by remember { mutableStateOf(false) }
+    var name by rememberSaveable { mutableStateOf(Build.MODEL ?: "Phone") }
+    var scanning by remember { mutableStateOf(false) }
+    var round by remember { mutableIntStateOf(0) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var join by remember { mutableStateOf<JoinInfo?>(null) }
+    val startScanning = rememberScanning(onDenied = { error = resources.getString(R.string.edit_camera_off_explanation) }) {
+        error = null
+        scanning = true
+    }
+
+    fun pair() {
+        busy = true
+        error = null
+        scope.launch(Dispatchers.Main.immediate) {
+            runCatching {
+                if (vault.codeOwner(link) == CodeOwner.NEW_DEVICE) error = resources.getString(R.string.join_other_new_device)
+                else vault.pair(link, name.trim().ifEmpty { "Phone" })
+            }.onFailure { error = describe(context, it) }
+            busy = false
+            round++
+        }
+    }
+
+    LaunchedEffect(initialLink) {
+        if (!initialLink.isNullOrBlank()) {
+            link = initialLink
+            way = Way.Link
+        }
+    }
+    val leave = {
+        if (scanning) scanning = false else if (way == Way.Scan) onBack() else way = Way.Scan
+        error = null
+    }
+    BackHandler(onBack = leave)
+    if (way == Way.Show) {
+        LaunchedEffect(Unit) {
+            runCatching { vault.joinStart(name.trim().ifEmpty { "Phone" }) }.onFailure { error = describe(context, it) }
+            var found = emptyMap<String, String>()
+            val looking = launch { runCatching { vault.nearby.hosts().collect { found = it } } }
+            while (error == null) {
+                val seen = runCatching { vault.joinStatus(found) }.onFailure { error = describe(context, it) }.getOrNull() ?: break
+                join = seen
+                if (seen.stage == JoinStage.JOINED) {
+                    looking.cancel()
+                    vault.joined()
+                    break
+                }
+                delay(POLL_MILLIS)
+            }
+        }
+        DisposableEffect(Unit) {
+            onDispose {
+                if (join?.stage != JoinStage.JOINED) vault.joinStop()
+                join = null
+            }
+        }
+    }
+
+    PairingPage(stringResource(R.string.join_title), leave) {
+        when {
+            way == Way.Show -> Shown(join, error, onRenew = { scope.launch(Dispatchers.Main.immediate) { vault.joinRenew() } }, onStartOver = { way = Way.Scan })
+            busy && scanning -> {
+                Said(stringResource(R.string.join_connecting), tag = "joinConnecting")
+                Working()
+            }
+            scanning -> {
+                Scanner(
+                    stringResource(R.string.join_scan_text),
+                    round,
+                    onResult = { scanned ->
+                        link = scanned
+                        pair()
+                    },
+                    onCancel = { scanning = false },
+                )
+                error?.let { Said(it, Palette.danger, "pairError") }
+            }
+            way == Way.Link -> {
+                Said(stringResource(R.string.join_link_text))
+                TesseraTextField(value = link, onValueChange = { link = it; linkTouched = true; error = null }, label = stringResource(R.string.pair_link), monospace = true, tag = "link")
+                DisabledReason(stringResource(R.string.reason_pair_link), tag = "pairReason", show = link.isBlank() && linkTouched)
+                TesseraTextField(value = name, onValueChange = { name = it }, label = stringResource(R.string.start_device_name), imeAction = ImeAction.Done, onDone = { if (link.isNotBlank()) pair() }, tag = "deviceName")
+                error?.let { Said(it, Palette.danger, "pairError") }
+                PrimaryButton(text = stringResource(R.string.join_button), onClick = { pair() }, enabled = link.isNotBlank(), busy = busy, tag = "pair")
+            }
+            else -> {
+                Said(stringResource(R.string.join_text), tag = "joinText")
+                error?.let { Said(it, Palette.danger, "pairError") }
+                PrimaryButton(text = stringResource(R.string.join_scan), onClick = startScanning, modifier = Modifier.fillMaxWidth(), tag = "scan")
+                OutlinedButton(stringResource(R.string.join_show), onClick = { error = null; way = Way.Show }, modifier = Modifier.fillMaxWidth(), tag = "joinShow")
+                QuietButton(stringResource(R.string.join_use_link), onClick = { error = null; way = Way.Link }, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "joinUseLink")
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.Shown(join: JoinInfo?, error: String?, onRenew: () -> Unit, onStartOver: () -> Unit) {
+    val context = LocalContext.current
+    if (error != null) {
+        Said(error, Palette.danger, "joinError")
+        return
+    }
+    val host = join?.host.orEmpty()
+    when (join?.stage) {
+        null -> Working()
+        JoinStage.WAITING -> {
+            when (val note = join.note) {
+                JoinNote.Declined -> Said(stringResource(R.string.join_declined), Palette.warning, "joinNote")
+                JoinNote.Lost -> Said(stringResource(R.string.join_lost), Palette.warning, "joinNote")
+                is JoinNote.Failed -> Said(CoreMessages.describe(context, note.detail), Palette.warning, "joinNote")
+                null -> {}
+            }
+            Said(stringResource(R.string.join_show_text), Palette.text, "joinShowText")
+            join.link?.let { Code(it, "joinCode") }
+            Said(stringResource(R.string.join_same_network))
+        }
+        JoinStage.NO_NETWORK -> Said(stringResource(R.string.join_no_network), Palette.warning, "joinNoNetwork")
+        JoinStage.EXPIRED -> {
+            Said(stringResource(R.string.join_expired))
+            PrimaryButton(text = stringResource(R.string.devices_show_new_code), onClick = onRenew, tag = "joinRenew")
+        }
+        JoinStage.CONFIRM -> {
+            Text(stringResource(R.string.join_confirm, host), style = MaterialTheme.typography.titleMedium, color = Palette.text, modifier = Modifier.testTag("joinConfirm"))
+            Said(stringResource(R.string.join_confirm_text, host))
+            Working()
+            QuietButton(stringResource(R.string.join_not_yours), onClick = onStartOver, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "joinStartOver")
+        }
+        JoinStage.COPYING, JoinStage.JOINED -> {
+            Text(stringResource(R.string.join_copying, host), style = MaterialTheme.typography.titleMedium, color = Palette.text, modifier = Modifier.testTag("joinCopying"))
+            Said(stringResource(R.string.guest_keep_open))
+            Working()
+        }
+    }
+}
+
+@Composable
+fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val vault = TesseraApplication.of(context).vault
+    val scope = rememberCoroutineScope()
+    var way by remember { mutableStateOf(Way.Scan) }
+    var scanning by remember { mutableStateOf(false) }
+    var round by remember { mutableIntStateOf(0) }
+    var link by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var invite by remember { mutableStateOf<InviteInfo?>(null) }
+    var joined by remember { mutableStateOf<String?>(null) }
+    var guest by remember { mutableStateOf<GuestInfo?>(null) }
+    val startScanning = rememberScanning(onDenied = { error = resources.getString(R.string.edit_camera_off_explanation) }) {
+        error = null
+        scanning = true
+    }
+
+    fun expect(text: String) {
+        if (busy) return
+        busy = true
+        error = null
+        scope.launch(Dispatchers.Main.immediate) {
+            runCatching {
+                vault.expectGuest(text)
+                guest = vault.guest()
+                scanning = false
+            }.onFailure { error = describe(context, it) }
+            busy = false
+            round++
+        }
+    }
+
+    fun drop() {
+        if (guest != null) vault.stopGuest()
+        guest = null
+    }
+
+    if (guest != null) {
+        LaunchedEffect(Unit) {
+            while (true) {
+                delay(POLL_MILLIS)
+                vault.guest()?.let { guest = it }
+            }
+        }
+    }
+    DisposableEffect(Unit) { onDispose { drop() } }
+    if (way == Way.Show && guest == null && joined == null) {
+        LaunchedEffect(Unit) {
+            val known = runCatching { vault.devices() }.getOrDefault(emptyList()).map { it.fingerprint }.toSet()
+            while (joined == null) {
+                val now = System.currentTimeMillis()
+                if (invite.let { it == null || it.expires.toLong() - now < RENEW_MILLIS }) {
+                    val host = Addresses.wifi(context)
+                    if (host == null) {
+                        invite = null
+                        error = resources.getString(R.string.devices_same_wifi)
+                    } else {
+                        runCatching { vault.invite(host, null) }
+                            .onSuccess {
+                                invite = it
+                                error = null
+                            }
+                            .onFailure { error = describe(context, it) }
+                    }
+                }
+                delay(2 * POLL_MILLIS)
+                joined = runCatching { vault.devices() }.getOrNull()?.firstOrNull { it.fingerprint !in known }?.name
+            }
+        }
+    }
+    val leave = {
+        error = null
+        when {
+            guest != null || joined != null -> onBack()
+            scanning -> scanning = false
+            way != Way.Scan -> way = Way.Scan
+            else -> onBack()
+        }
+    }
+    BackHandler(onBack = leave)
+
+    PairingPage(stringResource(R.string.devices_add), leave) {
+        val current = guest
+        val added = joined
+        when {
+            current != null -> Guest(
+                current,
+                error,
+                onAnswer = { allow ->
+                    scope.launch(Dispatchers.Main.immediate) {
+                        runCatching { vault.answerGuest(allow) }.onFailure { error = describe(context, it) }
+                        if (allow) vault.guest()?.let { guest = it } else onBack()
+                    }
+                },
+                onAgain = {
+                    drop()
+                    startScanning()
+                },
+                onDone = onBack,
+            )
+            added != null -> {
+                Text(stringResource(R.string.guest_added, added), color = Palette.synced, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("deviceJoined"))
+                Said(stringResource(R.string.guest_added_text, added))
+                PrimaryButton(text = stringResource(R.string.guest_done), onClick = onBack, tag = "guestDone")
+            }
+            scanning -> {
+                Scanner(stringResource(R.string.guest_scan_text), round, onResult = ::expect, onCancel = { scanning = false; error = null })
+                if (busy) Working()
+                error?.let { Said(it, Palette.danger, "scanError") }
+            }
+            way == Way.Show -> {
+                Said(stringResource(R.string.guest_show_text), Palette.text)
+                error?.let { Said(it, Palette.danger, "inviteError") }
+                invite?.let { shown ->
+                    Code(shown.link, "inviteCode")
+                    Said(stringResource(R.string.join_same_network))
+                    QuietButton(stringResource(R.string.guest_copy_link), onClick = {
+                        Clipboard.copy(context, shown.link, sensitive = true)
+                        onMessage(Clipboard.copied(context, resources.getString(R.string.pair_link), true))
+                    }, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "copyInvite")
+                } ?: if (error == null) Working() else Unit
+            }
+            way == Way.Link -> {
+                Said(stringResource(R.string.guest_link_text))
+                TesseraTextField(value = link, onValueChange = { link = it; error = null }, label = stringResource(R.string.pair_link), monospace = true, tag = "guestLink")
+                error?.let { Said(it, Palette.danger, "scanError") }
+                DisabledReason(stringResource(R.string.reason_guest_link), tag = "guestLinkReason", show = link.isBlank())
+                PrimaryButton(text = stringResource(R.string.setup_continue), onClick = { expect(link) }, enabled = link.isNotBlank(), busy = busy, tag = "guestLinkSubmit")
+            }
+            else -> {
+                Said(stringResource(R.string.guest_text), tag = "guestText")
+                error?.let { Said(it, Palette.danger, "scanError") }
+                PrimaryButton(text = stringResource(R.string.guest_scan), onClick = startScanning, modifier = Modifier.fillMaxWidth(), tag = "guestScan")
+                OutlinedButton(stringResource(R.string.guest_show), onClick = { error = null; way = Way.Show }, modifier = Modifier.fillMaxWidth(), tag = "showInvite")
+                QuietButton(stringResource(R.string.join_use_link), onClick = { error = null; way = Way.Link }, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "guestUseLink")
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.Guest(guest: GuestInfo, error: String?, onAnswer: (Boolean) -> Unit, onAgain: () -> Unit, onDone: () -> Unit) {
+    val name = guest.name
+    val title = when (guest.stage) {
+        GuestStage.ASKING -> stringResource(R.string.guest_ask, name)
+        GuestStage.CONNECTING -> stringResource(R.string.guest_connecting, name)
+        GuestStage.UNREACHABLE -> stringResource(R.string.guest_unreachable, name)
+        GuestStage.COPYING -> stringResource(R.string.guest_copying, name)
+        GuestStage.JOINED -> stringResource(R.string.guest_added, name)
+        GuestStage.DECLINED -> stringResource(R.string.guest_declined, name)
+        GuestStage.TAKEN -> stringResource(R.string.guest_taken)
+        GuestStage.CANCELLED -> stringResource(R.string.guest_cancelled, name)
+        GuestStage.LOST -> stringResource(R.string.guest_lost, name)
+        GuestStage.EXPIRED -> stringResource(R.string.guest_expired)
+    }
+    val known = stringResource(R.string.guest_known, name)
+    val blocked = stringResource(R.string.guest_blocked, name)
+    val text = when (guest.stage) {
+        GuestStage.ASKING -> stringResource(if (guest.desktop) R.string.guest_ask_computer else R.string.guest_ask_phone)
+        GuestStage.CONNECTING, GuestStage.COPYING -> stringResource(R.string.guest_keep_open)
+        GuestStage.UNREACHABLE -> stringResource(R.string.guest_unreachable_text).let { if (guest.known) "$known $it" else it }
+        GuestStage.JOINED -> stringResource(R.string.guest_added_text, name).let { if (guest.reached == false) "$it $blocked" else it }
+        GuestStage.TAKEN -> stringResource(R.string.guest_taken_text, name)
+        GuestStage.CANCELLED, GuestStage.EXPIRED -> stringResource(R.string.guest_again_text)
+        GuestStage.LOST -> stringResource(R.string.guest_lost_text)
+        GuestStage.DECLINED -> null
+    }
+    Icon(if (guest.desktop) Icons.Rounded.Computer else Icons.Rounded.Smartphone, contentDescription = null, tint = Palette.muted, modifier = Modifier.size(40.dp).align(Alignment.CenterHorizontally))
+    Text(
+        title,
+        style = MaterialTheme.typography.titleLarge,
+        color = if (guest.stage == GuestStage.JOINED) Palette.synced else Palette.text,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag("guestTitle"),
+    )
+    text?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().testTag("guestMessage")) }
+    error?.let { Said(it, Palette.danger, "guestError") }
+    when (guest.stage) {
+        GuestStage.ASKING -> {
+            PrimaryButton(text = stringResource(R.string.guest_allow), onClick = { onAnswer(true) }, modifier = Modifier.fillMaxWidth(), tag = "guestAllow")
+            OutlinedButton(stringResource(R.string.guest_refuse), onClick = { onAnswer(false) }, modifier = Modifier.fillMaxWidth(), color = Palette.muted, tag = "guestRefuse")
+        }
+        GuestStage.CONNECTING, GuestStage.COPYING, GuestStage.UNREACHABLE, GuestStage.LOST -> Working()
+        GuestStage.JOINED -> PrimaryButton(text = stringResource(R.string.guest_done), onClick = onDone, modifier = Modifier.fillMaxWidth(), tag = "guestDone")
+        GuestStage.TAKEN, GuestStage.CANCELLED, GuestStage.EXPIRED, GuestStage.DECLINED ->
+            PrimaryButton(text = stringResource(R.string.guest_scan_again), onClick = onAgain, modifier = Modifier.fillMaxWidth(), tag = "guestAgain")
+    }
+}

@@ -1,4 +1,89 @@
 {
+  "passkeyRow": {
+    "message": "Clé d’accès · $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeySignInTitle": {
+    "message": "Se connecter avec une clé d’accès"
+  },
+  "passkeySaveTitle": {
+    "message": "Enregistrer une clé d’accès"
+  },
+  "passkeySaveBody": {
+    "message": "Pour $VALUE$. Tessera la garde avec vos identifiants, elle fonctionne donc aussi sur votre téléphone.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeySave": {
+    "message": "Enregistrer la clé d’accès"
+  },
+  "passkeySecurityKey": {
+    "message": "Utiliser plutôt une clé de sécurité"
+  },
+  "passkeyCancel": {
+    "message": "Annuler"
+  },
+  "passkeyClose": {
+    "message": "Fermer"
+  },
+  "passkeyLabel": {
+    "message": "Clé d’accès"
+  },
+  "passkeyLoadingTitle": {
+    "message": "Recherche des clés d’accès…"
+  },
+  "passkeyHiddenTitle": {
+    "message": "Rien n’a été partagé"
+  },
+  "passkeyHiddenBody": {
+    "message": "La page a masqué cette fenêtre. Vérifiez qu’elle est entièrement visible, puis réessayez."
+  },
+  "passkeyLockedBody": {
+    "message": "Déverrouillez-le dans l’app Tessera sur cet ordinateur pour utiliser vos clés d’accès ici."
+  },
+  "passkeySavedTitle": {
+    "message": "Clé d’accès enregistrée"
+  },
+  "passkeyCreated": {
+    "message": "Enregistrée comme nouvel identifiant « $VALUE$ ».",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyAdded": {
+    "message": "Ajoutée à l’identifiant « $VALUE$ ».",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyReplaced": {
+    "message": "Clé d’accès remplacée dans « $VALUE$ ». L’ancienne est dans son historique.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyExistsTitle": {
+    "message": "Vous avez déjà une clé d’accès ici"
+  },
+  "passkeyExistsBody": {
+    "message": "Tessera garde déjà une clé d’accès pour ce compte. Connectez-vous plutôt avec elle."
+  },
+  "passkeyBrokenBody": {
+    "message": "Rien n’a été partagé. Réessayez ou utilisez une clé de sécurité."
+  },
   "extensionName": {
     "message": "Tessera"
   },

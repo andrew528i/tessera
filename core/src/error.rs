@@ -26,6 +26,8 @@ pub enum Error {
     Crypto,
     #[error("storage: {0}")]
     Storage(#[from] rusqlite::Error),
+    #[error("{0}")]
+    Refused(#[from] crate::webauthn::Refusal),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;

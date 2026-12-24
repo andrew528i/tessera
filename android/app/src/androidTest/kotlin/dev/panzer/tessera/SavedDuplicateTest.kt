@@ -5,10 +5,13 @@ import androidx.test.platform.app.InstrumentationRegistry
 import dev.panzer.tessera.autofill.Matcher
 import dev.panzer.tessera.autofill.Target
 import dev.panzer.tessera.autofill.TesseraAutofillService
-import dev.panzer.tessera.credentials.Passkey
+import dev.panzer.tessera.credentials.Base64Url
+import dev.panzer.tessera.credentials.Caller
 import dev.panzer.tessera.credentials.Passkeys
 import dev.panzer.tessera.data.Stage
 import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -16,6 +19,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import uniffi.tessera.FieldValue
 import uniffi.tessera.Kind
+import uniffi.tessera.PasskeySaved
 
 @RunWith(AndroidJUnit4::class)
 class SavedDuplicateTest {
@@ -240,18 +244,28 @@ class SavedDuplicateTest {
     fun aNewPasskeyReplacesTheKeyOfItsAccountAndAnotherSiteGetsItsOwnEntry() {
         assumeTrue("needs an unlocked test vault, run make check", app.vault.stage.value == Stage.Unlocked)
         val rp = "keys.savetest.example"
-        fun key(byte: Byte, user: String) = Passkey(rp, byteArrayOf(byte), byteArrayOf(9), user, byteArrayOf(byte, 1))
-        val first = runBlocking { Passkeys.save(app.vault, key(1, "pk@example.com")) }
-        assertEquals(first, runBlocking { Passkeys.save(app.vault, key(2, "pk@example.com")) })
-        assertEquals(listOf<Byte>(2), Passkeys.stored(app.vault.entries.value, rp).single().credentialId.toList())
+        val caller = Caller("android:apk-key-hash:savetest", "com.example.savetest", null).core()
+        fun save(user: String) = runBlocking { app.vault.createPasskey(passkeyRequest(rp, user), caller) }
+        val first = save("pk@example.com")
+        val second = save("pk@example.com")
+        assertEquals(first.title, second.title)
+        assertEquals(PasskeySaved.REPLACED, second.saved)
+        assertEquals(JSONObject(second.json).getString("id"), Base64Url.encode(Passkeys.stored(app.vault.entries.value, rp).single().credentialId))
 
         runBlocking {
             app.vault.create(
                 Kind.LOGIN,
-                listOf(FieldValue("title", first, false), FieldValue("username", "other@example.com", false), FieldValue("urls", "https://elsewhere.example", false)),
+                listOf(FieldValue("title", first.title, false), FieldValue("username", "other@example.com", false), FieldValue("urls", "https://elsewhere.example", false)),
                 null,
             )
         }
-        assertEquals("$first ($rp)", runBlocking { Passkeys.save(app.vault, key(3, "other@example.com")) })
+        assertEquals("${first.title} ($rp)", save("other@example.com").title)
     }
+
+    private fun passkeyRequest(rp: String, user: String): String = JSONObject()
+        .put("rp", JSONObject().put("id", rp).put("name", rp))
+        .put("user", JSONObject().put("id", Base64Url.encode(user.toByteArray())).put("name", user))
+        .put("challenge", "Y2hhbGxlbmdl")
+        .put("pubKeyCredParams", JSONArray(listOf(JSONObject().put("type", "public-key").put("alg", -7))))
+        .toString()
 }

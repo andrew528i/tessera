@@ -1,7 +1,7 @@
 "use strict";
 
 if (typeof importScripts === "function") {
-  importScripts("page.js", "common.js");
+  importScripts("page.js", "common.js", "passkeys.js");
 }
 
 const REMEMBER_MILLIS = 5 * 60 * 1000;
@@ -83,12 +83,13 @@ async function inline(form, sender) {
     await keep("page", tabId, null);
     return { roles: [], retry: true };
   }
+  const passkeys = wantsLogin ? ((await conditionalPasskeys(tabId, origin))?.passkeys.length ?? 0) : 0;
   const continued = memory && judged.ok.continues ? logins.ok.find((login) => login.id === memory.id) : undefined;
   const ordered = phoneLogins ? [...logins.ok].sort((left, right) => phoneLike(right.username) - phoneLike(left.username)) : logins.ok;
   await keep("page", tabId, { origin, logins: ordered, cards: cards.ok, continued: continued?.id ?? null, partial: Boolean(memory?.partial) });
   return {
     roles: roles.map((role) => (role && (role.startsWith("card_") || role.startsWith("billing_")) && !wantsCard ? null : role)),
-    logins: logins.ok.length,
+    logins: logins.ok.length + passkeys,
     codes: logins.ok.some((login) => login.totp),
     cards: cards.ok.length,
     continued: continued ? { totp: continued.totp } : null,
@@ -124,6 +125,13 @@ async function choose(message, sender) {
     return { error: "changed" };
   }
   const card = menu.kind === "card";
+  const signed = card ? null : await menuPasskey(tabId, page.origin, message.id);
+  if (signed) {
+    if (signed.ok) {
+      await close(tabId, true);
+    }
+    return signed;
+  }
   const chosen = (card ? page.cards : page.logins).find((found) => found.id === message.id);
   if (!chosen) {
     return { error: "not_found" };
@@ -210,7 +218,8 @@ async function menuItems(message, sender) {
     page = { ...page, locked: false, logins: menu.kind === "card" ? [] : reply.ok, cards: menu.kind === "card" ? reply.ok : [] };
     await keep("page", sender.tab.id, page);
   }
-  return { kind: menu.kind, role: menu.role, site: new URL(page.origin).host, logins: page.logins, cards: page.cards, continued: page.continued, partial: page.partial };
+  const logins = menu.kind === "card" ? page.logins : await menuPasskeys(sender.tab.id, page.origin, page.logins);
+  return { kind: menu.kind, role: menu.role, site: new URL(page.origin).host, logins, cards: page.cards, continued: page.continued, partial: page.partial };
 }
 
 async function menuUnlock(message, sender) {
@@ -277,7 +286,7 @@ extension.runtime.onMessage.addListener((message, sender, reply) => {
         }
         return null;
       default:
-        return null;
+        return passkeyMessage(message, sender);
     }
   };
   const result = handle();
@@ -290,7 +299,7 @@ extension.runtime.onMessage.addListener((message, sender, reply) => {
 });
 
 extension.tabs.onRemoved.addListener((tabId) => {
-  for (const name of ["page", "remembered", "menu"]) {
+  for (const name of ["page", "remembered", "menu", "passkey"]) {
     keep(name, tabId, null).catch(() => {});
   }
 });

@@ -40,6 +40,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import uniffi.tessera.AttachmentInfo
 import uniffi.tessera.Code
+import uniffi.tessera.CreatedPasskey
 import uniffi.tessera.Entry
 import uniffi.tessera.FieldValue
 import uniffi.tessera.HiddenInfo
@@ -56,6 +57,7 @@ import uniffi.tessera.ImportResult
 import uniffi.tessera.ImportRowDetails
 import uniffi.tessera.InboxResult
 import uniffi.tessera.MoveInput
+import uniffi.tessera.PasskeyCaller
 import uniffi.tessera.Placement
 import uniffi.tessera.SaveMatch
 import uniffi.tessera.SaveResult
@@ -885,6 +887,10 @@ class Vault(
         it.updateLoaded(id, revision, fields)
         it.moveTo(id, group)
     }
+
+    suspend fun signPasskey(id: String, request: String, caller: PasskeyCaller): String = call { it.signPasskey(id, request, caller) }
+
+    suspend fun createPasskey(request: String, caller: PasskeyCaller): CreatedPasskey = changed { it.createPasskey(request, caller) }
 
     suspend fun markTask(id: String, revision: String, line: Int, done: Boolean) = changed { it.markTask(id, revision, line.toUInt(), done) }
 

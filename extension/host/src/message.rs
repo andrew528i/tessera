@@ -17,6 +17,7 @@ pub const MAX_QUERY: usize = 200;
 pub const MAX_HOSTS: usize = 50;
 pub const MAX_OPTIONS: usize = 400;
 pub const MAX_NAME: usize = 64;
+pub const MAX_PASSKEY_REQUEST: usize = 64 * 1024;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Refusal {
@@ -50,6 +51,9 @@ pub enum Command {
     Judge { origin: String, page: Page, previous: Option<String> },
     Fill { token: Secret, origin: String, id: Id, page: Page, anchor: Option<usize>, code: bool },
     FillCard { token: Secret, origin: String, id: Id, page: Page, anchor: Option<usize> },
+    Passkeys { token: Secret, origin: String, request: String, create: bool },
+    PasskeySign { token: Secret, origin: String, id: Id, request: String },
+    PasskeyCreate { token: Secret, origin: String, request: String },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -84,6 +88,9 @@ enum Message {
     Judge { origin: String, form: Form, #[serde(default)] previous: Option<String> },
     Fill { token: Secret, origin: String, id: Id, form: Form, #[serde(default)] anchor: Option<usize>, #[serde(default)] code: bool },
     FillCard { token: Secret, origin: String, id: Id, form: Form, #[serde(default)] anchor: Option<usize> },
+    Passkeys { token: Secret, origin: String, request: String, #[serde(default)] create: bool },
+    PasskeySign { token: Secret, origin: String, id: Id, request: String },
+    PasskeyCreate { token: Secret, origin: String, request: String },
 }
 
 #[derive(Deserialize)]
@@ -272,6 +279,15 @@ pub fn parse(bytes: &[u8]) -> Result<Command, Refusal> {
             let page = checked_form(form)?;
             Command::FillCard { token: checked_token(token)?, origin: checked_origin(origin)?, id, anchor: checked_anchor(anchor, &page)?, page }
         }
+        Message::Passkeys { token, origin, request, create } => {
+            Command::Passkeys { token: checked_token(token)?, origin: checked_origin(origin)?, request: checked_request(request)?, create }
+        }
+        Message::PasskeySign { token, origin, id, request } => {
+            Command::PasskeySign { token: checked_token(token)?, origin: checked_origin(origin)?, id, request: checked_request(request)? }
+        }
+        Message::PasskeyCreate { token, origin, request } => {
+            Command::PasskeyCreate { token: checked_token(token)?, origin: checked_origin(origin)?, request: checked_request(request)? }
+        }
     })
 }
 
@@ -282,6 +298,10 @@ fn checked_token(token: Secret) -> Result<Secret, Refusal> {
 
 fn checked_origin(origin: String) -> Result<String, Refusal> {
     tessera_core::site::origin(&origin).map(|_| origin).ok_or(Refusal::Invalid)
+}
+
+fn checked_request(request: String) -> Result<String, Refusal> {
+    if request.len() <= MAX_PASSKEY_REQUEST && serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(&request).is_ok() { Ok(request) } else { Err(Refusal::Invalid) }
 }
 
 fn checked_anchor(anchor: Option<usize>, page: &Page) -> Result<Option<usize>, Refusal> {
@@ -541,6 +561,28 @@ mod tests {
         assert_eq!(page.sections, [Some(Section::Shipping), Some(Section::Shipping), Some(Section::Shipping), Some(Section::Billing)]);
         let long = form("[{}]").replace(r#""buttons":"Sign in"}"#, &format!(r#""buttons":"Sign in","headings":[{{"text":"{}","at":0}}]}}"#, "a".repeat(MAX_TEXT + 1)));
         assert_eq!(command(&long).unwrap_err(), Refusal::Invalid);
+    }
+
+    #[test]
+    fn passkey_requests_carry_one_bounded_json_object_and_a_real_origin() {
+        let body = |op: &str, origin: &str, request: &str| with_token(&format!(r#"{{"op":"{op}","origin":"{origin}","request":{}}}"#, serde_json::to_string(request).unwrap()));
+        assert!(matches!(command(&body("passkeys", "https://example.com", r#"{"challenge":"abc"}"#)), Ok(Command::Passkeys { create: false, .. })));
+        assert!(matches!(command(&body("passkey_create", "http://localhost:8080", "{}")), Ok(Command::PasskeyCreate { .. })));
+        let signing = body("passkey_sign", "https://example.com", "{}").replacen(r#""op":"passkey_sign","#, &format!(r#""op":"passkey_sign","id":"{}","#, Id([7; 16])), 1);
+        assert!(matches!(command(&signing), Ok(Command::PasskeySign { .. })));
+        let long = format!(r#"{{"challenge":"{}"}}"#, "a".repeat(MAX_PASSKEY_REQUEST));
+        for refused in [
+            body("passkeys", "https://example.com", "not json"),
+            body("passkeys", "https://example.com", "[]"),
+            body("passkeys", "https://example.com", &long),
+            body("passkeys", "https://example.com/login", "{}"),
+            body("passkeys", "moz-extension://abc", "{}"),
+            body("passkey_sign", "https://example.com", "{}"),
+            body("passkey_create", "https://example.com", "{}").replacen("{", r#"{"key":"x","#, 1),
+            r#"{"op":"passkeys","origin":"https://example.com","request":"{}"}"#.to_owned(),
+        ] {
+            assert_eq!(command(&refused).unwrap_err(), Refusal::Invalid, "{refused}");
+        }
     }
 
     #[test]

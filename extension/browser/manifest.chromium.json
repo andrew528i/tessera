@@ -49,6 +49,29 @@
         "https://*/*"
       ],
       "js": [
+        "webauthn.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": false,
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "passkeys-content.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
         "page.js",
         "content.js"
       ],
@@ -59,7 +82,8 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "menu.html"
+        "menu.html",
+        "sheet.html"
       ],
       "matches": [
         "http://*/*",

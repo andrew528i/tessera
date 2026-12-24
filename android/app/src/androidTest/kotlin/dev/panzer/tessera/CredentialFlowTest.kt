@@ -9,7 +9,7 @@ import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import dev.panzer.tessera.credentials.Base64Url
-import dev.panzer.tessera.credentials.WebAuthn
+import dev.panzer.tessera.credentials.Passkeys
 import dev.panzer.tessera.data.Diagnostics
 import dev.panzer.tessera.data.Stage
 import java.security.KeyFactory
@@ -85,7 +85,7 @@ class CredentialFlowTest {
     private fun origin(): String {
         val signing = instrumentation.context.packageManager
             .getPackageInfo(caller, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo!!
-        return "android:apk-key-hash:" + Base64Url.encode(WebAuthn.sha256(signing.apkContentsSigners.first().toByteArray()))
+        return "android:apk-key-hash:" + Base64Url.encode(Passkeys.sha256(signing.apkContentsSigners.first().toByteArray()))
     }
 
     private fun restore(key: String, value: String) {
@@ -152,7 +152,7 @@ class CredentialFlowTest {
             val clientData = Base64Url.decode(response.getString("clientDataJSON"))
             assertEquals("c2lnbiBpbg", JSONObject(String(clientData)).getString("challenge"))
             assertEquals(handle, response.getString("userHandle"))
-            val signed = Base64Url.decode(response.getString("authenticatorData")) + WebAuthn.sha256(clientData)
+            val signed = Base64Url.decode(response.getString("authenticatorData")) + Passkeys.sha256(clientData)
             val key = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(publicKey))
             assertTrue(
                 "the assertion verifies with the registered key",

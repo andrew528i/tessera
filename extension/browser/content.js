@@ -463,6 +463,7 @@
   }
 
   globalThis.tesseraEarly = { keydown: pressed, pointerdown: pointed };
+  globalThis.tesseraRescan = () => scan(true);
   listen(document);
 
   document.addEventListener(

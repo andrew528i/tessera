@@ -1,4 +1,89 @@
 {
+  "passkeyRow": {
+    "message": "Klucz dostępu · $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeySignInTitle": {
+    "message": "Zaloguj się kluczem dostępu"
+  },
+  "passkeySaveTitle": {
+    "message": "Zapisz klucz dostępu"
+  },
+  "passkeySaveBody": {
+    "message": "Dla $VALUE$. Tessera przechowuje go razem z danymi logowania, więc działa też na telefonie.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeySave": {
+    "message": "Zapisz klucz dostępu"
+  },
+  "passkeySecurityKey": {
+    "message": "Użyj klucza bezpieczeństwa"
+  },
+  "passkeyCancel": {
+    "message": "Anuluj"
+  },
+  "passkeyClose": {
+    "message": "Zamknij"
+  },
+  "passkeyLabel": {
+    "message": "Klucz dostępu"
+  },
+  "passkeyLoadingTitle": {
+    "message": "Szukanie kluczy dostępu…"
+  },
+  "passkeyHiddenTitle": {
+    "message": "Nic nie zostało udostępnione"
+  },
+  "passkeyHiddenBody": {
+    "message": "Strona zasłoniła to okno. Upewnij się, że jest w pełni widoczne, i spróbuj ponownie."
+  },
+  "passkeyLockedBody": {
+    "message": "Odblokuj ją w aplikacji Tessera na tym komputerze, aby używać tu kluczy dostępu."
+  },
+  "passkeySavedTitle": {
+    "message": "Zapisano klucz dostępu"
+  },
+  "passkeyCreated": {
+    "message": "Zapisano jako nowy login „$VALUE$”.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyAdded": {
+    "message": "Dodano do loginu „$VALUE$”.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyReplaced": {
+    "message": "Zastąpiono klucz dostępu w „$VALUE$”. Poprzedni jest w historii.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyExistsTitle": {
+    "message": "Masz już tu klucz dostępu"
+  },
+  "passkeyExistsBody": {
+    "message": "Tessera przechowuje już klucz dostępu do tego konta. Zaloguj się nim."
+  },
+  "passkeyBrokenBody": {
+    "message": "Nic nie zostało udostępnione. Spróbuj ponownie lub użyj klucza bezpieczeństwa."
+  },
   "extensionName": {
     "message": "Tessera"
   },

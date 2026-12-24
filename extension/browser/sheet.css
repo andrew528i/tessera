@@ -1,0 +1,58 @@
+body.sheet .heading {
+  padding: var(--space-xs) var(--space-xl) var(--space-s);
+  font-size: var(--font-large);
+  font-weight: 600;
+}
+
+body.sheet .detail {
+  padding: 0 var(--space-xl) var(--space-m);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+body.sheet [role="listbox"] {
+  flex: 0 1 auto;
+}
+
+body.sheet .state {
+  flex: 0 1 auto;
+}
+
+body.sheet .tile .icon {
+  color: var(--text);
+}
+
+body.sheet .buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-s);
+  padding: var(--space-m) var(--space-xl) var(--space-xl);
+}
+
+body.sheet .buttons .primary {
+  height: var(--control);
+  flex: 1 0 100%;
+}
+
+body.sheet .secondary {
+  height: var(--control-small);
+  padding: 0 var(--space-xl);
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+body.sheet .secondary:hover {
+  background: var(--raised);
+}
+
+body.sheet .secondary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+body.sheet [role="listbox"]:focus {
+  outline: none;
+}

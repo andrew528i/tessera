@@ -185,7 +185,8 @@ async function load() {
       show("menu_empty", reply.site);
       return;
     }
-    const details = (login) => (first(login) && reply.partial ? text("continueAs", login.username || login.title) : login.username || text("noUsername"));
+    const named = (login) => (first(login) && reply.partial ? text("continueAs", login.username || login.title) : login.username || text("noUsername"));
+    const details = (login) => (login.passkey ? text("passkeyRow", named(login)) : named(login));
     render(shown, details);
     if (await loadPictures(shown, pictures, (hosts) => extension.runtime.sendMessage({ op: "menu-icons", hosts }))) {
       render(shown, details);

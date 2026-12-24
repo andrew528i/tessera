@@ -1,4 +1,89 @@
 {
+  "passkeyRow": {
+    "message": "Llave de acceso · $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeySignInTitle": {
+    "message": "Iniciar sesión con una llave de acceso"
+  },
+  "passkeySaveTitle": {
+    "message": "Guardar una llave de acceso"
+  },
+  "passkeySaveBody": {
+    "message": "Para $VALUE$. Tessera la guarda con tus inicios de sesión, así que también funciona en tu teléfono.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeySave": {
+    "message": "Guardar llave de acceso"
+  },
+  "passkeySecurityKey": {
+    "message": "Usar una llave de seguridad"
+  },
+  "passkeyCancel": {
+    "message": "Cancelar"
+  },
+  "passkeyClose": {
+    "message": "Cerrar"
+  },
+  "passkeyLabel": {
+    "message": "Llave de acceso"
+  },
+  "passkeyLoadingTitle": {
+    "message": "Buscando llaves de acceso…"
+  },
+  "passkeyHiddenTitle": {
+    "message": "No se compartió nada"
+  },
+  "passkeyHiddenBody": {
+    "message": "La página tapó esta ventana. Asegúrate de que se vea entera y vuelve a intentarlo."
+  },
+  "passkeyLockedBody": {
+    "message": "Desbloquéalo en la app Tessera de este ordenador para usar aquí tus llaves de acceso."
+  },
+  "passkeySavedTitle": {
+    "message": "Llave de acceso guardada"
+  },
+  "passkeyCreated": {
+    "message": "Guardada como nuevo inicio de sesión “$VALUE$”.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyAdded": {
+    "message": "Añadida al inicio de sesión “$VALUE$”.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyReplaced": {
+    "message": "Se reemplazó la llave de acceso de “$VALUE$”. La anterior está en su historial.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyExistsTitle": {
+    "message": "Ya tienes una llave de acceso aquí"
+  },
+  "passkeyExistsBody": {
+    "message": "Tessera ya guarda una llave de acceso para esta cuenta. Inicia sesión con ella."
+  },
+  "passkeyBrokenBody": {
+    "message": "No se compartió nada. Vuelve a intentarlo o usa una llave de seguridad."
+  },
   "extensionName": {
     "message": "Tessera"
   },

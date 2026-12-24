@@ -35,6 +35,7 @@ pub mod site;
 pub mod sync;
 pub mod totp;
 pub mod vault;
+pub mod webauthn;
 pub mod websites;
 pub mod vector;
 

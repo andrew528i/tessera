@@ -142,6 +142,9 @@ pub enum Request {
     BrowserAnswer { code: String, allow: bool },
     Browsers,
     RemoveBrowser { id: String },
+    PagePasskeys { token: Secret, origin: String, request: String, #[serde(default)] create: bool },
+    PagePasskeySign { token: Secret, origin: String, id: Id, request: String },
+    PagePasskeyCreate { token: Secret, origin: String, request: String },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -809,6 +812,32 @@ pub struct PageCardSecret {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PagePasskey {
+    pub id: Id,
+    pub title: String,
+    pub user_name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PagePasskeys {
+    pub rp_id: String,
+    pub passkeys: Vec<PagePasskey>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PasskeySigned {
+    pub credential: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PasskeyCreated {
+    pub credential: String,
+    pub id: Id,
+    pub title: String,
+    pub saved: tessera_core::webauthn::PasskeySaved,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PageSecret {
     pub username: Option<Secret>,
     pub password: Option<Secret>,
@@ -1011,6 +1040,7 @@ pub enum ErrorCode {
     Throttled { seconds: u32 },
     Internal,
     Unpaired,
+    Refused { reason: tessera_core::webauthn::Reason },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
@@ -1041,6 +1071,7 @@ impl From<tessera_core::Error> for ApiError {
             Error::Corrupt => ErrorCode::Corrupt,
             Error::Throttled { seconds } => ErrorCode::Throttled { seconds: *seconds },
             Error::Crypto | Error::Storage(_) => ErrorCode::Internal,
+            Error::Refused(refusal) => ErrorCode::Refused { reason: refusal.reason },
         };
         Self::new(code, error.to_string())
     }

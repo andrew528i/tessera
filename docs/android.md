@@ -29,7 +29,7 @@ On first start, create a new vault (optionally with a hidden space, see below), 
 - New and changed logins trigger one Tessera save sheet after the site accepted them; the sheet updates the existing login when the site changed or reset its password, and keeps the old password in History. A password-only reset page picks the matching login instead of creating one without a username.
 - Wi-Fi passwords typed in Android Settings are offered for saving, named after the network.
 - The save sheet puts a new login into a group of your choice, and the save sheet and the login editor list recently generated passwords, so one made for a form you left can still be used.
-- Passkeys and passwords for apps work through Credential Manager on Android 14 and newer.
+- Passkeys and passwords for apps work through Credential Manager on Android 14 and newer. The passkeys themselves are made and used by the Rust core, the same code the browser extension uses on the computer, so a passkey saved on the phone signs in there too and the other way round.
 - One-time codes shown in separate boxes are filled one character per box, in order.
 - Picking a card in a payment form fills the number, the holder, the expiry and the security code. In a checkout form the card's billing address fills the billing fields: name, email, phone, address lines, city, region, postal code and country, lists included; shipping fields are left alone.
 - When Chrome has its own autofill turned on instead of Tessera, one plain sentence names Chrome's setting "Autofill using another service" and opens it when the browser allows. It can be hidden for good; a row in Settings → Autofill keeps the state.

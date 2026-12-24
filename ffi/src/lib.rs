@@ -16,6 +16,7 @@ use tessera_core::inbox::{self, LockedLogin};
 use tessera_core::journal;
 use tessera_core::lock::{self as core_lock, Choice as CoreLockChoice, Events as CoreLockEvents};
 use tessera_core::totp::Totp;
+use tessera_core::webauthn;
 use tessera_core::import::{self as core_import, Unlock};
 use tessera_core::members::{Claim, DeviceKind, Member, device_name, sign_device};
 use tessera_core::search::{self, Candidate};
@@ -54,6 +55,29 @@ pub enum TesseraError {
     Throttled { seconds: u32 },
     #[error("{detail}")]
     Internal { detail: String },
+    #[error("{detail}")]
+    Refused { reason: PasskeyRefusal, detail: String },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum PasskeyRefusal {
+    NotAllowed,
+    InvalidState,
+    NotSupported,
+    Security,
+    Data,
+}
+
+impl From<webauthn::Reason> for PasskeyRefusal {
+    fn from(reason: webauthn::Reason) -> Self {
+        match reason {
+            webauthn::Reason::NotAllowed => Self::NotAllowed,
+            webauthn::Reason::InvalidState => Self::InvalidState,
+            webauthn::Reason::NotSupported => Self::NotSupported,
+            webauthn::Reason::Security => Self::Security,
+            webauthn::Reason::Data => Self::Data,
+        }
+    }
 }
 
 impl From<Error> for TesseraError {
@@ -70,6 +94,7 @@ impl From<Error> for TesseraError {
             Error::Corrupt => Self::Corrupt,
             Error::Throttled { seconds } => Self::Throttled { seconds },
             Error::Crypto | Error::Storage(_) => Self::Internal { detail: error.to_string() },
+            Error::Refused(refusal) => Self::Refused { reason: refusal.reason.into(), detail: refusal.message },
         }
     }
 }
@@ -374,6 +399,45 @@ pub struct EntryPasskey {
     pub rp: String,
     pub credential_id: String,
     pub user_name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct PasskeyCaller {
+    pub origin: String,
+    pub package_name: Option<String>,
+    pub client_data_hash: Option<Vec<u8>>,
+}
+
+impl PasskeyCaller {
+    fn core(&self) -> webauthn::Caller {
+        webauthn::Caller { origin: self.origin.clone(), package: self.package_name.clone(), client_data_hash: self.client_data_hash.clone() }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum PasskeySaved {
+    Created,
+    Added,
+    Replaced,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct CreatedPasskey {
+    pub json: String,
+    pub id: String,
+    pub title: String,
+    pub saved: PasskeySaved,
+}
+
+impl From<webauthn::CreatedPasskey> for CreatedPasskey {
+    fn from(created: webauthn::CreatedPasskey) -> Self {
+        let saved = match created.saved {
+            webauthn::PasskeySaved::Created => PasskeySaved::Created,
+            webauthn::PasskeySaved::Added => PasskeySaved::Added,
+            webauthn::PasskeySaved::Replaced => PasskeySaved::Replaced,
+        };
+        Self { json: created.json, id: created.id.to_string(), title: created.title, saved }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -1933,6 +1997,15 @@ impl Tessera {
         self.with(|vault| Ok(vault.export_passkey(target, password.as_bytes())?.to_string()))
     }
 
+    pub fn sign_passkey(&self, id: String, request: String, caller: PasskeyCaller) -> Outcome<String> {
+        let target = self::id(&id)?;
+        self.with(|vault| Ok(vault.sign_passkey(target, &request, &caller.core())?))
+    }
+
+    pub fn create_passkey(&self, request: String, caller: PasskeyCaller) -> Outcome<CreatedPasskey> {
+        self.with(|vault| Ok(vault.create_passkey(&request, &caller.core())?.into()))
+    }
+
     pub fn purge(&self, id: String) -> Outcome<()> {
         let target = self::id(&id)?;
         self.with(|vault| Ok(vault.purge_item(target)?))
@@ -2924,6 +2997,16 @@ pub fn match_tokens(package_name: String) -> Vec<String> {
 #[uniffi::export]
 pub fn match_app_token(host: String) -> String {
     tessera_core::save::app_token(&host)
+}
+
+#[uniffi::export]
+pub fn passkey_request_rp_id(request: String, caller: PasskeyCaller) -> Option<String> {
+    webauthn::request_rp_id(&request, &caller.core()).ok()
+}
+
+#[uniffi::export]
+pub fn passkey_allowed(request: String) -> Vec<Vec<u8>> {
+    webauthn::allowed(&request)
 }
 
 #[uniffi::export]

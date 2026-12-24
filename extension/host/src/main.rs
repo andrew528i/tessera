@@ -7,7 +7,8 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use serde::Serialize;
-use tessera_api::{ApiError, BrowserPairing, Client, ErrorCode, PageCardSecret, PageCardView, PageLogin, PageSecret, Request, Revealed, Secret, WebsiteIconView};
+use tessera_api::{ApiError, BrowserPairing, Client, ErrorCode, PageCardSecret, PageCardView, PageLogin, PagePasskeys, PageSecret, PasskeyCreated, PasskeySigned, Request, Revealed, Secret, WebsiteIconView};
+use tessera_core::webauthn::Reason;
 use tessera_core::Id;
 use tessera_core::checkout::{self, Card};
 use zeroize::Zeroizing;
@@ -77,6 +78,11 @@ fn answer(socket: &Path, command: Command, output: &mut impl std::io::Write) -> 
         Command::Judge { origin, page, previous } => send(output, Ok::<_, &str>(judge(&origin, &page, previous.as_deref()))),
         Command::Fill { token, origin, id, page, anchor, code } => send(output, fill(socket, token, origin, id, &page, anchor, code)),
         Command::FillCard { token, origin, id, page, anchor } => send(output, fill_card(socket, token, &origin, id, &page, anchor)),
+        Command::Passkeys { token, origin, request, create } => send(output, call::<PagePasskeys>(socket, &Request::PagePasskeys { token, origin, request, create })),
+        Command::PasskeySign { token, origin, id, request } => {
+            send(output, call::<PasskeySigned>(socket, &Request::PagePasskeySign { token, origin, id, request }).map(|signed| signed.credential))
+        }
+        Command::PasskeyCreate { token, origin, request } => send(output, call::<PasskeyCreated>(socket, &Request::PagePasskeyCreate { token, origin, request })),
     }
 }
 
@@ -203,6 +209,11 @@ fn code(error: ApiError) -> &'static str {
         ErrorCode::Throttled { .. } => "busy",
         ErrorCode::Invalid if error.message.contains("unknown variant") => "outdated",
         ErrorCode::Invalid => "invalid",
+        ErrorCode::Refused { reason: Reason::NotAllowed } => "not_allowed",
+        ErrorCode::Refused { reason: Reason::InvalidState } => "invalid_state",
+        ErrorCode::Refused { reason: Reason::NotSupported } => "not_supported",
+        ErrorCode::Refused { reason: Reason::Security } => "security",
+        ErrorCode::Refused { reason: Reason::Data } => "data",
         _ => "failed",
     }
 }
@@ -244,6 +255,8 @@ mod tests {
         assert_eq!(code(ApiError::new(ErrorCode::Invalid, "unreadable request: unknown variant `page_state`")), "outdated", "an older daemon asks for an update");
         assert_eq!(code_of(ErrorCode::Internal), "failed");
         assert_eq!(code_of(ErrorCode::Corrupt), "failed");
+        assert_eq!(code_of(ErrorCode::Refused { reason: Reason::InvalidState }), "invalid_state", "a passkey refusal names the DOM error the page gets");
+        assert_eq!(code_of(ErrorCode::Refused { reason: Reason::Security }), "security");
         assert_eq!(connect(Path::new("/nonexistent/tessera.sock")).err(), Some("not_running"));
     }
 }

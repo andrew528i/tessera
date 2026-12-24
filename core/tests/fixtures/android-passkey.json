@@ -1,0 +1,68 @@
+{
+  "createRequest": "{\"challenge\":\"Y3JlYXRlLWNoYWxsZW5nZQ\",\"user\":{\"displayName\":\"Jane\",\"name\":\"jane@example.com\",\"id\":\"CQgH\"},\"rp\":{\"name\":\"Example\",\"id\":\"example.com\"},\"pubKeyCredParams\":[{\"type\":\"public-key\",\"alg\":-7}]}",
+  "getRequest": "{\"challenge\":\"Z2V0LWNoYWxsZW5nZQ\",\"rpId\":\"example.com\"}",
+  "signedWithHash": {
+    "authenticatorAttachment": "platform",
+    "response": {
+      "userHandle": "CQgH",
+      "signature": "MEQCIGj2tt7Sz14iM5hbyHCB4O6CCPH5ai7IdKzcd_b_jJcyAiBsXhb7Tt3TE4LP4yCIUMiNoXdMkiX3M8_Kp8_GNzmU2Q",
+      "authenticatorData": "o3mm9u6vuaVeN4wRgDTidR5oL6ufLTCrE9ISVYbOGUcdAAAAAA"
+    },
+    "rawId": "mmwvWi0bdIdxjNJQPDDWrQ",
+    "id": "mmwvWi0bdIdxjNJQPDDWrQ",
+    "type": "public-key",
+    "clientExtensionResults": {}
+  },
+  "created": {
+    "authenticatorAttachment": "platform",
+    "response": {
+      "transports": [
+        "internal",
+        "hybrid"
+      ],
+      "clientDataJSON": "eyJvcmlnaW4iOiJodHRwczovL2xvZ2luLmV4YW1wbGUuY29tIiwiY2hhbGxlbmdlIjoiWTNKbFlYUmxMV05vWVd4c1pXNW5aUSIsImNyb3NzT3JpZ2luIjpmYWxzZSwidHlwZSI6IndlYmF1dGhuLmNyZWF0ZSJ9",
+      "publicKeyAlgorithm": -7,
+      "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEcsh11SRPu9CBCLaH9SZwHPdCCc5BHBe5UgW8uX9rbL5xUvsxpw6RR6BC0ibDQQDg9AKWZfD-k6ms9tnkCDH0BQ",
+      "attestationObject": "o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YViUo3mm9u6vuaVeN4wRgDTidR5oL6ufLTCrE9ISVYbOGUddAAAAAAAAAAAAAAAAAAAAAAAAAAAAEJpsL1otG3SHcYzSUDww1q2lAQIDJiABIVggcsh11SRPu9CBCLaH9SZwHPdCCc5BHBe5UgW8uX9rbL4iWCBxUvsxpw6RR6BC0ibDQQDg9AKWZfD-k6ms9tnkCDH0BQ",
+      "authenticatorData": "o3mm9u6vuaVeN4wRgDTidR5oL6ufLTCrE9ISVYbOGUddAAAAAAAAAAAAAAAAAAAAAAAAAAAAEJpsL1otG3SHcYzSUDww1q2lAQIDJiABIVggcsh11SRPu9CBCLaH9SZwHPdCCc5BHBe5UgW8uX9rbL4iWCBxUvsxpw6RR6BC0ibDQQDg9AKWZfD-k6ms9tnkCDH0BQ"
+    },
+    "rawId": "mmwvWi0bdIdxjNJQPDDWrQ",
+    "id": "mmwvWi0bdIdxjNJQPDDWrQ",
+    "type": "public-key",
+    "clientExtensionResults": {"credProps": {"rk": true}}
+  },
+  "signedForApk": {
+    "authenticatorAttachment": "platform",
+    "response": {
+      "userHandle": "CQgH",
+      "clientDataJSON": "eyJhbmRyb2lkUGFja2FnZU5hbWUiOiJjb20uZXhhbXBsZS5hcHAiLCJvcmlnaW4iOiJhbmRyb2lkOmFway1rZXktaGFzaDphYmMiLCJjaGFsbGVuZ2UiOiJaMlYwTFdOb1lXeHNaVzVuWlEiLCJjcm9zc09yaWdpbiI6ZmFsc2UsInR5cGUiOiJ3ZWJhdXRobi5nZXQifQ",
+      "signature": "MEUCIQC3B-x1aTXAAoJMB6OlUOK3Pyux3bUg7XCJmrLHIRQWrwIgQwpUysunzqlVOhttZH2LhP0IzWs-vmZij6SE6NeYTg8",
+      "authenticatorData": "o3mm9u6vuaVeN4wRgDTidR5oL6ufLTCrE9ISVYbOGUcdAAAAAA"
+    },
+    "rawId": "mmwvWi0bdIdxjNJQPDDWrQ",
+    "id": "mmwvWi0bdIdxjNJQPDDWrQ",
+    "type": "public-key",
+    "clientExtensionResults": {}
+  },
+  "appHash": "slsF7348bQYmiX14tUfbVg_zZgo7ckD96W0CWuyU16g",
+  "signed": {
+    "authenticatorAttachment": "platform",
+    "response": {
+      "userHandle": "CQgH",
+      "clientDataJSON": "eyJvcmlnaW4iOiJodHRwczovL2xvZ2luLmV4YW1wbGUuY29tIiwiY2hhbGxlbmdlIjoiWjJWMExXTm9ZV3hzWlc1blpRIiwiY3Jvc3NPcmlnaW4iOmZhbHNlLCJ0eXBlIjoid2ViYXV0aG4uZ2V0In0",
+      "signature": "MEUCIQCVa82A2qSo31gNG3GuJc-sLb0cYUuojYgfsZIqWCCgiwIgJE0WyXEn71KH6ND0CSVTnhWvxZ6ju7y_CkWLaHlKAbw",
+      "authenticatorData": "o3mm9u6vuaVeN4wRgDTidR5oL6ufLTCrE9ISVYbOGUcdAAAAAA"
+    },
+    "rawId": "mmwvWi0bdIdxjNJQPDDWrQ",
+    "id": "mmwvWi0bdIdxjNJQPDDWrQ",
+    "type": "public-key",
+    "clientExtensionResults": {}
+  },
+  "fields": {
+    "passkey.id": "mmwvWi0bdIdxjNJQPDDWrQ",
+    "passkey.user": "CQgH",
+    "passkey.key": "MEECAQAwEwYHKoZIzj0CAQYIKoZIzj0DAQcEJzAlAgEBBCBOjplfAyNTPNJh2qJjZtxrmL6KNwC_GkGejEcf607ijw",
+    "passkey.rp": "example.com",
+    "passkey.name": "jane@example.com"
+  }
+}

@@ -1,0 +1,92 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Passkey test site</title>
+</head>
+<body>
+  <h1>Passkey test site</h1>
+  <form id="form" onsubmit="return false">
+    <label for="username">Email</label>
+    <input id="username" name="username" type="text" autocomplete="username webauthn">
+  </form>
+  <p>
+    <button id="create" type="button">Create a passkey</button>
+    <button id="signin" type="button">Sign in with a passkey</button>
+    <button id="foreign" type="button">Ask for example.com</button>
+  </p>
+  <p id="status" data-state="idle">idle</p>
+  <script>
+    "use strict";
+    const status = document.getElementById("status");
+    const params = new URLSearchParams(location.search);
+    const report = (state, text) => {
+      status.dataset.state = state;
+      status.textContent = text;
+    };
+    const post = async (path, body) => (await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) })).json();
+    const failed = (error) => report("error", `${error.name}: ${error.message}`);
+    const timeout = params.has("timeout") ? Number(params.get("timeout")) : undefined;
+
+    document.getElementById("create").addEventListener("click", async () => {
+      report("busy", "creating");
+      try {
+        const options = await post("/register/begin", { username: document.getElementById("username").value || "alice@example.com" });
+        if (timeout) {
+          options.publicKey.timeout = timeout;
+        }
+        const credential = await navigator.credentials.create({ publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options.publicKey) });
+        const result = await post("/register/complete", credential.toJSON());
+        report(result.ok ? "registered" : "rejected", result.ok ? `registered ${result.user}` : result.error);
+      } catch (error) {
+        failed(error);
+      }
+    });
+
+    const verify = async (credential) => {
+      const result = await post("/authenticate/complete", credential.toJSON());
+      report(result.ok ? "signed-in" : "rejected", result.ok ? `signed in as ${result.user}` : result.error);
+    };
+
+    document.getElementById("signin").addEventListener("click", async () => {
+      report("busy", "signing in");
+      conditional?.abort();
+      try {
+        const options = await post("/authenticate/begin");
+        if (timeout) {
+          options.publicKey.timeout = timeout;
+        }
+        await verify(await navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options.publicKey) }));
+      } catch (error) {
+        failed(error);
+      }
+    });
+
+    document.getElementById("foreign").addEventListener("click", async () => {
+      try {
+        await navigator.credentials.get({ publicKey: { challenge: new Uint8Array(32), rpId: "example.com" } });
+        report("signed-in", "a foreign rpId was accepted");
+      } catch (error) {
+        failed(error);
+      }
+    });
+
+    let conditional = null;
+    (async () => {
+      if (!params.has("conditional") || !(await PublicKeyCredential.isConditionalMediationAvailable())) {
+        return;
+      }
+      conditional = new AbortController();
+      try {
+        const options = await post("/authenticate/begin");
+        report("waiting", "waiting for a passkey");
+        await verify(await navigator.credentials.get({ mediation: "conditional", signal: conditional.signal, publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options.publicKey) }));
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          failed(error);
+        }
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,479 @@
+#!/usr/bin/env python3
+import argparse
+import base64
+import functools
+import http.server
+import json
+import os
+import pathlib
+import secrets
+import subprocess
+import tempfile
+import threading
+import time
+import urllib.request
+
+from fido2.server import Fido2Server
+from fido2.webauthn import AttestedCredentialData, PublicKeyCredentialRpEntity, PublicKeyCredentialUserEntity, ResidentKeyRequirement, UserVerificationRequirement
+
+from e2e import Daemon, Marionette, firefox_profile, install_manifests, wait
+from real_sites import CHROMIUM_ID, Chromium, Firefox, WebSocket, devtools_ready, pair_firefox
+
+PORT = 8790
+SITE = f"http://localhost:{PORT}"
+ALICE = "alice@example.com"
+BOB = "bob@example.com"
+SHEET = (
+    "const frame = document.querySelector('tessera-passkey')?.openOrClosedShadowRoot?.querySelector('iframe');"
+    "if (!frame) return null; const outer = frame.getBoundingClientRect();"
+    "const box = (node) => { if (!node || node.hidden || !node.isConnected) return null; const r = node.getBoundingClientRect(); if (!r.width) return null;"
+    " return {x: outer.left + r.left + r.width / 2, y: outer.top + r.top + r.height / 2}; };"
+    "const page = frame.contentDocument; if (!page || page.readyState !== 'complete' || !page.getElementById('state')) return {loading: true};"
+    "const heading = page.getElementById('heading'); const state = page.getElementById('state'); const list = page.getElementById('list');"
+    "return {heading: heading.hidden ? '' : heading.textContent, detail: page.getElementById('detail').hidden ? '' : page.getElementById('detail').textContent,"
+    " state: state.hidden ? '' : state.dataset.state, text: state.hidden ? '' : state.innerText, site: page.getElementById('site').textContent,"
+    " rows: list.hidden ? [] : [...list.querySelectorAll('.row')].map((row) => ({title: row.querySelector('.title').textContent, subtitle: row.querySelector('.subtitle').textContent, at: box(row)})),"
+    " save: box(page.getElementById('save')), device: box(page.getElementById('device')), cancel: box(page.getElementById('cancel')), unlock: box(page.getElementById('unlock')),"
+    " cancelText: page.getElementById('cancel').textContent, focused: page.activeElement?.id ?? ''};"
+)
+MENU = (
+    "const frame = document.querySelector('tessera-inline')?.openOrClosedShadowRoot?.querySelector('iframe'); if (!frame) return null;"
+    "const outer = frame.getBoundingClientRect(); const page = frame.contentDocument; if (!page || page.readyState !== 'complete') return null;"
+    "return [...page.querySelectorAll('#list:not([hidden]) .row')].map((row) => { const r = row.getBoundingClientRect();"
+    " return {title: row.querySelector('.title').textContent, subtitle: row.querySelector('.subtitle').textContent, x: outer.left + r.left + 60, y: outer.top + r.top + r.height / 2}; });"
+)
+
+
+def encode(data):
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+
+def decode(text):
+    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+
+
+class RelyingParty:
+    def __init__(self):
+        self.server = Fido2Server(PublicKeyCredentialRpEntity(name="Passkey test site", id="localhost"))
+        self.users = {}
+        self.credentials = []
+        self.pending = {}
+        self.lock = threading.Lock()
+
+    def answer(self, path, body):
+        with self.lock:
+            if path == "/register/begin":
+                name = body["username"]
+                handle = self.users.setdefault(name, secrets.token_bytes(16))
+                mine = [credential for owner, credential in self.credentials if owner == name]
+                options, state = self.server.register_begin(
+                    PublicKeyCredentialUserEntity(name=name, id=handle, display_name=name),
+                    mine,
+                    resident_key_requirement=ResidentKeyRequirement.REQUIRED,
+                    user_verification=UserVerificationRequirement.PREFERRED,
+                )
+                self.pending[state["challenge"]] = (state, name)
+                return dict(options)
+            if path == "/register/complete":
+                state, name = self.pending.pop(self.challenge(body))
+                data = self.server.register_complete(state, body)
+                self.credentials.append((name, data.credential_data))
+                return {"ok": True, "user": name}
+            if path == "/authenticate/begin":
+                options, state = self.server.authenticate_begin(user_verification=UserVerificationRequirement.PREFERRED)
+                self.pending[state["challenge"]] = (state, None)
+                return dict(options)
+            if path == "/authenticate/complete":
+                state, _ = self.pending.pop(self.challenge(body))
+                owner = next(name for name, credential in self.credentials if encode(credential.credential_id) == body["rawId"])
+                self.server.authenticate_complete(state, [credential for _, credential in self.credentials], body)
+                if decode(body["response"]["userHandle"]) != self.users[owner]:
+                    return {"ok": False, "error": "the user handle belongs to someone else"}
+                return {"ok": True, "user": owner}
+        raise KeyError(path)
+
+    def challenge(self, body):
+        return json.loads(decode(body["response"]["clientDataJSON"]))["challenge"]
+
+
+def handler(party, pages):
+    class Handler(http.server.SimpleHTTPRequestHandler):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, directory=str(pages), **kwargs)
+
+        def log_message(self, *args):
+            pass
+
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])) or b"{}")
+            try:
+                reply = party.answer(self.path, body)
+            except Exception as error:
+                reply = {"ok": False, "error": f"{type(error).__name__}: {error}"}
+            data = json.dumps(reply).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+    return Handler
+
+
+class Run:
+    def __init__(self, browser, desk, password, shots, label, messages=None):
+        self.messages = messages or {}
+        self.browser = browser
+        self.desk = desk
+        self.password = password
+        self.shots = shots
+        self.label = label
+        self.checks = []
+
+    def check(self, name, condition, detail=""):
+        self.checks.append((name, bool(condition)))
+        print(("ok    " if condition else "FAIL  ") + f"{self.label}: {name}" + (f" ({detail})" if detail and not condition else ""), flush=True)
+
+    def guarded(self, name, run):
+        try:
+            run()
+        except Exception as error:
+            self.check(name, False, repr(error)[:300])
+            self.shot(f"failed-{name.replace(' ', '-')}")
+
+    def text(self, key, value=""):
+        return self.messages[key]["message"].replace("$VALUE$", value)
+
+    def shot(self, name):
+        if self.shots:
+            time.sleep(0.4)
+            self.browser.shot(self.shots / f"{self.label}-{name}.png")
+
+    def status(self, wanted=None, seconds=15):
+        def read():
+            state = self.browser.run("const node = document.getElementById('status'); return node ? {state: node.dataset.state, text: node.textContent} : null;")
+            return state if state and (wanted is None or state["state"] in wanted) else None
+        return wait(f"the page status {wanted}", read, seconds)
+
+    def press(self, element):
+        spot = self.browser.run(f"const node = document.getElementById('{element}'); const r = node.getBoundingClientRect(); return {{x: r.left + r.width / 2, y: r.top + r.height / 2}};")
+        self.browser.click(spot["x"], spot["y"])
+
+    def passkeys(self):
+        found = []
+        for entry in self.desk.call({"op": "list"}):
+            item = self.desk.call({"op": "item", "id": entry["id"]})
+            values = {field["name"]: field["value"] for field in item["fields"]}
+            if values.get("passkey.rp"):
+                found.append((entry["title"], values.get("username"), values["passkey.rp"], values.get("passkey.name")))
+        return sorted(found)
+
+
+class FirefoxRun(Run):
+    def sheet(self, ready=lambda view: True, seconds=15):
+        def read():
+            self.browser.m.context("content")
+            view = self.browser.m.call("WebDriver:ExecuteScript", script=SHEET, args=[], sandbox="system")["value"]
+            return view if view and not view.get("loading") and ready(view) else None
+        return wait("the passkey sheet", read, seconds)
+
+    def no_sheet(self):
+        time.sleep(1.0)
+        self.browser.m.context("content")
+        return self.browser.m.call("WebDriver:ExecuteScript", script=SHEET, args=[], sandbox="system")["value"] is None
+
+    def menu(self):
+        def read():
+            self.browser.m.context("content")
+            return self.browser.m.call("WebDriver:ExecuteScript", script=MENU, args=[], sandbox="system")["value"] or None
+        return wait("the inline menu rows", read)
+
+    def tap(self, spot):
+        time.sleep(0.6)
+        self.browser.click(spot["x"], spot["y"])
+
+
+def firefox_checks(run):
+    b = run.browser
+
+    def foreign():
+        b.open(SITE + "/passkeys.html")
+        run.press("foreign")
+        state = run.status({"error", "signed-in"})
+        run.check("a page cannot ask for another site's passkeys", state["text"].startswith("SecurityError"), state)
+        run.check("and no sheet opens for it", run.no_sheet())
+
+    def create():
+        b.open(SITE + "/passkeys.html")
+        run.press("username")
+        b.type(ALICE)
+        run.press("create")
+        view = run.sheet(lambda view: view["heading"])
+        run.shot("create-sheet")
+        run.check("Create a passkey opens Tessera's sheet", view["heading"] == run.text("passkeySaveTitle") and ALICE in view["detail"] and view["site"] == "localhost", view)
+        run.check("the sheet offers the security key and focuses Save", view["device"] and view["cancel"] and view["focused"] == "save", view)
+        run.tap(view["save"])
+        state = run.status({"registered", "rejected", "error"})
+        run.check("the relying party verifies the new passkey", state == {"state": "registered", "text": f"registered {ALICE}"}, state)
+        view = run.sheet(lambda view: view["state"] == "passkey_saved")
+        run.shot("create-saved")
+        run.check("the sheet says where the passkey went", run.text("passkeyCreated", "Localhost") in view["text"], view)
+        run.check("the vault holds the passkey in a new login", run.passkeys() == [("Localhost", ALICE, "localhost", ALICE)], run.passkeys())
+        run.check("the sheet closes by itself", wait("the sheet to close", lambda: run.no_sheet(), 8))
+
+    def sign_in():
+        b.open(SITE + "/passkeys.html")
+        run.press("signin")
+        view = run.sheet(lambda view: view["rows"])
+        run.shot("signin-sheet")
+        run.check("Sign in lists the passkey by account", [(row["title"], row["subtitle"]) for row in view["rows"]] == [(ALICE, "Localhost")], view)
+        run.tap(view["rows"][0]["at"])
+        state = run.status({"signed-in", "rejected", "error"})
+        run.check("the relying party verifies the signature", state["text"] == f"signed in as {ALICE}", state)
+        run.check("the sheet closes after signing in", run.no_sheet())
+
+    def keyboard():
+        b.open(SITE + "/passkeys.html")
+        run.press("signin")
+        run.sheet(lambda view: view["rows"] and view["focused"] == "list")
+        time.sleep(0.6)
+        b.key("Enter")
+        state = run.status({"signed-in", "rejected", "error"})
+        run.check("Enter on the focused list signs in", state["text"] == f"signed in as {ALICE}", state)
+        run.press("signin")
+        run.sheet(lambda view: view["rows"])
+        b.key("Escape")
+        state = run.status({"signed-in", "error"})
+        run.check("Escape cancels with NotAllowedError", state["text"].startswith("NotAllowedError"), state)
+
+    def cancel():
+        b.open(SITE + "/passkeys.html")
+        run.press("signin")
+        view = run.sheet(lambda view: view["rows"])
+        run.tap(view["cancel"])
+        state = run.status({"signed-in", "error"})
+        run.check("Cancel gives the page NotAllowedError", state["text"].startswith("NotAllowedError"), state)
+
+    def security_key():
+        b.open(SITE + "/passkeys.html?timeout=2000")
+        run.press("signin")
+        view = run.sheet(lambda view: view["rows"])
+        run.tap(view["device"])
+        state = run.status({"signed-in", "error"}, 30)
+        native = state["text"].startswith("NotAllowedError") and not state["text"].endswith("The operation either timed out or was not allowed.")
+        run.check("Use a security key hands the request to Firefox itself", run.no_sheet() and native, state)
+
+    def exists():
+        b.open(SITE + "/passkeys.html")
+        run.press("username")
+        b.type(ALICE)
+        run.press("create")
+        view = run.sheet(lambda view: view["save"])
+        run.tap(view["save"])
+        view = run.sheet(lambda view: view["state"] == "invalid_state")
+        run.shot("create-exists")
+        state = run.status({"registered", "error", "rejected"})
+        run.check("a second passkey for an excluded account is refused", state["text"].startswith("InvalidStateError"), state)
+        run.check("the refusal is explained and closes", run.text("passkeyExistsTitle") in view["text"] and view["cancelText"] == run.text("passkeyClose"), view)
+        run.check("nothing new was saved", len(run.passkeys()) == 1, run.passkeys())
+        run.tap(view["cancel"])
+
+    def second_account():
+        b.open(SITE + "/passkeys.html")
+        run.press("username")
+        b.type(BOB)
+        run.press("create")
+        view = run.sheet(lambda view: view["save"])
+        run.tap(view["save"])
+        state = run.status({"registered", "error", "rejected"})
+        run.check("another account gets its own passkey", state["text"] == f"registered {BOB}", state)
+        run.check("in its own login", [row[1] for row in run.passkeys()] == [ALICE, BOB], run.passkeys())
+        b.open(SITE + "/passkeys.html")
+        run.press("signin")
+        view = run.sheet(lambda view: len(view["rows"]) == 2)
+        run.shot("signin-two")
+        bob = next(row for row in view["rows"] if row["title"] == BOB)
+        run.tap(bob["at"])
+        state = run.status({"signed-in", "error", "rejected"})
+        run.check("the chosen account signs in", state["text"] == f"signed in as {BOB}", state)
+
+    def locked():
+        run.desk.call({"op": "lock"})
+        b.open(SITE + "/passkeys.html")
+        run.press("signin")
+        view = run.sheet(lambda view: view["state"] == "passkey_locked")
+        run.shot("signin-locked")
+        run.check("a locked Tessera offers Unlock in the sheet", view["unlock"] and run.text("unlock") in view["text"], view)
+        run.desk.call({"op": "unlock", "password": run.password})
+        view = run.sheet(lambda view: view["rows"], 20)
+        run.check("the passkeys appear by themselves after unlocking", len(view["rows"]) == 2, view)
+        run.tap(view["rows"][0]["at"])
+        state = run.status({"signed-in", "error", "rejected"})
+        run.check("and sign in", state["state"] == "signed-in", state)
+
+    def covered():
+        b.open(SITE + "/passkeys.html")
+        run.press("signin")
+        view = run.sheet(lambda view: view["rows"])
+        b.run("document.querySelector('tessera-passkey').style.opacity = '0.4'; return true;")
+        run.tap(view["rows"][0]["at"])
+        view = run.sheet(lambda view: view["state"] == "passkey_hidden")
+        run.shot("signin-covered")
+        run.check("a sheet the page made see-through signs nothing", run.status()["state"] == "busy", view)
+        b.run("document.querySelector('tessera-passkey').style.opacity = ''; return true;")
+        view = run.sheet(lambda view: view["rows"], 10)
+        run.tap(view["rows"][0]["at"])
+        state = run.status({"signed-in", "error", "rejected"})
+        run.check("once fully visible again it signs in", state["state"] == "signed-in", state)
+
+    def conditional():
+        b.open(SITE + "/passkeys.html?conditional")
+        run.status({"waiting"})
+        run.press("username")
+        rows = run.menu()
+        run.shot("conditional-menu")
+        marked = {run.text("passkeyRow", ALICE), run.text("passkeyRow", BOB)}
+        passkey_rows = [row for row in rows if row["subtitle"] in marked]
+        run.check("passkey autofill lists the passkeys in Tessera's menu", len(passkey_rows) == 2, rows)
+        alice = next(row for row in passkey_rows if row["subtitle"] == run.text("passkeyRow", ALICE))
+        run.tap(alice)
+        state = run.status({"signed-in", "error", "rejected"})
+        run.check("choosing one signs in without another dialog", state["text"] == f"signed in as {ALICE}", state)
+        run.check("and fills nothing into the field", b.run("return document.getElementById('username').value;") == "", "")
+
+    for name, step in [("foreign", foreign), ("create", create), ("sign in", sign_in), ("keyboard", keyboard), ("cancel", cancel), ("security key", security_key),
+                       ("exists", exists), ("second account", second_account), ("locked", locked), ("covered", covered), ("conditional", conditional)]:
+        run.guarded(name, step)
+
+
+def brave_checks(run):
+    b = run.browser
+
+    def flow():
+        b.open(SITE + "/passkeys.html")
+        run.press("foreign")
+        state = run.status({"error", "signed-in"})
+        run.check("a page cannot ask for another site's passkeys", state["text"].startswith("SecurityError"), state)
+        run.press("username")
+        b.type(ALICE)
+        run.press("create")
+        time.sleep(2.5)
+        run.shot("create-sheet")
+        b.key("Enter")
+        state = run.status({"registered", "rejected", "error"})
+        run.check("Enter on Save creates a passkey the relying party verifies", state["text"] == f"registered {ALICE}", state)
+        run.shot("create-saved")
+        run.check("the vault holds it", [row[1] for row in run.passkeys()] == [ALICE], run.passkeys())
+        b.open(SITE + "/passkeys.html")
+        run.press("signin")
+        time.sleep(2.5)
+        run.shot("signin-sheet")
+        b.key("Enter")
+        state = run.status({"signed-in", "rejected", "error"})
+        run.check("Enter signs in with it", state["text"] == f"signed in as {ALICE}", state)
+        run.press("signin")
+        time.sleep(2.5)
+        b.key("Escape")
+        state = run.status({"signed-in", "error"})
+        run.check("Escape cancels with NotAllowedError", state["text"].startswith("NotAllowedError"), state)
+        b.open(SITE + "/passkeys.html?conditional")
+        run.status({"waiting"})
+        b.field = "document.getElementById('username')"
+        run.press("username")
+        menu = wait("the inline menu", b.menu)
+        time.sleep(1.2)
+        run.shot("conditional-menu")
+        b.click(menu["left"] + 60, menu["top"] + 40 + 23)
+        state = run.status({"signed-in", "error", "rejected"})
+        run.check("passkey autofill from Tessera's menu signs in", state["text"] == f"signed in as {ALICE}", state)
+
+    run.guarded("brave", flow)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Create and use passkeys through the Tessera extension against a verifying relying party")
+    parser.add_argument("--browser", choices=["firefox", "brave"], required=True)
+    parser.add_argument("--host", required=True, help="full path of tessera-browser-host")
+    parser.add_argument("--extension", required=True, help="the Firefox or Chromium build of the extension")
+    parser.add_argument("--socket", required=True)
+    parser.add_argument("--password", default="correct horse battery")
+    parser.add_argument("--shots", help="save screenshots into this folder")
+    parser.add_argument("--dark", action="store_true", help="run with the dark theme")
+    parser.add_argument("--language", default="en-US", help="the browser language, for example ru")
+    arguments = parser.parse_args()
+    folder = {"en-US": "en", "pt-BR": "pt_BR"}.get(arguments.language, arguments.language)
+    messages = json.loads((pathlib.Path(arguments.extension) / f"_locales/{folder}/messages.json").read_text())
+    shots = pathlib.Path(arguments.shots) if arguments.shots else None
+    if shots:
+        shots.mkdir(parents=True, exist_ok=True)
+    party = RelyingParty()
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), handler(party, pathlib.Path(__file__).resolve().parent / "pages"))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    desk = Daemon(arguments.socket)
+    desk.call({"op": "unlock", "password": arguments.password})
+    for entry in desk.call({"op": "list"}):
+        desk.call({"op": "trash", "id": entry["id"]})
+        desk.call({"op": "purge", "id": entry["id"]})
+    profile = tempfile.TemporaryDirectory(prefix="tessera-passkeys-")
+    written = []
+    process = None
+    run = None
+    try:
+        environment = {**os.environ, "TESSERA_SOCKET": arguments.socket}
+        if arguments.browser == "firefox":
+            written = install_manifests(arguments.host)
+            firefox_profile(pathlib.Path(profile.name), 2831, arguments.dark, arguments.language, 1.0)
+            process = subprocess.Popen(
+                ["firefox", "--headless", "--marionette", "--remote-allow-system-access", "--no-remote", "--profile", profile.name, "about:blank"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={**environment, "MOZ_HEADLESS": "1", "MOZ_HEADLESS_WIDTH": "1280", "MOZ_HEADLESS_HEIGHT": "860"})
+            m = Marionette(2831)
+            m.call("WebDriver:NewSession", capabilities={})
+            langpack = pathlib.Path(f"/usr/lib64/firefox/langpacks/langpack-{arguments.language}@firefox.mozilla.org.xpi")
+            if langpack.exists():
+                m.call("Addon:Install", path=str(langpack), temporary=True)
+                time.sleep(3)
+            m.call("Addon:Install", path=arguments.extension, temporary=True)
+            time.sleep(2)
+            pair_firefox(m, desk)
+            run = FirefoxRun(Firefox(m), desk, arguments.password, shots, f"firefox-{arguments.language}{'-dark' if arguments.dark else ''}", messages)
+            firefox_checks(run)
+        else:
+            hosts = pathlib.Path.home() / ".config/BraveSoftware/Brave-Browser/NativeMessagingHosts"
+            hosts.mkdir(parents=True, exist_ok=True)
+            manifest = hosts / "dev.panzer.tessera.json"
+            manifest.write_text(json.dumps({"name": "dev.panzer.tessera", "description": "Tessera browser helper", "path": arguments.host, "type": "stdio", "allowed_origins": [f"chrome-extension://{CHROMIUM_ID}/"]}))
+            written = [manifest]
+            process = subprocess.Popen(
+                ["brave-browser", "--remote-debugging-port=9333", "--remote-allow-origins=*", f"--user-data-dir={profile.name}", f"--load-extension={arguments.extension}",
+                 "--no-first-run", "--no-default-browser-check", "--password-store=basic", "--window-size=1280,860", "about:blank"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=environment)
+            wait("the DevTools port", devtools_ready, 30)
+            popup = json.loads(urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:9333/json/new?chrome-extension://{CHROMIUM_ID}/popup.html", method="PUT"), timeout=10).read())
+            pending = wait("the pairing request", lambda: desk.call({"op": "browser-pending"}) or None, 20)
+            desk.call({"op": "browser-answer", "code": pending[0]["code"], "allow": True})
+            time.sleep(2)
+            urllib.request.urlopen(f"http://127.0.0.1:9333/json/close/{popup['id']}", timeout=10).read()
+            time.sleep(1)
+            browser = Chromium(9333)
+            browser.attach()
+            run = Run(browser, desk, arguments.password, shots, "brave", messages)
+            brave_checks(run)
+    finally:
+        if arguments.browser == "brave" and devtools_ready():
+            WebSocket(json.loads(devtools_ready())["webSocketDebuggerUrl"]).send(json.dumps({"id": 1, "method": "Browser.close"}))
+        if process:
+            process.terminate()
+            process.wait(timeout=30)
+        profile.cleanup()
+        for path in written:
+            path.unlink()
+        desk.close()
+        server.shutdown()
+    passed = sum(1 for _, ok in run.checks if ok) if run else 0
+    total = len(run.checks) if run else 1
+    print(f"{passed} of {total} checks passed", flush=True)
+    raise SystemExit(0 if run and passed == total else 1)
+
+
+if __name__ == "__main__":
+    main()

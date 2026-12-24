@@ -1,4 +1,89 @@
 {
+  "passkeyRow": {
+    "message": "Passkey · $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeySignInTitle": {
+    "message": "Sign in with a passkey"
+  },
+  "passkeySaveTitle": {
+    "message": "Save a passkey"
+  },
+  "passkeySaveBody": {
+    "message": "For $VALUE$. Tessera keeps it with your logins, so it works on your phone too.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeySave": {
+    "message": "Save passkey"
+  },
+  "passkeySecurityKey": {
+    "message": "Use a security key instead"
+  },
+  "passkeyCancel": {
+    "message": "Cancel"
+  },
+  "passkeyClose": {
+    "message": "Close"
+  },
+  "passkeyLabel": {
+    "message": "Passkey"
+  },
+  "passkeyLoadingTitle": {
+    "message": "Looking for passkeys…"
+  },
+  "passkeyHiddenTitle": {
+    "message": "Nothing was shared"
+  },
+  "passkeyHiddenBody": {
+    "message": "The page covered this window. Make sure it is fully visible, then try again."
+  },
+  "passkeyLockedBody": {
+    "message": "Unlock it in the Tessera app on this computer to use your passkeys here."
+  },
+  "passkeySavedTitle": {
+    "message": "Passkey saved"
+  },
+  "passkeyCreated": {
+    "message": "Saved as a new login “$VALUE$”.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyAdded": {
+    "message": "Added to the login “$VALUE$”.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyReplaced": {
+    "message": "Replaced the passkey in “$VALUE$”. The old one is in its history.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyExistsTitle": {
+    "message": "You already have a passkey here"
+  },
+  "passkeyExistsBody": {
+    "message": "Tessera keeps a passkey for this account. Sign in with it instead."
+  },
+  "passkeyBrokenBody": {
+    "message": "Nothing was shared. Try again, or use a security key."
+  },
   "extensionName": {
     "message": "Tessera"
   },

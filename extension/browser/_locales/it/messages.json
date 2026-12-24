@@ -1,4 +1,89 @@
 {
+  "passkeyRow": {
+    "message": "Passkey · $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeySignInTitle": {
+    "message": "Accedi con una passkey"
+  },
+  "passkeySaveTitle": {
+    "message": "Salva una passkey"
+  },
+  "passkeySaveBody": {
+    "message": "Per $VALUE$. Tessera la conserva con i tuoi accessi, così funziona anche sul telefono.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeySave": {
+    "message": "Salva passkey"
+  },
+  "passkeySecurityKey": {
+    "message": "Usa invece una chiave di sicurezza"
+  },
+  "passkeyCancel": {
+    "message": "Annulla"
+  },
+  "passkeyClose": {
+    "message": "Chiudi"
+  },
+  "passkeyLabel": {
+    "message": "Passkey"
+  },
+  "passkeyLoadingTitle": {
+    "message": "Ricerca delle passkey…"
+  },
+  "passkeyHiddenTitle": {
+    "message": "Non è stato condiviso nulla"
+  },
+  "passkeyHiddenBody": {
+    "message": "La pagina ha coperto questa finestra. Assicurati che sia del tutto visibile e riprova."
+  },
+  "passkeyLockedBody": {
+    "message": "Sbloccalo nell’app Tessera su questo computer per usare qui le tue passkey."
+  },
+  "passkeySavedTitle": {
+    "message": "Passkey salvata"
+  },
+  "passkeyCreated": {
+    "message": "Salvata come nuovo accesso “$VALUE$”.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyAdded": {
+    "message": "Aggiunta all’accesso “$VALUE$”.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyReplaced": {
+    "message": "Passkey sostituita in “$VALUE$”. Quella vecchia è nella cronologia.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyExistsTitle": {
+    "message": "Hai già una passkey qui"
+  },
+  "passkeyExistsBody": {
+    "message": "Tessera conserva già una passkey per questo account. Accedi con quella."
+  },
+  "passkeyBrokenBody": {
+    "message": "Non è stato condiviso nulla. Riprova o usa una chiave di sicurezza."
+  },
   "extensionName": {
     "message": "Tessera"
   },

@@ -58,6 +58,8 @@ ColumnLayout {
     property string passkey: ""
     property bool dropPasskey: false
     property var websites: [""]
+    property bool noteWebsitesOpen: false
+    readonly property bool hasWebsites: kind === "login" || kind === "card" || (kind === "note" && (noteWebsitesOpen || websites.some(line => line.trim().length > 0)))
     property var websiteInputs: ({})
     property var customFields: []
     property var protectedFields: []
@@ -92,7 +94,7 @@ ColumnLayout {
     readonly property string numberProblem: kind === "card" ? fieldProblem("card.number", numberField.text) : ""
     readonly property string expiryProblem: kind === "card" ? fieldProblem("card.expiry", expiryField.text) : ""
     property int websitesRevision: 0
-    readonly property string websiteProblem: ((_, __) => kind === "login" || kind === "card" ? fieldProblem("urls", websites.join("\n")) : "")(websitesRevision, websites)
+    readonly property string websiteProblem: ((_, __) => kind === "login" || kind === "card" || kind === "note" ? fieldProblem("urls", websites.join("\n")) : "")(websitesRevision, websites)
     readonly property bool titled: kind === "wifi" ? network.length > 0 : titleField.text.trim().length > 0
     readonly property bool canSave: !busy && !validationError && loaded && titled
     readonly property string saveHint: !loaded || busy ? ""
@@ -127,6 +129,89 @@ ColumnLayout {
             anchors.left: parent.left
             anchors.right: parent.right
             spacing: 0
+        }
+    }
+
+    component WebsitesCard: Card {
+        id: websitesCard
+        property bool active: false
+        objectName: active ? "entryWebsitesCard" : ""
+        visible: active
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.margins: theme.spaceL
+            spacing: theme.spaceS
+
+            Label { text: qsTr("Websites"); color: form.websiteProblem ? form.dangerColor : theme.placeholderText; font.pixelSize: theme.fontCaption }
+            Label {
+                objectName: websitesCard.active ? "entryWebsiteProblem" : ""
+                visible: form.websiteProblem.length > 0
+                Layout.fillWidth: true
+                text: form.websiteProblem
+                wrapMode: Text.WordWrap
+                color: form.dangerColor
+                font.pixelSize: theme.fontCaption
+            }
+
+            Repeater {
+                model: websitesCard.active ? form.websites : []
+                delegate: RowLayout {
+                    required property string modelData
+                    required property int index
+                    Layout.fillWidth: true
+                    spacing: theme.spaceXs
+
+                    TextField {
+                        id: websiteField
+                        Accessible.name: qsTr("Websites")
+                        objectName: index === 0 ? "entryUrlField" : "entryUrlField" + index
+                        Layout.fillWidth: true
+                        text: modelData
+                        property int websiteIndex: index
+                        Component.onCompleted: form.websiteInputs[index] = websiteField
+                        Component.onDestruction: delete form.websiteInputs[index]
+                        placeholderText: qsTr("website")
+                        background: Item {}
+                        color: theme.windowText
+                        placeholderTextColor: theme.faint
+                        selectionColor: theme.highlight
+                        selectedTextColor: theme.highlightedText
+                        font.pixelSize: theme.fontSmall
+                        activeFocusOnTab: true
+                        enabled: !form.busy
+                        selectByMouse: true
+                        onTextChanged: {
+                            if (text !== modelData) {
+                                form.setWebsite(index, text)
+                            }
+                        }
+                        Keys.onReturnPressed: event => form.acceptField(event)
+                        Keys.onEnterPressed: event => form.acceptField(event)
+                    }
+                    OverlayButton {
+                        objectName: "entryRemoveWebsite:" + index
+                        visible: form.websites.length > 1 || modelData.trim().length > 0
+                        variant: "quiet"
+                        implicitWidth: theme.controlHeightCompact
+                        implicitHeight: theme.controlHeightCompact
+                        iconName: "close"
+                        enabled: !form.busy
+                        onClicked: form.removeWebsite(index)
+                        hint: qsTr("Remove %1").arg(modelData.trim() || qsTr("website"))
+                    }
+                }
+            }
+
+            OverlayButton {
+                objectName: websitesCard.active ? "entryAddWebsite" : ""
+                variant: "quiet"
+                compact: true
+                iconName: "plus"
+                enabled: !form.busy
+                text: qsTr("Add website")
+                onClicked: form.addWebsite()
+            }
         }
     }
 
@@ -253,6 +338,7 @@ ColumnLayout {
         property string placeholder: ""
         property string label: ""
         property int lines: 3
+        property bool continuesLists: false
         Layout.fillWidth: true
         Layout.preferredHeight: Math.max(area.font.pixelSize * 1.45 * lines + 12, Math.min(area.implicitHeight, area.font.pixelSize * 1.45 * 9 + 12))
         clip: true
@@ -277,6 +363,8 @@ ColumnLayout {
             font.pixelSize: theme.fontSmall
             font.family: long.name.startsWith("entrySsh") ? "monospace" : Qt.application.font.family
             onTextChanged: form.edited()
+            Keys.onReturnPressed: event => event.accepted = long.continuesLists && event.modifiers === Qt.NoModifier && form.continueList(area)
+            Keys.onEnterPressed: event => event.accepted = long.continuesLists && event.modifiers === Qt.KeypadModifier && form.continueList(area)
             Keys.onTabPressed: event => {
                 event.accepted = true
                 form.focusNext((event.modifiers & Qt.ShiftModifier) !== 0)
@@ -336,6 +424,8 @@ ColumnLayout {
             for (const field of billingFields.filter(field => (source[field.name] || "").length > 0)) {
                 result[field.name] = source[field.name]
             }
+            result["urls"] = lines.join("\n")
+        } else if (kind === "note") {
             result["urls"] = lines.join("\n")
         } else if (kind === "ssh") {
             result["ssh.public"] = (source["ssh.public"] || "").trim()
@@ -559,6 +649,8 @@ ColumnLayout {
                 }
             }
             result["urls"] = websites.map(line => line.trim()).filter(line => line.length > 0).join("\n")
+        } else if (kind === "note") {
+            result["urls"] = websites.map(line => line.trim()).filter(line => line.length > 0).join("\n")
         } else if (kind === "ssh") {
             result["ssh.public"] = publicKeyField.text.trim()
             result["ssh.private"] = privateKeyField.text.trim()
@@ -725,6 +817,7 @@ ColumnLayout {
         markdownChoice = ""
         previewOpen = false
         websites = [""]
+        noteWebsitesOpen = false
         customFields = []
         protectedFields = []
         newCustomHidden = false
@@ -788,7 +881,7 @@ ColumnLayout {
                 fields.push(billingRepeater.itemAt(index).input)
             }
         }
-        if (kind === "login" || kind === "card") {
+        if (hasWebsites) {
             const ordered = Object.keys(websiteInputs).map(key => Number(key)).sort((a, b) => a - b)
             for (const key of ordered) {
                 fields.push(websiteInputs[key])
@@ -907,6 +1000,31 @@ ColumnLayout {
         }
         showPassword = true
         generateRequested()
+    }
+
+    function continueList(area) {
+        if (area.selectedText.length > 0) {
+            return false
+        }
+        const text = area.text
+        const at = area.cursorPosition
+        const start = text.lastIndexOf("\n", at - 1) + 1
+        const lineEnd = text.indexOf("\n", at) < 0 ? text.length : text.indexOf("\n", at)
+        const item = /^(\s*)([-*+]|\d+[.)])(\s+)(\[[ xX]\]\s+)?(.*)$/.exec(text.slice(start, at))
+        if (!item) {
+            return false
+        }
+        if (item[5].trim().length === 0 && text.slice(at, lineEnd).trim().length === 0) {
+            area.remove(start, lineEnd)
+            area.cursorPosition = start
+            return true
+        }
+        const number = /^\d+/.exec(item[2])
+        const marker = number ? (Number(number[0]) + 1) + item[2].slice(number[0].length) : item[2]
+        const next = "\n" + item[1] + marker + item[3] + (item[4] ? "[ ] " : "")
+        area.insert(at, next)
+        area.cursorPosition = at + next.length
+        return true
     }
 
     function acceptField(event) {
@@ -1425,84 +1543,8 @@ ColumnLayout {
                 }
             }
 
-            Card {
-                visible: form.kind === "login" || form.kind === "card"
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    Layout.margins: theme.spaceL
-                    spacing: theme.spaceS
-
-                    Label { text: qsTr("Websites"); color: form.websiteProblem ? form.dangerColor : theme.placeholderText; font.pixelSize: theme.fontCaption }
-                    Label {
-                        objectName: "entryWebsiteProblem"
-                        visible: form.websiteProblem.length > 0
-                        Layout.fillWidth: true
-                        text: form.websiteProblem
-                        wrapMode: Text.WordWrap
-                        color: form.dangerColor
-                        font.pixelSize: theme.fontCaption
-                    }
-
-                    Repeater {
-                        model: form.websites
-                        delegate: RowLayout {
-                            required property string modelData
-                            required property int index
-                            Layout.fillWidth: true
-                            spacing: theme.spaceXs
-
-                            TextField {
-                                id: websiteField
-                                Accessible.name: qsTr("Websites")
-                                objectName: index === 0 ? "entryUrlField" : "entryUrlField" + index
-                                Layout.fillWidth: true
-                                text: modelData
-                                property int websiteIndex: index
-                                Component.onCompleted: form.websiteInputs[index] = websiteField
-                                Component.onDestruction: delete form.websiteInputs[index]
-                                placeholderText: qsTr("website")
-                                background: Item {}
-                                color: theme.windowText
-                                placeholderTextColor: theme.faint
-                                selectionColor: theme.highlight
-                                selectedTextColor: theme.highlightedText
-                                font.pixelSize: theme.fontSmall
-                                activeFocusOnTab: true
-                                enabled: !form.busy
-                                selectByMouse: true
-                                onTextChanged: {
-                                    if (text !== modelData) {
-                                        form.setWebsite(index, text)
-                                    }
-                                }
-                                Keys.onReturnPressed: event => form.acceptField(event)
-                                Keys.onEnterPressed: event => form.acceptField(event)
-                            }
-                            OverlayButton {
-                                objectName: "entryRemoveWebsite:" + index
-                                visible: form.websites.length > 1 || modelData.trim().length > 0
-                                variant: "quiet"
-                                implicitWidth: theme.controlHeightCompact
-                                implicitHeight: theme.controlHeightCompact
-                                iconName: "close"
-                                enabled: !form.busy
-                                onClicked: form.removeWebsite(index)
-                                hint: qsTr("Remove %1").arg(modelData.trim() || qsTr("website"))
-                            }
-                        }
-                    }
-
-                    OverlayButton {
-                        objectName: "entryAddWebsite"
-                        variant: "quiet"
-                        compact: true
-                        iconName: "plus"
-                        enabled: !form.busy
-                        text: qsTr("Add website")
-                        onClicked: form.addWebsite()
-                    }
-                }
+            WebsitesCard {
+                active: form.kind === "login" || form.kind === "card"
             }
 
             Card {
@@ -1560,7 +1602,7 @@ ColumnLayout {
                     first: true
                     tall: true
                     stacked: form.kind === "note"
-                    LongField { id: notesField; name: "entryNotesField"; label: qsTr("Notes"); placeholder: form.kind === "note" ? qsTr("Write anything") : qsTr("optional"); lines: form.kind === "note" ? 7 : 2 }
+                    LongField { id: notesField; name: "entryNotesField"; label: qsTr("Notes"); continuesLists: form.kind === "note"; placeholder: form.kind === "note" ? qsTr("Write anything") : qsTr("optional"); lines: form.kind === "note" ? 7 : 2 }
                 }
             }
 
@@ -1574,6 +1616,26 @@ ColumnLayout {
                 iconName: form.previewOpen ? "eyeOff" : "eye"
                 text: form.previewOpen ? qsTr("Hide preview") : qsTr("Preview")
                 onClicked: form.previewOpen = !form.previewOpen
+            }
+
+            OverlayButton {
+                objectName: "entryNoteAddWebsite"
+                visible: form.kind === "note" && !form.hasWebsites
+                Layout.alignment: Qt.AlignLeft
+                Layout.topMargin: theme.spaceXs - form.spacing
+                variant: "quiet"
+                compact: true
+                iconName: "plus"
+                enabled: !form.busy
+                text: qsTr("Add website")
+                onClicked: {
+                    form.noteWebsitesOpen = true
+                    Qt.callLater(() => form.websiteInputs[0] && form.websiteInputs[0].forceActiveFocus())
+                }
+            }
+
+            WebsitesCard {
+                active: form.kind === "note" && form.hasWebsites
             }
 
             Card {

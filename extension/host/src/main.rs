@@ -1,5 +1,8 @@
 mod message;
 mod plan;
+#[cfg(target_os = "linux")]
+#[path = "linux.rs"]
+mod system;
 
 use std::collections::BTreeMap;
 use std::io::{BufReader, BufWriter};
@@ -20,8 +23,6 @@ use crate::message::{Command, Filled, Judged, Page, Refusal, Reply, Value};
 
 const FIREFOX_ID: &str = "tessera@panzer.dev";
 const CHROMIUM_ORIGIN: &str = "chrome-extension://fmjicmdijbdlkanalofapibkigndflbh/";
-const DESKTOP: &str = "dev.panzer.tessera.Desktop";
-const DESKTOP_PATH: &str = "/Desktop";
 const EXPIRING_SECONDS: u64 = 3;
 const BROWSERS: [&str; 10] = ["firefox", "librewolf", "waterfox", "floorp", "brave", "chrome", "chromium", "vivaldi", "msedge", "opera"];
 
@@ -31,7 +32,7 @@ fn main() -> ExitCode {
         eprintln!("tessera-browser-host: only the Tessera browser extension may start this program");
         return ExitCode::FAILURE;
     }
-    let socket = std::env::var_os("TESSERA_SOCKET").map_or_else(|| PathBuf::from(tessera_api::DEFAULT_SOCKET), PathBuf::from);
+    let socket = std::env::var_os("TESSERA_SOCKET").map_or_else(tessera_api::default_socket, PathBuf::from);
     let mut input = BufReader::new(std::io::stdin().lock());
     let mut output = BufWriter::new(std::io::stdout().lock());
     loop {
@@ -58,8 +59,7 @@ fn called_by_tessera(arguments: &[String]) -> bool {
 }
 
 fn started_by_browser() -> bool {
-    let parent = std::os::unix::process::parent_id();
-    std::fs::read_link(format!("/proc/{parent}/exe")).is_ok_and(|path| browser_program(&path))
+    system::parent_program().is_some_and(|path| browser_program(&path))
 }
 
 fn browser_program(path: &Path) -> bool {
@@ -111,18 +111,9 @@ fn call<T: serde::de::DeserializeOwned>(socket: &Path, request: &Request) -> Res
 fn unlock(socket: &Path, token: Secret) -> Result<&'static str, &'static str> {
     match call::<()>(socket, &Request::PageState { token }) {
         Ok(()) => Ok("unlocked"),
-        Err("locked") => show_desktop_unlock().map(|()| "opened"),
+        Err("locked") => system::show_desktop_unlock().map(|()| "opened"),
         Err(code) => Err(code),
     }
-}
-
-fn show_desktop_unlock() -> Result<(), &'static str> {
-    zbus::block_on(async { zbus::Connection::session().await?.call_method(Some(DESKTOP), DESKTOP_PATH, Some(DESKTOP), "quick", &()).await })
-        .map(drop)
-        .map_err(|error| {
-            eprintln!("tessera-browser-host: Tessera Desktop did not open: {error}");
-            "no_desktop"
-        })
 }
 
 fn icons(found: Vec<WebsiteIconView>) -> BTreeMap<String, String> {

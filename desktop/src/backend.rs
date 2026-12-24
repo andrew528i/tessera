@@ -627,12 +627,8 @@ impl Clock for SystemClock {
 
 impl Default for BackendRust {
     fn default() -> Self {
-        let socket = std::env::var_os("TESSERA_SOCKET").map_or_else(|| tessera_api::DEFAULT_SOCKET.into(), std::path::PathBuf::from);
-        let cache = std::env::var_os("XDG_CACHE_HOME")
-            .map(std::path::PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|home| std::path::PathBuf::from(home).join(".cache")))
-            .unwrap_or_else(std::env::temp_dir)
-            .join("tessera-desktop");
+        let socket = std::env::var_os("TESSERA_SOCKET").map_or_else(tessera_api::default_socket, std::path::PathBuf::from);
+        let cache = platform::cache_dir();
         let clock = Box::new(SystemClock { started: Instant::now() });
         let directory = crate::settings::config_dir();
         let preferences = crate::settings::load(&directory);
@@ -760,10 +756,10 @@ impl Backend {
         });
         if opened {
             native::use_activation_token(&QString::default());
-            platform::raise_on_kwin();
+            platform::raise_main();
         }
         if behind && *self.window_visible() {
-            platform::raise_quick_on_kwin();
+            platform::raise_quick();
         }
     }
 
@@ -1291,7 +1287,7 @@ impl qobject::Backend {
             "shortcutManaged": settings.shortcut_managed,
             "shortcutBackend": match capabilities.backend {
                 crate::platform::shortcut::Backend::Portal => "portal",
-                crate::platform::shortcut::Backend::X11 => "x11",
+                crate::platform::shortcut::Backend::System => "system",
                 crate::platform::shortcut::Backend::Manual => "manual",
             },
             "shortcutState": self.rust().controller.shortcut_state,

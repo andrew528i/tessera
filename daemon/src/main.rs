@@ -7,6 +7,9 @@ mod nearby;
 mod passkeys;
 mod push;
 mod state;
+#[cfg(target_os = "linux")]
+#[path = "linux.rs"]
+mod system;
 mod views;
 
 use std::net::SocketAddr;
@@ -30,7 +33,7 @@ use crate::state::{Listen, Shared};
 struct Args {
     #[arg(long, default_value = "/var/lib/tessera")]
     state: PathBuf,
-    #[arg(long, default_value = tessera_api::DEFAULT_SOCKET)]
+    #[arg(long, default_value_os_t = tessera_api::default_socket())]
     socket: PathBuf,
     #[arg(long, hide = !features::SSH_AGENT, help = "Also serve an ssh-agent with the vault's SSH keys on this socket while a session is unlocked")]
     agent: Option<PathBuf>,
@@ -54,7 +57,7 @@ fn main() -> ExitCode {
         eprintln!("tesserad: the ssh-agent is not available in this version of Tessera");
         return ExitCode::FAILURE;
     }
-    harden();
+    system::harden();
     let sockets: Vec<PathBuf> = std::iter::once(args.socket.clone()).chain(args.agent.clone()).collect();
     let result = run(args);
     for socket in sockets {
@@ -66,15 +69,6 @@ fn main() -> ExitCode {
             eprintln!("tesserad: {error}");
             ExitCode::FAILURE
         }
-    }
-}
-
-fn harden() {
-    unsafe {
-        libc::umask(0o077);
-        libc::prctl(libc::PR_SET_DUMPABLE, 0, 0, 0, 0);
-        let limit = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
-        libc::setrlimit(libc::RLIMIT_CORE, &limit);
     }
 }
 
@@ -93,14 +87,6 @@ fn uid(owner: &str) -> Result<u32, Box<dyn std::error::Error>> {
         return Err(format!("no user named {owner}").into());
     }
     Ok(entry.pw_uid)
-}
-
-fn host_name() -> String {
-    std::fs::read_to_string("/proc/sys/kernel/hostname")
-        .ok()
-        .map(|name| name.trim().to_owned())
-        .filter(|name| !name.is_empty())
-        .unwrap_or_else(|| "Desktop".into())
 }
 
 fn migrate(state: &Path) -> Result<(), Box<dyn std::error::Error>> {
@@ -131,7 +117,7 @@ fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
     let legacy = legacy_devices(&args.state.join("devices.json"))?;
     let legacy_peer = LegacyPeer::load(&args.state.join("peer.json"))?;
     let listen = args.listen.map(|listen| Listen { host: args.advertise.clone(), bind: Some(listen.ip().to_string()), port: listen.port() });
-    let name = tessera_core::members::device_name(&args.name.unwrap_or_else(host_name))?;
+    let name = tessera_core::members::device_name(&args.name.unwrap_or_else(|| system::host_name().unwrap_or_else(|| "Desktop".into())))?;
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
     let mut shared = Shared::new(args.state.clone(), identity, name, listen, legacy, legacy_peer, runtime.handle().clone())?;
     shared.nearby = Nearby::start(&shared.me, None).map_err(|error| eprintln!("tesserad: other devices cannot find this one by its key: {error}")).ok();

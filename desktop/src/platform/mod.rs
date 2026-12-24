@@ -1,29 +1,19 @@
-#[cfg(target_os = "linux")]
-pub mod atspi;
-#[cfg(target_os = "linux")]
-pub mod autostart;
-#[cfg(target_os = "linux")]
-pub mod file_dialog;
-#[cfg(target_os = "linux")]
-pub mod guard;
-#[cfg(target_os = "linux")]
-mod keymap;
-#[cfg(target_os = "linux")]
-mod linux;
-#[cfg(target_os = "linux")]
 pub mod shortcut;
-#[cfg(target_os = "linux")]
-mod typing;
-#[cfg(target_os = "linux")]
-pub mod x11;
 
 #[cfg(target_os = "linux")]
-pub use linux::{
-    Desktop, hand_over, import_totp, newer_install, notify, notify_open, on_vpn, open_running, quick_running, raise_on_kwin, raise_quick_on_kwin, raise_running, register_app, running,
-    screenshot, show_running, still_active, tray_action,
+#[path = "linux/mod.rs"]
+mod system;
+
+use std::sync::{Arc, OnceLock};
+
+pub use system::{
+    Desktop, Typer, autostart, cache_dir, config_dir, file_dialog, guard, hand_over, import_totp, newer_install, notify, notify_open, on_vpn, open_running, quick_running, raise_main,
+    raise_quick, raise_running, register_app, running, screenshot, show_running, still_active,
 };
-#[cfg(target_os = "linux")]
-pub use typing::Typer;
+
+type Sink = Arc<dyn Fn(Event) + Send + Sync>;
+
+static SINK: OnceLock<Sink> = OnceLock::new();
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TypeFailure {
@@ -38,6 +28,10 @@ impl TypeFailure {
 
     pub fn offer(message: String) -> Self {
         Self { message, offer_copy: true }
+    }
+
+    pub fn window_changed() -> Self {
+        Self::offer(crate::native::tr("Window changed during Auto-Type. Typing stopped."))
     }
 }
 
@@ -55,6 +49,16 @@ pub enum Event {
     FocusFollowsMouse(bool),
     ReducedMotion(bool),
     QuickDeactivated,
+}
+
+pub fn typeable(character: char) -> bool {
+    character == '\n' || character == '\t' || !character.is_control()
+}
+
+pub fn tray_action(id: &str) {
+    if let Some(sink) = SINK.get() {
+        sink(Event::Tray(id.to_owned()));
+    }
 }
 
 pub fn tray_available() -> bool {
@@ -76,4 +80,15 @@ pub fn tray_hide() {
         return;
     }
     crate::native::ffi::tray_hide();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn control_characters_are_refused_rather_than_typed_as_keys() {
+        assert!(typeable('\n') && typeable('\t') && typeable('a') && typeable('я') && typeable('€'));
+        assert!(!typeable('\u{0000}') && !typeable('\u{0007}') && !typeable('\u{007f}') && !typeable('\u{0085}'));
+    }
 }

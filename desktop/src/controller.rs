@@ -1940,7 +1940,7 @@ impl Controller {
         } else {
             match (self.shortcut_backend, self.settings.shortcut_consent.as_str()) {
                 (shortcuts::Backend::Manual, _) => ("manual", "", false),
-                (shortcuts::Backend::X11, _) | (shortcuts::Backend::Portal, "granted" | "unasked") => ("pending", "", true),
+                (shortcuts::Backend::System, _) | (shortcuts::Backend::Portal, "granted" | "unasked") => ("pending", "", true),
                 (shortcuts::Backend::Portal, "declined") => ("off", shortcuts::Reason::Declined.code(), false),
                 (shortcuts::Backend::Portal, _) => ("off", shortcuts::Reason::NotAnswered.code(), false),
             }
@@ -3905,7 +3905,7 @@ mod tests {
         let clock = FakeClock::at(NOW);
         let client = Client::new(cache.path().join("missing.sock"));
         let mut controller = Controller::with_settings(Arc::new(client), Arc::new(WebsiteIcons::new(cache.path())), Box::new(clock), Settings::default(), directory.path().to_path_buf());
-        controller.shortcut_backend = shortcuts::Backend::X11;
+        controller.shortcut_backend = shortcuts::Backend::System;
         controller.set_shortcut("meta+shift+p".into());
         assert_eq!(bound(&controller.take_effects()), [Some("Super+Shift+P".to_owned())]);
         controller.set_shortcut("P".into());
@@ -4667,7 +4667,7 @@ mod tests {
         controller.apply_shortcut();
         assert_eq!(bound(&controller.take_effects()), [None]);
         assert_eq!(controller.shortcut_state, "manual");
-        controller.shortcut_backend = shortcuts::Backend::X11;
+        controller.shortcut_backend = shortcuts::Backend::System;
         controller.set_shortcut("Ctrl+Alt+K".into());
         assert_eq!(bound(&controller.take_effects()), [Some("Ctrl+Alt+K".to_owned())]);
         controller.shortcut_changed(controller.shortcut_generation, shortcuts::Status::Unbound(shortcuts::Reason::Conflict));

@@ -1,7 +1,6 @@
 use std::cmp::Reverse;
 use std::fs;
 use std::io::{BufReader, Write};
-use std::os::fd::AsRawFd;
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
@@ -35,6 +34,7 @@ use zeroize::Zeroizing;
 use crate::browsers;
 use crate::passkeys;
 use crate::state::{Shared, locked};
+use crate::system;
 use crate::views;
 
 const IDLE: Duration = Duration::from_secs(24 * 60 * 60);
@@ -66,7 +66,7 @@ where
     std::thread::Builder::new().name(format!("{name}-socket")).spawn(move || {
         for stream in listener.incoming() {
             let Ok(stream) = stream else { continue };
-            match peer_uid(&stream) {
+            match system::peer_uid(&stream) {
                 Some(uid) if uid == owner => {}
                 _ => continue,
             }
@@ -75,21 +75,6 @@ where
         }
     })?;
     Ok(())
-}
-
-fn peer_uid(stream: &UnixStream) -> Option<u32> {
-    let mut credentials = libc::ucred { pid: 0, uid: 0, gid: 0 };
-    let mut length = std::mem::size_of::<libc::ucred>() as libc::socklen_t;
-    let result = unsafe {
-        libc::getsockopt(
-            stream.as_raw_fd(),
-            libc::SOL_SOCKET,
-            libc::SO_PEERCRED,
-            (&mut credentials as *mut libc::ucred).cast(),
-            &mut length,
-        )
-    };
-    (result == 0 && length as usize == std::mem::size_of::<libc::ucred>()).then_some(credentials.uid)
 }
 
 fn serve(shared: Arc<Shared>, stream: UnixStream, session_id: u64) {

@@ -1,3 +1,5 @@
+#[cfg(target_os = "linux")]
+#[path = "clipboard/linux.rs"]
 mod clipboard;
 mod features;
 mod fields;
@@ -30,7 +32,7 @@ use zeroize::Zeroizing;
 #[derive(Parser)]
 #[command(name = "tessera", version, about = "Tessera password manager")]
 struct Cli {
-    #[arg(long, global = true, env = "TESSERA_SOCKET", default_value = tessera_api::DEFAULT_SOCKET, hide_default_value = true)]
+    #[arg(long, global = true, env = "TESSERA_SOCKET", default_value_os_t = tessera_api::default_socket(), hide_default_value = true)]
     socket: PathBuf,
     #[command(subcommand)]
     command: Command,

@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::net::UnixStream;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -10,7 +10,10 @@ use tessera_core::item::FieldChange;
 use tessera_core::{Id, Kind, Tag};
 use zeroize::Zeroizing;
 
-pub const DEFAULT_SOCKET: &str = "/run/tessera/tessera.sock";
+#[cfg(target_os = "linux")]
+pub fn default_socket() -> PathBuf {
+    PathBuf::from("/run/tessera/tessera.sock")
+}
 pub const MAX_LINE: u64 = (tessera_core::import::MAX_FILE as u64) * 4 + 1024 * 1024;
 
 pub type Secret = Zeroizing<String>;

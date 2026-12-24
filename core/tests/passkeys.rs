@@ -91,12 +91,12 @@ fn signing_uses_only_live_logins_that_hold_a_passkey() {
     let caller = Caller::web("https://example.com");
     let created = vault.create_passkey(&request("example.com", "jane"), &caller).unwrap();
     let get = json!({ "rpId": "example.com", "challenge": "c2lnbg" }).to_string();
-    assert!(vault.sign_passkey(created.id, &get, &caller).is_ok());
+    assert!(vault.sign_passkey(created.id, None, &get, &caller).is_ok());
     assert_eq!(vault.passkeys().unwrap().len(), 1);
     let plain = login(&mut vault, "Plain", None, "https://example.com");
-    assert!(matches!(vault.sign_passkey(plain, &get, &caller), Err(Error::Refused(refusal)) if refusal.reason == Reason::NotAllowed));
+    assert!(matches!(vault.sign_passkey(plain, None, &get, &caller), Err(Error::Refused(refusal)) if refusal.reason == Reason::NotAllowed));
     vault.trash_item(created.id).unwrap();
-    assert!(matches!(vault.sign_passkey(created.id, &get, &caller), Err(Error::NotFound)));
+    assert!(matches!(vault.sign_passkey(created.id, None, &get, &caller), Err(Error::NotFound)));
     assert!(vault.passkeys().unwrap().is_empty(), "a trashed passkey is not offered");
 }
 
@@ -122,25 +122,84 @@ fn a_key_kept_only_for_the_second_step_is_never_offered_for_a_sign_in_without_a_
     let stored = vault.passkeys().unwrap();
     assert!(!stored[0].discoverable && !stored[0].offered(&[]), "not offered when the site names no keys");
     assert!(stored[0].offered(&[tessera_core::webauthn::decode(id).unwrap()]), "offered when the site names it");
-    assert!(matches!(vault.sign_passkey(created.id, &sign_in("vault.example.com", &[]), &caller), Err(Error::Refused(refusal)) if refusal.reason == Reason::NotAllowed));
-    assert!(vault.sign_passkey(created.id, &sign_in("vault.example.com", &[id]), &caller).is_ok(), "the second step still signs");
+    assert!(matches!(vault.sign_passkey(created.id, None, &sign_in("vault.example.com", &[]), &caller), Err(Error::Refused(refusal)) if refusal.reason == Reason::NotAllowed));
+    assert!(vault.sign_passkey(created.id, None, &sign_in("vault.example.com", &[id]), &caller).is_ok(), "the second step still signs");
     let login = vault.create_passkey(&request("other.example.org", "jane"), &Caller::web("https://other.example.org")).unwrap();
     assert_eq!(value(&mut vault, login.id, field::PASSKEY_DISCOVERABLE), None, "a sign-in key keeps today's fields");
 }
 
 #[test]
-fn a_key_of_the_other_kind_is_never_replaced_but_gets_its_own_entry() {
+fn a_key_of_the_other_kind_joins_the_entry_and_neither_replaces_the_other() {
     let (_directory, mut vault) = vault();
     let caller = Caller::web("https://vault.example.com");
     let second = vault.create_passkey(&second_step("vault.example.com", "jane"), &caller).unwrap();
     let old_key = value(&mut vault, second.id, field::PASSKEY_KEY);
     let login = vault.create_passkey(&request("vault.example.com", "jane"), &caller).unwrap();
-    assert_ne!(login.id, second.id);
-    assert_eq!((login.title.as_str(), login.saved), ("Example (passkey)", PasskeySaved::Created));
-    assert_eq!(value(&mut vault, second.id, field::PASSKEY_KEY), old_key, "the second-step key still works");
+    assert_eq!((login.id, login.title.as_str(), login.saved), (second.id, "Example", PasskeySaved::Added), "no separate entry for the other kind any more");
+    assert_eq!(value(&mut vault, second.id, field::PASSKEY_KEY), old_key, "the second-step key stays the first one older clients read");
+    let stored = vault.passkeys().unwrap();
+    assert_eq!(stored.iter().map(|stored| (stored.id, stored.discoverable)).collect::<Vec<_>>(), vec![(second.id, false), (second.id, true)]);
+    assert!(stored.iter().all(|stored| !stored.added.updated), "joining is not an update");
     let again = vault.create_passkey(&second_step("vault.example.com", "jane"), &caller).unwrap();
-    assert_eq!((again.id, again.saved), (second.id, PasskeySaved::Replaced), "a key of the same kind replaces as before, History keeps the old one");
-    assert_eq!(vault.passkeys().unwrap().len(), 2);
+    assert_eq!((again.id, again.saved), (second.id, PasskeySaved::Added), "second-step keys are never overwritten, the site may still name the old one");
+    let renewed = vault.create_passkey(&request("vault.example.com", "jane"), &caller).unwrap();
+    assert_eq!((renewed.id, renewed.saved), (second.id, PasskeySaved::Replaced), "a sign-in key of the same account replaces the old one, as the spec asks");
+    let stored = vault.passkeys().unwrap();
+    assert_eq!((stored.len(), stored.iter().filter(|stored| stored.discoverable).count()), (3, 1));
+    assert!(stored.iter().find(|stored| stored.discoverable).unwrap().added.updated);
+}
+
+#[test]
+fn keys_are_signed_named_exported_and_removed_one_by_one() {
+    let (_directory, mut vault) = vault();
+    let caller = Caller::web("https://vault.example.com");
+    let first = vault.create_passkey(&second_step("vault.example.com", "jane"), &caller).unwrap();
+    let second = vault.create_passkey(&request("vault.example.com", "jane"), &caller).unwrap();
+    let ids: Vec<Vec<u8>> = vault.passkeys().unwrap().into_iter().map(|stored| stored.credential_id).collect();
+    let (one, two) = (ids[0].clone(), ids[1].clone());
+    let named = |vault: &mut Vault| vault.passkeys().unwrap().into_iter().map(|stored| stored.label).collect::<Vec<_>>();
+    vault.name_passkey(first.id, &two, "  Laptop  ").unwrap();
+    assert_eq!(named(&mut vault), vec!["".to_owned(), "Laptop".to_owned()]);
+    vault.name_passkey(first.id, &one, "2FA").unwrap();
+    assert_eq!(value(&mut vault, first.id, "passkey.label").as_deref(), Some("2FA"), "older readers of the first key see its name too");
+    vault.name_passkey(first.id, &two, "").unwrap();
+    assert_eq!(named(&mut vault), vec!["2FA".to_owned(), "".to_owned()]);
+    let get = sign_in("vault.example.com", &[]);
+    let signed: Value = serde_json::from_str(&vault.sign_passkey(first.id, Some(&two), &get, &caller).unwrap()).unwrap();
+    assert_eq!(signed["id"].as_str(), Some(tessera_core::webauthn::encode(&two).as_str()), "the chosen key signs");
+    assert!(vault.sign_passkey(first.id, Some(&[9, 9]), &get, &caller).is_err(), "an unknown key never falls back to another");
+    let exported = vault.export_passkey(first.id, Some(&two), b"correct horse battery").unwrap();
+    assert!(exported.contains(&tessera_core::webauthn::encode(&two)) && !exported.contains(&tessera_core::webauthn::encode(&one)));
+    vault.remove_passkey(first.id, &one).unwrap();
+    assert_eq!(vault.passkeys().unwrap().into_iter().map(|stored| stored.credential_id).collect::<Vec<_>>(), vec![two.clone()]);
+    assert_eq!(value(&mut vault, first.id, field::PASSKEY_KEY), None, "the remaining key is not promoted into the first slot");
+    assert!(vault.sign_passkey(second.id, Some(&two), &get, &caller).is_ok() && vault.sign_passkey(second.id, None, &get, &caller).is_ok());
+    vault.remove_passkey(first.id, &two).unwrap();
+    assert!(vault.passkeys().unwrap().is_empty());
+    assert!(!vault.item(first.id).unwrap().fields.iter().any(|(name, field)| name.starts_with("passkey.") && field.value.is_some()), "nothing of a removed key is left");
+    assert!(matches!(vault.remove_passkey(first.id, &two), Err(Error::NotFound)));
+}
+
+#[test]
+fn every_private_key_is_a_protected_secret_field() {
+    let (_directory, mut vault) = vault();
+    let caller = Caller::web("https://vault.example.com");
+    let created = vault.create_passkey(&second_step("vault.example.com", "jane"), &caller).unwrap();
+    vault.create_passkey(&request("vault.example.com", "jane"), &caller).unwrap();
+    let item = vault.item(created.id).unwrap().clone();
+    let keys: Vec<(String, String)> = item.fields.iter().filter(|(name, _)| name.ends_with(".key")).filter_map(|(name, field)| Some((name.clone(), field.value.clone()?))).collect();
+    assert_eq!(keys.len(), 3, "the first key twice and the second once: {:?}", keys.iter().map(|(name, _)| name).collect::<Vec<_>>());
+    for (name, secret) in &keys {
+        assert!(item.fields[name].protected && tessera_core::item::is_secret_field(name), "{name} is a secret field");
+        assert!(tessera_core::item::is_known_field(name));
+        assert!(item.content()[name].protected, "{name} stays protected in every view built from the content");
+        assert!(!secret.is_empty());
+    }
+    for part in ["rp", "id", "user", "name", "discoverable", "label"] {
+        let name = format!("passkey.{}.{part}", tessera_core::webauthn::encode(&vault.passkeys().unwrap()[1].credential_id));
+        assert!(tessera_core::item::is_known_field(&name) && !tessera_core::item::is_secret_field(&name), "{name}");
+    }
+    assert!(!tessera_core::item::is_known_field("passkey.a.b.key") && !tessera_core::item::is_known_field("passkey.x.color"));
 }
 
 #[test]

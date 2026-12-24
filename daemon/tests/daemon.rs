@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 use tempfile::TempDir;
 use tessera_api::{
-    ApiError, BrowserPairing, BrowserPendingView, BrowserView, Client, Code, Created, DeviceView, Entry, EntryRef, ErrorCode, Exported, ExportedPasskey, FieldInput, Generated, GeneratedView, GroupView, HealthView,
+    ApiError, BrowserPairing, BrowserPendingView, BrowserView, Client, Code, Created, DeviceView, Entry, EntryRef, ErrorCode, Exported, ExportedPasskey, FieldInput, FieldView, Generated, GeneratedView, GroupView, HealthView,
     HiddenDeleted, ImportReport, InviteView, ItemView, ListenView, MoveRef, Moved, PageCardSecret, PageCardView, PageEditView, PageEdited, PageFieldChange, PageLogin, PagePasskeys, PageSaveInput, PageSaveMatch, PageSaved, PageSecret, PasskeyCreated, PasskeySigned, Request, Revealed, SearchCandidate, SmsCode, Status, Style, SyncReport, WebsiteIconView,
 };
 use tessera_core::Kind;
@@ -632,9 +632,9 @@ fn a_backup_from_one_desktop_merges_into_another_once() {
     let exported: Exported = desk.call(&Request::Export { password: secret("correct horse battery") }).unwrap();
     let keyed = vec![input(field::TITLE, "Keyed"), input(field::PASSKEY_RP, "shop.test"), input(field::PASSKEY_ID, "AAEC"), input(field::PASSKEY_KEY, "AQID")];
     let passkey: Created = desk.call(&Request::Create { kind: Kind::Login, fields: keyed, group: None }).unwrap();
-    let refused = desk.call::<ExportedPasskey>(&Request::ExportPasskey { id: passkey.id, password: secret("wrong horse battery") }).unwrap_err();
+    let refused = desk.call::<ExportedPasskey>(&Request::ExportPasskey { id: passkey.id, password: secret("wrong horse battery"), credential: None }).unwrap_err();
     assert_eq!(refused.code, ErrorCode::WrongPassword, "a passkey leaves only with the master password");
-    let file: ExportedPasskey = desk.call(&Request::ExportPasskey { id: passkey.id, password: secret("correct horse battery") }).unwrap();
+    let file: ExportedPasskey = desk.call(&Request::ExportPasskey { id: passkey.id, password: secret("correct horse battery"), credential: None }).unwrap();
     assert!(file.file.contains("\"relyingParty\": \"shop.test\""));
 
     let second = Daemon::start(None);
@@ -1449,7 +1449,7 @@ fn a_browser_creates_and_uses_passkeys_that_never_leave_the_daemon() {
     let origin = "https://login.example.com";
     let listed = |client: &mut Client, request: String, create: bool| client.call::<PagePasskeys>(&Request::PagePasskeys { token: secret(BROWSER), origin: origin.into(), request, create, top_origin: None });
     let made = |client: &mut Client, request: String| client.call::<PasskeyCreated>(&Request::PagePasskeyCreate { token: secret(BROWSER), origin: origin.into(), request, top_origin: None });
-    let signed = |client: &mut Client, id, request: String| client.call::<PasskeySigned>(&Request::PagePasskeySign { token: secret(BROWSER), origin: origin.into(), id, request, top_origin: None });
+    let signed = |client: &mut Client, id, request: String| client.call::<PasskeySigned>(&Request::PagePasskeySign { token: secret(BROWSER), origin: origin.into(), id, request, top_origin: None, credential: None });
     assert_eq!(made(&mut browser, passkey_request("example.com", "jane@example.com", &[])).unwrap_err().code, ErrorCode::Unpaired);
 
     let mut desk = daemon.client();
@@ -1539,7 +1539,7 @@ fn a_frame_of_another_site_and_a_second_step_key_are_answered_by_the_spec() {
     assert!(planned.second_step, "the save sheet learns the site keeps it for the second step");
     let kept = browser.call::<PasskeyCreated>(&Request::PagePasskeyCreate { token: secret(BROWSER), origin: origin.into(), request: second.to_string(), top_origin: None }).unwrap();
     let login = browser.call::<PasskeyCreated>(&Request::PagePasskeyCreate { token: secret(BROWSER), origin: origin.into(), request: passkey_request("example.com", "jane", &[]), top_origin: None }).unwrap();
-    assert_ne!(kept.id, login.id, "a sign-in key never replaces the second-step key");
+    assert_eq!((kept.id, login.saved), (login.id, PasskeySaved::Added), "a sign-in key joins the entry of the second-step key and never replaces it");
     let kept_id = serde_json::from_str::<Value>(&kept.credential).unwrap()["id"].as_str().unwrap().to_owned();
     let mut listed = |request: String| browser.call::<PagePasskeys>(&Request::PagePasskeys { token: secret(BROWSER), origin: origin.into(), request, create: false, top_origin: None }).unwrap().passkeys;
     let open = listed(sign_request("example.com", &[]));
@@ -1548,12 +1548,33 @@ fn a_frame_of_another_site_and_a_second_step_key_are_answered_by_the_spec() {
     let named = listed(sign_request("example.com", &[&kept_id]));
     assert_eq!((named.len(), named[0].discoverable), (1, false));
 
-    let framed = browser.call::<PasskeySigned>(&Request::PagePasskeySign { token: secret(BROWSER), origin: origin.into(), id: login.id, request: sign_request("example.com", &[]), top_origin: Some("https://shop.test".into()) }).unwrap();
+    let framed = browser.call::<PasskeySigned>(&Request::PagePasskeySign { token: secret(BROWSER), origin: origin.into(), id: login.id, request: sign_request("example.com", &[]), top_origin: Some("https://shop.test".into()), credential: None }).unwrap();
     let response = &serde_json::from_str::<Value>(&framed.credential).unwrap()["response"];
     let client: Value = serde_json::from_slice(&base64url(response["clientDataJSON"].as_str().unwrap())).unwrap();
     assert_eq!((client["origin"].as_str(), client["crossOrigin"].as_bool(), client["topOrigin"].as_str()), (Some(origin), Some(true), Some("https://shop.test")));
-    let foreign = browser.call::<PasskeySigned>(&Request::PagePasskeySign { token: secret(BROWSER), origin: "https://shop.test".into(), id: login.id, request: sign_request("example.com", &[]), top_origin: Some(origin.into()) });
+    let foreign = browser.call::<PasskeySigned>(&Request::PagePasskeySign { token: secret(BROWSER), origin: "https://shop.test".into(), id: login.id, request: sign_request("example.com", &[]), top_origin: Some(origin.into()), credential: None });
     assert_eq!(foreign.unwrap_err().code, ErrorCode::Refused { reason: Reason::Security }, "the rpId is checked against the frame's own origin");
     let bad = browser.call::<PagePasskeys>(&Request::PagePasskeys { token: secret(BROWSER), origin: origin.into(), request: sign_request("example.com", &[]), create: false, top_origin: Some("javascript:1".into()) });
     assert_eq!(bad.unwrap_err().code, ErrorCode::Invalid);
+
+    let login_id = serde_json::from_str::<Value>(&login.credential).unwrap()["id"].as_str().unwrap().to_owned();
+    let both = sign_request("example.com", &[&kept_id, &login_id]);
+    let sign = |browser: &mut Client, credential: &str| {
+        browser.call::<PasskeySigned>(&Request::PagePasskeySign { token: secret(BROWSER), origin: origin.into(), id: login.id, request: both.clone(), top_origin: None, credential: Some(credential.into()) })
+    };
+    let signed = sign(&mut browser, &kept_id).unwrap();
+    assert_eq!(serde_json::from_str::<Value>(&signed.credential).unwrap()["id"].as_str(), Some(kept_id.as_str()), "the chosen key of the entry signs");
+    let listed = browser.call::<PagePasskeys>(&Request::PagePasskeys { token: secret(BROWSER), origin: origin.into(), request: both.clone(), create: false, top_origin: None }).unwrap().passkeys;
+    assert_eq!(listed.iter().map(|passkey| passkey.credential.as_str()).collect::<Vec<_>>(), [kept_id.as_str(), login_id.as_str()], "the key used last comes first");
+    assert_eq!(sign(&mut browser, "AAAA").unwrap_err().code, ErrorCode::Refused { reason: Reason::NotAllowed }, "an unknown key never falls back to another one");
+    desk.call::<()>(&Request::NamePasskey { id: login.id, credential: login_id.clone(), label: "Laptop".into() }).unwrap();
+    let view = desk.call::<ItemView>(&Request::Item { id: login.id }).unwrap();
+    assert_eq!(view.passkeys.iter().map(|passkey| (passkey.credential.as_str(), passkey.label.as_str(), passkey.discoverable)).collect::<Vec<_>>(), [(kept_id.as_str(), "", false), (login_id.as_str(), "Laptop", true)]);
+    let keys: Vec<&FieldView> = view.fields.iter().filter(|field| field.name.ends_with(".key")).collect();
+    assert!(keys.len() == 3 && keys.iter().all(|field| field.protected && field.value.is_none()), "no private key reaches the item view: {keys:?}");
+    assert!(!serde_json::to_string(&view).unwrap().contains(&format!("passkey.{login_id}.key\",\"value\":\"")));
+    assert_eq!(desk.call::<()>(&Request::RemovePasskey { id: login.id, credential: "not base64!".into() }).unwrap_err().code, ErrorCode::Invalid);
+    desk.call::<()>(&Request::RemovePasskey { id: login.id, credential: kept_id.clone() }).unwrap();
+    let left = browser.call::<PagePasskeys>(&Request::PagePasskeys { token: secret(BROWSER), origin: origin.into(), request: both.clone(), create: false, top_origin: None }).unwrap().passkeys;
+    assert_eq!(left.iter().map(|passkey| (passkey.credential.as_str(), passkey.label.as_str())).collect::<Vec<_>>(), [(login_id.as_str(), "Laptop")]);
 }

@@ -41,7 +41,7 @@ struct Found {
     notes: String,
     otp: Option<Zeroizing<String>>,
     custom: Vec<(String, Zeroizing<String>, bool)>,
-    passkey: Option<Passkey>,
+    passkeys: Vec<Passkey>,
     recycle: bool,
     history: bool,
     attachments: bool,
@@ -60,7 +60,7 @@ impl Found {
             notes: String::new(),
             otp: None,
             custom: Vec::new(),
-            passkey: None,
+            passkeys: Vec::new(),
             recycle: false,
             history: false,
             attachments: false,
@@ -276,13 +276,11 @@ fn parse_login(found: &mut Found, item: &Value) {
     }
     if let Some(credentials) = login.and_then(|login| login.get("fido2Credentials")).and_then(Value::as_array) {
         for credential in credentials {
-            if found.passkey.is_none()
-                && let Some(passkey) = parse_passkey(credential, &found.username)
-            {
-                found.passkey = Some(passkey);
-                continue;
+            match parse_passkey(credential, &found.username) {
+                Some(passkey) if !found.passkeys.iter().any(|kept| kept.id == passkey.id) => found.passkeys.push(passkey),
+                Some(_) => {}
+                None => found.lost_passkeys = true,
             }
-            found.lost_passkeys = true;
         }
     }
 }
@@ -717,20 +715,20 @@ fn to_draft(found: &Found, group: Option<&str>) -> (Draft, Vec<Warning>) {
             }
         }
     }
-    if let Some(passkey) = found.passkey.as_ref() {
-        if !passkey.rp.is_empty() {
-            changes.push(Change::set(field::PASSKEY_RP, passkey.rp.clone()));
+    for (index, passkey) in found.passkeys.iter().enumerate() {
+        let slots = if index == 0 { vec![Some(passkey.id.as_str()), None] } else { vec![Some(passkey.id.as_str())] };
+        for slot in slots {
+            let name = |part: &str| crate::item::passkey_field_name(slot, part);
+            changes.push(Change::set(&name("rp"), passkey.rp.clone()));
+            changes.push(Change::set(&name("id"), passkey.id.clone()));
+            if !passkey.user.is_empty() {
+                changes.push(Change::set(&name("user"), passkey.user.clone()));
+            }
+            if !passkey.name.is_empty() {
+                changes.push(Change::set(&name("name"), passkey.name.clone()));
+            }
+            changes.push(Change::secret(&name("key"), passkey.key.as_str()));
         }
-        if !passkey.id.is_empty() {
-            changes.push(Change::set(field::PASSKEY_ID, passkey.id.clone()));
-        }
-        if !passkey.user.is_empty() {
-            changes.push(Change::set(field::PASSKEY_USER, passkey.user.clone()));
-        }
-        if !passkey.name.is_empty() {
-            changes.push(Change::set(field::PASSKEY_NAME, passkey.name.clone()));
-        }
-        changes.push(Change::secret(field::PASSKEY_KEY, passkey.key.as_str()));
     }
     for (name, value, protected) in &found.custom {
         let target = if name.starts_with("custom.") || crate::item::is_known_field(name) {

@@ -4,6 +4,10 @@ use tessera_core::{Id, Vault};
 
 pub const MAX_REQUEST: usize = 64 * 1024;
 
+pub fn credential(text: &str) -> Result<Vec<u8>, ApiError> {
+    webauthn::decode(text).filter(|credential| !credential.is_empty()).ok_or_else(|| ApiError::new(ErrorCode::Invalid, "the passkey id is not valid"))
+}
+
 fn caller(origin: &str, top_origin: Option<&str>, request: &str) -> Result<Caller, ApiError> {
     if request.len() > MAX_REQUEST {
         return Err(ApiError::new(ErrorCode::Invalid, "the passkey request is too long"));
@@ -22,8 +26,12 @@ pub fn list(vault: &mut Vault, origin: &str, top_origin: Option<&str>, request: 
     let rp_id = if create { webauthn::check_creation(request, &caller) } else { webauthn::request_rp_id(request, &caller) }.map_err(tessera_core::Error::from)?;
     let allowed = if create { Vec::new() } else { webauthn::allowed(request) };
     let used = vault.used()?;
+    let keys = vault.passkeys_used()?;
     let mut all: Vec<_> = vault.passkeys()?.into_iter().filter(|stored| stored.rp_id == rp_id).collect();
-    all.sort_by_key(|stored| std::cmp::Reverse(used.get(&stored.id).copied().unwrap_or(0)));
+    all.sort_by_key(|stored| {
+        let key = keys.get(&(stored.id, stored.credential_id.clone())).copied();
+        std::cmp::Reverse((key.or_else(|| used.get(&stored.id).copied()).unwrap_or(0), key.is_some(), stored.added.millis))
+    });
     let passkeys = all
         .iter()
         .filter(|stored| create || stored.offered(&allowed))
@@ -31,6 +39,8 @@ pub fn list(vault: &mut Vault, origin: &str, top_origin: Option<&str>, request: 
             id: stored.id,
             title: stored.title.clone(),
             user_name: stored.user_name.clone(),
+            credential: webauthn::encode(&stored.credential_id),
+            label: stored.label.clone(),
             discoverable: stored.discoverable,
             added: stored.added.millis,
             updated: stored.added.updated,
@@ -39,11 +49,16 @@ pub fn list(vault: &mut Vault, origin: &str, top_origin: Option<&str>, request: 
     Ok(PagePasskeys { rp_id, passkeys, second_step: create && !webauthn::wants_discoverable(request) })
 }
 
-pub fn sign(vault: &mut Vault, origin: &str, top_origin: Option<&str>, id: Id, request: &str) -> Result<PasskeySigned, ApiError> {
+pub fn sign(vault: &mut Vault, origin: &str, top_origin: Option<&str>, id: Id, credential: Option<&str>, request: &str) -> Result<PasskeySigned, ApiError> {
     let caller = caller(origin, top_origin, request)?;
-    let credential = vault.sign_passkey(id, request, &caller)?;
-    let _ = vault.mark_used(id);
-    Ok(PasskeySigned { credential })
+    let chosen = credential.map(self::credential).transpose()?;
+    let signed = vault.sign_passkey(id, chosen.as_deref(), request, &caller)?;
+    let used = serde_json::from_str::<serde_json::Value>(&signed).ok().and_then(|value| value["id"].as_str().and_then(webauthn::decode));
+    let _ = match used {
+        Some(used) => vault.mark_passkey_used(id, &used),
+        None => vault.mark_used(id),
+    };
+    Ok(PasskeySigned { credential: signed })
 }
 
 pub fn create(vault: &mut Vault, origin: &str, top_origin: Option<&str>, request: &str) -> Result<PasskeyCreated, ApiError> {

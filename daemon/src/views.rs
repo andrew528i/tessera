@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use tessera_api::{AttachmentView, Entry, FieldView, GroupRef, ItemView, OptionView, VersionView};
+use tessera_api::{AttachmentView, Entry, FieldView, GroupRef, ItemView, OptionView, PasskeyView, VersionView};
 use tessera_core::item::{CUSTOM_PREFIX, ORDERED_FIELDS, Value, Version, field};
 use tessera_core::totp::Totp;
 use tessera_core::{Group, Id, Item, Kind};
@@ -55,6 +55,19 @@ pub fn item(item: &Item, groups: &[Group], used: &BTreeMap<Id, u64>) -> ItemView
         options: item.options().into_iter().map(|(name, value)| OptionView { name, value }).collect(),
         markdown: item.markdown(),
         passkey_added: tessera_core::webauthn::added(item),
+        passkeys: tessera_core::webauthn::Passkey::all(item)
+            .into_iter()
+            .filter_map(|passkey| {
+                Some(PasskeyView {
+                    added: tessera_core::webauthn::added_for(item, &passkey.credential_id)?,
+                    credential: tessera_core::webauthn::encode(&passkey.credential_id),
+                    rp_id: passkey.rp_id.clone(),
+                    user_name: passkey.user_name.clone(),
+                    label: passkey.label.clone(),
+                    discoverable: passkey.discoverable,
+                })
+            })
+            .collect(),
     }
 }
 

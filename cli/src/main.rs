@@ -1034,7 +1034,7 @@ fn show(client: &mut Client, query: &str, show_secrets: bool, json: bool) -> Out
     if let Some(group) = &view.entry.group {
         println!("  {:<14} {}", "Group", group.name);
     }
-    for field in view.fields.iter().filter(|field| field.name != field::TITLE) {
+    for field in fields::shown(&view.fields) {
         let value = match (&field.value, show_secrets) {
             (Some(value), _) => Zeroizing::new(value.clone()),
             (None, true) => reveal(client, entry.id, &field.name)?,

@@ -4,7 +4,7 @@ use serde::{Deserialize, Deserializer};
 use zeroize::Zeroizing;
 
 use crate::error::{Error, Result, invalid};
-use crate::item::{Item, field};
+use crate::item::{Item, field, passkey_field_name};
 use crate::protocol::{MAX_ENTRY, MAX_FIELD};
 
 pub const CURRENT: u32 = 1;
@@ -342,10 +342,15 @@ pub fn typed_shown(name: &str, value: &str) -> String {
     }
 }
 
-pub fn passkey_file(item: &Item) -> Option<Zeroizing<String>> {
-    let rp = item.value(field::PASSKEY_RP)?;
-    let credential = item.value(field::PASSKEY_ID)?;
-    let key = Zeroizing::new(URL_SAFE_NO_PAD.decode(item.value(field::PASSKEY_KEY)?.trim_end_matches('=')).ok()?);
+pub fn passkey_file(item: &Item, credential_id: Option<&[u8]>) -> Option<Zeroizing<String>> {
+    let slot = credential_id.map(crate::webauthn::encode).filter(|slot| item.value(&passkey_field_name(Some(slot), "key")).is_some());
+    let value = |part: &str| item.value(&passkey_field_name(slot.as_deref(), part));
+    let rp = value("rp")?;
+    let credential = value("id")?;
+    if credential_id.is_some_and(|wanted| crate::webauthn::decode(credential).as_deref() != Some(wanted)) {
+        return None;
+    }
+    let key = Zeroizing::new(URL_SAFE_NO_PAD.decode(value("key")?.trim_end_matches('=')).ok()?);
     let encoded = Zeroizing::new(STANDARD.encode(&*key));
     let url = item
         .value(field::URLS)
@@ -358,11 +363,11 @@ pub fn passkey_file(item: &Item) -> Option<Zeroizing<String>> {
     file.push_str(",\n  \"url\": ");
     file.push_str(&quoted(&url));
     file.push_str(",\n  \"username\": ");
-    file.push_str(&quoted(item.value(field::PASSKEY_NAME).unwrap_or_default()));
+    file.push_str(&quoted(value("name").unwrap_or_default()));
     file.push_str(",\n  \"credentialId\": ");
     file.push_str(&quoted(credential));
     file.push_str(",\n  \"userHandle\": ");
-    file.push_str(&quoted(item.value(field::PASSKEY_USER).unwrap_or_default()));
+    file.push_str(&quoted(value("user").unwrap_or_default()));
     file.push_str(",\n  \"privateKey\": \"-----BEGIN PRIVATE KEY-----\\n");
     for line in encoded.as_bytes().chunks(64) {
         file.push_str(std::str::from_utf8(line).ok()?);
@@ -479,14 +484,14 @@ mod tests {
     fn a_passkey_file_carries_what_keepassxc_imports() {
         let stamp = crate::clock::Stamp { millis: 1, counter: 0, device: crate::Id([1; 16]) };
         let mut item = Item::new(crate::Id([2; 16]), crate::Kind::Login, stamp);
-        assert!(passkey_file(&item).is_none(), "no passkey, no file");
+        assert!(passkey_file(&item, None).is_none(), "no passkey, no file");
         item.set(field::URLS, Some("https://accounts.example.com/login".into()), false, stamp);
         item.set(field::PASSKEY_RP, Some("example.com".into()), false, stamp);
         item.set(field::PASSKEY_ID, Some("yrzFJ5lw".into()), false, stamp);
         item.set(field::PASSKEY_USER, Some("dXNlcg".into()), false, stamp);
         item.set(field::PASSKEY_NAME, Some("me \"work\"@example.com".into()), false, stamp);
         item.set(field::PASSKEY_KEY, Some(URL_SAFE_NO_PAD.encode([7u8; 100])), true, stamp);
-        let file: serde_json::Value = serde_json::from_str(&passkey_file(&item).unwrap()).unwrap();
+        let file: serde_json::Value = serde_json::from_str(&passkey_file(&item, None).unwrap()).unwrap();
         assert_eq!(file["relyingParty"], "example.com");
         assert_eq!(file["url"], "https://accounts.example.com/login");
         assert_eq!(file["username"], "me \"work\"@example.com");

@@ -218,6 +218,8 @@ pub struct HiddenStatus {
     pub opaque_rows: usize,
 }
 
+type Usage = BTreeMap<(Id, Option<Vec<u8>>), u64>;
+
 pub struct Vault {
     pub(crate) db: Connection,
     path: PathBuf,
@@ -1432,22 +1434,30 @@ impl Vault {
         self.cache.get(&id).filter(|item| !item.is_purged() && !item.kind.is_record())
     }
 
-    pub fn export_passkey(&mut self, id: Id, password: &[u8]) -> Result<Zeroizing<String>> {
+    pub fn export_passkey(&mut self, id: Id, credential_id: Option<&[u8]>, password: &[u8]) -> Result<Zeroizing<String>> {
         self.verify_password(password)?;
-        crate::format::passkey_file(self.item(id)?).ok_or(Error::NotFound)
+        crate::format::passkey_file(self.item(id)?, credential_id).ok_or(Error::NotFound)
     }
 
     pub fn mark_used(&mut self, id: Id) -> Result<()> {
+        self.touch(id, None)
+    }
+
+    pub fn mark_passkey_used(&mut self, id: Id, credential_id: &[u8]) -> Result<()> {
+        self.touch(id, Some(webauthn::encode(credential_id)))
+    }
+
+    fn touch(&mut self, id: Id, credential: Option<String>) -> Result<()> {
         self.refresh()?;
         let live: BTreeSet<Id> = self.cache.values().filter(|item| is_entry(item)).map(|item| item.id).collect();
         if !live.contains(&id) {
             return Err(Error::NotFound);
         }
         let record = usage_id(self.device()?)?;
-        let name = id.to_string();
+        let names: Vec<String> = std::iter::once(id.to_string()).chain(credential.map(|credential| format!("{id}:{credential}"))).collect();
         let now = now_millis();
-        let recent = self.cache.get(&record).filter(|usage| !usage.is_purged()).and_then(|usage| usage.fields.get(&name));
-        if recent.is_some_and(|field| now.saturating_sub(field.stamp.millis) < USED_AGAIN_MILLIS) {
+        let recent = self.cache.get(&record).filter(|usage| !usage.is_purged());
+        if names.iter().all(|name| recent.and_then(|usage| usage.fields.get(name)).is_some_and(|field| now.saturating_sub(field.stamp.millis) < USED_AGAIN_MILLIS)) {
             return Ok(());
         }
         self.write(|batch| {
@@ -1456,8 +1466,10 @@ impl Vault {
                 Err(Error::NotFound) => Item::new(record, Kind::Usage, batch.stamp),
                 Err(error) => return Err(error),
             };
-            usage.fields.insert(name, Field { value: None, protected: false, stamp: batch.stamp });
-            usage.fields.retain(|name, _| name.parse::<Id>().is_ok_and(|id| live.contains(&id)));
+            for name in names {
+                usage.fields.insert(name, Field { value: None, protected: false, stamp: batch.stamp });
+            }
+            usage.fields.retain(|name, _| name.split(':').next().and_then(|id| id.parse::<Id>().ok()).is_some_and(|id| live.contains(&id)));
             if usage.fields.len() > MAX_USED {
                 let mut stamps: Vec<Stamp> = usage.fields.values().map(|field| field.stamp).collect();
                 stamps.sort_unstable_by(|left, right| right.cmp(left));
@@ -1496,12 +1508,27 @@ impl Vault {
     }
 
     pub fn used(&mut self) -> Result<BTreeMap<Id, u64>> {
+        Ok(self.usage()?.into_iter().filter_map(|((id, credential), at)| credential.is_none().then_some((id, at))).collect())
+    }
+
+    pub fn passkeys_used(&mut self) -> Result<BTreeMap<(Id, Vec<u8>), u64>> {
+        Ok(self.usage()?.into_iter().filter_map(|((id, credential), at)| Some(((id, credential?), at))).collect())
+    }
+
+    fn usage(&mut self) -> Result<Usage> {
         self.refresh()?;
         let mut used = BTreeMap::new();
         for usage in self.cache.values().filter(|item| item.kind == Kind::Usage && !item.is_purged()) {
             for (name, field) in &usage.fields {
-                if let Ok(id) = name.parse::<Id>() {
-                    let at = used.entry(id).or_insert(0);
+                let (id, credential) = match name.split_once(':') {
+                    Some((id, credential)) => match webauthn::decode(credential) {
+                        Some(credential) => (id, Some(credential)),
+                        None => continue,
+                    },
+                    None => (name.as_str(), None),
+                };
+                if let Ok(id) = id.parse::<Id>() {
+                    let at = used.entry((id, credential)).or_insert(0);
                     *at = field.stamp.millis.max(*at);
                 }
             }
@@ -3175,32 +3202,66 @@ impl Vault {
         Ok(webauthn::stored(self.entries()?))
     }
 
-    pub fn sign_passkey(&mut self, id: Id, request: &str, caller: &Caller) -> Result<String> {
+    pub fn sign_passkey(&mut self, id: Id, credential_id: Option<&[u8]>, request: &str, caller: &Caller) -> Result<String> {
         let item = self.entries()?.into_iter().find(|item| item.id == id && item.kind == Kind::Login).ok_or(Error::NotFound)?;
-        let passkey = Passkey::of(item).ok_or_else(|| Refusal { reason: Reason::NotAllowed, message: "This login has no passkey".into() })?;
+        let passkey = match credential_id {
+            Some(credential_id) => Passkey::find(item, credential_id),
+            None => {
+                let allowed = webauthn::allowed(request);
+                let all = Passkey::all(item);
+                let wanted = all.iter().position(|passkey| if allowed.is_empty() { passkey.discoverable } else { allowed.contains(&passkey.credential_id) });
+                wanted.or((!all.is_empty()).then_some(0)).map(|index| all[index].clone())
+            }
+        };
+        let passkey = passkey.ok_or_else(|| Refusal { reason: Reason::NotAllowed, message: "This login has no such passkey".into() })?;
         Ok(webauthn::authenticate(request, caller, &passkey)?)
     }
 
     pub fn create_passkey(&mut self, request: &str, caller: &Caller) -> Result<CreatedPasskey> {
         let known = self.passkeys()?;
         let registered = webauthn::register(request, caller, &known)?;
-        let (id, title, saved) = self.save_passkey(&registered.passkey, &known)?;
+        let (id, title, saved) = self.save_passkey(&registered.passkey)?;
         Ok(CreatedPasskey { json: registered.json, id, title, saved })
     }
 
-    fn save_passkey(&mut self, passkey: &Passkey, known: &[StoredPasskey]) -> Result<(Id, String, PasskeySaved)> {
+    pub fn remove_passkey(&mut self, id: Id, credential_id: &[u8]) -> Result<()> {
+        let item = self.entries()?.into_iter().find(|item| item.id == id && item.kind == Kind::Login).ok_or(Error::NotFound)?;
+        if Passkey::find(item, credential_id).is_none() {
+            return Err(Error::NotFound);
+        }
+        let changes = Passkey::removal(item, credential_id);
+        self.update(id, &changes)
+    }
+
+    pub fn name_passkey(&mut self, id: Id, credential_id: &[u8], label: &str) -> Result<()> {
+        let item = self.entries()?.into_iter().find(|item| item.id == id && item.kind == Kind::Login).ok_or(Error::NotFound)?;
+        if Passkey::find(item, credential_id).is_none() {
+            return Err(Error::NotFound);
+        }
+        let changes = Passkey::naming(item, credential_id, label);
+        self.update(id, &changes)
+    }
+
+    fn join_passkey(&mut self, id: Id, passkey: &Passkey) -> Result<PasskeySaved> {
+        let item = self.item(id)?;
+        let saved = if Passkey::all(item).iter().any(|kept| passkey.replaces(kept)) { PasskeySaved::Replaced } else { PasskeySaved::Added };
+        let changes = passkey.changes(item);
+        self.update(id, &changes)?;
+        Ok(saved)
+    }
+
+    fn save_passkey(&mut self, passkey: &Passkey) -> Result<(Id, String, PasskeySaved)> {
         let target = save::Target { domain: Some(passkey.rp_id.clone()), ..save::Target::default() };
-        let held = |id: Id| known.iter().find(|stored| stored.id == id);
         let same_site = |candidate: &Candidate| matches!(save::score(candidate, &target), save::EXACT | save::SAME_SITE);
         let name = passkey.user_name.to_lowercase();
         let candidates = self.candidates()?;
         let login = save::rank(&candidates, &target)
             .into_iter()
-            .find(|candidate| same_site(candidate) && held(candidate.id).is_none() && candidate.username.as_deref().unwrap_or_default().to_lowercase() == name)
+            .find(|candidate| same_site(candidate) && candidate.username.as_deref().unwrap_or_default().to_lowercase() == name)
             .map(|candidate| (candidate.id, candidate.title.clone()));
         if let Some((id, title)) = login {
-            self.update(id, &passkey.changes())?;
-            return Ok((id, title, PasskeySaved::Added));
+            let saved = self.join_passkey(id, passkey)?;
+            return Ok((id, title, saved));
         }
         let title = save::site_title(&passkey.rp_id);
         let fields = |title: &str| {
@@ -3209,33 +3270,18 @@ impl Vault {
                 changes.push(Change::set(field::USERNAME, passkey.user_name.as_str()));
             }
             changes.push(Change::set(field::URLS, target.url()));
-            changes.extend(passkey.changes());
+            changes.extend(passkey.first_changes());
             changes
         };
-        let kind_title = format!("{title} ({})", if passkey.discoverable { "passkey" } else { "2FA" });
-        for named in [title.as_str(), kind_title.as_str()] {
-            match self.create_item(Kind::Login, &fields(named)) {
-                Ok(id) => return Ok((id, named.to_owned(), PasskeySaved::Created)),
-                Err(Error::Duplicate { id }) => {
-                    let Some(existing) = candidates.iter().find(|candidate| candidate.id == id && same_site(candidate)) else {
-                        break;
-                    };
-                    let kept = held(id);
-                    if kept.is_some_and(|stored| stored.discoverable != passkey.discoverable) {
-                        continue;
-                    }
-                    self.update(id, &passkey.changes())?;
-                    let saved = if kept.is_some() { PasskeySaved::Replaced } else { PasskeySaved::Added };
-                    return Ok((id, existing.title.clone(), saved));
+        match self.create_item(Kind::Login, &fields(&title)) {
+            Ok(id) => Ok((id, title, PasskeySaved::Created)),
+            Err(Error::Duplicate { id }) => {
+                if let Some(existing) = candidates.iter().find(|candidate| candidate.id == id && same_site(candidate)) {
+                    let title = existing.title.clone();
+                    let saved = self.join_passkey(id, passkey)?;
+                    return Ok((id, title, saved));
                 }
-                Err(error) => return Err(error),
-            }
-        }
-        let named = format!("{title} ({})", passkey.rp_id);
-        match self.create_item(Kind::Login, &fields(&named)) {
-            Ok(id) => Ok((id, named, PasskeySaved::Created)),
-            Err(Error::Duplicate { .. }) => {
-                let named = format!("{kind_title} ({})", passkey.rp_id);
+                let named = format!("{title} ({})", passkey.rp_id);
                 let id = self.create_item(Kind::Login, &fields(&named))?;
                 Ok((id, named, PasskeySaved::Created))
             }
@@ -4929,9 +4975,9 @@ mod tests {
                 ],
             )
             .unwrap();
-        assert!(vault.export_passkey(keyed, b"wrong").is_err());
-        assert!(matches!(vault.export_passkey(plain, b"password"), Err(Error::NotFound)));
-        assert!(vault.export_passkey(keyed, b"password").unwrap().contains("\"relyingParty\": \"shop.test\""));
+        assert!(vault.export_passkey(keyed, None, b"wrong").is_err());
+        assert!(matches!(vault.export_passkey(plain, None, b"password"), Err(Error::NotFound)));
+        assert!(vault.export_passkey(keyed, None, b"password").unwrap().contains("\"relyingParty\": \"shop.test\""));
     }
 
     #[test]

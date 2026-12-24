@@ -392,6 +392,8 @@ pub struct Entry {
     pub tags: Vec<Tag>,
     #[uniffi(default)]
     pub passkey: Option<EntryPasskey>,
+    #[uniffi(default)]
+    pub passkeys: Vec<EntryPasskey>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -405,6 +407,10 @@ pub struct EntryPasskey {
     pub added: u64,
     #[uniffi(default = false)]
     pub updated: bool,
+    #[uniffi(default)]
+    pub label: String,
+    #[uniffi(default)]
+    pub used: Option<u64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -1406,7 +1412,7 @@ impl Tessera {
             notes: count(CoreKind::Note),
             cards: count(CoreKind::Card),
             ssh: count(CoreKind::Ssh),
-            passkeys: parsed.drafts.iter().filter(|draft| draft.changes.iter().any(|change| change.name == field::PASSKEY_KEY)).count() as u32,
+            passkeys: parsed.drafts.iter().map(|draft| webauthn::keys_in(&draft.changes)).sum::<usize>() as u32,
             total: parsed.drafts.len() as u32,
             skipped: parsed.skipped.iter().map(skipped_info).collect(),
             warnings: parsed.warnings.iter().map(warning_info).collect(),
@@ -1768,7 +1774,8 @@ impl Tessera {
         self.with(|vault| {
             let groups = vault.groups()?;
             let used = vault.used()?;
-            Ok(vault.entries()?.into_iter().filter_map(|item| entry(item, &groups, &used)).collect())
+            let keys = vault.passkeys_used()?;
+            Ok(vault.entries()?.into_iter().filter_map(|item| entry(item, &groups, &used, &keys)).collect())
         })
     }
 
@@ -1901,7 +1908,8 @@ impl Tessera {
         self.with(|vault| {
             let groups = vault.groups()?;
             let used = vault.used()?;
-            Ok(vault.trashed()?.into_iter().filter_map(|item| entry(item, &groups, &used)).collect())
+            let keys = vault.passkeys_used()?;
+            Ok(vault.trashed()?.into_iter().filter_map(|item| entry(item, &groups, &used, &keys)).collect())
         })
     }
 
@@ -1910,8 +1918,9 @@ impl Tessera {
         self.with(|vault| {
             let groups = vault.groups()?;
             let used = vault.used()?;
+            let keys = vault.passkeys_used()?;
             let item = vault.item(target)?;
-            let entry = entry(item, &groups, &used).ok_or(TesseraError::NotFound)?;
+            let entry = entry(item, &groups, &used, &keys).ok_or(TesseraError::NotFound)?;
             Ok(ItemDetails {
                 entry,
                 fields: fields(&item.content()),
@@ -1997,15 +2006,35 @@ impl Tessera {
         self.with(|vault| Ok(vault.restore_many(&ids)? as u32))
     }
 
-    pub fn export_passkey(&self, id: String, password: String) -> Outcome<String> {
+    pub fn export_passkey(&self, id: String, credential_id: Option<String>, password: String) -> Outcome<String> {
         let target = self::id(&id)?;
+        let credential = credential_id.as_deref().map(credential).transpose()?;
         let password = Zeroizing::new(password);
-        self.with(|vault| Ok(vault.export_passkey(target, password.as_bytes())?.to_string()))
+        self.with(|vault| Ok(vault.export_passkey(target, credential.as_deref(), password.as_bytes())?.to_string()))
     }
 
-    pub fn sign_passkey(&self, id: String, request: String, caller: PasskeyCaller) -> Outcome<String> {
+    pub fn sign_passkey(&self, id: String, credential_id: Option<String>, request: String, caller: PasskeyCaller) -> Outcome<String> {
         let target = self::id(&id)?;
-        self.with(|vault| Ok(vault.sign_passkey(target, &request, &caller.core())?))
+        let credential = credential_id.as_deref().map(credential).transpose()?;
+        self.with(|vault| {
+            let signed = vault.sign_passkey(target, credential.as_deref(), &request, &caller.core())?;
+            if let Some(credential) = &credential {
+                let _ = vault.mark_passkey_used(target, credential);
+            }
+            Ok(signed)
+        })
+    }
+
+    pub fn remove_passkey(&self, id: String, credential_id: String) -> Outcome<()> {
+        let target = self::id(&id)?;
+        let credential = credential(&credential_id)?;
+        self.with(|vault| Ok(vault.remove_passkey(target, &credential)?))
+    }
+
+    pub fn name_passkey(&self, id: String, credential_id: String, label: String) -> Outcome<()> {
+        let target = self::id(&id)?;
+        let credential = credential(&credential_id)?;
+        self.with(|vault| Ok(vault.name_passkey(target, &credential, &label)?))
     }
 
     pub fn create_passkey(&self, request: String, caller: PasskeyCaller) -> Outcome<CreatedPasskey> {
@@ -3210,7 +3239,13 @@ fn info(member: &Member, me: &str, seen: &std::collections::BTreeMap<String, u64
     }
 }
 
-fn entry(item: &Item, groups: &[tessera_core::Group], used: &std::collections::BTreeMap<tessera_core::Id, u64>) -> Option<Entry> {
+fn entry(
+    item: &Item,
+    groups: &[tessera_core::Group],
+    used: &std::collections::BTreeMap<tessera_core::Id, u64>,
+    keys: &std::collections::BTreeMap<(tessera_core::Id, Vec<u8>), u64>,
+) -> Option<Entry> {
+    let all = passkeys(item, keys);
     let kind = Kind::of(item.kind)?;
     let group = item.group().and_then(|id| groups.iter().find(|group| group.id == id));
     let modified = item
@@ -3239,22 +3274,32 @@ fn entry(item: &Item, groups: &[tessera_core::Group], used: &std::collections::B
         trashed: item.trashed_at(),
         used: used.get(&item.id).copied(),
         tags: item.tags().into_iter().map(Tag::from).collect(),
-        passkey: passkey(item),
+        passkey: all.first().cloned(),
+        passkeys: all,
     })
 }
 
-fn passkey(item: &Item) -> Option<EntryPasskey> {
-    let rp = item.value(field::PASSKEY_RP).filter(|rp| !rp.is_empty())?;
-    let credential_id = item.value(field::PASSKEY_ID).filter(|id| !id.is_empty())?;
-    let added = webauthn::added(item)?;
-    Some(EntryPasskey {
-        rp: rp.to_owned(),
-        credential_id: credential_id.to_owned(),
-        user_name: item.value(field::PASSKEY_NAME).unwrap_or_default().to_owned(),
-        discoverable: webauthn::discoverable(item),
-        added: added.millis,
-        updated: added.updated,
-    })
+fn credential(text: &str) -> Outcome<Vec<u8>> {
+    webauthn::decode(text).filter(|credential| !credential.is_empty()).ok_or_else(|| TesseraError::Invalid { detail: "the passkey id is not valid".into() })
+}
+
+fn passkeys(item: &Item, keys: &std::collections::BTreeMap<(tessera_core::Id, Vec<u8>), u64>) -> Vec<EntryPasskey> {
+    webauthn::Passkey::all(item)
+        .into_iter()
+        .filter_map(|passkey| {
+            let added = webauthn::added_for(item, &passkey.credential_id)?;
+            Some(EntryPasskey {
+                used: keys.get(&(item.id, passkey.credential_id.clone())).copied(),
+                credential_id: webauthn::encode(&passkey.credential_id),
+                rp: passkey.rp_id,
+                user_name: passkey.user_name,
+                discoverable: passkey.discoverable,
+                added: added.millis,
+                updated: added.updated,
+                label: passkey.label,
+            })
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -3386,6 +3431,25 @@ mod tests {
             [None, Some(("shop.test".into(), "AAEC".into(), "me@shop.test".into(), true, false, true))],
             "a passkey is listed without its private key, so a locked phone can still offer it, with the day it was added"
         );
+        let more = vec![
+            value("passkey.AAED.rp", "shop.test", false),
+            value("passkey.AAED.id", "AAED", false),
+            value("passkey.AAED.user", "dXNlcg", false),
+            value("passkey.AAED.name", "me@shop.test", false),
+            value("passkey.AAED.key", "AQIE", false),
+            value("passkey.AAED.discoverable", "false", false),
+        ];
+        second.update(shop.clone(), more).unwrap();
+        second.name_passkey(shop.clone(), "AAED".into(), "Second step".into()).unwrap();
+        let keys = |phone: &Tessera| phone.entries().unwrap().into_iter().find(|entry| entry.id == shop).unwrap().passkeys;
+        let listed: Vec<(String, String, bool)> = keys(&second).into_iter().map(|passkey| (passkey.credential_id, passkey.label, passkey.discoverable)).collect();
+        assert_eq!(listed, [("AAEC".into(), String::new(), true), ("AAED".into(), "Second step".into(), false)], "every key of the entry is listed in the order it was added");
+        let fields = second.item(shop.clone()).unwrap().fields;
+        assert!(fields.iter().find(|field| field.name == "passkey.AAED.key").is_some_and(|field| field.protected), "a second private key is a secret even when a client forgets to say so");
+        assert!(matches!(second.remove_passkey(shop.clone(), "not base64!".into()), Err(TesseraError::Invalid { .. })));
+        second.remove_passkey(shop.clone(), "AAEC".into()).unwrap();
+        let left = second.entries().unwrap().into_iter().find(|entry| entry.id == shop).unwrap();
+        assert_eq!((left.passkeys.len(), left.passkey.map(|passkey| passkey.credential_id)), (1, Some("AAED".into())), "the remaining key is still offered");
         let health = second.health().unwrap();
         let reused: Vec<Vec<&str>> = health.reused.iter().map(|group| group.iter().map(|entry| entry.id.as_str()).collect()).collect();
         assert_eq!(reused, [[mail.as_str(), shop.as_str()]]);
@@ -3476,6 +3540,7 @@ mod tests {
             used,
             tags,
             passkey: None,
+            passkeys: Vec::new(),
         };
         let entries = vec![
             entry("Gmail", Some("xoreodor@gmail.com"), None, vec![], None),

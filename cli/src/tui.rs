@@ -522,7 +522,7 @@ fn render_details(frame: &mut Frame, view: &View, area: Rect) {
     kind.push_str(item.entry.group.as_ref().map_or(GENERAL, |group| group.name.as_str()));
     lines.push(Line::from(Span::styled(kind, Paint::new().fg(MUTED))));
     lines.push(Line::default());
-    for field in item.fields.iter().filter(|field| field.name != field::TITLE) {
+    for field in crate::fields::shown(&item.fields) {
         let value = if field.name == field::TOTP {
             view.code.as_ref().map_or_else(|| MASK.to_owned(), |code| format!("{}  {}s", spaced(&code.code), code.remaining))
         } else {
@@ -710,6 +710,7 @@ mod tests {
             options: Vec::new(),
             markdown: false,
             passkey_added: None,
+            passkeys: Vec::new(),
         });
         let screen = |view: &View| {
             let mut terminal = Terminal::new(TestBackend::new(100, 20)).expect("a test terminal");

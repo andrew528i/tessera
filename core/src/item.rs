@@ -56,6 +56,7 @@ pub mod field {
     pub const PASSKEY_NAME: &str = "passkey.name";
     pub const PASSKEY_KEY: &str = "passkey.key";
     pub const PASSKEY_DISCOVERABLE: &str = "passkey.discoverable";
+    pub const PASSKEY_LABEL: &str = "passkey.label";
     pub const GROUP: &str = "group";
     pub const TRASHED: &str = "trashed";
     pub const SOURCE: &str = "source";
@@ -125,8 +126,27 @@ const SECRET_FIELDS: [&str; 9] = [
     field::INBOX_KEY,
 ];
 
+pub const PASSKEY_PARTS: [&str; 7] = ["rp", "id", "user", "name", "key", "discoverable", "label"];
+
+pub fn passkey_field(name: &str) -> Option<(Option<&str>, &str)> {
+    let rest = name.strip_prefix("passkey.")?;
+    let (slot, part) = match rest.rsplit_once('.') {
+        Some((slot, part)) if !slot.is_empty() && slot.chars().all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_')) => (Some(slot), part),
+        Some(_) => return None,
+        None => (None, rest),
+    };
+    PASSKEY_PARTS.contains(&part).then_some((slot, part))
+}
+
+pub fn passkey_field_name(slot: Option<&str>, part: &str) -> String {
+    match slot {
+        Some(slot) => format!("passkey.{slot}.{part}"),
+        None => format!("passkey.{part}"),
+    }
+}
+
 pub fn is_secret_field(name: &str) -> bool {
-    SECRET_FIELDS.contains(&name)
+    SECRET_FIELDS.contains(&name) || passkey_field(name).is_some_and(|(_, part)| part == "key")
 }
 
 pub fn is_billing_field(name: &str) -> bool {
@@ -137,10 +157,10 @@ pub fn is_known_field(name: &str) -> bool {
     use field::*;
     [
         TITLE, USERNAME, PASSWORD, URLS, NOTES, TOTP, CARD_HOLDER, CARD_NUMBER, CARD_EXPIRY, CARD_CVV, CARD_PIN,
-        SSH_PRIVATE, SSH_PUBLIC, SSH_PASSPHRASE, PASSKEY_RP, PASSKEY_ID, PASSKEY_USER, PASSKEY_NAME, PASSKEY_KEY, PASSKEY_DISCOVERABLE,
-        GROUP, TRASHED,
+        SSH_PRIVATE, SSH_PUBLIC, SSH_PASSPHRASE, GROUP, TRASHED,
     ]
     .contains(&name)
+        || passkey_field(name).is_some()
         || is_billing_field(name)
         || name.strip_prefix(CUSTOM_PREFIX).is_some_and(|custom| !custom.trim().is_empty())
 }
@@ -513,7 +533,7 @@ impl Item {
             wifi.then_some(Tag::Wifi),
             app.then_some(Tag::App),
             self.value(field::TOTP).is_some().then_some(Tag::Totp),
-            self.value(field::PASSKEY_KEY).is_some().then_some(Tag::Passkey),
+            self.fields.iter().any(|(name, field)| field.value.is_some() && passkey_field(name).is_some_and(|(_, part)| part == "key")).then_some(Tag::Passkey),
             self.live_attachments().next().is_some().then_some(Tag::Files),
         ]
         .into_iter()

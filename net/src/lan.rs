@@ -1,6 +1,8 @@
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
-const VIRTUAL: [&str; 10] = ["docker", "veth", "virbr", "br-", "tun", "tap", "wg", "tailscale", "zt", "ygg"];
+const VIRTUAL: [&str; 17] =
+    ["docker", "veth", "virbr", "br-", "tun", "tap", "wg", "tailscale", "zt", "ygg", "ppp", "nordlynx", "proton", "wwan", "rmnet", "ccmni", "v4-"];
+const VPN: [&str; 7] = ["tun", "wg", "tailscale", "ppp", "nordlynx", "proton", "ipsec"];
 const NEIGHBOURS: &str = "/proc/net/arp";
 const MAX_NEIGHBOURS: usize = 32;
 const COMPLETE: u32 = 0x2;
@@ -46,6 +48,16 @@ fn choose<'a>(interfaces: impl Iterator<Item = (&'a str, IpAddr)>, limit: usize)
 
 pub fn is_near(ip: IpAddr) -> bool {
     is_private(ip) || if_addrs::get_if_addrs().unwrap_or_default().iter().any(|interface| shares_network(&interface.addr, ip))
+}
+
+pub fn shares_any(addresses: &[IpAddr]) -> bool {
+    let interfaces = if_addrs::get_if_addrs().unwrap_or_default();
+    interfaces.iter().filter(|interface| !is_virtual(&interface.name)).any(|interface| addresses.iter().any(|ip| shares_network(&interface.addr, *ip)))
+}
+
+pub fn on_vpn() -> bool {
+    let interfaces = if_addrs::get_if_addrs().unwrap_or_default();
+    interfaces.iter().any(|interface| interface.is_oper_up() && VPN.iter().any(|prefix| interface.name.starts_with(prefix)))
 }
 
 fn is_private(ip: IpAddr) -> bool {
@@ -111,6 +123,7 @@ mod tests {
             ("lo", "127.0.0.1"),
             ("wg0", "10.8.0.2"),
             ("docker0", "172.17.0.1"),
+            ("rmnet_data0", "10.120.4.9"),
             ("wlan0", "fe80::1"),
             ("wlan0", "2001:db8::7"),
             ("wlan0", "fd00::7"),

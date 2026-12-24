@@ -59,4 +59,19 @@
     <string name="core_code_own">Questo è il codice di questo telefono. Scansiona quello dell’altro dispositivo.</string>
     <string name="core_code_has_vault">Questo dispositivo ha già una cassaforte. Scansiona il codice che Tessera mostra sul nuovo dispositivo.</string>
     <string name="core_device_removed">Questo dispositivo è stato rimosso dalla cassaforte. Reimposta Tessera su di esso e riprova.</string>
+    <string name="hint_mobile_data">Questo telefono usa i dati mobili. Collegalo allo stesso Wi-Fi dell’altro dispositivo.</string>
+    <string name="hint_no_network">Questo telefono non è connesso a nessuna rete. Collegalo allo stesso Wi-Fi dell’altro dispositivo.</string>
+    <string name="hint_not_allowed">Tessera non può raggiungere i dispositivi della tua rete. Senza questo permesso i due dispositivi non possono connettersi.</string>
+    <string name="hint_other_network">Il nuovo dispositivo sembra essere su un’altra rete</string>
+    <string name="hint_no_answer">Il nuovo dispositivo non risponde</string>
+    <string name="hint_check">Controlla che entrambi siano sulla stessa rete. Tessera continua a provare e proseguirà da solo.</string>
+    <string name="hint_goes_on">Il codice resta scansionato. Tessera proseguirà da solo appena la rete sarà disponibile.</string>
+    <string name="hint_reason_network">Uno dei due usa un altro Wi-Fi o una rete ospiti</string>
+    <string name="hint_reason_vpn_here">La VPN è attiva su questo telefono, disattivala un momento</string>
+    <string name="hint_reason_vpn_there">La VPN è attiva sul nuovo dispositivo</string>
+    <string name="hint_reason_firewall">Un firewall sul computer blocca la connessione</string>
+    <string name="hint_cable">Un computer può anche essere collegato via cavo allo stesso router.</string>
+    <string name="hint_open_wifi">Apri le impostazioni Wi-Fi</string>
+    <string name="hint_allow">Consenti</string>
+    <string name="join_nothing_yet">Non è ancora arrivato nulla. Controlla che l’altro dispositivo sia sullo stesso Wi-Fi, non su una rete ospiti o con i dati mobili, e disattiva la VPN su entrambi.</string>
 </resources>

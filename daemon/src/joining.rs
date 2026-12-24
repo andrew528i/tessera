@@ -7,7 +7,7 @@ use tessera_core::sync::Replica;
 use tessera_core::{Header, Keys, Vault};
 use tessera_net::arrival::{self, ArrivalNote, CODE_LIFETIME};
 use tessera_net::pairing::{self, kind_text};
-use tessera_net::{Arrival, ArrivalOptions, ArrivalStage, GuestState, Scanned, reach};
+use tessera_net::{Arrival, ArrivalOptions, ArrivalStage, GuestState, Network, Obstacle, Scanned, reach};
 use tokio::net::TcpListener;
 
 use crate::state::{Shared, lock};
@@ -202,6 +202,14 @@ pub fn guest_status(shared: &Arc<Shared>) -> Outcome<Option<GuestView>> {
             shared.note_firewall();
         }
     }
+    let network = Network::of_this_computer();
+    let obstacle = shared.guests.obstacle(network).map(|obstacle| match obstacle {
+        Obstacle::NotAllowed => "not-allowed",
+        Obstacle::MobileData => "mobile-data",
+        Obstacle::NoNetwork => "no-network",
+        Obstacle::OtherNetwork => "other-network",
+        Obstacle::NoAnswer => "no-answer",
+    });
     let state = match view.state {
         GuestState::Asking => "asking",
         GuestState::Connecting => "connecting",
@@ -214,7 +222,7 @@ pub fn guest_status(shared: &Arc<Shared>) -> Outcome<Option<GuestView>> {
         GuestState::Lost => "lost",
         GuestState::Expired => "expired",
     };
-    Ok(Some(GuestView { fingerprint: view.fingerprint, name: view.name, kind: view.kind.map(kind_text).unwrap_or_default().into(), known: view.known, state: state.into(), reached: view.reached }))
+    Ok(Some(GuestView { fingerprint: view.fingerprint, name: view.name, kind: view.kind.map(kind_text).unwrap_or_default().into(), known: view.known, state: state.into(), reached: view.reached, obstacle: obstacle.map(str::to_owned), vpn: network.vpn }))
 }
 
 pub fn guest_stop(shared: &Arc<Shared>, session: u64) {

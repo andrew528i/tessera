@@ -59,4 +59,19 @@
     <string name="core_code_own">Este es el código de este teléfono. Escanea el del otro dispositivo.</string>
     <string name="core_code_has_vault">Este dispositivo ya tiene una bóveda. Escanea el código que Tessera muestra en el dispositivo nuevo.</string>
     <string name="core_device_removed">Este dispositivo se eliminó de la bóveda. Restablece Tessera en él e inténtalo de nuevo.</string>
+    <string name="hint_mobile_data">Este teléfono usa datos móviles. Conéctalo a la misma red Wi-Fi que el otro dispositivo.</string>
+    <string name="hint_no_network">Este teléfono no está conectado a ninguna red. Conéctalo a la misma red Wi-Fi que el otro dispositivo.</string>
+    <string name="hint_not_allowed">Tessera no tiene permiso para conectarse a los dispositivos de tu red. Sin él, los dos dispositivos no pueden conectarse.</string>
+    <string name="hint_other_network">Parece que el dispositivo nuevo está en otra red</string>
+    <string name="hint_no_answer">El dispositivo nuevo no responde</string>
+    <string name="hint_check">Comprueba que los dos están en la misma red. Tessera sigue intentándolo y continuará solo.</string>
+    <string name="hint_goes_on">El código sigue escaneado. Tessera continuará solo en cuanto haya red.</string>
+    <string name="hint_reason_network">Uno usa otra red Wi-Fi o una red de invitados</string>
+    <string name="hint_reason_vpn_here">La VPN está activada en este teléfono, desactívala un momento</string>
+    <string name="hint_reason_vpn_there">La VPN está activada en el dispositivo nuevo</string>
+    <string name="hint_reason_firewall">Un cortafuegos del ordenador bloquea la conexión</string>
+    <string name="hint_cable">Un ordenador también puede estar conectado por cable al mismo router.</string>
+    <string name="hint_open_wifi">Abrir los ajustes de Wi-Fi</string>
+    <string name="hint_allow">Permitir</string>
+    <string name="join_nothing_yet">Aún no ha llegado nada. Comprueba que el otro dispositivo está en la misma red Wi-Fi, no en una de invitados ni con datos móviles, y desactiva la VPN en ambos.</string>
 </resources>

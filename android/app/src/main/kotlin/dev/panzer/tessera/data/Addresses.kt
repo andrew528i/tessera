@@ -1,8 +1,6 @@
 package dev.panzer.tessera.data
 
 import android.content.Context
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
@@ -38,14 +36,7 @@ object Addresses {
         return host.takeIf { it.isNotBlank() }?.let { it to number }
     }
 
-    fun wifi(context: Context): String? {
-        val manager = context.getSystemService(ConnectivityManager::class.java) ?: return null
-        val network = manager.activeNetwork ?: return null
-        val capabilities = manager.getNetworkCapabilities(network) ?: return null
-        if (!capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) return null
-        val properties = manager.getLinkProperties(network) ?: return null
-        return properties.linkAddresses.map { it.address }.firstOrNull { it is Inet4Address && !it.isLoopbackAddress }?.hostAddress
-    }
+    fun wifi(context: Context): String? = LocalNetwork.place(context)?.address
 }
 
 class NoPeers : Exception("No other device of the vault is reachable")

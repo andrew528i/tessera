@@ -151,9 +151,10 @@ fn blocked(mut code: JoinCode) -> JoinCode {
 async fn the_host_reaches_the_new_device_asks_once_and_brings_the_vault() {
     let host = Host::new("Pixel");
     let laptop = Newcomer::new(CODE_LIFETIME).await;
-    host.scan(laptop.code());
     let (header, keys) = Vault::unlock(&host.path, PASSWORD).unwrap().invite_keys().unwrap();
+    let id = host.expect(laptop.code());
     assert!(host.guests.view().unwrap().name.is_empty() && host.guests.admit(header, &keys).is_err(), "nobody is added before it has said who it is");
+    tokio::spawn(reach(host.service.clone(), id));
     laptop.until(ArrivalStage::Confirm).await;
     host.until(GuestState::Asking).await;
     assert_eq!(laptop.view().host.as_deref(), Some("Pixel"));
@@ -180,8 +181,8 @@ async fn a_new_device_behind_a_firewall_calls_the_host_itself() {
     let code = laptop.code();
     assert!(laptop.arrival.tags().contains(&code.tag()), "the announcement of the host is recognised by its tag");
     host.scan(blocked(code));
-    host.admit().await;
     laptop.arrival.found(vec![address]);
+    host.admit().await;
     laptop.until(ArrivalStage::Joined).await;
     host.until(GuestState::Joined).await;
     assert_eq!(laptop.titles(), 1);

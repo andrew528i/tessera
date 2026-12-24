@@ -59,4 +59,19 @@
     <string name="core_code_own">Este é o código deste celular. Escaneie o do outro dispositivo.</string>
     <string name="core_code_has_vault">Este dispositivo já tem um cofre. Escaneie o código que o Tessera mostra no novo dispositivo.</string>
     <string name="core_device_removed">Este dispositivo foi removido do cofre. Redefina o Tessera nele e tente de novo.</string>
+    <string name="hint_mobile_data">Este celular está usando dados móveis. Conecte-o ao mesmo Wi-Fi do outro dispositivo.</string>
+    <string name="hint_no_network">Este celular não está conectado a nenhuma rede. Conecte-o ao mesmo Wi-Fi do outro dispositivo.</string>
+    <string name="hint_not_allowed">O Tessera não tem permissão para acessar dispositivos na sua rede. Sem isso, os dois dispositivos não conseguem se conectar.</string>
+    <string name="hint_other_network">O novo dispositivo parece estar em outra rede</string>
+    <string name="hint_no_answer">O novo dispositivo não responde</string>
+    <string name="hint_check">Verifique se os dois estão na mesma rede. O Tessera continua tentando e segue sozinho.</string>
+    <string name="hint_goes_on">O código continua escaneado. O Tessera segue sozinho assim que houver rede.</string>
+    <string name="hint_reason_network">Um deles usa outro Wi-Fi ou uma rede de convidados</string>
+    <string name="hint_reason_vpn_here">A VPN está ligada neste celular, desligue-a por um momento</string>
+    <string name="hint_reason_vpn_there">A VPN está ligada no novo dispositivo</string>
+    <string name="hint_reason_firewall">Um firewall no computador bloqueia a conexão</string>
+    <string name="hint_cable">Um computador também pode estar ligado por cabo ao mesmo roteador.</string>
+    <string name="hint_open_wifi">Abrir configurações de Wi-Fi</string>
+    <string name="hint_allow">Permitir</string>
+    <string name="join_nothing_yet">Nada chegou ainda. Verifique se o outro dispositivo está no mesmo Wi-Fi, não em uma rede de convidados nem nos dados móveis, e desligue a VPN em ambos.</string>
 </resources>

@@ -59,4 +59,19 @@
     <string name="core_code_own">Это код этого телефона. Отсканируйте код другого устройства.</string>
     <string name="core_code_has_vault">На этом устройстве уже есть хранилище. Отсканируйте код, который Tessera показывает на новом устройстве.</string>
     <string name="core_device_removed">Это устройство было удалено из хранилища. Сбросьте на нём Tessera и попробуйте ещё раз.</string>
+    <string name="hint_mobile_data">Телефон использует мобильный интернет. Подключите его к той же сети Wi-Fi, что и другое устройство.</string>
+    <string name="hint_no_network">Телефон не подключён к сети. Подключите его к той же сети Wi-Fi, что и другое устройство.</string>
+    <string name="hint_not_allowed">Tessera не разрешено подключаться к устройствам в вашей сети. Без этого два устройства не смогут соединиться.</string>
+    <string name="hint_other_network">Похоже, новое устройство находится в другой сети</string>
+    <string name="hint_no_answer">Новое устройство не отвечает</string>
+    <string name="hint_check">Проверьте, что оба устройства в одной сети. Tessera продолжает попытки и продолжит сама.</string>
+    <string name="hint_goes_on">Код уже отсканирован. Как только появится сеть, Tessera продолжит сама.</string>
+    <string name="hint_reason_network">Одно из них в другой сети Wi-Fi или в гостевой</string>
+    <string name="hint_reason_vpn_here">На этом телефоне включён VPN, выключите его ненадолго</string>
+    <string name="hint_reason_vpn_there">На новом устройстве включён VPN</string>
+    <string name="hint_reason_firewall">Брандмауэр на компьютере блокирует подключение</string>
+    <string name="hint_cable">Компьютер может быть подключён к тому же роутеру и кабелем.</string>
+    <string name="hint_open_wifi">Открыть настройки Wi-Fi</string>
+    <string name="hint_allow">Разрешить</string>
+    <string name="join_nothing_yet">Пока ничего не пришло. Проверьте, что другое устройство в той же сети Wi-Fi, а не в гостевой и не на мобильном интернете, и выключите VPN на обоих.</string>
 </resources>

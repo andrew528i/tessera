@@ -27,7 +27,7 @@ use tessera_net::invites::INVITE_MILLIS;
 use tessera_net::arrival::{self, ArrivalNote, CODE_LIFETIME};
 use tessera_net::pairing;
 use tessera_net::{
-    Arrival, ArrivalOptions, ArrivalStage, Codes, GuestState, Guests, Identity, Invite, Invites, PeerClient, PeerService, Scanned, Trust, reach, serve,
+    Arrival, ArrivalOptions, ArrivalStage, Codes, GuestState, Guests, Identity, Invite, Invites, Network, Obstacle, PeerClient, PeerService, Scanned, Trust, reach, serve,
 };
 use tokio::runtime::Runtime;
 use tokio::sync::{broadcast, oneshot};
@@ -1228,6 +1228,41 @@ pub struct GuestInfo {
     pub reached: Option<bool>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct NetworkState {
+    pub local: bool,
+    pub mobile: bool,
+    pub vpn: bool,
+    pub allowed: bool,
+}
+
+impl From<NetworkState> for Network {
+    fn from(state: NetworkState) -> Self {
+        Self { local: state.local, mobile: state.mobile, vpn: state.vpn, allowed: state.allowed }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum NetworkObstacle {
+    NotAllowed,
+    MobileData,
+    NoNetwork,
+    OtherNetwork,
+    NoAnswer,
+}
+
+impl From<Obstacle> for NetworkObstacle {
+    fn from(obstacle: Obstacle) -> Self {
+        match obstacle {
+            Obstacle::NotAllowed => Self::NotAllowed,
+            Obstacle::MobileData => Self::MobileData,
+            Obstacle::NoNetwork => Self::NoNetwork,
+            Obstacle::OtherNetwork => Self::OtherNetwork,
+            Obstacle::NoAnswer => Self::NoAnswer,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum CodeOwner {
     NewDevice,
@@ -1802,6 +1837,14 @@ impl Tessera {
             },
             reached: view.reached,
         })
+    }
+
+    pub fn network_missing(&self, network: NetworkState) -> Option<NetworkObstacle> {
+        Network::from(network).missing().map(Into::into)
+    }
+
+    pub fn guest_obstacle(&self, network: NetworkState) -> Option<NetworkObstacle> {
+        self.guests.obstacle(network.into()).map(Into::into)
     }
 
     pub fn guest_stop(&self) {

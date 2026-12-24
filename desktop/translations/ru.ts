@@ -165,12 +165,12 @@
 <context>
     <name>AddDeviceDialog</name>
     <message>
-        <location filename="../qml/AddDeviceDialog.qml" line="+107" />
+        <location filename="../qml/AddDeviceDialog.qml" line="+114" />
         <source>Add a device</source>
         <translation>Добавить устройство</translation>
     </message>
     <message>
-        <location line="-56" />
+        <location line="-61" />
         <source>This device already has a vault. Scan the code that Tessera shows on the new device.</source>
         <translation>На этом устройстве уже есть хранилище. Отсканируйте код, который Tessera показывает на новом устройстве.</translation>
     </message>
@@ -181,6 +181,21 @@
     </message>
     <message>
         <location line="+44" />
+        <source>This computer is not connected to a network</source>
+        <translation>Этот компьютер не подключён к сети</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>The new device seems to be in another network</source>
+        <translation>Похоже, новое устройство находится в другой сети</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>The new device does not answer</source>
+        <translation>Новое устройство не отвечает</translation>
+    </message>
+    <message>
+        <location line="+3" />
         <source>Add “%1” to your vault?</source>
         <translation>Добавить «%1» в хранилище?</translation>
     </message>
@@ -286,12 +301,12 @@
         <translation>Скопировано</translation>
     </message>
     <message>
-        <location line="-215" />
+        <location line="-220" />
         <source>Paste the link from the new device first</source>
         <translation>Сначала вставьте ссылку с нового устройства</translation>
     </message>
     <message>
-        <location line="+178" />
+        <location line="+183" />
         <source>The new device shows its link after “I already use Tessera on another device” → “Use a link”.</source>
         <translation>Новое устройство показывает ссылку после «Я уже пользуюсь Tessera на другом устройстве» → «По ссылке».</translation>
     </message>
@@ -307,6 +322,16 @@
     </message>
     <message>
         <location line="+27" />
+        <source>Connect it to the same network as the new device. The code stays scanned, and Tessera goes on by itself.</source>
+        <translation>Подключите его к той же сети, что и новое устройство. Код уже отсканирован, Tessera продолжит сама.</translation>
+    </message>
+    <message>
+        <location line="+3" />
+        <source>Check that both are in the same network. Tessera keeps trying and goes on by itself.</source>
+        <translation>Проверьте, что оба устройства в одной сети. Tessera продолжает попытки и продолжит сама.</translation>
+    </message>
+    <message>
+        <location line="+3" />
         <source>This phone gets a copy of everything in your vault. Add it only if it is yours and you see it in front of you.</source>
         <translation>Этот телефон получит копию всего хранилища. Добавляйте его, только если он ваш и находится перед вами.</translation>
     </message>
@@ -342,12 +367,12 @@
     </message>
     <message>
         <location line="+1" />
-        <location line="+24" />
+        <location line="+46" />
         <source>Your devices can now connect to this computer to stay in sync. You can change this in Settings.</source>
         <translation>Теперь ваши устройства могут подключаться к этому компьютеру для синхронизации. Это можно изменить в настройках.</translation>
     </message>
     <message>
-        <location line="-22" />
+        <location line="-44" />
         <source>Open the code on the new device again and scan it.</source>
         <translation>Снова откройте код на новом устройстве и отсканируйте его.</translation>
     </message>
@@ -362,7 +387,27 @@
         <translation>Отсканируйте код, который новое устройство показывает сейчас.</translation>
     </message>
     <message>
-        <location line="+19" />
+        <location line="+21" />
+        <source>VPN is on on this computer, turn it off for a moment</source>
+        <translation>На этом компьютере включён VPN, выключите его ненадолго</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>One of them uses another Wi-Fi, a guest network or mobile data</source>
+        <translation>Одно из них в другой сети Wi-Fi, в гостевой сети или на мобильном интернете</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>VPN is on on the new device</source>
+        <translation>На новом устройстве включён VPN</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>A firewall on the new computer blocks the connection</source>
+        <translation>Брандмауэр на новом компьютере блокирует подключение</translation>
+    </message>
+    <message>
+        <location line="+18" />
         <source>Enter your master password on the new device to open the vault there.</source>
         <translation>Введите мастер-пароль на новом устройстве, чтобы открыть там хранилище.</translation>
     </message>
@@ -392,7 +437,7 @@
         <translation>Добавить</translation>
     </message>
     <message>
-        <location line="-188" />
+        <location line="-216" />
         <source>Could not check the connection setting</source>
         <translation>Не удалось проверить настройку подключения</translation>
     </message>
@@ -407,12 +452,12 @@
         <translation>Код подключения</translation>
     </message>
     <message>
-        <location line="+152" />
+        <location line="+158" />
         <source>If that was not you, choose Start over on the new device and scan its new code.</source>
         <translation>Если это были не вы, выберите «Начать заново» на новом устройстве и отсканируйте новый код.</translation>
     </message>
     <message>
-        <location line="+49" />
+        <location line="+71" />
         <source>Done</source>
         <translation>Готово</translation>
     </message>
@@ -722,8 +767,8 @@
     </message>
     <message>
         <location line="+9" />
-        <source>Connect both devices to the same network, not to a guest one: guest networks often keep devices apart. Turn off VPN on both and scan again.</source>
-        <translation>Подключите оба устройства к одной сети, но не к гостевой: такие сети часто изолируют устройства друг от друга. Выключите VPN на обоих и отсканируйте код ещё раз.</translation>
+        <source>Nothing came yet? The other device has to be in the same network as this computer: the same Wi-Fi or a cable to the same router, not a guest network and not mobile data. Turn off VPN on both.</source>
+        <translation>Пока ничего не пришло? Другое устройство должно быть в одной сети с этим компьютером: в той же сети Wi-Fi или подключено кабелем к тому же роутеру, а не в гостевой сети и не на мобильном интернете. Выключите VPN на обоих.</translation>
     </message>
 </context>
 <context>
@@ -3452,7 +3497,7 @@
         <translation>Это не код Tessera.</translation>
     </message>
     <message>
-        <location line="+64" />
+        <location line="+69" />
         <source>Confirm on %1</source>
         <translation>Подтвердите на %1</translation>
     </message>
@@ -3543,12 +3588,12 @@
         <translation>Скопировано</translation>
     </message>
     <message>
-        <location line="-241" />
+        <location line="-246" />
         <source>Paste the link from the other device first</source>
         <translation>Сначала вставьте ссылку с другого устройства</translation>
     </message>
     <message>
-        <location line="+196" />
+        <location line="+201" />
         <source>The device that has your vault shows its link under Devices → Add a device.</source>
         <translation>Устройство, где есть ваше хранилище, показывает свою ссылку в разделе «Устройства» → «Добавить устройство».</translation>
     </message>

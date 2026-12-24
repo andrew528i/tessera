@@ -93,6 +93,11 @@ Item {
         running: page.active && page.mode === "code" && !page.arriving
         onTriggered: page.main.api.lookForCamera()
     }
+    Timer {
+        interval: 40000
+        running: page.active && page.stage === "waiting" && page.mode === "code"
+        onTriggered: connectionHelp.open = true
+    }
     onStageChanged: if (active && stage === "joined") main.api.requestStatus()
 
     Flickable {

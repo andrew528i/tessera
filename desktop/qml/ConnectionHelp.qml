@@ -24,7 +24,7 @@ ColumnLayout {
         Layout.fillWidth: true
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap
-        text: qsTr("Connect both devices to the same network, not to a guest one: guest networks often keep devices apart. Turn off VPN on both and scan again.")
+        text: qsTr("Nothing came yet? The other device has to be in the same network as this computer: the same Wi-Fi or a cable to the same router, not a guest network and not mobile data. Turn off VPN on both.")
         color: theme.placeholderText
         font.pixelSize: theme.fontSmall
     }

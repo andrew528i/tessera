@@ -9,12 +9,13 @@ use tessera_core::{Error, Header, Keys, Result};
 
 use crate::identity::Identity;
 use crate::lan;
+use crate::obstacle::{Network, Obstacle};
 use crate::pairing::{JoinCode, Side, kind_from, proof, proven};
 use crate::pb::{GuestStage, HostAnswer, MeetReply, MeetRequest};
 
 pub const GUEST_LIFETIME: Duration = Duration::from_secs(5 * 60);
 const SILENT: Duration = Duration::from_secs(12);
-const FOUND_WITHIN: Duration = Duration::from_secs(20);
+const FOUND_WITHIN: Duration = Duration::from_secs(7);
 const LINGER: Duration = Duration::from_secs(30);
 
 enum Decision {
@@ -147,6 +148,13 @@ impl Guests {
         self.inbound.store(true, Ordering::Relaxed);
     }
 
+    pub fn obstacle(&self, network: Network) -> Option<Obstacle> {
+        let current = self.lock();
+        let guest = current.as_ref().filter(|guest| matches!(guest.state(), GuestState::Connecting | GuestState::Unreachable | GuestState::Lost))?;
+        let silent = guest.heard.is_none_or(|heard| heard.elapsed() > SILENT);
+        silent.then(|| network.obstacle(&guest.code.addresses, guest.scanned.elapsed() > FOUND_WITHIN)).flatten()
+    }
+
     pub(crate) fn identity(&self) -> Arc<Identity> {
         self.identity.clone()
     }
@@ -157,7 +165,8 @@ impl Guests {
         if guest.heard.is_some_and(|heard| heard.elapsed() < SILENT / 3) {
             return Some((guest.code.peer.clone(), Vec::new()));
         }
-        let near = guest.code.addresses.iter().filter(|ip| lan::is_near(**ip)).map(|ip| SocketAddr::new(*ip, guest.code.port)).collect();
+        let online = !lan::own_addresses(1).is_empty();
+        let near = guest.code.addresses.iter().filter(|ip| ip.is_loopback() || online && lan::is_near(**ip)).map(|ip| SocketAddr::new(*ip, guest.code.port)).collect();
         Some((guest.code.peer.clone(), near))
     }
 

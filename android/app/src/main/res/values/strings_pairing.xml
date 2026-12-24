@@ -59,4 +59,19 @@
     <string name="core_code_own">This is the code of this phone. Scan the code of the other device.</string>
     <string name="core_code_has_vault">This device already has a vault. Scan the code that Tessera shows on the new device.</string>
     <string name="core_device_removed">This device was removed from the vault. Reset Tessera on it and try again.</string>
+    <string name="hint_mobile_data">This phone uses mobile data. Connect it to the same Wi-Fi as the other device.</string>
+    <string name="hint_no_network">This phone is not connected to a network. Connect it to the same Wi-Fi as the other device.</string>
+    <string name="hint_not_allowed">Tessera is not allowed to reach devices on your network. Without this, the two devices cannot connect.</string>
+    <string name="hint_other_network">The new device seems to be in another network</string>
+    <string name="hint_no_answer">The new device does not answer</string>
+    <string name="hint_check">Check that both are in the same network. Tessera keeps trying and goes on by itself.</string>
+    <string name="hint_goes_on">The code stays scanned. Tessera goes on by itself as soon as the network is there.</string>
+    <string name="hint_reason_network">One of them uses another Wi-Fi or a guest network</string>
+    <string name="hint_reason_vpn_here">VPN is on on this phone, turn it off for a moment</string>
+    <string name="hint_reason_vpn_there">VPN is on on the new device</string>
+    <string name="hint_reason_firewall">A firewall on the computer blocks the connection</string>
+    <string name="hint_cable">A computer may also use a cable to the same router.</string>
+    <string name="hint_open_wifi">Open Wi-Fi settings</string>
+    <string name="hint_allow">Allow</string>
+    <string name="join_nothing_yet">Nothing came yet. Check that the other device is in the same Wi-Fi, not in a guest network or on mobile data, and turn off VPN on both.</string>
 </resources>

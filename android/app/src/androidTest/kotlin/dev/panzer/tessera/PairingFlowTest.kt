@@ -125,6 +125,59 @@ class PairingFlowTest {
         waitFor("device:Spare phone")
     }
 
+    private fun openAddDevice() {
+        click("settings")
+        waitFor("devices")
+        compose.onNodeWithTag("devices").performScrollTo().performClick()
+        click("addDevice")
+        waitFor("guestScan")
+    }
+
+    @Test
+    fun onMobileDataThePhoneSaysSoAtOnceAndGoesOnWhenWifiComes() {
+        runBlocking {
+            app.settings.setSetupSeen(SETUP_VERSION)
+            app.vault.createVault(PASSWORD, "Emulator")
+            app.vault.enter()
+        }
+        spare.joinStart("Spare phone")
+        val shown = checkNotNull(spare.joinStatus().link)
+        openAddDevice()
+        try {
+            device.executeShellCommand("svc data enable")
+            device.executeShellCommand("svc wifi disable")
+            waitFor("hint:MOBILE_DATA")
+            shot("hint-1-before-the-scan")
+            ScannedCodes.show(shown)
+            click("guestScan")
+            compose.waitUntil(20_000) { !compose.exists("scanner") && compose.exists("hint:MOBILE_DATA") }
+            shot("hint-2-mobile-data")
+        } finally {
+            device.executeShellCommand("svc wifi enable")
+        }
+        waitFor("guestAllow", 90_000)
+        shot("hint-3-goes-on")
+        click("guestAllow")
+        waitFor("guestDone")
+    }
+
+    @Test
+    fun aSilentDeviceIsExplainedWhileTesseraKeepsTrying() {
+        runBlocking {
+            app.settings.setSetupSeen(SETUP_VERSION)
+            app.vault.createVault(PASSWORD, "Emulator")
+            app.vault.enter()
+        }
+        spare.joinStart("Spare phone")
+        val shown = checkNotNull(spare.joinStatus().link)
+        spare.joinStop()
+        openAddDevice()
+        ScannedCodes.show(shown)
+        click("guestScan")
+        waitFor("hint:NO_ANSWER")
+        shot("hint-4-no-answer")
+    }
+
     @Test
     fun thisNewPhoneShowsACodeNamesTheHostAndMayStartOver() {
         spare.createVault(PASSWORD, "Spare phone")

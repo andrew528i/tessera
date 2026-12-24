@@ -1134,6 +1134,8 @@ pub struct GuestView {
     pub known: bool,
     pub state: String,
     pub reached: Option<bool>,
+    pub obstacle: Option<String>,
+    pub vpn: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -165,12 +165,12 @@
 <context>
     <name>AddDeviceDialog</name>
     <message>
-        <location filename="../qml/AddDeviceDialog.qml" line="+107" />
+        <location filename="../qml/AddDeviceDialog.qml" line="+114" />
         <source>Add a device</source>
         <translation>デバイスを追加</translation>
     </message>
     <message>
-        <location line="-56" />
+        <location line="-61" />
         <source>This device already has a vault. Scan the code that Tessera shows on the new device.</source>
         <translation>このデバイスにはすでに保管庫があります。新しいデバイスの Tessera に表示されたコードを読み取ってください。</translation>
     </message>
@@ -181,6 +181,21 @@
     </message>
     <message>
         <location line="+44" />
+        <source>This computer is not connected to a network</source>
+        <translation>このパソコンはネットワークに接続されていません</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>The new device seems to be in another network</source>
+        <translation>新しいデバイスは別のネットワークに接続されているようです</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>The new device does not answer</source>
+        <translation>新しいデバイスから応答がありません</translation>
+    </message>
+    <message>
+        <location line="+3" />
         <source>Add “%1” to your vault?</source>
         <translation>「%1」を保管庫に追加しますか？</translation>
     </message>
@@ -286,12 +301,12 @@
         <translation>コピー済み</translation>
     </message>
     <message>
-        <location line="-215" />
+        <location line="-220" />
         <source>Paste the link from the new device first</source>
         <translation>先に新しいデバイスのリンクを貼り付けてください</translation>
     </message>
     <message>
-        <location line="+178" />
+        <location line="+183" />
         <source>The new device shows its link after “I already use Tessera on another device” → “Use a link”.</source>
         <translation>新しいデバイスで「別のデバイスで Tessera を使用中」→「リンクを使う」を選ぶと、リンクが表示されます。</translation>
     </message>
@@ -307,6 +322,16 @@
     </message>
     <message>
         <location line="+27" />
+        <source>Connect it to the same network as the new device. The code stays scanned, and Tessera goes on by itself.</source>
+        <translation>新しいデバイスと同じネットワークに接続してください。コードは読み取り済みなので、Tessera が自動的に続行します。</translation>
+    </message>
+    <message>
+        <location line="+3" />
+        <source>Check that both are in the same network. Tessera keeps trying and goes on by itself.</source>
+        <translation>両方が同じネットワークにあるか確認してください。Tessera は接続を試し続け、つながると自動的に続行します。</translation>
+    </message>
+    <message>
+        <location line="+3" />
         <source>This phone gets a copy of everything in your vault. Add it only if it is yours and you see it in front of you.</source>
         <translation>このスマートフォンは保管庫の全内容のコピーを受け取ります。自分のもので、目の前にある場合だけ追加してください。</translation>
     </message>
@@ -342,12 +367,12 @@
     </message>
     <message>
         <location line="+1" />
-        <location line="+24" />
+        <location line="+46" />
         <source>Your devices can now connect to this computer to stay in sync. You can change this in Settings.</source>
         <translation>ほかのデバイスがこのパソコンに接続して同期できるようになりました。この動作は「設定」で変更できます。</translation>
     </message>
     <message>
-        <location line="-22" />
+        <location line="-44" />
         <source>Open the code on the new device again and scan it.</source>
         <translation>新しいデバイスでもう一度コードを表示し、読み取ってください。</translation>
     </message>
@@ -362,7 +387,27 @@
         <translation>新しいデバイスに今表示されているコードを読み取ってください。</translation>
     </message>
     <message>
-        <location line="+19" />
+        <location line="+21" />
+        <source>VPN is on on this computer, turn it off for a moment</source>
+        <translation>このパソコンで VPN がオンになっている（一時的にオフにしてください）</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>One of them uses another Wi-Fi, a guest network or mobile data</source>
+        <translation>どちらかが別の Wi-Fi、ゲスト用ネットワーク、モバイルデータ通信のいずれかを使っている</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>VPN is on on the new device</source>
+        <translation>新しいデバイスで VPN がオンになっている</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>A firewall on the new computer blocks the connection</source>
+        <translation>新しいパソコンのファイアウォールが接続を遮断している</translation>
+    </message>
+    <message>
+        <location line="+18" />
         <source>Enter your master password on the new device to open the vault there.</source>
         <translation>新しいデバイスでマスターパスワードを入力すると、そちらで保管庫が開きます。</translation>
     </message>
@@ -392,7 +437,7 @@
         <translation>追加</translation>
     </message>
     <message>
-        <location line="-188" />
+        <location line="-216" />
         <source>Could not check the connection setting</source>
         <translation>接続設定を確認できませんでした</translation>
     </message>
@@ -407,12 +452,12 @@
         <translation>ペアリングコード</translation>
     </message>
     <message>
-        <location line="+152" />
+        <location line="+158" />
         <source>If that was not you, choose Start over on the new device and scan its new code.</source>
         <translation>心当たりがない場合は、新しいデバイスで最初からやり直し、新しいコードを読み取ってください。</translation>
     </message>
     <message>
-        <location line="+49" />
+        <location line="+71" />
         <source>Done</source>
         <translation>完了</translation>
     </message>
@@ -722,8 +767,8 @@
     </message>
     <message>
         <location line="+9" />
-        <source>Connect both devices to the same network, not to a guest one: guest networks often keep devices apart. Turn off VPN on both and scan again.</source>
-        <translation>両方のデバイスを、ゲスト用ではない同じネットワークに接続してください。ゲスト用ネットワークではデバイス同士が通信できないことがよくあります。両方の VPN をオフにして、もう一度読み取ってください。</translation>
+        <source>Nothing came yet? The other device has to be in the same network as this computer: the same Wi-Fi or a cable to the same router, not a guest network and not mobile data. Turn off VPN on both.</source>
+        <translation>まだ何も届きませんか？ もう一方のデバイスは、このパソコンと同じネットワーク（同じ Wi-Fi、または同じルーターへの有線接続）に接続してください。ゲスト用ネットワークやモバイルデータ通信では接続できません。両方の VPN をオフにしてください。</translation>
     </message>
 </context>
 <context>
@@ -3444,7 +3489,7 @@
         <translation>これは Tessera のコードではありません。</translation>
     </message>
     <message>
-        <location line="+64" />
+        <location line="+69" />
         <source>Confirm on %1</source>
         <translation>%1 で確認してください</translation>
     </message>
@@ -3535,12 +3580,12 @@
         <translation>コピー済み</translation>
     </message>
     <message>
-        <location line="-241" />
+        <location line="-246" />
         <source>Paste the link from the other device first</source>
         <translation>先にもう一方のデバイスのリンクを貼り付けてください</translation>
     </message>
     <message>
-        <location line="+196" />
+        <location line="+201" />
         <source>The device that has your vault shows its link under Devices → Add a device.</source>
         <translation>保管庫があるデバイスの「デバイス」→「デバイスを追加」にリンクが表示されます。</translation>
     </message>

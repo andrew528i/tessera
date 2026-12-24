@@ -13,6 +13,8 @@ AppDialog {
     readonly property string shown: guest ? "guest" : main.joiningResult.length > 0 ? "joined" : mode
     readonly property bool finished: state === "joined" || shown === "joined"
     readonly property bool ended: finished || state === "taken" || state === "cancelled" || state === "expired" || state === "declined"
+    readonly property string obstacle: guest && guest.obstacle ? guest.obstacle : ""
+    readonly property bool silent: obstacle === "no-answer" || obstacle === "other-network"
     readonly property real room: dialog.parent ? dialog.parent.height : 600
     objectName: "addDeviceDialog"
     visible: main.addDeviceOpen
@@ -93,6 +95,11 @@ AppDialog {
                 wrapMode: Text.WordWrap
                 text: {
                     const name = dialog.guest ? dialog.guest.name : ""
+                    switch (dialog.obstacle) {
+                    case "no-network": return qsTr("This computer is not connected to a network")
+                    case "other-network": return qsTr("The new device seems to be in another network")
+                    case "no-answer": return qsTr("The new device does not answer")
+                    }
                     switch (dialog.state) {
                     case "asking": return qsTr("Add “%1” to your vault?").arg(name)
                     case "connecting": return name.length > 0 ? qsTr("Connecting to %1…").arg(name) : qsTr("Connecting to the new device…")
@@ -276,6 +283,12 @@ AppDialog {
                     wrapMode: Text.WordWrap
                     text: {
                         const name = dialog.guest ? dialog.guest.name : ""
+                        if (dialog.obstacle === "no-network") {
+                            return qsTr("Connect it to the same network as the new device. The code stays scanned, and Tessera goes on by itself.")
+                        }
+                        if (dialog.silent) {
+                            return qsTr("Check that both are in the same network. Tessera keeps trying and goes on by itself.")
+                        }
                         switch (dialog.state) {
                         case "asking": return dialog.guest.kind === "mobile" ? qsTr("This phone gets a copy of everything in your vault. Add it only if it is yours and you see it in front of you.")
                             : qsTr("This computer gets a copy of everything in your vault. Add it only if it is yours and you see it in front of you.")
@@ -301,6 +314,28 @@ AppDialog {
                     running: visible
                     Layout.preferredWidth: 24
                     Layout.preferredHeight: 24
+                }
+            }
+            ColumnLayout {
+                objectName: "guestReasons"
+                visible: dialog.shown === "guest" && dialog.silent
+                Layout.fillWidth: true
+                spacing: theme.spaceS
+                Repeater {
+                    model: {
+                        const here = dialog.guest && dialog.guest.vpn ? [qsTr("VPN is on on this computer, turn it off for a moment")] : []
+                        const network = [qsTr("One of them uses another Wi-Fi, a guest network or mobile data")]
+                        const rest = [qsTr("VPN is on on the new device")].concat(dialog.obstacle === "no-answer" ? [qsTr("A firewall on the new computer blocks the connection")] : [])
+                        return dialog.obstacle === "no-answer" ? here.concat(network, rest) : network.concat(here, rest)
+                    }
+                    delegate: Label {
+                        required property string modelData
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        text: "•  " + modelData
+                        color: theme.windowText
+                        font.pixelSize: theme.fontBody
+                    }
                 }
             }
             Label {

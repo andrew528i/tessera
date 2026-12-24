@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -58,17 +59,21 @@ import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.Addresses
 import dev.panzer.tessera.data.Clipboard
 import dev.panzer.tessera.data.CoreMessages
+import dev.panzer.tessera.data.LocalNetwork
 import dev.panzer.tessera.data.Permissions
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.components.DisabledReason
 import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.OutlinedButton
+import dev.panzer.tessera.ui.components.Panel
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QrCode
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.TesseraTextField
 import dev.panzer.tessera.ui.theme.Palette
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import uniffi.tessera.CodeOwner
@@ -78,11 +83,13 @@ import uniffi.tessera.InviteInfo
 import uniffi.tessera.JoinInfo
 import uniffi.tessera.JoinNote
 import uniffi.tessera.JoinStage
+import uniffi.tessera.NetworkObstacle
 
 private enum class Way { Scan, Show, Link }
 
 private const val POLL_MILLIS = 700L
 private const val RENEW_MILLIS = 30_000L
+private const val QUIET_MILLIS = 40_000L
 
 @Composable
 private fun PairingPage(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
@@ -105,6 +112,62 @@ private fun ColumnScope.Code(link: String, tag: String) {
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         QrCode(link, stringResource(R.string.devices_pairing_code), modifier = Modifier.padding(vertical = 8.dp).size(minOf(maxWidth, 320.dp)), tag = tag)
     }
+}
+
+@Composable
+@SuppressLint("InlinedApi")
+private fun ColumnScope.NetworkHint(obstacle: NetworkObstacle, scanned: Boolean) {
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    val asking = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted && activity?.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_LOCAL_NETWORK) == false) Grants(context).appInfo()
+    }
+    val said = when (obstacle) {
+        NetworkObstacle.MOBILE_DATA -> R.string.hint_mobile_data
+        NetworkObstacle.NO_NETWORK -> R.string.hint_no_network
+        NetworkObstacle.NOT_ALLOWED -> R.string.hint_not_allowed
+        NetworkObstacle.OTHER_NETWORK -> R.string.hint_other_network
+        NetworkObstacle.NO_ANSWER -> R.string.hint_no_answer
+    }
+    val silent = obstacle == NetworkObstacle.OTHER_NETWORK || obstacle == NetworkObstacle.NO_ANSWER
+    Panel(Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("networkHint")) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(said), style = MaterialTheme.typography.titleMedium, color = Palette.text, modifier = Modifier.testTag("hint:$obstacle"))
+            if (silent) {
+                Text(stringResource(R.string.hint_check), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
+                val vpn = LocalNetwork.state(context).vpn
+                val reasons = listOfNotNull(
+                    R.string.hint_reason_vpn_here.takeIf { vpn && obstacle == NetworkObstacle.NO_ANSWER },
+                    R.string.hint_reason_network,
+                    R.string.hint_reason_vpn_here.takeIf { vpn && obstacle == NetworkObstacle.OTHER_NETWORK },
+                    R.string.hint_reason_vpn_there,
+                    R.string.hint_reason_firewall.takeIf { obstacle == NetworkObstacle.NO_ANSWER },
+                )
+                reasons.forEach { Text("•  " + stringResource(it), style = MaterialTheme.typography.bodyMedium, color = Palette.text) }
+                Text(stringResource(R.string.hint_cable), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+            } else if (scanned) {
+                Text(stringResource(R.string.hint_goes_on), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
+            }
+            if (obstacle == NetworkObstacle.NOT_ALLOWED) {
+                PrimaryButton(text = stringResource(R.string.hint_allow), onClick = { asking.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) }, tag = "hintAllow")
+            } else {
+                OutlinedButton(stringResource(R.string.hint_open_wifi), onClick = { LocalNetwork.choose(context) }, tag = "hintWifi")
+            }
+        }
+    }
+}
+
+@Composable
+private fun rememberMissing(): NetworkObstacle? {
+    val vault = TesseraApplication.of(LocalContext.current).vault
+    var missing by remember { mutableStateOf<NetworkObstacle?>(null) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            missing = vault.networkMissing()
+            delay(2 * POLL_MILLIS)
+        }
+    }
+    return missing
 }
 
 @Composable
@@ -149,6 +212,8 @@ fun JoinScreen(initialLink: String?, onBack: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var join by remember { mutableStateOf<JoinInfo?>(null) }
+    var pairing by remember { mutableStateOf<Job?>(null) }
+    val missing = rememberMissing()
     val startScanning = rememberScanning(onDenied = { error = resources.getString(R.string.edit_camera_off_explanation) }) {
         error = null
         scanning = true
@@ -157,11 +222,17 @@ fun JoinScreen(initialLink: String?, onBack: () -> Unit) {
     fun pair() {
         busy = true
         error = null
-        scope.launch(Dispatchers.Main.immediate) {
+        pairing = scope.launch(Dispatchers.Main.immediate) {
             runCatching {
-                if (vault.codeOwner(link) == CodeOwner.NEW_DEVICE) error = resources.getString(R.string.join_other_new_device)
+                val newDevice = vault.codeOwner(link) == CodeOwner.NEW_DEVICE
+                while (!newDevice && vault.networkMissing() != null) delay(POLL_MILLIS)
+                vault.followNetwork()
+                if (newDevice) error = resources.getString(R.string.join_other_new_device)
                 else vault.pair(link, name.trim().ifEmpty { "Phone" })
-            }.onFailure { error = describe(context, it) }
+            }.onFailure {
+                if (it is CancellationException) throw it
+                error = describe(context, it)
+            }
             busy = false
             round++
         }
@@ -174,6 +245,8 @@ fun JoinScreen(initialLink: String?, onBack: () -> Unit) {
         }
     }
     val leave = {
+        pairing?.cancel()
+        busy = false
         if (scanning) scanning = false else if (way == Way.Scan) onBack() else way = Way.Scan
         error = null
     }
@@ -204,9 +277,9 @@ fun JoinScreen(initialLink: String?, onBack: () -> Unit) {
 
     PairingPage(stringResource(R.string.join_title), leave) {
         when {
-            way == Way.Show -> Shown(join, error, onRenew = { scope.launch(Dispatchers.Main.immediate) { vault.joinRenew() } }, onStartOver = { way = Way.Scan })
+            way == Way.Show -> Shown(join, error, missing, onRenew = { scope.launch(Dispatchers.Main.immediate) { vault.joinRenew() } }, onStartOver = { way = Way.Scan })
             busy && scanning -> {
-                Said(stringResource(R.string.join_connecting), tag = "joinConnecting")
+                missing?.let { NetworkHint(it, scanned = true) } ?: Said(stringResource(R.string.join_connecting), tag = "joinConnecting")
                 Working()
             }
             scanning -> {
@@ -223,6 +296,7 @@ fun JoinScreen(initialLink: String?, onBack: () -> Unit) {
             }
             way == Way.Link -> {
                 Said(stringResource(R.string.join_link_text))
+                missing?.let { NetworkHint(it, scanned = busy) }
                 TesseraTextField(value = link, onValueChange = { link = it; linkTouched = true; error = null }, label = stringResource(R.string.pair_link), monospace = true, tag = "link")
                 DisabledReason(stringResource(R.string.reason_pair_link), tag = "pairReason", show = link.isBlank() && linkTouched)
                 TesseraTextField(value = name, onValueChange = { name = it }, label = stringResource(R.string.start_device_name), imeAction = ImeAction.Done, onDone = { if (link.isNotBlank()) pair() }, tag = "deviceName")
@@ -241,13 +315,22 @@ fun JoinScreen(initialLink: String?, onBack: () -> Unit) {
 }
 
 @Composable
-private fun ColumnScope.Shown(join: JoinInfo?, error: String?, onRenew: () -> Unit, onStartOver: () -> Unit) {
+private fun ColumnScope.Shown(join: JoinInfo?, error: String?, missing: NetworkObstacle?, onRenew: () -> Unit, onStartOver: () -> Unit) {
     val context = LocalContext.current
     if (error != null) {
         Said(error, Palette.danger, "joinError")
         return
     }
     val host = join?.host.orEmpty()
+    if (missing != null && (join == null || join.stage == JoinStage.WAITING || join.stage == JoinStage.NO_NETWORK)) {
+        NetworkHint(missing, scanned = false)
+        return
+    }
+    var quiet by remember { mutableStateOf(false) }
+    if (join?.stage == JoinStage.WAITING) LaunchedEffect(Unit) {
+        delay(QUIET_MILLIS)
+        quiet = true
+    }
     when (join?.stage) {
         null -> Working()
         JoinStage.WAITING -> {
@@ -259,7 +342,7 @@ private fun ColumnScope.Shown(join: JoinInfo?, error: String?, onRenew: () -> Un
             }
             Said(stringResource(R.string.join_show_text), Palette.text, "joinShowText")
             join.link?.let { Code(it, "joinCode") }
-            Said(stringResource(R.string.join_same_network))
+            Said(stringResource(if (quiet) R.string.join_nothing_yet else R.string.join_same_network), if (quiet) Palette.warning else Palette.muted, "joinHelp")
         }
         JoinStage.NO_NETWORK -> Said(stringResource(R.string.join_no_network), Palette.warning, "joinNoNetwork")
         JoinStage.EXPIRED -> {
@@ -296,6 +379,8 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
     var invite by remember { mutableStateOf<InviteInfo?>(null) }
     var joined by remember { mutableStateOf<String?>(null) }
     var guest by remember { mutableStateOf<GuestInfo?>(null) }
+    var obstacle by remember { mutableStateOf<NetworkObstacle?>(null) }
+    val missing = rememberMissing()
     val startScanning = rememberScanning(onDenied = { error = resources.getString(R.string.edit_camera_off_explanation) }) {
         error = null
         scanning = true
@@ -308,6 +393,7 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
         scope.launch(Dispatchers.Main.immediate) {
             runCatching {
                 vault.expectGuest(text)
+                obstacle = vault.guestObstacle()
                 guest = vault.guest()
                 scanning = false
             }.onFailure { error = describe(context, it) }
@@ -325,6 +411,8 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
         LaunchedEffect(Unit) {
             while (true) {
                 delay(POLL_MILLIS)
+                runCatching { vault.followNetwork() }
+                obstacle = vault.guestObstacle()
                 vault.guest()?.let { guest = it }
             }
         }
@@ -371,6 +459,7 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
         when {
             current != null -> Guest(
                 current,
+                obstacle,
                 error,
                 onAnswer = { allow ->
                     scope.launch(Dispatchers.Main.immediate) {
@@ -390,6 +479,7 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
                 PrimaryButton(text = stringResource(R.string.guest_done), onClick = onBack, tag = "guestDone")
             }
             scanning -> {
+                missing?.let { NetworkHint(it, scanned = false) }
                 Scanner(stringResource(R.string.guest_scan_text), round, onResult = ::expect, onCancel = { scanning = false; error = null })
                 if (busy) Working()
                 error?.let { Said(it, Palette.danger, "scanError") }
@@ -415,6 +505,7 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
             }
             else -> {
                 Said(stringResource(R.string.guest_text), tag = "guestText")
+                missing?.let { NetworkHint(it, scanned = false) }
                 error?.let { Said(it, Palette.danger, "scanError") }
                 PrimaryButton(text = stringResource(R.string.guest_scan), onClick = startScanning, modifier = Modifier.fillMaxWidth(), tag = "guestScan")
                 OutlinedButton(stringResource(R.string.guest_show), onClick = { error = null; way = Way.Show }, modifier = Modifier.fillMaxWidth(), tag = "showInvite")
@@ -425,7 +516,12 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
 }
 
 @Composable
-private fun ColumnScope.Guest(guest: GuestInfo, error: String?, onAnswer: (Boolean) -> Unit, onAgain: () -> Unit, onDone: () -> Unit) {
+private fun ColumnScope.Guest(guest: GuestInfo, obstacle: NetworkObstacle?, error: String?, onAnswer: (Boolean) -> Unit, onAgain: () -> Unit, onDone: () -> Unit) {
+    if (obstacle != null) {
+        NetworkHint(obstacle, scanned = true)
+        Working()
+        return
+    }
     val name = guest.name
     val title = when (guest.stage) {
         GuestStage.ASKING -> stringResource(R.string.guest_ask, name)

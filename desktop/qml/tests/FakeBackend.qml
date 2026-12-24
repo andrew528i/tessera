@@ -194,6 +194,22 @@ QtObject {
     function applyThemeDark(dark) { appliedThemeDark = dark; record("applyThemeDark", [dark]) }
     function dismissSetup() { prefs.setupDone = true; record("dismissSetup"); commit() }
     function setListen(enabled, temporary) { record("setListen", [enabled, !!temporary]) }
+    function joinStart() { record("joinStart") }
+    function joinStatus() { record("joinStatus") }
+    function joinRenew() { record("joinRenew") }
+    function joinStop() { record("joinStop") }
+    function joinLeave() { record("joinLeave") }
+    function joinLink(link) { record("joinLink", [link]) }
+    function firewallSeen() { record("firewallSeen") }
+    function guestExpect(link) { record("guestExpect", [link]) }
+    function guestAnswer(allow) { record("guestAnswer", [allow]) }
+    function guestStatus() { record("guestStatus") }
+    function guestStop() { record("guestStop") }
+    function lookForCamera() { record("lookForCamera") }
+    function openCamera(source) { record("openCamera", [source]) }
+    function closeCamera() { record("closeCamera") }
+    function scannedEditorTotp(editor, path, site, oldTotp, text) { record("scannedEditorTotp", [editor, path, site, oldTotp, text]) }
+    function watchDevices() { record("watchDevices") }
     function addDevice(name) { record("addDevice", [name]) }
     function renameDevice(fingerprint, name) { record("renameDevice", [fingerprint, name]) }
     function removeDevice(fingerprint) { record("removeDevice", [fingerprint]) }
@@ -222,7 +238,6 @@ QtObject {
     function deleteHiddenSpace(password) { record("deleteHiddenSpace", [password]) }
     function recover(password) { record("recover", [password]) }
     function initVault(password, confirm, name, importAfter, hidden, hiddenConfirm) { record("initVault", [password, confirm, name, importAfter, hidden, hiddenConfirm]) }
-    function joinVault(link, password, name) { record("joinVault", [link, password, name]) }
     function restoreBackup(path, password, name) { record("restoreBackup", [path, password, name]) }
     function finishOnboarding() {
         info = Object.assign({}, info, { "vault": true, "unlocked": true })

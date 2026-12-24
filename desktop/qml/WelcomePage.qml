@@ -19,9 +19,6 @@ Item {
         createRepeat.text = ""
         createHiddenPassword.text = ""
         createHiddenRepeat.text = ""
-        joinLink.text = ""
-        joinPassword.text = ""
-        joinName.text = ""
         restorePassword.text = ""
         restoreName.text = ""
         createHidden = false
@@ -41,12 +38,6 @@ Item {
         }
         main.api.initVault(createPassword.field.text, createRepeat.field.text, createName.field.text, main.welcomeImport, createHidden ? createHiddenPassword.field.text : "", createHidden ? createHiddenRepeat.field.text : "")
     }
-    function submitJoin() {
-        if (!welcomeRoot.joinReady) {
-            return
-        }
-        main.api.joinVault(joinLink.field.text, joinPassword.field.text, joinName.field.text)
-    }
     function submitRestore() {
         if (!welcomeRoot.restoreReady) {
             return
@@ -59,10 +50,6 @@ Item {
         : createHidden && createHiddenRepeat.text.length === 0 ? qsTr("Type the hidden password again to confirm it")
         : ""
     readonly property bool createReady: !main.wizardBusy && createReason.length === 0 && createPassword.issue.length === 0 && createRepeat.issue.length === 0 && (!createHidden || (createHiddenPassword.issue.length === 0 && createHiddenRepeat.issue.length === 0))
-    readonly property string joinReason: joinLink.text.length === 0 ? qsTr("Paste the pairing link from the other device")
-        : joinPassword.text.length === 0 ? qsTr("Enter the master password to join the vault")
-        : ""
-    readonly property bool joinReady: !main.wizardBusy && joinReason.length === 0 && joinPassword.issue.length === 0
     readonly property string restoreReason: restorePath.length === 0 ? qsTr("Choose a Tessera backup file to restore")
         : restorePassword.text.length === 0 ? qsTr("Enter the password you set when the backup was made")
         : ""
@@ -172,30 +159,13 @@ Item {
         }
         Label { objectName: "createHint"; Layout.fillWidth: true; wrapMode: Text.WordWrap; visible: text.length > 0 && !main.wizardBusy; text: welcomeRoot.createReason; color: theme.placeholderText; font.pixelSize: theme.fontSmall }
     }
-    ColumnLayout {
+    JoinPage {
         objectName: "welcomeJoin"
-        anchors.centerIn: parent
-        width: Math.min(420, parent.width)
-        spacing: theme.spaceL
+        main: welcomeRoot.main
+        anchors.fill: parent
         visible: main.welcomeMode === "join"
-        Label { text: qsTr("Join your vault from another device"); color: theme.windowText; font.pixelSize: theme.fontTitle; font.weight: Font.DemiBold }
-        Label {
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            color: theme.placeholderText
-            font.pixelSize: theme.fontSmall
-            text: qsTr("On the other device open Devices → Add a device and copy the pairing link here.")
-        }
-        LabeledField { id: joinLink; objectName: "joinLink"; label: qsTr("Pairing link"); onAccepted: welcomeRoot.submitJoin() }
-        LabeledField { id: joinPassword; objectName: "joinPassword"; label: qsTr("Master password"); secret: true; issue: text.length > 0 && text.length < 8 ? qsTr("The master password needs at least 8 characters") : ""; onAccepted: welcomeRoot.submitJoin() }
-        LabeledField { id: joinName; objectName: "joinName"; label: qsTr("Device name"); hint: qsTr("Blank uses this computer's name"); onAccepted: welcomeRoot.submitJoin() }
-        Label { objectName: "joinError"; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.wizardError; color: theme.danger; font.pixelSize: theme.fontSmall }
-        RowLayout {
-            spacing: theme.spaceM
-            OverlayButton { objectName: "joinSubmit"; variant: "primary"; text: main.wizardBusy ? qsTr("Joining…") : qsTr("Join the vault"); enabled: welcomeRoot.joinReady; onClicked: welcomeRoot.submitJoin() }
-            OverlayButton { variant: "quiet"; objectName: "joinBack"; text: qsTr("Back"); enabled: !main.wizardBusy; onClicked: welcomeRoot.goto("choices") }
-        }
-        Label { objectName: "joinHint"; Layout.fillWidth: true; wrapMode: Text.WordWrap; visible: text.length > 0 && !main.wizardBusy; text: welcomeRoot.joinReason; color: theme.placeholderText; font.pixelSize: theme.fontSmall }
+        active: visible && welcomeRoot.visible
+        onBackRequested: welcomeRoot.goto("choices")
     }
     ColumnLayout {
         objectName: "welcomeRestore"

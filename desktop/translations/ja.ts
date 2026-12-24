@@ -4,28 +4,29 @@
 <context>
     <name>Activity</name>
     <message>
-        <location filename="../qml/Activity.qml" line="+170" />
+        <location filename="../qml/Activity.qml" line="+231" />
         <source>Journal</source>
         <translation>ジャーナル</translation>
     </message>
     <message>
-        <location line="-3" />
+        <location line="-4" />
+        <location line="+1" />
         <source>Back</source>
         <translation>戻る</translation>
     </message>
     <message>
-        <location line="+59" />
+        <location line="+156" />
         <source>Undone</source>
         <translation>元に戻しました</translation>
     </message>
     <message>
-        <location line="+14" />
-        <location line="+52" />
+        <location line="-8" />
+        <location line="+37" />
         <source>Undo</source>
         <translation>元に戻す</translation>
     </message>
     <message>
-        <location line="-64" />
+        <location line="-288" />
         <source>Export</source>
         <translation>エクスポート</translation>
     </message>
@@ -40,7 +41,7 @@
         <translation>インポート</translation>
     </message>
     <message>
-        <location line="+8" />
+        <location line="+40" />
         <source>Saved “%1” to Tessera</source>
         <translation>「%1」を Tessera に保存しました</translation>
     </message>
@@ -70,7 +71,7 @@
         <translation>%1件のエントリを追加</translation>
     </message>
     <message>
-        <location line="+3" />
+        <location line="+9" />
         <source>%1 skipped by you</source>
         <translation>%1件をスキップ</translation>
     </message>
@@ -80,82 +81,83 @@
         <translation>1件の重複をスキップ</translation>
     </message>
     <message>
-        <location line="+2" />
+        <location line="+0" />
         <source>%1 duplicates skipped</source>
         <translation>%1件の重複をスキップ</translation>
     </message>
     <message>
-        <location line="+2" />
+        <location line="+5" />
         <source>The file holds nothing new</source>
         <translation>ファイルに新しい内容はありません</translation>
     </message>
     <message>
-        <location line="-51" />
+        <location line="-28" />
         <source>Exported entries: %1</source>
         <translation>エクスポートした項目: %1</translation>
     </message>
     <message>
-        <location line="+28" />
+        <location line="+65" />
         <source>Nothing here yet</source>
         <translation>まだ何もありません</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="125"/>
+        <location line="-51" />
         <source>1 entry updated</source>
         <translation>1 件の項目を更新しました</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="125"/>
+        <location line="+0" />
         <source>%1 entries updated</source>
         <translation>%1 件の項目を更新しました</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="137"/>
+        <location line="+12" />
         <source>%1 entries left in the recycle bin</source>
         <translation>%1 件をごみ箱に残しました</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml" line="206"/>
+        <location line="+40" />
         <source>Imports, exports and saves made while locked appear here.</source>
         <translation>インポート、エクスポート、ロック中の保存履歴がここに表示されます。</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml"/>
+        <location line="-171" />
+        <location line="+182" />
         <source>Could not load the journal</source>
         <translation>履歴を読み込めませんでした</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml"/>
+        <location line="-174" />
         <source>Could not undo the import</source>
         <translation>インポートを元に戻せませんでした</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml"/>
+        <location line="+114" />
         <source>1 entry copied</source>
         <translation>1 件をコピーしました</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml"/>
+        <location line="+0" />
         <source>%1 entries copied</source>
         <translation>%1 件をコピーしました</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml"/>
+        <location line="+9" />
         <source>1 entry left in the recycle bin</source>
         <translation>1 件をごみ箱に残しました</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml"/>
+        <location line="+41" />
         <source>Import from a file…</source>
         <translation>インポート…</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml"/>
+        <location line="+12" />
         <source>Try again</source>
         <translation>もう一度試す</translation>
     </message>
     <message>
-        <location filename="../qml/Activity.qml"/>
+        <location line="+115" />
         <source>Undo: %1, %2</source>
         <translation>元に戻す: %1、%2</translation>
     </message>
@@ -163,110 +165,254 @@
 <context>
     <name>AddDeviceDialog</name>
     <message>
-        <location filename="../qml/AddDeviceDialog.qml" line="+32" />
+        <location filename="../qml/AddDeviceDialog.qml" line="+101" />
         <source>Add a device</source>
         <translation>デバイスを追加</translation>
     </message>
     <message>
-        <location line="+8" />
-        <source>Other devices can reach this computer only while it accepts connections.</source>
-        <translation>他のデバイスは、接続を受け入れている間のみ、このコンピュータにアクセスできます。</translation>
+        <location line="-56" />
+        <source>This device already has a vault. Scan the code that Tessera shows on the new device.</source>
+        <translation>このデバイスにはすでに保管庫があります。新しいデバイスの Tessera に表示されたコードを読み取ってください。</translation>
     </message>
     <message>
-        <location line="+7" />
-        <location line="+8" />
-        <source>Set by your system configuration</source>
-        <translation>システム構成によって設定されます</translation>
+        <location line="+2" />
+        <source>This is not a Tessera code.</source>
+        <translation>これは Tessera のコードではありません。</translation>
     </message>
     <message>
-        <location line="-8" />
-        <source>Let other devices connect</source>
-        <translation>他のデバイスを接続できるようにする</translation>
-    </message>
-    <message>
-        <location line="+12" />
-        <source>Device name (optional)</source>
-        <translation>新しいデバイスの名前（省略可）</translation>
-    </message>
-    <message>
-        <location line="+6" />
-        <source>Show code</source>
-        <translation>コードを表示</translation>
-    </message>
-    <message>
-        <location line="+48" />
-        <source>Scan it in Tessera on the other phone. On a computer run this while Tessera stays open here:</source>
-        <translation>もう一方のスマートフォンの Tessera でスキャンしてください。パソコンの場合は、この画面で Tessera を開いたまま次のコマンドを実行してください：</translation>
-    </message>
-    <message>
-        <location line="+36" />
-        <source>Works once, %1:%2 left</source>
-        <translation>1 回のみ有効 · 残り %1:%2</translation>
-    </message>
-    <message>
-        <location line="+7" />
-        <source>Copy command</source>
-        <translation>コマンドをコピー</translation>
+        <location line="+44" />
+        <source>Add “%1” to your vault?</source>
+        <translation>「%1」を保管庫に追加しますか？</translation>
     </message>
     <message>
         <location line="+1" />
+        <source>Connecting to %1…</source>
+        <translation>%1 に接続しています…</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>%1 cannot be reached</source>
+        <translation>%1 に接続できません</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Copying your vault to %1…</source>
+        <translation>%1 に保管庫をコピーしています…</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>%1 was added</source>
+        <translation>%1 を追加しました</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Another device already used this code</source>
+        <translation>このコードは別のデバイスで使用済みです</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>%1 stopped waiting</source>
+        <translation>%1 は待機を終了しました</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>The connection to %1 was lost</source>
+        <translation>%1 との接続が切れました</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>The code has expired</source>
+        <translation>コードの有効期限が切れました</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>%1 was not added</source>
+        <translation>%1 は追加されませんでした</translation>
+    </message>
+    <message>
+        <location line="+17" />
+        <source>Open Tessera on the new device, choose “I already use Tessera on another device” and scan this code.</source>
+        <translation>新しいデバイスで Tessera を開き、「別のデバイスで Tessera を使用中」を選んで、このコードを読み取ってください。</translation>
+    </message>
+    <message>
+        <location line="+43" />
+        <source>Both devices need to be on the same network. The code renews itself and works for one device.</source>
+        <translation>両方のデバイスを同じネットワークに接続してください。コードは自動的に更新され、1 台だけに使えます。</translation>
+    </message>
+    <message>
+        <location line="+8" />
+        <source>Does the new device show a code itself?</source>
+        <translation>新しいデバイスのほうにコードが表示されていますか？</translation>
+    </message>
+    <message>
+        <location line="+11" />
+        <source>Scan it with the camera</source>
+        <translation>カメラで読み取る</translation>
+    </message>
+    <message>
+        <location line="+5" />
+        <source>Use a link</source>
+        <translation>リンクを使う</translation>
+    </message>
+    <message>
+        <location line="+17" />
+        <source>Show the code on the screen of the new device to this camera.</source>
+        <translation>新しいデバイスの画面のコードを、このカメラに向けてください。</translation>
+    </message>
+    <message>
+        <location line="+11" />
+        <source>Copy the link of this vault to the new device, or paste the link that the new device shows.</source>
+        <translation>この保管庫のリンクを新しいデバイスに送るか、新しいデバイスに表示されたリンクを貼り付けてください。</translation>
+    </message>
+    <message>
+        <location line="+7" />
+        <source>Link from the new device</source>
+        <translation>新しいデバイスのリンク</translation>
+    </message>
+    <message>
+        <location line="+20" />
+        <source>Continue</source>
+        <translation>続ける</translation>
+    </message>
+    <message>
+        <location line="+7" />
+        <location line="+2" />
         <source>Copied</source>
         <translation>コピー済み</translation>
     </message>
     <message>
+        <location line="-2" />
+        <source>Copy the link of this vault</source>
+        <translation>この保管庫のリンクをコピー</translation>
+    </message>
+    <message>
+        <location line="+11" />
+        <source>Paste the link from the new device first</source>
+        <translation>先に新しいデバイスのリンクを貼り付けてください</translation>
+    </message>
+    <message>
+        <location line="+24" />
+        <source>This phone gets a copy of everything in your vault. Add it only if it is yours and you see it in front of you.</source>
+        <translation>このスマートフォンは保管庫の全内容のコピーを受け取ります。自分のもので、目の前にある場合だけ追加してください。</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>This computer gets a copy of everything in your vault. Add it only if it is yours and you see it in front of you.</source>
+        <translation>このパソコンは保管庫の全内容のコピーを受け取ります。自分のもので、目の前にある場合だけ追加してください。</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>%1 is already in your vault.</source>
+        <translation>%1 はすでに保管庫に追加されています。</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Connect both devices to the same network, not to a guest one, and turn off VPN on both. Tessera keeps trying.</source>
+        <translation>両方のデバイスをゲスト用ではない同じネットワークに接続し、VPN をオフにしてください。Tessera は接続を試し続けます。</translation>
+    </message>
+    <message>
         <location line="+2" />
-        <location line="+5" />
+        <source>Keep both devices on and Tessera open on them.</source>
+        <translation>両方のデバイスの電源を入れたまま、Tessera を開いておいてください。</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Enter your master password on %1 to open the vault there.</source>
+        <translation>%1 でマスターパスワードを入力すると、そちらで保管庫が開きます。</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Other devices cannot reach it yet, %1 shows what to do.</source>
+        <translation>ほかのデバイスからはまだ接続できません。対処方法は %1 に表示されます。</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <location line="+24" />
+        <source>Your devices can now connect to this computer to stay in sync. You can change this in Settings.</source>
+        <translation>ほかのデバイスがこのパソコンに接続して同期できるようになりました。この動作は「設定」で変更できます。</translation>
+    </message>
+    <message>
+        <location line="-23" />
+        <source>If that was not you, choose Start over on %1 and scan its new code.</source>
+        <translation>心当たりがない場合は、%1 で最初からやり直し、新しいコードを読み取ってください。</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Open the code on the new device again and scan it.</source>
+        <translation>新しいデバイスでもう一度コードを表示し、読み取ってください。</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Tessera tries again by itself. Keep both devices on and on the same network.</source>
+        <translation>Tessera は自動的に再試行します。両方のデバイスの電源を入れたまま、同じネットワークに接続しておいてください。</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Scan the code that the new device shows now.</source>
+        <translation>新しいデバイスに今表示されているコードを読み取ってください。</translation>
+    </message>
+    <message>
+        <location line="+19" />
+        <source>Enter your master password on the new device to open the vault there.</source>
+        <translation>新しいデバイスでマスターパスワードを入力すると、そちらで保管庫が開きます。</translation>
+    </message>
+    <message>
+        <location line="+14" />
+        <source>Back</source>
+        <translation>戻る</translation>
+    </message>
+    <message>
+        <location line="+7" />
+        <source>Start again</source>
+        <translation>やり直す</translation>
+    </message>
+    <message>
+        <location line="+6" />
         <source>Cancel</source>
         <translation>キャンセル</translation>
     </message>
     <message>
-        <source>Other devices cannot add themselves until this computer accepts connections.</source>
-        <translation>このコンピューターが接続を許可するまで、他のデバイスは追加できません。</translation>
+        <location line="+0" />
+        <source>Do not add</source>
+        <translation>追加しない</translation>
     </message>
     <message>
-        <source>Other devices cannot add themselves: set by your system configuration</source>
-        <translation>他のデバイスは追加できません: システム構成によって設定されています</translation>
+        <location line="+7" />
+        <source>Add</source>
+        <translation>追加</translation>
     </message>
     <message>
+        <location line="-195" />
         <source>Could not check the connection setting</source>
         <translation>接続設定を確認できませんでした</translation>
     </message>
     <message>
+        <location line="+4" />
         <source>Retry</source>
         <translation>再試行</translation>
     </message>
     <message>
-        <source>Allow other devices to connect first</source>
-        <translation>先に他のデバイスの接続を許可してください</translation>
-    </message>
-    <message>
+        <location line="-24" />
         <source>Pairing code</source>
         <translation>ペアリングコード</translation>
     </message>
     <message>
-        <source>Scan it in Tessera on another device. On another computer run this while Tessera stays open here:</source>
-        <translation>もう一方のデバイスの Tessera でスキャンします。別のコンピューターでは、ここで Tessera を開いたまま次のコマンドを実行します:</translation>
-    </message>
-    <message>
+        <location line="+208" />
         <source>Done</source>
         <translation>完了</translation>
-    </message>
-    <message>
-        <source>The new device has to be on the same network as this computer. It copies your whole vault from this computer, even if your other devices are off.</source>
-        <translation>新しいデバイスはこのコンピューターと同じネットワークにある必要があります。他のデバイスの電源が切れていても、このコンピューターから保管庫全体をコピーします。</translation>
     </message>
 </context>
 <context>
     <name>BankCard</name>
     <message>
-        <location filename="../qml/BankCard.qml" line="+37" />
-        <location line="+152" />
+        <location filename="../qml/BankCard.qml" line="+41" />
+        <location line="+132" />
         <location line="+52" />
         <source>Copy %1</source>
         <translation>%1をコピー</translation>
     </message>
     <message>
-        <location line="-167" />
+        <location line="-147" />
         <source>Hide %1</source>
         <translation>%1を非表示</translation>
     </message>
@@ -276,7 +422,7 @@
         <translation>%1を表示</translation>
     </message>
     <message>
-        <location line="+128" />
+        <location line="+108" />
         <source>Card holder</source>
         <translation>カード名義人</translation>
     </message>
@@ -296,27 +442,165 @@
         <source>PIN</source>
         <translation>PIN</translation>
     </message>
-    <message>
-        <source>Hide</source>
-        <translation>非表示</translation>
-    </message>
-    <message>
-        <source>Show</source>
-        <translation>表示</translation>
-    </message>
 </context>
 <context>
     <name>Banner</name>
     <message>
-        <location filename="../qml/Banner.qml" line="+64" />
+        <location filename="../qml/Banner.qml" line="+75" />
         <source>Close</source>
         <translation>閉じる</translation>
     </message>
 </context>
 <context>
+    <name>BrowserPairing</name>
+    <message>
+        <location filename="../qml/BrowserPairing.qml" line="+130" />
+        <source>Allow this browser?</source>
+        <translation>このブラウザを許可しますか？</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Allow</source>
+        <translation>許可</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Don&apos;t allow</source>
+        <translation>許可しない</translation>
+    </message>
+    <message>
+        <location line="+51" />
+        <source>Allow it only if your browser&apos;s Tessera window shows the same code.</source>
+        <translation>ブラウザの Tessera ウィンドウに同じコードが表示されている場合にのみ許可してください。</translation>
+    </message>
+    <message>
+        <location line="-105" />
+        <source>Browser paired: %1</source>
+        <translation>ブラウザをペアリングしました: %1</translation>
+    </message>
+    <message>
+        <location line="+2" />
+        <source>Browser not paired: %1</source>
+        <translation>ブラウザをペアリングしませんでした: %1</translation>
+    </message>
+    <message>
+        <location line="-30" />
+        <source>This pairing request has expired. Ask again from the browser.</source>
+        <translation>このペアリング要求は期限切れです。ブラウザからもう一度要求してください。</translation>
+    </message>
+</context>
+<context>
+    <name>BrowsersPage</name>
+    <message>
+        <location filename="../qml/BrowsersPage.qml" line="+23" />
+        <source>Paired %1</source>
+        <translation>%1 にペアリング</translation>
+    </message>
+    <message>
+        <location line="+27" />
+        <source>Browser removed: %1</source>
+        <translation>ブラウザを削除しました: %1</translation>
+    </message>
+    <message>
+        <location line="+47" />
+        <location line="+2" />
+        <source>Back</source>
+        <translation>戻る</translation>
+    </message>
+    <message>
+        <location line="+5" />
+        <source>Browsers</source>
+        <translation>ブラウザ</translation>
+    </message>
+    <message>
+        <location line="+19" />
+        <source>To pair another browser, open the Tessera extension in it.</source>
+        <translation>別のブラウザをペアリングするには、そのブラウザで Tessera 拡張機能を開きます。</translation>
+    </message>
+    <message>
+        <location line="+67" />
+        <location line="+56" />
+        <source>Remove</source>
+        <translation>削除</translation>
+    </message>
+    <message>
+        <location line="-55" />
+        <source>Remove %1</source>
+        <translation>%1 を削除</translation>
+    </message>
+    <message>
+        <location line="+32" />
+        <source>No browsers are paired. Open the Tessera extension in your browser to pair it.</source>
+        <translation>ペアリング済みのブラウザはありません。ペアリングするには、ブラウザで Tessera 拡張機能を開いてください。</translation>
+    </message>
+    <message>
+        <location line="+9" />
+        <source>Could not load</source>
+        <translation>読み込めませんでした</translation>
+    </message>
+    <message>
+        <location line="+2" />
+        <source>Try again</source>
+        <translation>もう一度試す</translation>
+    </message>
+    <message>
+        <location line="+10" />
+        <source>Remove %1?</source>
+        <translation>%1 を削除しますか？</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>It can no longer fill logins until you pair it again.</source>
+        <translation>もう一度ペアリングするまで、ログイン情報を入力できなくなります。</translation>
+    </message>
+    <message>
+        <location line="+3" />
+        <source>Cancel</source>
+        <translation>キャンセル</translation>
+    </message>
+</context>
+<context>
+    <name>CameraScanner</name>
+    <message>
+        <location filename="../qml/CameraScanner.qml" line="+89" />
+        <source>Starting the camera…</source>
+        <translation>カメラを起動しています…</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>No camera was found. Connect one and try again.</source>
+        <translation>カメラが見つかりません。接続してからもう一度お試しください。</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Tessera is not allowed to use the camera. Allow it in the privacy settings of your system and try again.</source>
+        <translation>Tessera にカメラの使用が許可されていません。システムのプライバシー設定で許可してから、もう一度お試しください。</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>The camera gives no picture. Close other apps that use it, open its cover and try again.</source>
+        <translation>カメラの映像が届きません。カメラを使っているほかのアプリを閉じ、カバーを開けてから、もう一度お試しください。</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>The camera could not be started. Try again.</source>
+        <translation>カメラを起動できませんでした。もう一度お試しください。</translation>
+    </message>
+    <message>
+        <location line="+8" />
+        <source>Try again</source>
+        <translation>もう一度試す</translation>
+    </message>
+    <message>
+        <location line="+21" />
+        <source>Camera</source>
+        <translation>カメラ</translation>
+    </message>
+</context>
+<context>
     <name>ChangePasswordDialog</name>
     <message>
-        <location filename="../qml/ChangePasswordDialog.qml" line="+17" />
+        <location filename="../qml/ChangePasswordDialog.qml" line="+29" />
         <source>Change master password</source>
         <translation>マスターパスワードを変更</translation>
     </message>
@@ -331,7 +615,7 @@
         <translation>キャンセル</translation>
     </message>
     <message>
-        <location line="+8" />
+        <location line="+28" />
         <source>Current password</source>
         <translation>現在のパスワード</translation>
     </message>
@@ -341,31 +625,38 @@
         <translation>新しいパスワード (8 文字以上)</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="-48" />
+        <location line="+49" />
         <source>Repeat the new password</source>
         <translation>新しいパスワードを繰り返します</translation>
     </message>
     <message>
+        <location line="-51" />
         <source>Enter your current master password</source>
         <translation>現在のマスターパスワードを入力してください</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>Enter a new master password</source>
         <translation>新しいマスターパスワードを入力してください</translation>
     </message>
     <message>
+        <location line="+49" />
         <source>The master password needs at least 8 characters</source>
         <translation>マスターパスワードは 8 文字以上にしてください</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>The passwords do not match</source>
         <translation>パスワードが一致しません</translation>
     </message>
     <message>
+        <location line="-31" />
         <source>Changing…</source>
         <translation>変更中…</translation>
     </message>
     <message>
+        <location line="+32" />
         <source>Every device needs the new password before it can open the vault again.</source>
         <translation>保管庫を再び開くには、すべてのデバイスで新しいパスワードが必要です。</translation>
     </message>
@@ -373,7 +664,7 @@
 <context>
     <name>ChipStrip</name>
     <message>
-        <location filename="../qml/ChipStrip.qml" line="+71" />
+        <location filename="../qml/ChipStrip.qml" line="+9" />
         <source>Groups</source>
         <translation>グループ</translation>
     </message>
@@ -391,19 +682,33 @@
         <translation>エントリのチェックを付けたり外したりして、グループの内容を変更します。</translation>
     </message>
     <message>
-        <location line="+29" />
+        <location line="+31" />
+        <location line="+14" />
         <source>Search</source>
         <translation>検索</translation>
     </message>
     <message>
-        <location line="-28" />
+        <location line="-44" />
         <source>Cancel</source>
         <translation>キャンセル</translation>
     </message>
     <message>
-        <location filename="../qml/ChooseEntriesDialog.qml" line="72"/>
+        <location line="+58" />
         <source>Entries</source>
         <translation>エントリ</translation>
+    </message>
+</context>
+<context>
+    <name>ConnectionHelp</name>
+    <message>
+        <location filename="../qml/ConnectionHelp.qml" line="+18" />
+        <source>Nothing happens after scanning?</source>
+        <translation>読み取っても何も起きませんか？</translation>
+    </message>
+    <message>
+        <location line="+9" />
+        <source>Connect both devices to the same network, not to a guest one: guest networks often keep devices apart. Turn off VPN on both and scan again.</source>
+        <translation>両方のデバイスを、ゲスト用ではない同じネットワークに接続してください。ゲスト用ネットワークではデバイス同士が通信できないことがよくあります。両方の VPN をオフにして、もう一度読み取ってください。</translation>
     </message>
 </context>
 <context>
@@ -437,7 +742,7 @@
 <context>
     <name>DevicesPage</name>
     <message>
-        <location filename="../qml/DevicesPage.qml" line="+19" />
+        <location filename="../qml/DevicesPage.qml" line="+60" />
         <source>Devices</source>
         <translation>デバイス</translation>
     </message>
@@ -447,32 +752,12 @@
         <translation>デバイスを追加</translation>
     </message>
     <message>
-        <location line="+69" />
+        <location line="-42" />
         <source>This computer</source>
         <translation>このコンピュータ</translation>
     </message>
     <message>
-        <location line="+12" />
-        <source>Phone</source>
-        <translation>電話</translation>
-    </message>
-    <message>
-        <location line="+0" />
-        <source>Computer</source>
-        <translation>コンピュータ</translation>
-    </message>
-    <message>
-        <location line="+2" />
-        <source>online now</source>
-        <translation>オンライン</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>last seen %1</source>
-        <translation>最終同期：%1</translation>
-    </message>
-    <message>
-        <location line="+5" />
+        <location line="+148" />
         <source>Rename</source>
         <translation>名前を変更</translation>
     </message>
@@ -482,64 +767,77 @@
         <translation>削除</translation>
     </message>
     <message>
-        <location line="+20" />
+        <location line="+28" />
         <source>No devices yet</source>
         <translation>まだデバイスがありません</translation>
     </message>
     <message>
+        <location line="-174" />
         <source>Online now</source>
         <translation>オンライン</translation>
     </message>
     <message>
+        <location line="+4" />
         <source>Synced %1</source>
         <translation>同期済み %1</translation>
     </message>
     <message>
+        <location line="+2" />
         <source>Not synced with this computer yet</source>
         <translation>このコンピューターとはまだ同期されていません</translation>
     </message>
     <message>
+        <location line="+47" />
         <source>Every device keeps a full encrypted copy of the vault and syncs with the others. Any device can add a new one, even if all the others are lost.</source>
         <translation>各デバイスは保管庫の暗号化された完全なコピーを保持し、他のデバイスと同期します。他のすべてのデバイスを失っても、どのデバイスからでも新しいデバイスを追加できます。</translation>
     </message>
     <message>
+        <location line="+16" />
         <source>1 device in this vault</source>
         <translation>この保管庫のデバイス 1 台</translation>
     </message>
     <message>
+        <location line="+0" />
         <source>%1 devices in this vault</source>
         <translation>この保管庫のデバイス %1 台</translation>
     </message>
     <message>
+        <location line="+117" />
         <source>The device list could not be loaded</source>
         <translation>デバイス一覧を読み込めませんでした</translation>
     </message>
     <message>
+        <location line="+8" />
         <source>Retry</source>
         <translation>再試行</translation>
     </message>
     <message>
-        <location filename="../qml/DevicesPage.qml" line="47" />
+        <location line="-148" />
         <source>Open the vault with the master password to add a device</source>
         <translation>端末を追加するには、マスターパスワードで保管庫を開いてください</translation>
     </message>
     <message>
+        <location line="-22" />
         <source>Needs an update</source>
         <translation>更新が必要</translation>
     </message>
     <message>
+        <location line="-15" />
         <source>Version %1</source>
         <translation>バージョン %1</translation>
     </message>
     <message>
+        <location line="+0" />
         <source>Older version</source>
         <translation>古いバージョン</translation>
     </message>
     <message>
+        <location line="+4" />
         <source>Not seen for a long time</source>
         <translation>長い間見られていません</translation>
     </message>
     <message numerus="yes">
+        <location line="+4" />
         <source>Not seen for %n days</source>
         <translation>
             <numerusform>%n 日間見られていません</numerusform>
@@ -595,7 +893,7 @@
 <context>
     <name>EntryDetails</name>
     <message>
-        <location filename="../qml/EntryDetails.qml" line="+52" />
+        <location filename="../qml/EntryDetails.qml" line="+66" />
         <source>Login</source>
         <translation>ログイン</translation>
     </message>
@@ -606,27 +904,17 @@
     </message>
     <message>
         <location line="+0" />
-        <location line="+332" />
+        <location line="+431" />
         <source>Card</source>
         <translation>カード</translation>
     </message>
     <message>
-        <location line="-332" />
+        <location line="-431" />
         <source>SSH key</source>
         <translation>SSH 鍵</translation>
     </message>
     <message>
-        <location line="+52" />
-        <source>%1 copied for 15 seconds.</source>
-        <translation>%1 は 15 秒間コピーされました。</translation>
-    </message>
-    <message>
-        <location line="+22" />
-        <source>Code copied for 15 seconds.</source>
-        <translation>コードは 15 秒間コピーされました。</translation>
-    </message>
-    <message>
-        <location line="+142" />
+        <location line="+300" />
         <source>Hide %1</source>
         <translation>%1を非表示</translation>
     </message>
@@ -641,17 +929,17 @@
         <translation>%1を開く</translation>
     </message>
     <message>
-        <location line="+42" />
+        <location line="+50" />
         <source>Untitled</source>
         <translation>無題</translation>
     </message>
     <message>
-        <location line="+9" />
+        <location line="+10" />
         <source>General</source>
         <translation>一般</translation>
     </message>
     <message>
-        <location line="+97" />
+        <location line="+148" />
         <source>Front side</source>
         <translation>表面</translation>
     </message>
@@ -666,44 +954,44 @@
         <translation>CVV をコピー</translation>
     </message>
     <message>
-        <location line="+7" />
+        <location line="+8" />
         <source>Copy PIN</source>
         <translation>PIN をコピー</translation>
     </message>
     <message>
-        <location line="+40" />
+        <location line="+73" />
         <source>Loading…</source>
         <translation>読み込み中…</translation>
     </message>
     <message>
-        <location line="-193" />
+        <location line="-287" />
         <source>Less</source>
         <translation>少ない</translation>
     </message>
     <message>
         <location line="+0" />
-        <location line="+325" />
+        <location line="+465" />
         <source>More</source>
         <translation>その他</translation>
     </message>
     <message>
-        <location line="-316" />
-        <location line="+277" />
+        <location line="-454" />
+        <location line="+371" />
         <source>Copy %1</source>
         <translation>%1をコピー</translation>
     </message>
     <message>
-        <location line="-179" />
+        <location line="-258" />
         <source>Details</source>
         <translation>詳細</translation>
     </message>
     <message>
-        <location line="+54" />
+        <location line="+99" />
         <source>Click a value on the card to copy it, or the card itself to turn it over.</source>
         <translation>カード上の値をクリックするとコピーでき、カード自体をクリックすると裏返ります。</translation>
     </message>
     <message>
-        <location line="+52" />
+        <location line="+84" />
         <source>Try again</source>
         <translation>もう一度試す</translation>
     </message>
@@ -713,7 +1001,7 @@
         <translation>コードを更新中</translation>
     </message>
     <message>
-        <location line="+29" />
+        <location line="+75" />
         <source>Websites</source>
         <translation>ウェブサイト</translation>
     </message>
@@ -723,24 +1011,25 @@
         <translation>アプリ</translation>
     </message>
     <message>
-        <location line="+28" />
+        <location line="+31" />
         <source>Export to a file…</source>
         <translation>ファイルにエクスポート…</translation>
     </message>
     <message>
-        <location line="+12" />
+        <location line="+13" />
         <source>Files</source>
         <translation>ファイル</translation>
     </message>
     <message>
-        <location line="-102" />
+        <location line="-152" />
         <location line="+11" />
-        <location line="+26" />
+        <location line="+28" />
+        <location line="+0" />
         <source>One-time code</source>
         <translation>ワンタイムコード</translation>
     </message>
     <message>
-        <location line="+139" />
+        <location line="+189" />
         <source>The file holds the passkey itself. Anyone who gets it can sign in as you, so import it into the other password manager right away and then delete the file.</source>
         <translation>ファイルにはパスキーそのものが含まれます。入手した人は誰でもあなたとしてログインできるため、すぐに別のパスワードマネージャーにインポートしてからファイルを削除してください。</translation>
     </message>
@@ -750,7 +1039,7 @@
         <translation>マスターパスワード</translation>
     </message>
     <message>
-        <location line="+8" />
+        <location line="+20" />
         <source>Cancel</source>
         <translation>キャンセル</translation>
     </message>
@@ -760,91 +1049,73 @@
         <translation>エクスポート…</translation>
     </message>
     <message>
-        <location line="+10" />
+        <location line="+29" />
         <source>Passkey files (%1)</source>
         <translation>パスキーファイル (%1)</translation>
     </message>
     <message>
-        <location line="+23" />
+        <location line="+24" />
         <source>Back</source>
         <translation>戻る</translation>
     </message>
     <message>
-        <location line="-401" />
+        <location line="-569" />
         <source>Edit</source>
         <translation>編集</translation>
     </message>
     <message>
-        <location line="+323" />
+        <location line="+457" />
         <source>History</source>
         <translation>履歴</translation>
     </message>
     <message>
-        <location line="+80" />
+        <location line="+115" />
         <source>Open in window</source>
         <translation>ウィンドウで開く</translation>
     </message>
-    <message>
-        <source>Fields</source>
-        <translation>フィールド</translation>
-    </message>
-    <message>
-        <source>Hide</source>
-        <translation>非表示</translation>
-    </message>
-    <message>
-        <source>Show</source>
-        <translation>表示</translation>
-    </message>
-    <message>
-        <source>Open </source>
-        <translation>開く</translation>
-    </message>
-    <message>
-        <source>%1 s</source>
-        <translation>%1 秒</translation>
-    </message>
-    <message>
-        <source>Copy code</source>
-        <translation>コードをコピーする</translation>
-    </message>
-    <message>
-        <source>Move to trash</source>
-        <translation>ゴミ箱に移動</translation>
-    </message>
     <message numerus="yes">
+        <location line="-866" />
         <source>%1 copied. The clipboard clears in %n seconds.</source>
         <translation>
             <numerusform>%1 をコピーしました。クリップボードは %n 秒後に消去されます。</numerusform>
         </translation>
     </message>
     <message>
+        <location line="+0" />
+        <location line="+208" />
+        <location line="+371" />
         <source>%1 copied</source>
         <translation>%1 をコピーしました</translation>
     </message>
     <message numerus="yes">
+        <location line="-547" />
         <source>Code copied. The clipboard clears in %n seconds.</source>
         <translation>
             <numerusform>コードをコピーしました。クリップボードは %n 秒後に消去されます。</numerusform>
         </translation>
     </message>
     <message>
+        <location line="+800" />
         <source>Link</source>
         <translation>リンク</translation>
     </message>
     <message>
+        <location line="-207" />
         <source>Share network</source>
         <translation>ネットワークを共有</translation>
     </message>
     <message>
+        <location line="-744" />
         <source>Wi-Fi</source>
         <translation>Wi-Fi</translation>
     </message>
     <message>
+        <location line="+711" />
         <source>Billing address</source>
         <translation>請求先住所</translation>
     </message>
     <message>
+        <location line="-120" />
         <source>Nothing else is saved in this entry yet.</source>
         <translation>この項目には、まだ名前以外に何も保存されていません。</translation>
     </message>
@@ -852,7 +1123,7 @@
 <context>
     <name>EntryForm</name>
     <message>
-        <location filename="../qml/EntryForm.qml" line="+51" />
+        <location filename="../qml/EntryForm.qml" line="+80" />
         <source>Login</source>
         <translation>ログイン</translation>
     </message>
@@ -872,33 +1143,33 @@
         <translation>SSH 鍵</translation>
     </message>
     <message>
-        <location line="+8" />
+        <location line="+11" />
         <source>Title is required</source>
         <translation>タイトルは必須です</translation>
     </message>
     <message>
-        <location line="+148" />
-        <location line="+922" />
-        <location line="+206" />
-        <location line="+71" />
+        <location line="+155" />
+        <location line="+1032" />
+        <location line="+266" />
+        <location line="+130" />
         <source>Hide</source>
         <translation>非表示</translation>
     </message>
     <message>
-        <location line="-1199" />
-        <location line="+922" />
-        <location line="+206" />
-        <location line="+71" />
+        <location line="-1428" />
+        <location line="+1032" />
+        <location line="+266" />
+        <location line="+130" />
         <source>Show</source>
         <translation>表示</translation>
     </message>
     <message>
-        <location line="-610" />
+        <location line="-734" />
         <source>New entry</source>
         <translation>新しい項目</translation>
     </message>
     <message>
-        <location line="+90" />
+        <location line="+91" />
         <location line="+2" />
         <source>Title</source>
         <translation>タイトル</translation>
@@ -921,28 +1192,28 @@
     </message>
     <message>
         <location line="+8" />
-        <location line="+525" />
+        <location line="+658" />
         <source>Add</source>
         <translation>追加</translation>
     </message>
     <message>
-        <location line="-820" />
-        <location line="+303" />
+        <location line="-955" />
+        <location line="+305" />
         <source>Cancel</source>
         <translation>キャンセル</translation>
     </message>
     <message>
-        <location line="-1029" />
+        <location line="-1139" />
         <source>Add a title to save this entry.</source>
         <translation>保存するにはタイトルを入力してください。</translation>
     </message>
     <message>
-        <location line="+839" />
+        <location line="-22" />
         <source>General</source>
         <translation>一般</translation>
     </message>
     <message>
-        <location line="+3" />
+        <location line="+974" />
         <source>%1 · new</source>
         <translation>%1 · 新規</translation>
     </message>
@@ -953,29 +1224,29 @@
     </message>
     <message>
         <location line="+71" />
-        <location line="+2" />
+        <location line="+6" />
         <source>Username</source>
         <translation>ユーザー名</translation>
     </message>
     <message>
-        <location line="+0" />
+        <location line="-1" />
         <source>name or email</source>
         <translation>メールアドレスまたはログイン</translation>
     </message>
     <message>
-        <location line="+3" />
+        <location line="+5" />
         <location line="+3" />
         <source>Password</source>
         <translation>パスワード</translation>
     </message>
     <message>
         <location line="+2" />
-        <location line="+238" />
+        <location line="+298" />
         <source>optional</source>
         <translation>任意</translation>
     </message>
     <message>
-        <location line="-215" />
+        <location line="-277" />
         <source>Generate</source>
         <translation>生成</translation>
     </message>
@@ -1020,7 +1291,7 @@
         <translation>PIN</translation>
     </message>
     <message>
-        <location line="+9" />
+        <location line="+71" />
         <source>Passkey</source>
         <translation>パスキー</translation>
     </message>
@@ -1030,7 +1301,8 @@
         <translation>保持</translation>
     </message>
     <message>
-        <location line="+0" />
+        <location line="-50" />
+        <location line="+50" />
         <source>Remove</source>
         <translation>削除</translation>
     </message>
@@ -1047,18 +1319,18 @@
     </message>
     <message>
         <location line="+7" />
-        <location line="+28" />
+        <location line="+27" />
         <source>website</source>
         <translation>ウェブサイト</translation>
     </message>
     <message>
         <location line="+0" />
-        <location line="+269" />
+        <location line="+339" />
         <source>Remove %1</source>
         <translation>%1を削除</translation>
     </message>
     <message>
-        <location line="-258" />
+        <location line="-328" />
         <source>Add website</source>
         <translation>ウェブサイトを追加</translation>
     </message>
@@ -1085,12 +1357,12 @@
         <translation>-----OPENSSH 秘密鍵の開始-----</translation>
     </message>
     <message>
-        <location line="+334" />
+        <location line="+503" />
         <source>Move to trash</source>
         <translation>ゴミ箱に移動</translation>
     </message>
     <message>
-        <location line="-328" />
+        <location line="-497" />
         <source>Not set</source>
         <translation>未設定</translation>
     </message>
@@ -1107,7 +1379,7 @@
     </message>
     <message>
         <location line="+6" />
-        <location line="+3" />
+        <location line="+4" />
         <source>Notes</source>
         <translation>メモ</translation>
     </message>
@@ -1117,18 +1389,18 @@
         <translation>何でも書いてください</translation>
     </message>
     <message>
-        <location line="+23" />
+        <location line="+82" />
         <location line="+5" />
         <source>One-time code</source>
         <translation>ワンタイムコード</translation>
     </message>
     <message>
-        <location line="+45" />
+        <location line="+54" />
         <source>Advanced</source>
         <translation>詳細設定</translation>
     </message>
     <message>
-        <location line="+8" />
+        <location line="+10" />
         <source>Seconds</source>
         <translation>秒</translation>
     </message>
@@ -1143,12 +1415,12 @@
         <translation>アルゴリズム</translation>
     </message>
     <message>
-        <location line="-54" />
+        <location line="-55" />
         <source>Read a QR code from the screen</source>
         <translation>画面からQRコードを読み取る</translation>
     </message>
     <message>
-        <location line="-1363" />
+        <location line="-1613" />
         <source>Edit login</source>
         <translation>ログインを編集</translation>
     </message>
@@ -1168,19 +1440,19 @@
         <translation>SSHキーを編集</translation>
     </message>
     <message>
-        <location line="+744" />
+        <location line="+859" />
         <source>Edit</source>
         <translation>編集</translation>
     </message>
     <message numerus="yes">
-        <location line="+529" />
+        <location line="+594" />
         <source>Hidden · %n line(s)</source>
         <translation>
             <numerusform>非表示 · %n 行</numerusform>
         </translation>
     </message>
     <message>
-        <location line="+41" />
+        <location line="+101" />
         <source>Add a one-time code</source>
         <translation>ワンタイムコードを追加</translation>
     </message>
@@ -1190,7 +1462,12 @@
         <translation>シークレット</translation>
     </message>
     <message>
-        <location line="+103" />
+        <location line="+30" />
+        <source>Scan a QR code with the camera</source>
+        <translation>カメラで QR コードを読み取る</translation>
+    </message>
+    <message>
+        <location line="+85" />
         <source>Custom fields</source>
         <translation>カスタムフィールド</translation>
     </message>
@@ -1201,34 +1478,34 @@
     </message>
     <message>
         <location line="+18" />
-        <location line="+32" />
+        <location line="+30" />
         <location line="+30" />
         <source>Value</source>
         <translation>値</translation>
     </message>
     <message>
-        <location line="-43" />
-        <location line="+2" />
-        <location line="+60" />
-        <location line="+2" />
+        <location line="-41" />
+        <location line="+1" />
+        <location line="+59" />
+        <location line="+1" />
         <source>Hidden</source>
         <translation>隠された</translation>
     </message>
     <message>
-        <location line="-64" />
-        <location line="+2" />
-        <location line="+60" />
-        <location line="+2" />
+        <location line="-61" />
+        <location line="+1" />
+        <location line="+59" />
+        <location line="+1" />
         <source>Visible</source>
         <translation>見える</translation>
     </message>
     <message>
-        <location line="-38" />
+        <location line="-37" />
         <source>Field name</source>
         <translation>フィールド名</translation>
     </message>
     <message>
-        <location line="-760" />
+        <location line="-895" />
         <source>Add entry</source>
         <translation>新しい項目</translation>
     </message>
@@ -1238,7 +1515,7 @@
         <translation>保存</translation>
     </message>
     <message>
-        <location line="-241" />
+        <location line="-274" />
         <source>Replace the code for %1 at %2?</source>
         <translation>%2 の %1 のコードを置き換えますか？</translation>
     </message>
@@ -1258,143 +1535,151 @@
         <translation>古い方を残す</translation>
     </message>
     <message>
-        <source>+ New group</source>
-        <translation>+ 新しいグループ</translation>
-    </message>
-    <message>
-        <source>Hidden · </source>
-        <translation>隠し · </translation>
-    </message>
-    <message>
-        <source> lines</source>
-        <translation> 行</translation>
-    </message>
-    <message>
-        <source>+  Add a one-time code</source>
-        <translation>+ ワンタイムコードを追加</translation>
-    </message>
-    <message>
-        <source>Done</source>
-        <translation>完了</translation>
-    </message>
-    <message>
-        <source>Discard</source>
-        <translation>破棄</translation>
-    </message>
-    <message>
+        <location line="+897" />
         <source>Hide preview</source>
         <translation>プレビューを隠す</translation>
     </message>
     <message>
+        <location line="+0" />
         <source>Preview</source>
         <translation>プレビュー</translation>
     </message>
     <message>
+        <location line="+13" />
         <source>Nothing to preview yet.</source>
         <translation>プレビューする内容はまだありません。</translation>
     </message>
     <message>
+        <location line="+315" />
         <source>Options</source>
         <translation>オプション</translation>
     </message>
     <message>
+        <location line="+19" />
+        <location line="+52" />
         <source>Formatting (Markdown)</source>
         <translation>書式 (Markdown)</translation>
     </message>
     <message>
+        <location line="-51" />
+        <location line="+58" />
         <source>Shows headings, lists and links.</source>
         <translation>見出し、リスト、リンクを表示します。</translation>
     </message>
     <message>
+        <location line="+9" />
         <source>Detected</source>
         <translation>自動検出</translation>
     </message>
     <message>
+        <location line="-1089" />
         <source>%1 copied</source>
         <translation>%1 をコピーしました</translation>
     </message>
     <message>
+        <location line="+0" />
         <source>Link</source>
         <translation>リンク</translation>
     </message>
     <message>
+        <location line="+707" />
         <source>This note is too long to format and is shown as plain text.</source>
         <translation>このメモは長すぎるため書式なしのテキストで表示しています。</translation>
     </message>
     <message>
+        <location line="-1530" />
         <source>Wi-Fi</source>
         <translation>Wi-Fi</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>Edit Wi-Fi network</source>
         <translation>Wi-Fiネットワークを編集</translation>
     </message>
     <message>
+        <location line="+18" />
         <source>Add the network name to save this Wi-Fi network.</source>
         <translation>保存するにはネットワーク名を入力してください。</translation>
     </message>
     <message>
+        <location line="+1153" />
+        <location line="+6" />
         <source>Network</source>
         <translation>ネットワーク</translation>
     </message>
     <message>
+        <location line="-1" />
         <source>network name</source>
         <translation>ネットワーク名</translation>
     </message>
     <message>
+        <location line="+10" />
         <source>leave empty for an open network</source>
         <translation>オープンネットワークの場合は空欄</translation>
     </message>
     <message>
+        <location line="-1243" />
         <source>Email</source>
         <translation>メールアドレス</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>Phone</source>
         <translation>電話番号</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>Address line 1</source>
         <translation>住所1</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>Address line 2</source>
         <translation>住所2</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>City</source>
         <translation>市区町村</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>State or region</source>
         <translation>都道府県・州</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>Postal code</source>
         <translation>郵便番号</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>Country</source>
         <translation>国</translation>
     </message>
     <message>
+        <location line="+1319" />
         <source>Billing address</source>
         <translation>請求先住所</translation>
     </message>
     <message>
+        <location line="-19" />
         <source>Add a billing address</source>
         <translation>請求先住所を追加</translation>
     </message>
     <message>
+        <location line="-1308" />
         <source>if not the card holder</source>
         <translation>カード名義人と異なる場合</translation>
     </message>
     <message>
+        <location line="+0" />
         <source>Name</source>
         <comment>person</comment>
         <translation>氏名</translation>
     </message>
     <message>
+        <location line="+625" />
         <source>The 2FA code is filled in. Add what is missing, then save.</source>
         <translation>2FA コードを入力しました。足りない項目を入力してから保存してください。</translation>
     </message>
@@ -1402,35 +1687,36 @@
 <context>
     <name>EntryPane</name>
     <message>
-        <location filename="../qml/EntryPane.qml" line="+99" />
+        <location filename="../qml/EntryPane.qml" line="+112" />
         <source>Select an entry to see its details</source>
         <translation>エントリを選択して詳細を表示します</translation>
     </message>
     <message>
-        <location line="+30" />
+        <location line="+34" />
         <source>Edited %1</source>
         <translation>最終編集：%1</translation>
     </message>
     <message>
-        <location line="+23" />
+        <location line="+27" />
         <location line="+175" />
         <source>Loading…</source>
         <translation>読み込み中…</translation>
     </message>
     <message>
         <location line="-167" />
-        <location line="+285" />
+        <location line="+311" />
         <source>Could not load</source>
         <translation>読み込めませんでした</translation>
     </message>
     <message>
-        <location line="-283" />
-        <location line="+285" />
+        <location line="-309" />
+        <location line="+189" />
+        <location line="+122" />
         <source>Try again</source>
         <translation>もう一度試す</translation>
     </message>
     <message>
-        <location line="-259" />
+        <location line="-286" />
         <source>Back</source>
         <translation>戻る</translation>
     </message>
@@ -1450,7 +1736,7 @@
         <translation>バージョンをクリックすると内容が表示されます。</translation>
     </message>
     <message>
-        <location line="+91" />
+        <location line="+92" />
         <source>Different from now: %1</source>
         <translation>現在との違い：%1</translation>
     </message>
@@ -1460,7 +1746,7 @@
         <translation>現在と同じ</translation>
     </message>
     <message>
-        <location line="+31" />
+        <location line="+55" />
         <source>%1 · was this</source>
         <translation>%1 · 変更前</translation>
     </message>
@@ -1470,7 +1756,7 @@
         <translation>未設定</translation>
     </message>
     <message>
-        <location line="+17" />
+        <location line="+16" />
         <source>Hide %1</source>
         <translation>%1を非表示</translation>
     </message>
@@ -1480,12 +1766,12 @@
         <translation>%1を表示</translation>
     </message>
     <message>
-        <location line="+7" />
+        <location line="+9" />
         <source>%1 copied for 15 seconds.</source>
         <translation>%1 は 15 秒間コピーされました。</translation>
     </message>
     <message>
-        <location line="+2" />
+        <location line="+3" />
         <source>Copy %1</source>
         <translation>%1をコピー</translation>
     </message>
@@ -1505,12 +1791,12 @@
         <translation>この項目を変更すると、以前の値がここに残ります。</translation>
     </message>
     <message>
-        <location line="+44" />
+        <location line="+53" />
         <source>The scanned code was not saved.</source>
         <translation>スキャンしたコードは保存されていません。</translation>
     </message>
     <message>
-        <location line="+10" />
+        <location line="+16" />
         <source>Discard changes?</source>
         <translation>変更を破棄しますか？</translation>
     </message>
@@ -1546,21 +1832,49 @@
         <source>Move to trash</source>
         <translation>ゴミ箱に移動</translation>
     </message>
+</context>
+<context>
+    <name>FirewallNote</name>
     <message>
-        <source>Details</source>
-        <translation>詳細</translation>
+        <location filename="../qml/FirewallNote.qml" line="+30" />
+        <source>Your other devices cannot reach this computer yet</source>
+        <translation>ほかのデバイスからこのパソコンにまだ接続できません</translation>
     </message>
     <message>
-        <source>History</source>
-        <translation>履歴</translation>
+        <location line="+10" />
+        <source>Adding the device worked, but the firewall of this computer keeps other devices out, so changes from a phone do not arrive here.</source>
+        <translation>デバイスの追加はできましたが、このパソコンのファイアウォールがほかのデバイスを遮断しているため、スマートフォンでの変更がここに届きません。</translation>
     </message>
     <message>
-        <source>Restore</source>
-        <translation>復元</translation>
+        <location line="+5" />
+        <source>Add this line to the NixOS configuration of this computer and rebuild it:</source>
+        <translation>このパソコンの NixOS 設定に次の行を追加して、再ビルドしてください：</translation>
     </message>
     <message>
-        <source>No older versions yet</source>
-        <translation>古いバージョンはまだありません</translation>
+        <location line="+3" />
+        <source>To let them in, run this once in a terminal:</source>
+        <translation>接続を許可するには、ターミナルで次のコマンドを一度実行してください：</translation>
+    </message>
+    <message>
+        <location line="+2" />
+        <source>To let them in, allow incoming TCP connections on port %1 in the settings of your firewall.</source>
+        <translation>接続を許可するには、ファイアウォールの設定でポート %1 への TCP 接続を許可してください。</translation>
+    </message>
+    <message>
+        <location line="+39" />
+        <location line="+2" />
+        <source>Copied</source>
+        <translation>コピー済み</translation>
+    </message>
+    <message>
+        <location line="-2" />
+        <source>Copy</source>
+        <translation>コピー</translation>
+    </message>
+    <message>
+        <location line="+10" />
+        <source>Got it</source>
+        <translation>了解</translation>
     </message>
 </context>
 <context>
@@ -1591,13 +1905,13 @@
         <translation>%1 日前</translation>
     </message>
     <message>
-        <location line="+19" />
-        <location line="+12" />
+        <location line="+18" />
+        <location line="+11" />
         <source>Generator settings</source>
         <translation>ジェネレーターの設定</translation>
     </message>
     <message>
-        <location line="-12" />
+        <location line="-11" />
         <source>New password</source>
         <translation>新しいパスワード</translation>
     </message>
@@ -1607,7 +1921,7 @@
         <translation>戻る</translation>
     </message>
     <message>
-        <location line="+128" />
+        <location line="+127" />
         <source>Kept for %1 once you use it</source>
         <translation>一度使用したら %1 用に保管</translation>
     </message>
@@ -1748,7 +2062,7 @@
         <translation>このグループはすでに存在します</translation>
     </message>
     <message>
-        <location line="+19" />
+        <location line="+18" />
         <source>Groups</source>
         <translation>グループ</translation>
     </message>
@@ -1833,7 +2147,7 @@
         <translation>グループの名前を入力してください。</translation>
     </message>
     <message>
-        <location line="+4" />
+        <location line="+6" />
         <source>Group name</source>
         <translation>グループ名</translation>
     </message>
@@ -1874,42 +2188,47 @@
 <context>
     <name>HealthPage</name>
     <message>
-        <location filename="../qml/HealthPage.qml" line="+15" />
+        <location filename="../qml/HealthPage.qml" line="+31" />
         <source>Password check</source>
         <translation>パスワードチェック</translation>
     </message>
     <message>
-        <location line="+5" />
+        <location line="+36" />
         <source>All your passwords look good</source>
         <translation>使い回しや弱いパスワードはありません。問題なしです。</translation>
     </message>
     <message>
-        <location line="+13" />
+        <location line="+19" />
         <source>Reused passwords</source>
         <translation>使い回されたパスワード</translation>
     </message>
     <message>
-        <location line="+55" />
+        <location line="+87" />
         <source>Weak passwords</source>
         <translation>弱いパスワード</translation>
     </message>
     <message>
+        <location line="-131" />
         <source>Loading…</source>
         <translation>読み込み中…</translation>
     </message>
     <message>
+        <location line="+11" />
         <source>Could not load</source>
         <translation>読み込めませんでした</translation>
     </message>
     <message>
+        <location line="+2" />
         <source>Try again</source>
         <translation>もう一度試す</translation>
     </message>
     <message>
+        <location line="+32" />
         <source>These entries share a password. If one site leaks it, the others are open too. Give each its own.</source>
         <translation>これらの項目は同じパスワードを使っています。1 つのサイトから漏れると、ほかも危険になります。それぞれ別のパスワードにしましょう。</translation>
     </message>
     <message>
+        <location line="+87" />
         <source>These are easy to guess. Replace them with generated ones.</source>
         <translation>推測されやすいパスワードです。生成したパスワードに変えましょう。</translation>
     </message>
@@ -1917,122 +2236,123 @@
 <context>
     <name>HiddenSpacesPage</name>
     <message>
-        <location filename="../qml/HiddenSpacesPage.qml" line="15" />
+        <location filename="../qml/HiddenSpacesPage.qml" line="+15" />
         <source>Enter the hidden password</source>
         <translation>隠しパスワードを入力してください</translation>
     </message>
     <message>
-        <location filename="../qml/HiddenSpacesPage.qml" line="16" />
+        <location line="+1" />
+        <location line="+179" />
         <source>Repeat the hidden password</source>
         <translation>隠しパスワードを再入力</translation>
     </message>
     <message>
-        <location filename="../qml/HiddenSpacesPage.qml" line="19" />
+        <location line="-176" />
         <source>Enter the hidden space password</source>
         <translation>隠しスペースのパスワードを入力してください</translation>
     </message>
     <message>
-        <location filename="../qml/HiddenSpacesPage.qml" line="129" />
+        <location line="+110" />
+        <location line="+2" />
         <source>Back</source>
         <translation>戻る</translation>
     </message>
     <message>
-        <location filename="../qml/HiddenSpacesPage.qml" line="137" />
+        <location line="+5" />
         <source>Hidden spaces</source>
         <translation>隠しスペース</translation>
     </message>
     <message>
-        <location filename="../qml/HiddenSpacesPage.qml" line="150" />
+        <location line="+13" />
         <source>You are in this hidden space. Enter its password to delete it. To create another hidden space, unlock the ordinary vault with your master password.</source>
         <translation>この隠しスペースを開いています。削除するにはパスワードを入力してください。別の隠しスペースを作るには、マスターパスワードで通常の保管庫のロックを解除してください。</translation>
     </message>
     <message>
-        <location filename="../qml/HiddenSpacesPage.qml" line="151" />
+        <location line="+1" />
         <source>A hidden space is a separate set of entries with its own password. You can make more than one. Nothing in the ordinary vault points to them.</source>
         <translation>隠しスペースは独自のパスワードを持つ別のエントリーの集まりです。複数作成できます。通常の保管庫にはそれらを指し示すものは何もありません。</translation>
     </message>
     <message>
-        <location filename="../qml/HiddenSpacesPage.qml" line="162" />
-        <source>Update your other devices to change this hidden space.</source>
-        <translation>この隠しスペースを変更するには、他の端末を更新してください。</translation>
-    </message>
-    <message>
-        <location filename="../qml/HiddenSpacesPage.qml" line="163" />
+        <location line="+13" />
         <source>This hidden space is getting large. Someone who studies your vault could suspect it is there.</source>
         <translation>この隠しスペースは大きくなっています。保管庫を詳しく調べる人は存在を疑うかもしれません。</translation>
     </message>
     <message>
-        <location filename="../qml/HiddenSpacesPage.qml" line="171" />
+        <location line="+8" />
         <source>Create a hidden space</source>
         <translation>隠しスペースを作成</translation>
     </message>
     <message>
-        <location filename="../qml/HiddenSpacesPage.qml" line="188" />
+        <location line="+17" />
         <source>The hidden password needs at least 8 characters</source>
         <translation>隠しパスワードは 8 文字以上にしてください</translation>
     </message>
     <message>
-        <location filename="../qml/HiddenSpacesPage.qml" line="197" />
+        <location line="+9" />
         <source>The passwords do not match</source>
         <translation>パスワードが一致しません</translation>
     </message>
     <message>
-        <location filename="../qml/HiddenSpacesPage.qml" line="214" />
+        <location line="+17" />
         <source>Creating…</source>
         <translation>作成中…</translation>
     </message>
     <message>
-        <location filename="../qml/HiddenSpacesPage.qml" line="214" />
+        <location line="+0" />
         <source>Create</source>
         <translation>作成</translation>
     </message>
     <message>
-        <location filename="../qml/HiddenSpacesPage.qml" line="231" />
+        <location line="+19" />
+        <location line="+41" />
+        <location line="+26" />
         <source>Delete this hidden space</source>
         <translation>この隠しスペースを削除</translation>
     </message>
     <message>
-        <location filename="../qml/HiddenSpacesPage.qml" line="231" />
+        <location line="-67" />
         <source>Delete a hidden space</source>
         <translation>隠しスペースを削除</translation>
     </message>
     <message>
-        <location filename="../qml/HiddenSpacesPage.qml" line="246" />
+        <location line="+15" />
         <source>Enter the password of the hidden space you want to delete.</source>
         <translation>削除する隠しスペースのパスワードを入力してください。</translation>
     </message>
     <message>
-        <location filename="../qml/HiddenSpacesPage.qml" line="253" />
+        <location line="+7" />
         <source>Hidden space password</source>
         <translation>隠しスペースのパスワード</translation>
     </message>
     <message>
-        <location filename="../qml/HiddenSpacesPage.qml" line="272" />
+        <location line="+19" />
+        <location line="+26" />
         <source>Deleting…</source>
         <translation>削除中…</translation>
     </message>
     <message>
-        <location filename="../qml/HiddenSpacesPage.qml" line="272" />
+        <location line="-26" />
+        <location line="+26" />
         <source>Delete hidden space</source>
         <translation>隠しスペースを削除</translation>
     </message>
     <message>
-        <location filename="../qml/HiddenSpacesPage.qml" line="294" />
+        <location line="-2" />
         <source>Delete hidden space?</source>
         <translation>隠しスペースを削除しますか？</translation>
     </message>
     <message>
-        <location filename="../qml/HiddenSpacesPage.qml" line="295" />
+        <location line="+1" />
         <source>This deletes the hidden space and its entries on this computer. Other devices delete it when they next sync. Copies made earlier, such as backups or devices that have not synced yet, can still open it with its password.</source>
         <translation>この操作でこのコンピュータから隠しスペースとそのエントリーを削除します。他の端末は次に同期するときに削除します。以前に作られたコピー（バックアップやまだ同期していない端末）は、そのパスワードで開くことができます。</translation>
     </message>
     <message>
-        <location filename="../qml/HiddenSpacesPage.qml" line="299" />
+        <location line="+4" />
         <source>Cancel</source>
         <translation>キャンセル</translation>
     </message>
     <message>
-        <location filename="../qml/HiddenSpacesPage.qml" line="186" />
+        <location line="-117" />
         <source>Hidden password (at least 8 characters)</source>
         <translation>隠しパスワード（8文字以上）</translation>
     </message>
@@ -2040,23 +2360,24 @@
 <context>
     <name>ImportExport</name>
     <message>
-        <location filename="../qml/ImportExport.qml" line="+905" />
+        <location filename="../qml/ImportExport.qml" line="+1466" />
         <source>Import and export</source>
         <translation>インポートとエクスポート</translation>
     </message>
     <message>
         <location line="-6" />
         <location line="+1" />
+        <location line="+655" />
         <source>Back</source>
         <translation>戻る</translation>
     </message>
     <message>
-        <location line="-792" />
+        <location line="-1980" />
         <source>How?</source>
         <translation>方法</translation>
     </message>
     <message>
-        <location line="+198" />
+        <location line="+331" />
         <source>Chrome</source>
         <translation>Chrome</translation>
     </message>
@@ -2216,7 +2537,7 @@
         <translation>%1のエクスポートを選択</translation>
     </message>
     <message>
-        <location line="+35" />
+        <location line="+40" />
         <source>Open Bitwarden → Tools → Export vault</source>
         <translation>Bitwarden を開く → ツール → 保管庫をエクスポート</translation>
     </message>
@@ -2231,7 +2552,7 @@
         <translation>ファイルのパスワードを入力してエクスポート</translation>
     </message>
     <message>
-        <location line="+6" />
+        <location line="+18" />
         <source>This file opens only in Bitwarden</source>
         <translation>このファイルは Bitwarden でのみ開けます</translation>
     </message>
@@ -2257,37 +2578,40 @@
     </message>
     <message>
         <location line="+0" />
-        <location line="+32" />
+        <location line="+54" />
         <source>It could not be read. Export it again from the app that made it.</source>
         <translation>読み取れませんでした。作成したアプリからもう一度エクスポートしてください。</translation>
     </message>
     <message>
-        <location line="-26" />
-        <location line="+136" />
+        <location line="-48" />
+        <location line="+160" />
         <source>Nothing to import</source>
         <translation>インポートするものがありません</translation>
     </message>
     <message>
-        <location line="-136" />
-        <location line="+136" />
+        <location line="-160" />
+        <location line="+160" />
         <source>This file has no entries. Export it again from the app that made it.</source>
         <translation>このファイルには項目がありません。作成したアプリからもう一度エクスポートしてください。</translation>
     </message>
     <message>
-        <location line="-129" />
-        <location line="+10" />
+        <location line="-143" />
+        <location line="+22" />
         <source>Wrong password, or this file also needs a key file</source>
         <translation>パスワードが違うか、このファイルにはキーファイルも必要です</translation>
     </message>
     <message>
-        <location line="-7" />
-        <location line="+245" />
+        <location line="-19" />
+        <location line="+267" />
+        <location line="+444" />
+        <location line="+21" />
         <source>Wrong password</source>
         <translation>パスワードが違います</translation>
     </message>
     <message>
-        <location line="-245" />
-        <location line="+13" />
+        <location line="-744" />
+        <location line="+12" />
+        <location line="+25" />
         <source>Enter the password this file was made with.</source>
         <translation>このファイルを作成したときのパスワードを入力してください。</translation>
     </message>
@@ -2298,7 +2622,7 @@
         <translation>このファイルを開けませんでした</translation>
     </message>
     <message>
-        <location line="+12" />
+        <location line="+97" />
         <source>1 login</source>
         <translation>1件のログイン</translation>
     </message>
@@ -2348,7 +2672,7 @@
         <translation>%1件のパスキー</translation>
     </message>
     <message>
-        <location line="+187" />
+        <location line="+281" />
         <source>1 entry imported</source>
         <translation>1 件の項目をインポートしました</translation>
     </message>
@@ -2358,7 +2682,7 @@
         <translation>%1 件の項目をインポートしました</translation>
     </message>
     <message>
-        <location line="+6" />
+        <location line="+72" />
         <source>1 group</source>
         <translation>1 グループ</translation>
     </message>
@@ -2368,7 +2692,7 @@
         <translation>%1 グループ</translation>
     </message>
     <message>
-        <location line="+7" />
+        <location line="+25" />
         <source>1 weak password</source>
         <translation>弱いパスワード 1 件</translation>
     </message>
@@ -2388,27 +2712,27 @@
         <translation>使い回されたパスワード %1 件</translation>
     </message>
     <message>
-        <location line="+109" />
+        <location line="+324" />
         <source>Import from a file…</source>
         <translation>インポート…</translation>
     </message>
     <message>
-        <location line="+7" />
+        <location line="+16" />
         <source>Export…</source>
         <translation>エクスポート…</translation>
     </message>
     <message>
-        <location line="+7" />
+        <location line="+10" />
         <source>Encrypted with your master password. Everything in the vault is kept, including attachments and earlier versions.</source>
         <translation>マスター パスワードで暗号化されます。添付ファイルや以前のバージョンも含め、保管庫内のすべてが保持されます。</translation>
     </message>
     <message>
-        <location line="+11" />
+        <location line="+18" />
         <source>Where do your passwords come from?</source>
         <translation>パスワードの入手元は？</translation>
     </message>
     <message>
-        <location line="-619" />
+        <location line="-1067" />
         <source>Tessera backup</source>
         <translation>Tesseraのバックアップ</translation>
     </message>
@@ -2428,13 +2752,14 @@
         <translation>Bitwarden</translation>
     </message>
     <message>
-        <location line="+875" />
+        <location line="+1337" />
         <location line="+59" />
+        <location line="+241" />
         <source>Choose another file</source>
         <translation>別のファイルを選ぶ</translation>
     </message>
     <message>
-        <location line="-844" />
+        <location line="-1547" />
         <source>Pick a KeePassXC export or database</source>
         <translation>KeePassXCのエクスポートまたはデータベースを選択</translation>
     </message>
@@ -2454,17 +2779,17 @@
         <translation>Tesseraのバックアップファイルを選択</translation>
     </message>
     <message>
-        <location line="+1120" />
+        <location line="+1745" />
         <source>Review</source>
         <translation>確認する</translation>
     </message>
     <message>
-        <location line="-284" />
+        <location line="-447" />
         <source>Choose file…</source>
         <translation>ファイルを選択…</translation>
     </message>
     <message>
-        <location line="+35" />
+        <location line="+42" />
         <source>Password for the file</source>
         <translation>ファイルのパスワード</translation>
     </message>
@@ -2474,12 +2799,12 @@
         <translation>プレビュー</translation>
     </message>
     <message>
-        <location line="+11" />
+        <location line="+16" />
         <source>Check what will be imported</source>
         <translation>インポート内容を確認</translation>
     </message>
     <message>
-        <location line="-557" />
+        <location line="-795" />
         <source>in the KeePassXC recycle bin</source>
         <translation>KeePassXC のごみ箱内</translation>
     </message>
@@ -2489,7 +2814,7 @@
         <translation>パスキーの鍵を変換できませんでした</translation>
     </message>
     <message>
-        <location line="+0" />
+        <location line="+4" />
         <source>One-time code kept as a custom field</source>
         <translation>ワンタイムコードはカスタムフィールドとして保存</translation>
     </message>
@@ -2524,7 +2849,7 @@
         <translation>この項目のパスキーは1つだけインポートされます</translation>
     </message>
     <message>
-        <location line="+152" />
+        <location line="+375" />
         <source>Installed on this computer</source>
         <translation>このコンピューターにインストール済み</translation>
     </message>
@@ -2541,17 +2866,17 @@
         <translation>その他のブラウザ</translation>
     </message>
     <message>
-        <location line="+44" />
+        <location line="+51" />
         <source>Choose a profile</source>
         <translation>プロフィールを選択</translation>
     </message>
     <message>
-        <location line="+81" />
+        <location line="+88" />
         <source>%1 keeps your passwords locked on this computer. Export them to a file in %1, then choose it here.</source>
         <translation>%1はこのコンピューター上でパスワードを保護しています。%1でファイルにエクスポートしてから、ここで選択してください。</translation>
     </message>
     <message>
-        <location line="+112" />
+        <location line="+119" />
         <source>Key file: %1</source>
         <translation>キーファイル：%1</translation>
     </message>
@@ -2567,13 +2892,13 @@
     </message>
     <message>
         <location line="+9" />
-        <location line="+80" />
+        <location line="+107" />
         <source>Continue</source>
         <translation>続ける</translation>
     </message>
     <message>
-        <location line="-747" />
-        <location line="+717" />
+        <location line="-1195" />
+        <location line="+1162" />
         <source>Already in Tessera</source>
         <translation>すでにTesseraにあります</translation>
     </message>
@@ -2583,7 +2908,7 @@
         <translation>ゴミ箱から</translation>
     </message>
     <message>
-        <location line="+33" />
+        <location line="+62" />
         <source>Where should the entries go?</source>
         <translation>エントリの保存先は？</translation>
     </message>
@@ -2603,56 +2928,57 @@
         <translation>グループ名</translation>
     </message>
     <message>
-        <location line="+8" />
+        <location line="+18" />
         <source>No group</source>
         <translation>グループなし</translation>
     </message>
     <message>
-        <location line="+9" />
+        <location line="+10" />
         <source>Import</source>
         <translation>インポート</translation>
     </message>
     <message>
-        <location line="-699" />
+        <location line="-1107" />
+        <location line="+5" />
         <source>The file holds nothing new</source>
         <translation>ファイルに新しい内容はありません</translation>
     </message>
     <message>
-        <location line="+753" />
+        <location line="+1309" />
         <source>Done</source>
         <translation>完了</translation>
     </message>
     <message>
-        <location line="+16" />
+        <location line="+30" />
         <location line="+6" />
-        <location line="+119" />
+        <location line="+159" />
         <source>Master password</source>
         <translation>マスターパスワード</translation>
     </message>
     <message>
-        <location line="-108" />
+        <location line="-129" />
         <source>Choose file and export…</source>
         <translation>ファイルにエクスポート…</translation>
     </message>
     <message>
-        <location line="+15" />
+        <location line="-1184" />
+        <location line="+1202" />
         <source>Key file</source>
         <translation>キーファイル</translation>
     </message>
     <message>
-        <location line="-38" />
-        <location line="+45" />
+        <location line="+9" />
         <source>Export</source>
         <translation>エクスポート</translation>
     </message>
     <message>
-        <location line="-773" />
+        <location line="-1272" />
         <location line="+4" />
         <source>too large</source>
         <translation>大きすぎます</translation>
     </message>
     <message>
-        <location line="+603" />
+        <location line="+871" />
         <source>“%1”: %2</source>
         <translation>「%1」: %2</translation>
     </message>
@@ -2662,12 +2988,12 @@
         <translation>競合</translation>
     </message>
     <message>
-        <location line="-692" />
+        <location line="-1137" />
         <source>Conflicts with “%1”</source>
         <translation>「%1」と競合</translation>
     </message>
     <message>
-        <location line="+981" />
+        <location line="+1673" />
         <source>Enter the master password to show hidden fields</source>
         <translation>非表示の項目を表示するにはマスターパスワードを入力してください</translation>
     </message>
@@ -2682,7 +3008,7 @@
         <translation>ファイル内</translation>
     </message>
     <message>
-        <location line="-345" />
+        <location line="-592" />
         <source>New entries</source>
         <translation>新しい項目</translation>
     </message>
@@ -2692,12 +3018,12 @@
         <translation>更新</translation>
     </message>
     <message>
-        <location line="-699" />
+        <location line="-1144" />
         <source>Updates “%1”</source>
         <translation>「%1」を更新</translation>
     </message>
     <message>
-        <location line="-43" />
+        <location line="-52" />
         <source>CVV</source>
         <translation>CVV</translation>
     </message>
@@ -2712,32 +3038,32 @@
         <translation>カード番号</translation>
     </message>
     <message>
-        <location line="+1218" />
+        <location line="+1919" />
         <source>Close</source>
         <translation>閉じる</translation>
     </message>
     <message>
-        <location line="-1217" />
+        <location line="-1918" />
         <source>Expiry</source>
         <translation>有効期限</translation>
     </message>
     <message>
-        <location line="+1011" />
+        <location line="+1712" />
         <source>Hide</source>
         <translation>非表示</translation>
     </message>
     <message>
-        <location line="-90" />
+        <location line="+64" />
         <source>Loading…</source>
         <translation>読み込み中…</translation>
     </message>
     <message>
-        <location line="-1030" />
+        <location line="-1722" />
         <source>New entry</source>
         <translation>新しい項目</translation>
     </message>
     <message>
-        <location line="-48" />
+        <location line="-57" />
         <source>Notes</source>
         <translation>メモ</translation>
     </message>
@@ -2752,17 +3078,18 @@
         <translation>PIN</translation>
     </message>
     <message>
-        <location line="+3" />
+        <location line="+12" />
         <source>Passphrase</source>
         <translation>パスフレーズ</translation>
     </message>
     <message>
-        <location line="-11" />
+        <location line="-20" />
+        <location line="+1740" />
         <source>Password</source>
         <translation>パスワード</translation>
     </message>
     <message>
-        <location line="+10" />
+        <location line="-1721" />
         <source>Private key</source>
         <translation>秘密鍵</translation>
     </message>
@@ -2772,13 +3099,13 @@
         <translation>公開鍵</translation>
     </message>
     <message>
-        <location line="+1008" />
+        <location line="+1700" />
         <location line="+33" />
         <source>Show</source>
         <translation>表示</translation>
     </message>
     <message>
-        <location line="-1052" />
+        <location line="-1753" />
         <source>Title</source>
         <translation>タイトル</translation>
     </message>
@@ -2793,258 +3120,284 @@
         <translation>ウェブサイト</translation>
     </message>
     <message>
+        <location line="+365" />
         <source>SSH keys are not supported in this version</source>
         <translation>このバージョンでは SSH キーはサポートされていません</translation>
     </message>
     <message>
+        <location line="+4" />
         <source>expired</source>
         <translation>期限切れ</translation>
     </message>
     <message>
+        <location line="+170" />
+        <location line="+23" />
         <source>Could not export the file</source>
         <translation>ファイルをエクスポートできませんでした</translation>
     </message>
     <message>
+        <location line="-4" />
         <source>Enter your master password and try again.</source>
         <translation>マスターパスワードを入力して、もう一度お試しください</translation>
     </message>
     <message>
+        <location line="+4" />
         <source>Check that you can write to the folder and that it has free space.</source>
         <translation>フォルダーに書き込めることと、空き容量があることを確認してください</translation>
     </message>
     <message>
+        <location line="-729" />
         <source>This file cannot be read</source>
         <translation>このファイルを読み込めません</translation>
     </message>
     <message>
+        <location line="+0" />
         <source>Check that you can open it, or choose another file.</source>
         <translation>開けるか確認するか、別のファイルを選んでください。</translation>
     </message>
     <message>
+        <location line="+6" />
         <source>This file is too large</source>
         <translation>このファイルは大きすぎます</translation>
     </message>
     <message>
+        <location line="+0" />
         <source>Files can be up to 24 MB.</source>
         <translation>ファイルは 24 MB までです。</translation>
     </message>
     <message>
+        <location line="+1658" />
         <source>“%1” was not imported: %2</source>
         <translation>「%1」はインポートされませんでした: %2</translation>
     </message>
     <message>
+        <location line="+168" />
         <source>Replace %1?</source>
         <translation>%1 を置き換えますか？</translation>
     </message>
     <message>
+        <location line="+2" />
         <source>%1 already exists in %2. The backup will overwrite it.</source>
         <translation>%1 は %2 に既にあります。バックアップで上書きされます。</translation>
     </message>
     <message>
+        <location line="+2" />
         <source>Replace</source>
         <translation>置き換える</translation>
     </message>
     <message>
+        <location line="-1046" />
+        <location line="+1048" />
         <source>Cancel</source>
         <translation>キャンセル</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="599"/>
+        <location line="-1471" />
         <source>Could not undo the import</source>
         <translation>インポートを元に戻せませんでした</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1007"/>
+        <location line="+45" />
         <source>%1 new</source>
         <translation>新規 %1 件</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1008"/>
+        <location line="+1" />
         <source>%1 updated</source>
         <translation>更新 %1 件</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1010"/>
+        <location line="+2" />
         <source>%1 skipped</source>
         <translation>スキップ %1 件</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1042"/>
+        <location line="+49" />
         <source>Updated</source>
         <translation>更新済み</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1044"/>
+        <location line="+1" />
         <source>Copied</source>
         <translation>コピー済み</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1045"/>
+        <location line="-2" />
         <source>New</source>
         <translation>新規</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1059"/>
-        <location filename="../qml/ImportExport.qml" line="1069"/>
+        <location line="+17" />
+        <location line="+10" />
         <source>New group: %1</source>
         <translation>新しいグループ: %1</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1059"/>
-        <location filename="../qml/ImportExport.qml" line="1069"/>
+        <location line="-10" />
+        <location line="+10" />
         <source>New groups: %1</source>
         <translation>新しいグループ: %1</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1065"/>
-        <location filename="../qml/ImportExport.qml" line="1072"/>
+        <location line="-4" />
+        <location line="+7" />
         <source>In the group %1</source>
         <translation>グループ %1 内</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="1067"/>
-        <location filename="../qml/ImportExport.qml" line="1072"/>
+        <location line="-5" />
+        <location line="+5" />
         <source>In groups: %1</source>
         <translation>グループ: %1</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="2228"/>
-        <location filename="../qml/ImportExport.qml" line="2335"/>
+        <location line="+1211" />
+        <location line="+117" />
         <source>Undo import</source>
         <translation>インポートを元に戻す</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="2256"/>
+        <location line="-87" />
         <source>Everything in the vault, including attachments and earlier versions. Encrypted with your master password.</source>
         <translation>添付ファイルや以前のバージョンも含め、保管庫内のすべてです。マスター パスワードで暗号化されます。</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="2274"/>
+        <location line="+25" />
         <source>Enter your master password to export.</source>
         <translation>エクスポートするにはマスター パスワードを入力してください。</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="2571"/>
+        <location line="+279" />
         <source>History · %1</source>
         <translation>履歴 · %1</translation>
-    </message>    <message>
-        <location filename="../qml/ImportExport.qml"/>
+    </message>
+    <message>
+        <location line="-1624" />
         <source>%1 copied</source>
         <translation>コピー %1 件</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml"/>
+        <location line="+10" />
         <source>%1 skipped by you</source>
         <translation>%1件をスキップ</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml"/>
+        <location line="+1" />
         <source>1 duplicate skipped</source>
         <translation>1件の重複をスキップ</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml"/>
+        <location line="+0" />
         <source>%1 duplicates skipped</source>
         <translation>%1件の重複をスキップ</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml"/>
+        <location line="+1" />
         <source>1 entry left in the recycle bin</source>
         <translation>1 件をごみ箱に残しました</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml"/>
+        <location line="+0" />
         <source>%1 entries left in the recycle bin</source>
         <translation>%1 件をごみ箱に残しました</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml"/>
+        <location line="+22" />
         <source>1 entry moved to the trash. It can be restored for 30 days.</source>
         <translation>1 件のエントリをごみ箱に移動しました。30日間は復元できます。</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml"/>
+        <location line="+0" />
         <source>%1 entries moved to the trash. They can be restored for 30 days.</source>
         <translation>%1 件のエントリをごみ箱に移動しました。30日間は復元できます。</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml"/>
+        <location line="+3" />
         <source>1 entry went back to its previous version.</source>
         <translation>1 件のエントリを以前のバージョンに戻しました。</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml"/>
+        <location line="+0" />
         <source>%1 entries went back to their previous version.</source>
         <translation>%1 件のエントリを以前のバージョンに戻しました。</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml"/>
+        <location line="+3" />
         <source>The group %1 was removed.</source>
         <translation>グループ %1 を削除しました。</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml"/>
+        <location line="+2" />
         <source>The groups %1 were removed.</source>
         <translation>グループ %1 を削除しました。</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml"/>
+        <location line="+1032" />
         <source>Enter a group name to import into one group.</source>
         <translation>1つのグループにまとめてインポートするには、グループ名を入力してください。</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml"/>
+        <location line="+76" />
         <source>Import undone</source>
         <translation>インポートを取り消しました</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml"/>
+        <location line="+128" />
         <source>Undoing the import…</source>
         <translation>インポートを取り消しています…</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml"/>
+        <location line="+0" />
         <source>Checking what will move to the trash…</source>
         <translation>ごみ箱に移動する内容を確認しています…</translation>
     </message>
     <message>
-        <location filename="../qml/ImportExport.qml" line="2581" />
+        <location line="+205" />
         <source>Enter this space&apos;s password to show hidden fields</source>
         <translation>非表示のフィールドを表示するには、このスペースのパスワードを入力してください</translation>
     </message>
     <message>
+        <location line="-1722" />
         <source>Name</source>
         <translation>氏名</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>Email</source>
         <translation>メールアドレス</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>Phone</source>
         <translation>電話番号</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>Address line 1</source>
         <translation>住所1</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>Address line 2</source>
         <translation>住所2</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>City</source>
         <translation>市区町村</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>State or region</source>
         <translation>都道府県・州</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>Postal code</source>
         <translation>郵便番号</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>Country</source>
         <translation>国</translation>
     </message>
@@ -3052,7 +3405,8 @@
 <context>
     <name>ImportTitle</name>
     <message>
-        <location line="+252" />
+        <location line="+452" />
+        <location line="+145" />
         <source>Export</source>
         <translation>エクスポート</translation>
     </message>
@@ -3063,14 +3417,178 @@
     </message>
 </context>
 <context>
+    <name>JoinPage</name>
+    <message>
+        <location filename="../qml/JoinPage.qml" line="+46" />
+        <source>This is the code of another new device. Scan the code of a device that already has your vault.</source>
+        <translation>これは別の新しいデバイスのコードです。すでに保管庫があるデバイスのコードを読み取ってください。</translation>
+    </message>
+    <message>
+        <location line="+2" />
+        <source>This is not a Tessera code.</source>
+        <translation>これは Tessera のコードではありません。</translation>
+    </message>
+    <message>
+        <location line="+64" />
+        <source>Confirm on %1</source>
+        <translation>%1 で確認してください</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Copying your vault from %1…</source>
+        <translation>%1 から保管庫をコピーしています…</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Your vault is on this computer</source>
+        <translation>保管庫がこのパソコンに届きました</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Join your vault</source>
+        <translation>保管庫に参加</translation>
+    </message>
+    <message>
+        <location line="+18" />
+        <source>On your phone or another device that already has your vault, open Devices, choose Add a device and scan this code.</source>
+        <translation>スマートフォンなど、すでに保管庫があるデバイスで「デバイス」を開き、「デバイスを追加」を選んで、このコードを読み取ってください。</translation>
+    </message>
+    <message>
+        <location line="+10" />
+        <source>The other device did not add this computer. To try again, scan the new code.</source>
+        <translation>もう一方のデバイスでこのパソコンは追加されませんでした。やり直すには新しいコードを読み取ってください。</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>The connection was lost before your vault arrived. Scan the new code to try again.</source>
+        <translation>保管庫が届く前に接続が切れました。新しいコードを読み取ってやり直してください。</translation>
+    </message>
+    <message>
+        <location line="+16" />
+        <source>Code to scan with the device that has your vault</source>
+        <translation>保管庫があるデバイスで読み取るコード</translation>
+    </message>
+    <message>
+        <location line="+20" />
+        <source>This computer is not connected to a network. Connect it to the same network as the device that has your vault, and the code appears here.</source>
+        <translation>このパソコンはネットワークに接続されていません。保管庫があるデバイスと同じネットワークに接続すると、ここにコードが表示されます。</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>The code was hidden because nobody scanned it for a while.</source>
+        <translation>しばらく読み取られなかったため、コードを隠しました。</translation>
+    </message>
+    <message>
+        <location line="+10" />
+        <source>Show a new code</source>
+        <translation>新しいコードを表示</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>Try again</source>
+        <translation>もう一度試す</translation>
+    </message>
+    <message>
+        <location line="+9" />
+        <source>Both devices need to be on the same network. The code renews itself.</source>
+        <translation>両方のデバイスを同じネットワークに接続してください。コードは自動的に更新されます。</translation>
+    </message>
+    <message>
+        <location line="+15" />
+        <source>On the device that has your vault, open Devices → Add a device and show its code to this camera.</source>
+        <translation>保管庫があるデバイスで「デバイス」→「デバイスを追加」を開き、表示されたコードをこのカメラに向けてください。</translation>
+    </message>
+    <message>
+        <location line="+13" />
+        <source>Open Devices → Add a device on the device that has your vault. Copy its link here, or copy the link of this computer there.</source>
+        <translation>保管庫があるデバイスで「デバイス」→「デバイスを追加」を開いてください。そのリンクをここに貼り付けるか、このパソコンのリンクをそちらに貼り付けます。</translation>
+    </message>
+    <message>
+        <location line="+7" />
+        <source>Link from the other device</source>
+        <translation>もう一方のデバイスのリンク</translation>
+    </message>
+    <message>
+        <location line="+20" />
+        <source>Joining…</source>
+        <translation>参加しています…</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>Join the vault</source>
+        <translation>保管庫に参加する</translation>
+    </message>
+    <message>
+        <location line="+7" />
+        <location line="+2" />
+        <source>Copied</source>
+        <translation>コピー済み</translation>
+    </message>
+    <message>
+        <location line="-2" />
+        <source>Copy the link of this computer</source>
+        <translation>このパソコンのリンクをコピー</translation>
+    </message>
+    <message>
+        <location line="+12" />
+        <source>Paste the link from the other device first</source>
+        <translation>先にもう一方のデバイスのリンクを貼り付けてください</translation>
+    </message>
+    <message>
+        <location line="+17" />
+        <source>%1 scanned the code. Choose Add there, and your vault comes to this computer.</source>
+        <translation>%1 がコードを読み取りました。そちらで「追加」を選ぶと、保管庫がこのパソコンに届きます。</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Keep both devices on and Tessera open on them.</source>
+        <translation>両方のデバイスの電源を入れたまま、Tessera を開いておいてください。</translation>
+    </message>
+    <message>
+        <location line="+16" />
+        <source>Not your device? Start over</source>
+        <translation>心当たりがない場合は最初からやり直す</translation>
+    </message>
+    <message>
+        <location line="+15" />
+        <source>Back</source>
+        <translation>戻る</translation>
+    </message>
+    <message>
+        <location line="+8" />
+        <source>Scan the other device instead</source>
+        <translation>代わりにもう一方のデバイスを読み取る</translation>
+    </message>
+    <message>
+        <location line="+7" />
+        <source>Use a link</source>
+        <translation>リンクを使う</translation>
+    </message>
+</context>
+<context>
+    <name>LabeledField</name>
+    <message>
+        <location filename="../qml/LabeledField.qml" line="+73" />
+        <location line="+1" />
+        <source>Hide password</source>
+        <translation>パスワードを隠す</translation>
+    </message>
+    <message>
+        <location line="-1" />
+        <location line="+1" />
+        <source>Show password</source>
+        <translation>パスワードを表示</translation>
+    </message>
+</context>
+<context>
     <name>Main</name>
     <message>
-        <location filename="../qml/Main.qml" line="+11" />
+        <location filename="../qml/Main.qml" line="+17" />
         <source>Tessera is locked</source>
         <translation>Tessera はロックされています</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+2" />
         <source>Unlocked</source>
         <translation>ロック解除済み</translation>
     </message>
@@ -3100,7 +3618,7 @@
         <translation>Tessera - ロックされています</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+2" />
         <source>Tessera - unlocked</source>
         <translation>Tessera - ロック解除済み</translation>
     </message>
@@ -3145,7 +3663,7 @@
         <translation>ロック解除…</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+2" />
         <source>Devices…</source>
         <translation>デバイス…</translation>
     </message>
@@ -3180,17 +3698,17 @@
         <translation>{n}日前</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="12"/>
+        <location line="-24" />
         <source>This computer has no vault yet</source>
         <translation>このコンピュータにはまだボールトがありません</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="19"/>
+        <location line="+7" />
         <source>Tessera - not set up yet</source>
         <translation>Tessera - まだ設定されていません</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="29"/>
+        <location line="+10" />
         <source>Set up Tessera…</source>
         <translation>Tessera の設定…</translation>
     </message>
@@ -3203,13 +3721,13 @@
         <translation>Tessera</translation>
     </message>
     <message>
-        <location line="+95" />
-        <location line="+955" />
+        <location line="+257" />
+        <location line="+1301" />
         <source>System default</source>
         <translation>システムのデフォルト</translation>
     </message>
     <message>
-        <location line="-954" />
+        <location line="-1300" />
         <source>15 minutes</source>
         <translation>15分</translation>
     </message>
@@ -3314,43 +3832,53 @@
         <translation>インポートとエクスポート</translation>
     </message>
     <message>
-        <location line="+83" />
+        <location line="+122" />
         <source>Tessera keeps running in the background. Open it with the shortcut or from the application menu.</source>
         <translation>Tessera はバックグラウンドで実行され続けます。ショートカットまたはアプリケーション メニューから開きます。</translation>
     </message>
     <message>
-        <location line="+667" />
+        <location line="+866" />
         <source>New group</source>
         <translation>新しいグループ</translation>
     </message>
     <message>
-        <location line="+11" />
+        <location line="+18" />
         <source>Rename group</source>
         <translation>グループ名を変更</translation>
     </message>
     <message>
-        <location line="+126" />
-        <source>%1 joined the vault and is syncing now.</source>
-        <translation>%1 が保管庫に参加し、同期を開始しました。</translation>
-    </message>
-    <message>
-        <location line="+95" />
+        <location line="+347" />
         <location line="+1" />
         <source>Copied</source>
         <translation>コピー済み</translation>
     </message>
     <message>
-        <location line="+285" />
+        <location line="+353" />
         <source>Syncing…</source>
         <translation>同期中…</translation>
     </message>
     <message>
-        <location line="-162" />
+        <location line="-97" />
         <source>Undo</source>
         <translation>元に戻す</translation>
     </message>
     <message>
-        <location line="+132" />
+        <location line="-412" />
+        <source>%1 was added</source>
+        <translation>%1 を追加しました</translation>
+    </message>
+    <message>
+        <location line="+430" />
+        <source>Your other devices cannot reach this computer yet.</source>
+        <translation>ほかのデバイスからこのパソコンにまだ接続できません。</translation>
+    </message>
+    <message>
+        <location line="+2" />
+        <source>What to do</source>
+        <translation>対処方法</translation>
+    </message>
+    <message>
+        <location line="+55" />
         <source>No vault on this computer</source>
         <translation>このデバイスにはまだ保管庫がありません</translation>
     </message>
@@ -3365,7 +3893,7 @@
         <translation>同期に失敗しました - %1</translation>
     </message>
     <message>
-        <location line="+11" />
+        <location line="+3" />
         <source>Recovery needed</source>
         <translation>回復が必要です</translation>
     </message>
@@ -3416,7 +3944,7 @@
         <translation>同期済み · %1</translation>
     </message>
     <message>
-        <location line="-1263" />
+        <location line="-1702" />
         <source>System</source>
         <translation>システム</translation>
     </message>
@@ -3431,37 +3959,120 @@
         <translation>ダーク</translation>
     </message>
     <message>
+        <location line="+1019" />
         <source>Enter a name for the group.</source>
         <translation>グループの名前を入力してください。</translation>
     </message>
     <message>
+        <location line="+18" />
+        <location line="+9" />
         <source>This group already exists</source>
         <translation>このグループはすでに存在します</translation>
     </message>
     <message>
+        <location line="-23" />
         <source>Choose a group name without /</source>
         <translation>グループ名に / は使用できません</translation>
     </message>
     <message>
-        <location filename="../qml/MainWindow.qml" line="907"/>
+        <location line="+4" />
         <source>Group names are limited to 64 characters</source>
         <translation>グループ名は64文字までです</translation>
     </message>
     <message>
+        <location line="-626" />
+        <location line="+396" />
         <source>The vault locked, so other devices can no longer connect.</source>
         <translation>金庫がロックされたため、他のデバイスは接続できなくなりました。</translation>
     </message>
     <message>
+        <location line="+364" />
         <source>Update your other devices to change this hidden space.</source>
         <translation>この隠しスペースを変更するには、他の端末を更新してください。</translation>
     </message>
     <message>
+        <location line="-1" />
         <source>Update these devices to change this hidden space: %1.</source>
         <translation>この隠しスペースを変更するには、次の端末を更新してください: %1。</translation>
     </message>
     <message>
+        <location line="+0" />
         <source>If one is no longer in use, open Tessera with the master password and remove it in Devices.</source>
         <translation>使っていない端末があれば、マスターパスワードで Tessera を開き、「デバイス」から削除してください。</translation>
+    </message>
+</context>
+<context>
+    <name>MarkdownLinkDialog</name>
+    <message>
+        <location filename="../qml/MarkdownLinkDialog.qml" line="+11" />
+        <source>Open link?</source>
+        <translation>リンクを開きますか？</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>Link</source>
+        <translation>リンク</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Open</source>
+        <translation>開く</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>Copy</source>
+        <translation>コピー</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Cancel</source>
+        <translation>キャンセル</translation>
+    </message>
+</context>
+<context>
+    <name>MarkdownNote</name>
+    <message>
+        <location filename="../qml/MarkdownNote.qml" line="+57" />
+        <source>Hide %1</source>
+        <translation>%1を非表示</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>Show %1</source>
+        <translation>%1を表示</translation>
+    </message>
+    <message>
+        <location line="+9" />
+        <source>Copy %1</source>
+        <translation>%1をコピー</translation>
+    </message>
+    <message>
+        <location line="+52" />
+        <source>This note is too long to format and is shown as plain text.</source>
+        <translation>このメモは長すぎるため書式なしのテキストで表示しています。</translation>
+    </message>
+    <message>
+        <location line="+25" />
+        <source>Copy text</source>
+        <translation>テキストをコピー</translation>
+    </message>
+    <message>
+        <location line="+7" />
+        <source>Copy Markdown</source>
+        <translation>Markdownをコピー</translation>
+    </message>
+</context>
+<context>
+    <name>MarkdownView</name>
+    <message>
+        <location filename="../qml/MarkdownView.qml" line="+235" />
+        <source>Done</source>
+        <translation>完了</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>To do</source>
+        <translation>未完了</translation>
     </message>
 </context>
 <context>
@@ -3490,41 +4101,41 @@
 <context>
     <name>Overlay</name>
     <message>
-        <location filename="../qml/Overlay.qml" line="+15" />
+        <location filename="../qml/Overlay.qml" line="+18" />
         <source>Tessera</source>
         <translation>Tessera</translation>
     </message>
     <message>
-        <location line="+27" />
+        <location line="+93" />
         <source>All</source>
         <translation>すべて</translation>
     </message>
     <message>
-        <location line="+139" />
-        <location line="+34" />
+        <location line="+166" />
+        <location line="+35" />
         <source>Hotkeys</source>
         <translation>ホットキー</translation>
     </message>
     <message>
-        <location line="-33" />
-        <location line="+34" />
+        <location line="-34" />
+        <location line="+35" />
         <source>Lock session</source>
         <translation>ロック</translation>
     </message>
     <message>
-        <location line="-30" />
-        <location line="+87" />
+        <location line="-31" />
+        <location line="+88" />
         <source>Edit</source>
         <translation>編集</translation>
     </message>
     <message>
-        <location line="-85" />
-        <location line="+83" />
+        <location line="-86" />
+        <location line="+84" />
         <source>Open URL</source>
         <translation>URLを開く</translation>
     </message>
     <message>
-        <location line="-82" />
+        <location line="-83" />
         <source>Type password</source>
         <translation>パスワードを入力してください</translation>
     </message>
@@ -3539,7 +4150,7 @@
         <translation>値</translation>
     </message>
     <message>
-        <location line="+2" />
+        <location line="+3" />
         <source>Type number, expiry, CVV, holder, PIN</source>
         <translation>型番、有効期限、CVV、所有者、PIN</translation>
     </message>
@@ -3601,11 +4212,12 @@
     </message>
     <message>
         <location line="-20" />
+        <location line="+1610" />
         <source>Entry type</source>
         <translation>エントリータイプ</translation>
     </message>
     <message>
-        <location line="+2" />
+        <location line="-1608" />
         <source>Discard</source>
         <translation>破棄</translation>
     </message>
@@ -3626,18 +4238,20 @@
     </message>
     <message>
         <location line="+7" />
-        <location line="+1632" />
+        <location line="+1766" />
         <source>Type</source>
         <translation>種類</translation>
     </message>
     <message>
-        <location line="-1631" />
-        <location line="+1640" />
+        <location line="-1765" />
+        <location line="+33" />
+        <location line="+5" />
+        <location line="+1736" />
         <source>Copy</source>
         <translation>コピー</translation>
     </message>
     <message>
-        <location line="-1638" />
+        <location line="-1772" />
         <source>Generator settings</source>
         <translation>ジェネレーターの設定</translation>
     </message>
@@ -3698,13 +4312,12 @@
         <translation>PIN</translation>
     </message>
     <message>
-        <location line="+1" />
-        <location line="+5" />
+        <location line="+1999" />
         <source>Copy instead</source>
         <translation>代わりにコピーしてください</translation>
     </message>
     <message>
-        <location line="-3" />
+        <location line="-1996" />
         <source>Username</source>
         <translation>ユーザー名</translation>
     </message>
@@ -3720,18 +4333,19 @@
     </message>
     <message>
         <location line="+3" />
-        <location line="+1567" />
+        <location line="+1701" />
         <source>Code</source>
         <translation>コード</translation>
     </message>
     <message>
-        <location line="-1565" />
-        <location line="+1367" />
+        <location line="-1699" />
+        <location line="+1498" />
+        <location line="+1" />
         <source>New entry</source>
         <translation>新しい項目</translation>
     </message>
     <message>
-        <location line="-1365" />
+        <location line="-1497" />
         <source>Details</source>
         <translation>詳細</translation>
     </message>
@@ -3761,18 +4375,18 @@
         <translation>ジャーナル</translation>
     </message>
     <message>
-        <location line="+1375" />
-        <location line="+2" />
+        <location line="+1506" />
+        <location line="+1" />
         <source>More actions</source>
         <translation>その他の操作</translation>
     </message>
     <message>
-        <location line="+11" />
+        <location line="+13" />
         <source>Journal (Ctrl+Shift+A)</source>
         <translation>ジャーナル (Ctrl+Shift+A)</translation>
     </message>
     <message>
-        <location line="+644" />
+        <location line="+680" />
         <source>Move to trash?</source>
         <translation>ゴミ箱に移動しますか？</translation>
     </message>
@@ -3787,12 +4401,12 @@
         <translation>ゴミ箱に移動</translation>
     </message>
     <message>
-        <location line="-2033" />
+        <location line="-2201" />
         <source>Generated passwords</source>
         <translation>生成したパスワード</translation>
     </message>
     <message>
-        <location line="+138" />
+        <location line="+141" />
         <source>%1 match in All groups</source>
         <translation>すべてのグループで %1 が一致</translation>
     </message>
@@ -3818,7 +4432,7 @@
         <translation>過去 5 分間にコードがありませんでした</translation>
     </message>
     <message>
-        <location line="+158" />
+        <location line="+202" />
         <source>This entry has no TOTP</source>
         <translation>このエントリには TOTP がありません</translation>
     </message>
@@ -3833,7 +4447,7 @@
         <translation>このエントリには URL がありません</translation>
     </message>
     <message>
-        <location line="+270" />
+        <location line="+318" />
         <source>Title is required</source>
         <translation>タイトルは必須です</translation>
     </message>
@@ -3848,7 +4462,7 @@
         <translation>時間ベースの TOTP コードのみ対応しています</translation>
     </message>
     <message>
-        <location line="+68" />
+        <location line="+69" />
         <source>Press Ctrl+W again to throw this draft away</source>
         <translation>このドラフトを破棄するには、もう一度 Ctrl+W を押します</translation>
     </message>
@@ -3858,17 +4472,12 @@
         <translation>下書きは破棄されました</translation>
     </message>
     <message>
-        <location line="+150" />
+        <location line="+154" />
         <source>Entry saved</source>
         <translation>エントリが保存されました</translation>
     </message>
     <message>
-        <location line="+314" />
-        <source>New entry (Ctrl+N)</source>
-        <translation>新しい項目 (Ctrl+N)</translation>
-    </message>
-    <message>
-        <location line="+21" />
+        <location line="+367" />
         <source>Generated passwords (Ctrl+P)</source>
         <translation>生成したパスワード (Ctrl+P)</translation>
     </message>
@@ -3893,12 +4502,7 @@
         <translation>ロック</translation>
     </message>
     <message>
-        <location line="+2" />
-        <source>Lock now (Ctrl+L)</source>
-        <translation>今すぐロック (Ctrl+L)</translation>
-    </message>
-    <message>
-        <location line="+35" />
+        <location line="+38" />
         <source>This computer has no vault yet</source>
         <translation>このコンピュータにはまだボールトがありません</translation>
     </message>
@@ -3908,7 +4512,7 @@
         <translation>Tessera の設定</translation>
     </message>
     <message>
-        <location line="+30" />
+        <location line="+31" />
         <source>Master password</source>
         <translation>マスターパスワード</translation>
     </message>
@@ -3938,22 +4542,12 @@
         <translation>%1 分前</translation>
     </message>
     <message>
-        <location line="+12" />
-        <source>Type the code (Ctrl+0)</source>
-        <translation>コードを入力します (Ctrl+0)</translation>
-    </message>
-    <message>
-        <location line="+9" />
-        <source>Copy the code (Ctrl+Alt+0)</source>
-        <translation>コードをコピーします (Ctrl+Alt+0)</translation>
-    </message>
-    <message>
-        <location line="+84" />
+        <location line="+118" />
         <source>Untitled</source>
         <translation>無題</translation>
     </message>
     <message>
-        <location line="+66" />
+        <location line="+69" />
         <source>No entries yet</source>
         <translation>まだパスワードがありません</translation>
     </message>
@@ -3993,7 +4587,7 @@
         <translation>元に戻す</translation>
     </message>
     <message>
-        <location line="+73" />
+        <location line="+93" />
         <location line="+26" />
         <source>Unlocking…</source>
         <translation>ロックを解除中…</translation>
@@ -4005,7 +4599,7 @@
         <translation>Tessera のロック解除</translation>
     </message>
     <message>
-        <location line="+99" />
+        <location line="+100" />
         <source>This entry already exists</source>
         <translation>この項目はすでにあります</translation>
     </message>
@@ -4016,98 +4610,64 @@
     </message>
     <message>
         <location line="+2" />
-        <location line="+18" />
+        <location line="+15" />
         <source>Keep editing</source>
         <translation>編集を続ける</translation>
     </message>
     <message>
-        <location line="-19" />
+        <location line="-16" />
         <source>Open saved</source>
         <translation>保存済みを開く</translation>
     </message>
     <message>
-        <location line="-2109" />
+        <location line="-2281" />
         <source>Open in window</source>
         <translation>ウィンドウで開く</translation>
     </message>
     <message>
-        <location line="+1378" />
+        <location line="+1509" />
         <source>The scanned code was not saved.</source>
         <translation>スキャンしたコードは保存されませんでした。</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="568"/>
-        <source>Note</source>
-        <translation>メモ</translation>
-    </message>
-    <message>
-        <location filename="../qml/Overlay.qml" line="569"/>
-        <source>Card</source>
-        <translation>カード</translation>
-    </message>
-    <message>
-        <location filename="../qml/Overlay.qml" line="570"/>
-        <source>SSH key</source>
-        <translation>SSH 鍵</translation>
-    </message>
-    <message>
-        <location filename="../qml/Overlay.qml" line="571"/>
-        <source>Wi-Fi</source>
-        <translation>Wi-Fi</translation>
-    </message>
-    <message>
-        <location filename="../qml/Overlay.qml" line="572"/>
-        <source>App</source>
-        <translation>アプリ</translation>
-    </message>
-    <message>
-        <location filename="../qml/Overlay.qml" line="573"/>
-        <source>2FA</source>
-        <translation>2FA</translation>
-    </message>
-    <message>
-        <location filename="../qml/Overlay.qml" line="574"/>
-        <source>Passkey</source>
-        <translation>パスキー</translation>
-    </message>
-    <message>
-        <location filename="../qml/Overlay.qml" line="575"/>
-        <source>Files</source>
-        <translation>ファイル</translation>
-    </message>
-    <message>
-        <location filename="../qml/Overlay.qml" line="1824"/>
+        <location line="+332" />
         <source>Entries</source>
         <translation>エントリー</translation>
     </message>
     <message>
-        <location filename="../qml/Overlay.qml" line="1521"/>
+        <location line="-305" />
         <source>Search</source>
         <translation>検索</translation>
     </message>
     <message>
+        <location line="-981" />
         <source>Copied</source>
         <translation>コピーしました</translation>
     </message>
     <message numerus="yes">
+        <location line="+0" />
         <source>Copied. The clipboard clears in %n seconds.</source>
         <translation>
             <numerusform>コピーしました。クリップボードは %n 秒後に消去されます。</numerusform>
         </translation>
     </message>
     <message>
+        <location line="-551" />
         <source>Card or details</source>
         <translation>カードまたは詳細</translation>
     </message>
     <message>
+        <location line="+1621" />
         <source>Lock now</source>
         <translation>今すぐロック</translation>
     </message>
     <message>
+        <location line="+188" />
         <source>Type the code</source>
         <translation>コードを入力します</translation>
     </message>
     <message>
+        <location line="+9" />
         <source>Copy the code</source>
         <translation>コードをコピーします</translation>
     </message>
@@ -4115,7 +4675,7 @@
 <context>
     <name>OverlayButton</name>
     <message>
-        <location filename="../qml/OverlayButton.qml" line="+38" />
+        <location filename="../qml/OverlayButton.qml" line="+54" />
         <source>Back</source>
         <translation>戻る</translation>
     </message>
@@ -4130,7 +4690,7 @@
         <translation>コピー</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+3" />
         <source>Lock</source>
         <translation>ロック</translation>
     </message>
@@ -4165,10 +4725,12 @@
         <translation>今すぐ同期</translation>
     </message>
     <message>
+        <location line="-8" />
         <source>Show password</source>
         <translation>パスワードを表示</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>Hide password</source>
         <translation>パスワードを隠す</translation>
     </message>
@@ -4176,12 +4738,12 @@
 <context>
     <name>PasswordsPage</name>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="+73" />
+        <location filename="../qml/PasswordsPage.qml" line="+107" />
         <source>Finish setting up</source>
         <translation>セットアップを完了する</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+3" />
         <source>Open Tessera with %1 from anywhere.</source>
         <translation>どこからでも %1 で Tessera を開けます。</translation>
     </message>
@@ -4196,12 +4758,12 @@
         <translation>ログイン時に開始</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="-8" />
         <source>Dismiss</source>
         <translation>却下</translation>
     </message>
     <message>
-        <location line="+21" />
+        <location line="+29" />
         <source>Recover changes</source>
         <translation>変更を復元</translation>
     </message>
@@ -4216,22 +4778,17 @@
         <translation>復元…</translation>
     </message>
     <message>
-        <location line="+8" />
+        <location line="+22" />
         <source>Search</source>
         <translation>検索</translation>
     </message>
     <message>
-        <location line="+33" />
-        <source>New entry (Ctrl+N)</source>
-        <translation>新しい項目 (Ctrl+N)</translation>
-    </message>
-    <message>
-        <location line="+11" />
+        <location line="+55" />
         <source>Group menu</source>
         <translation>グループメニュー</translation>
     </message>
     <message>
-        <location line="+12" />
+        <location line="+107" />
         <source>%1 selected</source>
         <translation>%1 件選択中</translation>
     </message>
@@ -4242,82 +4799,78 @@
     </message>
     <message>
         <location line="+8" />
-        <location line="+204" />
+        <location line="+275" />
         <source>Move to group</source>
         <translation>グループに移動</translation>
     </message>
     <message>
-        <location line="-197" />
-        <location line="+206" />
+        <location line="-268" />
+        <location line="+277" />
         <source>Move to trash</source>
         <translation>ゴミ箱に移動</translation>
     </message>
     <message>
-        <location line="-199" />
+        <location line="-269" />
         <source>Cancel</source>
         <translation>キャンセル</translation>
     </message>
     <message>
-        <location line="+12" />
-        <location line="+185" />
+        <location line="-126" />
+        <location line="+393" />
         <source>General</source>
         <translation>一般</translation>
     </message>
     <message>
-        <location line="-166" />
-        <location line="+182" />
+        <location line="-365" />
+        <location line="+399" />
         <source>New entry here</source>
         <translation>ここに新しい項目</translation>
     </message>
     <message>
-        <location line="-181" />
-        <location line="+179" />
+        <location line="-389" />
+        <location line="+387" />
         <source>Choose entries…</source>
         <translation>項目を選択…</translation>
     </message>
     <message>
-        <location line="-178" />
+        <location line="-377" />
         <source>Rename</source>
         <translation>名前を変更</translation>
     </message>
     <message>
-        <location line="+1" />
-        <location line="+162" />
+        <location line="-31" />
+        <location line="+37" />
+        <location line="+338" />
         <source>New group…</source>
         <translation>新しいグループ…</translation>
     </message>
     <message>
-        <location line="-160" />
+        <location line="-333" />
         <source>Move up</source>
         <translation>上に移動</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+9" />
         <source>Move down</source>
         <translation>下に移動</translation>
     </message>
     <message>
-        <location line="+2" />
+        <location line="+12" />
         <source>Delete group</source>
         <translation>グループを削除</translation>
     </message>
     <message>
-        <location line="+15" />
+        <location line="+93" />
         <source>Passwords</source>
         <translation>パスワード</translation>
     </message>
     <message>
-        <location line="+135" />
+        <location line="+212" />
         <source>Edit</source>
         <translation>編集</translation>
     </message>
     <message>
-        <location line="+21" />
-        <source>No entries yet</source>
-        <translation>まだパスワードがありません</translation>
-    </message>
-    <message>
-        <location line="+0" />
+        <location line="+38" />
         <source>Nothing here yet</source>
         <translation>ここにはまだ何もありません</translation>
     </message>
@@ -4327,73 +4880,73 @@
         <translation>一致する項目はありません</translation>
     </message>
     <message>
+        <location line="+0" />
         <source>No passwords yet</source>
         <translation>まだパスワードがありません</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>Add your first login, or just sign in somewhere as usual and Tessera will offer to save it.</source>
         <translation>最初のログインを追加しましょう。いつもどおりアプリやサイトにログインすれば、Tessera が保存を提案します。</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>Add a login</source>
         <translation>ログインを追加</translation>
     </message>
     <message>
+        <location line="-1" />
         <source>Move existing entries here or add a new one.</source>
         <translation>既存の項目をここに移動するか、新しい項目を追加できます。</translation>
     </message>
     <message>
-        <source>Choose entries</source>
-        <translation>項目を選択</translation>
-    </message>
-    <message>
+        <location line="-1" />
         <source>Nothing matches “%1”</source>
         <translation>「%1」に一致する項目はありません</translation>
     </message>
     <message>
+        <location line="+0" />
         <source>Nothing in General yet</source>
         <translation>「一般」にはまだ何もありません</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="13"/>
-        <location filename="../qml/PasswordsPage.qml" line="18"/>
+        <location line="-628" />
+        <location line="+5" />
         <source>Choose a group first</source>
         <translation>先にグループを選択してください</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="16"/>
+        <location line="-2" />
         <source>General is not a group</source>
         <translation>「一般」はグループではありません</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="250"/>
+        <location line="+264" />
         <source>Already the first group</source>
         <translation>すでに最初のグループです</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="259"/>
+        <location line="+9" />
         <source>Already the last group</source>
         <translation>すでに最後のグループです</translation>
     </message>
     <message>
+        <location line="-194" />
         <source>Bind a key to %1 in your desktop settings to open Tessera from anywhere.</source>
         <translation>デスクトップの設定で %1 にキーを割り当てると、どこからでも Tessera を開けます。</translation>
     </message>
     <message>
+        <location line="+0" />
         <source>The shortcut is off. Turn it on to open Tessera from anywhere.</source>
         <translation>ショートカットはオフです。オンにすると、どこからでも Tessera を開けます。</translation>
     </message>
     <message>
-        <location filename="../qml/PasswordsPage.qml" line="140" />
-        <source>Update your other devices to change this hidden space.</source>
-        <translation>この隠しスペースを変更するには、他の端末を更新してください。</translation>
-    </message>
-    <message>
-        <location filename="../qml/PasswordsPage.qml" line="141" />
+        <location line="+47" />
         <source>This hidden space is getting large. Someone who studies your vault could suspect it is there.</source>
         <translation>この隠しスペースは大きくなっています。保管庫を詳しく調べる人は存在を疑うかもしれません。</translation>
     </message>
     <message>
+        <location line="+54" />
         <source>New entry</source>
         <translation>新しい項目</translation>
     </message>
@@ -4457,17 +5010,12 @@
 <context>
     <name>RemoveDeviceDialog</name>
     <message>
-        <location filename="../qml/RemoveDeviceDialog.qml" line="+9" />
+        <location filename="../qml/RemoveDeviceDialog.qml" line="+10" />
         <source>Remove this device?</source>
         <translation>このデバイスを削除しますか?</translation>
     </message>
     <message>
-        <location line="+1" />
-        <source>The device loses access to the vault and will not receive new changes.</source>
-        <translation>デバイスはボールトにアクセスできなくなり、新しい変更を受信できなくなります。</translation>
-    </message>
-    <message>
-        <location line="+1" />
+        <location line="+2" />
         <source>Remove device</source>
         <translation>デバイスを削除</translation>
     </message>
@@ -4487,10 +5035,12 @@
         <translation>マスターパスワードを変更</translation>
     </message>
     <message>
+        <location line="-19" />
         <source>Remove %1?</source>
         <translation>%1 を削除しますか？</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>It stops syncing for good. To use it again, reset Tessera on it and add it as a new device.</source>
         <translation>このデバイスとは今後同期されません。再び使うには、そのデバイスで Tessera をリセットし、新しいデバイスとして追加してください。</translation>
     </message>
@@ -4555,15 +5105,34 @@
         <source>The entry</source>
         <translation>項目</translation>
     </message>
+</context>
+<context>
+    <name>ScanCodeDialog</name>
     <message>
-        <source>The current values stay in the history.</source>
-        <translation>現在の値は履歴に残ります。</translation>
+        <location filename="../qml/ScanCodeDialog.qml" line="+8" />
+        <source>Scan a 2FA code</source>
+        <translation>2FA コードを読み取る</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Cancel</source>
+        <translation>キャンセル</translation>
+    </message>
+    <message>
+        <location line="+11" />
+        <source>Show the QR code of the website to this camera, for example on your phone or on paper.</source>
+        <translation>ウェブサイトの QR コードを、スマートフォンの画面や紙などでこのカメラに向けてください。</translation>
+    </message>
+    <message>
+        <location line="+3" />
+        <source>This is not a 2FA code.</source>
+        <translation>これは 2FA のコードではありません。</translation>
     </message>
 </context>
 <context>
     <name>SearchBox</name>
     <message>
-        <location filename="../qml/SearchBox.qml" line="+160" />
+        <location filename="../qml/SearchBox.qml" line="+192" />
         <source>Clear search</source>
         <translation>検索をクリア</translation>
     </message>
@@ -4571,32 +5140,29 @@
 <context>
     <name>SettingsPage</name>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="+33" />
+        <location filename="../qml/SettingsPage.qml" line="+171" />
         <source>General</source>
         <translation>一般</translation>
     </message>
     <message>
-        <location line="+3" />
-        <source>Open Tessera with</source>
-        <translation>Tessera を開くキー</translation>
-    </message>
-    <message>
-        <location line="+5" />
+        <location line="-156" />
         <source>Press the keys, Enter to keep, Esc to cancel</source>
         <translation>キーを押し、Enter キーを押して維持し、Esc キーを押してキャンセルします。</translation>
     </message>
     <message>
-        <location line="+0" />
+        <location line="+162" />
+        <location line="+118" />
+        <location line="+103" />
         <source>Set by your system configuration</source>
         <translation>システム構成によって設定されます</translation>
     </message>
     <message>
-        <location line="+0" />
+        <location line="-380" />
         <source>No shortcut</source>
         <translation>ショートカットはありません</translation>
     </message>
     <message>
-        <location line="+12" />
+        <location line="+176" />
         <source>Change</source>
         <translation>変更</translation>
     </message>
@@ -4606,17 +5172,17 @@
         <translation>削除</translation>
     </message>
     <message>
-        <location line="+7" />
+        <location line="+46" />
         <source>Desktop shortcut settings</source>
         <translation>デスクトップのショートカット設定</translation>
     </message>
     <message>
-        <location line="+7" />
+        <location line="-39" />
         <source>Cancel</source>
         <translation>キャンセル</translation>
     </message>
     <message>
-        <location line="+16" />
+        <location line="+47" />
         <source>No global shortcut service here. Bind a key to this command in your desktop settings:</source>
         <translation>ここにはグローバル ショートカット サービスはありません。デスクトップ設定でキーをこのコマンドにバインドします。</translation>
     </message>
@@ -4631,27 +5197,24 @@
         <translation>コマンドがコピーされました</translation>
     </message>
     <message>
-        <location line="+5" />
-        <source>Start at login: set by your system configuration</source>
-        <translation>ログイン時に開始: システム構成によって設定されます</translation>
-    </message>
-    <message>
-        <location line="+0" />
+        <location line="+6" />
+        <location line="+6" />
         <source>Start at login</source>
         <translation>ログイン時に開始</translation>
     </message>
     <message>
-        <location line="+12" />
+        <location line="+9" />
+        <location line="+4" />
         <source>Show icon in the tray</source>
         <translation>トレイにアイコンを表示</translation>
     </message>
     <message>
-        <location line="+12" />
+        <location line="+10" />
         <source>Language</source>
         <translation>言語</translation>
     </message>
     <message>
-        <location line="+8" />
+        <location line="+9" />
         <source>Quit Tessera</source>
         <translation>Tessera を終了</translation>
     </message>
@@ -4661,67 +5224,65 @@
         <translation>セキュリティ</translation>
     </message>
     <message>
-        <location line="+4" />
+        <location line="+5" />
         <source>Lock after</source>
         <translation>自動ロックまでの時間</translation>
     </message>
     <message>
-        <location line="+8" />
+        <location line="+9" />
+        <location line="+4" />
         <source>Lock when the screen locks or the computer sleeps</source>
         <translation>画面がロックされているとき、またはコンピューターがスリープ状態になっているときにロックする</translation>
     </message>
     <message>
-        <location line="+11" />
+        <location line="+9" />
         <source>Clear copied passwords after</source>
         <translation>コピーしたパスワードを消去した後</translation>
     </message>
     <message>
-        <location line="+9" />
+        <location line="+10" />
         <source>Change master password</source>
         <translation>マスターパスワードを変更</translation>
     </message>
     <message>
-        <location line="+5" />
+        <location line="+7" />
         <source>Sync and devices</source>
         <translation>同期とデバイス</translation>
     </message>
     <message>
-        <location line="+8" />
-        <source>Let other devices connect to this computer: set by your system configuration</source>
-        <translation>他のデバイスをこのコンピュータに接続できるようにします: システム構成によって設定されます</translation>
-    </message>
-    <message>
-        <location line="+0" />
+        <location line="+15" />
+        <location line="+6" />
         <source>Let other devices connect to this computer</source>
         <translation>他のデバイスをこのコンピュータに接続できるようにする</translation>
     </message>
     <message>
-        <location line="+11" />
+        <location line="+17" />
         <source>Appearance</source>
         <translation>表示</translation>
     </message>
     <message>
-        <location line="+4" />
+        <location line="+5" />
         <source>Theme</source>
         <translation>テーマ</translation>
     </message>
     <message>
-        <location line="+8" />
+        <location line="+9" />
+        <location line="+5" />
         <source>Website icons</source>
         <translation>ウェブサイトのアイコン</translation>
     </message>
     <message>
-        <location line="+10" />
+        <location line="+7" />
         <source>Passwords</source>
         <translation>パスワード</translation>
     </message>
     <message>
-        <location line="+4" />
+        <location line="+5" />
         <source>Generator style</source>
         <translation>ジェネレータースタイル</translation>
     </message>
     <message>
-        <location line="+9" />
+        <location line="+10" />
         <source>Length</source>
         <translation>長さ</translation>
     </message>
@@ -4731,144 +5292,178 @@
         <translation>バックアップ</translation>
     </message>
     <message>
-        <location line="+4" />
+        <location line="+5" />
         <source>Import and export</source>
         <translation>インポートとエクスポート</translation>
     </message>
     <message>
+        <location line="-347" />
         <source>Settings</source>
         <translation>設定</translation>
     </message>
     <message>
+        <location line="+48" />
         <source>Shortcut</source>
         <translation>ショートカット</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>Open Tessera from anywhere with this shortcut</source>
         <translation>このショートカットでどこからでも Tessera を開きます</translation>
     </message>
     <message>
+        <location line="+199" />
         <source>The password that locks and unlocks Tessera</source>
         <translation>Tessera をロックおよびロック解除するパスワード</translation>
     </message>
     <message>
+        <location line="+11" />
         <source>Sync now</source>
         <translation>今すぐ同期</translation>
     </message>
     <message>
+        <location line="+11" />
         <source>Checking…</source>
         <translation>確認中…</translation>
     </message>
     <message>
+        <location line="+78" />
         <source>Bring passwords from another manager or save a backup</source>
         <translation>他の管理アプリからパスワードを取り込むか、バックアップを保存します</translation>
     </message>
     <message>
+        <location line="-181" />
         <source>Open Tessera when you log in</source>
         <translation>ログイン時に Tessera を開く</translation>
     </message>
     <message>
+        <location line="+103" />
         <source>Other devices can add themselves from Devices → Add a device</source>
         <translation>他のデバイスは デバイス → デバイスを追加 から追加できます</translation>
     </message>
     <message>
+        <location line="+0" />
         <source>Other devices cannot add themselves right now</source>
         <translation>今は他のデバイスを追加できません</translation>
     </message>
     <message>
+        <location line="+0" />
         <source>Could not check the connection setting</source>
         <translation>接続設定を確認できませんでした</translation>
     </message>
     <message>
+        <location line="+9" />
         <source>Retry</source>
         <translation>再試行</translation>
     </message>
     <message>
+        <location line="+28" />
         <source>Shows the icon of the website in the list and the details</source>
         <translation>一覧と詳細にウェブサイトのアイコンを表示します</translation>
     </message>
     <message>
+        <location line="-413" />
         <source>Waiting for your answer in the desktop dialog…</source>
         <translation>デスクトップのダイアログでの応答を待っています…</translation>
     </message>
     <message>
+        <location line="+4" />
         <source>Bind %1 in your desktop settings</source>
         <translation>デスクトップの設定で %1 を割り当ててください</translation>
     </message>
     <message>
+        <location line="+4" />
         <source>%1 is off: the permission was declined</source>
         <translation>%1 はオフです: 許可が拒否されました</translation>
     </message>
     <message>
+        <location line="+2" />
         <source>%1 is off: another program uses it</source>
         <translation>%1 はオフです: 別のプログラムが使っています</translation>
     </message>
     <message>
+        <location line="+2" />
         <source>%1 is off: the permission request was not answered</source>
         <translation>%1 はオフです: 許可のリクエストに応答がありませんでした</translation>
     </message>
     <message>
+        <location line="+2" />
         <source>%1 is off: the desktop keeps this shortcut without keys</source>
         <translation>%1 はオフです: デスクトップではこのショートカットにキーが割り当てられていません</translation>
     </message>
     <message>
+        <location line="+2" />
         <source>%1 is off: the desktop stopped it</source>
         <translation>%1 はオフです: デスクトップが停止しました</translation>
     </message>
     <message>
+        <location line="+2" />
         <source>%1 is off: the desktop could not set it up</source>
         <translation>%1 はオフです: デスクトップで設定できませんでした</translation>
     </message>
     <message>
+        <location line="+216" />
         <source>Try again</source>
         <translation>再試行</translation>
     </message>
     <message>
-        <source>%1, set by your system configuration</source>
-        <translation>%1 (システム構成によって設定)</translation>
-    </message>
-    <message>
-        <location filename="../qml/SettingsPage.qml" line="375" />
+        <location line="+120" />
         <source>Open the vault with the master password to change it</source>
         <translation>変更するには、マスターパスワードで保管庫を開いてください</translation>
     </message>
     <message>
+        <location line="+38" />
         <source>Browsers</source>
         <translation>ブラウザ</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>Browsers where the Tessera extension fills your logins</source>
         <translation>Tessera 拡張機能がログイン情報を入力するブラウザ</translation>
     </message>
 </context>
 <context>
+    <name>ShareNetworkDialog</name>
+    <message>
+        <location filename="../qml/ShareNetworkDialog.qml" line="+11" />
+        <source>Share network</source>
+        <translation>ネットワークを共有</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Close</source>
+        <translation>閉じる</translation>
+    </message>
+    <message>
+        <location line="+24" />
+        <source>QR code for %1</source>
+        <translation>%1 の QR コード</translation>
+    </message>
+    <message>
+        <location line="+6" />
+        <source>Scan this code with your phone&apos;s camera to join the network</source>
+        <translation>スマートフォンのカメラでこのコードを読み取ると、このネットワークに接続できます</translation>
+    </message>
+</context>
+<context>
     <name>Sidebar</name>
     <message>
-        <location filename="../qml/Sidebar.qml" line="+29" />
+        <location filename="../qml/Sidebar.qml" line="+42" />
         <source>Tessera</source>
         <translation>Tessera</translation>
     </message>
     <message>
-        <location line="+79" />
-        <location line="+2" />
+        <location line="+118" />
         <source>Lock</source>
         <translation>ロック</translation>
     </message>
     <message>
-        <location line="-2" />
-        <location line="+2" />
-        <source>Unlock…</source>
-        <translation>ロック解除…</translation>
-    </message>
-    <message>
-        <location line="+11" />
-        <location line="+2" />
+        <location line="+12" />
         <source>Syncing…</source>
         <translation>同期中…</translation>
     </message>
     <message>
-        <location line="-2" />
-        <location line="+2" />
+        <location line="+0" />
         <source>Sync now</source>
         <translation>今すぐ同期</translation>
     </message>
@@ -4876,42 +5471,42 @@
 <context>
     <name>TesseraPalette</name>
     <message>
-        <location filename="../qml/TesseraPalette.qml" line="+27" />
+        <location filename="../qml/TesseraPalette.qml" line="+96" />
         <source>Note</source>
         <translation>メモ</translation>
     </message>
     <message>
-        <location line="+0" />
+        <location line="+1" />
         <source>Card</source>
         <translation>カード</translation>
     </message>
     <message>
-        <location line="+0" />
+        <location line="+1" />
         <source>SSH key</source>
         <translation>SSH 鍵</translation>
     </message>
     <message>
-        <location line="+0" />
+        <location line="+1" />
         <source>Wi-Fi</source>
         <translation>Wi-Fi</translation>
     </message>
     <message>
-        <location line="+0" />
+        <location line="+1" />
         <source>App</source>
         <translation>アプリ</translation>
     </message>
     <message>
-        <location line="+0" />
+        <location line="+1" />
         <source>2FA</source>
         <translation>2FA</translation>
     </message>
     <message>
-        <location line="+0" />
+        <location line="+1" />
         <source>Passkey</source>
         <translation>パスキー</translation>
     </message>
     <message>
-        <location line="+0" />
+        <location line="+1" />
         <source>Files</source>
         <translation>ファイル</translation>
     </message>
@@ -4919,7 +5514,7 @@
 <context>
     <name>TotpBadge</name>
     <message numerus="yes">
-        <location filename="../qml/TotpBadge.qml" line="+18" />
+        <location filename="../qml/TotpBadge.qml" line="+22" />
         <source>%n second(s) left</source>
         <translation>
             <numerusform>残り %n 秒</numerusform>
@@ -4967,7 +5562,7 @@
 <context>
     <name>TrashPage</name>
     <message>
-        <location filename="../qml/TrashPage.qml" line="+18" />
+        <location filename="../qml/TrashPage.qml" line="+33" />
         <source>Trash</source>
         <translation>ゴミ箱</translation>
     </message>
@@ -4978,11 +5573,12 @@
     </message>
     <message>
         <location line="+2" />
+        <location line="+34" />
         <source>Items stay in the trash for 30 days</source>
         <translation>アイテムは30日間ゴミ箱に保存されます</translation>
     </message>
     <message>
-        <location line="+35" />
+        <location line="+39" />
         <source>Deleted %1</source>
         <translation>削除済み %1</translation>
     </message>
@@ -4997,45 +5593,168 @@
         <translation>完全に削除</translation>
     </message>
     <message>
-        <location line="+19" />
+        <location line="-43" />
         <source>The trash is empty</source>
         <translation>ゴミ箱は空です</translation>
     </message>
     <message>
+        <location line="-22" />
         <source>Loading…</source>
         <translation>読み込み中…</translation>
     </message>
     <message>
+        <location line="+10" />
         <source>Could not load</source>
         <translation>読み込めませんでした</translation>
     </message>
     <message>
+        <location line="+2" />
         <source>Try again</source>
         <translation>もう一度試す</translation>
     </message>
 </context>
 <context>
+    <name>UndoImportDialog</name>
+    <message>
+        <location filename="../qml/UndoImportDialog.qml" line="+16" />
+        <source>This save is already undone</source>
+        <translation>この保存はすでに取り消されています</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>This import is already undone</source>
+        <translation>このインポートはすでに取り消されています</translation>
+    </message>
+    <message>
+        <location line="+5" />
+        <source>The login will move to the trash. It can be restored for 30 days.</source>
+        <translation>ログインはごみ箱に移動します。30日間は復元できます。</translation>
+    </message>
+    <message>
+        <location line="+3" />
+        <source>The login will go back to its previous version.</source>
+        <translation>ログインは元のバージョンに戻ります。</translation>
+    </message>
+    <message>
+        <location line="+2" />
+        <source>Nothing will change: the login already has this password.</source>
+        <translation>変更はありません。ログインにはすでにこのパスワードがあります。</translation>
+    </message>
+    <message>
+        <location line="+6" />
+        <source>1 entry will move to the trash. It can be restored for 30 days.</source>
+        <translation>1 件のエントリをごみ箱に移動します。30日間は復元できます。</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>%1 entries will move to the trash. They can be restored for 30 days.</source>
+        <translation>%1 件のエントリをごみ箱に移動します。30日間は復元できます。</translation>
+    </message>
+    <message>
+        <location line="+2" />
+        <source>It was edited after the import.</source>
+        <translation>このエントリはインポート後に編集されています。</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>1 of them was edited after the import.</source>
+        <translation>そのうち 1 件はインポート後に編集されています。</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>%1 of them were edited after the import.</source>
+        <translation>そのうち %1 件はインポート後に編集されています。</translation>
+    </message>
+    <message>
+        <location line="+4" />
+        <source>1 entry will go back to its previous version.</source>
+        <translation>1 件の項目を以前のバージョンに戻します。</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>%1 entries will go back to their previous version.</source>
+        <translation>%1 件の項目を以前のバージョンに戻します。</translation>
+    </message>
+    <message>
+        <location line="+3" />
+        <source>The group %1 that the import created will be removed, restoring its entries brings it back.</source>
+        <translation>インポートで作成されたグループ %1 は削除されます。エントリを復元すると元に戻ります。</translation>
+    </message>
+    <message>
+        <location line="+2" />
+        <source>The groups %1 that the import created will be removed, restoring their entries brings them back.</source>
+        <translation>インポートで作成されたグループ %1 は削除されます。エントリを復元すると元に戻ります。</translation>
+    </message>
+    <message>
+        <location line="+2" />
+        <source>Nothing from this import is left to undo.</source>
+        <translation>このインポートで元に戻せるものはありません。</translation>
+    </message>
+    <message>
+        <location line="+3" />
+        <source>Undo this save?</source>
+        <translation>この保存を元に戻しますか？</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>Undo this import?</source>
+        <translation>このインポートを元に戻しますか？</translation>
+    </message>
+    <message>
+        <location line="+2" />
+        <source>Cancel</source>
+        <translation>キャンセル</translation>
+    </message>
+    <message>
+        <location line="+2" />
+        <source>Nothing will change</source>
+        <translation>変更はありません</translation>
+    </message>
+</context>
+<context>
     <name>UnlockPage</name>
     <message>
-        <location filename="../qml/UnlockPage.qml" line="+18" />
+        <location filename="../qml/UnlockPage.qml" line="+41" />
         <source>Unlock Tessera</source>
         <translation>Tessera のロック解除</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+0" />
+        <source>Your vault is on this computer</source>
+        <translation>保管庫がこのパソコンに届きました</translation>
+    </message>
+    <message>
+        <location line="+12" />
+        <source>Joined through %1. Enter the master password you use there.</source>
+        <translation>%1 を通じて参加しました。そちらで使っているマスターパスワードを入力してください。</translation>
+    </message>
+    <message>
+        <location line="+10" />
+        <source>Not yours? Start over</source>
+        <translation>心当たりがない場合は最初からやり直す</translation>
+    </message>
+    <message>
+        <location line="+8" />
         <source>Master password</source>
         <translation>マスターパスワード</translation>
     </message>
     <message>
-        <location line="+6" />
+        <location line="+33" />
         <source>Unlock</source>
         <translation>ロック解除</translation>
     </message>
     <message>
+        <location line="+11" />
+        <source>Your devices can now connect to this computer to stay in sync. You can change this in Settings.</source>
+        <translation>ほかのデバイスがこのパソコンに接続して同期できるようになりました。この動作は「設定」で変更できます。</translation>
+    </message>
+    <message>
+        <location line="-21" />
         <source>Enter your master password</source>
         <translation>マスターパスワードを入力してください</translation>
     </message>
     <message>
+        <location line="+10" />
         <source>Unlocking…</source>
         <translation>ロック解除中…</translation>
     </message>
@@ -5043,7 +5762,7 @@
 <context>
     <name>WelcomePage</name>
     <message>
-        <location filename="../qml/WelcomePage.qml" line="+37" />
+        <location filename="../qml/WelcomePage.qml" line="+74" />
         <source>Tessera</source>
         <translation>Tessera</translation>
     </message>
@@ -5054,22 +5773,22 @@
     </message>
     <message>
         <location line="+11" />
-        <location line="+24" />
+        <location line="+31" />
         <source>Create a new vault</source>
         <translation>新しい保管庫を作成</translation>
     </message>
     <message>
-        <location line="-17" />
+        <location line="-10" />
         <source>Moving from another password manager?</source>
         <translation>別のパスワード管理アプリから移行しますか？</translation>
     </message>
     <message>
-        <location line="+7" />
+        <location line="-14" />
         <source>I already use Tessera on another device</source>
         <translation>別のデバイスで Tessera を使用中</translation>
     </message>
     <message>
-        <location line="+11" />
+        <location line="+32" />
         <source>Master password (at least 8 characters)</source>
         <translation>マスターパスワード（8文字以上）</translation>
     </message>
@@ -5080,17 +5799,17 @@
     </message>
     <message>
         <location line="+1" />
-        <location line="+27" />
+        <location line="+68" />
         <source>Device name</source>
         <translation>名前</translation>
     </message>
     <message>
-        <location line="-26" />
+        <location line="-62" />
         <source>Add a hidden space (optional)</source>
         <translation>隠しスペースを追加（任意）</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+10" />
         <source>Hidden password (at least 8 characters)</source>
         <translation>隠しパスワード（8文字以上）</translation>
     </message>
@@ -5111,146 +5830,130 @@
     </message>
     <message>
         <location line="+1" />
-        <location line="+24" />
+        <location line="+51" />
         <source>Back</source>
         <translation>戻る</translation>
     </message>
     <message>
-        <location line="-15" />
-        <source>Join your vault from another device</source>
-        <translation>別のデバイスで Tessera を使用中</translation>
-    </message>
-    <message>
-        <location line="+6" />
-        <source>On your phone open Settings → Devices → Add device. On another computer open Devices → Add device. Copy the pairing link and paste it here.</source>
-        <translation>携帯電話で [設定] → [デバイス] → [デバイスの追加] を開きます。別のコンピューターで、「デバイス」→「デバイスの追加」を開きます。ペアリングリンクをコピーしてここに貼り付けます。</translation>
-    </message>
-    <message>
-        <location line="+2" />
-        <source>Pairing link</source>
-        <translation>ペアリングリンク</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Master password</source>
-        <translation>マスターパスワード</translation>
-    </message>
-    <message>
-        <location line="+5" />
-        <source>Joining…</source>
-        <translation>参加中…</translation>
-    </message>
-    <message>
-        <location line="+0" />
-        <source>Join the vault</source>
-        <translation>ボールトに参加する</translation>
-    </message>
-    <message>
+        <location line="-75" />
         <source>The master password needs at least 8 characters</source>
         <translation>マスターパスワードは 8 文字以上にしてください</translation>
     </message>
     <message>
+        <location line="+1" />
+        <location line="+18" />
         <source>The passwords do not match</source>
         <translation>パスワードが一致しません</translation>
     </message>
     <message>
+        <location line="-1" />
         <source>The hidden password needs at least 8 characters</source>
         <translation>隠しパスワードは 8 文字以上にしてください</translation>
     </message>
     <message>
+        <location line="+0" />
         <source>The hidden password must be different from the ordinary one</source>
         <translation>隠しパスワードは通常のパスワードと異なる必要があります</translation>
     </message>
     <message>
-        <source>Paste the pairing link from the other device</source>
-        <translation>他のデバイスからペアリングリンクを貼り付けます</translation>
-    </message>
-    <message>
+        <location line="+38" />
         <source>Choose the backup file</source>
         <translation>バックアップファイルを選択</translation>
     </message>
     <message>
+        <location line="-81" />
+        <location line="+67" />
+        <location line="+76" />
         <source>Restore from a backup</source>
         <translation>バックアップから復元</translation>
     </message>
     <message>
+        <location line="-122" />
         <source>After creating the vault you choose what to import from your other password manager.</source>
         <translation>保管庫を作成したあとに、他のパスワード管理アプリから何を取り込むか選びます。</translation>
     </message>
     <message>
+        <location line="+0" />
         <source>Choose a master password. It opens the vault on every device, and nobody can recover it if it is lost, so keep it somewhere safe</source>
         <translation>マスターパスワードを決めてください。すべてのデバイスで保管庫を開くのに使います。忘れると誰にも復元できないため、安全な場所に控えておいてください</translation>
     </message>
     <message>
+        <location line="+6" />
         <source>Blank uses this computer&apos;s name</source>
         <translation>空欄ではこのコンピューターの名前</translation>
     </message>
     <message>
-        <source>On the other device open Devices → Add a device and copy the pairing link here.</source>
-        <translation>もう一方のデバイスで デバイス → デバイスを追加 を開き、ペアリングリンクをここにコピーします。</translation>
-    </message>
-    <message>
+        <location line="+46" />
         <source>Bring back a vault from a Tessera backup file. It starts here as a new vault, and you can add your other devices to it afterwards</source>
         <translation>Tessera のバックアップファイルから保管庫を復元します。ここでは新しい保管庫として始まり、後から他のデバイスを追加できます</translation>
     </message>
     <message>
+        <location line="+8" />
         <source>Choose another file</source>
         <translation>別のファイルを選択</translation>
     </message>
     <message>
+        <location line="+13" />
         <source>Master password of the backup</source>
         <translation>バックアップのマスターパスワード</translation>
     </message>
     <message>
+        <location line="+5" />
         <source>Restoring…</source>
         <translation>復元中…</translation>
     </message>
     <message>
+        <location line="+0" />
         <source>Restore the vault</source>
         <translation>保管庫を復元</translation>
     </message>
     <message>
+        <location line="+18" />
         <source>Language</source>
         <translation>言語</translation>
     </message>
     <message>
+        <location line="+28" />
         <source>Tessera backup</source>
         <translation>Tesseraのバックアップ</translation>
     </message>
     <message>
+        <location line="+0" />
         <source>All files</source>
         <translation>すべてのファイル</translation>
     </message>
     <message>
+        <location line="-207" />
         <source>Type a master password to create the vault</source>
         <translation>保管庫を作成するにはマスターパスワードを入力してください</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>Type the master password again to confirm it</source>
         <translation>確認のためマスターパスワードをもう一度入力してください</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>Type a hidden password or turn the hidden space off</source>
         <translation>隠しパスワードを入力するか、隠しスペースをオフにしてください</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>Type the hidden password again to confirm it</source>
         <translation>確認のため隠しパスワードをもう一度入力してください</translation>
     </message>
     <message>
-        <source>Enter the master password to join the vault</source>
-        <translation>保管庫に参加するにはマスターパスワードを入力してください</translation>
-    </message>
-    <message>
+        <location line="+3" />
         <source>Choose a Tessera backup file to restore</source>
         <translation>復元する Tessera のバックアップファイルを選択してください</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>Enter the password you set when the backup was made</source>
         <translation>バックアップ作成時に設定したパスワードを入力してください</translation>
     </message>
     <message>
-        <location filename="../qml/WelcomePage.qml" line="164" />
+        <location line="+97" />
         <source>A hidden space is a separate set of entries with its own password. You can make more than one. Nothing in the ordinary vault points to them.</source>
         <translation>隠しスペースは独自のパスワードを持つ別のエントリーの集まりです。複数作成できます。通常の保管庫にはそれらを指し示すものは何もありません。</translation>
     </message>
@@ -5263,7 +5966,7 @@
         <translation>%1 エントリ</translation>
     </message>
     <message>
-        <location line="+6" />
+        <location line="+7" />
         <source>%1…</source>
         <translation>%1…</translation>
     </message>
@@ -5278,22 +5981,22 @@
         <translation>2FA シークレット</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+2" />
         <source>A website address needs a name, for example github.com.</source>
         <translation>ウェブサイトのアドレスには名前が必要です（例：github.com）。</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+33" />
         <source>Enter a full website address, for example github.com.</source>
         <translation>完全なウェブサイトのアドレスを入力してください（例：github.com）。</translation>
     </message>
     <message>
-        <location line="+2" />
+        <location line="-31" />
         <source>Action needed - recover your changes</source>
         <translation>アクションが必要です - 変更を復元します</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+4" />
         <source>An entry with the same title and username is already saved. Change one of them to keep both, or open the saved one instead.</source>
         <translation>同じタイトルとユーザー名の項目がすでに保存されています。両方を残すにはどちらかを変更するか、保存済みの項目を開いてください。</translation>
     </message>
@@ -5313,7 +6016,7 @@
         <translation>タブまたは改行を含むパスワードまたは TOTP 値の場合、自動入力は無効になります。値を明示的にコピーします。</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+3" />
         <source>CVV</source>
         <translation>CVV</translation>
     </message>
@@ -5323,12 +6026,7 @@
         <translation>QR から TOTP をインポートできません: %1</translation>
     </message>
     <message>
-        <location line="+1" />
-        <source>Cannot write %1: %2</source>
-        <translation>%1 を書き込めません: %2</translation>
-    </message>
-    <message>
-        <location line="+1" />
+        <location line="+2" />
         <source>Card holder</source>
         <translation>カード名義人</translation>
     </message>
@@ -5353,12 +6051,12 @@
         <translation>グループ名に / は使用できません</translation>
     </message>
     <message>
-        <location line="+2" />
+        <location line="+4" />
         <source>Could not capture the QR code.</source>
         <translation>QRコードをキャプチャできませんでした。</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+2" />
         <source>Deleted forever</source>
         <translation>永久に削除されました</translation>
     </message>
@@ -5383,7 +6081,7 @@
         <translation>デバイス…</translation>
     </message>
     <message>
-        <location line="+2" />
+        <location line="+6" />
         <source>Enter the other master password</source>
         <translation>もう一方のマスターパスワード</translation>
     </message>
@@ -5438,7 +6136,7 @@
         <translation>グループ名が変更されました</translation>
     </message>
     <message>
-        <location line="+5" />
+        <location line="+9" />
         <source>Imported TOTP</source>
         <translation>インポートされた TOTP</translation>
     </message>
@@ -5468,22 +6166,22 @@
         <translation>ロック</translation>
     </message>
     <message>
-        <location line="-40" />
+        <location line="-62" />
         <source>A website cannot contain spaces.</source>
         <translation>ウェブサイトにスペースは使えません。</translation>
     </message>
     <message>
-        <location line="+13" />
+        <location line="+18" />
         <source>Card numbers have 12 to 19 digits.</source>
         <translation>カード番号は12～19桁です。</translation>
     </message>
     <message>
-        <location line="+10" />
+        <location line="+17" />
         <source>Enter the month and year, for example 08/29.</source>
         <translation>月と年を入力してください（例：08/29）。</translation>
     </message>
     <message>
-        <location line="+25" />
+        <location line="+33" />
         <source>Master password changed</source>
         <translation>マスターパスワードが変更されました</translation>
     </message>
@@ -5498,12 +6196,12 @@
         <translation>%1 をゴミ箱に移動しました。 30 日間は復元できます</translation>
     </message>
     <message>
-        <location line="+4" />
+        <location line="+5" />
         <source>Network</source>
         <translation>ネットワーク</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+2" />
         <source>No QR code was found %1.</source>
         <translation>%1 の QR コードが見つかりませんでした。</translation>
     </message>
@@ -5513,7 +6211,7 @@
         <translation>メモ</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+3" />
         <source>Only notes and keys can span several lines</source>
         <translation>複数行にまたがることができるのは音符とキーのみです</translation>
     </message>
@@ -5523,7 +6221,7 @@
         <translation>Tessera で開く</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+2" />
         <source>PIN</source>
         <translation>PIN</translation>
     </message>
@@ -5553,12 +6251,7 @@
         <translation>パスワードをコピーしました</translation>
     </message>
     <message>
-        <location line="+2" />
-        <source>Paste the pairing link from the other device</source>
-        <translation>他のデバイスからペアリングリンクを貼り付けます</translation>
-    </message>
-    <message>
-        <location line="+1" />
+        <location line="+4" />
         <source>Private key</source>
         <translation>秘密鍵</translation>
     </message>
@@ -5598,27 +6291,17 @@
         <translation>変更を復元中…</translation>
     </message>
     <message>
-        <location line="+1" />
-        <source>Remote input request timed out</source>
-        <translation>リモート入力リクエストがタイムアウトしました</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Remote input was not allowed</source>
-        <translation>リモート入力は許可されていませんでした</translation>
-    </message>
-    <message>
         <location line="+4" />
         <source>SMS codes are not available: {failure}</source>
         <translation>SMS コードは使用できません: {failure}</translation>
     </message>
     <message>
-        <location line="+3" />
+        <location line="+7" />
         <source>Saving the entry…</source>
         <translation>エントリを保存しています…</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+2" />
         <source>Setting up the vault…</source>
         <translation>保管庫をセットアップしています…</translation>
     </message>
@@ -5628,12 +6311,7 @@
         <translation>設定…</translation>
     </message>
     <message>
-        <location line="+1" />
-        <source>Super+P</source>
-        <translation>スーパー+P</translation>
-    </message>
-    <message>
-        <location line="+1" />
+        <location line="+2" />
         <source>Sync failed - {reason}</source>
         <translation>同期に失敗しました - {reason}</translation>
     </message>
@@ -5664,11 +6342,6 @@
     </message>
     <message>
         <location line="+1" />
-        <source>TOTP imported from the screen. Review and save the entry.</source>
-        <translation>画面からインポートされた TOTP。エントリを確認して保存します。</translation>
-    </message>
-    <message>
-        <location line="+1" />
         <source>TOTP period and digits must be numbers</source>
         <translation>TOTP の期間と桁は数字である必要があります</translation>
     </message>
@@ -5676,11 +6349,6 @@
         <location line="+1" />
         <source>TOTP period must be between 1 and 300 seconds</source>
         <translation>2FA の間隔は 1〜300 秒にしてください</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Target window is unknown.</source>
-        <translation>ターゲットウィンドウが不明です。</translation>
     </message>
     <message>
         <location line="+1" />
@@ -5693,7 +6361,7 @@
         <translation>Tessera - ロックされています</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+2" />
         <source>Tessera - recovery needed</source>
         <translation>Tessera - 復元が必要です</translation>
     </message>
@@ -5713,7 +6381,7 @@
         <translation>Tessera - ロック解除済み · 同期済み {ago}</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+3" />
         <source>Tessera is locked</source>
         <translation>Tessera はロックされています</translation>
     </message>
@@ -5753,12 +6421,12 @@
         <translation>2FA コードにシークレットがありません</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+40" />
         <source>This doesn&apos;t look like a 2FA key. Copy the setup key from the website, or scan its QR code.</source>
         <translation>2FA キーではないようです。ウェブサイトのセットアップキーをコピーするか、その QR コードをスキャンしてください。</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="-39" />
         <source>The Tessera daemon closed the session; unlock again</source>
         <translation>Tessera デーモンはセッションを終了しました。再度ロックを解除します</translation>
     </message>
@@ -5783,7 +6451,7 @@
         <translation>選択したキーはキーボード上にありません</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+5" />
         <source>The entry has no %1</source>
         <translation>エントリには %1 がありません</translation>
     </message>
@@ -5803,7 +6471,7 @@
         <translation>エントリが完全にロードされていませんでした。リロードして再試行してください。</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+4" />
         <source>The global shortcut is not bound: {error}</source>
         <translation>グローバル ショートカットがバインドされていません: {error}</translation>
     </message>
@@ -5818,12 +6486,12 @@
         <translation>すでに存在しません</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+2" />
         <source>The master password needs at least 8 characters</source>
         <translation>マスターパスワードは 8 文字以上にしてください</translation>
     </message>
     <message>
-        <location line="+2" />
+        <location line="+3" />
         <source>The otpauth URI must contain exactly one secret</source>
         <translation>otpauth URI にはシークレットが 1 つだけ含まれている必要があります</translation>
     </message>
@@ -5848,12 +6516,7 @@
         <translation>選択された値は空です</translation>
     </message>
     <message>
-        <location line="+1" />
-        <source>The shortcut needs Ctrl, Alt or Meta and a key</source>
-        <translation>ショートカットには Ctrl、Alt、または Meta とキーが必要です</translation>
-    </message>
-    <message>
-        <location line="+1" />
+        <location line="+3" />
         <source>The vault is not open yet</source>
         <translation>金庫はまだ開いていません</translation>
     </message>
@@ -5863,12 +6526,12 @@
         <translation>コピーする価値はありません。</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+4" />
         <source>This desktop has no global shortcut service</source>
         <translation>このデスクトップにはグローバル ショートカット サービスがありません</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+2" />
         <source>This entry already exists. Open it from the list to change it.</source>
         <translation>このエントリはすでに存在します。リストから開いて変更します。</translation>
     </message>
@@ -5878,12 +6541,12 @@
         <translation>このエントリはここでは編集できません</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+4" />
         <source>This group already exists</source>
         <translation>このグループはすでに存在します</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+2" />
         <source>Title</source>
         <translation>タイトル</translation>
     </message>
@@ -5893,7 +6556,7 @@
         <translation>タイトルは必須です</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+2" />
         <source>Trash emptied</source>
         <translation>ゴミ箱を空にしました</translation>
     </message>
@@ -5908,7 +6571,7 @@
         <translation>インポートを取り消しています…</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+2" />
         <source>Unknown entry</source>
         <translation>不明なエントリ</translation>
     </message>
@@ -5953,7 +6616,7 @@
         <translation>サポートされていない入力フィールド</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+4" />
         <source>Username</source>
         <translation>ユーザー名</translation>
     </message>
@@ -5976,11 +6639,6 @@
         <location line="+1" />
         <source>Window changed during Auto-Type. Typing stopped.</source>
         <translation>自動入力中にウィンドウが変更されました。タイピングが止まった。</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Window changed.</source>
-        <translation>ウィンドウが変更されました。</translation>
     </message>
     <message>
         <location line="+1" />
@@ -6018,7 +6676,7 @@
         <translation>ロックを解除する前に処理される</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="+1" />
+        <location filename="rust.cpp" line="+3" />
         <source>in the selected area</source>
         <translation>選択したエリアで</translation>
     </message>
@@ -6059,7 +6717,7 @@
     </message>
     <message>
         <location line="+1" />
-        <source>tesserad: cannot publish this device's address: {error}</source>
+        <source>tesserad: cannot publish this device&apos;s address: {error}</source>
         <translation>tesserad: このデバイスのアドレスを公開できません: {error}</translation>
     </message>
     <message>
@@ -6078,12 +6736,13 @@
         <translation>Tessera デーモンが実行されていません ({}: {error})</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location filename="rust.cpp" line="+1" />
+        <location filename="daemon.cpp" line="+1" />
         <source>the backup is not base64</source>
         <translation>バックアップはbase64ではありません</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location filename="daemon.cpp" line="+1" />
         <source>the daemon closed the connection</source>
         <translation>デーモンが接続を閉じました</translation>
     </message>
@@ -6093,32 +6752,35 @@
         <translation>デーモン接続が切断されました: {error}</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location filename="rust.cpp" line="+1" />
+        <location filename="daemon.cpp" line="+1" />
         <source>the export folder does not exist</source>
         <translation>エクスポートフォルダーが存在しません</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location filename="daemon.cpp" line="+1" />
         <source>the export path has no folder</source>
         <translation>エクスポート パスにフォルダーがありません</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location filename="rust.cpp" line="+1" />
+        <location filename="daemon.cpp" line="+1" />
         <source>the export path is a directory</source>
         <translation>エクスポートパスはディレクトリです</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location filename="daemon.cpp" line="+1" />
         <source>the export path must be absolute</source>
         <translation>エクスポート パスは絶対パスである必要があります</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location filename="rust.cpp" line="+1" />
+        <location filename="daemon.cpp" line="+1" />
         <source>the file already exists; choose overwrite to replace it</source>
         <translation>ファイルはすでに存在します。上書きを選択して置き換えます</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location filename="daemon.cpp" line="+1" />
         <source>the file is larger than {} bytes</source>
         <translation>ファイルは {} バイトを超えています</translation>
     </message>
@@ -6218,8 +6880,48 @@
         <translation>このFirefoxプロファイルにはマスターパスワードが設定されています。代わりにFirefoxからログイン情報をファイルにエクスポートしてください</translation>
     </message>
     <message>
+        <location line="+5" />
+        <source>this is the code of a device that already has a vault, scan the code of the new device</source>
+        <translation>このデバイスにはすでに保管庫があります。新しいデバイスの Tessera に表示されたコードを読み取ってください。</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>this is the code of this device, scan the code of the other one</source>
+        <translation>これはこのパソコンのコードです。もう一方のデバイスのコードを読み取ってください。</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>this code comes from a newer Tessera, update Tessera on this device</source>
+        <translation>このコードは新しいバージョンの Tessera のものです。このパソコンの Tessera を更新してください。</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>this is the code of another new device, scan it with a device that already has your vault</source>
+        <translation>これは別の新しいデバイスのコードです。すでに保管庫があるデバイスのコードを読み取ってください。</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>this device was removed from the vault and cannot join it again</source>
+        <translation>このデバイスは保管庫から削除されています。そのデバイスの Tessera をリセットしてからやり直してください。</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>this vault is already in use on this device</source>
+        <translation>この保管庫はすでにこのパソコンで使われています。</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>this is not a Tessera pairing link</source>
+        <translation>これは Tessera のリンクではありません。</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>the pairing code is wrong or expired</source>
+        <translation>コードが間違っているか、有効期限が切れています。新しいコードを使ってください。</translation>
+    </message>
+    <message>
         <location filename="rust.cpp" line="+1" />
-        <location filename="daemon.cpp" line="-4" />
+        <location filename="daemon.cpp" line="-16" />
         <source>wrong password</source>
         <translation>パスワードが違います</translation>
     </message>
@@ -6249,22 +6951,22 @@
         <translation>エントリは 1 MiB までです</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="-149" />
+        <location filename="rust.cpp" line="-199" />
         <source>Code saved to %1</source>
         <translation>%1 にコードを保存しました</translation>
     </message>
     <message>
-        <location line="+66" />
+        <location line="+86" />
         <source>Saving the code…</source>
         <translation>コードを保存しています…</translation>
     </message>
     <message>
-        <location line="-77" />
+        <location line="-101" />
         <source>Auto-Type cannot type this value. Copy it instead.</source>
         <translation>Auto-Type はこの値を入力できません。代わりにコピーしてください。</translation>
     </message>
     <message>
-        <location line="-14" />
+        <location line="-19" />
         <source>%1 moved back</source>
         <translation>%1 件を元に戻しました</translation>
     </message>
@@ -6289,22 +6991,22 @@
         <translation>%1 件をごみ箱から復元しました</translation>
     </message>
     <message>
-        <location line="+24" />
+        <location line="+34" />
         <source>Deleting the group</source>
         <translation>グループを削除中</translation>
     </message>
     <message>
-        <location line="+18" />
+        <location line="+23" />
         <source>Group “%1” deleted · %2 moved to %3</source>
         <translation>グループ「%1」を削除 · %2 件を %3 に移動</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="-1" />
         <source>Group “%1” created · %2 moved there</source>
         <translation>グループ「%1」を作成 · %2 件を移動</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+2" />
         <source>Group “%1” deleted · %2 moved to the trash</source>
         <translation>グループ「%1」を削除 · %2 件をごみ箱に移動</translation>
     </message>
@@ -6314,7 +7016,7 @@
         <translation>グループ「%1」を復元しました</translation>
     </message>
     <message>
-        <location line="+12" />
+        <location line="+19" />
         <source>Moving</source>
         <translation>移動中</translation>
     </message>
@@ -6329,7 +7031,7 @@
         <translation>ごみ箱に移動中</translation>
     </message>
     <message>
-        <location line="+24" />
+        <location line="+28" />
         <source>Restoring</source>
         <translation>復元中</translation>
     </message>
@@ -6349,37 +7051,37 @@
         <translation>Tessera に保存しました</translation>
     </message>
     <message>
-        <location line="-16" />
+        <location line="-15" />
         <source>Password updated in Tessera</source>
         <translation>Tessera でパスワードを更新しました</translation>
     </message>
     <message>
-        <location line="-18" />
+        <location line="-27" />
         <source>Login updated in Tessera</source>
         <translation>Tessera でログインを更新しました</translation>
     </message>
     <message>
-        <location line="-21" />
+        <location line="-25" />
         <source>Entry updated in Tessera</source>
         <translation>Tessera で項目を更新しました</translation>
     </message>
     <message>
-        <location line="+101" />
+        <location line="+126" />
         <source>The old password is in History</source>
         <translation>以前のパスワードは履歴にあります</translation>
     </message>
     <message>
-        <location line="-96" />
+        <location line="-121" />
         <source>General</source>
         <translation>一般</translation>
     </message>
     <message>
-        <location line="+100" />
+        <location line="+126" />
         <source>The scanned code was not saved.</source>
         <translation>スキャンしたコードは保存されていません。</translation>
     </message>
     <message>
-        <location line="-7" />
+        <location line="-9" />
         <source>The hidden password needs at least 8 characters</source>
         <translation>隠しパスワードは8文字以上にしてください</translation>
     </message>
@@ -6389,579 +7091,339 @@
         <translation>隠しパスワードは通常のパスワードと異なる必要があります</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="145"/>
+        <location line="+19" />
         <source>This computer has no vault yet</source>
         <translation>このコンピュータにはまだボールトがありません</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="106"/>
+        <location line="-52" />
         <source>Tessera - not set up yet</source>
         <translation>Tessera - まだ設定されていません</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="90"/>
+        <location line="-14" />
         <source>Set up Tessera…</source>
         <translation>Tessera の設定…</translation>
     </message>
     <message>
+        <location line="-114" />
         <source>A file with that name already exists</source>
         <translation>その名前のファイルはすでにあります</translation>
     </message>
     <message>
+        <location line="+23" />
         <source>Choose the backup file</source>
         <translation>バックアップファイルを選択</translation>
     </message>
     <message>
-        <source>Enter the master password</source>
-        <translation>マスターパスワードを入力してください</translation>
-    </message>
-    <message>
+        <location line="+13" />
         <source>Enter the master password of the backup</source>
         <translation>バックアップのマスターパスワードを入力してください</translation>
     </message>
     <message>
+        <location line="+97" />
         <source>Tessera could not accept connections on this computer. Another program may be using the port.</source>
         <translation>Tessera はこのコンピューターで接続を受け付けられませんでした。別のプログラムがポートを使用している可能性があります。</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>Tessera is busy. Try again in a moment.</source>
         <translation>Tessera は処理中です。少し待ってからもう一度お試しください。</translation>
     </message>
     <message>
+        <location line="+14" />
         <source>The current password is wrong</source>
         <translation>現在のパスワードが違います</translation>
     </message>
     <message>
+        <location line="+8" />
         <source>The file could not be written; check the folder and the free space</source>
         <translation>ファイルを書き込めませんでした。フォルダーと空き容量を確認してください</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>The folder does not exist</source>
         <translation>フォルダーが存在しません</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>The folder is read-only or you cannot write to it</source>
         <translation>フォルダーが読み取り専用か、書き込めません</translation>
     </message>
     <message>
+        <location line="+9" />
         <source>The other device is not reachable. Check that both devices are on the same network and that Tessera is open on the other one.</source>
         <translation>もう一方のデバイスに接続できません。両方のデバイスが同じネットワークにあり、もう一方で Tessera が開いているか確認してください。</translation>
     </message>
     <message>
+        <location line="+8" />
         <source>The vault is busy. Try again in a moment.</source>
         <translation>保管庫は使用中です。しばらくしてからもう一度お試しください。</translation>
     </message>
     <message>
+        <location line="+10" />
         <source>This file cannot be read</source>
         <translation>このファイルを読み込めません</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>This file is too big to be a backup</source>
         <translation>このファイルはバックアップとしては大きすぎます</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>This file is too large</source>
         <translation>このファイルは大きすぎます</translation>
     </message>
     <message>
-        <source>This is not a Tessera pairing link</source>
-        <translation>Tessera のペアリングリンクではありません</translation>
-    </message>
-    <message>
+        <location line="+5" />
         <source>Too many wrong passwords. Try again in %1 s</source>
         <translation>間違ったパスワードが多すぎます。%1 秒後にもう一度お試しください</translation>
     </message>
     <message>
-        <source>Version restored</source>
-        <translation>復元しました</translation>
-    </message>
-    <message>
+        <location line="+23" />
         <source>Wrong password</source>
         <translation>パスワードが違います</translation>
     </message>
     <message>
+        <location line="-203" />
         <source>Auto-Type is not available here. Copy the value instead.</source>
         <translation>ここでは Auto-Type を使えません。代わりに値をコピーしてください。</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>Auto-Type was not allowed. Copy the value instead.</source>
         <translation>Auto-Type は許可されませんでした。代わりに値をコピーしてください。</translation>
     </message>
     <message>
+        <location line="+136" />
         <source>The desktop did not answer the Auto-Type permission request. Copy the value instead.</source>
         <translation>デスクトップが Auto-Type の許可リクエストに応答しませんでした。代わりに値をコピーしてください。</translation>
     </message>
     <message>
+        <location line="+2" />
         <source>The desktop stopped accepting keys. Auto-Type stopped.</source>
         <translation>デスクトップがキー入力を受け付けなくなりました。Auto-Type を停止しました。</translation>
     </message>
     <message>
+        <location line="+13" />
         <source>The keyboard layout could not be switched. Auto-Type stopped.</source>
         <translation>キーボード配列を切り替えられませんでした。Auto-Type を停止しました。</translation>
     </message>
     <message>
+        <location line="+10" />
         <source>The shortcut needs Ctrl, Alt or Super and a key</source>
         <translation>ショートカットには Ctrl、Alt、Super のいずれかとキーが必要です</translation>
     </message>
     <message>
+        <location line="+42" />
         <source>Your keyboard layouts cannot type every character of this value. Copy it instead.</source>
         <translation>お使いのキーボード配列では、この値のすべての文字を入力できません。代わりにコピーしてください。</translation>
     </message>
     <message>
+        <location line="-66" />
         <source>The desktop shortcut settings could not be opened.</source>
         <translation>デスクトップのショートカット設定を開けませんでした。</translation>
     </message>
     <message>
+        <location line="-134" />
         <source>Caps Lock is on and could not be turned off for Auto-Type. Copy the value instead.</source>
         <translation>Caps Lock がオンで、Auto-Type のためにオフにできませんでした。代わりに値をコピーしてください。</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="39" />
+        <location line="+19" />
         <source>Enter the hidden space password</source>
         <translation>隠しスペースのパスワードを入力してください</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="59" />
+        <location line="+20" />
         <source>Hidden space created. Unlock with the hidden password to open it.</source>
         <translation>隠しスペースを作成しました。開くには隠しパスワードでロックを解除してください。</translation>
     </message>
     <message>
-        <location filename="rust.cpp" line="60" />
+        <location line="+1" />
         <source>Hidden space deleted</source>
         <translation>隠しスペースを削除しました</translation>
     </message>
     <message>
-        <location filename="daemon.cpp" line="52" />
+        <location filename="daemon.cpp" line="+49" />
         <source>the hidden password needs at least 8 characters</source>
         <translation>隠しパスワードは 8 文字以上にしてください</translation>
     </message>
     <message>
-        <location filename="daemon.cpp" line="53" />
+        <location line="+1" />
         <source>the hidden password must be different from the ordinary one</source>
         <translation>隠しパスワードは通常のパスワードと異なる必要があります</translation>
     </message>
     <message>
-        <location filename="daemon.cpp" line="54" />
+        <location line="+1" />
         <source>this vault already has a hidden space with that password</source>
         <translation>そのパスワードは別の隠しスペースで使われています</translation>
     </message>
     <message>
-        <location filename="daemon.cpp" line="56" />
+        <location line="+1" />
         <source>Open the vault with the master password to add a device</source>
         <translation>端末を追加するには、マスターパスワードで保管庫を開いてください</translation>
     </message>
     <message>
+        <location filename="rust.cpp" line="+1" />
         <source>Image</source>
         <translation>画像</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>Image: %1</source>
         <translation>画像: %1</translation>
     </message>
     <message>
+        <location line="+23" />
         <source>Notes could not be searched. Titles, usernames and websites are still searched.</source>
         <translation>メモを検索できませんでした。タイトル、ユーザー名、ウェブサイトは引き続き検索されます。</translation>
     </message>
     <message>
-        <location filename="rust.cpp"/>
+        <location line="+115" />
         <source>Undone</source>
         <translation>元に戻しました</translation>
     </message>
     <message>
+        <location line="-118" />
         <source>Network name is required</source>
         <translation>ネットワーク名は必須です</translation>
     </message>
     <message>
+        <location line="+100" />
         <source>This Wi-Fi network is already saved. Change its name to keep both, or open the saved one instead.</source>
         <translation>このWi-Fiネットワークはすでに保存されています。両方を残すには名前を変更するか、保存済みのものを開いてください。</translation>
     </message>
     <message>
+        <location line="+28" />
         <source>Update these devices to change this hidden space: %1.</source>
         <translation>この隠しスペースを変更するには、次の端末を更新してください: %1。</translation>
     </message>
     <message>
-        <source>every device needs to update before the hidden space can change</source>
-        <translation>隠しスペースを変更する前に、他のすべての端末を更新してください</translation>
-    </message>
-    <message>
+        <location line="-130" />
         <source>Name</source>
         <translation>氏名</translation>
     </message>
     <message>
+        <location line="-43" />
         <source>Email</source>
         <translation>メールアドレス</translation>
     </message>
     <message>
+        <location line="+60" />
         <source>Phone</source>
         <translation>電話番号</translation>
     </message>
     <message>
+        <location line="-88" />
         <source>Address line 1</source>
         <translation>住所1</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>Address line 2</source>
         <translation>住所2</translation>
     </message>
     <message>
+        <location line="+18" />
         <source>City</source>
         <translation>市区町村</translation>
     </message>
     <message>
+        <location line="+93" />
         <source>State or region</source>
         <translation>都道府県・州</translation>
     </message>
     <message>
+        <location line="-23" />
         <source>Postal code</source>
         <translation>郵便番号</translation>
     </message>
     <message>
+        <location line="-67" />
         <source>Country</source>
         <translation>国</translation>
     </message>
     <message>
+        <location line="+41" />
         <source>Marked “%1” as done</source>
         <translation>「%1」を完了にしました</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>Marked “%1” as not done</source>
         <translation>「%1」を未完了にしました</translation>
     </message>
     <message>
+        <location line="-3" />
         <source>Marked an item as done</source>
         <translation>項目を完了にしました</translation>
     </message>
     <message>
+        <location line="+1" />
         <source>Marked an item as not done</source>
         <translation>項目を未完了にしました</translation>
     </message>
     <message>
+        <location line="+45" />
         <source>Saving the entry</source>
         <translation>エントリを保存しています</translation>
     </message>
     <message>
-        <location filename="None" line="+1"/>
-        <source>The TOTP secret must be valid Base32</source>
-        <translation>TOTP シークレットは有効な Base32 である必要があります</translation>
-    </message>
-    <message>
+        <location line="+77" />
         <source>This pairing request has expired. Ask again from the browser.</source>
         <translation>このペアリング要求は期限切れです。ブラウザからもう一度要求してください。</translation>
     </message>
     <message>
+        <location line="-10" />
         <source>This browser was already removed.</source>
         <translation>このブラウザはすでに削除されています。</translation>
     </message>
     <message>
+        <location line="-183" />
         <source>%1 wants to connect to Tessera</source>
         <translation>%1 が Tessera への接続を求めています</translation>
     </message>
     <message>
+        <location line="+89" />
         <source>Open Tessera to allow or refuse it.</source>
         <translation>Tessera を開いて許可するか拒否してください。</translation>
     </message>
     <message>
+        <location line="+23" />
         <source>Saved to Tessera with the 2FA code</source>
         <translation>2FA コードと一緒に Tessera に保存しました</translation>
     </message>
     <message>
+        <location line="+2" />
         <source>Saved with the 2FA code and your other changes</source>
         <translation>2FA コードとほかの変更を保存しました</translation>
     </message>
     <message>
+        <location line="-1" />
         <source>Saved with the 2FA code</source>
         <translation>2FA コードを保存しました</translation>
     </message>
     <message>
+        <location line="+99" />
         <source>Use</source>
         <translation>用途</translation>
     </message>
     <message>
+        <location line="-126" />
         <source>Only for the second step</source>
         <translation>2 段階目専用</translation>
     </message>
     <message>
+        <location line="-78" />
         <source>Added</source>
         <translation>追加日</translation>
     </message>
     <message>
+        <location line="+203" />
         <source>Updated</source>
         <translation>更新日</translation>
-    </message>
-</context>
-<context>
-    <name>LabeledField</name>
-    <message>
-        <source>Hide password</source>
-        <translation>パスワードを隠す</translation>
-    </message>
-    <message>
-        <source>Show password</source>
-        <translation>パスワードを表示</translation>
-    </message>
-</context>
-<context>
-    <name>MarkdownView</name>
-    <message>
-        <source>Done</source>
-        <translation>完了</translation>
-    </message>
-    <message>
-        <source>To do</source>
-        <translation>未完了</translation>
-    </message>
-</context>
-<context>
-    <name>MarkdownLinkDialog</name>
-    <message>
-        <source>Open link?</source>
-        <translation>リンクを開きますか？</translation>
-    </message>
-    <message>
-        <source>Link</source>
-        <translation>リンク</translation>
-    </message>
-    <message>
-        <source>Open</source>
-        <translation>開く</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>コピー</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>キャンセル</translation>
-    </message>
-</context>
-<context>
-    <name>MarkdownNote</name>
-    <message>
-        <source>Hide %1</source>
-        <translation>%1を非表示</translation>
-    </message>
-    <message>
-        <source>Show %1</source>
-        <translation>%1を表示</translation>
-    </message>
-    <message>
-        <source>Copy %1</source>
-        <translation>%1をコピー</translation>
-    </message>
-    <message>
-        <source>This note is too long to format and is shown as plain text.</source>
-        <translation>このメモは長すぎるため書式なしのテキストで表示しています。</translation>
-    </message>
-    <message>
-        <source>Copy text</source>
-        <translation>テキストをコピー</translation>
-    </message>
-    <message>
-        <source>Copy Markdown</source>
-        <translation>Markdownをコピー</translation>
-    </message>
-</context>
-<context>
-    <name>UndoImportDialog</name>
-    <message>
-        <location filename="../qml/UndoImportDialog.qml"/>
-        <source>This save is already undone</source>
-        <translation>この保存はすでに取り消されています</translation>
-    </message>
-    <message>
-        <location filename="../qml/UndoImportDialog.qml"/>
-        <source>This import is already undone</source>
-        <translation>このインポートはすでに取り消されています</translation>
-    </message>
-    <message>
-        <location filename="../qml/UndoImportDialog.qml"/>
-        <source>The login will move to the trash. It can be restored for 30 days.</source>
-        <translation>ログインはごみ箱に移動します。30日間は復元できます。</translation>
-    </message>
-    <message>
-        <location filename="../qml/UndoImportDialog.qml"/>
-        <source>The login will go back to its previous version.</source>
-        <translation>ログインは元のバージョンに戻ります。</translation>
-    </message>
-    <message>
-        <location filename="../qml/UndoImportDialog.qml"/>
-        <source>Nothing will change: the login already has this password.</source>
-        <translation>変更はありません。ログインにはすでにこのパスワードがあります。</translation>
-    </message>
-    <message>
-        <location filename="../qml/UndoImportDialog.qml"/>
-        <source>1 entry will move to the trash. It can be restored for 30 days.</source>
-        <translation>1 件のエントリをごみ箱に移動します。30日間は復元できます。</translation>
-    </message>
-    <message>
-        <location filename="../qml/UndoImportDialog.qml"/>
-        <source>%1 entries will move to the trash. They can be restored for 30 days.</source>
-        <translation>%1 件のエントリをごみ箱に移動します。30日間は復元できます。</translation>
-    </message>
-    <message>
-        <location filename="../qml/UndoImportDialog.qml"/>
-        <source>It was edited after the import.</source>
-        <translation>このエントリはインポート後に編集されています。</translation>
-    </message>
-    <message>
-        <location filename="../qml/UndoImportDialog.qml"/>
-        <source>1 of them was edited after the import.</source>
-        <translation>そのうち 1 件はインポート後に編集されています。</translation>
-    </message>
-    <message>
-        <location filename="../qml/UndoImportDialog.qml"/>
-        <source>%1 of them were edited after the import.</source>
-        <translation>そのうち %1 件はインポート後に編集されています。</translation>
-    </message>
-    <message>
-        <location filename="../qml/UndoImportDialog.qml"/>
-        <source>1 entry will go back to its previous version.</source>
-        <translation>1 件の項目を以前のバージョンに戻します。</translation>
-    </message>
-    <message>
-        <location filename="../qml/UndoImportDialog.qml"/>
-        <source>%1 entries will go back to their previous version.</source>
-        <translation>%1 件の項目を以前のバージョンに戻します。</translation>
-    </message>
-    <message>
-        <location filename="../qml/UndoImportDialog.qml"/>
-        <source>The group %1 that the import created will be removed, restoring its entries brings it back.</source>
-        <translation>インポートで作成されたグループ %1 は削除されます。エントリを復元すると元に戻ります。</translation>
-    </message>
-    <message>
-        <location filename="../qml/UndoImportDialog.qml"/>
-        <source>The groups %1 that the import created will be removed, restoring their entries brings them back.</source>
-        <translation>インポートで作成されたグループ %1 は削除されます。エントリを復元すると元に戻ります。</translation>
-    </message>
-    <message>
-        <location filename="../qml/UndoImportDialog.qml"/>
-        <source>Nothing from this import is left to undo.</source>
-        <translation>このインポートで元に戻せるものはありません。</translation>
-    </message>
-    <message>
-        <location filename="../qml/UndoImportDialog.qml"/>
-        <source>Undo this save?</source>
-        <translation>この保存を元に戻しますか？</translation>
-    </message>
-    <message>
-        <location filename="../qml/UndoImportDialog.qml"/>
-        <source>Undo this import?</source>
-        <translation>このインポートを元に戻しますか？</translation>
-    </message>
-    <message>
-        <location filename="../qml/UndoImportDialog.qml"/>
-        <source>Cancel</source>
-        <translation>キャンセル</translation>
-    </message>
-    <message>
-        <location filename="../qml/UndoImportDialog.qml"/>
-        <source>Nothing will change</source>
-        <translation>変更はありません</translation>
-    </message>
-</context>
-<context>
-    <name>ShareNetworkDialog</name>
-    <message>
-        <source>Share network</source>
-        <translation>ネットワークを共有</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation>閉じる</translation>
-    </message>
-    <message>
-        <source>QR code for %1</source>
-        <translation>%1 の QR コード</translation>
-    </message>
-    <message>
-        <source>Scan this code with your phone&apos;s camera to join the network</source>
-        <translation>スマートフォンのカメラでこのコードを読み取ると、このネットワークに接続できます</translation>
-    </message>
-</context>
-<context>
-    <name>BrowserPairing</name>
-    <message>
-        <source>Allow this browser?</source>
-        <translation>このブラウザを許可しますか？</translation>
-    </message>
-    <message>
-        <source>Allow</source>
-        <translation>許可</translation>
-    </message>
-    <message>
-        <source>Don&apos;t allow</source>
-        <translation>許可しない</translation>
-    </message>
-    <message>
-        <source>Allow it only if your browser&apos;s Tessera window shows the same code.</source>
-        <translation>ブラウザの Tessera ウィンドウに同じコードが表示されている場合にのみ許可してください。</translation>
-    </message>
-    <message>
-        <source>Browser paired: %1</source>
-        <translation>ブラウザをペアリングしました: %1</translation>
-    </message>
-    <message>
-        <source>Browser not paired: %1</source>
-        <translation>ブラウザをペアリングしませんでした: %1</translation>
-    </message>
-    <message>
-        <source>This pairing request has expired. Ask again from the browser.</source>
-        <translation>このペアリング要求は期限切れです。ブラウザからもう一度要求してください。</translation>
-    </message>
-</context>
-<context>
-    <name>BrowsersPage</name>
-    <message>
-        <source>Paired %1</source>
-        <translation>%1 にペアリング</translation>
-    </message>
-    <message>
-        <source>Browser removed: %1</source>
-        <translation>ブラウザを削除しました: %1</translation>
-    </message>
-    <message>
-        <source>Back</source>
-        <translation>戻る</translation>
-    </message>
-    <message>
-        <source>Browsers</source>
-        <translation>ブラウザ</translation>
-    </message>
-    <message>
-        <source>To pair another browser, open the Tessera extension in it.</source>
-        <translation>別のブラウザをペアリングするには、そのブラウザで Tessera 拡張機能を開きます。</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation>削除</translation>
-    </message>
-    <message>
-        <source>Remove %1</source>
-        <translation>%1 を削除</translation>
-    </message>
-    <message>
-        <source>No browsers are paired. Open the Tessera extension in your browser to pair it.</source>
-        <translation>ペアリング済みのブラウザはありません。ペアリングするには、ブラウザで Tessera 拡張機能を開いてください。</translation>
-    </message>
-    <message>
-        <source>Could not load</source>
-        <translation>読み込めませんでした</translation>
-    </message>
-    <message>
-        <source>Try again</source>
-        <translation>もう一度試す</translation>
-    </message>
-    <message>
-        <source>Remove %1?</source>
-        <translation>%1 を削除しますか？</translation>
-    </message>
-    <message>
-        <source>It can no longer fill logins until you pair it again.</source>
-        <translation>もう一度ペアリングするまで、ログイン情報を入力できなくなります。</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>キャンセル</translation>
     </message>
 </context>
 </TS>

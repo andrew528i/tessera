@@ -529,6 +529,9 @@ Rectangle {
         onSaveRequested: function(request) { main.api.saveEntryFrom("main", JSON.stringify(request)) }
         onGenerateRequested: {}
         onTotpCaptureRequested: main.api.captureEditorTotp("main", editorForm.originalPath, editorForm.title.trim(), editorForm.totpUri)
+        cameraPresent: main.camera.present === true
+        onVisibleChanged: if (visible && main.api) main.api.lookForCamera()
+        onTotpScanRequested: scanCodeDialog.open()
         onTotpWaiting: message => main.showMessage(message, false)
         onTotpDiscarded: {
             main.api.discardEditorTotp("main", editorForm.originalPath)
@@ -537,6 +540,12 @@ Rectangle {
         onCancelRequested: pane.requestCloseEditor()
         onCloseRequested: pane.requestCloseEditor()
         onTrashRequested: pane.trashEditedEntry()
+    }
+
+    ScanCodeDialog {
+        id: scanCodeDialog
+        main: pane.main
+        onScanned: text => main.api.scannedEditorTotp("main", editorForm.originalPath, editorForm.title.trim(), editorForm.totpUri, text)
     }
 
     AppDialog {

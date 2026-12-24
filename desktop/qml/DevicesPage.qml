@@ -76,6 +76,7 @@ Item {
             color: theme.placeholderText
             font.pixelSize: theme.fontSmall
         }
+        FirewallNote { main: page.main; Layout.fillWidth: true }
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true

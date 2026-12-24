@@ -736,6 +736,7 @@ impl Backend {
             _ => {}
         }
         let opened = matches!(event, Event::Open(_));
+        let behind = matches!(event, Event::Quick) && *self.window_visible() && !*self.window_active();
         self.as_mut().drive(move |controller| match event {
             Event::Show => controller.show(),
             Event::Quick => controller.quick(),
@@ -752,6 +753,9 @@ impl Backend {
         if opened {
             native::use_activation_token(&QString::default());
             platform::raise_on_kwin();
+        }
+        if behind && *self.window_visible() {
+            platform::raise_quick_on_kwin();
         }
     }
 

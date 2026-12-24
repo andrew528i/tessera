@@ -26,6 +26,12 @@
     };
     const post = async (path, body) => (await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) })).json();
     const failed = (error) => report("error", `${error.name}: ${error.message}`);
+    const wrapped = (credential) => {
+      const json = credential.toJSON();
+      credential.clientExtensionResults = credential.getClientExtensionResults();
+      credential.toJSON = () => json;
+      return credential;
+    };
     const timeout = params.has("timeout") ? Number(params.get("timeout")) : undefined;
 
     document.getElementById("create").addEventListener("click", async () => {
@@ -35,7 +41,7 @@
         if (timeout) {
           options.publicKey.timeout = timeout;
         }
-        const credential = await navigator.credentials.create({ publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options.publicKey) });
+        const credential = wrapped(await navigator.credentials.create({ publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options.publicKey) }));
         const result = await post("/register/complete", credential.toJSON());
         report(result.ok ? "registered" : "rejected", result.ok ? `registered ${result.user}` : result.error);
       } catch (error) {
@@ -44,7 +50,7 @@
     });
 
     const verify = async (credential) => {
-      const result = await post("/authenticate/complete", credential.toJSON());
+      const result = await post("/authenticate/complete", wrapped(credential).toJSON());
       report(result.ok ? "signed-in" : "rejected", result.ok ? `signed in as ${result.user}` : result.error);
     };
 

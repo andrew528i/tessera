@@ -5,7 +5,7 @@
   const runtime = extension.runtime;
   const LOGIN_ROLES = new Set(["username", "password"]);
   const MENU_WIDTH = 320;
-  const MENU_HEIGHT = { least: 96, most: 340 };
+  const MENU_HEIGHT = { least: 72, most: 340 };
   const SETTLE_MILLIS = 400;
   const GESTURE_MILLIS = 1000;
   const MENU_ORIGIN = extension.runtime.getURL("").replace(/\/$/, "");
@@ -22,8 +22,8 @@
   style.textContent = `
     :host { all: initial; position: fixed; inset: 0 auto auto 0; z-index: 2147483647; }
     iframe { all: initial; position: fixed; border: 0; border-radius: 12px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.26); color-scheme: normal; }
-    .notice { all: initial; position: fixed; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: ${MENU_WIDTH}px; padding: 10px 8px 10px 14px; border-radius: 12px; background: #f4f5f7; color: #16181b; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.26); font: 13px/1.35 system-ui, sans-serif; }
-    .words { all: initial; display: flex; flex-direction: column; flex: 1; min-width: 0; }
+    .notice { all: initial; position: fixed; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: ${MENU_WIDTH}px; padding: 10px 8px 10px 14px; border: 1px solid #dde0e5; border-radius: 12px; background: #f4f5f7; color: #16181b; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.26); font: 13px/1.35 system-ui, sans-serif; }
+    .words { all: initial; display: flex; flex-direction: column; flex: 1; min-width: 0; color: inherit; }
     .words strong, .words span { all: initial; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; font: 600 13px/1.35 system-ui, sans-serif; }
     .words span { color: #626873; font: 12px/1.35 system-ui, sans-serif; }
     .notice.ask { flex-wrap: wrap; row-gap: 8px; padding: 12px 10px 10px 14px; }
@@ -36,7 +36,7 @@
     .notice button.primary { background: #2f6feb; color: #ffffff; }
     .notice button.primary:hover, .notice button.primary:focus-visible { background: #2f6feb; filter: brightness(1.08); }
     @media (prefers-color-scheme: dark) {
-      .notice { background: #141619; color: #edeff2; }
+      .notice { border-color: #282c32; background: #141619; color: #edeff2; }
       .words span { color: #8c919a; }
       .notice button { color: #3d8bfd; }
       .notice button:hover, .notice button:focus-visible { background: #23272c; }
@@ -64,6 +64,7 @@
     locked: false,
     lockedOffered: false,
     invited: null,
+    asked: false,
     highlightKey: null,
     highlighted: false,
     queued: [],
@@ -71,9 +72,10 @@
     noticeId: null,
     noticeTimer: 0,
   };
-  const gesture = { target: null, at: 0, tabbed: 0 };
+  const gesture = { target: null, at: -Infinity, tabbed: -Infinity };
   const sent = { values: [], timer: 0 };
   const dismissed = new WeakSet();
+  const presented = new WeakSet();
   const listening = new WeakSet();
 
   function offerFor(role, reply) {
@@ -137,8 +139,9 @@
       if (active && state.offers.has(active)) {
         if (reply?.coding) {
           state.invited = null;
-        } else if (state.field !== active && document.hasFocus()) {
+        } else if (state.invited !== active && presentable(active)) {
           state.invited = active;
+          state.asked = false;
         }
         state.field = active;
         invite();
@@ -237,6 +240,10 @@
     closeMenu();
   }
 
+  function presentable(field) {
+    return document.hasFocus() && !presented.has(field) && !globalThis.tesseraTypedFields?.has(field);
+  }
+
   function invite() {
     const field = state.field;
     const offer = state.offers.get(field);
@@ -248,6 +255,9 @@
         return;
       }
       state.lockedOffered = true;
+    }
+    if (!state.asked) {
+      presented.add(field);
     }
     openMenu(false);
   }
@@ -445,21 +455,23 @@
     }
     const waited = performance.now() - state.shownAt;
     if (waited < SETTLE_MILLIS) {
+      if (!state.asked) {
+        return false;
+      }
       await new Promise((done) => setTimeout(done, SETTLE_MILLIS - waited));
     }
     return token === state.token && tesseraUncovered(state.menu, host, MENU_WIDTH - 1, 60);
   }
 
-  function byUser(target) {
+  function aimed(target) {
     const now = performance.now();
-    if (now - gesture.tabbed < GESTURE_MILLIS) {
-      return true;
-    }
-    if (target.ownerDocument?.defaultView?.navigator.userActivation?.isActive) {
-      return true;
-    }
     const pointed = gesture.target;
-    return Boolean(pointed) && now - gesture.at < GESTURE_MILLIS && (pointed === target || [...(target.labels ?? [])].some((label) => label.contains(pointed)));
+    return now - gesture.tabbed < GESTURE_MILLIS ||
+      (Boolean(pointed) && now - gesture.at < GESTURE_MILLIS && (pointed === target || [...(target.labels ?? [])].some((label) => label.contains(pointed))));
+  }
+
+  function byUser(target) {
+    return aimed(target) || Boolean(target.ownerDocument?.defaultView?.navigator.userActivation?.isActive);
   }
 
   function focused(event) {
@@ -474,12 +486,13 @@
     if (state.field !== target) {
       closeMenu();
       state.highlightKey = null;
-      if (user) {
+      if (aimed(target)) {
         dismissed.delete(target);
       }
     }
     state.field = target;
-    state.invited = user ? target : null;
+    state.invited = user || presentable(target) ? target : null;
+    state.asked = user;
     if (!state.offers.has(target) && state.planned.length) {
       refresh();
     }
@@ -550,6 +563,7 @@
     globalThis.tesseraFilledFields?.delete(target);
     if (target === state.field) {
       state.invited = target;
+      state.asked = true;
       if (state.offers.has(target)) {
         invite();
       } else if (state.known.has(target)) {
@@ -581,6 +595,7 @@
         dismissed.delete(state.field);
         globalThis.tesseraFilledFields?.delete(state.field);
         state.invited = state.field;
+        state.asked = true;
         if (state.offers.has(state.field)) {
           openMenu(key);
           return true;

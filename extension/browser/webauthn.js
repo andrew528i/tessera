@@ -93,7 +93,7 @@
   }
 
   function fields(target, values) {
-    Object.defineProperties(target, Object.fromEntries(Object.entries(values).map(([name, value]) => [name, { value, enumerable: typeof value !== "function" }])));
+    Object.defineProperties(target, Object.fromEntries(Object.entries(values).map(([name, value]) => [name, { value, writable: true, configurable: true, enumerable: typeof value !== "function" }])));
     return target;
   }
 

@@ -585,7 +585,8 @@ def main():
             time.sleep(1.0)
             b.values("const field = document.getElementById('username'); field.focus();"
                      "for (const kind of ['pointerdown', 'mousedown', 'click']) field.dispatchEvent(new MouseEvent(kind, {bubbles: true, composed: true})); return true;")
-            check("focus and clicks made up by the page open no menu", b.no_menu())
+            time.sleep(1.5)
+            check("focus and clicks made up by the page fill nothing", empty(b.fields()))
 
         def multi_step_reload():
             b.open(site + "/identifier.html")
@@ -904,6 +905,17 @@ def main():
             b.open(site + "/autofocus.html")
             b.auto_menu()
             check("a field the page focuses on load opens its menu without a click", b.values("return document.activeElement.id;") == "username")
+            b.open(site + "/late.html?focus")
+            b.auto_menu()
+            check("a form that appears later and focuses its own field opens the menu without a click", b.values("return document.activeElement.id;") == "username")
+            b.keys(ESCAPE)
+            wait("the menu to close", lambda: b.inline()["menu"] is None)
+            b.values("document.getElementById('password').focus(); return true;")
+            b.auto_menu()
+            b.keys(ESCAPE)
+            wait("the menu to close", lambda: b.inline()["menu"] is None)
+            b.values("document.getElementById('username').focus(); return true;")
+            check("a menu the user closed stays closed when the page moves the focus back", b.no_menu())
 
         def fresh_data():
             b.open(other + "/code.html")
@@ -933,6 +945,10 @@ def main():
             check("the code of the login just used is filled by itself on the next step", len(code) == 6 and code.isdigit(), code)
             notice = wait("the notice", lambda: b.inline()["notice"])
             b.shot_page("inline-code-filled")
+            m.context("content")
+            colours = m.call("WebDriver:ExecuteScript", script="const notice = document.querySelector('tessera-inline').openOrClosedShadowRoot.querySelector('.notice');"
+                             "return [getComputedStyle(notice).color, getComputedStyle(notice.querySelector('strong')).color];", args=[], sandbox="system")["value"]
+            check("the notice's title has the notice's own text colour", colours[0] == colours[1], colours)
             check("a calm notice names the login whose code was filled", english("codeFilled").replace("$TITLE$", SECOND) in notice["text"] and SECOND_USERNAME in notice["text"], notice)
             check("no menu covers the filled code", b.inline()["menu"] is None)
             undo = notice["buttons"][english("undoFill")]

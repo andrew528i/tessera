@@ -212,6 +212,7 @@ h1 {
   min-height: 0;
   overflow-y: auto;
   padding-bottom: var(--space-s);
+  outline: none;
 }
 
 .row {
@@ -226,6 +227,11 @@ h1 {
 
 .row[aria-selected="true"] {
   background: var(--selection);
+}
+
+.row:active,
+.row[aria-selected="true"]:active {
+  background: color-mix(in srgb, var(--selection) 88%, black);
 }
 
 .tile {
@@ -416,7 +422,7 @@ body.menu [role="listbox"] {
 }
 
 body.menu .bar {
-  padding: var(--space-m) var(--space-xl) var(--space-xs);
+  padding: var(--space-l) calc(var(--space-s) + var(--space-m)) var(--space-s);
 }
 
 body.menu .mark {
@@ -439,7 +445,7 @@ body.menu .site {
 }
 
 body.menu [role="listbox"] {
-  padding: 0 var(--space-xs) var(--space-xs);
+  padding: 0 var(--space-s) var(--space-s);
 }
 
 body.menu .row {

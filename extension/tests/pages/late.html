@@ -9,6 +9,9 @@
       document.getElementById("slot").innerHTML =
         '<form onsubmit="return false"><label>Email <input id="username" type="email" autocomplete="username"></label>' +
         '<label>Password <input id="password" type="password" autocomplete="current-password"></label><button>Sign in</button></form>';
+      if (location.search === "?focus") {
+        document.getElementById("username").focus();
+      }
     }, 600);
   </script>
 </body>

@@ -43,6 +43,12 @@ MENU = (
     " return {title: row.querySelector('.title').textContent, subtitle: row.querySelector('.subtitle').textContent, x: outer.left + r.left + 60, y: outer.top + r.top + r.height / 2}; });"
 )
 
+GAPS = (
+    "const page = document.querySelector('tessera-inline').openOrClosedShadowRoot.querySelector('iframe').contentDocument;"
+    "const row = [...page.querySelectorAll('#list .row')].at(-1).getBoundingClientRect(); const body = page.body.getBoundingClientRect();"
+    "return [row.left - body.left, body.right - row.right, body.bottom - row.bottom].map(Math.round);"
+)
+
 
 def encode(data):
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
@@ -349,6 +355,10 @@ def firefox_checks(run):
         before = run.menu()
         marked = {run.text("passkeyRow", ALICE), run.text("passkeyRow", BOB)}
         run.check("a menu opened before the page asks lists plain logins", [row["subtitle"] for row in before] == [plain], before)
+        run.browser.m.context("content")
+        gaps = run.browser.m.call("WebDriver:ExecuteScript", script=GAPS, args=[], sandbox="system")["value"]
+        run.shot("one-login-menu")
+        run.check("a menu with one login has the same margin on its sides and below", gaps and max(gaps) - min(gaps) <= 1, gaps)
         run.status({"waiting"})
         after = wait("the passkeys in the open menu", lambda: marked <= {row["subtitle"] for row in run.menu()} and run.menu(), 6)
         run.shot("late-conditional-menu")

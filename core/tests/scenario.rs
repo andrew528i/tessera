@@ -372,6 +372,14 @@ impl EntryModel {
         }
     }
 
+    fn unchanged_since(&self, version: &ModelVersion) -> bool {
+        let core = |content: &BTreeMap<String, Val>| -> BTreeMap<String, tessera_core::item::Value> {
+            content.iter().map(|(name, value)| (name.clone(), tessera_core::item::Value { value: value.text.clone(), protected: value.protected })).collect()
+        };
+        let options = self.options_snapshot();
+        tessera_core::item::field_changes(&core(&version.content), Some(&version.options), &core(&self.content()), Some(&options)).is_empty()
+    }
+
     fn remember(&mut self, seq: u64) {
         if self.purged {
             return;
@@ -592,7 +600,11 @@ impl DeviceModel {
         }
     }
 
-    fn store_written(&mut self, key: u16, item: EntryModel) {
+    fn store_written(&mut self, key: u16, mut item: EntryModel) {
+        let known = self.entries.get(&key).map(|before| before.history.iter().map(|version| version.seq).collect::<Vec<_>>()).unwrap_or_default();
+        if item.history.last().is_some_and(|newest| !known.contains(&newest.seq) && item.unchanged_since(newest)) {
+            item.history.pop();
+        }
         let vector = self.next_row_vector(key);
         let stored = self.store_row(key, StoredRow { vector, item });
         assert!(stored, "a saved row must replace its siblings");

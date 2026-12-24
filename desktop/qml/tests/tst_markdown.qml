@@ -80,6 +80,46 @@ OverlayTestCase {
         compare(root.view, "list", "other changes still return to the list")
     }
 
+    function test_a_note_takes_websites_only_when_asked() {
+        prepare()
+        root.startAdd()
+        click(item("entryKindButton:note"))
+        child("entryTitleField").text = "Recovery"
+        child("entryNotesField").text = "Codes in the safe"
+        const add = child("entryNoteAddWebsite")
+        verify(add.visible, "a quiet Add website row")
+        verify(child("entryWebsitesCard") === null || !child("entryWebsitesCard").visible, "no space taken until used")
+        click(add)
+        tryVerify(() => child("entryWebsitesCard") !== null && child("entryWebsitesCard").visible)
+        verify(!add.visible)
+        child("entryUrlField").text = "github.com"
+        child("entryAddWebsite").clicked()
+        tryVerify(() => child("entryUrlField1") !== null, 2000, "several websites, like a login")
+        child("entryUrlField1").text = "https://github.com/settings"
+        click(child("saveEntryButton"))
+        compare(savedEntries[savedEntries.length - 1].values.urls, "github.com\nhttps://github.com/settings")
+    }
+
+    function test_enter_continues_a_markdown_list_and_ends_it_on_an_empty_item() {
+        prepare()
+        root.startAdd()
+        click(item("entryKindButton:note"))
+        const notes = child("entryNotesField")
+        const type = text => {
+            notes.text = text
+            notes.cursorPosition = text.length
+            notes.forceActiveFocus()
+            keyClick(Qt.Key_Return)
+            return notes.text
+        }
+        compare(type("- milk"), "- milk\n- ")
+        compare(type("- milk\n- "), "- milk\n", "Enter on an empty item ends the list")
+        compare(type("1. first"), "1. first\n2. ")
+        compare(type("- [x] passport"), "- [x] passport\n- [ ] ", "a checklist goes on with an empty box")
+        compare(type("  * nested"), "  * nested\n  * ")
+        compare(type("plain line"), "plain line\n", "other text gets a plain new line")
+    }
+
     function test_a_new_note_in_markdown_is_detected_and_the_choice_is_saved_only_when_made() {
         prepare()
         root.startAdd()

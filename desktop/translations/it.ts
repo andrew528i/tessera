@@ -3198,6 +3198,22 @@
         <source>Set up Tessera…</source>
         <translation>Configura Tessera…</translation>
     </message>
+    <message>
+        <source>{reason} is offline · synced {ago}</source>
+        <translation>{reason} è offline · sincronizzato {ago}</translation>
+    </message>
+    <message>
+        <source>Some devices are offline · synced {ago}</source>
+        <translation>Alcuni dispositivi sono offline · sincronizzato {ago}</translation>
+    </message>
+    <message>
+        <source>Tessera - {reason} is offline · synced {ago}</source>
+        <translation>Tessera - {reason} è offline · sincronizzato {ago}</translation>
+    </message>
+    <message>
+        <source>Tessera - some devices are offline · synced {ago}</source>
+        <translation>Tessera - alcuni dispositivi sono offline · sincronizzato {ago}</translation>
+    </message>
 </context>
 <context>
     <name>MainWindow</name>
@@ -3466,6 +3482,14 @@
     <message>
         <source>If one is no longer in use, open Tessera with the master password and remove it in Devices.</source>
         <translation>Se uno non è più in uso, apri Tessera con la password principale e rimuovilo in Dispositivi.</translation>
+    </message>
+    <message>
+        <source>%1 is offline · synced %2</source>
+        <translation>%1 è offline · sincronizzato %2</translation>
+    </message>
+    <message>
+        <source>Some devices are offline · synced %1</source>
+        <translation>Alcuni dispositivi sono offline · sincronizzato %1</translation>
     </message>
 </context>
 <context>
@@ -6705,6 +6729,22 @@
     <message>
         <source>Markdown</source>
         <translation>Markdown</translation>
+    </message>
+    <message>
+        <source>{reason} is offline · synced {ago}</source>
+        <translation>{reason} è offline · sincronizzato {ago}</translation>
+    </message>
+    <message>
+        <source>Some devices are offline · synced {ago}</source>
+        <translation>Alcuni dispositivi sono offline · sincronizzato {ago}</translation>
+    </message>
+    <message>
+        <source>Tessera - {reason} is offline · synced {ago}</source>
+        <translation>Tessera - {reason} è offline · sincronizzato {ago}</translation>
+    </message>
+    <message>
+        <source>Tessera - some devices are offline · synced {ago}</source>
+        <translation>Tessera - alcuni dispositivi sono offline · sincronizzato {ago}</translation>
     </message>
 </context>
 <context>

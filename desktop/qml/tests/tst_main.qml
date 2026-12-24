@@ -1599,7 +1599,7 @@ TestCase {
         const note = named("versionNote")
         compare(note.interactive, false, "checklists in an old version cannot be ticked")
         verify(note.color.a > 0 && note.color.a < 0.5, "the whole note carries the change tint: " + note.color)
-        verify(note.label.indexOf("Changed") >= 0, note.label)
+        compare(note.badge, "Changed", "the change is the same accent word as on other fields")
         verify(!effectivelyVisible(named("versionValue:notes")), "the raw Markdown is not shown as well")
     }
 
@@ -1944,6 +1944,26 @@ TestCase {
         compare(statusX, sections[0].mapToItem(sidebar, 0, 0).x, "the status line shares the content edge with the sections")
         const markX = mark.mapToItem(sidebar, 0, 0).x
         verify(statusX < markX, "the status line sits on the content edge, not under the title beside the mark: " + statusX + " vs " + markX)
+    }
+
+    function test_a_device_that_is_switched_off_is_a_quiet_line_and_a_real_failure_is_red() {
+        fake.info = Object.assign({}, fake.info, { "offline": ["Workstation"], "syncError": "" })
+        main.reloadStatus()
+        settle()
+        const status = named("statusLine")
+        verify(status.text.startsWith("Workstation is offline · synced ") && status.text.endsWith("ago"), status.text)
+        verify(status.text.indexOf("127.0.0.1") < 0 && status.text.indexOf("os error") < 0, "no transport details in the sidebar")
+        verify(!Qt.colorEqual(status.color, named("sidebarLockButton").dangerColor), "an everyday state is not an alarm")
+        fake.info = Object.assign({}, fake.info, { "offline": ["Workstation", "Phone"] })
+        main.reloadStatus()
+        settle()
+        verify(status.text.startsWith("Some devices are offline · synced "), status.text)
+        fake.info = Object.assign({}, fake.info, { "offline": [], "syncError": "Phone: the vault there is damaged" })
+        main.reloadStatus()
+        settle()
+        verify(Qt.colorEqual(status.color, named("sidebarLockButton").dangerColor), "something to act on stays red")
+        fake.info = Object.assign({}, fake.info, { "offline": [], "syncError": "" })
+        main.reloadStatus()
     }
 
     function test_ctrl_a_and_shift_arrows_select_the_passwords_list() {

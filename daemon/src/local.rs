@@ -622,6 +622,7 @@ impl Session {
             listening: self.shared.listening(),
             last_sync: sync.last,
             sync_error: sync.error,
+            offline: sync.offline,
             recovery,
             newer_format,
             hidden,

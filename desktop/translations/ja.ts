@@ -3194,6 +3194,22 @@
         <source>Set up Tessera…</source>
         <translation>Tessera の設定…</translation>
     </message>
+    <message>
+        <source>{reason} is offline · synced {ago}</source>
+        <translation>{reason} はオフライン · 同期 {ago}</translation>
+    </message>
+    <message>
+        <source>Some devices are offline · synced {ago}</source>
+        <translation>一部のデバイスがオフライン · 同期 {ago}</translation>
+    </message>
+    <message>
+        <source>Tessera - {reason} is offline · synced {ago}</source>
+        <translation>Tessera - {reason} はオフライン · 同期 {ago}</translation>
+    </message>
+    <message>
+        <source>Tessera - some devices are offline · synced {ago}</source>
+        <translation>Tessera - 一部のデバイスがオフライン · 同期 {ago}</translation>
+    </message>
 </context>
 <context>
     <name>MainWindow</name>
@@ -3462,6 +3478,14 @@
     <message>
         <source>If one is no longer in use, open Tessera with the master password and remove it in Devices.</source>
         <translation>使っていない端末があれば、マスターパスワードで Tessera を開き、「デバイス」から削除してください。</translation>
+    </message>
+    <message>
+        <source>%1 is offline · synced %2</source>
+        <translation>%1 はオフライン · 同期 %2</translation>
+    </message>
+    <message>
+        <source>Some devices are offline · synced %1</source>
+        <translation>一部のデバイスがオフライン · 同期 %1</translation>
     </message>
 </context>
 <context>
@@ -6699,6 +6723,22 @@
     <message>
         <source>Markdown</source>
         <translation>Markdown</translation>
+    </message>
+    <message>
+        <source>{reason} is offline · synced {ago}</source>
+        <translation>{reason} はオフライン · 同期 {ago}</translation>
+    </message>
+    <message>
+        <source>Some devices are offline · synced {ago}</source>
+        <translation>一部のデバイスがオフライン · 同期 {ago}</translation>
+    </message>
+    <message>
+        <source>Tessera - {reason} is offline · synced {ago}</source>
+        <translation>Tessera - {reason} はオフライン · 同期 {ago}</translation>
+    </message>
+    <message>
+        <source>Tessera - some devices are offline · synced {ago}</source>
+        <translation>Tessera - 一部のデバイスがオフライン · 同期 {ago}</translation>
     </message>
 </context>
 <context>

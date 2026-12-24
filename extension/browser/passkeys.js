@@ -38,6 +38,10 @@ function passkeyDay(millis, withTime) {
   return `${when.toLocaleDateString(language, { day: "numeric", month: "short" })}, ${time}`;
 }
 
+function passkeyKey(passkey) {
+  return passkey.credential ? `${passkey.id}:${passkey.credential}` : passkey.id;
+}
+
 function passkeyLabelled(passkeys) {
   const account = (passkey) => (passkey.user_name || "").toLowerCase();
   const sameDay = (left, right) => new Date(left.added).toDateString() === new Date(right.added).toDateString();
@@ -47,20 +51,24 @@ function passkeyLabelled(passkeys) {
   }
   return [...groups.values()].flatMap((group) => {
     const signIn = group.filter((passkey) => passkey.discoverable !== false);
-    return [...group]
-      .sort((left, right) => (right.added ?? 0) - (left.added ?? 0))
-      .map((passkey) => {
-        if (passkey.discoverable === false) {
-          return { ...passkey, hint: text("passkeySecondStep") };
-        }
-        const twins = signIn.filter((other) => other.id !== passkey.id);
-        if (!twins.length || !passkey.added) {
-          return { ...passkey, hint: "" };
-        }
-        const day = passkeyDay(passkey.added, twins.some((other) => sameDay(other, passkey)));
-        return { ...passkey, hint: text(passkey.updated ? "passkeyUpdatedOn" : "passkeyAddedOn", day) };
-      });
+    return group.map((passkey) => {
+      const key = passkeyKey(passkey);
+      const label = (passkey.label || "").trim();
+      const twins = signIn.filter((other) => passkeyKey(other) !== key);
+      let note = "";
+      if (passkey.discoverable === false) {
+        note = text("passkeySecondStep");
+      } else if (twins.length && passkey.added && !label) {
+        note = text(passkey.updated ? "passkeyUpdatedOn" : "passkeyAddedOn", passkeyDay(passkey.added, twins.some((other) => sameDay(other, passkey))));
+      }
+      return { ...passkey, key, hint: [label, note].filter(Boolean).join(" · ") };
+    });
   });
+}
+
+function passkeyChosen(pending, key) {
+  const chosen = pending.passkeys.find((passkey) => passkeyKey(passkey) === key);
+  return chosen ? { id: chosen.id, ...(chosen.credential ? { credential: chosen.credential } : {}) } : null;
 }
 
 function passkeyAsk(op, pending, extra = {}) {
@@ -197,10 +205,11 @@ async function passkeyChoose(message, sender) {
     await passkeyDone(tabId, pending.id, { credential: created.ok.credential, keep: true });
     return { saved: created.ok.saved, title: created.ok.title };
   }
-  if (!pending.passkeys.some((passkey) => passkey.id === message.id)) {
+  const chosen = passkeyChosen(pending, message.id);
+  if (!chosen) {
     return { error: "not_found" };
   }
-  const signed = await passkeyAsk("passkey_sign", pending, { id: message.id });
+  const signed = await passkeyAsk("passkey_sign", pending, chosen);
   if (signed.error) {
     return passkeyFailed(tabId, pending, signed.error);
   }
@@ -297,20 +306,20 @@ async function menuPasskeys(tabId, origin, logins) {
   }
   const held = new Set(pending.passkeys.map((passkey) => passkey.id));
   const account = (passkey, fallback) => [passkey.user_name || fallback, passkey.hint].filter(Boolean).join(" · ") || null;
-  const byId = new Map(passkeyLabelled(pending.passkeys).map((passkey) => [passkey.id, passkey]));
-  const marked = logins.map((login) => (held.has(login.id) ? { ...login, passkey: true, username: account(byId.get(login.id), login.username) } : login));
-  const missing = pending.passkeys
-    .filter((passkey) => !logins.some((login) => login.id === passkey.id))
-    .map((passkey) => ({ id: passkey.id, title: passkey.title, username: account(byId.get(passkey.id), null), host: pending.rpId, passkey: true }));
-  return [...marked.filter((login) => login.passkey), ...missing, ...marked.filter((login) => !login.passkey)];
+  const keys = passkeyLabelled(pending.passkeys).map((passkey) => {
+    const login = logins.find((found) => found.id === passkey.id);
+    return { ...(login ?? { host: pending.rpId }), id: passkey.key, title: passkey.title, username: account(passkey, login?.username ?? null), passkey: true };
+  });
+  return [...keys, ...logins.filter((login) => !held.has(login.id))];
 }
 
 async function menuPasskey(tabId, origin, id) {
   const pending = await conditionalPasskeys(tabId, origin);
-  if (!pending?.passkeys.some((passkey) => passkey.id === id)) {
+  const chosen = pending ? passkeyChosen(pending, id) : null;
+  if (!chosen) {
     return null;
   }
-  const signed = await passkeyAsk("passkey_sign", pending, { id });
+  const signed = await passkeyAsk("passkey_sign", pending, chosen);
   if (signed.error) {
     return { error: PASSKEY_REFUSALS.has(signed.error) ? "failed" : signed.error };
   }

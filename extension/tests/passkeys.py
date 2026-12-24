@@ -77,7 +77,7 @@ class RelyingParty:
                 mine = [credential for owner, credential in self.credentials if owner == name]
                 options, state = self.server.register_begin(
                     PublicKeyCredentialUserEntity(name=name, id=handle, display_name=name),
-                    mine,
+                    [] if body.get("again") else mine,
                     resident_key_requirement=ResidentKeyRequirement.DISCOURAGED if body.get("second_step") else ResidentKeyRequirement.REQUIRED,
                     user_verification=UserVerificationRequirement.PREFERRED,
                 )
@@ -426,6 +426,41 @@ def firefox_checks(run):
         state = run.status({"signed-in", "rejected", "error"})
         run.check("and the relying party accepts it", state["text"] == f"signed in as {CAROL}", state)
 
+    def two_keys():
+        b.open(SITE + "/passkeys.html?again")
+        run.press("username")
+        b.type(CAROL)
+        b.key("Escape")
+        run.press("create")
+        view = run.sheet(lambda view: view["save"])
+        run.tap(view["save"])
+        state = run.status({"registered", "rejected", "error"})
+        run.check("a sign-in key for the account of a second-step key is accepted", state["text"] == f"registered {CAROL}", state)
+        view = run.sheet(lambda view: view["state"] == "passkey_saved")
+        run.check("it joins the entry of the second-step key instead of a new one", run.text("passkeyAdded", "Localhost") in view["text"], view)
+        entry = next(found for found in run.desk.call({"op": "list"}) if found.get("username") == CAROL)
+        keys = run.desk.call({"op": "item", "id": entry["id"]})["passkeys"]
+        run.check("the entry holds both keys", [key["discoverable"] for key in keys] == [False, True], keys)
+        b.open(SITE + f"/passkeys.html?user={CAROL}")
+        run.press("signin")
+        view = run.sheet(lambda view: len(view["rows"]) == 2)
+        run.shot("signin-two-keys")
+        subtitles = [row["subtitle"] for row in view["rows"]]
+        run.check("both keys of the entry are offered, the one used last first", subtitles == [f"{CAROL} · {run.text('passkeySecondStep')}", CAROL], view)
+        run.tap(view["rows"][1]["at"])
+        state = run.status({"signed-in", "rejected", "error"})
+        run.check("the chosen key signs and the site accepts it", state["text"] == f"signed in as {CAROL}", state)
+        run.desk.call({"op": "name_passkey", "id": entry["id"], "credential": keys[1]["credential"], "label": "Laptop"})
+        run.press("signin")
+        view = run.sheet(lambda view: len(view["rows"]) == 2)
+        run.shot("signin-two-keys-named")
+        subtitles = [row["subtitle"] for row in view["rows"]]
+        run.check("the key used last comes first and shows its name", subtitles == [f"{CAROL} · Laptop", f"{CAROL} · {run.text('passkeySecondStep')}"], view)
+        time.sleep(0.6)
+        b.key("Enter")
+        state = run.status({"signed-in", "rejected", "error"})
+        run.check("Enter signs in with the preselected key", state["text"] == f"signed in as {CAROL}", state)
+
     def same_origin_frame():
         b.open(SITE + "/framing.html?src=" + SITE + "/passkeys.html")
         run.frame_press("signin")
@@ -455,7 +490,7 @@ def firefox_checks(run):
 
     for name, step in [("foreign", foreign), ("create", create), ("sign in", sign_in), ("keyboard", keyboard), ("cancel", cancel), ("security key", security_key),
                        ("exists", exists), ("second account", second_account), ("locked", locked), ("covered", covered), ("conditional", conditional), ("late conditional", late_conditional),
-                       ("second step", second_step), ("same-origin frame", same_origin_frame), ("cross-origin frame", cross_origin_frame),
+                       ("second step", second_step), ("two keys", two_keys), ("same-origin frame", same_origin_frame), ("cross-origin frame", cross_origin_frame),
                        ("page styles", page_styles)]:
         run.guarded(name, step)
 

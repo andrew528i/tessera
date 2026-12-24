@@ -79,7 +79,7 @@
     document.getElementById("create").addEventListener("click", async () => {
       report("busy", "creating");
       try {
-        const options = await post("/register/begin", { username: document.getElementById("username").value || "alice@example.com", second_step: params.has("second") });
+        const options = await post("/register/begin", { username: document.getElementById("username").value || "alice@example.com", second_step: params.has("second"), again: params.has("again") });
         if (timeout) {
           options.publicKey.timeout = timeout;
         }

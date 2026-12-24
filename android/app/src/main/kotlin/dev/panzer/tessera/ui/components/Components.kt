@@ -108,8 +108,10 @@ import dev.panzer.tessera.data.Apps
 import dev.panzer.tessera.data.Search
 import dev.panzer.tessera.data.Tags
 import dev.panzer.tessera.data.WebsiteIcons
+import dev.panzer.tessera.ui.theme.ChoiceShape
 import dev.panzer.tessera.ui.theme.Mono
 import dev.panzer.tessera.ui.theme.Palette
+import dev.panzer.tessera.ui.theme.TagShape
 import uniffi.tessera.Entry
 import uniffi.tessera.Tag
 
@@ -510,9 +512,9 @@ fun Countdown(remaining: Long, period: Long, modifier: Modifier = Modifier, size
 fun Pill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, tag: String = "") {
     Box(
         modifier = modifier
-            .clip(CircleShape)
+            .clip(ChoiceShape)
             .background(if (selected) Palette.selected else Palette.raised)
-            .border(1.dp, if (selected) Palette.selected else Palette.outline, CircleShape)
+            .border(1.dp, if (selected) Palette.selected else Palette.outline, ChoiceShape)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 9.dp)
             .testTag(tag),
@@ -622,9 +624,9 @@ fun TagLabel(tag: Tag) {
     Box(
         modifier = Modifier
             .height(20.dp)
-            .clip(CircleShape)
+            .clip(TagShape)
             .background(tint.copy(alpha = 0.12f))
-            .border(1.dp, tint.copy(alpha = 0.24f), CircleShape)
+            .border(1.dp, tint.copy(alpha = 0.24f), TagShape)
             .padding(horizontal = 8.dp)
             .testTag("tag:${tag.name.lowercase()}"),
         contentAlignment = Alignment.Center,
@@ -647,9 +649,9 @@ fun TagChip(tag: Tag, count: Int, selected: Boolean, onClick: () -> Unit) {
     val tint = tagTint(tag)
     Box(
         modifier = Modifier
-            .clip(CircleShape)
+            .clip(ChoiceShape)
             .background(if (selected) tint else Palette.raised)
-            .border(1.dp, if (selected) tint else Palette.outline, CircleShape)
+            .border(1.dp, if (selected) tint else Palette.outline, ChoiceShape)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 7.dp)
             .testTag("tagFilter:${tag.name.lowercase()}"),

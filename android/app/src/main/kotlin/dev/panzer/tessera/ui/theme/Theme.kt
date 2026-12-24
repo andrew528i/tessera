@@ -151,6 +151,10 @@ object Palette {
 
 val Mono = FontFamily.Monospace
 
+val ChoiceShape = RoundedCornerShape(8.dp)
+
+val TagShape = RoundedCornerShape(6.dp)
+
 private fun scheme(colors: TesseraColors, dark: Boolean) = if (dark) darkColorScheme(
     primary = colors.accent,
     onPrimary = Color.White,

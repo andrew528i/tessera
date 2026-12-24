@@ -450,7 +450,7 @@ def firefox_checks(run):
         run.tap(view["rows"][1]["at"])
         state = run.status({"signed-in", "rejected", "error"})
         run.check("the chosen key signs and the site accepts it", state["text"] == f"signed in as {CAROL}", state)
-        run.desk.call({"op": "name_passkey", "id": entry["id"], "credential": keys[1]["credential"], "label": "Laptop"})
+        run.desk.call({"op": "name-passkey", "id": entry["id"], "credential": keys[1]["credential"], "label": "Laptop"})
         run.press("signin")
         view = run.sheet(lambda view: len(view["rows"]) == 2)
         run.shot("signin-two-keys-named")

@@ -646,6 +646,12 @@
   }
 
 
+  function released(event) {
+    if (event.isTrusted && event.key === "Escape" && state.menu && event.composedPath()[0] === state.field) {
+      dismiss();
+    }
+  }
+
   function typed(event) {
     if (event.isTrusted) {
       globalThis.tesseraTyped = performance.now();
@@ -670,6 +676,7 @@
       (target.defaultView ?? target).addEventListener("keydown", pressed, true);
       target.addEventListener("pointerdown", pointed, true);
     }
+    (target.defaultView ?? target).addEventListener("keyup", released, true);
     target.addEventListener("input", typed, true);
     target.addEventListener("submit", submitted, true);
   }

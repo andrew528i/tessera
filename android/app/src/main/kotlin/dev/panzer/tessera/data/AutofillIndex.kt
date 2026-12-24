@@ -31,7 +31,9 @@ class AutofillIndex(context: Context) {
                     .put("used", entry.used?.toLong() ?: JSONObject.NULL)
                     .put(
                         "passkey",
-                        entry.passkey?.let { JSONObject().put("rp", it.rp).put("id", it.credentialId).put("name", it.userName) } ?: JSONObject.NULL,
+                        entry.passkey?.let {
+                            JSONObject().put("rp", it.rp).put("id", it.credentialId).put("name", it.userName).put("discoverable", it.discoverable).put("added", it.added.toLong()).put("updated", it.updated)
+                        } ?: JSONObject.NULL,
                     ),
             )
         }
@@ -82,7 +84,9 @@ class AutofillIndex(context: Context) {
                     trashed = null,
                     used = item.takeIf { it.has("used") && !it.isNull("used") }?.getLong("used")?.toULong(),
                     tags = (0 until tags.length()).mapNotNull { index -> Tag.entries.firstOrNull { it.name == tags.getString(index) } },
-                    passkey = passkey?.let { EntryPasskey(it.getString("rp"), it.getString("id"), it.optString("name")) },
+                    passkey = passkey?.let {
+                        EntryPasskey(it.getString("rp"), it.getString("id"), it.optString("name"), it.optBoolean("discoverable", true), it.optLong("added").toULong(), it.optBoolean("updated"))
+                    },
                 ) to item.optString("ending").takeIf { !item.isNull("ending") && it.isNotEmpty() }
             }
             Stored(entries, groups)

@@ -6688,6 +6688,22 @@
         <source>Saved with the 2FA code</source>
         <translation>Zapisano z kodem 2FA</translation>
     </message>
+    <message>
+        <source>Use</source>
+        <translation>Użycie</translation>
+    </message>
+    <message>
+        <source>Only for the second step</source>
+        <translation>Tylko do drugiego kroku</translation>
+    </message>
+    <message>
+        <source>Added</source>
+        <translation>Dodano</translation>
+    </message>
+    <message>
+        <source>Updated</source>
+        <translation>Zaktualizowano</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>

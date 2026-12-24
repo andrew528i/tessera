@@ -55,6 +55,14 @@ impl Change {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FieldEdit {
+    pub name: String,
+    pub before: Option<String>,
+    pub after: Option<String>,
+    pub protected: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Group {
     pub id: Id,
     pub name: String,
@@ -1602,6 +1610,61 @@ impl Vault {
             batch.save(item)
         })?;
         self.forget_saved_passwords(&changes)
+    }
+
+    pub fn edit_fields(&mut self, id: Id, edits: &[FieldEdit]) -> Result<()> {
+        let taken = self.identities()?;
+        let mut written = Vec::new();
+        self.write(|batch| {
+            let mut item = batch.entry(id)?;
+            if item.trashed_at().is_some() {
+                return Err(Error::NotFound);
+            }
+            let mut changes = Vec::new();
+            for edit in edits {
+                if edit.name == field::URLS {
+                    let mut lines: Vec<String> = item.value(field::URLS).unwrap_or_default().lines().map(str::trim).filter(|line| !line.is_empty()).map(str::to_owned).collect();
+                    match (&edit.before, &edit.after) {
+                        (Some(before), after) => {
+                            let at = lines.iter().position(|line| line == before).ok_or(Error::Conflict)?;
+                            match after {
+                                Some(after) => lines[at] = after.clone(),
+                                None => {
+                                    lines.remove(at);
+                                }
+                            }
+                        }
+                        (None, Some(after)) => lines.push(after.clone()),
+                        (None, None) => {}
+                    }
+                    let joined = (!lines.is_empty()).then(|| lines.join("\n"));
+                    if joined.as_deref() != item.value(field::URLS).filter(|value| !value.is_empty()) {
+                        changes.push(Change { name: field::URLS.to_owned(), value: joined, protected: false });
+                    }
+                } else {
+                    let current = item.value(&edit.name).filter(|value| !value.is_empty());
+                    if current != edit.before.as_deref() {
+                        return Err(Error::Conflict);
+                    }
+                    if current != edit.after.as_deref() {
+                        changes.push(Change { name: edit.name.clone(), value: edit.after.clone(), protected: edit.protected });
+                    }
+                }
+            }
+            let changes = normalize(&changes)?;
+            if changes.is_empty() {
+                return Ok(());
+            }
+            let before = identity(&item);
+            item.remember(batch.stamp);
+            apply(&mut item, &changes, batch.stamp);
+            if identity(&item) != before {
+                check_unique(&taken, &item)?;
+            }
+            written = changes;
+            batch.save(item)
+        })?;
+        self.forget_saved_passwords(&written)
     }
 
     pub fn mark_task(&mut self, id: Id, revision: &str, line: usize, done: bool) -> Result<()> {
@@ -4558,6 +4621,34 @@ mod tests {
         let mut stale = rival;
         stale.invalidate();
         assert!(matches!(stale.items().map(drop), Err(Error::Rekeyed)));
+    }
+
+    #[test]
+    fn a_field_edit_changes_only_what_was_edited_and_never_what_changed_meanwhile() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut vault = Vault::create(&directory.path().join("replica.db"), b"password", test_kdf()).unwrap();
+        let fields = [Change::set(field::TITLE, "Mail"), Change::set(field::USERNAME, "alex"), Change::secret(field::PASSWORD, "old-Secret-1"), Change::set(field::URLS, "https://mail.example.com\nhttps://webmail.example.com")];
+        let id = vault.create_item(Kind::Login, &fields).unwrap();
+        let edit = |name: &str, before: &str, after: &str| FieldEdit {
+            name: name.to_owned(),
+            before: (!before.is_empty()).then(|| before.to_owned()),
+            after: (!after.is_empty()).then(|| after.to_owned()),
+            protected: name == field::PASSWORD,
+        };
+        vault.update(id, &[Change::secret(field::PASSWORD, "phone-Secret-2")]).unwrap();
+        vault.edit_fields(id, &[edit(field::TITLE, "Mail", "Work mail")]).unwrap();
+        let item = vault.item(id).unwrap();
+        assert_eq!((item.value(field::TITLE), item.value(field::PASSWORD)), (Some("Work mail"), Some("phone-Secret-2")), "a title edit keeps the password changed on another device");
+        assert!(matches!(vault.edit_fields(id, &[edit(field::PASSWORD, "old-Secret-1", "browser-Secret-3")]), Err(Error::Conflict)), "the same field changed on both sides is refused");
+        assert_eq!(vault.item(id).unwrap().value(field::PASSWORD), Some("phone-Secret-2"));
+        vault.edit_fields(id, &[edit(field::URLS, "https://webmail.example.com", "https://inbox.example.com")]).unwrap();
+        assert_eq!(vault.item(id).unwrap().value(field::URLS), Some("https://mail.example.com\nhttps://inbox.example.com"), "only the edited website line changes");
+        assert!(matches!(vault.edit_fields(id, &[edit(field::URLS, "https://webmail.example.com", "https://x.example.com")]), Err(Error::Conflict)), "a website line that is gone is a conflict");
+        let history = vault.item(id).unwrap().history.len();
+        vault.edit_fields(id, &[edit(field::TITLE, "Work mail", "Work mail")]).unwrap();
+        assert_eq!(vault.item(id).unwrap().history.len(), history, "an edit that changes nothing writes nothing");
+        vault.trash_item(id).unwrap();
+        assert!(matches!(vault.edit_fields(id, &[edit(field::TITLE, "Work mail", "Mail")]), Err(Error::NotFound)), "a login trashed meanwhile is not edited");
     }
 
     #[test]

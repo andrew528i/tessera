@@ -22,6 +22,25 @@
   <label class="search" id="search-box" hidden>
     <input id="search" type="search" role="combobox" aria-controls="list" aria-expanded="false" aria-autocomplete="list" autocomplete="off" spellcheck="false" maxlength="200" data-placeholder="searchPlaceholder" data-label="searchLabel">
   </label>
+  <form id="editor" class="editor" hidden novalidate>
+    <h2 id="editing"></h2>
+    <label><span data-text="fieldTitle"></span><input id="edit-title" autocomplete="off" spellcheck="false" maxlength="256"></label>
+    <label><span data-text="fieldUsername"></span><input id="edit-username" autocomplete="off" spellcheck="false" maxlength="256"></label>
+    <label><span data-text="fieldPassword"></span>
+      <span class="secret">
+        <input id="edit-password" type="password" autocomplete="off" spellcheck="false" maxlength="1024">
+        <button id="edit-show" type="button" class="ghost" data-label="showPassword" data-icon="eye"></button>
+        <button id="edit-generate" type="button" class="ghost" data-label="generatePassword" data-icon="spark"></button>
+      </span>
+    </label>
+    <label><span data-text="fieldWebsite"></span><input id="edit-website" type="url" autocomplete="off" spellcheck="false" maxlength="2048"></label>
+    <p id="edit-problem" class="problem" role="alert" hidden></p>
+    <div class="editor-actions">
+      <button id="edit-cancel" type="button" class="secondary" data-text="cancel"></button>
+      <button id="edit-reload" type="button" class="primary" data-text="loadNewValues" hidden></button>
+      <button id="edit-save" type="submit" class="primary" data-text="saveChanges"></button>
+    </div>
+  </form>
   <main id="content">
     <p id="section" class="section" hidden></p>
     <div id="list" role="listbox" hidden></div>

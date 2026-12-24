@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use serde::Serialize;
 use tessera_api::{
-    ApiError, BrowserPairing, Client, Code, ErrorCode, Generated, PageCardSecret, PageCardView, PageLogin, PagePasskeys, PageSaveMatch, PageSaved, PageSecret, PasskeyCreated, PasskeySigned, Request, Revealed, Secret, Style, WebsiteIconView,
+    ApiError, BrowserPairing, Client, Code, ErrorCode, Generated, PageCardSecret, PageCardView, PageEditView, PageEdited, PageLogin, PagePasskeys, PageSaveMatch, PageSaved, PageSecret, PasskeyCreated, PasskeySigned, Request, Revealed, Secret, Style, WebsiteIconView,
 };
 use tessera_core::Id;
 use tessera_core::checkout::{self, Card};
@@ -83,6 +83,8 @@ fn answer(socket: &Path, command: Command, output: &mut impl std::io::Write) -> 
         Command::SaveCheck { token, origin, save } => send(output, call::<PageSaveMatch>(socket, &Request::PageSaveCheck { token, origin, save })),
         Command::Save { token, origin, save, update, as_new } => send(output, call::<PageSaved>(socket, &Request::PageSave { token, origin, save, update, as_new })),
         Command::Unsave { token, id } => send(output, call::<()>(socket, &Request::PageUnsave { token, id })),
+        Command::Editable { token, id } => send(output, call::<PageEditView>(socket, &Request::PageEditable { token, id })),
+        Command::Edit { token, id, changes } => send(output, call::<PageEdited>(socket, &Request::PageEdit { token, id, changes })),
         Command::Generate { token } => send(output, generate(socket, token)),
         Command::Judge { origin, page, previous } => send(output, Ok::<_, &str>(judge(&origin, &page, previous.as_deref()))),
         Command::Fill { token, origin, id, page, anchor, code } => send(output, fill(socket, token, origin, id, &page, anchor, code)),
@@ -237,6 +239,7 @@ fn code(error: ApiError) -> &'static str {
         ErrorCode::Locked => "locked",
         ErrorCode::NoVault => "no_vault",
         ErrorCode::NotFound => "not_found",
+        ErrorCode::Conflict => "changed_meanwhile",
         ErrorCode::Unpaired => "unpaired",
         ErrorCode::Throttled { .. } => "busy",
         ErrorCode::Invalid if error.message.contains("unknown variant") => "outdated",

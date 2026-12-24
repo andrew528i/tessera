@@ -6,6 +6,7 @@ use std::path::Path;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use tessera_core::clock::Stamp;
+use tessera_core::item::FieldChange;
 use tessera_core::{Id, Kind, Tag};
 use zeroize::Zeroizing;
 
@@ -142,6 +143,8 @@ pub enum Request {
     PageSaveCheck { token: Secret, origin: String, save: PageSaveInput },
     PageSave { token: Secret, origin: String, save: PageSaveInput, #[serde(default)] update: Option<Id>, #[serde(default)] as_new: bool },
     PageUnsave { token: Secret, id: Id },
+    PageEditable { token: Secret, id: Id },
+    PageEdit { token: Secret, id: Id, changes: Vec<PageFieldChange> },
     BrowserPair { name: String, token: Secret },
     BrowserPending,
     BrowserAnswer { code: String, allow: bool },
@@ -741,6 +744,8 @@ pub struct ItemView {
     pub markdown: bool,
     #[serde(default)]
     pub passkey_added: Option<tessera_core::webauthn::Added>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub changes: Option<Vec<FieldChange>>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -814,6 +819,28 @@ pub struct PageSaveInput {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PageFieldChange {
+    pub field: String,
+    pub before: Secret,
+    pub after: Secret,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PageEditView {
+    pub title: String,
+    pub username: String,
+    pub password: Secret,
+    pub website: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PageEdited {
+    pub id: Id,
+    pub title: String,
+    pub changed: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PageSaveMatch {
     pub entry: Option<Id>,
     pub title: Option<String>,
@@ -857,8 +884,6 @@ pub struct PagePasskey {
     pub added: u64,
     #[serde(default)]
     pub updated: bool,
-    #[serde(default)]
-    pub twin: bool,
 }
 
 fn yes() -> bool {
@@ -917,6 +942,8 @@ pub struct VersionView {
     pub version: Stamp,
     pub at: u64,
     pub fields: Vec<FieldView>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub changes: Option<Vec<FieldChange>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

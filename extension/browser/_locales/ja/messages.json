@@ -449,5 +449,69 @@
   },
   "offeredAgain": {
     "message": "このサイトで Tessera が再びログインの保存を提案します。"
+  },
+  "editLogin": {
+    "message": "$TITLE$ を編集",
+    "placeholders": {
+      "title": {
+        "content": "$1"
+      }
+    }
+  },
+  "fieldTitle": {
+    "message": "タイトル"
+  },
+  "fieldUsername": {
+    "message": "ユーザー名"
+  },
+  "fieldPassword": {
+    "message": "パスワード"
+  },
+  "fieldWebsite": {
+    "message": "ウェブサイト"
+  },
+  "showPassword": {
+    "message": "パスワードを表示または非表示"
+  },
+  "generatePassword": {
+    "message": "強力なパスワードを作成"
+  },
+  "cancel": {
+    "message": "キャンセル"
+  },
+  "saveChanges": {
+    "message": "保存"
+  },
+  "editSaved": {
+    "message": "$TITLE$ の変更を保存しました：$FIELDS$。以前の値は履歴にあります。",
+    "placeholders": {
+      "title": {
+        "content": "$1"
+      },
+      "fields": {
+        "content": "$2"
+      }
+    }
+  },
+  "editNothing": {
+    "message": "変更がないため、何も保存しませんでした。"
+  },
+  "editTitleNeeded": {
+    "message": "ログインにはタイトルが必要です。"
+  },
+  "editFailed": {
+    "message": "変更は保存されませんでした。もう一度お試しください。"
+  },
+  "editChangedMeanwhile": {
+    "message": "編集中に、このログインが別のデバイスで変更されました。新しい値を読み込んでください。入力した内容はそのまま残ります。"
+  },
+  "loadNewValues": {
+    "message": "新しい値を読み込む"
+  },
+  "editGone": {
+    "message": "このログインはもう Tessera にありません。"
+  },
+  "websiteInvalid": {
+    "message": "ウェブサイトは example.com のようなウェブアドレスにしてください。"
   }
 }

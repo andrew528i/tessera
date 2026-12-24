@@ -6676,6 +6676,22 @@
         <source>Saved with the 2FA code</source>
         <translation>2FA コードを保存しました</translation>
     </message>
+    <message>
+        <source>Use</source>
+        <translation>用途</translation>
+    </message>
+    <message>
+        <source>Only for the second step</source>
+        <translation>2 段階目専用</translation>
+    </message>
+    <message>
+        <source>Added</source>
+        <translation>追加日</translation>
+    </message>
+    <message>
+        <source>Updated</source>
+        <translation>更新日</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>

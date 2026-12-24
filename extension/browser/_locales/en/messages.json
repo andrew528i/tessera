@@ -449,5 +449,69 @@
   },
   "offeredAgain": {
     "message": "Tessera will offer to save logins on this site again."
+  },
+  "editLogin": {
+    "message": "Edit $TITLE$",
+    "placeholders": {
+      "title": {
+        "content": "$1"
+      }
+    }
+  },
+  "fieldTitle": {
+    "message": "Title"
+  },
+  "fieldUsername": {
+    "message": "Username"
+  },
+  "fieldPassword": {
+    "message": "Password"
+  },
+  "fieldWebsite": {
+    "message": "Website"
+  },
+  "showPassword": {
+    "message": "Show or hide the password"
+  },
+  "generatePassword": {
+    "message": "Make a strong password"
+  },
+  "cancel": {
+    "message": "Cancel"
+  },
+  "saveChanges": {
+    "message": "Save"
+  },
+  "editSaved": {
+    "message": "Saved changes to $TITLE$: $FIELDS$. The old values are in History.",
+    "placeholders": {
+      "title": {
+        "content": "$1"
+      },
+      "fields": {
+        "content": "$2"
+      }
+    }
+  },
+  "editNothing": {
+    "message": "Nothing changed, so nothing was saved."
+  },
+  "editTitleNeeded": {
+    "message": "A login needs a title."
+  },
+  "editFailed": {
+    "message": "The changes were not saved. Try again."
+  },
+  "editChangedMeanwhile": {
+    "message": "This login was changed on another device while you were editing. Load the new values: what you typed stays."
+  },
+  "loadNewValues": {
+    "message": "Load the new values"
+  },
+  "editGone": {
+    "message": "This login is no longer in Tessera."
+  },
+  "websiteInvalid": {
+    "message": "The website must be a web address, like example.com."
   }
 }

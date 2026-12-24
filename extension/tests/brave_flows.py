@@ -18,15 +18,18 @@ PORT = 8772
 SITE = f"http://127.0.0.1:{PORT}"
 FRESH = f"http://127.0.0.3:{PORT}"
 OTHER = f"http://localhost:{PORT}"
-MODIFIERS = {"Shift": 8}
-CODES = {"ArrowDown": 40, "ArrowUp": 38, "Escape": 27, "Tab": 9}
+MODIFIERS = {"Shift": 8, "Control": 2}
+CODES = {"ArrowDown": 40, "ArrowUp": 38, "Escape": 27, "Tab": 9, "Enter": 13, "KeyE": 69, "KeyA": 65}
+KEYS = {"KeyE": "e", "KeyA": "a"}
 
 
 class Brave(Chromium):
     def press(self, name, *held):
         modifiers = sum(MODIFIERS[key] for key in held)
-        self.call("Input.dispatchKeyEvent", type="rawKeyDown", key=name, code=name, windowsVirtualKeyCode=CODES[name], modifiers=modifiers)
-        self.call("Input.dispatchKeyEvent", type="keyUp", key=name, code=name, windowsVirtualKeyCode=CODES[name], modifiers=modifiers)
+        key = KEYS.get(name, name)
+        extra = {"text": "\r"} if name == "Enter" else {}
+        self.call("Input.dispatchKeyEvent", type="rawKeyDown" if not extra else "keyDown", key=key, code=name, windowsVirtualKeyCode=CODES[name], modifiers=modifiers, **extra)
+        self.call("Input.dispatchKeyEvent", type="keyUp", key=key, code=name, windowsVirtualKeyCode=CODES[name], modifiers=modifiers)
         time.sleep(0.6)
 
     def tap(self, expression):
@@ -207,6 +210,28 @@ def main():
         check("a different password never changes the login by itself", password_of(walk) == "Brave-Walk-1")
         b.click(*found["buttons"][english("updatePassword")])
         check("Update replaces it", wait("the update", lambda: password_of(walk) == "Brave-Other-2" or None, 10))
+
+        edited = create([("title", "Brave edit"), ("username", "edit@example.com"), ("password", "brave-Edit-4"), ("urls", SITE)])
+        created.append(edited)
+        tab = json.loads(urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:9333/json/new?chrome-extension://{CHROMIUM_ID}/popup.html", method="PUT"), timeout=10).read())
+        popup = Brave(9333)
+        popup.socket = WebSocket(tab["webSocketDebuggerUrl"])
+        popup.call("Page.enable")
+        popup.call("Runtime.enable")
+        wait("the popup search", lambda: popup.run("const box = document.getElementById('search-box'); return box && !box.hidden || null;"), 15)
+        popup.run("document.getElementById('search').focus(); return true;")
+        popup.type("Brave edit")
+        wait("the result", lambda: popup.run("return [...document.querySelectorAll('#list .title')].map((node) => node.textContent).join() === 'Brave edit' || null;"), 10)
+        popup.press("KeyE", "Control")
+        loaded = wait("the editor", lambda: popup.run("const form = document.getElementById('editor'); return form.hidden ? null : document.getElementById('edit-password').value;"), 10)
+        check("Ctrl+E opens the editor in Brave with the stored password", loaded == "brave-Edit-4", loaded)
+        desk.call({"op": "update", "id": edited, "fields": [{"name": "password", "value": "phone-Edit-5", "protected": True}], "revision": None})
+        popup.press("KeyA", "Control")
+        popup.type("Brave edited")
+        popup.press("Enter")
+        toast = wait("the outcome", lambda: popup.run("return document.getElementById('editor').hidden && document.getElementById('toast').textContent || null;"), 10)
+        title = next(entry["title"] for entry in desk.call({"op": "list"}) if entry["id"] == edited)
+        check("the title is saved in Brave and the password changed meanwhile is kept", title == "Brave edited" and password_of({"id": edited}) == "phone-Edit-5" and english("fieldTitle") in toast, (title, toast))
     finally:
         if devtools_ready():
             WebSocket(json.loads(devtools_ready())["webSocketDebuggerUrl"]).send(json.dumps({"id": 1, "method": "Browser.close"}))

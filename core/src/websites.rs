@@ -40,6 +40,9 @@ impl Vault {
         if !tessera_icons::valid_tile(icon) {
             return Err(invalid("the website icon is not a tile picture"));
         }
+        if quality.unverified {
+            return Ok(false);
+        }
         self.refresh()?;
         let id = website_id(&host)?;
         let existing = self.records(Kind::WebsiteIcon)?.into_iter().find(|item| item.id == id);
@@ -140,7 +143,7 @@ mod tests {
     }
 
     fn quality(pixels: u32, opaque: bool, vector: bool) -> Quality {
-        Quality { source: SourceKind::AppleTouch, pixels, opaque, vector }
+        Quality { source: SourceKind::AppleTouch, pixels, opaque, vector, unverified: false }
     }
 
     #[test]
@@ -183,5 +186,14 @@ mod tests {
         assert!(!vault.backup(b"password", KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap(), 1).unwrap().is_empty());
         vault.create_item(Kind::Login, &[crate::Change::set(field::TITLE, "Mail")]).unwrap();
         assert_eq!(vault.entries().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn an_icon_fetched_without_a_trusted_certificate_is_never_shared() {
+        let (_directory, mut vault) = vault();
+        let unverified = Quality { unverified: true, ..quality(180, true, false) };
+        assert!(!vault.remember_website_icon("tbank.ru", &tile(), &unverified).unwrap(), "an icon from an unchecked connection stays on its device");
+        assert_eq!(vault.website_icon("tbank.ru").unwrap(), None);
+        assert!(vault.remember_website_icon("tbank.ru", &tile(), &quality(32, false, false)).unwrap(), "a verified icon is shared as usual");
     }
 }

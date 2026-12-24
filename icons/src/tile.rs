@@ -12,6 +12,9 @@ const BAND_SAME: u8 = 48;
 const LIGHT: u8 = 224;
 const PLATE_COVERAGE: f32 = 0.8;
 const FULL_BLEED_PIXELS: u32 = 96;
+const FLAT_EXTENT: f32 = 0.5;
+const FLAT_COVERAGE: f32 = 0.7;
+const FLAT_DETAIL: usize = 20;
 const PLATE_ASPECT: f32 = 0.9;
 const BAND_FROM: f32 = 0.02;
 const BAND_TO: f32 = 0.06;
@@ -123,6 +126,37 @@ fn paper(source: &RgbaImage, whole: Area) -> Option<RgbaImage> {
         return Some(draw(&outside_cleared(source, found, content), found, plate_share(found), fill));
     }
     ((found.longest() as f32) < whole.longest() as f32 * GLYPH_SHARE).then(|| draw(source, found, GLYPH_SHARE, margin))
+}
+
+pub fn flat(source: &RgbaImage) -> bool {
+    let whole = Area { left: 0, top: 0, right: source.width(), bottom: source.height() };
+    if whole.width() == 0 || whole.height() == 0 {
+        return false;
+    }
+    let margin = *source.get_pixel(0, 0);
+    let papered = opaque(source) && ring(whole).all(|(x, y)| close(*source.get_pixel(x, y), margin, SAME));
+    let content = |pixel: &Rgba<u8>| if papered { !close(*pixel, margin, SAME) } else { pixel[3] >= VISIBLE };
+    let Some(shape) = area_of(source, whole, content) else {
+        return false;
+    };
+    if (shape.longest() as f32) < whole.longest() as f32 * FLAT_EXTENT {
+        return false;
+    }
+    let mut pixels = Vec::new();
+    for y in shape.top..shape.bottom {
+        for x in shape.left..shape.right {
+            let pixel = source.get_pixel(x, y);
+            if content(pixel) && pixel[3] >= BORDER_OPAQUE {
+                pixels.push(*pixel);
+            }
+        }
+    }
+    let area = u64::from(shape.width()) * u64::from(shape.height());
+    if (pixels.len() as f32) < area as f32 * FLAT_COVERAGE {
+        return false;
+    }
+    let middle = average(pixels.iter());
+    pixels.iter().filter(|pixel| !close(**pixel, middle, SAME)).count() * FLAT_DETAIL <= pixels.len()
 }
 
 fn plate_share(plate: Area) -> f32 {
@@ -455,6 +489,25 @@ mod tests {
         plus(&mut large, 40, 40, 48, WHITE);
         let white = (0..SIZE).filter(|x| *tile(&large).get_pixel(*x, SIZE / 2) == WHITE).count() as u32;
         assert!(white >= 48 * 3 / 2, "a sharp app icon still fills the tile: {white}");
+    }
+
+    #[test]
+    fn one_flat_blob_without_detail_is_recognised_but_real_marks_are_not() {
+        let mut disc = canvas(180, CLEAR);
+        circle(&mut disc, 0, 0, 180, BLACK);
+        assert!(flat(&disc), "a plain disc carries no logo");
+        assert!(flat(&tile(&disc)), "also once it sits on a tile from another device");
+        let mut logo = disc.clone();
+        plus(&mut logo, 50, 50, 80, WHITE);
+        assert!(!flat(&logo), "a disc with a mark in it is a logo");
+        let mut cutout = canvas(180, CLEAR);
+        circle(&mut cutout, 0, 0, 180, BLACK);
+        circle(&mut cutout, 45, 45, 90, CLEAR);
+        assert!(!flat(&cutout), "a one-colour mark with a cut-out shape is a logo");
+        let mut small = canvas(180, CLEAR);
+        circle(&mut small, 70, 70, 40, BLACK);
+        assert!(!flat(&small), "a small dot is a glyph, not a blank picture");
+        assert!(!flat(&canvas(64, rgb(0, 97, 254))), "a solid square has nothing to judge");
     }
 
     #[test]

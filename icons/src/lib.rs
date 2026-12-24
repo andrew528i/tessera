@@ -14,7 +14,7 @@ use resvg::{tiny_skia, usvg};
 use serde::{Deserialize, Serialize};
 
 pub use links::{declared, manifest_icons, manifest_icons_from, parse, square, well_known, Candidate, Declared, SourceKind};
-pub use tile::{app_tile, opaque, tile, SIZE};
+pub use tile::{app_tile, flat, opaque, tile, SIZE};
 pub use web::{Failure, Http, Page, Trust, Web, BROWSER};
 
 const SMALLEST: u32 = 16;
@@ -40,6 +40,8 @@ pub struct Quality {
     pub vector: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub unverified: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub flat: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -51,6 +53,8 @@ struct StoredQuality {
     vector: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     unverified: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    flat: bool,
 }
 
 impl Quality {
@@ -69,7 +73,7 @@ impl Quality {
     }
 
     fn monochrome(&self) -> bool {
-        self.source == SourceKind::MaskIcon
+        self.source == SourceKind::MaskIcon || self.flat
     }
 
     fn scalable(&self) -> bool {
@@ -181,15 +185,17 @@ impl<W: Web> Icons<W> {
         if quality.unverified || !valid_tile(png) {
             return false;
         }
-        let lock = self.lock(host);
-        let _held = guard(&lock);
-        if self.quality(host).is_some_and(|current| current >= *quality) {
-            return false;
-        }
         let Some(image) = image::load_from_memory_with_format(png, ImageFormat::Png).ok().map(|image| image.to_rgba8()) else {
             return false;
         };
-        self.store(host, &Picture { image, quality: *quality }, false);
+        let quality = Quality { flat: quality.flat || flat(&image), ..*quality };
+        let lock = self.lock(host);
+        let _held = guard(&lock);
+        let _ = self.stored(host);
+        if self.quality(host).is_some_and(|current| current >= quality) {
+            return false;
+        }
+        self.store(host, &Picture { image, quality }, false);
         let _ = fs::remove_file(self.file(host, "missing"));
         true
     }
@@ -309,6 +315,7 @@ impl<W: Web> Icons<W> {
             opaque: stored.opaque,
             vector: stored.vector,
             unverified: stored.unverified,
+            flat: stored.flat,
         })
     }
 
@@ -318,7 +325,7 @@ impl<W: Web> Icons<W> {
 
     pub fn quality_json(&self, host: &str) -> Option<String> {
         let quality = self.quality(host)?;
-        let stored = StoredQuality { source: quality.source, pixels: quality.pixels, opaque: quality.opaque, vector: quality.vector, unverified: quality.unverified };
+        let stored = StoredQuality { source: quality.source, pixels: quality.pixels, opaque: quality.opaque, vector: quality.vector, unverified: quality.unverified, flat: quality.flat };
         serde_json::to_string(&stored).ok()
     }
 
@@ -354,9 +361,9 @@ impl<W: Web> Icons<W> {
         if let Ok(text) = fs::read_to_string(self.file(host, "quality"))
             && let Ok(stored) = serde_json::from_str::<StoredQuality>(&text)
         {
-            return Some(Quality { source: stored.source, pixels: stored.pixels, opaque: stored.opaque, vector: stored.vector, unverified: stored.unverified });
+            return Some(Quality { source: stored.source, pixels: stored.pixels, opaque: stored.opaque, vector: stored.vector, unverified: stored.unverified, flat: stored.flat || flat(image) });
         }
-        Some(Quality { source: SourceKind::WellKnown, pixels: shortest(image), opaque: opaque(image), vector: false, unverified: false })
+        Some(Quality { source: SourceKind::WellKnown, pixels: shortest(image), opaque: opaque(image), vector: false, unverified: false, flat: flat(image) })
     }
 
     fn fetched(&self, host: &str, vpn: bool) -> Option<RgbaImage> {
@@ -383,7 +390,7 @@ impl<W: Web> Icons<W> {
             let _ = fs::write(self.file(host, "png"), encoded.into_inner());
         }
         let quality = picture.quality;
-        let stored = StoredQuality { source: quality.source, pixels: quality.pixels, opaque: quality.opaque, vector: quality.vector, unverified: quality.unverified };
+        let stored = StoredQuality { source: quality.source, pixels: quality.pixels, opaque: quality.opaque, vector: quality.vector, unverified: quality.unverified, flat: quality.flat };
         if let Ok(text) = serde_json::to_string(&stored) {
             let _ = fs::write(self.file(host, "quality"), text);
         }
@@ -520,6 +527,11 @@ pub fn app_tile_png(bytes: &[u8]) -> Option<Vec<u8>> {
     Some(encoded.into_inner())
 }
 
+pub fn tile_quality(png: &[u8], quality: &Quality) -> Quality {
+    let drawn_flat = image::load_from_memory_with_format(png, ImageFormat::Png).is_ok_and(|image| flat(&image.to_rgba8()));
+    Quality { flat: quality.flat || drawn_flat, ..*quality }
+}
+
 pub fn valid_tile(bytes: &[u8]) -> bool {
     matches!(image::load_from_memory_with_format(bytes, ImageFormat::Png), Ok(image) if {
         let image = image.to_rgba8();
@@ -550,7 +562,7 @@ fn picture(bytes: &[u8], source: SourceKind) -> Option<Picture> {
     let head = head.trim_start();
     if head.starts_with("<svg") || (head.starts_with("<?xml") && head.contains("<svg")) {
         return drawn(&String::from_utf8_lossy(bytes)).map(|image| {
-            let quality = Quality { source, pixels: FULL, opaque: opaque(&image), vector: true, unverified: false };
+            let quality = Quality { source, pixels: FULL, opaque: opaque(&image), vector: true, unverified: false, flat: flat(&image) };
             Picture { image, quality }
         });
     }
@@ -561,7 +573,7 @@ fn picture(bytes: &[u8], source: SourceKind) -> Option<Picture> {
     if width < SMALLEST || height < SMALLEST || !square(width, height) {
         return None;
     }
-    let quality = Quality { source, pixels: width.min(height), opaque: opaque(&image), vector: false, unverified: false };
+    let quality = Quality { source, pixels: width.min(height), opaque: opaque(&image), vector: false, unverified: false, flat: flat(&image) };
     Some(Picture { image, quality })
 }
 
@@ -772,6 +784,32 @@ mod tests {
         assert_eq!(icons.size("small.example.org"), Some(180), "a blurry subdomain icon falls back to the main domain");
     }
 
+    const BLANK_DISC: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180"><style>:root { --fill: #fff; --mark: #000; }</style><rect width="180" height="180" rx="90" fill="var(--fill)"/><path fill="var(--mark)" d="M60 60h60v60H60z"/></svg>"##;
+
+    #[test]
+    fn a_picture_that_draws_as_one_blank_shape_loses_to_a_real_logo() {
+        let flat_disc = quality_of(BLANK_DISC.as_bytes(), SourceKind::Icon).unwrap();
+        assert!(flat_disc.flat, "CSS variables are not drawn, so the disc and its mark come out as one black shape");
+        assert!(!flat_disc.good());
+        let fake = Fake::default();
+        fake.serve_page("https://knot.example/", r#"<link rel="icon" href="/favicon.svg"><link rel="apple-touch-icon" href="/apple-icon.png">"#);
+        fake.serve("https://knot.example/favicon.svg", BLANK_DISC.as_bytes().to_vec());
+        let mut touch = RgbaImage::from_pixel(180, 180, Rgba([0, 0, 0, 255]));
+        for y in 60..120 {
+            for x in 60..120 {
+                touch.put_pixel(x, y, Rgba([255, 255, 255, 255]));
+            }
+        }
+        let mut encoded = Cursor::new(Vec::new());
+        touch.write_to(&mut encoded, ImageFormat::Png).unwrap();
+        fake.serve("https://knot.example/apple-icon.png", encoded.into_inner());
+        let (_directory, icons) = store_with(fake);
+        assert!(icons.load("knot.example", false).is_some());
+        let chosen = icons.quality("knot.example").unwrap();
+        assert_eq!(chosen.source, SourceKind::AppleTouch, "the picture with the actual logo wins");
+        assert!(!chosen.flat);
+    }
+
     #[test]
     fn the_main_domain_fallback_follows_the_public_suffix_list() {
         let fake = Fake::default();
@@ -791,7 +829,7 @@ mod tests {
         let (_directory, icons) = store_with(fake);
         assert!(icons.load("pinned.example", false).is_some());
         let shared = icons.load_data("pinned.example", false).unwrap();
-        let sharp = Quality { source: SourceKind::Manifest, pixels: 192, opaque: true, vector: false, unverified: false };
+        let sharp = Quality { source: SourceKind::Manifest, pixels: 192, opaque: true, vector: false, unverified: false, flat: false };
         assert!(icons.adopt("pinned.example", &shared.png, &sharp), "another device's sharp picture is taken");
         assert!(!icons.adopt("pinned.example", &shared.png, &quality_of(PINNED_TAB.as_bytes(), SourceKind::MaskIcon).unwrap()), "the outline never replaces it again");
     }
@@ -821,7 +859,7 @@ mod tests {
         assert!(!quality.good(), "it is looked up again later");
         assert!(!guard(&icons.web.unverified).iter().any(|address| address.contains("banner")));
         assert!(!icons.adopt("bank.example", &icons.load_data("bank.example", false).unwrap().png, &quality), "an unverified icon is never adopted from elsewhere");
-        let verified = Quality { source: SourceKind::Icon, pixels: 32, opaque: false, vector: false, unverified: false };
+        let verified = Quality { source: SourceKind::Icon, pixels: 32, opaque: false, vector: false, unverified: false, flat: false };
         assert!(verified > quality, "any verified icon outranks an unverified one");
         assert!(icons.adopt("bank.example", &icons.load_data("bank.example", false).unwrap().png, &verified), "a device that trusts the chain replaces it");
         assert!(!icons.quality("bank.example").unwrap().unverified);
@@ -990,13 +1028,13 @@ mod tests {
 
     #[test]
     fn an_opaque_icon_scores_above_a_transparent_one_of_the_same_size() {
-        let transparent = Quality { source: SourceKind::Icon, pixels: 180, opaque: false, vector: false, unverified: false };
-        let solid = Quality { source: SourceKind::AppleTouch, pixels: 180, opaque: true, vector: false, unverified: false };
-        let vector = Quality { source: SourceKind::Icon, pixels: 192, opaque: false, vector: true, unverified: false };
+        let transparent = Quality { source: SourceKind::Icon, pixels: 180, opaque: false, vector: false, unverified: false, flat: false };
+        let solid = Quality { source: SourceKind::AppleTouch, pixels: 180, opaque: true, vector: false, unverified: false, flat: false };
+        let vector = Quality { source: SourceKind::Icon, pixels: 192, opaque: false, vector: true, unverified: false, flat: false };
         let _unused = (SourceKind::Icon, SourceKind::AppleTouch, SourceKind::Manifest, SourceKind::MaskIcon, SourceKind::OpenGraph, SourceKind::WellKnown);
         assert!(solid > transparent);
         assert!(vector > solid);
-        assert!(solid > Quality { source: SourceKind::Icon, pixels: 192, opaque: false, vector: false, unverified: false }, "an opaque apple-touch wins over a slightly larger transparent favicon");
-        assert!(Quality { source: SourceKind::Icon, pixels: 512, opaque: false, vector: false, unverified: false } > solid);
+        assert!(solid > Quality { source: SourceKind::Icon, pixels: 192, opaque: false, vector: false, unverified: false, flat: false }, "an opaque apple-touch wins over a slightly larger transparent favicon");
+        assert!(Quality { source: SourceKind::Icon, pixels: 512, opaque: false, vector: false, unverified: false, flat: false } > solid);
     }
 }

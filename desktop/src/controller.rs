@@ -5562,7 +5562,7 @@ mod tests {
             .unwrap();
         let mut png = std::io::Cursor::new(Vec::new());
         image::RgbaImage::from_pixel(192, 192, image::Rgba([88, 204, 2, 255])).write_to(&mut png, image::ImageFormat::Png).unwrap();
-        let quality = tessera_core::websites::Quality { source: tessera_icons::SourceKind::Manifest, pixels: 192, opaque: true, vector: false, unverified: false };
+        let quality = tessera_core::websites::Quality { source: tessera_icons::SourceKind::Manifest, pixels: 192, opaque: true, vector: false, unverified: false, flat: false };
         let replica = fixture._daemon.as_ref().unwrap().state().join("replica.db");
         let mut core = tessera_core::Vault::unlock(&replica, crate::testing::MASTER.as_bytes()).unwrap();
         core.remember_website_icon("hidden.example.com", &png.into_inner(), &quality).unwrap();
@@ -5718,7 +5718,7 @@ mod tests {
         image::RgbaImage::from_pixel(192, 192, image::Rgba([88, 204, 2, 255]))
             .write_to(&mut png, image::ImageFormat::Png)
             .unwrap();
-        let quality = tessera_core::websites::Quality { source: tessera_icons::SourceKind::Manifest, pixels: 192, opaque: true, vector: false, unverified: false };
+        let quality = tessera_core::websites::Quality { source: tessera_icons::SourceKind::Manifest, pixels: 192, opaque: true, vector: false, unverified: false, flat: false };
         let replica = fixture._daemon.as_ref().unwrap().state().join("replica.db");
         let mut core = tessera_core::Vault::unlock(&replica, crate::testing::MASTER.as_bytes()).unwrap();
         core.remember_website_icon("shared.example", &png.into_inner(), &quality).unwrap();

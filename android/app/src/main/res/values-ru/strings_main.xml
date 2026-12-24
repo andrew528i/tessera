@@ -2,21 +2,21 @@
 <resources>
     <string name="main_undo">Отменить</string>
 
-    <string name="start_subtitle">Ваши пароли хранятся в зашифрованном виде на ваших устройствах и синхронизируются между ними напрямую</string>
+    <string name="start_subtitle">Ваши пароли, зашифрованные на ваших устройствах и синхронизируемые между ними напрямую.</string>
     <string name="start_create">Создать хранилище</string>
     <string name="start_import">Перейти из другого менеджера паролей?</string>
     <string name="start_join">Я уже пользуюсь Tessera на другом устройстве</string>
     <string name="start_restore">Восстановить из резервной копии</string>
     <string name="start_device_name">Название этого телефона</string>
 
-    <string name="restore_subtitle">Верните хранилище из файла резервной копии. Здесь оно появится как новое, а другие устройства можно будет добавить к нему позже</string>
+    <string name="restore_subtitle">Верните хранилище из файла резервной копии Tessera. Потом к нему можно добавить другие устройства.</string>
     <string name="restore_choose">Выбрать файл резервной копии</string>
     <string name="restore_made">Создана %1$s</string>
     <string name="restore_choose_another">Выбрать другой файл</string>
     <string name="restore_password">Мастер-пароль резервной копии</string>
     <string name="restore_button">Восстановить хранилище</string>
 
-    <string name="create_subtitle">Придумайте мастер-пароль. Он открывает хранилище на всех устройствах, и восстановить его в случае потери никто не сможет, поэтому храните его в надёжном месте</string>
+    <string name="create_subtitle">Он открывает Tessera на всех ваших устройствах. Сбросить его не может никто, даже мы, поэтому храните его в надёжном месте.</string>
     <plurals name="create_password">
         <item quantity="one">Мастер-пароль, не менее %1$d символа</item>
         <item quantity="few">Мастер-пароль, не менее %1$d символов</item>

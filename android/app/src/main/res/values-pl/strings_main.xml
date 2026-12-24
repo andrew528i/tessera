@@ -2,21 +2,21 @@
 <resources>
     <string name="main_undo">Cofnij</string>
 
-    <string name="start_subtitle">Twoje hasła są zaszyfrowane na Twoich własnych urządzeniach i synchronizują się bezpośrednio między nimi</string>
+    <string name="start_subtitle">Twoje hasła, zaszyfrowane na Twoich urządzeniach i synchronizowane bezpośrednio między nimi.</string>
     <string name="start_create">Utwórz nowy sejf</string>
     <string name="start_import">Przechodzisz z innego menedżera haseł?</string>
     <string name="start_join">Używam już Tessery na innym urządzeniu</string>
     <string name="start_restore">Przywróć z kopii zapasowej</string>
     <string name="start_device_name">Nazwa tego telefonu</string>
 
-    <string name="restore_subtitle">Odtwórz sejf z pliku kopii zapasowej. Powstanie tu jako nowy sejf, a potem możesz dodać do niego pozostałe urządzenia</string>
+    <string name="restore_subtitle">Przywróć swój sejf z pliku kopii zapasowej Tessera. Potem możesz dodać do niego inne urządzenia.</string>
     <string name="restore_choose">Wybierz plik kopii zapasowej</string>
     <string name="restore_made">Utworzono %1$s</string>
     <string name="restore_choose_another">Wybierz inny plik</string>
     <string name="restore_password">Hasło główne kopii zapasowej</string>
     <string name="restore_button">Przywróć sejf</string>
 
-    <string name="create_subtitle">Wybierz hasło główne. Otwiera sejf na każdym urządzeniu, a jeśli je zgubisz, nikt go nie odzyska, więc przechowuj je w bezpiecznym miejscu</string>
+    <string name="create_subtitle">Otwiera Tessera na wszystkich Twoich urządzeniach. Nikt nie może go zresetować, nawet my, więc przechowuj je w bezpiecznym miejscu.</string>
     <plurals name="create_password">
         <item quantity="one">Hasło główne, co najmniej %1$d znak</item>
         <item quantity="few">Hasło główne, co najmniej %1$d znaki</item>

@@ -180,7 +180,7 @@ Item {
                         codeObjectName: "joinQr"
                         name: qsTr("Code to scan with the device that has your vault")
                         rows: page.join.link && page.main.api ? page.main.api.qrMatrix(page.join.link) : ""
-                        limit: Math.max(200, Math.min(400, page.height - 262))
+                        limit: page.embedded ? Math.min(240, page.width - 2 * theme.spaceHuge) : Math.max(200, Math.min(400, page.height - 262))
                     }
                     TesseraBusyIndicator {
                         visible: page.stage === "starting"
@@ -232,7 +232,7 @@ Item {
                 visible: page.shownMode === "camera"
                 active: page.active && page.shownMode === "camera"
                 Layout.fillWidth: true
-                limit: Math.max(180, Math.min(320, page.height - 260))
+                limit: page.embedded ? Math.min(260, page.width) : Math.max(180, Math.min(320, page.height - 260))
                 instruction: qsTr("On the device that has your vault, open Devices → Add a device and show its code to this camera.")
                 onScanned: text => page.scanned(text)
             }

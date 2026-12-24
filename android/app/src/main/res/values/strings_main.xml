@@ -2,21 +2,21 @@
 <resources>
     <string name="main_undo">Undo</string>
 
-    <string name="start_subtitle">Your passwords live encrypted on your own devices and sync between them directly</string>
+    <string name="start_subtitle">Your passwords, encrypted on your own devices and synced between them directly.</string>
     <string name="start_create">Create a new vault</string>
     <string name="start_import">Moving from another password manager?</string>
     <string name="start_join">I already use Tessera on another device</string>
     <string name="start_restore">Restore from a backup</string>
     <string name="start_device_name">Name of this phone</string>
 
-    <string name="restore_subtitle">Bring back a vault from a backup file. It starts here as a new vault, and you can add your other devices to it afterwards</string>
+    <string name="restore_subtitle">Bring back your vault from a Tessera backup file. Afterwards you can add your other devices to it.</string>
     <string name="restore_choose">Choose the backup file</string>
     <string name="restore_made">Made %1$s</string>
     <string name="restore_choose_another">Choose another file</string>
     <string name="restore_password">Master password of the backup</string>
     <string name="restore_button">Restore the vault</string>
 
-    <string name="create_subtitle">Choose a master password. It opens the vault on every device, and nobody can recover it if it is lost, so keep it somewhere safe</string>
+    <string name="create_subtitle">It opens Tessera on all your devices. Nobody can reset it, not even us, so keep it somewhere safe.</string>
     <plurals name="create_password">
         <item quantity="one">Master password, at least %1$d character</item>
         <item quantity="other">Master password, at least %1$d characters</item>

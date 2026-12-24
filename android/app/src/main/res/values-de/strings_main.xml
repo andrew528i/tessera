@@ -2,21 +2,21 @@
 <resources>
     <string name="main_undo">Rückgängig</string>
 
-    <string name="start_subtitle">Ihre Passwörter liegen verschlüsselt auf Ihren eigenen Geräten und werden direkt zwischen ihnen synchronisiert</string>
+    <string name="start_subtitle">Ihre Passwörter, verschlüsselt auf Ihren eigenen Geräten und direkt zwischen ihnen synchronisiert.</string>
     <string name="start_create">Neuen Tresor erstellen</string>
     <string name="start_import">Von einem anderen Passwortmanager umziehen?</string>
     <string name="start_join">Ich nutze Tessera schon auf einem anderen Gerät</string>
     <string name="start_restore">Aus einem Backup wiederherstellen</string>
     <string name="start_device_name">Name dieses Smartphones</string>
 
-    <string name="restore_subtitle">Holen Sie einen Tresor aus einer Backup-Datei zurück. Er beginnt hier als neuer Tresor, und Sie können danach Ihre anderen Geräte hinzufügen</string>
+    <string name="restore_subtitle">Holen Sie Ihren Tresor aus einer Tessera-Sicherungsdatei zurück. Danach können Sie Ihre anderen Geräte hinzufügen.</string>
     <string name="restore_choose">Backup-Datei auswählen</string>
     <string name="restore_made">Erstellt am %1$s</string>
     <string name="restore_choose_another">Andere Datei auswählen</string>
     <string name="restore_password">Master-Passwort des Backups</string>
     <string name="restore_button">Tresor wiederherstellen</string>
 
-    <string name="create_subtitle">Wählen Sie ein Master-Passwort. Es öffnet den Tresor auf jedem Gerät, und niemand kann es wiederherstellen, wenn es verloren geht. Bewahren Sie es also sicher auf</string>
+    <string name="create_subtitle">Es öffnet Tessera auf all Ihren Geräten. Niemand kann es zurücksetzen, auch wir nicht. Bewahren Sie es also sicher auf.</string>
     <plurals name="create_password">
         <item quantity="one">Master-Passwort, mindestens %1$d Zeichen</item>
         <item quantity="other">Master-Passwort, mindestens %1$d Zeichen</item>

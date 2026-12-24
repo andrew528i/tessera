@@ -2,11 +2,11 @@ var TARGET = "__TARGET__"
 var HOLD = __HOLD__
 var TESSERA = "dev.panzer.tessera.Desktop"
 var TAKEN_LIMIT = 3
+var CLICK_TO_FOCUS = 0
 
 var started = Date.now()
 var desktop = workspace.currentDesktop
 var earlier = workspace.windowList().map(id)
-var topAtStart = top()
 var taken = 0
 var holding = true
 
@@ -30,36 +30,11 @@ function opened() {
     })
 }
 
-function top() {
-    var order = workspace.stackingOrder
-    for (var index = order.length - 1; index >= 0; --index) {
-        if (order[index].normalWindow && !order[index].keepAbove) {
-            return order[index]
-        }
-    }
-    return null
-}
-
-function raised(window) {
-    return window !== topAtStart && top() === window
-}
-
 function stop() {
     holding = false
     workspace.windowActivated.disconnect(settle)
     workspace.windowRemoved.disconnect(settle)
     workspace.currentDesktopChanged.disconnect(settle)
-    workspace.stackingOrderChanged.disconnect(restacked)
-}
-
-function restacked() {
-    var window = target()
-    var raisedNow = top()
-    if (!holding || !window || !raisedNow || raisedNow === window || raisedNow === topAtStart || earlier.indexOf(id(raisedNow)) < 0) {
-        return
-    }
-    stop()
-    workspace.activeWindow = raisedNow
 }
 
 function settle() {
@@ -75,7 +50,7 @@ function settle() {
     if (quickShown() || opened() || active === window) {
         return
     }
-    if (active && (raised(active) || ++taken > TAKEN_LIMIT)) {
+    if (active && (options.focusPolicy === CLICK_TO_FOCUS || ++taken > TAKEN_LIMIT)) {
         stop()
         return
     }
@@ -85,5 +60,4 @@ function settle() {
 workspace.windowActivated.connect(settle)
 workspace.windowRemoved.connect(settle)
 workspace.currentDesktopChanged.connect(settle)
-workspace.stackingOrderChanged.connect(restacked)
 settle()

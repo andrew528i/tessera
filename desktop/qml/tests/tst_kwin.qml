@@ -76,7 +76,7 @@ TestCase {
         return kwin
     }
 
-    function runHold(windows, target) {
+    function runHold(windows, target, focusPolicy = 1) {
         const signal = () => ({ handlers: [], connect: function(handler) { this.handlers.push(handler) }, disconnect: function(handler) { this.handlers = this.handlers.filter(known => known !== handler) } })
         const workspace = {
             activeWindow: target,
@@ -85,23 +85,18 @@ TestCase {
             windowActivated: signal(),
             windowRemoved: signal(),
             currentDesktopChanged: signal(),
-            stackingOrderChanged: signal(),
             windowList: () => windows
         }
         const script = readScript("kwin-hold.js").replace("__TARGET__", target.internalId).replace("__HOLD__", "60000")
-        new Function("workspace", script)(workspace)
+        new Function("workspace", "options", script)(workspace, { focusPolicy: focusPolicy })
         workspace.activate = function(window) {
             this.activeWindow = window
             this.windowActivated.handlers.slice().forEach(handler => handler(window))
         }
-        workspace.raise = function(window) {
-            this.stackingOrder.push(this.stackingOrder.splice(this.stackingOrder.indexOf(window), 1)[0])
-            this.stackingOrderChanged.handlers.slice().forEach(handler => handler())
-        }
         return workspace
     }
 
-    function test_typing_keeps_the_focus_on_its_window_unless_the_user_goes_elsewhere() {
+    function test_typing_keeps_the_focus_on_its_window_while_the_pointer_moves() {
         const login = kwinWindow("login", "Sign in", "firefox")
         const notes = kwinWindow("notes", "Notes", "org.example.Editor")
         const workspace = runHold([notes, login], login)
@@ -110,8 +105,8 @@ TestCase {
         workspace.activate(null)
         compare(workspace.activeWindow, login)
         const dialog = kwinWindow("dialog", "Allow typing", "xdg-desktop-portal-kde", 300)
-        workspace.windowList().push(dialog)
         dialog.dialog = true
+        workspace.windowList().push(dialog)
         workspace.activate(dialog)
         compare(workspace.activeWindow, dialog, "a window that opens now, such as a permission request, keeps its focus")
         workspace.activate(notes)
@@ -121,35 +116,32 @@ TestCase {
         compare(workspace.activeWindow, login, "the focus comes back after it closes")
         workspace.stackingOrder.push(workspace.stackingOrder.splice(workspace.stackingOrder.indexOf(notes), 1)[0])
         workspace.activate(notes)
-        compare(workspace.activeWindow, notes, "a clicked or Alt+Tabbed window is raised and keeps the focus")
+        compare(workspace.activeWindow, login, "with focus follows mouse a raised window may be a hover, so it is taken back too")
+        workspace.activate(notes)
+        compare(workspace.activeWindow, notes, "after three take-aways the focus is left where it went")
         compare(workspace.windowActivated.handlers.length, 0, "the hold ends")
-
-        const again = runHold([notes, login], login)
-        for (let round = 0; round < 3; ++round) {
-            again.activate(notes)
-            compare(again.activeWindow, login)
-        }
-        again.activate(notes)
-        compare(again.activeWindow, notes, "after three take-aways the focus is left where it went")
 
         const terminal = kwinWindow("terminal", "Terminal", "org.kde.konsole")
         const tiled = runHold([login, terminal], login)
         tiled.activate(terminal)
-        compare(tiled.activeWindow, login, "a window that was already on top when typing began is not taken for a click")
-        compare(tiled.windowActivated.handlers.length, 1, "the hold goes on")
-
-        const clicked = runHold([notes, login], login)
-        clicked.activate(notes)
-        compare(clicked.activeWindow, login, "KWin activates a clicked window before it raises it")
-        clicked.raise(notes)
-        compare(clicked.activeWindow, notes, "once it is raised the click wins and the hold lets go")
-        compare(clicked.windowActivated.handlers.length, 0)
+        compare(tiled.activeWindow, login, "a tiled window that was on top all along does not end the hold")
 
         const moved = runHold([notes, login], login)
         moved.currentDesktop = "two"
         moved.currentDesktopChanged.handlers.slice().forEach(handler => handler())
         moved.activate(notes)
         compare(moved.activeWindow, notes, "switching the desktop ends the hold")
+    }
+
+    function test_with_click_to_focus_any_other_window_the_person_picks_ends_typing() {
+        const login = kwinWindow("login", "Sign in", "firefox")
+        const notes = kwinWindow("notes", "Notes", "org.example.Editor")
+        const workspace = runHold([notes, login], login, 0)
+        workspace.activate(null)
+        compare(workspace.activeWindow, login, "nothing active after the quick window closed gives the focus back")
+        workspace.activate(notes)
+        compare(workspace.activeWindow, notes, "a click or Alt+Tab is never fought")
+        compare(workspace.windowActivated.handlers.length, 0)
     }
 
     function test_the_window_under_a_newly_opened_quick_window_is_always_the_target() {

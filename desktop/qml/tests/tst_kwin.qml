@@ -46,8 +46,8 @@ TestCase {
         return window
     }
 
-    function runScript(windows, focusPolicy) {
-        const kwin = { sent: [], handlers: {}, windows: windows, running: true }
+    function runScript(windows, focusPolicy, running = true) {
+        const kwin = { sent: [], handlers: {}, windows: windows, running: running }
         kwin.workspace = {
             activeWindow: windows[0],
             stackingOrder: windows.slice(),
@@ -74,6 +74,73 @@ TestCase {
         const run = new Function("workspace", "options", "KWin", "callDBus", readScript())
         run(kwin.workspace, kwin.options, KWin, callDBus)
         return kwin
+    }
+
+    function runHold(windows, target) {
+        const signal = () => ({ handlers: [], connect: function(handler) { this.handlers.push(handler) }, disconnect: function(handler) { this.handlers = this.handlers.filter(known => known !== handler) } })
+        const workspace = {
+            activeWindow: target,
+            stackingOrder: windows.slice(),
+            currentDesktop: "one",
+            windowActivated: signal(),
+            windowRemoved: signal(),
+            currentDesktopChanged: signal(),
+            windowList: () => windows
+        }
+        const script = readScript("kwin-hold.js").replace("__TARGET__", target.internalId).replace("__HOLD__", "60000")
+        new Function("workspace", script)(workspace)
+        workspace.activate = function(window) {
+            this.activeWindow = window
+            this.windowActivated.handlers.slice().forEach(handler => handler(window))
+        }
+        return workspace
+    }
+
+    function test_typing_keeps_the_focus_on_its_window_unless_the_user_goes_elsewhere() {
+        const login = kwinWindow("login", "Sign in", "firefox")
+        const notes = kwinWindow("notes", "Notes", "org.example.Editor")
+        const workspace = runHold([notes, login], login)
+        workspace.activate(notes)
+        compare(workspace.activeWindow, login, "the window under the pointer does not keep the focus")
+        workspace.activate(null)
+        compare(workspace.activeWindow, login)
+        const dialog = kwinWindow("dialog", "Allow typing", "xdg-desktop-portal-kde", 300)
+        workspace.windowList().push(dialog)
+        workspace.activate(dialog)
+        compare(workspace.activeWindow, dialog, "a window that opens now, such as a permission request, keeps its focus")
+        workspace.activate(notes)
+        compare(workspace.activeWindow, login, "the focus comes back after it closes")
+        workspace.stackingOrder.push(workspace.stackingOrder.splice(workspace.stackingOrder.indexOf(notes), 1)[0])
+        workspace.activate(notes)
+        compare(workspace.activeWindow, notes, "a clicked or Alt+Tabbed window is raised and keeps the focus")
+        compare(workspace.windowActivated.handlers.length, 0, "the hold ends")
+
+        const again = runHold([notes, login], login)
+        for (let round = 0; round < 3; ++round) {
+            again.activate(notes)
+            compare(again.activeWindow, login)
+        }
+        again.activate(notes)
+        compare(again.activeWindow, notes, "after three take-aways the focus is left where it went")
+
+        const moved = runHold([notes, login], login)
+        moved.currentDesktop = "two"
+        moved.currentDesktopChanged.handlers.slice().forEach(handler => handler())
+        moved.activate(notes)
+        compare(moved.activeWindow, notes, "switching the desktop ends the hold")
+    }
+
+    function test_the_window_under_a_newly_opened_quick_window_is_always_the_target() {
+        const login = kwinWindow("login", "Sign in", "firefox")
+        const started = runScript([login], 1, false)
+        compare(started.sent.filter(call => call[0] === "targetChanged").length, 0, "Tessera was not listening yet")
+        started.running = true
+        const quick = tesseraWindow("quick", 580, true)
+        started.windows.push(quick)
+        started.handlers.added(quick)
+        const targets = started.sent.filter(call => call[0] === "targetChanged").map(call => call.slice(1))
+        compare(targets.length, 1, "opening the quick window reports the window it opens over")
+        compare(targets.pop(), ["login", "Sign in", "firefox", "firefox", true], "also when the first report after a start was lost")
     }
 
     function test_kwin_script_follows_the_target_window_and_its_caption() {
@@ -107,6 +174,24 @@ TestCase {
         const impostor = kwinWindow("impostor", "Remote Control Requested", "xdg-desktop-portal-kde")
         kwin.handlers.activated(impostor)
         compare(targets().pop()[0], "impostor", "a window named like a system dialog is still the active window")
+        const login = kwinWindow("login", "Sign in", "firefox")
+        login.normalWindow = false
+        login.dialog = true
+        login.transientFor = impostor
+        kwin.handlers.activated(login)
+        compare(targets().pop(), ["login", "Sign in", "firefox", "firefox", true], "a login dialog of the app is a target")
+        const request = kwinWindow("request", "Allow typing", "xdg-desktop-portal-kde", 300)
+        request.normalWindow = false
+        request.dialog = true
+        request.transientFor = impostor
+        kwin.handlers.activated(request)
+        compare(targets().pop()[4], false, "a dialog of another program on top of the app is not")
+        const ours = kwinWindow("ours", "Choose a file", "dev.panzer.tessera.Desktop", 4242)
+        ours.normalWindow = false
+        ours.dialog = true
+        ours.transientFor = quick
+        kwin.handlers.activated(ours)
+        compare(targets().pop()[4], false, "Tessera's own dialog is never a target")
         kwin.handlers.removed(second)
         kwin.handlers.activated(null)
         compare(targets().pop(), ["", "", "", "", false])

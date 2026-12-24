@@ -851,6 +851,34 @@
         <source>Nothing else is saved in this entry yet.</source>
         <translation>In diesem Eintrag ist noch nichts weiter gespeichert.</translation>
     </message>
+    <message>
+        <source>Name…</source>
+        <translation>Benennen…</translation>
+    </message>
+    <message>
+        <source>Remove…</source>
+        <translation>Entfernen…</translation>
+    </message>
+    <message>
+        <source>Optional. A name such as Laptop or 2FA tells keys apart and shows wherever Tessera offers this passkey.</source>
+        <translation>Optional. Ein Name wie Laptop oder 2FA unterscheidet die Schlüssel und erscheint überall, wo Tessera diesen Passkey anbietet.</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Speichern</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Entfernen</translation>
+    </message>
+    <message>
+        <source>Signing in to %1 with this passkey stops working. History keeps a copy. Remove it on the site too.</source>
+        <translation>Die Anmeldung bei %1 mit diesem Passkey funktioniert dann nicht mehr. Der Verlauf behält eine Kopie. Entfernen Sie ihn auch auf der Website.</translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>
@@ -6693,6 +6721,18 @@
     <message>
         <source>Updated</source>
         <translation>Aktualisiert</translation>
+    </message>
+    <message>
+        <source>Passkey name removed</source>
+        <translation>Name des Passkeys entfernt</translation>
+    </message>
+    <message>
+        <source>Passkey named %1</source>
+        <translation>Passkey heißt jetzt %1</translation>
+    </message>
+    <message>
+        <source>Passkey for %1 removed</source>
+        <translation>Passkey für %1 entfernt</translation>
     </message>
 </context>
 <context>

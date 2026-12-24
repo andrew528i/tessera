@@ -854,6 +854,34 @@
         <source>Nothing else is saved in this entry yet.</source>
         <translation>В этой записи пока больше ничего нет.</translation>
     </message>
+    <message>
+        <source>Name…</source>
+        <translation>Назвать…</translation>
+    </message>
+    <message>
+        <source>Remove…</source>
+        <translation>Удалить…</translation>
+    </message>
+    <message>
+        <source>Optional. A name such as Laptop or 2FA tells keys apart and shows wherever Tessera offers this passkey.</source>
+        <translation>Необязательно. Название вроде «Ноутбук» или «2FA» помогает различать ключи и видно везде, где Tessera предлагает этот ключ.</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Название</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Сохранить</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Signing in to %1 with this passkey stops working. History keeps a copy. Remove it on the site too.</source>
+        <translation>Входить в %1 с этим ключом больше не получится. Копия останется в истории. Удалите его и на сайте.</translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>
@@ -6699,6 +6727,18 @@
     <message>
         <source>Updated</source>
         <translation>Обновлён</translation>
+    </message>
+    <message>
+        <source>Passkey name removed</source>
+        <translation>Название ключа удалено</translation>
+    </message>
+    <message>
+        <source>Passkey named %1</source>
+        <translation>Ключ доступа назван «%1»</translation>
+    </message>
+    <message>
+        <source>Passkey for %1 removed</source>
+        <translation>Ключ доступа для %1 удалён</translation>
     </message>
 </context>
 <context>

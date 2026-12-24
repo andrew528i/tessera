@@ -241,7 +241,9 @@ QtObject {
     function openUrl(url) { record("openUrl", [url]) }
     function notify(message) { record("notify", [message]) }
     function markBackgroundNotified() { record("markBackgroundNotified") }
-    function exportPasskey(path, password, file) { record("exportPasskey", [path]) }
+    function exportPasskey(path, credential, password, file) { record("exportPasskey", [path, credential]) }
+    function namePasskey(path, credential, label) { record("namePasskey", [path, credential, label]) }
+    function removePasskey(path, credential, site) { record("removePasskey", [path, credential, site]) }
     function captureEditorTotp(editor, path, site, oldTotp) { record("captureEditorTotp", [editor, path, site, oldTotp]) }
     function discardEditorTotp(editor, path) { record("discardEditorTotp", [editor, path]) }
     function noteEditor(editor, open, path) { record("noteEditor", [editor, open, path]) }

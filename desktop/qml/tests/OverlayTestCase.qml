@@ -23,6 +23,8 @@ TestCase {
     property var deletedEntries: []
     property var openInMainRequests: []
     property var passkeyExports: []
+    property var passkeyNames: []
+    property var passkeyRemovals: []
     property var createdGroups: []
     property var renamedGroups: []
     property var deletedGroups: []
@@ -103,7 +105,7 @@ TestCase {
 
     function init() {
         for (const name of ["selectedValues", "copiedValues", "copyMetadata", "openedUrls", "detailRequests", "totpImports",
-                            "generatedValues", "savedEntries", "savedSnapshots", "unlockPasswords", "deletedEntries", "passkeyExports",
+                            "generatedValues", "savedEntries", "savedSnapshots", "unlockPasswords", "deletedEntries", "passkeyExports", "passkeyNames", "passkeyRemovals",
                             "createdGroups", "renamedGroups", "deletedGroups", "smsSelections", "generatedRequests",
                             "generatedUses", "generatedForgets", "closeRequests", "importPreviewRequests", "importPreviewRequestIds", "importRequests", "importRequestIds",
                             "activityRequests", "undoPreviewRequests", "undoImportRequests", "exportRequests", "openInMainRequests",
@@ -135,7 +137,9 @@ TestCase {
         record(root.copyValueRequested, "copiedValues", (value, message) => [value, message])
         record(root.copyValueRequested, "copyMetadata", (value, message, validUntil, sensitive) => [validUntil, sensitive])
         record(root.urlOpenRequested, "openedUrls", url => url)
-        record(root.passkeyExportRequested, "passkeyExports", (path, password, file) => [path, password, file])
+        record(root.passkeyExportRequested, "passkeyExports", (path, credential, password, file) => [path, credential, password, file])
+        record(root.passkeyNameRequested, "passkeyNames", (path, credential, label) => [path, credential, label])
+        record(root.passkeyRemoveRequested, "passkeyRemovals", (path, credential, site) => [path, credential, site])
         record(root.detailsRequested, "detailRequests", (path, hasTotp, silent) => [path, hasTotp, silent])
         record(root.totpImportRequested, "totpImports", (path, uri) => [path, uri])
         record(root.generateRequested, "generatedValues", (...values) => values)

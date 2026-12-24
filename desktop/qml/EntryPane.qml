@@ -156,7 +156,9 @@ Rectangle {
             onRefreshRequested: main.api.loadDetails(main.selectedPath, !!main.detailsEntry.hasTotp, true, main.detailsEntry.totpPeriod || 30)
             onRetryRequested: main.retryDetails()
             onHistoryRequested: main.openHistory()
-            onPasskeyExportRequested: (path, password, file) => main.api.exportPasskey(path, password, file)
+            onPasskeyExportRequested: (path, credential, password, file) => main.api.exportPasskey(path, credential, password, file)
+            onPasskeyNameRequested: (path, credential, label) => main.api.namePasskey(path, credential, label)
+            onPasskeyRemoveRequested: (path, credential, site) => main.api.removePasskey(path, credential, site)
             onTaskMarkRequested: (path, revision, line, done, label) => main.markTask(path, revision, line, done, label)
             onCloseRequested: main.selectedPath = ""
         }

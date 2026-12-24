@@ -851,6 +851,34 @@
         <source>Nothing else is saved in this entry yet.</source>
         <translation>Esta entrada aún no tiene nada más guardado.</translation>
     </message>
+    <message>
+        <source>Name…</source>
+        <translation>Nombrar…</translation>
+    </message>
+    <message>
+        <source>Remove…</source>
+        <translation>Quitar…</translation>
+    </message>
+    <message>
+        <source>Optional. A name such as Laptop or 2FA tells keys apart and shows wherever Tessera offers this passkey.</source>
+        <translation>Opcional. Un nombre como Portátil o 2FA distingue las llaves y aparece siempre que Tessera ofrece esta llave de acceso.</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nombre</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Guardar</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Quitar</translation>
+    </message>
+    <message>
+        <source>Signing in to %1 with this passkey stops working. History keeps a copy. Remove it on the site too.</source>
+        <translation>Ya no servirá para iniciar sesión en %1. El historial guarda una copia. Quítala también en el sitio.</translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>
@@ -6693,6 +6721,18 @@
     <message>
         <source>Updated</source>
         <translation>Actualizada</translation>
+    </message>
+    <message>
+        <source>Passkey name removed</source>
+        <translation>Nombre de la llave de acceso quitado</translation>
+    </message>
+    <message>
+        <source>Passkey named %1</source>
+        <translation>Llave de acceso llamada %1</translation>
+    </message>
+    <message>
+        <source>Passkey for %1 removed</source>
+        <translation>Llave de acceso de %1 quitada</translation>
     </message>
 </context>
 <context>

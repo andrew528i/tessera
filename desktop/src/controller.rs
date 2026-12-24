@@ -1438,7 +1438,30 @@ impl Controller {
         );
     }
 
-    pub fn export_passkey(&mut self, path: String, password: Zeroizing<String>, file: String) {
+    pub fn name_passkey(&mut self, path: String, credential: String, label: String) {
+        let label = label.trim().to_owned();
+        self.mutate_outcome(
+            "Saving the entry",
+            move |client| {
+                client.name_passkey(&path, &credential, &label)?;
+                Ok(((), if label.is_empty() { crate::native::tr("Passkey name removed") } else { crate::native::trn("Passkey named %1", &[&label]) }))
+            },
+            |_, ()| {},
+        );
+    }
+
+    pub fn remove_passkey(&mut self, path: String, credential: String, site: String) {
+        self.mutate_outcome(
+            "Saving the entry",
+            move |client| {
+                client.remove_passkey(&path, &credential)?;
+                Ok(((), crate::native::trn("Passkey for %1 removed", &[&site])))
+            },
+            |_, ()| {},
+        );
+    }
+
+    pub fn export_passkey(&mut self, path: String, credential: String, password: Zeroizing<String>, file: String) {
         if self.locking || self.reading_value || self.loading_entries {
             return;
         }
@@ -1449,7 +1472,7 @@ impl Controller {
         self.ui(Update::StatusText("Exporting the passkey…".into()));
         let client = self.client.clone();
         self.work(
-            move || client.export_passkey(&path, &password, &file),
+            move || client.export_passkey(&path, &credential, &password, &file),
             move |controller, done| {
                 if token != controller.session_generation {
                     return;

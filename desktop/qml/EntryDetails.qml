@@ -28,7 +28,8 @@ ColumnLayout {
     property var wifiCode: (network, password) => ""
     property var renderMarkdown: (text, link, code) => ({ "blocks": [], "links": [], "head": "", "plain": text, "tooLarge": false })
     readonly property bool cardView: cardPages.currentIndex === 0
-    property bool passkeyOpen: false
+    property string passkeyOpen: ""
+    property string passkeyAction: ""
     property bool passkeyExporting: false
     property int throttleSeconds: 0
     property string throttleMessage: ""
@@ -80,7 +81,9 @@ ColumnLayout {
     signal refreshRequested()
     signal retryRequested()
     signal historyRequested()
-    signal passkeyExportRequested(string path, string password, string file)
+    signal passkeyExportRequested(string path, string credential, string password, string file)
+    signal passkeyNameRequested(string path, string credential, string label)
+    signal passkeyRemoveRequested(string path, string credential, string site)
     signal taskMarkRequested(string path, string revision, int line, bool done, string label)
 
     Keys.onLeftPressed: event => {
@@ -113,7 +116,8 @@ ColumnLayout {
         cardPages.instant = true
         cardPages.currentIndex = 0
         cardPages.instant = false
-        passkeyOpen = false
+        passkeyOpen = ""
+        passkeyAction = ""
         passkeyExporting = false
         passkeyPassword.text = ""
         bankCard.back = false
@@ -131,6 +135,10 @@ ColumnLayout {
 
     function field(name) {
         return fields.find(item => item.name === name) || null
+    }
+
+    function openPasskey() {
+        return fields.find(item => item.passkeyRow && item.credential === passkeyOpen) || null
     }
 
     readonly property string primaryLabel: {
@@ -276,7 +284,7 @@ ColumnLayout {
         id: row
         required property var modelData
         required property int index
-        open: !modelData.passkeyDetail || details.passkeyOpen
+        open: !modelData.passkeyDetail || details.passkeyOpen === modelData.credential
         fitItem: false
         property string label: modelData.label
         property bool shown: false
@@ -374,19 +382,24 @@ ColumnLayout {
                 hint: qsTr("Open %1").arg(row.modelData.value)
             }
             OverlayButton {
-                objectName: row.modelData.name === "passkey" ? "detailsPasskeyMore" : ""
-                visible: row.modelData.name === "passkey"
+                readonly property bool opened: details.passkeyOpen === row.modelData.credential
+                objectName: row.modelData.passkeyRow ? "detailsPasskeyMore" + row.modelData.name.slice(7) : ""
+                visible: !!row.modelData.passkeyRow
                 variant: "quiet"
                 Layout.alignment: Qt.AlignVCenter
                 compact: true
-                iconName: details.passkeyOpen ? "chevronDown" : "chevronRight"
-                text: details.passkeyOpen ? qsTr("Less") : qsTr("More")
-                onClicked: details.passkeyOpen = !details.passkeyOpen
+                iconName: opened ? "chevronDown" : "chevronRight"
+                text: opened ? qsTr("Less") : qsTr("More")
+                onClicked: {
+                    details.passkeyOpen = opened ? "" : row.modelData.credential
+                    details.passkeyAction = ""
+                    details.passkeyExporting = false
+                }
             }
             IconAction {
                 id: copyAction
-                objectName: row.modelData.name !== "passkey" && !row.app ? "detailsCopyButton:" + row.modelData.name : ""
-                visible: row.modelData.name !== "passkey" && !row.app
+                objectName: !row.modelData.passkeyRow && !row.app ? "detailsCopyButton:" + row.modelData.name : ""
+                visible: !row.modelData.passkeyRow && !row.app
                 Layout.alignment: row.modelData.multiline ? Qt.AlignTop : Qt.AlignVCenter
                 iconName: "copy"
                 confirmed: details.copiedKey === (details.entry.path || "") + "\n" + row.modelData.name
@@ -855,17 +868,43 @@ ColumnLayout {
             }
 
             Reveal {
-                open: details.passkeyOpen && !!details.field("passkey")
+                open: !!details.openPasskey()
                 fitItem: false
 
-                OverlayButton {
-                    objectName: "detailsPasskeyExport"
-                    variant: "quiet"
-                    compact: true
-                    text: qsTr("Export to a file…")
-                    onClicked: {
-                        details.passkeyExporting = true
-                        passkeyPassword.forceActiveFocus()
+                RowLayout {
+                    spacing: theme.spaceS
+                    OverlayButton {
+                        objectName: "detailsPasskeyName"
+                        variant: "quiet"
+                        compact: true
+                        text: qsTr("Name…")
+                        onClicked: {
+                            details.passkeyExporting = false
+                            passkeyName.text = details.openPasskey().passkeyLabel || ""
+                            details.passkeyAction = "name"
+                            passkeyName.forceActiveFocus()
+                        }
+                    }
+                    OverlayButton {
+                        objectName: "detailsPasskeyExport"
+                        variant: "quiet"
+                        compact: true
+                        text: qsTr("Export to a file…")
+                        onClicked: {
+                            details.passkeyAction = ""
+                            details.passkeyExporting = true
+                            passkeyPassword.forceActiveFocus()
+                        }
+                    }
+                    OverlayButton {
+                        objectName: "detailsPasskeyRemove"
+                        variant: "dangerQuiet"
+                        compact: true
+                        text: qsTr("Remove…")
+                        onClicked: {
+                            details.passkeyExporting = false
+                            details.passkeyAction = "remove"
+                        }
                     }
                 }
             }
@@ -936,6 +975,91 @@ ColumnLayout {
             iconName: "history"
             text: qsTr("History")
             onClicked: details.historyRequested()
+        }
+    }
+
+    Reveal {
+        open: details.passkeyAction === "name"
+
+        ColumnLayout {
+            objectName: "passkeyNamePanel"
+            Layout.fillWidth: true
+            spacing: theme.spaceM
+
+            Label {
+                Layout.fillWidth: true
+                Layout.leftMargin: theme.spaceXl
+                Layout.rightMargin: theme.spaceXl
+                text: qsTr("Optional. A name such as Laptop or 2FA tells keys apart and shows wherever Tessera offers this passkey.")
+                wrapMode: Text.WordWrap
+                color: theme.windowText
+                font.pixelSize: theme.fontCaption
+            }
+            TesseraTextField {
+                id: passkeyName
+                objectName: "passkeyNameField"
+                Layout.fillWidth: true
+                Layout.leftMargin: theme.spaceXl
+                Layout.rightMargin: theme.spaceXl
+                placeholderText: qsTr("Name")
+                onAccepted: details.finishPasskeyName()
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Item { Layout.fillWidth: true }
+                OverlayButton {
+                    objectName: "passkeyNameCancel"
+                    text: qsTr("Cancel")
+                    onClicked: details.passkeyAction = ""
+                }
+                OverlayButton {
+                    objectName: "passkeyNameSave"
+                    variant: "primary"
+                    enabled: !!details.openPasskey() && passkeyName.text.trim() !== (details.openPasskey().passkeyLabel || "").trim()
+                    text: qsTr("Save")
+                    onClicked: details.finishPasskeyName()
+                }
+            }
+        }
+    }
+
+    Reveal {
+        open: details.passkeyAction === "remove"
+
+        ColumnLayout {
+            objectName: "passkeyRemovePanel"
+            Layout.fillWidth: true
+            spacing: theme.spaceM
+
+            Label {
+                Layout.fillWidth: true
+                Layout.leftMargin: theme.spaceXl
+                Layout.rightMargin: theme.spaceXl
+                text: qsTr("Signing in to %1 with this passkey stops working. History keeps a copy. Remove it on the site too.").arg(details.openPasskey() ? details.openPasskey().site : "")
+                wrapMode: Text.WordWrap
+                color: theme.windowText
+                font.pixelSize: theme.fontCaption
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Item { Layout.fillWidth: true }
+                OverlayButton {
+                    objectName: "passkeyRemoveCancel"
+                    text: qsTr("Cancel")
+                    onClicked: details.passkeyAction = ""
+                }
+                OverlayButton {
+                    objectName: "passkeyRemoveConfirm"
+                    variant: "danger"
+                    text: qsTr("Remove")
+                    onClicked: {
+                        const kept = details.openPasskey()
+                        if (kept) passkeyRemoveRequested(entry.path, kept.credential, kept.site)
+                        details.passkeyAction = ""
+                        details.passkeyOpen = ""
+                    }
+                }
+            }
         }
     }
 
@@ -1028,9 +1152,16 @@ ColumnLayout {
         onAccepted: details.finishPasskeyExport(selectedFile)
     }
 
+    function finishPasskeyName() {
+        const kept = openPasskey()
+        if (!kept || passkeyName.text.trim() === (kept.passkeyLabel || "").trim()) return
+        passkeyNameRequested(entry.path, kept.credential, passkeyName.text.trim())
+        passkeyAction = ""
+    }
+
     function finishPasskeyExport(file) {
         if (throttleSeconds > 0) return
-        passkeyExportRequested(entry.path, passkeyPassword.text, decodeURIComponent(file.toString().replace(/^file:\/\//, "")))
+        passkeyExportRequested(entry.path, passkeyOpen, passkeyPassword.text, decodeURIComponent(file.toString().replace(/^file:\/\//, "")))
         passkeyPassword.text = ""
         passkeyExporting = false
     }

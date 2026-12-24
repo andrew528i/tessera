@@ -342,11 +342,13 @@ def firefox_checks(run):
         run.check("and fills nothing into the field", b.run("return document.getElementById('username').value;") == "", "")
 
     def late_conditional():
+        plain = "plain@example.com"
+        run.desk.call({"op": "create", "kind": "login", "fields": [{"name": "title", "value": "Plain login"}, {"name": "username", "value": plain}, {"name": "password", "value": "not-a-real-password-1"}, {"name": "urls", "value": SITE}]})
         b.open(SITE + "/passkeys.html?conditional=6000")
         run.press("username")
         before = run.menu()
         marked = {run.text("passkeyRow", ALICE), run.text("passkeyRow", BOB)}
-        run.check("a menu opened before the page asks lists plain logins", before and not marked & {row["subtitle"] for row in before}, before)
+        run.check("a menu opened before the page asks lists plain logins", [row["subtitle"] for row in before] == [plain], before)
         run.status({"waiting"})
         after = wait("the passkeys in the open menu", lambda: marked <= {row["subtitle"] for row in run.menu()} and run.menu(), 6)
         run.shot("late-conditional-menu")

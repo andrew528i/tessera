@@ -127,6 +127,12 @@ TestCase {
         again.activate(notes)
         compare(again.activeWindow, notes, "after three take-aways the focus is left where it went")
 
+        const terminal = kwinWindow("terminal", "Terminal", "org.kde.konsole")
+        const tiled = runHold([login, terminal], login)
+        tiled.activate(terminal)
+        compare(tiled.activeWindow, login, "a window that was already on top when typing began is not taken for a click")
+        compare(tiled.windowActivated.handlers.length, 1, "the hold goes on")
+
         const moved = runHold([notes, login], login)
         moved.currentDesktop = "two"
         moved.currentDesktopChanged.handlers.slice().forEach(handler => handler())

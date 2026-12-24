@@ -6,6 +6,7 @@ var TAKEN_LIMIT = 3
 var started = Date.now()
 var desktop = workspace.currentDesktop
 var earlier = workspace.windowList().map(id)
+var topAtStart = top()
 var taken = 0
 var holding = true
 
@@ -29,14 +30,18 @@ function opened() {
     })
 }
 
-function raised(window) {
+function top() {
     var order = workspace.stackingOrder
     for (var index = order.length - 1; index >= 0; --index) {
         if (order[index].normalWindow && !order[index].keepAbove) {
-            return order[index] === window
+            return order[index]
         }
     }
-    return false
+    return null
+}
+
+function raised(window) {
+    return window !== topAtStart && top() === window
 }
 
 function stop() {

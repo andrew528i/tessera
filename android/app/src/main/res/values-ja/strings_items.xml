@@ -146,7 +146,10 @@
     <string name="edit_scan_totp">2FA の QR コードをスキャン</string>
     <string name="edit_scan_hint">サイトで 2 段階認証をオンにすると表示されます</string>
     <string name="edit_scan_not_totp">2FA のコードではありません。サイトの 2 段階認証の設定に表示される QR コードを使ってください。</string>
-    <string name="edit_totp_added">2FA シークレットを追加しました</string>
+    <string name="edit_totp_waiting">2FA コードを入力しました。足りない項目を入力してから保存してください。</string>
+    <string name="edit_totp_saved_new">2FA コードと一緒に Tessera に保存しました</string>
+    <string name="edit_totp_saved">2FA コードを保存しました</string>
+    <string name="edit_totp_saved_with_changes">2FA コードとほかの変更を保存しました</string>
     <string name="edit_camera_needed">コードをスキャンするには、Tessera にカメラへのアクセスを許可してください</string>
     <string name="edit_camera_off">Tessera のカメラはオフになっています</string>
     <string name="edit_camera_off_explanation">Android ではこの許可を求められなくなりました。[アプリ情報] → [権限] → [カメラ] を開いて許可してください。</string>

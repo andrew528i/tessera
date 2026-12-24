@@ -1,5 +1,6 @@
 package dev.panzer.tessera.ui.screens
 
+import androidx.annotation.VisibleForTesting
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -37,6 +39,7 @@ fun QrScanner(onResult: (String) -> Unit, modifier: Modifier = Modifier) {
     val lifecycle = LocalLifecycleOwner.current
     val latest = rememberUpdatedState(onResult)
     val preview = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
+    LaunchedEffect(Unit) { ScannedCodes.take()?.let { latest.value(it) } }
     DisposableEffect(lifecycle) {
         val executor = Executors.newSingleThreadExecutor()
         val delivered = AtomicBoolean(false)
@@ -89,4 +92,16 @@ private fun decode(reader: MultiFormatReader, image: ImageProxy): String? {
     return runCatching { reader.decodeWithState(BinaryBitmap(HybridBinarizer(source))).text }
         .getOrNull()
         .also { reader.reset() }
+}
+
+@VisibleForTesting
+object ScannedCodes {
+    @Volatile
+    private var next: String? = null
+
+    fun show(code: String) {
+        next = code
+    }
+
+    internal fun take(): String? = next.also { next = null }
 }

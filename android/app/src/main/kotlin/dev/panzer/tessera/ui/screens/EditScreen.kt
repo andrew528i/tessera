@@ -224,6 +224,7 @@ fun EditScreen(
     var scanning by remember { mutableStateOf(false) }
     var attach by remember { mutableStateOf<Pair<String, TotpDestination>?>(null) }
     var replaceAsk by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var captured by remember { mutableStateOf<CapturedTotp?>(null) }
     var tags by remember { mutableStateOf(restored?.tags ?: emptyList<Tag>()) }
     var markdown by remember { mutableStateOf(restored?.markdown) }
     var originalMarkdown by remember { mutableStateOf(restored?.originalMarkdown) }
@@ -455,10 +456,13 @@ fun EditScreen(
                 if (generatedId != null) {
                     val _ = runCatching { app.vault.forgetGenerated(generatedId) }
                 }
+                captured?.let { onMessage(resources.getString(it.message)) }
+                captured = null
                 finished[0] = true
                 EditDrafts.clear(draftKey)
                 onDone(saved)
             }.onFailure {
+                captured = null
                 when (it) {
                     is TesseraException.Conflict -> onMessage(resources.getString(R.string.edit_conflict))
                     is TesseraException.Duplicate -> duplicate = it.id
@@ -470,6 +474,10 @@ fun EditScreen(
     }
 
     BackHandler { leave() }
+
+    LaunchedEffect(captured) {
+        if (captured != null && !busy && replaceAsk == null && !askProblems) save()
+    }
 
     if (!loaded) return
 
@@ -814,13 +822,19 @@ fun EditScreen(
     if (askProblems) {
         Ungated {
             AlertDialog(
-                onDismissRequest = { askProblems = false },
+                onDismissRequest = {
+                    askProblems = false
+                    captured = null
+                },
                 modifier = Modifier.veiled(),
                 containerColor = Palette.surface,
                 title = { Text(stringResource(R.string.edit_problems_title)) },
                 text = { Text(stringResource(R.string.edit_problems_text, problems.joinToString(" · ")), color = Palette.muted, modifier = Modifier.testTag("problemsText")) },
                 confirmButton = {
-                    TextButton(onClick = { askProblems = false }, modifier = Modifier.testTag("fixProblems")) { Text(stringResource(R.string.edit_problems_fix)) }
+                    TextButton(onClick = {
+                        askProblems = false
+                        captured = null
+                    }, modifier = Modifier.testTag("fixProblems")) { Text(stringResource(R.string.edit_problems_fix)) }
                 },
                 dismissButton = {
                     TextButton(onClick = {
@@ -836,7 +850,10 @@ fun EditScreen(
         val site = title.trim().ifEmpty { baseline[TITLE].orEmpty() }
         Ungated {
             AlertDialog(
-                onDismissRequest = { replaceAsk = null },
+                onDismissRequest = {
+                    replaceAsk = null
+                    captured = null
+                },
                 modifier = Modifier.veiled(),
                 containerColor = Palette.surface,
                 title = { Text(stringResource(R.string.edit_totp_replace_title)) },
@@ -847,7 +864,12 @@ fun EditScreen(
                         save(true)
                     }, modifier = Modifier.testTag("confirmTotpReplace")) { Text(stringResource(R.string.edit_totp_replace_button), color = Palette.danger) }
                 },
-                dismissButton = { TextButton(onClick = { replaceAsk = null }) { Text(stringResource(R.string.entry_cancel)) } },
+                dismissButton = {
+                    TextButton(onClick = {
+                        replaceAsk = null
+                        captured = null
+                    }) { Text(stringResource(R.string.entry_cancel)) }
+                },
             )
         }
     }
@@ -878,6 +900,10 @@ fun EditScreen(
                                         attach = normalized to destination
                                         return@launch
                                     }
+                                    val others = id != null && dirty
+                                    val typedTitle = title
+                                    val typedUsername = values[USERNAME]
+                                    val label = otpauthLabel(scanned)
                                     values[TOTP] = normalized
                                     totpProblem = null
                                     if (title.isBlank() && destination != null) title = destination.title
@@ -885,11 +911,23 @@ fun EditScreen(
                                     if (kind == Kind.LOGIN && values[USERNAME].isNullOrBlank() && suggested != null) {
                                         values[USERNAME] = suggested
                                     } else if (destination == null) {
-                                        val (issuer, account) = otpauthLabel(scanned)
+                                        val (issuer, account) = label
                                         if (title.isBlank() && issuer != null) title = issuer
                                         if (kind == Kind.LOGIN && values[USERNAME].isNullOrBlank() && account != null) values[USERNAME] = account
                                     }
-                                    onMessage(resources.getString(R.string.edit_totp_added))
+                                    val named = typedTitle.isNotBlank() || label.first != null || label.second != null ||
+                                        !typedUsername.isNullOrBlank() || Websites.lines(values[URLS]).any { it.isNotBlank() }
+                                    if (id != null || named) {
+                                        captured = when {
+                                            id == null -> CapturedTotp.New
+                                            others -> CapturedTotp.WithChanges
+                                            else -> CapturedTotp.Alone
+                                        }
+                                    } else {
+                                        title = typedTitle
+                                        if (typedUsername == null) values.remove(USERNAME) else values[USERNAME] = typedUsername
+                                        onMessage(resources.getString(R.string.edit_totp_waiting))
+                                    }
                                 }
                             },
                             modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.medium),
@@ -1344,3 +1382,9 @@ private fun otpauthLabel(text: String): Pair<String?, String?> {
 }
 
 private const val ICON_REFRESH_DELAY_MILLIS = 700L
+
+private enum class CapturedTotp(val message: Int) {
+    New(R.string.edit_totp_saved_new),
+    Alone(R.string.edit_totp_saved),
+    WithChanges(R.string.edit_totp_saved_with_changes),
+}

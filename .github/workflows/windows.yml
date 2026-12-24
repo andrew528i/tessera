@@ -16,19 +16,28 @@ env:
   RUST: 1.95.0
 
 jobs:
-  probe:
-    name: cxx-qt with MSVC
+  workspace:
+    name: Core, daemon, command line and browser helper
     runs-on: windows-2022
-    timeout-minutes: 45
+    timeout-minutes: 60
+    env:
+      AWS_LC_SYS_PREBUILT_NASM: 1
+      CARGO_INCREMENTAL: 0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Rust
         run: ./.github/report.ps1 { rustup toolchain install $env:RUST --profile minimal && rustup default $env:RUST }
-      - name: Qt
-        run: ./.github/report.ps1 { ./desktop/windows/qt.ps1 C:\Qt }
+      - name: protoc
+        run: ./.github/report.ps1 { ./.github/protoc.ps1 C:\protoc }
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: workspace-${{ env.RUST }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: workspace-${{ env.RUST }}-
       - name: Build
-        run: ./.github/report.ps1 { cargo build --release --manifest-path .github/windows-probe/Cargo.toml }
-      - name: Run
-        env:
-          QT_QPA_PLATFORM: offscreen
-        run: ./.github/report.ps1 { ./.github/windows-probe/target/release/windows-probe.exe }
+        run: ./.github/report.ps1 { cargo test --no-run -p tessera-core -p tessera-icons -p tessera-net -p tessera-api -p tessera-daemon -p tessera-cli -p tessera-browser-host }
+      - name: Test
+        run: ./.github/report.ps1 { cargo test --no-fail-fast -p tessera-core -p tessera-icons -p tessera-net -p tessera-api -p tessera-daemon -p tessera-cli -p tessera-browser-host }

@@ -76,10 +76,6 @@ void prepare()
 {
 }
 
-void prepare()
-{
-}
-
 void applyWindow(QWindow* window, bool dark)
 {
     const Xlib* x = xlib();

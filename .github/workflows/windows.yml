@@ -29,14 +29,16 @@ jobs:
         run: ./.github/report.ps1 { rustup toolchain install $env:RUST --profile minimal && rustup default $env:RUST }
       - name: protoc
         run: ./.github/report.ps1 { ./.github/protoc.ps1 C:\protoc }
-      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
         with:
           path: |
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             target
-          key: workspace-${{ env.RUST }}-${{ hashFiles('Cargo.lock') }}
-          restore-keys: workspace-${{ env.RUST }}-
+          key: workspace-${{ env.RUST }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            workspace-${{ env.RUST }}-${{ hashFiles('Cargo.lock') }}-
+            workspace-${{ env.RUST }}-
       - name: Build
         run: ./.github/report.ps1 { cargo test --no-run -p tessera-core -p tessera-icons -p tessera-net -p tessera-api -p tessera-daemon -p tessera-cli -p tessera-browser-host }
       - name: Another user cannot reach the daemon
@@ -50,6 +52,14 @@ jobs:
           ./.github/report.ps1 { cargo test -p tessera-api -- --ignored another_user }
       - name: Test
         run: ./.github/report.ps1 { cargo test --no-fail-fast -p tessera-core -p tessera-icons -p tessera-net -p tessera-api -p tessera-daemon -p tessera-cli -p tessera-browser-host }
+      - uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
+        if: always()
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: workspace-${{ env.RUST }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   desktop:
     name: Tessera Desktop
@@ -66,15 +76,17 @@ jobs:
         run: ./.github/report.ps1 { ./desktop/windows/qt.ps1 C:\Qt }
       - name: protoc
         run: ./.github/report.ps1 { ./.github/protoc.ps1 C:\protoc }
-      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
         with:
           path: |
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             target
             desktop/target
-          key: desktop-${{ env.RUST }}-${{ hashFiles('Cargo.lock', 'desktop/Cargo.lock') }}
-          restore-keys: desktop-${{ env.RUST }}-
+          key: desktop-${{ env.RUST }}-${{ hashFiles('Cargo.lock', 'desktop/Cargo.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            desktop-${{ env.RUST }}-${{ hashFiles('Cargo.lock', 'desktop/Cargo.lock') }}-
+            desktop-${{ env.RUST }}-
       - name: Build
         run: ./.github/report.ps1 { cargo build --release -p tessera-daemon -p tessera-cli -p tessera-browser-host && cargo build --release --manifest-path desktop/Cargo.toml }
       - name: Package
@@ -104,3 +116,12 @@ jobs:
           QT_QPA_PLATFORM: offscreen
           QML_XHR_ALLOW_FILE_READ: 1
         run: ./.github/report.ps1 { qmltestrunner -input desktop/qml/tests }
+      - uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
+        if: always()
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+            desktop/target
+          key: desktop-${{ env.RUST }}-${{ hashFiles('Cargo.lock', 'desktop/Cargo.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}

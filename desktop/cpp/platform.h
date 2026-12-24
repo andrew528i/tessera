@@ -9,7 +9,6 @@ class QWindow;
 namespace tessera::platform {
 
 void prepare();
-void prepare();
 void applyWindow(QWindow* window, bool dark);
 bool grabKeyboard(QWindow* window);
 void releaseKeyboard();

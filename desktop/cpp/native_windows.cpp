@@ -3,6 +3,7 @@
 #include <QtCore/QCoreApplication>
 #include <QtCore/QMimeData>
 #include <QtCore/QSettings>
+#include <QtGui/QClipboard>
 #include <QtGui/QFont>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QIcon>
@@ -58,12 +59,30 @@ std::uint64_t parentWindow(QWindow* window)
     return window->winId();
 }
 
-void markSecret(QMimeData* data)
+void copySecret(const QString& text)
 {
     const QByteArray no(4, '\0');
-    data->setData(clipboardFormat("ExcludeClipboardContentFromMonitorProcessing"), no);
-    data->setData(clipboardFormat("CanIncludeInClipboardHistory"), no);
-    data->setData(clipboardFormat("CanUploadToCloudClipboard"), no);
+    auto* data = new QMimeData;
+    data->setText(text);
+    for (const char* format : {"ExcludeClipboardContentFromMonitorProcessing", "CanIncludeInClipboardHistory", "CanUploadToCloudClipboard"}) {
+        data->setData(clipboardFormat(format), no);
+    }
+    QGuiApplication::clipboard()->setMimeData(data);
+}
+
+bool clearSecretIf(const QString& text)
+{
+    auto* clipboard = QGuiApplication::clipboard();
+    if (clipboard->text() != text) {
+        return false;
+    }
+    clipboard->clear();
+    return true;
+}
+
+QIcon trayIcon(int)
+{
+    return {};
 }
 
 bool trayClickToggles()

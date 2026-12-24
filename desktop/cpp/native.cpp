@@ -267,7 +267,6 @@ void prepareApplication()
     if (!QCoreApplication::instance()) {
         new QApplication(argc, argv);
     }
-    platform::prepare();
     QCoreApplication::setApplicationName(QStringLiteral("Tessera"));
     QCoreApplication::setOrganizationName(QStringLiteral("tessera-desktop"));
     QCoreApplication::setOrganizationDomain(QStringLiteral("panzer.dev"));

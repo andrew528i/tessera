@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import dev.panzer.tessera.R
+import dev.panzer.tessera.data.SyncState
 import kotlinx.coroutines.delay
 
 private const val TICK_MILLIS = 30_000L
@@ -32,6 +33,12 @@ fun ago(context: Context, millis: Long, now: Long): String {
         DisplayContext.CAPITALIZATION_FOR_MIDDLE_OF_SENTENCE,
     )
     return formatter.format(amount.toDouble(), RelativeDateTimeFormatter.Direction.LAST, unit)
+}
+
+fun offlineLine(context: Context, sync: SyncState, now: Long): String? {
+    if (sync.offline.isEmpty() || sync.last <= 0) return null
+    val synced = ago(context, sync.last, now)
+    return sync.offline.singleOrNull()?.let { context.getString(R.string.sync_offline_one, it, synced) } ?: context.getString(R.string.sync_offline_some, synced)
 }
 
 @Composable

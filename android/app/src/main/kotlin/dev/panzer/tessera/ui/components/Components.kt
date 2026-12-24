@@ -108,6 +108,7 @@ import dev.panzer.tessera.data.Apps
 import dev.panzer.tessera.data.Search
 import dev.panzer.tessera.data.Tags
 import dev.panzer.tessera.data.WebsiteIcons
+import dev.panzer.tessera.ui.continueMarkdownList
 import dev.panzer.tessera.ui.theme.ChoiceShape
 import dev.panzer.tessera.ui.theme.Mono
 import dev.panzer.tessera.ui.theme.Palette
@@ -337,6 +338,7 @@ fun TesseraTextField(
     problem: String? = null,
     insist: Boolean = false,
     highlight: VisualTransformation? = null,
+    markdownLists: Boolean = false,
 ) {
     val app = TesseraApplication.of(LocalContext.current)
     var revealed by remember { mutableStateOf(false) }
@@ -361,8 +363,9 @@ fun TesseraTextField(
         ) {
             BasicTextField(
                 value = current,
-                onValueChange = { next ->
+                onValueChange = { entered ->
                     app.touched()
+                    val next = (if (markdownLists && (!secret || revealed)) continueMarkdownList(current, entered) else null) ?: entered
                     val cleaned = typed?.invoke(next.text) ?: next.text
                     editing = when {
                         cleaned == next.text -> next

@@ -104,6 +104,7 @@ import dev.panzer.tessera.ui.components.SettingRow
 import dev.panzer.tessera.ui.components.TesseraTextField
 import dev.panzer.tessera.ui.components.Ungated
 import dev.panzer.tessera.ui.components.ago
+import dev.panzer.tessera.ui.components.offlineLine
 import dev.panzer.tessera.ui.components.rememberNow
 import dev.panzer.tessera.ui.components.rememberThrottle
 import dev.panzer.tessera.ui.components.veiled
@@ -220,7 +221,7 @@ fun SettingsScreen(
                                     sync.error != null -> sync.error
                                     else -> null
                                 },
-                                if (sync.last > 0) stringResource(R.string.settings_last_synced, ago(activity, sync.last, now)) else null,
+                                offlineLine(activity, sync, now) ?: if (sync.last > 0) stringResource(R.string.settings_last_synced, ago(activity, sync.last, now)) else null,
                             ).joinToString(". ").ifEmpty { null },
                             onClick = {
                                 if (sync.running) return@SettingRow

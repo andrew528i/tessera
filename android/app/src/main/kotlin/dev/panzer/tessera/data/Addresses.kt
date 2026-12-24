@@ -48,4 +48,4 @@ object Addresses {
     }
 }
 
-class NoPeers : Exception("No other device of the vault is reachable")
+class NoPeers(val offline: List<String> = emptyList()) : Exception("No other device of the vault is reachable")

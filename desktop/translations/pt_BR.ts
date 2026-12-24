@@ -6698,6 +6698,10 @@
         <source>Updated</source>
         <translation>Atualizada</translation>
     </message>
+    <message>
+        <source>Formatting</source>
+        <translation>Formatação</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>
@@ -7053,8 +7057,8 @@
         <translation>Copiar %1</translation>
     </message>
     <message>
-        <source>Removed in this version: %1</source>
-        <translation>Removido nesta versão: %1</translation>
+        <source>Removed: %1</source>
+        <translation>Removido: %1</translation>
     </message>
     <message>
         <source>Restore this version</source>

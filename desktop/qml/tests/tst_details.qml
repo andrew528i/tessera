@@ -381,7 +381,7 @@ OverlayTestCase {
         compare(findChild(body, "versionValue:password").text, "••••••••••", "secrets stay masked")
         verify(findChild(body, "versionChangeTint:password").visible, "the field changed by that save is tinted")
         verify(!findChild(body, "versionChangeTint:username").visible)
-        compare(findChild(body, "versionRemoved:1").text, "Removed in this version: Notes")
+        compare(findChild(body, "versionRemoved:1").text, "Removed: Notes")
         click(findChild(body, "versionShow:password"))
         compare(findChild(body, "versionValue:password").text, "hunter2")
         const copy = findChild(body, "versionCopy:password")

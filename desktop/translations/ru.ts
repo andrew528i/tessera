@@ -6704,6 +6704,10 @@
         <source>Updated</source>
         <translation>Обновлён</translation>
     </message>
+    <message>
+        <source>Formatting</source>
+        <translation>Форматирование</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>
@@ -7059,8 +7063,8 @@
         <translation>Копировать: %1</translation>
     </message>
     <message>
-        <source>Removed in this version: %1</source>
-        <translation>Удалено в этой версии: %1</translation>
+        <source>Removed: %1</source>
+        <translation>Удалено: %1</translation>
     </message>
     <message>
         <source>Restore this version</source>

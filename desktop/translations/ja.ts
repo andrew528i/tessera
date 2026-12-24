@@ -6692,6 +6692,10 @@
         <source>Updated</source>
         <translation>更新日</translation>
     </message>
+    <message>
+        <source>Formatting</source>
+        <translation>書式</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>
@@ -7047,8 +7051,8 @@
         <translation>%1をコピー</translation>
     </message>
     <message>
-        <source>Removed in this version: %1</source>
-        <translation>このバージョンで削除: %1</translation>
+        <source>Removed: %1</source>
+        <translation>削除: %1</translation>
     </message>
     <message>
         <source>Restore this version</source>

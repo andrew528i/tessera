@@ -1112,7 +1112,14 @@ impl Client {
         let mut shown = Vec::new();
         for version in versions {
             let (fields, differs, protected) = self.version_fields(&mut session, path, &version, &current, wifi, false)?;
-            shown.push(json!({ "version": version.version, "at": version.at, "differs": differs, "fields": fields, "loaded": !protected }));
+            let changes = version.changes.as_ref().map(|changes| {
+                changes
+                    .iter()
+                    .filter(|change| in_history(&change.name))
+                    .map(|change| json!({ "name": change.name, "label": field_label(&change.name, wifi), "kind": change.kind }))
+                    .collect::<Vec<_>>()
+            });
+            shown.push(json!({ "version": version.version, "at": version.at, "differs": differs, "changes": changes, "fields": fields, "loaded": !protected }));
         }
         Ok(json!({ "path": path, "versions": shown }))
     }
@@ -1497,6 +1504,7 @@ fn field_label(name: &str, wifi: bool) -> String {
         "title" => "Title",
         "totp" => "2FA secret",
         "urls" => "Websites",
+        "option.markdown" => "Formatting",
         _ => label(name),
     };
     crate::native::tr(raw)
@@ -1592,6 +1600,8 @@ mod tests {
         assert_eq!(versions.len(), 2, "{history}");
         assert_eq!(versions[0]["differs"], json!(["Password"]));
         assert_eq!(versions[1]["differs"], json!(["Username", "Password"]));
+        assert_eq!(versions[0]["changes"], json!([{ "name": "username", "label": "Username", "kind": "changed" }]), "a version says what the save that made it changed");
+        assert!(versions[1]["changes"].is_null(), "the oldest kept version has nothing to compare with: {}", versions[1]["changes"]);
         let field = |version: &Value, name: &str| version["fields"].as_array().unwrap().iter().find(|field| field["name"] == name).cloned().unwrap();
         assert_eq!(field(&versions[1], "username")["value"], "me");
         assert_eq!(field(&versions[1], "username")["differs"], true);

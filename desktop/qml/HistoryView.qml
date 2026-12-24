@@ -389,7 +389,7 @@ ColumnLayout {
                             Layout.rightMargin: theme.spaceXl
                             Layout.topMargin: theme.spaceM
                             Layout.bottomMargin: theme.spaceXs
-                            text: qsTr("Removed in this version: %1").arg(versionCard.removed.join(", "))
+                            text: qsTr("Removed: %1").arg(versionCard.removed.join(", "))
                             wrapMode: Text.WordWrap
                             color: theme.placeholderText
                             font.pixelSize: theme.fontSmall

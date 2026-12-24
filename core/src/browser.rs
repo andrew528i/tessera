@@ -53,7 +53,12 @@ impl Role {
 }
 
 pub fn judge(input: &Input, groups: &[i32], buttons: &[(i32, String)], sections: &[Option<Section>]) -> Vec<Option<Role>> {
+    judge_with_sign_ups(input, groups, buttons, sections).0
+}
+
+pub fn judge_with_sign_ups(input: &Input, groups: &[i32], buttons: &[(i32, String)], sections: &[Option<Section>]) -> (Vec<Option<Role>>, Vec<usize>) {
     let mut roles = vec![None; input.fields.len()];
+    let mut sign_ups = Vec::new();
     let mut seen: Vec<i32> = Vec::new();
     for group in groups.iter().copied() {
         if seen.contains(&group) {
@@ -62,19 +67,21 @@ pub fn judge(input: &Input, groups: &[i32], buttons: &[(i32, String)], sections:
         seen.push(group);
         let members: Vec<usize> = (0..input.fields.len()).filter(|index| groups.get(*index) == Some(&group)).collect();
         let own = buttons.iter().find(|(owner, _)| *owner == group).map(|(_, text)| text.as_str());
-        for (index, role) in members.iter().copied().zip(judge_group(input, &members, own, sections)) {
+        let (judged, sign_up) = judge_group(input, &members, own, sections);
+        for (index, role) in members.iter().copied().zip(judged) {
             roles[index] = role;
         }
+        sign_ups.extend(sign_up.map(|index| members[index]));
     }
-    roles
+    (roles, sign_ups)
 }
 
-fn judge_group(input: &Input, members: &[usize], buttons: Option<&str>, sections: &[Option<Section>]) -> Vec<Option<Role>> {
+fn judge_group(input: &Input, members: &[usize], buttons: Option<&str>, sections: &[Option<Section>]) -> (Vec<Option<Role>>, Option<usize>) {
     let fields: Vec<form::Field> = members.iter().map(|index| input.fields[*index].clone()).collect();
     let placed: Vec<Option<Section>> = members.iter().map(|index| sections.get(*index).copied().flatten()).collect();
     let mut roles: Vec<Option<Role>> = checkout::classify(&fields, &placed).into_iter().map(|part| part.map(Role::Card)).collect();
     if roles.iter().flatten().any(|role| matches!(role, Role::Card(part) if part.card())) {
-        return roles;
+        return (roles, None);
     }
     let typed: Vec<usize> = (0..fields.len()).filter(|index| fields[*index].html_type() != "select").collect();
     let buttons = buttons.unwrap_or(&input.buttons).to_lowercase();
@@ -96,9 +103,11 @@ fn judge_group(input: &Input, members: &[usize], buttons: Option<&str>, sections
         let signs_up = !verdict.passwords.is_empty() && current.is_empty();
         if signs_in && !signs_up {
             roles[typed[index]] = Some(Role::Username);
+        } else if signs_up {
+            return (roles, Some(typed[index]));
         }
     }
-    roles
+    (roles, None)
 }
 
 #[cfg(test)]
@@ -177,6 +186,9 @@ mod tests {
     fn sign_up_and_change_forms_get_no_saved_password() {
         let signup = page("Create your account", "Sign up", vec![spec("email", "email", "Email", "email"), spec("password", "password", "Password", "new-password"), spec("password", "confirm", "Confirm password", "new-password")]);
         assert_eq!(signup, [None, Some("new_password"), Some("new_password")]);
+        let fields = [spec("email", "email", "Email", "email"), spec("password", "password", "Password", "new-password"), spec("password", "confirm", "Confirm password", "new-password")];
+        let input = Input { fields: fields.into_iter().map(field).collect(), screen: "Create your account".into(), buttons: "Sign up".into(), ..Input::default() };
+        assert_eq!(judge_with_sign_ups(&input, &[0, 0, 0], &[], &[]).1, [0], "the sign-up names its new login so it can be saved, without offering saved ones");
         let change = page("Change password", "Update password", vec![spec("password", "old", "Current password", "current-password"), spec("password", "new", "New password", "new-password")]);
         assert_eq!(change, [Some("password"), Some("new_password")]);
     }

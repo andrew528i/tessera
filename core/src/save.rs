@@ -25,12 +25,16 @@ pub struct Target {
     pub via_app: bool,
     #[serde(default)]
     pub verified: Vec<VerifiedApp>,
+    #[serde(default)]
+    pub origin: Option<String>,
 }
 
 impl Target {
     pub fn url(&self) -> String {
         let mut urls = Vec::new();
-        if let Some(domain) = &self.domain {
+        if let Some(origin) = &self.origin {
+            urls.push(origin.clone());
+        } else if let Some(domain) = &self.domain {
             urls.push(format!("https://{}", domain.strip_prefix("www.").unwrap_or(domain)));
         }
         if let Some(package) = &self.package
@@ -508,6 +512,8 @@ mod tests {
     fn a_target_knows_the_address_of_a_new_login() {
         assert_eq!(target(Some("www.github.com"), None).url(), "https://github.com");
         assert_eq!(target(None, Some("org.telegram.messenger")).url(), "androidapp://org.telegram.messenger");
+        let local = Target { origin: Some("http://127.0.0.1:8770".into()), ..target(Some("127.0.0.1"), None) };
+        assert_eq!(local.url(), "http://127.0.0.1:8770", "a page without TLS or on its own port keeps its exact origin");
         let mut webview = target(Some("accounts.google.com"), Some("com.factorialhr.factorialapp"));
         webview.via_app = true;
         assert_eq!(webview.url(), "https://accounts.google.com\nandroidapp://com.factorialhr.factorialapp");

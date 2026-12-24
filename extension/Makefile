@@ -1,7 +1,7 @@
 BUILD ?= build
 HOST ?= $(shell command -v tessera-browser-host)
 NAME = dev.panzer.tessera
-SOURCES = popup.html popup.js menu.html menu.js sheet.html sheet.js sheet.css early.js webauthn.js passkeys-content.js content.js background.js passkeys.js offscreen.html offscreen.js page.js common.js ui.js tessera.css icons _locales
+SOURCES = popup.html popup.js menu.html menu.js sheet.html sheet.js sheet.css early.js webauthn.js covered.js passkeys-content.js content.js background.js passkeys.js offscreen.html offscreen.js page.js common.js ui.js tessera.css icons _locales
 FIREFOX_HOSTS = $(HOME)/.mozilla/native-messaging-hosts $(HOME)/.config/mozilla/native-messaging-hosts $(HOME)/.librewolf/native-messaging-hosts
 CHROMIUM_HOSTS = $(HOME)/.config/BraveSoftware/Brave-Browser/NativeMessagingHosts $(HOME)/.config/chromium/NativeMessagingHosts $(HOME)/.config/google-chrome/NativeMessagingHosts
 

@@ -1,5 +1,6 @@
 use tessera_core::browser::{self, Role};
 use tessera_core::checkout::{self, Around, Card, Filled, Part, Phone};
+use tessera_core::form;
 
 use crate::message::Page;
 
@@ -7,7 +8,7 @@ use crate::message::Page;
 pub struct LoginTargets {
     pub username: Option<usize>,
     pub password: Option<usize>,
-    pub code: Option<usize>,
+    pub codes: Vec<usize>,
     pub reason: Option<&'static str>,
 }
 
@@ -28,8 +29,13 @@ pub fn login_targets(page: &Page, roles: &[Option<Role>], anchor: Option<usize>)
         let reason = if roles.contains(&Some(Role::NewPassword)) { "signup" } else { "no_form" };
         return LoginTargets { reason: Some(reason), ..LoginTargets::default() };
     };
-    let first = |role: Role| (0..roles.len()).find(|index| page.groups[*index] == group && roles[*index] == Some(role));
-    LoginTargets { username: first(Role::Username), password: first(Role::Password), code: first(Role::Code), reason: None }
+    let all = |role: Role| (0..roles.len()).filter(|index| page.groups[*index] == group && roles[*index] == Some(role)).collect::<Vec<_>>();
+    LoginTargets { username: all(Role::Username).first().copied(), password: all(Role::Password).first().copied(), codes: all(Role::Code), reason: None }
+}
+
+pub fn sure_code(page: &Page, roles: &[Option<Role>]) -> bool {
+    let codes: Vec<usize> = (0..roles.len()).filter(|index| roles[*index] == Some(Role::Code)).collect();
+    !codes.is_empty() && roles.iter().flatten().all(|role| *role == Role::Code) && form::classify(&page.input).certain_codes() == codes
 }
 
 pub struct CardValue {
@@ -114,7 +120,7 @@ mod tests {
         assert_eq!(roles(&page)[0], None, "the newsletter box next to the login form is not a login field");
         let roles = roles(&page);
         let targets = login_targets(&page, &roles, Some(2));
-        assert_eq!(targets, LoginTargets { username: Some(1), password: Some(2), code: None, reason: None });
+        assert_eq!(targets, LoginTargets { username: Some(1), password: Some(2), codes: Vec::new(), reason: None });
         assert_eq!(login_targets(&page, &roles, None), targets, "the popup picks the form with the password");
         assert_eq!(login_targets(&page, &roles, Some(0)), targets, "an anchor outside a login form falls back to the login form");
     }
@@ -126,7 +132,21 @@ mod tests {
         assert_eq!(login_targets(&password, &roles_of, Some(0)), LoginTargets { password: Some(0), ..LoginTargets::default() });
         let code = page(r#"[{"type":"text","name":"otp","autocomplete":"one-time-code","max_length":6}]"#, "Two-step verification", "Verify");
         let roles_of = roles(&code);
-        assert_eq!(login_targets(&code, &roles_of, Some(0)), LoginTargets { code: Some(0), ..LoginTargets::default() });
+        assert_eq!(login_targets(&code, &roles_of, Some(0)), LoginTargets { codes: vec![0], ..LoginTargets::default() });
+    }
+
+    #[test]
+    fn only_a_certain_code_step_is_filled_without_asking() {
+        let code = page(r#"[{"type":"text","name":"otp","autocomplete":"one-time-code","max_length":6}]"#, "Two-step verification", "Verify");
+        assert!(sure_code(&code, &roles(&code)));
+        let boxes = page(&format!("[{}]", (0..6).map(|index| format!(r#"{{"type":"text","name":"digit{index}","aria_label":"Digit {}","inputmode":"numeric","max_length":1,"group":0,"focused":{}}}"#, index + 1, index == 0)).collect::<Vec<_>>().join(",")), "Two-step verification Two-step verification", "Verify");
+        let roles_of = roles(&boxes);
+        assert!(sure_code(&boxes, &roles_of));
+        assert_eq!(login_targets(&boxes, &roles_of, Some(2)).codes, (0..6).collect::<Vec<_>>());
+        let bare = page(r#"[{"type":"number","name":"field8","max_length":6}]"#, "Two-step verification", "Verify");
+        assert!(roles(&bare).contains(&Some(Role::Code)) && !sure_code(&bare, &roles(&bare)), "a bare number is offered in the menu, never filled by itself");
+        let mixed = page(r#"[{"type":"text","autocomplete":"username"},{"type":"text","name":"otp","autocomplete":"one-time-code","max_length":6}]"#, "Sign in", "Sign in");
+        assert!(!sure_code(&mixed, &roles(&mixed)), "a page that still asks for the login is not a code step");
     }
 
     #[test]

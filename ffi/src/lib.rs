@@ -1017,7 +1017,7 @@ fn save_request(
     verified: Vec<VerifiedHosts>,
 ) -> Outcome<tessera_core::save::SaveRequest> {
     Ok(tessera_core::save::SaveRequest {
-        target: tessera_core::save::Target { domain, package: package_name, via_app, verified: verified_apps(verified) },
+        target: tessera_core::save::Target { domain, package: package_name, via_app, verified: verified_apps(verified), origin: None },
         title,
         username,
         password: Zeroizing::new(password),
@@ -2979,13 +2979,13 @@ pub fn totp_replacement(old_value: String, new_value: String, site: String) -> O
 
 #[uniffi::export]
 pub fn match_score(title: String, urls: Vec<String>, domain: Option<String>, package_name: Option<String>, via_app: bool, verified: Vec<VerifiedHosts>) -> i32 {
-    let target = tessera_core::save::Target { domain, package: package_name, via_app, verified: verified_apps(verified) };
+    let target = tessera_core::save::Target { domain, package: package_name, via_app, verified: verified_apps(verified), origin: None };
     tessera_core::save::score_urls(&title, &urls, &target)
 }
 
 #[uniffi::export]
 pub fn match_belongs(urls: Vec<String>, domain: Option<String>, package_name: Option<String>, via_app: bool, verified: Vec<VerifiedHosts>) -> bool {
-    let target = tessera_core::save::Target { domain, package: package_name, via_app, verified: verified_apps(verified) };
+    let target = tessera_core::save::Target { domain, package: package_name, via_app, verified: verified_apps(verified), origin: None };
     tessera_core::save::belongs_urls(&urls, &target)
 }
 

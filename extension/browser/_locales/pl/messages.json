@@ -344,5 +344,54 @@
   },
   "noCardsBody": {
     "message": "Dodaj kartę w aplikacji Tessera, aby wypełnić ją tutaj."
+  },
+  "codeFilled": {
+    "message": "Wpisano kod z $TITLE$",
+    "placeholders": {
+      "title": {
+        "content": "$1"
+      }
+    }
+  },
+  "undoFill": {
+    "message": "Cofnij"
+  },
+  "saveAsk": {
+    "message": "Zapisać to logowanie w Tessera?"
+  },
+  "updateAsk": {
+    "message": "Zaktualizować hasło dla $USER$ w $SITE$?",
+    "placeholders": {
+      "user": {
+        "content": "$1"
+      },
+      "site": {
+        "content": "$2"
+      }
+    }
+  },
+  "saveLogin": {
+    "message": "Zapisz"
+  },
+  "updatePassword": {
+    "message": "Aktualizuj"
+  },
+  "notNow": {
+    "message": "Nie teraz"
+  },
+  "neverSite": {
+    "message": "Nigdy dla tej witryny"
+  },
+  "savedTitle": {
+    "message": "Zapisano w Tessera"
+  },
+  "updatedTitle": {
+    "message": "Zaktualizowano hasło w Tessera"
+  },
+  "addedTitle": {
+    "message": "Dodano nazwę użytkownika w Tessera"
+  },
+  "strongPassword": {
+    "message": "Silne hasło"
   }
 }

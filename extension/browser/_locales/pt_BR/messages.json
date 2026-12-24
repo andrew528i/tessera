@@ -344,5 +344,54 @@
   },
   "noCardsBody": {
     "message": "Adicione um cartão no app Tessera para preenchê-lo aqui."
+  },
+  "codeFilled": {
+    "message": "Código de $TITLE$ preenchido",
+    "placeholders": {
+      "title": {
+        "content": "$1"
+      }
+    }
+  },
+  "undoFill": {
+    "message": "Desfazer"
+  },
+  "saveAsk": {
+    "message": "Salvar este login no Tessera?"
+  },
+  "updateAsk": {
+    "message": "Atualizar a senha de $USER$ em $SITE$?",
+    "placeholders": {
+      "user": {
+        "content": "$1"
+      },
+      "site": {
+        "content": "$2"
+      }
+    }
+  },
+  "saveLogin": {
+    "message": "Salvar"
+  },
+  "updatePassword": {
+    "message": "Atualizar"
+  },
+  "notNow": {
+    "message": "Agora não"
+  },
+  "neverSite": {
+    "message": "Nunca para este site"
+  },
+  "savedTitle": {
+    "message": "Salvo no Tessera"
+  },
+  "updatedTitle": {
+    "message": "Senha atualizada no Tessera"
+  },
+  "addedTitle": {
+    "message": "Usuário adicionado no Tessera"
+  },
+  "strongPassword": {
+    "message": "Senha forte"
   }
 }

@@ -449,5 +449,69 @@
   },
   "offeredAgain": {
     "message": "Tessera znów będzie proponować zapisywanie logowań na tej witrynie."
+  },
+  "editLogin": {
+    "message": "Edytuj $TITLE$",
+    "placeholders": {
+      "title": {
+        "content": "$1"
+      }
+    }
+  },
+  "fieldTitle": {
+    "message": "Tytuł"
+  },
+  "fieldUsername": {
+    "message": "Nazwa użytkownika"
+  },
+  "fieldPassword": {
+    "message": "Hasło"
+  },
+  "fieldWebsite": {
+    "message": "Witryna"
+  },
+  "showPassword": {
+    "message": "Pokaż lub ukryj hasło"
+  },
+  "generatePassword": {
+    "message": "Utwórz silne hasło"
+  },
+  "cancel": {
+    "message": "Anuluj"
+  },
+  "saveChanges": {
+    "message": "Zapisz"
+  },
+  "editSaved": {
+    "message": "Zapisano zmiany w $TITLE$: $FIELDS$. Poprzednie wartości są w historii.",
+    "placeholders": {
+      "title": {
+        "content": "$1"
+      },
+      "fields": {
+        "content": "$2"
+      }
+    }
+  },
+  "editNothing": {
+    "message": "Nic się nie zmieniło, więc nic nie zapisano."
+  },
+  "editTitleNeeded": {
+    "message": "Logowanie musi mieć tytuł."
+  },
+  "editFailed": {
+    "message": "Zmiany nie zostały zapisane. Spróbuj ponownie."
+  },
+  "editChangedMeanwhile": {
+    "message": "To logowanie zostało zmienione na innym urządzeniu podczas edycji. Wczytaj nowe wartości: to, co wpisano, zostanie."
+  },
+  "loadNewValues": {
+    "message": "Wczytaj nowe wartości"
+  },
+  "editGone": {
+    "message": "Tego logowania nie ma już w Tessera."
+  },
+  "websiteInvalid": {
+    "message": "Witryna musi być adresem internetowym, np. example.com."
   }
 }

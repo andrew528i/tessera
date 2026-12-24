@@ -7,7 +7,7 @@ use serde_json::Value;
 use tempfile::TempDir;
 use tessera_api::{
     ApiError, BrowserPairing, BrowserPendingView, BrowserView, Client, Code, Created, DeviceView, Entry, EntryRef, ErrorCode, Exported, ExportedPasskey, FieldInput, Generated, GeneratedView, GroupView, HealthView,
-    HiddenDeleted, ImportReport, InviteView, ItemView, ListenView, MoveRef, Moved, PageCardSecret, PageCardView, PageLogin, PagePasskeys, PageSaveInput, PageSaveMatch, PageSaved, PageSecret, PasskeyCreated, PasskeySigned, Request, Revealed, SearchCandidate, SmsCode, Status, Style, SyncReport, WebsiteIconView,
+    HiddenDeleted, ImportReport, InviteView, ItemView, ListenView, MoveRef, Moved, PageCardSecret, PageCardView, PageEditView, PageEdited, PageFieldChange, PageLogin, PagePasskeys, PageSaveInput, PageSaveMatch, PageSaved, PageSecret, PasskeyCreated, PasskeySigned, Request, Revealed, SearchCandidate, SmsCode, Status, Style, SyncReport, WebsiteIconView,
 };
 use tessera_core::Kind;
 use tessera_core::members::DeviceKind;
@@ -1354,6 +1354,30 @@ fn a_browser_page_saves_a_sign_up_and_only_asks_before_it_changes_a_login() {
     assert!(item.history > 0, "the old password stays in History");
     assert_eq!(check(&mut browser, "https://github.com", input(Some("sam"), "third-Secret-3", false)).unwrap().entry, None, "another account of the same site is a new login");
 
+    let editable: PageEditView = browser.call(&Request::PageEditable { token: secret(BROWSER), id: saved.id }).unwrap();
+    assert_eq!((editable.username.as_str(), editable.password.as_str(), editable.website.as_str()), ("alex", "second-Secret-2", "https://github.com"));
+    let change = |field: &str, before: &str, after: &str| PageFieldChange { field: field.into(), before: secret(before), after: secret(after) };
+    let edit = |client: &mut Client, id, changes: Vec<PageFieldChange>| client.call::<PageEdited>(&Request::PageEdit { token: secret(BROWSER), id, changes });
+    let reveal = |client: &mut Client, name: &str| client.call::<Revealed>(&Request::Reveal { id: saved.id, field: name.into(), version: None }).unwrap().value.to_string();
+    desk.call::<()>(&Request::Update { id: saved.id, fields: vec![FieldInput { name: field::PASSWORD.into(), value: Some(secret("phone-Secret-6")), protected: true }], revision: None }).unwrap();
+    let edited = edit(&mut browser, saved.id, vec![change("title", "github.com", "GitHub")]).unwrap();
+    assert_eq!((edited.title.as_str(), edited.changed.as_slice()), ("GitHub", ["title".to_owned()].as_slice()), "the outcome names the field that changed");
+    assert_eq!(reveal(&mut desk, field::PASSWORD), "phone-Secret-6", "a title edit never writes back the password that changed on another device");
+    assert_eq!(edit(&mut browser, saved.id, vec![change("password", "second-Secret-2", "browser-Secret-7")]).unwrap_err().code, ErrorCode::Conflict, "a field changed on both sides is not overwritten");
+    assert_eq!(reveal(&mut desk, field::PASSWORD), "phone-Secret-6");
+    desk.call::<()>(&Request::Update { id: saved.id, fields: vec![FieldInput { name: field::URLS.into(), value: Some(secret("https://github.com\nhttps://gist.github.com")), protected: false }], revision: None }).unwrap();
+    edit(&mut browser, saved.id, vec![change("website", "https://gist.github.com", "gist.github.com/alex")]).unwrap();
+    assert_eq!(reveal(&mut desk, field::URLS), "https://github.com\nhttps://gist.github.com/alex", "only the edited website line changes, a bare domain becomes a web address");
+    assert_eq!(edit(&mut browser, saved.id, vec![change("website", "https://github.com", "not a website")]).unwrap_err().code, ErrorCode::Invalid);
+    assert_eq!(edit(&mut browser, saved.id, vec![change("website", "https://github.com", "https://a.example"), change("website", "", "https://b.example")]).unwrap_err().code, ErrorCode::Invalid);
+    assert_eq!(edit(&mut browser, saved.id, vec![change("title", "GitHub", " ")]).unwrap_err().code, ErrorCode::Invalid, "a login keeps a title");
+    let history = desk.call::<ItemView>(&Request::Item { id: saved.id }).unwrap().history;
+    assert!(edit(&mut browser, saved.id, vec![change("title", "GitHub", "GitHub")]).unwrap().changed.is_empty());
+    assert_eq!(desk.call::<ItemView>(&Request::Item { id: saved.id }).unwrap().history, history, "saving without changes writes nothing");
+    let gone = save(&mut browser, "https://gone.example.com", input(Some("gone"), "gone-Secret-8", true), None).unwrap().id;
+    desk.call::<()>(&Request::Trash { id: gone }).unwrap();
+    assert_eq!(edit(&mut browser, gone, vec![change("title", "gone.example.com", "Gone")]).unwrap_err().code, ErrorCode::NotFound, "a login trashed meanwhile is not edited");
+
     let local = save(&mut browser, "http://127.0.0.1:8770", input(Some("dev"), "local-Secret-4", true), None).unwrap();
     assert_eq!(password_on(&mut browser, "http://127.0.0.1:8770", local.id).as_deref(), Some("local-Secret-4"), "a page without TLS keeps its own origin");
     browser.call::<()>(&Request::PageUnsave { token: secret(BROWSER), id: local.id }).unwrap();
@@ -1362,6 +1386,7 @@ fn a_browser_page_saves_a_sign_up_and_only_asks_before_it_changes_a_login() {
 
     desk.call::<()>(&Request::Lock).unwrap();
     assert_eq!(save(&mut browser, "https://github.com", input(Some("alex"), "fourth-Secret-5", false), Some(saved.id)).unwrap_err().code, ErrorCode::Locked, "nothing is saved while Tessera is locked");
+    assert_eq!(edit(&mut browser, saved.id, vec![change("title", "GitHub", "Locked")]).unwrap_err().code, ErrorCode::Locked, "nothing is edited while Tessera is locked");
 }
 
 #[test]

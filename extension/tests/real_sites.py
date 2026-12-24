@@ -84,6 +84,22 @@ SITES = [
         "login": "https://x.com",
         "field": "document.querySelector('input[name=text], input[autocomplete~=username]')",
     },
+    {"name": "facebook.com", "url": "https://www.facebook.com/login/", "login": "https://www.facebook.com", "field": "document.querySelector('input[name=email]')"},
+    {"name": "instagram.com", "url": "https://www.instagram.com/accounts/login/", "login": "https://www.instagram.com", "field": "document.querySelector('input[name=username], input[name=email]')"},
+    {"name": "linkedin.com", "url": "https://www.linkedin.com/login", "login": "https://www.linkedin.com", "field": "[...document.querySelectorAll('input[type=email], input[name=session_key]')].find((input) => input.getBoundingClientRect().width > 0)"},
+    {"name": "paypal.com", "url": "https://www.paypal.com/signin", "login": "https://www.paypal.com", "field": "document.getElementById('email')"},
+    {"name": "dropbox.com", "url": "https://www.dropbox.com/login", "login": "https://www.dropbox.com", "field": "document.querySelector('input[type=email], input[name=susi_email]')"},
+    {"name": "wikipedia.org", "url": "https://en.wikipedia.org/wiki/Special:UserLogin", "login": "https://auth.wikimedia.org", "field": "document.getElementById('wpName1')"},
+    {"name": "ebay.com", "url": "https://signin.ebay.com/signin/", "login": "https://signin.ebay.com", "field": "document.getElementById('userid')"},
+    {
+        "name": "vk.com",
+        "url": "https://id.vk.com/auth",
+        "login": "https://id.vk.com",
+        "field": "document.querySelector('input[name=login], input[type=tel]')",
+        "accounts": ("+7 900 000-00-01", "+7 900 000-00-02"),
+        "probe": "02",
+    },
+    {"name": "mail.ru", "url": "https://account.mail.ru/login", "login": "https://id.vk.ru", "field": "document.getElementById('email') ?? document.querySelector('input[name=username]')"},
 ]
 
 

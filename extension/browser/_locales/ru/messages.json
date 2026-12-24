@@ -449,5 +449,69 @@
   },
   "offeredAgain": {
     "message": "Tessera снова будет предлагать сохранять входы на этом сайте."
+  },
+  "editLogin": {
+    "message": "Изменить «$TITLE$»",
+    "placeholders": {
+      "title": {
+        "content": "$1"
+      }
+    }
+  },
+  "fieldTitle": {
+    "message": "Название"
+  },
+  "fieldUsername": {
+    "message": "Логин"
+  },
+  "fieldPassword": {
+    "message": "Пароль"
+  },
+  "fieldWebsite": {
+    "message": "Сайт"
+  },
+  "showPassword": {
+    "message": "Показать или скрыть пароль"
+  },
+  "generatePassword": {
+    "message": "Создать надёжный пароль"
+  },
+  "cancel": {
+    "message": "Отмена"
+  },
+  "saveChanges": {
+    "message": "Сохранить"
+  },
+  "editSaved": {
+    "message": "Изменения в «$TITLE$» сохранены: $FIELDS$. Старые значения — в истории.",
+    "placeholders": {
+      "title": {
+        "content": "$1"
+      },
+      "fields": {
+        "content": "$2"
+      }
+    }
+  },
+  "editNothing": {
+    "message": "Ничего не изменилось, поэтому ничего не сохранено."
+  },
+  "editTitleNeeded": {
+    "message": "У входа должно быть название."
+  },
+  "editFailed": {
+    "message": "Изменения не сохранены. Попробуйте ещё раз."
+  },
+  "editChangedMeanwhile": {
+    "message": "Пока вы редактировали, этот вход изменили на другом устройстве. Загрузите новые значения: то, что вы ввели, останется."
+  },
+  "loadNewValues": {
+    "message": "Загрузить новые значения"
+  },
+  "editGone": {
+    "message": "Этого входа больше нет в Tessera."
+  },
+  "websiteInvalid": {
+    "message": "Сайт должен быть веб-адресом, например example.com."
   }
 }

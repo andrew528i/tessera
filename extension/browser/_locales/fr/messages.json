@@ -449,5 +449,69 @@
   },
   "offeredAgain": {
     "message": "Tessera proposera de nouveau d’enregistrer les identifiants sur ce site."
+  },
+  "editLogin": {
+    "message": "Modifier $TITLE$",
+    "placeholders": {
+      "title": {
+        "content": "$1"
+      }
+    }
+  },
+  "fieldTitle": {
+    "message": "Titre"
+  },
+  "fieldUsername": {
+    "message": "Identifiant"
+  },
+  "fieldPassword": {
+    "message": "Mot de passe"
+  },
+  "fieldWebsite": {
+    "message": "Site web"
+  },
+  "showPassword": {
+    "message": "Afficher ou masquer le mot de passe"
+  },
+  "generatePassword": {
+    "message": "Créer un mot de passe fort"
+  },
+  "cancel": {
+    "message": "Annuler"
+  },
+  "saveChanges": {
+    "message": "Enregistrer"
+  },
+  "editSaved": {
+    "message": "Modifications de $TITLE$ enregistrées : $FIELDS$. Les anciennes valeurs sont dans l’historique.",
+    "placeholders": {
+      "title": {
+        "content": "$1"
+      },
+      "fields": {
+        "content": "$2"
+      }
+    }
+  },
+  "editNothing": {
+    "message": "Rien n’a changé, donc rien n’a été enregistré."
+  },
+  "editTitleNeeded": {
+    "message": "Un identifiant doit avoir un titre."
+  },
+  "editFailed": {
+    "message": "Les modifications n’ont pas été enregistrées. Réessayez."
+  },
+  "editChangedMeanwhile": {
+    "message": "Cet identifiant a été modifié sur un autre appareil pendant votre modification. Chargez les nouvelles valeurs : ce que vous avez saisi est conservé."
+  },
+  "loadNewValues": {
+    "message": "Charger les nouvelles valeurs"
+  },
+  "editGone": {
+    "message": "Cet identifiant n’est plus dans Tessera."
+  },
+  "websiteInvalid": {
+    "message": "Le site web doit être une adresse web, comme example.com."
   }
 }

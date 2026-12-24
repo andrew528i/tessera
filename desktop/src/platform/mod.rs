@@ -55,6 +55,7 @@ pub enum Event {
     FocusFollowsMouse(bool),
     ReducedMotion(bool),
     QuickDeactivated,
+    Activation(String),
 }
 
 pub fn tray_available() -> bool {

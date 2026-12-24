@@ -11,8 +11,8 @@ Window {
     objectName: "mainWindow"
     width: 980
     height: 660
-    minimumWidth: compact ? compactWidth : 720
-    minimumHeight: compact ? compactHeight : 480
+    minimumWidth: setup ? 360 : compact ? compactWidth : 720
+    minimumHeight: setup ? 480 : compact ? compactHeight : 480
     visible: api ? api.mainVisible && ready : false
     title: qsTr("Tessera")
     color: theme.window
@@ -158,6 +158,33 @@ Window {
     property int roomyVisibility: Window.Windowed
     readonly property bool enlarged: visibility === Window.Maximized || visibility === Window.FullScreen
     property bool compact: false
+    readonly property bool setup: !!status.known && !status.vault
+    readonly property int setupWidth: Math.min(520, Screen.desktopAvailableWidth - 2 * theme.spaceHuge)
+    readonly property int setupHeight: Math.min(660, Screen.desktopAvailableHeight - 2 * theme.spaceHuge)
+    property size setupSize: Qt.size(0, 0)
+    property size afterSetup: Qt.size(980, 660)
+    onSetupChanged: Qt.callLater(setup ? enterSetup : leaveSetup)
+    function enterSetup() {
+        if (!setup || setupSize.width > 0 || visibility !== Window.Windowed) {
+            return
+        }
+        if (roomyWidth > 0) {
+            afterSetup = Qt.size(roomyWidth, roomyHeight)
+        }
+        roomyWidth = 0
+        roomyHeight = 0
+        compact = false
+        resizeTo(setupWidth, setupHeight)
+        setupSize = Qt.size(setupWidth, setupHeight)
+    }
+    function leaveSetup() {
+        const untouched = setupSize.width > 0 && visibility === Window.Windowed && width === setupSize.width && height === setupSize.height
+        setupSize = Qt.size(0, 0)
+        if (untouched && !locked) {
+            resizeTo(Math.min(afterSetup.width, Screen.desktopAvailableWidth - 2 * theme.spaceHuge), Math.min(afterSetup.height, Screen.desktopAvailableHeight - 2 * theme.spaceHuge))
+        }
+        Qt.callLater(fitToLock)
+    }
     property bool reshaping: false
     property bool ready: false
     property bool sized: false
@@ -210,6 +237,13 @@ Window {
     }
     function fitToLock() {
         if (normalizing) {
+            return
+        }
+        if (setup) {
+            compact = false
+            if (reshaping) {
+                reshapeTimer.restart()
+            }
             return
         }
         if (locked) {
@@ -372,6 +406,15 @@ Window {
         main.height = compactHeight
         reloadSettings()
         reloadStatus()
+        if (setup) {
+            afterSetup = Qt.size(roomyWidth, roomyHeight)
+            roomyWidth = 0
+            roomyHeight = 0
+            compact = false
+            main.width = setupWidth
+            main.height = setupHeight
+            setupSize = Qt.size(setupWidth, setupHeight)
+        }
     }
 
     onClosing: function(close) {
@@ -1502,6 +1545,22 @@ Window {
             }
         }
         return qsTr("System default")
+    }
+
+    function currentLanguageName() {
+        const code = settings.language || "system"
+        for (let index = 1; index < languages.length; ++index) {
+            if (languages[index][0] === code) {
+                return languages[index][1]
+            }
+        }
+        const system = Qt.locale().name
+        for (let index = 1; index < languages.length; ++index) {
+            if (system === languages[index][0] || system.split("_")[0] === languages[index][0]) {
+                return languages[index][1]
+            }
+        }
+        return languages[1][1]
     }
 
     function openHistory() {

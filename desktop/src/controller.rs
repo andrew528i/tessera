@@ -417,7 +417,15 @@ impl Controller {
         self.quick_left = self.window.visible.then(|| self.clock.uptime());
     }
 
+    pub fn needs_setup(&self) -> bool {
+        self.status.as_ref().is_some_and(|status| !status.vault)
+    }
+
     fn reveal(&mut self) {
+        if self.needs_setup() {
+            self.open_main("welcome".to_owned());
+            return;
+        }
         self.last_activity = self.clock.uptime();
         self.cancel_pending_value();
         if self.follows_windows && self.own_window_active && !self.window.visible && !self.target.is_empty() {
@@ -6048,6 +6056,21 @@ mod tests {
         );
         let events = updates(&fixture.controller.take_effects());
         assert!(events.iter().any(|update| update.starts_with("error ")), "a busy vault reports why: {events:?}");
+    }
+
+    #[test]
+    fn the_shortcut_without_a_vault_opens_the_setup_window() {
+        let mut fixture = Fixture::empty_daemon();
+        fixture.controller.refresh_status();
+        fixture.settle();
+        assert!(fixture.controller.needs_setup());
+        fixture.controller.quick();
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update == "main welcome"), "the setup window opens instead of a quick window: {events:?}");
+        assert!(!events.iter().any(|update| update.starts_with("open ")), "no quick window without a vault: {events:?}");
+        fixture.controller.show();
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update == "main welcome"), "{events:?}");
     }
 
     #[test]

@@ -244,19 +244,17 @@ TestCase {
         press("welcomeCreateButton")
         named("createPassword").field.text = "correct horse"
         named("createRepeat").field.text = "correct horse"
-        named("createName").field.text = "Desk"
         press("createSubmit")
         const created = fake.last("initVault")
         verify(created !== null)
-        compare(created, ["initVault", "correct horse", "correct horse", "Desk", false, "", ""])
+        compare(created, ["initVault", "correct horse", "correct horse", "", false, "", ""])
 
         main.welcomeMode = "choices"
         press("welcomeJoinButton")
         named("joinLink").field.text = "tessera://PAIR"
         named("joinPassword").field.text = "correct horse"
-        named("joinName").field.text = "Desk"
         press("joinSubmit")
-        compare(fake.last("joinVault"), ["joinVault", "tessera://PAIR", "correct horse", "Desk"])
+        compare(fake.last("joinVault"), ["joinVault", "tessera://PAIR", "correct horse", ""])
     }
 
     function test_welcome_offers_the_quiet_hidden_space_option() {
@@ -269,7 +267,6 @@ TestCase {
         verify(!named("createHiddenRepeat").visible)
         named("createPassword").field.text = "correct horse"
         named("createRepeat").field.text = "correct horse"
-        named("createName").field.text = "Desk"
         press("createHiddenToggle")
         settle()
         verify(named("createHiddenIntro").visible, "one line says what a hidden space is")
@@ -278,7 +275,7 @@ TestCase {
         named("createHiddenPassword").field.text = "quiet hidden"
         named("createHiddenRepeat").field.text = "quiet hidden"
         press("createSubmit")
-        compare(fake.last("initVault"), ["initVault", "correct horse", "correct horse", "Desk", false, "quiet hidden", "quiet hidden"])
+        compare(fake.last("initVault"), ["initVault", "correct horse", "correct horse", "", false, "quiet hidden", "quiet hidden"])
         main.welcomeMode = "choices"
         main.welcomeImport = false
         settle()
@@ -758,20 +755,19 @@ TestCase {
         verify(named("welcomeSubtitle").height + 0.5 >= named("welcomeSubtitle").contentHeight)
         const choices = centerOf("welcomeChoices")
         verify(Math.abs(choices.x - main.width / 2) <= 1.5, "welcome is centered horizontally")
-        verify(Math.abs(choices.y - main.height / 2) <= 1.5, "welcome is centered vertically")
-        verify(choices.width <= 600.5)
-        const create = named("welcomeCreateButton")
-        verify(create.width >= 220 && create.width <= 300, "the primary welcome button has a sensible desktop width")
-        verify(create.width < choices.width - 100, "the primary button is not full width")
+        compare(named("welcomeChoices").width, 400, "the setup column has one constant width")
+        compare(named("welcomeCreateButton").width, 400, "the main action spans the column")
         compare(named("welcomeImportButton").variant, "quiet")
-        compare(named("welcomeJoinButton").variant, "quiet")
         compare(named("welcomeJoinButton").text, "I already use Tessera on another device")
         press("welcomeImportButton")
         settle()
         const form = centerOf("welcomeCreate")
         verify(Math.abs(form.x - main.width / 2) <= 1.5, "the create form is centered horizontally")
-        verify(Math.abs(form.y - main.height / 2) <= 1.5, "the create form is centered vertically")
-        verify(form.width <= 420.5)
+        compare(named("welcomeCreate").width, 400)
+        compare(named("createTitle").text, "First a master password, then the import")
+        main.welcomeMode = "choices"
+        main.welcomeImport = false
+        settle()
 
         fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
         main.reloadStatus()
@@ -874,9 +870,8 @@ TestCase {
             press("welcomeImportButton")
             named("createPassword").field.text = "correct horse"
             named("createRepeat").field.text = "correct horse"
-            named("createName").field.text = "Desk"
-            press("createSubmit")
-            compare(fake.last("initVault"), ["initVault", "correct horse", "correct horse", "Desk", true, "", ""])
+                press("createSubmit")
+            compare(fake.last("initVault"), ["initVault", "correct horse", "correct horse", "", true, "", ""])
             fake.finishOnboarding()
             settle()
             const view = named("mainImportExport")
@@ -3397,45 +3392,53 @@ TestCase {
         compare(main.height, 700)
     }
 
-    function test_welcome_forms_explain_a_disabled_action_and_restore_a_backup() {
+    function test_welcome_forms_mark_the_missing_field_and_restore_a_backup() {
         fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })
         main.reloadStatus()
         main.welcomeMode = "choices"
         settle()
         verify(named("welcomeRestoreButton").visible, "the welcome screen offers to restore a backup")
         verify(named("welcomeLanguage") !== null, "a language choice exists before a vault does")
+        verify(named("welcomeLanguage").text !== "System default", "the language button names a language")
         press("welcomeCreateButton")
         settle()
-        const create = named("createSubmit")
-        verify(!create.enabled, "Create vault is disabled while empty")
-        verify(named("createHint").visible && named("createHint").text.length > 0, "the disabled Create vault says why")
-        named("createPassword").field.text = "short"
-        named("createRepeat").field.text = "other"
-        settle()
-        compare(named("createRepeat").issue, "The passwords do not match")
-        verify(named("createHint").text.indexOf("do not match") < 0, "the mismatch is shown once, at the field")
+        verify(named("createPassword").field.activeFocus, "the master password field has the focus")
         named("createPassword").field.text = "correct horse"
-        named("createRepeat").field.text = "correct horse"
-        named("createName").field.text = "Desk"
+        named("createRepeat").field.forceActiveFocus()
+        named("createRepeat").field.text = "correct"
         settle()
-        verify(create.enabled)
+        compare(named("createRepeat").issue, "", "no mismatch while the second field is still being typed")
         named("createPassword").field.forceActiveFocus()
         settle()
+        compare(named("createRepeat").issue, "The passwords do not match", "the mismatch shows once the field is left")
+        verify(named("createStrength").visible, "a strength hint follows the master password")
+        named("createPassword").field.text = ""
+        named("createRepeat").field.text = ""
+        const before = fake.calls.length
+        press("createSubmit")
+        settle()
+        compare(fake.calls.length, before, "nothing is created while the password is missing")
+        compare(named("createPassword").issue, "Type a master password", "the missing field says so")
+        verify(named("createPassword").field.activeFocus, "and gets the focus")
+        named("createPassword").field.text = "correct horse"
+        named("createRepeat").field.text = "correct horse"
+        named("createRepeat").field.forceActiveFocus()
+        settle()
         keyClick(Qt.Key_Return)
-        compare(fake.last("initVault"), ["initVault", "correct horse", "correct horse", "Desk", false, "", ""], "Enter creates the vault")
+        compare(fake.last("initVault"), ["initVault", "correct horse", "correct horse", "", false, "", ""], "Enter creates the vault")
         main.welcomeMode = "choices"
         press("welcomeRestoreButton")
         settle()
-        verify(!named("restoreSubmit").enabled)
-        verify(named("restoreHint").visible, "the disabled Restore says why")
-        named("restorePassword").field.text = "correct horse"
-        main.welcomeMode = "restore"
-        const welcome = named("welcome")
-        welcome.restorePath = "/tmp/backup.tessera"
+        press("restoreSubmit")
         settle()
-        verify(named("restoreSubmit").enabled)
+        verify(named("restoreFileIssue").visible, "Restore without a file says what is missing next to the file button")
+        named("restorePassword").field.text = "correct horse"
+        named("welcome").restorePath = "/tmp/backup.tessera"
+        settle()
         press("restoreSubmit")
         compare(fake.last("restoreBackup"), ["restoreBackup", "/tmp/backup.tessera", "correct horse", ""])
+        main.welcomeMode = "choices"
+        settle()
     }
 
     function test_turning_the_hidden_space_off_clears_its_validation() {
@@ -3447,26 +3450,56 @@ TestCase {
         settle()
         named("createPassword").field.text = "correct horse"
         named("createRepeat").field.text = "correct horse"
-        named("createName").field.text = "Desk"
+        settle()
+        const above = named("createRepeat").mapToItem(main.contentItem, 0, 0).y
         press("createHiddenToggle")
         settle()
+        compare(named("createRepeat").mapToItem(main.contentItem, 0, 0).y, above, "opening the hidden space moves nothing above it")
         named("createHiddenPassword").field.text = "abc"
         named("createHiddenRepeat").field.text = "def"
+        const before = fake.calls.length
+        press("createSubmit")
         settle()
-        verify(!named("createSubmit").enabled, "the short hidden password disables Create vault")
+        compare(fake.calls.length, before, "a short hidden password creates nothing")
+        verify(named("createHiddenPassword").field.activeFocus, "the short hidden password gets the focus")
         press("createHiddenToggle")
         settle()
-        verify(named("createSubmit").enabled, "turning the hidden space off lets the vault be created")
         verify(!named("createHiddenPassword").visible)
         press("createHiddenToggle")
         settle()
-        compare(named("createHiddenPassword").field.text, "", "the hidden fields start empty when turned back on")
-        compare(named("createHint").text, "Type a hidden password or turn the hidden space off", "the disabled action still says why")
+        compare(named("createHiddenPassword").field.text, "", "the hidden fields start empty when opened again")
         press("createHiddenToggle")
         settle()
         press("createSubmit")
-        compare(fake.last("initVault"), ["initVault", "correct horse", "correct horse", "Desk", false, "", ""])
+        compare(fake.last("initVault"), ["initVault", "correct horse", "correct horse", "", false, "", ""])
         main.welcomeMode = "choices"
+        settle()
+    }
+
+    function test_every_setup_step_keeps_one_width_and_one_top_at_any_window_size() {
+        fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })
+        main.reloadStatus()
+        for (const size of [[520, 660], [360, 480], [700, 1400], [1920, 1080]]) {
+            main.width = size[0]
+            main.height = size[1]
+            let top = -1
+            for (const mode of ["choices", "create", "join", "restore"]) {
+                main.welcomeMode = mode
+                settle()
+                const card = named("welcomeCard")
+                const where = card.mapToItem(main.contentItem, 0, 0)
+                if (top < 0) {
+                    top = where.y
+                }
+                compare(where.y, top, "every step starts at the same height at " + size + " (" + mode + ")")
+                verify(Math.abs(where.x + card.width / 2 - main.width / 2) <= 1.5, "the step is centred at " + size)
+                verify(card.width <= main.width, "nothing runs off the side at " + size)
+                compare(named({ "choices": "welcomeChoices", "create": "welcomeCreate", "join": "welcomeJoin", "restore": "welcomeRestore" }[mode]).width, Math.min(400, named("welcome").width - 32), "one column width at " + size)
+            }
+        }
+        main.welcomeMode = "choices"
+        main.width = 980
+        main.height = 660
         settle()
     }
 

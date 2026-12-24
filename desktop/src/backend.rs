@@ -393,6 +393,9 @@ pub mod qobject {
         #[cxx_name = "trayAvailable"]
         fn tray_available(self: &Backend) -> bool;
         #[qinvokable]
+        #[cxx_name = "passwordStrength"]
+        fn password_strength(self: &Backend, password: &QString) -> i32;
+        #[qinvokable]
         #[cxx_name = "openMain"]
         fn open_main(self: Pin<&mut Backend>, section: &QString);
         #[qinvokable]
@@ -740,10 +743,15 @@ impl Backend {
                 self.as_mut().quick_deactivated();
                 return;
             }
+            Event::Activation(ref token) => {
+                native::use_activation_token(&QString::from(token.as_str()));
+                return;
+            }
             Event::Open(ref token) if !token.is_empty() => native::use_activation_token(&QString::from(token.as_str())),
             _ => {}
         }
-        let opened = matches!(event, Event::Open(_));
+        let setup = matches!(event, Event::Show | Event::Quick) && self.rust().controller.needs_setup();
+        let opened = matches!(event, Event::Open(_)) || setup;
         let behind = matches!(event, Event::Quick) && *self.window_visible() && !*self.window_active();
         self.as_mut().drive(move |controller| match event {
             Event::Show => controller.show(),
@@ -756,7 +764,7 @@ impl Backend {
             Event::Tray(id) => controller.tray_action(&id),
             Event::Open(_) => controller.open_main(String::new()),
             Event::ShortcutStatus(token, status) => controller.shortcut_changed(token, status),
-            Event::FocusFollowsMouse(_) | Event::ReducedMotion(_) | Event::QuickDeactivated => {}
+            Event::FocusFollowsMouse(_) | Event::ReducedMotion(_) | Event::QuickDeactivated | Event::Activation(_) => {}
         });
         if opened {
             native::use_activation_token(&QString::default());
@@ -1385,6 +1393,10 @@ impl qobject::Backend {
 
     pub fn tray_available(&self) -> bool {
         platform::tray_available()
+    }
+
+    pub fn password_strength(&self, password: &QString) -> i32 {
+        i32::from(tessera_core::health::password_strength(&Zeroizing::new(password.to_string())))
     }
 
     pub fn open_main(self: Pin<&mut Self>, section: &QString) {

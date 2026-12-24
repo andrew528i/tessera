@@ -2530,29 +2530,12 @@ ColumnLayout {
         onClosed: if (importExport.replaceOpen) importExport.cancelReplaceExport()
     }
 
-    Dialog {
+    TesseraDialog {
         id: rowPreviewDialog
         objectName: "importPreviewDialog"
         visible: importExport.rowOpen
-        parent: Overlay.overlay
-        modal: true
-        padding: theme.dialogPadding
-        width: Math.min(560, parent ? parent.width - 48 : 560)
-        x: parent ? Math.round((parent.width - width) / 2) : 0
-        y: parent ? Math.round((parent.height - height) / 2) : 0
-        header: null
-        footer: null
-        closePolicy: Popup.CloseOnEscape
+        preferredWidth: 560
         onClosed: importExport.closeRow()
-
-        Overlay.modal: Rectangle { color: theme.scrim }
-
-        background: Rectangle {
-            radius: theme.radiusL
-            color: theme.window
-            border.width: 1
-            border.color: theme.mid
-        }
 
         contentItem: ColumnLayout {
             objectName: "importPreviewSheet"

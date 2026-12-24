@@ -236,6 +236,9 @@ pub mod qobject {
         #[cxx_name = "looksMarkdown"]
         fn looks_markdown(self: &Backend, text: &QString) -> bool;
         #[qinvokable]
+        #[cxx_name = "setQuickInputRegion"]
+        fn set_quick_input_region(self: &Backend, x: i32, y: i32, width: i32, height: i32);
+        #[qinvokable]
         #[cxx_name = "highlightMarkdown"]
         unsafe fn highlight_markdown(self: &Backend, document: *mut QQuickTextDocument, colors: &QString);
         #[qinvokable]
@@ -1031,6 +1034,10 @@ impl qobject::Backend {
 
     pub fn looks_markdown(&self, text: &QString) -> bool {
         tessera_core::markdown::looks(&text.to_string())
+    }
+
+    pub fn set_quick_input_region(&self, x: i32, y: i32, width: i32, height: i32) {
+        native::set_quick_input_region(x, y, width, height);
     }
 
     pub unsafe fn highlight_markdown(&self, document: *mut qobject::QQuickTextDocument, colors: &QString) {

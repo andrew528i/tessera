@@ -45,6 +45,7 @@ ComboBox {
 
     popup: Popup {
         y: combo.height + theme.spaceXxs
+        bottomMargin: combo.Window.window && combo.Window.window.dialogArea !== undefined ? combo.Window.window.height - combo.Window.window.dialogArea.y - combo.Window.window.dialogArea.height : -1
         width: combo.width
         implicitHeight: contentItem.implicitHeight + 2 * padding
         padding: theme.spaceXs

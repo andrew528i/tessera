@@ -26,6 +26,7 @@
 #include <QtGui/QIcon>
 #include <QtGui/QWindow>
 #include <QtGui/QPainter>
+#include <QtGui/QRegion>
 #include <QtQml/QQmlEngine>
 #include <QtQml/qqml.h>
 #include <QtGui/QPixmap>
@@ -472,6 +473,15 @@ bool grabKeyboard(bool grab)
     }
     g_keyboardGrab = focused;
     return true;
+}
+
+void setQuickInputRegion(int x, int y, int width, int height)
+{
+    for (QWindow* window : QGuiApplication::topLevelWindows()) {
+        if (window->objectName() == QStringLiteral("overlayWindow")) {
+            window->setMask(QRegion(x, y, width, height));
+        }
+    }
 }
 
 std::uint64_t focusWindowXid()

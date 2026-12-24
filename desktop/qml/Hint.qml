@@ -9,8 +9,9 @@ ToolTip {
     property string label: ""
     property string keys: ""
     property bool wanted: false
-    readonly property bool above: target && target.Window.window
-        && target.mapToItem(null, 0, target.height).y + implicitHeight + theme.spaceS > target.Window.window.height
+    readonly property var surface: target ? target.Window.window : null
+    readonly property real floor: !surface ? 0 : surface.dialogArea !== undefined ? surface.dialogArea.y + surface.dialogArea.height : surface.height
+    readonly property bool above: !!surface && target.mapToItem(null, 0, target.height).y + implicitHeight + theme.spaceS > floor
 
     x: target ? Math.round((target.width - width) / 2) : 0
     y: target ? (above ? -height - theme.spaceS : target.height + theme.spaceS) : 0

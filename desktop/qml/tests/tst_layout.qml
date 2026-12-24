@@ -85,13 +85,13 @@ OverlayTestCase {
         compare(root.panelHeight, manyHeight, "and keeps it while searching")
     }
 
-    function test_the_window_is_the_panel_and_grows_downwards_from_a_fixed_top() {
+    function test_the_panel_grows_downwards_from_a_fixed_top() {
         const top = root.y
         open("")
-        const small = root.height
+        const small = root.panelHeight
         root.setEntries([].concat(...Array(12).fill(entries)), ["Personal", "Work"])
         open("")
-        const large = root.height
+        const large = root.panelHeight
         verify(large > small, large + " > " + small)
         compare(root.width, root.panelWidth)
         compare(root.y, top)
@@ -99,22 +99,22 @@ OverlayTestCase {
         click(child("generatorSettingsButton"))
         settle()
         compare(root.y, top)
-        compare(root.height, root.panelHeight)
+        compare(child("panel").height, root.panelHeight)
         verify(root.y + root.height <= Screen.virtualY + root.screenHeight, "the window stays on the screen")
     }
 
     function test_a_dialog_taller_than_the_panel_grows_the_window_instead_of_being_cut() {
         root.showUnlock()
         settle()
-        const listHeight = root.height
+        const listHeight = root.panelHeight
         root.showDuplicate("/Work/GitHub", "")
         tryVerify(() => root.dialogHeight > 0, 2000, "the dialog opens")
         settle()
         verify(root.dialogHeight + 2 * 16 > listHeight, root.dialogHeight + " is taller than the unlock panel " + listHeight)
-        compare(root.height, Math.ceil(root.dialogHeight + 2 * 16))
+        compare(root.panelHeight, Math.ceil(root.dialogHeight + 2 * 16))
         root.duplicateOpen = false
         settle()
-        compare(root.height, listHeight)
+        compare(root.panelHeight, listHeight)
     }
 
     function test_rows_keep_equal_side_margins_when_the_list_scrolls() {
@@ -137,5 +137,56 @@ OverlayTestCase {
         compare(icon.mapToItem(column, 0, 0).x, 0, "the row icon starts on the search field's left edge")
         const search = child("overlaySearch")
         compare(search.mapToItem(column, 0, 0).x, 0)
+    }
+
+    function test_every_quick_dialog_sits_inside_the_panel_with_its_scrim() {
+        open("")
+        root.showDuplicate("/Work/GitHub", "This entry already exists.")
+        const duplicate = findChild(root, "duplicateDialog") || child("duplicateDialog")
+        verifyDialogInPanel(duplicate)
+        root.duplicateOpen = false
+        tryVerify(() => !duplicate.visible, 2000)
+
+        root.showGroupDelete("Work", 2)
+        const groupDelete = findChild(root, "groupDeleteDialog")
+        verifyDialogInPanel(groupDelete)
+        groupDelete.close()
+        tryVerify(() => !groupDelete.visible, 2000)
+
+        const wifi = withChanges(entries[0], { "title": "Wi-Fi Home 5G", "path": "/Wi-Fi Home 5G", "username": "Home 5G", "tags": "wifi" })
+        root.wifiNetwork = (title, username) => username
+        root.wifiCode = (network, password) => "1010\n0101\n1010\n0101"
+        root.setEntries(entries.concat([wifi]), ["Personal", "Work"])
+        open("wi-fi home")
+        root.showDetails()
+        root.setDetails("/Wi-Fi Home 5G", [field("username", "Network", "Home 5G"), field("password", "Password", "correct horse", true)], [], "", 0)
+        settle()
+        click(item("detailsShareNetwork"))
+        const share = findChild(child("entryDetails"), "shareNetworkDialog")
+        verifyDialogInPanel(share)
+        share.close()
+        tryVerify(() => !share.visible, 2000)
+
+        root.setEntries(entries, ["Personal", "Work"])
+        open("")
+        root.startEdit(entries[0])
+        loadEditor(entries[0], "secret", "otpauth://totp/Google:old%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Google")
+        root.setEditorTotp("/Work/GitHub", "otpauth://totp/Google:new%40example.com?secret=KRSXG5DSMRVXIZLT&issuer=Google", true, "old@example.com", "new@example.com", "Google")
+        settle()
+        const replace = findChild(child("entryForm"), "totpReplaceDialog")
+        verifyDialogInPanel(replace)
+        replace.reject()
+        tryVerify(() => !replace.visible, 2000)
+
+        findChild(child("entryForm"), "previewLinkDialog").show({ "open": true, "target": "https://tours.example.com", "shown": "tours.example.com" })
+        const link = findChild(child("entryForm"), "previewLinkDialog")
+        verifyDialogInPanel(link)
+        link.close()
+        tryVerify(() => !link.visible, 2000)
+
+        root.trashDraftOpen = true
+        const trash = child("overlayTrashDraftDialog")
+        verifyDialogInPanel(trash)
+        root.trashDraftOpen = false
     }
 }

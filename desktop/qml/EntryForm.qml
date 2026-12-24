@@ -1693,54 +1693,57 @@ ColumnLayout {
                 text: qsTr("Advanced")
                 onClicked: form.totpOptions = !form.totpOptions
             }
-            Card {
-                objectName: "totpAdvancedPanel"
-                visible: form.totpVisible && form.totpOptions && totpField.text.trim().length > 0
+            Reveal {
+                open: form.totpVisible && form.totpOptions && totpField.text.trim().length > 0
 
-                FieldRow {
-                    label: qsTr("Seconds")
-                    first: true
-                    TesseraSpinBox {
-                        id: periodField
-                        objectName: "entryTotpPeriod"
-                        from: 1
-                        to: 300
-                        value: 30
-                        editable: true
-                        enabled: !form.busy
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 30
-                        font.pixelSize: theme.fontCaption
-                        Keys.onEscapePressed: form.closeRequested()
+                Card {
+                    objectName: "totpAdvancedPanel"
+
+                    FieldRow {
+                        label: qsTr("Seconds")
+                        first: true
+                        TesseraSpinBox {
+                            id: periodField
+                            objectName: "entryTotpPeriod"
+                            from: 1
+                            to: 300
+                            value: 30
+                            editable: true
+                            enabled: !form.busy
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 30
+                            font.pixelSize: theme.fontCaption
+                            Keys.onEscapePressed: form.closeRequested()
+                        }
                     }
-                }
-                FieldRow {
-                    label: qsTr("Digits")
-                    TesseraSpinBox {
-                        id: digitsField
-                        objectName: "entryTotpDigits"
-                        from: 6
-                        to: 8
-                        value: 6
-                        editable: true
-                        enabled: !form.busy
-                        Layout.preferredWidth: 110
-                        Layout.preferredHeight: 30
-                        font.pixelSize: theme.fontCaption
-                        Keys.onEscapePressed: form.closeRequested()
+                    FieldRow {
+                        label: qsTr("Digits")
+                        TesseraSpinBox {
+                            id: digitsField
+                            objectName: "entryTotpDigits"
+                            from: 6
+                            to: 8
+                            value: 6
+                            editable: true
+                            enabled: !form.busy
+                            Layout.preferredWidth: 110
+                            Layout.preferredHeight: 30
+                            font.pixelSize: theme.fontCaption
+                            Keys.onEscapePressed: form.closeRequested()
+                        }
                     }
-                }
-                FieldRow {
-                    label: qsTr("Algorithm")
-                    TesseraComboBox {
-                        id: algorithmField
-                        objectName: "entryTotpAlgorithm"
-                        model: ["SHA1", "SHA256", "SHA512"]
-                        enabled: !form.busy
-                        Layout.preferredWidth: 120
-                        Layout.preferredHeight: 30
-                        font.pixelSize: theme.fontCaption
-                        Keys.onEscapePressed: form.closeRequested()
+                    FieldRow {
+                        label: qsTr("Algorithm")
+                        TesseraComboBox {
+                            id: algorithmField
+                            objectName: "entryTotpAlgorithm"
+                            model: ["SHA1", "SHA256", "SHA512"]
+                            enabled: !form.busy
+                            Layout.preferredWidth: 120
+                            Layout.preferredHeight: 30
+                            font.pixelSize: theme.fontCaption
+                            Keys.onEscapePressed: form.closeRequested()
+                        }
                     }
                 }
             }

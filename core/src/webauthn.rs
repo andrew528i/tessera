@@ -50,11 +50,16 @@ pub struct Caller {
     pub origin: String,
     pub package: Option<String>,
     pub client_data_hash: Option<Vec<u8>>,
+    pub top_origin: Option<String>,
 }
 
 impl Caller {
     pub fn web(origin: &str) -> Self {
-        Self { origin: origin.to_owned(), package: None, client_data_hash: None }
+        Self { origin: origin.to_owned(), package: None, client_data_hash: None, top_origin: None }
+    }
+
+    pub fn framed(origin: &str, top_origin: &str) -> Self {
+        Self { top_origin: Some(top_origin.to_owned()), ..Self::web(origin) }
     }
 }
 
@@ -64,6 +69,7 @@ pub struct Passkey {
     pub credential_id: Vec<u8>,
     pub user_handle: Vec<u8>,
     pub user_name: String,
+    pub discoverable: bool,
     private_key: Zeroizing<Vec<u8>>,
 }
 
@@ -79,7 +85,14 @@ impl Passkey {
         let credential_id = item.value(field::PASSKEY_ID).filter(|id| !id.is_empty()).and_then(decode)?;
         let user_handle = item.value(field::PASSKEY_USER).and_then(decode)?;
         let private_key = Zeroizing::new(item.value(field::PASSKEY_KEY).filter(|key| !key.is_empty()).and_then(decode)?);
-        Some(Self { rp_id: rp_id.to_owned(), credential_id, user_handle, user_name: item.value(field::PASSKEY_NAME).unwrap_or_default().to_owned(), private_key })
+        Some(Self {
+            rp_id: rp_id.to_owned(),
+            credential_id,
+            user_handle,
+            user_name: item.value(field::PASSKEY_NAME).unwrap_or_default().to_owned(),
+            discoverable: discoverable(item),
+            private_key,
+        })
     }
 
     pub fn changes(&self) -> Vec<Change> {
@@ -89,8 +102,13 @@ impl Passkey {
             Change::set(field::PASSKEY_USER, encode(&self.user_handle)),
             Change::set(field::PASSKEY_NAME, self.user_name.as_str()),
             Change::secret(field::PASSKEY_KEY, encode(&self.private_key)),
+            if self.discoverable { Change::clear(field::PASSKEY_DISCOVERABLE) } else { Change::set(field::PASSKEY_DISCOVERABLE, "false") },
         ]
     }
+}
+
+pub fn discoverable(item: &Item) -> bool {
+    item.value(field::PASSKEY_DISCOVERABLE) != Some("false")
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -100,6 +118,30 @@ pub struct StoredPasskey {
     pub rp_id: String,
     pub credential_id: Vec<u8>,
     pub user_name: String,
+    pub discoverable: bool,
+    pub added: Added,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Added {
+    pub millis: u64,
+    pub updated: bool,
+}
+
+impl StoredPasskey {
+    pub fn offered(&self, allowed: &[Vec<u8>]) -> bool {
+        if allowed.is_empty() { self.discoverable } else { allowed.contains(&self.credential_id) }
+    }
+
+    pub fn twin(&self, all: &[StoredPasskey]) -> bool {
+        all.iter().any(|other| other.id != self.id && other.rp_id == self.rp_id && other.user_name.to_lowercase() == self.user_name.to_lowercase())
+    }
+}
+
+pub fn added(item: &Item) -> Option<Added> {
+    let key = item.fields.get(field::PASSKEY_KEY).filter(|key| key.value.as_deref().is_some_and(|value| !value.is_empty()))?;
+    let updated = item.history.iter().any(|version| version.fields.get(field::PASSKEY_KEY).is_some_and(|old| Some(old.value.as_str()) != key.value.as_deref()));
+    Some(Added { millis: key.stamp.millis, updated })
 }
 
 pub fn stored<'a>(items: impl IntoIterator<Item = &'a Item>) -> Vec<StoredPasskey> {
@@ -113,6 +155,8 @@ pub fn stored<'a>(items: impl IntoIterator<Item = &'a Item>) -> Vec<StoredPasske
                 rp_id: item.value(field::PASSKEY_RP).filter(|rp| !rp.is_empty())?.to_owned(),
                 credential_id: item.value(field::PASSKEY_ID).filter(|id| !id.is_empty()).and_then(decode)?,
                 user_name: item.value(field::PASSKEY_NAME).unwrap_or_default().to_owned(),
+                discoverable: discoverable(item),
+                added: added(item)?,
             })
         })
         .collect()
@@ -148,6 +192,8 @@ struct ClientData<'a> {
     origin: &'a str,
     #[serde(rename = "crossOrigin")]
     cross_origin: bool,
+    #[serde(rename = "topOrigin", skip_serializing_if = "Option::is_none")]
+    top_origin: Option<&'a str>,
     #[serde(rename = "androidPackageName", skip_serializing_if = "Option::is_none")]
     package: Option<&'a str>,
 }
@@ -218,6 +264,18 @@ pub fn check_creation(request: &str, caller: &Caller) -> Result<String, Refusal>
     creation(&options(request)?, caller)
 }
 
+pub fn wants_discoverable(request: &str) -> bool {
+    options(request).map(|options| asks_discoverable(&options)).unwrap_or(true)
+}
+
+fn asks_discoverable(options: &Value) -> bool {
+    let selection = options.get("authenticatorSelection");
+    match selection.and_then(|selection| selection.get("residentKey")).and_then(Value::as_str) {
+        Some(resident) => resident != "discouraged",
+        None => selection.and_then(|selection| selection.get("requireResidentKey")).and_then(Value::as_bool) != Some(false),
+    }
+}
+
 fn creation(options: &Value, caller: &Caller) -> Result<String, Refusal> {
     let rp_id = rp_id(options.get("rp").and_then(|rp| text(rp, "id")), caller)?;
     let algorithms = options.get("pubKeyCredParams").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
@@ -249,7 +307,14 @@ fn client_data(caller: &Caller, kind: &str, options: &Value) -> Result<Option<Ve
     if caller.client_data_hash.is_some() {
         return Ok(None);
     }
-    let data = ClientData { kind, challenge: challenge(options)?, origin: &caller.origin, cross_origin: false, package: caller.package.as_deref() };
+    let data = ClientData {
+        kind,
+        challenge: challenge(options)?,
+        origin: &caller.origin,
+        cross_origin: caller.top_origin.is_some(),
+        top_origin: caller.top_origin.as_deref(),
+        package: caller.package.as_deref(),
+    };
     Ok(Some(serde_json::to_vec(&data).map_err(|_| refuse(Reason::Data, "The request cannot be answered"))?))
 }
 
@@ -275,6 +340,7 @@ pub fn register(request: &str, caller: &Caller, known: &[StoredPasskey]) -> Resu
     if known.iter().any(|stored| stored.rp_id == rp_id && excluded.contains(&stored.credential_id)) {
         return Err(refuse(Reason::InvalidState, "Tessera already keeps a passkey for this account"));
     }
+    let discoverable = asks_discoverable(&options);
     let data = client_data(caller, "webauthn.create", &options)?;
     let failed = || refuse(Reason::NotAllowed, "Tessera could not make a key");
     let random = SystemRandom::new();
@@ -300,8 +366,8 @@ pub fn register(request: &str, caller: &Caller, known: &[StoredPasskey]) -> Resu
     if let Some(data) = data {
         response["clientDataJSON"] = Value::String(encode(&data));
     }
-    let json = credential(&credential_id, response, json!({ "credProps": { "rk": true } }));
-    Ok(Registered { passkey: Passkey { rp_id, credential_id, user_handle, user_name, private_key }, json })
+    let json = credential(&credential_id, response, json!({ "credProps": { "rk": discoverable } }));
+    Ok(Registered { passkey: Passkey { rp_id, credential_id, user_handle, user_name, discoverable, private_key }, json })
 }
 
 pub fn authenticate(request: &str, caller: &Caller, passkey: &Passkey) -> Result<String, Refusal> {
@@ -310,6 +376,9 @@ pub fn authenticate(request: &str, caller: &Caller, passkey: &Passkey) -> Result
     let allowed = ids(options.get("allowCredentials"))?;
     if rp_id != passkey.rp_id || (!allowed.is_empty() && !allowed.contains(&passkey.credential_id)) {
         return Err(refuse(Reason::NotAllowed, "This passkey belongs to another site"));
+    }
+    if allowed.is_empty() && !passkey.discoverable {
+        return Err(refuse(Reason::NotAllowed, "This passkey is only for the second step"));
     }
     let mut authenticator_data = sha256(rp_id.as_bytes());
     authenticator_data.extend_from_slice(&[SIGNED_FLAGS, 0, 0, 0, 0]);
@@ -438,7 +507,7 @@ mod tests {
     }
 
     fn passkey(rp_id: &str, private_key: Vec<u8>) -> Passkey {
-        Passkey { rp_id: rp_id.into(), credential_id: vec![1, 2, 3, 4], user_handle: vec![9, 8], user_name: "Jane".into(), private_key: Zeroizing::new(private_key) }
+        Passkey { rp_id: rp_id.into(), credential_id: vec![1, 2, 3, 4], user_handle: vec![9, 8], user_name: "Jane".into(), discoverable: true, private_key: Zeroizing::new(private_key) }
     }
 
     fn generated() -> (Vec<u8>, Vec<u8>) {
@@ -522,7 +591,7 @@ mod tests {
         let browser = Caller::web("https://login.example.com");
         let hash = decode(android["appHash"].as_str().unwrap()).unwrap();
         let hashed = Caller { client_data_hash: Some(hash.clone()), ..browser.clone() };
-        let app = Caller { origin: "android:apk-key-hash:abc".into(), package: Some("com.example.app".into()), client_data_hash: None };
+        let app = Caller { origin: "android:apk-key-hash:abc".into(), package: Some("com.example.app".into()), client_data_hash: None, top_origin: None };
         for (name, caller) in [("signed", &browser), ("signedWithHash", &hashed), ("signedForApk", &app)] {
             let before = &android[name]["response"];
             let signed_hash = if caller.client_data_hash.is_some() { hash.clone() } else { sha256(&bytes(before, "clientDataJSON")) };
@@ -537,6 +606,39 @@ mod tests {
             }
             let now_hash = if caller.client_data_hash.is_some() { hash.clone() } else { sha256(&bytes(&now, "clientDataJSON")) };
             assert!(verifies(&point, &now, &now_hash), "{name}: the core signs with Android's key for Android's public key");
+        }
+    }
+
+    #[test]
+    fn a_frame_of_another_site_says_so_in_the_client_data() {
+        let (private_key, point) = generated();
+        let key = passkey("example.com", private_key);
+        let framed = response(&authenticate(&get(Some("example.com"), &[]), &Caller::framed("https://login.example.com", "https://shop.test"), &key).unwrap());
+        let data = bytes(&framed, "clientDataJSON");
+        assert!(String::from_utf8(data.clone()).unwrap().ends_with(r#","crossOrigin":true,"topOrigin":"https://shop.test"}"#), "spec field order");
+        assert!(verifies(&point, &framed, &sha256(&data)));
+        assert_eq!(reason(authenticate(&get(Some("example.com"), &[]), &Caller::framed("https://evil.test", "https://example.com"), &key)), Reason::Security, "the rpId is checked against the frame, not the page around it");
+    }
+
+    #[test]
+    fn the_site_decides_whether_a_new_key_is_discoverable() {
+        for (selection, expected) in [
+            (json!(null), true),
+            (json!({}), true),
+            (json!({ "residentKey": "required" }), true),
+            (json!({ "residentKey": "preferred" }), true),
+            (json!({ "residentKey": "discouraged" }), false),
+            (json!({ "requireResidentKey": false }), false),
+            (json!({ "requireResidentKey": true }), true),
+            (json!({ "residentKey": "preferred", "requireResidentKey": false }), true),
+        ] {
+            let mut request = create(Some("example.com"));
+            if !selection.is_null() {
+                request["authenticatorSelection"] = selection.clone();
+            }
+            assert_eq!(wants_discoverable(&request.to_string()), expected, "{selection}");
+            let registered = register(&request.to_string(), &Caller::web("https://example.com"), &[]).unwrap();
+            assert_eq!(registered.passkey.discoverable, expected);
         }
     }
 
@@ -581,7 +683,7 @@ mod tests {
 
         let stored = &registered.passkey;
         assert_eq!((stored.rp_id.as_str(), stored.user_name.as_str(), stored.user_handle.as_slice()), ("example.com", "jane@example.com", [9, 8, 7].as_slice()));
-        let saved = item(&stored.changes().iter().map(|change| (change.name.as_str(), change.value.as_deref().unwrap())).collect::<Vec<_>>());
+        let saved = item(&stored.changes().iter().filter_map(|change| Some((change.name.as_str(), change.value.as_deref()?))).collect::<Vec<_>>());
         assert!(stored.changes().iter().all(|change| change.protected == (change.name == field::PASSKEY_KEY)), "only the private key is a secret field");
         let reread = Passkey::of(&saved).unwrap();
         assert_eq!(reread.credential_id, credential_id);
@@ -598,12 +700,12 @@ mod tests {
         assert_eq!(bytes(&browser, "authenticatorData"), [sha256(b"example.com"), vec![0x1d, 0, 0, 0, 0]].concat());
         assert!(verifies(&point, &browser, &sha256(&bytes(&browser, "clientDataJSON"))));
 
-        let hashed = Caller { origin: "https://example.com".into(), package: None, client_data_hash: Some(vec![7, 7, 7]) };
+        let hashed = Caller { client_data_hash: Some(vec![7, 7, 7]), ..Caller::web("https://example.com") };
         let privileged = response(&authenticate(&get(Some("example.com"), &[]), &hashed, &key).unwrap());
         assert!(privileged.get("clientDataJSON").is_none(), "a browser that hashed its own client data gets none back");
         assert!(verifies(&point, &privileged, &[7, 7, 7]));
 
-        let app = Caller { origin: "android:apk-key-hash:abc".into(), package: Some("com.example.app".into()), client_data_hash: None };
+        let app = Caller { origin: "android:apk-key-hash:abc".into(), package: Some("com.example.app".into()), client_data_hash: None, top_origin: None };
         let native = response(&authenticate(&get(Some("example.com"), &[]), &app, &key).unwrap());
         let client: Value = serde_json::from_slice(&bytes(&native, "clientDataJSON")).unwrap();
         assert_eq!(client["origin"], "android:apk-key-hash:abc");
@@ -644,7 +746,7 @@ mod tests {
             assert_eq!(reason(request_rp_id(&get(Some(rp_id), &[]), &Caller::web(origin))), Reason::Security, "{origin} must not use {rp_id}");
         }
         assert_eq!(request_rp_id(&get(None, &[]), &Caller::web("https://www.example.com:8443")).as_deref(), Ok("www.example.com"), "without an rpId the page's host is the rpId");
-        let app = Caller { origin: "android:apk-key-hash:abc".into(), package: Some("com.example.app".into()), client_data_hash: None };
+        let app = Caller { origin: "android:apk-key-hash:abc".into(), package: Some("com.example.app".into()), client_data_hash: None, top_origin: None };
         assert_eq!(request_rp_id(&get(Some("example.com"), &[]), &app).as_deref(), Ok("example.com"), "an Android app names its site as before");
         assert_eq!(reason(request_rp_id(&get(None, &[]), &app)), Reason::Security);
     }
@@ -671,7 +773,7 @@ mod tests {
     #[test]
     fn registration_refuses_what_the_site_or_tessera_already_has() {
         let caller = Caller::web("https://example.com");
-        let known = [StoredPasskey { id: Id([1; 16]), title: "Example".into(), rp_id: "example.com".into(), credential_id: vec![1, 2, 3, 4], user_name: "Jane".into() }];
+        let known = [StoredPasskey { id: Id([1; 16]), title: "Example".into(), rp_id: "example.com".into(), credential_id: vec![1, 2, 3, 4], user_name: "Jane".into(), discoverable: true, added: Added { millis: 0, updated: false } }];
         let mut excluded = create(None);
         excluded["excludeCredentials"] = json!([{ "type": "public-key", "id": encode(&[1, 2, 3, 4]) }]);
         assert_eq!(reason(register(&excluded.to_string(), &caller, &known)), Reason::InvalidState);

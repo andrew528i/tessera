@@ -122,7 +122,7 @@ pub mod qobject {
         fn change_password_wrong_current(self: Pin<&mut Backend>);
         #[qsignal]
         #[cxx_name = "duplicateEntry"]
-        fn duplicate_entry(self: Pin<&mut Backend>, path: QString, message: QString);
+        fn duplicate_entry(self: Pin<&mut Backend>, editor: QString, path: QString, message: QString);
         #[qsignal]
         #[cxx_name = "passwordGenerated"]
         fn password_generated(self: Pin<&mut Backend>, password: QString);
@@ -235,6 +235,9 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "looksMarkdown"]
         fn looks_markdown(self: &Backend, text: &QString) -> bool;
+        #[qinvokable]
+        #[cxx_name = "setQuickInputRegion"]
+        fn set_quick_input_region(self: &Backend, x: i32, y: i32, width: i32, height: i32);
         #[qinvokable]
         #[cxx_name = "highlightMarkdown"]
         unsafe fn highlight_markdown(self: &Backend, document: *mut QQuickTextDocument, colors: &QString);
@@ -876,7 +879,7 @@ impl Backend {
             Update::TotpOffer(offer) => self.totp_offer_ready(text(&offer)),
             Update::EntrySaved { editor, path } => self.entry_saved(text(&editor), text(&path)),
             Update::EntrySavedOpen { editor, path } => self.entry_saved_open(text(&editor), text(&path)),
-            Update::Duplicate { path, message } => self.duplicate_entry(text(&path), text(&message)),
+            Update::Duplicate { editor, path, message } => self.duplicate_entry(text(&editor), text(&path), text(&message)),
             Update::MutationFinished(message) => self.mutation_done(text(&crate::native::tr(&message))),
             Update::ChangePasswordFinished => self.change_password_done(),
             Update::ChangePasswordWrongCurrent => self.change_password_wrong_current(),
@@ -1031,6 +1034,10 @@ impl qobject::Backend {
 
     pub fn looks_markdown(&self, text: &QString) -> bool {
         tessera_core::markdown::looks(&text.to_string())
+    }
+
+    pub fn set_quick_input_region(&self, x: i32, y: i32, width: i32, height: i32) {
+        native::set_quick_input_region(x, y, width, height);
     }
 
     pub unsafe fn highlight_markdown(&self, document: *mut qobject::QQuickTextDocument, colors: &QString) {

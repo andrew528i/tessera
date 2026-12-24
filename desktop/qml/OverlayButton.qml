@@ -15,6 +15,7 @@ Button {
     property bool confirmed: false
     property string hint: ""
     property string shortcut: ""
+    property bool hintSuppressed: false
     readonly property string hintLabel: hint.length > 0 ? hint : text.length > 0 ? text : iconLabel()
     readonly property color dangerColor: theme.danger
     readonly property bool primary: variant === "primary"
@@ -148,7 +149,7 @@ Button {
 
     Loader {
         objectName: "buttonHintLoader"
-        active: (control.hovered && !control.pressed || control.visualFocus)
+        active: !control.hintSuppressed && (control.hovered && !control.pressed || control.visualFocus)
             && (control.text.length === 0 || control.shortcut.length > 0 || control.hint.length > 0 && control.hint !== control.text)
         sourceComponent: Hint {
             objectName: "buttonHint"

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "__MSG_extensionName__",
   "description": "__MSG_extensionDescription__",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "default_locale": "en",
   "browser_specific_settings": {
     "gecko": {
@@ -66,7 +66,7 @@
         "webauthn.js"
       ],
       "run_at": "document_start",
-      "all_frames": false,
+      "all_frames": true,
       "world": "MAIN"
     },
     {
@@ -79,7 +79,7 @@
         "passkeys-content.js"
       ],
       "run_at": "document_start",
-      "all_frames": false
+      "all_frames": true
     },
     {
       "matches": [

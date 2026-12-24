@@ -1434,9 +1434,9 @@ fn a_browser_creates_and_uses_passkeys_that_never_leave_the_daemon() {
     let daemon = Daemon::start(None);
     let mut browser = daemon.client();
     let origin = "https://login.example.com";
-    let listed = |client: &mut Client, request: String, create: bool| client.call::<PagePasskeys>(&Request::PagePasskeys { token: secret(BROWSER), origin: origin.into(), request, create });
-    let made = |client: &mut Client, request: String| client.call::<PasskeyCreated>(&Request::PagePasskeyCreate { token: secret(BROWSER), origin: origin.into(), request });
-    let signed = |client: &mut Client, id, request: String| client.call::<PasskeySigned>(&Request::PagePasskeySign { token: secret(BROWSER), origin: origin.into(), id, request });
+    let listed = |client: &mut Client, request: String, create: bool| client.call::<PagePasskeys>(&Request::PagePasskeys { token: secret(BROWSER), origin: origin.into(), request, create, top_origin: None });
+    let made = |client: &mut Client, request: String| client.call::<PasskeyCreated>(&Request::PagePasskeyCreate { token: secret(BROWSER), origin: origin.into(), request, top_origin: None });
+    let signed = |client: &mut Client, id, request: String| client.call::<PasskeySigned>(&Request::PagePasskeySign { token: secret(BROWSER), origin: origin.into(), id, request, top_origin: None });
     assert_eq!(made(&mut browser, passkey_request("example.com", "jane@example.com", &[])).unwrap_err().code, ErrorCode::Unpaired);
 
     let mut desk = daemon.client();
@@ -1501,12 +1501,46 @@ fn a_browser_never_signs_with_a_hidden_space_passkey() {
     unlock(&mut desk, "quiet hidden room").unwrap();
     let mut browser = daemon.client();
     pair(&mut browser, &mut desk);
-    let made = browser.call::<PasskeyCreated>(&Request::PagePasskeyCreate { token: secret(BROWSER), origin: "https://example.com".into(), request: passkey_request("example.com", "jane", &[]) });
+    let made = browser.call::<PasskeyCreated>(&Request::PagePasskeyCreate { token: secret(BROWSER), origin: "https://example.com".into(), request: passkey_request("example.com", "jane", &[]), top_origin: None });
     assert_eq!(made.unwrap_err().code, ErrorCode::Locked, "an open hidden space looks locked, nothing is saved into it");
     let mut other = daemon.client();
     unlock(&mut other, "correct horse battery").unwrap();
-    let created = browser.call::<PasskeyCreated>(&Request::PagePasskeyCreate { token: secret(BROWSER), origin: "https://example.com".into(), request: passkey_request("example.com", "jane", &[]) }).unwrap();
+    let created = browser.call::<PasskeyCreated>(&Request::PagePasskeyCreate { token: secret(BROWSER), origin: "https://example.com".into(), request: passkey_request("example.com", "jane", &[]), top_origin: None }).unwrap();
     assert!(titles(&mut desk).is_empty(), "the hidden space did not get the passkey");
-    let listed: PagePasskeys = browser.call(&Request::PagePasskeys { token: secret(BROWSER), origin: "https://example.com".into(), request: sign_request("example.com", &[]), create: false }).unwrap();
+    let listed: PagePasskeys = browser.call(&Request::PagePasskeys { token: secret(BROWSER), origin: "https://example.com".into(), request: sign_request("example.com", &[]), create: false, top_origin: None }).unwrap();
     assert_eq!(listed.passkeys.iter().map(|passkey| passkey.id).collect::<Vec<_>>(), [created.id]);
+}
+
+#[test]
+fn a_frame_of_another_site_and_a_second_step_key_are_answered_by_the_spec() {
+    let daemon = Daemon::start(None);
+    let mut desk = daemon.client();
+    desk.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
+    let mut browser = daemon.client();
+    pair(&mut browser, &mut desk);
+    let origin = "https://login.example.com";
+    let second: serde_json::Value = serde_json::from_str(&passkey_request("example.com", "jane", &[])).unwrap();
+    let mut second = second;
+    second["authenticatorSelection"] = serde_json::json!({ "residentKey": "discouraged" });
+    let planned: PagePasskeys = browser.call(&Request::PagePasskeys { token: secret(BROWSER), origin: origin.into(), request: second.to_string(), create: true, top_origin: None }).unwrap();
+    assert!(planned.second_step, "the save sheet learns the site keeps it for the second step");
+    let kept = browser.call::<PasskeyCreated>(&Request::PagePasskeyCreate { token: secret(BROWSER), origin: origin.into(), request: second.to_string(), top_origin: None }).unwrap();
+    let login = browser.call::<PasskeyCreated>(&Request::PagePasskeyCreate { token: secret(BROWSER), origin: origin.into(), request: passkey_request("example.com", "jane", &[]), top_origin: None }).unwrap();
+    assert_ne!(kept.id, login.id, "a sign-in key never replaces the second-step key");
+    let kept_id = serde_json::from_str::<Value>(&kept.credential).unwrap()["id"].as_str().unwrap().to_owned();
+    let mut listed = |request: String| browser.call::<PagePasskeys>(&Request::PagePasskeys { token: secret(BROWSER), origin: origin.into(), request, create: false, top_origin: None }).unwrap().passkeys;
+    let open = listed(sign_request("example.com", &[]));
+    assert_eq!(open.iter().map(|passkey| passkey.id).collect::<Vec<_>>(), [login.id], "a sign-in without a list offers only the sign-in key");
+    assert!(open[0].twin && open[0].discoverable && open[0].added > 0);
+    let named = listed(sign_request("example.com", &[&kept_id]));
+    assert_eq!((named.len(), named[0].discoverable), (1, false));
+
+    let framed = browser.call::<PasskeySigned>(&Request::PagePasskeySign { token: secret(BROWSER), origin: origin.into(), id: login.id, request: sign_request("example.com", &[]), top_origin: Some("https://shop.test".into()) }).unwrap();
+    let response = &serde_json::from_str::<Value>(&framed.credential).unwrap()["response"];
+    let client: Value = serde_json::from_slice(&base64url(response["clientDataJSON"].as_str().unwrap())).unwrap();
+    assert_eq!((client["origin"].as_str(), client["crossOrigin"].as_bool(), client["topOrigin"].as_str()), (Some(origin), Some(true), Some("https://shop.test")));
+    let foreign = browser.call::<PasskeySigned>(&Request::PagePasskeySign { token: secret(BROWSER), origin: "https://shop.test".into(), id: login.id, request: sign_request("example.com", &[]), top_origin: Some(origin.into()) });
+    assert_eq!(foreign.unwrap_err().code, ErrorCode::Refused { reason: Reason::Security }, "the rpId is checked against the frame's own origin");
+    let bad = browser.call::<PagePasskeys>(&Request::PagePasskeys { token: secret(BROWSER), origin: origin.into(), request: sign_request("example.com", &[]), create: false, top_origin: Some("javascript:1".into()) });
+    assert_eq!(bad.unwrap_err().code, ErrorCode::Invalid);
 }

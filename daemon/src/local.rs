@@ -180,12 +180,14 @@ impl Session {
             Request::PageEditable { token, id } => self.page("editable", &token, |vault| page_editable(vault, id)),
             Request::PageEdit { token, id, edit } => self.page("edit", &token, |vault| page_edit(vault, id, edit)),
             Request::BrowserPair { name, token } => self.browser_pair(&name, &token),
-            Request::PagePasskeys { token, origin, request, create } => {
-                self.page("passkeys", &token, |vault| ok(passkeys::list(vault, &origin, &request, create)?))
+            Request::PagePasskeys { token, origin, request, create, top_origin } => {
+                self.page("passkeys", &token, |vault| ok(passkeys::list(vault, &origin, top_origin.as_deref(), &request, create)?))
             }
-            Request::PagePasskeySign { token, origin, id, request } => self.page("passkey", &token, |vault| ok(passkeys::sign(vault, &origin, id, &request)?)),
-            Request::PagePasskeyCreate { token, origin, request } => {
-                let reply = self.page("new passkey", &token, |vault| ok(passkeys::create(vault, &origin, &request)?));
+            Request::PagePasskeySign { token, origin, id, request, top_origin } => {
+                self.page("passkey", &token, |vault| ok(passkeys::sign(vault, &origin, top_origin.as_deref(), id, &request)?))
+            }
+            Request::PagePasskeyCreate { token, origin, request, top_origin } => {
+                let reply = self.page("new passkey", &token, |vault| ok(passkeys::create(vault, &origin, top_origin.as_deref(), &request)?));
                 if reply.is_ok() {
                     announce(&self.shared);
                 }

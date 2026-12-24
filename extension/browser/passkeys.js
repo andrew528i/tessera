@@ -12,6 +12,10 @@ function fromSheet(sender) {
   return url.protocol === new URL(SHEET).protocol && url.pathname === "/sheet.html";
 }
 
+function fromFrame(sender) {
+  return sender.id === extension.runtime.id && sender.tab && Number.isInteger(sender.frameId) && pageOrigin(sender.url) !== null && pageOrigin(sender.tab.url) !== null;
+}
+
 function passkeyUser(request) {
   try {
     const user = JSON.parse(request).user ?? {};
@@ -21,17 +25,64 @@ function passkeyUser(request) {
   }
 }
 
+function passkeyDay(millis, withTime) {
+  const language = extension.i18n.getUILanguage();
+  const when = new Date(millis);
+  const time = when.toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit" });
+  if (!withTime) {
+    return when.toLocaleDateString(language, { day: "numeric", month: "short", year: "numeric" });
+  }
+  if (when.toDateString() === new Date().toDateString()) {
+    return `${new Intl.RelativeTimeFormat(language, { numeric: "auto" }).format(0, "day")}, ${time}`;
+  }
+  return `${when.toLocaleDateString(language, { day: "numeric", month: "short" })}, ${time}`;
+}
+
+function passkeyLabelled(passkeys) {
+  const account = (passkey) => (passkey.user_name || "").toLowerCase();
+  const sameDay = (left, right) => new Date(left.added).toDateString() === new Date(right.added).toDateString();
+  const groups = new Map();
+  for (const passkey of passkeys) {
+    groups.set(account(passkey), [...(groups.get(account(passkey)) ?? []), passkey]);
+  }
+  return [...groups.values()].flatMap((group) => {
+    const signIn = group.filter((passkey) => passkey.discoverable !== false);
+    return [...group]
+      .sort((left, right) => (right.added ?? 0) - (left.added ?? 0))
+      .map((passkey) => {
+        if (passkey.discoverable === false) {
+          return { ...passkey, hint: text("passkeySecondStep") };
+        }
+        const twins = signIn.filter((other) => other.id !== passkey.id);
+        if (!twins.length || !passkey.added) {
+          return { ...passkey, hint: "" };
+        }
+        const day = passkeyDay(passkey.added, twins.some((other) => sameDay(other, passkey)));
+        return { ...passkey, hint: text(passkey.updated ? "passkeyUpdatedOn" : "passkeyAddedOn", day) };
+      });
+  });
+}
+
+function passkeyAsk(op, pending, extra = {}) {
+  return ask({ op, origin: pending.origin, request: pending.request, ...(pending.topOrigin ? { top_origin: pending.topOrigin } : {}), ...extra });
+}
+
 async function passkeyDone(tabId, id, values) {
   const pending = await session("passkey", tabId);
+  const frameId = pending?.id === id ? pending.frameId : 0;
   if (pending?.id === id) {
     await keep("passkey", tabId, null);
   }
-  await extension.tabs.sendMessage(tabId, { op: "passkey-done", id, ...values }, { frameId: 0 }).catch(() => {});
+  await extension.tabs.sendMessage(tabId, { op: "passkey-done", id, ...values }, { frameId }).catch(() => {});
+  if (frameId !== 0) {
+    await extension.tabs.sendMessage(tabId, { op: "passkey-done", id, keep: values.keep, sheetOnly: true }, { frameId: 0 }).catch(() => {});
+  }
 }
 
 async function passkeyRequest(message, sender) {
   const tabId = sender.tab.id;
   const origin = pageOrigin(sender.url);
+  const top = pageOrigin(sender.tab.url);
   if (message.kind === "available") {
     const state = await ask({ op: "state" });
     return { available: !PASSKEY_FALLBACK.has(state.error) };
@@ -40,35 +91,51 @@ async function passkeyRequest(message, sender) {
     return { fallback: true };
   }
   const create = message.kind === "create";
-  const listed = await ask({ op: "passkeys", origin, request: message.request, create });
+  const conditional = message.mediation === "conditional";
+  const cross = sender.frameId !== 0 && (message.crossOrigin !== false || origin !== top);
+  if (cross && (message.allowed !== true || message.activated !== true || conditional)) {
+    return { fallback: true };
+  }
+  const earlier = await session("passkey", tabId);
+  if (cross && earlier) {
+    return { error: "not_allowed" };
+  }
+  const topOrigin = cross ? top : null;
+  const listed = await ask({ op: "passkeys", origin, request: message.request, create, ...(topOrigin ? { top_origin: topOrigin } : {}) });
   if (PASSKEY_FALLBACK.has(listed.error) || listed.error === "not_supported") {
     return { fallback: true };
   }
   if (PASSKEY_REFUSALS.has(listed.error)) {
     return { error: listed.error };
   }
-  const conditional = message.mediation === "conditional";
   if (!create && !listed.error && !listed.ok.passkeys.length && !conditional) {
     return { fallback: true };
   }
-  const earlier = await session("passkey", tabId);
   if (earlier) {
     await passkeyDone(tabId, earlier.id, { error: "not_allowed" });
   }
-  const token = crypto.randomUUID();
+  const token = conditional ? null : crypto.randomUUID();
   await keep("passkey", tabId, {
     id: message.id,
-    token: conditional ? null : token,
+    token,
+    frameId: sender.frameId,
     kind: create ? "create" : "get",
     conditional,
     origin,
+    top,
+    topOrigin,
     request: message.request,
     rpId: listed.ok?.rp_id ?? null,
     user: create ? passkeyUser(message.request) : "",
+    secondStep: Boolean(listed.ok?.second_step),
     passkeys: listed.ok?.passkeys ?? [],
     locked: listed.error === "locked",
   });
-  return conditional ? { waiting: true } : { sheet: token };
+  if (conditional) {
+    return { waiting: true };
+  }
+  await extension.tabs.sendMessage(tabId, { op: "passkey-open", token, id: message.id }, { frameId: 0 }).catch(() => {});
+  return { pending: true };
 }
 
 async function sheetRecord(message, sender) {
@@ -85,7 +152,7 @@ async function passkeyItems(message, sender) {
     return null;
   }
   if (pending.locked) {
-    const listed = await ask({ op: "passkeys", origin: pending.origin, request: pending.request, create: pending.kind === "create" });
+    const listed = await passkeyAsk("passkeys", pending, { create: pending.kind === "create" });
     if (listed.error === "locked") {
       return { kind: pending.kind, locked: true, site: new URL(pending.origin).hostname };
     }
@@ -93,10 +160,18 @@ async function passkeyItems(message, sender) {
       await passkeyDone(sender.tab.id, pending.id, PASSKEY_REFUSALS.has(listed.error) ? { error: listed.error } : { fallback: true });
       return null;
     }
-    pending = { ...pending, locked: false, rpId: listed.ok.rp_id, passkeys: listed.ok.passkeys };
+    pending = { ...pending, locked: false, rpId: listed.ok.rp_id, secondStep: Boolean(listed.ok.second_step), passkeys: listed.ok.passkeys };
     await keep("passkey", sender.tab.id, pending);
   }
-  return { kind: pending.kind, site: pending.rpId, user: pending.user, passkeys: pending.passkeys };
+  return {
+    kind: pending.kind,
+    site: pending.rpId,
+    user: pending.user,
+    secondStep: pending.secondStep,
+    frame: pending.topOrigin ? new URL(pending.origin).host : null,
+    page: new URL(pending.top).host,
+    passkeys: passkeyLabelled(pending.passkeys),
+  };
 }
 
 async function passkeyChoose(message, sender) {
@@ -110,12 +185,12 @@ async function passkeyChoose(message, sender) {
     return { error: "hidden" };
   }
   const tab = await extension.tabs.get(tabId);
-  if (pageOrigin(tab.url) !== pending.origin) {
+  if (pageOrigin(tab.url) !== pending.top) {
     await passkeyDone(tabId, pending.id, { error: "not_allowed" });
     return { error: "changed" };
   }
   if (pending.kind === "create") {
-    const created = await ask({ op: "passkey_create", origin: pending.origin, request: pending.request });
+    const created = await passkeyAsk("passkey_create", pending);
     if (created.error) {
       return passkeyFailed(tabId, pending, created.error);
     }
@@ -125,7 +200,7 @@ async function passkeyChoose(message, sender) {
   if (!pending.passkeys.some((passkey) => passkey.id === message.id)) {
     return { error: "not_found" };
   }
-  const signed = await ask({ op: "passkey_sign", origin: pending.origin, id: message.id, request: pending.request });
+  const signed = await passkeyAsk("passkey_sign", pending, { id: message.id });
   if (signed.error) {
     return passkeyFailed(tabId, pending, signed.error);
   }
@@ -161,10 +236,13 @@ async function passkeyRelay(message, sender, op) {
   return null;
 }
 
-async function passkeyAbort(message, sender) {
-  const pending = await session("passkey", sender.tab.id);
-  if (pending?.id === message.id) {
-    await keep("passkey", sender.tab.id, null);
+async function passkeyDrop(tabId, frameId, id) {
+  const pending = await session("passkey", tabId);
+  if (pending && pending.frameId === frameId && (id === null || pending.id === id)) {
+    await keep("passkey", tabId, null);
+    if (pending.token) {
+      await extension.tabs.sendMessage(tabId, { op: "passkey-done", id: pending.id, sheetOnly: true }, { frameId: 0 }).catch(() => {});
+    }
   }
   return null;
 }
@@ -172,11 +250,11 @@ async function passkeyAbort(message, sender) {
 function passkeyMessage(message, sender) {
   switch (message?.op) {
     case "passkey-request":
-      return fromPage(sender) ? passkeyRequest(message, sender) : null;
+      return fromFrame(sender) ? passkeyRequest(message, sender) : null;
     case "passkey-reset":
-      return fromPage(sender) ? keep("passkey", sender.tab.id, null).then(() => null) : null;
+      return fromFrame(sender) ? (sender.frameId === 0 ? keep("passkey", sender.tab.id, null).then(() => null) : passkeyDrop(sender.tab.id, sender.frameId, null)) : null;
     case "passkey-abort":
-      return fromPage(sender) ? passkeyAbort(message, sender) : null;
+      return fromFrame(sender) && typeof message.id === "string" ? passkeyDrop(sender.tab.id, sender.frameId, message.id) : null;
     case "passkey-items":
       return passkeyItems(message, sender);
     case "passkey-choose":
@@ -218,10 +296,12 @@ async function menuPasskeys(tabId, origin, logins) {
     return logins;
   }
   const held = new Set(pending.passkeys.map((passkey) => passkey.id));
-  const marked = logins.map((login) => (held.has(login.id) ? { ...login, passkey: true } : login));
+  const account = (passkey, fallback) => [passkey.user_name || fallback, passkey.hint].filter(Boolean).join(" · ") || null;
+  const byId = new Map(passkeyLabelled(pending.passkeys).map((passkey) => [passkey.id, passkey]));
+  const marked = logins.map((login) => (held.has(login.id) ? { ...login, passkey: true, username: account(byId.get(login.id), login.username) } : login));
   const missing = pending.passkeys
     .filter((passkey) => !logins.some((login) => login.id === passkey.id))
-    .map((passkey) => ({ id: passkey.id, title: passkey.title, username: passkey.user_name || null, host: pending.rpId, passkey: true }));
+    .map((passkey) => ({ id: passkey.id, title: passkey.title, username: account(byId.get(passkey.id), null), host: pending.rpId, passkey: true }));
   return [...marked.filter((login) => login.passkey), ...missing, ...marked.filter((login) => !login.passkey)];
 }
 
@@ -230,7 +310,7 @@ async function menuPasskey(tabId, origin, id) {
   if (!pending?.passkeys.some((passkey) => passkey.id === id)) {
     return null;
   }
-  const signed = await ask({ op: "passkey_sign", origin, id, request: pending.request });
+  const signed = await passkeyAsk("passkey_sign", pending, { id });
   if (signed.error) {
     return { error: PASSKEY_REFUSALS.has(signed.error) ? "failed" : signed.error };
   }

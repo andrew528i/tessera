@@ -223,7 +223,7 @@ TestCase {
     function settle() {
         wait(0)
         verify(waitForPolish(root), "the layout is polished")
-        tryVerify(() => root.active && root.panelHeight === Math.ceil(root.targetHeight) && root.contentItem.height === root.panelHeight, 5000, "the panel settles")
+        tryVerify(() => root.active && root.panelHeight === Math.ceil(root.targetHeight) && child("panel").height === root.panelHeight && root.height === root.fixedHeight, 5000, "the panel settles")
         verify(waitForPolish(root), "the layout is polished")
     }
 
@@ -334,10 +334,44 @@ TestCase {
         return paths
     }
 
+    function verifyDialogInPanel(dialog) {
+        const panel = child("panel")
+        tryVerify(() => dialog.opened && panel.height === root.panelHeight, 3000, dialog.objectName + " opens and the panel holds it")
+        const inside = (outer, x, y, width, height) => x >= outer[0] - 0.5 && y >= outer[1] - 0.5 && x + width <= outer[0] + outer[2] + 0.5 && y + height <= outer[1] + outer[3] + 0.5
+        const box = [panel.x, panel.y, panel.width, panel.height]
+        verify(inside(box, dialog.x, dialog.y, dialog.width, dialog.height), dialog.objectName + " lies inside the panel: " + [dialog.x, dialog.y, dialog.width, dialog.height] + " in " + box)
+        let region = null
+        const previous = root.setInputRegion
+        root.setInputRegion = (x, y, width, height) => { region = [x, y, width, height] }
+        root.updateInputRegion()
+        root.setInputRegion = previous
+        verify(inside(region, dialog.x, dialog.y, dialog.width, dialog.height), dialog.objectName + " can be clicked: inside the input region " + region)
+        const shown = item => {
+            if (!item || !item.visible) {
+                return null
+            }
+            if (item.objectName === "dialogScrim") {
+                return item
+            }
+            for (let index = 0; index < item.children.length; ++index) {
+                const found = shown(item.children[index])
+                if (found) {
+                    return found
+                }
+            }
+            return null
+        }
+        const scrim = shown(dialog.parent)
+        verify(scrim !== null, "the dialog dims its area")
+        const corner = scrim.mapToItem(panel, 0, 0)
+        compare([corner.x, corner.y, scrim.width, scrim.height, scrim.radius], [0, 0, panel.width, panel.height, panel.radius], "the scrim covers exactly the rounded panel")
+    }
+
     function verifyOuterGrid() {
         const panel = child("panel")
         compare([panel.x, panel.y], [(root.width - root.panelWidth) / 2, 0])
-        compare([panel.width, panel.height], [root.panelWidth, root.height])
+        compare([panel.width, panel.height], [root.panelWidth, root.panelHeight])
+        compare(root.height, root.fixedHeight, "the window keeps one size, only the panel inside it changes")
         compare(root.width, root.windowWidth)
         const column = child("mainColumn")
         compare(column.x, 16)

@@ -24,6 +24,7 @@ KEYS = {
     "ArrowUp": ("\ue013", 38),
     "Enter": ("\ue007", 13),
     "Escape": ("\ue00c", 27),
+    "Tab": ("\ue004", 9),
 }
 GUARD = (
     "if (!window.tesseraGuard) { window.tesseraGuard = true; window.tesseraLeaks = 0;"

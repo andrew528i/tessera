@@ -59,9 +59,9 @@ pub enum Command {
     Judge { origin: String, page: Page, previous: Option<String> },
     Fill { token: Secret, origin: String, id: Id, page: Page, anchor: Option<usize>, code: bool },
     FillCard { token: Secret, origin: String, id: Id, page: Page, anchor: Option<usize> },
-    Passkeys { token: Secret, origin: String, request: String, create: bool },
-    PasskeySign { token: Secret, origin: String, id: Id, request: String },
-    PasskeyCreate { token: Secret, origin: String, request: String },
+    Passkeys { token: Secret, origin: String, request: String, create: bool, top_origin: Option<String> },
+    PasskeySign { token: Secret, origin: String, id: Id, request: String, top_origin: Option<String> },
+    PasskeyCreate { token: Secret, origin: String, request: String, top_origin: Option<String> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -103,9 +103,9 @@ enum Message {
     Judge { origin: String, form: Form, #[serde(default)] previous: Option<String> },
     Fill { token: Secret, origin: String, id: Id, form: Form, #[serde(default)] anchor: Option<usize>, #[serde(default)] code: bool },
     FillCard { token: Secret, origin: String, id: Id, form: Form, #[serde(default)] anchor: Option<usize> },
-    Passkeys { token: Secret, origin: String, request: String, #[serde(default)] create: bool },
-    PasskeySign { token: Secret, origin: String, id: Id, request: String },
-    PasskeyCreate { token: Secret, origin: String, request: String },
+    Passkeys { token: Secret, origin: String, request: String, #[serde(default)] create: bool, #[serde(default)] top_origin: Option<String> },
+    PasskeySign { token: Secret, origin: String, id: Id, request: String, #[serde(default)] top_origin: Option<String> },
+    PasskeyCreate { token: Secret, origin: String, request: String, #[serde(default)] top_origin: Option<String> },
 }
 
 #[derive(Deserialize)]
@@ -305,15 +305,26 @@ pub fn parse(bytes: &[u8]) -> Result<Command, Refusal> {
             let page = checked_form(form)?;
             Command::FillCard { token: checked_token(token)?, origin: checked_origin(origin)?, id, anchor: checked_anchor(anchor, &page)?, page }
         }
-        Message::Passkeys { token, origin, request, create } => {
-            Command::Passkeys { token: checked_token(token)?, origin: checked_origin(origin)?, request: checked_request(request)?, create }
-        }
-        Message::PasskeySign { token, origin, id, request } => {
-            Command::PasskeySign { token: checked_token(token)?, origin: checked_origin(origin)?, id, request: checked_request(request)? }
-        }
-        Message::PasskeyCreate { token, origin, request } => {
-            Command::PasskeyCreate { token: checked_token(token)?, origin: checked_origin(origin)?, request: checked_request(request)? }
-        }
+        Message::Passkeys { token, origin, request, create, top_origin } => Command::Passkeys {
+            token: checked_token(token)?,
+            origin: checked_origin(origin)?,
+            request: checked_request(request)?,
+            create,
+            top_origin: top_origin.map(checked_origin).transpose()?,
+        },
+        Message::PasskeySign { token, origin, id, request, top_origin } => Command::PasskeySign {
+            token: checked_token(token)?,
+            origin: checked_origin(origin)?,
+            id,
+            request: checked_request(request)?,
+            top_origin: top_origin.map(checked_origin).transpose()?,
+        },
+        Message::PasskeyCreate { token, origin, request, top_origin } => Command::PasskeyCreate {
+            token: checked_token(token)?,
+            origin: checked_origin(origin)?,
+            request: checked_request(request)?,
+            top_origin: top_origin.map(checked_origin).transpose()?,
+        },
     })
 }
 

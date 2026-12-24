@@ -547,6 +547,16 @@ def main():
             check("the inline menu fills the login", values["username"]["value"] in (USERNAME, SECOND_USERNAME) and values["password"]["value"], values)
             check("the menu closes after filling", wait("the menu to close", lambda: b.inline()["menu"] is None))
 
+        def inline_dialog():
+            b.open(site + "/nativedialog.html")
+            b.click("document.getElementById('open')")
+            menu = b.auto_menu()
+            check("a sign-in dialog of the page opens the menu on the field it focuses", b.values("return document.activeElement.id;") == "username")
+            time.sleep(1.0)
+            b.click_at(menu["left"] + 60, menu["top"] + 40 + 23)
+            filled = wait("the fill inside the dialog", lambda: (lambda fields: fields if fields["password"]["value"] else None)(b.fields()), 8)
+            check("the menu can be clicked over an open dialog", filled["password"]["value"] in (PASSWORD, SECOND_PASSWORD), filled)
+
         def inline_focus():
             b.open(site + "/login.html")
             b.click("document.getElementById('username')")
@@ -1199,7 +1209,7 @@ def main():
             guarded("menu error state", menu_error_state)
         else:
             for name, run in [("popup", popup_fill), ("popup search", popup_search_and_copy), ("popup states", popup_states),
-                              ("inline login", inline_login), ("menu on focus", inline_focus), ("inline negative", inline_negative), ("clickjacking", inline_clickjacking),
+                              ("inline login", inline_login), ("menu on focus", inline_focus), ("page dialog", inline_dialog), ("inline negative", inline_negative), ("clickjacking", inline_clickjacking),
                               ("multi-step", multi_step_reload), ("single page", multi_step_spa), ("shadow and frames", shadow_and_frames),
                               ("one-time code", one_time_code), ("cards", cards), ("lock while open", lock_while_open),
                               ("fast Enter in search", search_enter_race), ("code-less login", code_less_login), ("fast and double", fast_and_double),

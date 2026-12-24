@@ -61,6 +61,28 @@ OverlayTestCase {
         compare(child("entryTotpAlgorithm").currentText, "SHA256")
     }
 
+    function test_the_editor_shows_the_icon_the_list_and_details_show_even_when_it_arrives_late() {
+        const github = withChanges(entries[0], { "site": "github.com", "icon": "" })
+        root.setEntries([github].concat(entries.slice(1)), ["Personal", "Work"])
+        open("github")
+        root.showDetails()
+        root.setDetails(github.path, [field("username", "Username", "octocat")], [], "", 0)
+        root.setWebsiteIcon("github.com", "file:///github.png", 64)
+        compare(child("entryDetails").icon, "file:///github.png")
+        root.editDetails()
+        compare(root.view, "editor")
+        compare(child("entryForm").iconSource, "file:///github.png", "editing from the details keeps their icon")
+        root.discardEditor()
+        settle()
+        const other = withChanges(entries[1], { "site": "gitlab.com", "icon": "" })
+        root.setEntries([github, other], ["Personal", "Work"])
+        root.startEdit(other)
+        compare(child("entryForm").iconSource, "", "no icon is known yet")
+        root.setWebsiteIcon("gitlab.com", "file:///gitlab.png", 64)
+        compare(child("entryForm").iconSource, "file:///gitlab.png", "an icon that arrives while editing shows up")
+        root.discardEditor()
+    }
+
     function test_replacing_a_saved_code_asks_first_with_both_accounts() {
         const original = "otpauth://totp/Google:old%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Google"
         const imported = "otpauth://totp/Google:new%40example.com?secret=KRSXG5DSMRVXIZLT&issuer=Google"
@@ -74,10 +96,10 @@ OverlayTestCase {
         verify(dialog.title.indexOf("new@example.com") >= 0, dialog.title)
         verify(dialog.title.indexOf("Google") >= 0, dialog.title)
         verify(findChild(dialog, "totpReplaceMessage").text.indexOf("old@example.com") >= 0)
-        verify(Math.abs(dialog.x + dialog.width / 2 - dialog.parent.width / 2) <= 1, "the confirmation is centered over the window")
-        verify(Math.abs(dialog.y + dialog.height / 2 - dialog.parent.height / 2) <= 1, "the confirmation is vertically centered over the window")
-        verify(dialog.x >= 0 && dialog.x + dialog.width <= dialog.parent.width + 1, "the confirmation stays inside the window")
-        verify(dialog.y >= 0 && dialog.y + dialog.height <= dialog.parent.height + 1, "the confirmation stays inside the window vertically")
+        verifyDialogInPanel(dialog)
+        const panel = child("panel")
+        verify(Math.abs(dialog.x + dialog.width / 2 - (panel.x + panel.width / 2)) <= 1, "the confirmation is centered over the panel")
+        verify(Math.abs(dialog.y + dialog.height / 2 - (panel.y + panel.height / 2)) <= 1 || dialog.y === panel.y, "the confirmation is vertically centered over the panel")
         const replaceButton = findChild(dialog, "totpReplaceAccept")
         const keepButton = findChild(dialog, "totpReplaceReject")
         compare(replaceButton.text, "Replace")
@@ -260,11 +282,11 @@ OverlayTestCase {
         child("entryFormFlick").reveal(options)
         click(options)
         settle()
-        verify(child("totpAdvancedPanel").visible, "one tap reveals the technical options")
+        tryVerify(() => child("totpAdvancedPanel").visible, 1000, "one tap reveals the technical options")
         compare(options.iconName, "chevronDown")
         click(options)
         settle()
-        verify(!child("totpAdvancedPanel").visible)
+        tryVerify(() => !child("totpAdvancedPanel").visible, 1000)
         totp.text = ""
         settle()
         verify(!options.visible, "the disclosure disappears when there is no code")

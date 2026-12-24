@@ -80,6 +80,7 @@ mod tests {
             revision: String::new(),
             options: Vec::new(),
             markdown: false,
+            passkey_added: None,
         });
         assert_eq!(view.attachments.is_empty(), !FILES);
         assert_eq!(view.entry.tags.contains(&Tag::Files), FILES);

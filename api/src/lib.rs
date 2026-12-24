@@ -149,9 +149,9 @@ pub enum Request {
     BrowserAnswer { code: String, allow: bool },
     Browsers,
     RemoveBrowser { id: String },
-    PagePasskeys { token: Secret, origin: String, request: String, #[serde(default)] create: bool },
-    PagePasskeySign { token: Secret, origin: String, id: Id, request: String },
-    PagePasskeyCreate { token: Secret, origin: String, request: String },
+    PagePasskeys { token: Secret, origin: String, request: String, #[serde(default)] create: bool, #[serde(default)] top_origin: Option<String> },
+    PagePasskeySign { token: Secret, origin: String, id: Id, request: String, #[serde(default)] top_origin: Option<String> },
+    PagePasskeyCreate { token: Secret, origin: String, request: String, #[serde(default)] top_origin: Option<String> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -741,6 +741,8 @@ pub struct ItemView {
     pub options: Vec<OptionView>,
     #[serde(default)]
     pub markdown: bool,
+    #[serde(default)]
+    pub passkey_added: Option<tessera_core::webauthn::Added>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -873,12 +875,26 @@ pub struct PagePasskey {
     pub id: Id,
     pub title: String,
     pub user_name: String,
+    #[serde(default = "yes")]
+    pub discoverable: bool,
+    #[serde(default)]
+    pub added: u64,
+    #[serde(default)]
+    pub updated: bool,
+    #[serde(default)]
+    pub twin: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PagePasskeys {
     pub rp_id: String,
     pub passkeys: Vec<PagePasskey>,
+    #[serde(default)]
+    pub second_step: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

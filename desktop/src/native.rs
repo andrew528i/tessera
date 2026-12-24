@@ -25,6 +25,8 @@ pub mod ffi {
         fn anyWindowActive() -> bool;
         #[rust_name = "grab_keyboard"]
         fn grabKeyboard(grab: bool) -> bool;
+        #[rust_name = "set_quick_input_region"]
+        fn setQuickInputRegion(x: i32, y: i32, width: i32, height: i32);
         #[rust_name = "focus_window_xid"]
         fn focusWindowXid() -> u64;
         #[rust_name = "open_url"]

@@ -173,9 +173,12 @@ Item {
                 overlay.showStatus(message)
             }
         }
-        function onDuplicateEntry(path, message) {
-            overlay.showDuplicate(path, message)
-            mainWindow.showDuplicate(path, message)
+        function onDuplicateEntry(editor, path, message) {
+            if (editor === "quick") {
+                overlay.showDuplicate(path, message)
+            } else {
+                mainWindow.showDuplicate(path, message)
+            }
         }
         function onEntrySaved(editor, path) {
             if (editor === "main") {
@@ -212,6 +215,7 @@ Item {
         generatorLengths: JSON.parse(backend.generatorLengths)
         importSources: JSON.parse(backend.importSources())
         searchEntries: (candidates, query) => JSON.parse(backend.searchEntries(JSON.stringify(candidates), query))
+        setInputRegion: (x, y, width, height) => backend.setQuickInputRegion(x, y, width, height)
         typedValue: (name, text) => backend.typedValue(name, text)
         typedShown: (name, value) => backend.typedShown(name, value)
         totpReplacement: (oldValue, newValue, site) => backend.totpReplacement(oldValue, newValue, site)

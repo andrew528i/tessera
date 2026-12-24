@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
-Dialog {
+TesseraDialog {
     id: control
     property string message: ""
     property string acceptText: ""
@@ -17,7 +17,6 @@ Dialog {
     property string error: ""
     property bool closeOnAccept: true
     property bool rejectFocused: false
-    property int preferredWidth: theme.dialogWidth
     property Item focusOrigin: null
     default property alias content: body.data
     signal acceptRequested()
@@ -85,32 +84,12 @@ Dialog {
         }
     }
 
-    parent: Overlay.overlay
-    modal: true
     focus: true
-    padding: theme.dialogPadding
-    width: Math.min(preferredWidth, parent ? parent.width - 2 * theme.spaceHuge : preferredWidth)
-    x: parent ? Math.round((parent.width - width) / 2) : 0
-    y: parent ? Math.round((parent.height - height) / 2) : 0
-    header: null
-    footer: null
-    closePolicy: Popup.CloseOnEscape
     onAboutToShow: focusOrigin = parent ? parent.Window.activeFocusItem : null
     onOpened: focusFirstInput()
     onClosed: restoreFocus()
 
     TesseraPalette { id: theme }
-
-    Overlay.modal: Rectangle {
-        color: theme.scrim
-    }
-
-    background: Rectangle {
-        radius: theme.radiusL
-        color: theme.window
-        border.width: 1
-        border.color: theme.mid
-    }
 
     contentItem: ColumnLayout {
         spacing: theme.spaceL

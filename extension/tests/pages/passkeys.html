@@ -23,10 +23,52 @@
     const report = (state, text) => {
       status.dataset.state = state;
       status.textContent = text;
+      if (parent !== window) {
+        parent.postMessage({ tessera: "status", state, text }, "*");
+      }
     };
     const post = async (path, body) => (await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) })).json();
     const failed = (error) => report("error", `${error.name}: ${error.message}`);
+    if (params.has("hide-undefined")) {
+      const hiding = document.createElement("style");
+      hiding.textContent = ":not(:defined) { visibility: hidden; }";
+      document.head.append(hiding);
+    }
+    if (params.has("modal")) {
+      const dialog = document.createElement("dialog");
+      dialog.id = "modal";
+      dialog.append(document.getElementById("signin"));
+      document.body.append(dialog);
+      dialog.showModal();
+    }
+    window.shapes = [];
+    const shape = (credential) => {
+      const names = (target) => Reflect.ownKeys(target).map(String).sort();
+      let cloned;
+      try {
+        cloned = Object.keys(structuredClone(credential)).length;
+      } catch (error) {
+        cloned = error.name;
+      }
+      const json = credential.toJSON();
+      return {
+        own: names(credential),
+        responseOwn: names(credential.response),
+        instance: credential instanceof PublicKeyCredential,
+        response: credential.response instanceof AuthenticatorResponse,
+        tag: Object.prototype.toString.call(credential),
+        json: Object.keys(json).sort(),
+        responseJson: Object.keys(json.response).sort(),
+        stringified: Object.keys(JSON.parse(JSON.stringify(credential))).sort(),
+        sameRaw: credential.rawId === credential.rawId && credential.rawId instanceof ArrayBuffer,
+        extensions: typeof credential.getClientExtensionResults(),
+        transports: typeof credential.response.getTransports === "function" ? Array.isArray(credential.response.getTransports()) : null,
+        cloned,
+        enumerable: (() => { const keys = []; for (const key in credential) keys.push(key); return keys.sort(); })(),
+      };
+    };
     const wrapped = (credential) => {
+      window.shapes.push(shape(credential));
       const json = credential.toJSON();
       credential.clientExtensionResults = credential.getClientExtensionResults();
       credential.toJSON = () => json;
@@ -37,7 +79,7 @@
     document.getElementById("create").addEventListener("click", async () => {
       report("busy", "creating");
       try {
-        const options = await post("/register/begin", { username: document.getElementById("username").value || "alice@example.com" });
+        const options = await post("/register/begin", { username: document.getElementById("username").value || "alice@example.com", second_step: params.has("second") });
         if (timeout) {
           options.publicKey.timeout = timeout;
         }
@@ -51,14 +93,14 @@
 
     const verify = async (credential) => {
       const result = await post("/authenticate/complete", wrapped(credential).toJSON());
-      report(result.ok ? "signed-in" : "rejected", result.ok ? `signed in as ${result.user}` : result.error);
+      report(result.ok ? "signed-in" : "rejected", result.ok ? `signed in as ${result.user}${result.top ? ` from a frame of ${result.top}` : ""}` : result.error);
     };
 
     document.getElementById("signin").addEventListener("click", async () => {
       report("busy", "signing in");
       conditional?.abort();
       try {
-        const options = await post("/authenticate/begin");
+        const options = await post("/authenticate/begin", { username: params.get("user") });
         if (timeout) {
           options.publicKey.timeout = timeout;
         }
@@ -94,6 +136,13 @@
         }
       }
     })();
+    if (parent !== window) {
+      const spots = () => Object.fromEntries(["username", "create", "signin"].map((id) => {
+        const r = document.getElementById(id).getBoundingClientRect();
+        return [id, { x: r.left + r.width / 2, y: r.top + r.height / 2 }];
+      }));
+      parent.postMessage({ tessera: "spots", spots: spots() }, "*");
+    }
   </script>
 </body>
 </html>

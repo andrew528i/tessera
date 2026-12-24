@@ -399,6 +399,14 @@ pub struct EntryPasskey {
     pub rp: String,
     pub credential_id: String,
     pub user_name: String,
+    #[uniffi(default = true)]
+    pub discoverable: bool,
+    #[uniffi(default = 0)]
+    pub added: u64,
+    #[uniffi(default = false)]
+    pub updated: bool,
+    #[uniffi(default = false)]
+    pub twin: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -410,7 +418,7 @@ pub struct PasskeyCaller {
 
 impl PasskeyCaller {
     fn core(&self) -> webauthn::Caller {
-        webauthn::Caller { origin: self.origin.clone(), package: self.package_name.clone(), client_data_hash: self.client_data_hash.clone() }
+        webauthn::Caller { origin: self.origin.clone(), package: self.package_name.clone(), client_data_hash: self.client_data_hash.clone(), top_origin: None }
     }
 }
 
@@ -1762,7 +1770,14 @@ impl Tessera {
         self.with(|vault| {
             let groups = vault.groups()?;
             let used = vault.used()?;
-            Ok(vault.entries()?.into_iter().filter_map(|item| entry(item, &groups, &used)).collect())
+            let stored = webauthn::stored(vault.entries()?);
+            let mut entries: Vec<Entry> = vault.entries()?.into_iter().filter_map(|item| entry(item, &groups, &used)).collect();
+            for listed in &mut entries {
+                if let Some(passkey) = listed.passkey.as_mut() {
+                    passkey.twin = stored.iter().find(|held| held.id.to_string() == listed.id).is_some_and(|held| held.twin(&stored));
+                }
+            }
+            Ok(entries)
         })
     }
 
@@ -3240,11 +3255,15 @@ fn entry(item: &Item, groups: &[tessera_core::Group], used: &std::collections::B
 fn passkey(item: &Item) -> Option<EntryPasskey> {
     let rp = item.value(field::PASSKEY_RP).filter(|rp| !rp.is_empty())?;
     let credential_id = item.value(field::PASSKEY_ID).filter(|id| !id.is_empty())?;
-    item.value(field::PASSKEY_KEY).filter(|key| !key.is_empty())?;
+    let added = webauthn::added(item)?;
     Some(EntryPasskey {
         rp: rp.to_owned(),
         credential_id: credential_id.to_owned(),
         user_name: item.value(field::PASSKEY_NAME).unwrap_or_default().to_owned(),
+        discoverable: webauthn::discoverable(item),
+        added: added.millis,
+        updated: added.updated,
+        twin: false,
     })
 }
 
@@ -3366,11 +3385,16 @@ mod tests {
             value(field::PASSKEY_KEY, "AQID", true),
         ];
         second.update(shop.clone(), passkey).unwrap();
-        let passkeys: Vec<Option<EntryPasskey>> = second.entries().unwrap().into_iter().map(|entry| entry.passkey).collect();
+        let passkeys: Vec<Option<(String, String, String, bool, bool, bool)>> = second
+            .entries()
+            .unwrap()
+            .into_iter()
+            .map(|entry| entry.passkey.map(|passkey| (passkey.rp, passkey.credential_id, passkey.user_name, passkey.discoverable, passkey.updated, passkey.added > 0)))
+            .collect();
         assert_eq!(
             passkeys,
-            [None, Some(EntryPasskey { rp: "shop.test".into(), credential_id: "AAEC".into(), user_name: "me@shop.test".into() })],
-            "a passkey is listed without its private key, so a locked phone can still offer it"
+            [None, Some(("shop.test".into(), "AAEC".into(), "me@shop.test".into(), true, false, true))],
+            "a passkey is listed without its private key, so a locked phone can still offer it, with the day it was added"
         );
         let health = second.health().unwrap();
         let reused: Vec<Vec<&str>> = health.reused.iter().map(|group| group.iter().map(|entry| entry.id.as_str()).collect()).collect();

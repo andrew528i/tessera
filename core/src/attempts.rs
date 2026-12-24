@@ -30,6 +30,24 @@ struct Boot {
     millis: u64,
 }
 
+#[cfg(target_os = "macos")]
+fn boot() -> Option<Boot> {
+    let mut id = [0u8; 64];
+    let mut length = id.len();
+    let mut now = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+    let read = unsafe {
+        libc::sysctlbyname(c"kern.bootsessionuuid".as_ptr(), id.as_mut_ptr().cast(), &mut length, std::ptr::null_mut(), 0) == 0
+            && libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut now) == 0
+    };
+    if !read {
+        return None;
+    }
+    let id = std::ffi::CStr::from_bytes_until_nul(&id).ok()?.to_str().ok()?.to_owned();
+    let millis = u64::try_from(now.tv_sec).ok()?.checked_mul(1000)?.checked_add(u64::try_from(now.tv_nsec).ok()? / 1_000_000)?;
+    (!id.is_empty()).then_some(Boot { id, millis })
+}
+
+#[cfg(not(target_os = "macos"))]
 fn boot() -> Option<Boot> {
     let id = std::fs::read_to_string("/proc/sys/kernel/random/boot_id").ok()?.trim().to_owned();
     let uptime = std::fs::read_to_string("/proc/uptime").ok()?;

@@ -1,6 +1,9 @@
 #[cfg(target_os = "linux")]
 #[path = "clipboard/linux.rs"]
 mod clipboard;
+#[cfg(target_os = "macos")]
+#[path = "clipboard/macos.rs"]
+mod clipboard;
 mod features;
 mod fields;
 mod output;
@@ -972,6 +975,13 @@ fn pair(socket: &Path, link: String, name: Option<String>) -> Outcome {
     Ok(())
 }
 
+#[cfg(target_os = "macos")]
+fn hostname() -> Option<String> {
+    let output = std::process::Command::new("/usr/sbin/scutil").args(["--get", "ComputerName"]).output().ok()?;
+    String::from_utf8(output.stdout).ok().map(|name| name.trim().to_owned()).filter(|name| !name.is_empty())
+}
+
+#[cfg(not(target_os = "macos"))]
 fn hostname() -> Option<String> {
     std::fs::read_to_string("/proc/sys/kernel/hostname").ok().map(|name| name.trim().to_owned()).filter(|name| !name.is_empty())
 }

@@ -61,7 +61,7 @@ where
         fs::remove_file(path)?;
     }
     let listener = UnixListener::bind(path)?;
-    fs::set_permissions(path, fs::Permissions::from_mode(0o666))?;
+    fs::set_permissions(path, fs::Permissions::from_mode(system::SOCKET_MODE))?;
     let handler = Arc::new(handler);
     std::thread::Builder::new().name(format!("{name}-socket")).spawn(move || {
         for stream in listener.incoming() {

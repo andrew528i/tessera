@@ -1,6 +1,8 @@
 use std::os::fd::AsRawFd;
 use std::os::unix::net::UnixStream;
 
+pub const SOCKET_MODE: u32 = 0o666;
+
 pub fn harden() {
     unsafe {
         libc::umask(0o077);

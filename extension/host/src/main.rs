@@ -3,6 +3,9 @@ mod plan;
 #[cfg(target_os = "linux")]
 #[path = "linux.rs"]
 mod system;
+#[cfg(target_os = "macos")]
+#[path = "macos.rs"]
+mod system;
 
 use std::collections::BTreeMap;
 use std::io::{BufReader, BufWriter};
@@ -24,7 +27,7 @@ use crate::message::{Command, Filled, Judged, Page, Refusal, Reply, Value};
 const FIREFOX_ID: &str = "tessera@panzer.dev";
 const CHROMIUM_ORIGIN: &str = "chrome-extension://fmjicmdijbdlkanalofapibkigndflbh/";
 const EXPIRING_SECONDS: u64 = 3;
-const BROWSERS: [&str; 10] = ["firefox", "librewolf", "waterfox", "floorp", "brave", "chrome", "chromium", "vivaldi", "msedge", "opera"];
+const BROWSERS: [&str; 11] = ["firefox", "librewolf", "waterfox", "floorp", "brave", "chrome", "chromium", "vivaldi", "msedge", "opera", "arc"];
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();

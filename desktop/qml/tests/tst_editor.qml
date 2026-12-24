@@ -61,6 +61,28 @@ OverlayTestCase {
         compare(child("entryTotpAlgorithm").currentText, "SHA256")
     }
 
+    function test_the_editor_shows_the_icon_the_list_and_details_show_even_when_it_arrives_late() {
+        const github = withChanges(entries[0], { "site": "github.com", "icon": "" })
+        root.setEntries([github].concat(entries.slice(1)), ["Personal", "Work"])
+        open("github")
+        root.showDetails()
+        root.setDetails(github.path, [field("username", "Username", "octocat")], [], "", 0)
+        root.setWebsiteIcon("github.com", "file:///github.png", 64)
+        compare(child("entryDetails").icon, "file:///github.png")
+        root.editDetails()
+        compare(root.view, "editor")
+        compare(child("entryForm").iconSource, "file:///github.png", "editing from the details keeps their icon")
+        root.discardEditor()
+        settle()
+        const other = withChanges(entries[1], { "site": "gitlab.com", "icon": "" })
+        root.setEntries([github, other], ["Personal", "Work"])
+        root.startEdit(other)
+        compare(child("entryForm").iconSource, "", "no icon is known yet")
+        root.setWebsiteIcon("gitlab.com", "file:///gitlab.png", 64)
+        compare(child("entryForm").iconSource, "file:///gitlab.png", "an icon that arrives while editing shows up")
+        root.discardEditor()
+    }
+
     function test_replacing_a_saved_code_asks_first_with_both_accounts() {
         const original = "otpauth://totp/Google:old%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Google"
         const imported = "otpauth://totp/Google:new%40example.com?secret=KRSXG5DSMRVXIZLT&issuer=Google"

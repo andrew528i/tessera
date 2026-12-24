@@ -175,16 +175,3 @@ fn the_day_a_key_was_added_survives_edits_and_says_updated_after_a_replacement()
     vault.mark_used(other.id).unwrap();
     assert_eq!(vault.passkeys().unwrap().into_iter().find(|stored| stored.id == other.id).unwrap().added, before, "renaming and using do not move the date");
 }
-
-#[test]
-fn twins_are_keys_of_one_site_and_account() {
-    let (_directory, mut vault) = vault();
-    let caller = Caller::web("https://vault.example.com");
-    vault.create_passkey(&second_step("vault.example.com", "Jane"), &caller).unwrap();
-    vault.create_passkey(&request("vault.example.com", "jane"), &caller).unwrap();
-    vault.create_passkey(&request("vault.example.com", "bob"), &caller).unwrap();
-    let stored = vault.passkeys().unwrap();
-    let twins: Vec<(String, bool)> = stored.iter().map(|held| (held.user_name.clone(), held.twin(&stored))).collect();
-    assert_eq!(twins.iter().filter(|(_, twin)| *twin).count(), 2, "{twins:?}");
-    assert!(twins.iter().any(|(name, twin)| name == "bob" && !twin));
-}

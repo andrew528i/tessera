@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 import threading
 import time
+import traceback
 
 CTRL = "\ue009"
 SHIFT = "\ue008"
@@ -385,7 +386,8 @@ def main():
         try:
             run()
         except Exception as error:
-            check(name, False, repr(error))
+            line = traceback.extract_tb(error.__traceback__)[-1].lineno
+            check(name, False, f"{error!r} at line {line}")
 
     m = None
     try:
@@ -544,6 +546,16 @@ def main():
             values = wait("the inline fill", lambda: (lambda found: found if found["password"]["value"] else None)(b.fields()))
             check("the inline menu fills the login", values["username"]["value"] in (USERNAME, SECOND_USERNAME) and values["password"]["value"], values)
             check("the menu closes after filling", wait("the menu to close", lambda: b.inline()["menu"] is None))
+
+        def inline_dialog():
+            b.open(site + "/nativedialog.html")
+            b.click("document.getElementById('open')")
+            menu = b.auto_menu()
+            check("a sign-in dialog of the page opens the menu on the field it focuses", b.values("return document.activeElement.id;") == "username")
+            time.sleep(1.0)
+            b.click_at(menu["left"] + 60, menu["top"] + 40 + 23)
+            filled = wait("the fill inside the dialog", lambda: (lambda fields: fields if fields["password"]["value"] else None)(b.fields()), 8)
+            check("the menu can be clicked over an open dialog", filled["password"]["value"] in (PASSWORD, SECOND_PASSWORD), filled)
 
         def inline_focus():
             b.open(site + "/login.html")
@@ -1015,7 +1027,7 @@ def main():
             for stale in entries():
                 desk.call({"op": "trash", "id": stale["id"]})
                 desk.call({"op": "purge", "id": stale["id"]})
-            notice_of = lambda title: wait(f"the notice {title}", lambda: (lambda notice: notice if notice and title in notice["text"] else None)(b.inline()["notice"]), 10)
+            notice_of = lambda title: wait(f"the notice {title}", lambda: (lambda notice: notice if notice and title in notice["text"] else None)((b.inline() or {}).get("notice")), 10)
 
             def press(notice, label):
                 button = notice["buttons"][label]
@@ -1147,6 +1159,76 @@ def main():
             sign_in("someone@example.com", "Never-Secret-5")
             check("after Offer again a new login is asked about again", notice_of(english("saveAsk")) is not None)
 
+        def popup_editing():
+            target = create(desk, "login", [("title", "Edit me"), ("username", "edit@example.com"), ("password", "e2e-Edit-1"), ("urls", site + "/login")])
+            created.append(target)
+            b.open(site + "/login.html")
+            b.popup()
+            b.popup_state(lambda state: "logins" in state)
+            b.type("Edit me")
+            b.popup_state(lambda state: state.get("logins") == ["Edit me"])
+            b.press(CTRL, "e")
+            shown = wait("the editor", lambda: b.popup_run("const form = page.getElementById('editor'); return form.hidden ? null : ['edit-title', 'edit-username', 'edit-password', 'edit-website'].map((id) => page.getElementById(id).value);"))
+            b.shot_popup("popup-edit")
+            check("Ctrl+E opens the login with its current values", shown == ["Edit me", "edit@example.com", "e2e-Edit-1", site + "/login"], shown)
+            b.press(CTRL, "a")
+            b.type("Edited title")
+            b.popup_run("page.getElementById('edit-generate').focus(); return true;")
+            b.press(ENTER)
+            made = wait("the strong password", lambda: (lambda value: value if value != "e2e-Edit-1" else None)(b.popup_run("return page.getElementById('edit-password').value;")))
+            b.popup_run("page.getElementById('edit-title').focus(); return true;")
+            b.press(ENTER)
+            toast = wait("the outcome", lambda: b.popup_run("return page.getElementById('editor').hidden && page.getElementById('toast').textContent || null;"))
+            b.shot_popup("popup-edited")
+            item = desk.call({"op": "item", "id": target})
+            title = next(entry["title"] for entry in desk.call({"op": "list"}) if entry["id"] == target)
+            stored = desk.call({"op": "reveal", "id": target, "field": "password"})["value"]
+            check("Save stores the new title and the strong password", title == "Edited title" and stored == made and len(made) >= 16, (title, stored))
+            check("the old values stay in History", item["history"] > 0, item["history"])
+            names = ", ".join(english(name) for name in ("fieldTitle", "fieldPassword"))
+            check("the outcome says exactly what changed", toast == english("editSaved").replace("$TITLE$", "Edited title").replace("$FIELDS$", names), toast)
+            b.popup_state(lambda state: "logins" in state)
+            b.type("Edited title")
+            b.popup_state(lambda state: state.get("logins") == ["Edited title"])
+            b.press(CTRL, "e")
+            wait("the editor again", lambda: b.popup_run("return page.getElementById('editor').hidden ? null : true;"))
+            b.press(ENTER)
+            toast = wait("the outcome", lambda: b.popup_run("return page.getElementById('editor').hidden && page.getElementById('toast').textContent || null;"))
+            check("saving without changes says nothing was saved", toast == english("editNothing"), toast)
+            b.popup_state(lambda state: "logins" in state)
+            b.type("Edited title")
+            b.popup_state(lambda state: state.get("logins") == ["Edited title"])
+            b.press(CTRL, "e")
+            wait("the editor", lambda: b.popup_run("return page.getElementById('editor').hidden ? null : true;"))
+            desk.call({"op": "update", "id": target, "fields": [{"name": "password", "value": "phone-Secret-9", "protected": True}], "revision": None})
+            b.press(CTRL, "a")
+            b.type("Title only")
+            b.press(ENTER)
+            wait("the outcome", lambda: b.popup_run("return page.getElementById('editor').hidden && page.getElementById('toast').textContent || null;"))
+            stored = desk.call({"op": "reveal", "id": target, "field": "password"})["value"]
+            check("a title edit keeps a password changed on another device meanwhile", stored == "phone-Secret-9", stored)
+            b.popup_state(lambda state: "logins" in state)
+            b.type("Title only")
+            b.popup_state(lambda state: state.get("logins") == ["Title only"])
+            b.press(CTRL, "e")
+            wait("the editor", lambda: b.popup_run("return page.getElementById('editor').hidden ? null : true;"))
+            desk.call({"op": "update", "id": target, "fields": [{"name": "password", "value": "phone-Secret-10", "protected": True}], "revision": None})
+            b.popup_run("const field = page.getElementById('edit-password'); field.focus(); field.select(); return true;")
+            b.type("typed-Secret-11")
+            b.press(ENTER)
+            shown = wait("the conflict", lambda: b.popup_run("const area = page.getElementById('edit-problem'); return area.hidden ? null : area.textContent;"))
+            b.shot_popup("popup-edit-conflict")
+            check("a password changed on both sides is not overwritten and says so", english("editChangedMeanwhile") in shown and desk.call({"op": "reveal", "id": target, "field": "password"})["value"] == "phone-Secret-10", shown)
+            b.popup_run("page.getElementById('edit-reload').focus(); return true;")
+            b.press(ENTER)
+            kept = wait("the reload", lambda: b.popup_run("return page.getElementById('edit-problem').hidden ? page.getElementById('edit-password').value : null;"))
+            check("loading the new values keeps what the user typed", kept == "typed-Secret-11", kept)
+            b.popup_run("page.getElementById('edit-title').focus(); return true;")
+            b.press(ENTER)
+            wait("the outcome", lambda: b.popup_run("return page.getElementById('editor').hidden && page.getElementById('toast').textContent || null;"))
+            check("after loading the new values the edit is saved", desk.call({"op": "reveal", "id": target, "field": "password"})["value"] == "typed-Secret-11")
+            b.close_popup()
+
         guarded("pairing", pairing)
         guarded("locked", locked)
         if arguments.only_shots:
@@ -1159,12 +1241,12 @@ def main():
             guarded("menu error state", menu_error_state)
         else:
             for name, run in [("popup", popup_fill), ("popup search", popup_search_and_copy), ("popup states", popup_states),
-                              ("inline login", inline_login), ("menu on focus", inline_focus), ("inline negative", inline_negative), ("clickjacking", inline_clickjacking),
+                              ("inline login", inline_login), ("menu on focus", inline_focus), ("page dialog", inline_dialog), ("inline negative", inline_negative), ("clickjacking", inline_clickjacking),
                               ("multi-step", multi_step_reload), ("single page", multi_step_spa), ("shadow and frames", shadow_and_frames),
                               ("one-time code", one_time_code), ("cards", cards), ("lock while open", lock_while_open),
                               ("fast Enter in search", search_enter_race), ("code-less login", code_less_login), ("fast and double", fast_and_double),
                               ("menu error state", menu_error_state), ("form-less page", formless), ("insecure card", insecure_card), ("billing address", billing), ("rebuilt checkout", rebuilt_checkout), ("keyboard", keyboard), ("modal and late field", modal_and_late), ("dialling code beside", dial_beside), ("phone sign-in", phone_sign_in), ("masked phone", masked_checkout),
-                              ("keyboard opening", keyboard_open), ("fresh data", fresh_data), ("code after login", code_after_login), ("saving", saving)]:
+                              ("keyboard opening", keyboard_open), ("fresh data", fresh_data), ("code after login", code_after_login), ("saving", saving), ("popup editing", popup_editing)]:
                 if not arguments.only or name in arguments.only:
                     guarded(name, run)
     finally:

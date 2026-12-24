@@ -3,7 +3,7 @@ use std::path::Path;
 use cxx_qt_build::{CxxQtBuilder, QmlModule};
 use qt_build_utils::{QResource, QResourceFile, QResources};
 
-const QML: [&str; 81] = [
+const QML: [&str; 82] = [
     "qml/AppDialog.qml",
     "qml/Main.qml",
     "qml/Overlay.qml",
@@ -13,6 +13,7 @@ const QML: [&str; 81] = [
     "qml/BrowsersPage.qml",
     "qml/ChipStrip.qml",
     "qml/Reveal.qml",
+    "qml/HistoryView.qml",
     "qml/TesseraDialog.qml",
     "qml/Hint.qml",
     "qml/EntryDetails.qml",
@@ -92,6 +93,7 @@ fn main() {
     let mut resources_files: Vec<QResourceFile> = [
         "qml/Search.js",
         "qml/Theme.js",
+        "qml/Versions.js",
         "qml/Hints.js",
         "qml/Groups.js",
         "qml/Icons.js",

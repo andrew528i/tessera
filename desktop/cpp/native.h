@@ -24,5 +24,6 @@ void trayHide();
 bool applyLanguage(const QString& language);
 void applyTheme(bool dark);
 QString translate(const QString& context, const QString& text);
+QString formatDay(std::int64_t millis);
 
 }

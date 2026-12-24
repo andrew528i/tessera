@@ -122,7 +122,7 @@ pub mod qobject {
         fn change_password_wrong_current(self: Pin<&mut Backend>);
         #[qsignal]
         #[cxx_name = "duplicateEntry"]
-        fn duplicate_entry(self: Pin<&mut Backend>, path: QString, message: QString);
+        fn duplicate_entry(self: Pin<&mut Backend>, editor: QString, path: QString, message: QString);
         #[qsignal]
         #[cxx_name = "passwordGenerated"]
         fn password_generated(self: Pin<&mut Backend>, password: QString);
@@ -881,7 +881,7 @@ impl Backend {
             Update::TotpOffer(offer) => self.totp_offer_ready(text(&offer)),
             Update::EntrySaved { editor, path } => self.entry_saved(text(&editor), text(&path)),
             Update::EntrySavedOpen { editor, path } => self.entry_saved_open(text(&editor), text(&path)),
-            Update::Duplicate { path, message } => self.duplicate_entry(text(&path), text(&message)),
+            Update::Duplicate { editor, path, message } => self.duplicate_entry(text(&editor), text(&path), text(&message)),
             Update::MutationFinished(message) => self.mutation_done(text(&crate::native::tr(&message))),
             Update::ChangePasswordFinished => self.change_password_done(),
             Update::ChangePasswordWrongCurrent => self.change_password_wrong_current(),

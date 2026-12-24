@@ -15,6 +15,7 @@ TestCase {
     property var copyMetadata: []
     property var openedUrls: []
     property var detailRequests: []
+    property var historyRequests: []
     property var totpImports: []
     property var generatedValues: []
     property var savedEntries: []
@@ -107,7 +108,7 @@ TestCase {
                             "createdGroups", "renamedGroups", "deletedGroups", "smsSelections", "generatedRequests",
                             "generatedUses", "generatedForgets", "closeRequests", "importPreviewRequests", "importPreviewRequestIds", "importRequests", "importRequestIds",
                             "activityRequests", "undoPreviewRequests", "undoImportRequests", "exportRequests", "openInMainRequests",
-                            "importRowRequests", "verifyRequests"]) {
+                            "importRowRequests", "verifyRequests", "historyRequests"]) {
             testCase[name] = []
         }
         const component = Qt.createComponent(Qt.resolvedUrl("../Overlay.qml"))
@@ -161,6 +162,9 @@ TestCase {
         record(root.undoPreviewRequested, "undoPreviewRequests", id => id)
         record(root.undoImportRequested, "undoImportRequests", id => id)
         record(root.exportRequested, "exportRequests", (password, path) => [password, path])
+        record(root.historyRequested, "historyRequests", path => ["history", path])
+        record(root.historyVersionRequested, "historyRequests", (path, version) => ["version", path, JSON.parse(version)])
+        record(root.versionRestoreRequested, "historyRequests", (path, version, message) => ["restore", path, JSON.parse(version), message])
         root.saveEntryRequested.connect(recordSave)
         entries = initialEntries()
         root.setTargetContext("", "", "")

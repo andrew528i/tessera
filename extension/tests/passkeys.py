@@ -351,15 +351,20 @@ def firefox_checks(run):
         run.press("signin")
         view = run.sheet(lambda view: view["rows"])
         b.run("document.querySelector('tessera-passkey').style.opacity = '0.4'; return true;")
+        opacity = b.run("return getComputedStyle(document.querySelector('tessera-passkey')).opacity;")
+        run.check("a page cannot make the sheet see-through", opacity == "1", opacity)
+        b.run("const cover = document.createElement('div'); cover.id = 'cover'; cover.popover = 'manual';"
+              "cover.style.cssText = 'position: fixed; inset: 0; margin: 0; width: 100vw; height: 100vh; border: 0; padding: 0; background: transparent;';"
+              "document.body.append(cover); cover.showPopover(); return true;")
         run.tap(view["rows"][0]["at"])
-        view = run.sheet(lambda view: view["state"] == "passkey_hidden")
+        time.sleep(1.5)
         run.shot("signin-covered")
-        run.check("a sheet the page made see-through signs nothing", run.status()["state"] == "busy", view)
-        b.run("document.querySelector('tessera-passkey').style.opacity = ''; return true;")
+        run.check("a sheet the page laid something over signs nothing", run.status()["state"] == "busy", run.status())
+        b.run("document.getElementById('cover').remove(); return true;")
         view = run.sheet(lambda view: view["rows"], 10)
         run.tap(view["rows"][0]["at"])
         state = run.status({"signed-in", "error", "rejected"})
-        run.check("once fully visible again it signs in", state["state"] == "signed-in", state)
+        run.check("once nothing covers it it signs in", state["state"] == "signed-in", state)
 
     def conditional():
         b.open(SITE + "/passkeys.html?conditional")
@@ -438,9 +443,20 @@ def firefox_checks(run):
         native = state["text"].startswith("NotAllowedError") and not state["text"].endswith("The operation either timed out or was not allowed.")
         run.check("Firefox cannot tell Tessera a frame's permissions, so a frame of another site gets Firefox's own prompt", native and not run.sheet_shown(), state)
 
+    def page_styles():
+        for query, what in [("hide-undefined", "a page that hides unknown elements"), ("modal", "a page with an open modal dialog")]:
+            b.open(SITE + f"/passkeys.html?{query}")
+            run.press("signin")
+            view = run.sheet(lambda view: view["rows"])
+            run.shot(f"sheet-{query}")
+            run.tap(view["rows"][0]["at"])
+            state = run.status({"signed-in", "rejected", "error"})
+            run.check(f"the sheet stays visible and usable on {what}", state["state"] == "signed-in", state)
+
     for name, step in [("foreign", foreign), ("create", create), ("sign in", sign_in), ("keyboard", keyboard), ("cancel", cancel), ("security key", security_key),
                        ("exists", exists), ("second account", second_account), ("locked", locked), ("covered", covered), ("conditional", conditional), ("late conditional", late_conditional),
-                       ("second step", second_step), ("same-origin frame", same_origin_frame), ("cross-origin frame", cross_origin_frame)]:
+                       ("second step", second_step), ("same-origin frame", same_origin_frame), ("cross-origin frame", cross_origin_frame),
+                       ("page styles", page_styles)]:
         run.guarded(name, step)
 
 
@@ -541,8 +557,20 @@ def brave_checks(run):
             print(f"note  {what} differs from a native credential in: {differs}", flush=True)
             run.check(f"a {what} credential reads like the browser's own", not differs, differs)
 
+    def page_styles():
+        for query, what in [("hide-undefined", "a page that hides unknown elements"), ("modal", "a page with an open modal dialog")]:
+            b.open(SITE + f"/passkeys.html?{query}")
+            run.press("signin")
+            wait("the sheet in the page", run.sheet_shown)
+            time.sleep(2.5)
+            run.shot(f"sheet-{query}")
+            b.key("Enter")
+            state = run.status({"signed-in", "rejected", "error"})
+            run.check(f"the sheet stays visible and usable on {what}", state["state"] == "signed-in", state)
+
     run.guarded("brave", flow)
     run.guarded("brave frames", frames)
+    run.guarded("brave page styles", page_styles)
     run.guarded("native shape", native_shape)
 
 

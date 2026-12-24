@@ -21,7 +21,7 @@ use tessera_api::{
 };
 use tessera_core::format::{masked_value, shown_value};
 use tessera_core::clock::Stamp;
-use tessera_core::item::option;
+use tessera_core::item::{option, FieldChange};
 use tessera_core::{Id, Kind, Tag};
 use zeroize::Zeroizing;
 
@@ -36,8 +36,8 @@ const COMMON_FIELDS: [&str; 2] = ["notes", "totp"];
 pub const SECRET_FIELDS: [&str; 7] = ["password", "totp", "card.number", "card.cvv", "card.pin", "ssh.private", "ssh.passphrase"];
 const MAX_BACKUP_BYTES: u64 = 24 * 1024 * 1024;
 const MULTILINE_FIELDS: [&str; 4] = ["notes", "urls", "ssh.public", "ssh.private"];
-const PASSKEY_FIELDS: [&str; 5] = ["passkey.rp", "passkey.id", "passkey.user", "passkey.name", "passkey.key"];
-const HIDDEN_FIELDS: [&str; 9] = ["title", "totp", "group", "trashed", "passkey.rp", "passkey.id", "passkey.user", "passkey.name", "passkey.key"];
+const PASSKEY_FIELDS: [&str; 6] = ["passkey.rp", "passkey.id", "passkey.user", "passkey.name", "passkey.key", "passkey.discoverable"];
+const HIDDEN_FIELDS: [&str; 10] = ["title", "totp", "group", "trashed", "passkey.rp", "passkey.id", "passkey.user", "passkey.name", "passkey.key", "passkey.discoverable"];
 const CARD_FIELDS: [&str; 5] = ["card.holder", "card.number", "card.expiry", "card.cvv", "card.pin"];
 const BILLING_FIELDS: [&str; 9] = [
     "card.billing.name",
@@ -441,10 +441,17 @@ impl Client {
         }
         if let Some(line) = passkey_line(&values) {
             fields.push(json!({ "name": "passkey", "label": crate::native::tr("Passkey"), "value": line, "secret": false, "multiline": false }));
+            if values.get("passkey.discoverable").is_some_and(|value| value == "false") {
+                fields.push(json!({ "name": "passkey.use", "label": crate::native::tr("Use"), "value": crate::native::tr("Only for the second step"), "secret": false, "multiline": false, "passkeyDetail": true }));
+            }
             for (name, label) in [("passkey.name", crate::native::tr("Username")), ("passkey.id", crate::native::tr("Key ID"))] {
                 if let Some(value) = values.get(name).filter(|value| !value.is_empty()) {
                     fields.push(json!({ "name": name, "label": label, "value": value, "secret": false, "multiline": false, "passkeyDetail": true }));
                 }
+            }
+            if let Some(added) = item.passkey_added {
+                let label = crate::native::tr(if added.updated { "Updated" } else { "Added" });
+                fields.push(json!({ "name": "passkey.added", "label": label, "value": crate::native::day(added.millis), "secret": false, "multiline": false, "passkeyDetail": true }));
             }
         }
         let attachments = if features::FILES {
@@ -1105,9 +1112,9 @@ impl Client {
         let mut shown = Vec::new();
         for version in versions {
             let (fields, differs, protected) = self.version_fields(&mut session, path, &version, &current, wifi, false)?;
-            shown.push(json!({ "version": version.version, "at": version.at, "differs": differs, "fields": fields, "loaded": !protected }));
+            shown.push(json!({ "version": version.version, "at": version.at, "differs": differs, "changes": shown_changes(version.changes.as_deref(), wifi), "fields": fields, "loaded": !protected }));
         }
-        Ok(json!({ "path": path, "versions": shown }))
+        Ok(json!({ "path": path, "now": shown_changes(item.changes.as_deref(), wifi), "versions": shown }))
     }
 
     pub fn history_version(&self, path: &str, version: &str) -> Outcome<Vec<Value>> {
@@ -1490,9 +1497,21 @@ fn field_label(name: &str, wifi: bool) -> String {
         "title" => "Title",
         "totp" => "2FA secret",
         "urls" => "Websites",
+        "option.markdown" => "Markdown",
+        "passkey" => "Passkey",
         _ => label(name),
     };
     crate::native::tr(raw)
+}
+
+fn shown_changes(changes: Option<&[FieldChange]>, wifi: bool) -> Option<Vec<Value>> {
+    changes.map(|changes| {
+        changes
+            .iter()
+            .filter(|change| in_history(&change.name))
+            .map(|change| json!({ "name": change.name, "label": field_label(&change.name, wifi), "kind": change.kind }))
+            .collect()
+    })
 }
 
 fn in_history(name: &str) -> bool {
@@ -1585,6 +1604,9 @@ mod tests {
         assert_eq!(versions.len(), 2, "{history}");
         assert_eq!(versions[0]["differs"], json!(["Password"]));
         assert_eq!(versions[1]["differs"], json!(["Username", "Password"]));
+        assert_eq!(versions[0]["changes"], json!([{ "name": "username", "label": "Username", "kind": "changed" }]), "a version says what the save that made it changed");
+        assert!(versions[1]["changes"].is_null(), "the oldest kept version has nothing to compare with: {}", versions[1]["changes"]);
+        assert_eq!(history["now"], json!([{ "name": "password", "label": "Password", "kind": "changed" }]), "the latest save is named too");
         let field = |version: &Value, name: &str| version["fields"].as_array().unwrap().iter().find(|field| field["name"] == name).cloned().unwrap();
         assert_eq!(field(&versions[1], "username")["value"], "me");
         assert_eq!(field(&versions[1], "username")["differs"], true);
@@ -2244,7 +2266,7 @@ mod tests {
         let fields = vault.client.details(&path).unwrap().0;
         let passkeys: Vec<(Value, Value)> = fields
             .iter()
-            .filter(|field| field["name"].as_str().unwrap().starts_with("passkey"))
+            .filter(|field| field["name"].as_str().unwrap().starts_with("passkey") && field["name"] != "passkey.added")
             .map(|field| (field["name"].clone(), field["value"].clone()))
             .collect();
         assert_eq!(
@@ -2255,6 +2277,12 @@ mod tests {
                 (json!("passkey.id"), json!("AAEC")),
             ]
         );
+        let added = fields.iter().find(|field| field["name"] == "passkey.added").expect("the day the key was added");
+        assert_eq!(added["label"], "Added");
+        assert!(added["value"].as_str().is_some_and(|day| day.len() >= 8), "{added}");
+        vault.daemon.unlocked(&[json!({ "op": "update", "id": path, "fields": [{ "name": "passkey.discoverable", "value": "false" }] })]);
+        let fields = vault.client.details(&path).unwrap().0;
+        assert_eq!(fields.iter().find(|field| field["name"] == "passkey.use").map(|field| field["value"].clone()), Some(json!("Only for the second step")));
         assert!(!Value::from(fields).to_string().contains("AQID"), "the private key never reaches the window");
         let editable = vault.client.editable(&path).unwrap();
         let mut values = serde_json::to_value(&editable.values).unwrap();

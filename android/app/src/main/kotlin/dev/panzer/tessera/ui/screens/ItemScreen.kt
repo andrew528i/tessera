@@ -11,6 +11,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -66,6 +67,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
@@ -86,6 +88,7 @@ import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.autofill.Matcher
 import dev.panzer.tessera.autofill.Target
+import dev.panzer.tessera.credentials.Passkeys
 import dev.panzer.tessera.data.Clipboard
 import dev.panzer.tessera.data.Apps
 import dev.panzer.tessera.data.Networks
@@ -424,69 +427,15 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
                 }
             }
             if (noteMarkdown) {
-                val raw = values[NOTES]?.value.orEmpty()
-                val sensitive = noteProtected
-                val noteLabel = resources.getString(R.string.field_note)
-                val visible = !sensitive || noteRevealed
-                Panel(Modifier.testTag("noteMarkdown")) {
-                    Column {
-                        Row(
-                            Modifier.fillMaxWidth().padding(start = 18.dp, end = 6.dp, top = 12.dp, bottom = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(noteLabel, style = MaterialTheme.typography.labelMedium, color = Palette.muted, modifier = Modifier.weight(1f))
-                            if (sensitive) {
-                                IconButton(onClick = { noteRevealed = !noteRevealed }, modifier = Modifier.testTag("noteMarkdownReveal")) {
-                                    Icon(
-                                        if (visible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                        contentDescription = if (visible) stringResource(R.string.field_hide_named, noteLabel) else stringResource(R.string.field_show_named, noteLabel),
-                                        tint = Palette.muted,
-                                    )
-                                }
-                            }
-                            CopyButton(stringResource(R.string.field_copy_named, noteLabel), { copy(noteLabel, markdownPlainText(raw), sensitive) }, tag = "mdCopyIcon")
-                        }
-                        if (!visible) {
-                            Text(
-                                "••••••••••••",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = Palette.text,
-                                modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 16.dp).testTag("noteMarkdownMasked"),
-                            )
-                        } else {
-                            MarkdownView(
-                                raw,
-                                onLink = { pendingLink = it },
-                                modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 14.dp),
-                                onTask = ::markTask,
-                            )
-                        }
-                        if (markdownTooLarge(raw)) {
-                            Text(
-                                stringResource(R.string.markdown_plain_too_large),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = Palette.muted,
-                                modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 12.dp).testTag("mdTooLarge"),
-                            )
-                        }
-                        Divider()
-                        FlowRow(
-                            Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            QuietButton(
-                                stringResource(R.string.markdown_copy_formatted),
-                                onClick = { copy(resources.getString(R.string.markdown_rendered_note), markdownPlainText(raw), sensitive) },
-                                tag = "mdCopyRendered",
-                            )
-                            QuietButton(
-                                stringResource(R.string.markdown_copy),
-                                onClick = { copy(noteLabel, raw, sensitive) },
-                                tag = "mdCopyRaw",
-                            )
-                        }
-                    }
-                }
+                MarkdownNoteCard(
+                    raw = values[NOTES]?.value.orEmpty(),
+                    sensitive = noteProtected,
+                    revealed = noteRevealed,
+                    onReveal = { noteRevealed = !noteRevealed },
+                    onCopy = ::copy,
+                    onLink = { pendingLink = it },
+                    onTask = ::markTask,
+                )
             }
             values[PASSKEY_RP]?.value?.takeIf { it.isNotEmpty() }?.let { rp ->
                 val name = values[PASSKEY_NAME]?.value?.takeIf { it.isNotEmpty() }
@@ -510,6 +459,18 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
                         }
                         AnimatedVisibility(passkeyOpen, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                             Column {
+                                current.entry.passkey?.let { kept ->
+                                    val day = Passkeys.day(kept.added.toLong())
+                                    val added = stringResource(if (kept.updated) R.string.item_passkey_updated else R.string.item_passkey_added, day)
+                                    val step = if (kept.discoverable) null else stringResource(R.string.item_passkey_second_step)
+                                    Divider()
+                                    Text(
+                                        listOfNotNull(step, added.takeIf { kept.added > 0u }).joinToString("  ·  "),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = Palette.muted,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).testTag("passkeyAdded"),
+                                    )
+                                }
                                 name?.let {
                                     Divider()
                                     val label = stringResource(R.string.item_passkey_user)
@@ -868,3 +829,85 @@ private fun formatSize(context: Context, bytes: ULong): String = when {
 }
 
 private const val TASK_NAME_LENGTH = 40
+
+@Composable
+internal fun MarkdownNoteCard(
+    raw: String,
+    sensitive: Boolean,
+    revealed: Boolean,
+    onReveal: () -> Unit,
+    onCopy: (String, String, Boolean) -> Unit,
+    onLink: (String) -> Unit,
+    onTask: ((MarkdownItem, Boolean) -> Unit)?,
+    modifier: Modifier = Modifier,
+    tint: Color? = null,
+    badge: String? = null,
+) {
+    val resources = LocalResources.current
+    val noteLabel = resources.getString(R.string.field_note)
+    val visible = !sensitive || revealed
+    Panel(modifier.testTag("noteMarkdown")) {
+        Column(if (tint != null) Modifier.background(tint) else Modifier) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 18.dp, end = 6.dp, top = 12.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(noteLabel, style = MaterialTheme.typography.labelMedium, color = Palette.muted)
+                if (badge != null) {
+                    Spacer(Modifier.width(8.dp))
+                    Text(badge, style = MaterialTheme.typography.labelSmall, color = Palette.accent, modifier = Modifier.testTag("fieldBadge"))
+                }
+                Spacer(Modifier.weight(1f))
+                if (sensitive) {
+                    IconButton(onClick = onReveal, modifier = Modifier.testTag("noteMarkdownReveal")) {
+                        Icon(
+                            if (visible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                            contentDescription = if (visible) stringResource(R.string.field_hide_named, noteLabel) else stringResource(R.string.field_show_named, noteLabel),
+                            tint = Palette.muted,
+                        )
+                    }
+                }
+                CopyButton(stringResource(R.string.field_copy_named, noteLabel), { onCopy(noteLabel, markdownPlainText(raw), sensitive) }, tag = "mdCopyIcon")
+            }
+            if (!visible) {
+                Text(
+                    "••••••••••••",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Palette.text,
+                    modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 16.dp).testTag("noteMarkdownMasked"),
+                )
+            } else {
+                MarkdownView(
+                    raw,
+                    onLink = onLink,
+                    modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 14.dp),
+                    onTask = onTask,
+                )
+            }
+            if (markdownTooLarge(raw)) {
+                Text(
+                    stringResource(R.string.markdown_plain_too_large),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Palette.muted,
+                    modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 12.dp).testTag("mdTooLarge"),
+                )
+            }
+            Divider()
+            FlowRow(
+                Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                QuietButton(
+                    stringResource(R.string.markdown_copy_formatted),
+                    onClick = { onCopy(resources.getString(R.string.markdown_rendered_note), markdownPlainText(raw), sensitive) },
+                    tag = "mdCopyRendered",
+                )
+                QuietButton(
+                    stringResource(R.string.markdown_copy),
+                    onClick = { onCopy(noteLabel, raw, sensitive) },
+                    tag = "mdCopyRaw",
+                )
+            }
+        }
+    }
+}

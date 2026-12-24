@@ -34,7 +34,6 @@ pub fn list(vault: &mut Vault, origin: &str, top_origin: Option<&str>, request: 
             discoverable: stored.discoverable,
             added: stored.added.millis,
             updated: stored.added.updated,
-            twin: stored.twin(&all),
         })
         .collect();
     Ok(PagePasskeys { rp_id, passkeys, second_step: create && !webauthn::wants_discoverable(request) })

@@ -55,14 +55,16 @@ pub fn item(item: &Item, groups: &[Group], used: &BTreeMap<Id, u64>) -> ItemView
         options: item.options().into_iter().map(|(name, value)| OptionView { name, value }).collect(),
         markdown: item.markdown(),
         passkey_added: tessera_core::webauthn::added(item),
+        changes: item.current_changes(),
     }
 }
 
 pub fn history(item: &Item) -> Vec<VersionView> {
     item.history
         .iter()
+        .zip(item.version_changes())
         .rev()
-        .map(|version: &Version| VersionView { version: version.stamp, at: version.stamp.millis, fields: fields(&version.fields) })
+        .map(|(version, changes): (&Version, _)| VersionView { version: version.stamp, at: version.stamp.millis, fields: fields(&version.fields), changes })
         .collect()
 }
 

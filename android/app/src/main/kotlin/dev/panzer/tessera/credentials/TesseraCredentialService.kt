@@ -142,14 +142,15 @@ class TesseraCredentialService : CredentialProviderService() {
             val allowed = passkeyAllowed(option.requestJson)
             val stored = Passkeys.stored(entries, rpId)
             val offered = stored
-                .filter { stored -> allowed.isEmpty() || allowed.any { it.contentEquals(stored.credentialId) } }
+                .filter { it.offered(allowed) }
                 .take(MAX_ENTRIES)
             val line = "$origin asked for a passkey for $rpId, offered ${offered.size} of ${stored.size} kept" +
                 (if (allowed.isEmpty()) "" else ", the site named ${allowed.size}") + (if (unlocked) "" else " while locked")
             return Offered(
-                offered.map { stored ->
-                    PublicKeyCredentialEntry.Builder(context, stored.userName.ifEmpty { stored.title }, CredentialActivity.signingIn(context, stored.entryId), option)
-                        .setDisplayName(stored.title)
+                Passkeys.labelled(context, offered).map { (stored, hint) ->
+                    val account = listOfNotNull(stored.userName.ifEmpty { null }, hint).joinToString(" · ")
+                    PublicKeyCredentialEntry.Builder(context, stored.title.ifEmpty { stored.rpId }, CredentialActivity.signingIn(context, stored.entryId), option)
+                        .setDisplayName(account.ifEmpty { null })
                         .build()
                 },
                 line,

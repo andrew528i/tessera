@@ -55,7 +55,7 @@ pub enum Update {
     TotpOffer(String),
     EntrySaved { editor: String, path: String },
     EntrySavedOpen { editor: String, path: String },
-    Duplicate { path: String, message: String },
+    Duplicate { editor: String, path: String, message: String },
     MutationFinished(String),
     ChangePasswordFinished,
     ChangePasswordWrongCurrent,
@@ -975,7 +975,7 @@ impl Controller {
                     }
                     Err(Failure::Duplicate { path, message }) => {
                         controller.pending_totp = Some(keep);
-                        controller.ui(Update::Duplicate { path, message: crate::native::tr(&message) });
+                        controller.ui(Update::Duplicate { editor: "main".into(), path, message: crate::native::tr(&message) });
                         controller.load_entries(false);
                     }
                     Err(failure) => {
@@ -1601,7 +1601,7 @@ impl Controller {
                     }
                     Err(Failure::Duplicate { path, message }) => {
                         controller.reading_value = false;
-                        controller.ui(Update::Duplicate { path, message: crate::native::tr(&message) });
+                        controller.ui(Update::Duplicate { editor, path, message: crate::native::tr(&message) });
                         controller.load_entries(false);
                     }
                     Err(failure) => controller.mutation_failed(token, &failure),
@@ -3738,7 +3738,7 @@ mod tests {
                     Update::TypingFailed { message, offer_copy, secret } => format!("typing failed {offer_copy} {secret} {message}"),
                     Update::WithdrawCopy => "withdraw copy".to_owned(),
                     Update::Status(message) => format!("status {message}"),
-                    Update::Duplicate { path, .. } => format!("duplicate {path}"),
+                    Update::Duplicate { editor, path, .. } => format!("duplicate {editor} {path}"),
                     Update::SmsCodes(_) => "sms".to_owned(),
                     Update::Generated(_) => "generated".to_owned(),
                     Update::FreshPassword(_) => "fresh".to_owned(),

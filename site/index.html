@@ -4,160 +4,302 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tessera: a password manager that lives on your own devices</title>
-  <meta name="description" content="Tessera keeps your passwords on your own phone and computers and syncs them directly, with post-quantum encryption. No account or cloud needed. Open source.">
+  <meta name="description" content="Tessera keeps your passwords on your own phone and computers and syncs them directly, with post-quantum encryption. No account or cloud needed. Free and open source.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#141619" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
+  <link rel="canonical" href="https://andrew528i.github.io/tessera/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Tessera">
+  <meta property="og:url" content="https://andrew528i.github.io/tessera/">
   <meta property="og:title" content="Tessera: a password manager that lives on your own devices">
   <meta property="og:description" content="Your phone and computers sync directly, with post-quantum encryption. No account or cloud needed.">
   <meta property="og:image" content="https://andrew528i.github.io/tessera/images/social.png">
-  <meta property="og:type" content="website">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="Tessera on a Linux desktop, on an Android phone and in the browser">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Tessera: a password manager that lives on your own devices">
+  <meta name="twitter:description" content="Your phone and computers sync directly, with post-quantum encryption. No account or cloud needed.">
+  <meta name="twitter:image" content="https://andrew528i.github.io/tessera/images/social.png">
+  <meta name="twitter:image:alt" content="Tessera on a Linux desktop, on an Android phone and in the browser">
   <link rel="icon" href="images/logo.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <a class="skip" href="#main">Skip to content</a>
+
   <header class="top">
-    <a class="brand" href="#"><img src="images/logo.svg" alt="" width="28" height="28">Tessera</a>
-    <nav>
-      <a href="#features">Features</a>
-      <a href="#security">Security</a>
-      <a href="#desktop">Desktop</a>
-      <a href="#faq">FAQ</a>
-      <a href="https://github.com/andrew528i/tessera">GitHub</a>
-    </nav>
+    <div class="top-inner">
+      <a class="brand" href="#main">
+        <svg class="mark" width="26" height="26" viewBox="0 0 96 96" aria-hidden="true" focusable="false">
+          <rect class="mark-ink" x="4" y="4" width="40" height="40" rx="9"/>
+          <rect x="52" y="4" width="40" height="40" rx="9" fill="#3d8bfd"/>
+          <rect x="4" y="52" width="40" height="40" rx="9" fill="#8c919a"/>
+          <rect class="mark-ink" x="52" y="52" width="40" height="40" rx="9"/>
+        </svg>
+        <span>Tessera</span>
+      </a>
+      <nav class="nav" aria-label="Sections">
+        <a class="nav-link" href="#platforms">Platforms</a>
+        <a class="nav-link" href="#security">Security</a>
+        <a class="nav-link" href="#faq">Questions</a>
+        <a class="nav-get" href="#get">Get Tessera</a>
+      </nav>
+    </div>
   </header>
 
-  <main>
-    <section class="hero">
-      <img class="hero-logo" src="images/logo.svg" alt="" width="72" height="72">
-      <h1>Your passwords live on your devices,<br><span>and sync directly between them</span></h1>
-      <p class="lead">Tessera is a password manager for Android and Linux. Every phone and computer you add keeps a full encrypted copy and syncs with the others directly, with post-quantum encryption. No account or cloud needed.</p>
-      <div class="actions">
-        <span class="button primary disabled" title="Tessera is in closed testing on Google Play">Google Play: closed test</span>
-        <a class="button" href="https://github.com/andrew528i/tessera">Source on GitHub</a>
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-text">
+        <h1 id="hero-title">Your passwords live on your own devices.</h1>
+        <div class="hero-side">
+          <p class="hero-lead">Tessera keeps your vault on your phone and computers and syncs them directly with each other, with post-quantum encryption. No account, no cloud, nothing in between.</p>
+          <div class="actions">
+            <a class="button button-primary" href="#get">Join the test</a>
+            <a class="button" href="https://github.com/andrew528i/tessera">Source on GitHub</a>
+          </div>
+          <p class="hero-note">Android 13 and newer, Linux desktops, Firefox and Brave. Free and open source.</p>
+        </div>
       </div>
-      <img class="hero-shot" src="images/hero.png" alt="Tessera on three phones: a bank card with its billing address, the vault with website icons, and a GitHub login offered under the username field in Chrome">
-    </section>
 
-    <section id="features" class="features">
-      <h2>Everything a password manager should do</h2>
-      <div class="grid">
-        <article>
-          <h3>Autofill everywhere</h3>
-          <p>Logins appear right under the field or above the keyboard, in apps and in Chrome, Vanadium and other browsers. Touch and hold an entry and slide to the username, password or code you need.</p>
-        </article>
-        <article>
-          <h3>A strong password for every sign-up</h3>
-          <p>Tessera offers one on every new account, saves it at once and keeps it in a history until a login takes it, so a password is never lost halfway through a form.</p>
-        </article>
-        <article>
-          <h3>Two-factor codes built in</h3>
-          <p>Live one-time codes with a countdown next to the login they belong to, passkeys through Credential Manager, and codes split across separate boxes filled one character at a time.</p>
-        </article>
-        <article>
-          <h3>More than logins</h3>
-          <p>Cards, secure notes and Wi-Fi passwords, with sharp website icons fetched from the sites themselves and shared between your devices.</p>
-        </article>
-        <article>
-          <h3>Several entries at once</h3>
-          <p>Select entries to move them to a group or to the trash in one step, with Undo. Deleting a group asks where its entries should go.</p>
-        </article>
-        <article>
-          <h3>Bring your passwords over</h3>
-          <p>Import from KeePassXC, 1Password, Bitwarden, Apple Passwords and the browsers, with a review before anything changes and a preview of each entry and its earlier versions.</p>
-        </article>
-        <article>
-          <h3>Light and dark, one lock setting</h3>
-          <p>System, light or dark theme, and one clear lock setting for every surface, from leaving the app to a phone restart.</p>
-        </article>
-        <article>
-          <h3>Nothing is lost</h3>
-          <p>Edits on different devices merge field by field, older versions stay in history, the trash keeps entries for 30 days, and an encrypted backup restores everything.</p>
-        </article>
-        <article>
-          <h3>A hidden space, openly described</h3>
-          <p>Any number of optional extra passwords can each open a separate space inside the same vault. They protect against someone forcing the ordinary password, not against everything; <a href="https://github.com/andrew528i/tessera/blob/master/docs/hidden-space.md">the limits are written down plainly</a>.</p>
-        </article>
-        <article>
-          <h3>Private by default</h3>
-          <p>No ads, no analytics, no tracking. Fingerprint unlock, auto-lock, blocked screenshots and a blurred preview in recent apps.</p>
-        </article>
-      </div>
-      <div class="shots">
-        <img src="images/every-day.png" alt="The vault list with real website icons and groups">
-        <img src="images/autofill.png" alt="Logins offered under the username field in Chrome">
-        <img src="images/save.png" alt="Tessera's save sheet offering to update a saved login with a new password">
-        <img src="images/select.png" alt="Several entries selected with actions to move them to a group or the trash">
-        <img src="images/import.png" alt="Import preview comparing an entry in Tessera and in the file, with its earlier versions">
-        <img src="images/light.png" alt="The vault in the light theme">
-        <img src="images/settings.png" alt="Settings with the lock, appearance and import and export rows">
+      <div class="stage" role="img" aria-label="The same vault in three places: Tessera Desktop on Linux showing a GitHub login with its live one-time code, the Android app listing logins with website icons, and Tessera's menu offering that login under the GitHub sign-in field in a browser">
+        <figure class="shot shot-window stage-window">
+          <img src="images/desktop-main.png" alt="" width="1368" height="900" fetchpriority="high">
+        </figure>
+        <figure class="shot shot-phone stage-phone">
+          <img src="images/every-day.png" alt="" width="534" height="1044">
+        </figure>
+        <figure class="shot shot-menu stage-menu">
+          <img src="images/extension-menu.png" alt="" width="1356" height="996">
+        </figure>
       </div>
     </section>
 
-    <section id="security" class="security">
-      <h2>Built so that nobody else can read your vault</h2>
-      <div class="columns">
-        <div>
+    <section id="platforms" class="platforms" aria-labelledby="platforms-title">
+      <div class="section-head">
+        <h2 id="platforms-title">One vault, wherever you sign in</h2>
+        <p>The phone, the computer and the browser work from the same vault, and every device keeps all of it.</p>
+      </div>
+
+      <div class="mosaic">
+        <article class="tile tile-light" aria-labelledby="android-title">
+          <div class="tile-text">
+            <h3 id="android-title">Android</h3>
+            <p>Logins appear right under the field or above the keyboard, in apps and in Chrome, Vanadium and other browsers. One-time codes count down next to their login, cards fill checkout forms with their billing address, and Wi-Fi passwords you type in Settings are offered for saving.</p>
+          </div>
+          <div class="tile-media media-android">
+            <figure class="shot shot-phone">
+              <img src="images/autofill.png" alt="A GitHub login offered under the username field in Chrome" width="534" height="1044" loading="lazy" decoding="async">
+            </figure>
+            <figure class="shot shot-phone">
+              <img src="images/card.png" alt="A Visa card in Tessera with its billing address below" width="534" height="1044" loading="lazy" decoding="async">
+            </figure>
+          </div>
+        </article>
+
+        <article class="tile tile-blue" aria-labelledby="vault-title">
+          <div class="tile-text">
+            <h3 id="vault-title">Every device keeps the whole vault</h3>
+            <p>Add a phone or a computer with a QR code from any device you already have. Changes made on one reach the others directly, as soon as they are on the same network.</p>
+          </div>
+          <div class="tile-media media-vault">
+            <figure class="shot shot-phone">
+              <img src="images/devices.png" alt="The devices of a vault: this phone and a workstation that is online now, both on version 1.3.1" width="534" height="1044" loading="lazy" decoding="async">
+            </figure>
+          </div>
+        </article>
+
+        <article class="tile tile-gray" aria-labelledby="desktop-title">
+          <div class="tile-text">
+            <h3 id="desktop-title">Linux desktop</h3>
+            <p>The main window holds the same vault as your phone. One shortcut opens the quick window, which types the login or the code into the app you were in, whichever keyboard layout is active. On KDE Plasma, GNOME and X11 desktops such as Cinnamon.</p>
+          </div>
+          <div class="tile-media media-desktop">
+            <figure class="shot shot-window">
+              <img src="images/desktop-main.png" alt="Tessera Desktop with the vault list and a GitHub login showing its one-time code" width="1368" height="900" loading="lazy" decoding="async">
+            </figure>
+            <figure class="shot shot-quick">
+              <img src="images/desktop-quick.png" alt="The quick window searching the vault over another app" width="760" height="646" loading="lazy" decoding="async">
+            </figure>
+          </div>
+        </article>
+
+        <article class="tile tile-light" aria-labelledby="browser-title">
+          <div class="tile-text">
+            <h3 id="browser-title">Firefox and Brave</h3>
+            <p>Click into a sign-in field and Tessera's menu opens under it. It fills logins, keeps the login you picked across two-step sign-ins, adds the one-time code and fills checkout forms with your card. The page itself never sees your logins.</p>
+          </div>
+          <div class="tile-media media-browser">
+            <figure class="shot shot-menu">
+              <img src="images/extension-menu.png" alt="Tessera's menu under the username field of the GitHub sign-in page, offering the saved login" width="1356" height="996" loading="lazy" decoding="async">
+            </figure>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="why" aria-labelledby="why-title">
+      <div class="section-head">
+        <h2 id="why-title">What makes it different</h2>
+      </div>
+      <div class="why-list">
+        <div class="why-item">
           <h3>Your devices are the vault</h3>
-          <p>There is no Tessera server holding your passwords. Your phone and computers find each other on your network and sync directly. Any of them can bring in a new device with a QR code, even if all the others are gone.</p>
+          <p>There is no Tessera server holding your passwords. Phones and computers on the same network find each other by their keys and sync directly. Each one works offline, and any of them can bring in a new device, even if all the others are gone.</p>
         </div>
-        <div>
+        <div class="why-item">
           <h3>Post-quantum from end to end</h3>
-          <p>Devices talk over TLS 1.3 with ML-KEM-1024 key exchange and ML-DSA-87 identities, and the list of devices is signed by the vault. The vault is locked with Argon2id and AES-256, and your master password never leaves the device.</p>
+          <p>Devices talk over TLS 1.3 with ML-KEM-1024 key exchange and ML-DSA-87 identities, and the vault is sealed with AES-256 behind Argon2id. There is no RSA or elliptic curve anywhere in the protocol.</p>
         </div>
-        <div>
+        <div class="why-item">
+          <h3>Hidden spaces, described honestly</h3>
+          <p>Extra passwords can each open a separate space inside the same vault, for when someone forces you to unlock it. One copy of the vault does not prove they exist. Several copies taken over time can, and they do not help against malware or a watched screen.</p>
+        </div>
+        <div class="why-item">
+          <h3>Nothing gets lost</h3>
+          <p>Edits made on two devices at once merge field by field instead of overwriting each other. Every change keeps the earlier version in History, deleted entries wait 30 days in the trash, and one encrypted file backs up everything.</p>
+        </div>
+        <div class="why-item">
           <h3>Open source</h3>
-          <p>Every line of the app, the sync protocol and the desktop tools is on GitHub under MIT and GPL-3.0, tested from the cryptography core to the screens. Read the <a href="https://github.com/andrew528i/tessera/blob/master/docs/security.md">security model</a>, our <a href="https://github.com/andrew528i/tessera/blob/master/PRIVACY.md">privacy policy</a> and <a href="https://github.com/andrew528i/tessera/blob/master/SECURITY.md">how to report a vulnerability</a>.</p>
+          <p>The app, the sync protocol, the desktop tools and the extension are all on GitHub. One Rust core runs the vault, the sync and the cryptography on every platform, so every client follows the same rules.</p>
+        </div>
+        <div class="why-item">
+          <h3>Nobody is watching</h3>
+          <p>No account, no ads, no analytics, no tracking. Website icons come from the websites themselves, never through a third party. This page loads nothing from anyone else either.</p>
         </div>
       </div>
     </section>
 
-    <section id="desktop" class="desktop">
-      <h2>On your computer too</h2>
-      <p class="lead">A small daemon for Linux keeps the same vault on your computer, with a command line, a terminal UI and Tessera Desktop: on KDE Plasma, GNOME and X11 desktops such as Cinnamon one shortcut opens it, and it types the login or the one-time code into the window you were in, under any keyboard layout. It follows the system light or dark theme, shares website icons with your phone, and comes in nine languages.</p>
+    <section id="security" class="security" aria-labelledby="security-title">
+      <div class="security-intro">
+        <h2 id="security-title">What it protects against, and what it does not</h2>
+        <p>A password manager should be plain about its limits. Here is the short version; the documents below have the details.</p>
+        <table class="crypto">
+          <caption>The cryptography</caption>
+          <tbody>
+            <tr><th scope="row">Key exchange</th><td>ML-KEM-1024 over TLS 1.3</td></tr>
+            <tr><th scope="row">Device identity</th><td>ML-DSA-87</td></tr>
+            <tr><th scope="row">Master password</th><td>Argon2id, 256 MiB, 3 passes</td></tr>
+            <tr><th scope="row">Entries and files</th><td>AES-256-GCM</td></tr>
+            <tr><th scope="row">Device list</th><td>Signed with the vault's ML-DSA-87 key</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="security-lists">
+        <div class="limits limits-yes">
+          <h3>Protected</h3>
+          <ul>
+            <li>A stolen phone or a copied vault file. Without your master password it is ciphertext, and after two wrong tries every guess waits longer, up to 5 minutes, even across restarts.</li>
+            <li>Someone on the same network. They can see that two devices talk and how much they exchange, never what.</li>
+            <li>Traffic recorded today for a quantum computer tomorrow.</li>
+            <li>A stranger joining your vault. Only someone with the master password can change who belongs.</li>
+          </ul>
+        </div>
+        <div class="limits limits-no">
+          <h3>Not protected</h3>
+          <ul>
+            <li>A forgotten master password. There is no reset link and no recovery key, so keep it, and a backup, somewhere safe.</li>
+            <li>A device that is already compromised while the vault is unlocked on it.</li>
+            <li>A hidden space against malware, a watched screen, or someone comparing copies of the vault taken over time.</li>
+            <li>Push wake-ups. With background sync on, the phone is woken through Google's Firebase; the messages carry no vault data and the token goes only to your own computers.</li>
+          </ul>
+        </div>
+        <ul class="doc-links">
+          <li><a href="https://github.com/andrew528i/tessera/blob/master/docs/security.md">Security model</a></li>
+          <li><a href="https://github.com/andrew528i/tessera/blob/master/docs/hidden-space.md#threat-model">Hidden space threat model</a></li>
+          <li><a href="https://github.com/andrew528i/tessera/blob/master/PRIVACY.md">Privacy policy</a></li>
+          <li><a href="https://github.com/andrew528i/tessera/blob/master/SECURITY.md">Report a vulnerability</a></li>
+        </ul>
+      </div>
     </section>
 
-    <section id="faq" class="faq">
-      <h2>Questions</h2>
-      <details>
-        <summary>Do I need a computer?</summary>
-        <p>No. Create a vault on your phone and use it on its own. Add a computer or another phone whenever you like.</p>
-      </details>
-      <details>
-        <summary>What if I lose my phone?</summary>
-        <p>Your other devices still have the whole vault and can add a new phone. With only one device, keep an encrypted backup: Settings, Export.</p>
-      </details>
-      <details>
-        <summary>Can you recover my master password?</summary>
-        <p>No, and nobody else can. It never leaves your devices, so choose one you will remember.</p>
-      </details>
-      <details>
-        <summary>Is there a Google Play version?</summary>
-        <p>Yes, the app is in closed testing on Google Play. The Play build has no SMS or notification access; the build from GitHub can offer codes from SMS and, with permission, from mail notifications. Everything else is the same.</p>
-      </details>
-      <details>
-        <summary>What is the hidden space?</summary>
-        <p>Optional extra passwords can each open a separate set of entries inside the same vault, and you can have more than one. One copy of the vault does not prove that they exist, but several copies taken over time can prove that one was used, and they do not protect against malware or a watched screen. <a href="https://github.com/andrew528i/tessera/blob/master/docs/hidden-space.md">The limits are written down plainly.</a></p>
-      </details>
-      <details>
-        <summary>How do I move from another password manager?</summary>
-        <p>Export your passwords from KeePassXC, 1Password, Bitwarden, Apple Passwords or your browser, then import the file in Tessera: on the phone under Settings, Import, or in Tessera Desktop under Import and export. A review shows what is new, what updates an existing entry and what conflicts, with a preview before anything changes.</p>
-      </details>
-      <details>
-        <summary>Does it work when my devices are apart?</summary>
-        <p>Yes. Every device keeps a full copy and works offline. Devices sync whenever they are on the same network again.</p>
-      </details>
-      <details>
-        <summary>Which Android versions are supported?</summary>
-        <p>Android 13 and newer. Passkeys and Credential Manager need Android 14.</p>
-      </details>
+    <section id="get" class="get" aria-labelledby="get-title">
+      <div class="section-head">
+        <h2 id="get-title">Get Tessera</h2>
+        <p>Start on one device and add the others whenever you like. There is nothing to sign up for.</p>
+      </div>
+      <div class="get-grid">
+        <div class="get-item">
+          <h3>Android</h3>
+          <p>Join the closed test on Google Play, or install the APK from GitHub. The Play build leaves out codes read from SMS and mail notifications; everything else is the same. Android 13 and newer.</p>
+          <ul class="get-links">
+            <li><a href="https://github.com/andrew528i/tessera/blob/master/docs/android.md#install">Install on Android</a></li>
+            <li><a href="https://github.com/andrew528i/tessera/releases">APK releases</a></li>
+          </ul>
+        </div>
+        <div class="get-item">
+          <h3>Linux</h3>
+          <p>Add the flake to NixOS for the daemon, the command line and Tessera Desktop.</p>
+          <pre class="code"><code>services.tessera.enable = true;
+programs.tessera-desktop.enable = true;</code></pre>
+          <ul class="get-links">
+            <li><a href="https://github.com/andrew528i/tessera/blob/master/docs/desktop.md">Set up the computer</a></li>
+          </ul>
+        </div>
+        <div class="get-item">
+          <h3>Firefox and Brave</h3>
+          <p>The extension works together with Tessera Desktop. The first time, both show the same six-digit code, and you allow the browser only if they match.</p>
+          <ul class="get-links">
+            <li><a href="https://github.com/andrew528i/tessera/blob/master/docs/browser.md">Install the extension</a></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" class="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">Questions</h2>
+      <div class="faq-list">
+        <details>
+          <summary>Do I need an account?</summary>
+          <p>No. There is no Tessera account and no Tessera server. You create a vault on your phone or computer, protected by a master password that never leaves your devices.</p>
+        </details>
+        <details>
+          <summary>What if I lose my phone?</summary>
+          <p>Your other devices still have the whole vault and can add a new phone with a QR code. If you only use one device, keep an encrypted backup: on the phone under Settings, Export.</p>
+        </details>
+        <details>
+          <summary>Which devices does it run on?</summary>
+          <p>Android 13 and newer (passkeys need Android 14), Linux with KDE Plasma, GNOME or an X11 desktop such as Cinnamon, and Firefox and Brave on Linux. Tessera Desktop for macOS is on the roadmap.</p>
+        </details>
+        <details>
+          <summary>Does it work when my devices are apart?</summary>
+          <p>Yes. Every device keeps a full copy and works offline. Devices sync directly whenever they are on the same network again, with no internet connection or relay needed.</p>
+        </details>
+        <details>
+          <summary>Can you recover my master password?</summary>
+          <p>No, and nobody else can either. It never leaves your devices, so choose one you will remember.</p>
+        </details>
+        <details>
+          <summary>How do I move from another password manager?</summary>
+          <p>Export your passwords from KeePassXC, 1Password, Bitwarden, Apple Passwords or your browser and import the file. A review shows what is new, what updates an existing entry and what conflicts, before anything changes.</p>
+        </details>
+      </div>
     </section>
   </main>
 
-  <footer>
-    <img src="images/logo.svg" alt="" width="20" height="20">
-    <span>Tessera</span>
-    <a href="https://github.com/andrew528i/tessera">GitHub</a>
-    <a href="https://github.com/andrew528i/tessera/blob/master/PRIVACY.md">Privacy</a>
-    <a href="https://github.com/andrew528i/tessera/issues">Feedback</a>
+  <footer class="footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <svg class="mark" width="22" height="22" viewBox="0 0 96 96" aria-hidden="true" focusable="false">
+          <rect class="mark-ink" x="4" y="4" width="40" height="40" rx="9"/>
+          <rect x="52" y="4" width="40" height="40" rx="9" fill="#3d8bfd"/>
+          <rect x="4" y="52" width="40" height="40" rx="9" fill="#8c919a"/>
+          <rect class="mark-ink" x="52" y="52" width="40" height="40" rx="9"/>
+        </svg>
+        <span>Tessera</span>
+      </div>
+      <p class="footer-license">The core, the daemon, the command line and the Android app are MIT licensed. Tessera Desktop is GPL-3.0 or later.</p>
+      <ul class="footer-links">
+        <li><a href="https://github.com/andrew528i/tessera">GitHub</a></li>
+        <li><a href="https://github.com/andrew528i/tessera#documentation">Documentation</a></li>
+        <li><a href="https://github.com/andrew528i/tessera/blob/master/PRIVACY.md">Privacy</a></li>
+        <li><a href="https://github.com/andrew528i/tessera/blob/master/SECURITY.md">Security</a></li>
+        <li><a href="https://github.com/andrew528i/tessera/blob/master/LICENSE">License</a></li>
+      </ul>
+    </div>
   </footer>
 </body>
 </html>

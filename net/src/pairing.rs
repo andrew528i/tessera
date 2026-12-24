@@ -3,15 +3,17 @@ use std::net::IpAddr;
 use aws_lc_rs::hmac;
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use tessera_core::members::{DeviceKind, device_name, is_fingerprint};
+use tessera_core::members::{DeviceKind, is_fingerprint};
 use tessera_core::{Error, Result};
 use zeroize::Zeroizing;
 
 pub const SCHEME: &str = "tessera://pair?";
-pub const JOIN_SCHEME: &str = "tessera://join?";
+pub const JOIN_SCHEME: &str = "TESSERA://JOIN/";
 pub const TOKEN_LEN: usize = 32;
-pub const MAX_ADDRESSES: usize = 4;
-const JOIN_VERSION: &str = "1";
+pub const MAX_ADDRESSES: usize = 3;
+const JOIN_VERSION: u8 = 1;
+const FINGERPRINT_LEN: usize = 32;
+const ALPHABET: &[u8; 32] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 const COMMAND: &str = "tessera pair ";
 const TAG_LEN: usize = 16;
 
@@ -81,7 +83,7 @@ pub enum Scanned {
 pub fn read(text: &str) -> Result<Scanned> {
     let text = text.trim();
     let text = text.strip_prefix(COMMAND).unwrap_or(text).trim().trim_matches('\'');
-    if text.starts_with(JOIN_SCHEME) { JoinCode::parse(text).map(Scanned::Join) } else { Invite::parse(text).map(Scanned::Pair) }
+    if text.get(..JOIN_SCHEME.len()).is_some_and(|start| start.eq_ignore_ascii_case(JOIN_SCHEME)) { JoinCode::parse(text).map(Scanned::Join) } else { Invite::parse(text).map(Scanned::Pair) }
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -90,8 +92,6 @@ pub struct JoinCode {
     pub token: Zeroizing<Vec<u8>>,
     pub port: u16,
     pub addresses: Vec<IpAddr>,
-    pub name: String,
-    pub kind: DeviceKind,
 }
 
 impl std::fmt::Debug for JoinCode {
@@ -102,48 +102,83 @@ impl std::fmt::Debug for JoinCode {
 
 impl JoinCode {
     pub fn uri(&self) -> String {
-        let addresses: Vec<String> = self.addresses.iter().map(ToString::to_string).collect();
-        format!(
-            "{JOIN_SCHEME}v={JOIN_VERSION}&peer={}&token={}&port={}&at={}&kind={}&name={}",
-            self.peer,
-            URL_SAFE_NO_PAD.encode(&self.token),
-            self.port,
-            addresses.join(","),
-            kind_text(self.kind),
-            escape(&self.name),
-        )
+        let mut old = Vec::new();
+        let mut new = Vec::new();
+        for ip in &self.addresses {
+            match ip {
+                IpAddr::V4(ip) => old.push(ip.octets()),
+                IpAddr::V6(ip) => new.push(ip.octets()),
+            }
+        }
+        let mut packed = Zeroizing::new(vec![JOIN_VERSION]);
+        packed.extend(URL_SAFE_NO_PAD.decode(&self.peer).unwrap_or_default());
+        packed.extend_from_slice(&self.token);
+        packed.extend(self.port.to_be_bytes());
+        packed.push((new.len() << 4 | old.len()) as u8);
+        packed.extend(old.concat());
+        packed.extend(new.concat());
+        format!("{JOIN_SCHEME}{}", base32(&packed))
     }
 
     fn parse(text: &str) -> Result<Self> {
         let malformed = || Error::Invalid("this is not a Tessera pairing link".into());
-        let query = text.strip_prefix(JOIN_SCHEME).ok_or_else(malformed)?;
-        let mut values = std::collections::BTreeMap::new();
-        for pair in query.split('&') {
-            let (key, value) = pair.split_once('=').ok_or_else(malformed)?;
-            values.insert(key, value);
-        }
-        let value = |key: &str| values.get(key).copied().ok_or_else(malformed);
-        if value("v")? != JOIN_VERSION {
+        let packed = Zeroizing::new(text.get(JOIN_SCHEME.len()..).and_then(unbase32).ok_or_else(malformed)?);
+        if packed.first().is_some_and(|version| *version > JOIN_VERSION) {
             return Err(Error::Invalid("this code comes from a newer Tessera, update Tessera on this device".into()));
         }
-        let addresses: Vec<IpAddr> = value("at")?.split(',').map(str::parse).collect::<std::result::Result<_, _>>().map_err(|_| malformed())?;
-        let code = Self {
-            peer: value("peer")?.to_owned(),
-            token: Zeroizing::new(URL_SAFE_NO_PAD.decode(value("token")?).map_err(|_| malformed())?),
-            port: value("port")?.parse().map_err(|_| malformed())?,
-            addresses,
-            name: device_name(&unescape(value("name")?).ok_or_else(malformed)?).map_err(|_| malformed())?,
-            kind: kind_from(value("kind")?).ok_or_else(malformed)?,
+        let mut rest = packed.strip_prefix(&[JOIN_VERSION]).ok_or_else(malformed)?;
+        let mut take = |length: usize| {
+            let (taken, left) = rest.split_at_checked(length).ok_or_else(malformed)?;
+            rest = left;
+            Ok::<&[u8], Error>(taken)
         };
-        if !is_fingerprint(&code.peer) || code.token.len() != TOKEN_LEN || code.port == 0 || code.addresses.len() > MAX_ADDRESSES {
+        let peer = URL_SAFE_NO_PAD.encode(take(FINGERPRINT_LEN)?);
+        let token = Zeroizing::new(take(TOKEN_LEN)?.to_vec());
+        let port = take(2)?;
+        let port = u16::from_be_bytes([port[0], port[1]]);
+        let counts = take(1)?[0];
+        let mut addresses = Vec::new();
+        for _ in 0..counts & 0xf {
+            addresses.push(IpAddr::from(<[u8; 4]>::try_from(take(4)?).map_err(|_| malformed())?));
+        }
+        for _ in 0..counts >> 4 {
+            addresses.push(IpAddr::from(<[u8; 16]>::try_from(take(16)?).map_err(|_| malformed())?));
+        }
+        if !rest.is_empty() || port == 0 || addresses.is_empty() || addresses.len() > MAX_ADDRESSES || !is_fingerprint(&peer) {
             return Err(malformed());
         }
-        Ok(code)
+        Ok(Self { peer, token, port, addresses })
     }
 
     pub fn tag(&self) -> String {
         tag(&self.token)
     }
+}
+
+fn base32(bytes: &[u8]) -> String {
+    bytes
+        .chunks(5)
+        .flat_map(|chunk| {
+            let group = chunk.iter().fold(0u64, |group, byte| group << 8 | u64::from(*byte)) << (8 * (5 - chunk.len()));
+            (0..(chunk.len() * 8).div_ceil(5)).map(move |index| char::from(ALPHABET[(group >> (35 - 5 * index) & 31) as usize]))
+        })
+        .collect()
+}
+
+fn unbase32(text: &str) -> Option<Vec<u8>> {
+    let mut bytes = Vec::with_capacity(text.len() * 5 / 8);
+    let (mut group, mut bits) = (0u32, 0);
+    for character in text.bytes() {
+        let value = ALPHABET.iter().position(|known| *known == character.to_ascii_uppercase())? as u32;
+        group = group << 5 | value;
+        bits += 5;
+        if bits >= 8 {
+            bits -= 8;
+            bytes.push((group >> bits) as u8);
+            group &= (1 << bits) - 1;
+        }
+    }
+    (bits < 5 && group == 0).then_some(bytes)
 }
 
 #[derive(Clone, Copy)]
@@ -188,41 +223,16 @@ pub fn kind_from(text: &str) -> Option<DeviceKind> {
     }
 }
 
-fn escape(text: &str) -> String {
-    text.bytes()
-        .map(|byte| if byte.is_ascii_alphanumeric() || b"-._~".contains(&byte) { char::from(byte).to_string() } else { format!("%{byte:02X}") })
-        .collect()
-}
-
-fn unescape(text: &str) -> Option<String> {
-    let bytes = text.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut index = 0;
-    while index < bytes.len() {
-        if bytes[index] == b'%' {
-            let digits = std::str::from_utf8(bytes.get(index + 1..index + 3)?).ok()?;
-            out.push(u8::from_str_radix(digits, 16).ok()?);
-            index += 3;
-        } else {
-            out.push(bytes[index]);
-            index += 1;
-        }
-    }
-    String::from_utf8(out).ok()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn join_code() -> JoinCode {
         JoinCode {
-            peer: "b".repeat(43),
-            token: Zeroizing::new(vec![9; TOKEN_LEN]),
+            peer: URL_SAFE_NO_PAD.encode([0xb7; FINGERPRINT_LEN]),
+            token: Zeroizing::new((0..32).collect()),
             port: 7700,
-            addresses: vec!["192.168.1.20".parse().unwrap(), "fd00::7".parse().unwrap()],
-            name: "Анин ноутбук & co".into(),
-            kind: DeviceKind::Desktop,
+            addresses: vec!["192.168.1.20".parse().unwrap(), "10.0.0.7".parse().unwrap(), "fd00::7".parse().unwrap()],
         }
     }
 
@@ -230,25 +240,46 @@ mod tests {
     fn the_code_of_a_new_device_round_trips_and_is_told_from_an_invite() {
         let code = join_code();
         assert!(matches!(read(&format!(" {} \n", code.uri())).unwrap(), Scanned::Join(read) if read == code));
+        assert!(matches!(read(&code.uri().to_lowercase()).unwrap(), Scanned::Join(read) if read == code), "a link survives a change of case");
         assert!(matches!(read(&format!("tessera pair '{}'", invite().uri())).unwrap(), Scanned::Pair(read) if read == invite()));
         assert!(Invite::parse(&code.uri()).unwrap_err().to_string().contains("not a Tessera pairing link"), "1.3.1 refuses the new code in words");
-        assert!(read(&code.uri().replace("v=1", "v=2")).err().unwrap().to_string().contains("newer Tessera"));
+        let mut newer = unbase32(&code.uri()[JOIN_SCHEME.len()..]).unwrap();
+        newer[0] = JOIN_VERSION + 1;
+        assert!(read(&format!("{JOIN_SCHEME}{}", base32(&newer))).err().unwrap().to_string().contains("newer Tessera"));
+    }
+
+    #[test]
+    fn the_code_stays_small_and_in_the_compact_qr_alphabet() {
+        let one = JoinCode { addresses: vec!["192.168.1.20".parse().unwrap()], ..join_code() }.uri();
+        assert!(one.bytes().all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit() || b":/".contains(&byte)), "{one}");
+        assert!(one.len() <= 154, "version 6 at level M holds 154 characters, this has {}", one.len());
+        assert!(join_code().uri().len() <= 178, "even three addresses fit version 7");
     }
 
     #[test]
     fn a_damaged_code_of_a_new_device_is_refused() {
         let good = join_code().uri();
-        for bad in [
-            good.replace("port=7700", "port=0"),
-            good.replace("192.168.1.20", "evil.example.com"),
-            good.replace("192.168.1.20", "1.1.1.1,1.1.1.2,1.1.1.3,1.1.1.4"),
-            good.replace("kind=desktop", "kind=server"),
-            good.replace("name=", "name=%"),
-            good.replace("name=", "name=%07"),
-            good.replace(&"b".repeat(43), "short"),
-            good.replace("&token=", "&token=A"),
+        let packed = unbase32(&good[JOIN_SCHEME.len()..]).unwrap();
+        let with = |change: &dyn Fn(&mut Vec<u8>)| {
+            let mut bytes = packed.clone();
+            change(&mut bytes);
+            format!("{JOIN_SCHEME}{}", base32(&bytes))
+        };
+        for (what, bad) in [
+            ("no version", with(&|bytes| bytes[0] = 0)),
+            ("no port", with(&|bytes| bytes[65..67].fill(0))),
+            ("no address", with(&|bytes| { bytes[67] = 0; bytes.truncate(68); })),
+            ("too many addresses", with(&|bytes| { bytes[67] = 4; bytes.truncate(84); })),
+            ("a cut end", with(&|bytes| { bytes.pop(); })),
+            ("a longer end", with(&|bytes| bytes.push(1))),
+            ("a wrong letter", good.replace("JOIN/A", "JOIN/1")),
+            ("nothing", JOIN_SCHEME.to_owned()),
         ] {
-            assert!(read(&bad).is_err(), "{bad}");
+            assert!(read(&bad).is_err(), "{what}");
+        }
+        for length in 0..80 {
+            let bytes: Vec<u8> = (0..length).map(|index: u8| index.wrapping_mul(37)).collect();
+            assert_eq!(unbase32(&base32(&bytes)).unwrap(), bytes);
         }
     }
 

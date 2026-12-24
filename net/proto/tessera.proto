@@ -135,6 +135,8 @@ message MeetRequest {
   GuestStage stage = 1;
   uint32 port = 2;
   optional bool reached = 3;
+  string name = 4;
+  string kind = 5;
 }
 
 message MeetReply {

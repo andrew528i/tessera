@@ -1,5 +1,7 @@
 package dev.panzer.tessera.data
 
+import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
@@ -11,11 +13,12 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withTimeoutOrNull
 
-class Nearby(context: Context) {
+class Nearby(private val context: Context) {
     private val manager = context.getSystemService(NsdManager::class.java)
     private var announced: NsdManager.RegistrationListener? = null
     private var hosting: NsdManager.RegistrationListener? = null
@@ -49,6 +52,7 @@ class Nearby(context: Context) {
     }
 
     private fun register(name: String, type: String, attribute: Pair<String, String>, port: Int): NsdManager.RegistrationListener? {
+        if (!allowed()) return null
         val info = NsdServiceInfo().apply {
             serviceName = name
             serviceType = type
@@ -76,7 +80,12 @@ class Nearby(context: Context) {
 
     fun hosts(): Flow<Map<String, String>> = look(HOST_TYPE, TAG)
 
-    private fun look(type: String, attribute: String): Flow<Map<String, String>> = callbackFlow {
+    @SuppressLint("InlinedApi")
+    private fun allowed(): Boolean = Permissions.missing(context, Manifest.permission.ACCESS_LOCAL_NETWORK).isEmpty()
+
+    private fun look(type: String, attribute: String): Flow<Map<String, String>> = if (allowed()) search(type, attribute) else flowOf(emptyMap())
+
+    private fun search(type: String, attribute: String): Flow<Map<String, String>> = callbackFlow {
         val addresses = ConcurrentHashMap<String, String>()
         val owners = ConcurrentHashMap<String, String>()
         val watched = ConcurrentHashMap<String, Watch>()
@@ -131,7 +140,7 @@ class Nearby(context: Context) {
 
     suspend fun find(wanted: Set<String>, millis: Long = FIND_MILLIS): Map<String, String> {
         var latest = emptyMap<String, String>()
-        withTimeoutOrNull(millis) { devices().onEach { latest = it }.first { found -> wanted.all(found::containsKey) } }
+        withTimeoutOrNull(millis) { devices().onEach { latest = it }.firstOrNull { found -> wanted.all(found::containsKey) } }
         return latest.filterKeys { it in wanted }
     }
 

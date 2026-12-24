@@ -165,12 +165,12 @@
 <context>
     <name>AddDeviceDialog</name>
     <message>
-        <location filename="../qml/AddDeviceDialog.qml" line="+101" />
+        <location filename="../qml/AddDeviceDialog.qml" line="+114" />
         <source>Add a device</source>
         <translation>Dodaj urządzenie</translation>
     </message>
     <message>
-        <location line="-56" />
+        <location line="-61" />
         <source>This device already has a vault. Scan the code that Tessera shows on the new device.</source>
         <translation>To urządzenie ma już sejf. Zeskanuj kod, który Tessera pokazuje na nowym urządzeniu.</translation>
     </message>
@@ -181,6 +181,21 @@
     </message>
     <message>
         <location line="+44" />
+        <source>This computer is not connected to a network</source>
+        <translation>Ten komputer nie jest połączony z siecią</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>The new device seems to be in another network</source>
+        <translation>Nowe urządzenie jest prawdopodobnie w innej sieci</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>The new device does not answer</source>
+        <translation>Nowe urządzenie nie odpowiada</translation>
+    </message>
+    <message>
+        <location line="+3" />
         <source>Add “%1” to your vault?</source>
         <translation>Dodać „%1” do sejfu?</translation>
     </message>
@@ -190,9 +205,19 @@
         <translation>Łączenie z %1…</translation>
     </message>
     <message>
+        <location line="+0" />
+        <source>Connecting to the new device…</source>
+        <translation>Łączenie z nowym urządzeniem…</translation>
+    </message>
+    <message>
         <location line="+1" />
         <source>%1 cannot be reached</source>
         <translation>Nie można połączyć się z %1</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>The new device cannot be reached</source>
+        <translation>Nie można połączyć się z nowym urządzeniem</translation>
     </message>
     <message>
         <location line="+1" />
@@ -260,38 +285,53 @@
         <translation>Pokaż tej kamerze kod z ekranu nowego urządzenia.</translation>
     </message>
     <message>
-        <location line="+11" />
-        <source>Copy the link of this vault to the new device, or paste the link that the new device shows.</source>
-        <translation>Przenieś link tego sejfu na nowe urządzenie albo wklej link, który pokazuje nowe urządzenie.</translation>
-    </message>
-    <message>
-        <location line="+7" />
+        <location line="+18" />
         <source>Link from the new device</source>
         <translation>Link z nowego urządzenia</translation>
     </message>
     <message>
-        <location line="+20" />
+        <location line="+10" />
         <source>Continue</source>
         <translation>Dalej</translation>
     </message>
     <message>
-        <location line="+7" />
+        <location line="+18" />
         <location line="+2" />
         <source>Copied</source>
         <translation>Skopiowano</translation>
     </message>
     <message>
-        <location line="-2" />
-        <source>Copy the link of this vault</source>
-        <translation>Kopiuj link tego sejfu</translation>
-    </message>
-    <message>
-        <location line="+11" />
+        <location line="-220" />
         <source>Paste the link from the new device first</source>
         <translation>Najpierw wklej link z nowego urządzenia</translation>
     </message>
     <message>
-        <location line="+24" />
+        <location line="+183" />
+        <source>The new device shows its link after “I already use Tessera on another device” → “Use a link”.</source>
+        <translation>Nowe urządzenie pokazuje swój link po wybraniu, że Tessera jest już używana na innym urządzeniu, i opcji „Użyj linku”.</translation>
+    </message>
+    <message>
+        <location line="+28" />
+        <source>Or give the link of this vault to the new device</source>
+        <translation>Albo przekaż link tego sejfu na nowe urządzenie</translation>
+    </message>
+    <message>
+        <location line="+7" />
+        <source>Copy link</source>
+        <translation>Kopiuj link</translation>
+    </message>
+    <message>
+        <location line="+27" />
+        <source>Connect it to the same network as the new device. The code stays scanned, and Tessera goes on by itself.</source>
+        <translation>Połącz go z tą samą siecią co nowe urządzenie. Kod pozostaje zeskanowany, a Tessera sama będzie kontynuować.</translation>
+    </message>
+    <message>
+        <location line="+3" />
+        <source>Check that both are in the same network. Tessera keeps trying and goes on by itself.</source>
+        <translation>Sprawdź, czy oba urządzenia są w tej samej sieci. Tessera próbuje dalej i sama będzie kontynuować.</translation>
+    </message>
+    <message>
+        <location line="+3" />
         <source>This phone gets a copy of everything in your vault. Add it only if it is yours and you see it in front of you.</source>
         <translation>Ten telefon dostanie kopię całego sejfu. Dodaj go tylko, jeśli należy do Ciebie i masz go przed sobą.</translation>
     </message>
@@ -327,17 +367,12 @@
     </message>
     <message>
         <location line="+1" />
-        <location line="+24" />
+        <location line="+46" />
         <source>Your devices can now connect to this computer to stay in sync. You can change this in Settings.</source>
         <translation>Twoje urządzenia mogą się teraz łączyć z tym komputerem, aby się synchronizować. Możesz to zmienić w Ustawieniach.</translation>
     </message>
     <message>
-        <location line="-23" />
-        <source>If that was not you, choose Start over on %1 and scan its new code.</source>
-        <translation>Jeśli to nie Ty, wybierz na %1 Zacznij od nowa i zeskanuj nowy kod.</translation>
-    </message>
-    <message>
-        <location line="+1" />
+        <location line="-44" />
         <source>Open the code on the new device again and scan it.</source>
         <translation>Otwórz ponownie kod na nowym urządzeniu i zeskanuj go.</translation>
     </message>
@@ -352,7 +387,27 @@
         <translation>Zeskanuj kod, który nowe urządzenie pokazuje teraz.</translation>
     </message>
     <message>
-        <location line="+19" />
+        <location line="+21" />
+        <source>VPN is on on this computer, turn it off for a moment</source>
+        <translation>VPN na tym komputerze jest włączony, wyłącz go na chwilę</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>One of them uses another Wi-Fi, a guest network or mobile data</source>
+        <translation>Jedno z nich używa innego Wi-Fi, sieci dla gości lub danych komórkowych</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>VPN is on on the new device</source>
+        <translation>VPN jest włączony na nowym urządzeniu</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>A firewall on the new computer blocks the connection</source>
+        <translation>Zapora na nowym komputerze blokuje połączenie</translation>
+    </message>
+    <message>
+        <location line="+18" />
         <source>Enter your master password on the new device to open the vault there.</source>
         <translation>Wpisz hasło główne na nowym urządzeniu, aby otworzyć tam sejf.</translation>
     </message>
@@ -382,7 +437,7 @@
         <translation>Dodaj</translation>
     </message>
     <message>
-        <location line="-195" />
+        <location line="-216" />
         <source>Could not check the connection setting</source>
         <translation>Nie udało się sprawdzić ustawienia połączenia</translation>
     </message>
@@ -397,7 +452,12 @@
         <translation>Kod połączenia</translation>
     </message>
     <message>
-        <location line="+208" />
+        <location line="+158" />
+        <source>If that was not you, choose Start over on the new device and scan its new code.</source>
+        <translation>Jeśli to nie Ty, wybierz na nowym urządzeniu Zacznij od nowa i zeskanuj nowy kod.</translation>
+    </message>
+    <message>
+        <location line="+71" />
         <source>Done</source>
         <translation>Gotowe</translation>
     </message>
@@ -707,8 +767,8 @@
     </message>
     <message>
         <location line="+9" />
-        <source>Connect both devices to the same network, not to a guest one: guest networks often keep devices apart. Turn off VPN on both and scan again.</source>
-        <translation>Połącz oba urządzenia z tą samą siecią, ale nie z siecią dla gości: takie sieci często izolują urządzenia. Wyłącz na obu VPN i zeskanuj ponownie.</translation>
+        <source>Nothing came yet? The other device has to be in the same network as this computer: the same Wi-Fi or a cable to the same router, not a guest network and not mobile data. Turn off VPN on both.</source>
+        <translation>Nic jeszcze nie dotarło? Drugie urządzenie musi być w tej samej sieci co ten komputer: w tym samym Wi-Fi lub na kablu do tego samego routera, a nie w sieci dla gości ani na danych komórkowych. Wyłącz VPN na obu.</translation>
     </message>
 </context>
 <context>
@@ -3427,7 +3487,7 @@
 <context>
     <name>JoinPage</name>
     <message>
-        <location filename="../qml/JoinPage.qml" line="+46" />
+        <location filename="../qml/JoinPage.qml" line="+53" />
         <source>This is the code of another new device. Scan the code of a device that already has your vault.</source>
         <translation>To kod innego nowego urządzenia. Zeskanuj kod urządzenia, które ma już sejf.</translation>
     </message>
@@ -3437,7 +3497,7 @@
         <translation>To nie jest kod Tessera.</translation>
     </message>
     <message>
-        <location line="+64" />
+        <location line="+69" />
         <source>Confirm on %1</source>
         <translation>Potwierdź na %1</translation>
     </message>
@@ -3457,7 +3517,7 @@
         <translation>Dołącz do sejfu</translation>
     </message>
     <message>
-        <location line="+18" />
+        <location line="+19" />
         <source>On your phone or another device that already has your vault, open Devices, choose Add a device and scan this code.</source>
         <translation>Na telefonie lub innym urządzeniu, które ma już Twój sejf, otwórz Urządzenia, wybierz Dodaj urządzenie i zeskanuj ten kod.</translation>
     </message>
@@ -3507,17 +3567,12 @@
         <translation>Na urządzeniu z sejfem otwórz Urządzenia → Dodaj urządzenie i pokaż jego kod tej kamerze.</translation>
     </message>
     <message>
-        <location line="+13" />
-        <source>Open Devices → Add a device on the device that has your vault. Copy its link here, or copy the link of this computer there.</source>
-        <translation>Otwórz Urządzenia → Dodaj urządzenie na urządzeniu z sejfem. Przenieś tutaj jego link albo tam link tego komputera.</translation>
-    </message>
-    <message>
-        <location line="+7" />
+        <location line="+23" />
         <source>Link from the other device</source>
         <translation>Link z drugiego urządzenia</translation>
     </message>
     <message>
-        <location line="+20" />
+        <location line="+10" />
         <source>Joining…</source>
         <translation>Dołączanie…</translation>
     </message>
@@ -3527,23 +3582,33 @@
         <translation>Dołącz do sejfu</translation>
     </message>
     <message>
-        <location line="+7" />
+        <location line="+25" />
         <location line="+2" />
         <source>Copied</source>
         <translation>Skopiowano</translation>
     </message>
     <message>
-        <location line="-2" />
-        <source>Copy the link of this computer</source>
-        <translation>Kopiuj link tego komputera</translation>
-    </message>
-    <message>
-        <location line="+12" />
+        <location line="-246" />
         <source>Paste the link from the other device first</source>
         <translation>Najpierw wklej link z drugiego urządzenia</translation>
     </message>
     <message>
-        <location line="+17" />
+        <location line="+201" />
+        <source>The device that has your vault shows its link under Devices → Add a device.</source>
+        <translation>Urządzenie z sejfem pokazuje swój link w Urządzenia → Dodaj urządzenie.</translation>
+    </message>
+    <message>
+        <location line="+36" />
+        <source>Or give this computer’s link to the other device</source>
+        <translation>Albo przekaż link tego komputera na drugie urządzenie</translation>
+    </message>
+    <message>
+        <location line="+7" />
+        <source>Copy link</source>
+        <translation>Kopiuj link</translation>
+    </message>
+    <message>
+        <location line="+21" />
         <source>%1 scanned the code. Choose Add there, and your vault comes to this computer.</source>
         <translation>%1: kod zeskanowany. Wybierz tam Dodaj, a sejf trafi na ten komputer.</translation>
     </message>

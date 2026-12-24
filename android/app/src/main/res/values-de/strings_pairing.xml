@@ -45,7 +45,9 @@
     <string name="guest_known">%1$s ist bereits im Tresor.</string>
     <string name="guest_declined">%1$s wurde nicht hinzugefügt</string>
     <string name="guest_taken">Ein anderes Gerät hat diesen Code bereits verwendet</string>
-    <string name="guest_taken_text">Falls das unbekannt ist: auf %1$s neu beginnen und den neuen Code scannen.</string>
+    <string name="guest_taken_text">Falls das unbekannt ist: auf dem neuen Gerät neu beginnen und den neuen Code scannen.</string>
+    <string name="guest_connecting_new">Verbindung mit dem neuen Gerät…</string>
+    <string name="guest_unreachable_new">Das neue Gerät ist nicht erreichbar</string>
     <string name="guest_cancelled">%1$s wartet nicht mehr</string>
     <string name="guest_expired">Der Code ist abgelaufen</string>
     <string name="guest_again_text">Den Code auf dem neuen Gerät erneut öffnen und scannen.</string>
@@ -57,4 +59,19 @@
     <string name="core_code_own">Das ist der Code dieses Telefons. Den Code des anderen Geräts scannen.</string>
     <string name="core_code_has_vault">Dieses Gerät hat bereits einen Tresor. Den Code scannen, den Tessera auf dem neuen Gerät zeigt.</string>
     <string name="core_device_removed">Dieses Gerät wurde aus dem Tresor entfernt. Tessera darauf zurücksetzen und erneut versuchen.</string>
+    <string name="hint_mobile_data">Dieses Telefon nutzt mobile Daten. Es muss mit demselben WLAN verbunden sein wie das andere Gerät.</string>
+    <string name="hint_no_network">Dieses Telefon ist mit keinem Netzwerk verbunden. Es muss mit demselben WLAN verbunden sein wie das andere Gerät.</string>
+    <string name="hint_not_allowed">Tessera darf keine Geräte im Netzwerk erreichen. Ohne diese Erlaubnis können sich die beiden Geräte nicht verbinden.</string>
+    <string name="hint_other_network">Das neue Gerät scheint in einem anderen Netzwerk zu sein</string>
+    <string name="hint_no_answer">Das neue Gerät antwortet nicht</string>
+    <string name="hint_check">Beide müssen im selben Netzwerk sein. Tessera versucht es weiter und macht von selbst weiter.</string>
+    <string name="hint_goes_on">Der Code bleibt gescannt. Sobald das Netzwerk da ist, macht Tessera von selbst weiter.</string>
+    <string name="hint_reason_network">Eines nutzt ein anderes WLAN oder ein Gastnetz</string>
+    <string name="hint_reason_vpn_here">Auf diesem Telefon ist VPN an, kurz ausschalten</string>
+    <string name="hint_reason_vpn_there">Auf dem neuen Gerät ist VPN an</string>
+    <string name="hint_reason_firewall">Eine Firewall auf dem Computer blockiert die Verbindung</string>
+    <string name="hint_cable">Ein Computer kann auch per Kabel mit demselben Router verbunden sein.</string>
+    <string name="hint_open_wifi">WLAN-Einstellungen öffnen</string>
+    <string name="hint_allow">Erlauben</string>
+    <string name="join_nothing_yet">Bisher kam nichts an. Das andere Gerät muss im selben WLAN sein, nicht in einem Gastnetz oder über mobile Daten, und VPN muss auf beiden aus sein.</string>
 </resources>

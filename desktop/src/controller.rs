@@ -5917,8 +5917,14 @@ mod tests {
         host.controller.guest_expect(Zeroizing::new("https://example.com".into()));
         assert_eq!(answers(&mut host, "guest")[0]["failed"], "this is not a Tessera pairing link");
         host.controller.guest_expect(Zeroizing::new(link));
-        assert_eq!(answers(&mut host, "guest")[0]["state"], "asking");
+        let asked = (0..200).any(|_| {
+            thread::sleep(Duration::from_millis(100));
+            host.controller.guest_status();
+            answers(&mut host, "guest").iter().any(|guest| guest["state"] == "asking" && guest["kind"] == "desktop")
+        });
+        assert!(asked, "the question waits for the name of the new computer");
         host.controller.guest_answer(true);
+        host.settle();
         let joined = (0..200).any(|_| {
             thread::sleep(Duration::from_millis(100));
             newcomer.controller.join_status();

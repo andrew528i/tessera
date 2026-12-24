@@ -16,7 +16,7 @@ use zeroize::Zeroizing;
 
 use crate::client::PeerClient;
 use crate::identity::Identity;
-use crate::pairing::{JoinCode, MAX_ADDRESSES, Side, TOKEN_LEN, proof, proven, tag};
+use crate::pairing::{JoinCode, MAX_ADDRESSES, Side, TOKEN_LEN, kind_text, proof, proven, tag};
 use crate::pb::{GuestStage, HostAnswer, MeetReply, MeetRequest};
 use crate::{DEFAULT_PORT, lan};
 
@@ -244,8 +244,6 @@ impl Inner {
                 token: code.token.clone(),
                 port: self.port,
                 addresses,
-                name: self.options.name.clone(),
-                kind: self.options.kind,
             };
             view.link = Some(Zeroizing::new(shown.uri()));
         }
@@ -422,13 +420,16 @@ impl Inner {
     }
 
     async fn settle(&self, client: &mut PeerClient, host: &str, mut reply: MeetReply) -> End {
+        let mut introduced = false;
         while reply.answer() == HostAnswer::HostWaiting {
-            tokio::time::sleep(TICK).await;
+            if std::mem::replace(&mut introduced, true) {
+                tokio::time::sleep(TICK).await;
+            }
             if self.lock().cancelled {
                 let _ = client.meet(stage(GuestStage::GuestCancelled)).await;
                 return End::Cancelled;
             }
-            reply = match tokio::time::timeout(ANSWER_TIMEOUT, client.meet(stage(GuestStage::GuestHere))).await {
+            reply = match tokio::time::timeout(ANSWER_TIMEOUT, client.meet(self.introduction())).await {
                 Ok(Ok(reply)) => reply,
                 Ok(Err(Error::Invalid(_))) => return End::Forgotten,
                 _ => return End::Broken,
@@ -458,6 +459,10 @@ impl Inner {
             }
         }
         self.copy(client.clone(), host.to_owned()).await
+    }
+
+    fn introduction(&self) -> MeetRequest {
+        MeetRequest { name: self.options.name.clone(), kind: kind_text(self.options.kind).to_owned(), ..stage(GuestStage::GuestHere) }
     }
 
     fn join(&self, header: &tessera_core::Header, statements: &[Vec<u8>]) -> Result<()> {
@@ -505,7 +510,7 @@ impl Inner {
         let reached = self.reaches(host).await;
         let deadline = Instant::now() + CHECK_FOR;
         while Instant::now() < deadline {
-            let request = MeetRequest { stage: GuestStage::GuestDone.into(), port: port.into(), reached };
+            let request = MeetRequest { port: port.into(), reached, ..stage(GuestStage::GuestDone) };
             let Ok(reply) = client.meet(request).await else {
                 return;
             };
@@ -532,7 +537,7 @@ impl Inner {
 }
 
 fn stage(stage: GuestStage) -> MeetRequest {
-    MeetRequest { stage: stage.into(), port: 0, reached: None }
+    MeetRequest { stage: stage.into(), ..Default::default() }
 }
 
 fn marker(replica: &Path) -> PathBuf {

@@ -70,6 +70,7 @@ import uniffi.tessera.GuestInfo
 import uniffi.tessera.InviteInfo
 import uniffi.tessera.JoinInfo
 import uniffi.tessera.Kind
+import uniffi.tessera.NetworkObstacle
 import uniffi.tessera.PasswordHealth
 import uniffi.tessera.PeerInfo
 import uniffi.tessera.Style
@@ -279,6 +280,7 @@ class Vault(
     suspend fun joinRenew() = network { it.joinRenew() }
 
     fun joinStop(afterMillis: Long = 0) {
+        LocalNetwork.release(context)
         joinEnd = scope.launch {
             delay(afterMillis)
             network { it.joinStop() }
@@ -300,18 +302,39 @@ class Vault(
 
     suspend fun codeOwner(link: String): CodeOwner = stateless { it.codeOwner(link) }
 
+    private var guestTag: String? = null
+    private var guestHost: String? = null
+
     suspend fun expectGuest(link: String) {
-        val host = Addresses.wifi(context)
-        if (!hiddenOpen && host != null) serve(host)
-        val tag = call { it.guestExpect(link) }
-        if (host != null) Addresses.split(network { it.serve(host) })?.let { (_, port) -> nearby.host(tag, port) }
+        guestTag = call { it.guestExpect(link) }
+        guestHost = null
+        followNetwork()
     }
+
+    suspend fun followNetwork() {
+        val place = LocalNetwork.place(context)
+        LocalNetwork.hold(context, place)
+        val tag = guestTag ?: return
+        val reached = place?.address?.takeIf { LocalNetwork.state(context).allowed }
+        if (reached == guestHost) return
+        guestHost = reached
+        if (place != null) {
+            serve(place.address)
+            Addresses.split(network { it.serve(place.address) })?.let { (_, port) -> nearby.host(tag, port) }
+        }
+    }
+
+    suspend fun networkMissing(): NetworkObstacle? = stateless { it.networkMissing(LocalNetwork.state(context)) }
+
+    suspend fun guestObstacle(): NetworkObstacle? = stateless { it.guestObstacle(LocalNetwork.state(context)) }
 
     suspend fun answerGuest(allow: Boolean) = call { it.guestAnswer(allow) }
 
     suspend fun guest(): GuestInfo? = network { it.guestStatus() }
 
     fun stopGuest() {
+        guestTag = null
+        LocalNetwork.release(context)
         nearby.unhost()
         val _ = scope.launch { network { it.guestStop() } }
     }

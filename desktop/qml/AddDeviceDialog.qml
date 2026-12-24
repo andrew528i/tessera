@@ -13,6 +13,8 @@ AppDialog {
     readonly property string shown: guest ? "guest" : main.joiningResult.length > 0 ? "joined" : mode
     readonly property bool finished: state === "joined" || shown === "joined"
     readonly property bool ended: finished || state === "taken" || state === "cancelled" || state === "expired" || state === "declined"
+    readonly property string obstacle: guest && guest.obstacle ? guest.obstacle : ""
+    readonly property bool silent: obstacle === "no-answer" || obstacle === "other-network"
     readonly property real room: dialog.parent ? dialog.parent.height : 600
     objectName: "addDeviceDialog"
     visible: main.addDeviceOpen
@@ -33,7 +35,12 @@ AppDialog {
     }
     function expect(text) {
         const link = text.trim()
-        if (link.length === 0 || scanBusy) {
+        if (scanBusy) {
+            return
+        }
+        if (link.length === 0) {
+            scanError = qsTr("Paste the link from the new device first")
+            linkField.field.forceActiveFocus()
             return
         }
         scanError = ""
@@ -41,9 +48,10 @@ AppDialog {
         main.api.guestExpect(link)
     }
     function scanned(text) {
-        if (text.indexOf("tessera://pair?") === 0) {
+        const code = text.toLowerCase()
+        if (code.indexOf("tessera://pair?") === 0) {
             cameraScanner.problem = qsTr("This device already has a vault. Scan the code that Tessera shows on the new device.")
-        } else if (text.indexOf("tessera://join?") !== 0) {
+        } else if (code.indexOf("tessera://join/") !== 0) {
             cameraScanner.problem = qsTr("This is not a Tessera code.")
         } else {
             expect(text)
@@ -87,10 +95,15 @@ AppDialog {
                 wrapMode: Text.WordWrap
                 text: {
                     const name = dialog.guest ? dialog.guest.name : ""
+                    switch (dialog.obstacle) {
+                    case "no-network": return qsTr("This computer is not connected to a network")
+                    case "other-network": return qsTr("The new device seems to be in another network")
+                    case "no-answer": return qsTr("The new device does not answer")
+                    }
                     switch (dialog.state) {
                     case "asking": return qsTr("Add “%1” to your vault?").arg(name)
-                    case "connecting": return qsTr("Connecting to %1…").arg(name)
-                    case "unreachable": return qsTr("%1 cannot be reached").arg(name)
+                    case "connecting": return name.length > 0 ? qsTr("Connecting to %1…").arg(name) : qsTr("Connecting to the new device…")
+                    case "unreachable": return name.length > 0 ? qsTr("%1 cannot be reached").arg(name) : qsTr("The new device cannot be reached")
                     case "copying": return qsTr("Copying your vault to %1…").arg(name)
                     case "joined": return qsTr("%1 was added").arg(name)
                     case "taken": return qsTr("Another device already used this code")
@@ -120,7 +133,7 @@ AppDialog {
                 }
                 Item {
                     Layout.alignment: Qt.AlignHCenter
-                    Layout.preferredWidth: addQr.limit + 2 * theme.spaceHuge
+                    Layout.preferredWidth: main.invite !== null ? addQr.width : addQr.limit
                     Layout.preferredHeight: Layout.preferredWidth
                     visible: !main.listenFailed
                     QrCode {
@@ -130,7 +143,7 @@ AppDialog {
                         codeObjectName: "addDeviceQr"
                         name: qsTr("Pairing code")
                         rows: main.invite !== null && main.api ? main.api.qrMatrix(main.invite.link) : ""
-                        limit: Math.min(260, Math.max(170, dialog.room - 380))
+                        limit: Math.min(330, Math.max(200, dialog.room - 340))
                     }
                     TesseraBusyIndicator {
                         visible: main.invite === null
@@ -209,54 +222,47 @@ AppDialog {
                 Label {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
-                    text: qsTr("Copy the link of this vault to the new device, or paste the link that the new device shows.")
-                    color: theme.placeholderText
+                    text: qsTr("The new device shows its link after “I already use Tessera on another device” → “Use a link”.")
+                    color: theme.windowText
                     font.pixelSize: theme.fontBody
                 }
                 LabeledField {
                     id: linkField
                     objectName: "guestLink"
                     label: qsTr("Link from the new device")
+                    error: dialog.scanError
                     onAccepted: dialog.expect(text)
                     onEdited: dialog.scanError = ""
                 }
-                Label {
-                    objectName: "guestLinkError"
-                    visible: text.length > 0
+                OverlayButton {
+                    objectName: "guestLinkSubmit"
+                    variant: "primary"
                     Layout.fillWidth: true
-                    wrapMode: Text.WordWrap
-                    text: dialog.scanError
-                    color: theme.danger
-                    font.pixelSize: theme.fontSmall
+                    enabled: !dialog.scanBusy
+                    text: qsTr("Continue")
+                    onClicked: dialog.expect(linkField.text)
                 }
-                Flow {
+                Rectangle { visible: main.invite !== null; Layout.fillWidth: true; Layout.topMargin: theme.spaceS; Layout.bottomMargin: theme.spaceS; implicitHeight: 1; color: theme.mid }
+                RowLayout {
+                    visible: main.invite !== null
                     Layout.fillWidth: true
-                    spacing: theme.spaceM
-                    OverlayButton {
-                        objectName: "guestLinkSubmit"
-                        variant: "primary"
-                        enabled: linkField.text.trim().length > 0 && !dialog.scanBusy
-                        text: qsTr("Continue")
-                        onClicked: dialog.expect(linkField.text)
+                    spacing: theme.spaceXl
+                    Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        text: qsTr("Or give the link of this vault to the new device")
+                        color: theme.placeholderText
+                        font.pixelSize: theme.fontBody
                     }
                     OverlayButton {
                         objectName: "copyPairingLink"
-                        visible: main.invite !== null
                         iconName: "copy"
-                        text: confirmed ? qsTr("Copied") : qsTr("Copy the link of this vault")
+                        text: confirmed ? qsTr("Copied") : qsTr("Copy link")
                         onClicked: {
                             main.api.copyValue(main.invite.link, qsTr("Copied"), 0, true)
                             confirm()
                         }
                     }
-                }
-                Label {
-                    visible: linkField.text.trim().length === 0
-                    Layout.fillWidth: true
-                    wrapMode: Text.WordWrap
-                    text: qsTr("Paste the link from the new device first")
-                    color: theme.placeholderText
-                    font.pixelSize: theme.fontSmall
                 }
             }
 
@@ -277,6 +283,12 @@ AppDialog {
                     wrapMode: Text.WordWrap
                     text: {
                         const name = dialog.guest ? dialog.guest.name : ""
+                        if (dialog.obstacle === "no-network") {
+                            return qsTr("Connect it to the same network as the new device. The code stays scanned, and Tessera goes on by itself.")
+                        }
+                        if (dialog.silent) {
+                            return qsTr("Check that both are in the same network. Tessera keeps trying and goes on by itself.")
+                        }
                         switch (dialog.state) {
                         case "asking": return dialog.guest.kind === "mobile" ? qsTr("This phone gets a copy of everything in your vault. Add it only if it is yours and you see it in front of you.")
                             : qsTr("This computer gets a copy of everything in your vault. Add it only if it is yours and you see it in front of you.")
@@ -285,9 +297,9 @@ AppDialog {
                         case "connecting":
                         case "copying": return qsTr("Keep both devices on and Tessera open on them.")
                         case "joined": return qsTr("Enter your master password on %1 to open the vault there.").arg(name)
-                            + (dialog.guest.reached === false ? " " + qsTr("Other devices cannot reach it yet, %1 shows what to do.").arg(name) : "")
-                            + (main.listen.enabled && !main.listen.managed ? " " + qsTr("Your devices can now connect to this computer to stay in sync. You can change this in Settings.") : "")
-                        case "taken": return qsTr("If that was not you, choose Start over on %1 and scan its new code.").arg(name)
+                            + (dialog.guest.reached === false ? "\n\n" + qsTr("Other devices cannot reach it yet, %1 shows what to do.").arg(name) : "")
+                            + (main.listen.enabled && !main.listen.managed ? "\n\n" + qsTr("Your devices can now connect to this computer to stay in sync. You can change this in Settings.") : "")
+                        case "taken": return qsTr("If that was not you, choose Start over on the new device and scan its new code.")
                         case "cancelled": return qsTr("Open the code on the new device again and scan it.")
                         case "lost": return qsTr("Tessera tries again by itself. Keep both devices on and on the same network.")
                         case "expired": return qsTr("Scan the code that the new device shows now.")
@@ -304,13 +316,35 @@ AppDialog {
                     Layout.preferredHeight: 24
                 }
             }
+            ColumnLayout {
+                objectName: "guestReasons"
+                visible: dialog.shown === "guest" && dialog.silent
+                Layout.fillWidth: true
+                spacing: theme.spaceS
+                Repeater {
+                    model: {
+                        const here = dialog.guest && dialog.guest.vpn ? [qsTr("VPN is on on this computer, turn it off for a moment")] : []
+                        const network = [qsTr("One of them uses another Wi-Fi, a guest network or mobile data")]
+                        const rest = [qsTr("VPN is on on the new device")].concat(dialog.obstacle === "no-answer" ? [qsTr("A firewall on the new computer blocks the connection")] : [])
+                        return dialog.obstacle === "no-answer" ? here.concat(network, rest) : network.concat(here, rest)
+                    }
+                    delegate: Label {
+                        required property string modelData
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        text: "•  " + modelData
+                        color: theme.windowText
+                        font.pixelSize: theme.fontBody
+                    }
+                }
+            }
             Label {
                 objectName: "joinedText"
                 visible: dialog.shown === "joined"
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 text: qsTr("Enter your master password on the new device to open the vault there.")
-                    + (main.listen.enabled && !main.listen.managed ? " " + qsTr("Your devices can now connect to this computer to stay in sync. You can change this in Settings.") : "")
+                    + (main.listen.enabled && !main.listen.managed ? "\n\n" + qsTr("Your devices can now connect to this computer to stay in sync. You can change this in Settings.") : "")
                 color: theme.placeholderText
                 font.pixelSize: theme.fontBody
             }

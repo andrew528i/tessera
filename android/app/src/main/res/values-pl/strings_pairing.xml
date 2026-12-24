@@ -45,7 +45,9 @@
     <string name="guest_known">%1$s jest już w sejfie.</string>
     <string name="guest_declined">Nie dodano: %1$s</string>
     <string name="guest_taken">Inne urządzenie już użyło tego kodu</string>
-    <string name="guest_taken_text">Jeśli to nie Ty, wybierz na %1$s Zacznij od nowa i zeskanuj nowy kod.</string>
+    <string name="guest_taken_text">Jeśli to nie Ty, wybierz na nowym urządzeniu Zacznij od nowa i zeskanuj nowy kod.</string>
+    <string name="guest_connecting_new">Łączenie z nowym urządzeniem…</string>
+    <string name="guest_unreachable_new">Nie można połączyć się z nowym urządzeniem</string>
     <string name="guest_cancelled">%1$s już nie czeka</string>
     <string name="guest_expired">Kod wygasł</string>
     <string name="guest_again_text">Otwórz ponownie kod na nowym urządzeniu i zeskanuj go.</string>
@@ -57,4 +59,19 @@
     <string name="core_code_own">To kod tego telefonu. Zeskanuj kod drugiego urządzenia.</string>
     <string name="core_code_has_vault">To urządzenie ma już sejf. Zeskanuj kod, który Tessera pokazuje na nowym urządzeniu.</string>
     <string name="core_device_removed">To urządzenie usunięto z sejfu. Zresetuj na nim Tessera i spróbuj ponownie.</string>
+    <string name="hint_mobile_data">Ten telefon używa danych komórkowych. Połącz go z tym samym Wi-Fi co drugie urządzenie.</string>
+    <string name="hint_no_network">Ten telefon nie jest połączony z żadną siecią. Połącz go z tym samym Wi-Fi co drugie urządzenie.</string>
+    <string name="hint_not_allowed">Tessera nie ma dostępu do urządzeń w sieci. Bez tego oba urządzenia nie mogą się połączyć.</string>
+    <string name="hint_other_network">Nowe urządzenie jest prawdopodobnie w innej sieci</string>
+    <string name="hint_no_answer">Nowe urządzenie nie odpowiada</string>
+    <string name="hint_check">Sprawdź, czy oba urządzenia są w tej samej sieci. Tessera próbuje dalej i sama będzie kontynuować.</string>
+    <string name="hint_goes_on">Kod pozostaje zeskanowany. Gdy sieć będzie dostępna, Tessera sama będzie kontynuować.</string>
+    <string name="hint_reason_network">Jedno z nich używa innego Wi-Fi lub sieci dla gości</string>
+    <string name="hint_reason_vpn_here">VPN na tym telefonie jest włączony, wyłącz go na chwilę</string>
+    <string name="hint_reason_vpn_there">VPN jest włączony na nowym urządzeniu</string>
+    <string name="hint_reason_firewall">Zapora na komputerze blokuje połączenie</string>
+    <string name="hint_cable">Komputer może też być podłączony kablem do tego samego routera.</string>
+    <string name="hint_open_wifi">Otwórz ustawienia Wi-Fi</string>
+    <string name="hint_allow">Zezwól</string>
+    <string name="join_nothing_yet">Nic jeszcze nie dotarło. Sprawdź, czy drugie urządzenie jest w tym samym Wi-Fi, a nie w sieci dla gości ani na danych komórkowych, i wyłącz VPN na obu.</string>
 </resources>

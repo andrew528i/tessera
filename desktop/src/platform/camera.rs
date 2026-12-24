@@ -28,6 +28,7 @@ use crate::camera::{Pixels, Source, Trouble, Viewer, picture};
 const TICK: Duration = Duration::from_millis(100);
 const FIRST_PICTURE: Duration = Duration::from_secs(8);
 const LISTING: Duration = Duration::from_secs(3);
+const SETTLING: Duration = Duration::from_millis(300);
 const WIDTH: u32 = 1280;
 const HEIGHT: u32 = 720;
 
@@ -104,7 +105,8 @@ fn through_pipewire(remote: OwnedFd, chosen: &str, viewer: &dyn Viewer) -> Resul
                 return;
             }
             let id = values.get("node.name").map_or_else(|| global.id.to_string(), str::to_owned);
-            let name = values.get("node.description").or_else(|| values.get("node.nick")).unwrap_or(&id).to_owned();
+            let name = values.get("node.description").or_else(|| values.get("node.nick")).unwrap_or(&id);
+            let name = name.trim_end_matches(" (V4L2)").to_owned();
             found.borrow_mut().push(Node { id: global.id, source: Source { id, name } });
         })
         .register();
@@ -113,8 +115,13 @@ fn through_pipewire(remote: OwnedFd, chosen: &str, viewer: &dyn Viewer) -> Resul
     let _answers = core.add_listener_local().done(move |_, _| done.set(true)).register();
     core.sync(0).map_err(failed)?;
     let started = Instant::now();
-    while !listed.get() && started.elapsed() < LISTING && !viewer.stopped() {
+    let mut settled = None;
+    while started.elapsed() < LISTING && !viewer.stopped() && settled.is_none_or(|(at, _): (Instant, usize)| at.elapsed() < SETTLING) {
         main.loop_().iterate(Timeout::Finite(TICK));
+        let count = nodes.borrow().len();
+        if listed.get() && count > 0 && settled.is_none_or(|(_, seen)| seen != count) {
+            settled = Some((Instant::now(), count));
+        }
     }
     let (node, name) = {
         let nodes = nodes.borrow();

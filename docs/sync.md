@@ -18,14 +18,14 @@ Any device of the vault can bring in a new one. Both have to be on the same netw
 
 Every code also exists as a link, for computers without a camera. The new device then asks for the master password and says through which device it joined; until the vault is opened there, "Start over" leaves it again.
 
-After the scan both devices try to reach each other, so it is enough when one of them lets connections in. If they do not find each other, the usual reasons are a guest network that keeps devices apart, or a VPN on one of them.
+After the scan both devices try to reach each other, so it is enough when one of them lets connections in. If that cannot work, Tessera says why: a phone on mobile data hears at once that it needs the same Wi-Fi, and the code it scanned stays valid, so it goes on by itself when the network is there. Without an answer it names the likely reasons: another Wi-Fi or a guest network, a VPN on one of them, a firewall on the computer.
 
 A computer that joined keeps accepting connections from the other devices, otherwise a phone could not sync with it later; Settings → Let other devices connect turns that off. Right after pairing the other device checks that it can really get in. If a firewall is in the way, Tessera says so under Devices, with the line that opens it:
 
 | System | Line |
 | --- | --- |
 | NixOS | `services.tessera.listen.enable = true;` (opens TCP 7700 and UDP 5353) |
-| firewalld | `sudo firewall-cmd --permanent --add-port=7700/tcp --add-service=mdns && sudo firewall-cmd --reload` |
+| firewalld | `sudo firewall-cmd --permanent --add-port=7700/tcp && sudo firewall-cmd --permanent --add-service=mdns && sudo firewall-cmd --reload` |
 | ufw | `sudo ufw allow 7700/tcp && sudo ufw allow 5353/udp` |
 
 Adding, renaming and removing devices are statements signed with the vault's ML-DSA-87 key. Even a locked device can check them, and only someone who knows the master password can change who belongs to the vault. Removing a device means it can no longer sync.

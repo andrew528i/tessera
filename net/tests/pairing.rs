@@ -48,7 +48,7 @@ impl Host {
     }
 
     fn expect(&self, code: JoinCode) -> u64 {
-        self.guests.expect(code, false).unwrap()
+        self.guests.expect(code, None).unwrap()
     }
 
     fn scan(&self, code: JoinCode) {
@@ -56,7 +56,8 @@ impl Host {
         tokio::spawn(reach(self.service.clone(), id));
     }
 
-    fn admit(&self) {
+    async fn admit(&self) {
+        self.until(GuestState::Asking).await;
         let (header, keys) = Vault::unlock(&self.path, PASSWORD).unwrap().invite_keys().unwrap();
         self.guests.admit(header, &keys).unwrap();
     }
@@ -150,16 +151,20 @@ fn blocked(mut code: JoinCode) -> JoinCode {
 async fn the_host_reaches_the_new_device_asks_once_and_brings_the_vault() {
     let host = Host::new("Pixel");
     let laptop = Newcomer::new(CODE_LIFETIME).await;
-    host.scan(laptop.code());
+    let (header, keys) = Vault::unlock(&host.path, PASSWORD).unwrap().invite_keys().unwrap();
+    let id = host.expect(laptop.code());
+    assert!(host.guests.view().unwrap().name.is_empty() && host.guests.admit(header, &keys).is_err(), "nobody is added before it has said who it is");
+    tokio::spawn(reach(host.service.clone(), id));
     laptop.until(ArrivalStage::Confirm).await;
+    host.until(GuestState::Asking).await;
     assert_eq!(laptop.view().host.as_deref(), Some("Pixel"));
     assert!(laptop.view().link.is_none(), "a code that was scanned leaves the screen");
     let asked = host.guests.view().unwrap();
-    assert_eq!((asked.name.as_str(), asked.kind, asked.state), ("New laptop", DeviceKind::Desktop, GuestState::Asking));
+    assert_eq!((asked.name.as_str(), asked.kind, asked.state), ("New laptop", Some(DeviceKind::Desktop), GuestState::Asking));
     assert_eq!(host.members(), 1, "nothing is added before the answer");
     assert!(!Vault::is_set_up(&laptop.path).unwrap());
 
-    host.admit();
+    host.admit().await;
     laptop.until(ArrivalStage::Joined).await;
     assert!(laptop.view().complete);
     host.until(GuestState::Joined).await;
@@ -176,8 +181,8 @@ async fn a_new_device_behind_a_firewall_calls_the_host_itself() {
     let code = laptop.code();
     assert!(laptop.arrival.tags().contains(&code.tag()), "the announcement of the host is recognised by its tag");
     host.scan(blocked(code));
-    host.admit();
     laptop.arrival.found(vec![address]);
+    host.admit().await;
     laptop.until(ArrivalStage::Joined).await;
     host.until(GuestState::Joined).await;
     assert_eq!(laptop.titles(), 1);
@@ -193,7 +198,7 @@ async fn both_directions_at_once_still_add_the_device_once() {
     laptop.until(ArrivalStage::Confirm).await;
     tokio::time::sleep(Duration::from_secs(2)).await;
     assert_eq!(host.guests.view().unwrap().state, GuestState::Asking);
-    host.admit();
+    host.admit().await;
     laptop.until(ArrivalStage::Joined).await;
     assert_eq!(host.members(), 2);
 }
@@ -205,13 +210,11 @@ async fn wrong_secrets_and_wrong_fingerprints_get_nowhere() {
     let mut guessed = laptop.code();
     guessed.token = zeroize::Zeroizing::new(vec![0; 32]);
     thief.scan(guessed);
-    thief.admit();
 
     let host = Host::new("Pixel");
     let mut foreign = laptop.code();
     foreign.peer = Identity::generate().unwrap().fingerprint();
     host.scan(foreign);
-    host.admit();
     tokio::time::sleep(Duration::from_secs(3)).await;
     assert_eq!(laptop.view().stage, ArrivalStage::Waiting);
     assert_eq!((thief.members(), host.members()), (1, 1));
@@ -234,7 +237,7 @@ async fn the_first_of_two_scans_wins_and_the_other_is_told() {
     second.scan(code);
     second.until(GuestState::Taken).await;
     assert_eq!(laptop.view().host.as_deref(), Some("First"));
-    first.admit();
+    first.admit().await;
     laptop.until(ArrivalStage::Joined).await;
     assert_eq!((first.members(), second.members()), (2, 1));
 }
@@ -268,7 +271,6 @@ async fn codes_renew_themselves_and_an_expired_one_is_ignored() {
     tokio::time::sleep(Duration::from_millis(600)).await;
     let host = Host::new("Pixel");
     host.scan(first);
-    host.admit();
     tokio::time::sleep(Duration::from_secs(2)).await;
     assert!(laptop.view().host.is_none());
     assert_eq!(host.members(), 1);
@@ -308,9 +310,10 @@ async fn a_dropped_connection_is_picked_up_again() {
     });
     host.scan(detour);
     laptop.until(ArrivalStage::Confirm).await;
+    host.until(GuestState::Asking).await;
     cut.send(()).unwrap();
     tokio::time::sleep(Duration::from_secs(1)).await;
-    host.admit();
+    host.admit().await;
     laptop.until(ArrivalStage::Joined).await;
     assert!(laptop.view().complete);
     assert_eq!(laptop.titles(), 1);
@@ -324,7 +327,7 @@ async fn after_joining_the_host_checks_that_it_can_reach_the_new_device() {
     let host = Host::new("Pixel");
     let laptop = Newcomer::settling(CODE_LIFETIME, Some(port)).await;
     host.scan(laptop.code());
-    host.admit();
+    host.admit().await;
     laptop.until(ArrivalStage::Joined).await;
     wait("the result of the check", || laptop.view().reached == Some(false)).await;
 
@@ -336,7 +339,7 @@ async fn after_joining_the_host_checks_that_it_can_reach_the_new_device() {
     let identity = laptop.identity.clone();
     tokio::spawn(async move { serve(listener, &identity, service, std::future::pending(), oneshot::channel().0).await });
     open.scan(laptop.code());
-    open.admit();
+    open.admit().await;
     wait("the result of the check", || laptop.view().reached == Some(true)).await;
 }
 
@@ -345,7 +348,7 @@ async fn starting_over_leaves_the_vault_until_it_was_opened() {
     let host = Host::new("Thief");
     let laptop = Newcomer::new(CODE_LIFETIME).await;
     host.scan(laptop.code());
-    host.admit();
+    host.admit().await;
     laptop.until(ArrivalStage::Joined).await;
     let path = laptop.path.clone();
     laptop.arrival.stop().await;

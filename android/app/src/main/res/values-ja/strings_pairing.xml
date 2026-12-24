@@ -45,7 +45,9 @@
     <string name="guest_known">%1$s はすでに保管庫に追加されています。</string>
     <string name="guest_declined">%1$s は追加されませんでした</string>
     <string name="guest_taken">このコードは別のデバイスで使用済みです</string>
-    <string name="guest_taken_text">心当たりがない場合は、%1$s で最初からやり直し、新しいコードを読み取ってください。</string>
+    <string name="guest_taken_text">心当たりがない場合は、新しいデバイスで最初からやり直し、新しいコードを読み取ってください。</string>
+    <string name="guest_connecting_new">新しいデバイスに接続しています…</string>
+    <string name="guest_unreachable_new">新しいデバイスに接続できません</string>
     <string name="guest_cancelled">%1$s は待機を終了しました</string>
     <string name="guest_expired">コードの有効期限が切れました</string>
     <string name="guest_again_text">新しいデバイスでもう一度コードを表示し、読み取ってください。</string>
@@ -57,4 +59,19 @@
     <string name="core_code_own">これはこのスマートフォンのコードです。もう一方のデバイスのコードを読み取ってください。</string>
     <string name="core_code_has_vault">このデバイスにはすでに保管庫があります。新しいデバイスの Tessera に表示されたコードを読み取ってください。</string>
     <string name="core_device_removed">このデバイスは保管庫から削除されています。そのデバイスの Tessera をリセットしてからやり直してください。</string>
+    <string name="hint_mobile_data">このスマートフォンはモバイルデータ通信を使っています。もう一方のデバイスと同じ Wi-Fi に接続してください。</string>
+    <string name="hint_no_network">このスマートフォンはネットワークに接続されていません。もう一方のデバイスと同じ Wi-Fi に接続してください。</string>
+    <string name="hint_not_allowed">Tessera にネットワーク上のデバイスへの接続が許可されていません。許可しないと 2 台のデバイスは接続できません。</string>
+    <string name="hint_other_network">新しいデバイスは別のネットワークに接続されているようです</string>
+    <string name="hint_no_answer">新しいデバイスから応答がありません</string>
+    <string name="hint_check">両方が同じネットワークにあるか確認してください。Tessera は接続を試し続け、つながると自動的に続行します。</string>
+    <string name="hint_goes_on">コードは読み取り済みです。ネットワークにつながると、Tessera が自動的に続行します。</string>
+    <string name="hint_reason_network">どちらかが別の Wi-Fi かゲスト用ネットワークを使っている</string>
+    <string name="hint_reason_vpn_here">このスマートフォンで VPN がオンになっている（一時的にオフにしてください）</string>
+    <string name="hint_reason_vpn_there">新しいデバイスで VPN がオンになっている</string>
+    <string name="hint_reason_firewall">パソコンのファイアウォールが接続を遮断している</string>
+    <string name="hint_cable">パソコンは同じルーターに有線で接続されていてもかまいません。</string>
+    <string name="hint_open_wifi">Wi-Fi 設定を開く</string>
+    <string name="hint_allow">許可</string>
+    <string name="join_nothing_yet">まだ何も届いていません。もう一方のデバイスがゲスト用ネットワークやモバイルデータ通信ではなく同じ Wi-Fi を使っているか確認し、両方の VPN をオフにしてください。</string>
 </resources>

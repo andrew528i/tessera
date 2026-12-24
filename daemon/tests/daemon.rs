@@ -443,7 +443,7 @@ fn adding_a_device_is_refused_inside_a_hidden_space_with_a_plain_reason() {
     let refused = desk.call::<InviteView>(&Request::Invite { name: None }).unwrap_err();
     assert_eq!(refused.code, ErrorCode::Invalid);
     assert_eq!(refused.message, "Open the vault with the master password to add a device");
-    let scanned = desk.call::<GuestView>(&Request::GuestExpect { link: secret("tessera://join?v=1") }).unwrap_err();
+    let scanned = desk.call::<GuestView>(&Request::GuestExpect { link: secret("TESSERA://JOIN/AE") }).unwrap_err();
     assert_eq!(scanned.message, refused.message, "a scanned code is refused before it is even read");
     assert_eq!(desk.call::<Option<GuestView>>(&Request::GuestStatus).unwrap(), None);
     assert!(desk.call::<Status>(&Request::Status).unwrap().unlocked, "the space stays open");
@@ -516,9 +516,18 @@ fn join_stage(client: &mut Client, wanted: &str) -> JoinView {
 }
 
 fn let_in(newcomer: &mut Client, host: &mut Client, link: Zeroizing<String>) -> GuestView {
-    let asked = host.call::<GuestView>(&Request::GuestExpect { link }).unwrap();
-    assert_eq!((asked.state.as_str(), asked.kind.as_str()), ("asking", "desktop"));
+    host.call::<GuestView>(&Request::GuestExpect { link }).unwrap();
     assert_eq!(join_stage(newcomer, "confirm").host.as_deref(), Some("desk"));
+    let started = Instant::now();
+    let asked = loop {
+        let guest = host.call::<Option<GuestView>>(&Request::GuestStatus).unwrap().unwrap();
+        if guest.state == "asking" {
+            break guest;
+        }
+        assert!(started.elapsed() < Duration::from_secs(20), "{guest:?} was never asked about");
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    assert_eq!(asked.kind, "desktop");
     host.call::<Option<GuestView>>(&Request::GuestAnswer { allow: true }).unwrap();
     assert!(join_stage(newcomer, "joined").complete);
     asked

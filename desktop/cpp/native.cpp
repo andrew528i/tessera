@@ -26,6 +26,7 @@
 #include <QtGui/QIcon>
 #include <QtGui/QWindow>
 #include <QtGui/QPainter>
+#include <QtGui/QPainterPath>
 #include <QtGui/QRegion>
 #include <QtQml/QQmlEngine>
 #include <QtQml/qqml.h>
@@ -70,7 +71,10 @@ public:
             return;
         }
         const QSizeF shown = QSizeF(frame.size()).scaled(size(), Qt::KeepAspectRatioByExpanding);
-        painter->setRenderHint(QPainter::SmoothPixmapTransform);
+        QPainterPath card;
+        card.addRoundedRect(boundingRect(), 11, 11);
+        painter->setRenderHints(QPainter::SmoothPixmapTransform | QPainter::Antialiasing);
+        painter->setClipPath(card);
         painter->translate(width(), 0);
         painter->scale(-1, 1);
         painter->drawImage(QRectF((width() - shown.width()) / 2, (height() - shown.height()) / 2, shown.width(), shown.height()), frame);

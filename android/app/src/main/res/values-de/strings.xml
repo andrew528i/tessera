@@ -52,7 +52,7 @@
     <string name="core_device_holds_vault">Dieses Gerät hat bereits einen Tresor</string>
     <string name="core_device_holds_no_vault">Dieses Gerät hat noch keinen Tresor</string>
     <string name="core_not_a_backup">Das ist kein Tessera-Backup</string>
-    <string name="core_not_a_pairing_link">Das ist kein Tessera-Kopplungslink</string>
+    <string name="core_not_a_pairing_link">Das ist kein Tessera-Code oder -Link</string>
     <string name="core_phone_holds_vault">Dieses Smartphone hat bereits einen Tresor</string>
     <string name="core_totp_digits_range">2FA-Codes haben 6 bis 8 Ziffern</string>
     <string name="core_totp_digits_number">Die 2FA-Ziffernzahl muss eine Zahl sein</string>

@@ -31,7 +31,7 @@ Adding, renaming and removing devices are statements signed with the vault's ML-
 
 ## Pairing by the code of a new device
 
-The code a new device shows holds the fingerprint of its ML-DSA-87 key, a random 256-bit secret, its addresses, name and kind. It is valid for five minutes and for the first device that proves the secret.
+The code a new device shows holds the fingerprint of its ML-DSA-87 key, a random 256-bit secret, a port and up to three addresses, packed small so that a cheap webcam can read it. Its name and kind come later, over the connection, once the other device has proven the secret. It is valid for five minutes and for the first device that proves the secret.
 
 - **Who is who:** the connection is the usual TLS 1.3 with ML-KEM-1024 and ML-DSA-87 keys on both sides. The device with the vault accepts only the key from the code. The new device accepts the other one only with an HMAC-SHA512 over both fingerprints under the secret, compared in constant time, and proves the secret the same way before it gets anything. The secret itself never crosses the network.
 - **Who agrees:** the vault has to be open in its ordinary space, and the device asks once, with the name and kind of the new one. The answer signs one statement for exactly that key; the vault keys are not kept waiting.

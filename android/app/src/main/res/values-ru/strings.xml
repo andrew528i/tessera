@@ -52,7 +52,7 @@
     <string name="core_device_holds_vault">На этом устройстве уже есть хранилище</string>
     <string name="core_device_holds_no_vault">На этом устройстве ещё нет хранилища</string>
     <string name="core_not_a_backup">Это не резервная копия Tessera</string>
-    <string name="core_not_a_pairing_link">Это не ссылка для подключения к Tessera</string>
+    <string name="core_not_a_pairing_link">Это не код и не ссылка Tessera</string>
     <string name="core_phone_holds_vault">На этом телефоне уже есть хранилище</string>
     <string name="core_totp_digits_range">Коды 2FA содержат от 6 до 8 цифр</string>
     <string name="core_totp_digits_number">Количество цифр 2FA должно быть числом</string>

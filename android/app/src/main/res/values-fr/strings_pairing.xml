@@ -45,7 +45,9 @@
     <string name="guest_known">%1$s est déjà dans votre coffre-fort.</string>
     <string name="guest_declined">%1$s n’a pas été ajouté</string>
     <string name="guest_taken">Un autre appareil a déjà utilisé ce code</string>
-    <string name="guest_taken_text">Si ce n’était pas vous, choisissez Recommencer sur %1$s et scannez le nouveau code.</string>
+    <string name="guest_taken_text">Si ce n’était pas vous, choisissez Recommencer sur le nouvel appareil et scannez son nouveau code.</string>
+    <string name="guest_connecting_new">Connexion au nouvel appareil…</string>
+    <string name="guest_unreachable_new">Le nouvel appareil est injoignable</string>
     <string name="guest_cancelled">%1$s n’attend plus</string>
     <string name="guest_expired">Le code a expiré</string>
     <string name="guest_again_text">Affichez à nouveau le code sur le nouvel appareil et scannez-le.</string>
@@ -57,4 +59,19 @@
     <string name="core_code_own">C’est le code de ce téléphone. Scannez celui de l’autre appareil.</string>
     <string name="core_code_has_vault">Cet appareil a déjà un coffre-fort. Scannez le code que Tessera affiche sur le nouvel appareil.</string>
     <string name="core_device_removed">Cet appareil a été retiré du coffre-fort. Réinitialisez Tessera dessus et réessayez.</string>
+    <string name="hint_mobile_data">Ce téléphone utilise les données mobiles. Connectez-le au même Wi-Fi que l’autre appareil.</string>
+    <string name="hint_no_network">Ce téléphone n’est connecté à aucun réseau. Connectez-le au même Wi-Fi que l’autre appareil.</string>
+    <string name="hint_not_allowed">Tessera n’est pas autorisé à joindre les appareils de votre réseau. Sans cela, les deux appareils ne peuvent pas se connecter.</string>
+    <string name="hint_other_network">Le nouvel appareil semble être sur un autre réseau</string>
+    <string name="hint_no_answer">Le nouvel appareil ne répond pas</string>
+    <string name="hint_check">Vérifiez que les deux sont sur le même réseau. Tessera continue d’essayer et reprendra tout seul.</string>
+    <string name="hint_goes_on">Le code reste scanné. Tessera reprendra tout seul dès que le réseau sera là.</string>
+    <string name="hint_reason_network">L’un des deux utilise un autre Wi-Fi ou un réseau invité</string>
+    <string name="hint_reason_vpn_here">Le VPN est activé sur ce téléphone, désactivez-le un moment</string>
+    <string name="hint_reason_vpn_there">Le VPN est activé sur le nouvel appareil</string>
+    <string name="hint_reason_firewall">Un pare-feu bloque la connexion sur l’ordinateur</string>
+    <string name="hint_cable">Un ordinateur peut aussi être relié par câble au même routeur.</string>
+    <string name="hint_open_wifi">Ouvrir les réglages Wi-Fi</string>
+    <string name="hint_allow">Autoriser</string>
+    <string name="join_nothing_yet">Rien n’est encore arrivé. Vérifiez que l’autre appareil est sur le même Wi-Fi, pas sur un réseau invité ni sur les données mobiles, et désactivez le VPN sur les deux.</string>
 </resources>

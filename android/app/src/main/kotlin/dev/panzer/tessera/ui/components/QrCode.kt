@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -29,7 +28,7 @@ import java.nio.charset.StandardCharsets
 @Composable
 fun QrCode(text: String, description: String, modifier: Modifier = Modifier, tag: String = "") {
     val bitmap = remember(text) { qr(text) }
-    Box(modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(Color.White).padding(18.dp)) {
+    Box(modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(Color.White)) {
         Image(bitmap.asImageBitmap(), contentDescription = description, filterQuality = FilterQuality.None, modifier = Modifier.fillMaxSize().testTag(tag))
     }
 }

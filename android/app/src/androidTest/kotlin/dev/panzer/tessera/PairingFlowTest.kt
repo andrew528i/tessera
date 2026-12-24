@@ -48,13 +48,7 @@ class PairingFlowTest {
 
     @Before
     fun prepare() {
-        val deadline = System.currentTimeMillis() + 60_000
-        while (Addresses.wifi(app) == null) {
-            check(System.currentTimeMillis() < deadline) { "the emulator has no Wi-Fi" }
-            device.executeShellCommand("svc wifi enable")
-            device.executeShellCommand("cmd wifi connect-network AndroidWifi open")
-            Thread.sleep(1_000)
-        }
+        turnWifiOn()
         device.executeShellCommand("pm grant ${app.packageName} android.permission.CAMERA")
         directory.deleteRecursively()
         spare = Tessera(directory.path)
@@ -69,6 +63,16 @@ class PairingFlowTest {
         spare.lock()
         directory.deleteRecursively()
         runBlocking { if (app.vault.stage.value != Stage.Unpaired && !app.vault.isHidden()) runCatching { app.reset(PASSWORD) } }
+    }
+
+    private fun turnWifiOn() {
+        val deadline = System.currentTimeMillis() + 60_000
+        while (Addresses.wifi(app) == null) {
+            check(System.currentTimeMillis() < deadline) { "the emulator has no Wi-Fi" }
+            device.executeShellCommand("svc wifi enable")
+            device.executeShellCommand("cmd wifi connect-network AndroidWifi open")
+            Thread.sleep(1_000)
+        }
     }
 
     private fun SemanticsNodeInteractionsProvider.exists(tag: String) =
@@ -161,10 +165,13 @@ class PairingFlowTest {
             click("guestScan")
             compose.waitUntil(20_000) { !compose.exists("scanner") && compose.exists("hint:MOBILE_DATA") }
             shot("hint-2-mobile-data")
+            Thread.sleep(3_000)
+            assertFalse("nothing goes on without the network", compose.exists("guestAllow"))
+            turnWifiOn()
+            compose.waitUntil(30_000) { !compose.exists("hint:MOBILE_DATA") }
         } finally {
             device.executeShellCommand("su 0 iptables -D OUTPUT -o lo -d 10.0.2.0/24 -j DROP")
-            device.executeShellCommand("svc wifi enable")
-            device.executeShellCommand("cmd wifi connect-network AndroidWifi open")
+            turnWifiOn()
         }
         waitFor("guestAllow", 90_000)
         shot("hint-3-goes-on")

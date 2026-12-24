@@ -315,8 +315,9 @@ class Vault(
         val place = LocalNetwork.place(context)
         LocalNetwork.hold(context, place)
         val tag = guestTag ?: return
-        if (place?.address == guestHost) return
-        guestHost = place?.address
+        val reached = place?.address?.takeIf { LocalNetwork.state(context).allowed }
+        if (reached == guestHost) return
+        guestHost = reached
         if (place != null) {
             serve(place.address)
             Addresses.split(network { it.serve(place.address) })?.let { (_, port) -> nearby.host(tag, port) }

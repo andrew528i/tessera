@@ -22,6 +22,7 @@ const FULL: u32 = 192;
 const SHARP: u32 = 96;
 const OPAQUE_BONUS: u32 = 64;
 const VECTOR_SCORE: u32 = 100_000;
+const MONOCHROME_SCORE: u32 = 1;
 const RULES: &str = "3";
 const VIA_VPN: &str = "vpn";
 const DIRECT: &str = "direct";
@@ -50,7 +51,9 @@ struct StoredQuality {
 
 impl Quality {
     pub fn score(&self) -> u32 {
-        if self.vector {
+        if self.monochrome() {
+            MONOCHROME_SCORE
+        } else if self.vector {
             VECTOR_SCORE
         } else {
             self.pixels.saturating_add(if self.opaque { OPAQUE_BONUS } else { 0 })
@@ -58,7 +61,15 @@ impl Quality {
     }
 
     pub fn good(&self) -> bool {
-        self.vector || self.pixels >= SHARP
+        !self.monochrome() && (self.vector || self.pixels >= SHARP)
+    }
+
+    fn monochrome(&self) -> bool {
+        self.source == SourceKind::MaskIcon
+    }
+
+    fn scalable(&self) -> bool {
+        self.vector && !self.monochrome()
     }
 
     fn priority(&self) -> u8 {
@@ -73,7 +84,7 @@ impl Quality {
     }
 
     fn rank(&self) -> (u8, u32, u32, u8, u8) {
-        (u8::from(self.vector), self.score(), self.pixels, u8::from(self.opaque), self.priority())
+        (u8::from(self.scalable()), self.score(), self.pixels, u8::from(self.opaque), self.priority())
     }
 }
 
@@ -208,7 +219,7 @@ impl<W: Web> Icons<W> {
         let last = *guard(&self.attempts)
             .entry(host.to_owned())
             .or_insert_with(|| Attempt { at: modified(&marker), via_vpn: fs::read_to_string(&marker).is_ok_and(|text| text == VIA_VPN) });
-        if !sharpen_due(current.pixels, last.at, last.via_vpn, vpn, now()) {
+        if !sharpen_due(current.good(), last.at, last.via_vpn, vpn, now()) {
             return None;
         }
         let Some(better) = self.best(host).filter(|found| found.quality > current) else {
@@ -404,6 +415,9 @@ impl<W: Web> Icons<W> {
         let mut chosen: Option<Picture> = None;
         let mut downloads = 0usize;
         for site in sites {
+            if chosen.as_ref().is_some_and(|found| found.quality.good()) {
+                break;
+            }
             let page = self.web.page(&format!("https://{site}/"));
             let mut candidates: Vec<Candidate> = Vec::new();
             if let Some(page) = &page
@@ -445,11 +459,11 @@ impl<W: Web> Icons<W> {
                 let Some(found) = self.web.download(&candidate.address).and_then(|bytes| picture(&bytes, candidate.source)) else {
                     continue;
                 };
-                let vector = found.quality.vector;
+                let scalable = found.quality.scalable();
                 if chosen.as_ref().is_none_or(|current| found.quality > current.quality) {
                     chosen = Some(found);
                 }
-                if vector {
+                if scalable {
                     self.web.clear_cookies();
                     return chosen;
                 }
@@ -460,9 +474,9 @@ impl<W: Web> Icons<W> {
     }
 }
 
-pub fn sharpen_due(size: u32, last_attempt: Option<u64>, last_via_vpn: bool, on_vpn: bool, now: u64) -> bool {
+pub fn sharpen_due(good: bool, last_attempt: Option<u64>, last_via_vpn: bool, on_vpn: bool, now: u64) -> bool {
     match last_attempt {
-        _ if size >= SHARP => false,
+        _ if good => false,
         None => true,
         Some(_) if last_via_vpn && !on_vpn => true,
         Some(at) => now.saturating_sub(at) >= millis(SHARPEN),
@@ -663,12 +677,12 @@ mod tests {
     fn a_blurry_icon_is_looked_up_again_once_the_vpn_is_off() {
         let hour = 60 * 60 * 1000;
         let now = 1_800_000_000_000;
-        assert!(sharpen_due(32, None, false, false, now), "an icon found before this rule existed gets one more try");
-        assert!(sharpen_due(32, Some(now - hour), true, false, now), "leaving the VPN is reason enough to try again at once");
-        assert!(!sharpen_due(32, Some(now - hour), true, true, now), "still on the VPN it waits a day");
-        assert!(!sharpen_due(32, Some(now - hour), false, false, now), "a try without the VPN is not repeated within a day");
-        assert!(sharpen_due(32, Some(now - 25 * hour), false, false, now));
-        assert!(!sharpen_due(96, None, true, false, now), "sharp icons are never fetched again");
+        assert!(sharpen_due(false, None, false, false, now), "an icon found before this rule existed gets one more try");
+        assert!(sharpen_due(false, Some(now - hour), true, false, now), "leaving the VPN is reason enough to try again at once");
+        assert!(!sharpen_due(false, Some(now - hour), true, true, now), "still on the VPN it waits a day");
+        assert!(!sharpen_due(false, Some(now - hour), false, false, now), "a try without the VPN is not repeated within a day");
+        assert!(sharpen_due(false, Some(now - 25 * hour), false, false, now));
+        assert!(!sharpen_due(true, None, true, false, now), "sharp icons are never fetched again");
     }
 
     #[test]
@@ -679,6 +693,49 @@ mod tests {
         assert!(icons.load("network.example", false).is_some());
         assert_eq!(icons.size("network.example"), Some(64));
         assert!(icons.load("www.network.example", false).is_some(), "a host with www is asked once, not twice");
+    }
+
+    const PINNED_TAB: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M2 1h12v8l-6 6-6-6z"/></svg>"##;
+
+    #[test]
+    fn a_one_colour_pinned_tab_icon_loses_to_a_sharp_picture_and_is_looked_up_again() {
+        let fake = Fake::default();
+        fake.serve_page("https://vault.example.com/", r##"<link rel="mask-icon" href="/pinned.svg" color="#175DDC"><link rel="apple-touch-icon" href="/touch.png">"##);
+        fake.serve("https://vault.example.com/pinned.svg", PINNED_TAB.as_bytes().to_vec());
+        fake.serve("https://vault.example.com/touch.png", png(180));
+        let (_directory, icons) = store_with(fake);
+        assert!(icons.load("vault.example.com", false).is_some());
+        assert_eq!(icons.quality("vault.example.com").unwrap().source, SourceKind::AppleTouch, "the coloured picture wins over the black outline");
+        let pinned = quality_of(PINNED_TAB.as_bytes(), SourceKind::MaskIcon).unwrap();
+        assert!(!pinned.good(), "a pinned tab outline alone is worth another look later");
+        assert!(pinned < quality_of(&png(16), SourceKind::Icon).unwrap(), "even the smallest coloured favicon beats it");
+    }
+
+    #[test]
+    fn a_subdomain_keeps_its_own_sharp_icon_and_the_main_domain_is_only_a_fallback() {
+        let fake = Fake::default();
+        fake.serve("https://vault.example.com/apple-touch-icon.png", png(180));
+        fake.serve("https://example.com/apple-touch-icon.png", png(512));
+        fake.serve("https://small.example.org/favicon.ico", png(32));
+        fake.serve("https://example.org/apple-touch-icon.png", png(180));
+        let (_directory, icons) = store_with(fake);
+        assert!(icons.load("vault.example.com", false).is_some());
+        assert_eq!(icons.size("vault.example.com"), Some(180), "the subdomain's own icon is kept although the main site has a bigger one");
+        assert!(icons.load("small.example.org", false).is_some());
+        assert_eq!(icons.size("small.example.org"), Some(180), "a blurry subdomain icon falls back to the main domain");
+    }
+
+    #[test]
+    fn a_shared_sharp_tile_replaces_a_stored_pinned_tab_outline() {
+        let fake = Fake::default();
+        fake.serve_page("https://pinned.example/", r#"<link rel="mask-icon" href="/pinned.svg">"#);
+        fake.serve("https://pinned.example/pinned.svg", PINNED_TAB.as_bytes().to_vec());
+        let (_directory, icons) = store_with(fake);
+        assert!(icons.load("pinned.example", false).is_some());
+        let shared = icons.load_data("pinned.example", false).unwrap();
+        let sharp = Quality { source: SourceKind::Manifest, pixels: 192, opaque: true, vector: false };
+        assert!(icons.adopt("pinned.example", &shared.png, &sharp), "another device's sharp picture is taken");
+        assert!(!icons.adopt("pinned.example", &shared.png, &quality_of(PINNED_TAB.as_bytes(), SourceKind::MaskIcon).unwrap()), "the outline never replaces it again");
     }
 
     #[test]

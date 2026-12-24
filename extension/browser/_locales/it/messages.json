@@ -393,5 +393,23 @@
   },
   "strongPassword": {
     "message": "Password sicura"
+  },
+  "needsPhoneTitle": {
+    "message": "Questo accesso non ha un numero di telefono"
+  },
+  "needsPhoneBody": {
+    "message": "Questo campo chiede un numero di telefono. Scegli un accesso salvato con un numero o scrivilo tu."
+  },
+  "lockedSaveTitle": {
+    "message": "Sblocca Tessera per salvare questo accesso"
+  },
+  "neverHere": {
+    "message": "Tessera non propone di salvare gli accessi su questo sito."
+  },
+  "offerAgain": {
+    "message": "Proponi di nuovo"
+  },
+  "offeredAgain": {
+    "message": "Tessera proporrà di nuovo di salvare gli accessi su questo sito."
   }
 }

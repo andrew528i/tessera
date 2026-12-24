@@ -393,5 +393,23 @@
   },
   "strongPassword": {
     "message": "Starkes Passwort"
+  },
+  "needsPhoneTitle": {
+    "message": "Diese Anmeldung hat keine Telefonnummer"
+  },
+  "needsPhoneBody": {
+    "message": "Dieses Feld erwartet eine Telefonnummer. Wählen Sie eine Anmeldung mit Telefonnummer oder geben Sie die Nummer selbst ein."
+  },
+  "lockedSaveTitle": {
+    "message": "Entsperren Sie Tessera, um diese Anmeldung zu speichern"
+  },
+  "neverHere": {
+    "message": "Tessera bietet auf dieser Website nicht an, Anmeldungen zu speichern."
+  },
+  "offerAgain": {
+    "message": "Wieder anbieten"
+  },
+  "offeredAgain": {
+    "message": "Tessera bietet auf dieser Website wieder an, Anmeldungen zu speichern."
   }
 }

@@ -393,5 +393,23 @@
   },
   "strongPassword": {
     "message": "Silne hasło"
+  },
+  "needsPhoneTitle": {
+    "message": "To logowanie nie ma numeru telefonu"
+  },
+  "needsPhoneBody": {
+    "message": "To pole wymaga numeru telefonu. Wybierz logowanie zapisane z numerem albo wpisz numer samodzielnie."
+  },
+  "lockedSaveTitle": {
+    "message": "Odblokuj Tessera, aby zapisać to logowanie"
+  },
+  "neverHere": {
+    "message": "Tessera nie proponuje zapisywania logowań na tej witrynie."
+  },
+  "offerAgain": {
+    "message": "Proponuj ponownie"
+  },
+  "offeredAgain": {
+    "message": "Tessera znów będzie proponować zapisywanie logowań na tej witrynie."
   }
 }

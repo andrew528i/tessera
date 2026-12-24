@@ -393,5 +393,23 @@
   },
   "strongPassword": {
     "message": "Contraseña segura"
+  },
+  "needsPhoneTitle": {
+    "message": "Este inicio de sesión no tiene número de teléfono"
+  },
+  "needsPhoneBody": {
+    "message": "Este campo pide un número de teléfono. Elija un inicio de sesión guardado con uno o escriba el número usted mismo."
+  },
+  "lockedSaveTitle": {
+    "message": "Desbloquee Tessera para guardar este inicio de sesión"
+  },
+  "neverHere": {
+    "message": "Tessera no ofrece guardar inicios de sesión en este sitio."
+  },
+  "offerAgain": {
+    "message": "Volver a ofrecer"
+  },
+  "offeredAgain": {
+    "message": "Tessera volverá a ofrecer guardar inicios de sesión en este sitio."
   }
 }

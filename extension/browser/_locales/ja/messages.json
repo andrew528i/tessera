@@ -393,5 +393,23 @@
   },
   "strongPassword": {
     "message": "強力なパスワード"
+  },
+  "needsPhoneTitle": {
+    "message": "このログインには電話番号がありません"
+  },
+  "needsPhoneBody": {
+    "message": "この欄には電話番号が必要です。電話番号付きで保存したログインを選ぶか、番号を直接入力してください。"
+  },
+  "lockedSaveTitle": {
+    "message": "このログインを保存するには Tessera のロックを解除してください"
+  },
+  "neverHere": {
+    "message": "このサイトでは Tessera はログインの保存を提案しません。"
+  },
+  "offerAgain": {
+    "message": "再び提案する"
+  },
+  "offeredAgain": {
+    "message": "このサイトで Tessera が再びログインの保存を提案します。"
   }
 }

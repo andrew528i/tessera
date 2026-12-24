@@ -10,7 +10,7 @@ const MENU = extension.runtime.getURL("menu.html");
 const POPUP = extension.runtime.getURL("popup.html");
 const LOCKED_ROLES = new Set(["username", "password"]);
 const PROMPT_MILLIS = 2 * 60 * 1000;
-const QUESTIONS = new Set(["save", "update"]);
+const QUESTIONS = new Set(["save", "update", "locked"]);
 const clearing = new Map();
 const submissions = new Map();
 
@@ -149,6 +149,10 @@ async function fillGenerated(tabId, origin, password) {
     return "changed";
   }
   if (roles.includes("password")) {
+    const [current] = (await inPage(tabId, "read", origin, page.signature, [roles.indexOf("password")])) ?? [];
+    if (current) {
+      await decide(tabId, origin, { username: null, password, current, changing: true });
+    }
     return "filled";
   }
   const at = judged.ok.sign_ups[0] ?? roles.indexOf("username");
@@ -221,23 +225,43 @@ async function judgeSubmission(message, sender) {
   const filled = memory && (await sameSite(origin, memory.origin)) ? (await ask({ op: "logins", origin })).ok?.find((login) => login.id === memory.id)?.username : "";
   const username = typedName || earlier || filled || null;
   const save = fresh && password ? { username, password: fresh, current: password, changing: true } : { username, password: fresh || password, signup: Boolean(fresh) };
+  await decide(tabId, origin, save);
+  return null;
+}
+
+async function decide(tabId, origin, save) {
+  const username = save.username ?? "";
   if (save.signup) {
     const reply = await ask({ op: "save", origin, save });
-    if (reply.ok && reply.ok.outcome !== "unchanged") {
-      await announce(tabId, origin, { kind: reply.ok.outcome, title: reply.ok.title, username: username ?? "", saved: reply.ok.outcome === "created" ? reply.ok.id : null });
+    if (reply.error === "locked") {
+      await announce(tabId, origin, { kind: "locked", username, save });
+    } else if (reply.ok && reply.ok.outcome !== "unchanged") {
+      await announce(tabId, origin, { kind: reply.ok.outcome, title: reply.ok.title, username, saved: reply.ok.outcome === "created" ? reply.ok.id : null });
     }
-    return null;
+    return;
   }
-  const found = (await ask({ op: "save_check", origin, save })).ok;
-  if (!found || (found.entry && found.same)) {
-    return null;
-  }
-  if (found.entry) {
-    await announce(tabId, origin, { kind: "update", entry: found.entry, title: found.title, username: found.username || username || "", save });
+  const checked = await ask({ op: "save_check", origin, save });
+  const found = checked.ok;
+  if (checked.error === "locked") {
+    await announce(tabId, origin, { kind: "locked", username, save });
+  } else if (!found || (found.entry && found.same)) {
+    return;
+  } else if (found.entry) {
+    await announce(tabId, origin, { kind: "update", entry: found.entry, title: found.title, username: found.username || username, save });
   } else if (username) {
     await announce(tabId, origin, { kind: "save", username, save: { ...save, changing: false, current: null } });
   }
-  return null;
+}
+
+async function retried(message, sender) {
+  const tabId = sender.tab.id;
+  const shown = await session("prompt", tabId);
+  if (!shown || shown.id !== message.id || shown.kind !== "locked" || (await ask({ op: "state" })).error) {
+    return null;
+  }
+  await keep("prompt", tabId, null);
+  await decide(tabId, shown.origin, shown.save);
+  return { done: true };
 }
 
 async function pending(sender) {
@@ -282,6 +306,9 @@ async function answered(message, sender) {
   } else if (message.answer === "never" && shown.kind === "save") {
     const { never = [] } = await extension.storage.local.get("never");
     await extension.storage.local.set({ never: [...new Set([...never, shown.host])] });
+  } else if (message.answer === "unlock" && shown.kind === "locked") {
+    await keep("prompt", tabId, shown);
+    await ask({ op: "unlock" });
   } else if (message.answer === "undo" && shown.saved) {
     await ask({ op: "unsave", id: shown.saved });
   }
@@ -493,6 +520,8 @@ extension.runtime.onMessage.addListener((message, sender, reply) => {
         return fromPage(sender) ? pending(sender) : null;
       case "prompt-seen":
         return fromPage(sender) && typeof message.id === "string" ? seen(message, sender) : null;
+      case "prompt-retry":
+        return fromPage(sender) && typeof message.id === "string" ? retried(message, sender) : null;
       case "prompt-answer":
         return fromPage(sender) && typeof message.id === "string" ? answered(message, sender) : null;
       case "page-close":

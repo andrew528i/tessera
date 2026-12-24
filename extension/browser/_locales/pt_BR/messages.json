@@ -393,5 +393,23 @@
   },
   "strongPassword": {
     "message": "Senha forte"
+  },
+  "needsPhoneTitle": {
+    "message": "Este login não tem número de telefone"
+  },
+  "needsPhoneBody": {
+    "message": "Este campo pede um número de telefone. Escolha um login salvo com número ou digite o número você mesmo."
+  },
+  "lockedSaveTitle": {
+    "message": "Desbloqueie o Tessera para salvar este login"
+  },
+  "neverHere": {
+    "message": "O Tessera não oferece salvar logins neste site."
+  },
+  "offerAgain": {
+    "message": "Oferecer de novo"
+  },
+  "offeredAgain": {
+    "message": "O Tessera voltará a oferecer salvar logins neste site."
   }
 }

@@ -508,7 +508,11 @@ Window {
             locked = !!status.vault && status.unlocked !== true
             if (!sized) {
                 sized = true
-                fitToLock()
+                if (setup) {
+                    enterSetup()
+                } else {
+                    fitToLock()
+                }
                 ready = true
             }
         }

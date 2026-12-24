@@ -3632,6 +3632,27 @@ TestCase {
         settle()
     }
 
+    function test_a_first_start_opens_the_setup_size_once_the_status_arrives() {
+        const fakeComponent = Qt.createComponent(Qt.resolvedUrl("FakeBackend.qml"))
+        const newFake = fakeComponent.createObject(null)
+        newFake.info = Object.assign({}, newFake.info, { "known": false, "vault": false, "unlocked": false })
+        const component = Qt.createComponent(Qt.resolvedUrl("../MainWindow.qml"))
+        const fresh = component.createObject(null, { "api": newFake })
+        let firstFrame = null
+        fresh.visibleChanged.connect(() => { if (fresh.visible && !firstFrame) firstFrame = Qt.size(fresh.width, fresh.height) })
+        wait(50)
+        newFake.info = Object.assign({}, newFake.info, { "known": true })
+        fresh.reloadStatus()
+        verify(fresh.visible)
+        compare(firstFrame, Qt.size(fresh.setupWidth, fresh.setupHeight), "the window maps at the setup size, because a compositor may ignore a resize right after mapping")
+        settle()
+        compare(fresh.width, fresh.setupWidth, "a person without a vault meets the narrow setup window, not the saved list size")
+        compare(fresh.height, fresh.setupHeight)
+        fresh.close()
+        fresh.destroy()
+        newFake.destroy()
+    }
+
     function test_every_setup_step_keeps_one_width_and_one_top_at_any_window_size() {
         fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })
         main.reloadStatus()

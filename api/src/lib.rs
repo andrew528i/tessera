@@ -1,6 +1,7 @@
+pub mod local;
+
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
-use std::os::unix::net::UnixStream;
 use std::path::Path;
 
 use serde::de::DeserializeOwned;
@@ -10,7 +11,10 @@ use tessera_core::item::FieldChange;
 use tessera_core::{Id, Kind, Tag};
 use zeroize::Zeroizing;
 
-pub const DEFAULT_SOCKET: &str = "/run/tessera/tessera.sock";
+use crate::local::Stream;
+#[cfg(any(target_os = "linux", windows))]
+pub use crate::local::default_socket;
+
 pub const MAX_LINE: u64 = (tessera_core::import::MAX_FILE as u64) * 4 + 1024 * 1024;
 
 pub type Secret = Zeroizing<String>;
@@ -1161,13 +1165,13 @@ pub enum Response {
 }
 
 pub struct Client {
-    reader: BufReader<UnixStream>,
-    writer: UnixStream,
+    reader: BufReader<Stream>,
+    writer: Stream,
 }
 
 impl Client {
     pub fn connect(path: &Path) -> Result<Self, ApiError> {
-        let stream = UnixStream::connect(path).map_err(|error| {
+        let stream = Stream::connect(path).map_err(|error| {
             ApiError::new(ErrorCode::Internal, format!("the Tessera daemon is not running ({}: {error})", path.display()))
         })?;
         let writer = stream.try_clone().map_err(|error| ApiError::new(ErrorCode::Internal, error.to_string()))?;

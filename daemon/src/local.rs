@@ -1,9 +1,6 @@
 use std::cmp::Reverse;
 use std::fs;
 use std::io::{BufReader, Write};
-use std::os::fd::AsRawFd;
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -13,6 +10,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde::Serialize;
 use serde_json::Value;
+use tessera_api::local::{Listener, Stream, User, peer};
 use tessera_api::{
     ActivityView, ApiError, AppView, Code, Created, DeviceView, EntryRef, ErrorCode, Exported, ExportedFile, ExportedPasskey, FieldInput, WebsiteIconView,
     File, FileImportReport, Generated, GeneratedView, GroupView, HealthView, HiddenDeleted, HiddenView, ImportPreviewView, ImportReport, InviteView,
@@ -35,6 +33,7 @@ use zeroize::Zeroizing;
 use crate::browsers;
 use crate::passkeys;
 use crate::state::{Shared, locked};
+use crate::system;
 use crate::views;
 
 const IDLE: Duration = Duration::from_secs(24 * 60 * 60);
@@ -45,7 +44,7 @@ const UNSAVE_MILLIS: u64 = 10 * 60 * 1000;
 
 type Reply = Result<Value, ApiError>;
 
-pub fn listen(shared: Arc<Shared>, path: &Path, owner: u32) -> std::io::Result<()> {
+pub fn listen(shared: Arc<Shared>, path: &Path, owner: User) -> std::io::Result<()> {
     accept(path, owner, "session", move |stream| {
         let session = shared.next_session.fetch_add(1, Ordering::SeqCst) + 1;
         serve(shared.clone(), stream, session);
@@ -53,22 +52,17 @@ pub fn listen(shared: Arc<Shared>, path: &Path, owner: u32) -> std::io::Result<(
     })
 }
 
-pub fn accept<F>(path: &Path, owner: u32, name: &'static str, handler: F) -> std::io::Result<()>
+pub fn accept<F>(path: &Path, owner: User, name: &'static str, handler: F) -> std::io::Result<()>
 where
-    F: Fn(UnixStream) + Send + Sync + 'static,
+    F: Fn(Stream) + Send + Sync + 'static,
 {
-    if path.exists() {
-        fs::remove_file(path)?;
-    }
-    let listener = UnixListener::bind(path)?;
-    fs::set_permissions(path, fs::Permissions::from_mode(0o666))?;
+    let listener = Listener::bind(path, system::REACH)?;
     let handler = Arc::new(handler);
     std::thread::Builder::new().name(format!("{name}-socket")).spawn(move || {
-        for stream in listener.incoming() {
-            let Ok(stream) = stream else { continue };
-            match peer_uid(&stream) {
-                Some(uid) if uid == owner => {}
-                _ => continue,
+        loop {
+            let Ok(stream) = listener.accept() else { continue };
+            if !peer(&stream).is_ok_and(|user| user == owner) {
+                continue;
             }
             let handler = handler.clone();
             let _ = std::thread::Builder::new().name(name.into()).spawn(move || handler(stream));
@@ -77,22 +71,7 @@ where
     Ok(())
 }
 
-fn peer_uid(stream: &UnixStream) -> Option<u32> {
-    let mut credentials = libc::ucred { pid: 0, uid: 0, gid: 0 };
-    let mut length = std::mem::size_of::<libc::ucred>() as libc::socklen_t;
-    let result = unsafe {
-        libc::getsockopt(
-            stream.as_raw_fd(),
-            libc::SOL_SOCKET,
-            libc::SO_PEERCRED,
-            (&mut credentials as *mut libc::ucred).cast(),
-            &mut length,
-        )
-    };
-    (result == 0 && length as usize == std::mem::size_of::<libc::ucred>()).then_some(credentials.uid)
-}
-
-fn serve(shared: Arc<Shared>, stream: UnixStream, session_id: u64) {
+fn serve(shared: Arc<Shared>, stream: Stream, session_id: u64) {
     let _ = stream.set_read_timeout(Some(IDLE));
     let Ok(mut writer) = stream.try_clone() else { return };
     let mut reader = BufReader::new(stream);
@@ -1343,8 +1322,8 @@ fn write_export(target: &Path, bytes: &[u8]) -> Result<(), ApiError> {
     let name = target.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_else(|| "export".into());
     let temporary = parent.join(format!(".{name}.{}.tmp", tessera_core::Id::random().map_err(ApiError::from)?));
     let written = (|| -> std::io::Result<()> {
-        let mut file = fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&temporary)?;
-        file.set_permissions(fs::Permissions::from_mode(0o600))?;
+        let mut file = tessera_core::files::create_private(&temporary, true)?;
+        tessera_core::files::restrict(&file)?;
         file.write_all(bytes)?;
         file.sync_all()?;
         fs::rename(&temporary, target)

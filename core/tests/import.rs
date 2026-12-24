@@ -2436,6 +2436,18 @@ fn desktop_detection_keeps_one_row_per_browser_with_compact_profile_choices_and_
     assert_eq!(std::path::Path::new(&detected[0].profiles[0].path), newer.as_path());
 }
 
+#[cfg(windows)]
+fn thread_cpu_time() -> std::time::Duration {
+    use windows_sys::Win32::Foundation::FILETIME;
+    use windows_sys::Win32::System::Threading::{GetCurrentThread, GetThreadTimes};
+    let mut times = [FILETIME::default(); 4];
+    let [created, exited, kernel, user] = &mut times;
+    assert_ne!(unsafe { GetThreadTimes(GetCurrentThread(), created, exited, kernel, user) }, 0);
+    let ticks = |time: FILETIME| u64::from(time.dwHighDateTime) << 32 | u64::from(time.dwLowDateTime);
+    std::time::Duration::from_nanos((ticks(times[2]) + ticks(times[3])) * 100)
+}
+
+#[cfg(unix)]
 fn thread_cpu_time() -> std::time::Duration {
     let mut now = libc::timespec { tv_sec: 0, tv_nsec: 0 };
     assert_eq!(unsafe { libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &mut now) }, 0);

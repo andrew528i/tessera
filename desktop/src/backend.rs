@@ -627,7 +627,7 @@ impl Clock for SystemClock {
 
 impl Default for BackendRust {
     fn default() -> Self {
-        let socket = std::env::var_os("TESSERA_SOCKET").map_or_else(|| tessera_api::DEFAULT_SOCKET.into(), std::path::PathBuf::from);
+        let socket = std::env::var_os("TESSERA_SOCKET").map_or_else(tessera_api::default_socket, std::path::PathBuf::from);
         let cache = std::env::var_os("XDG_CACHE_HOME")
             .map(std::path::PathBuf::from)
             .or_else(|| std::env::var_os("HOME").map(|home| std::path::PathBuf::from(home).join(".cache")))

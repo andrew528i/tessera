@@ -397,10 +397,13 @@ ColumnLayout {
     }
 
     RowLayout {
+        objectName: "detailsHeader"
         Layout.fillWidth: true
+        Layout.bottomMargin: details.embedded ? 0 : theme.spaceM
         spacing: theme.spaceXl
 
         EntryIcon {
+            id: headerIcon
             objectName: "detailsIcon"
             Layout.alignment: Qt.AlignTop
             title: details.entry.title || ""
@@ -408,11 +411,14 @@ ColumnLayout {
             size: details.embedded ? 52 : 42
         }
         ColumnLayout {
+            id: headerText
             Layout.fillWidth: true
-            Layout.alignment: Qt.AlignVCenter
+            Layout.alignment: Qt.AlignTop
+            Layout.topMargin: Math.max(0, Math.round((headerIcon.size - headerTitle.implicitHeight - headerKind.implicitHeight - spacing) / 2))
             spacing: theme.spaceXxs
 
             Label {
+                id: headerTitle
                 objectName: "detailsTitle"
                 Layout.fillWidth: true
                 text: details.entry.title || qsTr("Untitled")
@@ -422,6 +428,7 @@ ColumnLayout {
                 font.weight: Font.DemiBold
             }
             Label {
+                id: headerKind
                 objectName: "detailsKind"
                 Layout.fillWidth: true
                 text: [details.kindLabel, details.entry.group || qsTr("General")].filter(part => part).join("  ·  ")
@@ -467,6 +474,7 @@ ColumnLayout {
             objectName: "detailsEditButton"
             visible: true
             Layout.alignment: Qt.AlignTop
+            Layout.topMargin: Math.max(0, Math.round(headerText.Layout.topMargin + headerTitle.implicitHeight / 2 - implicitHeight / 2))
             variant: "quiet"
             iconName: "edit"
             text: qsTr("Edit")

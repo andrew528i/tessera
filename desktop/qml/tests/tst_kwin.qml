@@ -106,9 +106,13 @@ TestCase {
         compare(workspace.activeWindow, login)
         const dialog = kwinWindow("dialog", "Allow typing", "xdg-desktop-portal-kde", 300)
         workspace.windowList().push(dialog)
+        dialog.dialog = true
         workspace.activate(dialog)
         compare(workspace.activeWindow, dialog, "a window that opens now, such as a permission request, keeps its focus")
         workspace.activate(notes)
+        compare(workspace.activeWindow, notes, "while it is open the target is never raised over it")
+        workspace.windowList().pop()
+        workspace.windowRemoved.handlers.slice().forEach(handler => handler(dialog))
         compare(workspace.activeWindow, login, "the focus comes back after it closes")
         workspace.stackingOrder.push(workspace.stackingOrder.splice(workspace.stackingOrder.indexOf(notes), 1)[0])
         workspace.activate(notes)

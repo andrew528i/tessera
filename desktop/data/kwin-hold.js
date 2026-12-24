@@ -23,6 +23,12 @@ function quickShown() {
     })
 }
 
+function opened() {
+    return workspace.windowList().some(function(window) {
+        return earlier.indexOf(id(window)) < 0 && !window.minimized && (window.normalWindow || window.dialog)
+    })
+}
+
 function raised(window) {
     var order = workspace.stackingOrder
     for (var index = order.length - 1; index >= 0; --index) {
@@ -50,10 +56,7 @@ function settle() {
         return
     }
     var active = workspace.activeWindow
-    if (quickShown() || active === window) {
-        return
-    }
-    if (active && earlier.indexOf(id(active)) < 0) {
+    if (quickShown() || opened() || active === window) {
         return
     }
     if (active && (raised(active) || ++taken > TAKEN_LIMIT)) {

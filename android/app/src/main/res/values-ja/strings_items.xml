@@ -64,6 +64,9 @@
     <string name="item_passkey">パスキー</string>
     <string name="item_passkey_user">ユーザー名</string>
     <string name="item_passkey_id">キー ID</string>
+    <string name="item_passkey_second_step">2 段階目専用</string>
+    <string name="item_passkey_added">%1$s に追加</string>
+    <string name="item_passkey_updated">%1$s に更新</string>
     <string name="item_passkey_export">ファイルにエクスポート…</string>
     <string name="item_passkey_exported">パスキーをファイルに保存しました</string>
     <string name="passkey_export_title">このパスキーをエクスポートしますか？</string>

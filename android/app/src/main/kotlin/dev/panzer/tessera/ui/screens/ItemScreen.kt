@@ -86,6 +86,7 @@ import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.autofill.Matcher
 import dev.panzer.tessera.autofill.Target
+import dev.panzer.tessera.credentials.Passkeys
 import dev.panzer.tessera.data.Clipboard
 import dev.panzer.tessera.data.Apps
 import dev.panzer.tessera.data.Networks
@@ -510,6 +511,18 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
                         }
                         AnimatedVisibility(passkeyOpen, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                             Column {
+                                current.entry.passkey?.let { kept ->
+                                    val day = Passkeys.day(kept.added.toLong())
+                                    val added = stringResource(if (kept.updated) R.string.item_passkey_updated else R.string.item_passkey_added, day)
+                                    val step = if (kept.discoverable) null else stringResource(R.string.item_passkey_second_step)
+                                    Divider()
+                                    Text(
+                                        listOfNotNull(step, added.takeIf { kept.added > 0u }).joinToString("  ·  "),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = Palette.muted,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).testTag("passkeyAdded"),
+                                    )
+                                }
                                 name?.let {
                                     Divider()
                                     val label = stringResource(R.string.item_passkey_user)

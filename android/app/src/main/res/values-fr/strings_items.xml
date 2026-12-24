@@ -64,6 +64,9 @@
     <string name="item_passkey">Clé d\'accès</string>
     <string name="item_passkey_user">Nom d\'utilisateur</string>
     <string name="item_passkey_id">ID de la clé</string>
+    <string name="item_passkey_second_step">Uniquement pour la deuxième étape</string>
+    <string name="item_passkey_added">Ajoutée le %1$s</string>
+    <string name="item_passkey_updated">Mise à jour le %1$s</string>
     <string name="item_passkey_export">Exporter dans un fichier…</string>
     <string name="item_passkey_exported">Clé d\'accès enregistrée dans le fichier</string>
     <string name="passkey_export_title">Exporter cette clé d\'accès ?</string>

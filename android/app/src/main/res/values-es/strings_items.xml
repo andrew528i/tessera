@@ -64,6 +64,9 @@
     <string name="item_passkey">Llave de acceso</string>
     <string name="item_passkey_user">Usuario</string>
     <string name="item_passkey_id">ID de la llave</string>
+    <string name="item_passkey_second_step">Solo para el segundo paso</string>
+    <string name="item_passkey_added">Añadida el %1$s</string>
+    <string name="item_passkey_updated">Actualizada el %1$s</string>
     <string name="item_passkey_export">Exportar a un archivo…</string>
     <string name="item_passkey_exported">Llave de acceso guardada en el archivo</string>
     <string name="passkey_export_title">¿Exportar esta llave de acceso?</string>

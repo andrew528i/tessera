@@ -78,6 +78,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     chmod 700 "$XDG_RUNTIME_DIR"
     bus=$(dbus-daemon --config-file=${dbus}/share/dbus-1/session.conf --fork --print-address=1 --print-pid=1)
     export DBUS_SESSION_BUS_ADDRESS=$(printf '%s\n' "$bus" | sed -n 1p)
+    export QT_QPA_PLATFORM=offscreen
     export TESSERAD=${lib.getExe' tessera "tesserad"}
   '';
   postCheck = ''
@@ -85,7 +86,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     test -n "$desktop_bin"
     python3 desktop/translations/check.py
     python3 desktop/tests/smoke.py "$desktop_bin"
-    QT_QPA_PLATFORM=offscreen QML_XHR_ALLOW_FILE_READ=1 \
+    QML_XHR_ALLOW_FILE_READ=1 \
       QML2_IMPORT_PATH=${qt6.qtdeclarative}/${qt6.qtbase.qtQmlPrefix} \
       qmltestrunner -input desktop/qml/tests
   '';

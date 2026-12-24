@@ -7,11 +7,11 @@
   const SHEET_WIDTH = 360;
   const SHEET_HEIGHT = { least: 120, most: 420 };
   const SETTLE_MILLIS = 400;
-  const host = document.createElement("tessera-passkey");
+  const host = tesseraHost("tessera-passkey");
   const shadow = host.attachShadow({ mode: "closed" });
   const style = document.createElement("style");
   style.textContent = `
-    :host { all: initial; position: fixed; inset: 16px 16px auto auto; z-index: 2147483647; }
+    :host { ${TESSERA_HOST_STYLE} inset: 16px 16px auto auto !important; }
     iframe { all: initial; display: block; width: ${SHEET_WIDTH}px; border: 0; border-radius: 12px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3); color-scheme: normal; }
   `;
   shadow.append(style);
@@ -39,7 +39,7 @@
     });
     Object.assign(sheet, { frame, token, id, shownAt: 0 });
     shadow.append(frame);
-    document.documentElement.append(host);
+    tesseraRaise(host);
   }
 
   async function visible(token) {

@@ -782,6 +782,48 @@ ColumnLayout {
                 }
             }
 
+            Reveal {
+                open: !!details.openPasskey()
+                fitItem: false
+
+                RowLayout {
+                    spacing: theme.spaceS
+                    OverlayButton {
+                        objectName: "detailsPasskeyName"
+                        variant: "quiet"
+                        compact: true
+                        text: qsTr("Name…")
+                        onClicked: {
+                            details.passkeyExporting = false
+                            passkeyName.text = details.openPasskey().passkeyLabel || ""
+                            details.passkeyAction = "name"
+                            passkeyName.forceActiveFocus()
+                        }
+                    }
+                    OverlayButton {
+                        objectName: "detailsPasskeyExport"
+                        variant: "quiet"
+                        compact: true
+                        text: qsTr("Export to a file…")
+                        onClicked: {
+                            details.passkeyAction = ""
+                            details.passkeyExporting = true
+                            passkeyPassword.forceActiveFocus()
+                        }
+                    }
+                    OverlayButton {
+                        objectName: "detailsPasskeyRemove"
+                        variant: "dangerQuiet"
+                        compact: true
+                        text: qsTr("Remove…")
+                        onClicked: {
+                            details.passkeyExporting = false
+                            details.passkeyAction = "remove"
+                        }
+                    }
+                }
+            }
+
             ColumnLayout {
                 objectName: "detailsBilling"
                 visible: details.billingFields.length > 0
@@ -863,48 +905,6 @@ ColumnLayout {
                     Repeater {
                         model: details.customFields
                         FieldRow {}
-                    }
-                }
-            }
-
-            Reveal {
-                open: !!details.openPasskey()
-                fitItem: false
-
-                RowLayout {
-                    spacing: theme.spaceS
-                    OverlayButton {
-                        objectName: "detailsPasskeyName"
-                        variant: "quiet"
-                        compact: true
-                        text: qsTr("Name…")
-                        onClicked: {
-                            details.passkeyExporting = false
-                            passkeyName.text = details.openPasskey().passkeyLabel || ""
-                            details.passkeyAction = "name"
-                            passkeyName.forceActiveFocus()
-                        }
-                    }
-                    OverlayButton {
-                        objectName: "detailsPasskeyExport"
-                        variant: "quiet"
-                        compact: true
-                        text: qsTr("Export to a file…")
-                        onClicked: {
-                            details.passkeyAction = ""
-                            details.passkeyExporting = true
-                            passkeyPassword.forceActiveFocus()
-                        }
-                    }
-                    OverlayButton {
-                        objectName: "detailsPasskeyRemove"
-                        variant: "dangerQuiet"
-                        compact: true
-                        text: qsTr("Remove…")
-                        onClicked: {
-                            details.passkeyExporting = false
-                            details.passkeyAction = "remove"
-                        }
                     }
                 }
             }

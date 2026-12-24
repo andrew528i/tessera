@@ -46,6 +46,8 @@ pub mod ffi {
         fn applyTheme(dark: bool);
         #[rust_name = "translate_text"]
         fn translate(context: &QString, text: &QString) -> QString;
+        #[rust_name = "format_day"]
+        fn formatDay(millis: i64) -> QString;
 
         include!("tessera-desktop/cpp/highlighter.h");
         #[namespace = ""]
@@ -83,6 +85,10 @@ pub fn tr(text: &str) -> String {
 
 fn translate(text: &str) -> String {
     ffi::translate_text(&QString::from("rust"), &QString::from(text)).to_string()
+}
+
+pub fn day(millis: u64) -> String {
+    ffi::format_day(millis as i64).to_string()
 }
 
 pub fn apply_language(language: &str) -> bool {

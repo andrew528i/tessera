@@ -36,8 +36,8 @@ const COMMON_FIELDS: [&str; 2] = ["notes", "totp"];
 pub const SECRET_FIELDS: [&str; 7] = ["password", "totp", "card.number", "card.cvv", "card.pin", "ssh.private", "ssh.passphrase"];
 const MAX_BACKUP_BYTES: u64 = 24 * 1024 * 1024;
 const MULTILINE_FIELDS: [&str; 4] = ["notes", "urls", "ssh.public", "ssh.private"];
-const PASSKEY_FIELDS: [&str; 5] = ["passkey.rp", "passkey.id", "passkey.user", "passkey.name", "passkey.key"];
-const HIDDEN_FIELDS: [&str; 9] = ["title", "totp", "group", "trashed", "passkey.rp", "passkey.id", "passkey.user", "passkey.name", "passkey.key"];
+const PASSKEY_FIELDS: [&str; 6] = ["passkey.rp", "passkey.id", "passkey.user", "passkey.name", "passkey.key", "passkey.discoverable"];
+const HIDDEN_FIELDS: [&str; 10] = ["title", "totp", "group", "trashed", "passkey.rp", "passkey.id", "passkey.user", "passkey.name", "passkey.key", "passkey.discoverable"];
 const CARD_FIELDS: [&str; 5] = ["card.holder", "card.number", "card.expiry", "card.cvv", "card.pin"];
 const BILLING_FIELDS: [&str; 9] = [
     "card.billing.name",
@@ -441,10 +441,17 @@ impl Client {
         }
         if let Some(line) = passkey_line(&values) {
             fields.push(json!({ "name": "passkey", "label": crate::native::tr("Passkey"), "value": line, "secret": false, "multiline": false }));
+            if values.get("passkey.discoverable").is_some_and(|value| value == "false") {
+                fields.push(json!({ "name": "passkey.use", "label": crate::native::tr("Use"), "value": crate::native::tr("Only for the second step"), "secret": false, "multiline": false, "passkeyDetail": true }));
+            }
             for (name, label) in [("passkey.name", crate::native::tr("Username")), ("passkey.id", crate::native::tr("Key ID"))] {
                 if let Some(value) = values.get(name).filter(|value| !value.is_empty()) {
                     fields.push(json!({ "name": name, "label": label, "value": value, "secret": false, "multiline": false, "passkeyDetail": true }));
                 }
+            }
+            if let Some(added) = item.passkey_added {
+                let label = crate::native::tr(if added.updated { "Updated" } else { "Added" });
+                fields.push(json!({ "name": "passkey.added", "label": label, "value": crate::native::day(added.millis), "secret": false, "multiline": false, "passkeyDetail": true }));
             }
         }
         let attachments = if features::FILES {
@@ -2244,7 +2251,7 @@ mod tests {
         let fields = vault.client.details(&path).unwrap().0;
         let passkeys: Vec<(Value, Value)> = fields
             .iter()
-            .filter(|field| field["name"].as_str().unwrap().starts_with("passkey"))
+            .filter(|field| field["name"].as_str().unwrap().starts_with("passkey") && field["name"] != "passkey.added")
             .map(|field| (field["name"].clone(), field["value"].clone()))
             .collect();
         assert_eq!(
@@ -2255,6 +2262,12 @@ mod tests {
                 (json!("passkey.id"), json!("AAEC")),
             ]
         );
+        let added = fields.iter().find(|field| field["name"] == "passkey.added").expect("the day the key was added");
+        assert_eq!(added["label"], "Added");
+        assert!(added["value"].as_str().is_some_and(|day| day.len() >= 8), "{added}");
+        vault.daemon.unlocked(&[json!({ "op": "update", "id": path, "fields": [{ "name": "passkey.discoverable", "value": "false" }] })]);
+        let fields = vault.client.details(&path).unwrap().0;
+        assert_eq!(fields.iter().find(|field| field["name"] == "passkey.use").map(|field| field["value"].clone()), Some(json!("Only for the second step")));
         assert!(!Value::from(fields).to_string().contains("AQID"), "the private key never reaches the window");
         let editable = vault.client.editable(&path).unwrap();
         let mut values = serde_json::to_value(&editable.values).unwrap();

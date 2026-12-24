@@ -562,6 +562,11 @@ QString translate(const QString& context, const QString& text)
     return QCoreApplication::translate(context.toUtf8().constData(), text.toUtf8().constData());
 }
 
+QString formatDay(std::int64_t millis)
+{
+    return QLocale().toString(QDateTime::fromMSecsSinceEpoch(millis).date(), QStringLiteral("d MMM yyyy"));
+}
+
 bool useSoftwareWithoutOpenGL()
 {
     if (qEnvironmentVariableIsSet("QT_QUICK_BACKEND") || qEnvironmentVariableIsSet("QSG_RHI_BACKEND")) {

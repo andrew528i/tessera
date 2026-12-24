@@ -6684,6 +6684,22 @@
         <source>Saved with the 2FA code</source>
         <translation>Сохранено вместе с кодом 2FA</translation>
     </message>
+    <message>
+        <source>Use</source>
+        <translation>Назначение</translation>
+    </message>
+    <message>
+        <source>Only for the second step</source>
+        <translation>Только для второго шага</translation>
+    </message>
+    <message>
+        <source>Added</source>
+        <translation>Добавлен</translation>
+    </message>
+    <message>
+        <source>Updated</source>
+        <translation>Обновлён</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>

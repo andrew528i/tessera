@@ -576,11 +576,13 @@ def main():
             b.click("document.getElementById('password')")
             menu = b.open_menu()
             m.context("content")
-            m.call("WebDriver:ExecuteScript", script="document.querySelector('tessera-inline').style.opacity = '0.01'; return true;", args=[], sandbox="system")
+            kept = m.call("WebDriver:ExecuteScript", script="const host = document.querySelector('tessera-inline'); host.style.setProperty('opacity', '0.01', 'important'); host.style.setProperty('visibility', 'hidden', 'important'); return getComputedStyle(host).opacity === '1' && getComputedStyle(host).visibility === 'visible';", args=[], sandbox="system")["value"]
+            check("the page cannot make the menu itself transparent or hidden", kept)
+            m.call("WebDriver:ExecuteScript", script="document.documentElement.style.opacity = '0.01'; return true;", args=[], sandbox="system")
             time.sleep(0.5)
             b.click_at(menu["left"] + 60, menu["top"] + 40 + 23)
             time.sleep(1.5)
-            check("a menu made transparent by the page fills nothing", empty(b.fields()))
+            check("a menu made transparent through the page fills nothing", empty(b.fields()))
             b.open(site + "/login.html")
             time.sleep(1.0)
             b.values("const field = document.getElementById('username'); field.focus();"

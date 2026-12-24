@@ -19,10 +19,11 @@
   const CODE_BOXES = 4;
   const LIKELY = /pass|login|log-in|signin|sign-in|user|email|e-mail|mail|account|ident|phone|otp|one-time|2fa|code|card|cc-|cvc|cvv|csc|expir|логин|почт|пароль|карт|passwort|kennwort|benutzer|correo|contraseña|tarjeta|mot de passe|identifiant|carte|utente|carta|hasło|karta|senha|cartão|パスワード|メール|カード/i;
   const host = document.createElement("tessera-inline");
+  host.popover = "manual";
   const shadow = host.attachShadow({ mode: "closed" });
   const style = document.createElement("style");
   style.textContent = `
-    :host { all: initial; position: fixed; inset: 0 auto auto 0; z-index: 2147483647; }
+    :host { all: initial !important; display: block !important; visibility: visible !important; opacity: 1 !important; filter: none !important; position: fixed !important; inset: 0 auto auto 0 !important; z-index: 2147483647 !important; }
     iframe { all: initial; position: fixed; border: 0; border-radius: 12px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.26); color-scheme: normal; }
     .notice { all: initial; position: fixed; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: ${MENU_WIDTH}px; padding: 10px 8px 10px 14px; border: 1px solid #dde0e5; border-radius: 12px; background: #f4f5f7; color: #16181b; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.26); font: 13px/1.35 system-ui, sans-serif; }
     .words { all: initial; display: flex; flex-direction: column; flex: 1; min-width: 0; color: inherit; }
@@ -231,6 +232,12 @@
   function attach() {
     if (!host.isConnected) {
       document.documentElement.append(host);
+    }
+    if (host.showPopover) {
+      if (host.matches(":popover-open")) {
+        host.hidePopover();
+      }
+      host.showPopover();
     }
   }
 

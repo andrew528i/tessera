@@ -33,7 +33,7 @@ regexes = ['''^MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlhUwOkkaU''']
 description = "Made-up passwords the Android device tests type into the emulator vault"
 condition = "AND"
 paths = ['''android/app/src/androidTest/kotlin/dev/panzer/tessera/[A-Za-z0-9]+Test\.kt''']
-regexes = ['''violet-harbor-27''', '''ordinary-generated-73''', '''lumen-pass-2026''']
+regexes = ['''violet-harbor-27''', '''ordinary-generated-73''', '''lumen-pass-2026''', '''silver-harbor-90''']
 
 [[allowlists]]
 description = "The RFC 6238 sample secret in base32 the QR scan test reads"

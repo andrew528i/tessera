@@ -653,7 +653,7 @@ ApplicationWindow {
     // or copied last, for five minutes, unless another entry fits this window better.
     function recentEntryPath() {
         const now = Date.now()
-        if (now - rememberedEntryTime <= 60000 && rememberedEntryTime > usedEntryTime) {
+        if (now - rememberedEntryTime <= 60000) {
             return rememberedEntryPath
         }
         if (now - usedEntryTime > 300000) {
@@ -672,6 +672,7 @@ ApplicationWindow {
     function rememberUse(path) {
         usedEntryPath = path
         usedEntryTime = Date.now()
+        rememberedEntryTime = 0
     }
 
     function openOverlay(searchText) {

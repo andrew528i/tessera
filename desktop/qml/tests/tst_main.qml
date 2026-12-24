@@ -1846,12 +1846,20 @@ TestCase {
         fake.commit()
         settle()
         verify(!named("setupAutostart").visible, "autostart set by the system configuration is not offered")
+        main.selectEntry("/Work/GitHub")
+        settle()
         press("setupDismiss")
         verify(fake.last("dismissSetup") !== null, JSON.stringify(fake.calls))
         fake.prefs = Object.assign({}, fake.prefs, { "setupDone": true })
         fake.commit()
         settle()
         verify(!named("setupUseShortcut").visible)
+        const pane = named("detailsPane")
+        const list = named("mainEntryList")
+        compare(pane.mapToItem(main.contentItem, 0, 0).y, list.mapToItem(main.contentItem, 0, 0).y, "the details pane starts with the list once the banner is gone")
+        verify(pane.mapToItem(main.contentItem, 0, pane.height).y <= main.contentItem.height + 0.5, "the pane stays inside the window")
+        const details = named("mainDetails")
+        verify(details.mapToItem(pane, 0, 0).y <= 24, "details start at the top of the pane, not lower")
     }
 
     function test_countdown_uses_the_real_invite_expiry_in_minutes_and_seconds() {

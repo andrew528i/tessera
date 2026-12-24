@@ -92,6 +92,7 @@ ApplicationWindow {
     property string view: "list"
     property bool editorDraftAvailable: false
     property bool savingEntry: false
+    property string editorIcon: ""
     property bool reloadAfterUnlock: false
     property bool pendingEditorReload: false
     property bool pendingEditorSave: false
@@ -1293,6 +1294,7 @@ ApplicationWindow {
         editorDraftAvailable = true
         status = ""
         statusError = false
+        editorIcon = entry.icon || ""
         entryForm.start(entry, false)
         reportEditorState()
         loading = true
@@ -1716,6 +1718,7 @@ ApplicationWindow {
                 id: entryForm
                 objectName: "entryForm"
                 shortcuts: ({ "save": primaryShortcut.nativeText, "cancel": escapeShortcut.nativeText })
+                iconSource: entryForm.creating ? "" : window.editorIcon
                 typedValue: window.typedValue
                 renderMarkdown: window.renderMarkdown
                 looksMarkdown: window.looksMarkdown

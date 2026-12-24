@@ -29,8 +29,9 @@ OverlayTestCase {
     function test_editor_qr_button_hides_overlay_and_fills_current_draft() {
         const original = "otpauth://totp/GitHub?secret=JBSWY3DPEHPK3PXP"
         const imported = "otpauth://totp/Imported?secret=KRSXG5DSMRVXIZLT&period=45&digits=8&algorithm=SHA256"
-        root.startEdit(entries[0])
+        root.startEdit(withChanges(entries[0], { "icon": "qrc:/github.png" }))
         loadEditor(entries[0], "secret", original)
+        compare(child("entryForm").iconSource, "qrc:/github.png", "the editor shows the entry's own icon")
         const button = child("entryTotpQrButton")
         verify(findChild(button, "buttonGlyph").visible, "the QR button draws the theme icon")
         compare(button.Accessible.name, "Read a QR code from the screen")

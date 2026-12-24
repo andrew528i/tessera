@@ -270,7 +270,7 @@ ColumnLayout {
             selectionColor: theme.highlight
             selectedTextColor: theme.highlightedText
             selectByMouse: true
-            wrapMode: TextEdit.WrapAnywhere
+            wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
             font.pixelSize: theme.fontSmall
             font.family: long.name.startsWith("entrySsh") ? "monospace" : Qt.application.font.family
             onTextChanged: form.edited()

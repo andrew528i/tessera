@@ -1873,6 +1873,7 @@ ApplicationWindow {
                         Accessible.role: Accessible.Button
                         Accessible.name: qsTr("More actions")
                         hint: qsTr("More actions")
+                        hintSuppressed: moreMenu.visible
                     }
 
                     TesseraMenu {

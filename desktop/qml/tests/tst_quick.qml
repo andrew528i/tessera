@@ -54,6 +54,7 @@ OverlayTestCase {
         const menu = findChild(root, "quickMoreMenu")
         tryVerify(() => menu.opened, 2000, "the menu opens")
         const button = child("moreButton")
+        verify(!findChild(button, "buttonHintLoader").active, "the button's hint does not cover its open menu")
         const buttonEnd = button.mapToItem(null, button.width, 0).x
         const menuEnd = () => menu.parent.mapToItem(null, menu.x + menu.width, menu.y + menu.height)
         verify(Math.abs(menuEnd().x - buttonEnd) <= 1, "the menu ends at its button: " + menuEnd().x + " vs " + buttonEnd)

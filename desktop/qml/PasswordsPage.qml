@@ -220,6 +220,7 @@ Item {
                 Layout.preferredHeight: 28
                 onClicked: groupMenu.popup(groupMenuButton, groupMenuButton.width - groupMenu.width, groupMenuButton.height)
                 hint: qsTr("Group menu")
+                hintSuppressed: groupMenu.visible
             }
         }
 

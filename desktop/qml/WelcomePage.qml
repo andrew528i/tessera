@@ -254,6 +254,7 @@ Item {
             iconName: "globe"
             text: main.currentLanguageLabel()
             hint: qsTr("Language")
+            hintSuppressed: welcomeLanguageMenu.visible
             onClicked: welcomeLanguageMenu.popup(welcomeLanguage, welcomeLanguage.width - welcomeLanguageMenu.width, welcomeLanguage.height)
         }
     }

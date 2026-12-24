@@ -12,6 +12,7 @@ Item {
     property bool repeatLeft: false
     property bool hiddenRepeatLeft: false
     property bool tried: false
+    property bool hiddenTried: false
     readonly property int columnWidth: Math.min(width >= 1200 && height >= 800 ? 440 : 400, width - 2 * theme.spaceXxl)
     readonly property int framePadding: 32
     readonly property bool framed: width >= columnWidth + 2 * framePadding + 2 * theme.spaceHuge && height >= 600
@@ -64,6 +65,7 @@ Item {
         repeatLeft = false
         hiddenRepeatLeft = false
         tried = false
+        hiddenTried = false
     }
     function localPath(url) {
         const text = String(url)
@@ -86,6 +88,7 @@ Item {
             return
         }
         tried = true
+        hiddenTried = true
         repeatLeft = true
         hiddenRepeatLeft = true
         const missing = firstMissing([createPassword, createRepeat, createHiddenPassword, createHiddenRepeat])
@@ -117,10 +120,10 @@ Item {
         : createPassword.text.length < 8 && (tried || !createPassword.field.activeFocus) ? qsTr("The master password needs at least 8 characters") : ""
     readonly property string repeatIssue: createRepeat.text.length === 0 ? (tried ? qsTr("Type the master password again") : "")
         : repeatLeft && createRepeat.text !== createPassword.text ? qsTr("The passwords do not match") : ""
-    readonly property string hiddenIssue: !createHidden ? "" : createHiddenPassword.text.length === 0 ? (tried ? qsTr("Type a password for the hidden space, or close it") : "")
-        : createHiddenPassword.text.length < 8 && (tried || !createHiddenPassword.field.activeFocus) ? qsTr("The hidden password needs at least 8 characters")
+    readonly property string hiddenIssue: !createHidden ? "" : createHiddenPassword.text.length === 0 ? (hiddenTried ? qsTr("Type a password for the hidden space, or close it") : "")
+        : createHiddenPassword.text.length < 8 && (hiddenTried || !createHiddenPassword.field.activeFocus) ? qsTr("The hidden password needs at least 8 characters")
         : createHiddenPassword.text === createPassword.text ? qsTr("The hidden password must be different from the master password") : ""
-    readonly property string hiddenRepeatIssue: !createHidden ? "" : createHiddenRepeat.text.length === 0 ? (tried ? qsTr("Type the hidden password again") : "")
+    readonly property string hiddenRepeatIssue: !createHidden ? "" : createHiddenRepeat.text.length === 0 ? (hiddenTried ? qsTr("Type the hidden password again") : "")
         : hiddenRepeatLeft && createHiddenRepeat.text !== createHiddenPassword.text ? qsTr("The passwords do not match") : ""
 
     TesseraPalette { id: theme }
@@ -275,6 +278,7 @@ Item {
                                 createHiddenPassword.text = ""
                                 createHiddenRepeat.text = ""
                                 welcomeRoot.hiddenRepeatLeft = false
+                                welcomeRoot.hiddenTried = false
                                 if (welcomeRoot.createHidden) {
                                     Qt.callLater(function() {
                                         createHiddenPassword.field.forceActiveFocus()

@@ -1,4 +1,5 @@
-use tessera_core::item::{CUSTOM_PREFIX, field};
+use tessera_api::FieldView;
+use tessera_core::item::{CUSTOM_PREFIX, field, passkey_field, passkey_field_name};
 
 const ALIASES: [(&str, &str); 25] = [
     ("title", field::TITLE),
@@ -39,9 +40,17 @@ pub fn name(alias: &str) -> String {
     format!("{CUSTOM_PREFIX}{alias}")
 }
 
+pub fn shown(fields: &[FieldView]) -> impl Iterator<Item = &FieldView> {
+    let first = fields.iter().find(|field| field.name == field::PASSKEY_ID).and_then(|field| field.value.clone());
+    fields.iter().filter(move |field| field.name != field::TITLE && !matches!(passkey_field(&field.name), Some((Some(slot), _)) if first.as_deref() == Some(slot)))
+}
+
 pub fn label(name: &str) -> String {
     if let Some(custom) = name.strip_prefix(CUSTOM_PREFIX) {
         return custom.to_owned();
+    }
+    if let Some((Some(_), part)) = passkey_field(name) {
+        return label(&passkey_field_name(None, part));
     }
     let label = match name {
         field::TITLE => "Title",
@@ -72,6 +81,8 @@ pub fn label(name: &str) -> String {
         field::PASSKEY_USER => "Passkey user handle",
         field::PASSKEY_NAME => "Passkey account",
         field::PASSKEY_KEY => "Passkey private key",
+        field::PASSKEY_DISCOVERABLE => "Passkey sign-in",
+        field::PASSKEY_LABEL => "Passkey name",
         other => other,
     };
     label.to_owned()
@@ -94,5 +105,14 @@ mod tests {
         assert_eq!(name("option.future"), "custom.option.future");
         assert_eq!(label("custom.Recovery codes"), "Recovery codes");
         assert_eq!(label(field::TOTP), "One-time code");
+        assert_eq!(label("passkey.AAEC.key"), "Passkey private key");
+        assert_eq!(label("passkey.AAEC.label"), "Passkey name");
+    }
+
+    #[test]
+    fn the_copy_of_the_first_passkey_is_shown_once() {
+        let view = |name: &str, value: &str| FieldView { name: name.into(), value: Some(value.into()), protected: false };
+        let fields = [view(field::TITLE, "Example"), view(field::PASSKEY_ID, "AAEC"), view("passkey.AAEC.id", "AAEC"), view("passkey.AAED.id", "AAED")];
+        assert_eq!(shown(&fields).map(|field| field.name.as_str()).collect::<Vec<_>>(), [field::PASSKEY_ID, "passkey.AAED.id"]);
     }
 }

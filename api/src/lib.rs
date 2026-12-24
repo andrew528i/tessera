@@ -87,7 +87,9 @@ pub enum Request {
     RemoveDevice { fingerprint: String },
     Recover { password: Secret },
     Export { password: Secret },
-    ExportPasskey { id: Id, password: Secret },
+    ExportPasskey { id: Id, password: Secret, #[serde(default)] credential: Option<String> },
+    RemovePasskey { id: Id, credential: String },
+    NamePasskey { id: Id, credential: String, label: String },
     Import { data: Secret, password: Secret },
     ImportPreview { path: String, #[serde(default)] password: Option<Secret>, #[serde(default)] key_file: Option<String> },
     ImportPreviewData {
@@ -160,9 +162,9 @@ pub enum Request {
     BrowserAnswer { code: String, allow: bool },
     Browsers,
     RemoveBrowser { id: String },
-    PagePasskeys { token: Secret, origin: String, request: String, #[serde(default)] create: bool, #[serde(default)] top_origin: Option<String> },
-    PagePasskeySign { token: Secret, origin: String, id: Id, request: String, #[serde(default)] top_origin: Option<String> },
-    PagePasskeyCreate { token: Secret, origin: String, request: String, #[serde(default)] top_origin: Option<String> },
+    PagePasskeys { token: Secret, origin: String, request: String, #[serde(default)] create: bool, #[serde(default)] top_origin: Option<String>, #[serde(default)] related: Option<String> },
+    PagePasskeySign { token: Secret, origin: String, id: Id, request: String, #[serde(default)] top_origin: Option<String>, #[serde(default)] credential: Option<String>, #[serde(default)] related: Option<String> },
+    PagePasskeyCreate { token: Secret, origin: String, request: String, #[serde(default)] top_origin: Option<String>, #[serde(default)] related: Option<String> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -389,11 +391,7 @@ impl ImportPreviewView {
             notes: count(Kind::Note),
             cards: count(Kind::Card),
             ssh: count(Kind::Ssh),
-            passkeys: parsed
-                .drafts
-                .iter()
-                .filter(|draft| draft.changes.iter().any(|change| change.name == tessera_core::item::field::PASSKEY_KEY))
-                .count(),
+            passkeys: parsed.drafts.iter().map(|draft| tessera_core::webauthn::keys_in(&draft.changes)).sum(),
             total: parsed.drafts.len(),
             skipped: parsed.skipped.iter().map(|skipped| SkippedView { title: skipped.title.clone(), reason: skipped_reason(skipped.reason) }).collect(),
             warnings: parsed.warnings.iter().map(warning_view).collect(),
@@ -758,6 +756,18 @@ pub struct ItemView {
     pub passkey_added: Option<tessera_core::webauthn::Added>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub changes: Option<Vec<FieldChange>>,
+    #[serde(default)]
+    pub passkeys: Vec<PasskeyView>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PasskeyView {
+    pub credential: String,
+    pub rp_id: String,
+    pub user_name: String,
+    pub label: String,
+    pub discoverable: bool,
+    pub added: tessera_core::webauthn::Added,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -890,6 +900,10 @@ pub struct PagePasskey {
     pub id: Id,
     pub title: String,
     pub user_name: String,
+    #[serde(default)]
+    pub credential: String,
+    #[serde(default)]
+    pub label: String,
     #[serde(default = "yes")]
     pub discoverable: bool,
     #[serde(default)]

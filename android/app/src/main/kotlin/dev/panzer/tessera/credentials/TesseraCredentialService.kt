@@ -33,6 +33,7 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Instant
 import uniffi.tessera.Entry
 import uniffi.tessera.passkeyAllowed
 import uniffi.tessera.passkeyRequestRpId
@@ -149,8 +150,9 @@ class TesseraCredentialService : CredentialProviderService() {
             return Offered(
                 Passkeys.labelled(context, offered).map { (stored, hint) ->
                     val account = listOfNotNull(stored.userName.ifEmpty { null }, hint).joinToString(" · ")
-                    PublicKeyCredentialEntry.Builder(context, stored.title.ifEmpty { stored.rpId }, CredentialActivity.signingIn(context, stored.entryId), option)
+                    PublicKeyCredentialEntry.Builder(context, stored.title.ifEmpty { stored.rpId }, CredentialActivity.signingIn(context, stored.entryId, stored.credential), option)
                         .setDisplayName(account.ifEmpty { null })
+                        .apply { if (stored.used > 0) setLastUsedTime(Instant.ofEpochMilli(stored.used)) }
                         .build()
                 },
                 line,

@@ -56,6 +56,7 @@ pub mod field {
     pub const PASSKEY_NAME: &str = "passkey.name";
     pub const PASSKEY_KEY: &str = "passkey.key";
     pub const PASSKEY_DISCOVERABLE: &str = "passkey.discoverable";
+    pub const PASSKEY_LABEL: &str = "passkey.label";
     pub const GROUP: &str = "group";
     pub const TRASHED: &str = "trashed";
     pub const SOURCE: &str = "source";
@@ -150,6 +151,7 @@ pub fn field_changes(
     let mut names: Vec<&String> = before.keys().chain(after.keys()).filter(tracked).collect();
     names.sort();
     names.dedup();
+    let mut keys: Vec<FieldChangeKind> = Vec::new();
     let mut changes: Vec<FieldChange> = names
         .into_iter()
         .filter_map(|name| {
@@ -159,9 +161,24 @@ pub fn field_changes(
                 (Some(old), Some(new)) if old != new => FieldChangeKind::Changed,
                 _ => return None,
             };
+            if let Some((_, part)) = passkey_field(name) {
+                keys.push(if part == "key" { kind } else { FieldChangeKind::Changed });
+                return None;
+            }
             Some(FieldChange { name: name.clone(), kind })
         })
         .collect();
+    if !keys.is_empty() {
+        let whole = |wanted: FieldChangeKind| keys.contains(&wanted) && keys.iter().all(|kind| *kind == wanted || *kind == FieldChangeKind::Changed);
+        let kind = if whole(FieldChangeKind::Added) {
+            FieldChangeKind::Added
+        } else if whole(FieldChangeKind::Removed) {
+            FieldChangeKind::Removed
+        } else {
+            FieldChangeKind::Changed
+        };
+        changes.push(FieldChange { name: PASSKEY.to_owned(), kind });
+    }
     if let (Some(before), Some(after)) = (before_options, after_options) {
         let chosen = |options: &BTreeMap<String, String>, name: &str| options.get(name).filter(|value| value.as_str() != option::DETECTED).cloned();
         for name in option::ALL {
@@ -184,8 +201,29 @@ const SECRET_FIELDS: [&str; 9] = [
     field::INBOX_KEY,
 ];
 
+pub const PASSKEY: &str = "passkey";
+
+pub const PASSKEY_PARTS: [&str; 7] = ["rp", "id", "user", "name", "key", "discoverable", "label"];
+
+pub fn passkey_field(name: &str) -> Option<(Option<&str>, &str)> {
+    let rest = name.strip_prefix("passkey.")?;
+    let (slot, part) = match rest.rsplit_once('.') {
+        Some((slot, part)) if !slot.is_empty() && slot.chars().all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_')) => (Some(slot), part),
+        Some(_) => return None,
+        None => (None, rest),
+    };
+    PASSKEY_PARTS.contains(&part).then_some((slot, part))
+}
+
+pub fn passkey_field_name(slot: Option<&str>, part: &str) -> String {
+    match slot {
+        Some(slot) => format!("passkey.{slot}.{part}"),
+        None => format!("passkey.{part}"),
+    }
+}
+
 pub fn is_secret_field(name: &str) -> bool {
-    SECRET_FIELDS.contains(&name)
+    SECRET_FIELDS.contains(&name) || passkey_field(name).is_some_and(|(_, part)| part == "key")
 }
 
 pub fn is_billing_field(name: &str) -> bool {
@@ -196,10 +234,10 @@ pub fn is_known_field(name: &str) -> bool {
     use field::*;
     [
         TITLE, USERNAME, PASSWORD, URLS, NOTES, TOTP, CARD_HOLDER, CARD_NUMBER, CARD_EXPIRY, CARD_CVV, CARD_PIN,
-        SSH_PRIVATE, SSH_PUBLIC, SSH_PASSPHRASE, PASSKEY_RP, PASSKEY_ID, PASSKEY_USER, PASSKEY_NAME, PASSKEY_KEY, PASSKEY_DISCOVERABLE,
-        GROUP, TRASHED,
+        SSH_PRIVATE, SSH_PUBLIC, SSH_PASSPHRASE, GROUP, TRASHED,
     ]
     .contains(&name)
+        || passkey_field(name).is_some()
         || is_billing_field(name)
         || name.strip_prefix(CUSTOM_PREFIX).is_some_and(|custom| !custom.trim().is_empty())
 }
@@ -572,7 +610,7 @@ impl Item {
             wifi.then_some(Tag::Wifi),
             app.then_some(Tag::App),
             self.value(field::TOTP).is_some().then_some(Tag::Totp),
-            self.value(field::PASSKEY_KEY).is_some().then_some(Tag::Passkey),
+            self.fields.iter().any(|(name, field)| field.value.is_some() && passkey_field(name).is_some_and(|(_, part)| part == "key")).then_some(Tag::Passkey),
             self.live_attachments().next().is_some().then_some(Tag::Files),
         ]
         .into_iter()
@@ -1041,6 +1079,37 @@ mod tests {
         let json = serde_json::to_string(&(versions, item.current_changes())).unwrap();
         assert!(!json.contains("secret") && !json.contains("1234"), "only names and kinds, never values: {json}");
         assert_eq!(login().current_changes(), None, "an entry without history has nothing to compare");
+    }
+
+    #[test]
+    fn every_passkey_change_reads_as_one_passkey_change_without_raw_field_names() {
+        let mut item = login();
+        let key = |item: &mut Item, slot: Option<&str>, value: Option<&str>, at: u64| {
+            for part in ["rp", "id", "user"] {
+                item.set(&passkey_field_name(slot, part), value.map(|_| format!("{part}-{}", slot.unwrap_or("first"))), false, stamp(at, 1));
+            }
+            item.set(&passkey_field_name(slot, "key"), value.map(str::to_owned), true, stamp(at, 1));
+        };
+        key(&mut item, None, Some("k1"), 10);
+        key(&mut item, Some("AAEC"), Some("k1"), 10);
+        item.remember(stamp(20, 1));
+        key(&mut item, Some("AAED"), Some("k2"), 20);
+        key(&mut item, Some("AAEE"), Some("k3"), 20);
+        assert_eq!(changed(&item.current_changes()), [(PASSKEY, FieldChangeKind::Added)], "two keys added at once are one passkey change");
+        item.remember(stamp(30, 1));
+        item.set(&passkey_field_name(Some("AAED"), "label"), Some("Laptop".into()), false, stamp(30, 1));
+        assert_eq!(changed(&item.current_changes()), [(PASSKEY, FieldChangeKind::Changed)], "a new name changes the passkey");
+        item.remember(stamp(40, 1));
+        key(&mut item, Some("AAEE"), None, 40);
+        key(&mut item, None, None, 40);
+        key(&mut item, Some("AAEC"), None, 40);
+        assert_eq!(changed(&item.current_changes()), [(PASSKEY, FieldChangeKind::Removed)]);
+        item.remember(stamp(50, 1));
+        key(&mut item, Some("AAED"), None, 50);
+        key(&mut item, Some("AAEF"), Some("k4"), 50);
+        assert_eq!(changed(&item.current_changes()), [(PASSKEY, FieldChangeKind::Changed)], "one key out and another in at once is a change");
+        let names: Vec<String> = item.version_changes().into_iter().flatten().flatten().map(|change| change.name).collect();
+        assert!(names.iter().all(|name| !name.starts_with("passkey.")), "{names:?}");
     }
 
     #[test]

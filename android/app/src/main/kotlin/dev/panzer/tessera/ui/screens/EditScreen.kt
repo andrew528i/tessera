@@ -642,7 +642,7 @@ fun EditScreen(
                 Panel(Modifier.testTag("editPasskey")) {
                     Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.item_passkey), style = MaterialTheme.typography.labelMedium, color = Palette.muted)
+                            Text(stringResource(if ('\n' in shown) R.string.item_passkeys else R.string.item_passkey), style = MaterialTheme.typography.labelMedium, color = Palette.muted)
                             Text(
                                 shown,
                                 style = MaterialTheme.typography.bodyLarge,

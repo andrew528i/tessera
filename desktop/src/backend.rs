@@ -301,7 +301,13 @@ pub mod qobject {
         fn delete_entry(self: Pin<&mut Backend>, path: &QString);
         #[qinvokable]
         #[cxx_name = "exportPasskey"]
-        fn export_passkey(self: Pin<&mut Backend>, path: &QString, password: &QString, file: &QString);
+        fn export_passkey(self: Pin<&mut Backend>, path: &QString, credential: &QString, password: &QString, file: &QString);
+        #[qinvokable]
+        #[cxx_name = "namePasskey"]
+        fn name_passkey(self: Pin<&mut Backend>, path: &QString, credential: &QString, label: &QString);
+        #[qinvokable]
+        #[cxx_name = "removePasskey"]
+        fn remove_passkey(self: Pin<&mut Backend>, path: &QString, credential: &QString, site: &QString);
         #[qinvokable]
         #[cxx_name = "previewImport"]
         fn preview_import(self: Pin<&mut Backend>, path: &QString, password: &QString, key_file: &QString, request: i32);
@@ -1196,9 +1202,19 @@ impl qobject::Backend {
         self.drive(move |controller| controller.reoffer_totp(uri));
     }
 
-    pub fn export_passkey(self: Pin<&mut Self>, path: &QString, password: &QString, file: &QString) {
-        let (path, password, file) = (path.to_string(), Zeroizing::new(password.to_string()), file.to_string());
-        self.drive(move |controller| controller.export_passkey(path, password, file));
+    pub fn export_passkey(self: Pin<&mut Self>, path: &QString, credential: &QString, password: &QString, file: &QString) {
+        let (path, credential, password, file) = (path.to_string(), credential.to_string(), Zeroizing::new(password.to_string()), file.to_string());
+        self.drive(move |controller| controller.export_passkey(path, credential, password, file));
+    }
+
+    pub fn name_passkey(self: Pin<&mut Self>, path: &QString, credential: &QString, label: &QString) {
+        let (path, credential, label) = (path.to_string(), credential.to_string(), label.to_string());
+        self.drive(move |controller| controller.name_passkey(path, credential, label));
+    }
+
+    pub fn remove_passkey(self: Pin<&mut Self>, path: &QString, credential: &QString, site: &QString) {
+        let (path, credential, site) = (path.to_string(), credential.to_string(), site.to_string());
+        self.drive(move |controller| controller.remove_passkey(path, credential, site));
     }
 
     pub fn preview_import(self: Pin<&mut Self>, path: &QString, password: &QString, key_file: &QString, request: i32) {

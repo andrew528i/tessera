@@ -321,7 +321,7 @@ private fun ordered(kind: Kind, fields: List<Field>): List<Field> {
 private fun fieldName(context: Context, name: String, kind: Kind): String = when (name) {
     TITLE -> context.getString(R.string.field_title)
     MARKDOWN_OPTION -> context.getString(R.string.history_markdown)
-    PASSKEY_RP -> context.getString(R.string.item_passkey)
+    PASSKEY_RP, PASSKEY_CHANGE -> context.getString(R.string.item_passkey)
     else -> label(context, name, kind)
 }
 
@@ -353,3 +353,4 @@ internal fun changeSummary(context: Context, changes: List<FieldChange>?, kind: 
 }
 
 private const val MARKDOWN_OPTION = "option.markdown"
+private const val PASSKEY_CHANGE = "passkey"

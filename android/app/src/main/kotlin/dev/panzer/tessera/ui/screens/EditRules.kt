@@ -41,9 +41,11 @@ internal object EditRules {
             }
         }
         val named = item.fields.associate { it.name to it.value }
-        val freshPasskey = named[PASSKEY_RP]?.takeIf { it.isNotEmpty() }?.let { rp ->
-            listOfNotNull(rp, named[PASSKEY_NAME]?.ifEmpty { null }).joinToString("  ·  ")
-        }
+        val freshPasskey = item.entry.passkeys.ifEmpty { listOfNotNull(item.entry.passkey) }
+            .map { listOfNotNull(it.label.trim().ifEmpty { null }, it.rp, it.userName.ifEmpty { null }).joinToString("  ·  ") }
+            .ifEmpty { listOfNotNull(named[PASSKEY_RP]?.takeIf { it.isNotEmpty() }?.let { rp -> listOfNotNull(rp, named[PASSKEY_NAME]?.ifEmpty { null }).joinToString("  ·  ") }) }
+            .joinToString("\n")
+            .ifEmpty { null }
         val originalCustom = freshOriginal.keys.filter { name ->
             name != TITLE && !name.startsWith(PASSKEY) && kindFields.getValue(item.entry.kind).none { it.name == name }
         }

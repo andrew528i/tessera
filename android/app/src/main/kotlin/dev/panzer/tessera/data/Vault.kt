@@ -355,7 +355,7 @@ class Vault(
 
     suspend fun exportBackup(password: String): ByteArray = call { it.exportBackup(password) }
 
-    suspend fun exportPasskey(id: String, password: String): String = call { it.exportPasskey(id, password) }
+    suspend fun exportPasskey(id: String, credentialId: String?, password: String): String = call { it.exportPasskey(id, credentialId, password) }
 
     suspend fun importBackup(backup: ByteArray, password: String): ImportResult = changed { it.importBackup(backup, password) }
 
@@ -975,7 +975,11 @@ class Vault(
         it.moveTo(id, group)
     }
 
-    suspend fun signPasskey(id: String, request: String, caller: PasskeyCaller): String = call { it.signPasskey(id, request, caller) }
+    suspend fun signPasskey(id: String, credentialId: String?, request: String, caller: PasskeyCaller): String = call { it.signPasskey(id, credentialId, request, caller) }
+
+    suspend fun removePasskey(id: String, credentialId: String) = call { it.removePasskey(id, credentialId) }
+
+    suspend fun namePasskey(id: String, credentialId: String, label: String) = call { it.namePasskey(id, credentialId, label) }
 
     suspend fun createPasskey(request: String, caller: PasskeyCaller): CreatedPasskey = changed { it.createPasskey(request, caller) }
 

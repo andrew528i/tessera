@@ -77,7 +77,7 @@ class RelyingParty:
                 mine = [credential for owner, credential in self.credentials if owner == name]
                 options, state = self.server.register_begin(
                     PublicKeyCredentialUserEntity(name=name, id=handle, display_name=name),
-                    mine,
+                    [] if body.get("again") else mine,
                     resident_key_requirement=ResidentKeyRequirement.DISCOURAGED if body.get("second_step") else ResidentKeyRequirement.REQUIRED,
                     user_verification=UserVerificationRequirement.PREFERRED,
                 )
@@ -426,6 +426,41 @@ def firefox_checks(run):
         state = run.status({"signed-in", "rejected", "error"})
         run.check("and the relying party accepts it", state["text"] == f"signed in as {CAROL}", state)
 
+    def two_keys():
+        b.open(SITE + "/passkeys.html?again")
+        run.press("username")
+        b.type(CAROL)
+        b.key("Escape")
+        run.press("create")
+        view = run.sheet(lambda view: view["save"])
+        run.tap(view["save"])
+        state = run.status({"registered", "rejected", "error"})
+        run.check("a sign-in key for the account of a second-step key is accepted", state["text"] == f"registered {CAROL}", state)
+        view = run.sheet(lambda view: view["state"] == "passkey_saved")
+        run.check("it joins the entry of the second-step key instead of a new one", run.text("passkeyAdded", "Localhost") in view["text"], view)
+        entry = next(found for found in run.desk.call({"op": "list"}) if found.get("username") == CAROL)
+        keys = run.desk.call({"op": "item", "id": entry["id"]})["passkeys"]
+        run.check("the entry holds both keys", [key["discoverable"] for key in keys] == [False, True], keys)
+        b.open(SITE + f"/passkeys.html?user={CAROL}")
+        run.press("signin")
+        view = run.sheet(lambda view: len(view["rows"]) == 2)
+        run.shot("signin-two-keys")
+        subtitles = [row["subtitle"] for row in view["rows"]]
+        run.check("both keys of the entry are offered, the one used last first", subtitles == [f"{CAROL} · {run.text('passkeySecondStep')}", CAROL], view)
+        run.tap(view["rows"][1]["at"])
+        state = run.status({"signed-in", "rejected", "error"})
+        run.check("the chosen key signs and the site accepts it", state["text"] == f"signed in as {CAROL}", state)
+        run.desk.call({"op": "name-passkey", "id": entry["id"], "credential": keys[1]["credential"], "label": "Laptop"})
+        run.press("signin")
+        view = run.sheet(lambda view: len(view["rows"]) == 2)
+        run.shot("signin-two-keys-named")
+        subtitles = [row["subtitle"] for row in view["rows"]]
+        run.check("the key used last comes first and shows its name", subtitles == [f"{CAROL} · Laptop", f"{CAROL} · {run.text('passkeySecondStep')}"], view)
+        time.sleep(0.6)
+        b.key("Enter")
+        state = run.status({"signed-in", "rejected", "error"})
+        run.check("Enter signs in with the preselected key", state["text"] == f"signed in as {CAROL}", state)
+
     def same_origin_frame():
         b.open(SITE + "/framing.html?src=" + SITE + "/passkeys.html")
         run.frame_press("signin")
@@ -455,7 +490,7 @@ def firefox_checks(run):
 
     for name, step in [("foreign", foreign), ("create", create), ("sign in", sign_in), ("keyboard", keyboard), ("cancel", cancel), ("security key", security_key),
                        ("exists", exists), ("second account", second_account), ("locked", locked), ("covered", covered), ("conditional", conditional), ("late conditional", late_conditional),
-                       ("second step", second_step), ("same-origin frame", same_origin_frame), ("cross-origin frame", cross_origin_frame),
+                       ("second step", second_step), ("two keys", two_keys), ("same-origin frame", same_origin_frame), ("cross-origin frame", cross_origin_frame),
                        ("page styles", page_styles)]:
         run.guarded(name, step)
 
@@ -568,7 +603,58 @@ def brave_checks(run):
             state = run.status({"signed-in", "rejected", "error"})
             run.check(f"the sheet stays visible and usable on {what}", state["state"] == "signed-in", state)
 
+    def related_origins():
+        targets = json.loads(urllib.request.urlopen("http://127.0.0.1:9333/json", timeout=10).read())
+        worker = next(target for target in targets if target["type"] == "service_worker" and target["url"].startswith(f"chrome-extension://{CHROMIUM_ID}/"))
+        socket = WebSocket(worker["webSocketDebuggerUrl"])
+        counter = [0]
+
+        def evaluate(script):
+            counter[0] += 1
+            socket.send(json.dumps({"id": counter[0], "method": "Runtime.evaluate", "params": {"expression": script, "awaitPromise": True, "returnByValue": True}}))
+            while True:
+                reply = json.loads(socket.receive())
+                if reply.get("id") == counter[0]:
+                    return reply["result"]["result"].get("value")
+
+        run.check("Chromium reads related origins as it does itself", evaluate("PASSKEY_RELATED_ORIGINS") is True)
+        refused = ["192.168.1.1", "10.0.0.1", "localhost", "router", "printer.local", "nas.lan", "box.home.arpa", "intranet.internal", "a..b", "example.com:8443", "EXAMPLE.com"]
+        allowed = ["login.microsoft.com", "example.co.uk"]
+        verdicts = evaluate(f"JSON.stringify({json.dumps(refused + allowed)}.map((host) => passkeyRelatedHost(host)))")
+        run.check("the extension fetches related origins only from real public names, never an address, localhost or a local name",
+                  json.loads(verdicts) == [False] * len(refused) + [True] * len(allowed), verdicts)
+        script = """(async () => {
+          const seen = [];
+          const real = globalThis.fetch;
+          const answer = (body, type, extra = {}) => new Response(body, { status: 200, headers: { "content-type": type, ...extra } });
+          let reply = () => answer('{"origins":["https://login.live.com"]}', "application/json");
+          globalThis.fetch = (url, options) => { seen.push({ url, credentials: options.credentials, redirect: options.redirect, referrer: options.referrerPolicy, signal: Boolean(options.signal) }); return Promise.resolve(reply()); };
+          const ask = (rpId, origin = "https://login.live.com") => passkeyRelated({ kind: "get", origin, request: JSON.stringify({ rpId, challenge: "c2lnbg" }) });
+          const results = {};
+          results.listed = await ask("login.microsoft.com");
+          results.local = await ask("printer.local");
+          results.plain = await ask("login.microsoft.com", "http://login.live.com");
+          reply = () => answer("<html></html>", "text/html");
+          results.html = await ask("login.microsoft.com");
+          reply = () => answer("x".repeat(70000), "application/json");
+          results.huge = await ask("login.microsoft.com");
+          globalThis.fetch = (url, options) => new Promise((_, fail) => options.signal.addEventListener("abort", () => fail(new DOMException("aborted", "AbortError"))));
+          const started = Date.now();
+          results.slow = await ask("login.microsoft.com");
+          results.waited = Date.now() - started;
+          globalThis.fetch = real;
+          return JSON.stringify({ seen, results });
+        })()"""
+        found = json.loads(evaluate(script))
+        results, seen = found["results"], found["seen"]
+        run.check("a listed site's file is read without cookies, redirects or a referrer", results["listed"] == '{"origins":["https://login.live.com"]}'
+                  and seen[0] == {"url": "https://login.microsoft.com/.well-known/webauthn", "credentials": "omit", "redirect": "error", "referrer": "no-referrer", "signal": True}, found)
+        run.check("a local name or a page without https never makes a request", len(seen) == 3 and results["local"] is None and results["plain"] is None, found)
+        run.check("anything but a small JSON file is ignored", results["html"] is None and results["huge"] is None, found)
+        run.check("a silent server is given up after a few seconds", results["slow"] is None and 2500 <= results["waited"] <= 5000, found)
+
     run.guarded("brave", flow)
+    run.guarded("related origins", related_origins)
     run.guarded("brave frames", frames)
     run.guarded("brave page styles", page_styles)
     run.guarded("native shape", native_shape)

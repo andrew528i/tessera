@@ -196,14 +196,14 @@ impl Session {
             Request::PageEditable { token, id } => self.page("editable", &token, |vault| page_editable(vault, id)),
             Request::PageEdit { token, id, changes } => self.page("edit", &token, |vault| page_edit(vault, id, &changes)),
             Request::BrowserPair { name, token } => self.browser_pair(&name, &token),
-            Request::PagePasskeys { token, origin, request, create, top_origin } => {
-                self.page("passkeys", &token, |vault| ok(passkeys::list(vault, &origin, top_origin.as_deref(), &request, create)?))
+            Request::PagePasskeys { token, origin, request, create, top_origin, related } => {
+                self.page("passkeys", &token, |vault| ok(passkeys::list(vault, &passkeys::Page { origin: &origin, top_origin: top_origin.as_deref(), related: related.as_deref() }, &request, create)?))
             }
-            Request::PagePasskeySign { token, origin, id, request, top_origin } => {
-                self.page("passkey", &token, |vault| ok(passkeys::sign(vault, &origin, top_origin.as_deref(), id, &request)?))
+            Request::PagePasskeySign { token, origin, id, request, top_origin, credential, related } => {
+                self.page("passkey", &token, |vault| ok(passkeys::sign(vault, &passkeys::Page { origin: &origin, top_origin: top_origin.as_deref(), related: related.as_deref() }, id, credential.as_deref(), &request)?))
             }
-            Request::PagePasskeyCreate { token, origin, request, top_origin } => {
-                let reply = self.page("new passkey", &token, |vault| ok(passkeys::create(vault, &origin, top_origin.as_deref(), &request)?));
+            Request::PagePasskeyCreate { token, origin, request, top_origin, related } => {
+                let reply = self.page("new passkey", &token, |vault| ok(passkeys::create(vault, &passkeys::Page { origin: &origin, top_origin: top_origin.as_deref(), related: related.as_deref() }, &request)?));
                 if reply.is_ok() {
                     announce(&self.shared);
                 }
@@ -493,7 +493,18 @@ impl Session {
                 let exported = vault.export(password.as_bytes(), KdfParams::recommended()?, &self.shared.name(), now_millis())?;
                 ok(Exported { activity: exported.activity, data: Zeroizing::new(STANDARD.encode(exported.data.as_slice())) })
             }
-            Request::ExportPasskey { id, password } => ok(ExportedPasskey { file: vault.export_passkey(id, password.as_bytes())? }),
+            Request::ExportPasskey { id, password, credential } => {
+                let credential = credential.as_deref().map(passkeys::credential).transpose()?;
+                ok(ExportedPasskey { file: vault.export_passkey(id, credential.as_deref(), password.as_bytes())? })
+            }
+            Request::RemovePasskey { id, credential } => {
+                vault.remove_passkey(id, &passkeys::credential(&credential)?)?;
+                done()
+            }
+            Request::NamePasskey { id, credential, label } => {
+                vault.name_passkey(id, &passkeys::credential(&credential)?, &label)?;
+                done()
+            }
             Request::Import { data, password } => {
                 let bytes = STANDARD
                     .decode(data.as_bytes())
@@ -1236,6 +1247,8 @@ fn mutates(request: &Request) -> bool {
             | Request::Move { .. }
             | Request::MoveMany { .. }
             | Request::Trash { .. }
+            | Request::RemovePasskey { .. }
+            | Request::NamePasskey { .. }
             | Request::Restore { .. }
             | Request::Purge { .. }
             | Request::CreateGroup { .. }

@@ -1194,6 +1194,42 @@
         <source>Nothing else is saved in this entry yet.</source>
         <translation>この項目には、まだ名前以外に何も保存されていません。</translation>
     </message>
+    <message>
+        <source>Name…</source>
+        <translation>名前…</translation>
+    </message>
+    <message>
+        <source>Remove…</source>
+        <translation>削除…</translation>
+    </message>
+    <message>
+        <source>Optional. A name such as Laptop or 2FA tells keys apart and shows wherever Tessera offers this passkey.</source>
+        <translation>任意です。「ノート PC」や「2FA」のような名前でキーを区別でき、Tessera がこのパスキーを提示するときに表示されます。</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>名前</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>保存</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>削除</translation>
+    </message>
+    <message>
+        <source>Signing in to %1 with this passkey stops working. History keeps a copy. Remove it on the site too.</source>
+        <translation>このパスキーで %1 にログインできなくなります。履歴にコピーが残ります。サイト側でも削除してください。</translation>
+    </message>
+    <message>
+        <source>Remove %1?</source>
+        <translation>%1 を削除しますか？</translation>
+    </message>
+    <message>
+        <source>Remove the passkey added on %1?</source>
+        <translation>%1 に追加したパスキーを削除しますか？</translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>
@@ -7595,6 +7631,18 @@
         <location line="+207" />
         <source>Updated</source>
         <translation>更新日</translation>
+    </message>
+    <message>
+        <source>Passkey name removed</source>
+        <translation>パスキーの名前を削除しました</translation>
+    </message>
+    <message>
+        <source>Passkey named %1</source>
+        <translation>パスキーの名前を %1 にしました</translation>
+    </message>
+    <message>
+        <source>Passkey for %1 removed</source>
+        <translation>%1 のパスキーを削除しました</translation>
     </message>
     <message>
         <location line="-145" />

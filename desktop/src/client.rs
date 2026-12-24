@@ -16,12 +16,12 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tessera_api::{
     ActivityView, AppView, BrowserPendingView, BrowserView, Code, Created, DeviceView, Entry, ErrorCode, ExportedFile, ExportedPasskey, FieldInput, FileImportReport, Generated,
-    GeneratedView, GroupView, GuestView, HealthView, HiddenDeleted, ImportChoices, ImportPreviewView, ImportRowDetailsView, InviteView, ItemView, JoinView, ListenView, Moved, MoveRef,
+    GeneratedView, GroupView, GuestView, HealthView, HiddenDeleted, ImportChoices, ImportPreviewView, ImportRowDetailsView, InviteView, ItemView, JoinView, ListenView, Moved, MoveRef, PasskeyView,
     Placement, Request, Response, Revealed, SearchCandidate, Secret, SmsCode, Status, Style, SyncReport, UndoPreviewView, Undone, VersionView, WebsiteIconView,
 };
 use tessera_core::format::{masked_value, shown_value};
 use tessera_core::clock::Stamp;
-use tessera_core::item::{option, FieldChange};
+use tessera_core::item::{option, passkey_field, FieldChange};
 use tessera_core::{Id, Kind, Tag};
 use zeroize::Zeroizing;
 
@@ -36,8 +36,7 @@ const COMMON_FIELDS: [&str; 2] = ["notes", "totp"];
 pub const SECRET_FIELDS: [&str; 7] = ["password", "totp", "card.number", "card.cvv", "card.pin", "ssh.private", "ssh.passphrase"];
 const MAX_BACKUP_BYTES: u64 = 24 * 1024 * 1024;
 const MULTILINE_FIELDS: [&str; 4] = ["notes", "urls", "ssh.public", "ssh.private"];
-const PASSKEY_FIELDS: [&str; 6] = ["passkey.rp", "passkey.id", "passkey.user", "passkey.name", "passkey.key", "passkey.discoverable"];
-const HIDDEN_FIELDS: [&str; 10] = ["title", "totp", "group", "trashed", "passkey.rp", "passkey.id", "passkey.user", "passkey.name", "passkey.key", "passkey.discoverable"];
+const HIDDEN_FIELDS: [&str; 4] = ["title", "totp", "group", "trashed"];
 const CARD_FIELDS: [&str; 5] = ["card.holder", "card.number", "card.expiry", "card.cvv", "card.pin"];
 const BILLING_FIELDS: [&str; 9] = [
     "card.billing.name",
@@ -396,7 +395,7 @@ impl Client {
         };
         let protected: Vec<&str> = item.fields.iter().filter(|field| field.protected).map(|field| field.name.as_str()).collect();
         let wifi = item.entry.tags.contains(&Tag::Wifi);
-        let shown = |name: &&String| !HIDDEN_FIELDS.contains(&name.as_str());
+        let shown = |name: &&String| !HIDDEN_FIELDS.contains(&name.as_str()) && passkey_field(name).is_none();
         let mut names: Vec<&String> = values.keys().filter(shown).collect();
         names.sort_by_key(|name| (order(name), name.to_string()));
         let mut fields: Vec<Value> = Vec::new();
@@ -439,20 +438,28 @@ impl Client {
                 "revision": if formatted { item.revision.as_str() } else { "" },
             }));
         }
-        if let Some(line) = passkey_line(&values) {
-            fields.push(json!({ "name": "passkey", "label": crate::native::tr("Passkey"), "value": line, "secret": false, "multiline": false }));
-            if values.get("passkey.discoverable").is_some_and(|value| value == "false") {
-                fields.push(json!({ "name": "passkey.use", "label": crate::native::tr("Use"), "value": crate::native::tr("Only for the second step"), "secret": false, "multiline": false, "passkeyDetail": true }));
+        for (index, passkey) in item.passkeys.iter().enumerate() {
+            let suffix = if index == 0 { String::new() } else { format!(":{index}") };
+            let key = passkey.credential.as_str();
+            let label = if passkey.label.trim().is_empty() { crate::native::tr("Passkey") } else { passkey.label.trim().to_owned() };
+            fields.push(json!({ "name": format!("passkey{suffix}"), "label": label, "value": passkey_line(passkey), "secret": false, "multiline": false, "passkeyRow": true, "credential": key, "passkeyLabel": passkey.label, "site": passkey.rp_id }));
+            let mut detail = |name: &str, label: String, value: String| {
+                let copyable = matches!(name, "name" | "id");
+                fields.push(json!({ "name": format!("passkey.{name}{suffix}"), "label": label, "value": value, "secret": false, "multiline": false, "passkeyDetail": true, "credential": key, "noCopy": !copyable }));
+            };
+            if !passkey.discoverable {
+                detail("use", crate::native::tr("Use"), crate::native::tr("Only for the second step"));
             }
-            for (name, label) in [("passkey.name", crate::native::tr("Username")), ("passkey.id", crate::native::tr("Key ID"))] {
-                if let Some(value) = values.get(name).filter(|value| !value.is_empty()) {
-                    fields.push(json!({ "name": name, "label": label, "value": value, "secret": false, "multiline": false, "passkeyDetail": true }));
-                }
+            if !passkey.user_name.is_empty() && values.get("username").is_none_or(|username| *username != passkey.user_name) {
+                detail("name", crate::native::tr("Username"), passkey.user_name.clone());
             }
-            if let Some(added) = item.passkey_added {
-                let label = crate::native::tr(if added.updated { "Updated" } else { "Added" });
-                fields.push(json!({ "name": "passkey.added", "label": label, "value": crate::native::day(added.millis), "secret": false, "multiline": false, "passkeyDetail": true }));
-            }
+            detail("id", crate::native::tr("Key ID"), passkey.credential.clone());
+            let day = crate::native::day(passkey.added.millis);
+            detail("added", crate::native::tr(if passkey.added.updated { "Updated" } else { "Added" }), day.clone());
+            fields.push(json!({
+                "name": format!("passkey.actions{suffix}"), "label": "", "value": "", "secret": false, "multiline": false, "passkeyDetail": true, "passkeyActions": true,
+                "credential": key, "passkeyLabel": passkey.label.trim(), "site": passkey.rp_id, "added": day,
+            }));
         }
         let attachments = if features::FILES {
             item.attachments.iter().map(|attachment| json!({ "name": attachment.name, "size": size_text(attachment.size) })).collect()
@@ -487,17 +494,28 @@ impl Client {
             }
         }
         let protected: Vec<String> = item.fields.iter().filter(|field| field.protected).map(|field| field.name.clone()).collect();
-        if let Some(line) = passkey_line(&values) {
-            editor.insert("passkey".into(), line);
+        if !item.passkeys.is_empty() {
+            editor.insert("passkey".into(), item.passkeys.iter().map(passkey_line).collect::<Vec<_>>().join("\n"));
         }
         let markdown = item.options.iter().find(|stored| stored.name == option::MARKDOWN).map(|stored| stored.value.clone()).unwrap_or_default();
         Ok(Editable { values: editor, protected, snapshot: item.revision.clone(), markdown, formatted: item.markdown })
     }
 
-    pub fn export_passkey(&self, path: &str, password: &str, file: &str) -> Outcome<()> {
+    pub fn name_passkey(&self, path: &str, credential: &str, label: &str) -> Outcome<()> {
+        let mut session = guard(&self.session);
+        self.call::<Value>(&mut session, &Request::NamePasskey { id: id(path)?, credential: credential.to_owned(), label: label.trim().to_owned() }, REQUEST_TIMEOUT).map(drop)
+    }
+
+    pub fn remove_passkey(&self, path: &str, credential: &str) -> Outcome<()> {
+        let mut session = guard(&self.session);
+        self.call::<Value>(&mut session, &Request::RemovePasskey { id: id(path)?, credential: credential.to_owned() }, REQUEST_TIMEOUT).map(drop)
+    }
+
+    pub fn export_passkey(&self, path: &str, credential: &str, password: &str, file: &str) -> Outcome<()> {
         let exported: ExportedPasskey = {
             let mut session = guard(&self.session);
-            self.call(&mut session, &Request::ExportPasskey { id: id(path)?, password: Zeroizing::new(password.to_owned()) }, REQUEST_TIMEOUT)?
+            let credential = (!credential.is_empty()).then(|| credential.to_owned());
+            self.call(&mut session, &Request::ExportPasskey { id: id(path)?, password: Zeroizing::new(password.to_owned()), credential }, REQUEST_TIMEOUT)?
         };
         let mut output = fs::OpenOptions::new()
             .write(true)
@@ -804,9 +822,7 @@ impl Client {
                 .collect()
         };
         let mut fields = field_inputs(&values);
-        if request.get("removePasskey").and_then(Value::as_bool) == Some(true) {
-            fields.extend(PASSKEY_FIELDS.map(|name| FieldInput { name: name.into(), value: None, protected: false }));
-        }
+        let remove_passkeys = request.get("removePasskey").and_then(Value::as_bool) == Some(true);
         if kind == Kind::Note
             && let Some(choice) = request.get("markdown").and_then(Value::as_str).filter(|choice| [option::ON, option::OFF].contains(choice))
         {
@@ -841,6 +857,9 @@ impl Client {
         }
         for input in fields.iter_mut().filter(|input| !input.name.starts_with(CUSTOM_PREFIX)) {
             input.protected |= input.value.is_some() && item.fields.iter().any(|field| field.protected && field.name == input.name);
+        }
+        if remove_passkeys {
+            fields.extend(item.fields.iter().filter(|field| passkey_field(&field.name).is_some()).map(|field| FieldInput { name: field.name.clone(), value: None, protected: false }));
         }
         if title != item.entry.title {
             fields.insert(0, FieldInput { name: "title".into(), value: Some(Zeroizing::new(title)), protected: false });
@@ -1462,10 +1481,8 @@ fn summary(entry: &Entry, now: f64) -> Value {
     })
 }
 
-fn passkey_line(values: &BTreeMap<String, String>) -> Option<String> {
-    let rp = values.get("passkey.rp").filter(|rp| !rp.is_empty())?;
-    let name = values.get("passkey.name").filter(|name| !name.is_empty());
-    Some(name.map_or_else(|| rp.clone(), |name| format!("{rp}  ·  {name}")))
+fn passkey_line(passkey: &PasskeyView) -> String {
+    if passkey.user_name.is_empty() { passkey.rp_id.clone() } else { format!("{}  ·  {}", passkey.rp_id, passkey.user_name) }
 }
 
 fn editable_kind(kind: Kind) -> bool {
@@ -2306,11 +2323,8 @@ mod tests {
             .collect();
         assert_eq!(
             passkeys,
-            [
-                (json!("passkey"), json!("shop.test  ·  me@shop.test")),
-                (json!("passkey.name"), json!("me@shop.test")),
-                (json!("passkey.id"), json!("AAEC")),
-            ]
+            [(json!("passkey"), json!("shop.test  ·  me@shop.test")), (json!("passkey.id"), json!("AAEC")), (json!("passkey.actions"), json!(""))],
+            "the key's account is the entry's username, so it is not repeated"
         );
         let added = fields.iter().find(|field| field["name"] == "passkey.added").expect("the day the key was added");
         assert_eq!(added["label"], "Added");
@@ -2319,6 +2333,26 @@ mod tests {
         let fields = vault.client.details(&path).unwrap().0;
         assert_eq!(fields.iter().find(|field| field["name"] == "passkey.use").map(|field| field["value"].clone()), Some(json!("Only for the second step")));
         assert!(!Value::from(fields).to_string().contains("AQID"), "the private key never reaches the window");
+        let second = json!([
+            { "name": "passkey.AAED.rp", "value": "shop.test" }, { "name": "passkey.AAED.id", "value": "AAED" },
+            { "name": "passkey.AAED.user", "value": "dXNlcg" }, { "name": "passkey.AAED.name", "value": "me@shop.test" },
+            { "name": "passkey.AAED.key", "value": "AQIE" },
+        ]);
+        vault.daemon.unlocked(&[json!({ "op": "update", "id": path, "fields": second })]);
+        vault.client.name_passkey(&path, "AAED", "  Laptop ").unwrap();
+        let fields = vault.client.details(&path).unwrap().0;
+        let rows: Vec<(&str, &str)> = fields.iter().filter(|field| field["passkeyRow"] == true).map(|field| (field["name"].as_str().unwrap(), field["label"].as_str().unwrap())).collect();
+        assert_eq!(rows, [("passkey", "Passkey"), ("passkey:1", "Laptop")], "the first key looks as before, a named one shows its name");
+        assert_eq!(fields.iter().filter(|field| field["credential"] == "AAED").count(), 4, "the second key brings its own detail rows");
+        assert!(!Value::from(fields.clone()).to_string().contains("AQIE"), "no private key reaches the window, the second one included");
+        assert!(fields.iter().all(|field| !field["name"].as_str().unwrap().starts_with("passkey.AAED")), "raw key fields never show as custom fields");
+        let folder = tempfile::tempdir().unwrap();
+        let chosen = folder.path().join("Laptop.passkey");
+        vault.client.export_passkey(&path, "AAED", MASTER, chosen.to_str().unwrap()).unwrap();
+        assert!(fs::read_to_string(&chosen).unwrap().contains("\"credentialId\": \"AAED\""), "the chosen key is exported");
+        vault.client.remove_passkey(&path, "AAED").unwrap();
+        assert!(vault.stored(&path).get("passkey.AAED.key").is_none());
+        assert_eq!(vault.stored(&path)["passkey.id"], "AAEC", "removing one key keeps the other");
         let editable = vault.client.editable(&path).unwrap();
         let mut values = serde_json::to_value(&editable.values).unwrap();
         values["password"] = json!("changed");
@@ -2329,9 +2363,9 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let file = folder.path().join("Shop.passkey");
         let file = file.to_str().unwrap();
-        assert!(vault.client.export_passkey(&path, "wrong horse", file).is_err(), "a wrong master password exports nothing");
+        assert!(vault.client.export_passkey(&path, "", "wrong horse", file).is_err(), "a wrong master password exports nothing");
         assert!(!std::path::Path::new(file).exists());
-        vault.client.export_passkey(&path, MASTER, file).unwrap();
+        vault.client.export_passkey(&path, "", MASTER, file).unwrap();
         assert!(fs::read_to_string(file).unwrap().contains("\"relyingParty\": \"shop.test\""));
         assert_eq!(fs::metadata(file).unwrap().permissions().mode() & 0o777, 0o600, "only the owner reads the file");
 

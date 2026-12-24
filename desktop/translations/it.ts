@@ -1197,6 +1197,42 @@
         <source>Nothing else is saved in this entry yet.</source>
         <translation>In questa voce non è ancora salvato nient’altro.</translation>
     </message>
+    <message>
+        <source>Name…</source>
+        <translation>Assegna un nome…</translation>
+    </message>
+    <message>
+        <source>Remove…</source>
+        <translation>Rimuovi…</translation>
+    </message>
+    <message>
+        <source>Optional. A name such as Laptop or 2FA tells keys apart and shows wherever Tessera offers this passkey.</source>
+        <translation>Facoltativo. Un nome come Portatile o 2FA distingue le chiavi e compare ovunque Tessera proponga questa passkey.</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nome</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Salva</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Rimuovi</translation>
+    </message>
+    <message>
+        <source>Signing in to %1 with this passkey stops working. History keeps a copy. Remove it on the site too.</source>
+        <translation>L’accesso a %1 con questa passkey non funzionerà più. La cronologia ne conserva una copia. Rimuovila anche sul sito.</translation>
+    </message>
+    <message>
+        <source>Remove %1?</source>
+        <translation>Rimuovere %1?</translation>
+    </message>
+    <message>
+        <source>Remove the passkey added on %1?</source>
+        <translation>Rimuovere la passkey aggiunta il %1?</translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>
@@ -7601,6 +7637,18 @@
         <location line="+207" />
         <source>Updated</source>
         <translation>Aggiornata</translation>
+    </message>
+    <message>
+        <source>Passkey name removed</source>
+        <translation>Nome della passkey rimosso</translation>
+    </message>
+    <message>
+        <source>Passkey named %1</source>
+        <translation>Passkey chiamata %1</translation>
+    </message>
+    <message>
+        <source>Passkey for %1 removed</source>
+        <translation>Passkey per %1 rimossa</translation>
     </message>
     <message>
         <location line="-145" />

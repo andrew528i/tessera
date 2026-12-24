@@ -67,6 +67,16 @@
     <string name="item_passkey_second_step">Nur für den zweiten Schritt</string>
     <string name="item_passkey_added">Hinzugefügt am %1$s</string>
     <string name="item_passkey_updated">Aktualisiert am %1$s</string>
+    <string name="item_passkeys">Passkeys</string>
+    <string name="item_passkey_name">Name</string>
+    <string name="item_passkey_name_title">Passkey benennen</string>
+    <string name="item_passkey_name_explanation">Optional. Ein Name wie Laptop oder 2FA unterscheidet die Schlüssel und erscheint überall, wo Tessera diesen Passkey anbietet.</string>
+    <string name="item_passkey_named">Passkey heißt jetzt %1$s</string>
+    <string name="item_passkey_unnamed">Name des Passkeys entfernt</string>
+    <string name="item_passkey_remove">Entfernen</string>
+    <string name="item_passkey_remove_question">Diesen Passkey entfernen?</string>
+    <string name="item_passkey_remove_explanation">Die Anmeldung bei %1$s mit diesem Passkey funktioniert dann nicht mehr. Der Verlauf behält eine Kopie. Auch auf der Website entfernen.</string>
+    <string name="item_passkey_removed">Passkey für %1$s entfernt</string>
     <string name="item_passkey_export">In eine Datei exportieren…</string>
     <string name="item_passkey_exported">Passkey in der Datei gespeichert</string>
     <string name="passkey_export_title">Diesen Passkey exportieren?</string>

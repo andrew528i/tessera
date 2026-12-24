@@ -279,14 +279,15 @@ OverlayTestCase {
     function test_a_passkey_folds_its_details_and_exports_with_the_master_password() {
         root.showDetails()
         root.setDetails("/Work/GitHub", githubFields().concat([
-            field("passkey", "Passkey", "github.com  ·  octocat"),
-            withChanges(field("passkey.name", "Username", "octocat"), { "passkeyDetail": true }),
-            withChanges(field("passkey.id", "Key ID", "AAEC"), { "passkeyDetail": true })
+            withChanges(field("passkey", "Passkey", "github.com  ·  octocat"), { "passkeyRow": true, "credential": "AAEC", "site": "github.com" }),
+            withChanges(field("passkey.name", "Username", "octocat"), { "passkeyDetail": true, "credential": "AAEC" }),
+            withChanges(field("passkey.id", "Key ID", "AAEC"), { "passkeyDetail": true, "credential": "AAEC" }),
+            withChanges(field("passkey.actions", "", ""), { "passkeyDetail": true, "passkeyActions": true, "credential": "AAEC", "passkeyLabel": "", "site": "github.com", "added": "24 Dec 2026" })
         ]), [], "", 0)
         settle()
         compare(detailsText("passkey"), "github.com  ·  octocat")
         verify(!item("detailsField:passkey.id").visible, "the details stay folded")
-        verify(!item("detailsPasskeyExport").visible)
+        verify(!item("detailsField:passkey.actions").visible, "the actions stay folded with the key")
         click(item("detailsPasskeyMore"))
         settle()
         compare(detailsText("passkey.id"), "AAEC")
@@ -297,17 +298,61 @@ OverlayTestCase {
         item("passkeyExportPassword").text = "correct horse battery"
         verify(item("passkeyExportConfirm").enabled)
         child("entryDetails").finishPasskeyExport("file:///home/me/My%20Shop.passkey")
-        compare(passkeyExports, [["/Work/GitHub", "correct horse battery", "/home/me/My Shop.passkey"]])
+        compare(passkeyExports, [["/Work/GitHub", "AAEC", "correct horse battery", "/home/me/My Shop.passkey"]])
         tryVerify(() => !item("passkeyExportPanel").visible)
         compare(item("passkeyExportPassword").text, "", "the password is not kept")
+    }
+
+    function test_each_passkey_folds_on_its_own_and_is_named_or_removed_alone() {
+        root.showDetails()
+        root.setDetails("/Work/GitHub", githubFields().concat([
+            withChanges(field("passkey", "Passkey", "github.com  ·  octocat"), { "passkeyRow": true, "credential": "AAEC", "site": "github.com" }),
+            withChanges(field("passkey.id", "Key ID", "AAEC"), { "passkeyDetail": true, "credential": "AAEC" }),
+            withChanges(field("passkey.actions", "", ""), { "passkeyDetail": true, "passkeyActions": true, "credential": "AAEC", "passkeyLabel": "", "site": "github.com", "added": "24 Dec 2026" }),
+            withChanges(field("passkey:1", "Laptop", "github.com  ·  octocat"), { "passkeyRow": true, "credential": "AAED", "passkeyLabel": "Laptop", "site": "github.com" }),
+            withChanges(field("passkey.id:1", "Key ID", "AAED"), { "passkeyDetail": true, "credential": "AAED" }),
+            withChanges(field("passkey.actions:1", "", ""), { "passkeyDetail": true, "passkeyActions": true, "credential": "AAED", "passkeyLabel": "Laptop", "site": "github.com", "added": "24 Dec 2026" })
+        ]), [], "", 0)
+        settle()
+        compare(item("detailsField:passkey:1").label, "Laptop", "a named key shows its name")
+        click(item("detailsPasskeyMore:1"))
+        settle()
+        tryVerify(() => item("detailsField:passkey.id:1").visible)
+        verify(!item("detailsField:passkey.id").visible, "only the chosen key unfolds")
+        tryVerify(() => item("detailsPasskeyName").visible)
+        item("detailsPasskeyName").clicked()
+        tryVerify(() => item("passkeyNamePanel").visible)
+        compare(item("passkeyNameField").text, "Laptop")
+        verify(!item("passkeyNameSave").enabled, "an unchanged name is not saved")
+        item("passkeyNameField").text = "  Work laptop "
+        item("passkeyNameSave").clicked()
+        compare(passkeyNames, [["/Work/GitHub", "AAED", "Work laptop"]])
+        tryVerify(() => !item("passkeyNamePanel").visible)
+        verify(item("detailsField:passkey.actions:1").visible && !item("detailsField:passkey.actions").visible, "the actions sit inside the opened key only")
+        tryVerify(() => item("detailsField:passkey.actions:1").y > 0 && item("detailsField:passkey.actions:1").y === item("detailsField:passkey.id:1").y + item("detailsField:passkey.id:1").height, 3000, "right under its last row")
+        verify(item("detailsPasskeyTint:passkey:1").visible, "the opened key is tinted apart from its neighbours")
+        item("detailsPasskeyRemove").clicked()
+        tryVerify(() => item("passkeyRemovePanel").visible)
+        compare(item("passkeyRemoveQuestion").text, "Remove Laptop?", "the question names the key")
+        compare(passkeyRemovals, [], "nothing is removed before it is confirmed")
+        item("passkeyRemoveConfirm").clicked()
+        compare(passkeyRemovals, [["/Work/GitHub", "AAED", "github.com"]])
+        tryVerify(() => !item("detailsField:passkey.id:1").visible)
+        click(item("detailsPasskeyMore"))
+        tryVerify(() => item("detailsPasskeyRemove").visible)
+        item("detailsPasskeyRemove").clicked()
+        tryVerify(() => item("passkeyRemovePanel").visible)
+        compare(item("passkeyRemoveQuestion").text, "Remove the passkey added on 24 Dec 2026?", "a key without a name is named by its day")
+        item("passkeyRemoveCancel").clicked()
+        tryVerify(() => item("detailsPasskeyRemove").visible)
     }
 
     function test_passkey_more_reveals_in_place_without_moving_or_rebuilding_rows() {
         root.showDetails()
         root.setDetails("/Work/GitHub", githubFields().concat([
-            field("passkey", "Passkey", "github.com  ·  octocat"),
-            withChanges(field("passkey.name", "Username", "octocat"), { "passkeyDetail": true }),
-            withChanges(field("passkey.id", "Key ID", "AAEC"), { "passkeyDetail": true }),
+            withChanges(field("passkey", "Passkey", "github.com  ·  octocat"), { "passkeyRow": true, "credential": "AAEC", "site": "github.com" }),
+            withChanges(field("passkey.name", "Username", "octocat"), { "passkeyDetail": true, "credential": "AAEC" }),
+            withChanges(field("passkey.id", "Key ID", "AAEC"), { "passkeyDetail": true, "credential": "AAEC" }),
             field("custom.Recovery", "Recovery", "later")
         ]), [], "", 0)
         settle()

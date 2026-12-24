@@ -74,6 +74,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -110,9 +111,6 @@ import dev.panzer.tessera.ui.markdownTooLarge
 import dev.panzer.tessera.ui.plainSpans
 import dev.panzer.tessera.ui.openWebLink
 import dev.panzer.tessera.ui.PASSKEY
-import dev.panzer.tessera.ui.PASSKEY_ID
-import dev.panzer.tessera.ui.PASSKEY_NAME
-import dev.panzer.tessera.ui.PASSKEY_RP
 import dev.panzer.tessera.ui.PASSWORD
 import dev.panzer.tessera.ui.TITLE
 import dev.panzer.tessera.ui.TOTP
@@ -129,6 +127,7 @@ import dev.panzer.tessera.ui.components.QrCode
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.SectionLabel
 import dev.panzer.tessera.ui.components.TagLabel
+import dev.panzer.tessera.ui.components.TesseraTextField
 import dev.panzer.tessera.ui.components.Tile
 import dev.panzer.tessera.ui.components.Ungated
 import dev.panzer.tessera.ui.components.ago
@@ -147,6 +146,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uniffi.tessera.AttachmentInfo
 import uniffi.tessera.Code
+import uniffi.tessera.EntryPasskey
 import uniffi.tessera.Field
 import uniffi.tessera.ItemDetails
 import uniffi.tessera.Kind
@@ -173,8 +173,10 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
     var attaching by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<AttachmentInfo?>(null) }
     var sharing by remember { mutableStateOf(false) }
-    var exporting by remember { mutableStateOf(false) }
-    var passkeyOpen by rememberSaveable(id) { mutableStateOf(false) }
+    var exporting by remember { mutableStateOf<String?>(null) }
+    var naming by remember { mutableStateOf<EntryPasskey?>(null) }
+    var unkeying by remember { mutableStateOf<EntryPasskey?>(null) }
+    var passkeyOpen by rememberSaveable(id) { mutableStateOf<String?>(null) }
     var pendingLink by rememberSaveable(id) { mutableStateOf<String?>(null) }
     var noteRevealed by remember(id) { mutableStateOf(false) }
     var marking by remember(id) { mutableStateOf(false) }
@@ -324,7 +326,7 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
     val listed = (if (card) ordered.filter { it.first.name !in CARD_FIELDS } else ordered.filter { !(noteMarkdown && it.first.name == NOTES) })
         .filter { it.first.name !in BILLING_FIELDS }
     val labels = ordered.associate { (spec, _) -> spec.name to stringResource(spec.label) }
-    val bare = !card && billing.isEmpty() && listed.isEmpty() && values[TOTP]?.value.isNullOrEmpty() && !noteMarkdown && values[PASSKEY_RP]?.value.isNullOrEmpty() &&
+    val bare = !card && billing.isEmpty() && listed.isEmpty() && values[TOTP]?.value.isNullOrEmpty() && !noteMarkdown && current.entry.passkeys.isEmpty() &&
         network == null && urls.isEmpty() && apps.isEmpty() && custom.isEmpty() && current.attachments.isEmpty()
 
     @Composable
@@ -437,38 +439,39 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
                     onTask = ::markTask,
                 )
             }
-            values[PASSKEY_RP]?.value?.takeIf { it.isNotEmpty() }?.let { rp ->
-                val name = values[PASSKEY_NAME]?.value?.takeIf { it.isNotEmpty() }
-                Panel(Modifier.testTag("field:passkey")) {
+            current.entry.passkeys.forEachIndexed { index, kept ->
+                val suffix = if (index == 0) "" else ":$index"
+                val open = passkeyOpen == kept.credentialId
+                val name = kept.userName.takeIf { it.isNotEmpty() }
+                Panel(Modifier.testTag("field:passkey$suffix")) {
                     Column {
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .clickable { passkeyOpen = !passkeyOpen }
+                                .clickable { passkeyOpen = if (open) null else kept.credentialId }
                                 .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)
-                                .testTag("passkeyToggle"),
+                                .testTag("passkeyToggle$suffix"),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(Icons.Rounded.Key, contentDescription = null, tint = Palette.accent, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(14.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(stringResource(R.string.item_passkey), style = MaterialTheme.typography.labelMedium, color = Palette.muted)
-                                Text(listOfNotNull(rp, name).joinToString("  ·  "), style = MaterialTheme.typography.bodyLarge, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(kept.label.trim().ifEmpty { stringResource(R.string.item_passkey) }, style = MaterialTheme.typography.labelMedium, color = Palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(listOfNotNull(kept.rp, name).joinToString("  ·  "), style = MaterialTheme.typography.bodyLarge, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            Icon(if (passkeyOpen) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = null, tint = Palette.muted)
+                            Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = null, tint = Palette.muted)
                         }
-                        AnimatedVisibility(passkeyOpen, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                        AnimatedVisibility(open, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                             Column {
-                                current.entry.passkey?.let { kept ->
-                                    val day = Passkeys.day(kept.added.toLong())
-                                    val added = stringResource(if (kept.updated) R.string.item_passkey_updated else R.string.item_passkey_added, day)
-                                    val step = if (kept.discoverable) null else stringResource(R.string.item_passkey_second_step)
+                                val added = stringResource(if (kept.updated) R.string.item_passkey_updated else R.string.item_passkey_added, Passkeys.day(kept.added.toLong()))
+                                val step = if (kept.discoverable) null else stringResource(R.string.item_passkey_second_step)
+                                listOfNotNull(step, added.takeIf { kept.added > 0u }).joinToString("  ·  ").takeIf { it.isNotEmpty() }?.let { line ->
                                     Divider()
                                     Text(
-                                        listOfNotNull(step, added.takeIf { kept.added > 0u }).joinToString("  ·  "),
+                                        line,
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = Palette.muted,
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).testTag("passkeyAdded"),
+                                        modifier = Modifier.padding(start = 18.dp, end = 16.dp, top = 12.dp, bottom = 12.dp).testTag("passkeyAdded$suffix"),
                                     )
                                 }
                                 name?.let {
@@ -476,19 +479,15 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
                                     val label = stringResource(R.string.item_passkey_user)
                                     FieldRow(label, it, protected = false, onCopy = { copy(label, it, false) })
                                 }
-                                values[PASSKEY_ID]?.value?.takeIf { it.isNotEmpty() }?.let { credential ->
-                                    Divider()
-                                    val label = stringResource(R.string.item_passkey_id)
-                                    FieldRow(label, credential, protected = false, monospace = true, onCopy = { copy(label, credential, false) })
-                                }
                                 Divider()
-                                QuietButton(
-                                    stringResource(R.string.item_passkey_export),
-                                    onClick = { exporting = true },
-                                    color = Palette.warning,
-                                    modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 4.dp),
-                                    tag = "exportPasskey",
-                                )
+                                val idLabel = stringResource(R.string.item_passkey_id)
+                                FieldRow(idLabel, kept.credentialId, protected = false, monospace = true, onCopy = { copy(idLabel, kept.credentialId, false) })
+                                Divider()
+                                FlowRow(Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
+                                    QuietButton(stringResource(R.string.item_passkey_name), onClick = { naming = kept }, tag = "namePasskey$suffix")
+                                    QuietButton(stringResource(R.string.item_passkey_export), onClick = { exporting = kept.credentialId }, color = Palette.warning, tag = "exportPasskey$suffix")
+                                    QuietButton(stringResource(R.string.item_passkey_remove), onClick = { unkeying = kept }, color = Palette.danger, tag = "removePasskey$suffix")
+                                }
                             }
                         }
                     }
@@ -668,21 +667,83 @@ fun ItemScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onHistory: ()
     if (sharing && network != null) {
         ShareNetwork(network, values[PASSWORD]?.value, onDismiss = { sharing = false })
     }
-    if (exporting) {
+    naming?.let { kept ->
+        PasskeyNameDialog(
+            kept.label,
+            onDismiss = { naming = null },
+            onSave = { label ->
+                naming = null
+                scope.launch(Dispatchers.Main.immediate) {
+                    runCatching {
+                        vault.namePasskey(id, kept.credentialId, label)
+                        item = vault.item(id)
+                    }.onSuccess {
+                        onMessage(if (label.isBlank()) resources.getString(R.string.item_passkey_unnamed) else resources.getString(R.string.item_passkey_named, label.trim()))
+                    }.onFailure { onMessage(describe(context, it)) }
+                }
+            },
+        )
+    }
+    unkeying?.let { kept ->
+        Ungated {
+            AlertDialog(
+                onDismissRequest = { unkeying = null },
+                modifier = Modifier.veiled(),
+                containerColor = Palette.surface,
+                title = { Text(stringResource(R.string.item_passkey_remove_question)) },
+                text = { Text(stringResource(R.string.item_passkey_remove_explanation, kept.rp), color = Palette.muted) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        unkeying = null
+                        scope.launch(Dispatchers.Main.immediate) {
+                            runCatching {
+                                vault.removePasskey(id, kept.credentialId)
+                                item = vault.item(id)
+                            }.onSuccess { onMessage(resources.getString(R.string.item_passkey_removed, kept.rp)) }.onFailure { onMessage(describe(context, it)) }
+                        }
+                    }, modifier = Modifier.testTag("confirmRemovePasskey")) { Text(stringResource(R.string.entry_remove), color = Palette.danger) }
+                },
+                dismissButton = { TextButton(onClick = { unkeying = null }) { Text(stringResource(R.string.entry_cancel)) } },
+            )
+        }
+    }
+    exporting?.let { credential ->
         PasswordDialog(
             title = stringResource(R.string.passkey_export_title),
             text = stringResource(R.string.passkey_export_text),
             action = stringResource(R.string.passkey_export_action),
             busyAction = stringResource(R.string.passkey_export_busy),
             tag = "exportPasskey",
-            run = { password -> vault.exportPasskey(id, password) },
+            run = { password -> vault.exportPasskey(id, credential, password) },
             onDone = { file ->
-                exporting = false
+                exporting = null
                 if (file != null) {
                     exported = file
                     savePasskey.launch(current.entry.title.replace(Regex("""[^\p{L}\p{N} ._-]"""), "_").ifBlank { "passkey" } + ".passkey")
                 }
             },
+        )
+    }
+}
+
+@Composable
+private fun PasskeyNameDialog(current: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var label by remember { mutableStateOf(current) }
+    val changed = label.trim() != current.trim()
+    Ungated {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            modifier = Modifier.veiled(),
+            containerColor = Palette.surface,
+            title = { Text(stringResource(R.string.item_passkey_name_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.item_passkey_name_explanation), color = Palette.muted)
+                    TesseraTextField(label, { label = it }, stringResource(R.string.item_passkey_name), capitalize = true, imeAction = ImeAction.Done, onDone = { if (changed) onSave(label) }, tag = "passkeyName")
+                }
+            },
+            confirmButton = { TextButton(enabled = changed, onClick = { onSave(label) }, modifier = Modifier.testTag("savePasskeyName")) { Text(stringResource(R.string.settings_save)) } },
+            dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.entry_cancel)) } },
         )
     }
 }

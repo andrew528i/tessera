@@ -1200,6 +1200,42 @@
         <source>Nothing else is saved in this entry yet.</source>
         <translation>W tym wpisie nie zapisano jeszcze nic więcej.</translation>
     </message>
+    <message>
+        <source>Name…</source>
+        <translation>Nazwij…</translation>
+    </message>
+    <message>
+        <source>Remove…</source>
+        <translation>Usuń…</translation>
+    </message>
+    <message>
+        <source>Optional. A name such as Laptop or 2FA tells keys apart and shows wherever Tessera offers this passkey.</source>
+        <translation>Opcjonalnie. Nazwa taka jak Laptop lub 2FA pozwala odróżnić klucze i jest widoczna wszędzie, gdzie Tessera proponuje ten klucz.</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nazwa</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Zapisz</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Usuń</translation>
+    </message>
+    <message>
+        <source>Signing in to %1 with this passkey stops working. History keeps a copy. Remove it on the site too.</source>
+        <translation>Logowanie do %1 tym kluczem przestanie działać. Historia zachowa kopię. Usuń go także w serwisie.</translation>
+    </message>
+    <message>
+        <source>Remove %1?</source>
+        <translation>Usunąć %1?</translation>
+    </message>
+    <message>
+        <source>Remove the passkey added on %1?</source>
+        <translation>Usunąć klucz dostępu dodany %1?</translation>
+    </message>
 </context>
 <context>
     <name>EntryForm</name>
@@ -7607,6 +7643,18 @@
         <location line="+207" />
         <source>Updated</source>
         <translation>Zaktualizowano</translation>
+    </message>
+    <message>
+        <source>Passkey name removed</source>
+        <translation>Usunięto nazwę klucza dostępu</translation>
+    </message>
+    <message>
+        <source>Passkey named %1</source>
+        <translation>Klucz dostępu nazwany %1</translation>
+    </message>
+    <message>
+        <source>Passkey for %1 removed</source>
+        <translation>Usunięto klucz dostępu dla %1</translation>
     </message>
     <message>
         <location line="-145" />

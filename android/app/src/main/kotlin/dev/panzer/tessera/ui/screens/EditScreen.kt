@@ -537,19 +537,7 @@ fun EditScreen(
             fieldsOf(kind, tags).forEach { spec ->
                 if (spec.name in BILLING_FIELDS) return@forEach
                 if (spec.name == URLS) {
-                    if (kind == Kind.NOTE && values[URLS].isNullOrBlank() && !noteWebsites) {
-                        Text(
-                            stringResource(R.string.edit_add_website),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Palette.accent,
-                            modifier = Modifier
-                                .clickable(role = Role.Button) { noteWebsites = true }
-                                .padding(vertical = 8.dp)
-                                .testTag("addNoteWebsite"),
-                        )
-                    } else {
-                        WebsitesField(values[URLS], problem = { problemOf(URLS, it) }, insist = checked, focusFirst = kind == Kind.NOTE && noteWebsites) { values[URLS] = it }
-                    }
+                    if (kind != Kind.NOTE) WebsitesField(values[URLS], problem = { problemOf(URLS, it) }, insist = checked) { values[URLS] = it }
                     return@forEach
                 }
                 TesseraTextField(
@@ -574,6 +562,7 @@ fun EditScreen(
                     },
                     insist = checked,
                     highlight = markdownHighlighting.takeIf { spec.name == NOTES && markdownOn },
+                    markdownLists = spec.name == NOTES && markdownOn,
                     trailing = when (spec.name) {
                         PASSWORD -> {
                             { IconAction(Icons.Rounded.AutoAwesome, stringResource(R.string.edit_generate), onClick = { generating = true }, tint = Palette.accent, tag = "generate") }
@@ -636,6 +625,9 @@ fun EditScreen(
                         }
                     }
                 }
+                if (noteWebsites || !values[URLS].isNullOrBlank()) {
+                    WebsitesField(values[URLS], problem = { problemOf(URLS, it) }, insist = checked, focusFirst = noteWebsites) { values[URLS] = it }
+                }
             }
             custom.forEachIndexed { index, field ->
                 TesseraTextField(
@@ -670,15 +662,28 @@ fun EditScreen(
                     }
                 }
             }
-            Text(
-                stringResource(R.string.edit_add_field),
-                style = MaterialTheme.typography.labelLarge,
-                color = Palette.accent,
-                modifier = Modifier
-                    .clickable(role = Role.Button, onClick = { newField = true })
-                    .padding(vertical = 8.dp)
-                    .testTag("addField"),
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                if (kind == Kind.NOTE && !noteWebsites && values[URLS].isNullOrBlank()) {
+                    Text(
+                        stringResource(R.string.edit_add_website),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Palette.accent,
+                        modifier = Modifier
+                            .clickable(role = Role.Button) { noteWebsites = true }
+                            .padding(vertical = 8.dp)
+                            .testTag("addNoteWebsite"),
+                    )
+                }
+                Text(
+                    stringResource(R.string.edit_add_field),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Palette.accent,
+                    modifier = Modifier
+                        .clickable(role = Role.Button, onClick = { newField = true })
+                        .padding(vertical = 8.dp)
+                        .testTag("addField"),
+                )
+            }
             if (kind == Kind.NOTE) {
                 Column {
                     SectionLabel(stringResource(R.string.edit_options))

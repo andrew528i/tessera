@@ -222,6 +222,7 @@ Rectangle {
         typedShown: (name, value) => main.api.typedShown(name, value)
         renderMarkdown: (text, link, code) => JSON.parse(main.api.markdown(text, link, code))
         looksMarkdown: text => main.api.looksMarkdown(text)
+        listEdit: (text, cursor) => JSON.parse(main.api.continueList(text, cursor))
         highlightMarkdown: (document, colors) => main.api.highlightMarkdown(document, colors)
         onLinkOpenRequested: url => main.api.openUrl(url)
         onCopyValueRequested: (value, message, sensitive) => main.api.copyValue(value, message, 0, sensitive)

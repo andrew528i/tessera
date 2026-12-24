@@ -81,6 +81,8 @@
     <string name="sync_failed">Sincronizzazione non riuscita · dettagli in Impostazioni</string>
     <string name="sync_stale">Ultima sincronizzazione: %1$s · vedi Dispositivi</string>
     <string name="sync_synced">Sincronizzato %1$s</string>
+    <string name="sync_offline_one">%1$s è offline · sincronizzato %2$s</string>
+    <string name="sync_offline_some">Alcuni dispositivi sono offline · sincronizzato %1$s</string>
     <string name="sync_never">Non ancora sincronizzato</string>
 
     <string name="setup_back">Indietro</string>

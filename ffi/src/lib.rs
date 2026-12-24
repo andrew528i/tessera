@@ -1093,6 +1093,7 @@ pub struct SyncResult {
     pub peers: u32,
     pub reached: Vec<String>,
     pub failures: Vec<String>,
+    pub offline: Vec<String>,
     pub inbox: Vec<InboxResult>,
 }
 
@@ -1593,7 +1594,7 @@ impl Tessera {
             let mut replica = self.open_replica()?;
             sync::sync(&mut replica, &invite.peer, &mut client).await
         })?;
-        Ok(SyncResult { received: report.received as u32, sent: report.sent as u32, files: report.files as u32, peers: 1, reached: vec![invite.peer], failures: Vec::new(), inbox: Vec::new() })
+        Ok(SyncResult { received: report.received as u32, sent: report.sent as u32, files: report.files as u32, peers: 1, reached: vec![invite.peer], failures: Vec::new(), offline: Vec::new(), inbox: Vec::new() })
     }
 
     pub fn peers(&self) -> Outcome<Vec<PeerInfo>> {
@@ -1964,7 +1965,7 @@ impl Tessera {
                         size: attachment.size,
                     })
                     .collect(),
-                history: item.history.len() as u32,
+                history: item.visible_history().len() as u32,
                 revision: tessera_core::item::revision(item),
                 options: item.options().into_iter().map(|(name, value)| OptionValue { name, value }).collect(),
                 markdown: item.markdown(),
@@ -2185,7 +2186,7 @@ impl Tessera {
         self.with(|vault| {
             let item = vault.item(target)?;
             Ok(item
-                .history
+                .visible_history()
                 .iter()
                 .zip(item.version_changes())
                 .rev()
@@ -2419,6 +2420,7 @@ impl Tessera {
         self.publish_profile()?;
         let mut result = SyncResult::default();
         let mut reached = std::collections::BTreeSet::new();
+        let mut away = Vec::new();
         for target in targets {
             if reached.contains(&target.fingerprint) {
                 continue;
@@ -2441,7 +2443,17 @@ impl Tessera {
                     result.files += report.files as u32;
                     reached.insert(target.fingerprint);
                 }
-                Err(error) => result.failures.push(format!("{}: {error}", target.name)),
+                Err(error) => {
+                    if matches!(error, Error::Network(_)) {
+                        away.push((target.fingerprint, target.name.clone()));
+                    }
+                    result.failures.push(format!("{}: {error}", target.name));
+                }
+            }
+        }
+        for (fingerprint, name) in away {
+            if !reached.contains(&fingerprint) && !result.offline.contains(&name) {
+                result.offline.push(name);
             }
         }
         result.peers = reached.len() as u32;
@@ -3033,6 +3045,17 @@ pub fn markdown_highlights(text: String) -> Vec<MarkdownHighlight> {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct MarkdownEdit {
+    pub text: String,
+    pub cursor: u32,
+}
+
+#[uniffi::export]
+pub fn markdown_continue_list(text: String, cursor: u32) -> Option<MarkdownEdit> {
+    tessera_core::markdown::continue_list_utf16(&text, cursor as usize).map(|edit| MarkdownEdit { text: edit.text, cursor: u32::try_from(edit.cursor).unwrap_or(u32::MAX) })
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct VerifiedHosts {
     pub package: String,
     pub hosts: Vec<String>,
@@ -3554,6 +3577,29 @@ mod tests {
         assert!(!second.is_set_up().unwrap());
         let again = folder(&two);
         assert_ne!(again.fingerprint(), old, "the phone joins anywhere as a new device");
+    }
+
+    #[test]
+    fn a_switched_off_device_is_reported_offline_and_not_as_a_failure_to_act_on() {
+        let kdf = || KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap();
+        let folder = |directory: &tempfile::TempDir| Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
+        let (one, two) = (tempfile::TempDir::new().unwrap(), tempfile::TempDir::new().unwrap());
+        let first = folder(&one);
+        first.found("correct horse battery", "Workstation", kdf()).unwrap();
+        let address = first.serve("127.0.0.1".into()).unwrap();
+        let link = first.invite(Some("Pixel".into())).unwrap().link;
+        let second = folder(&two);
+        second.pair(link, "Pixel".into(), Some(address.clone())).unwrap();
+        let target = Target { fingerprint: first.fingerprint(), name: "Workstation".into(), address };
+        let gone = Target { address: "127.0.0.1:1".into(), ..target.clone() };
+
+        let both = second.sync_with_files(vec![gone.clone(), target.clone()], false).unwrap();
+        assert_eq!((both.peers, both.offline.len()), (1, 0), "a device reached at another address is not offline");
+        first.stop_serving();
+        let off = second.sync_with_files(vec![target, gone], false).unwrap();
+        assert_eq!(off.peers, 0);
+        assert_eq!(off.offline, ["Workstation"], "the device is named once however many addresses failed");
+        assert_eq!(off.failures.len(), 2, "the transport text stays for the log");
     }
 
     #[test]

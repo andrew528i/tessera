@@ -357,7 +357,8 @@ ColumnLayout {
                                     anchors.right: parent.right
                                     anchors.rightMargin: theme.spaceS
                                     anchors.verticalCenter: parent.verticalCenter
-                                    label: versionField.change.length > 0 ? versionField.modelData.label + "  ·  " + (versionField.change === "added" ? qsTr("Added") : qsTr("Changed")) : versionField.modelData.label
+                                    label: versionField.modelData.label
+                                    badge: versionField.change.length === 0 ? "" : versionField.change === "added" ? qsTr("Added") : qsTr("Changed")
                                     source: versionField.formatted ? versionField.modelData.value : ""
                                     secret: versionField.modelData.secret
                                     renderMarkdown: history.renderMarkdown

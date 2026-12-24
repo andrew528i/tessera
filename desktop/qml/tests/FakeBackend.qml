@@ -111,6 +111,7 @@ QtObject {
         return JSON.stringify({ "blocks": blocks, "links": links, "plain": text.replace(/[#*]/g, "").trim(), "tooLarge": text.length > 60000 })
     }
     function looksMarkdown(text) { return /^(# |- )|\*\*/m.test(text) }
+    function continueList(text, cursor) { record("continueList", [text, cursor]); return "{}" }
     function highlightMarkdown(document, colors) {}
     function typedValue(name, text) { return text }
     function typedShown(name, value) { return value }

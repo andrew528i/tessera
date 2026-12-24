@@ -62,12 +62,16 @@ fn english() -> BTreeMap<&'static str, &'static str> {
         ("tray.synced", "Unlocked · synced {ago}"),
         ("tray.never-synced", "Unlocked · not synced yet"),
         ("tray.sync-failed", "Sync failed - {reason}"),
+        ("tray.offline", "{reason} is offline · synced {ago}"),
+        ("tray.offline-many", "Some devices are offline · synced {ago}"),
         ("tray.recovery", "Action needed - recover your changes"),
         ("tray.tooltip-locked", "Tessera - locked"),
         ("tray.tooltip-no-vault", "Tessera - not set up yet"),
         ("tray.tooltip-unlocked", "Tessera - unlocked"),
         ("tray.tooltip-synced", "Tessera - unlocked · synced {ago}"),
         ("tray.tooltip-sync-failed", "Tessera - sync failed: {reason}"),
+        ("tray.tooltip-offline", "Tessera - {reason} is offline · synced {ago}"),
+        ("tray.tooltip-offline-many", "Tessera - some devices are offline · synced {ago}"),
         ("tray.tooltip-recovery", "Tessera - recovery needed"),
         ("tray.open", "Open Tessera"),
         ("tray.generate", "Generate password"),
@@ -131,6 +135,7 @@ pub struct TrayModel {
     pub syncing: bool,
     pub last_sync: u64,
     pub sync_error: Option<String>,
+    pub offline: Vec<String>,
     pub recovery: bool,
     pub now: u64,
 }
@@ -148,6 +153,15 @@ impl TrayModel {
 
     fn synced_ago(&self) -> Option<u64> {
         (self.last_sync > 0).then(|| self.now.saturating_sub(self.last_sync) / 1000)
+    }
+
+    fn offline_text(&self, one: &'static str, many: &'static str) -> Option<TrayText> {
+        let age = self.synced_ago()?;
+        match self.offline.as_slice() {
+            [] => None,
+            [name] => Some(TrayText { code: one, age: Some(age), reason: Some(name.clone()) }),
+            _ => Some(TrayText::with_age(many, age)),
+        }
     }
 
     pub fn attention(&self) -> bool {
@@ -177,6 +191,9 @@ impl TrayModel {
         if self.recovery {
             return TrayText::plain("tray.recovery");
         }
+        if let Some(text) = self.offline_text("tray.offline", "tray.offline-many") {
+            return text;
+        }
         self.synced_ago().map_or_else(|| TrayText::plain("tray.never-synced"), |age| TrayText::with_age("tray.synced", age))
     }
 
@@ -192,6 +209,9 @@ impl TrayModel {
         }
         if self.recovery {
             return TrayText::plain("tray.tooltip-recovery");
+        }
+        if let Some(text) = self.offline_text("tray.tooltip-offline", "tray.tooltip-offline-many") {
+            return text;
         }
         self.synced_ago().map_or_else(|| TrayText::plain("tray.tooltip-unlocked"), |age| TrayText::with_age("tray.tooltip-synced", age))
     }
@@ -225,6 +245,20 @@ mod tests {
 
     fn labels(state: &TrayState) -> Vec<(&'static str, String, bool)> {
         state.entries.iter().map(|entry| (entry.id, entry.label.render(&English), entry.enabled)).collect()
+    }
+
+    #[test]
+    fn a_device_that_is_switched_off_is_a_quiet_line_not_an_alarm() {
+        let one = TrayModel { offline: vec!["Workstation".into()], ..model(true) }.state();
+        assert_eq!(one.icon, ICON_UNLOCKED, "an offline device needs nothing from the person");
+        assert_eq!(labels(&one)[0].1, "Workstation is offline · synced 2 min ago");
+        assert_eq!(one.tooltip.render(&English), "Tessera - Workstation is offline · synced 2 min ago");
+        let many = TrayModel { offline: vec!["Workstation".into(), "Phone".into()], ..model(true) }.state();
+        assert_eq!(labels(&many)[0].1, "Some devices are offline · synced 2 min ago");
+        let never = TrayModel { offline: vec!["Workstation".into()], last_sync: 0, ..model(true) }.state();
+        assert_eq!(labels(&never)[0].1, "Unlocked · not synced yet");
+        let failed = TrayModel { offline: vec!["Workstation".into()], sync_error: Some("Phone: the vault is damaged".into()), ..model(true) }.state();
+        assert_eq!(failed.icon, ICON_ATTENTION, "a real failure still asks for attention");
     }
 
     #[test]

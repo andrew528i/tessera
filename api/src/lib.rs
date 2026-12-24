@@ -1058,6 +1058,8 @@ pub struct Status {
     pub listening: Option<String>,
     pub last_sync: Option<u64>,
     pub sync_error: Option<String>,
+    #[serde(default)]
+    pub offline: Vec<String>,
     pub recovery: bool,
     #[serde(default)]
     pub newer_format: bool,

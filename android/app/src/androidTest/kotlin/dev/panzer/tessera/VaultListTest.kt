@@ -1,6 +1,7 @@
 package dev.panzer.tessera
 
 import android.content.ClipboardManager
+import android.content.res.Configuration
 import android.database.sqlite.SQLiteDatabase
 import android.util.Base64
 import androidx.compose.ui.geometry.Offset
@@ -37,6 +38,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import dev.panzer.tessera.data.Diagnostics
+import dev.panzer.tessera.data.NoPeers
 import java.io.File
 import java.security.MessageDigest
 import dev.panzer.tessera.data.Prompts
@@ -45,6 +47,7 @@ import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.data.generator
 import dev.panzer.tessera.ui.MainActivity
 import dev.panzer.tessera.ui.components.ALL_GROUPS
+import dev.panzer.tessera.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -724,6 +727,55 @@ class VaultListTest {
         }
         compose.waitUntil(15_000) {
             compose.onAllNodes(hasTestTag("syncStatus") and hasText(app.getString(R.string.sync_newer_format)), useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    @Test
+    fun aSwitchedOffDeviceIsAQuietOfflineLineAndNotAFailureToActOn() {
+        val device = UiDevice.getInstance(instrumentation)
+        val shots = "/sdcard/Download/wave-9-offline"
+        val failed = app.getString(R.string.sync_failed)
+        fun offline(vararg names: String): String {
+            app.vault.beforeSync = { throw NoPeers(names.toList()) }
+            assertTrue("the sync reports nobody reachable", runCatching { runBlocking { app.vault.syncNow(manual = true) } }.exceptionOrNull() is NoPeers)
+            val ago = app.getString(R.string.just_now)
+            return names.singleOrNull()?.let { app.getString(R.string.sync_offline_one, it, ago) } ?: app.getString(R.string.sync_offline_some, ago)
+        }
+        fun setTheme(mode: ThemeMode) {
+            runBlocking { app.settings.setTheme(mode) }
+            val night = mode == ThemeMode.DARK
+            compose.waitUntil(15_000) { ((compose.activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES) == night }
+        }
+        try {
+            waitFor("entries")
+            runBlocking { app.vault.syncNow(manual = true) }
+            for ((mode, folder) in listOf(ThemeMode.LIGHT to "light", ThemeMode.DARK to "dark")) {
+                setTheme(mode)
+                val one = offline("Workstation")
+                compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("syncStatus") and hasText(one), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+                assertTrue("an offline device is not a failure", compose.onAllNodes(hasText(failed), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+                compose.waitForIdle()
+                Thread.sleep(800)
+                device.executeShellCommand("mkdir -p $shots/$folder")
+                device.executeShellCommand("screencap -p $shots/$folder/01-list.png")
+                compose.onNodeWithTag("settings").performClick()
+                waitFor("syncNow")
+                compose.waitUntil(10_000) { compose.onAllNodes(hasText(one, substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+                val some = offline("Workstation", "Laptop")
+                compose.waitUntil(10_000) { compose.onAllNodes(hasText(some, substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+                assertTrue("an offline device is not a failure", compose.onAllNodes(hasText(failed, substring = true), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+                compose.waitForIdle()
+                Thread.sleep(800)
+                device.executeShellCommand("screencap -p $shots/$folder/02-settings.png")
+                device.pressBack()
+                waitFor("entries")
+            }
+            app.vault.beforeSync = null
+            runBlocking { app.vault.syncNow(manual = true) }
+            compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("syncStatus") and hasText("offline", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
+        } finally {
+            app.vault.beforeSync = null
+            runBlocking { app.settings.setTheme(ThemeMode.SYSTEM) }
         }
     }
 

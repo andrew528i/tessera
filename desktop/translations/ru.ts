@@ -3238,6 +3238,22 @@
         <source>Set up Tessera…</source>
         <translation>Настройка Tessera…</translation>
     </message>
+    <message>
+        <source>{reason} is offline · synced {ago}</source>
+        <translation>{reason} не в сети · синхронизировано {ago}</translation>
+    </message>
+    <message>
+        <source>Some devices are offline · synced {ago}</source>
+        <translation>Некоторые устройства не в сети · синхронизировано {ago}</translation>
+    </message>
+    <message>
+        <source>Tessera - {reason} is offline · synced {ago}</source>
+        <translation>Tessera - {reason} не в сети · синхронизировано {ago}</translation>
+    </message>
+    <message>
+        <source>Tessera - some devices are offline · synced {ago}</source>
+        <translation>Tessera - некоторые устройства не в сети · синхронизировано {ago}</translation>
+    </message>
 </context>
 <context>
     <name>MainWindow</name>
@@ -3506,6 +3522,14 @@
     <message>
         <source>If one is no longer in use, open Tessera with the master password and remove it in Devices.</source>
         <translation>Если какое-то больше не используется, откройте Tessera с мастер-паролем и удалите его в разделе «Устройства».</translation>
+    </message>
+    <message>
+        <source>%1 is offline · synced %2</source>
+        <translation>%1 не в сети · синхронизировано %2</translation>
+    </message>
+    <message>
+        <source>Some devices are offline · synced %1</source>
+        <translation>Некоторые устройства не в сети · синхронизировано %1</translation>
     </message>
 </context>
 <context>
@@ -6759,6 +6783,22 @@
     <message>
         <source>Markdown</source>
         <translation>Markdown</translation>
+    </message>
+    <message>
+        <source>{reason} is offline · synced {ago}</source>
+        <translation>{reason} не в сети · синхронизировано {ago}</translation>
+    </message>
+    <message>
+        <source>Some devices are offline · synced {ago}</source>
+        <translation>Некоторые устройства не в сети · синхронизировано {ago}</translation>
+    </message>
+    <message>
+        <source>Tessera - {reason} is offline · synced {ago}</source>
+        <translation>Tessera - {reason} не в сети · синхронизировано {ago}</translation>
+    </message>
+    <message>
+        <source>Tessera - some devices are offline · synced {ago}</source>
+        <translation>Tessera - некоторые устройства не в сети · синхронизировано {ago}</translation>
     </message>
 </context>
 <context>

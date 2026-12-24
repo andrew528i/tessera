@@ -799,21 +799,40 @@ impl Item {
         Ok(merged)
     }
 
+    pub fn visible_history(&self) -> &[Version] {
+        let mut end = self.history.len();
+        while end > 0 && self.unchanged_since(&self.history[end - 1]) {
+            end -= 1;
+        }
+        &self.history[..end]
+    }
+
     pub fn version_changes(&self) -> Vec<Option<Vec<FieldChange>>> {
-        self.history
+        let history = self.visible_history();
+        history
             .iter()
             .enumerate()
             .map(|(index, version)| {
-                let previous = index.checked_sub(1).map(|earlier| &self.history[earlier])?;
+                let previous = index.checked_sub(1).map(|earlier| &history[earlier])?;
                 Some(field_changes(&previous.fields, previous.options.as_ref(), &version.fields, version.options.as_ref()))
             })
             .collect()
     }
 
     pub fn current_changes(&self) -> Option<Vec<FieldChange>> {
-        let newest = self.history.last()?;
+        let newest = self.visible_history().last()?;
         let options = self.options();
         Some(field_changes(&newest.fields, newest.options.as_ref(), &self.content(), Some(&options)))
+    }
+
+    pub fn forget_unchanged(&mut self, stamp: Stamp) {
+        if self.history.last().is_some_and(|newest| newest.stamp == stamp && self.unchanged_since(newest)) {
+            self.history.pop();
+        }
+    }
+
+    fn unchanged_since(&self, version: &Version) -> bool {
+        field_changes(&version.fields, version.options.as_ref(), &self.content(), Some(&self.options())).is_empty()
     }
 
     fn trim_history(&mut self) {
@@ -1097,8 +1116,8 @@ mod tests {
     fn the_oldest_version_kept_after_trimming_is_not_compared() {
         let mut item = login();
         for round in 0..15u64 {
-            item.set(field::PASSWORD, Some(format!("p{round}")), true, stamp(round * 2 + 10, 1));
             item.remember(stamp(round * 2 + 11, 1));
+            item.set(field::PASSWORD, Some(format!("p{round}")), true, stamp(round * 2 + 11, 1));
         }
         let versions = item.version_changes();
         assert_eq!(versions.len(), MAX_HISTORY);
@@ -1138,6 +1157,58 @@ mod tests {
         let current = phone.current_changes();
         names.extend(changed(&current).into_iter().map(|(name, _)| name));
         assert!(names.contains(&field::PASSWORD) && names.contains(&field::USERNAME), "{names:?}");
+    }
+
+    #[test]
+    fn a_save_that_changes_nothing_keeps_no_version() {
+        let mut item = login();
+        item.set(field::PASSWORD, Some("same".into()), true, stamp(10, 1));
+        item.remember(stamp(20, 1));
+        item.set(field::PASSWORD, Some("same".into()), true, stamp(20, 1));
+        item.forget_unchanged(stamp(20, 1));
+        assert!(item.history.is_empty(), "the same value saved again is not a version");
+        item.remember(stamp(30, 1));
+        item.set(field::WEBSITE_ICON, Some("icon".into()), false, stamp(30, 1));
+        item.forget_unchanged(stamp(30, 1));
+        assert!(item.history.is_empty(), "icon bookkeeping is not a version");
+        item.remember(stamp(40, 1));
+        item.set(field::PASSWORD, Some("other".into()), true, stamp(40, 1));
+        item.forget_unchanged(stamp(40, 1));
+        assert_eq!(item.history.len(), 1, "a real change keeps the state before it");
+    }
+
+    #[test]
+    fn an_old_twin_of_the_current_state_is_hidden_from_the_list() {
+        let mut item = login();
+        item.set(field::PASSWORD, Some("first".into()), true, stamp(10, 1));
+        item.remember(stamp(20, 1));
+        item.set(field::PASSWORD, Some("second".into()), true, stamp(20, 1));
+        item.remember(stamp(30, 1));
+        assert_eq!(item.history.len(), 2, "a vault written before this rule holds a twin of now");
+        assert_eq!(item.visible_history().len(), 1);
+        assert_eq!(item.version_changes(), vec![None]);
+        assert_eq!(changed(&item.current_changes()), [(field::PASSWORD, FieldChangeKind::Changed)], "now names the real last change, not the twin");
+    }
+
+    #[test]
+    fn a_save_that_changes_nothing_on_one_device_gives_the_same_history_in_both_merge_orders() {
+        let mut start = login();
+        start.set(field::PASSWORD, Some("start".into()), true, stamp(10, 1));
+        let mut phone = start.clone();
+        phone.remember(stamp(20, 1));
+        phone.set(field::PASSWORD, Some("start".into()), true, stamp(20, 1));
+        phone.forget_unchanged(stamp(20, 1));
+        let mut laptop = start.clone();
+        laptop.remember(stamp(30, 2));
+        laptop.set(field::PASSWORD, Some("laptop".into()), true, stamp(30, 2));
+        laptop.forget_unchanged(stamp(30, 2));
+        let mut one = phone.clone();
+        one.merge(&laptop).unwrap();
+        let mut two = laptop.clone();
+        two.merge(&phone).unwrap();
+        assert_eq!(one.history, two.history, "both orders agree");
+        assert_eq!(one.history.len(), 1, "only the real change left a version: {:?}", one.history);
+        assert_eq!(one.visible_history().len(), 1);
     }
 
     #[test]

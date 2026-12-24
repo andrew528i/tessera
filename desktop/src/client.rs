@@ -1491,6 +1491,7 @@ fn form_fields(kind: Kind) -> impl Iterator<Item = &'static str> {
         Kind::Login => &["username", "password", "urls"],
         Kind::Card => &["card.holder", "card.number", "card.expiry", "card.cvv", "card.pin", "urls"],
         Kind::Ssh => &["ssh.public", "ssh.private", "ssh.passphrase"],
+        Kind::Note => &["urls"],
         _ => &[],
     };
     let billing: &[&str] = if kind == Kind::Card { &BILLING_FIELDS } else { &[] };
@@ -2108,6 +2109,25 @@ mod tests {
         let plain = vault.save("Plain", "login", "", "", "", json!({ "username": "me", "notes": "- [ ] not a note" })).unwrap();
         let notes = vault.client.details(&plain).unwrap().0.into_iter().find(|field| field["name"] == "notes").unwrap();
         assert_eq!(notes["revision"], "", "only a formatted note can be ticked");
+    }
+
+    #[test]
+    fn a_note_keeps_its_websites_like_a_login_and_names_them_in_history() {
+        let vault = Vault::new();
+        let note = vault.save("Recovery", "note", "", "", "", json!({ "notes": "Codes in the safe", "urls": "github.com\nhttps://github.com/settings" })).unwrap();
+        let entry = vault.entries().into_iter().find(|entry| entry["path"] == note.as_str()).unwrap();
+        assert_eq!((&entry["kind"], &entry["url"]), (&json!("note"), &json!("https://github.com")), "the list knows the site, so the icon follows the login scheme");
+        assert_eq!(entry["urls"], "https://github.com\nhttps://github.com/settings");
+        assert_eq!(entry["hasPassword"], false, "a note is never offered for typing");
+        let websites: Vec<Value> = vault.client.details(&note).unwrap().0.into_iter().filter(|field| field["name"].as_str().is_some_and(|name| name.starts_with("website:"))).map(|field| field["value"].clone()).collect();
+        assert_eq!(websites, [json!("https://github.com"), json!("https://github.com/settings")]);
+        let editable = vault.client.editable(&note).unwrap();
+        assert_eq!(editable.values["urls"], "https://github.com\nhttps://github.com/settings");
+        vault.save("Recovery", "note", "", &note, &editable.snapshot, json!({ "urls": "" })).unwrap();
+        let entry = vault.entries().into_iter().find(|entry| entry["path"] == note.as_str()).unwrap();
+        assert_eq!(entry["url"], "", "without websites the note shows its own tile again");
+        let history = vault.client.history_view(&note).unwrap();
+        assert_eq!(history["now"], json!([{ "name": "urls", "label": "Websites", "kind": "removed" }]));
     }
 
     #[test]

@@ -128,7 +128,7 @@
     <string name="browser_hint_row_title">Compilazione automatica %1$s</string>
     <string name="setup_codes_title">Codici dalle notifiche</string>
     <string name="setup_codes_text">Legge i codici monouso e i link di conferma nelle notifiche di Gmail e di altre app di posta e propone il codice mentre digiti. I codici restano in memoria per 5 minuti e non vengono mai salvati.</string>
-    <string name="hidden_add_option">Aggiungi uno spazio nascosto (facoltativo)</string>
+    <string name="hidden_add_option">Aggiungi anche uno spazio nascosto</string>
     <string name="hidden_password">Password nascosta, almeno 8 caratteri</string>
     <string name="hidden_repeat">Ripeti la password nascosta</string>
     <string name="hidden_different">La password nascosta deve essere diversa dalla password principale</string>

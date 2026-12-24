@@ -128,7 +128,7 @@
     <string name="browser_hint_row_title">Preenchimento automático do %1$s</string>
     <string name="setup_codes_title">Códigos de notificações</string>
     <string name="setup_codes_text">Lê códigos de uso único e links de confirmação em notificações do Gmail e de outros apps de e-mail e oferece o código enquanto você digita. Os códigos ficam na memória por 5 minutos e nunca são salvos.</string>
-    <string name="hidden_add_option">Adicionar um espaço oculto (opcional)</string>
+    <string name="hidden_add_option">Adicionar também um espaço oculto</string>
     <string name="hidden_password">Senha oculta, pelo menos 8 caracteres</string>
     <string name="hidden_repeat">Repita a senha oculta</string>
     <string name="hidden_different">A senha oculta deve ser diferente da senha mestra</string>

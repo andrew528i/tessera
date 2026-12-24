@@ -128,7 +128,7 @@
     <string name="browser_hint_row_title">Saisie automatique %1$s</string>
     <string name="setup_codes_title">Codes des notifications</string>
     <string name="setup_codes_text">Lit les codes à usage unique et les liens de confirmation dans les notifications de Gmail et d’autres applications de courriel, et propose le code pendant la saisie. Les codes restent en mémoire 5 minutes et ne sont jamais enregistrés.</string>
-    <string name="hidden_add_option">Ajouter un espace caché (facultatif)</string>
+    <string name="hidden_add_option">Ajouter aussi un espace caché</string>
     <string name="hidden_password">Mot de passe caché, au moins 8 caractères</string>
     <string name="hidden_repeat">Répétez le mot de passe caché</string>
     <string name="hidden_different">Le mot de passe caché doit différer du mot de passe principal</string>

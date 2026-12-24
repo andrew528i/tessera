@@ -13,6 +13,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -191,6 +193,12 @@ class MainActivity : FragmentActivity() {
 private const val PUSH_MILLIS = 340
 private val PushEasing = CubicBezierEasing(0.2f, 0.9f, 0.1f, 1f)
 
+private fun popEnter(): EnterTransition =
+    slideInHorizontally(tween(PUSH_MILLIS, easing = PushEasing)) { -it / 4 } +
+        fadeIn(tween(PUSH_MILLIS, easing = PushEasing), initialAlpha = 0.5f)
+
+private fun popExit(): ExitTransition = slideOutHorizontally(tween(PUSH_MILLIS, easing = PushEasing)) { it }
+
 @Composable
 private fun Screen(content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().background(Palette.background)) { content() }
@@ -280,11 +288,10 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
                 slideOutHorizontally(tween(PUSH_MILLIS, easing = PushEasing)) { -it / 4 } +
                     fadeOut(tween(PUSH_MILLIS, easing = PushEasing), targetAlpha = 0.5f)
             },
-            popEnterTransition = {
-                slideInHorizontally(tween(PUSH_MILLIS, easing = PushEasing)) { -it / 4 } +
-                    fadeIn(tween(PUSH_MILLIS, easing = PushEasing), initialAlpha = 0.5f)
-            },
-            popExitTransition = { slideOutHorizontally(tween(PUSH_MILLIS, easing = PushEasing)) { it } },
+            popEnterTransition = { popEnter() },
+            popExitTransition = { popExit() },
+            predictivePopEnterTransition = { popEnter() },
+            predictivePopExitTransition = { popExit() },
         ) {
             composable("vault") {
                 Screen {

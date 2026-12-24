@@ -5,8 +5,6 @@ import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +18,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Share
@@ -54,6 +55,8 @@ import dev.panzer.tessera.ui.components.IconAction
 import dev.panzer.tessera.ui.components.Panel
 import dev.panzer.tessera.ui.components.Pill
 import dev.panzer.tessera.ui.components.Ungated
+import dev.panzer.tessera.ui.components.rememberGroupFling
+import dev.panzer.tessera.ui.components.rememberTabs
 import dev.panzer.tessera.ui.components.veiled
 import dev.panzer.tessera.ui.theme.Palette
 import java.io.File
@@ -132,7 +135,6 @@ private fun activityOutcome(context: Context, activity: ActivityInfo): String {
     return parts.joinToString(" · ").ifEmpty { context.getString(R.string.import_nothing) }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun JournalScreen(onBack: () -> Unit, onMessage: (String) -> Unit, initialArea: String? = null) {
     val context = LocalContext.current
@@ -171,13 +173,11 @@ fun JournalScreen(onBack: () -> Unit, onMessage: (String) -> Unit, initialArea: 
     val allRows: List<JournalRow> = remember(actions, humanRows) {
         (actions.map { ActionRow(it) } + humanRows).sortedByDescending { it.millis }
     }
-    val shown: List<JournalRow> = remember(allRows, records, filter) {
-        when (filter) {
-            "import" -> allRows.filter { row -> row is ActionRow && row.activity.action == "import" }
-            "sync" -> allRows.filter { row -> row is HumanRow && row.kind == HumanKind.SyncFailed }
-            "technical" -> records.orEmpty().map { RecordRow(it) }.sortedByDescending { it.millis }
-            else -> allRows
-        }
+    fun rowsFor(key: String): List<JournalRow> = when (key) {
+        "import" -> allRows.filter { row -> row is ActionRow && row.activity.action == "import" }
+        "sync" -> allRows.filter { row -> row is HumanRow && row.kind == HumanKind.SyncFailed }
+        "technical" -> records.orEmpty().map { RecordRow(it) }.sortedByDescending { it.millis }
+        else -> allRows
     }
     val time = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
     val share = stringResource(R.string.log_share)
@@ -187,60 +187,70 @@ fun JournalScreen(onBack: () -> Unit, onMessage: (String) -> Unit, initialArea: 
         "sync" to stringResource(R.string.settings_sync_section),
         "technical" to stringResource(R.string.journal_filter_technical),
     )
+    val tabs = rememberTabs(filters.map { it.first }, filter) { filter = it }
 
-    LazyColumn(
-        Modifier.fillMaxSize().background(Palette.background).statusBarsPadding().navigationBarsPadding().testTag("journal"),
-        contentPadding = PaddingValues(bottom = 32.dp),
-    ) {
-        item {
-            Header(stringResource(R.string.journal_title), onBack) {
-                if (!records.isNullOrEmpty() || actions.isNotEmpty()) {
-                    IconAction(Icons.Rounded.Share, share, {
-                        scope.launch {
-                            val file = withContext(Dispatchers.IO) { Diagnostics.export(File(context.cacheDir, Diagnostics.SHARED), actions) }
-                            val send = Intent(Intent.ACTION_SEND)
-                                .setType("text/plain")
-                                .putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(context, "${context.packageName}.files", file))
-                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            context.startActivity(Intent.createChooser(send, share))
-                        }
-                    }, tag = "logShare")
-                }
+    Column(Modifier.fillMaxSize().background(Palette.background).statusBarsPadding().navigationBarsPadding().testTag("journal")) {
+        Header(stringResource(R.string.journal_title), onBack) {
+            if (!records.isNullOrEmpty() || actions.isNotEmpty()) {
+                IconAction(Icons.Rounded.Share, share, {
+                    scope.launch {
+                        val file = withContext(Dispatchers.IO) { Diagnostics.export(File(context.cacheDir, Diagnostics.SHARED), actions) }
+                        val send = Intent(Intent.ACTION_SEND)
+                            .setType("text/plain")
+                            .putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(context, "${context.packageName}.files", file))
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        context.startActivity(Intent.createChooser(send, share))
+                    }
+                }, tag = "logShare")
             }
         }
         if (records != null) {
-            item {
-                FlowRow(
-                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+            LazyRow(
+                state = tabs.pills,
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(vertical = 8.dp).testTag("logAreas"),
+            ) {
+                items(filters, key = { it.first }) { (tag, label) ->
+                    Pill(label, filter == tag, { tabs.show(tag) }, tag = "logArea:$tag")
+                }
+            }
+            HorizontalPager(
+                state = tabs.pager,
+                flingBehavior = rememberGroupFling(tabs.pager),
+                key = { tabs.key(it) },
+                verticalAlignment = Alignment.Top,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            ) { page ->
+                val key = tabs.key(page)
+                val shown = remember(allRows, records, key) { rowsFor(key) }
+                LazyColumn(
+                    Modifier.fillMaxSize().testTag(if (page == tabs.pager.currentPage) "journalRows" else "journalRows:$key"),
+                    contentPadding = PaddingValues(bottom = 32.dp),
                 ) {
-                    filters.forEach { (tag, label) ->
-                        Pill(label, filter == tag, { filter = tag }, tag = "logArea:$tag")
+                    if (shown.isEmpty()) {
+                        item {
+                            Text(
+                                stringResource(R.string.log_empty),
+                                color = Palette.muted,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp).testTag("logEmpty"),
+                            )
+                        }
+                    }
+                    itemsIndexed(shown) { index, row ->
+                        if (index > 0 && row !is ActionRow && shown[index - 1] !is ActionRow) JournalDivider()
+                        when (row) {
+                            is ActionRow -> ActionCard(row.activity, time.format(Date(row.millis)), currentDevice) { undoing = row.activity }
+                            is HumanRow -> HumanEvent(row, time.format(Date(row.millis)))
+                            is RecordRow -> Record(row.record, time.format(Date(row.millis)))
+                        }
+                    }
+                    error?.let { message ->
+                        item { Text(message, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(20.dp)) }
                     }
                 }
             }
-        }
-        if (records != null && shown.isEmpty()) {
-            item {
-                Text(
-                    stringResource(R.string.log_empty),
-                    color = Palette.muted,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp).testTag("logEmpty"),
-                )
-            }
-        }
-        itemsIndexed(shown) { index, row ->
-            if (index > 0 && row !is ActionRow && shown[index - 1] !is ActionRow) JournalDivider()
-            when (row) {
-                is ActionRow -> ActionCard(row.activity, time.format(Date(row.millis)), currentDevice) { undoing = row.activity }
-                is HumanRow -> HumanEvent(row, time.format(Date(row.millis)))
-                is RecordRow -> Record(row.record, time.format(Date(row.millis)))
-            }
-        }
-        error?.let { message ->
-            item { Text(message, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(20.dp)) }
         }
     }
 

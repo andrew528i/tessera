@@ -549,7 +549,7 @@ class BackupFlowTest {
         waitFor("journal")
         waitFor("logArea:import")
         compose.onNodeWithTag("logArea:import").performSemanticsAction(SemanticsActions.OnClick)
-        waitFor("undo:${activity.id}")
+        compose.waitUntil(15_000) { compose.onAllNodes(hasTestTag("undo:${activity.id}"), useUnmergedTree = true).fetchSemanticsNodes().size == 1 }
         compose.onNodeWithTag("undo:${activity.id}").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         waitForText("go back to their previous version")
         compose.onNodeWithTag("undoConfirm").performClick()

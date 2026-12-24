@@ -259,5 +259,16 @@
   },
   "noCardsBody": {
     "message": "Dodaj kartę w aplikacji Tessera, aby wypełnić ją tutaj."
+  },
+  "codeFilled": {
+    "message": "Wpisano kod z $TITLE$",
+    "placeholders": {
+      "title": {
+        "content": "$1"
+      }
+    }
+  },
+  "undoFill": {
+    "message": "Cofnij"
   }
 }

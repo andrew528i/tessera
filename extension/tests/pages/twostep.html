@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Sign in</title>
+</head>
+<body>
+  <h1>Sign in</h1>
+  <main id="step">
+    <form id="login" onsubmit="return false">
+      <label>Email <input type="email" id="username" name="email" autocomplete="username"></label>
+      <label>Password <input type="password" id="password" name="password" autocomplete="current-password"></label>
+      <button type="submit" id="next">Sign in</button>
+    </form>
+  </main>
+  <script>
+    const boxes = [0, 1, 2, 3, 4, 5].map((index) => `<input type="text" id="d${index}" name="digit${index}" inputmode="numeric" maxlength="1" aria-label="Digit ${index + 1}">`).join("");
+    const steps = {
+      code: '<form onsubmit="return false"><label>Authentication code <input type="text" id="code" name="otp" autocomplete="one-time-code" inputmode="numeric" maxlength="6"></label><button type="submit">Verify</button></form>',
+      boxes: `<form onsubmit="return false"><p>Enter the 6-digit code from your authenticator app</p>${boxes}<button type="submit">Verify</button></form>`,
+    };
+    document.getElementById("login").addEventListener("submit", () => {
+      document.title = "Two-step verification";
+      document.querySelector("h1").textContent = "Two-step verification";
+      document.getElementById("step").innerHTML = steps[new URLSearchParams(location.search).get("step") ?? "code"];
+      document.querySelector("#step input").focus();
+    });
+  </script>
+</body>
+</html>

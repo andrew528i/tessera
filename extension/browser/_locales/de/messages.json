@@ -259,5 +259,16 @@
   },
   "noCardsBody": {
     "message": "Fügen Sie in der Tessera-App eine Karte hinzu, um sie hier auszufüllen."
+  },
+  "codeFilled": {
+    "message": "Code aus „$TITLE$“ eingesetzt",
+    "placeholders": {
+      "title": {
+        "content": "$1"
+      }
+    }
+  },
+  "undoFill": {
+    "message": "Rückgängig"
   }
 }

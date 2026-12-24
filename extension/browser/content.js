@@ -10,6 +10,8 @@
   const GESTURE_MILLIS = 1000;
   const MENU_ORIGIN = extension.runtime.getURL("").replace(/\/$/, "");
   const RETRY_MILLIS = 3000;
+  const NOTICE_MILLIS = 6000;
+  const CODE_BOXES = 4;
   const LIKELY = /pass|login|log-in|signin|sign-in|user|email|e-mail|mail|account|ident|phone|otp|one-time|2fa|code|card|cc-|cvc|cvv|csc|expir|логин|почт|пароль|карт|passwort|kennwort|benutzer|correo|contraseña|tarjeta|mot de passe|identifiant|carte|utente|carta|hasło|karta|senha|cartão|パスワード|メール|カード/i;
   const host = document.createElement("tessera-inline");
   const shadow = host.attachShadow({ mode: "closed" });
@@ -17,11 +19,24 @@
   style.textContent = `
     :host { all: initial; position: fixed; inset: 0 auto auto 0; z-index: 2147483647; }
     iframe { all: initial; position: fixed; border: 0; border-radius: 12px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.26); color-scheme: normal; }
+    .notice { all: initial; position: fixed; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: ${MENU_WIDTH}px; padding: 10px 8px 10px 14px; border-radius: 12px; background: #f4f5f7; color: #16181b; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.26); font: 13px/1.35 system-ui, sans-serif; }
+    .words { all: initial; display: flex; flex-direction: column; flex: 1; min-width: 0; }
+    .words strong, .words span { all: initial; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; font: 600 13px/1.35 system-ui, sans-serif; }
+    .words span { color: #626873; font: 12px/1.35 system-ui, sans-serif; }
+    .notice button { all: initial; flex: none; cursor: pointer; padding: 6px 10px; border-radius: 6px; color: #2f6feb; font: 600 13px/1.35 system-ui, sans-serif; }
+    .notice button:hover, .notice button:focus-visible { background: #e6e9ef; }
+    @media (prefers-color-scheme: dark) {
+      .notice { background: #141619; color: #edeff2; }
+      .words span { color: #8c919a; }
+      .notice button { color: #3d8bfd; }
+      .notice button:hover, .notice button:focus-visible { background: #23272c; }
+    }
   `;
   shadow.append(style);
   const state = {
     elements: [],
     offers: new Map(),
+    known: new Map(),
     planned: [],
     field: null,
     menu: null,
@@ -36,9 +51,11 @@
     locked: false,
     lockedOffered: false,
     invited: null,
-    highlightFirst: false,
+    highlightKey: null,
     highlighted: false,
     queued: [],
+    notice: null,
+    noticeTimer: 0,
   };
   const gesture = { target: null, at: 0, tabbed: 0 };
   const dismissed = new WeakSet();
@@ -61,7 +78,7 @@
   }
 
   function worthAsking(form) {
-    return form.fields.some(
+    return form.fields.filter((field) => field.max_length === 1).length >= CODE_BOXES || form.fields.some(
       (field) =>
         field.type === "password" ||
         field.type === "tel" ||
@@ -95,10 +112,15 @@
       state.retry = Boolean(reply?.retry);
       state.retried = Date.now();
       state.locked = Boolean(reply?.locked);
-      state.planned = (reply?.roles ?? []).map((role, index) => ({ index, role, offer: offerFor(role, reply) })).filter((plan) => plan.offer);
+      state.planned = (reply?.roles ?? []).map((role, index) => ({ index, role, offer: offerFor(role, reply) })).filter((plan) => plan.role);
       remap(elements);
       const active = deepActive();
       if (active && state.offers.has(active)) {
+        if (reply?.coding) {
+          state.invited = null;
+        } else if (state.field !== active && document.hasFocus()) {
+          state.invited = active;
+        }
         state.field = active;
         invite();
       } else if (state.field && !state.offers.has(state.field)) {
@@ -118,7 +140,8 @@
 
   function remap(elements) {
     state.elements = elements;
-    state.offers = new Map(state.planned.filter((plan) => elements[plan.index]).map((plan) => [elements[plan.index], plan]));
+    state.known = new Map(state.planned.filter((plan) => elements[plan.index]).map((plan) => [elements[plan.index], plan]));
+    state.offers = new Map([...state.known].filter(([, plan]) => plan.offer));
   }
 
   function refresh() {
@@ -242,21 +265,21 @@
       state.menu = null;
       state.token = null;
       state.shownAt = 0;
-      state.highlightFirst = false;
+      state.highlightKey = null;
       state.highlighted = false;
       state.queued = [];
       runtime.sendMessage({ op: "page-close" }).catch(() => {});
     }
   }
 
-  async function openMenu(focus) {
+  async function openMenu(key) {
     const offer = state.offers.get(state.field);
-    if (focus) {
-      state.highlightFirst = true;
+    if (key) {
+      state.highlightKey = key;
     }
     if (!offer || state.menu || state.opening) {
-      if (focus && state.menu) {
-        steer("ArrowDown");
+      if (key && state.menu) {
+        steer(key);
       }
       return;
     }
@@ -278,8 +301,8 @@
         const queued = state.queued;
         state.queued = [];
         queued.forEach(tell);
-        if (state.highlightFirst && !queued.length) {
-          steer("ArrowDown");
+        if (state.highlightKey && !queued.length) {
+          steer(state.highlightKey);
         }
       });
       state.menu = menu;
@@ -290,6 +313,61 @@
     } finally {
       state.opening = false;
     }
+  }
+
+  function closeNotice() {
+    clearTimeout(state.noticeTimer);
+    state.notice?.remove();
+    state.notice = null;
+  }
+
+  function unfill() {
+    const inputs = tesseraPage("elements");
+    const fields = (globalThis.tesseraFilled?.indexes ?? []).map((index) => inputs[index]).filter(Boolean);
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+    for (const field of fields) {
+      setter.call(field, "");
+      field.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+      field.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+    }
+    globalThis.tesseraFilled = null;
+    closeNotice();
+    fields[0]?.focus();
+  }
+
+  function notify(message) {
+    closeNotice();
+    const notice = document.createElement("div");
+    notice.className = "notice";
+    notice.setAttribute("role", "status");
+    const words = document.createElement("div");
+    words.className = "words";
+    const title = document.createElement("strong");
+    title.textContent = extension.i18n.getMessage("codeFilled", [message.title]);
+    words.append(title);
+    if (message.username) {
+      const who = document.createElement("span");
+      who.textContent = message.username;
+      words.append(who);
+    }
+    const undo = document.createElement("button");
+    undo.type = "button";
+    undo.textContent = extension.i18n.getMessage("undoFill");
+    undo.addEventListener("click", (event) => event.isTrusted && unfill());
+    notice.append(words, undo);
+    const field = deepActive();
+    if (field?.localName === "input") {
+      const box = frameBox(field);
+      notice.style.left = `${Math.round(Math.max(8, Math.min(box.left, innerWidth - MENU_WIDTH - 16)))}px`;
+      notice.style.top = `${Math.round(box.bottom + 70 > innerHeight && box.top > 70 ? box.top - 64 : box.bottom + 6)}px`;
+    } else {
+      notice.style.right = "16px";
+      notice.style.top = "16px";
+    }
+    state.notice = notice;
+    attach();
+    shadow.append(notice);
+    state.noticeTimer = setTimeout(closeNotice, NOTICE_MILLIS);
   }
 
   function unobscured() {
@@ -344,19 +422,23 @@
     if (target?.localName !== "input" && target?.localName !== "select") {
       return;
     }
+    const user = byUser(target);
     if (state.field !== target) {
       closeMenu();
-      state.highlightFirst = false;
+      state.highlightKey = null;
+      if (user) {
+        dismissed.delete(target);
+      }
     }
     state.field = target;
-    state.invited = byUser(target) ? target : null;
+    state.invited = user ? target : null;
     if (!state.offers.has(target) && state.planned.length) {
       refresh();
     }
     if (state.offers.has(target)) {
       invite();
     } else {
-      scan(state.retry && Date.now() - state.retried > RETRY_MILLIS);
+      scan(state.known.has(target) || (state.retry && Date.now() - state.retried > RETRY_MILLIS));
     }
   }
 
@@ -383,6 +465,7 @@
     }
     gesture.target = target;
     gesture.at = performance.now();
+    closeNotice();
     if (state.menu && target !== state.field) {
       dismiss();
     }
@@ -390,7 +473,11 @@
     globalThis.tesseraFilledFields?.delete(target);
     if (target === state.field) {
       state.invited = target;
-      invite();
+      if (state.offers.has(target)) {
+        invite();
+      } else if (state.known.has(target)) {
+        scan(true);
+      }
     }
   }
 
@@ -406,11 +493,17 @@
       return;
     }
     const plain = !event.ctrlKey && !event.metaKey && !event.shiftKey;
+    const arrow = event.key === "ArrowDown" || event.key === "ArrowUp";
     const handled = (() => {
-      if (event.altKey && event.key === "ArrowDown") {
+      if (arrow && !state.menu && plain && state.known.has(state.field)) {
         dismissed.delete(state.field);
+        globalThis.tesseraFilledFields?.delete(state.field);
         state.invited = state.field;
-        openMenu(true);
+        if (!state.offers.has(state.field)) {
+          scan(true);
+          return false;
+        }
+        openMenu(event.altKey ? "ArrowDown" : event.key);
         return true;
       }
       if (!state.menu || !plain || event.altKey) {
@@ -440,6 +533,8 @@
   function typed(event) {
     if (event.isTrusted) {
       globalThis.tesseraTyped = performance.now();
+      globalThis.tesseraTypedFields ??= new WeakSet();
+      globalThis.tesseraTypedFields.add(event.composedPath()[0]);
     }
     if (event.isTrusted && event.composedPath()[0] === state.field && state.menu && state.field.type !== "password") {
       tell({ op: "menu-filter", text: state.field.value.slice(0, 200) });
@@ -526,6 +621,9 @@
     if (message?.op === "size" && state.menu && message.token === state.token) {
       state.menu.style.height = `${Math.round(Math.min(MENU_HEIGHT.most, Math.max(MENU_HEIGHT.least, message.height)))}px`;
       place();
+    } else if (message?.op === "code-filled" && typeof message.title === "string") {
+      closeMenu();
+      notify(message);
     } else if (message?.op === "highlight" && state.menu && message.token === state.token) {
       state.highlighted = true;
     } else if (message?.op === "close") {

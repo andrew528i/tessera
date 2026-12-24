@@ -338,5 +338,11 @@ async function start() {
   }
 }
 
+addEventListener("focus", () => {
+  if (document.activeElement === document.body) {
+    (node("unlock") ?? (node("search-box").hidden ? null : node("search")))?.focus();
+  }
+});
+
 translate();
 start();

@@ -54,6 +54,10 @@ async function remember(tabId, origin, login, partial) {
   await keep("remembered", tabId, { origin, id: login.id, totp: Boolean(login.totp), partial, at: Date.now() });
 }
 
+function phoneFirst(logins, phone) {
+  return phone ? [...logins].sort((left, right) => phoneLike(right.username) - phoneLike(left.username)) : logins;
+}
+
 async function inline(form, sender) {
   const tabId = sender.tab.id;
   const origin = pageOrigin(sender.url);
@@ -84,15 +88,38 @@ async function inline(form, sender) {
     return { roles: [], retry: true };
   }
   const continued = memory && judged.ok.continues ? logins.ok.find((login) => login.id === memory.id) : undefined;
-  const ordered = phoneLogins ? [...logins.ok].sort((left, right) => phoneLike(right.username) - phoneLike(left.username)) : logins.ok;
-  await keep("page", tabId, { origin, logins: ordered, cards: cards.ok, continued: continued?.id ?? null, partial: Boolean(memory?.partial) });
+  await keep("page", tabId, { origin, logins: phoneFirst(logins.ok, phoneLogins), phone: phoneLogins, cards: cards.ok, continued: continued?.id ?? null, partial: Boolean(memory?.partial) });
+  const coding = Boolean(judged.ok.sure_code && continued?.totp && !memory.coded);
+  if (coding) {
+    await keep("remembered", tabId, { ...memory, coded: true });
+    autoCode(tabId, origin, continued).catch(() => {});
+  }
   return {
+    coding,
     roles: roles.map((role) => (role && (role.startsWith("card_") || role.startsWith("billing_")) && !wantsCard ? null : role)),
     logins: logins.ok.length,
     codes: logins.ok.some((login) => login.totp),
     cards: cards.ok.length,
     continued: continued ? { totp: continued.totp } : null,
   };
+}
+
+async function autoCode(tabId, origin, login) {
+  const page = await settledPage(tabId, origin);
+  if (!page) {
+    return;
+  }
+  const reply = await ask(fillRequest(origin, login, page, null, false));
+  const values = reply.ok?.values ?? [];
+  const indexes = values.map((value) => value.index);
+  if (!values.length || (await inPage(tabId, "untouched", origin, page.signature, indexes)) !== true) {
+    return;
+  }
+  if ((await inPage(tabId, "fill", origin, page.signature, values)) !== true) {
+    return;
+  }
+  ask({ op: "used", id: login.id });
+  extension.tabs.sendMessage(tabId, { op: "code-filled", title: login.title || new URL(origin).host, username: login.username ?? "" }, { frameId: 0 }).catch(() => {});
 }
 
 async function visible(tabId, token) {
@@ -199,18 +226,17 @@ async function menuItems(message, sender) {
   if (!menu || menu.token !== message.token || !page) {
     return null;
   }
-  if (page.locked) {
-    const reply = menu.kind === "card" ? await ask({ op: "cards" }) : await ask({ op: "logins", origin: page.origin });
-    if (reply.error === "locked") {
-      return { locked: true, site: new URL(page.origin).host };
-    }
-    if (reply.error) {
-      await keep("page", sender.tab.id, null);
-      return { error: reply.error };
-    }
-    page = { ...page, locked: false, logins: menu.kind === "card" ? [] : reply.ok, cards: menu.kind === "card" ? reply.ok : [] };
-    await keep("page", sender.tab.id, page);
+  const reply = menu.kind === "card" ? await ask({ op: "cards" }) : await ask({ op: "logins", origin: page.origin });
+  if (reply.error === "locked") {
+    await keep("page", sender.tab.id, { ...page, locked: true });
+    return { locked: true, site: new URL(page.origin).host };
   }
+  if (reply.error) {
+    await keep("page", sender.tab.id, null);
+    return { error: reply.error };
+  }
+  page = menu.kind === "card" ? { ...page, locked: false, cards: reply.ok } : { ...page, locked: false, logins: phoneFirst(reply.ok, page.phone) };
+  await keep("page", sender.tab.id, page);
   return { kind: menu.kind, role: menu.role, site: new URL(page.origin).host, logins: page.logins, cards: page.cards, continued: page.continued, partial: page.partial };
 }
 

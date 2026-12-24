@@ -259,5 +259,16 @@
   },
   "noCardsBody": {
     "message": "Add a card in the Tessera app to fill it here."
+  },
+  "codeFilled": {
+    "message": "Code from $TITLE$ filled",
+    "placeholders": {
+      "title": {
+        "content": "$1"
+      }
+    }
+  },
+  "undoFill": {
+    "message": "Undo"
   }
 }

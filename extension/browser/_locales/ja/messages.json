@@ -259,5 +259,16 @@
   },
   "noCardsBody": {
     "message": "ここで入力するには Tessera アプリでカードを追加してください。"
+  },
+  "codeFilled": {
+    "message": "$TITLE$ のコードを入力しました",
+    "placeholders": {
+      "title": {
+        "content": "$1"
+      }
+    }
+  },
+  "undoFill": {
+    "message": "元に戻す"
   }
 }

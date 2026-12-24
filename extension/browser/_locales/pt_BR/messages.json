@@ -259,5 +259,16 @@
   },
   "noCardsBody": {
     "message": "Adicione um cartão no app Tessera para preenchê-lo aqui."
+  },
+  "codeFilled": {
+    "message": "Código de $TITLE$ preenchido",
+    "placeholders": {
+      "title": {
+        "content": "$1"
+      }
+    }
+  },
+  "undoFill": {
+    "message": "Desfazer"
   }
 }

@@ -259,5 +259,16 @@
   },
   "noCardsBody": {
     "message": "Добавьте карту в приложении Tessera, чтобы заполнять её здесь."
+  },
+  "codeFilled": {
+    "message": "Код из «$TITLE$» подставлен",
+    "placeholders": {
+      "title": {
+        "content": "$1"
+      }
+    }
+  },
+  "undoFill": {
+    "message": "Отменить"
   }
 }

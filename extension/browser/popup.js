@@ -206,6 +206,7 @@ async function copy(login, field) {
   }
   try {
     await navigator.clipboard.writeText(reply.ok);
+    ask({ op: "used", id: login.id });
     const cleared = await extension.runtime.sendMessage({ op: "forget", value: reply.ok }).catch(() => null);
     toast(cleared?.ok ? `${text(COPIED[field])} ${text("clearsSoon", String(CLEAR_SECONDS))}` : text(COPIED[field]));
   } catch {
@@ -336,6 +337,12 @@ async function start() {
     render();
   }
 }
+
+addEventListener("focus", () => {
+  if (document.activeElement === document.body) {
+    (node("unlock") ?? (node("search-box").hidden ? null : node("search")))?.focus();
+  }
+});
 
 translate();
 start();

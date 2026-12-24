@@ -10,6 +10,11 @@
   const GESTURE_MILLIS = 1000;
   const MENU_ORIGIN = extension.runtime.getURL("").replace(/\/$/, "");
   const RETRY_MILLIS = 3000;
+  const NOTICE_MILLIS = 6000;
+  const ASK_MILLIS = 30000;
+  const SENT_MILLIS = 3000;
+  const SEEN_MILLIS = 1500;
+  const CODE_BOXES = 4;
   const LIKELY = /pass|login|log-in|signin|sign-in|user|email|e-mail|mail|account|ident|phone|otp|one-time|2fa|code|card|cc-|cvc|cvv|csc|expir|логин|почт|пароль|карт|passwort|kennwort|benutzer|correo|contraseña|tarjeta|mot de passe|identifiant|carte|utente|carta|hasło|karta|senha|cartão|パスワード|メール|カード/i;
   const host = document.createElement("tessera-inline");
   const shadow = host.attachShadow({ mode: "closed" });
@@ -17,11 +22,32 @@
   style.textContent = `
     :host { all: initial; position: fixed; inset: 0 auto auto 0; z-index: 2147483647; }
     iframe { all: initial; position: fixed; border: 0; border-radius: 12px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.26); color-scheme: normal; }
+    .notice { all: initial; position: fixed; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: ${MENU_WIDTH}px; padding: 10px 8px 10px 14px; border-radius: 12px; background: #f4f5f7; color: #16181b; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.26); font: 13px/1.35 system-ui, sans-serif; }
+    .words { all: initial; display: flex; flex-direction: column; flex: 1; min-width: 0; }
+    .words strong, .words span { all: initial; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; font: 600 13px/1.35 system-ui, sans-serif; }
+    .words span { color: #626873; font: 12px/1.35 system-ui, sans-serif; }
+    .notice.ask { flex-wrap: wrap; row-gap: 8px; padding: 12px 10px 10px 14px; }
+    .notice.ask .words { flex-basis: 100%; }
+    .notice.ask .words strong { white-space: normal; }
+    .actions { all: initial; display: flex; flex-wrap: wrap; justify-content: flex-end; flex: none; gap: 4px; max-width: 100%; margin-left: auto; }
+    .notice button { all: initial; flex: none; cursor: pointer; padding: 6px 10px; border-radius: 6px; color: #2f6feb; font: 600 13px/1.35 system-ui, sans-serif; white-space: nowrap; }
+    .notice button:hover, .notice button:focus-visible { background: #e6e9ef; }
+    .notice button.primary { background: #2f6feb; color: #ffffff; }
+    .notice button.primary:hover, .notice button.primary:focus-visible { background: #2a63d4; }
+    @media (prefers-color-scheme: dark) {
+      .notice { background: #141619; color: #edeff2; }
+      .words span { color: #8c919a; }
+      .notice button { color: #3d8bfd; }
+      .notice button:hover, .notice button:focus-visible { background: #23272c; }
+      .notice button.primary { background: #3d8bfd; color: #ffffff; }
+      .notice button.primary:hover, .notice button.primary:focus-visible { background: #3279e0; }
+    }
   `;
   shadow.append(style);
   const state = {
     elements: [],
     offers: new Map(),
+    known: new Map(),
     planned: [],
     field: null,
     menu: null,
@@ -36,11 +62,15 @@
     locked: false,
     lockedOffered: false,
     invited: null,
-    highlightFirst: false,
+    highlightKey: null,
     highlighted: false,
     queued: [],
+    notice: null,
+    noticeId: null,
+    noticeTimer: 0,
   };
   const gesture = { target: null, at: 0, tabbed: 0 };
+  const sent = { values: [], timer: 0 };
   const dismissed = new WeakSet();
   const listening = new WeakSet();
 
@@ -54,6 +84,9 @@
     if (role === "code") {
       return reply.continued?.totp || reply.codes ? "login" : null;
     }
+    if (role === "new_password") {
+      return reply.generate ? "generate" : null;
+    }
     if (role && (role.startsWith("card_") || role.startsWith("billing_"))) {
       return reply.cards > 0 ? "card" : null;
     }
@@ -61,7 +94,7 @@
   }
 
   function worthAsking(form) {
-    return form.fields.some(
+    return form.fields.filter((field) => field.max_length === 1).length >= CODE_BOXES || form.fields.some(
       (field) =>
         field.type === "password" ||
         field.type === "tel" ||
@@ -88,6 +121,7 @@
       if (!page.form.fields.length || !worthAsking(page.form)) {
         state.planned = [];
         state.offers.clear();
+        state.known.clear();
         leave();
         return;
       }
@@ -95,10 +129,15 @@
       state.retry = Boolean(reply?.retry);
       state.retried = Date.now();
       state.locked = Boolean(reply?.locked);
-      state.planned = (reply?.roles ?? []).map((role, index) => ({ index, role, offer: offerFor(role, reply) })).filter((plan) => plan.offer);
+      state.planned = (reply?.roles ?? []).map((role, index) => ({ index, role, offer: offerFor(role, reply) })).filter((plan) => plan.role);
       remap(elements);
       const active = deepActive();
       if (active && state.offers.has(active)) {
+        if (reply?.coding) {
+          state.invited = null;
+        } else if (state.field !== active && document.hasFocus()) {
+          state.invited = active;
+        }
         state.field = active;
         invite();
       } else if (state.field && !state.offers.has(state.field)) {
@@ -118,7 +157,8 @@
 
   function remap(elements) {
     state.elements = elements;
-    state.offers = new Map(state.planned.filter((plan) => elements[plan.index]).map((plan) => [elements[plan.index], plan]));
+    state.known = new Map(state.planned.filter((plan) => elements[plan.index]).map((plan) => [elements[plan.index], plan]));
+    state.offers = new Map([...state.known].filter(([, plan]) => plan.offer));
   }
 
   function refresh() {
@@ -242,21 +282,21 @@
       state.menu = null;
       state.token = null;
       state.shownAt = 0;
-      state.highlightFirst = false;
+      state.highlightKey = null;
       state.highlighted = false;
       state.queued = [];
       runtime.sendMessage({ op: "page-close" }).catch(() => {});
     }
   }
 
-  async function openMenu(focus) {
+  async function openMenu(key) {
     const offer = state.offers.get(state.field);
-    if (focus) {
-      state.highlightFirst = true;
+    if (key) {
+      state.highlightKey = key;
     }
     if (!offer || state.menu || state.opening) {
-      if (focus && state.menu) {
-        steer("ArrowDown");
+      if (key && state.menu) {
+        steer(key);
       }
       return;
     }
@@ -277,10 +317,11 @@
         state.shownAt = performance.now();
         const queued = state.queued;
         state.queued = [];
-        queued.forEach(tell);
-        if (state.highlightFirst && !queued.length) {
-          steer("ArrowDown");
+        if (state.highlightKey && !queued.some((message) => message.key?.startsWith("Arrow"))) {
+          queued.unshift({ op: "menu-key", key: state.highlightKey });
+          state.highlighted = true;
         }
+        queued.forEach(tell);
       });
       state.menu = menu;
       attach();
@@ -292,25 +333,108 @@
     }
   }
 
-  function unobscured() {
-    const menu = state.menu;
-    if (!menu || document.visibilityState !== "visible") {
-      return false;
+  function closeNotice() {
+    clearTimeout(state.noticeTimer);
+    state.notice?.remove();
+    state.notice = null;
+  }
+
+  function unfill() {
+    const inputs = tesseraPage("elements");
+    const fields = (globalThis.tesseraFilled?.indexes ?? []).map((index) => inputs[index]).filter(Boolean);
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+    for (const field of fields) {
+      setter.call(field, "");
+      field.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+      field.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
     }
-    for (let node = menu; node; node = node.parentElement ?? node.getRootNode().host) {
-      const look = getComputedStyle(node);
-      if (look.opacity !== "1" || look.visibility !== "visible" || look.display === "none" || (look.filter !== "none" && node !== menu)) {
-        return false;
-      }
-      if (node === document.documentElement) {
-        break;
-      }
+    globalThis.tesseraFilled = null;
+    closeNotice();
+    fields[0]?.focus();
+  }
+
+  function notice({ title, detail, actions, millis, expire }) {
+    closeNotice();
+    const notice = document.createElement("div");
+    notice.className = actions.length > 1 ? "notice ask" : "notice";
+    notice.setAttribute("role", actions.length > 1 ? "alertdialog" : "status");
+    const words = document.createElement("div");
+    words.className = "words";
+    const heading = document.createElement("strong");
+    heading.textContent = title;
+    words.append(heading);
+    if (detail) {
+      const more = document.createElement("span");
+      more.textContent = detail;
+      words.append(more);
     }
-    const box = menu.getBoundingClientRect();
-    if (box.width < MENU_WIDTH - 1 || box.height < 60) {
-      return false;
+    const buttons = document.createElement("div");
+    buttons.className = "actions";
+    for (const { label, run, primary } of actions) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      button.className = primary ? "primary" : "";
+      button.addEventListener("click", (event) => {
+        if (event.isTrusted) {
+          closeNotice();
+          run();
+        }
+      });
+      buttons.append(button);
     }
-    return [[0.5, 0.5], [0.2, 0.3], [0.8, 0.8]].every(([x, y]) => document.elementFromPoint(box.left + box.width * x, box.top + box.height * y) === host);
+    notice.append(words, buttons);
+    const field = deepActive();
+    if (field?.localName === "input" && state.offers.has(field)) {
+      const box = frameBox(field);
+      notice.style.left = `${Math.round(Math.max(8, Math.min(box.left, innerWidth - MENU_WIDTH - 16)))}px`;
+      notice.style.top = `${Math.round(box.bottom + 70 > innerHeight && box.top > 70 ? box.top - 64 : box.bottom + 6)}px`;
+    } else {
+      notice.style.right = "16px";
+      notice.style.top = "16px";
+    }
+    state.notice = notice;
+    attach();
+    shadow.append(notice);
+    state.noticeTimer = setTimeout(() => {
+      closeNotice();
+      expire?.();
+    }, millis);
+  }
+
+  function codeFilled(message) {
+    notice({
+      title: extension.i18n.getMessage("codeFilled", [message.title]),
+      detail: message.username,
+      actions: [{ label: extension.i18n.getMessage("undoFill"), run: unfill }],
+      millis: NOTICE_MILLIS,
+    });
+  }
+
+  function prompted(message) {
+    if (state.notice && state.noticeId === message.id) {
+      return;
+    }
+    const text = (name, ...values) => extension.i18n.getMessage(name, values);
+    const answer = (value) => () => runtime.sendMessage({ op: "prompt-answer", id: message.id, answer: value }).catch(() => {});
+    const later = { label: text("notNow"), run: answer("dismiss") };
+    const who = [message.username, message.host].filter(Boolean).join(" · ");
+    const entry = [message.title, message.username].filter(Boolean).join(" · ");
+    const kinds = {
+      save: { title: text("saveAsk"), detail: who, actions: [{ label: text("saveLogin"), run: answer("save"), primary: true }, later, { label: text("neverSite"), run: answer("never") }], millis: ASK_MILLIS },
+      update: { title: text("updateAsk", message.username || message.title || message.host, message.host), detail: message.title, actions: [{ label: text("updatePassword"), run: answer("update"), primary: true }, later], millis: ASK_MILLIS },
+      created: { title: text("savedTitle"), detail: entry, actions: message.saved ? [{ label: text("undoFill"), run: answer("undo") }] : [], millis: NOTICE_MILLIS },
+      updated: { title: text("updatedTitle"), detail: entry, actions: [], millis: NOTICE_MILLIS },
+      added: { title: text("addedTitle"), detail: entry, actions: [], millis: NOTICE_MILLIS },
+    };
+    const shown = kinds[message.prompt];
+    if (!shown) {
+      return;
+    }
+    notice({ ...shown, expire: answer("dismiss") });
+    state.noticeId = message.id;
+    const showing = state.notice;
+    setTimeout(() => state.notice === showing && runtime.sendMessage({ op: "prompt-seen", id: message.id }).catch(() => {}), SEEN_MILLIS);
   }
 
   async function settledAndVisible(token) {
@@ -321,7 +445,7 @@
     if (waited < SETTLE_MILLIS) {
       await new Promise((done) => setTimeout(done, SETTLE_MILLIS - waited));
     }
-    return token === state.token && unobscured();
+    return token === state.token && tesseraUncovered(state.menu, host, MENU_WIDTH - 1, 60);
   }
 
   function byUser(target) {
@@ -344,19 +468,23 @@
     if (target?.localName !== "input" && target?.localName !== "select") {
       return;
     }
+    const user = byUser(target);
     if (state.field !== target) {
       closeMenu();
-      state.highlightFirst = false;
+      state.highlightKey = null;
+      if (user) {
+        dismissed.delete(target);
+      }
     }
     state.field = target;
-    state.invited = byUser(target) ? target : null;
+    state.invited = user ? target : null;
     if (!state.offers.has(target) && state.planned.length) {
       refresh();
     }
     if (state.offers.has(target)) {
       invite();
     } else {
-      scan(state.retry && Date.now() - state.retried > RETRY_MILLIS);
+      scan(state.known.has(target) || (state.retry && Date.now() - state.retried > RETRY_MILLIS));
     }
   }
 
@@ -373,6 +501,28 @@
     }, 150);
   }
 
+  function submitting(root) {
+    const page = tesseraPage("describe");
+    const inputs = tesseraPage("elements");
+    const values = inputs.map((field) => (field.localName === "input" && (!root || root.contains(field)) ? field.value.slice(0, 1024) : ""));
+    const again = values.length === sent.values.length && values.every((value, index) => value === sent.values[index]);
+    if (!values.some(Boolean) || again || !page.form.fields.length) {
+      return;
+    }
+    sent.values = values;
+    clearTimeout(sent.timer);
+    sent.timer = setTimeout(() => {
+      sent.values = [];
+    }, SENT_MILLIS);
+    runtime.sendMessage({ op: "submitted", form: page.form, values }).catch(() => {});
+  }
+
+  function submitted(event) {
+    if (event.isTrusted && event.target?.localName === "form") {
+      submitting(event.target);
+    }
+  }
+
   function pointed(event) {
     if (!event.isTrusted) {
       return;
@@ -381,8 +531,16 @@
     if (target === host || event.composedPath().includes(host)) {
       return;
     }
+    const button = target.closest?.("button, input[type=submit], input[type=image], [role=button]");
+    const form = button?.closest("form");
+    if (button && (form ? button.type === "submit" || button.localName === "input" : button.textContent.trim())) {
+      submitting(form);
+    }
     gesture.target = target;
     gesture.at = performance.now();
+    if (!state.notice?.classList.contains("ask")) {
+      closeNotice();
+    }
     if (state.menu && target !== state.field) {
       dismiss();
     }
@@ -390,7 +548,11 @@
     globalThis.tesseraFilledFields?.delete(target);
     if (target === state.field) {
       state.invited = target;
-      invite();
+      if (state.offers.has(target)) {
+        invite();
+      } else if (state.known.has(target)) {
+        scan(true);
+      }
     }
   }
 
@@ -402,25 +564,37 @@
       gesture.tabbed = performance.now();
       return;
     }
+    const at = event.composedPath()[0];
+    if (event.key === "Enter" && state.known.has(at) && !(state.menu && (state.highlighted || state.highlightKey))) {
+      submitting(at.form);
+    }
     if (event.composedPath()[0] !== state.field) {
       return;
     }
     const plain = !event.ctrlKey && !event.metaKey && !event.shiftKey;
+    const arrow = event.key === "ArrowDown" || event.key === "ArrowUp";
     const handled = (() => {
-      if (event.altKey && event.key === "ArrowDown") {
+      if (arrow && !state.menu && plain) {
+        const key = event.altKey ? "ArrowDown" : event.key;
         dismissed.delete(state.field);
+        globalThis.tesseraFilledFields?.delete(state.field);
         state.invited = state.field;
-        openMenu(true);
+        if (state.offers.has(state.field)) {
+          openMenu(key);
+          return true;
+        }
+        state.highlightKey = key;
+        scan(state.known.has(state.field));
+        return event.altKey;
+      }
+      if (state.menu && plain && arrow) {
+        steer(event.altKey ? "ArrowDown" : event.key);
         return true;
       }
       if (!state.menu || !plain || event.altKey) {
         return false;
       }
-      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-        steer(event.key);
-        return true;
-      }
-      if (event.key === "Enter" && state.highlighted) {
+      if (event.key === "Enter" && (state.highlighted || state.highlightKey)) {
         steer("Enter");
         return true;
       }
@@ -440,6 +614,8 @@
   function typed(event) {
     if (event.isTrusted) {
       globalThis.tesseraTyped = performance.now();
+      globalThis.tesseraTypedFields ??= new WeakSet();
+      globalThis.tesseraTypedFields.add(event.composedPath()[0]);
     }
     if (event.isTrusted && event.composedPath()[0] === state.field && state.menu && state.field.type !== "password") {
       tell({ op: "menu-filter", text: state.field.value.slice(0, 200) });
@@ -460,6 +636,7 @@
       target.addEventListener("pointerdown", pointed, true);
     }
     target.addEventListener("input", typed, true);
+    target.addEventListener("submit", submitted, true);
   }
 
   globalThis.tesseraEarly = { keydown: pressed, pointerdown: pointed };
@@ -527,6 +704,11 @@
     if (message?.op === "size" && state.menu && message.token === state.token) {
       state.menu.style.height = `${Math.round(Math.min(MENU_HEIGHT.most, Math.max(MENU_HEIGHT.least, message.height)))}px`;
       place();
+    } else if (message?.op === "code-filled" && typeof message.title === "string") {
+      closeMenu();
+      codeFilled(message);
+    } else if (message?.op === "prompt" && typeof message.id === "string") {
+      prompted(message);
     } else if (message?.op === "highlight" && state.menu && message.token === state.token) {
       state.highlighted = true;
     } else if (message?.op === "close") {
@@ -543,4 +725,5 @@
   });
 
   scan();
+  runtime.sendMessage({ op: "pending" }).catch(() => {});
 })();

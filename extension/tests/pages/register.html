@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Create your account</title>
+</head>
+<body>
+  <h1>Create your account</h1>
+  <form id="form">
+    <label>Email <input type="email" id="username" name="email" autocomplete="username"></label>
+    <label>Password <input type="password" id="new" name="password" autocomplete="new-password"></label>
+    <label>Confirm password <input type="password" id="confirm" name="confirm" autocomplete="new-password"></label>
+    <button type="submit" id="submit">Create account</button>
+  </form>
+  <script>
+    document.getElementById("form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      location.href = "welcome.html";
+    });
+  </script>
+</body>
+</html>

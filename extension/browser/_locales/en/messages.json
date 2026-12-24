@@ -344,5 +344,54 @@
   },
   "noCardsBody": {
     "message": "Add a card in the Tessera app to fill it here."
+  },
+  "codeFilled": {
+    "message": "Code from $TITLE$ filled",
+    "placeholders": {
+      "title": {
+        "content": "$1"
+      }
+    }
+  },
+  "undoFill": {
+    "message": "Undo"
+  },
+  "saveAsk": {
+    "message": "Save this login to Tessera?"
+  },
+  "updateAsk": {
+    "message": "Update the password for $USER$ on $SITE$?",
+    "placeholders": {
+      "user": {
+        "content": "$1"
+      },
+      "site": {
+        "content": "$2"
+      }
+    }
+  },
+  "saveLogin": {
+    "message": "Save"
+  },
+  "updatePassword": {
+    "message": "Update"
+  },
+  "notNow": {
+    "message": "Not now"
+  },
+  "neverSite": {
+    "message": "Never for this site"
+  },
+  "savedTitle": {
+    "message": "Saved to Tessera"
+  },
+  "updatedTitle": {
+    "message": "Password updated in Tessera"
+  },
+  "addedTitle": {
+    "message": "Username added in Tessera"
+  },
+  "strongPassword": {
+    "message": "Strong password"
   }
 }

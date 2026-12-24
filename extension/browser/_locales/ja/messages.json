@@ -344,5 +344,54 @@
   },
   "noCardsBody": {
     "message": "ここで入力するには Tessera アプリでカードを追加してください。"
+  },
+  "codeFilled": {
+    "message": "$TITLE$ のコードを入力しました",
+    "placeholders": {
+      "title": {
+        "content": "$1"
+      }
+    }
+  },
+  "undoFill": {
+    "message": "元に戻す"
+  },
+  "saveAsk": {
+    "message": "このログインを Tessera に保存しますか？"
+  },
+  "updateAsk": {
+    "message": "$SITE$ の $USER$ のパスワードを更新しますか？",
+    "placeholders": {
+      "user": {
+        "content": "$1"
+      },
+      "site": {
+        "content": "$2"
+      }
+    }
+  },
+  "saveLogin": {
+    "message": "保存"
+  },
+  "updatePassword": {
+    "message": "更新"
+  },
+  "notNow": {
+    "message": "今はしない"
+  },
+  "neverSite": {
+    "message": "このサイトでは保存しない"
+  },
+  "savedTitle": {
+    "message": "Tessera に保存しました"
+  },
+  "updatedTitle": {
+    "message": "Tessera のパスワードを更新しました"
+  },
+  "addedTitle": {
+    "message": "Tessera にユーザー名を追加しました"
+  },
+  "strongPassword": {
+    "message": "強力なパスワード"
   }
 }

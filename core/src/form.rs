@@ -505,6 +505,13 @@ fn change_screen(raw: &str) -> bool {
     )
 }
 
+impl Verdict {
+    pub fn certain_codes(&self) -> Vec<usize> {
+        let certain = |index: &usize| !WEAK_CODE.contains(&self.reasons[*index].as_str()) && !self.reasons[*index].starts_with("manual request");
+        if self.code_boxes || (self.codes.len() == 1 && self.codes.iter().all(certain)) { self.codes.clone() } else { Vec::new() }
+    }
+}
+
 impl Field {
     fn lower_value(value: &Option<String>) -> String {
         value.as_deref().unwrap_or_default().to_lowercase()
@@ -1442,6 +1449,7 @@ mod tests {
         number.focused = true;
         let verdict = classify(&Input { fields: vec![number], manual: true, ..Input::default() });
         assert_eq!(role_names(&verdict), vec![Role::Code]);
+        assert!(verdict.certain_codes().is_empty(), "a guess on request is never filled by itself");
     }
 
     #[test]
@@ -1454,6 +1462,7 @@ mod tests {
         assert_eq!(verdict.codes.len(), 6);
         assert!(verdict.passwords.is_empty());
         assert!(verdict.code_boxes);
+        assert_eq!(verdict.certain_codes(), verdict.codes, "digit boxes are certainly a code");
     }
 
     #[test]
@@ -1492,6 +1501,16 @@ mod tests {
         let verdict = classify_fields(vec![code]);
         assert_eq!(verdict.codes, vec![0]);
         assert!(!verdict.code_boxes);
+        assert_eq!(verdict.certain_codes(), vec![0], "a one-time-code field is certainly a code");
+    }
+
+    #[test]
+    fn a_bare_number_on_a_code_screen_is_offered_but_not_certain() {
+        let mut number = field(Some("Field 8"), FieldKind::Number, &[]);
+        number.max_length = 6;
+        let verdict = classify(&Input { fields: vec![number], screen: "Two-step verification".into(), ..Input::default() });
+        assert_eq!(verdict.codes, vec![0]);
+        assert!(verdict.certain_codes().is_empty());
     }
 
     #[test]

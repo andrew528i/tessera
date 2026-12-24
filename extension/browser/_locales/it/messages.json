@@ -344,5 +344,54 @@
   },
   "noCardsBody": {
     "message": "Aggiungi una carta nell'app Tessera per compilarla qui."
+  },
+  "codeFilled": {
+    "message": "Codice di $TITLE$ inserito",
+    "placeholders": {
+      "title": {
+        "content": "$1"
+      }
+    }
+  },
+  "undoFill": {
+    "message": "Annulla"
+  },
+  "saveAsk": {
+    "message": "Salvare questo accesso in Tessera?"
+  },
+  "updateAsk": {
+    "message": "Aggiornare la password di $USER$ su $SITE$?",
+    "placeholders": {
+      "user": {
+        "content": "$1"
+      },
+      "site": {
+        "content": "$2"
+      }
+    }
+  },
+  "saveLogin": {
+    "message": "Salva"
+  },
+  "updatePassword": {
+    "message": "Aggiorna"
+  },
+  "notNow": {
+    "message": "Non ora"
+  },
+  "neverSite": {
+    "message": "Mai per questo sito"
+  },
+  "savedTitle": {
+    "message": "Salvato in Tessera"
+  },
+  "updatedTitle": {
+    "message": "Password aggiornata in Tessera"
+  },
+  "addedTitle": {
+    "message": "Nome utente aggiunto in Tessera"
+  },
+  "strongPassword": {
+    "message": "Password sicura"
   }
 }

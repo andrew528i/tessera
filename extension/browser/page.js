@@ -193,6 +193,12 @@ function tesseraPage(mode, origin, signature, values) {
   if (location.origin !== origin || signed !== signature) {
     return false;
   }
+  if (mode === "read") {
+    return values.map((index) => inputs[index]?.value ?? "");
+  }
+  if (mode === "untouched") {
+    return values.every((index) => inputs[index]?.value === "" && !globalThis.tesseraTypedFields?.has(inputs[index]));
+  }
   const targets = values.map(({ index, kind: wanted, value, prefix, code, national }) => ({ field: inputs[index], wanted, value, prefix, code, national }));
   const fits = ({ field, wanted, value }) => {
     if (!field) {

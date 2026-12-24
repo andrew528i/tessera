@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Change password</title>
+</head>
+<body>
+  <h1>Change password</h1>
+  <form id="form">
+    <label>Current password <input type="password" id="current" name="current" autocomplete="current-password"></label>
+    <label>New password <input type="password" id="new" name="new" autocomplete="new-password"></label>
+    <label>Confirm new password <input type="password" id="confirm" name="confirm" autocomplete="new-password"></label>
+    <button type="submit" id="submit">Change password</button>
+  </form>
+  <script>
+    document.getElementById("form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      location.href = "welcome.html";
+    });
+  </script>
+</body>
+</html>

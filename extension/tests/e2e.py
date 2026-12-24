@@ -128,7 +128,9 @@ INLINE = (
     "const host = document.querySelector('tessera-inline');"
     "const root = host && host.openOrClosedShadowRoot;"
     "const box = (node) => { if (!node || !node.isConnected) return null; const r = node.getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2, top: r.top, left: r.left, width: r.width, height: r.height}; };"
-    "return {menu: box(root && root.querySelector('iframe'))};"
+    "const notice = root && root.querySelector('.notice');"
+    "return {menu: box(root && root.querySelector('iframe')), notice: notice ? {text: notice.querySelector('.words').textContent, ask: notice.classList.contains('ask'),"
+    " buttons: Object.fromEntries([...notice.querySelectorAll('button')].map((button) => [button.textContent, box(button)]))} : null};"
 )
 
 MENU = (
@@ -345,7 +347,7 @@ def main():
     arguments = parser.parse_args()
 
     pages = pathlib.Path(__file__).resolve().parent / "pages"
-    servers = [http.server.ThreadingHTTPServer((address, arguments.port), functools.partial(Quiet, directory=str(pages))) for address in ("127.0.0.1", "127.0.0.2")]
+    servers = [http.server.ThreadingHTTPServer((address, arguments.port), functools.partial(Quiet, directory=str(pages))) for address in ("127.0.0.1", "127.0.0.2", "127.0.0.3")]
     for server in servers:
         threading.Thread(target=server.serve_forever, daemon=True).start()
     site = f"http://127.0.0.1:{arguments.port}"
@@ -877,6 +879,207 @@ def main():
             filled = wait("the phone fill", lambda: (lambda value: value if len(value) > 3 else None)(b.values("return document.getElementById('phone').value;")))
             check("the phone field keeps one +7", filled.replace(" ", "").replace("-", "") == "+79000000001", filled)
 
+        def keyboard_open():
+            b.open(site + "/login.html")
+            b.click("document.getElementById('username')")
+            b.auto_menu()
+            b.keys(ESCAPE)
+            wait("the menu to close", lambda: b.inline()["menu"] is None)
+            b.keys(DOWN)
+            view = wait("the first highlight", lambda: (lambda view: view if view and view["active"] else None)(b.menu_view()))
+            check("Down on a field whose menu was closed opens it with the first login highlighted", view["active"] == view["rows"][0], view)
+            b.keys(ESCAPE)
+            wait("the menu to close", lambda: b.inline()["menu"] is None)
+            b.keys(UP)
+            view = wait("the last highlight", lambda: (lambda view: view if view and view["active"] else None)(b.menu_view()))
+            check("Up opens it with the last login highlighted", view["active"] == view["rows"][-1], view)
+            b.keys(ESCAPE)
+            wait("the menu to close", lambda: b.inline()["menu"] is None)
+            b.keys(TAB)
+            b.auto_menu()
+            check("Tab into the next field opens its menu", b.values("return document.activeElement.id;") == "password")
+            b.keys(SHIFT, TAB)
+            b.auto_menu()
+            check("Shift+Tab back into a field whose menu was dismissed opens it again", b.values("return document.activeElement.id;") == "username")
+            b.open(site + "/autofocus.html")
+            b.auto_menu()
+            check("a field the page focuses on load opens its menu without a click", b.values("return document.activeElement.id;") == "username")
+
+        def fresh_data():
+            b.open(other + "/code.html")
+            b.click("document.getElementById('code')")
+            check("a code field with no saved code shows no menu", b.no_menu())
+            fresh = create(desk, "login", [("title", "Fresh codes"), ("username", "fresh@example.com"), ("password", "e2e-Fresh-4"), ("urls", other),
+                                           ("totp", "otpauth://totp/Fresh?secret=JBSWY3DPEHPK3PXP")])
+            created.append(fresh)
+            b.click("document.querySelector('h1')")
+            b.click("document.getElementById('code')")
+            code = wait("the fresh code", lambda: b.values("return document.getElementById('code').value || null;"), 10)
+            check("a code added in the app while the page is open reaches the field, the site's only one is filled by itself", len(code) == 6 and code.isdigit(), code)
+
+        def code_after_login():
+            def sign_in(step, title):
+                b.open(site + f"/twostep.html?step={step}")
+                b.click("document.getElementById('username')")
+                menu = b.open_menu()
+                rows = wait("the login rows", lambda: (lambda view: view if view and view["rows"] else None)(b.menu_view()))["rows"]
+                b.click_at(menu["left"] + 60, menu["top"] + 40 + 23 + rows.index(title) * 46)
+                wait("the login fill", lambda: b.values("return document.getElementById('password').value || null;"))
+
+            code_of = lambda: b.values("const field = document.getElementById('code'); return field ? field.value : null;")
+            sign_in("code", SECOND)
+            b.click("document.getElementById('next')")
+            code = wait("the code by itself", lambda: code_of() or None, 10)
+            check("the code of the login just used is filled by itself on the next step", len(code) == 6 and code.isdigit(), code)
+            notice = wait("the notice", lambda: b.inline()["notice"])
+            b.shot_page("inline-code-filled")
+            check("a calm notice names the login whose code was filled", english("codeFilled").replace("$TITLE$", SECOND) in notice["text"] and SECOND_USERNAME in notice["text"], notice)
+            check("no menu covers the filled code", b.inline()["menu"] is None)
+            undo = notice["buttons"][english("undoFill")]
+            b.click_at(undo["x"], undo["y"])
+            check("Undo takes the code back out", wait("the code to go", lambda: code_of() == "" or None) and b.inline()["notice"] is None)
+            sign_in("boxes", SECOND)
+            b.click("document.getElementById('next')")
+            digits = wait("the digit boxes", lambda: (lambda found: found if all(found) else None)(b.values("return [0, 1, 2, 3, 4, 5].map((index) => document.getElementById('d' + index).value);")), 10)
+            check("split digit boxes get one digit each", all(len(digit) == 1 and digit.isdigit() for digit in digits), digits)
+            sign_in("code", TITLE)
+            b.click("document.getElementById('next')")
+            time.sleep(3)
+            check("a login without a code fills nothing by itself", code_of() == "")
+            alpha = create(desk, "login", [("title", "Alpha codes"), ("username", "alpha@example.com"), ("password", "e2e-Alpha-5"), ("urls", site),
+                                           ("totp", "otpauth://totp/Alpha?secret=JBSWY3DPEHPK3PXP")])
+            created.append(alpha)
+            sign_in("code", SECOND)
+            b.click("document.getElementById('next')")
+            b.type_page("4")
+            time.sleep(3)
+            check("a code field the user started typing in is left alone", code_of() == "4", code_of())
+            b.values("document.getElementById('code').value = ''; return true;")
+            b.click("document.querySelector('h1')")
+            b.click("document.getElementById('code')")
+            rows = wait("the code rows", lambda: (lambda view: view if view and len(view["rows"]) == 2 else None)(b.menu_view()))["rows"]
+            check("the menu puts the code of the login just used first", rows[0] == SECOND, rows)
+            sign_in("code", SECOND)
+            b.open(plain + "/code.html")
+            time.sleep(3)
+            check("no code is filled by itself on another site", code_of() == "")
+            single = create(desk, "login", [("title", "Single codes"), ("username", "single@example.com"), ("password", "e2e-Single-6"), ("urls", plain),
+                                            ("totp", "otpauth://totp/Single?secret=JBSWY3DPEHPK3PXP")])
+            created.append(single)
+            b.open(plain + "/code.html")
+            code = wait("the only code of the site", lambda: code_of() or None, 10)
+            check("the code of a site's only login with one is filled by itself", len(code) == 6 and code.isdigit(), code)
+            check("its notice names that login", english("codeFilled").replace("$TITLE$", "Single codes") in wait("the notice", lambda: b.inline()["notice"])["text"])
+            created.append(create(desk, "login", [("title", "Second codes"), ("username", "two@example.com"), ("password", "e2e-Two-7"), ("urls", plain),
+                                                  ("totp", "otpauth://totp/Two?secret=JBSWY3DPEHPK3PXP")]))
+            b.open(plain + "/code.html")
+            time.sleep(3)
+            check("two logins with a code and none chosen fill nothing by themselves", code_of() == "")
+            b.click("document.getElementById('code')")
+            rows = wait("both codes", lambda: (lambda view: view if view and len(view["rows"]) == 2 else None)(b.menu_view()))["rows"]
+            check("the menu lists both instead", sorted(rows) == ["Second codes", "Single codes"], rows)
+
+        def saving():
+            fresh = f"http://127.0.0.3:{arguments.port}"
+            entries = lambda: [entry for entry in desk.call({"op": "list"}) if any(url.startswith(fresh) for url in entry["urls"])]
+            entry_of = lambda name: next((entry for entry in entries() if entry["username"] == name), None)
+            password_of = lambda entry: desk.call({"op": "reveal", "id": entry["id"], "field": "password"})["value"]
+            notice_of = lambda title: wait(f"the notice {title}", lambda: (lambda notice: notice if notice and title in notice["text"] else None)(b.inline()["notice"]), 10)
+
+            def press(notice, label):
+                button = notice["buttons"][label]
+                b.click_at(button["x"], button["y"])
+
+            def type_into(field, text):
+                b.click(f"document.getElementById('{field}')")
+                b.keys(ESCAPE)
+                b.type_page(text)
+
+            def sign_in(name, password):
+                b.open(fresh + "/account.html")
+                type_into("username", name)
+                type_into("password", password)
+                b.click("document.getElementById('submit')")
+                wait("the next page", lambda: b.values("return document.title === 'Welcome' || null;"))
+
+            b.open(fresh + "/register.html")
+            type_into("username", "typed@example.com")
+            type_into("new", "Typed-Secret-77")
+            type_into("confirm", "Typed-Secret-77")
+            check("nothing is saved before the sign-up is sent", entry_of("typed@example.com") is None)
+            b.click("document.getElementById('submit')")
+            notice = notice_of(english("savedTitle"))
+            b.shot_page("save-signed-up")
+            typed = entry_of("typed@example.com")
+            check("a sign-up the user typed is saved once it is sent", typed and password_of(typed) == "Typed-Secret-77", typed)
+            press(notice, english("undoFill"))
+            wait("the save to be taken back", lambda: entry_of("typed@example.com") is None or None)
+            check("Undo takes the new login back out", entry_of("typed@example.com") is None)
+            desk.call({"op": "purge", "id": typed["id"]})
+
+            b.open(fresh + "/register.html")
+            type_into("username", "made@example.com")
+            b.click("document.getElementById('new')")
+            menu = b.auto_menu()
+            view = wait("the strong password row", lambda: (lambda view: view if view and view["rows"] else None)(b.menu_view()))
+            b.shot_page("save-strong-password")
+            check("a new-password field offers a strong password", view["rows"] == [english("strongPassword")], view)
+            time.sleep(1.0)
+            b.click_at(menu["left"] + 60, menu["top"] + 40 + 23)
+            filled = wait("the strong password", lambda: (lambda found: found if found[0] else None)(b.values("return [document.getElementById('new').value, document.getElementById('confirm').value];")))
+            check("both new-password fields get the same strong password", filled[0] == filled[1] and len(filled[0]) >= 16, filled)
+            notice_of(english("savedTitle"))
+            made = entry_of("made@example.com")
+            check("a generated password is saved at once, before the form is sent", made and password_of(made) == filled[0], made)
+            created.append(made["id"])
+            b.click("document.getElementById('submit')")
+            wait("the next page", lambda: b.values("return document.title === 'Welcome' || null;"))
+            time.sleep(2)
+            check("sending the sign-up afterwards keeps one login", [entry["username"] for entry in entries()].count("made@example.com") == 1)
+
+            sign_in("walk@example.com", "Walk-Secret-1")
+            notice = notice_of(english("saveAsk"))
+            b.shot_page("save-ask")
+            check("a sign-in with a login Tessera does not know only asks", entry_of("walk@example.com") is None and "walk@example.com" in notice["text"], notice)
+            press(notice, english("saveLogin"))
+            notice_of(english("savedTitle"))
+            walk = entry_of("walk@example.com")
+            check("Save stores the login", walk and password_of(walk) == "Walk-Secret-1", walk)
+            created.append(walk["id"])
+
+            sign_in("walk@example.com", "Other-Secret-2")
+            asked = english("updateAsk").replace("$USER$", "walk@example.com").replace("$SITE$", fresh.split("//")[1])
+            notice = notice_of(asked)
+            b.shot_page("save-update-ask")
+            check("a different password on sign-in never changes the login by itself", password_of(walk) == "Walk-Secret-1")
+            press(notice, english("notNow"))
+            time.sleep(1)
+            check("Not now keeps the stored password", password_of(walk) == "Walk-Secret-1")
+            sign_in("walk@example.com", "Other-Secret-2")
+            press(notice_of(asked), english("updatePassword"))
+            notice_of(english("updatedTitle"))
+            check("Update replaces the password and keeps the old one in History", password_of(walk) == "Other-Secret-2" and desk.call({"op": "item", "id": walk["id"]})["history"] > 0)
+            sign_in("walk@example.com", "Other-Secret-2")
+            time.sleep(2.5)
+            check("the same login and password ask nothing", not (b.inline()["notice"] or {}).get("ask"))
+
+            b.open(fresh + "/change.html")
+            type_into("current", "Other-Secret-2")
+            type_into("new", "Changed-Secret-3")
+            type_into("confirm", "Changed-Secret-3")
+            b.click("document.getElementById('submit')")
+            notice = notice_of(english("updateAsk").replace("$USER$", "walk@example.com").replace("$SITE$", fresh.split("//")[1]))
+            check("a password change form asks before it updates", password_of(walk) == "Other-Secret-2")
+            press(notice, english("updatePassword"))
+            notice_of(english("updatedTitle"))
+            check("the changed password is stored after Update", password_of(walk) == "Changed-Secret-3")
+
+            sign_in("never@example.com", "Never-Secret-4")
+            press(notice_of(english("saveAsk")), english("neverSite"))
+            sign_in("someone@example.com", "Never-Secret-5")
+            time.sleep(2.5)
+            check("Never for this site stops asking there", not (b.inline()["notice"] or {}).get("ask") and entry_of("someone@example.com") is None)
+
         guarded("pairing", pairing)
         guarded("locked", locked)
         if arguments.only_shots:
@@ -893,7 +1096,8 @@ def main():
                               ("multi-step", multi_step_reload), ("single page", multi_step_spa), ("shadow and frames", shadow_and_frames),
                               ("one-time code", one_time_code), ("cards", cards), ("lock while open", lock_while_open),
                               ("fast Enter in search", search_enter_race), ("code-less login", code_less_login), ("fast and double", fast_and_double),
-                              ("menu error state", menu_error_state), ("form-less page", formless), ("insecure card", insecure_card), ("billing address", billing), ("rebuilt checkout", rebuilt_checkout), ("keyboard", keyboard), ("modal and late field", modal_and_late), ("dialling code beside", dial_beside), ("phone sign-in", phone_sign_in), ("masked phone", masked_checkout)]:
+                              ("menu error state", menu_error_state), ("form-less page", formless), ("insecure card", insecure_card), ("billing address", billing), ("rebuilt checkout", rebuilt_checkout), ("keyboard", keyboard), ("modal and late field", modal_and_late), ("dialling code beside", dial_beside), ("phone sign-in", phone_sign_in), ("masked phone", masked_checkout),
+                              ("keyboard opening", keyboard_open), ("fresh data", fresh_data), ("code after login", code_after_login), ("saving", saving)]:
                 if not arguments.only or name in arguments.only:
                     guarded(name, run)
     finally:

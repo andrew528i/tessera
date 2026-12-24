@@ -137,6 +137,11 @@ pub enum Request {
     PageIcons { token: Secret, hosts: Vec<String> },
     PageCards { token: Secret },
     PageCard { token: Secret, id: Id },
+    PageUsed { token: Secret, id: Id },
+    PageCode { token: Secret, id: Id },
+    PageSaveCheck { token: Secret, origin: String, save: PageSaveInput },
+    PageSave { token: Secret, origin: String, save: PageSaveInput, #[serde(default)] update: Option<Id>, #[serde(default)] as_new: bool },
+    PageUnsave { token: Secret, id: Id },
     BrowserPair { name: String, token: Secret },
     BrowserPending,
     BrowserAnswer { code: String, allow: bool },
@@ -792,6 +797,34 @@ pub struct PageCardView {
     pub holder: Option<String>,
     pub last: Option<String>,
     pub expiry: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PageSaveInput {
+    pub username: Option<String>,
+    pub password: Secret,
+    #[serde(default)]
+    pub current: Option<Secret>,
+    #[serde(default)]
+    pub signup: bool,
+    #[serde(default)]
+    pub changing: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PageSaveMatch {
+    pub entry: Option<Id>,
+    pub title: Option<String>,
+    pub username: Option<String>,
+    pub same: bool,
+    pub choice: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PageSaved {
+    pub id: Id,
+    pub title: String,
+    pub outcome: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

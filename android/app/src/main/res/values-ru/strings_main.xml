@@ -27,12 +27,8 @@
     <string name="create_mismatch">Пароли не совпадают</string>
     <string name="create_button">Создать хранилище</string>
 
-    <string name="pair_subtitle">Подключите телефон к хранилищу с любого вашего устройства: выполните tessera device add на компьютере или откройте Настройки → Устройства на телефоне, затем отсканируйте код</string>
     <string name="pair_cancel_scanning">Отменить сканирование</string>
-    <string name="pair_scan">Сканировать QR-код</string>
-    <string name="pair_or_paste">или вставьте ссылку</string>
     <string name="pair_link">Ссылка для подключения</string>
-    <string name="pair_button">Подключить</string>
 
     <string name="unlock_subtitle">Разблокируйте мастер-паролем</string>
     <string name="unlock_prompt_title">Разблокировка Tessera</string>

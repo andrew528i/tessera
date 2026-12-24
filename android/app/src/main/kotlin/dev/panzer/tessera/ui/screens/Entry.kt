@@ -104,7 +104,7 @@ fun StartScreen(activity: FragmentActivity, initialLink: String?) {
     when (choice) {
         Start.Choose -> Welcome(onCreate = { importing = false; choice = Start.Create }, onImport = { importing = true; choice = Start.Create }, onJoin = { choice = Start.Join })
         Start.Create -> CreateScreen(activity, onCreated = { created = true })
-        Start.Join -> PairScreen(initialLink)
+        Start.Join -> JoinScreen(initialLink, onBack = { choice = Start.Choose })
     }
 }
 
@@ -211,80 +211,16 @@ internal suspend fun keepFingerprint(activity: FragmentActivity, settings: AppSe
 }
 
 @Composable
-@SuppressLint("InlinedApi")
-fun PairScreen(initialLink: String?) {
-    val context = LocalContext.current
-    val vault = TesseraApplication.of(context).vault
-    val scope = rememberCoroutineScope()
-    var link by rememberSaveable { mutableStateOf(initialLink.orEmpty()) }
-    var linkTouched by remember { mutableStateOf(false) }
-    var name by rememberSaveable { mutableStateOf(Build.MODEL ?: "Phone") }
-    var scanning by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
-        if (granted[Manifest.permission.CAMERA] == true) scanning = true
-    }
-
-    fun pair() {
-        busy = true
-        error = null
-        scope.launch(Dispatchers.Main.immediate) {
-            runCatching { vault.pair(link, name.trim().ifEmpty { "Phone" }) }
-                .onFailure { error = describe(context, it) }
-            busy = false
-        }
-    }
-
-    LaunchedEffect(initialLink) { if (!initialLink.isNullOrBlank()) link = initialLink }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-    ) {
-        Brand(stringResource(R.string.pair_subtitle))
-        if (scanning) {
-            QrScanner(
-                onResult = { scanned ->
-                    scanning = false
-                    link = scanned
-                    pair()
-                },
-                modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.large),
-            )
-            QuietButton(stringResource(R.string.pair_cancel_scanning), onClick = { scanning = false }, modifier = Modifier.align(Alignment.CenterHorizontally))
-        } else {
-            PrimaryButton(
-                text = stringResource(R.string.pair_scan),
-                onClick = {
-                    val missing = Permissions.missing(context, Manifest.permission.CAMERA, Manifest.permission.ACCESS_LOCAL_NETWORK)
-                    if (missing.isEmpty()) scanning = true else permissions.launch(missing.toTypedArray())
-                },
-                tag = "scan",
-            )
-            Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Rounded.QrCodeScanner, contentDescription = null, tint = Palette.faint, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(8.dp))
-                Text(stringResource(R.string.pair_or_paste), style = MaterialTheme.typography.bodyMedium, color = Palette.faint)
-            }
-        }
-        TesseraTextField(value = link, onValueChange = { link = it; linkTouched = true }, label = stringResource(R.string.pair_link), monospace = true, tag = "link")
-        DisabledReason(stringResource(R.string.reason_pair_link), tag = "pairReason", show = link.isBlank() && linkTouched)
-        TesseraTextField(value = name, onValueChange = { name = it }, label = stringResource(R.string.start_device_name), imeAction = ImeAction.Done, onDone = { pair() }, tag = "deviceName")
-        error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("pairError")) }
-        PrimaryButton(text = stringResource(R.string.pair_button), onClick = { pair() }, enabled = link.isNotBlank(), busy = busy, tag = "pair")
-    }
-}
-
-@Composable
 fun UnlockScreen(activity: FragmentActivity) {
     val vault = TesseraApplication.of(activity).vault
-    UnlockPanel(activity, stringResource(R.string.unlock_subtitle)) { vault.enter() }
+    val scope = rememberCoroutineScope()
+    val host by vault.joinedThrough.collectAsStateWithLifecycle()
+    val through = host
+    UnlockPanel(
+        activity,
+        if (through == null) stringResource(R.string.unlock_subtitle) else stringResource(R.string.join_through, through),
+        onStartOver = if (through == null) null else ({ scope.launch(Dispatchers.Main.immediate) { val _ = runCatching { vault.joinLeave() } } }),
+    ) { vault.enter() }
 }
 
 @Composable
@@ -304,7 +240,7 @@ internal fun BiometricButton(modifier: Modifier = Modifier, onClick: () -> Unit)
 }
 
 @Composable
-fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> Unit) {
+fun UnlockPanel(activity: FragmentActivity, subtitle: String, onStartOver: (() -> Unit)? = null, onUnlocked: () -> Unit) {
     val app = TesseraApplication.of(activity)
     val vault = app.vault
     val biometric = app.biometric
@@ -398,6 +334,7 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onUnlocked: () -> 
         verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
     ) {
         Brand(subtitle)
+        if (onStartOver != null) QuietButton(stringResource(R.string.join_not_yours), onClick = onStartOver, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "joinStartOver")
         Spacer(Modifier.height(8.dp))
         TesseraTextField(
             value = password,

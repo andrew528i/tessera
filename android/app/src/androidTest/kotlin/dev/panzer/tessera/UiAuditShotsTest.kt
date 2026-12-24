@@ -163,8 +163,6 @@ class UiAuditShotsTest {
         shot("01-welcome")
         click("joinVault")
         waitFor("scan")
-        type("deviceName", "Pixel 9")
-        hideKeyboard()
         shot("02-join")
         device.pressBack()
         Thread.sleep(300)

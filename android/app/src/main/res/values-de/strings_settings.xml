@@ -209,17 +209,8 @@
     <string name="devices_synced">Synchronisiert %1$s</string>
     <string name="devices_never_synced">Noch nicht mit diesem Smartphone synchronisiert</string>
     <string name="devices_same_wifi">Mit demselben WLAN wie das neue Gerät verbinden</string>
-    <string name="devices_joined">%1$s ist dem Tresor beigetreten und synchronisiert jetzt.</string>
-    <string name="devices_invite_intro">Das neue Gerät muss im selben WLAN wie dieses Smartphone sein. Es bekommt alles von hier, auch wenn Ihre anderen Geräte aus sind.</string>
-    <string name="devices_new_name">Name des neuen Geräts, optional</string>
-    <string name="devices_invite_expired">Der letzte Code ist abgelaufen. Zeigen Sie einen neuen an, sobald das andere Gerät bereit ist.</string>
-    <string name="devices_show_code">Code anzeigen</string>
     <string name="devices_show_new_code">Neuen Code anzeigen</string>
     <string name="devices_pairing_code">Kopplungscode</string>
-    <string name="devices_invite_scan">Scannen Sie ihn in Tessera auf dem anderen Smartphone. Auf einem Computer führen Sie Folgendes aus, während Tessera hier geöffnet bleibt:</string>
-    <string name="devices_invite_left">Einmal gültig, noch %1$d:%2$02d</string>
-    <string name="devices_copy_command">Befehl kopieren</string>
-    <string name="devices_command">Befehl</string>
 
     <string name="generated_back">Zurück</string>
     <string name="generated_title">Generierte Passwörter</string>

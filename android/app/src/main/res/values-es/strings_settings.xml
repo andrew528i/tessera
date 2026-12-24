@@ -220,17 +220,8 @@
     <string name="devices_synced">Sincronizado %1$s</string>
     <string name="devices_never_synced">Aún no se ha sincronizado con este teléfono</string>
     <string name="devices_same_wifi">Conéctate a la misma red Wi-Fi que el nuevo dispositivo</string>
-    <string name="devices_joined">%1$s se unió a la bóveda y ya se está sincronizando.</string>
-    <string name="devices_invite_intro">El nuevo dispositivo tiene que estar en la misma red Wi-Fi que este teléfono. Recibe todo desde aquí, aunque tus otros dispositivos estén apagados.</string>
-    <string name="devices_new_name">Nombre del nuevo dispositivo (opcional)</string>
-    <string name="devices_invite_expired">El último código caducó. Muestra uno nuevo cuando el otro dispositivo esté listo.</string>
-    <string name="devices_show_code">Mostrar el código</string>
     <string name="devices_show_new_code">Mostrar un código nuevo</string>
     <string name="devices_pairing_code">Código de vinculación</string>
-    <string name="devices_invite_scan">Escanéalo con Tessera en el otro teléfono. En una computadora, ejecuta esto mientras Tessera sigue abierto aquí:</string>
-    <string name="devices_invite_left">Sirve una vez, quedan %1$d:%2$02d</string>
-    <string name="devices_copy_command">Copiar comando</string>
-    <string name="devices_command">Comando</string>
 
     <string name="generated_back">Atrás</string>
     <string name="generated_title">Contraseñas generadas</string>

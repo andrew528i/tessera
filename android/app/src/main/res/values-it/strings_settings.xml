@@ -220,17 +220,8 @@
     <string name="devices_synced">Sincronizzato %1$s</string>
     <string name="devices_never_synced">Non ancora sincronizzato con questo telefono</string>
     <string name="devices_same_wifi">Connettiti alla stessa rete Wi-Fi del nuovo dispositivo</string>
-    <string name="devices_joined">%1$s è entrato nella cassaforte e ora si sta sincronizzando.</string>
-    <string name="devices_invite_intro">Il nuovo dispositivo deve essere sulla stessa rete Wi-Fi di questo telefono. Riceve tutto da qui, anche se gli altri tuoi dispositivi sono spenti.</string>
-    <string name="devices_new_name">Nome del nuovo dispositivo, facoltativo</string>
-    <string name="devices_invite_expired">L\'ultimo codice è scaduto. Mostrane uno nuovo quando l\'altro dispositivo è pronto.</string>
-    <string name="devices_show_code">Mostra il codice</string>
     <string name="devices_show_new_code">Mostra un nuovo codice</string>
     <string name="devices_pairing_code">Codice di associazione</string>
-    <string name="devices_invite_scan">Scansionalo in Tessera sull\'altro telefono. Su un computer esegui questo comando mentre Tessera resta aperto qui:</string>
-    <string name="devices_invite_left">Valido una volta, mancano %1$d:%2$02d</string>
-    <string name="devices_copy_command">Copia comando</string>
-    <string name="devices_command">Comando</string>
 
     <string name="generated_back">Indietro</string>
     <string name="generated_title">Password generate</string>

@@ -23,6 +23,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -64,7 +65,10 @@ import uniffi.tessera.SaveResult
 import uniffi.tessera.SavedLogin
 import uniffi.tessera.UndoPreview
 import uniffi.tessera.ItemDetails
+import uniffi.tessera.CodeOwner
+import uniffi.tessera.GuestInfo
 import uniffi.tessera.InviteInfo
+import uniffi.tessera.JoinInfo
 import uniffi.tessera.Kind
 import uniffi.tessera.PasswordHealth
 import uniffi.tessera.PeerInfo
@@ -153,6 +157,8 @@ class Vault(
     private val openings = java.util.concurrent.ConcurrentHashMap<String, ItemOpening>()
     internal val searchOrders = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
 
+    private val _joinedThrough = MutableStateFlow(core.joinedThrough())
+    val joinedThrough: StateFlow<String?> = _joinedThrough.asStateFlow()
     private val _stage = MutableStateFlow(if (core.isSetUp()) Stage.Locked else Stage.Unpaired)
     val stage: StateFlow<Stage> = _stage.asStateFlow()
 
@@ -252,6 +258,62 @@ class Vault(
         network { it.pair(link.trim(), name, address) }
         sessionLock.forget()
         _stage.value = Stage.Locked
+    }
+
+    private var joinEnd: Job? = null
+
+    suspend fun joinStart(name: String) {
+        joinEnd?.let { if (it.isActive) it.cancelAndJoin() }
+        network { core ->
+            if (joinEnd != null) core.joinStop()
+            core.joinStart(name)
+        }
+        joinEnd = null
+    }
+
+    suspend fun joinStatus(found: Map<String, String>): JoinInfo = network { core ->
+        core.joinFound(core.joinTags().mapNotNull(found::get))
+        core.joinStatus()
+    }
+
+    suspend fun joinRenew() = network { it.joinRenew() }
+
+    fun joinStop(afterMillis: Long = 0) {
+        joinEnd = scope.launch {
+            delay(afterMillis)
+            network { it.joinStop() }
+        }
+    }
+
+    fun joined() {
+        sessionLock.forget()
+        _joinedThrough.value = core.joinedThrough()
+        _stage.value = Stage.Locked
+        joinStop(JOIN_FAREWELL_MILLIS)
+    }
+
+    suspend fun joinLeave() {
+        network { it.joinLeave() }
+        _joinedThrough.value = null
+        _stage.value = Stage.Unpaired
+    }
+
+    suspend fun codeOwner(link: String): CodeOwner = stateless { it.codeOwner(link) }
+
+    suspend fun expectGuest(link: String) {
+        val host = Addresses.wifi(context)
+        if (!hiddenOpen && host != null) serve(host)
+        val tag = call { it.guestExpect(link) }
+        if (host != null) Addresses.split(network { it.serve(host) })?.let { (_, port) -> nearby.host(tag, port) }
+    }
+
+    suspend fun answerGuest(allow: Boolean) = call { it.guestAnswer(allow) }
+
+    suspend fun guest(): GuestInfo? = network { it.guestStatus() }
+
+    fun stopGuest() {
+        nearby.unhost()
+        val _ = scope.launch { network { it.guestStop() } }
     }
 
     suspend fun createVault(password: String, name: String, hidden: String? = null) {
@@ -366,6 +428,7 @@ class Vault(
     }
 
     private suspend fun opened() {
+        _joinedThrough.value = null
         val hiddenBefore = hiddenOpen || lastSpaceHidden
         hiddenOpen = runCatching { call { it.isHidden() } }.getOrDefault(false)
         lastSpaceHidden = hiddenOpen
@@ -1121,6 +1184,7 @@ class Vault(
         private const val HELD = "held-"
         private const val SYNC_DELAY_MILLIS = 1_500L
         private const val RESET_SYNC_MILLIS = 15_000L
+        private const val JOIN_FAREWELL_MILLIS = 10_000L
         private const val FILE_NOT_DOWNLOADED = "the file is not downloaded yet, sync this device with another one"
     }
 }

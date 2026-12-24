@@ -12,6 +12,8 @@
   const RETRY_MILLIS = 3000;
   const NOTICE_MILLIS = 6000;
   const ASK_MILLIS = 30000;
+  const LOCKED_MILLIS = 120000;
+  const RETRY_SAVE_MILLIS = 2000;
   const SENT_MILLIS = 3000;
   const SEEN_MILLIS = 1500;
   const CODE_BOXES = 4;
@@ -25,10 +27,10 @@
     .notice { all: initial; position: fixed; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: ${MENU_WIDTH}px; padding: 10px 8px 10px 14px; border: 1px solid #dde0e5; border-radius: 12px; background: #f4f5f7; color: #16181b; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.26); font: 13px/1.35 system-ui, sans-serif; }
     .words { all: initial; display: flex; flex-direction: column; flex: 1; min-width: 0; color: inherit; }
     .words strong, .words span { all: initial; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; font: 600 13px/1.35 system-ui, sans-serif; }
+    .words strong { white-space: normal; overflow-wrap: anywhere; }
     .words span { color: #626873; font: 12px/1.35 system-ui, sans-serif; }
     .notice.ask { flex-wrap: wrap; row-gap: 8px; padding: 12px 10px 10px 14px; }
     .notice.ask .words { flex-basis: 100%; }
-    .notice.ask .words strong { white-space: normal; }
     .actions { all: initial; display: flex; flex-wrap: wrap; justify-content: flex-end; flex: none; gap: 4px; max-width: 100%; margin-left: auto; }
     .notice button { all: initial; flex: none; cursor: pointer; padding: 6px 10px; border-radius: 6px; color: #2f6feb; font: 600 13px/1.35 system-ui, sans-serif; white-space: nowrap; }
     .notice button:hover, .notice button:focus-visible { background: #e6e9ef; }
@@ -68,6 +70,7 @@
     highlightKey: null,
     highlighted: false,
     queued: [],
+    menuHeight: 0,
     notice: null,
     noticeId: null,
     noticeTimer: 0,
@@ -211,13 +214,16 @@
     const box = frameBox(state.field);
     if (state.menu) {
       const left = Math.max(8, Math.min(box.left, innerWidth - MENU_WIDTH - 16));
-      const below = box.bottom + 6;
-      const height = parseInt(state.menu.style.height, 10);
+      const room = { below: innerHeight - box.bottom - 14, above: box.top - 14 };
+      const downward = state.menuHeight <= room.below || room.below >= room.above;
+      const height = Math.round(Math.max(MENU_HEIGHT.least, Math.min(state.menuHeight, downward ? room.below : room.above)));
       const x = `${Math.round(left)}px`;
-      const y = `${Math.round(below + height > innerHeight - 8 && box.top > height + 8 ? box.top - height - 6 : below)}px`;
-      if (state.menu.style.left !== x || state.menu.style.top !== y) {
+      const y = `${Math.round(downward ? box.bottom + 6 : box.top - height - 6)}px`;
+      const tall = `${height}px`;
+      if (state.menu.style.left !== x || state.menu.style.top !== y || state.menu.style.height !== tall) {
         state.menu.style.left = x;
         state.menu.style.top = y;
+        state.menu.style.height = tall;
       }
     }
   }
@@ -326,6 +332,7 @@
       menu.title = "Tessera";
       menu.style.width = `${MENU_WIDTH}px`;
       menu.style.height = `${MENU_HEIGHT.least}px`;
+      state.menuHeight = MENU_HEIGHT.least;
       menu.addEventListener("load", () => {
         state.shownAt = performance.now();
         const queued = state.queued;
@@ -383,14 +390,16 @@
     }
     const buttons = document.createElement("div");
     buttons.className = "actions";
-    for (const { label, run, primary } of actions) {
+    for (const { label, run, primary, stay } of actions) {
       const button = document.createElement("button");
       button.type = "button";
       button.textContent = label;
       button.className = primary ? "primary" : "";
       button.addEventListener("click", (event) => {
         if (event.isTrusted) {
-          closeNotice();
+          if (!stay) {
+            closeNotice();
+          }
           run();
         }
       });
@@ -434,8 +443,9 @@
     const who = [message.username, message.host].filter(Boolean).join(" · ");
     const entry = [message.title, message.username].filter(Boolean).join(" · ");
     const kinds = {
+      locked: { title: text("lockedSaveTitle"), detail: who, actions: [{ label: text("unlock"), run: answer("unlock"), primary: true, stay: true }, later], millis: LOCKED_MILLIS },
       save: { title: text("saveAsk"), detail: who, actions: [{ label: text("saveLogin"), run: answer("save"), primary: true }, later, { label: text("neverSite"), run: answer("never") }], millis: ASK_MILLIS },
-      update: { title: text("updateAsk", message.username || message.title || message.host, message.host), detail: message.title, actions: [{ label: text("updatePassword"), run: answer("update"), primary: true }, later], millis: ASK_MILLIS },
+      update: { title: text("updateAsk", message.username || message.title || message.host, message.host), detail: message.host.startsWith(message.title) ? "" : message.title, actions: [{ label: text("updatePassword"), run: answer("update"), primary: true }, later], millis: ASK_MILLIS },
       created: { title: text("savedTitle"), detail: entry, actions: message.saved ? [{ label: text("undoFill"), run: answer("undo") }] : [], millis: NOTICE_MILLIS },
       updated: { title: text("updatedTitle"), detail: entry, actions: [], millis: NOTICE_MILLIS },
       added: { title: text("addedTitle"), detail: entry, actions: [], millis: NOTICE_MILLIS },
@@ -448,6 +458,15 @@
     state.noticeId = message.id;
     const showing = state.notice;
     setTimeout(() => state.notice === showing && runtime.sendMessage({ op: "prompt-seen", id: message.id }).catch(() => {}), SEEN_MILLIS);
+    if (message.prompt === "locked") {
+      const poll = setInterval(() => {
+        if (state.notice !== showing) {
+          clearInterval(poll);
+          return;
+        }
+        runtime.sendMessage({ op: "prompt-retry", id: message.id }).then((reply) => reply?.done && state.notice === showing && closeNotice(), () => {});
+      }, RETRY_SAVE_MILLIS);
+    }
   }
 
   async function settledAndVisible(token) {
@@ -721,7 +740,7 @@
       return true;
     }
     if (message?.op === "size" && state.menu && message.token === state.token) {
-      state.menu.style.height = `${Math.round(Math.min(MENU_HEIGHT.most, Math.max(MENU_HEIGHT.least, message.height)))}px`;
+      state.menuHeight = Math.round(Math.min(MENU_HEIGHT.most, Math.max(MENU_HEIGHT.least, message.height)));
       place();
     } else if (message?.op === "code-filled" && typeof message.title === "string") {
       closeMenu();

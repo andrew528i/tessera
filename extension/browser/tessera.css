@@ -391,6 +391,42 @@ h1 {
   font-weight: 600;
 }
 
+.never {
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+  margin: 0;
+  padding: var(--space-m) var(--space-xxl);
+  border-top: 1px solid var(--outline);
+  color: var(--muted);
+  font-size: var(--font-small);
+}
+
+.never span {
+  flex: 1;
+  min-width: 0;
+}
+
+.never button {
+  flex: none;
+  padding: var(--space-xs) var(--space-s);
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.never button:hover {
+  background: var(--selection);
+}
+
+.never button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 .toast {
   min-height: 37px;
   padding: var(--space-m) var(--space-xxl) var(--space-xl);
@@ -419,6 +455,12 @@ body.menu {
 
 body.menu [role="listbox"] {
   flex: 1;
+}
+
+body.menu .state {
+  min-height: 0;
+  overflow-y: auto;
+  justify-content: safe center;
 }
 
 body.menu .bar {

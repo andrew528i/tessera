@@ -431,5 +431,23 @@
   },
   "strongPassword": {
     "message": "Mot de passe fort"
+  },
+  "needsPhoneTitle": {
+    "message": "Cet identifiant n’a pas de numéro de téléphone"
+  },
+  "needsPhoneBody": {
+    "message": "Ce champ demande un numéro de téléphone. Choisissez un identifiant enregistré avec un numéro ou saisissez-le vous-même."
+  },
+  "lockedSaveTitle": {
+    "message": "Déverrouillez Tessera pour enregistrer cet identifiant"
+  },
+  "neverHere": {
+    "message": "Tessera ne propose pas d’enregistrer les identifiants sur ce site."
+  },
+  "offerAgain": {
+    "message": "Proposer à nouveau"
+  },
+  "offeredAgain": {
+    "message": "Tessera proposera de nouveau d’enregistrer les identifiants sur ce site."
   }
 }

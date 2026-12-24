@@ -374,7 +374,7 @@ def main():
     firefox_profile(pathlib.Path(profile.name), arguments.marionette, arguments.dark, arguments.language, arguments.scale)
     firefox = subprocess.Popen(
         ["firefox", "--headless", "--marionette", "--remote-allow-system-access", "--no-remote", "--profile", profile.name, "about:blank"],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={**os.environ, "MOZ_HEADLESS": "1", "MOZ_HEADLESS_WIDTH": "1280", "MOZ_HEADLESS_HEIGHT": "800"})
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={**os.environ, "MOZ_HEADLESS": "1", "MOZ_HEADLESS_WIDTH": str(round(1280 * arguments.scale)), "MOZ_HEADLESS_HEIGHT": str(round(800 * arguments.scale))})
     checks = []
 
     def check(name, condition, detail=""):
@@ -879,6 +879,15 @@ def main():
             b.keys(ENTER)
             filled = wait("the phone fill", lambda: (lambda value: value if len(value) > 3 else None)(b.values("return document.getElementById('phone').value;")))
             check("the phone field keeps one +7", filled.replace(" ", "").replace("-", "") == "+79000000001", filled)
+            b.open(site + "/phone.html")
+            b.click("document.getElementById('phone')")
+            menu = b.open_menu()
+            rows = wait("the rows", lambda: (lambda view: view if view and view["rows"] else None)(b.menu_view()))["rows"]
+            check("logins with a phone number come first in a phone field", rows[0] == "Phone account", rows)
+            b.click_at(menu["left"] + 60, menu["top"] + 40 + 23 + rows.index(TITLE) * 46)
+            view = wait("the reason", lambda: (lambda view: view if view and view["state"] == "needs_phone" else None)(b.menu_view()))
+            b.shot_page("inline-needs-phone")
+            check("an e-mail login picked for a phone field says it has no phone number", view["state"] == "needs_phone", view)
 
         def keyboard_open():
             b.open(site + "/login.html")
@@ -1001,6 +1010,9 @@ def main():
             entries = lambda: [entry for entry in desk.call({"op": "list"}) if any(url.startswith(fresh) for url in entry["urls"])]
             entry_of = lambda name: next((entry for entry in entries() if entry["username"] == name), None)
             password_of = lambda entry: desk.call({"op": "reveal", "id": entry["id"], "field": "password"})["value"]
+            for stale in entries():
+                desk.call({"op": "trash", "id": stale["id"]})
+                desk.call({"op": "purge", "id": stale["id"]})
             notice_of = lambda title: wait(f"the notice {title}", lambda: (lambda notice: notice if notice and title in notice["text"] else None)(b.inline()["notice"]), 10)
 
             def press(notice, label):
@@ -1090,12 +1102,48 @@ def main():
             press(notice, english("updatePassword"))
             notice_of(english("updatedTitle"))
             check("the changed password is stored after Update", password_of(walk) == "Changed-Secret-3")
+            b.open(fresh + "/change.html")
+            type_into("current", "Changed-Secret-3")
+            b.click("document.getElementById('new')")
+            menu = b.auto_menu()
+            wait("the strong password row", lambda: (lambda view: view if view and view["rows"] else None)(b.menu_view()))
+            time.sleep(1.0)
+            b.click_at(menu["left"] + 60, menu["top"] + 40 + 23)
+            notice = notice_of(english("updateAsk").replace("$USER$", "walk@example.com").replace("$SITE$", fresh.split("//")[1]))
+            made = b.values("return document.getElementById('new').value;")
+            check("a strong password made in a change form asks to update the login at once", password_of(walk) == "Changed-Secret-3" and len(made) >= 16, made)
+            press(notice, english("updatePassword"))
+            notice_of(english("updatedTitle"))
+            check("Update stores the strong password", password_of(walk) == made)
 
+            desk.call({"op": "lock"})
+            sign_in("later@example.com", "Later-Secret-6")
+            notice_of(english("lockedSaveTitle"))
+            b.shot_page("save-locked")
+            desk.call({"op": "unlock", "password": arguments.password})
+            check("a form sent while Tessera is locked saves nothing by itself", entry_of("later@example.com") is None)
+            press(notice_of(english("saveAsk")), english("saveLogin"))
+            notice_of(english("savedTitle"))
+            later = entry_of("later@example.com")
+            check("after unlocking it offers to save the login that was sent", later and password_of(later) == "Later-Secret-6", later)
+            if later:
+                created.append(later["id"])
             sign_in("never@example.com", "Never-Secret-4")
             press(notice_of(english("saveAsk")), english("neverSite"))
             sign_in("someone@example.com", "Never-Secret-5")
             time.sleep(2.5)
             check("Never for this site stops asking there", not (b.inline()["notice"] or {}).get("ask") and entry_of("someone@example.com") is None)
+            b.open(fresh + "/account.html")
+            b.popup()
+            shown = wait("the never row", lambda: b.popup_run("const row = page.getElementById('never'); return row && !row.hidden ? row.textContent : null;"))
+            b.shot_popup("popup-never")
+            check("the popup says Tessera does not offer to save on this site", english("neverHere") in shown, shown)
+            b.popup_run("page.getElementById('offer').focus(); return true;")
+            b.press(ENTER)
+            check("Offer again takes the site back", wait("the row to go", lambda: b.popup_run("return page.getElementById('never').hidden || null;")))
+            b.close_popup()
+            sign_in("someone@example.com", "Never-Secret-5")
+            check("after Offer again a new login is asked about again", notice_of(english("saveAsk")) is not None)
 
         guarded("pairing", pairing)
         guarded("locked", locked)

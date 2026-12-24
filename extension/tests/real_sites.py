@@ -71,6 +71,18 @@ SITES = [
         "accounts": ("+7 900 000-00-01", "+7 900 000-00-02"),
         "probe": "02",
     },
+    {
+        "name": "reddit.com",
+        "url": "https://www.reddit.com/login/",
+        "login": "https://www.reddit.com",
+        "field": "document.querySelector('faceplate-text-input#login-username')?.shadowRoot?.querySelector('input') ?? document.querySelector('input[name=username]')",
+    },
+    {
+        "name": "x.com",
+        "url": "https://x.com/i/flow/login",
+        "login": "https://x.com",
+        "field": "document.querySelector('input[autocomplete=username]')",
+    },
 ]
 
 
@@ -337,13 +349,16 @@ def check_site(browser, site, out, label):
 
     started = time.time()
     try:
-        spot, focused_by_page = reach()
+        spot, _ = reach()
     except AssertionError:
         shot("unreachable")
         raise
     print(f"note  {site['name']} reached its field in {time.time() - started:.0f} s", flush=True)
     shot("before")
-    if not focused_by_page or not menu_open(2):
+    state = field_state(browser, site["field"])
+    if state and state["focused"]:
+        results["without a click"] = menu_open(4) is not None
+    if not results.get("without a click"):
         browser.click(spot["x"], spot["y"])
     menu = menu_open()
     time.sleep(1.0)

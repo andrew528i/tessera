@@ -305,6 +305,18 @@ async function watch() {
   setTimeout(watch, 3000);
 }
 
+async function showNever() {
+  const { never = [] } = await extension.storage.local.get("never");
+  node("never").hidden = !view.site || !never.includes(view.site);
+}
+
+async function offerAgain() {
+  const { never = [] } = await extension.storage.local.get("never");
+  await extension.storage.local.set({ never: never.filter((host) => host !== view.site) });
+  node("never").hidden = true;
+  toast(text("offeredAgain"));
+}
+
 async function start() {
   [view.tab] = await extension.tabs.query({ active: true, currentWindow: true });
   view.origin = pageOrigin(view.tab?.url);
@@ -329,6 +341,7 @@ async function start() {
   }
   input.focus();
   render();
+  showNever();
   if (!view.watching) {
     view.watching = true;
     setTimeout(watch, 3000);
@@ -344,5 +357,6 @@ addEventListener("focus", () => {
   }
 });
 
+node("offer").addEventListener("click", (event) => event.isTrusted && offerAgain());
 translate();
 start();

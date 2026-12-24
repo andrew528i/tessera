@@ -86,6 +86,14 @@ function phoneLike(text) {
   return /^\+?[\d\s().-]{7,}$/.test(text ?? "") && (text.match(/\d/g) ?? []).length >= 7;
 }
 
+async function needsPhone(origin, login, page) {
+  if (phoneLike(login.username)) {
+    return false;
+  }
+  const judged = await ask({ op: "judge", origin, form: { ...page.form, phone_logins: true } });
+  return Boolean(judged.ok?.roles.includes("username"));
+}
+
 function fillRequest(origin, login, page, anchor, card) {
   const form = card ? page.form : { ...page.form, phone_logins: phoneLike(login.username) };
   const request = card ? { op: "fill_card", origin, id: login.id, form } : { op: "fill", origin, id: login.id, form, code: Boolean(login.totp) };
@@ -105,7 +113,8 @@ async function fillTab(tabId, origin, login, { anchor = null, card = false } = {
     return reply.error;
   }
   if (!reply.ok?.values?.length) {
-    return reply.ok?.reason ?? "failed";
+    const reason = reply.ok?.reason ?? "failed";
+    return reason === "no_form" && !card && (await needsPhone(origin, login, page)) ? "needs_phone" : reason;
   }
   let values = reply.ok.values;
   const first = values.filter((value) => value.first);

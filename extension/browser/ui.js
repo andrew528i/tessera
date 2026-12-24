@@ -26,6 +26,7 @@ const STATES = {
   no_cards: ["card", "noCardsTitle", "noCardsBody"],
   nothing_found: ["search", "noResultsTitle", "noResultsBody"],
   no_form: ["alert", "noFormTitle", "noFormBody"],
+  needs_phone: ["person", "needsPhoneTitle", "needsPhoneBody"],
   signup: ["alert", "signupTitle", "signupBody"],
   nothing_saved: ["alert", "nothingSavedTitle", "nothingSavedBody"],
   not_found: ["alert", "notFoundTitle", "notFoundBody"],

@@ -187,7 +187,7 @@ async function load() {
     }
     const details = (login) => (first(login) && reply.partial ? text("continueAs", login.username || login.title) : login.username || text("noUsername"));
     render(shown, details);
-    if (await loadPictures(shown, pictures)) {
+    if (await loadPictures(shown, pictures, (hosts) => extension.runtime.sendMessage({ op: "menu-icons", hosts }))) {
       render(shown, details);
     }
   }

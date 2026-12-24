@@ -1,0 +1,5 @@
+Neu in 1.3.1:
+- Vorschläge nur, wo sie hingehören: eine Sperrliste hält sie aus Überweisungsbeträgen, Chats und Suchfeldern heraus
+- Bezahlformulare: Vor- und Nachname getrennt, Telefonnummer ohne doppelte Vorwahl, Erneut ausfüllen nach Änderungen am Formular
+- Flüssiger: Rückmeldung beim Tippen, Häkchen beim Kopieren, Meldungen und Blätter wegwischen, vorausschauendes Zurück
+- Korrekturen: Ein neues Login zeigt nicht mehr den letzten Eintrag; Kopien werden überall gleich gelöscht

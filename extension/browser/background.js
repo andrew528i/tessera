@@ -265,6 +265,8 @@ extension.runtime.onMessage.addListener((message, sender, reply) => {
         return menuHighlight(message, sender);
       case "menu-close":
         return menuClose(message, sender);
+      case "menu-icons":
+        return fromMenu(sender) && Array.isArray(message.hosts) ? ask({ op: "icons", hosts: message.hosts.slice(0, 50) }) : null;
       case "page-close":
         return fromPage(sender) ? keep("menu", sender.tab.id, null).then(() => null) : null;
       case "filled":

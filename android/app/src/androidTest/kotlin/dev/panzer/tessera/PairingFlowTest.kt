@@ -13,6 +13,7 @@ import androidx.compose.ui.test.printToString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
+import dev.panzer.tessera.data.Addresses
 import dev.panzer.tessera.data.SETUP_VERSION
 import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.ui.MainActivity
@@ -47,6 +48,13 @@ class PairingFlowTest {
 
     @Before
     fun prepare() {
+        val deadline = System.currentTimeMillis() + 60_000
+        while (Addresses.wifi(app) == null) {
+            check(System.currentTimeMillis() < deadline) { "the emulator has no Wi-Fi" }
+            device.executeShellCommand("svc wifi enable")
+            device.executeShellCommand("cmd wifi connect-network AndroidWifi open")
+            Thread.sleep(1_000)
+        }
         device.executeShellCommand("pm grant ${app.packageName} android.permission.CAMERA")
         directory.deleteRecursively()
         spare = Tessera(directory.path)
@@ -144,6 +152,7 @@ class PairingFlowTest {
         val shown = checkNotNull(spare.joinStatus().link)
         openAddDevice()
         try {
+            device.executeShellCommand("su 0 iptables -I OUTPUT -o lo -d 10.0.2.0/24 -j DROP")
             device.executeShellCommand("svc data enable")
             device.executeShellCommand("svc wifi disable")
             waitFor("hint:MOBILE_DATA")
@@ -153,7 +162,9 @@ class PairingFlowTest {
             compose.waitUntil(20_000) { !compose.exists("scanner") && compose.exists("hint:MOBILE_DATA") }
             shot("hint-2-mobile-data")
         } finally {
+            device.executeShellCommand("su 0 iptables -D OUTPUT -o lo -d 10.0.2.0/24 -j DROP")
             device.executeShellCommand("svc wifi enable")
+            device.executeShellCommand("cmd wifi connect-network AndroidWifi open")
         }
         waitFor("guestAllow", 90_000)
         shot("hint-3-goes-on")

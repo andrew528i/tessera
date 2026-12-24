@@ -53,7 +53,7 @@
     <string name="core_device_holds_vault">This device already holds a vault</string>
     <string name="core_device_holds_no_vault">This device holds no vault yet</string>
     <string name="core_not_a_backup">This is not a Tessera backup</string>
-    <string name="core_not_a_pairing_link">This is not a Tessera pairing link</string>
+    <string name="core_not_a_pairing_link">This is not a Tessera code or link</string>
     <string name="core_phone_holds_vault">This phone already holds a vault</string>
     <string name="core_totp_digits_range">2FA codes have 6 to 8 digits</string>
     <string name="core_totp_digits_number">2FA digits must be a number</string>

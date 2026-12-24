@@ -5904,6 +5904,7 @@ mod tests {
         });
         assert!(asked, "the question waits for the name of the new computer");
         host.controller.guest_answer(true);
+        host.settle();
         let joined = (0..200).any(|_| {
             thread::sleep(Duration::from_millis(100));
             newcomer.controller.join_status();

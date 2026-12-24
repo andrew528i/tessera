@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -31,8 +32,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -91,20 +94,38 @@ private const val POLL_MILLIS = 700L
 private const val RENEW_MILLIS = 30_000L
 private const val QUIET_MILLIS = 40_000L
 
+private val LocalCentered = compositionLocalOf { false }
+
 @Composable
-private fun PairingPage(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+private fun textAlign(): TextAlign = if (LocalCentered.current) TextAlign.Center else TextAlign.Start
+
+@Composable
+private fun PairingPage(title: String, centered: Boolean, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconAction(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.devices_back), onBack, tag = "back")
             Text(title, style = MaterialTheme.typography.titleLarge, color = Palette.text)
         }
-        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
+        BoxWithConstraints(Modifier.weight(1f)) {
+            CompositionLocalProvider(LocalCentered provides centered) {
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp, if (centered) Alignment.CenterVertically else Alignment.Top),
+                    content = content,
+                )
+            }
+        }
     }
 }
 
 @Composable
 private fun Said(text: String, color: Color = Palette.muted, tag: String = "") {
-    Text(text, style = MaterialTheme.typography.bodyMedium, color = color, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag(tag))
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = color, textAlign = textAlign(), modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag(tag))
+}
+
+@Composable
+private fun Headline(text: String, tag: String, color: Color = Palette.text) {
+    Text(text, style = MaterialTheme.typography.titleLarge, color = color, textAlign = textAlign(), modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag(tag))
 }
 
 @Composable
@@ -275,7 +296,8 @@ fun JoinScreen(initialLink: String?, onBack: () -> Unit) {
         }
     }
 
-    PairingPage(stringResource(R.string.join_title), leave) {
+    val arriving = join?.stage == JoinStage.CONFIRM || join?.stage == JoinStage.COPYING || join?.stage == JoinStage.JOINED
+    PairingPage(stringResource(R.string.join_title), centered = busy && scanning || way == Way.Show && (arriving || missing != null), leave) {
         when {
             way == Way.Show -> Shown(join, error, missing, onRenew = { scope.launch(Dispatchers.Main.immediate) { vault.joinRenew() } }, onStartOver = { way = Way.Scan })
             busy && scanning -> {
@@ -350,13 +372,13 @@ private fun ColumnScope.Shown(join: JoinInfo?, error: String?, missing: NetworkO
             PrimaryButton(text = stringResource(R.string.devices_show_new_code), onClick = onRenew, tag = "joinRenew")
         }
         JoinStage.CONFIRM -> {
-            Text(stringResource(R.string.join_confirm, host), style = MaterialTheme.typography.titleMedium, color = Palette.text, modifier = Modifier.testTag("joinConfirm"))
+            Headline(stringResource(R.string.join_confirm, host), "joinConfirm")
             Said(stringResource(R.string.join_confirm_text, host))
             Working()
             QuietButton(stringResource(R.string.join_not_yours), onClick = onStartOver, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "joinStartOver")
         }
         JoinStage.COPYING, JoinStage.JOINED -> {
-            Text(stringResource(R.string.join_copying, host), style = MaterialTheme.typography.titleMedium, color = Palette.text, modifier = Modifier.testTag("joinCopying"))
+            Headline(stringResource(R.string.join_copying, host), "joinCopying")
             Said(stringResource(R.string.guest_keep_open))
             Working()
         }
@@ -453,7 +475,7 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
     }
     BackHandler(onBack = leave)
 
-    PairingPage(stringResource(R.string.devices_add), leave) {
+    PairingPage(stringResource(R.string.devices_add), centered = guest != null || joined != null, leave) {
         val current = guest
         val added = joined
         when {
@@ -474,7 +496,7 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
                 onDone = onBack,
             )
             added != null -> {
-                Text(stringResource(R.string.guest_added, added), color = Palette.synced, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("deviceJoined"))
+                Headline(stringResource(R.string.guest_added, added), "deviceJoined", Palette.synced)
                 Said(stringResource(R.string.guest_added_text, added))
                 PrimaryButton(text = stringResource(R.string.guest_done), onClick = onBack, tag = "guestDone")
             }
@@ -548,14 +570,8 @@ private fun ColumnScope.Guest(guest: GuestInfo, obstacle: NetworkObstacle?, erro
         GuestStage.DECLINED -> null
     }
     Icon(if (guest.desktop) Icons.Rounded.Computer else Icons.Rounded.Smartphone, contentDescription = null, tint = Palette.muted, modifier = Modifier.size(40.dp).align(Alignment.CenterHorizontally))
-    Text(
-        title,
-        style = MaterialTheme.typography.titleLarge,
-        color = if (guest.stage == GuestStage.JOINED) Palette.synced else Palette.text,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag("guestTitle"),
-    )
-    text?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().testTag("guestMessage")) }
+    Headline(title, "guestTitle", if (guest.stage == GuestStage.JOINED) Palette.synced else Palette.text)
+    text?.let { Said(it, tag = "guestMessage") }
     error?.let { Said(it, Palette.danger, "guestError") }
     when (guest.stage) {
         GuestStage.ASKING -> {

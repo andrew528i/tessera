@@ -11,6 +11,7 @@ const SAME: u8 = 10;
 const BAND_SAME: u8 = 48;
 const LIGHT: u8 = 224;
 const PLATE_COVERAGE: f32 = 0.8;
+const FULL_BLEED_PIXELS: u32 = 96;
 const PLATE_ASPECT: f32 = 0.9;
 const BAND_FROM: f32 = 0.02;
 const BAND_TO: f32 = 0.06;
@@ -106,7 +107,7 @@ pub fn tile(source: &RgbaImage) -> RgbaImage {
     }
     let glyph = bounds(source, whole).unwrap_or(whole);
     if let Some(fill) = plate(source, glyph, |pixel| pixel[3] >= VISIBLE) {
-        return draw(source, glyph, 1.0, fill);
+        return draw(source, glyph, plate_share(glyph), fill);
     }
     draw(source, glyph, GLYPH_SHARE, LIGHT_TILE)
 }
@@ -119,9 +120,13 @@ fn paper(source: &RgbaImage, whole: Area) -> Option<RgbaImage> {
     let content = |pixel: &Rgba<u8>| !close(*pixel, margin, SAME);
     let found = area_of(source, whole, content)?;
     if let Some(fill) = plate(source, found, content) {
-        return Some(draw(&outside_cleared(source, found, content), found, 1.0, fill));
+        return Some(draw(&outside_cleared(source, found, content), found, plate_share(found), fill));
     }
     ((found.longest() as f32) < whole.longest() as f32 * GLYPH_SHARE).then(|| draw(source, found, GLYPH_SHARE, margin))
+}
+
+fn plate_share(plate: Area) -> f32 {
+    if plate.longest() >= FULL_BLEED_PIXELS { 1.0 } else { GLYPH_SHARE }
 }
 
 fn outside_cleared(source: &RgbaImage, area: Area, content: impl Fn(&Rgba<u8>) -> bool) -> RgbaImage {
@@ -432,6 +437,24 @@ mod tests {
         let rendered = tile(&designed);
         assert_eq!(*rendered.get_pixel(0, 0), purple, "a coloured full-bleed icon is drawn whole");
         assert_eq!(*rendered.get_pixel(SIZE / 2, SIZE / 2), WHITE);
+    }
+
+    #[test]
+    fn a_small_app_icon_keeps_the_glyph_size_on_its_own_colour_instead_of_showing_pixels() {
+        let blue = rgb(0, 97, 254);
+        let mut icon = canvas(32, CLEAR);
+        rounded_square(&mut icon, 1, 1, 30, 6, blue);
+        plus(&mut icon, 10, 10, 12, WHITE);
+        let rendered = tile(&icon);
+        assert_eq!(*rendered.get_pixel(0, 0), blue, "the tile takes the icon's own colour");
+        assert_eq!(*rendered.get_pixel(4, SIZE / 2), blue);
+        let white = (0..SIZE).filter(|x| *rendered.get_pixel(*x, SIZE / 2) == WHITE).count() as u32;
+        assert!(white <= 12 * 4, "the 32 px picture is not blown up to the whole tile: {white} px of white across");
+        let mut large = canvas(128, CLEAR);
+        rounded_square(&mut large, 4, 4, 120, 24, blue);
+        plus(&mut large, 40, 40, 48, WHITE);
+        let white = (0..SIZE).filter(|x| *tile(&large).get_pixel(*x, SIZE / 2) == WHITE).count() as u32;
+        assert!(white >= 48 * 3 / 2, "a sharp app icon still fills the tile: {white}");
     }
 
     #[test]

@@ -44,5 +44,5 @@ regexes = ['''GEZDGNBVGY3TQOJQ''']
 [[allowlists]]
 description = "A throwaway example.com passkey made by the old Android code, kept to prove its keys still sign"
 condition = "AND"
-paths = ['''core/tests/fixtures/android-passkey\.json''']
-regexes = ['''BOjplfAyNTPNJh2qJjZtxrmL6KNwC_GkGejEcf607ijw''']
+paths = ['''core/tests/fixtures/android-passkey\.json''', '''extension/tests/passkey_sites\.py''']
+regexes = ['''BOjplfAyNTPNJh2qJjZtxrmL6KNwC_GkGejEcf607ijw''', '''mmwvWi0bdIdxjNJQPDDWrQ''']

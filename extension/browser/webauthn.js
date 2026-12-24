@@ -95,7 +95,7 @@
   function shaped(base, values, methods) {
     const read = Object.entries(values).map(([name, value]) => [name, { get: { [name]: () => value }[name], enumerable: true, configurable: true }]);
     const calls = Object.entries(methods).map(([name, value]) => [name, { value, writable: true, enumerable: true, configurable: true }]);
-    return Object.create(Object.create(base, Object.fromEntries([...read, ...calls])));
+    return new Proxy(Object.create(Object.create(base, Object.fromEntries([...read, ...calls]))), {});
   }
 
   function credential(json, created) {

@@ -24,6 +24,7 @@ SITE = f"http://localhost:{PORT}"
 ALICE = "alice@example.com"
 BOB = "bob@example.com"
 CAROL = "carol@example.com"
+DAVE = "dave@example.com"
 OTHER = f"http://127.0.0.1:{PORT}"
 SHEET = (
     "const frame = document.querySelector('tessera-passkey')?.openOrClosedShadowRoot?.querySelector('iframe');"
@@ -237,6 +238,7 @@ def firefox_checks(run):
         b.open(SITE + "/passkeys.html")
         run.press("username")
         b.type(ALICE)
+        b.key("Escape")
         run.press("create")
         view = run.sheet(lambda view: view["heading"])
         run.shot("create-sheet")
@@ -297,6 +299,7 @@ def firefox_checks(run):
         b.open(SITE + "/passkeys.html")
         run.press("username")
         b.type(ALICE)
+        b.key("Escape")
         run.press("create")
         view = run.sheet(lambda view: view["save"])
         run.tap(view["save"])
@@ -312,6 +315,7 @@ def firefox_checks(run):
         b.open(SITE + "/passkeys.html")
         run.press("username")
         b.type(BOB)
+        b.key("Escape")
         run.press("create")
         view = run.sheet(lambda view: view["save"])
         run.tap(view["save"])
@@ -395,6 +399,7 @@ def firefox_checks(run):
         b.open(SITE + "/passkeys.html?second")
         run.press("username")
         b.type(CAROL)
+        b.key("Escape")
         run.press("create")
         view = run.sheet(lambda view: view["save"])
         run.shot("create-second-step")
@@ -449,6 +454,7 @@ def brave_checks(run):
         run.check("a page cannot ask for another site's passkeys", state["text"].startswith("SecurityError"), state)
         run.press("username")
         b.type(ALICE)
+        b.key("Escape")
         run.press("create")
         time.sleep(2.5)
         run.shot("create-sheet")
@@ -502,8 +508,42 @@ def brave_checks(run):
         state = run.status({"signed-in", "rejected", "error"}, 30)
         run.check("a frame of another site the page did not allow gets no Tessera sheet", state["state"] == "error" and not run.sheet_shown(), state)
 
+    def native_shape():
+        b.call("WebAuthn.enable")
+        b.call("WebAuthn.addVirtualAuthenticator", options={"protocol": "ctap2", "transport": "internal", "hasResidentKey": True, "hasUserVerification": True, "isUserVerified": True, "automaticPresenceSimulation": True})
+        shapes = lambda: b.run("return window.shapes;")
+
+        def answered(native, wanted, ready):
+            wait("the sheet in the page", run.sheet_shown)
+            time.sleep(2.5)
+            if native:
+                b.key("Tab")
+            b.key("Enter")
+            state = run.status(ready, 30)
+            run.check(f"{'the browser' if native else 'Tessera'}: {wanted}", state["text"] == wanted, state)
+            return shapes()[-1]
+
+        def made(native):
+            b.open(SITE + "/passkeys.html")
+            run.press("username")
+            b.type(DAVE)
+            b.key("Escape")
+            run.press("create")
+            return answered(native, f"registered {DAVE}", {"registered", "rejected", "error"})
+
+        def signed(native):
+            b.open(SITE + f"/passkeys.html?user={DAVE}")
+            run.press("signin")
+            return answered(native, f"signed in as {DAVE}", {"signed-in", "rejected", "error"})
+
+        for what, ours, theirs in [("registration", made(False), made(True)), ("sign-in", signed(False), signed(True))]:
+            differs = {key: (ours[key], theirs[key]) for key in theirs if ours.get(key) != theirs[key]}
+            print(f"note  {what} differs from a native credential in: {differs}", flush=True)
+            run.check(f"a {what} credential reads like the browser's own", not differs, differs)
+
     run.guarded("brave", flow)
     run.guarded("brave frames", frames)
+    run.guarded("native shape", native_shape)
 
 
 def main():

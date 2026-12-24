@@ -94,7 +94,7 @@
     <string name="setup_passkeys_title">Passkeys</string>
     <string name="setup_passkeys_text">Lets sites and apps save passkeys in Tessera and sign you in with them.</string>
     <string name="setup_network_title">Local network</string>
-    <string name="setup_network_text">Syncs with your other devices at home.</string>
+    <string name="setup_network_text">Syncs with your other devices when they are on the same network.</string>
     <string name="setup_camera_title">Camera</string>
     <string name="setup_camera_text">Scans QR codes of one-time codes.</string>
     <string name="reminder_autofill_title">Tessera is not filling passwords</string>
@@ -105,7 +105,7 @@
     <string name="reminder_missing_title">Tessera is missing some permissions</string>
     <string name="reminder_later">Not now</string>
     <string name="setup_sms_title">Codes from SMS</string>
-    <string name="setup_sms_text">Offers a verification code above the keyboard as soon as it arrives, and on your computer when you are at home. Codes stay in memory for 5 minutes and are never saved.</string>
+    <string name="setup_sms_text">Offers a verification code above the keyboard as soon as it arrives, and on your computer when it is on the same network. Codes stay in memory for 5 minutes and are never saved.</string>
     <string name="setup_notifications_title">Notifications</string>
     <string name="setup_notifications_text">Shows a quiet notification to copy the code, for apps whose code field autofill cannot reach.</string>
     <string name="setup_turn_on">Turn on</string>

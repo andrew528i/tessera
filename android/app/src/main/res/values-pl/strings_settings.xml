@@ -48,7 +48,7 @@
     <string name="settings_sms_section">Kody z SMS-ów</string>
     <string name="settings_sms_codes">Podpowiadaj kody z SMS-ów</string>
     <string name="settings_sms_notification">Kopiuj z powiadomienia</string>
-    <string name="settings_sms_relay">Wysyłaj na komputer w domu</string>
+    <string name="settings_sms_relay">Wysyłaj na komputer</string>
 
     <string name="settings_security_section">Bezpieczeństwo</string>
     <string name="settings_biometric">Odblokowanie biometrią</string>

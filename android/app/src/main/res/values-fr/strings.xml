@@ -12,9 +12,9 @@
     <string name="error_not_found">Cela n\'existe plus</string>
     <string name="error_duplicate">Cet élément existe déjà</string>
     <string name="edit_conflict">L\'entrée a été modifiée pendant sa modification. Rechargez-le et réessayez.</string>
-    <string name="error_network">Vos autres appareils sont hors de portée. Tout reste sur le téléphone et se synchronise à la maison.</string>
+    <string name="error_network">Vos autres appareils sont hors de portée. Tout reste sur le téléphone et se synchronise quand vos appareils sont sur le même réseau.</string>
     <string name="error_corrupt">Les données du coffre-fort sont endommagées</string>
-    <string name="error_no_peers">Vous n\'êtes pas sur votre réseau domestique. Tout reste sur le téléphone et se synchronise à la maison.</string>
+    <string name="error_no_peers">Vos autres appareils ne sont pas sur ce réseau pour le moment. Tout reste sur le téléphone et se synchronise quand vos appareils sont sur le même réseau.</string>
     <string name="error_new_biometric">De nouvelles données biométriques ont été ajoutées sur le téléphone. Déverrouillez une fois avec le mot de passe principal.</string>
     <string name="error_broken_biometric_key">Le téléphone a perdu la clé biométrique. Déverrouillez une fois avec le mot de passe principal pour la reconfigurer.</string>
 

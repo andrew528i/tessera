@@ -12,9 +12,9 @@
     <string name="error_not_found">Ya no está disponible</string>
     <string name="error_duplicate">Este elemento ya existe</string>
     <string name="edit_conflict">La entrada cambió mientras se estaba editando. Vuelve a cargarlo y vuelve a intentarlo.</string>
-    <string name="error_network">Tus otros dispositivos no están al alcance. Todo se queda en el teléfono y se sincroniza en casa.</string>
+    <string name="error_network">Tus otros dispositivos no están al alcance. Todo se queda en el teléfono y se sincroniza cuando tus dispositivos estén en la misma red.</string>
     <string name="error_corrupt">Los datos de la bóveda están dañados</string>
-    <string name="error_no_peers">No estás en la red de casa. Todo se queda en el teléfono y se sincroniza en casa.</string>
+    <string name="error_no_peers">Tus otros dispositivos no están en esta red ahora. Todo se queda en el teléfono y se sincroniza cuando tus dispositivos estén en la misma red.</string>
     <string name="error_new_biometric">Se añadieron datos biométricos nuevos en el teléfono. Desbloquea una vez con la contraseña maestra.</string>
     <string name="error_broken_biometric_key">El teléfono perdió la clave biométrica. Desbloquea una vez con la contraseña maestra para configurarla de nuevo.</string>
 

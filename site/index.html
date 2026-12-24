@@ -102,7 +102,7 @@
         <article class="tile tile-blue" aria-labelledby="vault-title">
           <div class="tile-text">
             <h3 id="vault-title">Every device keeps the whole vault</h3>
-            <p>Add a phone or a computer with a QR code from any device you already have. Changes made on one reach the others directly, the next time they meet.</p>
+            <p>Add a phone or a computer with a QR code from any device you already have. Changes made on one reach the others directly, as soon as they are on the same network.</p>
           </div>
           <div class="tile-media media-vault">
             <figure class="shot shot-phone">
@@ -147,7 +147,7 @@
       <div class="why-list">
         <div class="why-item">
           <h3>Your devices are the vault</h3>
-          <p>There is no Tessera server holding your passwords. Phones and computers find each other on your network by their keys and sync directly. Each one works offline, and any of them can bring in a new device, even if all the others are gone.</p>
+          <p>There is no Tessera server holding your passwords. Phones and computers on the same network find each other by their keys and sync directly. Each one works offline, and any of them can bring in a new device, even if all the others are gone.</p>
         </div>
         <div class="why-item">
           <h3>Post-quantum from end to end</h3>
@@ -193,7 +193,7 @@
           <h3>Protected</h3>
           <ul>
             <li>A stolen phone or a copied vault file. Without your master password it is ciphertext, and after two wrong tries every guess waits longer, up to 5 minutes, even across restarts.</li>
-            <li>Someone on your network. They can see that two devices talk and how much they exchange, never what.</li>
+            <li>Someone on the same network. They can see that two devices talk and how much they exchange, never what.</li>
             <li>Traffic recorded today for a quantum computer tomorrow.</li>
             <li>A stranger joining your vault. Only someone with the master password can change who belongs.</li>
           </ul>
@@ -265,8 +265,8 @@ programs.tessera-desktop.enable = true;</code></pre>
           <p>Android 13 and newer (passkeys need Android 14), Linux with KDE Plasma, GNOME or an X11 desktop such as Cinnamon, and Firefox and Brave on Linux. Tessera Desktop for macOS is on the roadmap.</p>
         </details>
         <details>
-          <summary>Does sync need the internet?</summary>
-          <p>No. Devices sync directly over your local network, and every device works offline with a full copy. They catch up whenever they meet again, with no relay in between.</p>
+          <summary>Does it work when my devices are apart?</summary>
+          <p>Yes. Every device keeps a full copy and works offline. Devices sync directly whenever they are on the same network again, with no internet connection or relay needed.</p>
         </details>
         <details>
           <summary>Can you recover my master password?</summary>

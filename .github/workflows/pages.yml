@@ -33,7 +33,7 @@ jobs:
           cp docs/logo.svg docs/social.png _site/images/
           if [ -d docs/images ]; then cp docs/images/*.png _site/images/ 2>/dev/null || true; fi
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
       - id: deployment

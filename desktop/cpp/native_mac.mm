@@ -3,6 +3,7 @@
 #include <QtCore/QCoreApplication>
 #include <QtCore/QEvent>
 #include <QtCore/QString>
+#include <QtCore/QTimer>
 #include <QtGui/QFileOpenEvent>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QIcon>
@@ -23,6 +24,10 @@
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
 #import <ServiceManagement/ServiceManagement.h>
 #import <UserNotifications/UserNotifications.h>
+
+@interface NSWindow (TesseraPanel)
+- (void)_setPreventsActivation:(BOOL)prevents;
+@end
 
 namespace {
 
@@ -77,6 +82,8 @@ QWindow* quickWindow()
     return nullptr;
 }
 
+void polishMenuBar();
+
 bool isMain(QWindow* window)
 {
     return window && window->objectName() == QStringLiteral("mainWindowObject");
@@ -90,6 +97,7 @@ void showInDock(bool shown)
     }
     if (shown) {
         [NSApp activateIgnoringOtherApps:YES];
+        dispatch_async(dispatch_get_main_queue(), ^{ polishMenuBar(); });
     }
 }
 
@@ -110,6 +118,12 @@ protected:
         if (event->type() == QEvent::Show || event->type() == QEvent::Hide) {
             if (auto* window = qobject_cast<QWindow*>(watched); isMain(window)) {
                 showInDock(event->type() == QEvent::Show);
+            } else if (window && window == quickWindow() && event->type() == QEvent::Show) {
+                QTimer::singleShot(0, window, [window] {
+                    if (NSWindow* panel = native(window); panel && window->isVisible()) {
+                        [panel makeKeyAndOrderFront:nil];
+                    }
+                });
             }
         }
         return QObject::eventFilter(watched, event);
@@ -130,6 +144,9 @@ struct KeyPress {
     CGKeyCode code;
     CGEventFlags flags;
 };
+
+constexpr CGKeyCode UNUSED_KEY = 0x34;
+constexpr CGFloat SMALLEST_WINDOW = 40;
 
 std::atomic<unsigned> g_layoutVersion { 0 };
 
@@ -170,7 +187,7 @@ NSDictionary<NSString*, NSData*>* keysOf(TISInputSourceRef source, bool withDead
     const auto usable = [](NSString* value) { return value.length > 0 && [value characterAtIndex:0] >= 0x20 && [value characterAtIndex:0] != 0x7f; };
     std::vector<std::pair<KeyPress, UInt32>> deadKeys;
     each(0, [&](KeyPress press, UInt32 dead, NSString* value) {
-        if (dead != 0) {
+        if (dead != 0 && value.length == 0) {
             deadKeys.emplace_back(press, dead);
         } else if (usable(value) && !keys[value]) {
             keys[value] = packed({ press });
@@ -178,8 +195,8 @@ NSDictionary<NSString*, NSData*>* keysOf(TISInputSourceRef source, bool withDead
     });
     if (withDeadKeys) {
         for (const auto& [first, state] : deadKeys) {
-            each(state, [&, first = first](KeyPress press, UInt32 dead, NSString* value) {
-                if (dead == 0 && usable(value) && value.length == 1 && !keys[value]) {
+            each(state, [&, first = first](KeyPress press, UInt32, NSString* value) {
+                if (usable(value) && value.length == 1 && !keys[value]) {
                     keys[value] = packed({ first, press });
                 }
             });
@@ -224,6 +241,31 @@ void tap(CGEventSourceRef source, KeyPress press, NSString* value)
             post(source, { modifier.code, held }, false, nil);
         }
     }
+}
+
+bool readsKeyCodesOnly(NSRunningApplication* program)
+{
+    static NSArray<NSString*>* known = @[
+        @"com.apple.ScreenSharing", @"com.carriez.rustdesk", @"com.citrix.", @"com.edovia.screens", @"com.microsoft.rdc", @"com.nulana.remotix", @"com.p5sys.jump", @"com.parallels.",
+        @"com.philandro.anydesk", @"com.realvnc.", @"com.teamviewer.", @"com.tigervnc.", @"com.utmapp.", @"com.vmware.", @"org.qemu.", @"org.virtualbox."
+    ];
+    for (NSString* prefix in known) {
+        if ([program.bundleIdentifier hasPrefix:prefix]) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool canBeSeen(NSDictionary* window)
+{
+    CGRect bounds = CGRectNull;
+    CGDirectDisplayID display = 0;
+    uint32_t displays = 0;
+    return [window[(__bridge NSString*)kCGWindowAlpha] doubleValue] > 0
+        && CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)window[(__bridge NSString*)kCGWindowBounds], &bounds)
+        && bounds.size.width >= SMALLEST_WINDOW && bounds.size.height >= SMALLEST_WINDOW
+        && CGGetDisplaysWithRect(bounds, 1, &display, &displays) == kCGErrorSuccess && displays > 0;
 }
 
 bool isInputMethod(TISInputSourceRef source)
@@ -335,6 +377,7 @@ OSStatus hotKeyPressed(EventHandlerCallRef, EventRef, void*)
 @property (strong) NSDictionary<NSString*, NSData*>* layout;
 @property (strong) NSDictionary<NSString*, NSData*>* fallback;
 @property (assign) unsigned version;
+@property (assign) bool codesOnly;
 @property (assign) TISInputSourceRef previous;
 @end
 
@@ -440,27 +483,75 @@ bool bundled()
     return NSBundle.mainBundle.bundleIdentifier.length > 0;
 }
 
+void polishMenuBar()
+{
+    NSMenu* bar = NSApp.mainMenu;
+    if (!g_menuBar || bar.numberOfItems == 0) {
+        return;
+    }
+    NSString* window = QCoreApplication::translate("rust", "Window").toNSString();
+    for (NSMenuItem* top in bar.itemArray) {
+        if ([top.submenu.title isEqualToString:@"QtWindowMenu"]) {
+            top.hidden = YES;
+        } else if ([top.submenu.title isEqualToString:window]) {
+            NSApp.windowsMenu = top.submenu;
+        }
+    }
+    for (NSMenuItem* item in bar.itemArray.firstObject.submenu.itemArray) {
+        if ([item.title hasPrefix:@"About Qt"]) {
+            item.hidden = YES;
+        } else if ([item.keyEquivalent isEqualToString:@","]) {
+            item.title = QCoreApplication::translate("rust", "Settings…").toNSString();
+        }
+    }
+}
+
+void retranslateMenuBar()
+{
+    if (!g_menuBar) {
+        return;
+    }
+    const auto shown = [](QObject* object) { return QCoreApplication::translate("rust", object->property("source").toByteArray().constData()); };
+    for (QMenu* menu : g_menuBar->findChildren<QMenu*>()) {
+        menu->setTitle(shown(menu));
+        for (QAction* action : menu->actions()) {
+            if (action->property("source").isValid()) {
+                action->setText(shown(action));
+            }
+        }
+    }
+    dispatch_async(dispatch_get_main_queue(), ^{ polishMenuBar(); });
+}
+
 void buildMenuBar()
 {
+    [NSUserDefaults.standardUserDefaults registerDefaults:@{ @"NSDisabledDictationMenuItem" : @YES, @"NSDisabledCharacterPaletteMenuItem" : @YES }];
     g_menuBar = new QMenuBar;
-    const auto label = [](const char* text) { return QCoreApplication::translate("rust", text); };
-    const auto action = [](QMenu* menu, const QString& text, const QString& id) {
-        QAction* created = menu->addAction(text);
-        QObject::connect(created, &QAction::triggered, created, [id] { emitSignal(Menu, id.toNSString()); });
+    const auto menu = [](const char* source) {
+        QMenu* created = g_menuBar->addMenu(QString::fromLatin1(source));
+        created->setProperty("source", QByteArray(source));
         return created;
     };
-    QMenu* file = g_menuBar->addMenu(label("File"));
-    action(file, label("About Tessera"), QStringLiteral("about"))->setMenuRole(QAction::AboutRole);
-    QAction* settings = action(file, label("Settings…"), QStringLiteral("settings"));
+    const auto action = [](QMenu* menu, const char* source, auto run) {
+        QAction* created = menu->addAction(QString::fromUtf8(source));
+        created->setProperty("source", QByteArray(source));
+        QObject::connect(created, &QAction::triggered, created, run);
+        return created;
+    };
+    const auto ask = [](const char* id) { return [id] { emitSignal(Menu, text(id)); }; };
+
+    QMenu* file = menu("File");
+    action(file, "About Tessera", ask("about"))->setMenuRole(QAction::AboutRole);
+    QAction* settings = action(file, "Settings…", ask("settings"));
     settings->setMenuRole(QAction::PreferencesRole);
     settings->setShortcut(QKeySequence::Preferences);
-    QAction* quit = action(file, label("Quit Tessera"), QStringLiteral("quit"));
+    QAction* quit = action(file, "Quit Tessera", ask("quit"));
     quit->setMenuRole(QAction::QuitRole);
     quit->setShortcut(QKeySequence::Quit);
-    QObject::connect(file->addAction(label("Close window")), &QAction::triggered, [] { [NSApp.keyWindow performClose:nil]; });
+    action(file, "Close window", [] { [NSApp.keyWindow performClose:nil]; });
 
-    QMenu* edit = g_menuBar->addMenu(label("Edit"));
-    const struct { const char* text; int key; Qt::KeyboardModifiers modifiers; bool separated; } edits[] = {
+    QMenu* edit = menu("Edit");
+    const struct { const char* source; int key; Qt::KeyboardModifiers modifiers; bool separated; } edits[] = {
         { "Undo", Qt::Key_Z, Qt::ControlModifier, false }, { "Redo", Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier, false }, { "Cut", Qt::Key_X, Qt::ControlModifier, true },
         { "Copy", Qt::Key_C, Qt::ControlModifier, false }, { "Paste", Qt::Key_V, Qt::ControlModifier, false }, { "Select all", Qt::Key_A, Qt::ControlModifier, false },
     };
@@ -468,17 +559,13 @@ void buildMenuBar()
         if (item.separated) {
             edit->addSeparator();
         }
-        QAction* created = edit->addAction(label(item.text));
-        QObject::connect(created, &QAction::triggered, created, [key = item.key, modifiers = item.modifiers] { sendToFocus(key, modifiers); });
+        action(edit, item.source, [key = item.key, modifiers = item.modifiers] { sendToFocus(key, modifiers); });
     }
 
-    QMenu* windows = g_menuBar->addMenu(label("Window"));
-    QAction* minimize = windows->addAction(label("Minimize"));
-    minimize->setShortcut(QKeySequence(QStringLiteral("Ctrl+M")));
-    QObject::connect(minimize, &QAction::triggered, [] { [NSApp.keyWindow performMiniaturize:nil]; });
-    QObject::connect(windows->addAction(label("Zoom")), &QAction::triggered, [] { [NSApp.keyWindow performZoom:nil]; });
-    windows->addSeparator();
-    action(windows, QStringLiteral("Tessera"), QStringLiteral("open"));
+    QMenu* windows = menu("Window");
+    action(windows, "Minimize", [] { [NSApp.keyWindow performMiniaturize:nil]; })->setShortcut(QKeySequence(QStringLiteral("Ctrl+M")));
+    action(windows, "Zoom", [] { [NSApp.keyWindow performZoom:nil]; });
+    retranslateMenuBar();
 }
 
 }
@@ -506,6 +593,9 @@ void applyWindow(QWindow* window, bool dark)
         auto* panel = static_cast<NSPanel*>(shown);
         if (!(panel.styleMask & NSWindowStyleMaskNonactivatingPanel)) {
             panel.styleMask |= NSWindowStyleMaskNonactivatingPanel;
+            if ([panel respondsToSelector:@selector(_setPreventsActivation:)]) {
+                [panel _setPreventsActivation:YES];
+            }
         }
         panel.hidesOnDeactivate = NO;
         panel.becomesKeyOnlyIfNeeded = NO;
@@ -560,7 +650,6 @@ QIcon trayIcon(int state)
         QPainter painter(&picture);
         painter.setRenderHint(QPainter::Antialiasing);
         painter.setPen(Qt::NoPen);
-        const qreal strong = state == 0 ? 0.55 : 1.0;
         const struct { qreal x, y, opacity; } tiles[] = { { 2, 2, 1 }, { 9.5, 2, 0.55 }, { 2, 9.5, 0.4 }, { 9.5, 9.5, 1 } };
         for (const auto& tile : tiles) {
             if (state == 2 && tile.x > 9 && tile.y > 9) {
@@ -568,7 +657,7 @@ QIcon trayIcon(int state)
                 painter.drawEllipse(QRectF(tile.x + 0.75, tile.y + 0.75, 5, 5));
                 continue;
             }
-            painter.setBrush(QColor::fromRgbF(0, 0, 0, tile.opacity * strong));
+            painter.setBrush(QColor::fromRgbF(0, 0, 0, tile.opacity));
             painter.drawRoundedRect(QRectF(tile.x, tile.y, 6.5, 6.5), 1.6, 1.6);
         }
         painter.end();
@@ -581,6 +670,11 @@ QIcon trayIcon(int state)
 bool trayClickToggles()
 {
     return false;
+}
+
+void retranslate()
+{
+    retranslateMenuBar();
 }
 
 bool useSoftwareWithoutOpenGL()
@@ -677,7 +771,7 @@ char* tesseraMacFront(bool withTitle)
     NSMutableArray<NSNumber*>* others = [NSMutableArray array];
     NSArray* windows = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID));
     for (NSDictionary* window in windows) {
-        if ([window[(__bridge NSString*)kCGWindowOwnerPID] intValue] == pid && [window[(__bridge NSString*)kCGWindowLayer] intValue] == 0) {
+        if ([window[(__bridge NSString*)kCGWindowOwnerPID] intValue] == pid && [window[(__bridge NSString*)kCGWindowLayer] intValue] == 0 && canBeSeen(window)) {
             NSNumber* found = window[(__bridge NSString*)kCGWindowNumber];
             if (number == 0) {
                 number = found.longValue;
@@ -785,7 +879,10 @@ void* tesseraMacKeys()
     }
     TesseraKeys* keys = [TesseraKeys new];
     __block bool switched = false;
-    onMain(^{ switched = [keys leaveInputMethod]; });
+    onMain(^{
+        keys.codesOnly = readsKeyCodesOnly(NSWorkspace.sharedWorkspace.frontmostApplication);
+        switched = [keys leaveInputMethod];
+    });
     if (switched) {
         usleep(150000);
     }
@@ -820,11 +917,15 @@ bool tesseraMacType(void* value, const char* character)
     } else if (NSData* found = keys.layout[typed]) {
         const auto* presses = static_cast<const KeyPress*>(found.bytes);
         const NSUInteger count = found.length / sizeof(KeyPress);
-        for (NSUInteger index = 0; index < count; ++index) {
-            tap(source, presses[index], count == 1 ? typed : nil);
+        if (count == 1 || !keys.codesOnly) {
+            tap(source, presses[count - 1], typed);
+        } else {
+            for (NSUInteger index = 0; index < count; ++index) {
+                tap(source, presses[index], nil);
+            }
         }
     } else {
-        KeyPress press { 0xff, 0 };
+        KeyPress press { UNUSED_KEY, 0 };
         if (NSData* similar = keys.fallback[typed]) {
             [similar getBytes:&press length:sizeof(press)];
         }
@@ -915,6 +1016,11 @@ char* tesseraMacLoginItem(bool enabled)
     NSError* error = nil;
     const BOOL changed = enabled ? [service registerAndReturnError:&error] : [service unregisterAndReturnError:&error];
     return changed ? nullptr : owned(error.localizedDescription ?: @"refused");
+}
+
+char* tesseraMacBundleIdentifier()
+{
+    return owned(NSBundle.mainBundle.bundleIdentifier);
 }
 
 char* tesseraMacComputerName()

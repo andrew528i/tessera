@@ -4120,6 +4120,11 @@
         <source>History</source>
         <translation>Historial</translation>
     </message>
+    <message>
+        <location filename="../qml/Overlay.qml" line="+1" />
+        <source>Open settings</source>
+        <translation>Abrir ajustes</translation>
+    </message>
 </context>
 <context>
     <name>OverlayButton</name>
@@ -4848,6 +4853,46 @@
     <message>
         <source>Browsers where the Tessera extension fills your logins</source>
         <translation>Navegadores en los que la extensión de Tessera rellena sus inicios de sesión</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Permissions</source>
+        <translation>Permisos</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Allowed</source>
+        <translation>Permitido</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Notifications</source>
+        <translation>Notificaciones</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Typing into other apps</source>
+        <translation>Escribir en otras apps</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Tessera asks when it first needs this</source>
+        <translation>Tessera lo pedirá cuando lo necesite por primera vez</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Off. Allow Tessera under Accessibility and it can type logins for you.</source>
+        <translation>Desactivado. Permite Tessera en Accesibilidad y podrá escribir los inicios de sesión por ti.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Off. Tessera cannot tell you when a browser wants to connect.</source>
+        <translation>Desactivado. Tessera no puede avisarte cuando un navegador quiere conectarse.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Open settings</source>
+        <translation>Abrir ajustes</translation>
     </message>
 </context>
 <context>
@@ -6705,6 +6750,61 @@
     <message>
         <source>Markdown</source>
         <translation>Markdown</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Allow Tessera to record the screen in the macOS privacy settings, then scan again.</source>
+        <translation>Permite que Tessera grabe la pantalla en los ajustes de privacidad de macOS y vuelve a escanear.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Auto-Type is allowed now. Choose the value again.</source>
+        <translation>Auto-Type ya está permitido. Elige el valor otra vez.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Do not ask again</source>
+        <translation>No volver a preguntar</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Quit</source>
+        <translation>Salir</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Quit Tessera?</source>
+        <translation>¿Salir de Tessera?</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Sync and filling in your browsers stop until you open Tessera again.</source>
+        <translation>La sincronización y el rellenado en tus navegadores se detienen hasta que vuelvas a abrir Tessera.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>This window runs as administrator, so Windows does not let Tessera type into it. Copy the value instead.</source>
+        <translation>Esta ventana se ejecuta como administrador y Windows no deja que Tessera escriba en ella. Copia el valor en su lugar.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>To type for you, Tessera needs your permission in macOS under Accessibility.</source>
+        <translation>Para escribir por ti, Tessera necesita tu permiso en macOS, en Accesibilidad.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Windows did not accept the typed keys. Copy the value instead.</source>
+        <translation>Windows no aceptó las teclas. Copia el valor en su lugar.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>macOS took back the permission to type. Allow Tessera under Accessibility again.</source>
+        <translation>macOS retiró el permiso para escribir. Vuelve a permitir Tessera en Accesibilidad.</translation>
     </message>
 </context>
 <context>

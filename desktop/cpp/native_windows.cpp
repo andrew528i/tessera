@@ -113,6 +113,10 @@ bool trayClickToggles()
     return true;
 }
 
+void retranslate()
+{
+}
+
 bool useSoftwareWithoutOpenGL()
 {
     return false;

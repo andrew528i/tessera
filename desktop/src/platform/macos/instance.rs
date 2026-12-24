@@ -1,11 +1,11 @@
 use std::fs::{self, File, OpenOptions};
 use std::io::{BufRead, BufReader, Read, Write};
-use std::os::fd::AsRawFd;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
-use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
 use std::thread;
 use std::time::Duration;
+
+use tessera_api::local::{Listener, Reach, Stream, User, peer};
 
 use crate::platform::{Event, Sink};
 
@@ -23,7 +23,7 @@ pub fn prepare_home() -> std::io::Result<()> {
 }
 
 pub fn ask(request: &str) -> std::io::Result<()> {
-    let mut stream = UnixStream::connect(socket())?;
+    let mut stream = Stream::connect(socket())?;
     stream.set_read_timeout(Some(ANSWER))?;
     stream.write_all(request.replace('\n', " ").as_bytes())?;
     stream.write_all(b"\n")?;
@@ -46,12 +46,7 @@ fn event(line: &str) -> Option<Event> {
     }
 }
 
-fn ours(stream: &UnixStream) -> bool {
-    let (mut uid, mut gid) = (0, 0);
-    unsafe { libc::getpeereid(stream.as_raw_fd(), &mut uid, &mut gid) == 0 && uid == libc::getuid() }
-}
-
-fn serve(stream: UnixStream, sink: &Sink) -> std::io::Result<()> {
+fn serve(stream: Stream, sink: &Sink) -> std::io::Result<()> {
     stream.set_read_timeout(Some(ANSWER))?;
     let mut line = String::new();
     BufReader::new((&stream).take(LONGEST)).read_line(&mut line)?;
@@ -84,11 +79,16 @@ impl Instance {
             .map_err(|error| format!("Cannot open the lock of Tessera: {error}"))?;
         lock.try_lock().map_err(|_| "Another Tessera already runs".to_owned())?;
         let path = socket();
-        let _ = fs::remove_file(&path);
-        let listener = UnixListener::bind(&path).map_err(|error| format!("Cannot listen on {}: {error}", path.display()))?;
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).map_err(|error| error.to_string())?;
+        let listener = Listener::bind(&path, Reach::Owner).map_err(|error| format!("Cannot listen on {}: {error}", path.display()))?;
+        let owner = User::current().map_err(|error| error.to_string())?;
         thread::spawn(move || {
-            for stream in listener.incoming().flatten().filter(ours) {
+            loop {
+                let Ok(stream) = listener.accept() else {
+                    continue;
+                };
+                if !peer(&stream).is_ok_and(|user| user == owner) {
+                    continue;
+                }
                 let sink = sink.clone();
                 thread::spawn(move || {
                     if let Err(error) = serve(stream, &sink) {

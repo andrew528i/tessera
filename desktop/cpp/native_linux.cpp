@@ -175,6 +175,10 @@ bool trayClickToggles()
     return true;
 }
 
+void retranslate()
+{
+}
+
 bool useSoftwareWithoutOpenGL()
 {
     if (qEnvironmentVariableIsSet("QT_QUICK_BACKEND") || qEnvironmentVariableIsSet("QSG_RHI_BACKEND")) {

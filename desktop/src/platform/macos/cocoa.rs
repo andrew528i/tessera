@@ -24,6 +24,7 @@ mod ffi {
         pub fn tesseraMacNotify(title: *const c_char, body: *const c_char, open: bool);
         pub fn tesseraMacLoginItem(enabled: bool) -> *mut c_char;
         pub fn tesseraMacComputerName() -> *mut c_char;
+        pub fn tesseraMacBundleIdentifier() -> *mut c_char;
         pub fn tesseraMacChooseFile(save: bool, title: *const c_char, suggested: *const c_char, chosen: *mut *mut c_char) -> c_int;
         pub fn tesseraMacCaptureScreen(target: *const c_char) -> c_int;
     }
@@ -150,6 +151,10 @@ pub fn login_item(enabled: bool) -> Result<(), String> {
 
 pub fn computer_name() -> Option<String> {
     taken(unsafe { ffi::tesseraMacComputerName() }).filter(|name| !name.trim().is_empty())
+}
+
+pub fn bundle_identifier() -> Option<String> {
+    taken(unsafe { ffi::tesseraMacBundleIdentifier() }).filter(|identifier| !identifier.is_empty())
 }
 
 pub fn choose_file(save: bool, title: &str, suggested: &str) -> Option<String> {

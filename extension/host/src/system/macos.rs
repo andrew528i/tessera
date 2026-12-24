@@ -1,9 +1,10 @@
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::ffi::OsStringExt;
-use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
+
+use tessera_api::local::Stream;
 
 const APP: &str = "dev.panzer.tessera.Desktop";
 const START_WAIT: Duration = Duration::from_secs(10);
@@ -21,7 +22,7 @@ fn parent_program() -> Option<PathBuf> {
 }
 
 fn ask_quick() -> std::io::Result<()> {
-    let mut stream = UnixStream::connect(tessera_api::home().join("desktop.sock"))?;
+    let mut stream = Stream::connect(tessera_api::home().join("desktop.sock"))?;
     stream.set_read_timeout(Some(START_WAIT))?;
     stream.write_all(b"quick\n")?;
     let mut answer = String::new();

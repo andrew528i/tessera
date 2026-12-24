@@ -236,6 +236,9 @@ pub mod qobject {
         #[cxx_name = "looksMarkdown"]
         fn looks_markdown(self: &Backend, text: &QString) -> bool;
         #[qinvokable]
+        #[cxx_name = "continueList"]
+        fn continue_list(self: &Backend, text: &QString, cursor: i32) -> QString;
+        #[qinvokable]
         #[cxx_name = "setQuickInputRegion"]
         fn set_quick_input_region(self: &Backend, x: i32, y: i32, width: i32, height: i32);
         #[qinvokable]
@@ -1034,6 +1037,12 @@ impl qobject::Backend {
 
     pub fn looks_markdown(&self, text: &QString) -> bool {
         tessera_core::markdown::looks(&text.to_string())
+    }
+
+    pub fn continue_list(&self, text: &QString, cursor: i32) -> QString {
+        let edit = usize::try_from(cursor).ok().and_then(|cursor| tessera_core::markdown::continue_list_utf16(&text.to_string(), cursor));
+        let value = edit.map_or_else(|| serde_json::json!({}), |edit| serde_json::json!({ "text": edit.text, "cursor": edit.cursor }));
+        QString::from(&value.to_string())
     }
 
     pub fn set_quick_input_region(&self, x: i32, y: i32, width: i32, height: i32) {

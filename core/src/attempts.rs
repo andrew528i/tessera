@@ -79,14 +79,13 @@ fn load(path: &Path) -> State {
 
 fn store(path: &Path, state: &State) -> bool {
     use std::io::Write;
-    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
     let Ok(bytes) = serde_json::to_vec(state) else {
         return false;
     };
     let target = state_file(path);
     let result = (|| -> std::io::Result<()> {
-        let mut file = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&target)?;
-        let _ = file.set_permissions(std::fs::Permissions::from_mode(0o600));
+        let mut file = crate::files::create_private(&target, false)?;
+        let _ = crate::files::restrict(&file);
         file.write_all(&bytes)?;
         file.sync_all()
     })();

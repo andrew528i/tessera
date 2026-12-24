@@ -1,0 +1,34 @@
+name: Windows
+
+on:
+  push:
+    branches: [wave10/windows]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST: 1.95.0
+
+jobs:
+  probe:
+    name: cxx-qt with MSVC
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Rust
+        run: ./.github/report.ps1 { rustup toolchain install $env:RUST --profile minimal && rustup default $env:RUST }
+      - name: Qt
+        run: ./.github/report.ps1 { ./desktop/windows/qt.ps1 C:\Qt }
+      - name: Build
+        run: ./.github/report.ps1 { cargo build --release --manifest-path .github/windows-probe/Cargo.toml }
+      - name: Run
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ./.github/report.ps1 { ./.github/windows-probe/target/release/windows-probe.exe }

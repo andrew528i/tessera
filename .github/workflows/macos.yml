@@ -1,0 +1,45 @@
+name: macOS
+
+on:
+  push:
+    branches: [master, wave10/macos]
+    paths-ignore:
+      - android/**
+      - site/**
+  pull_request:
+    paths-ignore:
+      - android/**
+      - site/**
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    name: Tests, application and disk image
+    runs-on: macos-15
+    timeout-minutes: 120
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "13.0"
+      QT_ROOT: ${{ github.workspace }}/../qt/6.11.3/macos
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.95.0 --profile minimal --target aarch64-apple-darwin,x86_64-apple-darwin && rustup default 1.95.0
+      - run: brew install protobuf yara
+      - name: Install Qt
+        run: |
+          python3 -m venv ../aqt
+          ../aqt/bin/pip install --quiet aqtinstall==3.3.0
+          ../aqt/bin/aqt install-qt mac desktop 6.11.3 clang_64 --outputdir ../qt
+      - run: cargo test --workspace --exclude tessera-ffi
+      - run: make -C desktop test-macos
+      - run: desktop/macos/bundle.sh
+      - name: Scan with the XProtect rules of this Mac
+        run: desktop/macos/scan.sh desktop/target/macos/Tessera.app
+      - run: desktop/macos/dmg.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tessera-macOS
+          path: |
+            desktop/target/macos/*.dmg
+            desktop/target/macos/symbols

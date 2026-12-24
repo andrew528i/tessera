@@ -7,11 +7,6 @@ mod nearby;
 mod passkeys;
 mod push;
 mod state;
-#[cfg(target_os = "linux")]
-#[path = "linux.rs"]
-mod system;
-#[cfg(target_os = "macos")]
-#[path = "macos.rs"]
 mod system;
 mod views;
 
@@ -22,8 +17,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use clap::Parser;
+use tessera_api::local::User;
 use tessera_net::{Event, Identity, legacy_devices};
-use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::broadcast;
 
 use crate::legacy::LegacyPeer;
@@ -35,12 +30,13 @@ const TAKEOVER: Duration = Duration::from_secs(10);
 #[derive(Parser)]
 #[command(name = "tesserad", version, about = "Tessera daemon: this device's replica, its peer server and the local socket")]
 struct Args {
-    #[arg(long, default_value_os_t = tessera_api::default_state())]
+    #[arg(long, default_value_os_t = system::state_directory())]
     state: PathBuf,
     #[arg(long, default_value_os_t = tessera_api::default_socket())]
     socket: PathBuf,
     #[arg(long, hide = !features::SSH_AGENT, help = "Also serve an ssh-agent with the vault's SSH keys on this socket while a session is unlocked")]
     agent: Option<PathBuf>,
+    #[cfg(unix)]
     #[arg(long, help = "The only user, by name or id, allowed to talk to the daemon")]
     owner: String,
     #[arg(long, help = "Let the other devices sync with this one on this address, e.g. 0.0.0.0:7700")]
@@ -78,23 +74,6 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
-}
-
-fn uid(owner: &str) -> Result<u32, Box<dyn std::error::Error>> {
-    if let Ok(uid) = owner.parse() {
-        return Ok(uid);
-    }
-    let name = std::ffi::CString::new(owner)?;
-    let mut entry: libc::passwd = unsafe { std::mem::zeroed() };
-    let mut buffer = vec![0 as libc::c_char; 16 * 1024];
-    let mut found = std::ptr::null_mut();
-    let status = unsafe {
-        libc::getpwnam_r(name.as_ptr(), &mut entry, buffer.as_mut_ptr(), buffer.len(), &mut found)
-    };
-    if status != 0 || found.is_null() {
-        return Err(format!("no user named {owner}").into());
-    }
-    Ok(entry.pw_uid)
 }
 
 fn migrate(state: &Path) -> Result<(), Box<dyn std::error::Error>> {
@@ -152,7 +131,7 @@ fn parent_gone() -> tokio::sync::oneshot::Receiver<()> {
 }
 
 fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
-    std::fs::create_dir_all(&args.state)?;
+    system::create_state(&args.state)?;
     let _lock = if args.with_parent { Some(only_daemon(&args.state)?) } else { None };
     let identity = Identity::load_or_create(&args.state.join("identity.pk8"))?;
     migrate(&args.state)?;
@@ -174,8 +153,11 @@ fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
         shared.nearby();
     }
     shared.start_configured_listen().map_err(|error| format!("the daemon cannot listen for other devices: {}", error.message))?;
-    let owner = uid(&args.owner)?;
-    local::listen(shared.clone(), &args.socket, owner)?;
+    #[cfg(unix)]
+    let owner = User::named(&args.owner)?;
+    #[cfg(windows)]
+    let owner = User::current()?;
+    local::listen(shared.clone(), &args.socket, owner.clone())?;
     if let Some(path) = &args.agent {
         agent::listen(shared.clone(), path, owner)?;
     }
@@ -208,8 +190,6 @@ fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
                 let _ = syncer.sync_all().await;
             }
         });
-        let mut terminate = signal(SignalKind::terminate())?;
-        let mut interrupt = signal(SignalKind::interrupt())?;
         let parent = args.with_parent.then(parent_gone);
         let orphaned = async {
             match parent {
@@ -218,8 +198,7 @@ fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
             }
         };
         tokio::select! {
-            _ = terminate.recv() => {}
-            _ = interrupt.recv() => {}
+            stopped = system::stopped() => stopped?,
             _ = orphaned => {}
         }
         Ok::<_, Box<dyn std::error::Error>>(())

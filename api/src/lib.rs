@@ -1,7 +1,8 @@
+pub mod local;
+
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
-use std::os::unix::net::UnixStream;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -10,34 +11,12 @@ use tessera_core::item::FieldChange;
 use tessera_core::{Id, Kind, Tag};
 use zeroize::Zeroizing;
 
-#[cfg(target_os = "linux")]
-pub fn default_socket() -> PathBuf {
-    PathBuf::from("/run/tessera/tessera.sock")
-}
-
-#[cfg(target_os = "linux")]
-pub fn default_state() -> PathBuf {
-    PathBuf::from("/var/lib/tessera")
-}
-
+use crate::local::Stream;
+#[cfg(any(target_os = "linux", target_os = "macos", windows))]
+pub use crate::local::default_socket;
 #[cfg(target_os = "macos")]
-pub fn home() -> PathBuf {
-    std::env::var_os("TESSERA_HOME")
-        .map(PathBuf::from)
-        .filter(|path| path.is_absolute())
-        .or_else(|| std::env::home_dir().map(|home| home.join("Library/Application Support/Tessera")))
-        .unwrap_or_else(|| PathBuf::from("/var/empty/Tessera"))
-}
+pub use crate::local::home;
 
-#[cfg(target_os = "macos")]
-pub fn default_socket() -> PathBuf {
-    home().join("tessera.sock")
-}
-
-#[cfg(target_os = "macos")]
-pub fn default_state() -> PathBuf {
-    home().join("vault.noindex")
-}
 pub const MAX_LINE: u64 = (tessera_core::import::MAX_FILE as u64) * 4 + 1024 * 1024;
 
 pub type Secret = Zeroizing<String>;
@@ -1188,13 +1167,13 @@ pub enum Response {
 }
 
 pub struct Client {
-    reader: BufReader<UnixStream>,
-    writer: UnixStream,
+    reader: BufReader<Stream>,
+    writer: Stream,
 }
 
 impl Client {
     pub fn connect(path: &Path) -> Result<Self, ApiError> {
-        let stream = UnixStream::connect(path).map_err(|error| {
+        let stream = Stream::connect(path).map_err(|error| {
             ApiError::new(ErrorCode::Internal, format!("the Tessera daemon is not running ({}: {error})", path.display()))
         })?;
         let writer = stream.try_clone().map_err(|error| ApiError::new(ErrorCode::Internal, error.to_string()))?;

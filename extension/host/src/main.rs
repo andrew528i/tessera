@@ -1,10 +1,5 @@
 mod message;
 mod plan;
-#[cfg(target_os = "linux")]
-#[path = "linux.rs"]
-mod system;
-#[cfg(target_os = "macos")]
-#[path = "macos.rs"]
 mod system;
 
 use std::collections::BTreeMap;
@@ -31,7 +26,7 @@ const BROWSERS: [&str; 11] = ["firefox", "librewolf", "waterfox", "floorp", "bra
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    if !called_by_tessera(&arguments) || !started_by_browser() {
+    if !called_by_tessera(&arguments) || !system::started_by(browser_program) {
         eprintln!("tessera-browser-host: only the Tessera browser extension may start this program");
         return ExitCode::FAILURE;
     }
@@ -59,10 +54,6 @@ fn main() -> ExitCode {
 
 fn called_by_tessera(arguments: &[String]) -> bool {
     arguments.iter().any(|argument| argument == FIREFOX_ID || argument == CHROMIUM_ORIGIN)
-}
-
-fn started_by_browser() -> bool {
-    system::parent_program().is_some_and(|path| browser_program(&path))
 }
 
 fn browser_program(path: &Path) -> bool {
@@ -114,9 +105,16 @@ fn call<T: serde::de::DeserializeOwned>(socket: &Path, request: &Request) -> Res
 fn unlock(socket: &Path, token: Secret) -> Result<&'static str, &'static str> {
     match call::<()>(socket, &Request::PageState { token }) {
         Ok(()) => Ok("unlocked"),
-        Err("locked") => system::show_desktop_unlock().map(|()| "opened"),
+        Err("locked") => show_desktop_unlock().map(|()| "opened"),
         Err(code) => Err(code),
     }
+}
+
+fn show_desktop_unlock() -> Result<(), &'static str> {
+    system::show_quick().map_err(|error| {
+        eprintln!("tessera-browser-host: Tessera Desktop did not open: {error}");
+        "no_desktop"
+    })
 }
 
 fn icons(found: Vec<WebsiteIconView>) -> BTreeMap<String, String> {

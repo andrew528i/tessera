@@ -37,8 +37,7 @@ impl Daemon {
             .arg(dir.path().join("state"))
             .arg("--socket")
             .arg(&socket)
-            .arg("--owner")
-            .arg(unsafe { libc::getuid() }.to_string())
+            .args(owner())
             .stdout(Stdio::null())
             .stderr(Stdio::inherit());
         if serves_agent {
@@ -70,13 +69,22 @@ impl Daemon {
             .arg(self.dir.path().join("state"))
             .arg("--socket")
             .arg(&self.socket)
-            .arg("--owner")
-            .arg(unsafe { libc::getuid() }.to_string())
+            .args(owner())
             .stdout(Stdio::null())
             .stderr(Stdio::inherit());
         self.child = command.spawn().unwrap();
         wait_until_serving(&mut self.child, &self.socket, "restart");
     }
+}
+
+#[cfg(unix)]
+fn owner() -> [String; 2] {
+    ["--owner".to_owned(), unsafe { libc::getuid() }.to_string()]
+}
+
+#[cfg(windows)]
+fn owner() -> [String; 0] {
+    []
 }
 
 fn wait_until_serving(child: &mut Child, socket: &Path, what: &str) {
@@ -504,7 +512,7 @@ fn a_desktop_listens_without_a_host_name_and_offers_only_a_reachable_address() {
 fn malformed_requests_get_an_error_not_a_dead_connection() {
     use std::io::{BufRead, BufReader, Write};
     let hub = Daemon::start(Some(free_port()));
-    let mut stream = std::os::unix::net::UnixStream::connect(&hub.socket).unwrap();
+    let mut stream = tessera_api::local::Stream::connect(&hub.socket).unwrap();
     stream.write_all(b"{\"op\":\"nonsense\"}\n{\"op\":\"status\"}\n").unwrap();
     let mut reader = BufReader::new(stream);
     let mut first = String::new();
@@ -658,7 +666,6 @@ fn a_backup_from_one_desktop_merges_into_another_once() {
 #[test]
 fn a_keepass_export_imports_exports_and_undoes_through_the_daemon() {
     use std::fs;
-    use std::os::unix::fs::PermissionsExt;
     use tessera_api::{ActivityView, ExportedFile, FileImportReport, ImportChoices, ImportPreviewView, Placement, UndoPreviewView, Undone};
     let daemon = Daemon::start(None);
     let mut client = daemon.client();
@@ -714,7 +721,8 @@ fn a_keepass_export_imports_exports_and_undoes_through_the_daemon() {
         .unwrap();
     assert!(!outcome.activity.to_string().is_empty());
     assert!(fs::metadata(&backup).unwrap().len() > 0);
-    assert_eq!(fs::metadata(&backup).unwrap().permissions().mode() & 0o777, 0o600, "only the owner reads the export");
+    #[cfg(unix)]
+    assert_eq!(std::os::unix::fs::PermissionsExt::mode(&fs::metadata(&backup).unwrap().permissions()) & 0o777, 0o600, "only the owner reads the export");
     let refused = client
         .call::<ExportedFile>(&Request::ExportFile {
             password: secret("correct horse battery"),

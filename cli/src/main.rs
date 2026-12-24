@@ -1,8 +1,3 @@
-#[cfg(target_os = "linux")]
-#[path = "clipboard/linux.rs"]
-mod clipboard;
-#[cfg(target_os = "macos")]
-#[path = "clipboard/macos.rs"]
 mod clipboard;
 mod features;
 mod fields;
@@ -11,7 +6,6 @@ mod resolve;
 mod tui;
 
 use std::io::{IsTerminal, Write};
-use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -401,7 +395,7 @@ fn write_backup(target: &Path, bytes: &[u8]) -> Outcome {
     let name = target.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_else(|| "export".into());
     let temporary = parent.join(format!(".{name}.{}.tmp", Id::random().map_err(|error| error.to_string())?));
     let written = (|| -> std::io::Result<()> {
-        let mut file = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&temporary)?;
+        let mut file = tessera_core::files::create_private(&temporary, true)?;
         file.write_all(bytes)?;
         file.sync_all()?;
         std::fs::rename(&temporary, target)

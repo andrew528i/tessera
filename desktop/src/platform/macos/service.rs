@@ -1,10 +1,11 @@
-use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
+
+use tessera_api::local::Stream;
 
 use super::cocoa;
 
@@ -33,7 +34,7 @@ fn launch(program: &Path) -> std::io::Result<Child> {
 }
 
 fn answers() -> bool {
-    UnixStream::connect(tessera_api::default_socket()).is_ok()
+    Stream::connect(&tessera_api::default_socket()).is_ok()
 }
 
 impl Service {

@@ -7,6 +7,8 @@ out=${OUT:-$root/desktop/target/macos}
 profile=${PROFILE:-release}
 archs=${ARCHS:-arm64 x86_64}
 identity=${IDENTITY:--}
+identifier=dev.panzer.tessera.Desktop
+[ "$profile" = release ] || identifier=dev.panzer.tessera.Development
 cargo=${CARGO:-cargo}
 app=$out/Tessera.app
 version=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/desktop/Cargo.toml" | head -1)
@@ -42,17 +44,19 @@ join() {
 }
 join "$root/desktop" tessera-desktop
 for tool in "${tools[@]}"; do join "$root" "$tool"; done
-sed "s/@VERSION@/$version/g" "$root/desktop/macos/Info.plist" > "$app/Contents/Info.plist"
+sed "s/@VERSION@/$version/g; s/@IDENTIFIER@/$identifier/" "$root/desktop/macos/Info.plist" > "$app/Contents/Info.plist"
 cp "$root/desktop/macos/Tessera.icns" "$app/Contents/Resources/"
 cp "$root/desktop/LICENSE" "$app/Contents/Resources/LICENSE"
 for language in en de es fr it ja pl pt-BR ru; do mkdir -p "$app/Contents/Resources/$language.lproj"; done
 
 "$qt/bin/macdeployqt" "$app" -qmldir="$root/desktop/qml" -always-overwrite -verbose=1
 
-sign() { codesign --force --timestamp=none --options runtime --sign "$identity" ${KEYCHAIN:+--keychain "$KEYCHAIN"} "$@"; }
+sign() { codesign --force --timestamp=none --options runtime --sign "$identity" "$@"; }
 find "$app/Contents" -type f \( -name '*.dylib' -o -name '*.so' \) -print0 | while IFS= read -r -d '' file; do sign "$file"; done
 for framework in "$app"/Contents/Frameworks/*.framework; do sign "$framework"; done
 for tool in "${tools[@]}"; do sign --identifier "dev.panzer.tessera.$tool" "$app/Contents/MacOS/$tool"; done
-sign --entitlements "$root/desktop/macos/entitlements.plist" "$app"
+requirement=()
+[ "$profile" = release ] || requirement=(-r="designated => identifier \"$identifier\"")
+sign --entitlements "$root/desktop/macos/entitlements.plist" ${requirement[@]+"${requirement[@]}"} "$app"
 codesign --verify --deep --strict "$app"
 echo "$app"

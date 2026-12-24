@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleIdentifier</key>
-	<string>dev.panzer.tessera.Desktop</string>
+	<string>@IDENTIFIER@</string>
 	<key>CFBundleName</key>
 	<string>Tessera</string>
 	<key>CFBundleDisplayName</key>

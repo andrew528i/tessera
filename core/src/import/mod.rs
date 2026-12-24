@@ -290,6 +290,22 @@ impl Browser {
         }
     }
 
+    #[cfg(windows)]
+    fn desktop_profile_bases(self) -> &'static [&'static str] {
+        match self {
+            Self::Firefox => &["AppData/Roaming/Mozilla/Firefox"],
+            Self::LibreWolf => &["AppData/Roaming/librewolf"],
+            Self::Chrome => &["AppData/Local/Google/Chrome/User Data"],
+            Self::Chromium => &["AppData/Local/Chromium/User Data"],
+            Self::Brave => &["AppData/Local/BraveSoftware/Brave-Browser/User Data"],
+            Self::Vivaldi => &["AppData/Local/Vivaldi/User Data"],
+            Self::Edge => &["AppData/Local/Microsoft/Edge/User Data"],
+            Self::Opera => &["AppData/Roaming/Opera Software/Opera Stable"],
+            _ => &[],
+        }
+    }
+
+    #[cfg(not(windows))]
     fn desktop_profile_bases(self) -> &'static [&'static str] {
         match self {
             Self::Firefox => &[
@@ -845,7 +861,7 @@ pub fn read_firefox_profile_bytes(logins: &[u8], database: &[u8], password: Opti
 }
 
 pub fn local_browsers() -> Vec<DetectedBrowser> {
-    let Some(home) = std::env::var_os("HOME").map(PathBuf::from) else {
+    let Some(home) = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from) else {
         return Vec::new();
     };
     desktop_browsers_in(&home)

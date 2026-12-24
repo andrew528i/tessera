@@ -4130,10 +4130,13 @@ name = "tessera-api"
 version = "1.3.1"
 dependencies = [
  "base64 0.23.1",
+ "libc",
  "serde",
  "serde_json",
+ "tempfile",
  "tessera-core",
  "thiserror 2.0.21",
+ "windows-sys 0.61.2",
  "zeroize",
 ]
 
@@ -4146,6 +4149,7 @@ dependencies = [
  "serde_json",
  "tessera-api",
  "tessera-core",
+ "windows-sys 0.61.2",
  "zbus",
  "zeroize",
 ]
@@ -4167,6 +4171,7 @@ dependencies = [
  "tempfile",
  "tessera-api",
  "tessera-core",
+ "windows-sys 0.61.2",
  "wl-clipboard-rs",
  "zeroize",
 ]
@@ -4196,6 +4201,7 @@ dependencies = [
  "tempfile",
  "tessera-icons",
  "thiserror 2.0.21",
+ "windows-sys 0.61.2",
  "zeroize",
  "zxcvbn",
 ]
@@ -4221,6 +4227,7 @@ dependencies = [
  "tessera-net",
  "tokio",
  "ureq",
+ "windows-sys 0.61.2",
  "zeroize",
 ]
 

@@ -10,7 +10,9 @@ WALK_SECONDS ?= 60
 SEED ?= 0
 ISOLATED := $(CURDIR)/isolated.sh
 
-.PHONY: tesserad build test qml translations e2e walk soak
+QT_ROOT ?= $(HOME)/Qt/6.11.3/macos
+
+.PHONY: tesserad build test test-macos qml translations e2e walk soak
 
 tesserad:
 	@cd $(ROOT) && CARGO_BUILD_JOBS=$(CARGO_BUILD_JOBS) $(CARGO) build --bin tesserad

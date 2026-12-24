@@ -1,14 +1,19 @@
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::ffi::OsStringExt;
-use std::os::unix::net::UnixStream;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
+
+use tessera_api::local::Stream;
 
 const APP: &str = "dev.panzer.tessera.Desktop";
 const START_WAIT: Duration = Duration::from_secs(10);
 
-pub fn parent_program() -> Option<PathBuf> {
+pub fn started_by(browser: impl Fn(&Path) -> bool) -> bool {
+    parent_program().is_some_and(|path| browser(&path))
+}
+
+fn parent_program() -> Option<PathBuf> {
     let parent = i32::try_from(std::os::unix::process::parent_id()).ok()?;
     let mut path = vec![0u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
     let length = unsafe { libc::proc_pidpath(parent, path.as_mut_ptr().cast(), path.len() as u32) };
@@ -17,7 +22,7 @@ pub fn parent_program() -> Option<PathBuf> {
 }
 
 fn ask_quick() -> std::io::Result<()> {
-    let mut stream = UnixStream::connect(tessera_api::home().join("desktop.sock"))?;
+    let mut stream = Stream::connect(tessera_api::home().join("desktop.sock"))?;
     stream.set_read_timeout(Some(START_WAIT))?;
     stream.write_all(b"quick\n")?;
     let mut answer = String::new();
@@ -25,7 +30,7 @@ fn ask_quick() -> std::io::Result<()> {
     if answer.trim() == "ok" { Ok(()) } else { Err(std::io::Error::other("Tessera Desktop refused the request")) }
 }
 
-pub fn show_desktop_unlock() -> Result<(), &'static str> {
+pub fn show_quick() -> Result<(), String> {
     if ask_quick().is_ok() {
         return Ok(());
     }
@@ -37,6 +42,5 @@ pub fn show_desktop_unlock() -> Result<(), &'static str> {
         }
         std::thread::sleep(Duration::from_millis(100));
     }
-    eprintln!("tessera-browser-host: Tessera Desktop did not open");
-    Err("no_desktop")
+    Err("it did not answer".to_owned())
 }

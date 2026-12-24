@@ -1,3 +1,4 @@
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::Duration;
@@ -16,7 +17,10 @@ static ASKED: AtomicBool = AtomicBool::new(false);
 static WAITING: AtomicBool = AtomicBool::new(false);
 
 pub fn ask_accessibility() {
-    let first = !ASKED.swap(true, Ordering::SeqCst);
+    let first = !cocoa::trusted(false) && !ASKED.swap(true, Ordering::SeqCst);
+    if first {
+        forget_other_builds();
+    }
     if cocoa::trusted(first) || WAITING.swap(true, Ordering::SeqCst) {
         return;
     }
@@ -29,6 +33,15 @@ pub fn ask_accessibility() {
             sink(Event::TypingAllowed);
         }
     });
+}
+
+fn forget_other_builds() {
+    let Some(identifier) = cocoa::bundle_identifier() else {
+        return;
+    };
+    if let Err(error) = Command::new("/usr/bin/tccutil").args(["reset", "Accessibility", &identifier]).stdout(Stdio::null()).status() {
+        eprintln!("The permission of an earlier Tessera cannot be cleared: {error}");
+    }
 }
 
 pub fn permissions() -> Vec<Value> {

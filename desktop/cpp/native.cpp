@@ -394,6 +394,7 @@ namespace {
 
 void retranslateWindows()
 {
+    platform::retranslate();
     for (QWindow* window : QGuiApplication::topLevelWindows()) {
         if (auto* engine = qmlEngine(window)) {
             engine->retranslate();

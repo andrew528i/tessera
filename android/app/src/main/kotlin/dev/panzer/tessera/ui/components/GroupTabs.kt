@@ -64,6 +64,8 @@ import dev.panzer.tessera.R
 import dev.panzer.tessera.data.GroupFilter
 import dev.panzer.tessera.ui.theme.Palette
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import uniffi.tessera.Entry
@@ -95,12 +97,11 @@ fun rememberGroupFling(state: PagerState): TargetedFlingBehavior {
         object : TargetedFlingBehavior {
             override suspend fun ScrollScope.performFling(initialVelocity: Float, onRemainingDistanceUpdated: (Float) -> Unit): Float {
                 if (abs(initialVelocity) >= minimum) {
-                    val direction = if (initialVelocity > 0f) 1 else -1
-                    val target = (state.currentPage + direction).coerceIn(0, state.pageCount - 1)
-                    val pageSize = state.layoutInfo.pageSize.toFloat()
-                    if (target != state.currentPage && pageSize > 0f) {
-                        val fraction = state.currentPageOffsetFraction
-                        val delta = if (target > state.currentPage) (1f - fraction) * pageSize else -(1f + fraction) * pageSize
+                    val position = state.currentPage + state.currentPageOffsetFraction
+                    val target = (if (initialVelocity > 0f) floor(position) + 1f else ceil(position) - 1f).coerceIn(0f, (state.pageCount - 1).toFloat())
+                    val pageSize = (state.layoutInfo.pageSize + state.layoutInfo.pageSpacing).toFloat()
+                    if (target != position && pageSize > 0f) {
+                        val delta = (target - position) * pageSize
                         var last = 0f
                         animate(0f, delta, animationSpec = tween(220)) { value, _ ->
                             val step = value - last
@@ -117,8 +118,11 @@ fun rememberGroupFling(state: PagerState): TargetedFlingBehavior {
 }
 
 @Composable
-fun rememberGroupTabs(groups: List<GroupInfo>, selected: String, onSelected: (String) -> Unit): GroupTabs {
-    val order = listOf(ALL_GROUPS) + (if (groups.isNotEmpty()) listOf(UNGROUPED) else emptyList()) + groups.map { it.id }
+fun rememberGroupTabs(groups: List<GroupInfo>, selected: String, onSelected: (String) -> Unit): GroupTabs =
+    rememberTabs(listOf(ALL_GROUPS) + (if (groups.isNotEmpty()) listOf(UNGROUPED) else emptyList()) + groups.map { it.id }, selected, onSelected)
+
+@Composable
+fun rememberTabs(order: List<String>, selected: String, onSelected: (String) -> Unit): GroupTabs {
     val pills = rememberLazyListState()
     val pager = rememberPagerState(initialPage = order.indexOf(selected).coerceAtLeast(0)) { order.size }
     val scope = rememberCoroutineScope()

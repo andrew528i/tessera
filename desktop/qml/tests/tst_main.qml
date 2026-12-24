@@ -1550,7 +1550,7 @@ TestCase {
         verify(!named("guestReasons").visible)
         guest("unreachable", { "name": "", "obstacle": "no-answer", "vpn": true })
         compare(named("addDeviceTitle").text, "The new device does not answer")
-        verify(named("guestReasons").visible && named("guestReasons").children[0].text.indexOf("This computer uses a VPN") > 0, "what is known for sure comes first")
+        verify(named("guestReasons").visible && named("guestReasons").children[0].text.indexOf("This computer uses a VPN") === 0, "what is known for sure comes first")
         guest("unreachable", { "name": "", "obstacle": "other-network", "vpn": true })
         verify(named("guestReasons").children[0].text.indexOf("another Wi-Fi") > 0)
         guest("lost")

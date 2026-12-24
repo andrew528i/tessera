@@ -332,13 +332,14 @@ AppDialog {
                         const rest = [qsTr("The new device uses a VPN")].concat(dialog.obstacle === "no-answer" ? [qsTr("A firewall on the new computer blocks the connection")] : [])
                         return dialog.obstacle === "no-answer" ? here.concat(network, rest) : network.concat(here, rest)
                     }
-                    delegate: Label {
+                    delegate: RowLayout {
+                        id: reason
                         required property string modelData
+                        readonly property string text: modelData
                         Layout.fillWidth: true
-                        wrapMode: Text.WordWrap
-                        text: "•  " + modelData
-                        color: theme.windowText
-                        font.pixelSize: theme.fontBody
+                        spacing: theme.spaceM
+                        Label { Layout.alignment: Qt.AlignTop; text: "•"; color: theme.windowText; font.pixelSize: theme.fontBody; Accessible.ignored: true }
+                        Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: reason.text; color: theme.windowText; font.pixelSize: theme.fontBody }
                     }
                 }
             }

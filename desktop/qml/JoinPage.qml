@@ -138,6 +138,7 @@ Item {
                 spacing: theme.spaceL
 
                 Label {
+                    id: instruction
                     objectName: "joinInstruction"
                     visible: page.stage === "waiting" || page.stage === "starting"
                     Layout.fillWidth: true
@@ -148,6 +149,7 @@ Item {
                     font.pixelSize: theme.fontBody
                 }
                 Label {
+                    id: noteLine
                     objectName: "joinNote"
                     visible: text.length > 0
                     Layout.fillWidth: true
@@ -172,7 +174,7 @@ Item {
                         codeObjectName: "joinQr"
                         name: qsTr("Code to scan with the device that has your vault")
                         rows: page.join.link && page.main.api ? page.main.api.qrMatrix(page.join.link) : ""
-                        limit: Math.max(200, Math.min(400, page.height - 256))
+                        limit: Math.max(200, Math.min(400, page.height - 220 - instruction.implicitHeight - (noteLine.visible ? noteLine.implicitHeight + theme.spaceL : 0)))
                     }
                     TesseraBusyIndicator {
                         visible: page.stage === "starting"

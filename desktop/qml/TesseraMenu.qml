@@ -6,6 +6,8 @@ Menu {
     readonly property TesseraPalette theme: TesseraPalette {}
 
     padding: theme.spaceXs
+    readonly property var surface: parent ? parent.Window.window : null
+    bottomMargin: surface && surface.dialogArea !== undefined ? surface.height - surface.dialogArea.y - surface.dialogArea.height : 0
     delegate: TesseraMenuItem {}
 
     background: Rectangle {

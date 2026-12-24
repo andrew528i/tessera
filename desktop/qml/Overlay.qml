@@ -31,6 +31,8 @@ ApplicationWindow {
     property int revealsMoving: 0
     property int revealKeys: 0
     property var setInputRegion: (x, y, width, height) => {}
+    readonly property rect dialogArea: Qt.rect(panel.x, panel.y, panel.width, panel.height)
+    readonly property real dialogAreaRadius: theme.radiusL
 
     Behavior on shownHeight {
         enabled: window.visible && !theme.reducedMotion && window.revealsMoving === 0
@@ -2545,6 +2547,7 @@ ApplicationWindow {
     }
     AppDialog {
         id: duplicateDialog
+        objectName: "duplicateDialog"
         visible: window.duplicateOpen
         preferredWidth: Math.min(theme.dialogWidth, panel.width - 2 * theme.spaceXxl)
         title: qsTr("This entry already exists")
@@ -2561,9 +2564,6 @@ ApplicationWindow {
         id: trashDraftDialog
         objectName: "overlayTrashDraftDialog"
         visible: window.trashDraftOpen
-        x: Math.round(panel.x + (panel.width - width) / 2)
-        y: Math.round(panel.y + Math.max(0, (panel.height - height) / 2))
-        preferredWidth: Math.min(theme.dialogWidth, panel.width - 2 * theme.spaceXxl)
         title: qsTr("Move to trash?")
         message: qsTr("Your edits to this entry have not been saved.")
         acceptText: qsTr("Move to trash")

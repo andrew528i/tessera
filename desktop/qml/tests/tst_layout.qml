@@ -138,4 +138,55 @@ OverlayTestCase {
         const search = child("overlaySearch")
         compare(search.mapToItem(column, 0, 0).x, 0)
     }
+
+    function test_every_quick_dialog_sits_inside_the_panel_with_its_scrim() {
+        open("")
+        root.showDuplicate("/Work/GitHub", "This entry already exists.")
+        const duplicate = findChild(root, "duplicateDialog") || child("duplicateDialog")
+        verifyDialogInPanel(duplicate)
+        root.duplicateOpen = false
+        tryVerify(() => !duplicate.visible, 2000)
+
+        root.showGroupDelete("Work", 2)
+        const groupDelete = findChild(root, "groupDeleteDialog")
+        verifyDialogInPanel(groupDelete)
+        groupDelete.close()
+        tryVerify(() => !groupDelete.visible, 2000)
+
+        const wifi = withChanges(entries[0], { "title": "Wi-Fi Home 5G", "path": "/Wi-Fi Home 5G", "username": "Home 5G", "tags": "wifi" })
+        root.wifiNetwork = (title, username) => username
+        root.wifiCode = (network, password) => "1010\n0101\n1010\n0101"
+        root.setEntries(entries.concat([wifi]), ["Personal", "Work"])
+        open("wi-fi home")
+        root.showDetails()
+        root.setDetails("/Wi-Fi Home 5G", [field("username", "Network", "Home 5G"), field("password", "Password", "correct horse", true)], [], "", 0)
+        settle()
+        click(item("detailsShareNetwork"))
+        const share = findChild(child("entryDetails"), "shareNetworkDialog")
+        verifyDialogInPanel(share)
+        share.close()
+        tryVerify(() => !share.visible, 2000)
+
+        root.setEntries(entries, ["Personal", "Work"])
+        open("")
+        root.startEdit(entries[0])
+        loadEditor(entries[0], "secret", "otpauth://totp/Google:old%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Google")
+        root.setEditorTotp("/Work/GitHub", "otpauth://totp/Google:new%40example.com?secret=KRSXG5DSMRVXIZLT&issuer=Google", true, "old@example.com", "new@example.com", "Google")
+        settle()
+        const replace = findChild(child("entryForm"), "totpReplaceDialog")
+        verifyDialogInPanel(replace)
+        replace.reject()
+        tryVerify(() => !replace.visible, 2000)
+
+        findChild(child("entryForm"), "previewLinkDialog").show({ "open": true, "target": "https://tours.example.com", "shown": "tours.example.com" })
+        const link = findChild(child("entryForm"), "previewLinkDialog")
+        verifyDialogInPanel(link)
+        link.close()
+        tryVerify(() => !link.visible, 2000)
+
+        root.trashDraftOpen = true
+        const trash = child("overlayTrashDraftDialog")
+        verifyDialogInPanel(trash)
+        root.trashDraftOpen = false
+    }
 }

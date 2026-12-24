@@ -3705,6 +3705,10 @@
         <source>Use a link</source>
         <translation>リンクを使う</translation>
     </message>
+    <message>
+        <source>Nothing happens after scanning?</source>
+        <translation>読み取っても何も起きませんか？</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>
@@ -5155,6 +5159,14 @@
         <source>Your passwords on your phone too, kept in sync.</source>
         <translation>スマートフォンでも同じパスワードを、常に同期して。</translation>
     </message>
+    <message>
+        <source>Hide</source>
+        <translation>非表示</translation>
+    </message>
+    <message>
+        <source>Import</source>
+        <translation>インポート</translation>
+    </message>
 </context>
 <context>
     <name>PurgeDialog</name>
@@ -6151,6 +6163,14 @@
     <message>
         <source>Your passwords, encrypted on your own devices and synced between them directly.</source>
         <translation>あなたのパスワードを、自分のデバイス上で暗号化し、デバイス間で直接同期します。</translation>
+    </message>
+    <message>
+        <source>Hidden space password</source>
+        <translation>隠しスペースのパスワード</translation>
+    </message>
+    <message>
+        <source>Master password</source>
+        <translation>マスターパスワード</translation>
     </message>
 </context>
 <context>

@@ -3713,6 +3713,10 @@
         <source>Use a link</source>
         <translation>По ссылке</translation>
     </message>
+    <message>
+        <source>Nothing happens after scanning?</source>
+        <translation>После сканирования ничего не происходит?</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>
@@ -5165,6 +5169,14 @@
         <source>Your passwords on your phone too, kept in sync.</source>
         <translation>Ваши пароли и на телефоне, всегда синхронно.</translation>
     </message>
+    <message>
+        <source>Hide</source>
+        <translation>Скрыть</translation>
+    </message>
+    <message>
+        <source>Import</source>
+        <translation>Импортировать</translation>
+    </message>
 </context>
 <context>
     <name>PurgeDialog</name>
@@ -6163,6 +6175,14 @@
     <message>
         <source>Your passwords, encrypted on your own devices and synced between them directly.</source>
         <translation>Ваши пароли, зашифрованные на ваших устройствах и синхронизируемые между ними напрямую.</translation>
+    </message>
+    <message>
+        <source>Hidden space password</source>
+        <translation>Пароль скрытого пространства</translation>
+    </message>
+    <message>
+        <source>Master password</source>
+        <translation>Мастер-пароль</translation>
     </message>
 </context>
 <context>

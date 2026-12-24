@@ -3709,6 +3709,10 @@
         <source>Use a link</source>
         <translation>Link verwenden</translation>
     </message>
+    <message>
+        <source>Nothing happens after scanning?</source>
+        <translation>Nach dem Scannen passiert nichts?</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>
@@ -5160,6 +5164,14 @@
         <source>Your passwords on your phone too, kept in sync.</source>
         <translation>Ihre Passwörter auch auf dem Telefon, immer synchron.</translation>
     </message>
+    <message>
+        <source>Hide</source>
+        <translation>Ausblenden</translation>
+    </message>
+    <message>
+        <source>Import</source>
+        <translation>Importieren</translation>
+    </message>
 </context>
 <context>
     <name>PurgeDialog</name>
@@ -6068,11 +6080,11 @@
     </message>
     <message>
         <source>A hidden space is a second set of entries behind its own password. Unlocking with it shows only those entries, and nothing in the ordinary vault points to it. You can add more hidden spaces later.</source>
-        <translation>Ein verborgener Bereich ist ein zweiter Satz von Einträgen hinter einem eigenen Passwort. Wer damit entsperrt, sieht nur diese Einträge, und nichts im normalen Tresor weist darauf hin. Weitere verborgene Bereiche können Sie später hinzufügen.</translation>
+        <translation>Ein versteckter Bereich ist ein zweiter Satz von Einträgen hinter einem eigenen Passwort. Wer damit entsperrt, sieht nur diese Einträge, und nichts im normalen Tresor weist darauf hin. Weitere versteckte Bereiche können Sie später hinzufügen.</translation>
     </message>
     <message>
         <source>Also add a hidden space</source>
-        <translation>Auch einen verborgenen Bereich anlegen</translation>
+        <translation>Auch einen versteckten Bereich anlegen</translation>
     </message>
     <message>
         <source>Bring back your vault from a Tessera backup file. Afterwards you can add your other devices to it.</source>
@@ -6112,11 +6124,11 @@
     </message>
     <message>
         <source>No hidden space</source>
-        <translation>Kein verborgener Bereich</translation>
+        <translation>Kein versteckter Bereich</translation>
     </message>
     <message>
         <source>Repeat the hidden space password</source>
-        <translation>Passwort des verborgenen Bereichs wiederholen</translation>
+        <translation>Passwort des versteckten Bereichs wiederholen</translation>
     </message>
     <message>
         <source>Repeat the master password</source>
@@ -6128,7 +6140,7 @@
     </message>
     <message>
         <source>The hidden password must be different from the master password</source>
-        <translation>Das verborgene Passwort muss sich vom Master-Passwort unterscheiden</translation>
+        <translation>Das versteckte Passwort muss sich vom Master-Passwort unterscheiden</translation>
     </message>
     <message>
         <source>Type a master password</source>
@@ -6136,11 +6148,11 @@
     </message>
     <message>
         <source>Type a password for the hidden space, or close it</source>
-        <translation>Geben Sie ein Passwort für den verborgenen Bereich ein oder schließen Sie ihn</translation>
+        <translation>Geben Sie ein Passwort für den versteckten Bereich ein oder schließen Sie ihn</translation>
     </message>
     <message>
         <source>Type the hidden password again</source>
-        <translation>Geben Sie das verborgene Passwort noch einmal ein</translation>
+        <translation>Geben Sie das versteckte Passwort noch einmal ein</translation>
     </message>
     <message>
         <source>Type the master password again</source>
@@ -6157,6 +6169,14 @@
     <message>
         <source>Your passwords, encrypted on your own devices and synced between them directly.</source>
         <translation>Ihre Passwörter, verschlüsselt auf Ihren eigenen Geräten und direkt zwischen ihnen synchronisiert.</translation>
+    </message>
+    <message>
+        <source>Hidden space password</source>
+        <translation>Passwort des versteckten Bereichs</translation>
+    </message>
+    <message>
+        <source>Master password</source>
+        <translation>Master-Passwort</translation>
     </message>
 </context>
 <context>

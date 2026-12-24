@@ -3709,6 +3709,10 @@
         <source>Use a link</source>
         <translation>Use a link</translation>
     </message>
+    <message>
+        <source>Nothing happens after scanning?</source>
+        <translation>Nothing happens after scanning?</translation>
+    </message>
 </context>
 <context>
     <name>LabeledField</name>
@@ -5160,6 +5164,14 @@
         <source>Your passwords on your phone too, kept in sync.</source>
         <translation>Your passwords on your phone too, kept in sync.</translation>
     </message>
+    <message>
+        <source>Hide</source>
+        <translation>Hide</translation>
+    </message>
+    <message>
+        <source>Import</source>
+        <translation>Import</translation>
+    </message>
 </context>
 <context>
     <name>PurgeDialog</name>
@@ -6157,6 +6169,14 @@
     <message>
         <source>Your passwords, encrypted on your own devices and synced between them directly.</source>
         <translation>Your passwords, encrypted on your own devices and synced between them directly.</translation>
+    </message>
+    <message>
+        <source>Hidden space password</source>
+        <translation>Hidden space password</translation>
+    </message>
+    <message>
+        <source>Master password</source>
+        <translation>Master password</translation>
     </message>
 </context>
 <context>

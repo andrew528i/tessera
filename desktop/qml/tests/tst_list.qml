@@ -428,9 +428,10 @@ OverlayTestCase {
 
         entryList.currentIndex = 2
         const remembered = root.currentEntry().path
+        root.usedEntryTime = Date.now() + 5000
         root.hide()
         root.openOverlay("")
-        compare(root.currentEntry().path, remembered)
+        compare(root.currentEntry().path, remembered, "the entry highlighted last wins even when the clock was set back")
 
         root.hide()
         root.rememberedEntryTime = 0

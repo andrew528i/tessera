@@ -66,6 +66,7 @@
     <string name="copied">Copiado: %1$s</string>
     <string name="copied_sensitive">Copiado: %1$s · apagado em %2$d s</string>
     <string name="biometric_use_password">Usar senha</string>
+    <string name="password_once_text">Digite a senha mestra uma vez. Depois disso, a digital também bastará aqui.</string>
 
     <string name="tag_note">Nota</string>
     <string name="tag_card">Cartão</string>

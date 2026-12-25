@@ -442,6 +442,10 @@ class Vault(
         opened()
     }
 
+    suspend fun needsPassword(): Boolean = call { it.needsPassword() }
+
+    suspend fun confirmPassword(password: String) = call { it.confirmPassword(password) }
+
     suspend fun unlockWith(secret: ByteArray) {
         try {
             call { it.unlockWithSecret(secret) }

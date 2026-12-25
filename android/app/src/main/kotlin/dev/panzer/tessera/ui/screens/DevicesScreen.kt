@@ -163,8 +163,13 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
         var name by remember(device.fingerprint) { mutableStateOf(device.name) }
         var renameTouched by remember(device.fingerprint) { mutableStateOf(false) }
         var removing by remember(device.fingerprint) { mutableStateOf(removeChosen) }
+        var unsigned by remember(device.fingerprint) { mutableStateOf(false) }
         fun confirm() {
             scope.launch(Dispatchers.Main.immediate) {
+                if (runCatching { vault.needsPassword() }.getOrDefault(false)) {
+                    unsigned = true
+                    return@launch
+                }
                 runCatching { if (removing) vault.removeDevice(device.fingerprint) else vault.renameDevice(device.fingerprint, name.trim()) }
                     .onSuccess {
                         if (removing) onRemoved(device.name) else onMessage(resources.getString(R.string.devices_renamed, name.trim()))
@@ -181,7 +186,14 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
                 containerColor = Palette.surface,
                 title = { Text(if (removing) stringResource(R.string.devices_remove_title, device.name) else device.name, color = Palette.text) },
                 text = {
-                    if (removing) {
+                    if (unsigned) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            PasswordOnce {
+                                unsigned = false
+                                confirm()
+                            }
+                        }
+                    } else if (removing) {
                         Text(stringResource(R.string.devices_remove_text), color = Palette.muted)
                     } else {
                         Column {
@@ -191,7 +203,7 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
                     }
                 },
                 confirmButton = {
-                    TextButton(
+                    if (!unsigned) TextButton(
                         onClick = { confirm() },
                         enabled = removing || name.isNotBlank(),
                         modifier = Modifier.testTag(if (removing) "confirmRemoveDevice" else "saveDeviceName"),

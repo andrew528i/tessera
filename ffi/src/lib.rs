@@ -2042,6 +2042,22 @@ impl Tessera {
         Ok(())
     }
 
+    pub fn needs_password(&self) -> bool {
+        lock(&self.vault).as_ref().is_some_and(|vault| vault.space() == tessera_core::Space::Ordinary && !vault.keys().can_sign())
+    }
+
+    pub fn confirm_password(&self, password: String) -> Outcome<()> {
+        let password = Zeroizing::new(password);
+        let confirmed = Vault::unlock(&self.replica, password.as_bytes())?;
+        let mut guard = lock(&self.vault);
+        let open = guard.as_ref().ok_or(TesseraError::Locked)?;
+        if open.space() != confirmed.space() {
+            return Err(TesseraError::WrongPassword);
+        }
+        *guard = Some(confirmed);
+        Ok(())
+    }
+
     pub fn unlock_with_secret(&self, secret: Vec<u8>) -> Outcome<()> {
         let secret = Zeroizing::new(secret);
         let keys = Keys::from_secret(&secret)?;

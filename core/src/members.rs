@@ -172,6 +172,9 @@ fn seal(body: &Body, sign: impl FnOnce(&[u8]) -> Result<Vec<u8>>) -> Result<Vec<
 }
 
 pub fn sign_vault(claim: Claim, at: u64, header: &Header, keys: &Keys) -> Result<Vec<u8>> {
+    if keys.epoch() == header.epoch && header.signer.is_some() && !keys.can_sign() {
+        return Err(invalid("unlock with the master password once to sign for the vault"));
+    }
     if keys.signer_public() != header.signer.as_deref() || keys.epoch() != header.epoch {
         return Err(Error::Rekeyed);
     }

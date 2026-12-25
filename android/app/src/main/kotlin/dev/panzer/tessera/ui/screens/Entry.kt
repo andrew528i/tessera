@@ -200,10 +200,10 @@ private fun CreateScreen(activity: FragmentActivity, onCreated: () -> Unit) {
 
 private const val MIN_PASSWORD = 8
 
-internal suspend fun keepFingerprint(activity: FragmentActivity, settings: AppSettings?) {
+internal suspend fun keepFingerprint(activity: FragmentActivity, settings: AppSettings?, renew: Boolean = false) {
     val app = TesseraApplication.of(activity)
     val biometric = app.biometric
-    if (settings?.biometric != true || !biometric.available || biometric.enrolled) return
+    if (settings?.biometric != true || !biometric.available || biometric.enrolled && !renew) return
     val _ = runCatching {
         val outcome = biometric.authenticate(activity, biometric.encrypter(), activity.getString(R.string.unlock_keep_biometric))
         if (outcome is Biometric.Outcome.Passed) biometric.store(outcome.cipher, app.vault.keySecret())
@@ -221,6 +221,59 @@ fun UnlockScreen(activity: FragmentActivity) {
         if (through == null) stringResource(R.string.unlock_subtitle) else stringResource(R.string.join_through, through),
         onStartOver = if (through == null) null else ({ scope.launch(Dispatchers.Main.immediate) { val _ = runCatching { vault.joinLeave() } } }),
     ) { vault.enter() }
+}
+
+@Composable
+internal fun ColumnScope.PasswordOnce(onConfirmed: () -> Unit) {
+    val activity = LocalActivity.current as FragmentActivity
+    val app = TesseraApplication.of(activity)
+    val scope = rememberCoroutineScope()
+    val throttle = rememberThrottle()
+    val shake = rememberShake()
+    val view = LocalView.current
+    val focus = remember { FocusRequester() }
+    var password by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    fun confirm() {
+        if (throttle.active || busy || password.isEmpty()) return
+        busy = true
+        error = null
+        scope.launch(Dispatchers.Main.immediate) {
+            runCatching {
+                app.vault.confirmPassword(password)
+                password = ""
+                keepFingerprint(activity, app.settings.values.first(), renew = true)
+                onConfirmed()
+            }.onFailure {
+                if (it is CancellationException) throw it
+                if (!throttle.adopt(it)) error = describe(activity, it)
+                shake.play(view)
+            }
+            busy = false
+        }
+    }
+
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    Text(stringResource(R.string.password_once_text), style = MaterialTheme.typography.bodyMedium, color = Palette.text, modifier = Modifier.testTag("passwordOnce"))
+    TesseraTextField(
+        value = password,
+        onValueChange = {
+            password = it
+            error = null
+        },
+        label = stringResource(R.string.unlock_password),
+        modifier = Modifier.shaking(shake),
+        secret = true,
+        imeAction = if (throttle.active) ImeAction.None else ImeAction.Go,
+        onDone = ::confirm,
+        tag = "oncePassword",
+        focusRequester = focus,
+    )
+    val shownError = if (throttle.active) stringResource(R.string.error_throttled, throttle.seconds) else error
+    shownError?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("onceError")) }
+    PrimaryButton(text = stringResource(R.string.setup_continue), onClick = ::confirm, enabled = password.isNotEmpty() && !throttle.active, busy = busy, tag = "onceConfirm")
 }
 
 @Composable

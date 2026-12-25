@@ -267,6 +267,32 @@ fn xml_keeps_fields_entities_and_groups() {
 }
 
 #[test]
+fn exports_written_on_windows_read_like_the_same_exports_from_linux() {
+    let files = [
+        (Format::KeePassCsv, CSV),
+        (Format::KeePassXml, XML),
+        (Format::KeePassHtml, HTML),
+        (Format::OnePasswordCsv, OP_CSV),
+        (Format::BitwardenCsv, BW_CSV),
+        (Format::ChromeCsv, CHROME_CSV),
+        (Format::AppleCsv, APPLE_CSV),
+    ];
+    for (format, file) in files {
+        let text = String::from_utf8(file.to_vec()).unwrap();
+        assert!(!text.contains('\r'));
+        let expected = import::read(format, file, None).unwrap();
+        let parsed = import::read(format, text.replace('\n', "\r\n").as_bytes(), None).unwrap();
+        assert_eq!(parsed.drafts.len(), expected.drafts.len(), "{format:?}");
+        for (draft, expected) in parsed.drafts.iter().zip(&expected.drafts) {
+            for (change, expected) in draft.changes.iter().zip(&expected.changes) {
+                let value = change.value.as_deref().map(|value| if change.name == field::PASSWORD { value.replace("\r\n", "\n") } else { value.to_owned() });
+                assert_eq!((&change.name, value), (&expected.name, expected.value.clone()), "{format:?}");
+            }
+        }
+    }
+}
+
+#[test]
 fn csv_reads_ten_columns_with_quotes_and_line_breaks() {
     let parsed = import::read(Format::KeePassCsv, CSV, None).unwrap();
     assert_eq!(parsed.format, Format::KeePassCsv);
@@ -2227,6 +2253,7 @@ fn chrome_profile_fixture(directory: &std::path::Path) {
     std::fs::write(directory.join("Login Data"), b"").unwrap();
 }
 
+#[cfg(not(windows))]
 #[test]
 fn desktop_detection_finds_profiles_in_standard_flatpak_snap_and_nix_locations() {
     let home = TempDir::new().unwrap();
@@ -2312,13 +2339,53 @@ fn desktop_detection_finds_profiles_in_standard_flatpak_snap_and_nix_locations()
     assert!(import::desktop_browsers_in(&TempDir::new().unwrap().path().join("empty")).is_empty());
 }
 
+#[cfg(windows)]
+#[test]
+fn desktop_detection_finds_profiles_in_the_folders_of_windows() {
+    let home = TempDir::new().unwrap();
+    let root = home.path();
+    let firefox = root.join("AppData/Roaming/Mozilla/Firefox");
+    let first = firefox.join("Profiles/aaa.default-release");
+    let second = firefox.join("Profiles/zzz.work");
+    firefox_profile_fixture(&first);
+    firefox_profile_fixture(&second);
+    std::fs::write(firefox.join("profiles.ini"), "[Profile0]\r\nName=Default\r\nIsRelative=1\r\nPath=Profiles/aaa.default-release\r\nDefault=1\r\n").unwrap();
+    let librewolf = root.join("AppData/Roaming/librewolf/Profiles/abc.default-release");
+    firefox_profile_fixture(&librewolf);
+    let chromium = [
+        "Local/Google/Chrome/User Data/Default",
+        "Local/Chromium/User Data/Default",
+        "Local/BraveSoftware/Brave-Browser/User Data/Default",
+        "Local/Vivaldi/User Data/Default",
+        "Local/Microsoft/Edge/User Data/Default",
+        "Roaming/Opera Software/Opera Stable/Default",
+    ]
+    .map(|path| root.join("AppData").join(path));
+    for profile in &chromium {
+        chrome_profile_fixture(profile);
+    }
+
+    let found = import::desktop_browsers_in(root);
+    let order: Vec<&str> = found.iter().map(|entry| entry.browser.key()).collect();
+    assert_eq!(order, ["firefox", "librewolf", "chrome", "chromium", "brave", "vivaldi", "edge", "opera"]);
+    let names: Vec<&str> = found[0].profiles.iter().map(|profile| profile.name.as_str()).collect();
+    assert_eq!(names, ["Default", "zzz.work"]);
+    assert_eq!(found[1].profile.as_deref().map(std::path::Path::new), Some(librewolf.as_path()));
+    for (entry, profile) in found[2..].iter().zip(&chromium) {
+        assert_eq!(entry.profile.as_deref().map(std::path::Path::new), Some(profile.as_path()));
+    }
+    let entries = import::available_sources(import::Platform::Desktop, &found);
+    assert_eq!(entries[0].origin, import::SourceOrigin::FoundOnDevice);
+    assert_eq!(entries[2].origin, import::SourceOrigin::File, "Chrome's passwords come from its own export");
+}
+
 #[test]
 fn installed_browser_sources_come_first_on_android_and_firefox_falls_back_to_file_without_a_profile() {
     let home = TempDir::new().unwrap();
-    firefox_profile_fixture(&home.path().join(".mozilla/firefox/abc.default"));
-    std::fs::create_dir_all(home.path().join(".mozilla/firefox")).unwrap();
+    let base = home.path().join(if cfg!(windows) { "AppData/Roaming/Mozilla/Firefox/Profiles" } else { ".mozilla/firefox" });
     // A profile directory without key4.db/logins.json still marks Firefox installed, but it is guided to a file export.
-    let profile = home.path().join(".mozilla/firefox/abc.default");
+    let profile = base.join("abc.default");
+    firefox_profile_fixture(&profile);
     std::fs::remove_file(profile.join("key4.db")).unwrap();
     let found = import::desktop_browsers_in(home.path());
     assert_eq!(found.len(), 1);
@@ -2366,6 +2433,7 @@ fn installed_browser_sources_come_first_on_android_and_firefox_falls_back_to_fil
     assert_eq!(unique.len(), android.len());
 }
 
+#[cfg(not(windows))]
 #[test]
 fn desktop_detection_keeps_one_row_per_browser_with_compact_profile_choices_and_icons() {
     let home = TempDir::new().unwrap();

@@ -27,7 +27,7 @@ pub use target::still_active;
 pub use typing::Typer;
 
 const APP: &str = "dev.panzer.tessera.Desktop";
-pub const DEFAULT_SHORTCUT: &str = "Super+Shift+P";
+pub const DEFAULT_SHORTCUT: &str = "Super+Shift+K";
 
 unsafe extern "C" {
     fn tesseraConfirmQuit(title: *const u16, text: *const u16, quit: *const u16, cancel: *const u16, silence: *const u16) -> bool;

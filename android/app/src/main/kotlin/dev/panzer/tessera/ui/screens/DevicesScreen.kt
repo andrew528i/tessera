@@ -185,7 +185,7 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
             val activity = LocalActivity.current as FragmentActivity
             PasswordDialog(
                 title = if (removing) stringResource(R.string.devices_remove_title, device.name) else device.name,
-                text = stringResource(R.string.password_once_text),
+                text = passwordOnceText(activity),
                 action = stringResource(R.string.setup_continue),
                 busyAction = stringResource(R.string.import_preview_checking),
                 tag = "once",

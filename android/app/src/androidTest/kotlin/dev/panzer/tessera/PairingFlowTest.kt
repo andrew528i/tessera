@@ -2,6 +2,7 @@ package dev.panzer.tessera
 
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -61,6 +62,7 @@ class PairingFlowTest {
 
     @After
     fun clean() {
+        runBlocking { app.settings.setBiometric(true) }
         spare.joinStop()
         spare.guestStop()
         spare.lock()
@@ -186,6 +188,7 @@ class PairingFlowTest {
     fun aFingerprintFromBeforeTheSigningKeyNeedsThePasswordOnlyOnce() {
         val old = runBlocking {
             app.settings.setSetupSeen(SETUP_VERSION)
+            app.settings.setBiometric(false)
             app.vault.createVault(PASSWORD, "Emulator")
             withoutSigner(app.vault.keySecret())
         }
@@ -195,6 +198,7 @@ class PairingFlowTest {
         click("addDevice")
         waitFor("passwordOnce")
         assertFalse("nothing is scanned before the phone can add", compose.exists("guestScan"))
+        compose.onNodeWithTag("passwordOnce").assertTextEquals(app.getString(R.string.password_once_plain))
         shot("once-1-asked")
         click("onceConfirm")
         waitFor("oncePassword:problem")
@@ -219,6 +223,15 @@ class PairingFlowTest {
         waitFor("guestScan")
         assertFalse("the renewed fingerprint is enough", compose.exists("passwordOnce"))
 
+        openByFingerprint(old.copyOf())
+        runBlocking {
+            app.vault.lock()
+            app.vault.unlock(PASSWORD)
+            app.vault.enter()
+        }
+        openAddDevice()
+        assertFalse("an unlock with the password asks for nothing more", compose.exists("passwordOnce"))
+
         openByFingerprint(old)
         openDevices()
         click("device:Spare phone")
@@ -236,6 +249,26 @@ class PairingFlowTest {
         click("confirmRemoveDevice")
         compose.waitUntil(30_000) { !compose.exists("device:Old phone") }
         assertEquals(1, runBlocking { app.vault.devices() }.size)
+    }
+
+    @Test
+    fun aFingerprintFromBeforeTheSigningKeyResetsThePhoneWithThePassword() {
+        openByFingerprint(
+            runBlocking {
+                app.settings.setSetupSeen(SETUP_VERSION)
+                app.vault.createVault(PASSWORD, "Emulator")
+                withoutSigner(app.vault.keySecret())
+            },
+        )
+        click("settings")
+        waitFor("resetPhone")
+        compose.onNodeWithTag("resetPhone").performScrollTo().performClick()
+        waitFor("resetReason")
+        compose.onNodeWithTag("resetPassword").performTextInput(PASSWORD)
+        shot("once-4-reset")
+        click("resetConfirm")
+        waitFor("joinVault")
+        assertEquals(Stage.Unpaired, app.vault.stage.value)
     }
 
     @Test

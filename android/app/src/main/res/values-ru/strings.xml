@@ -67,6 +67,7 @@
     <string name="copied_sensitive">Скопировано: %1$s · очистится через %2$d с</string>
     <string name="biometric_use_password">Ввести пароль</string>
     <string name="password_once_text">Введите мастер-пароль один раз. После этого и здесь будет достаточно отпечатка.</string>
+    <string name="password_once_plain">Чтобы продолжить, введите мастер-пароль один раз.</string>
 
     <string name="tag_note">Заметка</string>
     <string name="tag_card">Карта</string>

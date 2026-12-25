@@ -130,7 +130,7 @@ foreach ($name in 'first-start', 'create', 'join', 'locked', 'main', 'quick') {
     $file = Join-Path (Resolve-Path $Shots).Path "$name-window.png"
     if (-not (Test-Path $file)) { $place++; continue }
     $shot = [System.Drawing.Image]::FromFile($file)
-    $fit = [Math]::Min(1, [Math]::Min(630 / $shot.Width, 470 / $shot.Height))
+    $fit = [Math]::Min(1.0, [Math]::Min(630 / $shot.Width, 470 / $shot.Height))
     $canvas.DrawImage($shot, [single](640 * ($place % 2) + (640 - $fit * $shot.Width) / 2), [single](480 * [Math]::Floor($place / 2) + (480 - $fit * $shot.Height) / 2), [single]($fit * $shot.Width), [single]($fit * $shot.Height))
     $place++
 }

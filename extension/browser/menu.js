@@ -4,6 +4,8 @@ const token = location.hash.slice(1);
 const UNLOCK_POLL_MILLIS = 1500;
 const WATCH_MILLIS = 3000;
 const FRESH_MILLIS = 1000;
+const SEEN_TRIES = 5;
+const SEEN_POLL_MILLIS = 100;
 const node = (id) => document.getElementById(id);
 const pictures = new Map();
 const menu = { items: [], all: null, details: null, query: "", active: -1, pending: 0, enter: false, busy: false, timer: 0, checked: 0, kind: null, last: "", seen: !("isVisible" in IntersectionObserverEntry.prototype) };
@@ -57,10 +59,18 @@ function move(step) {
 }
 
 async function choose(item) {
-  if (menu.busy || !menu.seen) {
+  if (menu.busy) {
     return;
   }
   menu.busy = true;
+  for (let tries = 0; tries < SEEN_TRIES && !menu.seen; tries += 1) {
+    await new Promise((done) => setTimeout(done, SEEN_POLL_MILLIS));
+  }
+  if (!menu.seen) {
+    menu.busy = false;
+    show("hidden");
+    return;
+  }
   try {
     const reply = await extension.runtime.sendMessage({ op: "menu-choose", token, id: item.id });
     if (reply?.error === "locked") {
@@ -210,18 +220,26 @@ function again(run, millis) {
   menu.timer = setTimeout(run, millis);
 }
 
+function steady() {
+  return menu.kind === "generate" || (!node("state").hidden && node("state").dataset.state === "by_hand");
+}
+
 async function current() {
-  const op = menu.kind === "generate" ? "menu-state" : "menu-items";
+  const op = steady() ? "menu-state" : "menu-items";
   return extension.runtime.sendMessage({ op, token }).catch(() => null);
 }
 
 async function watch() {
   menu.checked = performance.now();
   const reply = await current();
-  if (!reply || menu.busy) {
+  if (!reply) {
     return;
   }
-  const same = menu.kind === "generate" ? !reply.error : JSON.stringify(reply) === menu.last;
+  if (menu.busy) {
+    again(watch, WATCH_MILLIS);
+    return;
+  }
+  const same = steady() ? !reply.error : JSON.stringify(reply) === menu.last;
   if (same) {
     again(watch, WATCH_MILLIS);
   } else {

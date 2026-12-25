@@ -301,6 +301,7 @@ function tesseraPage(mode, origin, signature, values) {
     }
   }
   globalThis.tesseraFilled = {
+    fields: targets.filter(({ wanted }) => wanted !== "select").map(({ field }) => field),
     indexes: targets.filter(({ wanted }) => wanted !== "select").map(({ field }) => inputs.indexOf(field)),
   };
   return true;

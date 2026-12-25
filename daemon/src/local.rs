@@ -193,6 +193,7 @@ impl Session {
             Request::PageSaveCheck { token, origin, save } => self.page("save check", &token, |vault| page_save_check(vault, &origin, save)),
             Request::PageSave { token, origin, save, update, as_new } => self.page("save", &token, |vault| page_save(vault, &origin, save, update, as_new)),
             Request::PageUnsave { token, id } => self.page("unsave", &token, |vault| page_unsave(vault, id)),
+            Request::PageRested { token, visit } => self.page_rested(&token, visit),
             Request::PageKeepGenerated { token, origin, password } => self.page("keep generated", &token, |vault| page_keep_generated(vault, &origin, &password)),
             Request::PageEditable { token, id } => self.page("editable", &token, |vault| page_editable(vault, id)),
             Request::PageEdit { token, id, changes } => self.page("edit", &token, |vault| page_edit(vault, id, &changes)),
@@ -700,6 +701,15 @@ impl Session {
             eprintln!("tesserad: browser request {name} failed: {:?}", error.code);
         }
         reply
+    }
+
+    fn page_rested(&self, token: &Secret, visit: bool) -> Reply {
+        if !self.shared.browsers.allowed(token) {
+            return Err(ApiError::new(ErrorCode::Unpaired, "this browser is not paired with Tessera"));
+        }
+        let limit = if visit { "for too long" } else { "too fast" };
+        eprintln!("tesserad: a page kept changing {limit}, the browser extension rests on it until the next click");
+        done()
     }
 
     fn browser_pair(&self, name: &str, token: &Secret) -> Reply {

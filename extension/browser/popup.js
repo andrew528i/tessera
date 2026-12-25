@@ -340,6 +340,13 @@ async function pair() {
 
 async function watch() {
   const reply = await ask({ op: "state" });
+  if (view.editing) {
+    if (reply.error || node("edit-problem").textContent === text("lockedTitle")) {
+      problem(reply.error ? text(reply.error === "locked" ? "lockedTitle" : "editFailed") : "");
+    }
+    setTimeout(watch, 3000);
+    return;
+  }
   if (reply.error && reply.error !== "unpaired") {
     view.watching = false;
     failed(reply.error);
@@ -439,7 +446,7 @@ async function saveEditor(event) {
   }
   if (reply.error) {
     const website = changes.some((change) => change.field === "website");
-    problem(text(reply.error === "not_found" ? "editGone" : reply.error === "invalid" && website ? "websiteInvalid" : "editFailed"));
+    problem(text(reply.error === "locked" ? "lockedTitle" : reply.error === "not_found" ? "editGone" : reply.error === "invalid" && website ? "websiteInvalid" : "editFailed"));
     return;
   }
   const changed = reply.ok.changed.map((name) => text(FIELD_NAMES[name]));

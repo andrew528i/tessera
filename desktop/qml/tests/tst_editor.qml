@@ -783,6 +783,58 @@ OverlayTestCase {
         compare(savedEntries[savedEntries.length - 1]["values"]["custom.Pin"], undefined)
     }
 
+    function test_a_custom_field_is_never_lost_silently() {
+        root.startAdd()
+        const form = child("entryForm")
+        child("entryTitleField").text = "Bank"
+        verify(!form.customProblem)
+        child("entryCustomNewValue").text = "1234 5678"
+        verify(!form.canSave, "a value without a name would be thrown away")
+        verify(child("entrySaveHint").text.length > 0)
+        child("entryCustomNewName").text = "Codes"
+        verify(form.canSave)
+        form.submit()
+        compare(savedEntries[0]["values"]["custom.Codes"], "1234 5678", "a field that was typed but not added is saved too")
+        root.mutationFinished("Entry saved")
+        settle()
+
+        root.startEdit(entries[0])
+        root.setEditorValues(entries[0].path, { "username": "octocat", "custom.Note": "one", "custom.Pin": "two" }, "snapshot", [])
+        settle()
+        verify(!form.changed())
+        child("entryCustomNewName").text = "Pin"
+        verify(form.changed(), "leaving asks about a field that was typed but not added")
+        verify(!form.canSave, "two fields of one name cannot both be kept")
+        child("entryCustomNewName").text = ""
+        child("entryCustomName:1").text = "Note"
+        verify(!form.canSave)
+        child("entryCustomName:1").text = ""
+        verify(!form.canSave, "a value whose name was removed is not dropped")
+        child("entryCustomName:1").text = "Code"
+        verify(form.canSave)
+        child("entryCustomNewName").text = "Left"
+        child("entryCustomNewValue").text = "behind"
+        root.discardEditor()
+        root.startAdd()
+        compare(child("entryCustomNewName").text, "", "the next entry starts empty")
+        compare(child("entryCustomNewValue").text, "")
+    }
+
+    function test_the_keyboard_reaches_custom_fields_and_save() {
+        root.startAdd()
+        child("entryTitleField").text = "Bank"
+        child("entryTotpField").forceActiveFocus()
+        for (const name of ["entryCustomNewName", "entryCustomNewValue", "saveEntryButton"]) {
+            keyClick(Qt.Key_Tab)
+            tryVerify(() => child(name).activeFocus, 5000, name)
+        }
+        child("entryCustomNewValue").forceActiveFocus()
+        child("entryCustomNewName").text = "Codes"
+        keyClick(Qt.Key_Return, Qt.ControlModifier)
+        settle()
+        compare(savedEntries.length, 1)
+    }
+
     function test_a_half_loaded_editor_cannot_save() {
         root.startEdit(entries[0])
         root.setEditorValues("/Work/GitLab", {

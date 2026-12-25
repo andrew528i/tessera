@@ -233,6 +233,8 @@ protected:
 
 namespace {
 
+const int PASSING_ICON = 15000;
+
 QSystemTrayIcon* tray = nullptr;
 QTranslator* translator = nullptr;
 QMenu* trayMenu = nullptr;
@@ -578,5 +580,23 @@ extern "C" void tesseraShowMessage(const QString& summary, const QString& body)
 {
     if (tessera::tray && tessera::tray->isVisible()) {
         tessera::tray->showMessage(summary, body, tessera::tray->icon());
+        return;
     }
+    static QSystemTrayIcon* passing = nullptr;
+    static QTimer* leave = nullptr;
+    if (!passing) {
+        passing = new QSystemTrayIcon(tessera::trayIcon(0));
+        leave = new QTimer(passing);
+        leave->setSingleShot(true);
+        leave->setInterval(tessera::PASSING_ICON);
+        QObject::connect(leave, &QTimer::timeout, passing, &QSystemTrayIcon::hide);
+        QObject::connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, passing, &QSystemTrayIcon::hide);
+        QObject::connect(passing, &QSystemTrayIcon::messageClicked, passing, [] {
+            passing->hide();
+            tessera::tray_action(QStringLiteral("open"));
+        });
+    }
+    passing->show();
+    passing->showMessage(summary, body, passing->icon());
+    leave->start();
 }

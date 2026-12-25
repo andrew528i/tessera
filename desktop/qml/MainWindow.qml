@@ -128,7 +128,13 @@ Window {
     property bool recordingShortcut: false
     property string recordedShortcut: ""
     onRecordingShortcutChanged: if (api) { api.grabShortcutKeys(recordingShortcut) }
-    onActiveChanged: if (!active) { recordingShortcut = false }
+    onActiveChanged: {
+        if (!active) {
+            recordingShortcut = false
+        } else if (opened) {
+            main.api.requestStatus()
+        }
+    }
     onVisibleChanged: {
         if (!visible) {
             recordingShortcut = false
@@ -1815,7 +1821,7 @@ Window {
     Timer { id: firewallTimer; interval: 12000; onTriggered: if (main.opened) main.api.loadListen() }
     Timer {
         id: statusTimer
-        interval: 30000
+        interval: main.visible ? 5000 : 30000
         repeat: true
         running: true
         onTriggered: {

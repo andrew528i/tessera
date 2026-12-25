@@ -648,6 +648,7 @@ impl Session {
             hidden,
             hidden_status,
             joined_through: if self.vault.is_none() { arrival::joined_through(&self.shared.replica) } else { None },
+            changes: self.vault.as_ref().map(Vault::changes).transpose()?,
         })
     }
 

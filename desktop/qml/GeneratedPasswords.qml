@@ -316,6 +316,8 @@ ColumnLayout {
         objectName: "keptList"
         visible: generated.keptCount > 0
         Layout.fillWidth: true
+        Layout.leftMargin: -theme.spaceM
+        Layout.rightMargin: -theme.spaceM
         Layout.preferredHeight: Math.min(260, contentHeight)
         model: ListModel { id: keptModel }
         currentIndex: generated.currentIndex - 1
@@ -367,8 +369,8 @@ ColumnLayout {
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: theme.spaceXl
-                anchors.rightMargin: theme.spaceS
+                anchors.leftMargin: theme.spaceM
+                anchors.rightMargin: theme.spaceM
                 spacing: theme.spaceXl
 
                 EntryIcon {

@@ -25,7 +25,8 @@ ApplicationWindow {
     readonly property int fixedHeight: Math.max(320, screenHeight - preferredY - 24)
     readonly property real dialogHeight: Math.max(duplicateDialog.visible ? duplicateDialog.implicitHeight : 0, groupDeleteDialog.visible ? groupDeleteDialog.implicitHeight : 0, entryDetails.dialogHeight)
     readonly property real menuHeight: moreMenu.visible ? moreButton.mapToItem(panel, 0, moreButton.height).y + moreMenu.implicitHeight + theme.spaceXxl : 0
-    readonly property real targetHeight: Math.max(42 + 2 * theme.sheetPaddingV, Math.min(fixedHeight, Math.max(mainColumn.implicitHeight + 2 * theme.sheetPaddingV, dialogHeight + 2 * theme.spaceXxl, menuHeight)))
+    readonly property bool endsWithRows: (view === "list" && !unlockVisible || generatedView.visible && generatedView.keptCount > 0) && !statusPanel.visible && !helpReveal.visible
+    readonly property real targetHeight: Math.max(42 + 2 * theme.sheetPaddingV, Math.min(fixedHeight, Math.max(mainColumn.implicitHeight + theme.sheetPaddingV + (endsWithRows ? theme.spaceM : theme.sheetPaddingV), dialogHeight + 2 * theme.spaceXxl, menuHeight)))
     readonly property real panelHeight: Math.ceil(targetHeight)
     property real shownHeight: panelHeight
     property var movingReveals: ({})
@@ -160,7 +161,7 @@ ApplicationWindow {
     readonly property int maxListHeight: rowPitch * Math.max(2, Math.min(7, Math.floor((screenHeight - 258) / rowPitch))) - 2
     property int listRows: 0
     readonly property int listAreaHeight: Math.max(rowPitch * (helpReveal.visible ? 1 : 3) - 2, Math.min(maxListHeight - (helpReveal.visible ? helpReveal.implicitHeight + mainColumn.spacing : 0), listRows * rowPitch - 2))
-        - (tagStrip.shown ? tagStrip.Layout.preferredHeight + theme.spaceL : 0)
+        - (tagStrip.shown ? rowPitch : 0)
     readonly property color errorColor: theme.danger
 
     signal valueSelected(string path, string field, string action, int totpPeriod)
@@ -2022,6 +2023,9 @@ ApplicationWindow {
                     visible: shown
                     Layout.fillWidth: true
                     Layout.preferredHeight: shown ? 28 : 0
+                    readonly property int room: shown ? (window.rowPitch - 28 - theme.spaceL) / 2 : 0
+                    Layout.topMargin: room
+                    Layout.bottomMargin: room
                     model: window.tagChips
                     current: window.currentTag
                     background: theme.window
@@ -2415,7 +2419,7 @@ ApplicationWindow {
                 id: statusPanel
                 visible: window.status.length > 0 && !loadingState.visible
                 Layout.fillWidth: true
-                Layout.preferredHeight: visible ? statusText.implicitHeight + 16 : 0
+                Layout.preferredHeight: visible ? Math.max(statusText.implicitHeight + 2 * theme.spaceM, copyInsteadButton.visible || undoButton.visible ? theme.controlHeightCompact + 2 * theme.spaceXs : 0) : 0
                 radius: theme.radiusM
                 color: window.statusError ? translucent(window.errorColor, 0.08) : translucent(theme.windowText, 0.035)
 

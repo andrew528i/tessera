@@ -402,6 +402,9 @@ void prepareApplication()
     if (!qEnvironmentVariableIsSet("QML_DISK_CACHE")) {
         qputenv("QML_DISK_CACHE", "aot-bytecode,aot-native");
     }
+    if (!qEnvironmentVariableIsSet("QV4_GC_TIMELIMIT")) {
+        qputenv("QV4_GC_TIMELIMIT", "0");
+    }
     static int argc = 1;
     static char name[] = "tessera-desktop";
     static char* argv[] = { name, nullptr };

@@ -4996,4 +4996,21 @@ TestCase {
         compare(main.timeAgo(past), "20\u00a0min\u00a0ago")
         compare(page.lastContact(device), "Synced 20\u00a0min\u00a0ago", "a device is not online for ever")
     }
+
+    function test_the_language_list_never_covers_its_row() {
+        main.selectSection("settings")
+        settle()
+        const picker = named("languagePicker")
+        const menu = findChild(main, "languageMenu")
+        for (const opening of ["first", "second"]) {
+            press("languagePicker")
+            tryVerify(() => menu.opened, 3000)
+            settle()
+            const top = menu.contentItem.mapToItem(null, 0, 0).y - menu.topPadding
+            const row = picker.mapToItem(null, 0, 0).y
+            verify(top >= row + picker.height - 1 || top + menu.height <= row + 1, opening + " opening: list from " + top + " to " + (top + menu.height) + ", row from " + row + " to " + (row + picker.height))
+            menu.close()
+            tryVerify(() => !menu.visible, 3000)
+        }
+    }
 }

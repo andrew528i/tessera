@@ -367,8 +367,8 @@ Item {
                     value: main.currentLanguageLabel()
                     trailing: "▾"
                     onClicked: {
-                        const below = languagePicker.mapToItem(null, 0, languagePicker.height).y + languageMenu.implicitHeight <= main.height
-                        languageMenu.popup(languagePicker, languagePicker.width - languageMenu.width, below ? languagePicker.height : -languageMenu.implicitHeight)
+                        languageMenu.roomBelow = main.height - languagePicker.mapToItem(null, 0, languagePicker.height).y
+                        languageMenu.open()
                     }
                 }
                 SettingsDivider { visible: settingsRoot.stepsHidden }
@@ -545,6 +545,10 @@ Item {
     TesseraMenu {
         id: languageMenu
         objectName: "languageMenu"
+        property real roomBelow: 0
+        parent: languagePicker
+        x: parent.width - width
+        y: implicitHeight <= roomBelow ? parent.height : -implicitHeight
         Instantiator {
             model: main.languages
             delegate: TesseraMenuItem {

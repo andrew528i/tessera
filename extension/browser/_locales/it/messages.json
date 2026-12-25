@@ -427,6 +427,20 @@
       }
     }
   },
+  "eitherAsk": {
+    "message": "Salvare un nuovo accesso per $SITE$ o aggiornare “$ENTRY$”?",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "entry": {
+        "content": "$2"
+      }
+    }
+  },
+  "saveNew": {
+    "message": "Salva come nuovo"
+  },
   "saveLogin": {
     "message": "Salva"
   },

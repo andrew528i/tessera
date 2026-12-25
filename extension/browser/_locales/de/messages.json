@@ -427,6 +427,20 @@
       }
     }
   },
+  "eitherAsk": {
+    "message": "Neue Anmeldung für $SITE$ speichern oder „$ENTRY$“ aktualisieren?",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "entry": {
+        "content": "$2"
+      }
+    }
+  },
+  "saveNew": {
+    "message": "Neu speichern"
+  },
   "saveLogin": {
     "message": "Speichern"
   },

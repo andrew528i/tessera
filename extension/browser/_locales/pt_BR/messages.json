@@ -427,6 +427,20 @@
       }
     }
   },
+  "eitherAsk": {
+    "message": "Salvar um novo login para $SITE$ ou atualizar “$ENTRY$”?",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "entry": {
+        "content": "$2"
+      }
+    }
+  },
+  "saveNew": {
+    "message": "Salvar como novo"
+  },
   "saveLogin": {
     "message": "Salvar"
   },

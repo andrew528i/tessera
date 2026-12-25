@@ -427,6 +427,20 @@
       }
     }
   },
+  "eitherAsk": {
+    "message": "Zapisać nowe logowanie dla $SITE$ czy zaktualizować „$ENTRY$”?",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "entry": {
+        "content": "$2"
+      }
+    }
+  },
+  "saveNew": {
+    "message": "Zapisz jako nowe"
+  },
   "saveLogin": {
     "message": "Zapisz"
   },

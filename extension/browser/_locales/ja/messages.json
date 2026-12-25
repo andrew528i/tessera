@@ -427,6 +427,20 @@
       }
     }
   },
+  "eitherAsk": {
+    "message": "$SITE$ の新しいログインとして保存しますか？それとも「$ENTRY$」を更新しますか？",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "entry": {
+        "content": "$2"
+      }
+    }
+  },
+  "saveNew": {
+    "message": "新規保存"
+  },
   "saveLogin": {
     "message": "保存"
   },

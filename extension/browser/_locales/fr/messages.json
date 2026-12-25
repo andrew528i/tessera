@@ -427,6 +427,20 @@
       }
     }
   },
+  "eitherAsk": {
+    "message": "Enregistrer un nouvel identifiant pour $SITE$ ou mettre à jour « $ENTRY$ » ?",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "entry": {
+        "content": "$2"
+      }
+    }
+  },
+  "saveNew": {
+    "message": "Enregistrer comme nouveau"
+  },
   "saveLogin": {
     "message": "Enregistrer"
   },

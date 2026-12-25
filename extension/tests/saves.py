@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+import argparse
+import time
+
+from walk import FRESH, OTHER, SITE, Walk, options
+
+NAME = "saves@example.com"
+
+
+def main():
+    walk = Walk(options(argparse.ArgumentParser(description="Walk what Tessera offers to save: buttons of every kind, sign-ups over an existing login, a sign-in that failed")))
+    b = lambda: walk.b
+    english = walk.english
+    host = FRESH.split("//")[1]
+    update = lambda name=NAME: english("updateAsk", user=name, site=host)
+
+    def fresh(page):
+        b().open(f"{FRESH}/{page}")
+        shown = walk.asked("", 1)
+        if shown and english("notNow") in shown["buttons"]:
+            b().press_notice(english("notNow"))
+            time.sleep(0.5)
+
+    def sign_in(query, password, press=lambda: walk.click("go")):
+        fresh(f"app.html?{query}")
+        walk.type_into("username", NAME)
+        walk.type_into("password", password)
+        press()
+
+    def buttons():
+        for query in ("button=submit", "button=button", "button=role", "button=link", "button=plain", "formless&button=button", "formless&button=role", "formless&button=link", "formless&button=plain", "button=button&away", "formless&button=link&away"):
+            walk.clear(FRESH)
+            sign_in(query, "saves-Secret-1")
+            walk.check(f"{query}: a new login is asked about", walk.asked(english("saveAsk")))
+
+    def keyboard():
+        def tabbed():
+            for _ in range(3):
+                b().key("Tab")
+            b().key("Enter")
+        for query in ("button=button", "formless&button=button"):
+            walk.clear(FRESH)
+            sign_in(query, "saves-Secret-1", tabbed)
+            walk.check(f"{query}: the button pressed from the keyboard is noticed", walk.asked(english("saveAsk")))
+        walk.clear(FRESH)
+        sign_in("formless&button=button", "saves-Secret-1", lambda: b().key("Enter"))
+        walk.check("Enter in the password field is noticed", walk.asked(english("saveAsk")))
+
+    def not_yet():
+        for query in ("button=submit", "formless&button=button"):
+            for control in ("show", "forgot"):
+                walk.clear(FRESH)
+                sign_in(query, "saves-Secret-1", lambda: walk.click(control))
+                walk.check(f"{query}: {control} is not a sign-in, nothing is asked", walk.asked(english("saveAsk"), 3) is None)
+
+    def over_existing():
+        walk.clear(FRESH)
+        kept = walk.login("Existing", NAME, "saves-Good-1", FRESH)
+        fresh("register.html")
+        for field, text in (("username", NAME), ("new", "saves-Other-2"), ("confirm", "saves-Other-2")):
+            walk.type_into(field, text)
+        walk.click("submit")
+        shown = walk.asked(update())
+        walk.check("a sign-up under the name of a saved login does not replace its password by itself", walk.stored(kept) == "saves-Good-1", walk.stored(kept))
+        walk.check("it asks instead", shown, b().notice())
+        if shown:
+            b().press_notice(english("notNow"))
+
+    def nameless():
+        walk.clear(FRESH)
+        kept = walk.login("Only login", NAME, "saves-Good-1", FRESH)
+        fresh("signup.html")
+        for field in ("new", "confirm"):
+            walk.type_into(field, "saves-Nameless-3")
+        b().key("Enter")
+        shown = walk.asked(english("eitherAsk", site=host, entry=f"Only login · {NAME}"))
+        walk.check("a sign-up without a username does not replace the password of the site's only login by itself", walk.stored(kept) == "saves-Good-1", walk.stored(kept))
+        walk.check("it asks whether it is a new one or that login, by name", shown, b().notice())
+        walk.shot("either")
+        if shown:
+            b().press_notice(english("saveNew"))
+            time.sleep(2)
+            walk.check("Save as new keeps both", sorted(walk.stored(entry["id"]) for entry in walk.entries(FRESH)) == ["saves-Good-1", "saves-Nameless-3"], walk.entries(FRESH))
+        walk.clear(FRESH)
+        fresh("signup.html")
+        for field in ("new", "confirm"):
+            walk.type_into(field, "saves-Nameless-4")
+        b().key("Enter")
+        walk.check("on a new site it is saved without a username", walk.asked(english("savedTitle")) and [walk.stored(entry["id"]) for entry in walk.entries(FRESH)] == ["saves-Nameless-4"], walk.entries(FRESH))
+
+    def generated_over_existing():
+        walk.clear(FRESH)
+        kept = walk.login("Existing", NAME, "saves-Good-1", FRESH)
+        fresh("register.html")
+        walk.type_into("username", NAME)
+        walk.click("new")
+        walk.seen(lambda view: view["rows"])
+        walk.pick()
+        shown = walk.asked(update())
+        walk.check("a strong password made for the name of a saved login does not replace its password by itself", walk.stored(kept) == "saves-Good-1", walk.stored(kept))
+        walk.check("it asks instead", shown, b().notice())
+        if shown:
+            b().press_notice(english("updatePassword"))
+            walk.check("Update stores it", walk.asked(english("updatedTitle")) and walk.stored(kept) == walk.value("new"), walk.stored(kept))
+
+    def generated_ignored():
+        walk.clear(FRESH)
+        kept = walk.login("Existing", NAME, "saves-Good-1", FRESH)
+        recent = lambda: [found["password"] for found in walk.desk.call({"op": "generated"})]
+        fresh("register.html")
+        walk.type_into("username", NAME)
+        walk.click("new")
+        walk.seen(lambda view: view["rows"])
+        walk.pick()
+        walk.check("the question is there", walk.asked(update()))
+        made = walk.value("new")
+        walk.check("a strong password waiting for an answer is among the recently generated ones", made in recent(), recent())
+        walk.b.open(OTHER + "/welcome.html")
+        walk.check("the question comes back on the next page, on another site too", walk.asked(update()), b().notice())
+        b().press_notice(english("notNow"))
+        time.sleep(1)
+        walk.check("after Not now it can still be found there", made in recent() and walk.stored(kept) == "saves-Good-1", recent())
+        fresh("register.html")
+        walk.type_into("username", NAME)
+        walk.click("new")
+        walk.seen(lambda view: view["rows"])
+        walk.pick()
+        walk.asked(update())
+        made = walk.value("new")
+        b().press_notice(english("updatePassword"))
+        walk.asked(english("updatedTitle"))
+        walk.check("once it is stored the recent list lets it go", made not in recent() and walk.stored(kept) == made, recent())
+
+    def failed():
+        walk.clear(FRESH)
+        kept = walk.login("Good", NAME, "saves-Good-1", FRESH)
+        sign_in("button=submit", "wrong-Secret-9")
+        time.sleep(3)
+        walk.check("a failed sign-in never replaces a good password by itself", walk.stored(kept) == "saves-Good-1")
+        walk.click("password")
+        b().clear()
+        b().type("saves-Good-1")
+        walk.click("go")
+        time.sleep(2)
+        notice = b().notice()
+        walk.check("the right password typed next takes the old question away", notice is None, notice)
+
+    walk.run([("buttons", buttons), ("keyboard", keyboard), ("not yet", not_yet), ("over existing", over_existing), ("nameless", nameless), ("generated over existing", generated_over_existing), ("generated ignored", generated_ignored), ("failed", failed)])
+
+
+if __name__ == "__main__":
+    main()

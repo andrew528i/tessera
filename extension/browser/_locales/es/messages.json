@@ -427,6 +427,20 @@
       }
     }
   },
+  "eitherAsk": {
+    "message": "¿Guardar un nuevo inicio de sesión para $SITE$ o actualizar «$ENTRY$»?",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "entry": {
+        "content": "$2"
+      }
+    }
+  },
+  "saveNew": {
+    "message": "Guardar como nuevo"
+  },
   "saveLogin": {
     "message": "Guardar"
   },

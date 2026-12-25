@@ -15,6 +15,8 @@
   const LOCKED_MILLIS = 120000;
   const RETRY_SAVE_MILLIS = 2000;
   const SENT_MILLIS = 3000;
+  const HELD_MILLIS = 30000;
+  const HELD_POLL_MILLIS = 400;
   const SEEN_MILLIS = 1500;
   const CODE_BOXES = 4;
   const LIKELY = /pass|login|log-in|signin|sign-in|user|email|e-mail|mail|account|ident|phone|otp|one-time|2fa|code|card|cc-|cvc|cvv|csc|expir|логин|почт|пароль|карт|passwort|kennwort|benutzer|correo|contraseña|tarjeta|mot de passe|identifiant|carte|utente|carta|hasło|karta|senha|cartão|パスワード|メール|カード/i;
@@ -77,6 +79,7 @@
   };
   const gesture = { target: null, at: -Infinity, tabbed: -Infinity };
   const sent = { values: [], timer: 0 };
+  const held = { password: "", until: 0, timer: 0 };
   const dismissed = new WeakSet();
   const presented = new WeakSet();
   const listening = new WeakSet();
@@ -442,6 +445,7 @@
     const entry = [message.title, message.username].filter(Boolean).join(" · ");
     const kinds = {
       locked: { title: text("lockedSaveTitle"), detail: who, actions: [{ label: text("unlock"), run: answer("unlock"), primary: true, stay: true }, later], millis: LOCKED_MILLIS },
+      either: { title: text("eitherAsk", message.host, entry), detail: "", actions: [{ label: text("saveNew"), run: answer("save"), primary: true }, { label: text("updatePassword"), run: answer("update") }, later], millis: ASK_MILLIS },
       save: { title: text("saveAsk"), detail: who, actions: [{ label: text("saveLogin"), run: answer("save"), primary: true }, later, { label: text("neverSite"), run: answer("never") }], millis: ASK_MILLIS },
       update: { title: text("updateAsk", message.username || message.title || message.host, message.host), detail: message.host.startsWith(message.title) ? "" : message.title, actions: [{ label: text("updatePassword"), run: answer("update"), primary: true }, later], millis: ASK_MILLIS },
       created: { title: text("savedTitle"), detail: entry, actions: message.saved ? [{ label: text("undoFill"), run: answer("undo") }] : [], millis: NOTICE_MILLIS },
@@ -534,20 +538,64 @@
     }, 150);
   }
 
-  function submitting(root) {
+  function submitting(root, sure = true) {
     const page = tesseraPage("describe");
     const inputs = tesseraPage("elements");
     const values = inputs.map((field) => (field.localName === "input" && (!root || root.contains(field)) ? field.value.slice(0, 1024) : ""));
     const again = values.length === sent.values.length && values.every((value, index) => value === sent.values[index]);
-    if (!values.some(Boolean) || again || !page.form.fields.length) {
+    const password = inputs.findLast((field, index) => values[index] && (field.type === "password" || /password/i.test(field.autocomplete)));
+    if (!values.some(Boolean) || !page.form.fields.length || (again && (sure || !password))) {
       return;
     }
+    if (!sure && password) {
+      runtime.sendMessage({ op: "submitted", form: page.form, values, held: true }).catch(() => {});
+      hold(password.value);
+      return;
+    }
+    hold("");
     sent.values = values;
     clearTimeout(sent.timer);
     sent.timer = setTimeout(() => {
       sent.values = [];
     }, SENT_MILLIS);
     runtime.sendMessage({ op: "submitted", form: page.form, values }).catch(() => {});
+  }
+
+  function hold(password) {
+    clearInterval(held.timer);
+    held.password = password;
+    held.until = Date.now() + HELD_MILLIS;
+    if (!password) {
+      return;
+    }
+    held.timer = setInterval(() => {
+      const expired = Date.now() > held.until;
+      if (!expired && tesseraPage("elements").some((field) => field.type === "password" || field.value === held.password)) {
+        return;
+      }
+      hold("");
+      runtime.sendMessage({ op: "released", wanted: !expired }).catch(() => {});
+    }, HELD_POLL_MILLIS);
+  }
+
+  function leaving(link) {
+    return Boolean(link) && /^https?:$/.test(link.protocol) && link.href.split("#")[0] !== location.href.split("#")[0];
+  }
+
+  function activated(target) {
+    const button = target.closest?.("button, input[type=submit], input[type=image], [role=button]");
+    const form = button?.closest("form");
+    const link = target.closest?.("a[href]");
+    if (form && (button.type === "submit" || button.type === "image")) {
+      submitting(form);
+    } else if (leaving(link)) {
+      if (held.password) {
+        hold("");
+        runtime.sendMessage({ op: "released", wanted: false }).catch(() => {});
+      }
+    } else if (state.elements.some((field) => field.value) && !target.closest?.("input, select, textarea, label")) {
+      submitting(target.closest?.("form"), false);
+    }
   }
 
   function submitted(event) {
@@ -564,11 +612,7 @@
     if (target === host || event.composedPath().includes(host)) {
       return;
     }
-    const button = target.closest?.("button, input[type=submit], input[type=image], [role=button]");
-    const form = button?.closest("form");
-    if (button && (form ? button.type === "submit" || button.localName === "input" : button.textContent.trim())) {
-      submitting(form);
-    }
+    activated(target);
     gesture.target = target;
     gesture.at = performance.now();
     if (!state.notice?.classList.contains("ask")) {
@@ -599,6 +643,9 @@
       return;
     }
     const at = event.composedPath()[0];
+    if ((event.key === "Enter" || event.key === " ") && at.localName !== "input" && at.localName !== "textarea" && !at.isContentEditable) {
+      activated(at);
+    }
     if (event.key === "Enter" && state.known.has(at) && !(state.menu && (state.highlighted || state.highlightKey))) {
       submitting(at.form);
     }
@@ -752,6 +799,10 @@
       codeFilled(message);
     } else if (message?.op === "prompt" && typeof message.id === "string") {
       prompted(message);
+    } else if (message?.op === "prompt-gone") {
+      if (state.notice && state.noticeId === message.id) {
+        closeNotice();
+      }
     } else if (message?.op === "highlight" && state.menu && message.token === state.token) {
       state.highlighted = true;
     } else if (message?.op === "close") {

@@ -193,6 +193,7 @@ impl Session {
             Request::PageSaveCheck { token, origin, save } => self.page("save check", &token, |vault| page_save_check(vault, &origin, save)),
             Request::PageSave { token, origin, save, update, as_new } => self.page("save", &token, |vault| page_save(vault, &origin, save, update, as_new)),
             Request::PageUnsave { token, id } => self.page("unsave", &token, |vault| page_unsave(vault, id)),
+            Request::PageKeepGenerated { token, origin, password } => self.page("keep generated", &token, |vault| page_keep_generated(vault, &origin, &password)),
             Request::PageEditable { token, id } => self.page("editable", &token, |vault| page_editable(vault, id)),
             Request::PageEdit { token, id, changes } => self.page("edit", &token, |vault| page_edit(vault, id, &changes)),
             Request::BrowserPair { name, token } => self.browser_pair(&name, &token),
@@ -606,6 +607,7 @@ impl Session {
             | Request::PageSaveCheck { .. }
             | Request::PageSave { .. }
             | Request::PageUnsave { .. }
+            | Request::PageKeepGenerated { .. }
             | Request::PageEditable { .. }
             | Request::PageEdit { .. }
             | Request::BrowserPair { .. }
@@ -1142,6 +1144,12 @@ fn page_unsave(vault: &mut Vault, id: tessera_core::Id) -> Reply {
         return Err(ApiError::new(ErrorCode::Invalid, "only a login saved moments ago can be taken back from the browser"));
     }
     vault.trash_item(id)?;
+    done()
+}
+
+fn page_keep_generated(vault: &mut Vault, origin: &str, password: &str) -> Reply {
+    let place = page_origin(origin)?.host;
+    vault.keep_generated(password, &Origin { place: Some(place), ..Origin::default() }, now_millis())?;
     done()
 }
 

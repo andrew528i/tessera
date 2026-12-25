@@ -1,12 +1,25 @@
 const MAX_HOST: usize = 253;
 
+const SECOND_LEVEL: [&str; 10] = ["co", "com", "org", "net", "gov", "ac", "edu", "or", "ne", "go"];
+
+const UNLISTED: [&str; 1] = ["glitch.me"];
+
+fn shared(domain: &str) -> bool {
+    UNLISTED.contains(&domain) || domain.split_once('.').is_some_and(|(label, country)| country.len() == 2 && SECOND_LEVEL.contains(&label))
+}
+
 pub fn base(host: &str) -> String {
     if address(host) {
         return host.to_owned();
     }
     let lower = host.to_lowercase();
     let name = lower.split('.').filter(|label| !label.is_empty()).collect::<Vec<_>>().join(".");
-    psl::domain_str(&name).map(str::to_owned).unwrap_or(name)
+    let domain = psl::domain_str(&name).unwrap_or(&name);
+    if !shared(domain) {
+        return domain.to_owned();
+    }
+    let owner = name.strip_suffix(domain).and_then(|rest| rest.trim_end_matches('.').rsplit('.').next()).filter(|label| !label.is_empty());
+    owner.map_or_else(|| domain.to_owned(), |label| format!("{label}.{domain}"))
 }
 
 pub fn host(url: &str) -> String {
@@ -204,7 +217,7 @@ mod tests {
 
     #[test]
     fn neighbours_under_a_public_suffix_are_different_sites() {
-        for suffix in ["me.uk", "myshopify.com", "workers.dev", "s3.amazonaws.com", "ngrok-free.app", "co.uk", "com.br", "github.io", "gitlab.io", "vercel.app", "netlify.app", "pages.dev", "herokuapp.com", "blogspot.com", "web.app", "firebaseapp.com", "azurewebsites.net", "cloudfront.net", "appspot.com", "onrender.com", "fly.dev", "notion.site", "surge.sh"] {
+        for suffix in ["me.uk", "myshopify.com", "workers.dev", "s3.amazonaws.com", "ngrok-free.app", "co.uk", "com.br", "github.io", "gitlab.io", "vercel.app", "netlify.app", "pages.dev", "herokuapp.com", "blogspot.com", "web.app", "firebaseapp.com", "azurewebsites.net", "cloudfront.net", "appspot.com", "onrender.com", "fly.dev", "notion.site", "surge.sh", "glitch.me", "co.cc", "co.tv", "com.be"] {
             assert!(!same_site(&format!("alice.{suffix}"), &format!("bob.{suffix}")), "{suffix}");
             assert!(same_site(&format!("alice.{suffix}"), &format!("login.alice.{suffix}")), "{suffix}");
             assert!(!same_site(&format!("alice.{suffix}"), suffix), "{suffix}");

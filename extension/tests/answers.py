@@ -96,6 +96,17 @@ def main():
             left = b().run("return document.getElementById('password').getBoundingClientRect().left;")
             walk.check(f"Tab {wait} s after the click brings the menu to the password field", view and abs(at.get("left", 0) - left) < 4, (view, at, left))
 
+    def jealous():
+        prepare()
+        b().open(SITE + "/jealous.html")
+        walk.click("username")
+        time.sleep(3)
+        removed = b().run("return window.removed;")
+        walk.check("a page that removes what others add is not fought over", removed is not None and removed <= 5, removed)
+        walk.b.open(LOGIN)
+        walk.click("username")
+        walk.check("and the next page works", listed())
+
     def twice():
         prepare()
         b().open(LOGIN)
@@ -140,7 +151,7 @@ def main():
         walk.check("and fills", walk.value("password") == "answers-Main-1", walk.value("password"))
 
     background = [("another page", another_page)] if walk.arguments.browser == "brave" else []
-    walk.run([*background, ("locked meanwhile", locked_meanwhile), ("stopped meanwhile", stopped_meanwhile), ("quick tab", quick_tab), ("twice", twice), ("back", back), ("never", never), ("reloaded", reloaded)])
+    walk.run([*background, ("locked meanwhile", locked_meanwhile), ("stopped meanwhile", stopped_meanwhile), ("quick tab", quick_tab), ("jealous", jealous), ("twice", twice), ("back", back), ("never", never), ("reloaded", reloaded)])
 
 
 if __name__ == "__main__":

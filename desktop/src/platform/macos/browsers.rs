@@ -3,6 +3,7 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 const FILE: &str = "NativeMessagingHosts/dev.panzer.tessera.json";
+const SHARED: &str = "Google/Chrome";
 const PLACEHOLDER: &str = "@HOST@";
 const FIREFOX: &str = include_str!("../../../../extension/host/firefox.json");
 const CHROMIUM: &str = include_str!("../../../../extension/host/chromium.json");
@@ -30,10 +31,9 @@ fn root() -> Option<PathBuf> {
 
 fn connect_in(root: &Path, helper: &Path) -> std::io::Result<()> {
     let helper = helper.to_string_lossy().replace('\\', "\\\\").replace('"', "\\\"");
-    for (browser, manifest) in BROWSERS {
-        if !root.join(browser).is_dir() {
-            continue;
-        }
+    let present: Vec<(&str, &str)> = BROWSERS.into_iter().filter(|(browser, _)| root.join(browser).is_dir()).collect();
+    let shared = present.iter().any(|(_, manifest)| *manifest == CHROMIUM).then_some((SHARED, CHROMIUM));
+    for (browser, manifest) in present.into_iter().chain(shared) {
         let file = root.join(browser).join(FILE);
         let wanted = manifest.replace(PLACEHOLDER, &helper);
         if fs::read_to_string(&file).is_ok_and(|current| current == wanted) {
@@ -89,7 +89,17 @@ mod tests {
         assert_eq!(read("Mozilla")["path"], helper.to_str().unwrap());
         assert_eq!(read("Mozilla")["allowed_extensions"][0], "tessera@panzer.dev");
         assert!(read("Arc/User Data")["allowed_origins"][0].as_str().unwrap().starts_with("chrome-extension://"));
-        assert!(!root.path().join("Google").exists(), "a browser nobody installed gets no folder");
+        assert!(!root.path().join("Vivaldi").exists(), "a browser nobody installed gets no folder");
+        assert_eq!(read("Google/Chrome")["path"], helper.to_str().unwrap(), "Brave looks for helpers in the folder of Chrome");
+    }
+
+    #[test]
+    fn a_mac_with_only_firefox_gets_no_chrome_folder() {
+        let root = tempfile::tempdir().unwrap();
+        fs::create_dir_all(root.path().join("Mozilla")).unwrap();
+        connect_in(root.path(), Path::new("/Applications/Tessera.app/Contents/MacOS/tessera-browser-host")).unwrap();
+        assert!(root.path().join("Mozilla").join(FILE).is_file());
+        assert!(!root.path().join("Google").exists());
     }
 
     #[test]

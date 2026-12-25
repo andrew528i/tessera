@@ -12,8 +12,8 @@ Rectangle {
     radius: height / 2
     opacity: enabled ? 1 : 0.45
     color: checked ? (toggleMouse.containsMouse ? Qt.lighter(theme.highlight, 1.08) : theme.highlight) : theme.mid
-    border.width: activeFocus ? 2 : 1
-    border.color: activeFocus ? theme.windowText : (checked ? theme.highlight : toggleMouse.containsMouse ? theme.placeholderText : theme.faint)
+    border.width: activeFocus && theme.keyboard ? 2 : 1
+    border.color: activeFocus && theme.keyboard ? theme.windowText : (checked ? theme.highlight : toggleMouse.containsMouse ? theme.placeholderText : theme.faint)
     Behavior on color { enabled: !theme.reducedMotion; ColorAnimation { duration: theme.motionQuick } }
     Accessible.role: Accessible.CheckBox
     Accessible.name: label

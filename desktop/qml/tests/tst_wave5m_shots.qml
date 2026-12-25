@@ -59,6 +59,11 @@ TestCase {
         fake = null
     }
 
+    function answerImportRow(details) {
+        const view = named(main.contentItem, "mainImportExport")
+        main.setImportRowDetails({ "key": view.rowKey, "details": details })
+    }
+
     function settle() {
         wait(0)
         wait(0)
@@ -181,7 +186,7 @@ TestCase {
             verify(row !== null, "a review row exists")
             mouseClick(row, 20, 20)
             settle()
-            main.setImportRowDetails({
+            answerImportRow({
                 "key": "c1", "title": "Shop", "status": { "kind": "conflict", "existing_id": "e1" },
                 "fields": [
                     { "name": "username", "value": "buyer", "protected": false, "shown": "buyer", "masked": "buyer" },

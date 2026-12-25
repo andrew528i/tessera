@@ -119,10 +119,14 @@ OverlayTestCase {
         verify(item("detailsCardView").Accessible.checkable, "the view tabs are toggles")
         verify(!item("detailsCardTurn").Accessible.checkable, "an action pill is not a toggle")
         const details = child("entryDetails")
+        card.numberShown = true
         details.entry = Object.assign({}, details.entry)
-        wait(0)
         settle()
-        verify(!card.back && !card.numberShown && !card.backShown, "a refreshed entry hides the revealed card again")
+        verify(card.numberShown && !details.cardView, "a refresh of the list leaves the open entry as it is")
+        details.fieldsLoaded = false
+        details.fieldsLoaded = true
+        settle()
+        verify(!card.back && !card.numberShown && !card.backShown, "an entry that is opened again hides the revealed card")
     }
 
     function test_a_billing_address_is_its_own_section_in_both_card_views() {

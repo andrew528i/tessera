@@ -34,6 +34,7 @@ zeroize = "1.9"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 pipewire = "0.10"
+rustix = { version = "1.1", features = ["time"] }
 v4l = "0.14"
 
 [build-dependencies]

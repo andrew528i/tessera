@@ -3,6 +3,7 @@ import "Theme.js" as ThemeJs
 
 QtObject {
     readonly property bool dark: ThemeJs.state().dark
+    readonly property bool keyboard: ThemeJs.state().keyboard
     readonly property bool reducedMotion: ThemeJs.state().reducedMotion
     readonly property color window: dark ? "#141619" : "#f4f5f7"
     readonly property color base: dark ? "#1c1f23" : "#ffffff"

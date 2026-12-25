@@ -25,6 +25,7 @@ use crate::settings::{self, Settings};
 use crate::tray::{TrayModel, TrayState};
 use crate::{qr, totp};
 
+const GONE: &str = "no such item";
 const TASK_LABEL_CHARS: usize = 40;
 const CODES_SOON: &[Duration] = &[Duration::from_millis(300), Duration::from_millis(700)];
 const SEARCH_MEMORY: Duration = Duration::from_secs(300);
@@ -149,6 +150,8 @@ enum PendingScreen {
     Health,
     Browsers,
     Devices,
+    Listen,
+    Activity,
     History(String),
 }
 
@@ -216,6 +219,7 @@ pub struct Controller {
     pub main: Main,
     pub settings: Settings,
     pub status: Option<Status>,
+    pub unreachable: bool,
     pub syncing: bool,
     pub follows_windows: bool,
     pub current_target: Arc<Mutex<String>>,
@@ -279,6 +283,9 @@ pub struct Controller {
     settings_dir: PathBuf,
     pending_undo: Option<Undo>,
     pending_screens: VecDeque<PendingScreen>,
+    changing: bool,
+    waiting_turns: VecDeque<Reply>,
+    change_waiting: bool,
     status_generation: u64,
     throttle_until: Option<Duration>,
     throttle_generation: u64,
@@ -313,10 +320,14 @@ impl Controller {
             main: Main::default(),
             settings,
             status: None,
+            unreachable: false,
             syncing: false,
             settings_dir,
             pending_undo: None,
             pending_screens: VecDeque::new(),
+            changing: false,
+            waiting_turns: VecDeque::new(),
+            change_waiting: false,
             status_generation: 0,
             follows_windows: false,
             current_target: Arc::default(),
@@ -442,6 +453,7 @@ impl Controller {
             self.open_main("welcome".to_owned());
             return;
         }
+        self.check_inactivity();
         self.last_activity = self.clock.uptime();
         self.cancel_pending_value();
         if self.follows_windows && self.own_window_active && !self.window.visible && !self.target.is_empty() {
@@ -604,7 +616,7 @@ impl Controller {
                 return;
             }
             Err(failure) => {
-                eprintln!("Cannot search the notes: {failure}");
+                self.log(&format!("Cannot search the notes: {failure}"));
                 if !self.search_failed {
                     self.search_failed = true;
                     self.ui(Update::Error("Notes could not be searched. Titles, usernames and websites are still searched.".to_owned()));
@@ -643,7 +655,10 @@ impl Controller {
         self.ui(Update::StatusText("Unlocking the vault…".into()));
         let client = self.client.clone();
         self.work(
-            move || client.unlock(&password),
+            move || {
+                client.unlock(&password)?;
+                client.status()
+            },
             move |controller, unlocked| {
                 if token != controller.session_generation {
                     let client = controller.client.clone();
@@ -651,11 +666,12 @@ impl Controller {
                     return;
                 }
                 match unlocked {
-                    Ok(()) => {
+                    Ok(status) => {
                         controller.clear_throttle();
                         controller.last_activity = controller.clock.uptime();
                         controller.ui(Update::StatusText("Vault unlocked. Loading entries…".into()));
-                        controller.refresh_status();
+                        controller.status_generation += 1;
+                        controller.status_loaded(status);
                         controller.request_entries(token);
                     }
                     Err(Failure::Throttled { seconds, .. }) => {
@@ -1198,14 +1214,16 @@ impl Controller {
     }
 
     pub fn preview_import_row(&mut self, path: String, password: Zeroizing<String>, key_file: String, key: String) {
-        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+        if self.locking || self.reading_value || self.loading_entries {
+            self.wait_turn(move |controller| controller.preview_import_row(path, password, key_file, key));
             return;
         }
         let token = self.session_generation;
         self.reading_value = true;
         let client = self.client.clone();
+        let asked = key.clone();
         self.work(
-            move || client.preview_import_row(&path, &password, &key_file, &key),
+            move || client.preview_import_row(&path, &password, &key_file, &asked),
             move |controller, details| {
                 if token != controller.session_generation {
                     return;
@@ -1213,7 +1231,7 @@ impl Controller {
                 controller.reading_value = false;
                 match details {
                     Ok(details) => {
-                        let json = serde_json::to_string(&details).unwrap_or_else(|_| "{}".to_owned());
+                        let json = serde_json::json!({ "key": key, "details": details }).to_string();
                         controller.ui(Update::ImportRow(json));
                     }
                     Err(failure) => controller.import_failed(failure, -1),
@@ -1224,6 +1242,7 @@ impl Controller {
 
     pub fn verify_password(&mut self, password: Zeroizing<String>) {
         if self.locking || self.reading_value || self.loading_entries {
+            self.wait_turn(move |controller| controller.verify_password(password));
             return;
         }
         let token = self.session_generation;
@@ -1253,7 +1272,8 @@ impl Controller {
     }
 
     pub fn import_file(&mut self, path: String, password: Zeroizing<String>, key_file: String, placement: String, group: String, request: i32) {
-        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+        if self.locking || self.reading_value || self.loading_entries {
+            self.change_waits(move |controller| controller.import_file(path, password, key_file, placement, group, request));
             return;
         }
         let placement = match placement.as_str() {
@@ -1262,6 +1282,7 @@ impl Controller {
             _ => Placement::General,
         };
         let token = self.session_generation;
+        self.changing = true;
         self.reading_value = true;
         self.ui(Update::Loading(true));
         self.ui(Update::StatusError(false));
@@ -1273,6 +1294,7 @@ impl Controller {
                 if token != controller.session_generation {
                     return;
                 }
+                controller.changing = false;
                 controller.reading_value = false;
                 controller.ui(Update::Loading(false));
                 match report {
@@ -1313,7 +1335,8 @@ impl Controller {
     }
 
     pub fn load_activity(&mut self) {
-        if self.activity_busy(String::new()) {
+        if self.locking || self.reading_value || self.loading_entries {
+            self.queue_screen(PendingScreen::Activity);
             return;
         }
         let token = self.session_generation;
@@ -1495,6 +1518,7 @@ impl Controller {
 
     pub fn export_passkey(&mut self, path: String, credential: String, password: Zeroizing<String>, file: String) {
         if self.locking || self.reading_value || self.loading_entries {
+            self.wait_turn(move |controller| controller.export_passkey(path, credential, password, file));
             return;
         }
         let token = self.session_generation;
@@ -1513,6 +1537,7 @@ impl Controller {
                 controller.ui(Update::Loading(false));
                 match done {
                     Ok(()) => controller.ui(Update::StatusText("Passkey saved to the file".into())),
+                    Err(failure) if failure.locked() => controller.unlock_required(),
                     Err(failure) => {
                         if let Failure::Throttled { seconds, .. } = &failure {
                             controller.throttle(*seconds);
@@ -1576,10 +1601,12 @@ impl Controller {
 
     pub fn save_entry_from(&mut self, editor: String, request: Value) {
         if self.locking || self.reading_value || self.loading_entries {
+            self.change_waits(move |controller| controller.save_entry_from(editor, request));
             return;
         }
         let editor = if editor.is_empty() { "main".to_owned() } else { editor };
-        let created = request.get("originalPath").and_then(Value::as_str).unwrap_or_default().is_empty();
+        let edited = request.get("originalPath").and_then(Value::as_str).unwrap_or_default().to_owned();
+        let created = edited.is_empty();
         let is_login = request.get("kind").and_then(Value::as_str).unwrap_or("login") == "login";
         let title = request.get("title").and_then(Value::as_str).unwrap_or_default().trim().to_owned();
         let captured_totp = request.get("capturedTotp").and_then(Value::as_bool).unwrap_or(false);
@@ -1593,6 +1620,7 @@ impl Controller {
             .and_then(Value::as_str)
             .is_some_and(|password| !password.is_empty());
         let token = self.session_generation;
+        self.changing = true;
         self.reading_value = true;
         self.ui(Update::Loading(true));
         self.ui(Update::StatusError(false));
@@ -1615,6 +1643,7 @@ impl Controller {
                 if token != controller.session_generation {
                     return;
                 }
+                controller.changing = false;
                 match saved {
                     Ok(outcome) if controller.client.unlocked() => {
                         controller.reading_value = false;
@@ -1641,6 +1670,14 @@ impl Controller {
                         controller.reading_value = false;
                         controller.ui(Update::Duplicate { editor, path, message: crate::native::tr(&message) });
                         controller.load_entries(false);
+                    }
+                    Err(Failure::Conflict(_)) => {
+                        controller.reading_value = false;
+                        controller.ui(Update::Loading(false));
+                        controller.ui(Update::Error("This entry was changed elsewhere while you edited it. Both changes are in the form now, check them and save again.".into()));
+                        let data = serde_json::json!({ "editor": editor, "path": edited }).to_string();
+                        controller.ui(Update::Screen { screen: "editorConflict", data });
+                        controller.load_entries(true);
                     }
                     Err(failure) => controller.mutation_failed(token, &failure),
                 }
@@ -1724,13 +1761,14 @@ impl Controller {
                 match codes {
                     Ok(codes) if controller.current_session(token) => controller.ui(Update::SmsCodes(codes)),
                     Ok(_) => {}
-                    Err(failure) => eprintln!("SMS codes are not available: {failure}"),
+                    Err(failure) => controller.log(&format!("SMS codes are not available: {failure}")),
                 }
             },
         );
     }
 
     pub fn touch(&mut self) {
+        self.check_inactivity();
         self.last_activity = self.clock.uptime();
     }
 
@@ -1783,7 +1821,7 @@ impl Controller {
     }
 
     fn typing_failed(&mut self, message: String, offer_copy: bool, value: Option<(Zeroizing<String>, bool)>) {
-        eprintln!("Auto-Type stopped: {message}");
+        self.log(&format!("Auto-Type stopped: {message}"));
         self.offered = value.filter(|_| offer_copy);
         let secret = self.offered.as_ref().is_some_and(|(_, secret)| *secret);
         self.ui(Update::TypingFailed { message, offer_copy: self.offered.is_some(), secret });
@@ -1812,6 +1850,7 @@ impl Controller {
         TrayModel {
             vault: status.is_none_or(|status| status.vault),
             unlocked: self.unlocked(),
+            alone: status.is_some_and(|status| status.devices <= 1),
             syncing: self.syncing,
             last_sync: status.and_then(|status| status.last_sync).unwrap_or(0),
             sync_error: status.and_then(|status| status.sync_error.clone()),
@@ -1907,6 +1946,7 @@ impl Controller {
                 if token != controller.session_generation || asked != controller.status_generation {
                     return;
                 }
+                controller.unreachable = status.is_err();
                 match status {
                     Ok(status) if controller.session_ended() => {
                         controller.status = Some(status);
@@ -1915,8 +1955,12 @@ impl Controller {
                     Ok(status) => controller.status_loaded(status),
                     Err(_) => {
                         controller.status = None;
-                        controller.ui(Update::StatusChanged);
-                                }
+                        if controller.session_ended() {
+                            controller.lock_session(true);
+                        } else {
+                            controller.ui(Update::StatusChanged);
+                        }
+                    }
                 }
             },
         );
@@ -1932,40 +1976,49 @@ impl Controller {
         if changes != self.changes_shown && self.entries_shown && (self.window.visible || self.main.visible) && !self.loading_entries && !self.reading_value && !self.typing_active {
             self.changes_shown = changes;
             self.load_entries(true);
+            if self.main.visible && self.main.section == "trash" {
+                self.load_trash();
+            }
         }
     }
 
     pub fn sync_now(&mut self) {
-        if self.syncing || self.locking || self.reading_value || !self.client.unlocked() {
+        if self.syncing || self.locking || !self.client.unlocked() {
             return;
         }
         self.syncing = true;
+        self.ui(Update::StatusChanged);
         let token = self.session_generation;
         let client = self.client.clone();
         self.work(
-            move || client.sync_now(),
-            move |controller, synced| {
+            move || {
+                let report = client.sync_now()?;
+                Ok((report, client.status()?))
+            },
+            move |controller, synced: Outcome<(tessera_api::SyncReport, Status)>| {
                 controller.syncing = false;
-                    if token != controller.session_generation {
+                if token != controller.session_generation {
+                    controller.ui(Update::StatusChanged);
                     return;
                 }
                 match synced {
-                    Ok(report) => {
-                        if let Some(status) = controller.status.as_mut() {
-                            status.last_sync = Some((epoch() * 1000.0) as u64);
-                            status.sync_error = None;
-                        }
+                    Ok((report, status)) => {
+                        controller.status = Some(status);
                         controller.ui(Update::StatusChanged);
-                        let message = crate::native::trn("Synced: %1 received, %2 sent", &[&report.received.to_string(), &report.sent.to_string()]);
+                        let message = if report.peers > 0 {
+                            crate::native::trn("Synced: %1 received, %2 sent", &[&report.received.to_string(), &report.sent.to_string()])
+                        } else {
+                            crate::native::tr("No other device is ready to sync right now")
+                        };
                         controller.ui(Update::Status(message.clone()));
                         controller.effects.push(Effect::Notify(message));
-                        controller.refresh_status();
                         if controller.window.visible || controller.main.visible {
                             controller.load_entries(true);
                         }
                     }
                     Err(failure) if failure.locked() => controller.unlock_required(),
                     Err(failure) => {
+                        controller.ui(Update::StatusChanged);
                         controller.failed(failure.message());
                         controller.refresh_status();
                     }
@@ -2008,6 +2061,7 @@ impl Controller {
     fn save_settings(&mut self) {
         if let Err(error) = settings::save(&self.settings_dir, &self.settings) {
             eprintln!("Cannot save the settings: {error}");
+            self.ui(Update::Error("The settings could not be saved. Check the free space on the disk.".into()));
         }
         self.ui(Update::SettingsChanged);
     }
@@ -2291,6 +2345,7 @@ impl Controller {
 
     fn onboarding_failed(&mut self, failure: &Failure) {
         self.failed(failure.message());
+        self.refresh_status();
         let field = failure.restore_field();
         if !field.is_empty() {
             self.ui(Update::Screen { screen: "wizardField", data: Value::from(field).to_string() });
@@ -2496,13 +2551,19 @@ impl Controller {
     }
 
     fn pairing<T: serde::Serialize + Send + 'static>(&mut self, screen: &'static str, job: impl FnOnce(&Client) -> Outcome<T> + Send + 'static) {
+        let token = self.session_generation;
         let client = self.client.clone();
         self.work(
             move || job(&client),
-            move |controller, answered| match answered {
-                Ok(value) => controller.show_screen(screen, &value),
-                Err(failure) if failure.locked() && screen == "guest" => controller.unlock_required(),
-                Err(failure) => controller.show_screen(screen, &serde_json::json!({ "failed": failure.message() })),
+            move |controller, answered| {
+                if token != controller.session_generation && !screen.starts_with("join") {
+                    return;
+                }
+                match answered {
+                    Ok(value) => controller.show_screen(screen, &value),
+                    Err(failure) if failure.locked() && screen == "guest" => controller.unlock_required(),
+                    Err(failure) => controller.show_screen(screen, &serde_json::json!({ "failed": failure.message() })),
+                }
             },
         );
     }
@@ -2597,6 +2658,10 @@ impl Controller {
     }
 
     pub fn load_listen(&mut self) {
+        if self.locking || self.reading_value || self.loading_entries {
+            self.queue_screen(PendingScreen::Listen);
+            return;
+        }
         self.screen("listen", |client| client.listen());
     }
 
@@ -2731,7 +2796,10 @@ impl Controller {
         self.mutate_then(
             move |client| {
                 for path in &paths {
-                    client.purge_entry(path)?;
+                    match client.purge_entry(path) {
+                        Err(failure) if failure.raw() == GONE => {}
+                        purged => purged?,
+                    }
                 }
                 Ok(())
             },
@@ -2814,6 +2882,9 @@ impl Controller {
     }
 
     pub fn undo(&mut self) {
+        if self.changing || self.change_waiting {
+            return;
+        }
         let Some(undo) = self.pending_undo.take() else {
             return;
         };
@@ -2932,10 +3003,12 @@ impl Controller {
             self.failed("Enter the other master password");
             return;
         }
-        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+        if self.locking || self.reading_value || self.loading_entries {
+            self.change_waits(move |controller| controller.recover(password));
             return;
         }
         let token = self.session_generation;
+        self.changing = true;
         self.reading_value = true;
         self.ui(Update::Loading(true));
         self.ui(Update::StatusError(false));
@@ -3012,6 +3085,22 @@ impl Controller {
         })));
     }
 
+    fn change_waits(&mut self, change: impl FnOnce(&mut Controller) + Send + 'static) {
+        if !self.locking && !self.changing && !self.change_waiting {
+            self.change_waiting = true;
+            self.wait_turn(move |controller| {
+                controller.change_waiting = false;
+                change(controller);
+            });
+        }
+    }
+
+    fn wait_turn(&mut self, turn: impl FnOnce(&mut Controller) + Send + 'static) {
+        if !self.locking {
+            self.waiting_turns.push_back(Box::new(turn));
+        }
+    }
+
     fn queue_screen(&mut self, screen: PendingScreen) {
         self.pending_screens.retain(|queued| queued != &screen);
         self.pending_screens.push_back(screen);
@@ -3021,11 +3110,17 @@ impl Controller {
         if self.locking || self.reading_value || self.loading_entries || !self.client.unlocked() {
             return;
         }
+        if let Some(turn) = self.waiting_turns.pop_front() {
+            turn(self);
+            return;
+        }
         match self.pending_screens.pop_front() {
             Some(PendingScreen::Trash) => self.load_trash(),
             Some(PendingScreen::Health) => self.load_health(),
             Some(PendingScreen::Browsers) => self.load_browsers(),
             Some(PendingScreen::Devices) => self.load_devices(),
+            Some(PendingScreen::Listen) => self.load_listen(),
+            Some(PendingScreen::Activity) => self.load_activity(),
             Some(PendingScreen::History(path)) => self.load_history(path),
             None => {}
         }
@@ -3069,6 +3164,12 @@ impl Controller {
         self.editor_main = None;
         self.editor_quick = None;
         self.pending_edit = None;
+        self.changing = false;
+        self.change_waiting = false;
+        self.waiting_turns.clear();
+        if self.pending_undo.take().is_some() {
+            self.ui(Update::UndoAvailable(false));
+        }
         self.last_search.clear();
         self.last_search_time = None;
         self.forget_searches();
@@ -3128,6 +3229,11 @@ impl Controller {
             Err(failure) if failure.locked() => {
                 self.entries_stopped();
                 self.unlock_required();
+            }
+            Err(failure) if self.entries_shown => {
+                self.entries_stopped();
+                self.refresh_again = false;
+                self.ui(Update::Error(failure.message().to_owned()));
             }
             Err(failure) => {
                 self.client.lock_session();
@@ -3210,7 +3316,13 @@ impl Controller {
         self.refresh_queued_details();
     }
 
-    fn hidden_space(&self) -> bool {
+    fn log(&self, line: &str) {
+        if !self.hidden_space() {
+            eprintln!("{line}");
+        }
+    }
+
+    pub fn hidden_space(&self) -> bool {
         self.status.as_ref().is_some_and(|status| status.hidden)
     }
 
@@ -3272,6 +3384,7 @@ impl Controller {
     ) {
         let token = self.session_generation;
         self.work(job, move |controller, outcome| match outcome {
+            _ if token != controller.session_generation => {}
             Ok(value) if controller.current_session(token) => then(controller, value),
             Ok(_) => {}
             Err(failure) if failure.locked() => controller.unlock_required(),
@@ -3561,11 +3674,16 @@ impl Controller {
         message: &'static str,
         after: impl FnOnce(&mut Controller) + Send + 'static,
     ) {
-        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+        if self.typing_active {
             self.failed("The vault is busy. Try again in a moment.");
             return;
         }
+        if self.locking || self.reading_value || self.loading_entries {
+            self.change_waits(move |controller| controller.mutate_then(operation, message, after));
+            return;
+        }
         let token = self.session_generation;
+        self.changing = true;
         self.reading_value = true;
         self.ui(Update::Loading(true));
         self.ui(Update::StatusError(false));
@@ -3603,10 +3721,15 @@ impl Controller {
         operation: impl FnOnce(&Client) -> Outcome<(T, String)> + Send + 'static,
         after: impl FnOnce(&mut Controller, T) + Send + 'static,
     ) {
-        if self.locking || self.reading_value || self.loading_entries || self.typing_active {
+        if self.typing_active {
+            return;
+        }
+        if self.locking || self.reading_value || self.loading_entries {
+            self.change_waits(move |controller| controller.mutate_outcome(progress, operation, after));
             return;
         }
         let token = self.session_generation;
+        self.changing = true;
         self.reading_value = true;
         self.ui(Update::Loading(true));
         self.ui(Update::StatusError(false));
@@ -3639,6 +3762,7 @@ impl Controller {
     }
 
     fn mutation_stopped(&mut self) {
+        self.changing = false;
         self.reading_value = false;
         self.ui(Update::Loading(false));
     }
@@ -3672,12 +3796,15 @@ impl Controller {
             return;
         }
         self.load_entries(false);
+        if self.main.section == "trash" {
+            self.load_trash();
+        }
     }
 
     fn failed(&mut self, message: &str) {
         self.fail_reset();
         let message = if message.is_empty() { "Tessera request failed" } else { message };
-        eprintln!("Desktop error: {message}");
+        self.log(&format!("Desktop error: {message}"));
         self.ui(Update::Error(message.to_owned()));
     }
 
@@ -4627,11 +4754,10 @@ mod tests {
         let busy_line = |id: &str| format!("activity failed {id} {}", busy());
 
         fixture.controller.reading_value = true;
-        fixture.controller.load_activity();
         fixture.controller.undo_preview(id.clone());
         fixture.controller.undo_import(id.clone());
         let shown = updates(&fixture.settle());
-        assert_eq!(shown, [busy_line(""), busy_line(&id), busy_line(&id)]);
+        assert_eq!(shown, [busy_line(&id), busy_line(&id)]);
         fixture.controller.reading_value = false;
 
         fixture.controller.undo_preview(id.clone());
@@ -4672,6 +4798,20 @@ mod tests {
         let shown = updates(&fixture.settle());
         assert!(!shown.iter().any(|line| line.starts_with("error")), "{shown:?}");
         assert!(!fixture.controller.client.listen().unwrap().enabled, "the stop sent while the start was running is not dropped");
+    }
+
+    #[test]
+    fn a_vault_left_open_too_long_is_not_kept_open_by_the_first_touch() {
+        for touch in [Controller::touch as fn(&mut Controller), Controller::show_unlock] {
+            let mut fixture = Fixture::unlocked();
+            fixture.controller.settings.lock_after = 15;
+            fixture.controller.touch();
+            fixture.clock.pass(Duration::from_secs(8 * 60 * 60));
+            touch(&mut fixture.controller);
+            let events = updates(&fixture.settle());
+            assert!(events.contains(&"clear secrets".to_owned()), "{events:?}");
+            assert!(!fixture.controller.client.unlocked());
+        }
     }
 
     #[test]
@@ -6437,17 +6577,216 @@ mod tests {
         assert!(events.iter().any(|update| update == "error The Tessera daemon is not running"), "{events:?}");
     }
 
+    fn saved(fixture: &Fixture, title: &str) -> String {
+        let reply = fixture._daemon.as_ref().unwrap().unlocked(&[json!({ "op": "create", "kind": "login", "fields": [{ "name": "title", "value": title }, { "name": "password", "value": "s3cret" }] })]);
+        reply["ok"]["id"].as_str().unwrap().to_owned()
+    }
+
     #[test]
-    fn a_change_while_entries_are_loading_says_the_vault_is_busy() {
+    fn a_change_asked_for_during_a_read_is_done_after_it() {
         let mut fixture = Fixture::unlocked();
-        fixture.controller.loading_entries = true;
-        fixture.controller.change_password(
-            Zeroizing::new(crate::testing::MASTER.into()),
-            Zeroizing::new("second ordinary".into()),
-            Zeroizing::new("second ordinary".into()),
-        );
-        let events = updates(&fixture.controller.take_effects());
-        assert!(events.iter().any(|update| update.starts_with("error ")), "a busy vault reports why: {events:?}");
+        let (first, second) = (saved(&fixture, "First"), saved(&fixture, "Second"));
+        fixture.controller.load_entries(false);
+        fixture.settle();
+        fixture.controller.load_details(first.clone(), false, false, 30);
+        fixture.controller.delete_entries(vec![first]);
+        let events = updates(&fixture.settle());
+        assert!(events.contains(&"done 1 entry moved to the trash".to_owned()), "{events:?}");
+        fixture.controller.load_details(second, false, false, 30);
+        fixture.controller.undo();
+        let events = updates(&fixture.settle());
+        assert!(events.contains(&"done 1 entry restored from the trash".to_owned()), "{events:?}");
+        fixture.controller.load_entries(false);
+        fixture.controller.change_password(secret(crate::testing::MASTER), secret("second ordinary"), secret("second ordinary"));
+        let events = updates(&fixture.settle());
+        assert!(events.contains(&"change password finished".to_owned()), "{events:?}");
+    }
+
+    #[test]
+    fn everything_a_person_asks_for_during_a_read_is_answered() {
+        let mut fixture = Fixture::unlocked();
+        let xml = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/fixtures/keepassxc.xml").to_str().unwrap().to_owned();
+        fixture.controller.preview_import(xml.clone(), secret(""), String::new(), 1);
+        let preview = fixture
+            .settle()
+            .into_iter()
+            .find_map(|effect| if let Effect::Ui(Update::ImportPreview(preview, _)) = effect { serde_json::to_value(preview).ok() } else { None })
+            .expect("the file is read");
+        let key = preview["rows"][0]["key"].as_str().unwrap().to_owned();
+        fixture.controller.load_entries(false);
+        fixture.controller.preview_import_row(xml.clone(), secret(""), String::new(), key.clone());
+        fixture.controller.verify_password(secret(crate::testing::MASTER));
+        fixture.controller.import_file(xml, secret(""), String::new(), "folders".into(), String::new(), 2);
+        let events = updates(&fixture.settle());
+        assert!(events.iter().any(|update| update.starts_with("import row ") && update.contains(&key)), "{events:?}");
+        assert!(events.contains(&"password true ".to_owned()), "{events:?}");
+        assert!(events.iter().any(|update| update.starts_with("import done ") && update.ends_with(" 2")), "{events:?}");
+    }
+
+    #[test]
+    fn the_open_trash_follows_other_devices_and_empties_what_is_left() {
+        let mut fixture = Fixture::unlocked();
+        let (first, second) = (saved(&fixture, "First"), saved(&fixture, "Second"));
+        let elsewhere = |fixture: &Fixture, op: &str, id: &str| fixture._daemon.as_ref().unwrap().unlocked(&[json!({ "op": op, "id": id })]);
+        fixture.controller.open_main("trash".into());
+        fixture.controller.load_entries(false);
+        fixture.controller.load_trash();
+        fixture.settle();
+        elsewhere(&fixture, "trash", &first);
+        elsewhere(&fixture, "trash", &second);
+        fixture.controller.refresh_status();
+        let effects = fixture.settle();
+        assert_eq!(screens(&effects, "trash").last().and_then(Value::as_array).map(Vec::len), Some(2));
+        elsewhere(&fixture, "purge", &first);
+        fixture.controller.empty_trash(vec![first, second]);
+        let events = updates(&fixture.settle());
+        assert!(events.contains(&"done Trash emptied".to_owned()), "{events:?}");
+        assert!(fixture.controller.client.trashed().unwrap().is_empty());
+    }
+
+    #[test]
+    fn answers_from_before_a_lock_change_nothing_after_it() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.watch_devices();
+        fixture.controller.invite(String::new());
+        fixture.controller.load_generated();
+        let asked = fixture.controller.take_effects();
+        fixture.controller.lock();
+        fixture.settle();
+        fixture.controller.unlock(secret(crate::testing::MASTER));
+        fixture.settle();
+        for effect in asked {
+            if let Effect::Work(work) = effect {
+                let replies = Mutex::new(Vec::new());
+                work(&|reply| replies.lock().unwrap().push(reply));
+                for reply in replies.into_inner().unwrap() {
+                    reply(&mut fixture.controller);
+                }
+            }
+        }
+        let effects = fixture.settle();
+        assert!(screens(&effects, "devices").is_empty() && screens(&effects, "invite").is_empty());
+        assert!(!updates(&effects).iter().any(|update| update == "generated" || update == "unlock"));
+    }
+
+    #[test]
+    fn a_repeated_save_is_done_once() {
+        let mut fixture = Fixture::unlocked();
+        let request = json!({ "originalPath": "", "kind": "login", "group": "", "title": "Once", "values": { "password": "s3cret" } });
+        fixture.controller.load_entries(false);
+        fixture.controller.save_entry(request.clone());
+        fixture.controller.save_entry(request.clone());
+        let events = updates(&fixture.settle());
+        assert_eq!(events.iter().filter(|update| update.starts_with("saved ")).count(), 1, "{events:?}");
+        assert!(!events.iter().any(|update| update.starts_with("duplicate ")), "{events:?}");
+        fixture.controller.save_entry(json!({ "originalPath": "", "kind": "login", "group": "", "title": "Twice", "values": { "password": "s3cret" } }));
+        fixture.controller.save_entry(json!({ "originalPath": "", "kind": "login", "group": "", "title": "Twice", "values": { "password": "s3cret" } }));
+        let events = updates(&fixture.settle());
+        assert!(!events.iter().any(|update| update.starts_with("duplicate ")), "{events:?}");
+    }
+
+    #[test]
+    fn nothing_is_left_to_undo_or_to_do_after_the_vault_locks() {
+        let mut fixture = Fixture::unlocked();
+        let path = saved(&fixture, "Mail");
+        fixture.controller.delete_entries(vec![path.clone()]);
+        fixture.settle();
+        assert!(fixture.controller.pending_undo.is_some());
+        fixture.controller.load_entries(false);
+        fixture.controller.empty_trash(vec![path]);
+        fixture.controller.lock();
+        let events = updates(&fixture.settle());
+        assert!(events.contains(&"undo false".to_owned()), "{events:?}");
+        assert!(fixture.controller.pending_undo.is_none());
+        fixture.controller.unlock(secret(crate::testing::MASTER));
+        fixture.settle();
+        assert_eq!(fixture.controller.client.trashed().unwrap().len(), 1, "a change that did not start before the lock is given up");
+    }
+
+    #[test]
+    fn a_daemon_that_stopped_locks_the_window_and_is_said() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.refresh_status();
+        fixture.settle();
+        assert!(!fixture.controller.unreachable);
+        fixture._daemon.as_mut().unwrap().kill();
+        fixture.controller.refresh_status();
+        let events = updates(&fixture.settle());
+        assert!(events.contains(&"clear secrets".to_owned()), "{events:?}");
+        assert!(fixture.controller.unreachable && fixture.controller.status.is_none());
+    }
+
+    #[test]
+    fn a_failed_refresh_keeps_the_vault_open() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.load_entries(false);
+        fixture.settle();
+        fixture.controller.load_entries(true);
+        fixture.controller.take_effects();
+        let token = fixture.controller.session_generation;
+        fixture.controller.entries_answered(token, Err(Failure::from("the database is busy")));
+        let events = updates(&fixture.settle());
+        assert!(events.contains(&"error the database is busy".to_owned()), "{events:?}");
+        assert!(!events.contains(&"unlock".to_owned()), "{events:?}");
+        assert!(fixture.controller.client.unlocked());
+        assert!(!fixture.controller.refreshing);
+    }
+
+    #[test]
+    fn hidden_entries_are_known_as_hidden_before_the_list_shows() {
+        let mut fixture = hidden_fixture();
+        fixture.controller.lock();
+        fixture.settle();
+        assert!(!fixture.controller.hidden_space());
+        fixture.controller.unlock(secret(HIDDEN));
+        let unlocking = fixture.controller.take_effects();
+        for effect in unlocking {
+            if let Effect::Work(work) = effect {
+                let replies = Mutex::new(Vec::new());
+                work(&|reply| replies.lock().unwrap().push(reply));
+                for reply in replies.into_inner().unwrap() {
+                    reply(&mut fixture.controller);
+                }
+            }
+        }
+        assert!(fixture.controller.hidden_space(), "website icons of a hidden space are never asked for, whichever answer comes first");
+    }
+
+    #[test]
+    fn a_sync_that_reached_nobody_does_not_claim_success() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.refresh_status();
+        fixture.settle();
+        fixture.controller.sync_now();
+        let events = updates(&fixture.settle());
+        assert!(!events.iter().any(|update| update.contains("Synced")), "{events:?}");
+        assert!(events.iter().any(|update| update.starts_with("status ")), "{events:?}");
+        assert_eq!(fixture.controller.status.as_ref().unwrap().last_sync, fixture.controller.client.status().unwrap().last_sync);
+    }
+
+    #[test]
+    fn an_edit_of_an_entry_changed_elsewhere_is_loaded_again_instead_of_lost() {
+        let mut fixture = Fixture::unlocked();
+        let path = saved(&fixture, "Mail");
+        let snapshot = fixture.controller.client.editable(&path).unwrap().snapshot;
+        fixture._daemon.as_ref().unwrap().unlocked(&[json!({ "op": "update", "id": path, "fields": [{ "name": "notes", "value": "changed elsewhere" }] })]);
+        fixture.controller.save_entry_from("main".into(), json!({ "originalPath": path, "kind": "login", "group": "", "title": "Mail", "snapshot": snapshot, "values": { "password": "mine" } }));
+        let effects = fixture.settle();
+        assert_eq!(screens(&effects, "editorConflict"), [json!({ "editor": "main", "path": path })]);
+        assert!(updates(&effects).iter().any(|update| update.starts_with("error ")));
+        assert!(!fixture.controller.reading_value);
+    }
+
+    #[test]
+    fn pages_asked_for_while_the_entries_load_are_answered_after_them() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.load_entries(false);
+        fixture.controller.load_listen();
+        fixture.controller.load_activity();
+        let effects = fixture.settle();
+        assert_eq!(screens(&effects, "listen").len(), 1);
+        let events = updates(&effects);
+        assert!(events.iter().any(|update| update.starts_with("activity ") && !update.starts_with("activity failed")), "{events:?}");
     }
 
     #[test]

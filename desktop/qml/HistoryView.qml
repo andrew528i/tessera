@@ -237,7 +237,7 @@ ColumnLayout {
                     background: Rectangle {
                         radius: theme.radiusL
                         color: versionHeader.hovered ? theme.midlight : "transparent"
-                        border.width: versionHeader.activeFocus ? 1 : 0
+                        border.width: versionHeader.activeFocus && theme.keyboard ? 1 : 0
                         border.color: theme.highlight
                     }
                     contentItem: Item {

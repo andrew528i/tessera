@@ -183,10 +183,6 @@ class Firefox {
   async shot(file) {
     fs.writeFileSync(file, Buffer.from((await this.call("WebDriver:TakeScreenshot", { full: false })).value, "base64"));
   }
-
-  stop() {
-    this.process.kill();
-  }
 }
 
 class Chromium {
@@ -365,10 +361,6 @@ class Chromium {
 
   async shot(file) {
     fs.writeFileSync(file, Buffer.from((await this.session.call("Page.captureScreenshot", { format: "png" })).data, "base64"));
-  }
-
-  stop() {
-    this.process.kill();
   }
 }
 

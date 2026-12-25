@@ -49,6 +49,7 @@ class Daemon {
 
   async start() {
     this.process = spawn(TESSERAD, ["--state", path.join(this.folder, "state"), "--socket", this.socket, "--owner", String(os.userInfo().uid)], { stdio: "ignore" });
+    running.push(this.process);
     await until("the daemon", () => fs.existsSync(this.socket));
     await pause(300);
     this.fresh = true;
@@ -103,6 +104,8 @@ function veil(daemon) {
   daemon.unlock();
 }
 
+const running = [];
+
 async function main() {
   await new Promise((done) => server.listen(port, done));
   const daemon = new Daemon();
@@ -110,6 +113,7 @@ async function main() {
   veil(daemon);
   const Browser = BROWSER === "firefox" ? Firefox : Chromium;
   const browser = new Browser({ extension: EXTENSION, host: daemon.host, port: 2850 + Number(LANE), program: CHROMIUM, environment: { ...process.env } });
+  running.push(browser.process);
   await browser.start();
   await browser.pair();
   const [asked] = await until("the pairing request", () => {
@@ -160,12 +164,12 @@ async function main() {
   }
   const words = [...totals].map(([rule, times]) => `${rule} ${times}`).join(", ") || "no rule broken";
   process.stderr.write(`${BROWSER} scenarios: ${count} random chains, ${steps} steps in ${Math.round((Date.now() - began) / 1000)} s: ${words}\n`);
-  browser.stop();
-  daemon.process.kill();
+  running.forEach((process) => process.kill());
   process.exit(broken || !count ? 1 : 0);
 }
 
 main().catch((error) => {
   process.stderr.write(`${error.stack}\n`);
+  running.forEach((process) => process.kill());
   process.exit(2);
 });

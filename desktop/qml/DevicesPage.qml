@@ -8,7 +8,7 @@ Item {
     TesseraPalette { id: theme }
 
     function recentlySeen(device) {
-        if (!device.seen) {
+        if (!device.seen || (main.status.offline || []).indexOf(device.name) >= 0) {
             return false
         }
         const now = main.status.now ? Number(main.status.now) : Date.now()

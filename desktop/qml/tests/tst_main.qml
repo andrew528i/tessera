@@ -4890,4 +4890,14 @@ TestCase {
         press("exportTesseraButton")
         tryVerify(() => named("exportPassword").activeFocus, 3000)
     }
+
+    function test_a_device_that_did_not_answer_is_not_called_online() {
+        fake.info = Object.assign({}, fake.info, { "offline": ["Laptop"], "now": 2000000000000 })
+        main.reloadStatus()
+        main.selectSection("devices")
+        main.handleScreen("devices", [{ "fingerprint": "laptop", "name": "Laptop", "kind": "desktop", "this": false, "added": 1, "seen": 2000000000000 - 60000, "addresses": [] }])
+        settle()
+        tryVerify(() => named("deviceStatus:Laptop") !== null, 3000)
+        verify(named("deviceStatus:Laptop").text.indexOf("Online") < 0, named("deviceStatus:Laptop").text)
+    }
 }

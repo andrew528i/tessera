@@ -37,6 +37,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
       ../docs/logo.svg
       ../extension/browser
       ../extension/signed
+      ../extension/host/chromium.json
+      ../extension/host/firefox.json
       ../extension/tests/signed.py
       ./.
     ]) (lib.fileset.unions [

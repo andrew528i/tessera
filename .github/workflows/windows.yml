@@ -141,9 +141,6 @@ jobs:
       - name: Hung
         if: always()
         run: ./.github/hung.ps1
-      - name: Ready
-        id: ready
-        run: '"ready=yes" >> $env:GITHUB_OUTPUT'
       - name: Interface tests
         id: interface
         if: always()
@@ -157,6 +154,9 @@ jobs:
       - name: Hung
         if: always()
         run: ./.github/hung.ps1
+      - name: Ready
+        id: ready
+        run: '"ready=yes" >> $env:GITHUB_OUTPUT'
       - uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
         if: always()
         with:

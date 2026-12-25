@@ -19,9 +19,11 @@ use std::time::Duration;
 
 use ashpd::desktop::ResponseError;
 use ashpd::desktop::screenshot::Screenshot;
-use ashpd::desktop::settings::{ReducedMotion, Settings};
+use ashpd::desktop::settings::{ColorScheme, ReducedMotion, Settings};
 use futures_lite::{StreamExt, future};
+use zbus::fdo::{DBusProxy, RequestNameFlags};
 use zbus::message::{Header, Type as MessageType};
+use zbus::names::WellKnownName;
 use zbus::zvariant::Variant;
 use zbus::{Connection, MatchRule, MessageStream};
 
@@ -46,6 +48,12 @@ const HOLD_WHILE_TYPING: Duration = Duration::from_secs(60);
 const SNAPSHOT_WAIT: Duration = Duration::from_millis(250);
 const KWIN_RELOAD_TRIES: u32 = 10;
 const KWIN_RELOAD_PAUSE: Duration = Duration::from_millis(500);
+const GTK_SETTINGS: &str = "org.gnome.desktop.interface";
+const GTK_THEME: &str = "gtk-theme";
+const SCHEME_WAIT: Duration = Duration::from_millis(500);
+const TRIED_INSTALL: &str = "tried-install";
+const SHORTCUT_RELEASE: Duration = Duration::from_millis(500);
+const SETTLE: Duration = Duration::from_secs(2);
 const SCREEN_LOCKS: [&str; 3] = ["org.freedesktop.ScreenSaver", "org.kde.screensaver", "org.gnome.ScreenSaver"];
 
 static SNAPSHOTS: AtomicU64 = AtomicU64::new(0);
@@ -199,18 +207,36 @@ pub fn confirm_quit() -> bool {
     true
 }
 
-pub fn hand_over() {
-    if let Err(error) = guard::check("the running Desktop service") {
-        eprintln!("{error}");
-        return;
-    }
-    let reloaded = future::block_on(async {
-        let connection = Connection::session().await?;
-        connection.call_method(Some("org.freedesktop.DBus"), "/org/freedesktop/DBus", Some("org.freedesktop.DBus"), "ReloadConfig", &()).await
-    });
-    if let Err(error) = reloaded {
-        eprintln!("Cannot ask D-Bus to reload its services: {error}");
-    }
+fn hand_over(connection: &Connection, program: &str) -> Result<(), String> {
+    guard::check("the running Desktop service")?;
+    future::block_on(async {
+        let bus = DBusProxy::new(connection).await.map_err(|error| error.to_string())?;
+        bus.reload_config().await.map_err(|error| error.to_string())?;
+        async_io::Timer::after(SHORTCUT_RELEASE).await;
+        write_runtime(TRIED_INSTALL, program).map_err(|error| error.to_string())?;
+        connection.release_name(SERVICE).await.map_err(|error| error.to_string())?;
+        let started = start_installed(&bus, program).await;
+        if started.is_err() && connection.request_name_with_flags(SERVICE, RequestNameFlags::DO_NOT_QUEUE).await.is_err() {
+            eprintln!("Another Tessera runs already");
+            return Ok(());
+        }
+        started
+    })
+}
+
+fn own_name() -> zbus::connection::Builder<'static> {
+    zbus::connection::Builder::session().name(SERVICE).allow_name_replacements(false).replace_existing_names(false)
+}
+
+async fn start_installed(bus: &DBusProxy<'_>, program: &str) -> Result<(), String> {
+    let service = WellKnownName::try_from(SERVICE).map_err(|error| error.to_string())?;
+    bus.start_service_by_name(service.clone(), 0).await.map_err(|error| error.to_string())?;
+    async_io::Timer::after(SETTLE).await;
+    if bus.name_has_owner(service.into()).await.unwrap_or(false) { Ok(()) } else { Err(format!("{program} ended right after its start")) }
+}
+
+pub fn tried_install() -> Option<String> {
+    fs::read_to_string(runtime_dir().join(TRIED_INSTALL)).ok()
 }
 
 pub fn newer_install() -> Option<String> {
@@ -359,10 +385,11 @@ impl Desktop {
         let sink: Sink = if snapshots { with_snapshots(Arc::new(sink)) } else { Arc::new(sink) };
         let reporter = Arc::new(Mutex::new(String::new()));
         let service = Service { sink: sink.clone(), reporter: reporter.clone() };
-        let connection = future::block_on(zbus::connection::Builder::session().name(SERVICE).serve_at(PATH, service).build())
+        let connection = future::block_on(own_name().serve_at(PATH, service).build())
             .map_err(|error| format!("Cannot register the {SERVICE} service: {error}"))?;
         watch_locks(sink.clone());
         watch_motion(sink.clone());
+        watch_scheme(sink.clone());
         let _ = SINK.set(sink.clone());
         typing::repair_layout();
         x11::repair_keymap();
@@ -384,6 +411,11 @@ impl Desktop {
         if let Err(error) = unloaded {
             eprintln!("Cannot unload the KWin script: {error}");
         }
+    }
+
+    pub fn hand_over(&self) -> impl FnOnce(&str) -> Result<(), String> + Send + 'static {
+        let connection = self.connection.clone();
+        move |program| hand_over(&connection, program)
     }
 
     pub fn follows_windows(&self) -> bool {
@@ -512,6 +544,53 @@ fn watch_motion(sink: Sink) {
     });
 }
 
+pub fn system_dark() -> Option<bool> {
+    guard::check("the desktop's appearance").ok()?;
+    let asked = async { scheme(&Settings::new().await.ok()?).await };
+    let late = async {
+        async_io::Timer::after(SCHEME_WAIT).await;
+        None
+    };
+    future::block_on(future::or(asked, late))
+}
+
+async fn scheme(settings: &Settings) -> Option<bool> {
+    match settings.color_scheme().await.ok()? {
+        ColorScheme::PreferDark => Some(true),
+        ColorScheme::PreferLight => Some(false),
+        ColorScheme::NoPreference if on_gnome() => Some(false),
+        ColorScheme::NoPreference => settings.read::<String>(GTK_SETTINGS, GTK_THEME).await.ok().map(|theme| dark_theme(&theme)),
+    }
+}
+
+fn on_gnome() -> bool {
+    std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|desktop| desktop.split(':').any(|name| name == "GNOME"))
+}
+
+fn dark_theme(name: &str) -> bool {
+    name.to_lowercase().split(['-', '_', ':', ' ']).any(|part| part == "dark")
+}
+
+fn watch_scheme(sink: Sink) {
+    thread::spawn(move || {
+        let watched = future::block_on(async {
+            let settings = Settings::new().await?;
+            let mut changes = settings.receive_color_scheme_changed().await?.map(drop).boxed();
+            if let Ok(themes) = settings.receive_setting_changed_with_args::<String>(GTK_SETTINGS, GTK_THEME).await {
+                changes = changes.or(themes.map(drop)).boxed();
+            }
+            sink(Event::SystemDark(scheme(&settings).await));
+            while changes.next().await.is_some() {
+                sink(Event::SystemDark(scheme(&settings).await));
+            }
+            ashpd::Result::Ok(())
+        });
+        if let Err(error) = watched {
+            eprintln!("The desktop's light or dark setting cannot be watched: {error}");
+        }
+    });
+}
+
 fn with_snapshots(sink: Sink) -> Sink {
     Arc::new(move |event: Event| {
         if !matches!(event, Event::Show | Event::Quick | Event::Close) {
@@ -587,7 +666,7 @@ async fn owner(connection: &Connection, name: &str) -> zbus::Result<String> {
 }
 
 fn follow_kwin(connection: &Connection, reporter: &Mutex<String>) -> bool {
-    let script = match write_kwin_script("kwin-target.js", &kwin_script()) {
+    let script = match write_runtime("kwin-target.js", &kwin_script()) {
         Ok(script) => script,
         Err(error) => {
             eprintln!("Cannot prepare the KWin script: {error}");
@@ -685,7 +764,7 @@ fn run_kwin_once(file: &str, content: &str, name: &str) {
     if guard::check("the KWin window script").is_err() {
         return;
     }
-    let Ok(script) = write_kwin_script(file, content) else {
+    let Ok(script) = write_runtime(file, content) else {
         return;
     };
     let _ = future::block_on(async {
@@ -697,9 +776,12 @@ fn run_kwin_once(file: &str, content: &str, name: &str) {
     });
 }
 
-fn write_kwin_script(name: &str, content: &str) -> std::io::Result<PathBuf> {
-    let runtime = std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, PathBuf::from);
-    let directory = runtime.join("tessera-desktop");
+fn runtime_dir() -> PathBuf {
+    std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, PathBuf::from).join("tessera-desktop")
+}
+
+fn write_runtime(name: &str, content: &str) -> std::io::Result<PathBuf> {
+    let directory = runtime_dir();
     fs::DirBuilder::new().recursive(true).mode(0o700).create(&directory)?;
     fs::set_permissions(&directory, fs::Permissions::from_mode(0o700))?;
     let script = directory.join(name);
@@ -744,6 +826,26 @@ mod tests {
         assert!(same_package(&ours.join("tessera-desktop"), &ours.join(".tessera-desktop-wrapped")));
         assert!(!same_package(&theirs.join("tessera-desktop"), &ours.join(".tessera-desktop-wrapped")));
         assert!(!same_package(&store.path().join("gone/bin/tessera-desktop"), &ours.join(".tessera-desktop-wrapped")));
+    }
+
+    #[test]
+    fn the_name_stays_with_the_copy_that_took_it_first_also_when_a_new_version_cannot_start() {
+        let connection = future::block_on(own_name().build()).unwrap();
+        assert!(future::block_on(own_name().build()).is_err(), "a second copy learns that it is late");
+        assert!(hand_over(&connection, "/nix/store/new/bin/tessera-desktop").is_err());
+        let holder = future::block_on(owner(&connection, SERVICE)).unwrap();
+        assert_eq!(Some(holder.as_str()), connection.unique_name().map(|name| name.as_str()));
+        assert_eq!(tried_install().as_deref(), Some("/nix/store/new/bin/tessera-desktop"), "the next start does not try it again");
+    }
+
+    #[test]
+    fn a_dark_theme_is_known_by_its_name() {
+        for dark in ["Adwaita-dark", "Mint-Y-Dark-Aqua", "Yaru-blue-dark", "Adwaita:dark", "Arc-Dark"] {
+            assert!(dark_theme(dark), "{dark}");
+        }
+        for light in ["Adwaita", "Mint-Y-Aqua", "Yaru", "Breeze", "Arc-Darker", ""] {
+            assert!(!dark_theme(light), "{light}");
+        }
     }
 
     #[test]

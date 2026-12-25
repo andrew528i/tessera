@@ -34,16 +34,17 @@ ColumnLayout {
     Label {
         objectName: "cameraInstruction"
         Layout.fillWidth: true
-        horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap
         text: scanner.instruction
-        color: theme.placeholderText
+        color: theme.windowText
         font.pixelSize: theme.fontBody
     }
     Rectangle {
+        objectName: "cameraFrame"
         Layout.alignment: Qt.AlignHCenter
-        Layout.preferredWidth: Math.min(scanner.width, Math.round(scanner.limit * 4 / 3))
-        Layout.preferredHeight: Math.round(Layout.preferredWidth * 3 / 4)
+        Layout.fillWidth: true
+        Layout.maximumWidth: Math.round(scanner.limit * 4 / 3)
+        Layout.preferredHeight: Math.round(width * 3 / 4)
         radius: theme.radiusL
         color: scanner.live ? "#000000" : theme.midlight
         border.width: 1
@@ -107,7 +108,6 @@ ColumnLayout {
         objectName: "cameraProblem"
         visible: text.length > 0
         Layout.fillWidth: true
-        horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap
         text: scanner.problem
         color: theme.danger

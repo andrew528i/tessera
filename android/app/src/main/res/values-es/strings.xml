@@ -66,6 +66,8 @@
     <string name="copied">Copiado: %1$s</string>
     <string name="copied_sensitive">Copiado: %1$s · se borra en %2$d s</string>
     <string name="biometric_use_password">Usar contraseña</string>
+    <string name="password_once_text">Introduce la contraseña maestra una vez. A partir de entonces también bastará con la huella.</string>
+    <string name="password_once_plain">Introduce la contraseña maestra una vez para continuar.</string>
 
     <string name="tag_note">Nota</string>
     <string name="tag_card">Tarjeta</string>

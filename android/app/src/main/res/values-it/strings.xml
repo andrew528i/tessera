@@ -66,6 +66,8 @@
     <string name="copied">%1$s: copiato</string>
     <string name="copied_sensitive">%1$s: copiato · si cancella tra %2$d s</string>
     <string name="biometric_use_password">Usa password</string>
+    <string name="password_once_text">Inserisci la password principale una volta. Da quel momento basterà l’impronta anche qui.</string>
+    <string name="password_once_plain">Inserisci una volta la password principale per continuare.</string>
 
     <string name="tag_note">Nota</string>
     <string name="tag_card">Carta</string>

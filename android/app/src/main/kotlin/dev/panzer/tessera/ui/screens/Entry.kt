@@ -76,6 +76,7 @@ import dev.panzer.tessera.ui.components.rememberThrottle
 import dev.panzer.tessera.ui.components.shaking
 import dev.panzer.tessera.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
@@ -200,10 +201,10 @@ private fun CreateScreen(activity: FragmentActivity, onCreated: () -> Unit) {
 
 private const val MIN_PASSWORD = 8
 
-internal suspend fun keepFingerprint(activity: FragmentActivity, settings: AppSettings?) {
+internal suspend fun keepFingerprint(activity: FragmentActivity, settings: AppSettings?, renew: Boolean = false) {
     val app = TesseraApplication.of(activity)
     val biometric = app.biometric
-    if (settings?.biometric != true || !biometric.available || biometric.enrolled) return
+    if (settings?.biometric != true || !biometric.available || biometric.enrolled && !renew) return
     val _ = runCatching {
         val outcome = biometric.authenticate(activity, biometric.encrypter(), activity.getString(R.string.unlock_keep_biometric))
         if (outcome is Biometric.Outcome.Passed) biometric.store(outcome.cipher, app.vault.keySecret())
@@ -221,6 +222,69 @@ fun UnlockScreen(activity: FragmentActivity) {
         if (through == null) stringResource(R.string.unlock_subtitle) else stringResource(R.string.join_through, through),
         onStartOver = if (through == null) null else ({ scope.launch(Dispatchers.Main.immediate) { val _ = runCatching { vault.joinLeave() } } }),
     ) { vault.enter() }
+}
+
+internal suspend fun confirmOnce(activity: FragmentActivity, password: String) {
+    val app = TesseraApplication.of(activity)
+    app.vault.confirmPassword(password)
+    keepFingerprint(activity, app.settings.values.first(), renew = true)
+}
+
+@Composable
+internal fun passwordOnceText(activity: FragmentActivity): String {
+    val app = TesseraApplication.of(activity)
+    val settings by app.settings.values.collectAsStateWithLifecycle(AppSettings())
+    return stringResource(if (settings.biometric && app.biometric.available) R.string.password_once_text else R.string.password_once_plain)
+}
+
+@Composable
+internal fun PasswordOnce(activity: FragmentActivity, onConfirmed: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val throttle = rememberThrottle()
+    val shake = rememberShake()
+    val view = LocalView.current
+    val focus = remember { FocusRequester() }
+    var password by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    fun confirm() {
+        if (throttle.active || busy) return
+        if (password.isEmpty()) {
+            error = activity.getString(R.string.reason_master_password)
+            focus.requestFocus()
+            return
+        }
+        busy = true
+        error = null
+        scope.launch(Dispatchers.Main.immediate) {
+            runCatching { confirmOnce(activity, password) }.onSuccess { onConfirmed() }.onFailure {
+                if (!throttle.adopt(it)) error = describe(activity, it)
+                shake.play(view)
+            }
+            busy = false
+        }
+    }
+
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    Text(passwordOnceText(activity), style = MaterialTheme.typography.bodyMedium, color = Palette.muted, modifier = Modifier.testTag("passwordOnce"))
+    TesseraTextField(
+        value = password,
+        onValueChange = {
+            password = it
+            error = null
+        },
+        label = stringResource(R.string.backup_master_password),
+        modifier = Modifier.shaking(shake),
+        secret = true,
+        imeAction = if (throttle.active) ImeAction.None else ImeAction.Done,
+        onDone = { confirm() },
+        tag = "oncePassword",
+        focusRequester = focus,
+        problem = if (throttle.active) stringResource(R.string.error_throttled, throttle.seconds) else error,
+        insist = true,
+    )
+    PrimaryButton(text = stringResource(R.string.setup_continue), onClick = { confirm() }, enabled = !throttle.active, busy = busy, tag = "onceConfirm")
 }
 
 @Composable

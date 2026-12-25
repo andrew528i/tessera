@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import "Groups.js" as Groups
+import "Keys.js" as Shown
 
 Item {
     id: page
@@ -117,12 +118,14 @@ Item {
         Rectangle {
             id: setupCard
             objectName: "nextSteps"
-            readonly property string shortcutText: main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : "Super+Shift+P"
+            readonly property string shortcutText: main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : main.settings.shortcutDefault || "Super+Shift+P"
             readonly property bool phoneLeft: main.devices.length <= 1
             readonly property bool browserLeft: page.pairedBrowsers === 0
             readonly property bool importLeft: main.entries.length === 0
             readonly property bool shortcutLeft: ["bound", "pending"].indexOf(main.settings.shortcutState) < 0
             readonly property bool autostartLeft: !main.settings.autostart && !main.settings.autostartManaged
+            readonly property string firstLeft: phoneLeft ? "phone" : browserLeft ? "browser" : importLeft ? "import" : shortcutLeft ? "shortcut" : "autostart"
+            readonly property bool oneAtATime: main.height < 600
             readonly property bool anyLeft: phoneLeft || browserLeft || importLeft || shortcutLeft || autostartLeft
             visible: !main.settings.setupDone && main.status.recovery !== true && anyLeft && !main.editing && !main.creatingEntry
             onVisibleChanged: if (visible) page.loadNextSteps()
@@ -151,13 +154,13 @@ Item {
                         { "id": "phone", "icon": "devices", "left": setupCard.phoneLeft, "title": qsTr("Add your phone"), "detail": qsTr("Your passwords on your phone too, kept in sync."), "action": qsTr("Add a phone") },
                         { "id": "browser", "icon": "globe", "left": setupCard.browserLeft, "title": qsTr("Fill passwords in your browser"), "detail": qsTr("Install the Tessera extension for Firefox or Brave."), "action": qsTr("Set up") },
                         { "id": "import", "icon": "transfer", "left": setupCard.importLeft, "title": qsTr("Bring your passwords"), "detail": qsTr("Import them from another password manager or a browser."), "action": qsTr("Import") },
-                        { "id": "shortcut", "icon": "keyboard", "left": setupCard.shortcutLeft, "title": qsTr("Open Tessera from anywhere"), "detail": main.settings.shortcutBackend === "manual" ? qsTr("Bind a key to %1 in your desktop settings.").arg("tessera-desktop --quick") : qsTr("With %1, in any app.").arg(setupCard.shortcutText), "action": main.settings.shortcutBackend === "manual" ? "" : qsTr("Turn on") },
+                        { "id": "shortcut", "icon": "keyboard", "left": setupCard.shortcutLeft, "title": qsTr("Open Tessera from anywhere"), "detail": main.settings.shortcutBackend === "manual" ? qsTr("Bind a key to %1 in your desktop settings.").arg("tessera-desktop --quick") : qsTr("With %1, in any app.").arg(Shown.combination(setupCard.shortcutText)), "action": main.settings.shortcutBackend === "manual" ? "" : qsTr("Turn on") },
                         { "id": "autostart", "icon": "power", "left": setupCard.autostartLeft, "title": qsTr("Start Tessera when you log in"), "detail": qsTr("So the shortcut and the browser extension always work."), "action": qsTr("Turn on") }
                     ]
                     delegate: RowLayout {
                         required property var modelData
                         objectName: "nextStep:" + modelData.id
-                        visible: modelData.left
+                        visible: modelData.left && (!setupCard.oneAtATime || modelData.id === setupCard.firstLeft)
                         Layout.fillWidth: true
                         spacing: theme.spaceL
                         Icon { name: modelData.icon; color: theme.placeholderText; size: 16; Layout.alignment: Qt.AlignVCenter }

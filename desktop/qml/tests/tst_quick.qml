@@ -106,6 +106,8 @@ OverlayTestCase {
         verify(!child("unlockButton").visible)
         click(child("setupTesseraButton"))
         compare(setups, 1)
+        settle()
+        verifyOuterGrid()
         root.vaultExists = true
         verify(child("unlockPanel").visible)
         verify(!child("noVaultPanel").visible)

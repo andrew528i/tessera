@@ -16,6 +16,8 @@ Item {
     readonly property string stage: join.failed ? "failed" : join.stage || "starting"
     readonly property bool arriving: stage === "confirm" || stage === "copying" || stage === "joined"
     property real codeHeight: 0
+    readonly property int submitHeight: embedded ? 38 : theme.controlHeight
+    readonly property int textAlignment: embedded ? Text.AlignLeft : Text.AlignHCenter
     readonly property string shownMode: arriving ? "progress" : mode
     signal backRequested()
 
@@ -141,7 +143,7 @@ Item {
             Label {
                 objectName: "joinTitle"
                 Layout.fillWidth: true
-                horizontalAlignment: page.embedded ? Text.AlignLeft : Text.AlignHCenter
+                horizontalAlignment: page.textAlignment
                 wrapMode: Text.WordWrap
                 text: page.stage === "confirm" ? qsTr("Confirm on %1").arg(page.join.host)
                     : page.stage === "copying" ? qsTr("Copying your vault from %1…").arg(page.join.host)
@@ -164,7 +166,7 @@ Item {
                     objectName: "joinInstruction"
                     visible: page.stage === "waiting" || page.stage === "starting"
                     Layout.fillWidth: true
-                    horizontalAlignment: page.embedded ? Text.AlignLeft : Text.AlignHCenter
+                    horizontalAlignment: page.textAlignment
                     wrapMode: Text.WordWrap
                     text: qsTr("On your phone or another device that already has your vault, open Devices, choose Add a device and scan this code.")
                     color: theme.windowText
@@ -175,7 +177,7 @@ Item {
                     objectName: "joinNote"
                     visible: text.length > 0
                     Layout.fillWidth: true
-                    horizontalAlignment: page.embedded ? Text.AlignLeft : Text.AlignHCenter
+                    horizontalAlignment: page.textAlignment
                     wrapMode: Text.WordWrap
                     text: page.join.note === "declined" ? qsTr("The other device did not add this computer. To try again, scan the new code.")
                         : page.join.note === "lost" ? qsTr("The connection was lost before your vault arrived. Scan the new code to try again.")
@@ -209,9 +211,9 @@ Item {
                     objectName: "joinProblem"
                     visible: page.stage === "no-network" || page.stage === "expired" || page.stage === "failed"
                     Layout.fillWidth: true
-                    Layout.topMargin: theme.spaceXxl
+                    Layout.topMargin: page.embedded ? 0 : theme.spaceXxl
                     Layout.bottomMargin: theme.spaceS
-                    horizontalAlignment: Text.AlignHCenter
+                    horizontalAlignment: page.textAlignment
                     wrapMode: Text.WordWrap
                     text: page.stage === "no-network" ? qsTr("This computer is not connected to a network. Connect it to the same network as the device that has your vault, and the code appears here.")
                         : page.stage === "expired" ? qsTr("The code was hidden because nobody scanned it for a while.")
@@ -224,6 +226,8 @@ Item {
                     visible: page.stage === "expired" || page.stage === "failed"
                     variant: "primary"
                     Layout.alignment: Qt.AlignHCenter
+                    Layout.fillWidth: page.embedded
+                    Layout.preferredHeight: page.submitHeight
                     text: page.stage === "expired" ? qsTr("Show a new code") : qsTr("Try again")
                     onClicked: page.stage === "expired" ? page.main.api.joinRenew() : page.start()
                 }
@@ -264,12 +268,12 @@ Item {
                 objectName: "joinLinkMode"
                 visible: page.shownMode === "link"
                 Layout.fillWidth: true
-                Layout.minimumHeight: page.embedded ? page.codeHeight : Math.min(page.codeHeight, page.height - 160)
+                Layout.minimumHeight: page.embedded ? 0 : Math.min(page.codeHeight, page.height - 160)
                 spacing: theme.spaceL
 
                 Label {
                     Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignHCenter
+                    horizontalAlignment: page.textAlignment
                     wrapMode: Text.WordWrap
                     text: qsTr("The device that has your vault shows its link under Devices → Add a device.")
                     color: theme.windowText
@@ -288,6 +292,7 @@ Item {
                     objectName: "joinLinkSubmit"
                     variant: "primary"
                     Layout.fillWidth: true
+                    Layout.preferredHeight: page.submitHeight
                     enabled: !page.linkBusy
                     text: page.linkBusy ? qsTr("Joining…") : qsTr("Join the vault")
                     onClicked: page.openLink(linkField.text)
@@ -333,7 +338,7 @@ Item {
                 Label {
                     objectName: "joinProgressText"
                     Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignHCenter
+                    horizontalAlignment: page.textAlignment
                     wrapMode: Text.WordWrap
                     text: page.stage === "confirm" ? qsTr("%1 scanned the code. Choose Add there, and your vault comes to this computer.").arg(page.join.host)
                         : page.stage === "copying" ? qsTr("Keep both devices on and Tessera open on them.")

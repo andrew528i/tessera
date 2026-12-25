@@ -1087,6 +1087,9 @@ int tesseraMacChooseFile(bool save, const char* title, const char* suggested, ch
         NSSavePanel* panel = save ? [NSSavePanel savePanel] : [NSOpenPanel openPanel];
         panel.message = message;
         panel.level = NSPopUpMenuWindowLevel;
+        if (!save) {
+            panel.directoryURL = [NSFileManager.defaultManager URLsForDirectory:NSDownloadsDirectory inDomains:NSUserDomainMask].firstObject;
+        }
         if (save) {
             panel.nameFieldStringValue = name;
         }

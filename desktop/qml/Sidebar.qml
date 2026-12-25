@@ -5,6 +5,8 @@ import QtQuick.Layouts
 Rectangle {
     id: sidebar
     required property var main
+    readonly property bool rail: main.width < 900
+    readonly property bool attention: main.status.unlocked === true && (!!main.status.syncError || main.status.recovery === true || main.status.newerFormat === true)
     color: theme.base
     border.width: 0
 
@@ -29,7 +31,7 @@ Rectangle {
         spacing: main.height < 560 ? theme.spaceXs : theme.spaceS
 
         RowLayout {
-            Layout.leftMargin: theme.spaceM
+            Layout.leftMargin: sidebar.rail ? (sidebar.width - 2 * theme.spaceS - 14) / 2 : theme.spaceM
             Layout.topMargin: theme.spaceXs
             Layout.bottomMargin: theme.spaceS
             spacing: theme.spaceM
@@ -39,6 +41,7 @@ Rectangle {
                 Layout.alignment: Qt.AlignVCenter
             }
             Label {
+                visible: !sidebar.rail
                 text: qsTr("Tessera")
                 color: theme.windowText
                 font.pixelSize: theme.fontTitle
@@ -75,8 +78,8 @@ Rectangle {
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: theme.spaceL
-                    anchors.rightMargin: theme.spaceL
+                    anchors.leftMargin: sidebar.rail ? (sectionRow.width - 16) / 2 : theme.spaceL
+                    anchors.rightMargin: sidebar.rail ? 0 : theme.spaceL
                     spacing: theme.spaceL
                     Icon {
                         name: sidebar.sectionIcon(sectionRow.modelData[0])
@@ -85,6 +88,8 @@ Rectangle {
                         Layout.alignment: Qt.AlignVCenter
                     }
                     Label {
+                        objectName: "sectionLabel"
+                        visible: !sidebar.rail
                         Layout.fillWidth: true
                         Layout.alignment: Qt.AlignVCenter
                         text: sectionRow.modelData[1]
@@ -96,9 +101,10 @@ Rectangle {
                 }
                 Hint {
                     objectName: "sectionHint"
+                    beside: sidebar.rail
                     label: sectionRow.modelData[1]
                     keys: main.shortcuts.sections[sectionRow.index] || ""
-                    wanted: (sectionMouse.containsMouse && !sectionMouse.pressed || sectionRow.activeFocus) && keys.length > 0
+                    wanted: (sectionMouse.containsMouse && !sectionMouse.pressed || sectionRow.activeFocus) && (sidebar.rail || keys.length > 0)
                 }
                 MouseArea {
                     id: sectionMouse
@@ -124,6 +130,7 @@ Rectangle {
         }
 
         Item {
+            visible: !sidebar.rail
             Layout.fillWidth: true
             Layout.preferredHeight: statusLabel.implicitHeight
             Label {
@@ -146,9 +153,23 @@ Rectangle {
             }
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: theme.spaceS
+        GridLayout {
+            Layout.fillWidth: !sidebar.rail
+            Layout.alignment: sidebar.rail ? Qt.AlignHCenter : Qt.AlignLeft
+            columns: sidebar.rail ? 1 : 3
+            columnSpacing: theme.spaceS
+            rowSpacing: theme.spaceXs
+            OverlayButton {
+                objectName: "sidebarAttentionButton"
+                visible: sidebar.rail && sidebar.attention
+                variant: "dangerQuiet"
+                iconName: "warning"
+                Layout.preferredWidth: 32
+                Layout.preferredHeight: 28
+                onClicked: if (main.status.newerFormat === true) main.newerFormatOpen = true
+                hintBeside: true
+                hint: main.statusLine()
+            }
             OverlayButton {
                 objectName: "sidebarLockButton"
                 variant: "quiet"
@@ -157,6 +178,7 @@ Rectangle {
                 Layout.preferredHeight: 28
                 onClicked: main.api.lock()
                 Accessible.role: Accessible.Button
+                hintBeside: sidebar.rail
                 hint: qsTr("Lock")
                 shortcut: main.shortcuts.lock
             }
@@ -169,10 +191,12 @@ Rectangle {
                 enabled: !!main.status.unlocked && !main.status.syncing
                 onClicked: main.api.syncNow()
                 Accessible.role: Accessible.Button
+                hintBeside: sidebar.rail
                 hint: main.status.syncing ? qsTr("Syncing…") : qsTr("Sync now")
+                Accessible.description: sidebar.rail ? main.statusLine() : ""
                 shortcut: main.shortcuts.sync
             }
-            Item { Layout.fillWidth: true }
+            Item { visible: !sidebar.rail; Layout.fillWidth: true }
         }
     }
 }

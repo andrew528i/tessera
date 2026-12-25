@@ -2247,6 +2247,7 @@ TestCase {
     }
 
     function test_newer_format_status_asks_to_update_and_hides_when_gone() {
+        main.width = 980
         fake.info.newerFormat = true
         main.reloadStatus()
         settle()
@@ -3642,7 +3643,7 @@ TestCase {
         settle()
         tryCompare(main, "width", 1100)
         tryCompare(main, "height", 720)
-        compare(main.minimumWidth, 720)
+        compare(main.minimumWidth, 600)
         tryCompare(named("windowContent"), "opacity", 1, 3000)
     }
 
@@ -3727,6 +3728,31 @@ TestCase {
         settle()
         press("restoreSubmit")
         compare(fake.last("restoreBackup"), ["restoreBackup", "/tmp/backup.tessera", "correct horse", ""])
+        const file = named("restoreChoose")
+        const password = named("restorePassword")
+        main.wizardError = "This password does not open the backup."
+        main.handleScreen("wizardField", "password")
+        settle()
+        compare(password.issue, "This password does not open the backup.", "a wrong password is marked at the password")
+        verify(!file.invalid && !named("restoreFileIssue").visible && !named("restoreError").visible, "and only there")
+        password.edited("correct")
+        settle()
+        compare(password.issue, "", "typing again takes the mark away")
+        main.wizardError = "This file cannot be read"
+        main.handleScreen("wizardField", "file")
+        settle()
+        verify(file.invalid && named("restoreFileIssue").visible, "a problem with the file is marked at the file")
+        compare(named("restoreFileIssue").text, "This file cannot be read")
+        verify(password.issue === "" && !named("restoreError").visible, "and only there")
+        main.wizardError = "The daemon does not answer"
+        settle()
+        verify(!file.invalid && password.issue === "" && named("restoreError").visible, "any other failure stands alone")
+        press("restoreChoose")
+        compare(fake.last("chooseFile"), ["chooseFile", "backup", qsTranslate("WelcomePage", "Restore from a backup"), "", -1])
+        main.setFileChosen(-1, "/tmp/other.tessera", "")
+        settle()
+        compare(named("welcome").restorePath, "/tmp/other.tessera")
+        verify(!named("restoreError").visible, "another file starts afresh")
         main.welcomeMode = "choices"
         settle()
     }
@@ -3825,10 +3851,28 @@ TestCase {
             }
             waitForPolish(fresh)
             tryCompare(fresh, "height", fresh.setupHeight, 3000, "the window fits " + mode)
-            verify(findChild(fresh, "welcomeCard").height <= fresh.height, mode + " fits without scrolling")
+            verify(!findChild(fresh, "welcomeScroller").interactive, mode + " fits without scrolling")
             heights[mode] = fresh.height
         }
         verify(heights.join > heights.create && heights.create > heights.restore, JSON.stringify(heights))
+        fresh.welcomeMode = "create"
+        waitForPolish(fresh)
+        tryCompare(fresh, "height", fresh.setupHeight, 3000)
+        wait(600)
+        findChild(fresh, "createPassword").field.text = "correct horse"
+        findChild(fresh, "createRepeat").field.text = "correct"
+        waitForPolish(fresh)
+        wait(50)
+        compare(fresh.height, heights.create, "a line about the password uses the room under the button, the window does not jump while typing")
+        fresh.welcomeMode = "join"
+        fresh.handleScreen("join", { "stage": "no-network", "link": null, "host": null, "note": null })
+        waitForPolish(fresh)
+        tryCompare(fresh, "height", fresh.setupHeight, 3000)
+        const card = findChild(fresh, "welcomeCard")
+        verify(Math.abs(card.y + card.height / 2 - fresh.height / 2) <= 1, "a short step stands in the middle of its small window")
+        fresh.handleScreen("join", { "stage": "waiting", "link": "tessera://join", "expires": 1, "host": null, "note": null, "detail": null, "complete": false, "reached": null })
+        waitForPolish(fresh)
+        tryCompare(fresh, "height", heights.join, 3000)
         const code = findChild(fresh, "joinQr")
         fresh.welcomeMode = "join"
         waitForPolish(fresh)
@@ -3899,6 +3943,36 @@ TestCase {
         main.welcomeMode = "choices"
         main.width = 980
         main.height = 660
+        settle()
+    }
+
+    function test_nothing_in_a_setup_step_is_wider_than_its_column() {
+        fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })
+        main.reloadStatus()
+        const waiting = { "stage": "waiting", "link": "tessera://join", "expires": 1, "host": null, "note": null, "detail": null, "complete": false, "reached": null }
+        const camera = { "present": true, "sources": [{ "id": "a", "name": "Camera" }, { "id": "b", "name": "A camera with a very long name that no list can show in one line" }], "current": "b", "live": false, "trouble": "refused" }
+        const steps = {
+            "a long file name": () => { named("welcome").goto("restore"); named("welcome").restorePath = "/backups/" + "a long name of a backup ".repeat(5) + "2026-12-20.tessera" },
+            "the code with a camera": () => { named("welcome").goto("join"); main.handleScreen("join", waiting); main.camera = camera },
+            "the camera": () => press("joinUseCamera"),
+            "the link": () => { named("welcomeJoin").goBack(); press("joinUseLink") },
+            "a problem": () => { named("welcomeJoin").goBack(); main.handleScreen("join", { "failed": "The port is used by another program. ".repeat(4) }) }
+        }
+        for (const width of [980, 720, 400]) {
+            main.width = width
+            for (const name in steps) {
+                steps[name]()
+                settle()
+                const card = named("welcomeCard")
+                for (const item of descendants(card).filter(item => item.visible && item.width > 0)) {
+                    const left = item.mapToItem(card, 0, 0).x
+                    verify(left >= -0.5 && left + item.width <= card.width + 0.5, name + " stays inside its column at " + width + ": " + item + " " + left + " + " + item.width)
+                }
+            }
+        }
+        main.camera = { "present": false, "sources": [], "current": "", "live": false, "trouble": "" }
+        named("welcome").goto("choices")
+        main.width = 980
         settle()
     }
 

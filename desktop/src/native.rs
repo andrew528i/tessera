@@ -55,6 +55,8 @@ pub mod ffi {
         fn translate(context: &QString, text: &QString) -> QString;
         #[rust_name = "format_day"]
         fn formatDay(millis: i64) -> QString;
+        #[rust_name = "downloads_folder"]
+        fn downloadsFolder() -> QString;
 
         include!("tessera-desktop/cpp/highlighter.h");
         #[namespace = ""]
@@ -104,6 +106,10 @@ fn translate(text: &str) -> String {
 
 pub fn day(millis: u64) -> String {
     ffi::format_day(millis as i64).to_string()
+}
+
+pub fn downloads_folder() -> std::path::PathBuf {
+    ffi::downloads_folder().to_string().into()
 }
 
 pub fn apply_language(language: &str) -> bool {

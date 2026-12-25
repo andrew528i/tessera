@@ -244,7 +244,7 @@ OverlayTestCase {
         settle()
         const second = child("entryUrlField1")
         verify(second !== null, "a second website row appears")
-        second.forceActiveFocus()
+        verify(second.activeFocus, "typing goes on in the new row, not in the title")
         for (const character of "b.example.com") {
             keyClick(character)
         }

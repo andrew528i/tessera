@@ -183,7 +183,7 @@ ColumnLayout {
                         text: modelData
                         property int websiteIndex: index
                         Component.onCompleted: form.websiteInputs[index] = websiteField
-                        Component.onDestruction: delete form.websiteInputs[index]
+                        Component.onDestruction: if (form.websiteInputs[index] === websiteField) delete form.websiteInputs[index]
                         placeholderText: qsTr("website")
                         onTextChanged: {
                             if (text !== modelData) {
@@ -549,8 +549,16 @@ ColumnLayout {
     }
 
     function addWebsite() {
-        websites = websites.concat([""])
-        edited()
+        if (websites.length === 0 || websites[websites.length - 1].trim().length > 0) {
+            websites = websites.concat([""])
+            edited()
+        }
+        Qt.callLater(() => {
+            const input = websiteInputs[websites.length - 1]
+            if (input) {
+                input.forceActiveFocus()
+            }
+        })
     }
 
     function removeWebsite(index) {

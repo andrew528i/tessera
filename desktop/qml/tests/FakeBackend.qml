@@ -5,7 +5,7 @@ QtObject {
     property bool mainVisible: true
     property string mainSection: "passwords"
     property bool undoAvailable: false
-    property bool systemDark: false
+    property string systemScheme: "light"
     property bool appliedThemeDark: false
     property bool sshKeys: false
     property string generatorLengths: "{\"strong\":{\"from\":8,\"to\":64,\"initial\":20},\"words\":{\"from\":4,\"to\":8,\"initial\":4},\"pin\":{\"from\":4,\"to\":12,\"initial\":6},\"letters\":{\"from\":8,\"to\":64,\"initial\":20},\"symbols\":{\"from\":8,\"to\":64,\"initial\":20}}"

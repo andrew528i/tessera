@@ -85,21 +85,19 @@ TestCase {
 
     function test_system_follows_a_system_change() {
         fake.prefs.theme = "system"
-        fake.systemDark = false
+        fake.systemScheme = "light"
         main.reloadSettings()
         settle()
         verify(!ThemeJs.state().dark, "system light is applied")
         verify(fake.appliedThemeDark === false)
 
-        fake.systemDark = true
-        main.reloadSettings()
+        fake.systemScheme = "dark"
         settle()
         verify(ThemeJs.state().dark, "system dark is applied when the system turns dark")
         verify(ThemeJs.state().mode === "system")
         verify(fake.appliedThemeDark === true)
 
-        fake.systemDark = false
-        main.reloadSettings()
+        fake.systemScheme = "light"
         settle()
         verify(!ThemeJs.state().dark, "system light returns")
     }
@@ -150,7 +148,7 @@ TestCase {
         const fakeComponent = Qt.createComponent(Qt.resolvedUrl("FakeBackend.qml"))
         const other = fakeComponent.createObject(null)
         other.prefs.theme = "dark"
-        other.systemDark = false
+        other.systemScheme = "light"
         const component = Qt.createComponent(Qt.resolvedUrl("../MainWindow.qml"))
         const window = component.createObject(null, { "api": other })
         verify(window !== null, "cannot create the dark MainWindow")

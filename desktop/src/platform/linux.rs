@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use ashpd::desktop::ResponseError;
 use ashpd::desktop::screenshot::Screenshot;
-use ashpd::desktop::settings::{ReducedMotion, Settings};
+use ashpd::desktop::settings::{ColorScheme, ReducedMotion, Settings};
 use futures_lite::{StreamExt, future};
 use zbus::fdo::DBusProxy;
 use zbus::message::{Header, Type as MessageType};
@@ -35,6 +35,9 @@ const HOLD_WHILE_TYPING: Duration = Duration::from_secs(60);
 const SNAPSHOT_WAIT: Duration = Duration::from_millis(250);
 const KWIN_RELOAD_TRIES: u32 = 10;
 const KWIN_RELOAD_PAUSE: Duration = Duration::from_millis(500);
+const GTK_SETTINGS: &str = "org.gnome.desktop.interface";
+const GTK_THEME: &str = "gtk-theme";
+const SCHEME_WAIT: Duration = Duration::from_millis(500);
 const TRIED_INSTALL: &str = "tried-install";
 const SHORTCUT_RELEASE: Duration = Duration::from_millis(500);
 const SETTLE: Duration = Duration::from_secs(2);
@@ -337,6 +340,7 @@ impl Desktop {
             .map_err(|error| format!("Cannot register the {SERVICE} service: {error}"))?;
         watch_locks(sink.clone());
         watch_motion(sink.clone());
+        watch_scheme(sink.clone());
         let _ = TRAY_SINK.set(sink.clone());
         super::typing::repair_layout();
         super::x11::repair_keymap();
@@ -481,6 +485,48 @@ fn watch_motion(sink: Sink) {
         });
         if let Err(error) = watched {
             eprintln!("The desktop's animation setting cannot be watched: {error}");
+        }
+    });
+}
+
+pub fn system_dark() -> Option<bool> {
+    super::guard::check("the desktop's appearance").ok()?;
+    let asked = async { scheme(&Settings::new().await.ok()?).await };
+    let late = async {
+        async_io::Timer::after(SCHEME_WAIT).await;
+        None
+    };
+    future::block_on(future::or(asked, late))
+}
+
+async fn scheme(settings: &Settings) -> Option<bool> {
+    match settings.color_scheme().await.ok()? {
+        ColorScheme::PreferDark => Some(true),
+        ColorScheme::PreferLight => Some(false),
+        ColorScheme::NoPreference => settings.read::<String>(GTK_SETTINGS, GTK_THEME).await.ok().map(|theme| dark_theme(&theme)),
+    }
+}
+
+fn dark_theme(name: &str) -> bool {
+    name.to_lowercase().split(['-', '_', ':', ' ']).any(|part| part == "dark")
+}
+
+fn watch_scheme(sink: Sink) {
+    thread::spawn(move || {
+        let watched = future::block_on(async {
+            let settings = Settings::new().await?;
+            let mut changes = settings.receive_color_scheme_changed().await?.map(drop).boxed();
+            if let Ok(themes) = settings.receive_setting_changed_with_args::<String>(GTK_SETTINGS, GTK_THEME).await {
+                changes = changes.or(themes.map(drop)).boxed();
+            }
+            sink(Event::SystemDark(scheme(&settings).await));
+            while changes.next().await.is_some() {
+                sink(Event::SystemDark(scheme(&settings).await));
+            }
+            ashpd::Result::Ok(())
+        });
+        if let Err(error) = watched {
+            eprintln!("The desktop's light or dark setting cannot be watched: {error}");
         }
     });
 }
@@ -720,6 +766,16 @@ mod tests {
         assert!(same_package(&ours.join("tessera-desktop"), &ours.join(".tessera-desktop-wrapped")));
         assert!(!same_package(&theirs.join("tessera-desktop"), &ours.join(".tessera-desktop-wrapped")));
         assert!(!same_package(&store.path().join("gone/bin/tessera-desktop"), &ours.join(".tessera-desktop-wrapped")));
+    }
+
+    #[test]
+    fn a_dark_theme_is_known_by_its_name() {
+        for dark in ["Adwaita-dark", "Mint-Y-Dark-Aqua", "Yaru-blue-dark", "Adwaita:dark", "Arc-Dark"] {
+            assert!(dark_theme(dark), "{dark}");
+        }
+        for light in ["Adwaita", "Mint-Y-Aqua", "Yaru", "Breeze", "Arc-Darker", ""] {
+            assert!(!dark_theme(light), "{light}");
+        }
     }
 
     #[test]

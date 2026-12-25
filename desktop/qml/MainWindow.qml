@@ -414,6 +414,12 @@ Window {
         function onColorSchemeChanged() { main.applyTheme() }
     }
 
+    Connections {
+        target: main.api
+        ignoreUnknownSignals: true
+        function onSystemSchemeChanged() { main.applyTheme() }
+    }
+
     function present() {
         if (main.visibility === Window.Minimized) {
             main.hide()
@@ -476,8 +482,8 @@ Window {
     }
 
     function systemDarkNow() {
-        if (api && typeof api.systemDark !== "undefined") {
-            return !!api.systemDark
+        if (api && api.systemScheme) {
+            return api.systemScheme === "dark"
         }
         if (typeof Qt.styleHints === "undefined" || !Qt.styleHints) {
             return true

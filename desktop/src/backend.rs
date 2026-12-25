@@ -39,6 +39,7 @@ pub mod qobject {
         #[qproperty(bool, undo_available, cxx_name = "undoAvailable")]
         #[qproperty(bool, focus_follows_mouse, cxx_name = "focusFollowsMouse")]
         #[qproperty(bool, reduced_motion, cxx_name = "reducedMotion")]
+        #[qproperty(QString, system_scheme, cxx_name = "systemScheme")]
         #[qproperty(bool, ssh_keys, cxx_name = "sshKeys", READ, CONSTANT)]
         #[qproperty(QString, generator_lengths, cxx_name = "generatorLengths", READ, CONSTANT)]
         type Backend = super::BackendRust;
@@ -661,6 +662,7 @@ pub struct BackendRust {
     undo_available: bool,
     focus_follows_mouse: bool,
     reduced_motion: bool,
+    system_scheme: QString,
     ssh_keys: bool,
     generator_lengths: QString,
     controller: Controller,
@@ -708,6 +710,7 @@ impl Default for BackendRust {
             undo_available: false,
             focus_follows_mouse: false,
             reduced_motion: false,
+            system_scheme: QString::default(),
             ssh_keys: features::SSH_KEYS,
             generator_lengths: QString::from(controller::generator_lengths().as_str()),
             controller: Controller::with_settings(Arc::new(Client::new(socket)), Arc::new(WebsiteIcons::new(&cache)), clock, preferences, directory),
@@ -733,6 +736,7 @@ impl Drop for BackendRust {
 impl cxx_qt::Initialize for Backend {
     fn initialize(mut self: Pin<&mut Self>) {
         native::watch_control_key();
+        self.as_mut().rust_mut().system_scheme = system_scheme(platform::system_dark());
         let thread = Mutex::new(self.qt_thread());
         let events: Arc<dyn Fn(Event) + Send + Sync> = Arc::new(move |event| {
             let queued = thread.lock().unwrap_or_else(PoisonError::into_inner).queue(move |backend| backend.event(event));
@@ -795,6 +799,10 @@ impl Backend {
                 self.as_mut().set_focus_follows_mouse(follows);
                 return;
             }
+            Event::SystemDark(dark) => {
+                self.as_mut().set_system_scheme(system_scheme(dark));
+                return;
+            }
             Event::ReducedMotion(reduced) => {
                 self.as_mut().set_reduced_motion(reduced);
                 return;
@@ -825,7 +833,7 @@ impl Backend {
             Event::Tray(id) => controller.tray_action(&id),
             Event::Open(_) => controller.open_main(String::new()),
             Event::ShortcutStatus(token, status) => controller.shortcut_changed(token, status),
-            Event::FocusFollowsMouse(_) | Event::ReducedMotion(_) | Event::QuickDeactivated | Event::Activation(_) => {}
+            Event::FocusFollowsMouse(_) | Event::ReducedMotion(_) | Event::SystemDark(_) | Event::QuickDeactivated | Event::Activation(_) => {}
         });
         if opened {
             native::use_activation_token(&QString::default());
@@ -1085,6 +1093,14 @@ impl Backend {
         };
         platform::tray_show(&labels, &tooltip, icon);
     }
+}
+
+fn system_scheme(dark: Option<bool>) -> QString {
+    QString::from(match dark {
+        Some(true) => "dark",
+        Some(false) => "light",
+        None => "",
+    })
 }
 
 fn deliver(thread: &cxx_qt::CxxQtThread<Backend>, reply: Reply) {

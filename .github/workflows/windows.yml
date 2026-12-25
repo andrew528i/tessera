@@ -16,19 +16,115 @@ env:
   RUST: 1.95.0
 
 jobs:
-  probe:
-    name: cxx-qt with MSVC
+  workspace:
+    name: Core, daemon, command line and browser helper
     runs-on: windows-2022
-    timeout-minutes: 45
+    timeout-minutes: 60
+    env:
+      AWS_LC_SYS_PREBUILT_NASM: 1
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Rust
+        run: ./.github/report.ps1 { rustup toolchain install $env:RUST --profile minimal && rustup default $env:RUST }
+      - name: protoc
+        run: ./.github/report.ps1 { ./.github/protoc.ps1 C:\protoc }
+      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: workspace-${{ env.RUST }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            workspace-${{ env.RUST }}-${{ hashFiles('Cargo.lock') }}-
+            workspace-${{ env.RUST }}-
+      - name: Build
+        run: ./.github/report.ps1 { cargo test --no-run -p tessera-core -p tessera-icons -p tessera-net -p tessera-api -p tessera-daemon -p tessera-cli -p tessera-browser-host }
+      - name: Another user cannot reach the daemon
+        run: |
+          $password = "T-$([guid]::NewGuid())"
+          "::add-mask::$password"
+          New-LocalUser tessera-other -Password (ConvertTo-SecureString $password -AsPlainText -Force) | Out-Null
+          Add-LocalGroupMember -SID S-1-5-32-545 -Member tessera-other
+          $env:TESSERA_OTHER_USER = 'tessera-other'
+          $env:TESSERA_OTHER_PASSWORD = $password
+          ./.github/report.ps1 { cargo test -p tessera-api -- --ignored another_user }
+      - name: Test
+        run: ./.github/report.ps1 { cargo test --no-fail-fast -p tessera-core -p tessera-icons -p tessera-net -p tessera-api -p tessera-daemon -p tessera-cli -p tessera-browser-host }
+      - uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
+        if: always()
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: workspace-${{ env.RUST }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+  desktop:
+    name: Tessera Desktop
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      AWS_LC_SYS_PREBUILT_NASM: 1
+      CARGO_INCREMENTAL: 0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Rust
         run: ./.github/report.ps1 { rustup toolchain install $env:RUST --profile minimal && rustup default $env:RUST }
       - name: Qt
         run: ./.github/report.ps1 { ./desktop/windows/qt.ps1 C:\Qt }
+      - name: protoc
+        run: ./.github/report.ps1 { ./.github/protoc.ps1 C:\protoc }
+      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+            desktop/target
+          key: desktop-${{ env.RUST }}-${{ hashFiles('Cargo.lock', 'desktop/Cargo.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            desktop-${{ env.RUST }}-${{ hashFiles('Cargo.lock', 'desktop/Cargo.lock') }}-
+            desktop-${{ env.RUST }}-
       - name: Build
-        run: ./.github/report.ps1 { cargo build --release --manifest-path .github/windows-probe/Cargo.toml }
-      - name: Run
+        run: ./.github/report.ps1 { cargo build --release -p tessera-daemon -p tessera-cli -p tessera-browser-host && cargo build --release --manifest-path desktop/Cargo.toml }
+      - name: Package
+        run: ./.github/report.ps1 { ./desktop/windows/package.ps1 dist }
+      - name: Defender
+        run: ./.github/report.ps1 { ./desktop/windows/scan.ps1 dist }
+      - name: Installer
+        run: ./.github/report.ps1 { ./desktop/windows/installer.ps1 dist installer }
+      - name: First start
+        run: ./.github/report.ps1 { ./desktop/windows/look.ps1 dist shots }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: tessera-windows-x64
+          path: |
+            dist
+            installer
+            shots
+          retention-days: 5
+      - name: Rust tests
+        if: always()
+        env:
+          TESSERA_ISOLATED: 1
+          QT_QPA_PLATFORM: offscreen
+          TESSERAD: ${{ github.workspace }}\target\release\tesserad.exe
+        run: ./.github/report.ps1 { cargo test --manifest-path desktop/Cargo.toml --bin tessera-desktop }
+      - name: Interface tests
+        if: always()
         env:
           QT_QPA_PLATFORM: offscreen
-        run: ./.github/report.ps1 { ./.github/windows-probe/target/release/windows-probe.exe }
+          QML_XHR_ALLOW_FILE_READ: 1
+        run: ./.github/report.ps1 { qmltestrunner -input desktop/qml/tests }
+      - uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
+        if: always()
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+            desktop/target
+          key: desktop-${{ env.RUST }}-${{ hashFiles('Cargo.lock', 'desktop/Cargo.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}

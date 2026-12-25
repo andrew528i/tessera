@@ -8,12 +8,10 @@ pub use unix::{Listener, Stream, User, peer};
 #[cfg(windows)]
 pub use windows::{Listener, Stream, User, desktop_address, peer};
 
-#[cfg(any(target_os = "linux", target_os = "macos"))]
-pub use unix::default_socket;
-#[cfg(target_os = "macos")]
-pub use unix::home;
+#[cfg(target_os = "linux")]
+pub use unix::{default_socket, default_state};
 #[cfg(windows)]
-pub use windows::default_socket;
+pub use windows::{default_socket, default_state};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reach {
@@ -51,6 +49,7 @@ mod tests {
         });
         for word in ["one\n", "two\n", "three\n"] {
             let stream = Stream::connect(&address).unwrap();
+            assert_eq!(peer(&stream).unwrap(), User::current().unwrap());
             (&stream).write_all(word.as_bytes()).unwrap();
             let mut answer = String::new();
             (&stream).read_to_string(&mut answer).unwrap();

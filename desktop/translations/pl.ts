@@ -4126,6 +4126,7 @@
         <translation>Historia</translation>
     </message>
     <message>
+        <location filename="../qml/Overlay.qml" line="+1" />
         <source>Open settings</source>
         <translation>Otwórz ustawienia</translation>
     </message>
@@ -4859,36 +4860,44 @@
         <translation>Przeglądarki, w których rozszerzenie Tessera wypełnia loginy</translation>
     </message>
     <message>
-        <source>Open settings</source>
-        <translation>Otwórz ustawienia</translation>
-    </message>
-    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
         <source>Permissions</source>
         <translation>Uprawnienia</translation>
     </message>
     <message>
-        <source>Typing into other apps</source>
-        <translation>Pisanie w innych aplikacjach</translation>
-    </message>
-    <message>
-        <source>Notifications</source>
-        <translation>Powiadomienia</translation>
-    </message>
-    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
         <source>Allowed</source>
         <translation>Dozwolone</translation>
     </message>
     <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Notifications</source>
+        <translation>Powiadomienia</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Typing into other apps</source>
+        <translation>Pisanie w innych aplikacjach</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
         <source>Tessera asks when it first needs this</source>
-        <translation>Tessera zapyta, gdy będzie tego potrzebować po raz pierwszy</translation>
+        <translation>Tessera zapyta, gdy będzie to potrzebne po raz pierwszy</translation>
     </message>
     <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
         <source>Off. Allow Tessera under Accessibility and it can type logins for you.</source>
-        <translation>Wyłączone. Zezwól Tessera w sekcji Dostępność, a będzie wpisywać dane logowania za Ciebie.</translation>
+        <translation>Wyłączone. Zezwól Tessera w sekcji Dostępność, a będzie wpisywać loginy za Ciebie.</translation>
     </message>
     <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
         <source>Off. Tessera cannot tell you when a browser wants to connect.</source>
         <translation>Wyłączone. Tessera nie może powiadomić, gdy przeglądarka chce się połączyć.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Open settings</source>
+        <translation>Otwórz ustawienia</translation>
     </message>
     <message>
         <source>Show icon in the menu bar</source>
@@ -6753,20 +6762,63 @@
         <translation>Markdown</translation>
     </message>
     <message>
+        <location filename="rust.cpp" line="+1" />
         <source>Allow Tessera to record the screen in the macOS privacy settings, then scan again.</source>
-        <translation>Zezwól Tessera na nagrywanie ekranu w ustawieniach prywatności macOS i zeskanuj ponownie.</translation>
+        <translation>Zezwól Tessera na nagrywanie ekranu w ustawieniach prywatności macOS, a potem zeskanuj ponownie.</translation>
     </message>
     <message>
-        <source>Also move the vault to the Trash</source>
-        <translation>Przenieś do Kosza także sejf</translation>
-    </message>
-    <message>
+        <location filename="rust.cpp" line="+1" />
         <source>Auto-Type is allowed now. Choose the value again.</source>
         <translation>Auto-Type jest już dozwolone. Wybierz wartość ponownie.</translation>
     </message>
     <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Cancel</source>
+        <translation>Anuluj</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
         <source>Do not ask again</source>
         <translation>Nie pytaj ponownie</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Quit</source>
+        <translation>Zakończ</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Quit Tessera?</source>
+        <translation>Zakończyć Tessera?</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Sync and filling in your browsers stop until you open Tessera again.</source>
+        <translation>Synchronizacja i wypełnianie w przeglądarkach zatrzymają się do ponownego otwarcia Tessera.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>This window runs as administrator, so Windows does not let Tessera type into it. Copy the value instead.</source>
+        <translation>To okno działa jako administrator, więc Windows nie pozwala Tessera w nim pisać. Zamiast tego skopiuj wartość.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>To type for you, Tessera needs your permission in macOS under Accessibility.</source>
+        <translation>Aby pisać za Ciebie, Tessera potrzebuje Twojej zgody w macOS w sekcji Dostępność.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Windows did not accept the typed keys. Copy the value instead.</source>
+        <translation>System Windows nie przyjął wpisanych klawiszy. Zamiast tego skopiuj wartość.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>macOS took back the permission to type. Allow Tessera under Accessibility again.</source>
+        <translation>macOS cofnął zgodę na pisanie. Zezwól Tessera ponownie w sekcji Dostępność.</translation>
+    </message>
+    <message>
+        <source>Also move the vault to the Trash</source>
+        <translation>Przenieś do Kosza także sejf</translation>
     </message>
     <message>
         <source>If no other device has this vault and you have no backup, its passwords are lost when you empty the Trash.</source>
@@ -6781,32 +6833,12 @@
         <translation>Przenieś do Kosza</translation>
     </message>
     <message>
-        <source>Quit</source>
-        <translation>Zakończ</translation>
-    </message>
-    <message>
-        <source>Quit Tessera?</source>
-        <translation>Zakończyć Tessera?</translation>
-    </message>
-    <message>
         <source>Remove Tessera from this Mac?</source>
         <translation>Usunąć Tessera z tego Maca?</translation>
     </message>
     <message>
-        <source>Sync and filling in your browsers stop until you open Tessera again.</source>
-        <translation>Synchronizacja i wypełnianie w przeglądarkach zatrzymają się do ponownego otwarcia Tessera.</translation>
-    </message>
-    <message>
         <source>Tessera moves to the Trash and stops filling in your browsers. Your vault stays on this Mac unless you choose otherwise.</source>
         <translation>Tessera trafi do Kosza i przestanie wypełniać dane w przeglądarkach. Sejf zostanie na tym Macu, chyba że wybierzesz inaczej.</translation>
-    </message>
-    <message>
-        <source>To type for you, Tessera needs your permission in macOS under Accessibility.</source>
-        <translation>Aby pisać za Ciebie, Tessera potrzebuje Twojej zgody w macOS w sekcji Dostępność.</translation>
-    </message>
-    <message>
-        <source>macOS took back the permission to type. Allow Tessera under Accessibility again.</source>
-        <translation>macOS cofnął zgodę na pisanie. Zezwól ponownie Tessera w sekcji Dostępność.</translation>
     </message>
     <message>
         <source>About Tessera</source>
@@ -6863,10 +6895,6 @@
     <message>
         <source>Zoom</source>
         <translation>Powiększ</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Anuluj</translation>
     </message>
     <message>
         <source>Remove</source>

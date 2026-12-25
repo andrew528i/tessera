@@ -62,6 +62,10 @@ pub fn quick_running() -> bool {
     asked("quick")
 }
 
+pub fn quit_running() -> bool {
+    asked("quit")
+}
+
 pub fn raise_running() -> bool {
     asked("open")
 }

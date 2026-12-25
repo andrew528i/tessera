@@ -13,18 +13,9 @@ pub fn default_socket() -> std::path::PathBuf {
     std::path::PathBuf::from("/run/tessera/tessera.sock")
 }
 
-#[cfg(target_os = "macos")]
-pub fn home() -> std::path::PathBuf {
-    std::env::var_os("TESSERA_HOME")
-        .map(std::path::PathBuf::from)
-        .filter(|path| path.is_absolute())
-        .or_else(|| std::env::home_dir().map(|home| home.join("Library/Application Support/Tessera")))
-        .unwrap_or_else(|| std::path::PathBuf::from("/var/empty/Tessera"))
-}
-
-#[cfg(target_os = "macos")]
-pub fn default_socket() -> std::path::PathBuf {
-    home().join("tessera.sock")
+#[cfg(target_os = "linux")]
+pub fn default_state() -> std::path::PathBuf {
+    std::path::PathBuf::from("/var/lib/tessera")
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

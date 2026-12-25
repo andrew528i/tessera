@@ -1,5 +1,5 @@
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::ptr;
 
 use tessera_api::local::Reach;
@@ -10,10 +10,6 @@ use windows_sys::Win32::System::ErrorReporting::{WER_FAULT_REPORTING_FLAG_NOHEAP
 use windows_sys::Win32::System::SystemInformation::{ComputerNamePhysicalDnsHostname, GetComputerNameExW};
 
 pub const REACH: Reach = Reach::Owner;
-
-pub fn state_directory() -> PathBuf {
-    std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_default().join("Tessera")
-}
 
 pub fn create_state(path: &Path) -> io::Result<()> {
     if path.is_dir() {

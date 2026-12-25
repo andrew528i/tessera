@@ -752,6 +752,7 @@ impl Backend {
             Event::Show => controller.show(),
             Event::Quick => controller.quick(),
             Event::Close => controller.close(),
+            Event::Quit => controller.quit(),
             Event::Target { window, caption, class, desktop, external } => controller.target_changed(window, caption, class, desktop, external),
             Event::ImportTotp(uri) => controller.import_totp(&uri),
             Event::OpenFile(path) => controller.open_import(path),

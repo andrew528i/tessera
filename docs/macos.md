@@ -49,10 +49,11 @@ Choose Remove Tessera from this Mac in the Tessera menu. The vault stays unless 
 
 ## Build
 
-You need Xcode, Rust 1.95, protobuf and the official Qt 6.11.3 for macOS.
+You need Xcode, Rust 1.95 and protobuf, and yara for the scan. `qt.sh` downloads the official Qt 6.11.3 and checks it.
 
 ```sh
 export QT_ROOT=~/Qt/6.11.3/macos
+desktop/macos/qt.sh "$QT_ROOT"
 make -C desktop test-macos
 desktop/macos/bundle.sh       # desktop/target/macos/Tessera.app, both architectures
 desktop/macos/scan.sh desktop/target/macos/Tessera.app

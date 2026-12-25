@@ -150,7 +150,7 @@ QIcon trayIcon(int state)
     if (const QIcon own = platform::trayIcon(state); !own.isNull()) {
         return own;
     }
-    QIcon theme(QIcon::fromTheme(QStringLiteral("dev.panzer.tessera.Desktop")));
+    QIcon theme(QIcon::fromTheme(QStringLiteral("dev.panzer.tessera.Desktop"), QGuiApplication::windowIcon()));
     QPixmap source = theme.pixmap(64, 64);
     if (source.isNull()) {
         source = QPixmap(64, 64);
@@ -297,6 +297,7 @@ void trayShow(const QString& labels, const QString& tooltip, int iconState)
 {
     if (!tray) {
         tray = new QSystemTrayIcon;
+        tray->connect(tray, &QSystemTrayIcon::messageClicked, tray, [] { tessera::tray_action(QStringLiteral("open")); });
         if (platform::trayClickToggles()) {
             tray->connect(tray, &QSystemTrayIcon::activated, trayClicked);
         }
@@ -468,4 +469,11 @@ void useActivationToken(const QString& token)
     }
 }
 
+}
+
+extern "C" void tesseraShowMessage(const QString& summary, const QString& body)
+{
+    if (tessera::tray && tessera::tray->isVisible()) {
+        tessera::tray->showMessage(summary, body, tessera::tray->icon());
+    }
 }

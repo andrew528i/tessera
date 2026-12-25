@@ -3,6 +3,10 @@ use std::path::Path;
 use cxx_qt_build::{CxxQtBuilder, QmlModule};
 use qt_build_utils::{QResource, QResourceFile, QResources};
 
+#[cfg(windows)]
+#[path = "windows/resource.rs"]
+mod resource;
+
 const QML: [&str; 82] = [
     "qml/AppDialog.qml",
     "qml/Main.qml",
@@ -91,6 +95,7 @@ const QML: [&str; 82] = [
 fn main() {
     let native = match std::env::var("CARGO_CFG_TARGET_OS").as_deref() {
         Ok("linux") => "cpp/native_linux.cpp",
+        Ok("windows") => "cpp/native_windows.cpp",
         Ok("macos") => "cpp/native_mac.mm",
         system => panic!("Tessera Desktop has no platform code for {system:?}"),
     };
@@ -142,6 +147,10 @@ fn main() {
         println!("cargo::rustc-link-arg=-lQt6Quick");
         println!("cargo::rustc-link-arg=-Wl,--pop-state");
     }
+    if native == "cpp/native_windows.cpp" {
+        println!("cargo::rustc-link-lib=dwmapi");
+        println!("cargo::rustc-link-lib=user32");
+    }
     if native == "cpp/native_mac.mm" {
         println!("cargo::rerun-if-changed=cpp/native_mac.mm");
         println!("cargo::rerun-if-changed=cpp/platform.h");
@@ -168,4 +177,6 @@ fn main() {
         builder
     };
     builder.build();
+    #[cfg(windows)]
+    resource::embed("..", "tessera-desktop", "Tessera");
 }

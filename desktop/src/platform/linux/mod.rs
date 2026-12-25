@@ -113,6 +113,21 @@ pub fn quick_running() -> bool {
     .unwrap_or(false)
 }
 
+pub fn quit_running() -> bool {
+    if guard::check("the running Desktop service").is_err() {
+        return false;
+    }
+    future::block_on(async {
+        let connection = Connection::session().await?;
+        if !owned(&connection).await? {
+            return Ok(false);
+        }
+        connection.call_method(Some(SERVICE), PATH, Some(SERVICE), "quit", &()).await?;
+        zbus::Result::Ok(true)
+    })
+    .unwrap_or(false)
+}
+
 pub fn raise_running() -> bool {
     if guard::check("the running Desktop service").is_err() {
         return false;
@@ -392,6 +407,11 @@ impl Service {
     #[zbus(name = "close")]
     fn close(&self) {
         (self.sink)(Event::Close);
+    }
+
+    #[zbus(name = "quit")]
+    fn quit(&self) {
+        (self.sink)(Event::Quit);
     }
 
     #[zbus(name = "open")]

@@ -4116,6 +4116,7 @@
         <translation>履歴</translation>
     </message>
     <message>
+        <location filename="../qml/Overlay.qml" line="+1" />
         <source>Open settings</source>
         <translation>設定を開く</translation>
     </message>
@@ -4849,36 +4850,44 @@
         <translation>Tessera 拡張機能がログイン情報を入力するブラウザ</translation>
     </message>
     <message>
-        <source>Open settings</source>
-        <translation>設定を開く</translation>
-    </message>
-    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
         <source>Permissions</source>
-        <translation>許可</translation>
+        <translation>権限</translation>
     </message>
     <message>
-        <source>Typing into other apps</source>
-        <translation>ほかのアプリへの入力</translation>
-    </message>
-    <message>
-        <source>Notifications</source>
-        <translation>通知</translation>
-    </message>
-    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
         <source>Allowed</source>
         <translation>許可済み</translation>
     </message>
     <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Notifications</source>
+        <translation>通知</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Typing into other apps</source>
+        <translation>ほかのアプリへの入力</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
         <source>Tessera asks when it first needs this</source>
-        <translation>最初に必要になったときに Tessera が確認します</translation>
+        <translation>Tessera が初めて必要になったときに確認します</translation>
     </message>
     <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
         <source>Off. Allow Tessera under Accessibility and it can type logins for you.</source>
-        <translation>オフ。「アクセシビリティ」で Tessera を許可すると、ログイン情報を代わりに入力できます。</translation>
+        <translation>オフです。「アクセシビリティ」で Tessera を許可すると、ログイン情報を代わりに入力できます。</translation>
     </message>
     <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
         <source>Off. Tessera cannot tell you when a browser wants to connect.</source>
-        <translation>オフ。ブラウザが接続を求めても Tessera は知らせることができません。</translation>
+        <translation>オフです。ブラウザーが接続しようとしても Tessera は通知できません。</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Open settings</source>
+        <translation>設定を開く</translation>
     </message>
     <message>
         <source>Show icon in the menu bar</source>
@@ -6741,20 +6750,63 @@
         <translation>Markdown</translation>
     </message>
     <message>
+        <location filename="rust.cpp" line="+1" />
         <source>Allow Tessera to record the screen in the macOS privacy settings, then scan again.</source>
-        <translation>macOS のプライバシー設定で Tessera に画面収録を許可してから、もう一度読み取ってください。</translation>
+        <translation>macOS のプライバシー設定で Tessera に画面収録を許可してから、もう一度スキャンしてください。</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Auto-Type is allowed now. Choose the value again.</source>
+        <translation>Auto-Type が許可されました。値をもう一度選んでください。</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Cancel</source>
+        <translation>キャンセル</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Do not ask again</source>
+        <translation>今後は確認しない</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Quit</source>
+        <translation>終了</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Quit Tessera?</source>
+        <translation>Tessera を終了しますか?</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Sync and filling in your browsers stop until you open Tessera again.</source>
+        <translation>Tessera をもう一度開くまで、同期とブラウザーでの入力は止まります。</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>This window runs as administrator, so Windows does not let Tessera type into it. Copy the value instead.</source>
+        <translation>このウィンドウは管理者として実行されているため、Windows は Tessera の入力を許可しません。代わりに値をコピーしてください。</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>To type for you, Tessera needs your permission in macOS under Accessibility.</source>
+        <translation>Tessera が代わりに入力するには、macOS の「アクセシビリティ」での許可が必要です。</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Windows did not accept the typed keys. Copy the value instead.</source>
+        <translation>Windows がキー入力を受け付けませんでした。代わりに値をコピーしてください。</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>macOS took back the permission to type. Allow Tessera under Accessibility again.</source>
+        <translation>macOS が入力の許可を取り消しました。「アクセシビリティ」で Tessera をもう一度許可してください。</translation>
     </message>
     <message>
         <source>Also move the vault to the Trash</source>
         <translation>保管庫もゴミ箱に入れる</translation>
-    </message>
-    <message>
-        <source>Auto-Type is allowed now. Choose the value again.</source>
-        <translation>Auto-Type が許可されました。もう一度値を選んでください。</translation>
-    </message>
-    <message>
-        <source>Do not ask again</source>
-        <translation>今後確認しない</translation>
     </message>
     <message>
         <source>If no other device has this vault and you have no backup, its passwords are lost when you empty the Trash.</source>
@@ -6769,32 +6821,12 @@
         <translation>ゴミ箱に入れる</translation>
     </message>
     <message>
-        <source>Quit</source>
-        <translation>終了</translation>
-    </message>
-    <message>
-        <source>Quit Tessera?</source>
-        <translation>Tessera を終了しますか？</translation>
-    </message>
-    <message>
         <source>Remove Tessera from this Mac?</source>
         <translation>この Mac から Tessera を削除しますか？</translation>
     </message>
     <message>
-        <source>Sync and filling in your browsers stop until you open Tessera again.</source>
-        <translation>Tessera をもう一度開くまで、同期とブラウザでの入力は止まります。</translation>
-    </message>
-    <message>
         <source>Tessera moves to the Trash and stops filling in your browsers. Your vault stays on this Mac unless you choose otherwise.</source>
         <translation>Tessera はゴミ箱に移動し、ブラウザでの入力も止まります。別の選択をしないかぎり、保管庫はこの Mac に残ります。</translation>
-    </message>
-    <message>
-        <source>To type for you, Tessera needs your permission in macOS under Accessibility.</source>
-        <translation>代わりに入力するには、macOS の「アクセシビリティ」で Tessera を許可する必要があります。</translation>
-    </message>
-    <message>
-        <source>macOS took back the permission to type. Allow Tessera under Accessibility again.</source>
-        <translation>macOS が入力の許可を取り消しました。「アクセシビリティ」で Tessera をもう一度許可してください。</translation>
     </message>
     <message>
         <source>About Tessera</source>
@@ -6851,10 +6883,6 @@
     <message>
         <source>Zoom</source>
         <translation>拡大/縮小</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>キャンセル</translation>
     </message>
     <message>
         <source>Remove</source>

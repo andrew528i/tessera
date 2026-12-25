@@ -4121,6 +4121,7 @@
         <translation>Historique</translation>
     </message>
     <message>
+        <location filename="../qml/Overlay.qml" line="+1" />
         <source>Open settings</source>
         <translation>Ouvrir les réglages</translation>
     </message>
@@ -4854,36 +4855,44 @@
         <translation>Navigateurs où l&apos;extension Tessera remplit vos identifiants</translation>
     </message>
     <message>
-        <source>Open settings</source>
-        <translation>Ouvrir les réglages</translation>
-    </message>
-    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
         <source>Permissions</source>
         <translation>Autorisations</translation>
     </message>
     <message>
-        <source>Typing into other apps</source>
-        <translation>Saisie dans d’autres apps</translation>
-    </message>
-    <message>
-        <source>Notifications</source>
-        <translation>Notifications</translation>
-    </message>
-    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
         <source>Allowed</source>
         <translation>Autorisé</translation>
     </message>
     <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Notifications</source>
+        <translation>Notifications</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Typing into other apps</source>
+        <translation>Saisie dans d&apos;autres apps</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
         <source>Tessera asks when it first needs this</source>
-        <translation>Tessera demandera la première fois qu’il en aura besoin</translation>
+        <translation>Tessera demandera lorsqu&apos;elle en aura besoin</translation>
     </message>
     <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
         <source>Off. Allow Tessera under Accessibility and it can type logins for you.</source>
-        <translation>Désactivé. Autorisez Tessera sous Accessibilité et il pourra saisir vos identifiants.</translation>
+        <translation>Désactivé. Autorisez Tessera sous Accessibilité pour qu&apos;elle saisisse vos identifiants.</translation>
     </message>
     <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
         <source>Off. Tessera cannot tell you when a browser wants to connect.</source>
-        <translation>Désactivé. Tessera ne peut pas vous prévenir quand un navigateur veut se connecter.</translation>
+        <translation>Désactivé. Tessera ne peut pas vous prévenir lorsqu&apos;un navigateur veut se connecter.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Open settings</source>
+        <translation>Ouvrir les réglages</translation>
     </message>
     <message>
         <source>Show icon in the menu bar</source>
@@ -6747,20 +6756,63 @@
         <translation>Markdown</translation>
     </message>
     <message>
+        <location filename="rust.cpp" line="+1" />
         <source>Allow Tessera to record the screen in the macOS privacy settings, then scan again.</source>
-        <translation>Autorisez Tessera à enregistrer l’écran dans les réglages de confidentialité de macOS, puis scannez à nouveau.</translation>
+        <translation>Autorisez Tessera à enregistrer l&apos;écran dans les réglages de confidentialité de macOS, puis scannez à nouveau.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Auto-Type is allowed now. Choose the value again.</source>
+        <translation>Auto-Type est maintenant autorisé. Choisissez à nouveau la valeur.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Cancel</source>
+        <translation>Annuler</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Do not ask again</source>
+        <translation>Ne plus demander</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Quit</source>
+        <translation>Quitter</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Quit Tessera?</source>
+        <translation>Quitter Tessera ?</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Sync and filling in your browsers stop until you open Tessera again.</source>
+        <translation>La synchronisation et le remplissage dans vos navigateurs s&apos;arrêtent jusqu&apos;à la prochaine ouverture de Tessera.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>This window runs as administrator, so Windows does not let Tessera type into it. Copy the value instead.</source>
+        <translation>Cette fenêtre s&apos;exécute en tant qu&apos;administrateur, Windows empêche donc Tessera d&apos;y écrire. Copiez plutôt la valeur.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>To type for you, Tessera needs your permission in macOS under Accessibility.</source>
+        <translation>Pour saisir à votre place, Tessera a besoin de votre autorisation dans macOS, sous Accessibilité.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Windows did not accept the typed keys. Copy the value instead.</source>
+        <translation>Windows n&apos;a pas accepté la saisie. Copiez plutôt la valeur.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>macOS took back the permission to type. Allow Tessera under Accessibility again.</source>
+        <translation>macOS a retiré l&apos;autorisation de saisir. Autorisez à nouveau Tessera sous Accessibilité.</translation>
     </message>
     <message>
         <source>Also move the vault to the Trash</source>
         <translation>Mettre aussi le coffre-fort à la corbeille</translation>
-    </message>
-    <message>
-        <source>Auto-Type is allowed now. Choose the value again.</source>
-        <translation>Auto-Type est maintenant autorisé. Choisissez de nouveau la valeur.</translation>
-    </message>
-    <message>
-        <source>Do not ask again</source>
-        <translation>Ne plus demander</translation>
     </message>
     <message>
         <source>If no other device has this vault and you have no backup, its passwords are lost when you empty the Trash.</source>
@@ -6775,32 +6827,12 @@
         <translation>Mettre à la corbeille</translation>
     </message>
     <message>
-        <source>Quit</source>
-        <translation>Quitter</translation>
-    </message>
-    <message>
-        <source>Quit Tessera?</source>
-        <translation>Quitter Tessera ?</translation>
-    </message>
-    <message>
         <source>Remove Tessera from this Mac?</source>
         <translation>Supprimer Tessera de ce Mac ?</translation>
     </message>
     <message>
-        <source>Sync and filling in your browsers stop until you open Tessera again.</source>
-        <translation>La synchronisation et le remplissage dans vos navigateurs s’arrêtent jusqu’à la prochaine ouverture de Tessera.</translation>
-    </message>
-    <message>
         <source>Tessera moves to the Trash and stops filling in your browsers. Your vault stays on this Mac unless you choose otherwise.</source>
         <translation>Tessera est mis à la corbeille et ne remplit plus rien dans vos navigateurs. Votre coffre-fort reste sur ce Mac, sauf si vous en décidez autrement.</translation>
-    </message>
-    <message>
-        <source>To type for you, Tessera needs your permission in macOS under Accessibility.</source>
-        <translation>Pour saisir à votre place, Tessera a besoin de votre autorisation dans macOS, sous Accessibilité.</translation>
-    </message>
-    <message>
-        <source>macOS took back the permission to type. Allow Tessera under Accessibility again.</source>
-        <translation>macOS a retiré l’autorisation de saisir. Autorisez de nouveau Tessera sous Accessibilité.</translation>
     </message>
     <message>
         <source>About Tessera</source>
@@ -6857,10 +6889,6 @@
     <message>
         <source>Zoom</source>
         <translation>Agrandir</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Annuler</translation>
     </message>
     <message>
         <source>Remove</source>

@@ -8,8 +8,19 @@ try { & $Command 2>&1 | ForEach-Object { "$_" } | Tee-Object -Variable lines | O
 catch { $failed = "$_" }
 if ($failed -or $LASTEXITCODE) {
     $code = $LASTEXITCODE
-    $errors = @($lines | Select-String -Pattern '^error|: error|fatal error|panicked|FAILED|failures:' -Context 0, 6 | Select-Object -First 12 | ForEach-Object { "$_" })
-    $text = (@($errors) + '--- end of the output ---' + @($lines | Select-Object -Last 25) + $failed) -join "`n"
+    $lines = @($lines)
+    $told = [System.Collections.Generic.List[string]]::new()
+    $left = 0
+    foreach ($line in $lines) {
+        if ($line -match '^---- .* stdout ----$') { $left = 9 }
+        elseif ($line -match '^FAIL! ') { $left = 5 }
+        elseif ($line -match '^(error(\[|:)|fatal error)|: (fatal )?error |LINK : ') { $left = 7 }
+        elseif ($line -match '^test result: FAILED|^Totals: .* [1-9][0-9]* failed') { $left = 1 }
+        if ($left -gt 0 -and $line.Trim()) { $told.Add($line); $left-- }
+    }
+    if (-not $told.Count) { $told.AddRange([string[]]@($lines | Select-Object -Last 30)) }
+    if ($failed) { $told.Add($failed) }
+    $text = $told -join "`n"
     if ($text.Length -gt 60000) { $text = $text.Substring(0, 60000) }
     "::error::" + ($text -replace '%', '%25' -replace "`r", '' -replace "`n", '%0A')
     exit [Math]::Max(1, [int]$code)

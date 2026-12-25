@@ -4121,6 +4121,7 @@
         <translation>History</translation>
     </message>
     <message>
+        <location filename="../qml/Overlay.qml" line="+1" />
         <source>Open settings</source>
         <translation>Open settings</translation>
     </message>
@@ -4854,36 +4855,44 @@
         <translation>Browsers where the Tessera extension fills your logins</translation>
     </message>
     <message>
-        <source>Open settings</source>
-        <translation>Open settings</translation>
-    </message>
-    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
         <source>Permissions</source>
         <translation>Permissions</translation>
     </message>
     <message>
-        <source>Typing into other apps</source>
-        <translation>Typing into other apps</translation>
-    </message>
-    <message>
-        <source>Notifications</source>
-        <translation>Notifications</translation>
-    </message>
-    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
         <source>Allowed</source>
         <translation>Allowed</translation>
     </message>
     <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Notifications</source>
+        <translation>Notifications</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Typing into other apps</source>
+        <translation>Typing into other apps</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
         <source>Tessera asks when it first needs this</source>
         <translation>Tessera asks when it first needs this</translation>
     </message>
     <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
         <source>Off. Allow Tessera under Accessibility and it can type logins for you.</source>
         <translation>Off. Allow Tessera under Accessibility and it can type logins for you.</translation>
     </message>
     <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
         <source>Off. Tessera cannot tell you when a browser wants to connect.</source>
         <translation>Off. Tessera cannot tell you when a browser wants to connect.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Open settings</source>
+        <translation>Open settings</translation>
     </message>
     <message>
         <source>Show icon in the menu bar</source>
@@ -6747,20 +6756,63 @@
         <translation>Markdown</translation>
     </message>
     <message>
+        <location filename="rust.cpp" line="+1" />
         <source>Allow Tessera to record the screen in the macOS privacy settings, then scan again.</source>
         <translation>Allow Tessera to record the screen in the macOS privacy settings, then scan again.</translation>
     </message>
     <message>
-        <source>Also move the vault to the Trash</source>
-        <translation>Also move the vault to the Trash</translation>
-    </message>
-    <message>
+        <location filename="rust.cpp" line="+1" />
         <source>Auto-Type is allowed now. Choose the value again.</source>
         <translation>Auto-Type is allowed now. Choose the value again.</translation>
     </message>
     <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Cancel</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
         <source>Do not ask again</source>
         <translation>Do not ask again</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Quit</source>
+        <translation>Quit</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Quit Tessera?</source>
+        <translation>Quit Tessera?</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Sync and filling in your browsers stop until you open Tessera again.</source>
+        <translation>Sync and filling in your browsers stop until you open Tessera again.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>This window runs as administrator, so Windows does not let Tessera type into it. Copy the value instead.</source>
+        <translation>This window runs as administrator, so Windows does not let Tessera type into it. Copy the value instead.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>To type for you, Tessera needs your permission in macOS under Accessibility.</source>
+        <translation>To type for you, Tessera needs your permission in macOS under Accessibility.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Windows did not accept the typed keys. Copy the value instead.</source>
+        <translation>Windows did not accept the typed keys. Copy the value instead.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>macOS took back the permission to type. Allow Tessera under Accessibility again.</source>
+        <translation>macOS took back the permission to type. Allow Tessera under Accessibility again.</translation>
+    </message>
+    <message>
+        <source>Also move the vault to the Trash</source>
+        <translation>Also move the vault to the Trash</translation>
     </message>
     <message>
         <source>If no other device has this vault and you have no backup, its passwords are lost when you empty the Trash.</source>
@@ -6775,32 +6827,12 @@
         <translation>Move to the Trash</translation>
     </message>
     <message>
-        <source>Quit</source>
-        <translation>Quit</translation>
-    </message>
-    <message>
-        <source>Quit Tessera?</source>
-        <translation>Quit Tessera?</translation>
-    </message>
-    <message>
         <source>Remove Tessera from this Mac?</source>
         <translation>Remove Tessera from this Mac?</translation>
     </message>
     <message>
-        <source>Sync and filling in your browsers stop until you open Tessera again.</source>
-        <translation>Sync and filling in your browsers stop until you open Tessera again.</translation>
-    </message>
-    <message>
         <source>Tessera moves to the Trash and stops filling in your browsers. Your vault stays on this Mac unless you choose otherwise.</source>
         <translation>Tessera moves to the Trash and stops filling in your browsers. Your vault stays on this Mac unless you choose otherwise.</translation>
-    </message>
-    <message>
-        <source>To type for you, Tessera needs your permission in macOS under Accessibility.</source>
-        <translation>To type for you, Tessera needs your permission in macOS under Accessibility.</translation>
-    </message>
-    <message>
-        <source>macOS took back the permission to type. Allow Tessera under Accessibility again.</source>
-        <translation>macOS took back the permission to type. Allow Tessera under Accessibility again.</translation>
     </message>
     <message>
         <source>About Tessera</source>
@@ -6857,10 +6889,6 @@
     <message>
         <source>Zoom</source>
         <translation>Zoom</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Cancel</translation>
     </message>
     <message>
         <source>Remove</source>

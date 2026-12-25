@@ -47,7 +47,15 @@ fn boot() -> Option<Boot> {
     (!id.is_empty()).then_some(Boot { id, millis })
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+fn boot() -> Option<Boot> {
+    use windows_sys::Win32::System::SystemInformation::GetTickCount64;
+    const SHARED_BOOT_ID: usize = 0x7ffe_02c4;
+    let id = unsafe { std::ptr::with_exposed_provenance::<u32>(SHARED_BOOT_ID).read_volatile() };
+    (id != 0).then(|| Boot { id: format!("windows-{id}"), millis: unsafe { GetTickCount64() } })
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 fn boot() -> Option<Boot> {
     let id = std::fs::read_to_string("/proc/sys/kernel/random/boot_id").ok()?.trim().to_owned();
     let uptime = std::fs::read_to_string("/proc/uptime").ok()?;

@@ -38,6 +38,7 @@ fn event(line: &str) -> Option<Event> {
         ("show", "") => Some(Event::Show),
         ("quick", "") => Some(Event::Quick),
         ("close", "") => Some(Event::Close),
+        ("quit", "") => Some(Event::Quit),
         ("open", "") => Some(Event::Open(String::new())),
         ("openFile", path) if !path.is_empty() => Some(Event::OpenFile(path.to_owned())),
         ("importTotp", uri) if !uri.is_empty() => Some(Event::ImportTotp(uri.to_owned())),

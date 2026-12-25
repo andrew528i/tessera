@@ -30,7 +30,7 @@ const TAKEOVER: Duration = Duration::from_secs(10);
 #[derive(Parser)]
 #[command(name = "tesserad", version, about = "Tessera daemon: this device's replica, its peer server and the local socket")]
 struct Args {
-    #[arg(long, default_value_os_t = system::state_directory())]
+    #[arg(long, default_value_os_t = tessera_api::default_state())]
     state: PathBuf,
     #[arg(long, default_value_os_t = tessera_api::default_socket())]
     socket: PathBuf,

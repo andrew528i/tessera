@@ -4,7 +4,7 @@ mod ffi {
     use super::*;
 
     unsafe extern "C" {
-        pub fn tesseraMacPrepare();
+        pub fn tesseraMacPrepare(home: *const c_char);
         pub fn tesseraMacStart(sink: extern "C" fn(c_int, *const c_char));
         pub fn tesseraMacActivate();
         pub fn tesseraMacAbout();
@@ -45,8 +45,9 @@ fn taken(value: *mut c_char) -> Option<String> {
     Some(owned)
 }
 
-pub fn prepare() {
-    unsafe { ffi::tesseraMacPrepare() }
+pub fn prepare(home: &str) {
+    let home = text(home);
+    unsafe { ffi::tesseraMacPrepare(home.as_ptr()) }
 }
 
 pub fn start(sink: extern "C" fn(c_int, *const c_char)) {

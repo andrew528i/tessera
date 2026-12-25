@@ -2,6 +2,7 @@
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QEvent>
+#include <QtCore/QSettings>
 #include <QtCore/QString>
 #include <QtCore/QTimer>
 #include <QtGui/QFileOpenEvent>
@@ -691,8 +692,10 @@ bool useSoftwareWithoutOpenGL()
 
 extern "C" {
 
-void tesseraMacPrepare()
+void tesseraMacPrepare(const char* home)
 {
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, QString::fromUtf8(home));
     qputenv("QT_MAC_SET_RAISE_PROCESS", "0");
     qputenv("QV4_FORCE_INTERPRETER", "1");
 }

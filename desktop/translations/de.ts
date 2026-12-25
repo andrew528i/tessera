@@ -4885,6 +4885,10 @@
         <source>Off. Tessera cannot tell you when a browser wants to connect.</source>
         <translation>Aus. Tessera kann Ihnen nicht sagen, wenn sich ein Browser verbinden will.</translation>
     </message>
+    <message>
+        <source>Show icon in the menu bar</source>
+        <translation>Symbol in der Menüleiste zeigen</translation>
+    </message>
 </context>
 <context>
     <name>Sidebar</name>

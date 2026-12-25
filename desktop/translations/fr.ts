@@ -4885,6 +4885,10 @@
         <source>Off. Tessera cannot tell you when a browser wants to connect.</source>
         <translation>Désactivé. Tessera ne peut pas vous prévenir quand un navigateur veut se connecter.</translation>
     </message>
+    <message>
+        <source>Show icon in the menu bar</source>
+        <translation>Afficher l’icône dans la barre des menus</translation>
+    </message>
 </context>
 <context>
     <name>Sidebar</name>

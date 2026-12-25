@@ -4885,6 +4885,10 @@
         <source>Off. Tessera cannot tell you when a browser wants to connect.</source>
         <translation>Disattivato. Tessera non può avvisarti quando un browser vuole collegarsi.</translation>
     </message>
+    <message>
+        <source>Show icon in the menu bar</source>
+        <translation>Mostra l’icona nella barra dei menu</translation>
+    </message>
 </context>
 <context>
     <name>Sidebar</name>

@@ -4880,6 +4880,10 @@
         <source>Off. Tessera cannot tell you when a browser wants to connect.</source>
         <translation>オフ。ブラウザが接続を求めても Tessera は知らせることができません。</translation>
     </message>
+    <message>
+        <source>Show icon in the menu bar</source>
+        <translation>メニューバーにアイコンを表示</translation>
+    </message>
 </context>
 <context>
     <name>Sidebar</name>

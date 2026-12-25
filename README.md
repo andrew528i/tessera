@@ -103,6 +103,7 @@ Full instructions for each platform are in [Computer](docs/desktop.md) and [Andr
 - [Import and backups](docs/import.md)
 - [Android](docs/android.md)
 - [Computer: daemon, command line and Tessera Desktop](docs/desktop.md)
+- [Tessera Desktop on a Mac](docs/macos.md)
 - [Browser extension for Firefox and Brave](docs/browser.md)
 - [Hidden space](docs/hidden-space.md)
 - [Building and testing](docs/building.md)

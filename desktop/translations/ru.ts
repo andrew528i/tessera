@@ -4890,6 +4890,10 @@
         <source>Off. Tessera cannot tell you when a browser wants to connect.</source>
         <translation>Выключено. Tessera не сможет сообщить, когда браузер захочет подключиться.</translation>
     </message>
+    <message>
+        <source>Show icon in the menu bar</source>
+        <translation>Показывать значок в строке меню</translation>
+    </message>
 </context>
 <context>
     <name>Sidebar</name>

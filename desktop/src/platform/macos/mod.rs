@@ -43,7 +43,7 @@ pub fn cache_dir() -> PathBuf {
 
 pub fn register_app() {
     OPEN_AFTER_LAUNCH.store(OPEN_AT_START.swap(false, Ordering::SeqCst), Ordering::SeqCst);
-    cocoa::prepare();
+    cocoa::prepare(&tessera_api::home().to_string_lossy());
 }
 
 fn asked(request: &str) -> bool {

@@ -9,6 +9,10 @@ fn bundle(program: &Path) -> Option<PathBuf> {
     program.ancestors().find(|folder| folder.extension().is_some_and(|extension| extension == "app")).map(Path::to_path_buf)
 }
 
+fn interface_cache() -> PathBuf {
+    std::env::home_dir().unwrap_or_default().join("Library/Caches/tessera-desktop")
+}
+
 fn asked() -> Removal {
     let answer = cocoa::confirm_removal(
         &tr("Remove Tessera from this Mac?"),
@@ -48,9 +52,10 @@ pub fn remove() -> bool {
     if matches!(answer, Removal::ProgramAndVault) {
         cocoa::trash(&tessera_api::home().to_string_lossy());
     }
-    let cache = super::cache_dir();
-    if cache.exists() {
-        cocoa::trash(&cache.to_string_lossy());
+    for cache in [super::cache_dir(), interface_cache()] {
+        if cache.exists() {
+            cocoa::trash(&cache.to_string_lossy());
+        }
     }
     if let Some(bundle) = std::env::current_exe().ok().as_deref().and_then(bundle) {
         cocoa::trash(&bundle.to_string_lossy());

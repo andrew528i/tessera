@@ -1,0 +1,8 @@
+{
+  "name": "tessera-extension-scenario",
+  "private": true,
+  "type": "commonjs",
+  "dependencies": {
+    "jsdom": "31.3.0"
+  }
+}

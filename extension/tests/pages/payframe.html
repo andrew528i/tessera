@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Card frame</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; font: 16px sans-serif; }
+    #box { position: relative; width: 100%; height: 100%; overflow: hidden; }
+    #box input { position: absolute; top: 0; height: 18px; border: 0; padding: 0; outline: 0; font: inherit; }
+    .decoy { opacity: 0; width: 2px !important; left: -1px; }
+    .stacked { left: 0; width: 100%; z-index: -1; }
+  </style>
+</head>
+<body>
+  <div id="box"></div>
+  <script>
+    "use strict";
+    const part = new URLSearchParams(location.search).get("part");
+    const box = document.getElementById("box");
+    const FIELDS = {
+      number: { name: "cardnumber", autocomplete: "cc-number", placeholder: "Card number", maxLength: 23 },
+      expiry: { name: "exp-date", autocomplete: "cc-exp", placeholder: "MM / YY" },
+      code: { name: "cvc", autocomplete: "cc-csc", placeholder: "CVC", maxLength: 4 },
+      postal: { name: "postal", autocomplete: "billing postal-code", placeholder: "ZIP" },
+      holder: { name: "cardholder", autocomplete: "cc-name", placeholder: "Name on card" },
+    };
+    const WORDED = { number: "Card number", expiry: "Expiry date", code: "Security code" };
+    const inputs = {};
+    const digits = (text) => text.replace(/\D/g, "");
+    const format = {
+      number: (text) => digits(text).slice(0, 16).replace(/(\d{4})(?=\d)/g, "$1 "),
+      expiry: (text) => digits(text).slice(0, 4).replace(/^(\d\d)(?=\d)/, "$1 / "),
+      code: (text) => digits(text).slice(0, 4),
+    };
+
+    function report() {
+      const spots = Object.fromEntries(Object.entries(inputs).map(([name, input]) => {
+        const at = input.getBoundingClientRect();
+        return [name, { value: input.value, x: at.left + Math.min(20, at.width / 2), y: at.top + at.height / 2 }];
+      }));
+      parent.postMessage({ tessera: "card", part, spots }, "*");
+    }
+
+    function add(name, style = {}) {
+      const input = document.createElement("input");
+      input.id = name;
+      if (part === "worded" || part.startsWith("worded-")) {
+        input.setAttribute("aria-label", WORDED[name]);
+        input.inputMode = "numeric";
+      } else {
+        Object.assign(input, FIELDS[name]);
+      }
+      Object.assign(input.style, style);
+      input.addEventListener("input", (event) => {
+        if (part === "stubborn" && !event.isTrusted) {
+          input.value = "";
+        } else if (format[name]) {
+          input.value = format[name](input.value);
+        }
+        arrange();
+        report();
+      });
+      inputs[name] = input;
+      box.append(input);
+      return input;
+    }
+
+    function decoy(name, className) {
+      const input = document.createElement("input");
+      Object.assign(input, FIELDS[name]);
+      input.className = className;
+      input.tabIndex = -1;
+      input.setAttribute("aria-hidden", "true");
+      box.append(input);
+      inputs[`decoy-${name}`] = input;
+    }
+
+    function arrange() {
+      const complete = digits(inputs.number?.value ?? "").length === 16;
+      if (part === "one" || part === "stubborn") {
+        setTimeout(() => {
+          inputs.number.style.left = complete ? "-160px" : "30px";
+          inputs.expiry.style.left = complete ? "120px" : "432px";
+          inputs.code.style.left = complete ? "200px" : "502px";
+          report();
+        }, 300);
+        if (complete && inputs.code.value && !inputs.postal) {
+          setTimeout(() => {
+            if (!inputs.postal) {
+              add("postal", { left: "250px", width: "60px" });
+              report();
+            }
+          }, 500);
+        }
+      } else if (part === "narrow") {
+        setTimeout(() => {
+          for (const name of ["expiry", "code"]) {
+            inputs[name].style.width = complete ? "60px" : "1px";
+          }
+          report();
+        }, 400);
+      }
+    }
+
+    if (part === "one" || part === "stubborn") {
+      add("number", { left: "30px", width: "200px" });
+      add("expiry", { left: "432px", width: "70px" });
+      add("code", { left: "502px", width: "46px" });
+    } else if (part === "narrow") {
+      add("number", { left: "0", width: "200px" });
+      add("expiry", { left: "210px", width: "1px" });
+      add("code", { left: "280px", width: "1px" });
+    } else if (part === "worded") {
+      add("number", { left: "0", width: "200px" });
+      add("expiry", { left: "210px", width: "70px" });
+      add("code", { left: "290px", width: "50px" });
+    } else {
+      const name = part.replace("worded-", "");
+      add(name, { left: "0", width: "100%" });
+      if (!part.startsWith("worded-")) {
+        ["number", "expiry", "code"].filter((other) => other !== name).forEach((other, index) => decoy(other, index ? "stacked" : "decoy"));
+      }
+    }
+    report();
+    addEventListener("load", report);
+    addEventListener("resize", report);
+  </script>
+</body>
+</html>

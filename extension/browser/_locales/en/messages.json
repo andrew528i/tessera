@@ -191,7 +191,7 @@
     "message": "Tessera can't be reached"
   },
   "missingBody": {
-    "message": "The browser cannot start Tessera's browser helper. Install it as the guide describes, then restart the browser."
+    "message": "Open Tessera on this computer once, then come back here. If this stays, the guide helps."
   },
   "notRunningTitle": {
     "message": "The Tessera daemon is not running"
@@ -394,7 +394,7 @@
     "message": "Tessera could not be opened. Open it from your apps and unlock it."
   },
   "menuEmptyBody": {
-    "message": "Add one in the Tessera app with this website's address."
+    "message": "Sign in as usual: Tessera then offers to save the login."
   },
   "noCardsTitle": {
     "message": "No cards saved"
@@ -426,6 +426,26 @@
         "content": "$2"
       }
     }
+  },
+  "eitherAsk": {
+    "message": "Save a new login for $SITE$, or update “$ENTRY$”?",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "entry": {
+        "content": "$2"
+      }
+    }
+  },
+  "saveNew": {
+    "message": "Save as new"
+  },
+  "connectedTitle": {
+    "message": "This browser is connected"
+  },
+  "connectedBody": {
+    "message": "Click into a sign-in field on any website and Tessera offers your logins. You can close this page."
   },
   "saveLogin": {
     "message": "Save"
@@ -532,5 +552,43 @@
   },
   "websiteInvalid": {
     "message": "The website must be a web address, like example.com."
+  },
+  "byHandTitle": {
+    "message": "This form can't be filled for you"
+  },
+  "byHandBody": {
+    "message": "Copy each value here and paste it into the form."
+  },
+  "copyCardNumber": {
+    "message": "Copy card number"
+  },
+  "copyCardExpiry": {
+    "message": "Copy expiry date"
+  },
+  "copyCardCode": {
+    "message": "Copy security code"
+  },
+  "copiedCardNumber": {
+    "message": "Card number copied."
+  },
+  "copiedCardExpiry": {
+    "message": "Expiry date copied."
+  },
+  "copiedCardCode": {
+    "message": "Security code copied."
+  },
+  "yourCards": {
+    "message": "Your cards"
+  },
+  "cardFrame": {
+    "message": "The card goes to $SITE$, the payment form inside $PAGE$.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "page": {
+        "content": "$2"
+      }
+    }
   }
 }

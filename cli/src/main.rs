@@ -6,7 +6,6 @@ mod resolve;
 mod tui;
 
 use std::io::{IsTerminal, Write};
-use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -30,7 +29,7 @@ use zeroize::Zeroizing;
 #[derive(Parser)]
 #[command(name = "tessera", version, about = "Tessera password manager")]
 struct Cli {
-    #[arg(long, global = true, env = "TESSERA_SOCKET", default_value = tessera_api::DEFAULT_SOCKET, hide_default_value = true)]
+    #[arg(long, global = true, env = "TESSERA_SOCKET", default_value_os_t = tessera_api::default_socket(), hide_default_value = true)]
     socket: PathBuf,
     #[command(subcommand)]
     command: Command,
@@ -353,7 +352,8 @@ fn named(id: Id, title: &str) -> String {
 }
 
 fn prompt(text: &str) -> Result<Secret, String> {
-    if std::fs::File::open("/dev/tty").is_ok() {
+    let terminal = if cfg!(windows) { std::io::IsTerminal::is_terminal(&std::io::stdin()) } else { std::fs::File::open("/dev/tty").is_ok() };
+    if terminal {
         return rpassword::prompt_password(text)
             .map(Zeroizing::new)
             .map_err(|error| format!("cannot read the password: {error}"));
@@ -396,7 +396,7 @@ fn write_backup(target: &Path, bytes: &[u8]) -> Outcome {
     let name = target.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_else(|| "export".into());
     let temporary = parent.join(format!(".{name}.{}.tmp", Id::random().map_err(|error| error.to_string())?));
     let written = (|| -> std::io::Result<()> {
-        let mut file = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&temporary)?;
+        let mut file = tessera_core::files::create_private(&temporary, true)?;
         file.write_all(bytes)?;
         file.sync_all()?;
         std::fs::rename(&temporary, target)
@@ -970,6 +970,13 @@ fn pair(socket: &Path, link: String, name: Option<String>) -> Outcome {
     Ok(())
 }
 
+#[cfg(target_os = "macos")]
+fn hostname() -> Option<String> {
+    let output = std::process::Command::new("/usr/sbin/scutil").args(["--get", "ComputerName"]).output().ok()?;
+    String::from_utf8(output.stdout).ok().map(|name| name.trim().to_owned()).filter(|name| !name.is_empty())
+}
+
+#[cfg(not(target_os = "macos"))]
 fn hostname() -> Option<String> {
     std::fs::read_to_string("/proc/sys/kernel/hostname").ok().map(|name| name.trim().to_owned()).filter(|name| !name.is_empty())
 }

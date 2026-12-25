@@ -38,8 +38,8 @@ pub struct ArrivalOptions {
     pub name: String,
     pub kind: DeviceKind,
     pub lifetime: Duration,
-    pub neighbours: bool,
     pub addresses: fn(usize) -> Vec<IpAddr>,
+    pub neighbours: bool,
     pub settled: Settled,
 }
 

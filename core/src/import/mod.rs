@@ -290,6 +290,22 @@ impl Browser {
         }
     }
 
+    #[cfg(windows)]
+    fn desktop_profile_bases(self) -> &'static [&'static str] {
+        match self {
+            Self::Firefox => &["AppData/Roaming/Mozilla/Firefox"],
+            Self::LibreWolf => &["AppData/Roaming/librewolf"],
+            Self::Chrome => &["AppData/Local/Google/Chrome/User Data"],
+            Self::Chromium => &["AppData/Local/Chromium/User Data"],
+            Self::Brave => &["AppData/Local/BraveSoftware/Brave-Browser/User Data"],
+            Self::Vivaldi => &["AppData/Local/Vivaldi/User Data"],
+            Self::Edge => &["AppData/Local/Microsoft/Edge/User Data"],
+            Self::Opera => &["AppData/Roaming/Opera Software/Opera Stable"],
+            _ => &[],
+        }
+    }
+
+    #[cfg(not(windows))]
     fn desktop_profile_bases(self) -> &'static [&'static str] {
         match self {
             Self::Firefox => &[
@@ -765,6 +781,9 @@ pub fn read(format: Format, bytes: &[u8], secret: Option<&Unlock>) -> Result<Par
         Format::FirefoxCsv => firefox::csv(bytes)?,
         Format::AppleCsv => apple::csv(bytes)?,
     };
+    if format != Format::TesseraBackup {
+        unify_line_breaks(&mut parsed.drafts);
+    }
     mark_oversize(&mut parsed);
     if !crate::SSH_KEYS {
         let (ssh, kept): (Vec<Draft>, Vec<Draft>) = std::mem::take(&mut parsed.drafts).into_iter().partition(|draft| draft.kind == Kind::Ssh);
@@ -780,6 +799,14 @@ pub fn read(format: Format, bytes: &[u8], secret: Option<&Unlock>) -> Result<Par
         }
     }
     Ok(parsed)
+}
+
+fn unify_line_breaks(drafts: &mut [Draft]) {
+    for change in drafts.iter_mut().flat_map(|draft| &mut draft.changes).filter(|change| change.name != field::PASSWORD) {
+        if let Some(value) = change.value.as_mut().filter(|value| value.contains("\r\n")) {
+            *value = value.replace("\r\n", "\n");
+        }
+    }
 }
 
 fn backup_attachments_fit(item: &Item, backup: &backup::Backup) -> bool {
@@ -845,7 +872,7 @@ pub fn read_firefox_profile_bytes(logins: &[u8], database: &[u8], password: Opti
 }
 
 pub fn local_browsers() -> Vec<DetectedBrowser> {
-    let Some(home) = std::env::var_os("HOME").map(PathBuf::from) else {
+    let Some(home) = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from) else {
         return Vec::new();
     };
     desktop_browsers_in(&home)
@@ -936,7 +963,7 @@ fn firefox_profile_choices(home: &Path, browser: Browser) -> Vec<ProfileChoice> 
                 candidates.push((name, path_text, default, logins_modified(&path)));
             }
         }
-        let mut directories: Vec<PathBuf> = std::fs::read_dir(&base)
+        let mut directories: Vec<PathBuf> = std::fs::read_dir(profile_folder(&base))
             .into_iter()
             .flatten()
             .flatten()
@@ -963,6 +990,11 @@ fn firefox_profile_choices(home: &Path, browser: Browser) -> Vec<ProfileChoice> 
         .into_iter()
         .map(|(name, path, _, _)| ProfileChoice { name, path })
         .collect()
+}
+
+fn profile_folder(base: &Path) -> PathBuf {
+    let folder = base.join("Profiles");
+    if folder.is_dir() { folder } else { base.to_owned() }
 }
 
 fn usable_firefox_path(path: &Path) -> Option<String> {
@@ -1010,7 +1042,7 @@ fn firefox_any_profile(home: &Path, browser: Browser) -> Option<PathBuf> {
         if let Some((path, _)) = profiles.iter().find(|(path, default)| *default && path.is_dir()) {
             return Some(path.clone());
         }
-        let mut directories: Vec<PathBuf> = std::fs::read_dir(&base)
+        let mut directories: Vec<PathBuf> = std::fs::read_dir(profile_folder(&base))
             .into_iter()
             .flatten()
             .flatten()
@@ -1049,7 +1081,7 @@ fn chrome_preferred_profile(home: &Path, browser: Browser) -> Option<PathBuf> {
             }
             found_here = true;
         }
-        let mut directories: Vec<PathBuf> = std::fs::read_dir(&base)
+        let mut directories: Vec<PathBuf> = std::fs::read_dir(profile_folder(&base))
             .into_iter()
             .flatten()
             .flatten()

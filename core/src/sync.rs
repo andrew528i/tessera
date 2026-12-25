@@ -52,7 +52,7 @@ impl Replica {
         Ok(Self { db: replica::open(path)?, journal: journal::Journal::new(folder, journal::LIMIT) })
     }
 
-    pub fn release(&mut self) -> Result<()> {
+    pub fn close(&mut self) -> Result<()> {
         self.db = replica::open(Path::new(":memory:"))?;
         Ok(())
     }

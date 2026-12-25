@@ -1,9 +1,24 @@
 import QtQuick
 import QtQuick.Dialogs
 import QtTest
+import "../Files.js" as Files
 
 OverlayTestCase {
     name: "OverlayImportExport"
+
+    function test_files_are_named_the_same_way_on_every_system() {
+        for (const [url, path, name, folder] of [
+            ["file:///home/alex/My%20vault.tessera", "/home/alex/My vault.tessera", "My vault.tessera", "/home/alex"],
+            ["file:///C:/Users/Alex/a%20b.csv", "C:/Users/Alex/a b.csv", "a b.csv", "C:/Users/Alex"],
+            ["file://nas/share/a.csv", "//nas/share/a.csv", "a.csv", "//nas/share"],
+            ["C:\\Users\\Alex\\a.csv", "C:\\Users\\Alex\\a.csv", "a.csv", "C:\\Users\\Alex"],
+            ["/tmp/a\\b.csv", "/tmp/a\\b.csv", "a\\b.csv", "/tmp"]
+        ]) {
+            compare(Files.localPath(url), path)
+            compare(Files.name(path), name)
+            compare(Files.folder(path), folder)
+        }
+    }
 
     function test_import_flows_from_source_to_preview_placement_and_summary() {
         root.showImportExport()
@@ -571,7 +586,7 @@ OverlayTestCase {
         compare(view.filePath, "/tmp/first.kdbx", "the answer from the dialog the user saw is used")
     }
 
-    function test_a_failed_native_dialog_falls_back_to_the_qt_dialog_in_the_home_folder() {
+    function test_a_failed_native_dialog_falls_back_to_the_qt_dialog_in_the_same_folder() {
         root.showImportExport()
         settle()
         const view = child("importExport")
@@ -582,7 +597,7 @@ OverlayTestCase {
         compare(view.fileDialogRequest, 0)
         const fallback = child("importFileDialog")
         verify(fallback.visible, "the fallback dialog opens")
-        compare(String(fallback.currentFolder).replace(/\/+$/, ""), String(view.homeFolder()).replace(/\/+$/, ""))
+        compare(String(fallback.currentFolder).replace(/\/+$/, ""), String(view.sourceFolder()).replace(/\/+$/, ""))
         fallback.close()
         view.startExport()
         view.password = "master"

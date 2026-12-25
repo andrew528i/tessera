@@ -191,7 +191,7 @@
     "message": "Nie można połączyć się z Tessera"
   },
   "missingBody": {
-    "message": "Przeglądarka nie może uruchomić pomocnika przeglądarki Tessera. Zainstaluj go zgodnie z przewodnikiem i uruchom ponownie przeglądarkę."
+    "message": "Otwórz raz aplikację Tessera na tym komputerze i wróć tutaj. Jeśli to nie pomoże, zajrzyj do przewodnika."
   },
   "notRunningTitle": {
     "message": "Demon Tessera nie jest uruchomiony"
@@ -394,7 +394,7 @@
     "message": "Nie udało się otworzyć Tessera. Otwórz ją z listy aplikacji i odblokuj."
   },
   "menuEmptyBody": {
-    "message": "Dodaj je w aplikacji Tessera z adresem tej witryny."
+    "message": "Zaloguj się jak zwykle: Tessera zaproponuje potem zapisanie logowania."
   },
   "noCardsTitle": {
     "message": "Brak zapisanych kart"
@@ -426,6 +426,26 @@
         "content": "$2"
       }
     }
+  },
+  "eitherAsk": {
+    "message": "Zapisać nowe logowanie dla $SITE$ czy zaktualizować „$ENTRY$”?",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "entry": {
+        "content": "$2"
+      }
+    }
+  },
+  "saveNew": {
+    "message": "Zapisz jako nowe"
+  },
+  "connectedTitle": {
+    "message": "Ta przeglądarka jest połączona"
+  },
+  "connectedBody": {
+    "message": "Kliknij pole logowania na dowolnej stronie, a Tessera zaproponuje Twoje dane logowania. Możesz zamknąć tę stronę."
   },
   "saveLogin": {
     "message": "Zapisz"
@@ -532,5 +552,43 @@
   },
   "websiteInvalid": {
     "message": "Witryna musi być adresem internetowym, np. example.com."
+  },
+  "byHandTitle": {
+    "message": "Tego formularza nie można wypełnić"
+  },
+  "byHandBody": {
+    "message": "Skopiuj tutaj każdą wartość i wklej ją do formularza."
+  },
+  "copyCardNumber": {
+    "message": "Kopiuj numer karty"
+  },
+  "copyCardExpiry": {
+    "message": "Kopiuj datę ważności"
+  },
+  "copyCardCode": {
+    "message": "Kopiuj kod zabezpieczający"
+  },
+  "copiedCardNumber": {
+    "message": "Skopiowano numer karty."
+  },
+  "copiedCardExpiry": {
+    "message": "Skopiowano datę ważności."
+  },
+  "copiedCardCode": {
+    "message": "Skopiowano kod zabezpieczający."
+  },
+  "yourCards": {
+    "message": "Twoje karty"
+  },
+  "cardFrame": {
+    "message": "Karta trafi do $SITE$, formularza płatności na stronie $PAGE$.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "page": {
+        "content": "$2"
+      }
+    }
   }
 }

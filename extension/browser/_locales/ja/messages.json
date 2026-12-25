@@ -191,7 +191,7 @@
     "message": "Tessera に接続できません"
   },
   "missingBody": {
-    "message": "ブラウザーが Tessera のブラウザーヘルパーを起動できません。ガイドに従ってインストールし、ブラウザーを再起動してください。"
+    "message": "このコンピューターで Tessera を一度開いてから、ここに戻ってください。変わらない場合はガイドをご覧ください。"
   },
   "notRunningTitle": {
     "message": "Tessera デーモンが実行されていません"
@@ -394,7 +394,7 @@
     "message": "Tessera を開けませんでした。アプリ一覧から開いてロックを解除してください。"
   },
   "menuEmptyBody": {
-    "message": "このウェブサイトのアドレスで Tessera アプリに追加してください。"
+    "message": "いつもどおりログインすると、Tessera が保存するか確認します。"
   },
   "noCardsTitle": {
     "message": "保存されたカードはありません"
@@ -426,6 +426,26 @@
         "content": "$2"
       }
     }
+  },
+  "eitherAsk": {
+    "message": "$SITE$ の新しいログインとして保存しますか？それとも「$ENTRY$」を更新しますか？",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "entry": {
+        "content": "$2"
+      }
+    }
+  },
+  "saveNew": {
+    "message": "新規保存"
+  },
+  "connectedTitle": {
+    "message": "このブラウザは接続されました"
+  },
+  "connectedBody": {
+    "message": "ウェブサイトのログイン欄をクリックすると、Tessera がログインを候補に表示します。このページは閉じてかまいません。"
   },
   "saveLogin": {
     "message": "保存"
@@ -532,5 +552,43 @@
   },
   "websiteInvalid": {
     "message": "ウェブサイトは example.com のようなウェブアドレスにしてください。"
+  },
+  "byHandTitle": {
+    "message": "このフォームは自動入力できません"
+  },
+  "byHandBody": {
+    "message": "ここで各項目をコピーして、フォームに貼り付けてください。"
+  },
+  "copyCardNumber": {
+    "message": "カード番号をコピー"
+  },
+  "copyCardExpiry": {
+    "message": "有効期限をコピー"
+  },
+  "copyCardCode": {
+    "message": "セキュリティコードをコピー"
+  },
+  "copiedCardNumber": {
+    "message": "カード番号をコピーしました。"
+  },
+  "copiedCardExpiry": {
+    "message": "有効期限をコピーしました。"
+  },
+  "copiedCardCode": {
+    "message": "セキュリティコードをコピーしました。"
+  },
+  "yourCards": {
+    "message": "保存済みのカード"
+  },
+  "cardFrame": {
+    "message": "カードは $PAGE$ 内の支払いフォーム $SITE$ に渡されます。",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "page": {
+        "content": "$2"
+      }
+    }
   }
 }

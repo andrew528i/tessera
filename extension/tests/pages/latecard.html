@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Pay by card</title>
+  <style>[hidden] { display: none; }</style>
+</head>
+<body>
+  <h1>Pay by card</h1>
+  <form onsubmit="return false">
+    <label>Card number <input type="text" id="number" inputmode="numeric" maxlength="19"></label>
+    <div id="rest" hidden>
+      <label>Expiry date <input type="text" id="expiry" placeholder="MM/YY"></label>
+      <label>CVV <input type="text" id="code" maxlength="4"></label>
+    </div>
+    <button type="submit">Pay</button>
+  </form>
+  <script>
+    "use strict";
+    document.getElementById("number").addEventListener("input", (event) => {
+      if (event.target.value.replace(/\D/g, "").length === 16) {
+        setTimeout(() => { document.getElementById("rest").hidden = false; }, 700);
+      }
+    });
+  </script>
+</body>
+</html>

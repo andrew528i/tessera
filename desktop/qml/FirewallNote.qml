@@ -47,6 +47,9 @@ Rectangle {
                 if (note.firewall.command) {
                     return why + " " + qsTr("To let them in, run this once in a terminal:")
                 }
+                if (note.firewall.system === "windows") {
+                    return why + " " + qsTr("To let them in, open Windows Security, choose Firewall & network protection, then Allow an app through firewall, and tick both boxes of Tessera.")
+                }
                 return why + " " + qsTr("To let them in, allow incoming TCP connections on port %1 in the settings of your firewall.").arg(note.firewall.port)
             }
             color: theme.placeholderText

@@ -1,5 +1,5 @@
 use std::collections::{BTreeSet, VecDeque};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -18,7 +18,7 @@ use zeroize::Zeroizing;
 
 use crate::camera::{Report, Trouble};
 use crate::client::{Client, Editable, Failure, Outcome, SECRET_FIELDS};
-use crate::extension::{self, Extension};
+use crate::extension;
 use crate::icons::{self, WebsiteIcons};
 use crate::platform::shortcut as shortcuts;
 use crate::settings::{self, Settings};
@@ -93,7 +93,7 @@ pub enum Update {
     Screen { screen: &'static str, data: String },
     ScreenFailed { screen: &'static str },
     UndoAvailable(bool),
-    TypingFailed { message: String, offer_copy: bool, secret: bool },
+    TypingFailed { message: String, offer_copy: bool, secret: bool, permission: bool },
     WithdrawCopy,
     Throttled(u32),
     SearchReady,
@@ -111,6 +111,7 @@ pub enum Effect {
     CancelTyping,
     HoldFocus(String),
     ReleaseFocus,
+    ReturnFocus(String),
     OpenUrl(String),
     HandOver(String),
     BindShortcut { shortcut: Option<String>, token: u64 },
@@ -509,7 +510,17 @@ impl Controller {
 
     pub fn close(&mut self, reason: &str) {
         self.cancel_pending_value();
+        let active = self.window.active;
         self.hide(reason);
+        if active {
+            self.return_focus();
+        }
+    }
+
+    fn return_focus(&mut self) {
+        if self.follows_windows && !self.target.is_empty() {
+            self.effects.push(Effect::ReturnFocus(self.target.clone()));
+        }
     }
 
     pub fn lock(&mut self) {
@@ -1861,10 +1872,10 @@ impl Controller {
         }
         let named = failure.focus_lost.then(|| self.named_window("%1 lost the focus during Auto-Type. Typing stopped.")).flatten();
         let reason = failure.message.clone();
-        self.typing_failed(&reason, named.unwrap_or(failure.message), failure.offer_copy, value);
+        self.typing_failed(&reason, named.unwrap_or(failure.message), failure.offer_copy, failure.permission, value);
     }
 
-    fn typing_failed(&mut self, reason: &str, message: String, offer_copy: bool, value: Option<(Zeroizing<String>, bool)>) {
+    fn typing_failed(&mut self, reason: &str, message: String, offer_copy: bool, permission: bool, value: Option<(Zeroizing<String>, bool)>) {
         if self.follows_windows {
             self.log(&format!("Auto-Type stopped: {reason} (active: {}, focus policy: {})", self.active_kind, focus_policy_name(&self.focus_policy)));
         } else {
@@ -1872,7 +1883,14 @@ impl Controller {
         }
         self.offered = value.filter(|_| offer_copy);
         let secret = self.offered.as_ref().is_some_and(|(_, secret)| *secret);
-        self.ui(Update::TypingFailed { message, offer_copy: self.offered.is_some(), secret });
+        self.ui(Update::TypingFailed { message, offer_copy: self.offered.is_some(), secret, permission });
+    }
+
+    pub fn typing_allowed(&mut self) {
+        self.withdraw_copy_offer();
+        if self.window.visible {
+            self.ui(Update::Status("Auto-Type is allowed now. Choose the value again.".into()));
+        }
     }
 
     pub fn accept_copy_offer(&mut self) {
@@ -2140,7 +2158,7 @@ impl Controller {
         } else {
             match (self.shortcut_backend, self.settings.shortcut_consent.as_str()) {
                 (shortcuts::Backend::Manual, _) => ("manual", "", false),
-                (shortcuts::Backend::X11, _) | (shortcuts::Backend::Portal, "granted" | "requested") => ("pending", "", true),
+                (shortcuts::Backend::System, _) | (shortcuts::Backend::Portal, "granted" | "requested") => ("pending", "", true),
                 (shortcuts::Backend::Portal, "unasked") if self.settings.shortcut_managed => ("pending", "", true),
                 (shortcuts::Backend::Portal, "unasked") => ("off", "", false),
                 (shortcuts::Backend::Portal, "declined") => ("off", shortcuts::Reason::Declined.code(), false),
@@ -2340,8 +2358,19 @@ impl Controller {
 
     pub fn look_for_extension(&mut self) {
         self.work(
-            || Ok(std::env::var_os("HOME").map_or(Extension::Unknown, |home| extension::look(Path::new(&home)))),
-            |controller, found: Outcome<Extension>| controller.show_screen("extension", &found.unwrap_or(Extension::Unknown)),
+            extension::here,
+            |controller, found| controller.show_screen("extension", &found),
+        );
+    }
+
+    pub fn install_extension(&mut self, browser: String) {
+        self.work(
+            move || extension::install(&browser),
+            |controller, opened| {
+                if !opened {
+                    controller.ui(Update::Error("The browser could not be opened".into()));
+                }
+            },
         );
     }
 
@@ -3476,6 +3505,9 @@ impl Controller {
             self.effects.push(Effect::HoldFocus(self.target.clone()));
         }
         self.hide(if action == "copy" { "a value was copied" } else { "a value is typed" });
+        if action == "copy" {
+            self.return_focus();
+        }
         if !path.is_empty() {
             self.mark_used(path.to_owned());
         }
@@ -3527,7 +3559,7 @@ impl Controller {
         if let Some((message, offer_copy)) = refusal {
             self.typing_finished();
             let value = self.typing_value.take();
-            self.typing_failed(message, crate::native::tr(message), offer_copy, value);
+            self.typing_failed(message, crate::native::tr(message), offer_copy, false, value);
             return;
         }
         self.effects.push(Effect::Type { text: value, expected, valid_until });
@@ -4117,7 +4149,7 @@ mod tests {
                     Update::ClearSecrets => "clear secrets".to_owned(),
                     Update::Entries { entries, .. } => format!("entries {}", entries.len()),
                     Update::Error(message) => format!("error {message}"),
-                    Update::TypingFailed { message, offer_copy, secret } => format!("typing failed {offer_copy} {secret} {message}"),
+                    Update::TypingFailed { message, offer_copy, secret, .. } => format!("typing failed {offer_copy} {secret} {message}"),
                     Update::WithdrawCopy => "withdraw copy".to_owned(),
                     Update::Status(message) => format!("status {message}"),
                     Update::Duplicate { editor, path, .. } => format!("duplicate {editor} {path}"),
@@ -4328,7 +4360,7 @@ mod tests {
         let clock = FakeClock::at(NOW);
         let client = Client::new(cache.path().join("missing.sock"));
         let mut controller = Controller::with_settings(Arc::new(client), Arc::new(WebsiteIcons::new(cache.path())), Box::new(clock), Settings::default(), directory.path().to_path_buf());
-        controller.shortcut_backend = shortcuts::Backend::X11;
+        controller.shortcut_backend = shortcuts::Backend::System;
         controller.set_shortcut("meta+shift+p".into());
         assert_eq!(bound(&controller.take_effects()), [Some("Super+Shift+P".to_owned())]);
         controller.set_shortcut("P".into());
@@ -5083,7 +5115,7 @@ mod tests {
             reply(controller);
         }
         assert_eq!(typed(&controller.take_effects()), ["secret"]);
-        controller.typing_done(Err(crate::platform::TypeFailure::focus_lost("Window changed during Auto-Type. Typing stopped.".into())));
+        controller.typing_done(Err(crate::platform::TypeFailure::window_changed()));
         assert_eq!(updates(&controller.take_effects()).last().unwrap(), "typing failed true true “Sign in - Acme” lost the focus during Auto-Type. Typing stopped.");
     }
 
@@ -5194,7 +5226,7 @@ mod tests {
         controller.apply_shortcut();
         assert_eq!(bound(&controller.take_effects()), [None]);
         assert_eq!(controller.shortcut_state, "manual");
-        controller.shortcut_backend = shortcuts::Backend::X11;
+        controller.shortcut_backend = shortcuts::Backend::System;
         controller.set_shortcut("Ctrl+Alt+K".into());
         assert_eq!(bound(&controller.take_effects()), [Some("Ctrl+Alt+K".to_owned())]);
         controller.shortcut_changed(controller.shortcut_generation, shortcuts::Status::Unbound(shortcuts::Reason::Conflict));

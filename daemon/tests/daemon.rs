@@ -37,8 +37,7 @@ impl Daemon {
             .arg(dir.path().join("state"))
             .arg("--socket")
             .arg(&socket)
-            .arg("--owner")
-            .arg(unsafe { libc::getuid() }.to_string())
+            .args(owner())
             .stdout(Stdio::null())
             .stderr(Stdio::inherit());
         if serves_agent {
@@ -70,13 +69,22 @@ impl Daemon {
             .arg(self.dir.path().join("state"))
             .arg("--socket")
             .arg(&self.socket)
-            .arg("--owner")
-            .arg(unsafe { libc::getuid() }.to_string())
+            .args(owner())
             .stdout(Stdio::null())
             .stderr(Stdio::inherit());
         self.child = command.spawn().unwrap();
         wait_until_serving(&mut self.child, &self.socket, "restart");
     }
+}
+
+#[cfg(unix)]
+fn owner() -> [String; 2] {
+    ["--owner".to_owned(), unsafe { libc::getuid() }.to_string()]
+}
+
+#[cfg(windows)]
+fn owner() -> [String; 0] {
+    []
 }
 
 fn wait_until_serving(child: &mut Child, socket: &Path, what: &str) {
@@ -724,7 +732,7 @@ fn a_third_device_hears_of_a_new_one_at_once_and_until_then_the_new_one_waits_ca
 fn malformed_requests_get_an_error_not_a_dead_connection() {
     use std::io::{BufRead, BufReader, Write};
     let hub = Daemon::start(Some(free_port()));
-    let mut stream = std::os::unix::net::UnixStream::connect(&hub.socket).unwrap();
+    let mut stream = tessera_api::local::Stream::connect(&hub.socket).unwrap();
     stream.write_all(b"{\"op\":\"nonsense\"}\n{\"op\":\"status\"}\n").unwrap();
     let mut reader = BufReader::new(stream);
     let mut first = String::new();
@@ -878,7 +886,6 @@ fn a_backup_from_one_desktop_merges_into_another_once() {
 #[test]
 fn a_keepass_export_imports_exports_and_undoes_through_the_daemon() {
     use std::fs;
-    use std::os::unix::fs::PermissionsExt;
     use tessera_api::{ActivityView, ExportedFile, FileImportReport, ImportChoices, ImportPreviewView, Placement, UndoPreviewView, Undone};
     let daemon = Daemon::start(None);
     let mut client = daemon.client();
@@ -934,7 +941,8 @@ fn a_keepass_export_imports_exports_and_undoes_through_the_daemon() {
         .unwrap();
     assert!(!outcome.activity.to_string().is_empty());
     assert!(fs::metadata(&backup).unwrap().len() > 0);
-    assert_eq!(fs::metadata(&backup).unwrap().permissions().mode() & 0o777, 0o600, "only the owner reads the export");
+    #[cfg(unix)]
+    assert_eq!(std::os::unix::fs::PermissionsExt::mode(&fs::metadata(&backup).unwrap().permissions()) & 0o777, 0o600, "only the owner reads the export");
     let refused = client
         .call::<ExportedFile>(&Request::ExportFile {
             password: secret("correct horse battery"),
@@ -969,10 +977,11 @@ fn import_paths_fail_clearly_for_missing_directories_and_large_files() {
     let daemon = Daemon::start(None);
     let mut client = daemon.client();
     client.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
+    let nowhere = std::env::temp_dir().join("definitely/not/here.xml").to_string_lossy().into_owned();
     let missing = client
-        .call::<tessera_api::ImportPreviewView>(&Request::ImportPreview { path: "/definitely/not/here.xml".into(), password: None, key_file: None })
+        .call::<tessera_api::ImportPreviewView>(&Request::ImportPreview { path: nowhere.clone(), password: None, key_file: None })
         .unwrap_err();
-    assert!(missing.message.contains("cannot read") && missing.message.contains("/definitely/not/here.xml"), "{}", missing.message);
+    assert!(missing.message.contains("cannot read") && missing.message.contains(&nowhere), "{}", missing.message);
     let directory = TempDir::new().unwrap();
     let path = directory.path().to_path_buf();
     let directory_error = client
@@ -996,7 +1005,7 @@ fn import_paths_fail_clearly_for_missing_directories_and_large_files() {
                 .to_string_lossy()
                 .into_owned(),
             password: None,
-            key_file: Some("/missing.key".into()),
+            key_file: Some(std::env::temp_dir().join("missing.key").to_string_lossy().into_owned()),
         })
         .unwrap_err();
     assert!(key_error.message.contains("cannot read"), "{}", key_error.message);
@@ -1614,7 +1623,15 @@ fn a_browser_page_saves_a_sign_up_and_only_asks_before_it_changes_a_login() {
     assert!(browser.call::<Vec<PageLogin>>(&Request::PageLogins { token: secret(BROWSER), origin: "http://127.0.0.1:8770".into() }).unwrap().is_empty(), "Undo takes a fresh save back");
     assert_eq!(browser.call::<()>(&Request::PageUnsave { token: secret("someone else"), id: saved.id }).unwrap_err().code, ErrorCode::Unpaired);
 
+    let keep = |client: &mut Client, password: &str| client.call::<()>(&Request::PageKeepGenerated { token: secret(BROWSER), origin: "https://github.com".into(), password: secret(password) });
+    let recent = |client: &mut Client| client.call::<Vec<GeneratedView>>(&Request::Generated).unwrap().into_iter().map(|kept| (kept.password.to_string(), kept.place)).collect::<Vec<_>>();
+    keep(&mut browser, "made-Secret-8").unwrap();
+    assert_eq!(recent(&mut desk), [("made-Secret-8".to_owned(), Some("github.com".to_owned()))], "a password made for a page is found among the recent ones while its question is open");
+    save(&mut browser, "https://github.com", input(Some("alex"), "made-Secret-8", false), Some(saved.id)).unwrap();
+    assert!(recent(&mut desk).is_empty(), "once it is stored the recent list lets it go");
+
     desk.call::<()>(&Request::Lock).unwrap();
+    assert_eq!(keep(&mut browser, "locked-Secret-9").unwrap_err().code, ErrorCode::Locked);
     assert_eq!(save(&mut browser, "https://github.com", input(Some("alex"), "fourth-Secret-5", false), Some(saved.id)).unwrap_err().code, ErrorCode::Locked, "nothing is saved while Tessera is locked");
     assert_eq!(edit(&mut browser, saved.id, vec![change("title", "GitHub", "Locked")]).unwrap_err().code, ErrorCode::Locked, "nothing is edited while Tessera is locked");
 }

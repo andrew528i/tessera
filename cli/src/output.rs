@@ -6,19 +6,34 @@ use tessera_api::ImportReport;
 use tessera_core::Kind;
 
 pub fn date(millis: u64) -> String {
+    match local_time(millis) {
+        Some([year, month, day, hour, minute]) => format!("{year:04}-{month:02}-{day:02} {hour:02}:{minute:02}"),
+        None => format!("{} s since 1970", millis / 1000),
+    }
+}
+
+#[cfg(unix)]
+fn local_time(millis: u64) -> Option<[i32; 5]> {
     let seconds = (millis / 1000) as libc::time_t;
     let mut time: libc::tm = unsafe { std::mem::zeroed() };
     if unsafe { libc::localtime_r(&seconds, &mut time) }.is_null() {
-        return format!("{seconds} s since 1970");
+        return None;
     }
-    format!(
-        "{:04}-{:02}-{:02} {:02}:{:02}",
-        time.tm_year + 1900,
-        time.tm_mon + 1,
-        time.tm_mday,
-        time.tm_hour,
-        time.tm_min
-    )
+    Some([time.tm_year + 1900, time.tm_mon + 1, time.tm_mday, time.tm_hour, time.tm_min])
+}
+
+#[cfg(windows)]
+fn local_time(millis: u64) -> Option<[i32; 5]> {
+    use windows_sys::Win32::Foundation::{FILETIME, SYSTEMTIME};
+    use windows_sys::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
+    const UNIX_EPOCH: u64 = 116_444_736_000_000_000;
+    let ticks = millis.checked_mul(10_000)?.checked_add(UNIX_EPOCH)?;
+    let file = FILETIME { dwLowDateTime: ticks as u32, dwHighDateTime: (ticks >> 32) as u32 };
+    let (mut utc, mut local) = (SYSTEMTIME::default(), SYSTEMTIME::default());
+    if unsafe { FileTimeToSystemTime(&file, &mut utc) == 0 || SystemTimeToTzSpecificLocalTime(std::ptr::null(), &utc, &mut local) == 0 } {
+        return None;
+    }
+    Some([local.wYear, local.wMonth, local.wDay, local.wHour, local.wMinute].map(i32::from))
 }
 
 pub fn ago(millis: u64, now: u64) -> String {

@@ -155,7 +155,7 @@ fn a_released_replica_keeps_no_hold_on_the_vault_file() {
     let held = || std::fs::read_dir("/proc/self/fd").unwrap().filter_map(|entry| std::fs::read_link(entry.unwrap().path()).ok()).any(|target| target.starts_with(folder.path()));
     let mut replica = Replica::open(&path).unwrap();
     assert!(held());
-    replica.release().unwrap();
+    replica.close().unwrap();
     assert!(!held(), "Windows cannot delete a file that is still open");
     assert!(replica.header().unwrap().is_none());
 }

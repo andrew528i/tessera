@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 import time
 
-from e2e import Daemon, Marionette, firefox_profile, install_manifests, wait
+from e2e import Daemon, Marionette, add_extension, firefox_profile, install_manifests, wait
 from passkeys import FirefoxRun
 from real_sites import Firefox, pair_firefox
 
@@ -137,7 +137,7 @@ def main():
     try:
         m = Marionette(2833)
         m.call("WebDriver:NewSession", capabilities={"pageLoadStrategy": "eager"})
-        m.call("Addon:Install", path=arguments.extension, temporary=True)
+        add_extension(m, arguments.extension)
         time.sleep(2)
         pair_firefox(m, desk)
         run = FirefoxRun(Firefox(m), desk, arguments.password, shots, "real")

@@ -4,6 +4,7 @@ import QtQuick.Controls.Basic
 import QtQuick.Dialogs
 import QtQuick.Layouts
 import QtQuick.Window
+import "Files.js" as Files
 
 Item {
     id: welcomeRoot
@@ -80,14 +81,6 @@ Item {
         hiddenRepeatLeft = false
         tried = false
         hiddenTried = false
-    }
-    function localPath(url) {
-        const text = String(url)
-        return text.indexOf("file://") === 0 ? decodeURIComponent(text.substring(7)) : text
-    }
-    function fileName(path) {
-        const parts = path.split("/")
-        return parts[parts.length - 1]
     }
     function firstMissing(fields) {
         for (const field of fields) {
@@ -407,7 +400,7 @@ Item {
                             Layout.preferredHeight: 38
                             iconName: "archive"
                             elide: Text.ElideMiddle
-                            text: welcomeRoot.restorePath.length > 0 ? welcomeRoot.fileName(welcomeRoot.restorePath) : qsTr("Choose the backup file")
+                            text: welcomeRoot.restorePath.length > 0 ? Files.name(welcomeRoot.restorePath) : qsTr("Choose the backup file")
                             hint: welcomeRoot.restorePath.length > 0 ? qsTr("Choose another file") : ""
                             invalid: welcomeRoot.fileIssue.length > 0
                             onClicked: welcomeRoot.chooseBackup()
@@ -478,7 +471,7 @@ Item {
         fileMode: FileDialog.OpenFile
         currentFolder: welcomeRoot.startFolder()
         nameFilters: [qsTr("Tessera backup") + " (*.tessera)", qsTr("All files") + " (*)"]
-        onAccepted: welcomeRoot.setFileChosen(welcomeRoot.localPath(selectedFile), "")
+        onAccepted: welcomeRoot.setFileChosen(Files.localPath(selectedFile), "")
     }
 
     Connections {

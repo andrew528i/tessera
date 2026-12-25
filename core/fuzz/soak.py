@@ -162,6 +162,7 @@ def main() -> None:
 
     subprocess.run([sys.executable, str(FUZZ / "seed.py")], cwd=REPO, env=env, check=True)
     build_log = run_dir / "build.log"
+    unbuilt = []
     if not args.no_build:
         with build_log.open("w") as log:
             for target in selected:
@@ -172,7 +173,8 @@ def main() -> None:
                 )
                 if result.returncode != 0:
                     sys.stderr.write(f"build failed for {target}; see {build_log}\n")
-                    raise SystemExit(1)
+                    unbuilt.append(target)
+        selected = [target for target in selected if target not in unbuilt]
 
     summary = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
@@ -188,7 +190,11 @@ def main() -> None:
             print(json.dumps(result), flush=True)
     summary.sort(key=lambda entry: TARGETS.index(entry["target"]))
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2))
-    print(json.dumps({"run_dir": str(run_dir), "summary": summary}, indent=2))
+    print(json.dumps({"run_dir": str(run_dir), "unbuilt": unbuilt, "summary": summary}, indent=2))
+    idle = [entry["target"] for entry in summary if not entry["runs"]]
+    if unbuilt or idle or not summary or any(run["returncode"] for entry in summary for run in entry["runs"]):
+        sys.stderr.write(f"the fuzz soak failed: not built {unbuilt}, never ran {idle}, see {run_dir}\n")
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

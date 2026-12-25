@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use mdns_sd::{ServiceDaemon, ServiceEvent, ServiceInfo};
+use mdns_sd::{ResolvedService, ServiceDaemon, ServiceEvent, ServiceInfo};
 use tessera_net::lan::{is_virtual, rank};
 
 use crate::state::address;
@@ -22,14 +22,10 @@ pub struct Nearby {
 }
 
 impl Nearby {
-    pub fn start(fingerprint: &str, port: Option<u16>) -> Result<Self, String> {
+    pub fn start(changed: impl Fn() + Send + 'static) -> Result<Self, String> {
         let mdns = ServiceDaemon::new().map_err(|error| error.to_string())?;
-        let found = watch(&mdns, TYPE, FINGERPRINT)?;
-        let nearby = Self { mdns, advertised: Mutex::default(), found, hosting: Mutex::default(), hosts: Mutex::default() };
-        if let Some(port) = port {
-            nearby.advertise(fingerprint, port)?;
-        }
-        Ok(nearby)
+        let found = watch(&mdns, TYPE, FINGERPRINT, changed)?;
+        Ok(Self { mdns, advertised: Mutex::default(), found, hosting: Mutex::default(), hosts: Mutex::default() })
     }
 
     pub fn advertise(&self, fingerprint: &str, port: u16) -> Result<(), String> {
@@ -71,7 +67,7 @@ impl Nearby {
     pub fn hosts(&self, tags: &[String]) -> Vec<SocketAddr> {
         let mut hosts = lock(&self.hosts);
         if hosts.is_none() {
-            *hosts = watch(&self.mdns, HOST_TYPE, TAG).ok();
+            *hosts = watch(&self.mdns, HOST_TYPE, TAG, || {}).ok();
         }
         let Some(found) = hosts.as_ref() else {
             return Vec::new();
@@ -95,7 +91,7 @@ impl Nearby {
     }
 }
 
-fn watch(mdns: &ServiceDaemon, service: &str, key: &'static str) -> Result<Arc<Mutex<BTreeMap<String, Vec<String>>>>, String> {
+fn watch(mdns: &ServiceDaemon, service: &str, key: &'static str, changed: impl Fn() + Send + 'static) -> Result<Arc<Mutex<BTreeMap<String, Vec<String>>>>, String> {
     let events = mdns.browse(service).map_err(|error| error.to_string())?;
     let found = Arc::new(Mutex::new(BTreeMap::new()));
     let seen = found.clone();
@@ -106,14 +102,8 @@ fn watch(mdns: &ServiceDaemon, service: &str, key: &'static str) -> Result<Arc<M
             while let Ok(event) = events.recv() {
                 match event {
                     ServiceEvent::ServiceResolved(service) => {
-                        let Some(owner) = service.get_property_val_str(key).map(str::to_owned) else {
-                            continue;
-                        };
-                        let ips: Vec<IpAddr> = service.get_addresses().iter().map(|ip| ip.to_ip_addr()).collect();
-                        let addresses = reachable(&ips, service.get_port());
-                        if !addresses.is_empty() {
-                            owners.insert(service.get_fullname().to_owned(), owner.clone());
-                            lock(&seen).insert(owner, addresses);
+                        if remember(&mut owners, &seen, &service, key) {
+                            changed();
                         }
                     }
                     ServiceEvent::ServiceRemoved(_, fullname) => {
@@ -131,6 +121,19 @@ fn watch(mdns: &ServiceDaemon, service: &str, key: &'static str) -> Result<Arc<M
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn remember(owners: &mut BTreeMap<String, String>, found: &Mutex<BTreeMap<String, Vec<String>>>, service: &ResolvedService, key: &str) -> bool {
+    let Some(owner) = service.get_property_val_str(key).map(str::to_owned) else {
+        return false;
+    };
+    let ips: Vec<IpAddr> = service.get_addresses().iter().map(|ip| ip.to_ip_addr()).collect();
+    let addresses = reachable(&ips, service.get_port());
+    if addresses.is_empty() {
+        return false;
+    }
+    owners.insert(service.get_fullname().to_owned(), owner.clone());
+    lock(found).insert(owner, addresses.clone()).is_none_or(|known| known != addresses)
 }
 
 fn instance(fingerprint: &str) -> String {
@@ -181,6 +184,19 @@ pub fn pick<'a>(interfaces: impl Iterator<Item = (&'a str, IpAddr)>) -> Option<S
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_or_moved_device_is_reported_once_so_the_waiting_sync_starts_again() {
+        let service = |ip: &str| {
+            ServiceInfo::new(TYPE, "tessera-ab", "tessera-ab.local.", ip, 7700, &[(FINGERPRINT, "phone")][..]).unwrap().as_resolved_service()
+        };
+        let (mut owners, found) = (BTreeMap::new(), Mutex::new(BTreeMap::new()));
+        assert!(remember(&mut owners, &found, &service("192.168.1.20"), FINGERPRINT), "the first address of a device");
+        assert!(!remember(&mut owners, &found, &service("192.168.1.20"), FINGERPRINT), "the same announcement again changes nothing");
+        assert!(remember(&mut owners, &found, &service("192.168.1.77"), FINGERPRINT), "the device moved to another address");
+        assert!(!remember(&mut owners, &found, &service("127.0.0.1"), FINGERPRINT), "an address nobody can reach is no news");
+        assert_eq!(lock(&found)["phone"], ["192.168.1.77:7700"]);
+    }
 
     #[test]
     fn the_home_network_address_is_chosen_over_bridges_tunnels_and_public_ones() {

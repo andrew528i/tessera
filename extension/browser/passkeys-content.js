@@ -7,6 +7,7 @@
   const SHEET_WIDTH = 360;
   const SHEET_HEIGHT = { least: 120, most: 420 };
   const SETTLE_MILLIS = 400;
+  document.querySelectorAll("tessera-passkey").forEach((left) => left.remove());
   const host = tesseraHost("tessera-passkey");
   const shadow = host.attachShadow({ mode: "closed" });
   const style = document.createElement("style");
@@ -115,6 +116,7 @@
     }
     if (message?.op === "passkey-open" && typeof message.token === "string" && window.top === window) {
       open(message.token, message.id);
+      reply(true);
     } else if (message?.op === "passkey-done" && typeof message.id === "string") {
       const { credential, fallback, error } = message;
       if (!message.sheetOnly) {

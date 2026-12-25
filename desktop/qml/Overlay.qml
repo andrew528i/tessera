@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import QtQuick.Window
 import "Search.js" as Search
 import "Groups.js" as Groups
+import "Keys.js" as Shown
 import "Versions.js" as Versions
 
 ApplicationWindow {
@@ -70,6 +71,7 @@ ApplicationWindow {
     property int clipboardSeconds: 15
     property bool copyOffer: false
     property bool copySecret: false
+    property bool permissionOffer: false
     property bool throttled: false
     property int throttleSeconds: 0
     property string throttleMessage: ""
@@ -206,6 +208,7 @@ ApplicationWindow {
     signal setupRequested()
     signal undoRequested()
     signal copyOfferAccepted()
+    signal permissionSettingsRequested()
     signal importPreviewRequested(string path, string password, string keyFile, int request)
     signal importRowRequested(string path, string password, string keyFile, string key)
     signal verifyRequested(string password)
@@ -909,10 +912,14 @@ ApplicationWindow {
         Qt.callLater(focusCurrentField)
     }
 
-    onStatusChanged: copyOffer = false
+    onStatusChanged: {
+        copyOffer = false
+        permissionOffer = false
+    }
 
-    function offerCopy(message, offered, secret) {
+    function offerCopy(message, offered, secret, permission) {
         showError(message)
+        permissionOffer = permission === true
         copyOffer = offered
         copySecret = secret
         if (offered) {
@@ -1455,7 +1462,7 @@ ApplicationWindow {
     function requestDiscard() {
         if (entryForm.changed() && !discardArmed) {
             discardArmed = true
-            status = qsTr("Press Ctrl+W again to throw this draft away")
+            status = Shown.hint(qsTr("Press Ctrl+W again to throw this draft away"))
             statusError = false
             return
         }
@@ -2021,12 +2028,12 @@ ApplicationWindow {
                         id: moreMenu
                         objectName: "quickMoreMenu"
                         onClosed: Qt.callLater(window.focusCurrentField)
-                        TesseraMenuItem { objectName: "generatedButton"; text: qsTr("Generated passwords (Ctrl+P)"); onTriggered: window.showGenerated() }
+                        TesseraMenuItem { objectName: "generatedButton"; text: Shown.hint(qsTr("Generated passwords (Ctrl+P)")); onTriggered: window.showGenerated() }
                         TesseraMenuItem { objectName: "helpButton"; text: qsTr("Shortcuts (F1)"); onTriggered: window.toggleHelp() }
                         TesseraMenuSeparator {}
-                        TesseraMenuItem { objectName: "manageGroupsButton"; text: qsTr("Groups (Ctrl+G)"); onTriggered: window.showGroupManager() }
-                        TesseraMenuItem { objectName: "importExportButton"; text: qsTr("Import and export (Ctrl+I)"); onTriggered: window.showImportExport() }
-                        TesseraMenuItem { objectName: "activityButton"; text: qsTr("Journal (Ctrl+Shift+A)"); onTriggered: window.showActivity() }
+                        TesseraMenuItem { objectName: "manageGroupsButton"; text: Shown.hint(qsTr("Groups (Ctrl+G)")); onTriggered: window.showGroupManager() }
+                        TesseraMenuItem { objectName: "importExportButton"; text: Shown.hint(qsTr("Import and export (Ctrl+I)")); onTriggered: window.showImportExport() }
+                        TesseraMenuItem { objectName: "activityButton"; text: Shown.hint(qsTr("Journal (Ctrl+Shift+A)")); onTriggered: window.showActivity() }
                     }
 
                     OverlayButton {
@@ -2412,10 +2419,10 @@ ApplicationWindow {
                     }
                     Label {
                         Layout.alignment: Qt.AlignHCenter
-                        text: window.allEntries.length === 0 ? qsTr("Ctrl+N adds the first one")
+                        text: window.allEntries.length === 0 ? Shown.hint(qsTr("Ctrl+N adds the first one"))
                             : search.text.length > 0 && window.currentGroup ? window.elsewhere()
                             : search.text.length > 0 ? qsTr("Try another search")
-                            : qsTr("Ctrl+N adds one here")
+                            : Shown.hint(qsTr("Ctrl+N adds one here"))
                         color: theme.placeholderText
                         font.pixelSize: theme.fontTiny
                     }
@@ -2456,7 +2463,7 @@ ApplicationWindow {
                 Label {
                     id: statusText
                     anchors.left: parent.left
-                    anchors.right: copyInsteadButton.visible ? copyInsteadButton.left : undoButton.left
+                    anchors.right: permissionButton.visible ? permissionButton.left : copyInsteadButton.visible ? copyInsteadButton.left : undoButton.left
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.leftMargin: theme.spaceL
                     anchors.rightMargin: theme.spaceM
@@ -2480,6 +2487,19 @@ ApplicationWindow {
                         window.taskPending = window.taskUndo && window.view === "details"
                         window.undoRequested()
                     }
+                }
+                OverlayButton {
+                    id: permissionButton
+                    objectName: "permissionButton"
+                    visible: window.permissionOffer
+                    anchors.right: copyInsteadButton.left
+                    anchors.rightMargin: theme.spaceXs
+                    anchors.verticalCenter: parent.verticalCenter
+                    variant: "normal"
+                    compact: true
+                    fontSize: theme.fontTiny
+                    text: qsTr("Open settings")
+                    onClicked: window.permissionSettingsRequested()
                 }
                 OverlayButton {
                     id: copyInsteadButton

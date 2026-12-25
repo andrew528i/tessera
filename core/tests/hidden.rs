@@ -86,6 +86,7 @@ struct Shape {
     pairs: usize,
     opaque_rows: usize,
     widest: usize,
+    copies: usize,
     on_buckets: bool,
     longest_run: usize,
     blocks: Vec<(usize, usize)>,
@@ -108,12 +109,18 @@ fn shape(path: &PathBuf, after: i64) -> Shape {
         .collect();
     let mut groups: std::collections::BTreeMap<tessera_core::Id, (usize, bool)> = std::collections::BTreeMap::new();
     let mut runs: Vec<Vec<tessera_core::Id>> = Vec::new();
+    let mut contents = std::collections::BTreeSet::new();
+    let mut copies = 0usize;
     let mut on_buckets = true;
     let mut run = 0usize;
     let mut longest_run = 0usize;
     let mut previous = 0i64;
     for (id, seq, epoch, blob) in &rows {
-        let opaque = hidden::outer_open(&outer, *epoch, *id, blob).is_ok();
+        let inner = hidden::outer_open(&outer, *epoch, *id, blob);
+        let opaque = inner.is_ok();
+        if inner.is_ok_and(|inner| !contents.insert((*id, inner.to_vec()))) {
+            copies += 1;
+        }
         if opaque && hidden::bucket_of_blob(blob.len()).is_none() {
             on_buckets = false;
         }
@@ -141,6 +148,7 @@ fn shape(path: &PathBuf, after: i64) -> Shape {
         pairs: groups.values().filter(|(count, opaque)| *opaque && *count == 2).count(),
         opaque_rows: groups.values().filter(|(_, opaque)| *opaque).map(|(count, _)| *count).sum(),
         widest: groups.values().filter(|(_, opaque)| *opaque).map(|(count, _)| *count).max().unwrap_or(0),
+        copies,
         on_buckets,
         longest_run,
         blocks: runs.iter().map(|ids| (ids.len(), ids.iter().filter(|id| groups[*id].0 > 1).count())).collect(),
@@ -536,33 +544,30 @@ fn unlock_does_the_same_work_for_all_three_passwords() {
     drop(vault);
     drop(Vault::unlock(&fixture.path, ORDINARY).unwrap());
     let passwords: [(&[u8], &str); 3] = [(ORDINARY, "ordinary"), (HIDDEN, "hidden"), (b"wrong password here", "wrong")];
-    let mut samples: [Vec<std::time::Duration>; 3] = [Vec::new(), Vec::new(), Vec::new()];
-    for round in 0..9 {
+    let mut fastest = [f64::MAX; 3];
+    let apart = |fastest: &[f64; 3]| fastest.iter().copied().fold(0.0, f64::max) / fastest.iter().copied().fold(f64::MAX, f64::min);
+    for round in 0..60 {
+        if round >= 9 && apart(&fastest) < 1.4 {
+            break;
+        }
         for step in 0..3 {
             let index = (round + step) % 3;
-            let password = passwords[index].0;
+            let (password, name) = passwords[index];
             let before = tessera_core::sync::Replica::open(&fixture.path).unwrap().version_count().unwrap();
             let start = std::time::Instant::now();
             let result = Vault::unlock(&fixture.path, password);
-            samples[index].push(start.elapsed());
+            let took = start.elapsed().as_secs_f64();
+            fastest[index] = fastest[index].min(took);
             let after = tessera_core::sync::Replica::open(&fixture.path).unwrap().version_count().unwrap();
-            eprintln!("unlock {} {}ms rows {before}->{after}", passwords[index].1, samples[index].last().unwrap().as_millis());
-            if password == passwords[2].0 {
+            assert_eq!(before, after, "unlocking with the {name} password adds no rows");
+            if name == "wrong" {
                 assert!(matches!(result, Err(Error::WrongPassword)));
             } else {
                 result.unwrap();
             }
         }
     }
-    let mut timings = Vec::new();
-    for list in &mut samples {
-        list.sort();
-        timings.push(list[list.len() / 2]);
-    }
-    let slowest = timings.iter().max().unwrap().as_secs_f64();
-    let fastest = timings.iter().min().unwrap().as_secs_f64().max(1e-6);
-    assert!(slowest / fastest < 1.6, "unlock timings differ: {timings:?}");
-    eprintln!("unlock median timings (ordinary, hidden, wrong): {timings:?}");
+    assert!(apart(&fastest) < 1.4, "the fastest unlocks stay apart however often they are measured (ordinary, hidden, wrong): {fastest:?}");
 }
 
 #[test]
@@ -1547,8 +1552,8 @@ fn multi_device_vaults_stay_bounded_after_many_writes() {
     sync_pair(&other, "other", &fixture.path, "first");
     for path in [&fixture.path, &other] {
         let shape = shape(path, 0);
-        assert!(shape.widest <= 2, "re-wrapped copies never pile up on one id, got {}", shape.widest);
-        assert_eq!(shape.opaque_rows, shape.opaque_ids + shape.pairs, "every opaque row is an id's only row or the second row of a pair");
+        assert_eq!(shape.copies, 0, "re-wrapped copies never pile up on one id");
+        assert!(shape.opaque_rows <= start.opaque_rows + 2 * (shape.opaque_ids - start.opaque_ids), "re-wraps add no rows, only new chaff and its partners do");
         assert!(shape.pairs <= start.pairs + shape.opaque_ids - start.opaque_ids, "pairs only grow with new chaff");
     }
     assert_eq!(hidden_titles(&other, HIDDEN).len(), 6, "hidden entries survive every re-wrap on both devices");

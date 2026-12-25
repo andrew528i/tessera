@@ -276,4 +276,20 @@ OverlayTestCase {
         keyClick(Qt.Key_C, Qt.ControlModifier)
         compare(accepted, 4)
     }
+
+    function test_typing_without_the_permission_offers_the_settings_and_copy() {
+        var opened = 0
+        root.permissionSettingsRequested.connect(function() { opened += 1 })
+        root.offerCopy("Tessera needs your permission.", true, true, true)
+        settle()
+        verify(child("permissionButton").visible && child("copyInsteadButton").visible)
+        click(child("permissionButton"))
+        compare(opened, 1)
+        verify(child("copyInsteadButton").visible, "copying stays possible while the settings are open")
+        root.showStatus("Auto-Type is allowed now. Choose the value again.")
+        verify(!child("permissionButton").visible)
+        root.offerCopy("Window changed.", true, true)
+        settle()
+        verify(!child("permissionButton").visible)
+    }
 }

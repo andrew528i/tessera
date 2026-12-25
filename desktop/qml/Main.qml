@@ -154,8 +154,8 @@ Item {
         function onUndoAvailableChanged() {
             overlay.undoAvailable = backend.undoAvailable
         }
-        function onTypingFailed(message, offerCopy, secret) {
-            overlay.offerCopy(message, offerCopy, secret)
+        function onTypingFailed(message, offerCopy, secret, permission) {
+            overlay.offerCopy(message, offerCopy, secret, permission)
         }
         function onCopyWithdrawn() {
             overlay.copyOffer = false
@@ -260,6 +260,7 @@ Item {
         onSetupRequested: backend.openMain("welcome")
         onUndoRequested: backend.undo()
         onCopyOfferAccepted: backend.acceptCopyOffer()
+        onPermissionSettingsRequested: backend.openPermission("accessibility")
         onSearchAccepted: text => backend.rememberSearch(text)
         onSearchEdited: text => backend.rememberSearch(text)
         onValueSelected: (path, field, action, totpPeriod) => backend.selectValue(path, field, action, totpPeriod)

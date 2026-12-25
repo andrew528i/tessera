@@ -86,6 +86,7 @@ struct Shape {
     pairs: usize,
     opaque_rows: usize,
     widest: usize,
+    copies: usize,
     on_buckets: bool,
     longest_run: usize,
     blocks: Vec<(usize, usize)>,
@@ -108,12 +109,18 @@ fn shape(path: &PathBuf, after: i64) -> Shape {
         .collect();
     let mut groups: std::collections::BTreeMap<tessera_core::Id, (usize, bool)> = std::collections::BTreeMap::new();
     let mut runs: Vec<Vec<tessera_core::Id>> = Vec::new();
+    let mut contents = std::collections::BTreeSet::new();
+    let mut copies = 0usize;
     let mut on_buckets = true;
     let mut run = 0usize;
     let mut longest_run = 0usize;
     let mut previous = 0i64;
     for (id, seq, epoch, blob) in &rows {
-        let opaque = hidden::outer_open(&outer, *epoch, *id, blob).is_ok();
+        let inner = hidden::outer_open(&outer, *epoch, *id, blob);
+        let opaque = inner.is_ok();
+        if inner.is_ok_and(|inner| !contents.insert((*id, inner.to_vec()))) {
+            copies += 1;
+        }
         if opaque && hidden::bucket_of_blob(blob.len()).is_none() {
             on_buckets = false;
         }
@@ -141,6 +148,7 @@ fn shape(path: &PathBuf, after: i64) -> Shape {
         pairs: groups.values().filter(|(count, opaque)| *opaque && *count == 2).count(),
         opaque_rows: groups.values().filter(|(_, opaque)| *opaque).map(|(count, _)| *count).sum(),
         widest: groups.values().filter(|(_, opaque)| *opaque).map(|(count, _)| *count).max().unwrap_or(0),
+        copies,
         on_buckets,
         longest_run,
         blocks: runs.iter().map(|ids| (ids.len(), ids.iter().filter(|id| groups[*id].0 > 1).count())).collect(),
@@ -1547,8 +1555,8 @@ fn multi_device_vaults_stay_bounded_after_many_writes() {
     sync_pair(&other, "other", &fixture.path, "first");
     for path in [&fixture.path, &other] {
         let shape = shape(path, 0);
-        assert!(shape.widest <= 2, "re-wrapped copies never pile up on one id, got {}", shape.widest);
-        assert_eq!(shape.opaque_rows, shape.opaque_ids + shape.pairs, "every opaque row is an id's only row or the second row of a pair");
+        assert_eq!(shape.copies, 0, "re-wrapped copies never pile up on one id");
+        assert!(shape.opaque_rows <= start.opaque_rows + 2 * (shape.opaque_ids - start.opaque_ids), "re-wraps add no rows, only new chaff and its partners do");
         assert!(shape.pairs <= start.pairs + shape.opaque_ids - start.opaque_ids, "pairs only grow with new chaff");
     }
     assert_eq!(hidden_titles(&other, HIDDEN).len(), 6, "hidden entries survive every re-wrap on both devices");

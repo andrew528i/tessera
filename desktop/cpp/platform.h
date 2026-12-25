@@ -17,6 +17,8 @@ void copySecret(const QString& text);
 bool clearSecretIf(const QString& text);
 QIcon trayIcon(int state);
 bool trayClickToggles();
+bool placesWindows();
+bool mouseHeld();
 void retranslate();
 bool useSoftwareWithoutOpenGL();
 

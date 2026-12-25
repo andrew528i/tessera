@@ -21,6 +21,8 @@
 #include <QtGui/QGuiApplication>
 #include <QtGui/QKeyEvent>
 #include <QtGui/QIcon>
+#include <QtGui/QScreen>
+#include <QtCore/QMargins>
 #include <QtGui/QWindow>
 #include <QtGui/QPainter>
 #include <QtGui/QPainterPath>
@@ -157,6 +159,25 @@ void releaseKeyboard()
     }
 }
 
+void place(QWindow* window, bool centred)
+{
+    if (!window->screen() || window->visibility() == QWindow::Maximized || window->visibility() == QWindow::FullScreen || window->visibility() == QWindow::Minimized) {
+        return;
+    }
+    const QRect room = window->screen()->availableGeometry();
+    const QMargins frame = window->frameMargins();
+    QRect shown = window->geometry().marginsAdded(frame);
+    if (centred) {
+        shown.moveCenter(room.center());
+    }
+    shown.moveLeft(qMax(room.left(), qMin(shown.left(), room.left() + room.width() - shown.width())));
+    shown.moveTop(qMax(room.top(), qMin(shown.top(), room.top() + room.height() - shown.height())));
+    const QPoint inside = shown.marginsRemoved(frame).topLeft();
+    if (inside != window->position()) {
+        window->setPosition(inside);
+    }
+}
+
 class WindowWatcher : public QObject {
 public:
     using QObject::QObject;
@@ -170,6 +191,14 @@ protected:
                 QTimer::singleShot(0, window, [window] { platform::applyWindow(window, g_dark.load()); });
                 QTimer::singleShot(300, window, [window] { platform::applyWindow(window, g_dark.load()); });
                 QTimer::singleShot(1500, window, [window] { platform::applyWindow(window, g_dark.load()); });
+            }
+        }
+        if (platform::placesWindows() && watched->objectName() == QStringLiteral("mainWindowObject")) {
+            auto* window = qobject_cast<QWindow*>(watched);
+            if (window && event->type() == QEvent::PlatformSurface && static_cast<QPlatformSurfaceEvent*>(event)->surfaceEventType() == QPlatformSurfaceEvent::SurfaceCreated) {
+                place(window, !QSettings().contains(QStringLiteral("x")));
+            } else if (window && event->type() == QEvent::Resize && !platform::mouseHeld()) {
+                QTimer::singleShot(0, window, [window] { place(window, false); });
             }
         }
         if (event->type() == QEvent::WindowActivate || event->type() == QEvent::WindowDeactivate || event->type() == QEvent::Show || event->type() == QEvent::Hide) {

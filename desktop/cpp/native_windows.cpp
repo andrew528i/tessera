@@ -113,6 +113,16 @@ bool trayClickToggles()
     return true;
 }
 
+bool placesWindows()
+{
+    return true;
+}
+
+bool mouseHeld()
+{
+    return (GetAsyncKeyState(GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON) & 0x8000) != 0;
+}
+
 void retranslate()
 {
 }

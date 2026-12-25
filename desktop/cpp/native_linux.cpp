@@ -175,6 +175,16 @@ bool trayClickToggles()
     return true;
 }
 
+bool placesWindows()
+{
+    return false;
+}
+
+bool mouseHeld()
+{
+    return false;
+}
+
 void retranslate()
 {
 }

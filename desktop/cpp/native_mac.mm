@@ -678,6 +678,16 @@ bool trayClickToggles()
     return false;
 }
 
+bool placesWindows()
+{
+    return true;
+}
+
+bool mouseHeld()
+{
+    return NSEvent.pressedMouseButtons != 0;
+}
+
 void retranslate()
 {
     retranslateMenuBar();

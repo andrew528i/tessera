@@ -13,10 +13,38 @@ function Save-Screen([string]$name) {
     $picture.Save((Join-Path (Resolve-Path $Shots).Path "$name.png"))
 }
 
+Add-Type -Name Native -Namespace Look -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out System.Drawing.Rectangle place);
+[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+'@ -ReferencedAssemblies System.Drawing.Primitives
+[Look.Native]::SetProcessDPIAware() | Out-Null
+
+function Assert-Centred([Diagnostics.Process]$process, [string]$when) {
+    $process.Refresh()
+    $edges = [System.Drawing.Rectangle]::Empty
+    [Look.Native]::GetWindowRect($process.MainWindowHandle, [ref]$edges) | Out-Null
+    $room = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+    $across = ($edges.X + $edges.Width) / 2 - ($room.Left + $room.Width / 2)
+    $down = ($edges.Y + $edges.Height) / 2 - ($room.Top + $room.Height / 2)
+    "$when`: window $($edges.X),$($edges.Y) to $($edges.Width),$($edges.Height), away from the middle by $across and $down"
+    if ([Math]::Abs($across) -gt 16 -or [Math]::Abs($down) -gt 16) { throw "$when`: the window is not in the middle" }
+}
+
+foreach ($scale in '1.25', '1.5', '2') {
+    $env:QT_SCALE_FACTOR = $scale
+    $scaled = Start-Process $program -PassThru
+    Start-Sleep 12
+    Assert-Centred $scaled "scale $scale"
+    Stop-Process -Force $scaled
+    Start-Sleep 3
+}
+$env:QT_SCALE_FACTOR = $null
+
 $desktop = Start-Process $program -PassThru -RedirectStandardError (Join-Path $Shots 'desktop.log')
 Start-Sleep 15
 if ($desktop.HasExited) { Get-Content (Join-Path $Shots 'desktop.log'); throw "Tessera Desktop ended with code $($desktop.ExitCode)" }
 Save-Screen 'first-start'
+Assert-Centred $desktop 'first start'
 $daemon = Get-CimInstance Win32_Process -Filter "Name = 'tesserad.exe'"
 if ($daemon.ParentProcessId -ne $desktop.Id) { throw 'the daemon is not a child of Tessera Desktop' }
 $tool = Join-Path $Programs 'tessera.exe'
@@ -31,10 +59,12 @@ $shell = New-Object -ComObject WScript.Shell
 $shell.AppActivate($desktop.Id) | Out-Null
 Start-Sleep 5
 Save-Screen 'locked'
+Assert-Centred $desktop 'locked'
 [System.Windows.Forms.SendKeys]::SendWait($password)
 [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
 Start-Sleep 8
 Save-Screen 'main'
+Assert-Centred $desktop 'unlocked'
 Start-Process $program -ArgumentList '--quick' -Wait
 Start-Sleep 5
 Save-Screen 'quick'

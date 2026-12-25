@@ -94,7 +94,7 @@ jobs:
       - name: Defender
         run: ./.github/report.ps1 { ./desktop/windows/scan.ps1 dist }
       - name: First start
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: ./.github/report.ps1 { ./desktop/windows/look.ps1 dist shots }
       - name: Installer
         if: always()

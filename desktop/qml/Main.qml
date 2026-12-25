@@ -139,6 +139,10 @@ Item {
                 overlay.setDetailsError(parsed.path || "", parsed.error || "")
             } else if (screen === "editorError") {
                 overlay.editorLoadFailed(parsed.path || "")
+            } else if (screen === "editorConflict") {
+                if (parsed.editor === "quick") {
+                    overlay.requestEditorReload(false)
+                }
             } else if (screen === "history") {
                 overlay.setHistory(parsed)
             } else if (screen === "historyVersion") {

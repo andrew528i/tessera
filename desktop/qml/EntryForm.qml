@@ -1088,7 +1088,7 @@ ColumnLayout {
             objectName: "saveEntryButton"
             variant: "primary"
             iconName: "check"
-            text: form.creating ? qsTr("Add entry") : qsTr("Save")
+            text: qsTr("Save")
             shortcut: form.shortcuts.save || ""
             enabled: form.canSave
             onClicked: form.submit()

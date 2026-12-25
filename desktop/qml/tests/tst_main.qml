@@ -80,6 +80,11 @@ TestCase {
         mouseClick(target, target.width / 2, target.height / 2)
     }
 
+    function answerImportRow(details) {
+        const view = named("mainImportExport")
+        main.setImportRowDetails({ "key": view.rowKey, "details": details })
+    }
+
     function settle() {
         wait(0)
         if (main && main.visible) {
@@ -1164,7 +1169,7 @@ TestCase {
         compare(named("importPreviewAlready").text, "Already in Tessera · 1")
         press("importPreviewRow:k1")
         compare(fake.last("previewImportRow")[4], "k1")
-        main.setImportRowDetails({
+        answerImportRow({
             "key": "k1", "title": "Shop", "status": { "kind": "conflict", "existing_id": "e1" },
             "fields": [
                 { "name": "username", "value": "me", "protected": false, "shown": "me", "masked": "me" },
@@ -1207,7 +1212,7 @@ TestCase {
         settle()
         verify(named("importPreviewTitle") === null || !named("importPreviewTitle").visible)
         press("importPreviewRow:k2")
-        main.setImportRowDetails({
+        answerImportRow({
             "key": "k2", "title": "New one", "status": { "kind": "new" },
             "fields": [{ "name": "username", "value": "you", "protected": false, "shown": "you", "masked": "you" }],
             "history": []
@@ -2370,6 +2375,10 @@ TestCase {
 
     function test_ctrl_a_and_shift_arrows_select_the_passwords_list() {
         settle()
+        main.selectAllVisible()
+        compare(fake.last("loadDetails"), ["loadDetails", "/Work/GitHub"], "the entry shown beside the selection is read, not left loading")
+        main.selectedPaths = []
+        main.selectedPath = ""
         mouseClick(named("entryRow:GitHub"), 20, 20)
         settle()
         keyClick(Qt.Key_Down, Qt.ShiftModifier)
@@ -4606,7 +4615,11 @@ TestCase {
         main.purgePath = "github"
         main.emptyTrashOpen = true
         tryVerify(() => opened().length === dialogs.length, 3000, "every question is open: " + opened())
+        const menu = findChild(main, "groupMenu")
+        menu.open()
+        tryVerify(() => menu.opened, 3000)
         main.clearSecrets()
+        tryVerify(() => !menu.visible, 3000, "an open menu closes too")
         tryVerify(() => opened().length === 0, 3000, "no question stays over the locked window: " + opened())
         compare(main.purgePath, "")
         verify(!main.emptyTrashOpen)
@@ -4639,6 +4652,26 @@ TestCase {
         tryVerify(() => main.creatingEntry, 3000, "the new entry opens once the edits are given up")
         verify(!main.editing)
         compare(fake.last("editEntry"), ["editEntry", ""])
+        main.setEditorValues("", {}, "", [])
+        verify(editor.visible && editor.creating)
+        compare(editor.title, "")
+        editor.title = "Half written"
+        named("entryRow:Mail").pickRow(0)
+        tryVerify(() => discard.opened, 3000, "choosing another entry asks too")
+        compare(main.selectedPath, "/Work/GitHub", "nothing is chosen before the answer")
+        press("discardAccept")
+        tryVerify(() => !discard.opened, 3000)
+        compare(main.selectedPath, "/Personal/Mail")
+        verify(!main.editing && !main.creatingEntry)
+        compare(fake.last("loadDetails"), ["loadDetails", "/Personal/Mail"])
+        main.startEdit()
+        main.setEditorValues("/Personal/Mail", { "username": "person" }, "rev", [])
+        editor.title = "Mail changed"
+        main.startNew("")
+        tryVerify(() => discard.opened, 3000)
+        main.clearSecrets()
+        tryVerify(() => !discard.opened, 3000, "the lock closes the question")
+        verify(!main.creatingEntry, "and does not go on with what was asked for")
     }
 
     function test_the_keyboard_opens_no_editor_while_the_vault_is_locked() {
@@ -4689,5 +4722,136 @@ TestCase {
         press("changePasswordLink")
         tryVerify(() => main.changePasswordDialog !== null && main.changePasswordDialog.opened, 3000, "the password change opens")
         compare(main.section, "settings")
+    }
+
+    function test_an_edit_that_met_another_change_keeps_both_and_can_be_saved() {
+        main.selectEntry("/Work/GitHub")
+        main.startEdit()
+        main.setEditorValues("/Work/GitHub", { "username": "octocat", "password": "old", "notes": "" }, "first", [])
+        settle()
+        const editor = named("mainEditor")
+        named("entryPasswordField").text = "mine"
+        main.handleScreen("editorConflict", { "editor": "main", "path": "/Work/GitHub" })
+        compare(fake.last("editEntry"), ["editEntry", "/Work/GitHub"])
+        main.setEditorValues("/Work/GitHub", { "username": "octocat", "password": "old", "notes": "theirs" }, "second", [])
+        settle()
+        compare(named("entryPasswordField").text, "mine")
+        compare(named("entryNotesField").text, "theirs")
+        editor.submit()
+        const request = JSON.parse(fake.last("saveEntryFrom")[2])
+        compare(request.snapshot, "second")
+        compare(request.values, { "password": "mine" })
+    }
+
+    function test_the_first_entry_is_written_in_the_middle_not_beside_a_hole() {
+        main.setEntries([], [])
+        main.startNew("")
+        main.setEditorValues("", {}, "", [])
+        settle()
+        const pane = named("detailsPane")
+        const page = named("passwordsView")
+        compare(pane.mapToItem(page, 0, 0).x, 0, "no empty column stands where the list would be")
+        compare(pane.width, page.width)
+        const editor = named("mainEditor")
+        fuzzyCompare(editor.mapToItem(pane, editor.width / 2, 0).x, pane.width / 2, 1)
+    }
+
+    function test_a_vault_on_one_computer_claims_no_sync() {
+        fake.info = Object.assign({}, fake.info, { "devices": 1 })
+        main.reloadStatus()
+        compare(main.statusLine(), "")
+        fake.info = Object.assign({}, fake.info, { "devices": 2 })
+        main.reloadStatus()
+        verify(main.statusLine().length > 0)
+    }
+
+    function test_long_values_can_be_read_in_full() {
+        const title = "An extremely long entry title that keeps going and going in every list"
+        const secret = "x7".repeat(40)
+        main.setEntries([{ "title": title, "path": "long", "kind": "login", "username": "a.very.long.username.that.does.not.fit@an-extremely-long-domain-name.example.com" }], [])
+        main.selectEntry("long")
+        main.setDetails("long", [
+            { "name": "username", "label": "Username", "value": "a.very.long.username.that.does.not.fit@an-extremely-long-domain-name.example.com" },
+            { "name": "password", "label": "Password", "value": secret, "secret": true }
+        ], [], "", 0)
+        settle()
+        press("detailsShowButton:password")
+        settle()
+        compare(named("detailsValue:password").text, secret)
+        for (const name of ["detailsTitle", "detailsValue:username", "detailsValue:password"]) {
+            verify(!named(name).truncated, name + " is shown in full")
+        }
+    }
+
+    function test_several_chosen_entries_say_how_many_instead_of_loading() {
+        main.selectAllVisible()
+        settle()
+        verify(!effectivelyVisible(named("detailsLoading")) && !effectivelyVisible(named("mainDetails")))
+        verify(effectivelyVisible(named("detailsEmpty")))
+        compare(named("detailsEmpty").text, "3 selected")
+        main.clearSelection()
+        verify(!effectivelyVisible(named("detailsEmpty")))
+    }
+
+    function test_focus_frames_belong_to_the_keyboard() {
+        main.keyboardUsed(false)
+        main.selectedPaths = ["/Work/GitHub", "/Work/GitLab"]
+        settle()
+        click(named("selectionClear"))
+        settle()
+        verify(named("mainEntryList").activeFocus)
+        verify(!named("entryListFocus").visible, "a mouse leaves no frame")
+        main.keyboardUsed(true)
+        verify(named("entryListFocus").visible)
+    }
+
+    function test_a_missing_background_service_is_said_instead_of_an_empty_window() {
+        fake.info = { "known": false, "unreachable": true, "vault": false, "unlocked": false }
+        main.clearSecrets()
+        main.reloadStatus()
+        settle()
+        tryVerify(() => effectivelyVisible(named("serviceDown")), 3000)
+        press("serviceDownRetry")
+        verify(fake.last("requestStatus") !== null)
+        fake.info = { "known": true, "unreachable": false, "vault": true, "unlocked": false }
+        main.reloadStatus()
+        settle()
+        verify(!effectivelyVisible(named("serviceDown")) && effectivelyVisible(named("mainUnlock")))
+    }
+
+    function many(count) {
+        return Array.from({ length: count }, (_, index) => ({ "title": "Site " + String(index).padStart(3, "0"), "path": "site" + index, "kind": "login", "group": index % 2 ? "Work" : "" }))
+    }
+
+    function test_a_refresh_of_the_list_keeps_the_place() {
+        const list = named("mainEntryList")
+        main.setEntries(many(200), ["Work"])
+        settle()
+        list.contentY = 3000
+        settle()
+        main.setEntries(many(200).map(entry => Object.assign(entry, { "recent": 1 })), ["Work"])
+        settle()
+        compare(Math.round(list.contentY), 3000, "nothing moves under the pointer")
+        main.setWebsiteIcon("example.com", "icon", 1)
+        settle()
+        compare(Math.round(list.contentY), 3000)
+    }
+
+    function test_a_saved_entry_is_found_and_shown_in_the_list() {
+        const list = named("mainEntryList")
+        main.setEntries(many(200), ["Work"])
+        main.currentGroup = "Work"
+        main.startNew("Work")
+        main.setEditorValues("", {}, "", [])
+        settle()
+        main.editorSaved("new")
+        main.setEntries(many(200).concat([{ "title": "Site 150 new", "path": "new", "kind": "login", "group": "" }]).sort((left, right) => left.title < right.title ? -1 : 1), ["Work"])
+        settle()
+        compare(main.selectedPath, "new", "a filter that hides the new entry gives way")
+        compare(main.currentGroup, "")
+        const row = named("entryRow:Site 150 new")
+        verify(row !== null && row.selected, "the row is there")
+        const top = row.mapToItem(list, 0, 0).y
+        verify(top >= 0 && top + row.height <= list.height, "and in sight: " + top)
     }
 }

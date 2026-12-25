@@ -147,7 +147,6 @@ Window {
     property bool newerFormatOpen: false
     property bool deleteConfirmOpen: false
     property var deleteConfirmPaths: []
-    property var importRowDetails: ({})
     readonly property string updateUrl: "https://andrew528i.github.io/tessera/"
     property bool duplicateOpen: false
     property string duplicatePath: ""
@@ -441,6 +440,12 @@ Window {
                 ready = true
             }
         }
+        if (status.unreachable === true) {
+            locked = true
+            form = "locked"
+            sized = true
+            ready = true
+        }
         const unlocked = !!(status.known && status.vault && status.unlocked)
         if (unlocked && !wasUnlocked) {
             lastError = ""
@@ -637,7 +642,6 @@ Window {
         renameDeviceOpen = false
         removeDeviceOpen = false
         newerFormatOpen = false
-        importRowDetails = ({})
         duplicateOpen = false
         totpOffer = null
         if (totpOfferDialog.opened) {
@@ -872,8 +876,7 @@ Window {
         const paths = main.filtered().map(entry => entry.path)
         main.selectedPaths = paths
         if (paths.length > 0 && main.selectedPath === "") {
-            main.selectedPath = paths[0]
-            main.detailsEntry = entries.find(entry => entry.path === paths[0]) || ({})
+            selectEntry(paths[0])
         }
     }
 
@@ -1158,6 +1161,11 @@ Window {
             if (data) {
                 main.setDetailsError(data.path || "", data.error || "")
             }
+        } else if (screen === "editorConflict") {
+            if (data.editor === "main" && editing && pendingEditorPath === data.path) {
+                pendingEditorReload = true
+                api.editEntry(data.path)
+            }
         } else if (screen === "editorError") {
             if (data && ((creatingEntry && (data.path || "") === "") || pendingEditorPath === (data.path || ""))) {
                 editing = false
@@ -1381,8 +1389,7 @@ Window {
     }
 
     function setImportRowDetails(details) {
-        importRowDetails = details || ({})
-        importExportPage.view.setRowDetails(importRowDetails)
+        importExportPage.view.setRowDetails(details)
     }
 
     function setPasswordChecked(ok, message) {
@@ -1859,6 +1866,20 @@ Window {
                         setupStepTimer.restart()
                         Qt.callLater(main.fit)
                     }
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                }
+
+                EmptyState {
+                    objectName: "serviceDown"
+                    visible: main.status.unreachable === true
+                    iconName: "alert"
+                    iconColor: theme.warning
+                    title: qsTr("Tessera cannot open your vault yet")
+                    text: qsTr("Its background service is not running. Tessera goes on by itself as soon as it runs. If this stays, restart the computer.")
+                    actionText: qsTr("Try again")
+                    actionObjectName: "serviceDownRetry"
+                    onActionTriggered: main.api.requestStatus()
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                 }

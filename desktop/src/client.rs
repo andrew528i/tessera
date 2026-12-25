@@ -1657,21 +1657,7 @@ mod tests {
         let path = vault.add("Mail", "", "me", "mail.example.com", "");
         let mut silent = Vec::new();
         for name in ["laptop", "tower"] {
-            let mut other = Daemon::empty();
-            let invited = vault.daemon.unlocked(&[json!({ "op": "invite", "name": name })]);
-            let paired = other.request(&[json!({ "op": "pair", "link": invited["ok"]["link"], "name": name })]);
-            assert!(paired.get("ok").is_some(), "{paired}");
-            let deadline = Instant::now() + Duration::from_secs(20);
-            let address = loop {
-                let known = vault.client.devices().unwrap().into_iter().find(|device| device.name == name).and_then(|device| device.addresses.first().cloned());
-                if let Some(address) = known {
-                    break address;
-                }
-                assert!(Instant::now() < deadline, "the address of {name} never came");
-                std::thread::sleep(Duration::from_millis(100));
-            };
-            other.kill();
-            silent.push(std::net::TcpListener::bind(address).unwrap());
+            silent.push(vault.daemon.silent_peer(name));
         }
         std::thread::scope(|scope| {
             let syncing = scope.spawn(|| vault.client.sync_now());

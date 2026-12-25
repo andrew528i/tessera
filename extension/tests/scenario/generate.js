@@ -6,7 +6,7 @@ const { NAMES } = require("./chain.js");
 
 const PAUSES = [0, 30, 200, 1000, 4500, 4500, 9000];
 
-function chainOf(seed) {
+function chainOf(seed, { live = false } = {}) {
   const roll = dice(seed);
   const steps = [];
   const site = () => (roll.chance(0.7) ? home : roll.pick(Object.keys(SITES)));
@@ -28,7 +28,7 @@ function chainOf(seed) {
     () => { add("open", page(roll.pick(["signup", "register"]))); typed(0); if (roll.chance(0.5)) { add("click", { number: 1 }); add("pick", { number: 0, keys: roll.chance(0.4) }); } else { typed(1); typed(2); } submit(); add("answer", { number: roll.below(3) }); },
     () => { add("open", page("change")); typed(0, { wrong: false }); if (roll.chance(0.5)) { add("click", { number: 1 }); add("pick", { number: 0, keys: roll.chance(0.4) }); } else { typed(1); typed(2); } submit(); add("answer", { number: roll.below(3) }); },
     () => { add("open", page("identifier")); if (roll.chance(0.5)) choose(); else typed(0); add("submit", { number: 0, outcome: roll.pick(["next", "spa"]) }); if (roll.chance(0.5)) choose(); else typed(0); submit(); add("answer", { number: roll.below(3) }); },
-    () => { add("open", page(roll.pick(["code", "card", "both"]))); choose(); },
+    () => { const kind = roll.pick(["code", "card", "both"]); add("open", live && kind === "card" ? { ...page(roll.chance(0.7) ? "framed" : "card"), site: "local" } : page(kind)); choose(); },
     () => { add("click", { number: number() }); },
     () => { typed(roll.chance(0.3) ? null : number()); },
     () => { submit(); },
@@ -62,7 +62,7 @@ function chainOf(seed) {
   for (let count = roll.below(5); count > 0; count -= 1) {
     have();
   }
-  if (roll.chance(0.2)) {
+  if (roll.chance(live ? 0.6 : 0.2)) {
     add("card", {}, 0);
   }
   const length = 2 + roll.below(5);

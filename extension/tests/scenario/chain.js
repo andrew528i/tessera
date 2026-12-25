@@ -71,6 +71,10 @@ class Chain {
     return this.tab?.page ?? null;
   }
 
+  get sees() {
+    return !this.world.live || !this.world.locked;
+  }
+
   get able() {
     const { world } = this;
     return world.running && world.helper && Boolean(this.tab?.content && !this.tab.content.orphan);
@@ -330,7 +334,7 @@ class Chain {
         return `press "Unlock Tessera" in the menu and unlock`;
       }
       case "lock":
-        if (world.locked) {
+        if (world.locked || !world.running) {
           return null;
         }
         await world.lock();
@@ -365,7 +369,7 @@ class Chain {
       case "elsewhere":
         return this.elsewhere(step);
       case "popup": {
-        if (!this.page || this.tab.loading) {
+        if (!this.page || this.tab.loading || world.live) {
           return null;
         }
         const rows = await world.openPopup();
@@ -474,6 +478,9 @@ class Chain {
   }
 
   elsewhere(step) {
+    if (!this.sees) {
+      return null;
+    }
     const entries = [...this.vault.values()];
     const entry = entries[step.number % (entries.length || 1)];
     this.lastVault = this.world.now;
@@ -518,8 +525,10 @@ class Chain {
         this.checkOne(tab);
       }
     }
-    this.checkVault();
-    this.checkGenerated(settled);
+    if (this.sees) {
+      this.checkVault();
+      this.checkGenerated(settled);
+    }
     if (settled && this.page?.root && !this.tab.loading) {
       this.checkMenu();
       this.checkHelp();
@@ -532,7 +541,7 @@ class Chain {
     const { heard } = this.world;
     const written = heard.slice(this.weighed).some(({ message }) => WRITING.has(message.op));
     this.weighed = heard.length;
-    if (!written && this.step.op !== "end") {
+    if (!written && !this.world.live && this.step.op !== "end") {
       return;
     }
     const now = this.stored();
@@ -710,6 +719,9 @@ class Chain {
       this.breach(this.away > menu.born ? "menu-behind" : "menu-locked", world.locked ? `Tessera is locked and the menu still shows ${view.state}` : "Tessera is unlocked and the menu still asks to unlock");
     }
     const titles = view.rows.map((row) => row.title);
+    if (JSON.stringify(view.rows.map(({ title, subtitle }) => [title, subtitle])).toLowerCase().includes(VEIL)) {
+      this.breach("hidden-space", "the menu shows an entry of the hidden space");
+    }
     if (view.state !== "list" || titles.includes("Strong password") || titles.includes(this.card)) {
       return;
     }
@@ -750,7 +762,7 @@ class Chain {
         ? !world.locked
         : kind === "code"
           ? !world.locked && this.here().some((entry) => entry.totp) && !watching.field.value
-          : CARD[kind] ? world.locked || Boolean(this.card) : false;
+          : CARD[kind] ? SITES[page.site].secure !== false && (world.locked || Boolean(this.card)) : false;
     if (helps && !this.tab.menu) {
       this.breach(page.options.shadow ? "silent-shadow" : watching.early ? "silent-early" : world.locked ? "silent-locked" : "silent", `Tessera shows nothing at ${this.describe(watching.field)} on ${SITES[page.site].host}, though ${world.locked ? "it is locked and could offer to unlock" : "it could help"}`);
     }
@@ -787,6 +799,9 @@ class Chain {
   }
 
   checkQuestion() {
+    if (!this.sees) {
+      return;
+    }
     const { world } = this;
     const asking = this.asks();
     const consent = this.consents.at(-1);

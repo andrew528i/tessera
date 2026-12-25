@@ -37,6 +37,7 @@ const PAGES = {
   code: { title: "Two-factor authentication", button: "Verify", fields: ["code"], next: "welcome" },
   card: { title: "Checkout", button: "Pay", fields: ["number", "expiry", "cvc", "holder"], next: "welcome" },
   both: { title: "Your account", forms: ["login", "signup"], next: "welcome" },
+  framed: { title: "Checkout", button: "Pay", fields: ["coupon"], frame: "card", next: "welcome" },
   welcome: { title: "Welcome", button: "Go", fields: ["search"], next: "welcome" },
 };
 
@@ -90,6 +91,11 @@ class Page {
     this.touchedAt = this.chain.world.now;
     const kinds = PAGES[kind].forms ?? [kind];
     this.root.innerHTML = kinds.map((name, group) => this.markup(name, group)).join("");
+    if (PAGES[kind].frame) {
+      const frame = window.document.createElement("iframe");
+      frame.src = `http://127.0.0.1:${window.location.port}/page.html#${encodeURIComponent(JSON.stringify({ site: this.site, kind: PAGES[kind].frame }))}`;
+      this.root.prepend(frame);
+    }
     this.known = [...this.root.querySelectorAll("input")];
     this.known.forEach((field) => this.watch(field));
     for (const box of this.root.querySelectorAll("form, .box")) {

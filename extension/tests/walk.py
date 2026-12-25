@@ -3,6 +3,7 @@ import http.server
 import json
 import os
 import pathlib
+import signal
 import subprocess
 import sys
 import tempfile
@@ -35,8 +36,13 @@ class Fox(Firefox):
         return self.system(INLINE)["notice"]
 
     def press_notice(self, label):
-        spot = self.notice()["buttons"][label]
+        spot = wait(f"the button {label}", lambda: (self.notice() or {}).get("buttons", {}).get(label))
         self.click(spot["x"], spot["y"])
+
+    def reload_extension(self):
+        self.m.context("chrome")
+        self.m.run("const { AddonManager } = ChromeUtils.importESModule('resource://gre/modules/AddonManager.sys.mjs'); return AddonManager.getAddonByID('tessera@panzer.dev').then((addon) => addon.reload()).then(() => true);")
+        self.m.context("content")
 
     def sleep_background(self):
         self.m.context("chrome")
@@ -69,6 +75,19 @@ class Brv(Brave):
 
     def press_notice(self, label):
         self.click(*self.inline()["buttons"][label])
+
+    def background(self, script):
+        targets = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{self.port}/json").read())
+        worker = next(target for target in targets if target["type"] == "service_worker" and CHROMIUM_ID in target["url"])
+        inside = Brave(self.port)
+        inside.socket = WebSocket(worker["webSocketDebuggerUrl"])
+        try:
+            return inside.call("Runtime.evaluate", expression=script, awaitPromise=True, returnByValue=True).get("result", {}).get("value")
+        finally:
+            inside.socket.sock.close()
+
+    def reload_extension(self):
+        self.background("setTimeout(() => chrome.runtime.reload(), 100), true")
 
     def sleep_background(self):
         targets = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{self.port}/json").read())
@@ -108,6 +127,10 @@ class Walk:
         self.daemon.terminate()
         self.daemon.wait(timeout=20)
 
+    def pause_daemon(self, seconds):
+        self.daemon.send_signal(signal.SIGSTOP)
+        threading.Timer(seconds, lambda: self.daemon.send_signal(signal.SIGCONT)).start()
+
     def lock(self):
         self.desk.call({"op": "lock"})
 
@@ -140,7 +163,7 @@ class Walk:
             firefox_profile(pathlib.Path(self.profile.name), 2835, self.arguments.dark, "en-US", 1.0)
             self.process = subprocess.Popen(
                 ["firefox", "--headless", "--marionette", "--remote-allow-system-access", "--no-remote", "--profile", self.profile.name, "about:blank"],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={**environment, "MOZ_HEADLESS": "1", "MOZ_HEADLESS_WIDTH": "1280", "MOZ_HEADLESS_HEIGHT": "860"})
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={**environment, "MOZ_HEADLESS": "1", "MOZ_REMOTE_ALLOW_SYSTEM_ACCESS": "1", "MOZ_HEADLESS_WIDTH": "1280", "MOZ_HEADLESS_HEIGHT": "860"})
             m = Marionette(2835)
             m.socket.settimeout(240)
             m.call("WebDriver:NewSession", capabilities={"pageLoadStrategy": "eager", "timeouts": {"pageLoad": 25000, "script": 60000}})
@@ -153,6 +176,9 @@ class Walk:
         hosts.mkdir(parents=True, exist_ok=True)
         self.written = [hosts / "dev.panzer.tessera.json"]
         self.written[0].write_text(json.dumps({"name": "dev.panzer.tessera", "description": "Tessera browser helper", "path": self.arguments.host, "type": "stdio", "allowed_origins": [f"chrome-extension://{CHROMIUM_ID}/"]}))
+        preferences = pathlib.Path(self.profile.name) / "Default/Preferences"
+        preferences.parent.mkdir(parents=True)
+        preferences.write_text(json.dumps({"extensions": {"ui": {"developer_mode": True}}}))
         self.process = subprocess.Popen(
             ["brave-browser", "--remote-debugging-port=9333", "--remote-allow-origins=*", f"--user-data-dir={self.profile.name}", f"--load-extension={self.arguments.extension}",
              "--no-first-run", "--no-default-browser-check", "--password-store=basic", "--window-size=1280,860", *(["--force-dark-mode"] if self.arguments.dark else []), "about:blank"],
@@ -168,6 +194,8 @@ class Walk:
         self.b.attach()
 
     def stop_browser(self):
+        if self.process is None:
+            return
         if self.arguments.browser == "firefox":
             try:
                 self.b.m.call("Marionette:Quit", flags=["eForceQuit"])
@@ -238,9 +266,10 @@ class Walk:
         servers = [http.server.ThreadingHTTPServer((address, PORT), functools.partial(Quiet, directory=str(pages))) for address in ("127.0.0.1", "127.0.0.2", "127.0.0.3")]
         for server in servers:
             threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.process = None
         self.start_daemon()
-        self.start_browser()
         try:
+            self.start_browser()
             for name, group in groups:
                 if self.only and name not in self.only:
                     continue

@@ -23,6 +23,11 @@
     return;
   }
 
+  globalThis.tesseraRetireFrame?.();
+  const life = new AbortController();
+  const heard = { capture: true, signal: life.signal };
+  const roots = new WeakSet();
+
   function send(message) {
     return runtime.sendMessage(message).catch(() => null);
   }
@@ -57,18 +62,24 @@
     if (state.field && event.composedPath()[0] === state.field && !state.open) {
       ask(true);
     }
-  }, true);
+  }, heard);
 
-  addEventListener("focusin", (event) => {
-    const target = event.composedPath()[0];
+  function entered(event) {
+    const path = event.composedPath();
+    for (const root of path.filter((node) => node instanceof ShadowRoot && !roots.has(node))) {
+      roots.add(root);
+      root.addEventListener("focusin", entered, heard);
+      root.addEventListener("focusout", departed, heard);
+    }
+    const target = path[0];
     if (target?.localName !== "input" || target === state.field) {
       return;
     }
     state.field = target;
     ask(performance.now() - state.pointed < GESTURE_MILLIS);
-  }, true);
+  }
 
-  addEventListener("focusout", () => {
+  function departed() {
     const left = state.field;
     setTimeout(() => {
       if (state.field !== left || (document.hasFocus() && focusedField() === left)) {
@@ -79,7 +90,10 @@
         send({ op: "frame-left" });
       }
     }, LEAVE_MILLIS);
-  }, true);
+  }
+
+  addEventListener("focusin", entered, heard);
+  addEventListener("focusout", departed, heard);
 
   addEventListener("keydown", (event) => {
     if (!event.isTrusted || !state.field || event.composedPath()[0] !== state.field || event.ctrlKey || event.metaKey || event.shiftKey) {
@@ -102,7 +116,7 @@
     }
     event.preventDefault();
     event.stopImmediatePropagation();
-  }, true);
+  }, heard);
 
   addEventListener("input", (event) => {
     if (!event.isTrusted) {
@@ -114,7 +128,9 @@
     if (state.open) {
       send({ op: "frame-dismiss" });
     }
-  }, true);
+  }, heard);
+
+  globalThis.tesseraRetireFrame = () => life.abort();
 
   runtime.onMessage.addListener((message, sender) => {
     if (sender.id !== runtime.id) {

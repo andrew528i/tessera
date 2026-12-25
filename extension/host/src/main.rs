@@ -25,6 +25,7 @@ const CHROMIUM_ORIGIN: &str = "chrome-extension://fmjicmdijbdlkanalofapibkigndfl
 const DESKTOP: &str = "dev.panzer.tessera.Desktop";
 const DESKTOP_PATH: &str = "/Desktop";
 const EXPIRING_SECONDS: u64 = 3;
+const PORTAL: &str = "xdg-desktop-portal";
 const BROWSERS: [&str; 10] = ["firefox", "librewolf", "waterfox", "floorp", "brave", "chrome", "chromium", "vivaldi", "msedge", "opera"];
 
 fn main() -> ExitCode {
@@ -66,7 +67,7 @@ fn started_by_browser() -> bool {
 
 fn browser_program(path: &Path) -> bool {
     let name = path.file_name().map(|name| name.to_string_lossy().to_lowercase()).unwrap_or_default();
-    BROWSERS.iter().any(|browser| name.contains(browser))
+    name == PORTAL || BROWSERS.iter().any(|browser| name.contains(browser))
 }
 
 fn answer(socket: &Path, command: Command, output: &mut impl std::io::Write) -> std::io::Result<()> {
@@ -287,10 +288,10 @@ mod tests {
 
     #[test]
     fn only_a_browser_program_may_be_the_parent() {
-        for browser in ["/usr/lib64/firefox/firefox", "/nix/store/x-firefox/bin/.firefox-wrapped", "/opt/brave.com/brave/brave", "/usr/lib/chromium/chromium", "/opt/google/chrome/chrome"] {
+        for browser in ["/usr/lib64/firefox/firefox", "/nix/store/x-firefox/bin/.firefox-wrapped", "/opt/brave.com/brave/brave", "/usr/lib/chromium/chromium", "/opt/google/chrome/chrome", "/usr/libexec/xdg-desktop-portal"] {
             assert!(browser_program(Path::new(browser)), "{browser}");
         }
-        for other in ["/usr/bin/python3.13", "/usr/bin/bash", "/usr/bin/node", "/home/alex/.local/bin/stealer"] {
+        for other in ["/usr/bin/python3.13", "/usr/bin/bash", "/usr/bin/node", "/home/alex/.local/bin/stealer", "/home/alex/xdg-desktop-portal-stealer"] {
             assert!(!browser_program(Path::new(other)), "{other}");
         }
     }

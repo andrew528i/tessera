@@ -2,6 +2,7 @@
 
 const HOST = "dev.panzer.tessera";
 const CLEAR_SECONDS = 15;
+const ANSWER_MILLIS = 12 * 1000;
 const GUIDE = "https://github.com/andrew528i/tessera/blob/master/docs/browser.md";
 const extension = globalThis.browser ?? globalThis.chrome;
 const text = (name, ...values) => extension.i18n.getMessage(name, values);
@@ -43,11 +44,17 @@ async function browserName() {
 }
 
 async function ask(message) {
+  let timer = 0;
   try {
     const request = message.op === "judge" ? message : { ...message, token: await pairingKey() };
-    return (await extension.runtime.sendNativeMessage(HOST, request)) ?? { error: "failed" };
+    const late = new Promise((done) => {
+      timer = setTimeout(() => done({ error: "failed" }), ANSWER_MILLIS);
+    });
+    return (await Promise.race([extension.runtime.sendNativeMessage(HOST, request), late])) ?? { error: "failed" };
   } catch {
     return { error: "missing" };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -86,10 +93,10 @@ async function settled(read) {
   return last;
 }
 
-function settledPage(tabId, origin) {
+function settledPage(tabId, origin, opened) {
   return settled(async () => {
     const page = await inPage(tabId, "describe");
-    return page?.origin === origin ? page : null;
+    return page?.origin === origin && page.opened === opened ? page : null;
   });
 }
 
@@ -113,9 +120,9 @@ function fillRequest(origin, login, page, anchor) {
   return request;
 }
 
-async function fillTab(tabId, origin, login, { anchor = null } = {}) {
+async function fillTab(tabId, origin, login, { anchor = null, opened = null } = {}) {
   const page = await inPage(tabId, "describe");
-  if (!page || page.origin !== origin) {
+  if (!page || page.origin !== origin || (opened && page.opened !== opened)) {
     return "changed";
   }
   const reply = await ask(fillRequest(origin, login, page, anchor));

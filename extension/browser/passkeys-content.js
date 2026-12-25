@@ -7,6 +7,7 @@
   const SHEET_WIDTH = 360;
   const SHEET_HEIGHT = { least: 120, most: 420 };
   const SETTLE_MILLIS = 400;
+  document.querySelectorAll("tessera-passkey").forEach((left) => left.remove());
   const host = tesseraHost("tessera-passkey");
   const shadow = host.attachShadow({ mode: "closed" });
   const style = document.createElement("style");

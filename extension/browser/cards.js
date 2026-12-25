@@ -191,7 +191,7 @@ async function clickedCardField(tabId, target) {
     const judged = await ask({ op: "judge", origin: target.origin, form: form.form });
     const role = judged.ok?.roles[at];
     if (cardRole(role)) {
-      return { role, anchor: form.places[at].index };
+      return { role, anchor: form.places[at].index, opened: form.opened };
     }
     if (form.places.length > SPLIT_FIELDS) {
       return null;

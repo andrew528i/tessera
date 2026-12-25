@@ -207,7 +207,7 @@ async function fill(login) {
   const outcome = await fillTab(view.tab.id, view.origin, login);
   view.busy = false;
   if (outcome === "filled" || outcome === "partly") {
-    await extension.runtime.sendMessage({ op: "filled", tabId: view.tab.id, origin: view.origin, login: { id: login.id, totp: login.totp }, partial: outcome === "partly" }).catch(() => {});
+    await extension.runtime.sendMessage({ op: "filled", tabId: view.tab.id, origin: view.origin, login: { id: login.id, username: login.username, totp: login.totp }, partial: outcome === "partly" }).catch(() => {});
     window.close();
     return;
   }
@@ -237,7 +237,10 @@ async function copy(login, field) {
 }
 
 async function loadCards() {
-  view.cards ??= ((await ask({ op: "cards" })).ok ?? []).map((card) => ({ ...card, card: true }));
+  if (!view.cards) {
+    const copies = (await ask({ op: "card_value", id: "0".repeat(32), field: "number" })).error !== "invalid";
+    view.cards = copies ? ((await ask({ op: "cards" })).ok ?? []).map((card) => ({ ...card, card: true })) : [];
+  }
   return view.cards;
 }
 

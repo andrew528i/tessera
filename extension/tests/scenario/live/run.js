@@ -162,6 +162,9 @@ async function main() {
       }
     }
     browser.said.length = 0;
+    if (process.env.SCENARIO_TRACE) {
+      fs.appendFileSync(process.env.SCENARIO_TRACE, `${BROWSER}, ${saved?.name ?? seed}: ${found.error?.message ?? "fine"}\n  ${found.chain.log.join("\n  ")}\n`);
+    }
   }
   const words = [...totals].map(([rule, times]) => `${rule} ${times}`).join(", ") || "no rule broken";
   process.stderr.write(`${BROWSER} scenarios: ${count} random chains, ${steps} steps in ${Math.round((Date.now() - began) / 1000)} s: ${words}\n`);

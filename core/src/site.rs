@@ -2,48 +2,24 @@ const MAX_HOST: usize = 253;
 
 const SECOND_LEVEL: [&str; 10] = ["co", "com", "org", "net", "gov", "ac", "edu", "or", "ne", "go"];
 
-const SHARED_HOSTING: [&str; 17] = [
-    "github.io",
-    "gitlab.io",
-    "vercel.app",
-    "netlify.app",
-    "pages.dev",
-    "herokuapp.com",
-    "blogspot.com",
-    "web.app",
-    "firebaseapp.com",
-    "azurewebsites.net",
-    "cloudfront.net",
-    "appspot.com",
-    "onrender.com",
-    "fly.dev",
-    "notion.site",
-    "surge.sh",
-    "glitch.me",
-];
+const UNLISTED: [&str; 1] = ["glitch.me"];
+
+fn shared(domain: &str) -> bool {
+    UNLISTED.contains(&domain) || domain.split_once('.').is_some_and(|(label, country)| country.len() == 2 && SECOND_LEVEL.contains(&label))
+}
 
 pub fn base(host: &str) -> String {
     if address(host) {
         return host.to_owned();
     }
     let lower = host.to_lowercase();
-    let labels: Vec<&str> = lower.trim_matches('.').split('.').filter(|label| !label.is_empty()).collect();
-    if labels.len() <= 2 {
-        return labels.join(".");
+    let name = lower.split('.').filter(|label| !label.is_empty()).collect::<Vec<_>>().join(".");
+    let domain = psl::domain_str(&name).unwrap_or(&name);
+    if !shared(domain) {
+        return domain.to_owned();
     }
-    let last = labels.len() - 1;
-    let suffix = format!("{}.{}", labels[last - 1], labels[last]);
-    let keep = if SHARED_HOSTING.contains(&suffix.as_str())
-        || (labels[last].len() == 2 && SECOND_LEVEL.contains(&labels[last - 1]))
-    {
-        3
-    } else {
-        2
-    };
-    if labels.len() <= keep {
-        return labels.join(".");
-    }
-    labels[labels.len() - keep..].join(".")
+    let owner = name.strip_suffix(domain).and_then(|rest| rest.trim_end_matches('.').rsplit('.').next()).filter(|label| !label.is_empty());
+    owner.map_or_else(|| domain.to_owned(), |label| format!("{label}.{domain}"))
 }
 
 pub fn host(url: &str) -> String {
@@ -237,6 +213,29 @@ mod tests {
         assert!(!same_site("one.vercel.app", "two.vercel.app"));
         assert!(same_site("shop.netlify.app", "www.shop.netlify.app"));
         assert!(!same_site("github.com", "alice.github.io"));
+    }
+
+    #[test]
+    fn neighbours_under_a_public_suffix_are_different_sites() {
+        for suffix in ["me.uk", "myshopify.com", "workers.dev", "s3.amazonaws.com", "ngrok-free.app", "co.uk", "com.br", "github.io", "gitlab.io", "vercel.app", "netlify.app", "pages.dev", "herokuapp.com", "blogspot.com", "web.app", "firebaseapp.com", "azurewebsites.net", "cloudfront.net", "appspot.com", "onrender.com", "fly.dev", "notion.site", "surge.sh", "glitch.me", "co.cc", "co.tv", "com.be"] {
+            assert!(!same_site(&format!("alice.{suffix}"), &format!("bob.{suffix}")), "{suffix}");
+            assert!(same_site(&format!("alice.{suffix}"), &format!("login.alice.{suffix}")), "{suffix}");
+            assert!(!same_site(&format!("alice.{suffix}"), suffix), "{suffix}");
+            assert_eq!(base(suffix), suffix);
+        }
+    }
+
+    #[test]
+    fn local_names_and_international_names_keep_their_site() {
+        assert_eq!(base("localhost"), "localhost");
+        assert_eq!(base("intranet"), "intranet");
+        assert!(!same_site("intranet", "wiki"));
+        assert!(same_site("nas.home.lan", "router.home.lan"));
+        assert!(!same_site("192.168.1.1", "192.168.1.2"));
+        assert!(same_site("shop.müller.de", "müller.de"));
+        assert!(same_site("shop.xn--mller-kva.de", "xn--mller-kva.de"));
+        assert!(same_site("почта.пример.рф", "пример.рф"));
+        assert!(same_site("a.xn--e1afmkfd.xn--p1ai", "b.xn--e1afmkfd.xn--p1ai"));
     }
 
     #[test]

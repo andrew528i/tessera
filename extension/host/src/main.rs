@@ -88,6 +88,7 @@ fn answer(socket: &Path, command: Command, output: &mut impl std::io::Write) -> 
         Command::Editable { token, id } => send(output, call::<PageEditView>(socket, &Request::PageEditable { token, id })),
         Command::Edit { token, id, changes } => send(output, call::<PageEdited>(socket, &Request::PageEdit { token, id, changes })),
         Command::Generate { token } => send(output, generate(socket, token)),
+        Command::KeepGenerated { token, origin, password } => send(output, call::<()>(socket, &Request::PageKeepGenerated { token, origin, password })),
         Command::Judge { origin, page, previous } => send(output, Ok::<_, &str>(judge(&origin, &page, previous.as_deref()))),
         Command::Fill { token, origin, id, page, anchor, code } => send(output, fill(socket, token, origin, id, &page, anchor, code)),
         Command::FillCard { token, origin, id, page, anchor } => send(output, fill_card(socket, token, &origin, id, &page, anchor)),

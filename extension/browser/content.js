@@ -15,6 +15,8 @@
   const LOCKED_MILLIS = 120000;
   const RETRY_SAVE_MILLIS = 2000;
   const SENT_MILLIS = 3000;
+  const HELD_MILLIS = 30000;
+  const HELD_POLL_MILLIS = 400;
   const SEEN_MILLIS = 1500;
   const CODE_BOXES = 4;
   const LIKELY = /pass|login|log-in|signin|sign-in|user|email|e-mail|mail|account|ident|phone|otp|one-time|2fa|code|card|cc-|cvc|cvv|csc|expir|логин|почт|пароль|карт|passwort|kennwort|benutzer|correo|contraseña|tarjeta|mot de passe|identifiant|carte|utente|carta|hasło|karta|senha|cartão|パスワード|メール|カード/i;
@@ -60,11 +62,15 @@
     shownAt: 0,
     scanning: false,
     again: false,
+    forced: false,
     signature: null,
     retry: false,
     retried: 0,
     locked: false,
     lockedOffered: false,
+    explained: null,
+    clicked: false,
+    judged: null,
     invited: null,
     asked: false,
     highlightKey: null,
@@ -77,27 +83,35 @@
   };
   const gesture = { target: null, at: -Infinity, tabbed: -Infinity };
   const sent = { values: [], timer: 0 };
+  const held = { password: "", until: 0, timer: 0 };
   const dismissed = new WeakSet();
   const presented = new WeakSet();
   const listening = new WeakSet();
 
   function offerFor(role, reply) {
     if (reply.locked) {
-      return role?.startsWith("card_") ? "card" : LOGIN_ROLES.has(role) ? "login" : null;
+      return role?.startsWith("card_") ? "card" : role === "new_password" ? "generate" : LOGIN_ROLES.has(role) || role === "code" ? "login" : null;
     }
     if (LOGIN_ROLES.has(role)) {
-      return reply.logins > 0 || reply.continued ? "login" : null;
+      return "login";
     }
     if (role === "code") {
-      return reply.continued?.totp || reply.codes ? "login" : null;
+      return reply.continued?.totp || reply.codes || reply.problem ? "login" : null;
     }
     if (role === "new_password") {
-      return reply.generate ? "generate" : null;
+      return reply.generate || reply.problem ? "generate" : null;
     }
     if (role && (role.startsWith("card_") || role.startsWith("billing_"))) {
       return reply.cards > 0 ? "card" : null;
     }
     return null;
+  }
+
+  function explains(role, reply) {
+    if (reply.problem) {
+      return reply.problem;
+    }
+    return LOGIN_ROLES.has(role) && !reply.locked && !reply.logins && !reply.continued ? (reply.never ? "never" : "empty") : null;
   }
 
   function worthAsking(form) {
@@ -111,9 +125,18 @@
     );
   }
 
+  function wording(page) {
+    return JSON.stringify([page.signature, page.form.screen, page.form.buttons, page.form.fields.map((field) => field.autocomplete)]);
+  }
+
+  function stale() {
+    return state.retry && Date.now() - state.retried > RETRY_MILLIS;
+  }
+
   async function scan(force = false) {
     if (state.scanning) {
       state.again = true;
+      state.forced ||= force;
       return;
     }
     state.scanning = true;
@@ -123,6 +146,7 @@
         return;
       }
       state.signature = page.signature;
+      state.judged = wording(page);
       const elements = tesseraPage("elements");
       elements.forEach((element) => listen(element.ownerDocument));
       if (!page.form.fields.length || !worthAsking(page.form)) {
@@ -133,10 +157,11 @@
         return;
       }
       const reply = await runtime.sendMessage({ op: "inline", form: page.form });
-      state.retry = Boolean(reply?.retry);
+      state.retry = !reply || Boolean(reply.retry);
       state.retried = Date.now();
       state.locked = Boolean(reply?.locked);
-      state.planned = (reply?.roles ?? []).map((role, index) => ({ index, role, offer: offerFor(role, reply) })).filter((plan) => plan.role);
+      state.lockedOffered &&= state.locked;
+      state.planned = (reply?.roles ?? []).map((role, index) => ({ index, role, offer: offerFor(role, reply), explains: explains(role, reply) })).filter((plan) => plan.role);
       remap(elements);
       const active = deepActive();
       if (active && state.offers.has(active)) {
@@ -158,24 +183,42 @@
     } finally {
       state.scanning = false;
       if (state.again) {
+        const forced = state.forced;
         state.again = false;
-        scan();
+        state.forced = false;
+        scan(forced);
       }
     }
   }
 
   function remap(elements) {
+    const before = state.known;
     state.elements = elements;
     state.known = new Map(state.planned.filter((plan) => elements[plan.index]).map((plan) => [elements[plan.index], plan]));
     state.offers = new Map([...state.known].filter(([, plan]) => plan.offer));
+    for (const [element, plan] of state.known) {
+      if (before.has(element) && before.get(element).role !== plan.role) {
+        [presented, dismissed, globalThis.tesseraTypedFields, globalThis.tesseraFilledFields].forEach((fields) => fields?.delete(element));
+      }
+    }
   }
 
   function refresh() {
-    if (tesseraPage("describe").signature !== state.signature) {
-      return false;
+    const page = tesseraPage("describe");
+    if (page.signature === state.signature) {
+      remap(tesseraPage("elements"));
     }
-    remap(tesseraPage("elements"));
-    return true;
+    return wording(page) === state.judged;
+  }
+
+  function offerNow(target) {
+    const same = refresh();
+    const offer = state.offers.get(target);
+    if (same && offer && !offer.explains && !stale()) {
+      invite();
+    } else {
+      scan(!same || state.known.has(target) || stale());
+    }
   }
 
   function deepActive() {
@@ -255,12 +298,17 @@
     if (!offer || state.invited !== field || field.localName !== "input" || dismissed.has(field) || globalThis.tesseraFilledFields?.has(field) || state.menu) {
       return;
     }
-    if (state.locked) {
-      if (state.lockedOffered) {
+    if (offer.explains) {
+      if (!state.clicked || offer.explains === "never" || state.explained === offer.explains) {
         return;
       }
-      state.lockedOffered = true;
+      state.explained = offer.explains;
+    } else if (state.locked && !state.asked) {
+      if (state.lockedOffered || !LOGIN_ROLES.has(offer.role)) {
+        return;
+      }
     }
+    state.lockedOffered ||= state.locked;
     if (!state.asked) {
       presented.add(field);
     }
@@ -442,6 +490,7 @@
     const entry = [message.title, message.username].filter(Boolean).join(" · ");
     const kinds = {
       locked: { title: text("lockedSaveTitle"), detail: who, actions: [{ label: text("unlock"), run: answer("unlock"), primary: true, stay: true }, later], millis: LOCKED_MILLIS },
+      either: { title: text("eitherAsk", message.host, entry), detail: "", actions: [{ label: text("saveNew"), run: answer("save"), primary: true }, { label: text("updatePassword"), run: answer("update") }, later], millis: ASK_MILLIS },
       save: { title: text("saveAsk"), detail: who, actions: [{ label: text("saveLogin"), run: answer("save"), primary: true }, later, { label: text("neverSite"), run: answer("never") }], millis: ASK_MILLIS },
       update: { title: text("updateAsk", message.username || message.title || message.host, message.host), detail: message.host.startsWith(message.title) ? "" : message.title, actions: [{ label: text("updatePassword"), run: answer("update"), primary: true }, later], millis: ASK_MILLIS },
       created: { title: text("savedTitle"), detail: entry, actions: message.saved ? [{ label: text("undoFill"), run: answer("undo") }] : [], millis: NOTICE_MILLIS },
@@ -481,11 +530,13 @@
     return token === state.token && tesseraUncovered(state.menu, host, MENU_WIDTH - 1, 60);
   }
 
-  function aimed(target) {
-    const now = performance.now();
+  function clicked(target) {
     const pointed = gesture.target;
-    return now - gesture.tabbed < GESTURE_MILLIS ||
-      (Boolean(pointed) && now - gesture.at < GESTURE_MILLIS && (pointed === target || [...(target.labels ?? [])].some((label) => label.contains(pointed))));
+    return Boolean(pointed) && performance.now() - gesture.at < GESTURE_MILLIS && (pointed === target || [...(target.labels ?? [])].some((label) => label.contains(pointed)));
+  }
+
+  function aimed(target) {
+    return performance.now() - gesture.tabbed < GESTURE_MILLIS || clicked(target);
   }
 
   function byUser(target) {
@@ -511,14 +562,8 @@
     state.field = target;
     state.invited = user || presentable(target) ? target : null;
     state.asked = user;
-    if (!state.offers.has(target) && state.planned.length) {
-      refresh();
-    }
-    if (state.offers.has(target)) {
-      invite();
-    } else {
-      scan(state.known.has(target) || (state.retry && Date.now() - state.retried > RETRY_MILLIS));
-    }
+    state.clicked = clicked(target);
+    offerNow(target);
   }
 
   function blurred(event) {
@@ -534,20 +579,64 @@
     }, 150);
   }
 
-  function submitting(root) {
+  function submitting(root, sure = true) {
     const page = tesseraPage("describe");
     const inputs = tesseraPage("elements");
     const values = inputs.map((field) => (field.localName === "input" && (!root || root.contains(field)) ? field.value.slice(0, 1024) : ""));
     const again = values.length === sent.values.length && values.every((value, index) => value === sent.values[index]);
-    if (!values.some(Boolean) || again || !page.form.fields.length) {
+    const password = inputs.findLast((field, index) => values[index] && (field.type === "password" || /password/i.test(field.autocomplete)));
+    if (!values.some(Boolean) || !page.form.fields.length || (again && (sure || !password))) {
       return;
     }
+    if (!sure && password) {
+      runtime.sendMessage({ op: "submitted", form: page.form, values, held: true }).catch(() => {});
+      hold(password.value);
+      return;
+    }
+    hold("");
     sent.values = values;
     clearTimeout(sent.timer);
     sent.timer = setTimeout(() => {
       sent.values = [];
     }, SENT_MILLIS);
     runtime.sendMessage({ op: "submitted", form: page.form, values }).catch(() => {});
+  }
+
+  function hold(password) {
+    clearInterval(held.timer);
+    held.password = password;
+    held.until = Date.now() + HELD_MILLIS;
+    if (!password) {
+      return;
+    }
+    held.timer = setInterval(() => {
+      const expired = Date.now() > held.until;
+      if (!expired && tesseraPage("elements").some((field) => field.type === "password" || field.value === held.password)) {
+        return;
+      }
+      hold("");
+      runtime.sendMessage({ op: "released", wanted: !expired }).catch(() => {});
+    }, HELD_POLL_MILLIS);
+  }
+
+  function leaving(link) {
+    return Boolean(link) && /^https?:$/.test(link.protocol) && link.href.split("#")[0] !== location.href.split("#")[0];
+  }
+
+  function activated(target) {
+    const button = target.closest?.("button, input[type=submit], input[type=image], [role=button]");
+    const form = button?.closest("form");
+    const link = target.closest?.("a[href]");
+    if (form && (button.type === "submit" || button.type === "image")) {
+      submitting(form);
+    } else if (leaving(link)) {
+      if (held.password) {
+        hold("");
+        runtime.sendMessage({ op: "released", wanted: false }).catch(() => {});
+      }
+    } else if (state.elements.some((field) => field.value) && !target.closest?.("input, select, textarea, label")) {
+      submitting(target.closest?.("form"), false);
+    }
   }
 
   function submitted(event) {
@@ -564,11 +653,7 @@
     if (target === host || event.composedPath().includes(host)) {
       return;
     }
-    const button = target.closest?.("button, input[type=submit], input[type=image], [role=button]");
-    const form = button?.closest("form");
-    if (button && (form ? button.type === "submit" || button.localName === "input" : button.textContent.trim())) {
-      submitting(form);
-    }
+    activated(target);
     gesture.target = target;
     gesture.at = performance.now();
     if (!state.notice?.classList.contains("ask")) {
@@ -582,11 +667,8 @@
     if (target === state.field) {
       state.invited = target;
       state.asked = true;
-      if (state.offers.has(target)) {
-        invite();
-      } else if (state.known.has(target)) {
-        scan(true);
-      }
+      state.clicked = true;
+      offerNow(target);
     }
   }
 
@@ -599,6 +681,9 @@
       return;
     }
     const at = event.composedPath()[0];
+    if ((event.key === "Enter" || event.key === " ") && at.localName !== "input" && at.localName !== "textarea" && !at.isContentEditable) {
+      activated(at);
+    }
     if (event.key === "Enter" && state.known.has(at) && !(state.menu && (state.highlighted || state.highlightKey))) {
       submitting(at.form);
     }
@@ -614,12 +699,14 @@
         globalThis.tesseraFilledFields?.delete(state.field);
         state.invited = state.field;
         state.asked = true;
-        if (state.offers.has(state.field)) {
+        state.clicked = event.altKey;
+        const offer = state.offers.get(state.field);
+        if (offer && (!offer.explains || event.altKey)) {
           openMenu(key);
           return true;
         }
         state.highlightKey = key;
-        scan(state.known.has(state.field));
+        offerNow(state.field);
         return event.altKey;
       }
       if (state.menu && plain && arrow) {
@@ -752,6 +839,10 @@
       codeFilled(message);
     } else if (message?.op === "prompt" && typeof message.id === "string") {
       prompted(message);
+    } else if (message?.op === "prompt-gone") {
+      if (state.notice && state.noticeId === message.id) {
+        closeNotice();
+      }
     } else if (message?.op === "highlight" && state.menu && message.token === state.token) {
       state.highlighted = true;
     } else if (message?.op === "close") {

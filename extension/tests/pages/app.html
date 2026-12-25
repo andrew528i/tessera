@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Sign in</title></head>
+<body>
+  <main id="app"></main>
+  <script>
+    const query = new URLSearchParams(location.search);
+    const submit = {
+      submit: '<button type="submit" id="go">Sign in</button>',
+      button: '<button type="button" id="go">Sign in</button>',
+      role: '<div role="button" tabindex="0" id="go">Sign in</div>',
+      link: '<a href="#" id="go">Sign in</a>',
+      plain: '<div id="go" style="cursor:pointer;display:inline-block">Sign in</div>',
+    }[query.get("button") ?? "submit"];
+    const app = document.getElementById("app");
+    const fields = `<h1>Sign in</h1><p id="error"></p><label>Email <input id="username" type="email" name="email" autocomplete="username"></label><label>Password <input id="password" type="password" name="password" autocomplete="current-password"></label><button type="button" id="show">Show</button> <a href="#" id="forgot">Forgot password?</a> ${submit}`;
+    app.innerHTML = query.has("formless") ? `<div class="card">${fields}</div>` : `<form>${fields}</form>`;
+    const enter = () => {
+      if (document.getElementById("password").value.startsWith("wrong")) {
+        document.getElementById("error").textContent = "Wrong email or password";
+        return;
+      }
+      if (query.has("away")) {
+        location.href = "welcome.html";
+        return;
+      }
+      history.pushState({}, "", "#inbox");
+      setTimeout(() => { app.innerHTML = "<h1>Inbox</h1>"; }, 300);
+    };
+    document.querySelector("form")?.addEventListener("submit", (event) => { event.preventDefault(); enter(); });
+    const go = document.getElementById("go");
+    if (go.type !== "submit" || query.has("formless")) {
+      go.addEventListener("click", (event) => { event.preventDefault(); enter(); });
+      go.addEventListener("keydown", (event) => { if (event.key === "Enter" && go.localName === "div") enter(); });
+    }
+    document.getElementById("show").addEventListener("click", () => {
+      const field = document.getElementById("password");
+      field.type = field.type === "password" ? "text" : "password";
+    });
+    document.getElementById("forgot").addEventListener("click", (event) => event.preventDefault());
+  </script>
+</body>
+</html>

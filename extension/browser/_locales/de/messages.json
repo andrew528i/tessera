@@ -191,7 +191,7 @@
     "message": "Tessera ist nicht erreichbar"
   },
   "missingBody": {
-    "message": "Der Browser kann den Browser-Helfer von Tessera nicht starten. Installieren Sie ihn wie in der Anleitung beschrieben und starten Sie den Browser neu."
+    "message": "Dieser Browser ist noch nicht mit der Tessera-App verbunden. Die Anleitung zeigt, wie es geht."
   },
   "notRunningTitle": {
     "message": "Der Tessera-Daemon läuft nicht"
@@ -394,7 +394,7 @@
     "message": "Tessera konnte nicht geöffnet werden. Öffnen Sie es über Ihre Apps und entsperren Sie es."
   },
   "menuEmptyBody": {
-    "message": "Fügen Sie in der Tessera-App eine mit der Adresse dieser Website hinzu."
+    "message": "Melden Sie sich wie gewohnt an: Tessera bietet danach an, die Anmeldung zu speichern."
   },
   "noCardsTitle": {
     "message": "Keine Karten gespeichert"
@@ -426,6 +426,20 @@
         "content": "$2"
       }
     }
+  },
+  "eitherAsk": {
+    "message": "Neue Anmeldung für $SITE$ speichern oder „$ENTRY$“ aktualisieren?",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "entry": {
+        "content": "$2"
+      }
+    }
+  },
+  "saveNew": {
+    "message": "Neu speichern"
   },
   "saveLogin": {
     "message": "Speichern"

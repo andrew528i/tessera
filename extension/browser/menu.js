@@ -106,6 +106,10 @@ function filtered(items) {
 
 function filter(text) {
   menu.query = text;
+  if (!node("state").hidden && node("state").dataset.state !== "loading") {
+    extension.runtime.sendMessage({ op: "menu-close", token }).catch(() => {});
+    return;
+  }
   if (!menu.all) {
     return;
   }

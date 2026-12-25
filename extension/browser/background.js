@@ -8,9 +8,10 @@ const REMEMBER_MILLIS = 5 * 60 * 1000;
 const REFILL_MILLIS = 2500;
 const MENU = extension.runtime.getURL("menu.html");
 const POPUP = extension.runtime.getURL("popup.html");
-const LOCKED_ROLES = new Set(["username", "password"]);
+const LOGIN_ROLES = new Set(["username", "password", "new_password", "code"]);
 const PROMPT_MILLIS = 2 * 60 * 1000;
-const QUESTIONS = new Set(["save", "update", "locked"]);
+const QUESTIONS = new Set(["save", "either", "update", "locked"]);
+const HELD_MILLIS = 30 * 1000;
 const clearing = new Map();
 const submissions = new Map();
 
@@ -62,6 +63,10 @@ function phoneFirst(logins, phone) {
   return phone ? [...logins].sort((left, right) => phoneLike(right.username) - phoneLike(left.username)) : logins;
 }
 
+function blankPage(origin) {
+  return { origin, logins: [], cards: [], continued: null, partial: false };
+}
+
 async function inline(form, sender) {
   const tabId = sender.tab.id;
   const origin = pageOrigin(sender.url);
@@ -71,10 +76,11 @@ async function inline(form, sender) {
   const phoneLogins = Boolean(early?.ok?.some((login) => phoneLike(login.username)));
   const judged = await ask({ op: "judge", origin, form: { ...form, phone_logins: phoneLogins }, ...(memory ? { previous: memory.origin } : {}) });
   if (judged.error) {
-    return { roles: [], retry: true };
+    await keep("page", tabId, blankPage(origin));
+    return { roles: form.fields.map((field) => (field.type === "password" ? "password" : null)), problem: judged.error, retry: true };
   }
   const roles = judged.ok.roles;
-  const wantsLogin = roles.some((role) => ["username", "password", "new_password", "code"].includes(role));
+  const wantsLogin = roles.some((role) => LOGIN_ROLES.has(role));
   const wantsCard = secureOrigin(origin) && roles.some((role) => role && (role.startsWith("card_") || role.startsWith("billing_")));
   if (!wantsLogin && !wantsCard) {
     return { roles };
@@ -83,13 +89,13 @@ async function inline(form, sender) {
   const cards = wantsCard ? await ask({ op: "cards" }) : { ok: [] };
   const failure = logins.error ?? cards.error;
   if (failure === "locked") {
-    await keep("page", tabId, { origin, locked: true, logins: [], cards: [], continued: null, partial: false });
-    const offered = (role) => LOCKED_ROLES.has(role) || (wantsCard && Boolean(role?.startsWith("card_")));
+    await keep("page", tabId, { ...blankPage(origin), locked: true });
+    const offered = (role) => LOGIN_ROLES.has(role) || (wantsCard && Boolean(role?.startsWith("card_")));
     return { roles: roles.map((role) => (offered(role) ? role : null)), locked: true, retry: true };
   }
   if (failure) {
-    await keep("page", tabId, null);
-    return { roles: [], retry: true };
+    await keep("page", tabId, blankPage(origin));
+    return { roles: roles.map((role) => (LOGIN_ROLES.has(role) ? role : null)), problem: failure, retry: true };
   }
   const passkeys = wantsLogin ? ((await conditionalPasskeys(tabId, origin))?.passkeys.length ?? 0) : 0;
   const continued = memory && judged.ok.continues ? logins.ok.find((login) => login.id === memory.id) : undefined;
@@ -109,6 +115,7 @@ async function inline(form, sender) {
     logins: logins.ok.length + passkeys,
     codes: logins.ok.some((login) => login.totp),
     cards: cards.ok.length,
+    never: await neverFor(origin),
     continued: continued ? { totp: continued.totp } : null,
   };
 }
@@ -151,22 +158,29 @@ async function fillGenerated(tabId, origin, password) {
   if (roles.includes("password")) {
     const [current] = (await inPage(tabId, "read", origin, page.signature, [roles.indexOf("password")])) ?? [];
     if (current) {
-      await decide(tabId, origin, { username: null, password, current, changing: true });
+      await decide(tabId, origin, { username: null, password, current, changing: true }, true);
+    } else {
+      await ask({ op: "keep_generated", origin, password });
     }
     return "filled";
   }
   const at = judged.ok.sign_ups[0] ?? roles.indexOf("username");
   const [username] = at >= 0 ? ((await inPage(tabId, "read", origin, page.signature, [at])) ?? []) : [];
-  const reply = await ask({ op: "save", origin, save: { username: username?.trim() || null, password, signup: true } });
-  if (reply.ok && reply.ok.outcome !== "unchanged") {
-    await announce(tabId, origin, { kind: reply.ok.outcome, title: reply.ok.title, username: username?.trim() ?? "", saved: reply.ok.outcome === "created" ? reply.ok.id : null });
-  }
+  await decide(tabId, origin, { username: username?.trim() || null, password, signup: true }, true);
   return "filled";
 }
 
 async function sameSite(origin, previous) {
   const judged = await ask({ op: "judge", origin, form: { fields: [] }, previous });
   return Boolean(judged.ok?.continues);
+}
+
+async function withdraw(tabId) {
+  const shown = await session("prompt", tabId);
+  if (shown && QUESTIONS.has(shown.kind)) {
+    await keep("prompt", tabId, null);
+    extension.tabs.sendMessage(tabId, { op: "prompt-gone", id: shown.id }, { frameId: 0 }).catch(() => {});
+  }
 }
 
 async function neverFor(origin) {
@@ -225,31 +239,53 @@ async function judgeSubmission(message, sender) {
   const filled = memory && (await sameSite(origin, memory.origin)) ? (await ask({ op: "logins", origin })).ok?.find((login) => login.id === memory.id)?.username : "";
   const username = typedName || earlier || filled || null;
   const save = fresh && password ? { username, password: fresh, current: password, changing: true } : { username, password: fresh || password, signup: Boolean(fresh) };
+  if (message.held) {
+    await keep("held", tabId, { origin, save, at: Date.now() });
+    return null;
+  }
+  await keep("held", tabId, null);
   await decide(tabId, origin, save);
   return null;
 }
 
-async function decide(tabId, origin, save) {
-  const username = save.username ?? "";
-  if (save.signup) {
-    const reply = await ask({ op: "save", origin, save });
-    if (reply.error === "locked") {
-      await announce(tabId, origin, { kind: "locked", username, save });
-    } else if (reply.ok && reply.ok.outcome !== "unchanged") {
-      await announce(tabId, origin, { kind: reply.ok.outcome, title: reply.ok.title, username, saved: reply.ok.outcome === "created" ? reply.ok.id : null });
-    }
-    return;
+async function released(tabId, wanted) {
+  await submissions.get(tabId);
+  const held = await session("held", tabId);
+  await keep("held", tabId, null);
+  if (wanted && held && Date.now() - held.at < HELD_MILLIS) {
+    await decide(tabId, held.origin, held.save);
   }
+  return null;
+}
+
+async function decide(tabId, origin, save, generated = false) {
+  const username = save.username ?? "";
   const checked = await ask({ op: "save_check", origin, save });
   const found = checked.ok;
   if (checked.error === "locked") {
     await announce(tabId, origin, { kind: "locked", username, save });
-  } else if (!found || (found.entry && found.same)) {
+  } else if (generated && (!found || (found.entry ? !found.same : !save.signup))) {
+    await ask({ op: "keep_generated", origin, password: save.password });
+  }
+  if (!found) {
     return;
+  }
+  if (found.entry && !found.same) {
+    await announce(tabId, origin, { kind: save.signup && !username ? "either" : "update", entry: found.entry, title: found.title, username: found.username || username, save });
+  } else if (save.signup) {
+    await withdraw(tabId);
+    await store(tabId, origin, { save }, username);
   } else if (found.entry) {
-    await announce(tabId, origin, { kind: "update", entry: found.entry, title: found.title, username: found.username || username, save });
+    await withdraw(tabId);
   } else if (username) {
     await announce(tabId, origin, { kind: "save", username, save: { ...save, changing: false, current: null } });
+  }
+}
+
+async function store(tabId, origin, request, username) {
+  const reply = await ask({ op: "save", origin, ...request });
+  if (reply.ok && reply.ok.outcome !== "unchanged") {
+    await announce(tabId, origin, { kind: reply.ok.outcome, title: reply.ok.title, username, saved: reply.ok.outcome === "created" ? reply.ok.id : null });
   }
 }
 
@@ -266,15 +302,13 @@ async function retried(message, sender) {
 
 async function pending(sender) {
   const tabId = sender.tab.id;
-  await submissions.get(tabId);
+  await released(tabId, true);
   const shown = await session("prompt", tabId);
   if (!shown || Date.now() - shown.at > PROMPT_MILLIS || (shown.seen && !QUESTIONS.has(shown.kind))) {
     await keep("prompt", tabId, null);
     return null;
   }
-  if (await sameSite(pageOrigin(sender.url), shown.origin)) {
-    showPrompt(tabId, shown);
-  }
+  showPrompt(tabId, shown);
   return null;
 }
 
@@ -294,15 +328,11 @@ async function answered(message, sender) {
   }
   await keep("prompt", tabId, null);
   if (message.answer === "save" && shown.kind === "save") {
-    const reply = await ask({ op: "save", origin: shown.origin, save: shown.save });
-    if (reply.ok) {
-      await announce(tabId, shown.origin, { kind: reply.ok.outcome, title: reply.ok.title, username: shown.username, saved: reply.ok.outcome === "created" ? reply.ok.id : null });
-    }
-  } else if (message.answer === "update" && shown.kind === "update") {
-    const reply = await ask({ op: "save", origin: shown.origin, save: shown.save, update: shown.entry });
-    if (reply.ok) {
-      await announce(tabId, shown.origin, { kind: reply.ok.outcome, title: reply.ok.title, username: shown.username });
-    }
+    await store(tabId, shown.origin, { save: shown.save }, shown.username);
+  } else if (message.answer === "save" && shown.kind === "either") {
+    await store(tabId, shown.origin, { save: shown.save, as_new: true }, "");
+  } else if (message.answer === "update" && (shown.kind === "update" || shown.kind === "either")) {
+    await store(tabId, shown.origin, { save: shown.save, update: shown.entry }, shown.username);
   } else if (message.answer === "never" && shown.kind === "save") {
     const { never = [] } = await extension.storage.local.get("never");
     await extension.storage.local.set({ never: [...new Set([...never, shown.host])] });
@@ -452,7 +482,7 @@ async function menuItems(message, sender) {
     return { locked: true, site: new URL(page.origin).host };
   }
   if (reply.error) {
-    await keep("page", sender.tab.id, null);
+    await keep("page", sender.tab.id, blankPage(page.origin));
     return { error: reply.error };
   }
   page = menu.kind === "card" ? { ...page, locked: false, cards: reply.ok } : { ...page, locked: false, logins: phoneFirst(reply.ok, page.phone) };
@@ -516,6 +546,8 @@ extension.runtime.onMessage.addListener((message, sender, reply) => {
         return fromMenu(sender) && Array.isArray(message.hosts) ? ask({ op: "icons", hosts: message.hosts.slice(0, 50) }) : null;
       case "submitted":
         return fromPage(sender) ? submitted(message, sender) : null;
+      case "released":
+        return fromPage(sender) ? released(sender.tab.id, message.wanted === true) : null;
       case "pending":
         return fromPage(sender) ? pending(sender) : null;
       case "prompt-seen":
@@ -552,7 +584,7 @@ extension.runtime.onMessage.addListener((message, sender, reply) => {
 });
 
 extension.tabs.onRemoved.addListener((tabId) => {
-  for (const name of ["page", "remembered", "menu", "prompt", "typed", "coded", "passkey"]) {
+  for (const name of ["page", "remembered", "menu", "prompt", "typed", "held", "coded", "passkey"]) {
     keep(name, tabId, null).catch(() => {});
   }
 });

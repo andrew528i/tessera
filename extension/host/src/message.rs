@@ -57,6 +57,7 @@ pub enum Command {
     Editable { token: Secret, id: Id },
     Edit { token: Secret, id: Id, changes: Vec<PageFieldChange> },
     Generate { token: Secret },
+    KeepGenerated { token: Secret, origin: String, password: Secret },
     Judge { origin: String, page: Page, previous: Option<String> },
     Fill { token: Secret, origin: String, id: Id, page: Page, anchor: Option<usize>, code: bool },
     FillCard { token: Secret, origin: String, id: Id, page: Page, anchor: Option<usize> },
@@ -101,6 +102,7 @@ enum Message {
     Editable { token: Secret, id: Id },
     Edit { token: Secret, id: Id, changes: Vec<PageFieldChange> },
     Generate { token: Secret },
+    KeepGenerated { token: Secret, origin: String, password: Secret },
     Judge { origin: String, form: Form, #[serde(default)] previous: Option<String> },
     Fill { token: Secret, origin: String, id: Id, form: Form, #[serde(default)] anchor: Option<usize>, #[serde(default)] code: bool },
     FillCard { token: Secret, origin: String, id: Id, form: Form, #[serde(default)] anchor: Option<usize> },
@@ -285,6 +287,10 @@ pub fn parse(bytes: &[u8]) -> Result<Command, Refusal> {
         Message::Editable { token, id } => Command::Editable { token: checked_token(token)?, id },
         Message::Edit { token, id, changes } => Command::Edit { token: checked_token(token)?, id, changes: checked_changes(changes)? },
         Message::Generate { token } => Command::Generate { token: checked_token(token)? },
+        Message::KeepGenerated { token, origin, password } if !password.is_empty() && password.chars().count() <= MAX_SECRET => {
+            Command::KeepGenerated { token: checked_token(token)?, origin: checked_origin(origin)?, password }
+        }
+        Message::KeepGenerated { .. } => return Err(Refusal::Invalid),
         Message::Logins { token, origin } => Command::Logins { token: checked_token(token)?, origin: checked_origin(origin)? },
         Message::Search { token, query } if !query.trim().is_empty() && query.chars().count() <= MAX_QUERY => Command::Search { token: checked_token(token)?, query },
         Message::Search { .. } => return Err(Refusal::Invalid),
@@ -547,6 +553,8 @@ mod tests {
         assert!(matches!(command(&with_token(r#"{"op":"unlock"}"#)), Ok(Command::Unlock { .. })));
         assert_eq!(command(r#"{"op":"unlock"}"#).unwrap_err(), Refusal::Invalid, "opening Tessera needs the pairing key too");
         assert!(matches!(command(&with_token(r#"{"op":"cards"}"#)), Ok(Command::Cards { .. })));
+        assert!(matches!(command(&with_token(r#"{"op":"keep_generated","origin":"https://github.com","password":"made-Secret-1"}"#)), Ok(Command::KeepGenerated { .. })));
+        assert!(command(&with_token(r#"{"op":"keep_generated","origin":"https://github.com","password":""}"#)).is_err());
         assert!(matches!(command(&with_token(&format!(r#"{{"op":"used","id":"{}"}}"#, Id([7; 16])))), Ok(Command::Used { .. })));
         assert_eq!(command(&with_token(r#"{"op":"used","id":"github"}"#)).unwrap_err(), Refusal::Invalid, "only a real entry id is marked as used");
         let save = r#""save":{"username":"alex","password":"typed-Secret-1","signup":true}"#;

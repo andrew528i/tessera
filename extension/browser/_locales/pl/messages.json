@@ -191,7 +191,7 @@
     "message": "Nie można połączyć się z Tessera"
   },
   "missingBody": {
-    "message": "Przeglądarka nie może uruchomić pomocnika przeglądarki Tessera. Zainstaluj go zgodnie z przewodnikiem i uruchom ponownie przeglądarkę."
+    "message": "Ta przeglądarka nie jest jeszcze połączona z aplikacją Tessera. Przewodnik pokazuje, jak ją połączyć."
   },
   "notRunningTitle": {
     "message": "Demon Tessera nie jest uruchomiony"
@@ -394,7 +394,7 @@
     "message": "Nie udało się otworzyć Tessera. Otwórz ją z listy aplikacji i odblokuj."
   },
   "menuEmptyBody": {
-    "message": "Dodaj je w aplikacji Tessera z adresem tej witryny."
+    "message": "Zaloguj się jak zwykle: Tessera zaproponuje potem zapisanie logowania."
   },
   "noCardsTitle": {
     "message": "Brak zapisanych kart"
@@ -426,6 +426,20 @@
         "content": "$2"
       }
     }
+  },
+  "eitherAsk": {
+    "message": "Zapisać nowe logowanie dla $SITE$ czy zaktualizować „$ENTRY$”?",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "entry": {
+        "content": "$2"
+      }
+    }
+  },
+  "saveNew": {
+    "message": "Zapisz jako nowe"
   },
   "saveLogin": {
     "message": "Zapisz"

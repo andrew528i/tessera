@@ -191,7 +191,7 @@
     "message": "Tessera can't be reached"
   },
   "missingBody": {
-    "message": "The browser cannot start Tessera's browser helper. Install it as the guide describes, then restart the browser."
+    "message": "This browser is not connected to the Tessera app yet. The guide shows how to connect it."
   },
   "notRunningTitle": {
     "message": "The Tessera daemon is not running"
@@ -394,7 +394,7 @@
     "message": "Tessera could not be opened. Open it from your apps and unlock it."
   },
   "menuEmptyBody": {
-    "message": "Add one in the Tessera app with this website's address."
+    "message": "Sign in as usual: Tessera then offers to save the login."
   },
   "noCardsTitle": {
     "message": "No cards saved"
@@ -426,6 +426,20 @@
         "content": "$2"
       }
     }
+  },
+  "eitherAsk": {
+    "message": "Save a new login for $SITE$, or update “$ENTRY$”?",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "entry": {
+        "content": "$2"
+      }
+    }
+  },
+  "saveNew": {
+    "message": "Save as new"
   },
   "saveLogin": {
     "message": "Save"

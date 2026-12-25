@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+import argparse
+import time
+
+from walk import FRESH, OTHER, SITE, Walk, options
+
+LOGIN = SITE + "/login.html"
+
+
+def main():
+    walk = Walk(options(argparse.ArgumentParser(description="Walk the states of Tessera around an open page: locked, unlocked, stopped, asleep, and what a click says when nothing can be filled")))
+    b = lambda: walk.b
+    english = walk.english
+
+    def prepare():
+        walk.clear(SITE, OTHER, FRESH)
+        walk.login("Main login", "main@example.com", "states-Main-1", SITE)
+
+    def unlocked_later():
+        prepare()
+        walk.lock()
+        b().open(LOGIN)
+        walk.click("username")
+        walk.check("a locked vault says so under the field", walk.seen(lambda view: view["state"] == "locked"))
+        b().key("Escape")
+        walk.click("password")
+        walk.check("a click into the next field says it again", walk.seen(lambda view: view["state"] == "locked"))
+        b().key("Escape")
+        walk.unlock()
+        walk.click("username")
+        view = walk.seen(lambda view: view["rows"])
+        walk.check("after unlocking the first field lists the logins without a reload", view and view["rows"] == ["Main login"], view)
+        b().key("Escape")
+        walk.click("password")
+        view = walk.seen(lambda view: view["rows"])
+        walk.check("and so does the other field", view and view["rows"] == ["Main login"], view)
+        walk.lock()
+        walk.click("username")
+        view = walk.seen(lambda view: view["state"] == "locked")
+        walk.check("locked again, a click says so again", view, view)
+        walk.unlock()
+
+    def locked_other_fields():
+        prepare()
+        walk.lock()
+        b().open(SITE + "/register.html")
+        walk.click("new")
+        view = walk.seen()
+        walk.check("a new password field says that Tessera is locked", view and view["state"] == "locked", view)
+        walk.unlock()
+        view = walk.seen(lambda view: view["rows"])
+        walk.check("the strong password comes by itself after unlocking", view and view["rows"] == [english("strongPassword")], view)
+        walk.lock()
+        b().open(SITE + "/code.html")
+        walk.click("code")
+        view = walk.seen()
+        walk.check("a one-time code field says that Tessera is locked", view and view["state"] == "locked", view)
+        walk.unlock()
+
+    def nothing_saved():
+        prepare()
+        b().open(OTHER + "/login.html")
+        walk.click("username")
+        view = walk.seen()
+        walk.shot("nothing saved")
+        walk.check("a click says that this site has no logins", view and view["state"] == "menu_empty", view)
+        b().key("Escape")
+        walk.click("password")
+        walk.check("it says so once, not on every field", walk.silent())
+        added = walk.login("Added later", "later@example.com", "states-Later-2", OTHER)
+        walk.click("username")
+        view = walk.seen(lambda view: view["rows"])
+        walk.check("a login added while the page is open appears", view and view["rows"] == ["Added later"], view)
+        walk.desk.call({"op": "trash", "id": added})
+        b().open(OTHER + "/autofocus.html")
+        walk.check("a field the page focused itself stays quiet", walk.silent())
+
+    def stopped():
+        prepare()
+        b().open(LOGIN)
+        walk.stop_daemon()
+        walk.click("username")
+        view = walk.seen()
+        walk.check("a page open while the daemon stops says so on a click", view and view["state"] == "not_running", view)
+        b().open(LOGIN)
+        walk.click("username")
+        view = walk.seen()
+        walk.check("a page opened after the daemon stopped says so on a click", view and view["state"] == "not_running", view)
+        b().key("Escape")
+        walk.start_daemon()
+        walk.click("password")
+        view = walk.seen()
+        walk.check("the restarted daemon is found again: it is locked", view and view["state"] == "locked", view)
+        walk.unlock()
+        view = walk.seen(lambda view: view["rows"])
+        walk.check("and lists the logins after unlocking", view and view["rows"] == ["Main login"], view)
+
+    def helper_missing():
+        prepare()
+        kept = [(path, path.read_text()) for path in walk.written]
+        for path, _ in kept:
+            path.unlink()
+        b().open(LOGIN)
+        walk.click("password")
+        view = walk.seen()
+        walk.shot("helper missing")
+        walk.check("a missing helper is named on a click into the password field", view and view["state"] == "missing", view)
+        for path, manifest in kept:
+            path.write_text(manifest)
+        b().key("Escape")
+        time.sleep(3)
+        walk.click("username")
+        view = walk.seen(lambda view: view["rows"])
+        walk.check("once it is back the logins appear without a reload", view and view["rows"] == ["Main login"], view)
+
+    def asleep():
+        prepare()
+        b().open(LOGIN)
+        b().sleep_background()
+        walk.click("username")
+        view = walk.seen(lambda view: view["rows"])
+        walk.check("a sleeping background wakes for the menu", view and view["rows"] == ["Main login"], view)
+        b().sleep_background()
+        walk.pick()
+        time.sleep(2)
+        walk.check("and for the fill", walk.value("password") == "states-Main-1", walk.value("password"))
+
+    walk.run([("unlocked later", unlocked_later), ("locked other fields", locked_other_fields), ("nothing saved", nothing_saved), ("stopped", stopped), ("helper missing", helper_missing), ("asleep", asleep)])
+
+
+if __name__ == "__main__":
+    main()

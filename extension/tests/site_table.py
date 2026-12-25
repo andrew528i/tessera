@@ -9,6 +9,7 @@ from walk import Walk, options
 
 ANY = "(() => { const all = []; const walk = (root) => { for (const node of root.querySelectorAll('*')) { if (node.shadowRoot) walk(node.shadowRoot); if (node.localName === 'input' && %s && !node.disabled && !node.readOnly && node.getBoundingClientRect().width > 20 && node.checkVisibility({opacityProperty: true, visibilityProperty: true})) all.push(node); } }; walk(document); return all[0]; })()"
 NAME = ANY % "(/user|login|mail|phone|account|ident|name|handle/i.test([node.type, node.name, node.id, node.autocomplete, node.placeholder, node.getAttribute('aria-label')].join(' ')) && !/search|q$/i.test(node.name + node.type) && !['password', 'hidden', 'checkbox', 'radio', 'submit'].includes(node.type))"
+BANNER = "[...document.querySelectorAll('button, [role=button], a')].find((node) => /^(accept( all)?( cookies)?|allow all|decline( all)?|reject all|agree|ok|got it|принять|соглас\\w*|hyväksy.*|salli.*)$/i.test(node.textContent.trim()) && node.getBoundingClientRect().width > 0)"
 PASSWORD = ANY % "node.type === 'password'"
 SITES = [
     ("mail", "google", "https://accounts.google.com/signin"), ("mail", "microsoft", "https://login.live.com/"), ("mail", "yahoo", "https://login.yahoo.com/"), ("mail", "proton", "https://account.proton.me/login"),
@@ -39,6 +40,11 @@ def main():
         b = walk.b
         row = {"kind": kind, "site": name, "field": "-", "menu": "-", "place": "-", "fill": "-", "save": "-", "note": ""}
         b.open(url)
+        for _ in range(2):
+            banner = box(b, BANNER)
+            if banner:
+                b.click(banner["x"], banner["y"])
+                time.sleep(1.5)
         spot = None
         deadline = time.time() + 14
         while spot is None and time.time() < deadline:

@@ -13,7 +13,7 @@
       plain: '<div id="go" style="cursor:pointer;display:inline-block">Sign in</div>',
     }[query.get("button") ?? "submit"];
     const app = document.getElementById("app");
-    const fields = `<h1>Sign in</h1><p id="error"></p><label>Email <input id="username" type="email" name="email" autocomplete="username"></label><label>Password <input id="password" type="password" name="password" autocomplete="current-password"></label><button type="button" id="show">Show</button> <a href="#" id="forgot">Forgot password?</a> ${submit}`;
+    const fields = `<h1>Sign in</h1><p id="error"></p><label>Email <input id="username" type="email" name="email" autocomplete="username"></label><div><label>Password <input id="password" type="password" name="password" autocomplete="current-password"></label><button type="button" id="show">Show</button></div> <a href="#" id="forgot">Forgot password?</a> ${submit}`;
     app.innerHTML = query.has("formless") ? `<div class="card">${fields}</div>` : `<form>${fields}</form>`;
     const enter = () => {
       if (document.getElementById("password").value.startsWith("wrong")) {

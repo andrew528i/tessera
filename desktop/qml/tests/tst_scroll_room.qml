@@ -9,6 +9,8 @@ TestCase {
     width: 500
     height: 500
 
+    readonly property string measured: "GitHub in the margin check, https://very-long-subdomain.verwaltung.stadtwerke-hohenstein.example.com/login/portal, 428 px wide and 422 high"
+
     Flickable {
         id: flick
         width: 428
@@ -33,10 +35,10 @@ TestCase {
         }
     }
 
-    function test_lines_that_break_better_in_a_narrow_pane_do_not_flip_it_forever() {
+    function test_a_height_that_arrives_late_does_not_flip_the_width_forever() {
         content.height = flick.wide
         wait(300)
-        verify(flick.turns < 5, "the pane settles, it changed " + flick.turns + " times")
+        verify(flick.turns < 5, "the pane settles, it changed " + flick.turns + " times; measured with " + measured)
         compare(content.width, flick.width - room.space)
         verify(room.space > 0, "the room stays although the narrow text fits")
         flick.wide = 100

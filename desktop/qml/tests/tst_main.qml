@@ -3794,13 +3794,15 @@ TestCase {
         waitForPolish(fresh)
         const page = findChild(fresh, "welcomeJoin")
         verify(Math.abs(code.mapToItem(page, code.width / 2, 0).x - page.width / 2) <= 1, "the code stands in the middle")
-        wait(1100)
-        fresh.height = 700
+        fresh.width = 700
+        fresh.height = 1400
         settle()
-        fresh.welcomeMode = "choices"
-        waitForPolish(fresh)
-        settle()
-        compare(fresh.height, 700, "a window the person resized keeps its size")
+        for (const mode of ["choices", "create", "join"]) {
+            fresh.welcomeMode = mode
+            waitForPolish(fresh)
+            settle()
+            compare(Qt.size(fresh.width, fresh.height), Qt.size(700, 1400), "a window that a person or a tiling script placed keeps its size, also right after it opened (" + mode + ")")
+        }
         fresh.close()
         fresh.destroy()
         newFake.destroy()

@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tessera_api::{ApiError, ErrorCode, FirewallView, ListenView, SyncReport};
 use tessera_core::clock::now_millis;
@@ -19,8 +19,9 @@ use crate::legacy::LegacyPeer;
 use crate::nearby::{Nearby, lan_address};
 use crate::push::Push;
 
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(4);
 const CODES_TIMEOUT: Duration = Duration::from_secs(4);
+const CODES_RETRY: Duration = Duration::from_secs(30);
+const CODES_IDLE: Duration = Duration::from_secs(60);
 const LISTEN_CLOSE: Duration = Duration::from_secs(4);
 pub const DEFAULT_LISTEN_PORT: u16 = 7700;
 const LISTEN_FILE: &str = "listen.json";
@@ -43,7 +44,13 @@ struct KeyRing {
 pub struct Target {
     pub fingerprint: String,
     pub name: String,
-    pub address: String,
+    pub addresses: Vec<String>,
+}
+
+struct CodeLink {
+    client: Option<PeerClient>,
+    failed: Option<Instant>,
+    used: Instant,
 }
 
 pub struct Listen {
@@ -125,6 +132,7 @@ pub struct Shared {
     pub trust: Arc<Trust>,
     pub invites: Arc<Invites>,
     pub codes: Arc<Codes>,
+    code_links: tokio::sync::Mutex<BTreeMap<String, CodeLink>>,
     pub legacy: Vec<LegacyDevice>,
     pub legacy_peer: Option<LegacyPeer>,
     pub handle: Handle,
@@ -182,6 +190,7 @@ impl Shared {
             trust,
             invites: Arc::new(Invites::default()),
             codes: Arc::new(Codes::default()),
+            code_links: tokio::sync::Mutex::default(),
             legacy,
             legacy_peer,
             handle,
@@ -500,17 +509,18 @@ impl Shared {
             .devices
             .values()
             .filter(|member| member.fingerprint != self.me && member.kind == DeviceKind::Desktop)
-            .flat_map(|member| {
+            .map(|member| {
                 let found = self.nearby().map(|nearby| nearby.addresses(&member.fingerprint)).unwrap_or_default();
                 let mut seen = std::collections::BTreeSet::new();
-                let addresses: Vec<String> = found.into_iter().chain(member.addresses.iter().cloned()).filter(|address| seen.insert(address.clone())).collect();
-                addresses.into_iter().map(|address| Target { fingerprint: member.fingerprint.clone(), name: member.name.clone(), address })
+                let addresses = found.into_iter().chain(member.addresses.iter().cloned()).filter(|address| seen.insert(address.clone())).collect();
+                Target { fingerprint: member.fingerprint.clone(), name: member.name.clone(), addresses }
             })
+            .filter(|target| !target.addresses.is_empty())
             .collect();
         if let Some(peer) = &self.legacy_peer
             && !members.contains(&peer.hub)
         {
-            targets.push(Target { fingerprint: peer.hub.clone(), name: "the old hub".into(), address: peer.address.clone() });
+            targets.push(Target { fingerprint: peer.hub.clone(), name: "the old hub".into(), addresses: vec![peer.address.clone()] });
         }
         Ok(targets)
     }
@@ -546,30 +556,52 @@ impl Shared {
     }
 
     pub fn recent_codes(&self) -> std::result::Result<Vec<RelayedCode>, ApiError> {
-        let mut codes = self.codes.recent(now_millis());
-        if codes.is_empty() {
-            let targets = self.targets()?;
-            let fetched = self.handle.block_on(async {
-                for target in targets {
-                    let found = tokio::time::timeout(CODES_TIMEOUT, async {
-                        PeerClient::connect(&target.address, &target.fingerprint, &self.identity).await?.codes().await
-                    })
-                    .await;
-                    if let Ok(Ok(found)) = found
-                        && !found.is_empty()
-                    {
-                        return found;
+        let codes = self.codes.recent(now_millis());
+        if !codes.is_empty() {
+            return Ok(codes);
+        }
+        let targets = self.targets()?;
+        Ok(self.handle.block_on(self.codes_elsewhere(targets)))
+    }
+
+    async fn codes_elsewhere(&self, targets: Vec<Target>) -> Vec<RelayedCode> {
+        let mut links = self.code_links.lock().await;
+        links.retain(|fingerprint, _| targets.iter().any(|target| target.fingerprint == *fingerprint));
+        for target in targets {
+            let link = links.entry(target.fingerprint.clone()).or_insert_with(|| CodeLink { client: None, failed: None, used: Instant::now() });
+            link.used = Instant::now();
+            if link.failed.is_some_and(|failed| failed.elapsed() < CODES_RETRY) {
+                continue;
+            }
+            let known = link.client.take();
+            let kept = known.is_some();
+            let asked = tokio::time::timeout(CODES_TIMEOUT, async {
+                let mut client = match known {
+                    Some(client) => client,
+                    None => PeerClient::connect_any(&target.addresses, &target.fingerprint, &self.identity).await?,
+                };
+                let codes = client.codes().await?;
+                Result::Ok((client, codes))
+            })
+            .await;
+            link.failed = None;
+            match asked {
+                Ok(Ok((client, codes))) => {
+                    link.client = Some(client);
+                    if !codes.is_empty() {
+                        return codes;
                     }
                 }
-                Vec::new()
-            });
-            codes = fetched;
+                _ if kept => {}
+                _ => link.failed = Some(Instant::now()),
+            }
         }
-        Ok(codes)
+        Vec::new()
     }
 
     pub async fn sync_all(self: &Arc<Self>) -> std::result::Result<SyncReport, ApiError> {
         let _guard = self.syncing.lock().await;
+        self.code_links.lock().await.retain(|_, link| link.used.elapsed() < CODES_IDLE);
         let shared = self.clone();
         let targets = tokio::task::spawn_blocking(move || {
             shared.invites.prune();
@@ -589,9 +621,7 @@ impl Shared {
                 target.clone(),
                 tokio::task::spawn_blocking(move || -> Result<Report> {
                     handle.block_on(async {
-                        let mut client = tokio::time::timeout(CONNECT_TIMEOUT, PeerClient::connect(&target.address, &target.fingerprint, &identity))
-                            .await
-                            .map_err(|_| Error::Network(format!("{} did not answer", target.address)))??;
+                        let mut client = PeerClient::connect_any(&target.addresses, &target.fingerprint, &identity).await?;
                         let mut replica = Replica::open(&replica)?;
                         sync::sync(&mut replica, &target.fingerprint, &mut client).await
                     })

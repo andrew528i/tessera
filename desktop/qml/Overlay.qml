@@ -26,7 +26,7 @@ ApplicationWindow {
     readonly property int fixedHeight: Math.max(320, screenHeight - preferredY - 24)
     readonly property real dialogHeight: Math.max(duplicateDialog.visible ? duplicateDialog.implicitHeight : 0, groupDeleteDialog.visible ? groupDeleteDialog.implicitHeight : 0, entryDetails.dialogHeight)
     readonly property real menuHeight: moreMenu.visible ? moreButton.mapToItem(panel, 0, moreButton.height).y + moreMenu.implicitHeight + theme.spaceXxl : 0
-    readonly property real targetHeight: Math.max(106, Math.min(fixedHeight, Math.max(mainColumn.implicitHeight + 2 * theme.sheetPaddingV, dialogHeight + 2 * theme.spaceXxl, menuHeight)))
+    readonly property real targetHeight: Math.max(42 + 2 * theme.sheetPaddingV, Math.min(fixedHeight, Math.max(mainColumn.implicitHeight + 2 * theme.sheetPaddingV, dialogHeight + 2 * theme.spaceXxl, menuHeight)))
     readonly property real panelHeight: Math.ceil(targetHeight)
     property real shownHeight: panelHeight
     property var movingReveals: ({})
@@ -1763,7 +1763,7 @@ ApplicationWindow {
                 visible: window.view === "importExport" && !window.unlockVisible
                 busy: window.loading
                 sources: window.importSources
-                maxHeight: window.fixedHeight - 28
+                maxHeight: window.fixedHeight - 2 * theme.sheetPaddingV
                 Layout.fillWidth: true
                 throttleSeconds: window.throttleSeconds
                 throttleMessage: window.throttleMessage
@@ -1787,7 +1787,7 @@ ApplicationWindow {
                 objectName: "activity"
                 visible: window.view === "activity" && !window.unlockVisible
                 busy: window.loading
-                maxHeight: window.fixedHeight - 28
+                maxHeight: window.fixedHeight - 2 * theme.sheetPaddingV
                 Layout.fillWidth: true
                 onCloseRequested: window.detailsAction()
                 onImportRequested: window.showImportSources()
@@ -1901,7 +1901,7 @@ ApplicationWindow {
                     window.notify(qsTr("The scanned code was not saved."))
                 }
                 onCancelRequested: window.requestDiscard()
-                maxCardsHeight: Math.max(160, window.fixedHeight - 166 - (helpReveal.visible ? helpReveal.implicitHeight + mainColumn.spacing : 0))
+                maxCardsHeight: Math.max(160, window.fixedHeight - 166 - (helpReveal.visible ? helpReveal.implicitHeight + mainColumn.spacing : 0) - (statusPanel.visible ? statusPanel.Layout.preferredHeight + mainColumn.spacing : 0))
                 onCloseRequested: window.closeEditor()
             }
 
@@ -2040,12 +2040,13 @@ ApplicationWindow {
                 objectName: "noVaultPanel"
                 visible: window.unlockVisible && !window.vaultExists
                 Layout.fillWidth: true
-                Layout.preferredHeight: visible ? 42 : 0
+                Layout.preferredHeight: visible ? Math.max(42, noVaultText.implicitHeight + 2 * theme.spaceM) : 0
                 radius: theme.radiusM
                 color: theme.base
                 border.width: 1
                 border.color: theme.mid
                 Label {
+                    id: noVaultText
                     anchors.left: parent.left
                     anchors.leftMargin: theme.spaceXl
                     anchors.right: setupButton.left
@@ -2054,15 +2055,14 @@ ApplicationWindow {
                     text: qsTr("This computer has no vault yet")
                     color: theme.placeholderText
                     font.pixelSize: theme.fontBody
-                    elide: Text.ElideRight
+                    wrapMode: Text.WordWrap
                 }
                 OverlayButton {
                     id: setupButton
                     objectName: "setupTesseraButton"
                     anchors.right: parent.right
-                    anchors.rightMargin: theme.spaceXs
+                    anchors.rightMargin: theme.spaceS
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 110
                     height: 30
                     variant: "primary"
                     compact: true
@@ -2126,9 +2126,8 @@ ApplicationWindow {
                     id: revealPassword
                     objectName: "revealMasterPasswordButton"
                     anchors.right: parent.right
-                    anchors.rightMargin: theme.spaceXs
+                    anchors.rightMargin: theme.spaceS
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 64
                     height: 30
                     compact: true
                     fontSize: theme.fontTiny
@@ -2582,7 +2581,7 @@ ApplicationWindow {
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
                         text: window.loading ? qsTr("Unlocking…") : qsTr("Unlock Tessera")
-                        color: unlockButton.enabled || window.loading ? theme.highlightedText : theme.placeholderText
+                        color: unlockButton.enabled ? theme.highlightedText : window.loading ? theme.windowText : theme.placeholderText
                         font.pixelSize: theme.fontCaption
                         font.weight: Font.DemiBold
                     }

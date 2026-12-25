@@ -20,6 +20,17 @@ OverlayTestCase {
         click(child("generatorSettingsButton"))
         settle()
         verifyOuterGrid()
+        root.view = "list"
+        root.showImportExport()
+        settle()
+        verifyOuterGrid()
+        verify(root.panelHeight < root.fixedHeight, "two choices leave no empty strip under them")
+        root.view = "list"
+        root.showActivity()
+        root.setActivity([])
+        settle()
+        verifyOuterGrid()
+        verify(root.panelHeight < root.fixedHeight, "an empty journal leaves no empty strip under it")
     }
 
     function test_unlock_has_exact_horizontal_and_vertical_rhythm() {

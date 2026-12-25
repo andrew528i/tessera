@@ -21,8 +21,13 @@ async fn choose_async(kind: &str, title: &str, suggested: &str, parent: u64) -> 
         builder.filter(FileFilter::new("Tessera (*.tessera)").glob("*.tessera")).send().await
     } else {
         let mut builder = SelectedFiles::open_file().identifier(parent_window(parent)).title(title).modal(true);
-        if let Some(home) = &home {
-            builder = builder.current_folder(home.as_path()).map_err(|error| error.to_string())?;
+        if let Some(folder) = Some(crate::native::downloads_folder()).filter(|folder| folder.is_dir()).or(home) {
+            builder = builder.current_folder(folder).map_err(|error| error.to_string())?;
+        }
+        if kind == "backup" {
+            builder = builder
+                .filter(FileFilter::new(&format!("{} (*.tessera)", crate::native::tr("Tessera backup"))).glob("*.tessera"))
+                .filter(FileFilter::new(&crate::native::tr("All files")).glob("*"));
         }
         builder.send().await
     };

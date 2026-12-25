@@ -6278,6 +6278,14 @@
 <context>
     <name>rust</name>
     <message>
+        <source>Tessera backup</source>
+        <translation>Kopia Tessera</translation>
+    </message>
+    <message>
+        <source>All files</source>
+        <translation>Wszystkie pliki</translation>
+    </message>
+    <message>
         <location filename="rust.cpp" line="+2" />
         <source>%1 entries</source>
         <translation>Wpisy %1</translation>

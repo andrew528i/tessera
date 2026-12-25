@@ -81,7 +81,13 @@ pub fn import_totp(uri: &str) -> Result<(), String> {
     instance::send("totp", uri).map_err(|error| error.to_string())
 }
 
-pub fn hand_over() {}
+pub fn system_dark() -> Option<bool> {
+    None
+}
+
+pub fn tried_install() -> Option<String> {
+    None
+}
 
 pub fn permissions() -> Vec<serde_json::Value> {
     Vec::new()
@@ -186,6 +192,10 @@ impl Desktop {
     }
 
     pub fn stop(&self) {}
+
+    pub fn hand_over(&self) -> impl FnOnce(&str) -> Result<(), String> + Send + 'static {
+        |_| Err("this system installs updates by itself".to_owned())
+    }
 
     pub fn follows_windows(&self) -> bool {
         true

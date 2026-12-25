@@ -17,17 +17,22 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use self::cocoa::Capture;
 use self::instance::Instance;
 use self::service::Service;
 use super::{Event, SINK, Sink};
-use crate::backend::OPEN_AT_START;
+use crate::backend::{OPEN_AT_START, OPEN_FILE};
 
 pub use permission::{open_permission, permissions};
 pub use typing::Typer;
 
 pub const DEFAULT_SHORTCUT: &str = "Super+Ctrl+P";
+
+const FIRST_COPY_WAIT: Duration = Duration::from_secs(5);
+const POLL: Duration = Duration::from_millis(50);
 
 static OPEN_AFTER_LAUNCH: AtomicBool = AtomicBool::new(false);
 static KNOWN_WINDOWS: Mutex<String> = Mutex::new(String::new());
@@ -82,7 +87,13 @@ pub fn import_totp(uri: &str) -> Result<(), String> {
     instance::ask(&format!("importTotp\t{uri}")).map_err(|error| error.to_string())
 }
 
-pub fn hand_over() {}
+pub fn system_dark() -> Option<bool> {
+    None
+}
+
+pub fn tried_install() -> Option<String> {
+    None
+}
 
 pub fn newer_install() -> Option<String> {
     None
@@ -204,6 +215,18 @@ extern "C" fn signalled(kind: c_int, text: *const c_char) {
     }
 }
 
+fn show_first_copy() {
+    let request = match OPEN_FILE.lock().unwrap_or_else(PoisonError::into_inner).take() {
+        Some(path) => format!("openFile\t{path}"),
+        None if OPEN_AFTER_LAUNCH.load(Ordering::SeqCst) => "open".to_owned(),
+        None => return,
+    };
+    let started = Instant::now();
+    while !asked(&request) && started.elapsed() < FIRST_COPY_WAIT {
+        thread::sleep(POLL);
+    }
+}
+
 pub struct Desktop {
     _instance: Instance,
     sink: Sink,
@@ -213,7 +236,7 @@ impl Desktop {
     pub fn start(sink: impl Fn(Event) + Send + Sync + 'static) -> Result<Self, String> {
         guard::check("the Desktop service")?;
         let sink = with_target(Arc::new(sink));
-        let instance = Instance::take(sink.clone())?;
+        let instance = Instance::take(sink.clone()).inspect_err(|_| show_first_copy())?;
         if std::env::var_os("TESSERA_SOCKET").is_none()
             && let Err(error) = Service::start()
         {
@@ -227,6 +250,10 @@ impl Desktop {
 
     pub fn stop(&self) {
         Service::stop();
+    }
+
+    pub fn hand_over(&self) -> impl FnOnce(&str) -> Result<(), String> + Send + 'static {
+        |_| Err("this system installs updates by itself".to_owned())
     }
 
     pub fn follows_windows(&self) -> bool {

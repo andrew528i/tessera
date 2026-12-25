@@ -127,6 +127,14 @@ impl Failure {
         }
     }
 
+    pub fn restore_field(&self) -> &'static str {
+        match self {
+            Failure::Unreadable(_) | Failure::TooLarge(_) => "file",
+            Failure::WrongCurrent { .. } | Failure::Throttled { .. } => "password",
+            _ => "",
+        }
+    }
+
     pub fn import_kind(&self) -> &'static str {
         if matches!(self, Failure::Unreadable(_)) {
             return "unreadable";
@@ -203,16 +211,15 @@ fn daemon_failure(request: &Request, error: tessera_api::ApiError) -> Failure {
             Failure::Message { message: crate::native::tr("Wrong password"), raw: error.message }
         }
         ErrorCode::WrongPassword if matches!(request, Request::RestoreBackup { .. }) => {
-            Failure::Message { message: crate::native::tr("This password does not open the backup."), raw: error.message }
+            Failure::WrongCurrent { message: crate::native::tr("This password does not open the backup."), raw: error.message }
         }
-        ErrorCode::Invalid if matches!(request, Request::RestoreBackup { .. }) && error.message.contains("newer Tessera") => Failure::Message {
-            message: crate::native::tr("This backup was made by a newer Tessera. Update Tessera on this computer first."),
-            raw: error.message,
-        },
+        ErrorCode::Invalid if matches!(request, Request::RestoreBackup { .. }) && error.message.contains("newer Tessera") => {
+            Failure::Unreadable(crate::native::tr("This backup was made by a newer Tessera. Update Tessera on this computer first."))
+        }
         ErrorCode::Corrupt | ErrorCode::Invalid
             if matches!(request, Request::RestoreBackup { .. }) && (error.code == ErrorCode::Corrupt || error.message.contains("not a Tessera backup")) =>
         {
-            Failure::Message { message: crate::native::tr("This file is not a Tessera backup, or it is damaged."), raw: error.message }
+            Failure::Unreadable(crate::native::tr("This file is not a Tessera backup, or it is damaged."))
         }
         ErrorCode::Throttled { seconds } => Failure::Throttled {
             message: crate::native::trn("Too many wrong passwords. Try again in %1 s", &[&seconds.to_string()]),
@@ -1065,11 +1072,12 @@ impl Client {
     }
 
     pub fn restore_backup(&self, path: &str, password: &str, name: &str) -> Outcome<()> {
-        let size = fs::metadata(path).map_err(|_| Failure::from("This file cannot be read"))?.len();
+        let unreadable = |_| Failure::Unreadable(crate::native::tr("This file cannot be read"));
+        let size = fs::metadata(path).map_err(unreadable)?.len();
         if size > MAX_BACKUP_BYTES {
-            return Err(Failure::from("This file is too big to be a backup"));
+            return Err(Failure::TooLarge(crate::native::tr("This file is too big to be a backup")));
         }
-        let bytes = fs::read(path).map_err(|_| Failure::from("This file cannot be read"))?;
+        let bytes = fs::read(path).map_err(unreadable)?;
         let data = Zeroizing::new(STANDARD.encode(&bytes));
         self.alone::<Value>(
             &Request::RestoreBackup { data, password: Zeroizing::new(password.to_owned()), name: name.to_owned() },
@@ -1740,16 +1748,16 @@ mod tests {
     fn a_backup_that_cannot_be_restored_says_why_in_a_sentence() {
         let restore = Request::RestoreBackup { data: String::new().into(), password: String::new().into(), name: String::new() };
         let cases = [
-            (ErrorCode::Invalid, "this is not a Tessera backup", "This file is not a Tessera backup, or it is damaged."),
-            (ErrorCode::Corrupt, "the data is corrupt", "This file is not a Tessera backup, or it is damaged."),
-            (ErrorCode::WrongPassword, "wrong password", "This password does not open the backup."),
-            (ErrorCode::Invalid, "this backup was made by a newer Tessera (format 9)", "This backup was made by a newer Tessera. Update Tessera on this computer first."),
-            (ErrorCode::Invalid, "a vault already exists", "a vault already exists"),
+            (ErrorCode::Invalid, "this is not a Tessera backup", "This file is not a Tessera backup, or it is damaged.", "file"),
+            (ErrorCode::Corrupt, "the data is corrupt", "This file is not a Tessera backup, or it is damaged.", "file"),
+            (ErrorCode::WrongPassword, "wrong password", "This password does not open the backup.", "password"),
+            (ErrorCode::Invalid, "this backup was made by a newer Tessera (format 9)", "This backup was made by a newer Tessera. Update Tessera on this computer first.", "file"),
+            (ErrorCode::Invalid, "a vault already exists", "a vault already exists", ""),
         ];
-        for (code, raw, shown) in cases {
+        for (code, raw, shown, field) in cases {
             let failure = daemon_failure(&restore, tessera_api::ApiError::new(code, raw));
             assert_eq!(failure.message(), shown);
-            assert_eq!(failure.raw(), raw);
+            assert_eq!(failure.restore_field(), field, "{raw}");
         }
     }
 

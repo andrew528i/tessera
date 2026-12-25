@@ -92,6 +92,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     test -n "$desktop_bin"
     python3 desktop/translations/check.py
     python3 desktop/tests/smoke.py "$desktop_bin"
+    python3 desktop/tests/twice.py "$desktop_bin"
     QML_XHR_ALLOW_FILE_READ=1 \
       QML2_IMPORT_PATH=${qt6.qtdeclarative}/${qt6.qtbase.qtQmlPrefix} \
       qmltestrunner -input desktop/qml/tests

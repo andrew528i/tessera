@@ -550,7 +550,7 @@ void openUrl(const QString& url)
 
 void quit()
 {
-    QCoreApplication::quit();
+    QMetaObject::invokeMethod(qApp, &QCoreApplication::quit, Qt::QueuedConnection);
 }
 
 namespace {

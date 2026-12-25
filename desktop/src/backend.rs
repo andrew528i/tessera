@@ -779,7 +779,12 @@ impl cxx_qt::Initialize for Backend {
             Err(error) => {
                 eprintln!("{error}");
                 let quick = OPEN_QUICK_AT_START.load(Ordering::SeqCst);
-                let shown = if quick { platform::quick_running() } else { OPEN_AT_START.load(Ordering::SeqCst) && platform::raise_running() };
+                let file = OPEN_FILE.lock().unwrap_or_else(PoisonError::into_inner).take();
+                let shown = match file {
+                    Some(path) => platform::open_running(&path),
+                    None if quick => platform::quick_running(),
+                    None => OPEN_AT_START.load(Ordering::SeqCst) && platform::raise_running(),
+                };
                 if shown {
                     eprintln!("Another Tessera took the name first, its window is shown instead");
                 }
@@ -1074,7 +1079,7 @@ impl Backend {
     fn refresh_tray(self: Pin<&mut Self>) {
         let available = platform::tray_available();
         let state = self.rust().controller.tray_state(controller::epoch() as u64);
-        if !available || !self.rust().controller.settings.tray_icon || self.rust().controller.handing_over() {
+        if !available || self.rust().desktop.is_none() || !self.rust().controller.settings.tray_icon || self.rust().controller.handing_over() {
             platform::tray_hide();
             return;
         }

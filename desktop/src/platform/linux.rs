@@ -11,7 +11,7 @@ use ashpd::desktop::ResponseError;
 use ashpd::desktop::screenshot::Screenshot;
 use ashpd::desktop::settings::{ColorScheme, ReducedMotion, Settings};
 use futures_lite::{StreamExt, future};
-use zbus::fdo::DBusProxy;
+use zbus::fdo::{DBusProxy, RequestNameFlags};
 use zbus::message::{Header, Type as MessageType};
 use zbus::names::WellKnownName;
 use zbus::zvariant::Variant;
@@ -163,12 +163,16 @@ pub fn hand_over(connection: &Connection, program: &str) -> Result<(), String> {
         write_runtime(TRIED_INSTALL, program).map_err(|error| error.to_string())?;
         connection.release_name(SERVICE).await.map_err(|error| error.to_string())?;
         let started = start_installed(&bus, program).await;
-        if started.is_err() && connection.request_name(SERVICE).await.is_err() {
+        if started.is_err() && connection.request_name_with_flags(SERVICE, RequestNameFlags::DO_NOT_QUEUE).await.is_err() {
             eprintln!("Another Tessera runs already");
             return Ok(());
         }
         started
     })
+}
+
+fn own_name() -> zbus::connection::Builder<'static> {
+    zbus::connection::Builder::session().name(SERVICE).allow_name_replacements(false).replace_existing_names(false)
 }
 
 async fn start_installed(bus: &DBusProxy<'_>, program: &str) -> Result<(), String> {
@@ -336,7 +340,7 @@ impl Desktop {
         let sink: Sink = if snapshots { with_snapshots(Arc::new(sink)) } else { Arc::new(sink) };
         let reporter = Arc::new(Mutex::new(String::new()));
         let service = Service { sink: sink.clone(), reporter: reporter.clone() };
-        let connection = future::block_on(zbus::connection::Builder::session().name(SERVICE).serve_at(PATH, service).build())
+        let connection = future::block_on(own_name().serve_at(PATH, service).build())
             .map_err(|error| format!("Cannot register the {SERVICE} service: {error}"))?;
         watch_locks(sink.clone());
         watch_motion(sink.clone());
@@ -774,8 +778,9 @@ mod tests {
     }
 
     #[test]
-    fn a_new_version_that_cannot_start_leaves_the_name_with_the_running_one() {
-        let connection = future::block_on(zbus::connection::Builder::session().name(SERVICE).build()).unwrap();
+    fn the_name_stays_with_the_copy_that_took_it_first_also_when_a_new_version_cannot_start() {
+        let connection = future::block_on(own_name().build()).unwrap();
+        assert!(future::block_on(own_name().build()).is_err(), "a second copy learns that it is late");
         assert!(hand_over(&connection, "/nix/store/new/bin/tessera-desktop").is_err());
         let holder = future::block_on(owner(&connection, SERVICE)).unwrap();
         assert_eq!(Some(holder.as_str()), connection.unique_name().map(|name| name.as_str()));

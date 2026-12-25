@@ -1746,6 +1746,7 @@ TestCase {
             { "version": { "m": 2000, "c": 1, "d": "00" }, "at": 2000000000000 - 60000, "differs": ["Notes"], "fields": [] }
         ] })
         settle()
+        tryVerify(() => named("versionNowSummary") !== null && named("versionSummary:1") !== null, 2000, "both versions are listed")
         compare(named("versionNowSummary").text, "No visible changes")
         compare(named("versionSummary:1").text, "Oldest saved version")
         press("version:0")

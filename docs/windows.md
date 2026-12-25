@@ -13,7 +13,12 @@ Tessera lives next to the clock. Windows may hide its icon behind the arrow; dra
 
 Win+Shift+K opens the quick window over any program. You can change it in Settings.
 
-Tessera types real keys of the layout of the program in front, so it does not depend on what a program tells Windows about its fields. Characters the layout lacks are sent as text; remote desktops and virtual machines read only key codes, so they get the keys of an English layout instead. It stops when another window comes to the front.
+Tessera types real keys of the layout of the program in front, so it does not depend on what a program tells Windows about its fields. Characters the layout lacks are sent as text to every program with a known kind of text field: browsers, consoles, office programs and most others. Some programs read only keys:
+
+- **Remote desktops and virtual machines** get the whole value in the places of the current layout, or of an English keyboard when the current layout has no Latin letters. The other side must use the same layout. While such a window has captured the keyboard, it also gets Tessera's shortcut; release it first.
+- **Other programs without a known text field**, some games for example: Tessera switches to an installed layout that has the characters, waits until the program has taken every key, and puts the old layout back.
+
+When no layout has a character of the value, Tessera types nothing there and offers to copy it. It stops when another window comes to the front.
 
 Windows does not let ordinary programs type into programs that run as administrator, into its question whether to allow changes, or into the lock screen. Tessera says so and offers to copy.
 

@@ -718,13 +718,28 @@ impl Session {
             Some(name) => tessera_core::members::device_name(name)?,
             None => self.shared.name(),
         };
-        let mut vault = Vault::create_with_hidden(&self.shared.replica, password.as_bytes(), hidden.map(|secret| secret.as_bytes()), KdfParams::recommended()?)?;
-        let statement = vault.sign_claim(Claim::Add { fingerprint: self.shared.me.clone(), name: name.clone(), kind: DeviceKind::Desktop })?;
-        vault.add_statements(&[statement])?;
+        self.shared.reopen_replica()?;
+        let vault = Vault::create_with_hidden(&self.shared.replica, password.as_bytes(), hidden.map(|secret| secret.as_bytes()), KdfParams::recommended()?)?;
+        let (vault, ()) = self.founded(vault, &name, |_| Ok(()))?;
         self.shared.set_name(name);
         self.opened(vault);
         self.shared.publish_profile()?;
         done()
+    }
+
+    fn founded<T>(&self, mut vault: Vault, name: &str, fill: impl FnOnce(&mut Vault) -> tessera_core::Result<T>) -> Result<(Vault, T), ApiError> {
+        let filled = vault
+            .sign_claim(Claim::Add { fingerprint: self.shared.me.clone(), name: name.to_owned(), kind: DeviceKind::Desktop })
+            .and_then(|statement| vault.add_statements(&[statement]))
+            .and_then(|_| fill(&mut vault));
+        match filled {
+            Ok(filled) => Ok((vault, filled)),
+            Err(error) => {
+                drop(vault);
+                self.shared.forget_replica();
+                Err(error.into())
+            }
+        }
     }
 
     fn unlock(&mut self, password: &Secret) -> Reply {
@@ -811,23 +826,14 @@ impl Session {
             Some(kdf) => kdf,
             None => backup::info(&bytes)?.kdf,
         };
-        let mut vault = Vault::create(&self.shared.replica, password.as_bytes(), kdf)?;
         let name = if name.trim().is_empty() { self.shared.name() } else { tessera_core::members::device_name(name)? };
-        let statement = vault.sign_claim(Claim::Add { fingerprint: self.shared.me.clone(), name: name.clone(), kind: DeviceKind::Desktop })?;
-        vault.add_statements(&[statement])?;
-        let imported = match vault.import(&opened).and_then(|imported| vault.restore_opaque(&opened).map(|_| imported)) {
-            Ok(imported) => imported,
-            Err(error) => {
-                drop(vault);
-                let replica = self.shared.replica.clone();
-                for suffix in ["", "-wal", "-shm"] {
-                    let mut path = replica.clone().into_os_string();
-                    path.push(suffix);
-                    let _ = fs::remove_file(path);
-                }
-                return Err(error.into());
-            }
-        };
+        self.shared.reopen_replica()?;
+        let vault = Vault::create(&self.shared.replica, password.as_bytes(), kdf)?;
+        let (vault, imported) = self.founded(vault, &name, |vault| {
+            let imported = vault.import(&opened)?;
+            vault.restore_opaque(&opened)?;
+            Ok(imported)
+        })?;
         self.shared.set_name(name);
         self.opened(vault);
         self.dirty = true;

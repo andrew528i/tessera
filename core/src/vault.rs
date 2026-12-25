@@ -510,6 +510,18 @@ impl Vault {
             return Err(hidden::invalid_password());
         }
         let (header, keys) = Header::create(password, kdf)?;
+        Self::found(db, path, header, keys, password, hidden_password).inspect_err(|_| Self::discard(path))
+    }
+
+    pub fn discard(path: &Path) {
+        for suffix in ["", "-wal", "-shm"] {
+            let mut file = path.as_os_str().to_owned();
+            file.push(suffix);
+            let _ = std::fs::remove_file(file);
+        }
+    }
+
+    fn found(db: Connection, path: &Path, header: Header, keys: Keys, password: &[u8], hidden_password: Option<&[u8]>) -> Result<Self> {
         let master = header.kdf.stretch(password)?;
         let dummy = HiddenKeys::derive(&master)?;
         replica::set_header(&db, &header)?;

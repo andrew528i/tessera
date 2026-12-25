@@ -10,6 +10,9 @@ foreach ($program in 'target/release/tesserad.exe', 'target/release/tessera.exe'
     $about = (Get-Item (Join-Path $root $program)).VersionInfo
     if ($about.ProductName -ne 'Tessera' -or -not $about.ProductVersion) { throw "$program carries no version" }
 }
+$desktop = [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes((Join-Path $Target 'tessera-desktop.exe')))
+$garbled = -join [char[]](0xE2, 0, 0xAC, 0x20, 0xA6, 0)
+if ($desktop.IndexOf($garbled, [StringComparison]::Ordinal) -ge 0) { throw 'texts in tessera-desktop.exe were read in the wrong code page' }
 windeployqt --release --svg --no-translations --no-compiler-runtime --no-opengl-sw --qmldir (Join-Path $root 'desktop/qml') (Join-Path $Target 'tessera-desktop.exe')
 if ($LASTEXITCODE) { throw 'windeployqt failed' }
 foreach ($unused in 'qmltooling', 'qml/QtTest', 'Qt6Test.dll', 'Qt6QuickTest.dll') {

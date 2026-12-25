@@ -178,14 +178,13 @@ fn main() {
         .cpp_file(native)
         .cpp_file("cpp/highlighter.cpp")
         .qrc_resources(resources);
-    let builder = if native == "cpp/native_mac.mm" {
-        unsafe {
-            builder.cc_builder(|compiler| {
+    let builder = unsafe {
+        builder.cc_builder(|compiler| {
+            compiler.flag_if_supported("/utf-8");
+            if native == "cpp/native_mac.mm" {
                 compiler.flag("-fobjc-arc");
-            })
-        }
-    } else {
-        builder
+            }
+        })
     };
     builder.build();
     #[cfg(windows)]

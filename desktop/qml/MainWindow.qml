@@ -127,7 +127,13 @@ Window {
     property string recordedShortcut: ""
     onRecordingShortcutChanged: if (api) { api.grabShortcutKeys(recordingShortcut) }
     onActiveChanged: if (!active) { recordingShortcut = false }
-    onVisibleChanged: if (!visible) { recordingShortcut = false }
+    onVisibleChanged: {
+        if (!visible) {
+            recordingShortcut = false
+        } else if (setupSize.width > 0) {
+            setupSettleTimer.restart()
+        }
+    }
     property string lastError: ""
     property bool throttled: false
     property int throttleSeconds: 0
@@ -194,6 +200,7 @@ Window {
         compact = false
         resizeTo(setupWidth, setupHeight)
         setupSize = Qt.size(setupWidth, setupHeight)
+        setupSettleTimer.restart()
     }
     function leaveSetup() {
         const untouched = setupSize.width > 0 && visibility === Window.Windowed && width === setupSize.width && height === setupSize.height
@@ -229,7 +236,19 @@ Window {
     onVisibilityChanged: Qt.callLater(fitToLock)
     onCompactHeightChanged: Qt.callLater(fitToLock)
     property bool normalizing: false
-    onWidthChanged: if (normalizing && !enlarged) normalized()
+    onWidthChanged: {
+        if (normalizing && !enlarged) {
+            normalized()
+        }
+        settleSetup()
+    }
+    onHeightChanged: settleSetup()
+    Timer { id: setupSettleTimer; interval: 1000 }
+    function settleSetup() {
+        if (setupSettleTimer.running && setupSize.width > 0 && visibility === Window.Windowed) {
+            setupSize = Qt.size(width, height)
+        }
+    }
     Timer { id: normalizeTimer; interval: 500; onTriggered: main.normalized() }
     property int enlarging: Window.Windowed
     Timer { id: enlargeTimer; interval: 500; onTriggered: main.enlarge() }

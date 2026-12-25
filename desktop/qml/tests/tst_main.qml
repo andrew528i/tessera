@@ -3740,6 +3740,8 @@ TestCase {
         settle()
         compare(fresh.width, fresh.setupWidth, "a person without a vault meets the narrow setup window, not the saved list size")
         compare(fresh.height, fresh.setupHeight)
+        fresh.height = fresh.setupHeight - 18
+        settle()
         newFake.info = Object.assign({}, newFake.info, { "vault": true, "unlocked": true })
         fresh.reloadStatus()
         verify(fresh.afterSetup.width > 720, "the saved list size is wider than the plain minimum: " + fresh.afterSetup.width)
@@ -3747,6 +3749,21 @@ TestCase {
         fresh.close()
         fresh.destroy()
         newFake.destroy()
+        const touchedFake = fakeComponent.createObject(null)
+        touchedFake.info = Object.assign({}, touchedFake.info, { "vault": false, "unlocked": false })
+        const touched = component.createObject(null, { "api": touchedFake })
+        touched.reloadStatus()
+        verify(touched.visible)
+        wait(1100)
+        touched.width = 760
+        settle()
+        touchedFake.info = Object.assign({}, touchedFake.info, { "vault": true, "unlocked": true })
+        touched.reloadStatus()
+        settle()
+        compare(touched.width, 760, "a window the person resized during setup keeps its size")
+        touched.close()
+        touched.destroy()
+        touchedFake.destroy()
     }
 
     function test_every_setup_step_keeps_one_width_and_one_top_at_any_window_size() {
@@ -3770,6 +3787,19 @@ TestCase {
                 compare(named({ "choices": "welcomeChoices", "create": "welcomeCreate", "join": "welcomeJoin", "restore": "welcomeRestore" }[mode]).width, Math.min(named("welcome").width >= 1200 && named("welcome").height >= 800 ? 440 : 400, named("welcome").width - 32), "one column width at " + size)
             }
         }
+        main.width = 360
+        main.height = 480
+        main.welcomeMode = "create"
+        press("createHiddenToggle")
+        settle()
+        const scroller = named("welcomeScroller")
+        verify(scroller.contentHeight > scroller.height, "the open hidden space scrolls in a small window")
+        scroller.contentY = scroller.contentHeight - scroller.height
+        settle()
+        const language = named("welcomeLanguage")
+        verify(language.mapToItem(main.contentItem, 0, language.height).y <= named("welcomeCard").mapToItem(main.contentItem, 0, 0).y, "the language button scrolls away with the page instead of covering the text")
+        press("createHiddenToggle")
+        scroller.contentY = 0
         main.welcomeMode = "join"
         main.handleScreen("join", { "stage": "waiting", "link": "tessera://join?v=1&n=" + "Qk9PS1NIRUxGLWxpbmstd2l0aC1hLXJlYWwtbGVuZ3Ro".repeat(3), "expires": 1, "host": null, "note": null, "detail": null, "complete": false, "reached": null })
         for (const size of [[520, 700], [960, 540]]) {

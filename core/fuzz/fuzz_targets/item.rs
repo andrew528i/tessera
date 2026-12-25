@@ -27,14 +27,14 @@ fuzz_target!(|data: &[u8]| {
         };
         let plain = serde_json::to_vec(&item).unwrap();
         let again: Item = serde_json::from_slice(&plain).expect("a parsed item serializes and parses back");
-        assert_eq!(again, item);
+        assert_eq!(Item { format: item.format, ..again }, item);
         if tessera_core::format::check_item(&item).is_ok() {
             let blob = keys().seal_item(&item).expect("an item within the limits seals");
             let opened = keys().open_item(item.id, 1, &blob);
-            if item.format > tessera_core::format::CURRENT {
+            if item.format > tessera_core::format::NEWEST_ITEM {
                 assert!(matches!(opened, Err(tessera_core::Error::Newer)));
             } else {
-                assert_eq!(opened.expect("a sealed item opens with its own key"), item);
+                assert_eq!(opened.expect("a sealed item opens with its own key"), Item { format: tessera_core::format::CURRENT, ..item });
             }
         }
         return;

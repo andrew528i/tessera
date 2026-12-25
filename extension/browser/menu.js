@@ -15,7 +15,7 @@ function report() {
   const last = list.lastElementChild;
   const rows = last ? last.getBoundingClientRect().bottom + list.scrollTop + parseFloat(getComputedStyle(list).paddingBottom) + 1 : 0;
   const height = Math.ceil(list.hidden || !last ? document.querySelector(".bar").offsetHeight + node("frame").offsetHeight + node("state").scrollHeight + 10 : rows);
-  extension.runtime.sendMessage({ op: "menu-size", token, height }).catch(() => {});
+  extension.runtime.sendMessage({ op: "menu-size", token, height, telling: !node("state").hidden && node("state").dataset.state !== "loading" }).catch(() => {});
 }
 
 function show(state, value) {

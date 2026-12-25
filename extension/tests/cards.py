@@ -106,7 +106,15 @@ class Run:
         except AssertionError:
             return None
         time.sleep(1.0)
+        if self.label == "firefox":
+            self.settled(lambda: (self.system(MENU) or {}).get("state", "loading") != "loading")
         return self.b.menu()
+
+    def settled(self, check, seconds=10):
+        try:
+            return wait("the menu to settle", check, seconds)
+        except AssertionError:
+            return None
 
     def pick(self):
         menu = self.menu()
@@ -143,8 +151,7 @@ def checks(run):
     def explained(state):
         if not firefox:
             return True
-        view = run.system(MENU)
-        return bool(view and view["state"] == state)
+        return bool(run.settled(lambda: (run.system(MENU) or {}).get("state") == state))
 
     def no_card():
         drop_cards()
@@ -298,11 +305,13 @@ def checks(run):
         run.payment("stubborn")
         run.click_frame("frame-0", "number")
         run.pick()
+        explained("by_hand")
         time.sleep(2.5)
         run.check("a frame that refuses the number keeps the menu open", run.b.menu())
         if firefox:
+            told = explained("by_hand")
             view = run.system(ROW)
-            run.check("with a button to copy each value", explained("by_hand") and list(view["copies"]) == ["number", "expiry", "code"], view)
+            run.check("with a button to copy each value", told and list(view["copies"]) == ["number", "expiry", "code"], view)
             menu = run.b.menu()
             x, y = view["copies"]["number"]
             run.shot("by-hand")

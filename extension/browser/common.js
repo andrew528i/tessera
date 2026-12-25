@@ -3,6 +3,7 @@
 const HOST = "dev.panzer.tessera";
 const CLEAR_SECONDS = 15;
 const ANSWER_MILLIS = 12 * 1000;
+const FIRST_ANSWER_MILLIS = 2 * 60 * 1000;
 const GUIDE = "https://github.com/andrew528i/tessera/blob/master/docs/browser.md";
 const extension = globalThis.browser ?? globalThis.chrome;
 const text = (name, ...values) => extension.i18n.getMessage(name, values);
@@ -21,11 +22,17 @@ function secureOrigin(origin) {
   return origin.startsWith("https:") || ["localhost", "127.0.0.1", "[::1]"].includes(host);
 }
 
+async function storedKey() {
+  const { key } = await extension.storage.local.get("key");
+  return typeof key === "string" && key.length >= 43 ? key : null;
+}
+
 async function pairingKey() {
-  const stored = await extension.storage.local.get("key");
-  if (typeof stored.key === "string" && stored.key.length >= 43) {
-    return stored.key;
-  }
+  const known = await storedKey();
+  return known ?? navigator.locks.request("tessera pairing key", async () => (await storedKey()) ?? newKey());
+}
+
+async function newKey() {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   const key = btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   await extension.storage.local.set({ key });
@@ -48,7 +55,7 @@ async function ask(message) {
   try {
     const request = message.op === "judge" ? message : { ...message, token: await pairingKey() };
     const late = new Promise((done) => {
-      timer = setTimeout(() => done({ error: "failed" }), ANSWER_MILLIS);
+      timer = setTimeout(() => done({ error: "failed" }), message.op === "pair" ? FIRST_ANSWER_MILLIS : ANSWER_MILLIS);
     });
     return (await Promise.race([extension.runtime.sendNativeMessage(HOST, request), late])) ?? { error: "failed" };
   } catch {

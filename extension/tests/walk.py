@@ -62,8 +62,10 @@ class Brv(Brave):
     label = "brave"
 
     def open(self, url):
+        self.run("window.tesseraLeft = true;")
         self.call("Page.navigate", url=url)
-        time.sleep(3)
+        wait(f"{url} to load", lambda: self.run("return !window.tesseraLeft && document.readyState === 'complete';"), 60)
+        time.sleep(2)
 
     def view(self):
         targets = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{self.port}/json").read())
@@ -272,7 +274,13 @@ class Walk:
         self.click(field)
         time.sleep(0.8)
         self.b.key("Escape")
+        before = self.value(field)
         self.b.type(text)
+        try:
+            wait(f"the text typed into {field}", lambda: self.value(field) == before + text, 30)
+        except AssertionError as error:
+            state = self.b.run("const inputs = Object.fromEntries([...document.querySelectorAll('input')].map((input) => [input.id, input.value])); return JSON.stringify([inputs, document.activeElement.localName + document.activeElement.id, document.hasFocus()]);")
+            raise AssertionError(f"{error}: {state}, menu {self.b.menu()}, notice {self.b.notice()}") from None
 
     def seen(self, ready=lambda view: True, seconds=5):
         def read():

@@ -1,6 +1,9 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::io::{BufRead, BufReader, Write};
+use std::net::TcpListener;
+use std::os::unix::net::UnixStream;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -25,6 +28,7 @@ use crate::testing::{Daemon, FakeClock, MASTER};
 
 const BASE_SEED: u64 = 0x5EED_2026_1220;
 const WRONG_IN_A_ROW: u8 = 2;
+const ANSWERED: Duration = Duration::from_secs(5);
 const DAY_MS: u64 = 24 * 60 * 60 * 1000;
 const S02_SEED_PLACEHOLDER: u64 = 0;
 
@@ -178,7 +182,7 @@ impl EntryModel {
 
     fn remember(&mut self, seq: u64) {
         let content = self.content();
-        if content.is_empty() || self.history.last().is_some_and(|last| last.content == content) {
+        if content.is_empty() || self.history.iter().any(|version| version.content == content) {
             return;
         }
         self.history.push(ModelVersion { seq, content });
@@ -186,6 +190,12 @@ impl EntryModel {
             let excess = self.history.len() - 10;
             self.history.drain(..excess);
         }
+    }
+
+    fn visible(&self) -> &[ModelVersion] {
+        let content = self.content();
+        let end = self.history.iter().rposition(|version| version.content != content).map_or(0, |last| last + 1);
+        &self.history[..end]
     }
 
     fn apply(&mut self, changes: &[(String, Option<String>, bool)], seq: u64) {
@@ -354,7 +364,7 @@ impl EditorModel {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct PendingMarker {
-    editor: DialogWindow,
+    editor: Option<DialogWindow>,
     key: Option<u16>,
     uri: String,
 }
@@ -398,8 +408,7 @@ enum Expect {
     SaveThenLocked,
     EditorOpen,
     CaptureDone { editor: DialogWindow, uri: String, replace: bool, applied: bool },
-    Offer { destination: OfferDestination },
-    OfferUnavailable,
+    CaptureKept,
     OfferAccepted { destination: OfferDestination, key: Option<u16> },
     OfferDuplicate,
     OfferError,
@@ -418,10 +427,12 @@ struct DesktopState {
     revisions: BTreeMap<u16, u64>,
     editors: BTreeMap<DialogWindow, EditorModel>,
     capture: Option<CaptureModel>,
-    pending_marker: Option<PendingMarker>,
+    captures: Vec<PendingMarker>,
+    offered: Option<OfferDestination>,
     offer: Option<OfferModel>,
     unlocked: bool,
     wrong: u8,
+    silent_peer: bool,
     next_id: u16,
     seq: u64,
     expect: Expect,
@@ -434,10 +445,12 @@ impl DesktopState {
             revisions: BTreeMap::new(),
             editors: BTreeMap::new(),
             capture: None,
-            pending_marker: None,
+            captures: Vec::new(),
+            offered: None,
             offer: None,
             unlocked: false,
             wrong: 0,
+            silent_peer: false,
             next_id: 1,
             seq: 1,
             expect: Expect::None,
@@ -464,6 +477,40 @@ impl DesktopState {
                 }
             })
             .collect()
+    }
+
+    fn keep_code(&mut self, capture: PendingMarker) {
+        self.captures.retain(|known| if capture.editor.is_none() { known.uri != capture.uri } else { known.editor != capture.editor });
+        self.captures.push(capture);
+    }
+
+    fn loosen(&mut self, window: DialogWindow, open: Option<Option<u16>>) {
+        if let Some(at) = self.captures.iter().position(|capture| capture.editor == Some(window) && open != Some(capture.key)) {
+            let uri = self.captures.remove(at).uri;
+            self.keep_code(PendingMarker { editor: None, key: None, uri });
+        }
+    }
+
+    fn offer_kept(&mut self) {
+        if !self.unlocked || self.offer.is_some() {
+            return;
+        }
+        let waiting = self.captures.iter().position(|capture| capture.editor.and_then(|window| self.editors.get(&window)).is_none_or(|editor| editor.key != capture.key));
+        if let Some(at) = waiting {
+            let uri = self.captures.remove(at).uri;
+            if let Some(destination) = self.destination_for(&uri) {
+                self.offered = Some(destination.clone());
+                self.offer = Some(OfferModel { uri, destination });
+            }
+        }
+    }
+
+    fn lock(&mut self) {
+        self.unlocked = false;
+        self.editors.clear();
+        if let Some(offer) = self.offer.take() {
+            self.keep_code(PendingMarker { editor: None, key: None, uri: offer.uri });
+        }
     }
 
     fn destination_for(&self, uri: &str) -> Option<OfferDestination> {
@@ -498,6 +545,12 @@ enum Action {
     AutoType { entry: u16, field: u8 },
     ImportBackup,
     CloseWindow { window: u8 },
+    Elsewhere { entry: Option<u16>, trash: bool },
+    Details { entry: u16 },
+    DetailsThenLock { entry: u16 },
+    UnlockThenLock,
+    Restart,
+    SyncAside,
 }
 
 fn open_windows(state: &DesktopState) -> Vec<u8> {
@@ -557,7 +610,7 @@ impl ReferenceStateMachine for DesktopMachine {
     type Transition = Action;
 
     fn init_state() -> BoxedStrategy<Self::State> {
-        Just(DesktopState::initial()).boxed()
+        prop::bool::weighted(0.15).prop_map(|silent_peer| DesktopState { silent_peer, ..DesktopState::initial() }).boxed()
     }
 
     fn preconditions(state: &Self::State, transition: &Self::Transition) -> bool {
@@ -586,7 +639,7 @@ impl ReferenceStateMachine for DesktopMachine {
             Action::AnswerCapture { .. } => state.capture.is_some(),
             Action::AcceptOffer | Action::RejectOffer => state.unlocked && state.offer.is_some() && state.capture.is_none(),
             Action::RestoreVersion { entry, .. } => {
-                state.unlocked && state.capture.is_none() && state.entries.get(entry).is_some_and(|item| !item.history.is_empty())
+                state.unlocked && state.capture.is_none() && state.entries.get(entry).is_some_and(|item| !item.visible().is_empty())
             }
             Action::AutoType { entry, field } => {
                 state.unlocked
@@ -599,12 +652,26 @@ impl ReferenceStateMachine for DesktopMachine {
             }
             Action::ImportBackup => state.unlocked && state.capture.is_none(),
             Action::CloseWindow { window } => *window % 2 == 0 || state.unlocked,
+            Action::Elsewhere { entry, trash } => {
+                state.capture.is_none() && entry.is_none_or(|key| state.entries.contains_key(&key)) && !(*trash && (state.offer.is_some() || !state.captures.is_empty()))
+            }
+            Action::Details { entry } | Action::DetailsThenLock { entry } => state.unlocked && state.capture.is_none() && state.entries.contains_key(entry),
+            Action::UnlockThenLock => !state.unlocked,
+            Action::Restart => state.capture.is_none(),
+            Action::SyncAside => state.silent_peer,
         }
     }
 
     fn transitions(state: &Self::State) -> BoxedStrategy<Self::Transition> {
         let mut options: Vec<(u32, BoxedStrategy<Action>)> = Vec::new();
+        let changed: Vec<Option<u16>> = std::iter::once(None).chain(state.entries.keys().copied().map(Some)).collect();
+        options.push((6, (prop::sample::select(changed), prop::bool::weighted(0.25)).prop_map(|(entry, trash)| Action::Elsewhere { entry, trash }).boxed()));
+        options.push((1, Just(Action::Restart).boxed()));
+        if state.silent_peer {
+            options.push((3, Just(Action::SyncAside).boxed()));
+        }
         if !state.unlocked {
+            options.push((1, Just(Action::UnlockThenLock).boxed()));
             options.push((10, Just(Action::Unlock { wrong: false }).boxed()));
             if state.wrong < WRONG_IN_A_ROW {
                 options.push((3, Just(Action::Unlock { wrong: true }).boxed()));
@@ -630,11 +697,16 @@ impl ReferenceStateMachine for DesktopMachine {
             options.push((4, Just(Action::AcceptOffer).boxed()));
             options.push((2, Just(Action::RejectOffer).boxed()));
         }
+        let known: Vec<u16> = state.entries.keys().copied().collect();
+        if !known.is_empty() {
+            options.push((4, prop::sample::select(known.clone()).prop_map(|entry| Action::Details { entry }).boxed()));
+            options.push((1, prop::sample::select(known).prop_map(|entry| Action::DetailsThenLock { entry }).boxed()));
+        }
         options.push((8, Just(Action::Lock).boxed()));
         let versioned: Vec<u16> = state
             .entries
             .iter()
-            .filter(|(_, entry)| !entry.history.is_empty())
+            .filter(|(_, entry)| !entry.visible().is_empty())
             .map(|(key, _)| *key)
             .collect();
         if !versioned.is_empty() {
@@ -661,6 +733,7 @@ impl ReferenceStateMachine for DesktopMachine {
 
     fn apply(mut state: Self::State, transition: &Self::Transition) -> Self::State {
         state.expect = Expect::None;
+        state.offered = None;
         let seq = state.seq;
         state.seq += 1;
         match transition {
@@ -671,34 +744,12 @@ impl ReferenceStateMachine for DesktopMachine {
                 } else {
                     state.wrong = 0;
                     state.unlocked = true;
-                    if let Some(marker) = state.pending_marker.take() {
-                        let uri = marker.uri.clone();
-                        if let Some(destination) = state.destination_for(&uri) {
-                            state.offer = Some(OfferModel { uri, destination: destination.clone() });
-                            state.expect = Expect::Offer { destination };
-                        } else {
-                            state.expect = Expect::UnlockOk;
-                        }
-                    } else {
-                        state.expect = Expect::UnlockOk;
-                    }
+                    state.expect = Expect::UnlockOk;
                 }
             }
-            Action::Lock => {
-                state.unlocked = false;
-                state.editors.clear();
-                let offer = state.offer.take();
-                if let Some(offer) = offer {
-                    // controller moves pending_totp into pending_capture on lock
-                    let (key, _) = match &offer.destination {
-                        OfferDestination::Existing { key, .. } => (Some(*key), true),
-                        OfferDestination::New { .. } => (None, false),
-                    };
-                    state.pending_marker = Some(PendingMarker { editor: DialogWindow::Main, key, uri: offer.uri.clone() });
-                    if matches!(offer.destination, OfferDestination::New { .. }) {
-                        state.pending_marker.as_mut().unwrap().key = None;
-                    }
-                }
+            Action::Restart if !state.unlocked => {}
+            Action::Lock | Action::DetailsThenLock { .. } | Action::Restart => {
+                state.lock();
                 state.expect = Expect::Locked;
             }
             Action::OpenEditor { window, target, kind } => {
@@ -707,24 +758,7 @@ impl ReferenceStateMachine for DesktopMachine {
                     Some(key) => state.entries.get(key).map_or(MKind::from_index(*kind), |entry| entry.kind),
                     None => MKind::from_index(*kind),
                 };
-                if let Some(marker) = &state.pending_marker
-                    && marker.editor == window
-                {
-                    {
-                        let same = match (marker.key, *target) {
-                            (None, None) => true,
-                            (Some(left), Some(right)) => left == right,
-                            _ => false,
-                        };
-                        if !same {
-                            let marker = state.pending_marker.take().unwrap();
-                            if let Some(destination) = state.destination_for(&marker.uri) {
-                                state.offer = Some(OfferModel { uri: marker.uri, destination: destination.clone() });
-                                state.expect = Expect::Offer { destination };
-                            }
-                        }
-                    }
-                }
+                state.loosen(window, Some(*target));
                 let (title, values, original, original_title, loaded_revision, original_totp) = match target {
                     Some(key) => {
                         let entry = state.entries.get(key).unwrap();
@@ -795,40 +829,23 @@ impl ReferenceStateMachine for DesktopMachine {
                 let Some(editor) = state.editors.get(&window).cloned() else {
                     return state;
                 };
-                let marker_matches = state.pending_marker.as_ref().is_some_and(|marker| {
-                    marker.editor == window
-                        && match marker.key {
-                            None => editor.key.is_none(),
-                            Some(marker_key) => Some(marker_key) == editor.key,
-                        }
-                });
+                let marker_matches = state.captures.iter().any(|capture| capture.editor == Some(window) && capture.key == editor.key);
                 state.expect = save_model(&mut state, &editor, seq, marker_matches);
                 if matches!(state.expect, Expect::Save(SaveOutcome::Created { .. }) | Expect::Save(SaveOutcome::Updated { .. })) {
                     if marker_matches {
-                        state.pending_marker = None;
+                        state.captures.retain(|capture| capture.editor != Some(window));
                     }
                     state.editors.remove(&window);
                 }
             }
             Action::SaveThenLock { window: _ } => {
-                state.unlocked = false;
-                state.editors.clear();
+                state.lock();
                 state.expect = Expect::SaveThenLocked;
             }
             Action::CancelEditor { window } => {
                 let window = DialogWindow::from_index(*window);
                 state.editors.remove(&window);
-                if let Some(marker) = state.pending_marker.clone()
-                    && marker.editor == window
-                {
-                    {
-                        state.pending_marker = None;
-                        if let Some(destination) = state.destination_for(&marker.uri) {
-                            state.offer = Some(OfferModel { uri: marker.uri, destination: destination.clone() });
-                            state.expect = Expect::Offer { destination };
-                        }
-                    }
-                }
+                state.loosen(window, None);
             }
             Action::BeginCapture { window, source } => {
                 let window = DialogWindow::from_index(*window);
@@ -859,25 +876,15 @@ impl ReferenceStateMachine for DesktopMachine {
                             let applied = !replace || *choice == 0;
                             if applied {
                                 editor.values.insert("totp".into(), normalized.clone());
-                                state.pending_marker = Some(PendingMarker {
-                                    editor: capture.editor,
-                                    key: editor.key,
-                                    uri: normalized.clone(),
-                                });
-                            } else if state.pending_marker.as_ref().is_some_and(|marker| marker.editor == capture.editor && marker.key == capture.key) {
-                                state.pending_marker = None;
+                                let key = editor.key;
+                                state.keep_code(PendingMarker { editor: Some(capture.editor), key, uri: normalized.clone() });
+                            } else {
+                                state.captures.retain(|known| known.editor != Some(capture.editor) || known.key != capture.key);
                             }
                             state.expect = Expect::CaptureDone { editor: capture.editor, uri: normalized, replace, applied };
-                        } else if state.unlocked {
-                            if let Some(destination) = state.destination_for(&normalized) {
-                                state.offer = Some(OfferModel { uri: normalized.clone(), destination: destination.clone() });
-                                state.expect = Expect::Offer { destination };
-                            } else {
-                                state.expect = Expect::Error;
-                            }
                         } else {
-                            state.pending_marker = Some(PendingMarker { editor: capture.editor, key: capture.key, uri: normalized });
-                            state.expect = Expect::OfferUnavailable;
+                            state.keep_code(PendingMarker { editor: None, key: None, uri: normalized });
+                            state.expect = Expect::CaptureKept;
                         }
                     }
                 }
@@ -935,12 +942,12 @@ impl ReferenceStateMachine for DesktopMachine {
                 let Some(entry) = state.entries.get_mut(key) else {
                     return state;
                 };
-                if entry.history.is_empty() {
+                let versions = entry.visible();
+                if versions.is_empty() {
                     return state;
                 }
-                let index = (*which as usize) % entry.history.len();
-                let version_index = entry.history.len() - 1 - index;
-                let content = entry.history[version_index].content.clone();
+                let index = (*which as usize) % versions.len();
+                let content = versions[versions.len() - 1 - index].content.clone();
                 entry.remember(seq);
                 let mut names: BTreeSet<String> = entry.content().keys().cloned().collect();
                 names.extend(content.keys().cloned());
@@ -967,9 +974,34 @@ impl ReferenceStateMachine for DesktopMachine {
             Action::CloseWindow { .. } => {
                 state.expect = Expect::WindowClosed;
             }
+            Action::Elsewhere { entry: Some(key), trash: true } => {
+                state.entries.remove(key);
+                state.revisions.remove(key);
+            }
+            Action::Elsewhere { entry: Some(key), trash: false } => {
+                if let Some(entry) = state.entries.get_mut(key) {
+                    entry.remember(seq);
+                    entry.apply(&[(field::NOTES.to_owned(), Some(elsewhere(seq)), false)], seq);
+                    state.revisions.insert(*key, seq);
+                }
+            }
+            Action::Elsewhere { entry: None, .. } => {
+                let mut entry = EntryModel::new(MKind::Login);
+                entry.apply(&[(field::TITLE.to_owned(), Some(elsewhere(seq)), false), (field::PASSWORD.to_owned(), Some("pass-1".to_owned()), true)], seq);
+                state.entries.insert(state.next_id, entry);
+                state.revisions.insert(state.next_id, seq);
+                state.next_id += 1;
+            }
+            Action::UnlockThenLock => state.wrong = 0,
+            Action::Details { .. } | Action::SyncAside => {}
         }
+        state.offer_kept();
         state
     }
+}
+
+fn elsewhere(seq: u64) -> String {
+    format!("changed elsewhere {seq}")
 }
 
 fn save_model(state: &mut DesktopState, editor: &EditorModel, seq: u64, open_details: bool) -> Expect {
@@ -1060,7 +1092,6 @@ struct Trace {
     entry_saved_open: Vec<(String, String)>,
     editor_totp: Vec<(String, String, String, bool)>,
     editor_values: Vec<(String, String)>,
-    totp_offer: Option<String>,
     mutation: Vec<String>,
     change_password_finished: bool,
     change_password_wrong_current: bool,
@@ -1072,6 +1103,8 @@ struct Trace {
     import_done: bool,
     status_changed: bool,
     saved_snapshot: Option<String>,
+    titles: Option<Vec<String>>,
+    details: Vec<(String, String)>,
 }
 
 impl Trace {
@@ -1100,6 +1133,9 @@ impl Trace {
 }
 
 struct Sut {
+    offers: Vec<String>,
+    other: Option<(UnixStream, BufReader<UnixStream>)>,
+    _silent: Option<TcpListener>,
     _daemon: Daemon,
     controller: Controller,
     #[allow(dead_code)]
@@ -1117,8 +1153,9 @@ impl Sut {
         self.paths.get(&key).cloned().unwrap_or_default()
     }
 
-    fn new() -> Self {
+    fn new(silent_peer: bool) -> Self {
         let daemon = Daemon::start();
+        let silent = silent_peer.then(|| daemon.silent_peer("tower"));
         let client = Client::new(daemon.socket.clone());
         let cache = tempfile::tempdir().unwrap();
         let clock = FakeClock::at(crate::controller::epoch());
@@ -1130,6 +1167,9 @@ impl Sut {
             cache.path().join("config"),
         );
         Self {
+            offers: Vec::new(),
+            other: None,
+            _silent: silent,
             _daemon: daemon,
             controller,
             clock,
@@ -1140,6 +1180,24 @@ impl Sut {
             last_ref: RefCell::new(None),
             s02_seen: 0,
         }
+    }
+
+    fn elsewhere(&mut self, request: serde_json::Value) -> serde_json::Value {
+        let call = |session: &mut (UnixStream, BufReader<UnixStream>), request: &serde_json::Value| {
+            session.0.write_all(format!("{request}\n").as_bytes()).unwrap();
+            let mut line = String::new();
+            session.1.read_line(&mut line).unwrap();
+            let reply: serde_json::Value = serde_json::from_str(&line).unwrap();
+            assert!(reply.get("ok").is_some(), "{request}: {reply}");
+            reply["ok"].clone()
+        };
+        let session = self.other.get_or_insert_with(|| {
+            let stream = UnixStream::connect(&self._daemon.socket).unwrap();
+            let mut session = (stream.try_clone().unwrap(), BufReader::new(stream));
+            call(&mut session, &json!({ "op": "unlock", "password": MASTER }));
+            session
+        });
+        call(session, &request)
     }
 
     fn bind(&mut self, key: u16, path: &str) {
@@ -1166,7 +1224,7 @@ impl Sut {
                             trace.editor_values.push((path.clone(), editable.snapshot.clone()));
                             trace.saved_snapshot = Some(editable.snapshot);
                         }
-                        Update::TotpOffer(payload) => trace.totp_offer = Some(payload),
+                        Update::TotpOffer(payload) => self.offers.push(payload),
                         Update::MutationFinished(message) => trace.mutation.push(message),
                         Update::ChangePasswordFinished => trace.change_password_finished = true,
                         Update::ChangePasswordWrongCurrent => trace.change_password_wrong_current = true,
@@ -1177,6 +1235,8 @@ impl Sut {
                         Update::ShowUnlock | Update::UnlockVisible(true) => trace.unlock_shown = true,
                         Update::Hide => trace.hide = true,
                         Update::Open(_) => trace.open = true,
+                        Update::Entries { entries, .. } => trace.titles = Some(entries.iter().map(|entry| entry["title"].as_str().unwrap_or_default().to_owned()).collect()),
+                        Update::Details { path, fields, .. } => trace.details.push((path, serde_json::to_string(&fields).unwrap())),
                         _ => {}
                     },
                     Effect::Work(work) => {
@@ -1187,6 +1247,7 @@ impl Sut {
                         }
                     }
                     Effect::Soon(reply) => reply(&mut self.controller),
+                    Effect::ReturnFocus(_) => {}
                     Effect::Later(delay, reply) => {
                         if run_typing && delay == Duration::from_millis(200) {
                             reply(&mut self.controller);
@@ -1282,8 +1343,9 @@ impl Sut {
             assert_eq!(*kind, model.kind, "entry key {key}: kind differs");
             let expected = model.content();
             assert_eq!(*content, expected, "entry key {key}: content differs\nactual: {content:?}\nmodel: {expected:?}");
-            assert_eq!(history.len(), model.history.len(), "entry key {key}: history length differs actual {} model {}", history.len(), model.history.len());
-            for (index, (actual_version, model_version)) in history.iter().zip(&model.history).enumerate() {
+            let versions = model.visible();
+            assert_eq!(history.len(), versions.len(), "entry key {key}: history length differs actual {} model {}", history.len(), versions.len());
+            for (index, (actual_version, model_version)) in history.iter().zip(versions).enumerate() {
                 let newline = model_version.content.get(field::PASSWORD).is_some_and(|value| value.text.contains('\n'));
                 let _ = newline;
                 assert_eq!(
@@ -1318,7 +1380,7 @@ impl StateMachineTest for DesktopMachine {
     type Reference = DesktopMachine;
 
     fn init_test(ref_state: &DesktopState) -> Sut {
-        let sut = Sut::new();
+        let sut = Sut::new(ref_state.silent_peer);
         let sut = sut;
         sut.last_ref.borrow_mut().replace(ref_state.clone());
         sut
@@ -1327,6 +1389,8 @@ impl StateMachineTest for DesktopMachine {
     fn apply(mut sut: Sut, ref_state: &DesktopState, transition: Action) -> Sut {
         let old_ref = sut.last_ref.borrow().clone().expect("previous model state");
         let expect = ref_state.expect.clone();
+        let asked = Instant::now();
+        sut.offers.clear();
         match &transition {
             Action::Unlock { wrong } => {
                 let password = if *wrong { "wrong password".to_owned() } else { MASTER.to_owned() };
@@ -1338,11 +1402,6 @@ impl StateMachineTest for DesktopMachine {
                     }
                     Expect::UnlockWrong => {
                         assert!(!trace.errors.is_empty(), "a wrong password should show an error");
-                    }
-                    Expect::Offer { destination } => {
-                        assert!(trace.errors.is_empty(), "unlock failed unexpectedly: {:?}", trace.errors);
-                        let payload = trace.totp_offer.as_deref().unwrap_or_else(|| panic!("unlock should offer the pending captured code, got updates {:?}", trace));
-                        assert_offer_matches(payload, destination);
                     }
                     _ => {}
                 }
@@ -1433,11 +1492,7 @@ impl StateMachineTest for DesktopMachine {
             Action::CancelEditor { window } => {
                 let window = DialogWindow::from_index(*window);
                 sut.controller.note_editor(window.name().into(), false, String::new());
-                let trace = sut.settle(false);
-                if let Expect::Offer { destination } = &expect {
-                    let payload = trace.totp_offer.as_deref().unwrap_or_else(|| panic!("closing the editor should offer its captured code again"));
-                    assert_offer_matches(payload, destination);
-                }
+                sut.settle(false);
             }
             Action::BeginCapture { window, source } => {
                 let window = DialogWindow::from_index(*window);
@@ -1477,12 +1532,8 @@ impl StateMachineTest for DesktopMachine {
                         assert!(trace.errors.is_empty(), "capture reported an error: {:?}", trace.errors);
                         let _ = applied;
                     }
-                    Expect::Offer { destination } => {
-                        let payload = trace.totp_offer.as_deref().unwrap_or_else(|| panic!("the capture should be offered again, trace {trace:?}"));
-                        assert_offer_matches(payload, destination);
-                    }
-                    Expect::OfferUnavailable => {
-                        assert!(trace.editor_totp.is_empty(), "a locked vault must not apply the capture to an editor");
+                    Expect::CaptureKept => {
+                        assert!(trace.editor_totp.is_empty(), "a code whose editor is gone must not reach an editor");
                     }
                     Expect::Error => {
                         assert!(!trace.errors.is_empty(), "a bad capture should show an error");
@@ -1579,6 +1630,82 @@ impl StateMachineTest for DesktopMachine {
                 }
                 let _ = sut.settle(false);
             }
+            Action::Elsewhere { entry, trash } => {
+                let text = elsewhere(old_ref.seq);
+                match entry {
+                    Some(key) => {
+                        let id = sut.path(*key);
+                        let request = if *trash { json!({ "op": "trash", "id": id }) } else { json!({ "op": "update", "id": id, "fields": [{ "name": "notes", "value": text }] }) };
+                        sut.elsewhere(request);
+                    }
+                    None => {
+                        let made = sut.elsewhere(json!({ "op": "create", "kind": "login", "fields": [{ "name": "title", "value": text }, { "name": "password", "value": "pass-1", "protected": true }] }));
+                        sut.bind(ref_state.next_id - 1, made["id"].as_str().unwrap());
+                    }
+                }
+                sut.controller.main.visible = true;
+                sut.controller.refresh_status();
+                let trace = sut.settle(false);
+                assert!(trace.errors.is_empty(), "a change made elsewhere showed an error: {:?}", trace.errors);
+                if ref_state.unlocked {
+                    let shown: BTreeSet<String> = trace.titles.expect("the open list follows a change made elsewhere").into_iter().collect();
+                    let held: BTreeSet<String> = ref_state.entries.values().map(|entry| entry.value(field::TITLE).unwrap_or_default().to_owned()).collect();
+                    assert_eq!(shown, held, "the list differs from the vault after a change made elsewhere");
+                } else {
+                    assert!(trace.titles.is_none(), "a locked window was given entries");
+                }
+            }
+            Action::Details { entry } => {
+                let path = sut.path(*entry);
+                sut.controller.load_details(path.clone(), false, false, 30);
+                let trace = sut.settle(false);
+                let (shown, fields) = trace.details.last().unwrap_or_else(|| panic!("the details never came, trace {trace:?}"));
+                assert_eq!(*shown, path, "the details of another entry came");
+                let item = &old_ref.entries[entry];
+                for value in [field::USERNAME, field::NOTES].into_iter().filter(|name| item.kind.form_fields().contains(name)).filter_map(|name| item.value(name)) {
+                    assert!(fields.contains(&serde_json::to_string(value).unwrap()), "the details lack {value:?}: {fields}");
+                }
+            }
+            Action::DetailsThenLock { entry } => {
+                let path = sut.path(*entry);
+                sut.controller.load_details(path, false, false, 30);
+                sut.controller.lock();
+                let trace = sut.settle(false);
+                assert!(trace.details.is_empty(), "details came into a locked window");
+                assert!(!sut.controller.client().unlocked(), "the vault should be locked");
+            }
+            Action::UnlockThenLock => {
+                sut.controller.unlock(Zeroizing::new(MASTER.to_owned()));
+                sut.controller.lock();
+                let trace = sut.settle(false);
+                assert!(trace.titles.is_none(), "entries came into a locked window");
+                std::thread::sleep(Duration::from_millis(50));
+                assert!(!sut.controller.client().unlocked(), "the vault should be locked");
+            }
+            Action::Restart => {
+                sut.other = None;
+                sut._daemon.restart();
+                sut.controller.refresh_status();
+                let trace = sut.settle(false);
+                if old_ref.unlocked {
+                    assert!(trace.cleared_secrets && trace.unlock_shown, "a daemon that started again should lock the window, trace {trace:?}");
+                }
+            }
+            Action::SyncAside => {
+                let socket = sut._daemon.socket.clone();
+                std::thread::spawn(move || {
+                    let client = Client::new(&socket);
+                    client.unlock(MASTER).and_then(|()| client.sync_now()).ok();
+                });
+            }
+        }
+        if ref_state.silent_peer && !matches!(transition, Action::Restart | Action::ImportBackup) {
+            assert!(asked.elapsed() < ANSWERED, "with a paired computer switched off this took {:?}", asked.elapsed());
+        }
+        match (&ref_state.offered, sut.offers.as_slice()) {
+            (None, []) => {}
+            (Some(destination), [payload]) => assert_offer_matches(payload, destination),
+            (expected, offered) => panic!("the scanned codes offered differ from the model: expected {expected:?}, got {offered:?}"),
         }
         sut.compare_all(ref_state);
         if matches!(expect, Expect::Save(SaveOutcome::Created { .. }) | Expect::Save(SaveOutcome::Updated { .. })) {
@@ -1657,12 +1784,19 @@ fn describe_action(action: &Action) -> String {
         Action::RestoreVersion { entry, which } => format!("restore history version #{} of entry key {entry}", which),
         Action::AutoType { entry, field } => format!("auto-type field {} of entry key {entry}", if field % 2 == 0 { "password" } else { "username" }),
         Action::ImportBackup => "export the vault and import our own backup back into it".into(),
+        Action::Elsewhere { entry: None, .. } => "an entry is added on another device".into(),
+        Action::Elsewhere { entry: Some(key), trash } => format!("entry key {key} is {} on another device", if *trash { "deleted" } else { "changed" }),
+        Action::Details { entry } => format!("open the details of entry key {entry}"),
+        Action::DetailsThenLock { entry } => format!("open the details of entry key {entry} and lock while they load"),
+        Action::UnlockThenLock => "unlock and lock while the vault opens".into(),
+        Action::Restart => "the daemon restarts".into(),
+        Action::SyncAside => "a sync starts with the computer that is switched off".into(),
         Action::CloseWindow { window } => format!("close the {} window", DialogWindow::from_index(*window).name()),
     }
 }
 
 fn describe_chain(initial: &DesktopState, transitions: &[Action]) -> String {
-    let mut lines = vec![format!("initial: unlocked={}, entries={}, next_id={}", initial.unlocked, initial.entries.len(), initial.next_id)];
+    let mut lines = vec![format!("initial: unlocked={}, entries={}, next_id={}{}", initial.unlocked, initial.entries.len(), initial.next_id, if initial.silent_peer { ", a paired computer is switched off" } else { "" })];
     for (index, action) in transitions.iter().enumerate() {
         lines.push(format!("{:2}. {}", index + 1, describe_action(action)));
     }
@@ -1722,8 +1856,8 @@ fn run_one_seed(seed: u64, size: std::ops::Range<usize>, max_shrink: u32) -> std
 }
 
 fn is_known_desktop_failure(reason: &str, transitions: &[Action]) -> bool {
-    let scans = transitions.iter().filter(|action| matches!(action, Action::BeginCapture { .. })).count();
-    scans > 1 && reason.contains("unlock should offer the pending captured code")
+    let _ = (reason, transitions);
+    false
 }
 
 #[test]

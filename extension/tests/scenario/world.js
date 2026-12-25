@@ -5,6 +5,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const { JSDOM, VirtualConsole } = require("jsdom");
 const { implForWrapper } = require("jsdom/lib/generated/idl/webidl2js-api.js");
+const { dice } = require("./dice.js");
 
 const BROWSER = process.env.EXTENSION_DIR ?? path.join(__dirname, "../../browser");
 const EPOCH = 1_800_000_000_000;
@@ -13,6 +14,7 @@ const ROOT = `chrome-extension://${EXTENSION}/`;
 const FRAME_MILLIS = 100;
 const KEY = "k".repeat(43);
 const tracing = { on: false };
+const manifest = JSON.parse(fs.readFileSync(path.join(BROWSER, "manifest.chromium.json"), "utf8"));
 const messages = JSON.parse(fs.readFileSync(path.join(BROWSER, "_locales/en/messages.json"), "utf8"));
 const scripts = new Map();
 
@@ -34,20 +36,15 @@ function runAll(name, context) {
 const copy = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
 const drained = () => new Promise((done) => setImmediate(done));
 
-function dice(seed) {
-  let state = seed >>> 0;
-  const next = () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
+function lockManager() {
+  const last = new Map();
+  return {
+    request: (name, run) => {
+      const turn = (last.get(name) ?? Promise.resolve()).then(run);
+      last.set(name, turn.catch(() => {}));
+      return turn;
+    },
   };
-  const below = (count) => Math.floor(next() * count);
-  return { next, below, pick: (list) => list[below(list.length)], chance: (share) => next() < share };
-}
-
-function pageOf(url) {
-  return new URL(url).origin;
 }
 
 class World {
@@ -73,6 +70,8 @@ class World {
     this.sent = [];
     this.clipboard = "";
     this.unlocks = 0;
+    this.slows = true;
+    this.locks = lockManager();
   }
 
   at(delay, run, owner = null) {
@@ -102,6 +101,10 @@ class World {
 
   latency(most = 12) {
     return this.slow && this.dice.chance(0.3) ? 200 + this.dice.below(1200) : 1 + this.dice.below(most);
+  }
+
+  hop() {
+    return 1 + this.dice.below(this.slow ? 30 : 4);
   }
 
   timers(window, owner) {
@@ -192,7 +195,7 @@ class World {
       if (!answered) {
         answered = true;
         target.answering?.delete(reject);
-        this.at(this.latency(4), () => resolve(copy(value)));
+        this.at(this.hop(), () => resolve(copy(value)));
       }
     };
     for (const listener of listeners) {
@@ -204,7 +207,7 @@ class World {
     }
     if (!answered && !waits) {
       answered = true;
-      this.at(this.latency(4), () => resolve(undefined));
+      this.at(this.hop(), () => resolve(undefined));
     } else if (!answered) {
       target.answering?.add(reject);
     }
@@ -223,7 +226,7 @@ class World {
             finish(value);
           }
         };
-        owner.arrives = Math.max(owner.arrives ?? 0, this.now + this.latency(4));
+        owner.arrives = Math.max(owner.arrives ?? 0, this.now + this.hop());
         this.at(owner.arrives - this.now, () => run(settle(resolve), settle(reject)));
       });
     const area = (map) => ({
@@ -254,6 +257,10 @@ class World {
             throw new Error("Extension context invalidated.");
           }
           const sent = copy(message);
+          if (owner.kind === "worker") {
+            this.clipboard = sent.op === "clear" && this.clipboard === sent.value ? "" : this.clipboard;
+            return Promise.resolve();
+          }
           const from = sender();
           this.sent.push({ from: owner.kind, message: sent });
           this.trace(owner.name, sent);
@@ -273,7 +280,9 @@ class World {
             const reply = this.native(copy(message));
             this.at(this.latency(20), () => (reply ? resolve(reply) : reject(new Error("Specified native messaging host not found."))));
           }),
-        getManifest: () => ({ version: "0" }),
+        onInstalled: listen(owner.installed ?? []),
+        onUpdateAvailable: { addListener() {} },
+        getManifest: () => copy(manifest),
       },
       i18n: {
         getMessage: (name, values = []) => {
@@ -284,8 +293,10 @@ class World {
         },
         getUILanguage: () => "en",
       },
+      offscreen: { hasDocument: async () => true, closeDocument: async () => {} },
       storage: { session: area(() => this.session), local: area(() => this.local) },
       tabs: {
+        create: async ({ url }) => ({ id: -1, url }),
         get: async (id) => {
           const tab = tabOf(id);
           if (!tab) {
@@ -293,7 +304,7 @@ class World {
           }
           return { id, url: tab.url };
         },
-        query: async () => (this.active ? [{ id: this.active.id, url: this.active.url }] : []),
+        query: async ({ url }) => (url ? this.tabs.filter((tab) => !tab.closed && tab.content) : [this.active]).map((tab) => ({ id: tab.id, url: tab.url })),
         sendMessage: (id, message) =>
           send(`the worker told the page "${message.op}"`, (resolve, reject) => {
             const target = tabOf(id)?.content;
@@ -314,11 +325,18 @@ class World {
         },
       },
     };
-    api.scripting.executeScript = ({ target, args }) =>
-      send(`the worker ran "${args[0]}" in the page`, (resolve, reject) => {
+    api.scripting.executeScript = ({ target, args, files }) =>
+      send(`the worker ran "${files ?? args[0]}" in the page`, (resolve, reject) => {
         const tab = tabOf(target.tabId);
         if (!tab?.content || tab.loading) {
           reject(new Error("Cannot access contents of the page."));
+          return;
+        }
+        if (files) {
+          if (files.includes("content.js")) {
+            tab.inject(files);
+          }
+          resolve([]);
           return;
         }
         const run = tab.content.orphan ? null : tab.window.tesseraPage;
@@ -327,7 +345,7 @@ class World {
           return;
         }
         const result = args[0] === "elements" ? null : copy(run(...copy(args)));
-        this.at(this.latency(4), () => resolve([{ result }]));
+        this.at(this.hop(), () => resolve([{ result }]));
       });
     return api;
   }
@@ -342,12 +360,12 @@ class World {
     if (this.worker && !this.worker.dead) {
       return;
     }
-    const worker = { name: "the worker", kind: "worker", listeners: [], removed: [], answering: new Set(), dead: false };
+    const worker = { name: "the worker", kind: "worker", listeners: [], removed: [], installed: [], answering: new Set(), dead: false };
     this.worker = worker;
     const context = vm.createContext({ console, URL, structuredClone, TextEncoder, TextDecoder, btoa, atob, crypto: globalThis.crypto });
     context.globalThis = context;
     this.basics(vm.runInContext("globalThis", context), worker);
-    context.navigator = { userAgentData: { brands: [{ brand: "Chromium" }] }, clipboard: this.clipboards() };
+    context.navigator = { userAgentData: { brands: [{ brand: "Chromium" }] }, clipboard: this.clipboards(), locks: this.locks };
     context.chrome = this.api(worker, () => ({ id: EXTENSION, url: `${ROOT}background.js` }));
     context.importScripts = (...names) => names.forEach((name) => script(name).runInContext(context));
     script("background.js").runInContext(context);
@@ -360,6 +378,29 @@ class World {
         this.clipboard = text;
       },
     };
+  }
+
+  lock() {
+    this.locked = true;
+  }
+
+  unlock() {
+    this.locked = false;
+  }
+
+  async restart(gap) {
+    this.running = false;
+    await this.pass(gap);
+    this.running = true;
+    this.locked = true;
+  }
+
+  turnHelper(there) {
+    this.helper = there;
+  }
+
+  turnTo(tab) {
+    this.active = tab;
   }
 
   busy() {
@@ -391,6 +432,7 @@ class World {
     this.session.clear();
     refused.forEach((reject) => reject(new Error("The message port closed before a response was received.")));
     this.wake();
+    this.worker.installed.forEach((listener) => listener({ reason: "update" }));
   }
 
   dom(html, url, owner, prepare) {
@@ -404,13 +446,13 @@ class World {
     const dom = new JSDOM(html, { url, runScripts: "outside-only", virtualConsole: console, contentType: "text/html" });
     const window = dom.window;
     this.basics(window, owner);
-    Object.defineProperty(window, "performance", { value: { now: () => this.now }, configurable: true });
+    Object.defineProperty(window, "performance", { value: { now: () => this.now, timeOrigin: EPOCH + this.now + this.order / 1000 }, configurable: true });
     layout(window);
     prepare?.(window);
     return dom;
   }
 
-  openPopup() {
+  async openPopup() {
     this.closePopup();
     const tab = this.active;
     const owner = { name: "the popup", kind: "popup", listeners: [], dead: false };
@@ -418,9 +460,20 @@ class World {
     const window = dom.window;
     window.chrome = this.api(owner, () => ({ id: EXTENSION, url: `${ROOT}popup.html` }));
     Object.defineProperty(window.navigator, "clipboard", { value: this.clipboards(), configurable: true });
+    Object.defineProperty(window.navigator, "locks", { value: this.locks, configurable: true });
     window.close = () => this.closePopup();
     this.popup = { window, owner, tab };
     runAll("popup.html", dom.getInternalVMContext());
+    await this.pass(1500);
+    return this.popupRows().map((row) => ({ title: row.querySelector(".title").textContent, subtitle: row.querySelector(".subtitle").textContent, fills: Boolean(row.querySelector("button.primary")) }));
+  }
+
+  popupRows() {
+    return this.popup ? [...this.popup.window.document.querySelectorAll("#list:not([hidden]) .row")] : [];
+  }
+
+  popupFill(index) {
+    this.active.fire(this.popupRows()[index].querySelector("button.primary"), "MouseEvent", "click");
   }
 
   closePopup() {
@@ -601,6 +654,7 @@ class Tab {
     const dom = world.dom(page.html, page.url, content);
     const window = dom.window;
     this.window = window;
+    this.context = dom.getInternalVMContext();
     window.chrome = world.api(content, () => ({ id: EXTENSION, tab: { id: this.id }, frameId: 0, url: this.url }));
     const attach = window.Element.prototype.attachShadow;
     const tab = this;
@@ -623,11 +677,21 @@ class Tab {
     world.at(world.slow ? 700 : 20, () => {
       this.loading = false;
       if (!content.orphan) {
-        for (const name of ["page.js", "covered.js", "content.js"]) {
+        for (const name of manifest.content_scripts.find(({ js }) => js.includes("content.js")).js) {
           script(name).runInContext(dom.getInternalVMContext());
         }
       }
     }, content);
+  }
+
+  inject(files) {
+    const content = { name: "the page script", kind: "content", listeners: [], answering: new Set(), dead: false };
+    this.menu?.close();
+    this.world.retire(this.content);
+    this.content = content;
+    this.world.timers(this.window, content);
+    this.window.chrome = this.world.api(content, () => ({ id: EXTENSION, tab: { id: this.id }, frameId: 0, url: this.url }));
+    files.forEach((name) => script(name).runInContext(this.context));
   }
 
   fire(target, kind, type, details = {}) {
@@ -664,13 +728,17 @@ class Tab {
     this.fire(target, "MouseEvent", "click");
   }
 
-  key(name, details = {}) {
+  clickBeside() {
+    this.click(this.window.document.body);
+  }
+
+  key(name, alt = false) {
     this.acted = this.world.now;
     const target = this.focused();
     if (!target) {
       return;
     }
-    const allowed = this.fire(target, "KeyboardEvent", "keydown", { key: name, ...details });
+    const allowed = this.fire(target, "KeyboardEvent", "keydown", { key: name, altKey: alt });
     if (allowed && name === "Enter" && target.localName === "input") {
       const button = (target.form ?? this.window.document).querySelector("button[type=submit], button:not([type])");
       if (target.form && button) {
@@ -787,4 +855,4 @@ class Menu {
   }
 }
 
-module.exports = { World, dice, hiddenBy, KEY, tracing };
+module.exports = { World, KEY, tracing };

@@ -33,6 +33,9 @@
       go.addEventListener("click", (event) => { event.preventDefault(); enter(); });
       go.addEventListener("keydown", (event) => { if (event.key === "Enter" && go.localName === "div") enter(); });
     }
+    if (query.has("formless")) {
+      document.getElementById("password").addEventListener("keydown", (event) => { if (event.key === "Enter") enter(); });
+    }
     document.getElementById("show").addEventListener("click", () => {
       const field = document.getElementById("password");
       field.type = field.type === "password" ? "text" : "password";

@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use base64::Engine;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use serde::{Deserialize, Deserializer};
@@ -427,6 +429,7 @@ fn domain_like(line: &str) -> bool {
 
 pub fn websites(text: &str) -> String {
     let mut websites: Vec<String> = Vec::new();
+    let mut known = HashSet::new();
     for line in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
         let website = if line.contains("://") || line.to_lowercase().starts_with("androidapp:") || line.contains(char::is_whitespace) {
             line.to_owned()
@@ -434,7 +437,7 @@ pub fn websites(text: &str) -> String {
             format!("https://{line}")
         };
         let rest = website.split_once("://").map_or(website.as_str(), |(_, rest)| rest);
-        if !rest.trim_matches('/').is_empty() && !websites.iter().any(|known| known.to_lowercase() == website.to_lowercase()) {
+        if !rest.trim_matches('/').is_empty() && known.insert(website.to_lowercase()) {
             websites.push(website);
         }
     }
@@ -444,6 +447,14 @@ pub fn websites(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tens_of_thousands_of_websites_in_one_entry_are_read_at_once() {
+        let typed: String = (0..60_000).map(|index| format!("Site{}.example\n", index % 50_000)).collect();
+        let read = websites(&typed);
+        assert_eq!(read.lines().count(), 50_000);
+        assert!(read.starts_with("https://Site0.example\nhttps://Site1.example\n"), "the first spelling and the order stay");
+    }
 
     #[test]
     fn typed_card_numbers_expiry_dates_and_websites_are_checked() {

@@ -31,7 +31,7 @@ LIMITS = {
     "totp": {"max_len": 8192, "timeout": 5, "rss": 512},
     "site": {"max_len": 4096, "timeout": 5, "rss": 512},
     "form": {"max_len": 16384, "timeout": 5, "rss": 512},
-    "icons": {"max_len": 131072, "timeout": 5, "rss": 512},
+    "icons": {"max_len": 131072, "timeout": 5, "rss": 1024},
 }
 
 

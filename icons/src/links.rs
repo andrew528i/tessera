@@ -8,6 +8,7 @@ static LINKS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)<link\b[^>]*>"
 static METAS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)<meta\b[^>]*>").expect("a valid pattern"));
 const PICTURES: [&str; 5] = ["og:image", "og:image:url", "twitter:image", "msapplication-tileimage", "image"];
 const LIMIT: usize = 32;
+const MAX_ADDRESS: usize = 2048;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -232,7 +233,7 @@ fn resolve(href: Option<&str>, base: &Url) -> Option<String> {
     if text.is_empty() || text.to_ascii_lowercase().starts_with("data:") {
         return None;
     }
-    base.join(text).ok().filter(|address| address.scheme() == "https").map(String::from)
+    base.join(text).ok().filter(|address| address.scheme() == "https" && address.as_str().len() <= MAX_ADDRESS).map(String::from)
 }
 
 fn largest(sizes: Option<&str>) -> u32 {
@@ -305,6 +306,10 @@ mod tests {
         assert!(empty.icons.is_empty() && empty.pictures.is_empty() && empty.manifest.is_none());
         let broken = declared("<link rel=icon>", &page("https://example.com/"));
         assert!(broken.icons.is_empty());
+        let endless = "a".repeat(100_000);
+        let long = declared(&format!(r#"<link rel=icon href="/{endless}"><meta property="og:image" content="/{endless}"><link rel=icon href="/short.png">"#), &page("https://example.com/"));
+        assert_eq!(long.icons.iter().map(|candidate| candidate.address.as_str()).collect::<Vec<_>>(), ["https://example.com/short.png"]);
+        assert!(long.pictures.is_empty());
     }
 
     #[test]

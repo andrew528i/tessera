@@ -11,6 +11,7 @@ use crate::keys::{Header, Keys, verify};
 use crate::protocol::MAX_DEVICE_NAME;
 use crate::RELEASE;
 
+const NEWCOMER_MILLIS: u64 = 24 * 60 * 60 * 1000;
 const DOMAIN: &[u8] = b"tessera/statement/v1";
 pub const MAX_ADDRESSES: usize = 8;
 const MAX_ADDRESS: usize = 255;
@@ -172,6 +173,9 @@ fn seal(body: &Body, sign: impl FnOnce(&[u8]) -> Result<Vec<u8>>) -> Result<Vec<
 }
 
 pub fn sign_vault(claim: Claim, at: u64, header: &Header, keys: &Keys) -> Result<Vec<u8>> {
+    if keys.epoch() == header.epoch && header.signer.is_some() && !keys.can_sign() {
+        return Err(invalid("unlock with the master password once to sign for the vault"));
+    }
     if keys.signer_public() != header.signer.as_deref() || keys.epoch() != header.epoch {
         return Err(Error::Rekeyed);
     }
@@ -379,6 +383,10 @@ impl Members {
 
     pub fn get(&self, fingerprint: &str) -> Option<&Member> {
         self.devices.get(fingerprint)
+    }
+
+    pub fn is_newcomer(&self, fingerprint: &str, now: u64) -> bool {
+        self.get(fingerprint).is_some_and(|member| now.saturating_sub(member.added) < NEWCOMER_MILLIS)
     }
 
     pub fn older_twin(&self, fingerprint: &str) -> Option<&Member> {

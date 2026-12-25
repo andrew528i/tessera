@@ -1,13 +1,16 @@
 package dev.panzer.tessera
 
+import android.os.Build
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.printToString
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -19,6 +22,7 @@ import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.ui.MainActivity
 import dev.panzer.tessera.ui.screens.ScannedCodes
 import java.io.File
+import java.nio.ByteBuffer
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -30,8 +34,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import uniffi.tessera.FieldValue
 import uniffi.tessera.GuestStage
+import uniffi.tessera.JoinNote
 import uniffi.tessera.JoinStage
 import uniffi.tessera.Kind
+import uniffi.tessera.Target
 import uniffi.tessera.Tessera
 
 @RunWith(AndroidJUnit4::class)
@@ -58,6 +64,7 @@ class PairingFlowTest {
 
     @After
     fun clean() {
+        runBlocking { app.settings.setBiometric(true) }
         spare.joinStop()
         spare.guestStop()
         spare.lock()
@@ -162,6 +169,139 @@ class PairingFlowTest {
         waitFor("guestScan")
     }
 
+    private fun withoutSigner(secret: ByteArray): ByteArray = secret.copyOf(11 + ByteBuffer.wrap(secret, 7, 4).int * 36)
+
+    private fun openByFingerprint(secret: ByteArray) {
+        runBlocking {
+            app.vault.lock()
+            app.vault.unlockWith(secret)
+            app.vault.enter()
+        }
+    }
+
+    private fun openDevices() {
+        click("settings")
+        waitFor("devices")
+        compose.onNodeWithTag("devices").performScrollTo().performClick()
+        waitFor("addDevice")
+    }
+
+    @Test
+    fun aFingerprintFromBeforeTheSigningKeyNeedsThePasswordOnlyOnce() {
+        val old = runBlocking {
+            app.settings.setSetupSeen(SETUP_VERSION)
+            app.settings.setBiometric(false)
+            app.vault.createVault(PASSWORD, "Emulator")
+            withoutSigner(app.vault.keySecret())
+        }
+        openByFingerprint(old.copyOf())
+        spare.joinStart("Spare phone")
+        openDevices()
+        click("addDevice")
+        waitFor("passwordOnce")
+        assertFalse("nothing is scanned before the phone can add", compose.exists("guestScan"))
+        compose.onNodeWithTag("passwordOnce").assertTextEquals(app.getString(R.string.password_once_plain))
+        shot("once-1-asked")
+        click("onceConfirm")
+        waitFor("oncePassword:problem")
+        compose.onNodeWithTag("oncePassword").performTextInput("not the password")
+        compose.waitUntil(5_000) { !compose.exists("oncePassword:problem") }
+        click("onceConfirm")
+        waitFor("oncePassword:problem")
+        shot("once-2-wrong")
+        compose.onNodeWithTag("oncePassword").performTextClearance()
+        compose.onNodeWithTag("oncePassword").performTextInput(PASSWORD)
+        click("onceConfirm")
+        ScannedCodes.show(checkNotNull(spare.joinStatus().link))
+        click("guestScan")
+        click("guestAllow")
+        waitFor("guestDone")
+        assertEquals(JoinStage.JOINED, spare.joinStatus().stage)
+        assertEquals(2, runBlocking { app.vault.devices() }.size)
+
+        openByFingerprint(runBlocking { app.vault.keySecret() })
+        openDevices()
+        click("addDevice")
+        waitFor("guestScan")
+        assertFalse("the renewed fingerprint is enough", compose.exists("passwordOnce"))
+
+        openByFingerprint(old.copyOf())
+        runBlocking {
+            app.vault.lock()
+            app.vault.unlock(PASSWORD)
+            app.vault.enter()
+        }
+        openAddDevice()
+        assertFalse("an unlock with the password asks for nothing more", compose.exists("passwordOnce"))
+
+        openByFingerprint(old)
+        openDevices()
+        click("device:Spare phone")
+        waitFor("deviceRename")
+        compose.onNodeWithTag("deviceRename").performTextClearance()
+        compose.onNodeWithTag("deviceRename").performTextInput("Old phone")
+        click("saveDeviceName")
+        waitFor("oncePassword")
+        shot("once-3-rename")
+        compose.onNodeWithTag("oncePassword").performTextInput(PASSWORD)
+        click("onceConfirm")
+        waitFor("device:Old phone")
+        click("device:Old phone")
+        click("removeDevice")
+        click("confirmRemoveDevice")
+        compose.waitUntil(30_000) { !compose.exists("device:Old phone") }
+        assertEquals(1, runBlocking { app.vault.devices() }.size)
+    }
+
+    @Test
+    fun aFingerprintFromBeforeTheSigningKeyResetsThePhoneWithThePassword() {
+        openByFingerprint(
+            runBlocking {
+                app.settings.setSetupSeen(SETUP_VERSION)
+                app.vault.createVault(PASSWORD, "Emulator")
+                withoutSigner(app.vault.keySecret())
+            },
+        )
+        click("settings")
+        waitFor("resetPhone")
+        compose.onNodeWithTag("resetPhone").performScrollTo().performClick()
+        waitFor("resetReason")
+        compose.onNodeWithTag("resetPassword").performTextInput(PASSWORD)
+        shot("once-4-reset")
+        click("resetConfirm")
+        waitFor("joinVault")
+        assertEquals(Stage.Unpaired, app.vault.stage.value)
+    }
+
+    @Test
+    fun onlyAnAnswerOfThePersonIsARefusal() {
+        runBlocking {
+            app.settings.setSetupSeen(SETUP_VERSION)
+            app.vault.createVault(PASSWORD, "Emulator")
+            app.vault.enter()
+        }
+        spare.joinStart("Spare phone")
+        fun ask() {
+            openAddDevice()
+            ScannedCodes.show(checkNotNull(spare.joinStatus().link))
+            click("guestScan")
+            waitFor("guestAllow")
+            compose.waitUntil(30_000) { spare.joinStatus().stage == JoinStage.CONFIRM }
+        }
+        ask()
+        app.vault.lock()
+        compose.waitUntil(60_000) { spare.joinStatus().note != null }
+        assertEquals("a lock is no refusal", JoinNote.Lost, spare.joinStatus().note)
+        runBlocking {
+            app.vault.unlock(PASSWORD)
+            app.vault.enter()
+        }
+        ask()
+        click("back")
+        compose.waitUntil(60_000) { spare.joinStatus().note == JoinNote.Declined }
+        assertEquals(1, runBlocking { app.vault.devices() }.size)
+    }
+
     @Test
     fun onMobileDataThePhoneSaysSoAtOnceAndGoesOnWhenWifiComes() {
         runBlocking {
@@ -262,6 +402,69 @@ class PairingFlowTest {
         shot("guest-5-declined")
         assertTrue(first != runBlocking { app.vault.joinStatus(emptyMap()) }.link)
         assertEquals(1, spare.peers().size)
+    }
+
+    private fun withTower(host: String, address: String, link: String, run: (Tessera, Target) -> Unit) {
+        val folder = File(app.cacheDir, "pairing-tower").apply { deleteRecursively() }
+        val tower = Tessera(folder.path)
+        try {
+            tower.pair(link, "Tower", address)
+            tower.unlock(PASSWORD)
+            val served = tower.serve(checkNotNull(Addresses.wifi(app)))
+            tower.sync(listOf(Target(host, "Host", address)))
+            run(tower, Target(tower.fingerprint(), "Tower", served))
+        } finally {
+            tower.stopServing()
+            tower.lock()
+            folder.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun aThirdDeviceHearsOfTheNewOneFromThisPhoneAtOnce() {
+        val invite = runBlocking {
+            app.settings.setSetupSeen(SETUP_VERSION)
+            app.vault.createVault(PASSWORD, "Emulator")
+            app.vault.enter()
+            app.vault.invite(checkNotNull(Addresses.wifi(app)), null).link
+        }
+        val inviter = spare.inviteHost(invite)
+        withTower(inviter.fingerprint, inviter.address, invite) { tower, _ ->
+            spare.joinStart("Spare phone")
+            openAddDevice()
+            ScannedCodes.show(checkNotNull(spare.joinStatus().link))
+            click("guestScan")
+            click("guestAllow")
+            click("back")
+            compose.waitUntil("the tower hears of the spare phone", 30_000) { tower.peers().any { it.fingerprint == spare.fingerprint() } }
+        }
+    }
+
+    @Test
+    fun aDeviceThatHasNotHeardOfThisPhoneIsWaitedForCalmly() {
+        spare.createVault(PASSWORD, "Spare phone")
+        val address = spare.serve(checkNotNull(Addresses.wifi(app)))
+        withTower(spare.fingerprint(), address, spare.invite(null).link) { tower, target ->
+            click("joinVault")
+            click("joinShow")
+            waitFor("joinCode")
+            spare.guestExpect(checkNotNull(runBlocking { app.vault.joinStatus(emptyMap()) }.link))
+            waitFor("joinConfirm")
+            spare.guestAnswer(true)
+            waitFor("password")
+            assertEquals("the tower knows itself and the spare phone", 2, tower.peers().size)
+            runBlocking { app.settings.setSetupSeen(SETUP_VERSION) }
+            compose.onNodeWithTag("password").performTextInput(PASSWORD)
+            click("unlock")
+            compose.waitUntil("the phone waits for the tower", 30_000) { app.vault.sync.value.waiting == listOf("Tower") }
+            assertEquals("waiting is no failure", null, app.vault.sync.value.error)
+            waitFor("syncStatus")
+            compose.onNodeWithTag("syncStatus").assertTextEquals(app.getString(R.string.sync_waiting_one, "Tower"))
+            shot("waiting")
+            spare.sync(listOf(target))
+            compose.waitUntil("it tries again by itself", 40_000) { app.vault.sync.value.waiting.isEmpty() }
+            assertTrue(tower.peers().any { it.name == Build.MODEL })
+        }
     }
 
     private companion object {

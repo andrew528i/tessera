@@ -785,6 +785,15 @@ impl cxx_qt::Initialize for Backend {
                     events(Event::Quick);
                 }
             }
+            Err(error) if !platform::running() => {
+                eprintln!("{error}");
+                if OPEN_AT_START.load(Ordering::SeqCst) || OPEN_QUICK_AT_START.load(Ordering::SeqCst) {
+                    deliver(&self.qt_thread(), Box::new(|controller| {
+                        controller.refresh_status();
+                        controller.open_main(String::new());
+                    }));
+                }
+            }
             Err(error) => {
                 eprintln!("{error}");
                 let quick = OPEN_QUICK_AT_START.load(Ordering::SeqCst);
@@ -1471,6 +1480,7 @@ impl qobject::Backend {
             "lastSync": status.and_then(|status| status.last_sync).unwrap_or(0),
             "syncError": status.and_then(|status| status.sync_error.clone()).unwrap_or_default(),
             "offline": status.map(|status| status.offline.clone()).unwrap_or_default(),
+            "waiting": status.map(|status| status.waiting.clone()).unwrap_or_default(),
             "recovery": status.is_some_and(|status| status.recovery),
             "newerFormat": status.is_some_and(|status| status.newer_format),
             "joinedThrough": status.and_then(|status| status.joined_through.clone()).unwrap_or_default(),

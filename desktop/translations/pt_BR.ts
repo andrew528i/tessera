@@ -4225,6 +4225,16 @@
         <translation>Se algum não estiver mais em uso, abra o Tessera com a senha mestra e remova-o em Dispositivos.</translation>
     </message>
     <message>
+        <location line="+0" />
+        <source>%1 has not heard of this computer yet, it will sync by itself soon</source>
+        <translation>%1 ainda não conhece este computador, em breve vai sincronizar sozinho</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>Some devices have not heard of this computer yet, they will sync by themselves soon</source>
+        <translation>Alguns dispositivos ainda não conhecem este computador, em breve vão sincronizar sozinhos</translation>
+    </message>
+    <message>
         <location line="+529" />
         <source>%1 is offline · synced %2</source>
         <translation>%1 está offline · sincronizado %2</translation>

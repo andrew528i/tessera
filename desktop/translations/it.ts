@@ -4225,6 +4225,16 @@
         <translation>Se uno non è più in uso, apri Tessera con la password principale e rimuovilo in Dispositivi.</translation>
     </message>
     <message>
+        <location line="+0" />
+        <source>%1 has not heard of this computer yet, it will sync by itself soon</source>
+        <translation>%1 non conosce ancora questo computer, presto si sincronizzerà da solo</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>Some devices have not heard of this computer yet, they will sync by themselves soon</source>
+        <translation>Alcuni dispositivi non conoscono ancora questo computer, presto si sincronizzeranno da soli</translation>
+    </message>
+    <message>
         <location line="+529" />
         <source>%1 is offline · synced %2</source>
         <translation>%1 è offline · sincronizzato %2</translation>

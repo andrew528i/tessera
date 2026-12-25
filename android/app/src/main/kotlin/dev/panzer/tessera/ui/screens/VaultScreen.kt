@@ -133,6 +133,7 @@ import dev.panzer.tessera.ui.components.ago
 import dev.panzer.tessera.ui.components.groupFilter
 import dev.panzer.tessera.ui.components.heldTint
 import dev.panzer.tessera.ui.components.offlineLine
+import dev.panzer.tessera.ui.components.waitingLine
 import dev.panzer.tessera.ui.components.rememberGroupFling
 import dev.panzer.tessera.ui.components.rememberGroupTabs
 import dev.panzer.tessera.ui.components.rememberNow
@@ -583,7 +584,8 @@ private fun SyncLine(sync: SyncState, newerFormat: Boolean, onNewerFormat: () ->
         }
     }
     val stale = sync.last > 0 && now - sync.last > STALE_MILLIS
-    val offline = offlineLine(context, sync, now)
+    val waiting = waitingLine(context, sync)
+    val offline = waiting ?: offlineLine(context, sync, now)
     val color by animateColorAsState(
         when {
             newerFormat -> Palette.warning
@@ -607,7 +609,7 @@ private fun SyncLine(sync: SyncState, newerFormat: Boolean, onNewerFormat: () ->
         text = text,
         style = MaterialTheme.typography.bodyMedium,
         color = color,
-        maxLines = if (newerFormat) 2 else 1,
+        maxLines = if (newerFormat || waiting != null) 2 else 1,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier
             .padding(top = 2.dp)

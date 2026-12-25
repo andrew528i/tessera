@@ -1,6 +1,7 @@
 package dev.panzer.tessera.ui.screens
 
 import android.net.InetAddresses
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -45,6 +46,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -166,7 +168,7 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
         var unsigned by remember(device.fingerprint) { mutableStateOf(false) }
         fun confirm() {
             scope.launch(Dispatchers.Main.immediate) {
-                if (runCatching { vault.needsPassword() }.getOrDefault(false)) {
+                if (runCatching { vault.needsPasswordOnce() }.getOrDefault(false)) {
                     unsigned = true
                     return@launch
                 }
@@ -179,21 +181,28 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
                     .onFailure { onMessage(describe(context, it)) }
             }
         }
-        Ungated {
+        if (unsigned) {
+            val activity = LocalActivity.current as FragmentActivity
+            PasswordDialog(
+                title = if (removing) stringResource(R.string.devices_remove_title, device.name) else device.name,
+                text = stringResource(R.string.password_once_text),
+                action = stringResource(R.string.setup_continue),
+                busyAction = stringResource(R.string.import_preview_checking),
+                tag = "once",
+                run = { confirmOnce(activity, it) },
+                onDone = { confirmed ->
+                    unsigned = false
+                    if (confirmed != null) confirm()
+                },
+            )
+        } else Ungated {
             AlertDialog(
                 onDismissRequest = { chosen = null },
                 modifier = Modifier.veiled(),
                 containerColor = Palette.surface,
                 title = { Text(if (removing) stringResource(R.string.devices_remove_title, device.name) else device.name, color = Palette.text) },
                 text = {
-                    if (unsigned) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            PasswordOnce {
-                                unsigned = false
-                                confirm()
-                            }
-                        }
-                    } else if (removing) {
+                    if (removing) {
                         Text(stringResource(R.string.devices_remove_text), color = Palette.muted)
                     } else {
                         Column {
@@ -203,7 +212,7 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
                     }
                 },
                 confirmButton = {
-                    if (!unsigned) TextButton(
+                    TextButton(
                         onClick = { confirm() },
                         enabled = removing || name.isNotBlank(),
                         modifier = Modifier.testTag(if (removing) "confirmRemoveDevice" else "saveDeviceName"),

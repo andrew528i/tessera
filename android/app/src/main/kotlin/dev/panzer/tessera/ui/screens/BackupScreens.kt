@@ -55,6 +55,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uniffi.tessera.ExportedFile
 import uniffi.tessera.ImportResult
+import uniffi.tessera.TesseraException
 
 class NotABackup(message: String) : Exception(message)
 
@@ -194,14 +195,22 @@ internal fun ResetDialog(activity: FragmentActivity, onExport: () -> Unit, onDon
     val biometric = app.biometric
     val auth = resetAuth(stage == Stage.Unlocked, settings.biometric, biometric.available && biometric.enrolled)
     val useBiometrics = auth == ResetAuth.Biometric
-    val needsPassword = auth == ResetAuth.Password
+    var unsigned by remember { mutableStateOf(false) }
+    val needsPassword = auth == ResetAuth.Password || unsigned
     var others by remember { mutableStateOf<Int?>(null) }
     var password by remember { mutableStateOf("") }
     var passwordTouched by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val throttle = rememberThrottle()
-    LaunchedEffect(Unit) { others = runCatching { app.vault.devices().count { !it.`this` } }.getOrDefault(0) }
+    fun askPassword() {
+        unsigned = true
+        passwordTouched = true
+    }
+    LaunchedEffect(Unit) {
+        if (stage == Stage.Unlocked && runCatching { app.vault.needsPasswordOnce() }.getOrDefault(false)) askPassword()
+        others = runCatching { app.vault.devices().count { !it.`this` } }.getOrDefault(0)
+    }
     val alone = others == 0
 
     fun confirm() {
@@ -209,14 +218,14 @@ internal fun ResetDialog(activity: FragmentActivity, onExport: () -> Unit, onDon
         busy = true
         error = null
         scope.launch(Dispatchers.Main.immediate) {
-            if (stage == Stage.Unlocked) {
+            if (stage == Stage.Unlocked && !unsigned) {
                 runCatching { app.resetUnlocked() }.onSuccess { onDone() }.onFailure {
                     error = describe(context, it)
                     busy = false
                 }
                 return@launch
             }
-            if (useBiometrics) {
+            if (useBiometrics && !unsigned) {
                 val cipher = try {
                     biometric.decrypter()
                 } catch (problem: Exception) {
@@ -233,7 +242,7 @@ internal fun ResetDialog(activity: FragmentActivity, onExport: () -> Unit, onDon
                     is Biometric.Outcome.Passed -> runCatching { app.resetWithSecret(biometric.open(outcome.cipher)) }
                         .onSuccess { onDone() }
                         .onFailure {
-                            error = describe(context, it)
+                            if (it is TesseraException.Invalid) askPassword() else error = describe(context, it)
                             busy = false
                         }
                     Biometric.Outcome.Interrupted, Biometric.Outcome.Cancelled, Biometric.Outcome.UsePassword -> busy = false

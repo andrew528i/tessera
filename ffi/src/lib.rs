@@ -1858,7 +1858,6 @@ impl Tessera {
     }
 
     pub fn guest_stop(&self) {
-        self.guests.decline();
         if let Some(guest) = self.guests.current() {
             let guests = self.guests.clone();
             self.runtime.spawn(async move {
@@ -2042,8 +2041,8 @@ impl Tessera {
         Ok(())
     }
 
-    pub fn needs_password(&self) -> bool {
-        lock(&self.vault).as_ref().is_some_and(|vault| vault.space() == tessera_core::Space::Ordinary && !vault.keys().can_sign())
+    pub fn needs_password_once(&self) -> Outcome<bool> {
+        self.with(|vault| Ok(vault.space() == tessera_core::Space::Ordinary && !vault.keys().can_sign() && !vault.header()?.is_legacy()))
     }
 
     pub fn confirm_password(&self, password: String) -> Outcome<()> {
@@ -3765,6 +3764,83 @@ mod tests {
         second.unlock("correct horse battery".into()).unwrap();
         assert!(second.joined_through().is_none() && second.join_leave().is_err(), "an opened vault is not left by starting over");
         assert_eq!(first.peers().unwrap().len(), 2);
+    }
+
+    fn without_signer(secret: &[u8]) -> Vec<u8> {
+        let count = u32::from_be_bytes(secret[7..11].try_into().unwrap()) as usize;
+        secret[..11 + count * 36].to_vec()
+    }
+
+    #[test]
+    fn a_fingerprint_from_before_the_signing_key_adds_and_removes_devices_after_one_password() {
+        let kdf = KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap();
+        let folder = |directory: &tempfile::TempDir| Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
+        let (one, two) = (tempfile::TempDir::new().unwrap(), tempfile::TempDir::new().unwrap());
+        let (first, second) = (folder(&one), folder(&two));
+        first.found("correct horse battery", "Pixel", kdf).unwrap();
+        assert!(!first.needs_password_once().unwrap());
+        let old = without_signer(&first.key_secret().unwrap());
+        first.unlock_with_secret(old.clone()).unwrap();
+        assert!(first.needs_password_once().unwrap());
+        assert!(matches!(first.leave_unlocked(), Err(TesseraError::Invalid { .. })));
+        assert!(matches!(first.leave_with_secret(old), Err(TesseraError::Invalid { .. })));
+
+        second.join_start("Laptop".into()).unwrap();
+        let Some(link) = second.join_status().unwrap().link else {
+            return;
+        };
+        let wait = |what: &str, ready: &dyn Fn() -> bool| {
+            assert!((0..300).any(|_| {
+                std::thread::sleep(std::time::Duration::from_millis(100));
+                ready()
+            }), "{what}");
+        };
+        let asking = || first.guest_status().is_some_and(|guest| guest.stage == GuestStage::Asking);
+        first.guest_expect(link.clone()).unwrap();
+        wait("the first phone asks", &asking);
+        assert!(matches!(first.guest_answer(true), Err(TesseraError::Invalid { .. })), "a missing signing key is no changed password");
+        assert!(first.is_unlocked() && asking(), "the failed answer leaves the question open");
+        assert_eq!(second.join_status().unwrap().stage, JoinStage::Confirm, "the new device hears of no refusal");
+
+        assert!(matches!(first.confirm_password("wrong".into()), Err(TesseraError::WrongPassword)));
+        assert!(first.is_unlocked() && first.needs_password_once().unwrap());
+        first.confirm_password("correct horse battery".into()).unwrap();
+        assert!(!first.needs_password_once().unwrap());
+        first.guest_answer(true).unwrap();
+        wait("the vault arrives", &|| second.join_status().unwrap().stage == JoinStage::Joined);
+
+        let renewed = first.key_secret().unwrap();
+        first.lock();
+        assert!(first.needs_password_once().is_err() && first.confirm_password("correct horse battery".into()).is_err(), "a closed vault is not opened by the way");
+        assert!(!first.is_unlocked());
+        first.unlock_with_secret(renewed).unwrap();
+        assert!(!first.needs_password_once().unwrap());
+        first.rename_device(second.fingerprint(), "Work laptop".into()).unwrap();
+        first.remove_device(second.fingerprint()).unwrap();
+        assert_eq!(first.peers().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_phone_that_closes_the_question_unanswered_has_not_refused() {
+        let kdf = KdfParams::with_cost(KdfParams::MIN_MEMORY_KIB, KdfParams::MIN_ITERATIONS, 1).unwrap();
+        let folder = |directory: &tempfile::TempDir| Tessera::new(directory.path().to_string_lossy().into_owned()).unwrap();
+        let (one, two) = (tempfile::TempDir::new().unwrap(), tempfile::TempDir::new().unwrap());
+        let (first, second) = (folder(&one), folder(&two));
+        first.found("correct horse battery", "Pixel", kdf).unwrap();
+        second.join_start("Laptop".into()).unwrap();
+        let Some(link) = second.join_status().unwrap().link else {
+            return;
+        };
+        first.guest_expect(link).unwrap();
+        let noted = || (0..300).find_map(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            let status = second.join_status().unwrap();
+            if status.stage == JoinStage::Confirm {
+                first.guest_stop();
+            }
+            status.note
+        });
+        assert!(matches!(noted(), Some(JoinNote::Lost)));
     }
 
     #[test]

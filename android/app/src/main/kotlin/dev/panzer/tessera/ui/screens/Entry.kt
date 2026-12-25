@@ -76,6 +76,7 @@ import dev.panzer.tessera.ui.components.rememberThrottle
 import dev.panzer.tessera.ui.components.shaking
 import dev.panzer.tessera.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
@@ -223,10 +224,14 @@ fun UnlockScreen(activity: FragmentActivity) {
     ) { vault.enter() }
 }
 
-@Composable
-internal fun ColumnScope.PasswordOnce(onConfirmed: () -> Unit) {
-    val activity = LocalActivity.current as FragmentActivity
+internal suspend fun confirmOnce(activity: FragmentActivity, password: String) {
     val app = TesseraApplication.of(activity)
+    app.vault.confirmPassword(password)
+    keepFingerprint(activity, app.settings.values.first(), renew = true)
+}
+
+@Composable
+internal fun PasswordOnce(activity: FragmentActivity, onConfirmed: () -> Unit) {
     val scope = rememberCoroutineScope()
     val throttle = rememberThrottle()
     val shake = rememberShake()
@@ -237,17 +242,16 @@ internal fun ColumnScope.PasswordOnce(onConfirmed: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
 
     fun confirm() {
-        if (throttle.active || busy || password.isEmpty()) return
+        if (throttle.active || busy) return
+        if (password.isEmpty()) {
+            error = activity.getString(R.string.reason_master_password)
+            focus.requestFocus()
+            return
+        }
         busy = true
         error = null
         scope.launch(Dispatchers.Main.immediate) {
-            runCatching {
-                app.vault.confirmPassword(password)
-                password = ""
-                keepFingerprint(activity, app.settings.values.first(), renew = true)
-                onConfirmed()
-            }.onFailure {
-                if (it is CancellationException) throw it
+            runCatching { confirmOnce(activity, password) }.onSuccess { onConfirmed() }.onFailure {
                 if (!throttle.adopt(it)) error = describe(activity, it)
                 shake.play(view)
             }
@@ -256,24 +260,24 @@ internal fun ColumnScope.PasswordOnce(onConfirmed: () -> Unit) {
     }
 
     LaunchedEffect(Unit) { focus.requestFocus() }
-    Text(stringResource(R.string.password_once_text), style = MaterialTheme.typography.bodyMedium, color = Palette.text, modifier = Modifier.testTag("passwordOnce"))
+    Text(stringResource(R.string.password_once_text), style = MaterialTheme.typography.bodyMedium, color = Palette.muted, modifier = Modifier.testTag("passwordOnce"))
     TesseraTextField(
         value = password,
         onValueChange = {
             password = it
             error = null
         },
-        label = stringResource(R.string.unlock_password),
+        label = stringResource(R.string.backup_master_password),
         modifier = Modifier.shaking(shake),
         secret = true,
-        imeAction = if (throttle.active) ImeAction.None else ImeAction.Go,
-        onDone = ::confirm,
+        imeAction = if (throttle.active) ImeAction.None else ImeAction.Done,
+        onDone = { confirm() },
         tag = "oncePassword",
         focusRequester = focus,
+        problem = if (throttle.active) stringResource(R.string.error_throttled, throttle.seconds) else error,
+        insist = true,
     )
-    val shownError = if (throttle.active) stringResource(R.string.error_throttled, throttle.seconds) else error
-    shownError?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("onceError")) }
-    PrimaryButton(text = stringResource(R.string.setup_continue), onClick = ::confirm, enabled = password.isNotEmpty() && !throttle.active, busy = busy, tag = "onceConfirm")
+    PrimaryButton(text = stringResource(R.string.setup_continue), onClick = { confirm() }, enabled = !throttle.active, busy = busy, tag = "onceConfirm")
 }
 
 @Composable

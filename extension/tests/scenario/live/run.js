@@ -14,6 +14,7 @@ const { openVault } = require("./vault.js");
 
 const MASTER = "correct horse battery";
 const HIDDEN = "another battery staple";
+const PAIRING_MILLIS = 6000;
 const { BROWSER = "firefox", TESSERAD, TESSERA_HOST, EXTENSION, CHROMIUM = "chromium", SHOTS, LANE = "0" } = process.env;
 const seconds = Number(process.env.SOAK_SECONDS ?? 600);
 const chains = Number(process.env.SCENARIO_CHAINS ?? Infinity);
@@ -116,11 +117,10 @@ async function main() {
   running.push(browser.process);
   await browser.start();
   await browser.pair();
-  const [asked] = await until("the pairing request", () => {
-    const pending = daemon.must({ op: "browser-pending" });
-    return pending.length ? pending : null;
-  });
-  daemon.must({ op: "browser-answer", code: asked.code, allow: true });
+  await until("the pairing request", () => daemon.must({ op: "browser-pending" }).length);
+  for (const end = Date.now() + PAIRING_MILLIS; Date.now() < end; await pause(200)) {
+    daemon.must({ op: "browser-pending" }).forEach(({ code }) => daemon.must({ op: "browser-answer", code, allow: true }));
+  }
   await browser.turnTo(await browser.firstTab());
   const attempt = async (steps, seed) => {
     daemon.unlock();

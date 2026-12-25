@@ -1,7 +1,14 @@
 param([Parameter(Mandatory)][string]$Programs, [Parameter(Mandatory)][string]$Target)
 
 $ErrorActionPreference = 'Stop'
-$compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+$ProgressPreference = 'SilentlyContinue'
+$inno = Join-Path ([IO.Path]::GetTempPath()) 'innosetup.exe'
+Invoke-WebRequest 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe' -OutFile $inno -MaximumRetryCount 5 -RetryIntervalSec 10
+$found = (Get-FileHash $inno -Algorithm SHA256).Hash
+if ($found -ne 'a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c') { throw "Inno Setup has SHA256 $found" }
+$folder = Join-Path ([IO.Path]::GetTempPath()) 'innosetup'
+Start-Process $inno -ArgumentList '/VERYSILENT', '/CURRENTUSER', '/NORESTART', '/NOICONS', "/DIR=$folder" -Wait
+$compiler = Join-Path $folder 'ISCC.exe'
 New-Item -ItemType Directory -Force $Target | Out-Null
 & $compiler /Qp "/DFiles=$((Resolve-Path $Programs).Path)" "/O$((Resolve-Path $Target).Path)" (Join-Path $PSScriptRoot 'tessera.iss')
 if ($LASTEXITCODE) { throw 'the installer does not compile' }

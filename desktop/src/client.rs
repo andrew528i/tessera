@@ -203,6 +203,18 @@ fn daemon_failure(request: &Request, error: tessera_api::ApiError) -> Failure {
         ErrorCode::WrongPassword if matches!(request, Request::Unlock { .. } | Request::Recover { .. } | Request::DeleteHiddenSpace { .. } | Request::VerifyPassword { .. }) => {
             Failure::Message { message: crate::native::tr("Wrong password"), raw: error.message }
         }
+        ErrorCode::WrongPassword if matches!(request, Request::RestoreBackup { .. }) => {
+            Failure::Message { message: crate::native::tr("This password does not open the backup."), raw: error.message }
+        }
+        ErrorCode::Invalid if matches!(request, Request::RestoreBackup { .. }) && error.message.contains("newer Tessera") => Failure::Message {
+            message: crate::native::tr("This backup was made by a newer Tessera. Update Tessera on this computer first."),
+            raw: error.message,
+        },
+        ErrorCode::Corrupt | ErrorCode::Invalid
+            if matches!(request, Request::RestoreBackup { .. }) && (error.code == ErrorCode::Corrupt || error.message.contains("not a Tessera backup")) =>
+        {
+            Failure::Message { message: crate::native::tr("This file is not a Tessera backup, or it is damaged."), raw: error.message }
+        }
         ErrorCode::Throttled { seconds } => Failure::Throttled {
             message: crate::native::trn("Too many wrong passwords. Try again in %1 s", &[&seconds.to_string()]),
             seconds,
@@ -1731,6 +1743,23 @@ mod tests {
         let failure = daemon_failure(&Request::Sync, error);
         assert_eq!(failure.message(), "Update these devices to change this hidden space: Old laptop, Pixel 7.");
         assert_eq!(failure.raw(), "devices to update before the hidden space can change: Old laptop, Pixel 7");
+    }
+
+    #[test]
+    fn a_backup_that_cannot_be_restored_says_why_in_a_sentence() {
+        let restore = Request::RestoreBackup { data: String::new().into(), password: String::new().into(), name: String::new() };
+        let cases = [
+            (ErrorCode::Invalid, "this is not a Tessera backup", "This file is not a Tessera backup, or it is damaged."),
+            (ErrorCode::Corrupt, "the data is corrupt", "This file is not a Tessera backup, or it is damaged."),
+            (ErrorCode::WrongPassword, "wrong password", "This password does not open the backup."),
+            (ErrorCode::Invalid, "this backup was made by a newer Tessera (format 9)", "This backup was made by a newer Tessera. Update Tessera on this computer first."),
+            (ErrorCode::Invalid, "a vault already exists", "a vault already exists"),
+        ];
+        for (code, raw, shown) in cases {
+            let failure = daemon_failure(&restore, tessera_api::ApiError::new(code, raw));
+            assert_eq!(failure.message(), shown);
+            assert_eq!(failure.raw(), raw);
+        }
     }
 
     #[test]

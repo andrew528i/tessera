@@ -93,7 +93,7 @@ Rectangle {
         }
 
         Item {
-            visible: !sidebar.rail
+            visible: !sidebar.rail && statusLabel.text.length > 0
             Layout.fillWidth: true
             Layout.preferredHeight: statusLabel.implicitHeight
             Label {

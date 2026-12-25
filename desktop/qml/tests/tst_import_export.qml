@@ -341,7 +341,7 @@ OverlayTestCase {
         })
         settle()
         click(child("importPreviewRow:c1"))
-        root.setImportRowDetails({
+        answerImportRow({
             "key": "c1", "title": "Shop", "status": { "kind": "new" },
             "fields": [{ "name": "password", "value": "fresh-secret", "protected": true, "shown": "fresh-secret", "masked": "••••••" }],
             "history": []
@@ -700,7 +700,7 @@ OverlayTestCase {
         compare(child("importPreviewAlready").text, "Already in Tessera · 1")
         click(child("importPreviewRow:c1"))
         compare(importRowRequests, [["/tmp/shop.csv", "secret", "", "c1"]])
-        root.setImportRowDetails({
+        answerImportRow({
             "key": "c1", "title": "Shop", "status": { "kind": "conflict", "existing_id": "e1" },
             "fields": [
                 { "name": "password", "value": "fresh-secret", "protected": true, "shown": "fresh-secret", "masked": "••••••" }
@@ -980,5 +980,30 @@ OverlayTestCase {
         settle()
         verify(!child("exportPasswordHint").visible)
         compare(child("exportChooseButton").variant, "primary")
+    }
+
+    function test_a_late_answer_for_another_row_is_not_shown() {
+        const view = child("importExport")
+        view.openRow({ "key": "first", "title": "First" })
+        view.openRow({ "key": "second", "title": "Second" })
+        view.setRowDetails({ "key": "first", "details": { "title": "First" } })
+        compare(view.rowDetails, {})
+        view.setRowDetails({ "key": "second", "details": { "title": "Second" } })
+        compare(view.rowDetails.title, "Second")
+    }
+
+    function test_a_full_disk_is_not_blamed_on_the_file_or_its_password() {
+        root.showImportExport()
+        const view = child("importExport")
+        view.source = "keepass"
+        view.filePath = "/tmp/vault.kdbx"
+        view.stage = "placement"
+        view.requestImport()
+        view.openFailed("There is no space left on the disk.", "storage", view.importCurrent)
+        compare(view.stage, "placement", "the person can try again from the same step")
+        settle()
+        verify(child("importPlaceError").visible)
+        compare(child("importPlaceError").text, "There is no space left on the disk.")
+        view.reset()
     }
 }

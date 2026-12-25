@@ -669,6 +669,17 @@ fn undo_trashes_what_was_imported_removes_empty_groups_and_is_idempotent() {
 }
 
 #[test]
+fn a_large_import_arrives_whole_and_is_undone_whole() {
+    let (_dir, mut vault) = new_vault();
+    let drafts = (0..2500).map(|index| draft(Kind::Login, None, &format!("Site {index}"), &format!("user{index}"), &format!("pass-{index}"))).collect();
+    let report = vault.import_drafts(&parsed(Format::KeePassXml, drafts), &Placement::General, "desktop", NOW).unwrap();
+    assert_eq!(report.added, 2500);
+    assert_eq!(vault.activity().unwrap()[0].entries.len(), 2500);
+    assert_eq!(vault.undo_import(report.activity).unwrap(), 2500);
+    assert!(vault.entries().unwrap().is_empty());
+}
+
+#[test]
 fn undo_keeps_a_group_that_still_has_other_entries() {
     let (_dir, mut vault) = new_vault();
     let work = vault.create_group("Work").unwrap();

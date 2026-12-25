@@ -115,6 +115,7 @@ Item {
         id: settingsScroll
         objectName: "settingsScroll"
         anchors.fill: parent
+        anchors.rightMargin: -theme.pageMargin
         visible: !settingsRoot.hiddenOpen && !settingsRoot.browsersOpen
         clip: true
         contentWidth: availableWidth
@@ -128,8 +129,8 @@ Item {
         ColumnLayout {
             id: settingsColumn
             objectName: "settingsColumn"
-            width: Math.min(settingsScroll.availableWidth, theme.pageWidth)
-            x: Math.max(0, (settingsScroll.availableWidth - width) / 2)
+            width: Math.min(settingsScroll.availableWidth - theme.pageMargin, theme.pageWidth)
+            x: Math.max(0, (settingsScroll.availableWidth - theme.pageMargin - width) / 2)
             spacing: theme.cardGap
 
             Label {
@@ -168,7 +169,7 @@ Item {
                     anchors.right: parent.right
                     anchors.top: parent.bottom
                     height: 2
-                    visible: parent.activeFocus
+                    visible: parent.activeFocus && theme.keyboard
                     color: theme.highlight
                 }
                 MouseArea {
@@ -506,15 +507,16 @@ Item {
                     options: main.generatorStyles
                     currentValue: main.settings.generatorStyle
                     prefix: "generatorStyle"
-                    onPicked: value => main.api.setGenerator(value, main.settings.generatorLength)
+                    onPicked: value => main.api.setGenerator(value, main.generatorLength(value, main.settings.generatorLength))
                 }
-                SettingsDivider {}
+                SettingsDivider { visible: main.generatorLengthOptions().length > 0 }
                 SettingsChoiceRow {
+                    visible: main.generatorLengthOptions().length > 0
                     icon: "key"
                     compact: main.width < 980
                     label: qsTr("Length")
                     options: main.generatorLengthOptions()
-                    currentValue: main.settings.generatorLength
+                    currentValue: main.generatorLength(main.settings.generatorStyle, main.settings.generatorLength)
                     prefix: "generatorLength"
                     numeric: true
                     onPicked: value => main.api.setGenerator(main.settings.generatorStyle, value)

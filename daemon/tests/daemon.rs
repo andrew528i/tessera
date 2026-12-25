@@ -1102,6 +1102,16 @@ fn import_review_rows_choices_changed_file_and_undo_replace_through_the_daemon()
 }
 
 #[test]
+fn a_computer_that_reached_nobody_does_not_claim_a_sync() {
+    let desk = Daemon::start(Some(free_port()));
+    let mut client = desk.client();
+    client.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
+    unlock(&mut client, "correct horse battery").unwrap();
+    assert_eq!(client.call::<SyncReport>(&Request::Sync).unwrap().peers, 0);
+    assert_eq!(client.call::<Status>(&Request::Status).unwrap().last_sync, None);
+}
+
+#[test]
 fn a_laptop_restores_a_backup_as_its_own_vault() {
     let founder = Daemon::start(None);
     let mut desk = founder.client();

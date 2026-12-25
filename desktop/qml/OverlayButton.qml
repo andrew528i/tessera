@@ -139,8 +139,8 @@ Button {
 
     background: Rectangle {
         radius: theme.radiusS
-        border.width: control.activeFocus && !control.primary ? 2 : control.selected ? 1 : ((control.primary && control.enabled) || control.quiet || control.dangerQuiet ? 0 : 1)
-        border.color: control.activeFocus ? theme.highlight
+        border.width: control.activeFocus && theme.keyboard && !control.primary ? 2 : control.selected ? 1 : ((control.primary && control.enabled) || control.quiet || control.dangerQuiet ? 0 : 1)
+        border.color: control.activeFocus && theme.keyboard ? theme.highlight
             : control.invalid ? theme.danger
             : control.selected ? theme.highlight
             : control.danger && control.enabled ? Qt.rgba(control.dangerColor.r, control.dangerColor.g, control.dangerColor.b, 0.42)
@@ -160,7 +160,7 @@ Button {
             : control.hovered ? theme.midlight : theme.button
 
         Rectangle {
-            visible: control.primary && control.activeFocus
+            visible: control.primary && control.activeFocus && theme.keyboard
             anchors.fill: parent
             anchors.margins: 2
             radius: parent.radius - 2

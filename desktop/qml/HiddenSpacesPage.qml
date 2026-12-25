@@ -101,6 +101,7 @@ FocusScope {
         id: hiddenScroll
         objectName: "hiddenSpacesScroll"
         anchors.fill: parent
+        anchors.rightMargin: -theme.pageMargin
         clip: true
         contentWidth: availableWidth
         ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
@@ -112,8 +113,8 @@ FocusScope {
         }
 
         ColumnLayout {
-            width: Math.min(hiddenScroll.availableWidth, theme.pageWidth)
-            x: Math.max(0, (hiddenScroll.availableWidth - width) / 2)
+            width: Math.min(hiddenScroll.availableWidth - theme.pageMargin, theme.pageWidth)
+            x: Math.max(0, (hiddenScroll.availableWidth - theme.pageMargin - width) / 2)
             spacing: theme.cardGap
 
             PageHeader {

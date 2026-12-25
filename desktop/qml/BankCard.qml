@@ -89,7 +89,7 @@ Item {
         background: Rectangle {
             radius: theme.radiusS
             color: reveal.hovered ? Qt.rgba(1, 1, 1, 0.14) : "transparent"
-            border.width: reveal.activeFocus ? 1 : 0
+            border.width: reveal.activeFocus && theme.keyboard ? 1 : 0
             border.color: card.ink
         }
     }

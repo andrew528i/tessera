@@ -1640,11 +1640,6 @@
         <translation>Имя поля</translation>
     </message>
     <message>
-        <location line="-839" />
-        <source>Add entry</source>
-        <translation>Новая запись</translation>
-    </message>
-    <message>
         <location line="+0" />
         <source>Save</source>
         <translation>Сохранить</translation>
@@ -1818,6 +1813,14 @@
         <source>The 2FA code is filled in. Add what is missing, then save.</source>
         <translation>Код 2FA заполнен. Добавьте недостающее и сохраните.</translation>
     </message>
+    <message>
+        <source>Give every custom field a name.</source>
+        <translation>Дайте название каждому пользовательскому полю.</translation>
+    </message>
+    <message>
+        <source>Two custom fields have the same name.</source>
+        <translation>Два пользовательских поля называются одинаково.</translation>
+    </message>
 </context>
 <context>
     <name>EntryPane</name>
@@ -1887,6 +1890,10 @@
         <location line="+2" />
         <source>Move to trash</source>
         <translation>Переместить в корзину</translation>
+    </message>
+    <message>
+        <source>%1 selected</source>
+        <translation>Выбрано: %1</translation>
     </message>
 </context>
 <context>
@@ -4251,6 +4258,18 @@
         <location line="+0" />
         <source>Some devices are offline · synced %1</source>
         <translation>Некоторые устройства не в сети · синхронизировано %1</translation>
+    </message>
+    <message>
+        <source>Tessera cannot open your vault yet</source>
+        <translation>Tessera пока не может открыть хранилище</translation>
+    </message>
+    <message>
+        <source>Its background service is not running. Tessera goes on by itself as soon as it runs. If this stays, restart the computer.</source>
+        <translation>Её фоновая служба не запущена. Tessera продолжит сама, как только служба заработает. Если это не проходит, перезагрузите компьютер.</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Попробовать ещё раз</translation>
     </message>
 </context>
 <context>
@@ -7827,6 +7846,26 @@
     <message>
         <source>This backup was made by a newer Tessera. Update Tessera on this computer first.</source>
         <translation>Эта резервная копия создана более новой версией Tessera. Сначала обновите Tessera на этом компьютере.</translation>
+    </message>
+    <message>
+        <source>This entry was changed elsewhere while you edited it. Both changes are in the form now, check them and save again.</source>
+        <translation>Пока вы редактировали запись, её изменили в другом месте. Сейчас в форме обе правки: проверьте их и сохраните ещё раз.</translation>
+    </message>
+    <message>
+        <source>No other device is ready to sync right now</source>
+        <translation>Сейчас ни одно другое устройство не готово к синхронизации</translation>
+    </message>
+    <message>
+        <source>The settings could not be saved. Check the free space on the disk.</source>
+        <translation>Не удалось сохранить настройки. Проверьте свободное место на диске.</translation>
+    </message>
+    <message>
+        <source>There is no space left on the disk. Free some space and try again.</source>
+        <translation>На диске не осталось места. Освободите место и попробуйте ещё раз.</translation>
+    </message>
+    <message>
+        <source>The vault file on this computer could not be read or written. Try again. If it goes on, check the disk.</source>
+        <translation>Не удалось прочитать или записать файл хранилища на этом компьютере. Попробуйте ещё раз. Если это повторяется, проверьте диск.</translation>
     </message>
 </context>
 </TS>

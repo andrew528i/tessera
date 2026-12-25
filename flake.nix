@@ -44,6 +44,7 @@
           packages = with pkgs; [
             clippy
             libGL
+            nodejs
             rustfmt
             rust-analyzer
           ];

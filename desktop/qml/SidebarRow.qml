@@ -16,7 +16,7 @@ Rectangle {
     Layout.preferredHeight: bar.main.height < 560 ? 28 : 34
     radius: theme.radiusM
     color: current ? theme.selection : sectionMouse.pressed ? theme.mid : sectionMouse.containsMouse ? theme.midlight : "transparent"
-    border.width: activeFocus ? 2 : 0
+    border.width: activeFocus && theme.keyboard ? 2 : 0
     border.color: theme.highlight
     activeFocusOnTab: true
     Accessible.role: Accessible.PageTab

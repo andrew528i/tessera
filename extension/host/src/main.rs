@@ -1,5 +1,7 @@
 mod message;
 mod plan;
+#[cfg(test)]
+mod scenario;
 
 use std::collections::BTreeMap;
 use std::io::{BufReader, BufWriter};

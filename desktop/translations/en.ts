@@ -1636,11 +1636,6 @@
         <translation>Field name</translation>
     </message>
     <message>
-        <location line="-839" />
-        <source>Add entry</source>
-        <translation>Add entry</translation>
-    </message>
-    <message>
         <location line="+0" />
         <source>Save</source>
         <translation>Save</translation>
@@ -1814,6 +1809,14 @@
         <source>The 2FA code is filled in. Add what is missing, then save.</source>
         <translation>The 2FA code is filled in. Add what is missing, then save.</translation>
     </message>
+    <message>
+        <source>Give every custom field a name.</source>
+        <translation>Give every custom field a name.</translation>
+    </message>
+    <message>
+        <source>Two custom fields have the same name.</source>
+        <translation>Two custom fields have the same name.</translation>
+    </message>
 </context>
 <context>
     <name>EntryPane</name>
@@ -1883,6 +1886,10 @@
         <location line="+2" />
         <source>Move to trash</source>
         <translation>Move to trash</translation>
+    </message>
+    <message>
+        <source>%1 selected</source>
+        <translation>%1 selected</translation>
     </message>
 </context>
 <context>
@@ -4247,6 +4254,18 @@
         <location line="+0" />
         <source>Some devices are offline · synced %1</source>
         <translation>Some devices are offline · synced %1</translation>
+    </message>
+    <message>
+        <source>Tessera cannot open your vault yet</source>
+        <translation>Tessera cannot open your vault yet</translation>
+    </message>
+    <message>
+        <source>Its background service is not running. Tessera goes on by itself as soon as it runs. If this stays, restart the computer.</source>
+        <translation>Its background service is not running. Tessera goes on by itself as soon as it runs. If this stays, restart the computer.</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Try again</translation>
     </message>
 </context>
 <context>
@@ -7821,6 +7840,26 @@
     <message>
         <source>This backup was made by a newer Tessera. Update Tessera on this computer first.</source>
         <translation>This backup was made by a newer Tessera. Update Tessera on this computer first.</translation>
+    </message>
+    <message>
+        <source>This entry was changed elsewhere while you edited it. Both changes are in the form now, check them and save again.</source>
+        <translation>This entry was changed elsewhere while you edited it. Both changes are in the form now, check them and save again.</translation>
+    </message>
+    <message>
+        <source>No other device is ready to sync right now</source>
+        <translation>No other device is ready to sync right now</translation>
+    </message>
+    <message>
+        <source>The settings could not be saved. Check the free space on the disk.</source>
+        <translation>The settings could not be saved. Check the free space on the disk.</translation>
+    </message>
+    <message>
+        <source>There is no space left on the disk. Free some space and try again.</source>
+        <translation>There is no space left on the disk. Free some space and try again.</translation>
+    </message>
+    <message>
+        <source>The vault file on this computer could not be read or written. Try again. If it goes on, check the disk.</source>
+        <translation>The vault file on this computer could not be read or written. Try again. If it goes on, check the disk.</translation>
     </message>
 </context>
 </TS>

@@ -220,7 +220,7 @@ fn signed_cases(rest: &[u8]) {
                 (key.clone(), members::fingerprint(key))
             };
             let address = format!("10.0.0.{}:7700", uint(&mut u, 255));
-            let claim = Claim::Profile { fingerprint: fingerprint.clone(), kind: DeviceKind::Mobile, addresses: vec![address.clone()], push: None, version: members::APP_VERSION, release: None };
+            let claim = Claim::Profile { fingerprint: fingerprint.clone(), kind: DeviceKind::Mobile, addresses: vec![address.clone()], push: None, version: members::APP_VERSION, release: Some(tessera_core::RELEASE.to_owned()) };
             let signed = members::sign_device(claim.clone(), at, &key, |message| {
                 let guard = DEVICE.lock().unwrap();
                 let (pair, _) = guard.as_ref().unwrap();

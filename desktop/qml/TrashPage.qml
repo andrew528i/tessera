@@ -6,7 +6,7 @@ Item {
     id: trashView
     required property var main
     readonly property string loadError: main.screenErrors["trash"] || ""
-    readonly property bool loading: loadError.length === 0 && (main.trashLoading || main.screenLoaded["trash"] !== true)
+    readonly property bool loading: loadError.length === 0 && main.screenLoaded["trash"] !== true
     readonly property bool loaded: !loading && loadError.length === 0
     readonly property bool empty: loaded && main.trash.length === 0
     readonly property bool hasItems: loaded && main.trash.length > 0
@@ -74,6 +74,7 @@ Item {
             visible: trashView.hasItems
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.rightMargin: -theme.pageMargin
             clip: true
             ScrollBar.vertical: TesseraScrollBar {}
             spacing: theme.spaceM
@@ -82,7 +83,7 @@ Item {
                 required property var modelData
                 required property int index
                 objectName: "trashRow:" + modelData.title
-                width: trashList.width
+                width: trashList.width - theme.pageMargin
                 height: 56
                 radius: theme.radiusM
                 color: theme.base

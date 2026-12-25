@@ -264,6 +264,14 @@ fn merge_slot(left: &Slot, right: &Slot) -> Slot {
     if slot_order(right) > slot_order(left) { right.clone() } else { left.clone() }
 }
 
+fn merge_option(left: &Slot, right: &Slot) -> Slot {
+    match (left.value.is_some(), right.value.is_some()) {
+        (true, false) => left.clone(),
+        (false, true) => right.clone(),
+        _ => merge_slot(left, right),
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct GroupSlot {
     seq: u64,
@@ -2005,7 +2013,7 @@ fn merge_entries(items: Vec<EntryModel>) -> EntryModel {
         }
         for (name, slot) in &other.options {
             let merged = match options.get(name) {
-                Some(ours) => merge_slot(ours, slot),
+                Some(ours) => merge_option(ours, slot),
                 None => slot.clone(),
             };
             options.insert(name.clone(), merged);
@@ -3301,6 +3309,7 @@ fn scenario_core_soak() {
     );
     eprintln!("{summary}");
     println!("{summary}");
+    assert!(chains > 0 && failures == 0, "{summary}");
 }
 
 
@@ -3889,4 +3898,5 @@ fn scenario_hidden_rule9_soak() {
         }
     }
     eprintln!("hidden soak finished: {chains} chains in {}s", started.elapsed().as_secs());
+    assert!(chains > 0, "not a single chain ran");
 }

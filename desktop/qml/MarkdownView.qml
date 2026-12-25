@@ -258,7 +258,7 @@ ColumnLayout {
                                 border.color: boxArea.containsMouse && view.interactive ? theme.highlight : theme.placeholderText
 
                                 Rectangle {
-                                    visible: item.activeFocus
+                                    visible: item.activeFocus && theme.keyboard
                                     anchors.fill: parent
                                     anchors.margins: -theme.spaceXxs - 1
                                     radius: parent.radius + theme.spaceXxs

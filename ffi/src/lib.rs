@@ -2900,6 +2900,11 @@ impl Tessera {
 }
 
 #[uniffi::export]
+pub fn password_strength(password: String) -> u8 {
+    tessera_core::health::password_strength(&Zeroizing::new(password))
+}
+
+#[uniffi::export]
 pub fn generator_lengths(style: Style) -> Option<GeneratorLengths> {
     let to = |value: usize| u32::try_from(value).unwrap_or(u32::MAX);
     style.kind().lengths().map(|lengths| GeneratorLengths { min: to(lengths.min), max: to(lengths.max), default: to(lengths.default) })

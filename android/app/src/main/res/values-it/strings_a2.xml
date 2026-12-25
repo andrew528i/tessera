@@ -10,7 +10,6 @@
     <string name="recent_passwords_empty">Ancora nessuna password generata</string>
     <string name="reason_master_password">Inserisci la password principale</string>
     <string name="reason_at_least_8">Usa almeno 8 caratteri</string>
-    <string name="reason_repeat_password">Ripeti la stessa password</string>
     <string name="reason_pair_link">Incolla il link di associazione o scansiona il codice</string>
     <string name="reason_choose_entries">Seleziona voci da aggiungere o togliere</string>
     <string name="reason_device_name">Inserisci un nome per il dispositivo</string>

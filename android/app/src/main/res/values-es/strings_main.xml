@@ -7,24 +7,43 @@
     <string name="start_import">¿Vienes de otro gestor de contraseñas?</string>
     <string name="start_join">Ya uso Tessera en otro dispositivo</string>
     <string name="start_restore">Restaurar desde una copia de seguridad</string>
-    <string name="start_device_name">Nombre de este teléfono</string>
 
     <string name="restore_subtitle">Recupera tu bóveda desde un archivo de copia de seguridad de Tessera. Después podrás añadir tus otros dispositivos.</string>
     <string name="restore_choose">Elegir el archivo de copia de seguridad</string>
     <string name="restore_made">Creada el %1$s</string>
-    <string name="restore_choose_another">Elegir otro archivo</string>
     <string name="restore_password">Contraseña maestra de la copia de seguridad</string>
     <string name="restore_button">Restaurar la bóveda</string>
 
     <string name="create_subtitle">Abre Tessera en todos tus dispositivos. Nadie puede restablecerla, ni siquiera nosotros, así que guárdala en un lugar seguro.</string>
-    <plurals name="create_password">
-        <item quantity="one">Contraseña maestra, mínimo %1$d carácter</item>
-        <item quantity="many">Contraseña maestra, mínimo %1$d caracteres</item>
-        <item quantity="other">Contraseña maestra, mínimo %1$d caracteres</item>
-    </plurals>
     <string name="create_repeat">Repite la contraseña maestra</string>
     <string name="create_mismatch">Las contraseñas no coinciden</string>
     <string name="create_button">Crear la bóveda</string>
+    <string name="create_title">Elige una contraseña maestra</string>
+    <string name="create_title_import">Primero una contraseña maestra, luego la importación</string>
+    <string name="create_button_import">Crear la bóveda e importar</string>
+    <string name="create_missing">Escribe una contraseña maestra</string>
+    <string name="create_again">Escribe de nuevo la contraseña maestra</string>
+    <string name="strength_strong">Contraseña fuerte</string>
+    <string name="strength_good">Buena contraseña</string>
+    <string name="strength_fair">Contraseña aceptable: unas palabras más la harán mucho más fuerte</string>
+    <string name="strength_weak">Contraseña débil: una frase corta con palabras poco comunes es más fácil de recordar y mucho más fuerte</string>
+    <string name="hidden_remove_option">Sin espacio oculto</string>
+    <string name="hidden_intro">Un espacio oculto es un segundo conjunto de entradas tras su propia contraseña. Al desbloquear con ella solo se ven esas entradas, y nada en la bóveda normal apunta a él. Puedes añadir más espacios ocultos más adelante.</string>
+    <string name="hidden_space_password">Contraseña del espacio oculto</string>
+    <string name="hidden_space_repeat">Repite la contraseña del espacio oculto</string>
+    <string name="hidden_missing">Escribe una contraseña para el espacio oculto o ciérralo</string>
+    <string name="hidden_short">La contraseña oculta debe tener al menos 8 caracteres</string>
+    <string name="hidden_again">Escribe de nuevo la contraseña oculta</string>
+    <string name="restore_choose_first">Primero elige el archivo de copia de seguridad de Tessera</string>
+    <string name="restore_damaged">Este archivo no es una copia de seguridad de Tessera o está dañado.</string>
+    <string name="restore_wrong_password">Esta contraseña no abre la copia de seguridad.</string>
+    <string name="steps_title">Próximos pasos</string>
+    <string name="steps_hide">Ocultar</string>
+    <string name="steps_close">No volver a ofrecer</string>
+    <string name="steps_show">Mostrar los próximos pasos</string>
+    <string name="steps_fill_title">Activa el autocompletado</string>
+    <string name="steps_device_text">Tus contraseñas también en tu ordenador o en otro teléfono, siempre sincronizadas.</string>
+    <string name="steps_import_text">Impórtalas desde otro gestor de contraseñas o un navegador.</string>
 
     <string name="pair_cancel_scanning">Cancelar escaneo</string>
     <string name="pair_link">Enlace de vinculación</string>

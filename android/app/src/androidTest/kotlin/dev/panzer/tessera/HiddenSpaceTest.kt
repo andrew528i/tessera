@@ -156,8 +156,9 @@ class HiddenSpaceTest {
         }
     }
 
-    private fun createFromUi(password: String, name: String, hiddenPassword: String?) {
+    private fun createFromUi(password: String, hiddenPassword: String?) {
         waitFor("createVault")
+        runBlocking { app.settings.setSetupSeen(0) }
         compose.onNodeWithTag("createVault").performClick()
         waitFor("newPassword")
         type("newPassword", password)
@@ -169,12 +170,9 @@ class HiddenSpaceTest {
             type("hiddenPassword", hiddenPassword)
             type("hiddenRepeat", hiddenPassword)
         }
-        type("deviceName", name)
         compose.onNodeWithTag("create").assertIsEnabled().performScrollTo().performClick()
-        waitFor("bring")
-        compose.onNodeWithTag("bringSkip").performClick()
-        waitFor("setup")
-        compose.onNodeWithTag("setupDone").performScrollTo().performClick()
+        waitFor("nextSteps")
+        compose.onNodeWithTag("nextStepsHide").performClick()
         waitFor("entries")
     }
 
@@ -197,6 +195,7 @@ class HiddenSpaceTest {
     fun createsAtSetupUnlocksEachSpaceOnlyAndLeavesNoTrace() {
         assumeTrue("needs a freshly installed app, run make check", arguments.getString("fresh") != null)
         fresh(ordinary)
+        runBlocking { app.settings.setSetupSeen(0) }
         compose.onNodeWithTag("createVault").performClick()
         waitFor("newPassword")
         type("newPassword", ordinary)
@@ -205,15 +204,14 @@ class HiddenSpaceTest {
         waitFor("hiddenPassword")
         type("hiddenPassword", ordinary)
         type("hiddenRepeat", ordinary)
-        compose.onNodeWithTag("create").assertIsNotEnabled()
+        compose.onNodeWithTag("create").performScrollTo().performClick()
+        waitFor("hiddenPassword:problem")
+        assertEquals("the same password twice makes no vault", Stage.Unpaired, app.vault.stage.value)
         type("hiddenPassword", hidden)
         type("hiddenRepeat", hidden)
-        type("deviceName", "Hidden phone")
         compose.onNodeWithTag("create").assertIsEnabled().performScrollTo().performClick()
-        waitFor("bring")
-        compose.onNodeWithTag("bringSkip").performClick()
-        waitFor("setup")
-        compose.onNodeWithTag("setupDone").performScrollTo().performClick()
+        waitFor("nextSteps")
+        compose.onNodeWithTag("nextStepsHide").performClick()
         waitFor("entries")
 
         val hiddenTitle = "hidden-audit-title-73"
@@ -443,7 +441,7 @@ class HiddenSpaceTest {
     @Test
     fun aHiddenSessionLeavesNothingForTheLockedPhone() {
         fresh(ordinary)
-        createFromUi(ordinary, "Quiet phone", hidden)
+        createFromUi(ordinary, hidden)
         val ordinaryTitle = "ordinary-locked-index-73"
         val hiddenTitle = "hidden-locked-index-73"
         runBlocking {
@@ -503,7 +501,7 @@ class HiddenSpaceTest {
     @Test
     fun aLockedSaveAfterARestartAsksInWhicheverSpaceOpens() {
         fresh(ordinary)
-        createFromUi(ordinary, "Restart phone", hidden)
+        createFromUi(ordinary, hidden)
         compose.onNodeWithTag("lock").performClick()
         waitFor("password")
         val restarted = Vault(app, app.settings, app.index, app.generated, app.locked)
@@ -542,7 +540,7 @@ class HiddenSpaceTest {
     @Test
     fun insideAHiddenSpacePasswordChecksUseItsOwnPassword() {
         fresh(ordinary)
-        createFromUi(ordinary, "Checks phone", hidden)
+        createFromUi(ordinary, hidden)
         compose.onNodeWithTag("lock").performClick()
         waitFor("password")
         unlockUi(hidden, hiddenSpace = true)
@@ -645,7 +643,7 @@ class HiddenSpaceTest {
     @Test
     fun createsLaterOnTheCalmScreenWithoutTheMasterPassword() {
         fresh(ordinary)
-        createFromUi(ordinary, "Later phone", null)
+        createFromUi(ordinary, null)
         val laterHidden = "later hidden battery"
 
         openHiddenSpaces()
@@ -697,7 +695,7 @@ class HiddenSpaceTest {
     @Test
     fun deletesTheOpenHiddenSpaceWithConfirmationAndReturnsToUnlock() {
         fresh(ordinary)
-        createFromUi(ordinary, "Inside phone", hidden)
+        createFromUi(ordinary, hidden)
         withSpare(ordinary) { spare ->
             runBlocking {
                 spare.unlock(hidden)
@@ -746,7 +744,7 @@ class HiddenSpaceTest {
     @Test
     fun severalHiddenSpacesAndDeletingOneFromTheCalmScreen() {
         fresh(ordinary)
-        createFromUi(ordinary, "Spaces phone", null)
+        createFromUi(ordinary, null)
         val first = "first hidden battery"
         val second = "second hidden battery"
 
@@ -837,7 +835,7 @@ class HiddenSpaceTest {
     @Test
     fun deleteConfirmationScrollsWithoutClippingAtLargeFontOnASmallPhone() {
         fresh(ordinary)
-        createFromUi(ordinary, "Layout phone", null)
+        createFromUi(ordinary, null)
         try {
             shell("wm size 720x1280")
             shell("settings put system font_scale 2.0")

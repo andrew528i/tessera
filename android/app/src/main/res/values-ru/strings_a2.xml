@@ -10,7 +10,6 @@
     <string name="recent_passwords_empty">Сгенерированных паролей пока нет</string>
     <string name="reason_master_password">Введите мастер-пароль</string>
     <string name="reason_at_least_8">Используйте не менее 8 символов</string>
-    <string name="reason_repeat_password">Повторите пароль, чтобы он совпал</string>
     <string name="reason_pair_link">Вставьте ссылку для сопряжения или отсканируйте код</string>
     <string name="reason_choose_entries">Выберите записи, чтобы добавить или убрать</string>
     <string name="reason_device_name">Введите имя устройства</string>

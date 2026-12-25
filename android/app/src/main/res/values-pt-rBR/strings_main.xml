@@ -7,24 +7,43 @@
     <string name="start_import">Migrando de outro gerenciador de senhas?</string>
     <string name="start_join">Já uso o Tessera em outro dispositivo</string>
     <string name="start_restore">Restaurar de um backup</string>
-    <string name="start_device_name">Nome deste celular</string>
 
     <string name="restore_subtitle">Recupere seu cofre a partir de um arquivo de backup do Tessera. Depois você pode adicionar seus outros dispositivos.</string>
     <string name="restore_choose">Escolher o arquivo de backup</string>
     <string name="restore_made">Criado em %1$s</string>
-    <string name="restore_choose_another">Escolher outro arquivo</string>
     <string name="restore_password">Senha mestra do backup</string>
     <string name="restore_button">Restaurar o cofre</string>
 
     <string name="create_subtitle">Ela abre o Tessera em todos os seus dispositivos. Ninguém pode redefini-la, nem nós, então guarde-a em um lugar seguro.</string>
-    <plurals name="create_password">
-        <item quantity="one">Senha mestra, pelo menos %1$d caractere</item>
-        <item quantity="many">Senha mestra, pelo menos %1$d caracteres</item>
-        <item quantity="other">Senha mestra, pelo menos %1$d caracteres</item>
-    </plurals>
     <string name="create_repeat">Repita a senha mestra</string>
     <string name="create_mismatch">As senhas não coincidem</string>
     <string name="create_button">Criar o cofre</string>
+    <string name="create_title">Escolha uma senha mestra</string>
+    <string name="create_title_import">Primeiro uma senha mestra, depois a importação</string>
+    <string name="create_button_import">Criar o cofre e importar</string>
+    <string name="create_missing">Digite uma senha mestra</string>
+    <string name="create_again">Digite a senha mestra novamente</string>
+    <string name="strength_strong">Senha forte</string>
+    <string name="strength_good">Boa senha</string>
+    <string name="strength_fair">Senha razoável: mais algumas palavras a deixam bem mais forte</string>
+    <string name="strength_weak">Senha fraca: uma frase curta com palavras incomuns é mais fácil de lembrar e muito mais forte</string>
+    <string name="hidden_remove_option">Sem espaço oculto</string>
+    <string name="hidden_intro">Um espaço oculto é um segundo conjunto de itens protegido por uma senha própria. Ao desbloquear com ela, só esses itens aparecem, e nada no cofre comum aponta para ele. Você pode adicionar mais espaços ocultos depois.</string>
+    <string name="hidden_space_password">Senha do espaço oculto</string>
+    <string name="hidden_space_repeat">Repita a senha do espaço oculto</string>
+    <string name="hidden_missing">Digite uma senha para o espaço oculto ou feche-o</string>
+    <string name="hidden_short">A senha oculta precisa ter pelo menos 8 caracteres</string>
+    <string name="hidden_again">Digite a senha oculta novamente</string>
+    <string name="restore_choose_first">Primeiro escolha o arquivo de backup do Tessera</string>
+    <string name="restore_damaged">Este arquivo não é um backup do Tessera ou está danificado.</string>
+    <string name="restore_wrong_password">Esta senha não abre o backup.</string>
+    <string name="steps_title">Próximos passos</string>
+    <string name="steps_hide">Ocultar</string>
+    <string name="steps_close">Não oferecer novamente</string>
+    <string name="steps_show">Mostrar os próximos passos</string>
+    <string name="steps_fill_title">Ative o preenchimento automático</string>
+    <string name="steps_device_text">Suas senhas também no computador ou em outro celular, sempre sincronizadas.</string>
+    <string name="steps_import_text">Importe-as de outro gerenciador de senhas ou de um navegador.</string>
 
     <string name="pair_cancel_scanning">Cancelar leitura</string>
     <string name="pair_link">Link de vinculação</string>

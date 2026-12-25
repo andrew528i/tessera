@@ -159,6 +159,7 @@ class OnboardingImportTest {
     @Before
     fun rememberSetupSeen() {
         setupSeen = runBlocking { app.settings.values.first().setupSeen }
+        runBlocking { app.settings.setSetupSeen(0) }
     }
 
     @After
@@ -175,7 +176,6 @@ class OnboardingImportTest {
         waitFor("newPassword")
         type("newPassword", PASSWORD)
         type("repeatPassword", PASSWORD)
-        type("deviceName", "Import phone")
         compose.onNodeWithTag("create").performClick()
         waitFor("importFlow")
         waitFor("sourceTessera")
@@ -184,13 +184,10 @@ class OnboardingImportTest {
         waitFor("sourceBitwarden")
     }
 
-    private fun leaveSetupIfShown() {
-        compose.waitUntil(60_000) { compose.exists("setup") || compose.exists("entries") }
-        if (compose.exists("setup")) {
-            waitFor("setupDone")
-            compose.onNodeWithTag("setupDone").performScrollTo().performClick()
-        }
-        waitFor("entries")
+    private fun hideNextSteps() {
+        waitFor("nextSteps")
+        compose.onNodeWithTag("nextStepsHide").performClick()
+        compose.waitUntil(10_000) { !compose.exists("nextSteps") }
     }
 
     private fun importFrom(sourceTag: String, assetName: String, downloadName: String, mime: String, needsPassword: Boolean) {
@@ -213,7 +210,7 @@ class OnboardingImportTest {
         }
         waitFor("importDone")
         compose.onNodeWithTag("importDone").performScrollTo().performClick()
-        leaveSetupIfShown()
+        hideNextSteps()
     }
 
     private fun startPicked(sourceTag: String, assetName: String, downloadName: String, mime: String) {
@@ -235,7 +232,37 @@ class OnboardingImportTest {
 
     private fun leaveSummary() {
         compose.onNodeWithTag("importDone").performScrollTo().performClick()
-        leaveSetupIfShown()
+        hideNextSteps()
+    }
+
+    @Test
+    fun restoringFromABackupSaysWhatIsWrongWhereItIsWrong() {
+        if (app.vault.stage.value != Stage.Unpaired) runBlocking { app.reset(PASSWORD) }
+        waitFor("restoreVault")
+        compose.onNodeWithTag("restoreVault").performClick()
+        waitFor("restore")
+        compose.onNodeWithTag("restore").performClick()
+        waitFor("restoreFileProblem")
+        type("restorePassword", "not the password")
+        fixture("note.txt", "onboarding-note.txt", "text/plain")
+        fixture("backup.tessera", "onboarding-backup.tessera", "application/vnd.tessera.vault")
+        compose.onNodeWithTag("restoreChoose").performClick()
+        pickFile("onboarding-note.txt")
+        compose.waitUntil(10_000) { compose.exists("restoreFileProblem") && text("restoreFileProblem") == app.getString(R.string.core_not_a_backup) }
+
+        compose.onNodeWithTag("restoreChoose").performClick()
+        pickFile("onboarding-backup.tessera")
+        waitFor("restoreMade")
+        assertFalse("a good file clears the problem", compose.exists("restoreFileProblem"))
+        compose.onNodeWithTag("restore").performClick()
+        waitFor("restorePassword:problem")
+        assertEquals(app.getString(R.string.restore_wrong_password), text("restorePassword:problem"))
+        assertTrue("the file stays chosen", compose.exists("restoreMade"))
+        assertEquals("nothing is set up by a failed try", Stage.Unpaired, app.vault.stage.value)
+        type("restorePassword", PASSWORD)
+        compose.onNodeWithTag("restore").performClick()
+        hideNextSteps()
+        waitFor("entry:Backup login")
     }
 
     private fun entries() = app.vault.entries.value
@@ -402,11 +429,8 @@ class OnboardingImportTest {
         waitFor("newPassword")
         type("newPassword", PASSWORD)
         type("repeatPassword", PASSWORD)
-        type("deviceName", "Existing phone")
         compose.onNodeWithTag("create").performClick()
-        waitFor("bring")
-        compose.onNodeWithTag("bringSkip").performClick()
-        leaveSetupIfShown()
+        hideNextSteps()
         compose.onNodeWithTag("settings").performClick()
         waitFor("importBackup")
         fixture("keepassxc.xml", "onboarding-keepass.xml", "application/xml")

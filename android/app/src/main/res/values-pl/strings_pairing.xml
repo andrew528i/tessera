@@ -21,11 +21,11 @@
     <string name="join_not_yours">To nie Twoje? Zacznij od nowa</string>
     <string name="join_through">Dołączono przez %1$s. Wpisz hasło główne, którego tam używasz.</string>
     <string name="join_other_new_device">To kod innego nowego urządzenia. Zeskanuj kod urządzenia, które ma już sejf.</string>
-    <string name="guest_text">Otwórz Tessera na nowym urządzeniu i wybierz „Używam już Tessery na innym urządzeniu”. Pojawi się kod: zeskanuj go tym telefonem.</string>
+    <string name="guest_text">Otwórz Tessera na nowym urządzeniu i wybierz „Tessera jest już używana na innym urządzeniu”. Pojawi się kod: zeskanuj go tym telefonem.</string>
     <string name="guest_scan">Zeskanuj kod nowego urządzenia</string>
     <string name="guest_scan_text">Skieruj aparat na kod nowego urządzenia.</string>
     <string name="guest_show">Pokaż kod tutaj</string>
-    <string name="guest_show_text">Na nowym urządzeniu wybierz „Używam już Tessery na innym urządzeniu” i zeskanuj ten kod.</string>
+    <string name="guest_show_text">Na nowym urządzeniu wybierz „Tessera jest już używana na innym urządzeniu” i zeskanuj ten kod.</string>
     <string name="guest_link_text">Wklej link, który pokazuje nowe urządzenie.</string>
     <string name="reason_guest_link">Brakuje jeszcze linku</string>
     <string name="guest_copy_link">Kopiuj link</string>

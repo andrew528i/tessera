@@ -1,10 +1,11 @@
 package dev.panzer.tessera
 
+import android.os.Build
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -52,10 +53,16 @@ class StartFlowTest {
         }
     }
 
+    private fun text(tag: String): String =
+        compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("") { it.text }
+
+    private fun assertFocused(tag: String) = compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag(tag).assertIsFocused() }.isSuccess }
+
     @Test
     fun aFreshPhoneStartsItsOwnVaultAndBringsInAnotherDevice() {
         assumeTrue("needs a freshly installed app, run make check", InstrumentationRegistry.getArguments().getString("fresh") != null)
         assertEquals(Stage.Unpaired, app.vault.stage.value)
+        runBlocking { app.settings.setSetupSeen(0) }
         val password = "correct horse battery"
 
         waitFor("createVault")
@@ -67,7 +74,7 @@ class StartFlowTest {
         compose.onNodeWithTag("link").performTextInput("x")
         compose.onNodeWithTag("link").performTextClearance()
         waitFor("pairReason")
-        assertEquals("the pair button says what is missing", app.getString(R.string.reason_pair_link), compose.onNodeWithTag("pairReason", useUnmergedTree = true).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString("") { it.text })
+        assertEquals("the pair button says what is missing", app.getString(R.string.reason_pair_link), text("pairReason"))
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         waitFor("scan")
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
@@ -75,38 +82,69 @@ class StartFlowTest {
         compose.onNodeWithTag("createVault").performClick()
 
         waitFor("newPassword")
-        compose.onNodeWithTag("newPassword").performTextInput("short")
-        compose.onNodeWithTag("repeatPassword").performTextInput("short")
-        compose.onNodeWithTag("create").assertIsNotEnabled()
-        assertEquals("the create button says why", app.getString(R.string.reason_at_least_8), compose.onNodeWithTag("createReason", useUnmergedTree = true).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString("") { it.text })
+        assertFocused("newPassword")
+        compose.onNodeWithTag("create").performScrollTo().assertIsEnabled().performClick()
+        waitFor("newPassword:problem")
+        waitFor("repeatPassword:problem")
+        assertFocused("newPassword")
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        waitFor("createVault")
+        compose.onNodeWithTag("createVault").performClick()
+
+        waitFor("strength")
+        assertEquals(app.getString(R.string.reason_at_least_8), text("strength"))
+        compose.onNodeWithTag("newPassword").performTextInput("password1")
+        compose.waitUntil(5_000) { text("strength") == app.getString(R.string.strength_weak) }
         compose.onNodeWithTag("newPassword").performTextClearance()
         compose.onNodeWithTag("newPassword").performTextInput(password)
-        waitFor("passwordMismatch")
-        compose.onNodeWithTag("create").assertIsNotEnabled()
+        compose.waitUntil(5_000) { text("strength") == app.getString(R.string.strength_strong) }
+        compose.onNodeWithTag("newPassword").performImeAction()
+        assertFocused("repeatPassword")
+        compose.onNodeWithTag("repeatPassword").performTextInput("something else")
+        compose.waitForIdle()
+        assertTrue("no complaint while the repeat is still being typed", !compose.exists("repeatPassword:problem"))
+        compose.onNodeWithTag("newPassword").performClick()
+        waitFor("repeatPassword:problem")
+        assertEquals(app.getString(R.string.create_mismatch), text("repeatPassword:problem"))
+        compose.onNodeWithTag("create").performScrollTo().performClick()
+        assertFocused("repeatPassword")
         compose.onNodeWithTag("repeatPassword").performTextClearance()
         compose.onNodeWithTag("repeatPassword").performTextInput(password)
-        compose.waitUntil(5_000) { !compose.exists("passwordMismatch") }
-        compose.waitUntil(5_000) { !compose.exists("createReason") }
-        compose.onNodeWithTag("deviceName").performTextClearance()
-        compose.onNodeWithTag("deviceName").performTextInput("Start phone")
-        compose.onNodeWithTag("create").assertIsEnabled().performClick()
+        compose.waitUntil(5_000) { !compose.exists("repeatPassword:problem") }
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        waitFor("createVault")
+        compose.onNodeWithTag("createVault").performClick()
+        waitFor("create")
+        compose.activityRule.scenario.recreate()
+        waitFor("create")
+        compose.onNodeWithTag("create").performScrollTo().performClick()
 
-        waitFor("bring")
-        waitFor("bringTessera")
-        waitFor("bringKeepassxc")
-        compose.onNodeWithTag("bringSkip").performClick()
-
-        waitFor("setup")
+        waitFor("nextStep:Autofill")
         assertEquals(Stage.Unlocked, app.vault.stage.value)
-        compose.onNodeWithTag("setupDone").performScrollTo().performClick()
-        waitFor("entries")
+        waitFor("nextStep:Import")
+        compose.onNodeWithTag("nextStep:Device").performScrollTo().performClick()
+        waitFor("guestScan")
+        compose.onNodeWithTag("back").performClick()
+        waitFor("nextStepClose:Device")
+        compose.onNodeWithTag("nextStepClose:Device").performScrollTo().performClick()
+        compose.waitUntil(10_000) { !compose.exists("nextStep:Device") }
+        assertTrue("only the closed step goes away", compose.exists("nextStep:Autofill") && compose.exists("nextStep:Import"))
+        compose.activityRule.scenario.recreate()
+        waitFor("nextStep:Autofill")
+        assertTrue("a closed step is remembered", !compose.exists("nextStep:Device"))
+        compose.onNodeWithTag("settings").performClick()
+        waitFor("showSteps")
+        compose.onNodeWithTag("showSteps").performScrollTo().performClick()
+        waitFor("nextStep:Device")
+        compose.onNodeWithTag("nextStepsHide").performClick()
+        compose.waitUntil(10_000) { !compose.exists("nextSteps") }
         waitFor("emptyVault")
         compose.onNodeWithTag("addFirstLogin").performClick()
         waitFor("edit:title")
         compose.onNodeWithTag("cancel").performClick()
         waitFor("emptyVault")
         val mine = runBlocking { app.vault.devices() }.single()
-        assertTrue("this phone is the only device: $mine", mine.`this` && mine.name == "Start phone" && !mine.desktop)
+        assertTrue("this phone is the only device: $mine", mine.`this` && mine.name == Build.MODEL && !mine.desktop)
 
         runBlocking { app.vault.create(Kind.LOGIN, listOf(FieldValue("title", "Made on the phone", false), FieldValue("password", "phone-only", true)), null) }
         compose.onNodeWithTag("lock").performClick()
@@ -126,7 +164,7 @@ class StartFlowTest {
             laptop.pair(invite.link, "Laptop", target.address)
             laptop.unlock(password)
             assertTrue("the new device gets the vault from the phone", laptop.entries().any { it.title == "Made on the phone" })
-            assertEquals(setOf("Start phone", "Laptop"), laptop.peers().map { it.name }.toSet())
+            assertEquals(setOf(Build.MODEL, "Laptop"), laptop.peers().map { it.name }.toSet())
         } finally {
             laptop.lock()
             directory.deleteRecursively()

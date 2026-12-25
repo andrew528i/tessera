@@ -65,14 +65,12 @@ import dev.panzer.tessera.autofill.SavedOutcomes
 import dev.panzer.tessera.data.AppSettings
 import dev.panzer.tessera.data.Permissions
 import dev.panzer.tessera.data.Prompts
-import dev.panzer.tessera.data.SETUP_VERSION
 import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.data.TesseraFile
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.components.LocalVeil
 import dev.panzer.tessera.ui.components.Veil
 import dev.panzer.tessera.ui.components.veiled
-import dev.panzer.tessera.ui.screens.JournalScreen
 import dev.panzer.tessera.ui.screens.AddDeviceScreen
 import dev.panzer.tessera.ui.screens.DevicesScreen
 import dev.panzer.tessera.ui.screens.EditScreen
@@ -80,12 +78,14 @@ import dev.panzer.tessera.ui.screens.GeneratedScreen
 import dev.panzer.tessera.ui.screens.GeneratorScreen
 import dev.panzer.tessera.ui.screens.GroupEntriesScreen
 import dev.panzer.tessera.ui.screens.GroupsScreen
-import dev.panzer.tessera.ui.screens.HiddenSpacesScreen
 import dev.panzer.tessera.ui.screens.HealthScreen
 import dev.panzer.tessera.ui.screens.HeldSaveDialog
-import dev.panzer.tessera.ui.screens.ImportFlowScreen
+import dev.panzer.tessera.ui.screens.HiddenSpacesScreen
 import dev.panzer.tessera.ui.screens.HistoryScreen
+import dev.panzer.tessera.ui.screens.ImportFlowScreen
 import dev.panzer.tessera.ui.screens.ItemScreen
+import dev.panzer.tessera.ui.screens.JournalScreen
+import dev.panzer.tessera.ui.screens.NextStep
 import dev.panzer.tessera.ui.screens.PermissionsScreen
 import dev.panzer.tessera.ui.screens.RecoveryDialog
 import dev.panzer.tessera.ui.screens.SettingsScreen
@@ -94,6 +94,7 @@ import dev.panzer.tessera.ui.screens.StartScreen
 import dev.panzer.tessera.ui.screens.TrashScreen
 import dev.panzer.tessera.ui.screens.UnlockScreen
 import dev.panzer.tessera.ui.screens.VaultScreen
+import dev.panzer.tessera.ui.screens.turnOnBiometric
 import dev.panzer.tessera.ui.theme.Palette
 import dev.panzer.tessera.ui.theme.TesseraTheme
 import kotlinx.coroutines.Dispatchers
@@ -301,6 +302,16 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
                         onChooseEntries = { navigation.navigate("groupEntries/$it") },
                         onSettings = { navigation.navigate("settings") },
                         onPermissions = { navigation.navigate("permissions") },
+                        onStep = { step ->
+                            when (step) {
+                                NextStep.Autofill -> navigation.navigate("setup")
+                                NextStep.Biometric -> scope.launch(Dispatchers.Main.immediate) {
+                                    runCatching { turnOnBiometric(activity) }.onFailure { message(describe(activity, it)) }
+                                }
+                                NextStep.Device -> navigation.navigate("addDevice")
+                                NextStep.Import -> navigation.navigate("import")
+                            }
+                        },
                         onMessage = message,
                         onUndoable = undoable,
                     )
@@ -417,6 +428,7 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
                         onPermissions = { navigation.navigate("permissions") },
                         onJournal = { navigation.navigate("journal") },
                         onImport = { navigation.navigate("import") },
+                        onNextSteps = { navigation.popBackStack("vault", inclusive = false) },
                         onHiddenSpaces = { navigation.navigate("hiddenSpaces") },
                         onMessage = message,
                         openChangePassword = changePassword,
@@ -488,9 +500,6 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
                 Screen { HealthScreen(onBack = { navigation.popBackStack() }, onOpen = openItem, onMessage = message) }
             }
             composable("trash") { Screen { TrashScreen(onBack = { navigation.popBackStack() }, onMessage = message) } }
-        }
-        LaunchedEffect(Unit) {
-            if (TesseraApplication.of(activity).settings.values.first().setupSeen < SETUP_VERSION) navigation.navigate("setup")
         }
         LaunchedEffect(opening) {
             opening?.let {

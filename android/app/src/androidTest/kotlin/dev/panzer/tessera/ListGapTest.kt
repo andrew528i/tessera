@@ -313,7 +313,7 @@ class ListGapTest {
     }
 
     @Test
-    fun onboardingImportWithTheSetupScreenShowsTheRowsRightUnderTheTabs() {
+    fun hidingTheNextStepsAfterAnImportShowsTheRowsRightUnderTheTabs() {
         runBlocking { if (app.vault.stage.value != Stage.Unpaired) runCatching { app.reset(password) } }
         runBlocking {
             app.settings.setSetupSeen(0)
@@ -327,12 +327,9 @@ class ListGapTest {
         try {
             fillFixture()
             runBlocking { app.vault.enter() }
-            compose.waitUntil(30_000) { compose.exists("setup") || compose.exists("entries") }
-            if (compose.exists("setup")) {
-                waitFor("setupDone")
-                compose.onNodeWithTag("setupDone").performScrollTo().performClick()
-            }
-            waitFor("entries")
+            waitFor("nextSteps")
+            compose.onNodeWithTag("nextStepsHide").performClick()
+            compose.waitUntil(10_000) { !compose.exists("nextSteps") }
             waitFor("entry:Attachment login")
             compose.waitForIdle()
             assertNoGap()

@@ -10,7 +10,6 @@
     <string name="recent_passwords_empty">Brak wygenerowanych haseł</string>
     <string name="reason_master_password">Wpisz hasło główne</string>
     <string name="reason_at_least_8">Użyj co najmniej 8 znaków</string>
-    <string name="reason_repeat_password">Powtórz to samo hasło</string>
     <string name="reason_pair_link">Wklej link do parowania lub zeskanuj kod</string>
     <string name="reason_choose_entries">Wybierz wpisy do dodania lub usunięcia</string>
     <string name="reason_device_name">Wpisz nazwę urządzenia</string>

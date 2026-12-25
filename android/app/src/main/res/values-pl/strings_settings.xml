@@ -275,7 +275,6 @@
     <string name="import_source_tessera">Kopia Tessera</string>
     <string name="import_source_keepassxc">KeePassXC</string>
     <string name="import_source_onepassword">1Password</string>
-    <string name="import_source_skip">Pomiń</string>
     <string name="import_pick_tessera">Wybierz plik kopii Tessera</string>
     <string name="import_pick_keepassxc">Wybierz eksport lub bazę KeePassXC</string>
     <string name="import_pick_onepassword">Wybierz eksport 1Password</string>
@@ -327,7 +326,6 @@
     <string name="activity_undo_text">%1$d wpisów trafi do kosza, z czego %2$d zmieniono po imporcie. Można je przywrócić przez 30 dni</string>
     <string name="activity_undo_wait">Sprawdzanie, co trafi do kosza...</string>
     <string name="bring_title">Przenieś swoje hasła</string>
-    <string name="bring_text">Tessera może przenieść hasła z kopii Tessera lub z innego menedżera haseł</string>
     <plurals name="import_count_logins">
         <item quantity="one">%1$d login</item>
         <item quantity="other">%1$d loginów</item>

@@ -10,7 +10,6 @@
     <string name="recent_passwords_empty">Noch keine erzeugten Passwörter</string>
     <string name="reason_master_password">Geben Sie Ihr Master-Passwort ein</string>
     <string name="reason_at_least_8">Mindestens 8 Zeichen verwenden</string>
-    <string name="reason_repeat_password">Wiederholen Sie das Passwort zur Bestätigung</string>
     <string name="reason_pair_link">Fügen Sie den Kopplungslink ein oder scannen Sie den Code</string>
     <string name="reason_choose_entries">Wählen Sie Einträge zum Hinzufügen oder Entfernen</string>
     <string name="reason_device_name">Geben Sie einen Gerätenamen ein</string>

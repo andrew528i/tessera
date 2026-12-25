@@ -112,10 +112,8 @@ import dev.panzer.tessera.ui.PASSKEY
 import dev.panzer.tessera.ui.TITLE
 import dev.panzer.tessera.ui.label
 import uniffi.tessera.Kind
-import dev.panzer.tessera.data.AppSettings
 import dev.panzer.tessera.ui.theme.Mono
 import dev.panzer.tessera.ui.theme.Palette
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -270,7 +268,6 @@ fun sourceGroupName(id: String): String = when (id) {
 @Composable
 private fun ImportSourcePanel(
     sources: List<uniffi.tessera.ImportSourceInfo>,
-    tagPrefix: String = "source",
     onPick: (uniffi.tessera.ImportSourceInfo) -> Unit,
 ) {
     val installed = sources.filter { it.installed }
@@ -289,7 +286,7 @@ private fun ImportSourcePanel(
                             stringResource(sourceTitleKey(info.titleKey)),
                             null,
                             onClick = { onPick(info) },
-                            tag = "$tagPrefix${sourceTag(info.id)}",
+                            tag = "source${sourceTag(info.id)}",
                             leading = { ImportSourceLogo(info) },
                         )
                     }
@@ -305,7 +302,7 @@ private fun ImportSourcePanel(
                         stringResource(sourceTitleKey(info.titleKey)),
                         null,
                         onClick = { onPick(info) },
-                        tag = "$tagPrefix${sourceTag(info.id)}",
+                        tag = "source${sourceTag(info.id)}",
                         leading = { ImportSourceLogo(info) },
                     )
                 }
@@ -315,7 +312,7 @@ private fun ImportSourcePanel(
                         stringResource(R.string.import_source_other_browsers),
                         null,
                         onClick = { browsersExpanded = !browsersExpanded },
-                        tag = "${tagPrefix}OtherBrowsers",
+                        tag = "sourceOtherBrowsers",
                         leading = {
                             Tile(
                                 title = stringResource(R.string.import_source_other_browsers),
@@ -342,7 +339,7 @@ private fun ImportSourcePanel(
                                 stringResource(sourceTitleKey(info.titleKey)),
                                 null,
                                 onClick = { onPick(info) },
-                                tag = "$tagPrefix${sourceTag(info.id)}",
+                                tag = "source${sourceTag(info.id)}",
                                 leading = { ImportSourceLogo(info) },
                             )
                         }
@@ -471,7 +468,6 @@ fun importHealthCounts(context: Context, result: uniffi.tessera.FileImportResult
 
 @Composable
 fun ImportFlowScreen(
-    initialSource: String? = null,
     initialFile: Uri? = null,
     skipPlacement: Boolean = false,
     onBack: () -> Unit,
@@ -484,8 +480,8 @@ fun ImportFlowScreen(
     val app = TesseraApplication.of(context)
     val scope = rememberCoroutineScope()
     val sources = remember { app.vault.importSources(BrowserDetection.installedIds(context)) }
-    var source by remember { mutableStateOf(initialSource) }
-    var step by remember { mutableStateOf(if (initialSource == null && initialFile == null) ImportStep.Source else ImportStep.Pick) }
+    var source by remember { mutableStateOf<String?>(null) }
+    var step by remember { mutableStateOf(if (initialFile == null) ImportStep.Source else ImportStep.Pick) }
     var file by remember { mutableStateOf<PickedFile?>(null) }
     var format by remember { mutableStateOf<ImportFormat?>(null) }
     var password by remember { mutableStateOf("") }
@@ -576,7 +572,7 @@ fun ImportFlowScreen(
             issue = null
             runCatching {
                 val picked = readPickedFile(context, initialFile)
-                prepareFile(picked, initialSource)
+                prepareFile(picked, null)
             }.onFailure {
                 issue = (it as? ImportStop)?.issue ?: classifyFailure(context, it)
                 if (source == null) step = ImportStep.Source
@@ -630,7 +626,7 @@ fun ImportFlowScreen(
         keyHint = false
         when (step) {
             ImportStep.Source -> onBack()
-            ImportStep.Pick -> if (initialSource == null) step = ImportStep.Source else onBack()
+            ImportStep.Pick -> step = ImportStep.Source
             ImportStep.Credentials -> step = ImportStep.Pick
             ImportStep.Preview -> step = if (format?.let { app.vault.needsPassword(it) } == true) ImportStep.Credentials else ImportStep.Pick
             ImportStep.Placement -> step = ImportStep.Preview
@@ -1463,15 +1459,10 @@ private fun PlacementRow(label: String, selected: Boolean, tag: String, onPick: 
 @Composable
 fun OnboardingImportScreen(activity: androidx.fragment.app.FragmentActivity) {
     val app = TesseraApplication.of(activity)
-    val scope = rememberCoroutineScope()
-    val settings by app.settings.values.collectAsStateWithLifecycle<AppSettings?>(null)
 
     fun finish(groupId: String? = null) {
-        scope.launch(Dispatchers.Main.immediate) {
-            if (groupId != null) app.filters.group.value = groupId
-            keepFingerprint(activity, settings)
-            app.vault.enter()
-        }
+        if (groupId != null) app.filters.group.value = groupId
+        app.vault.enter()
     }
 
     ImportFlowScreen(
@@ -1483,54 +1474,6 @@ fun OnboardingImportScreen(activity: androidx.fragment.app.FragmentActivity) {
             finish()
         },
     )
-}
-
-@Composable
-fun BringPasswordsScreen(activity: androidx.fragment.app.FragmentActivity, onFinish: () -> Unit) {
-    var source by remember { mutableStateOf<String?>(null) }
-    val app = TesseraApplication.of(activity)
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val settings by app.settings.values.collectAsStateWithLifecycle<AppSettings?>(null)
-    val sources = remember { app.vault.importSources(BrowserDetection.installedIds(context)) }
-
-    fun finish(groupId: String? = null) {
-        scope.launch(Dispatchers.Main.immediate) {
-            if (groupId != null) app.filters.group.value = groupId
-            keepFingerprint(activity, settings)
-            app.vault.enter()
-            onFinish()
-        }
-    }
-
-    val chosen = source
-    if (chosen == null) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .safeDrawingPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 32.dp)
-                .testTag("bring"),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Brand(stringResource(R.string.bring_title))
-            Text(stringResource(R.string.bring_text), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
-            ImportSourcePanel(sources = sources, tagPrefix = "bring") { info -> source = info.id }
-            QuietButton(stringResource(R.string.import_source_skip), onClick = { finish() }, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "bringSkip")
-        }
-    } else {
-        ImportFlowScreen(
-            initialSource = chosen,
-            onBack = { source = null },
-            onDone = { groupId -> finish(groupId) },
-            onHealth = {
-                app.pendingRoute = "health"
-                finish()
-            },
-            onMessage = {},
-        )
-    }
 }
 
 @Composable

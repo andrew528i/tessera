@@ -23,6 +23,9 @@ build:
 test: tesserad
 	@TESSERAD=$(TESSERAD) TESSERA_ISOLATED_DISPLAY=offscreen $(ISOLATED) $(CARGO) test --bin tessera-desktop
 
+test-macos: tesserad
+	@QMAKE=$(QT_ROOT)/bin/qmake DYLD_FRAMEWORK_PATH=$(QT_ROOT)/lib QT_QPA_PLATFORM=offscreen TESSERAD=$(TESSERAD) TESSERA_ISOLATED=1 TESSERA_HOME=$(CURDIR)/target/test-home $(CARGO) test --bin tessera-desktop
+
 qml:
 	@TESSERA_ISOLATED_DISPLAY=offscreen QML_XHR_ALLOW_FILE_READ=1 $(ISOLATED) $(QMLTESTRUNNER) -input qml/tests
 

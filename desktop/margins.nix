@@ -2,7 +2,8 @@
   lib,
   runCommand,
   makeFontsConf,
-  dejavu_fonts,
+  noto-fonts,
+  noto-fonts-cjk-sans,
   qt6,
 }:
 
@@ -25,7 +26,7 @@ runCommand "tessera-desktop-margins"
   {
     nativeBuildInputs = [ qt6.qtdeclarative ];
     dontWrapQtApps = true;
-    FONTCONFIG_FILE = makeFontsConf { fontDirectories = [ dejavu_fonts ]; };
+    FONTCONFIG_FILE = makeFontsConf { fontDirectories = [ noto-fonts noto-fonts-cjk-sans ]; };
   }
   ''
     export HOME=$TMPDIR

@@ -30,6 +30,9 @@
         pkgs:
         {
           inherit (self.packages.${pkgs.stdenv.hostPlatform.system}) tessera tessera-desktop;
+          extension-scenario = pkgs.callPackage ./nix/extension-scenario.nix {
+            inherit (self.packages.${pkgs.stdenv.hostPlatform.system}) tessera;
+          };
         }
         // nixpkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
           integration = import ./nix/vm-check.nix { inherit (pkgs) testers; };

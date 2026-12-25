@@ -33,11 +33,11 @@ class LivePage {
       there.add(state.key);
       let field = this.known.get(state.key);
       if (!field) {
-        field = { key: state.key, localName: "input", dataset: { kind: state.kind, group: state.group }, own: undefined };
+        field = { key: state.key, localName: "input", dataset: { kind: state.kind, group: state.group }, stamp: -1 };
         this.known.set(state.key, field);
       }
-      if (field.own !== state.expected) {
-        field.own = state.expected;
+      if (field.stamp !== state.stamp) {
+        field.stamp = state.stamp;
         this.expected.set(field, state.expected);
       }
       Object.assign(field, { id: state.id, value: state.value, hidden: state.hidden, hides: state.unseen, focused: state.focused, box: state.box, isConnected: true });

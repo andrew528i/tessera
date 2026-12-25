@@ -55,6 +55,7 @@ class Page {
     this.mirror = new Map();
     this.changed = new Map();
     this.expected = new Map();
+    this.stamps = new Map();
     this.outcome = "next";
     this.touchedAt = 0;
     this.builds = 0;
@@ -130,6 +131,7 @@ class Page {
     field.value = value;
     this.mirror.set(field, value);
     this.expected.set(field, value);
+    this.stamps.set(field, (this.stamps.get(field) ?? 0) + 1);
   }
 
   buttons() {

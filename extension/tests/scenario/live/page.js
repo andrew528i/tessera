@@ -50,6 +50,7 @@
         mirror: page.mirror.get(field),
         changed: page.changed.get(field) ?? null,
         expected: page.expected.get(field),
+        stamp: page.stamps.get(field) ?? 0,
         focused: field === active,
         box: { left: box.left, top: box.top, width: box.width, height: box.height },
       };

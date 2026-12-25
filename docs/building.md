@@ -76,7 +76,7 @@ Every target goes through `desktop/isolated.sh`: its own `dbus-run-session`, pri
 | Suite | Command |
 | --- | --- |
 | Rust workspace: core, net, api, daemon, cli, ffi, icons | `cargo test --workspace` |
-| Browser extension: random chains, needs Node and npm | `nix develop -c make -C extension check` |
+| Browser extension: random chains, needs Node and npm | `nix develop -c make -C extension check`, `nix build .#checks.x86_64-linux.extension-scenario` |
 | Tessera Desktop: Rust, translations, smoke, Qt Quick | `nix build .#tessera-desktop` |
 | Tessera Desktop: the real binary end to end over AT-SPI | `nix build .#checks.x86_64-linux.desktop-e2e` |
 | Tessera Desktop: the margins of every screen in four languages | `nix build .#checks.x86_64-linux.desktop-margins` |

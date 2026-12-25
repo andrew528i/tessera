@@ -10,6 +10,9 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindow
 
 use crate::platform::Event;
 
+const READ_KEY_CODES: [&str; 14] =
+    ["anydesk", "msrdc", "mstsc", "parsecd", "qemu-system", "rustdesk", "teamviewer", "tvnviewer", "virtualboxvm", "vmconnect", "vmplayer", "vmware", "vncviewer", "wfica32"];
+
 static LAST: Mutex<Option<Window>> = Mutex::new(None);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -37,6 +40,11 @@ impl Window {
         let mut text = [0u16; 512];
         let length = unsafe { GetWindowTextW(self.handle(), text.as_mut_ptr(), text.len() as i32) };
         String::from_utf16_lossy(&text[..usize::try_from(length).unwrap_or(0)])
+    }
+
+    pub fn reads_key_codes(&self) -> bool {
+        let program = self.program();
+        READ_KEY_CODES.iter().any(|known| program.starts_with(known))
     }
 
     fn program(&self) -> String {
@@ -111,5 +119,6 @@ mod tests {
         assert!(integrity(unsafe { GetCurrentProcess() }).is_some());
         assert!(!out_of_reach(&own));
         assert!(!own.program().is_empty());
+        assert!(!own.reads_key_codes());
     }
 }

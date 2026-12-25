@@ -9,7 +9,7 @@ use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::UI::Input::Ime::ImmIsIME;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, GetKeyState, GetKeyboardLayout, HKL, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE,
-    MAPVK_VK_TO_VSC_EX, MapVirtualKeyExW, SendInput, ToUnicodeEx, VK_CAPITAL, VK_CONTROL, VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_MENU, VK_RCONTROL, VK_RETURN, VK_RMENU,
+    MAPVK_VK_TO_VSC_EX, MAPVK_VSC_TO_VK_EX, MapVirtualKeyExW, SendInput, ToUnicodeEx, VK_CAPITAL, VK_CONTROL, VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_MENU, VK_RCONTROL, VK_RETURN, VK_RMENU,
     VK_RSHIFT, VK_RWIN, VK_SHIFT, VK_TAB, VkKeyScanExW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, SetForegroundWindow};
@@ -22,6 +22,14 @@ const FOCUS_WAIT: Duration = Duration::from_secs(2);
 const POLL: Duration = Duration::from_millis(20);
 const PAUSE_LIMIT: u32 = 3;
 const KEY_PAUSE: Duration = Duration::from_millis(8);
+const LATIN: [(u16, &str, &str); 6] = [
+    (0x02, "1234567890-=", "!@#$%^&*()_+"),
+    (0x10, "qwertyuiop[]", "QWERTYUIOP{}"),
+    (0x1e, "asdfghjkl;'`", "ASDFGHJKL:\"~"),
+    (0x2b, "\\", "|"),
+    (0x2c, "zxcvbnm,./", "ZXCVBNM<>?"),
+    (0x39, " ", " "),
+];
 const HELD: [u16; 8] = [VK_LSHIFT, VK_RSHIFT, VK_LCONTROL, VK_RCONTROL, VK_LMENU, VK_RMENU, VK_LWIN, VK_RWIN];
 const SHIFT: u8 = 1;
 const CONTROL: u8 = 2;
@@ -75,6 +83,7 @@ fn type_into_target(text: &str, live: &impl Fn() -> bool, allowed: &impl Fn() ->
         return if live() { Err(TypeFailure::window_changed()) } else { Ok(()) };
     }
     release_held().map_err(refused)?;
+    let codes_only = target.reads_key_codes();
     let mut pauses = 0;
     for character in text.chars() {
         if !live() {
@@ -86,7 +95,7 @@ fn type_into_target(text: &str, live: &impl Fn() -> bool, allowed: &impl Fn() ->
                 return if live() { Err(TypeFailure::window_changed()) } else { Ok(()) };
             }
         }
-        press(character, unsafe { GetForegroundWindow() }).map_err(refused)?;
+        press(character, unsafe { GetForegroundWindow() }, codes_only).map_err(refused)?;
         thread::sleep(KEY_PAUSE);
     }
     Ok(())
@@ -166,10 +175,32 @@ fn produced(key: u16, held: u8, caps: bool, layout: HKL) -> Option<u16> {
     (length == 1).then_some(text[0])
 }
 
-fn press(character: char, window: HWND) -> io::Result<()> {
+fn latin(character: char, caps: bool) -> Option<(u16, bool)> {
+    LATIN.iter().find_map(|(first, plain, shifted)| {
+        let place = |row: &str| row.chars().position(|known| known == character);
+        let (offset, shift) = place(plain).map(|offset| (offset, false)).or_else(|| place(shifted).map(|offset| (offset, true)))?;
+        Some((first + offset as u16, shift != (caps && character.is_ascii_alphabetic())))
+    })
+}
+
+fn press(character: char, window: HWND, codes_only: bool) -> io::Result<()> {
     let layout = unsafe { GetKeyboardLayout(GetWindowThreadProcessId(window, ptr::null_mut())) };
     let caps = unsafe { GetKeyState(i32::from(VK_CAPITAL)) } & 1 != 0;
-    match stroke(character, layout, caps) {
+    let typed = stroke(character, layout, caps);
+    if codes_only
+        && matches!(typed, Stroke::Text(_))
+        && matches!(stroke('a', layout, false), Stroke::Text(_))
+        && let Some((scan, shift)) = latin(character, caps)
+    {
+        let key = unsafe { MapVirtualKeyExW(u32::from(scan), MAPVK_VSC_TO_VK_EX, layout) } as u16;
+        let mut events = vec![event(key, scan, 0), event(key, scan, KEYEVENTF_KEYUP)];
+        if shift {
+            events.insert(0, key_event(VK_LSHIFT, layout, false));
+            events.push(key_event(VK_LSHIFT, layout, true));
+        }
+        return send(&events);
+    }
+    match typed {
         Stroke::Key { key, held } => {
             let modifiers: Vec<u16> = [(SHIFT, VK_LSHIFT), (CONTROL, VK_LCONTROL), (ALT, if held & CONTROL != 0 { VK_RMENU } else { VK_LMENU })]
                 .into_iter()
@@ -247,6 +278,19 @@ mod tests {
         assert_eq!(stroke('a', russian, false), Stroke::Text('a'));
         assert_eq!(stroke('ф', us, false), Stroke::Text('ф'));
         assert_eq!(stroke('😀', us, false), Stroke::Text('😀'));
+    }
+
+    #[test]
+    fn programs_that_read_key_codes_get_latin_keys_for_every_ascii_character() {
+        let us = layout("00000409");
+        for character in (' '..='~').filter(|character| *character != ' ') {
+            let (scan, shift) = latin(character, false).unwrap();
+            let key = unsafe { MapVirtualKeyExW(u32::from(scan), MAPVK_VSC_TO_VK_EX, us) } as u16;
+            assert_eq!(produced(key, if shift { SHIFT } else { 0 }, false, us), Some(character as u16), "{character}");
+        }
+        assert_eq!(latin('a', true), Some((0x1e, true)));
+        assert_eq!(latin('1', true), Some((0x02, false)));
+        assert_eq!(latin('ф', false), None);
     }
 
     #[test]

@@ -1,4 +1,5 @@
 pub mod autostart;
+mod browsers;
 mod cocoa;
 pub mod file_dialog;
 pub mod guard;
@@ -201,6 +202,7 @@ impl Desktop {
         let service = if std::env::var_os("TESSERA_SOCKET").is_none() { Service::start().map_err(|error| eprintln!("{error}")).ok() } else { None };
         let _ = SINK.set(sink.clone());
         cocoa::start(signalled);
+        browsers::connect();
         Ok(Self { service, _instance: instance, sink })
     }
 

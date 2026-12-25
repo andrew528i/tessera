@@ -4,6 +4,7 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms, UIAutomationClient, UIAutomationTypes
 New-Item -ItemType Directory -Force $Shots | Out-Null
 $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+$packaged = (Get-ChildItem $Programs -Recurse -File | Sort-Object FullName | ForEach-Object { "$($_.FullName) $($_.Length)" }) -join "`n"
 $program = (Resolve-Path (Join-Path $Programs 'tessera-desktop.exe')).Path
 
 function Save-Screen([string]$name) {
@@ -108,6 +109,7 @@ Save-Screen 'quick'
 Stop-Process -Force $desktop
 Start-Sleep 3
 if (Get-Process tesserad -ErrorAction SilentlyContinue) { throw 'the daemon outlived Tessera Desktop' }
+if ($packaged -ne ((Get-ChildItem $Programs -Recurse -File | Sort-Object FullName | ForEach-Object { "$($_.FullName) $($_.Length)" }) -join "`n")) { throw 'running Tessera changed its own folder, the installer would carry that' }
 Get-Content (Join-Path $Shots 'desktop.log')
 'started, showed the quick window, and took the daemon with it when it was killed'
 

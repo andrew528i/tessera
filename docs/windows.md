@@ -1,6 +1,6 @@
 # Tessera Desktop on Windows
 
-Tessera Desktop needs Windows 10 (1809) or 11 on a 64-bit PC. Everything it uses comes with it: no .NET, no Visual C++ package, no administrator. There is no download yet: take the installer from a CI run, or build it as described [below](#build).
+Tessera Desktop needs Windows 10 (1809) or 11 on a 64-bit PC. Everything it uses comes with it: no .NET, no Visual C++ package, no administrator. So far there are only [test builds](https://github.com/andrew528i/tessera/releases/tag/windows-preview), not meant for real passwords yet; `SHA256SUMS.txt` there names the right file. Or build it as described [below](#build).
 
 ## Install
 

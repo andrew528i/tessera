@@ -69,6 +69,9 @@ jobs:
     name: Tessera Desktop
     runs-on: windows-2022
     timeout-minutes: 90
+    outputs:
+      ready: ${{ steps.ready.outputs.ready }}
+      interface: ${{ steps.interface.outcome }}
     env:
       AWS_LC_SYS_PREBUILT_NASM: 1
       CARGO_INCREMENTAL: 0
@@ -130,7 +133,11 @@ jobs:
       - name: Hung
         if: always()
         run: ./.github/hung.ps1
+      - name: Ready
+        id: ready
+        run: '"ready=yes" >> $env:GITHUB_OUTPUT'
       - name: Interface tests
+        id: interface
         if: always()
         timeout-minutes: 20
         env:
@@ -150,3 +157,44 @@ jobs:
             target
             desktop/target
           key: desktop-${{ env.RUST }}-${{ hashFiles('Cargo.lock', 'desktop/Cargo.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+  publish:
+    name: Test build in the releases
+    needs: [workspace, desktop]
+    if: >-
+      always() && github.event_name == 'push' && github.ref == 'refs/heads/wave10/windows' && github.repository == 'andrew528i/tessera'
+      && needs.workspace.result == 'success' && needs.desktop.outputs.ready == 'yes'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: tessera-windows-x64
+          path: build
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          INTERFACE: ${{ needs.desktop.outputs.interface }}
+        run: |
+          set -euo pipefail
+          mkdir release
+          cp build/installer/Tessera-*-x64.exe release/
+          cd release
+          test "$(ls | wc -l)" = 1
+          sha256sum Tessera-*-x64.exe > SHA256SUMS.txt
+          {
+            echo "**A test build of Tessera Desktop for Windows 10 and 11 on 64-bit PCs (x64).** Do not keep your real passwords in it yet."
+            echo
+            echo "It is not signed yet, so Windows may warn that it protected your PC: press More info, then Run anyway. It installs for your account only and needs no administrator. Remove it in Settings, Apps."
+            echo
+            if [ "$INTERFACE" != success ]; then
+              echo "Known: some of the automatic interface tests fail on Windows in this build. The core, the installer and the first start passed."
+              echo
+            fi
+            echo "Built from $GITHUB_SHA on $(date -u +'%Y-%m-%d %H:%M UTC'). This page is replaced by every new test build."
+          } > ../notes.md
+          gh release delete windows-preview --cleanup-tag --yes || true
+          gh release create windows-preview --target "$GITHUB_SHA" --prerelease --latest=false --title "Tessera for Windows, test build" --notes-file ../notes.md ./*

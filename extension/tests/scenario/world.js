@@ -91,6 +91,10 @@ class World {
     return this.slow && this.dice.chance(0.3) ? 200 + this.dice.below(1200) : 1 + this.dice.below(most);
   }
 
+  hop() {
+    return 1 + this.dice.below(this.slow ? 30 : 4);
+  }
+
   timers(window, owner) {
     const known = new Map();
     const start = (handler, millis = 0, repeat = false, args = []) => {
@@ -179,7 +183,7 @@ class World {
       if (!answered) {
         answered = true;
         target.answering?.delete(reject);
-        this.at(this.latency(4), () => resolve(copy(value)));
+        this.at(this.hop(), () => resolve(copy(value)));
       }
     };
     for (const listener of listeners) {
@@ -191,7 +195,7 @@ class World {
     }
     if (!answered && !waits) {
       answered = true;
-      this.at(this.latency(4), () => resolve(undefined));
+      this.at(this.hop(), () => resolve(undefined));
     } else if (!answered) {
       target.answering?.add(reject);
     }
@@ -210,7 +214,7 @@ class World {
             finish(value);
           }
         };
-        owner.arrives = Math.max(owner.arrives ?? 0, this.now + this.latency(4));
+        owner.arrives = Math.max(owner.arrives ?? 0, this.now + this.hop());
         this.at(owner.arrives - this.now, () => run(settle(resolve), settle(reject)));
       });
     const area = (map) => ({
@@ -327,7 +331,7 @@ class World {
           return;
         }
         const result = args[0] === "elements" ? null : copy(run(...copy(args)));
-        this.at(this.latency(4), () => resolve([{ result }]));
+        this.at(this.hop(), () => resolve([{ result }]));
       });
     return api;
   }

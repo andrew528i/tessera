@@ -124,6 +124,7 @@ class VaultFlowTest {
         compose.onNodeWithTag("password").performTextInput(password!!)
         compose.onNodeWithTag("unlock").performClick()
         waitFor("nextStep:Autofill")
+        assertTrue("a phone that joined has another device and the passwords already", !compose.exists("nextStep:Device") && !compose.exists("nextStep:Import"))
         compose.onNodeWithTag("nextStep:Autofill").performClick()
         waitFor("setup")
         compose.onNodeWithTag("setupAutofill").assertIsDisplayed()
@@ -140,12 +141,13 @@ class VaultFlowTest {
             device.pressBack()
             waitFor("setupAutofill")
             compose.waitUntil(10_000) { !compose.exists("setupAutofillAction") }
+            compose.onNodeWithTag("setupDone").performScrollTo().performClick()
+        } else {
+            compose.onNodeWithTag("setupDone").performScrollTo().performClick()
+            waitFor("nextStepsHide")
+            compose.onNodeWithTag("nextStepsHide").performClick()
         }
-        compose.onNodeWithTag("setupDone").performScrollTo().performClick()
-        waitFor("nextStepsHide")
-        assertTrue("a phone that joined has another device and the passwords already", !compose.exists("nextStep:Device") && !compose.exists("nextStep:Import"))
-        compose.onNodeWithTag("nextStepsHide").performClick()
-        compose.waitUntil(10_000) { !compose.exists("nextSteps") }
+        compose.waitUntil(10_000) { compose.exists("entries") && !compose.exists("nextSteps") }
         waitFor("entries")
         initial = runBlocking { app.vault.entries.value.map { it.id }.toSet() }
         generatedInitial = app.generated.load().map { it.id }.toSet()
@@ -360,7 +362,7 @@ class VaultFlowTest {
         compose.onNodeWithTag("password").performTextInput(password)
         compose.onNodeWithTag("password").performImeAction()
         waitFor("entry:GitHub")
-        assertTrue("hidden steps stay hidden", !compose.exists("nextSteps"))
+        assertTrue("finished steps do not come back", !compose.exists("nextSteps"))
         compose.onNodeWithTag("lock").performClick()
         waitFor("password")
     }

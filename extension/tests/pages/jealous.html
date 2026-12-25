@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Sign in</title></head>
+<body>
+  <h1>Sign in</h1>
+  <form onsubmit="return false">
+    <label>Email <input id="username" type="email" autocomplete="username"></label>
+    <label>Password <input id="password" type="password" autocomplete="current-password"></label>
+    <button>Sign in</button>
+  </form>
+  <script>
+    window.removed = 0;
+    new MutationObserver(() => {
+      for (const node of [...document.documentElement.children]) {
+        if (node !== document.head && node !== document.body) {
+          window.removed += 1;
+          node.remove();
+        }
+      }
+    }).observe(document.documentElement, { childList: true });
+  </script>
+</body>
+</html>

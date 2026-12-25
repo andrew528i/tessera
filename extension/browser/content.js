@@ -19,6 +19,7 @@
   const HELD_POLL_MILLIS = 400;
   const SEEN_MILLIS = 1500;
   const CODE_BOXES = 4;
+  const MOST_LOST = 3;
   const FRAME_EDGE = 16;
   const LIKELY = /pass|login|log-in|signin|sign-in|user|email|e-mail|mail|account|ident|phone|otp|one-time|2fa|code|card|cc-|cvc|cvv|csc|expir|логин|почт|пароль|карт|passwort|kennwort|benutzer|correo|contraseña|tarjeta|mot de passe|identifiant|carte|utente|carta|hasło|karta|senha|cartão|パスワード|メール|カード/i;
   globalThis.tesseraRetire?.();
@@ -84,6 +85,7 @@
     highlighted: false,
     queued: [],
     menuHeight: 0,
+    lost: 0,
     notice: null,
     noticeId: null,
     noticeTimer: 0,
@@ -119,7 +121,7 @@
     if (reply.problem) {
       return reply.problem;
     }
-    if (role.startsWith("card_") && !reply.locked && !reply.cards) {
+    if (role?.startsWith("card_") && !reply.locked && !reply.cards) {
       return "no_cards";
     }
     return LOGIN_ROLES.has(role) && !reply.locked && !reply.logins && !reply.continued ? (reply.never ? "never" : "empty") : null;
@@ -190,7 +192,10 @@
       } else if (state.field && !state.offers.has(state.field)) {
         leave();
       }
-    } catch {
+    } catch (error) {
+      if (runtime.id) {
+        console.error("Tessera could not read this page:", error);
+      }
       state.offers.clear();
       state.signature = null;
     } finally {
@@ -441,6 +446,7 @@
 
   function mount(token) {
     state.token = token;
+    state.lost = 0;
     const menu = document.createElement("iframe");
     menu.src = `${runtime.getURL("menu.html")}#${token}`;
     menu.title = "Tessera";
@@ -684,7 +690,7 @@
       return;
     }
     if (!sure && password) {
-      runtime.sendMessage({ op: "submitted", form: page.form, values, held: true }).catch(() => {});
+      runtime.sendMessage({ op: "submitted", opened: page.opened, form: page.form, values, held: true }).catch(() => {});
       hold(password.value);
       return;
     }
@@ -694,7 +700,7 @@
     sent.timer = setTimeout(() => {
       sent.values = [];
     }, SENT_MILLIS);
-    runtime.sendMessage({ op: "submitted", form: page.form, values }).catch(() => {});
+    runtime.sendMessage({ op: "submitted", opened: page.opened, form: page.form, values }).catch(() => {});
   }
 
   function hold(password) {
@@ -926,7 +932,12 @@
   let first = 0;
   const observer = new MutationObserver((changes) => {
     if (state.menu && !host.isConnected) {
-      attach();
+      state.lost += 1;
+      if (state.lost > MOST_LOST) {
+        dismiss();
+      } else {
+        attach();
+      }
     }
     if (state.menu) {
       place();

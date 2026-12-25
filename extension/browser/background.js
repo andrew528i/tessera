@@ -58,15 +58,15 @@ async function remember(tabId, origin, login, partial) {
   await keep("signin", tabId, { origin, entry, name: null, at: Date.now() });
 }
 
-async function rememberName(tabId, origin, name) {
+async function rememberName(tabId, origin, name, opened) {
   const { entry = null } = (await signIn(tabId)) ?? {};
   const same = entry?.username?.toLowerCase() === name.toLowerCase();
-  await keep("signin", tabId, { origin, entry: same ? entry : null, name, at: Date.now() });
+  await keep("signin", tabId, { origin, entry: same ? entry : null, name, opened, at: Date.now() });
 }
 
-async function forgetName(tabId) {
+async function forgetName(tabId, opened) {
   const record = await signIn(tabId);
-  if (record?.name) {
+  if (record?.name && record.opened !== opened) {
     await keep("signin", tabId, record.entry ? { ...record, name: null } : null);
   }
 }
@@ -94,7 +94,7 @@ async function inline({ form, opened, signature }, sender) {
   }
   const roles = judged.ok.roles;
   if (roles.includes("username") || judged.ok.sign_ups.length) {
-    await forgetName(tabId);
+    await forgetName(tabId, opened);
   }
   const wantsLogin = roles.some((role) => LOGIN_ROLES.has(role));
   const wantsCard = secureOrigin(origin) && roles.some(cardRole);
@@ -270,7 +270,7 @@ async function judgeSubmission(message, sender) {
   const [password, fresh] = [first("password"), first("new_password")];
   if (!password && !fresh) {
     if (typedName) {
-      await rememberName(tabId, origin, typedName);
+      await rememberName(tabId, origin, typedName, message.opened);
     }
     return null;
   }

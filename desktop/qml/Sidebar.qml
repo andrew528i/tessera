@@ -101,6 +101,7 @@ Rectangle {
                 }
                 Hint {
                     objectName: "sectionHint"
+                    beside: sidebar.rail
                     label: sectionRow.modelData[1]
                     keys: main.shortcuts.sections[sectionRow.index] || ""
                     wanted: (sectionMouse.containsMouse && !sectionMouse.pressed || sectionRow.activeFocus) && (sidebar.rail || keys.length > 0)
@@ -166,6 +167,7 @@ Rectangle {
                 Layout.preferredWidth: 32
                 Layout.preferredHeight: 28
                 onClicked: if (main.status.newerFormat === true) main.newerFormatOpen = true
+                hintBeside: true
                 hint: main.statusLine()
             }
             OverlayButton {
@@ -176,6 +178,7 @@ Rectangle {
                 Layout.preferredHeight: 28
                 onClicked: main.api.lock()
                 Accessible.role: Accessible.Button
+                hintBeside: sidebar.rail
                 hint: qsTr("Lock")
                 shortcut: main.shortcuts.lock
             }
@@ -188,6 +191,7 @@ Rectangle {
                 enabled: !!main.status.unlocked && !main.status.syncing
                 onClicked: main.api.syncNow()
                 Accessible.role: Accessible.Button
+                hintBeside: sidebar.rail
                 hint: main.status.syncing ? qsTr("Syncing…") : qsTr("Sync now")
                 Accessible.description: sidebar.rail ? main.statusLine() : ""
                 shortcut: main.shortcuts.sync

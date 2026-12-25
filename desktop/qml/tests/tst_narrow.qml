@@ -154,6 +154,11 @@ TestCase {
                 verify(!sectionLabel(section).visible, "only the icon is shown at " + width)
                 verify(section.Accessible.name.length > 0, "the icon keeps its name")
             }
+            for (const section of sections()) {
+                const hint = Array.from({ length: section.resources.length }, (_, index) => section.resources[index]).find(child => child.objectName === "sectionHint")
+                verify(hint, "the icon has a hint")
+                verify(hint.beside, "the hint stands beside the rail and covers no other icon")
+            }
             const lock = named("sidebarLockButton")
             const right = lock.mapToItem(named("sidebar"), lock.width, 0).x
             verify(right <= 52, "the buttons stay inside the rail")

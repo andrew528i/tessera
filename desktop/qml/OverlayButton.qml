@@ -17,6 +17,7 @@ Button {
     property string hint: ""
     property string shortcut: ""
     property bool hintSuppressed: false
+    property bool hintBeside: false
     readonly property string hintLabel: hint.length > 0 ? hint : text.length > 0 ? text : iconLabel()
     readonly property color dangerColor: theme.danger
     readonly property bool primary: variant === "primary"
@@ -157,6 +158,7 @@ Button {
             objectName: "buttonHint"
             parent: control
             target: control
+            beside: control.hintBeside
             label: control.hintLabel
             keys: control.shortcut
             wanted: true

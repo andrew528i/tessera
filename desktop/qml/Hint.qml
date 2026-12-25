@@ -9,12 +9,13 @@ ToolTip {
     property string label: ""
     property string keys: ""
     property bool wanted: false
+    property bool beside: false
     readonly property var surface: target ? target.Window.window : null
     readonly property real floor: !surface ? 0 : surface.dialogArea !== undefined ? surface.dialogArea.y + surface.dialogArea.height : surface.height
     readonly property bool above: !!surface && target.mapToItem(null, 0, target.height).y + implicitHeight + theme.spaceS > floor
 
-    x: target ? Math.round((target.width - width) / 2) : 0
-    y: target ? (above ? -height - theme.spaceS : target.height + theme.spaceS) : 0
+    x: !target ? 0 : beside ? target.width + theme.spaceS : Math.round((target.width - width) / 2)
+    y: !target ? 0 : beside ? Math.round((target.height - height) / 2) : (above ? -height - theme.spaceS : target.height + theme.spaceS)
     padding: 0
     margins: theme.spaceS
     closePolicy: Popup.NoAutoClose

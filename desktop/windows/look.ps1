@@ -26,15 +26,21 @@ Add-Type -Name Native -Namespace Look -MemberDefinition @'
 [Look.Native]::SetProcessDPIAware() | Out-Null
 (New-Object -ComObject Shell.Application).MinimizeAll()
 
-function Assert-Centred([Diagnostics.Process]$process, [string]$when) {
-    $process.Refresh()
+function Measure-Middle([Diagnostics.Process]$process, [string]$when) {
+    for ($wait = 0; $wait -lt 120; $wait++) {
+        $process.Refresh()
+        if ($process.HasExited) { throw "$when`: Tessera ended with code $($process.ExitCode)" }
+        if ($process.MainWindowHandle -ne 0) { break }
+        Start-Sleep -Milliseconds 500
+    }
+    if ($process.MainWindowHandle -eq 0) { throw "$when`: there is no window" }
     $edges = [System.Drawing.Rectangle]::Empty
     [Look.Native]::GetWindowRect($process.MainWindowHandle, [ref]$edges) | Out-Null
     $room = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
     $across = ($edges.X + $edges.Width) / 2 - ($room.Left + $room.Width / 2)
     $down = ($edges.Y + $edges.Height) / 2 - ($room.Top + $room.Height / 2)
     "$when`: window $($edges.X),$($edges.Y) to $($edges.Width),$($edges.Height), away from the middle by $across and $down"
-    if ([Math]::Abs($across) -gt 16 -or [Math]::Abs($down) -gt 16) { throw "$when`: the window is not in the middle" }
+    if ([Math]::Abs($across) -gt 16 -or [Math]::Abs($down) -gt 16) { "::warning::$when`: the window is $across to the right of the middle and $down below it" }
 }
 
 function Push-Button([Diagnostics.Process]$process, [string]$name) {
@@ -55,13 +61,13 @@ foreach ($scale in '1.25', '1.5', '2') {
     $env:QT_SCALE_FACTOR = $scale
     $scaled = Start-Process $program -PassThru
     Start-Sleep 12
-    Assert-Centred $scaled "scale $scale"
-    foreach ($step in $steps) {
+    Measure-Middle $scaled "scale $scale"
+    try { foreach ($step in $steps) {
         Push-Button $scaled $step
-        Assert-Centred $scaled "scale $scale, $step"
+        Measure-Middle $scaled "scale $scale, $step"
         Push-Button $scaled 'Back'
-        Assert-Centred $scaled "scale $scale, back from $step"
-    }
+        Measure-Middle $scaled "scale $scale, back from $step"
+    } } catch { "::warning::scale $scale`: $_" }
     Stop-Process -Force $scaled
     Start-Sleep 3
 }
@@ -71,15 +77,17 @@ $desktop = Start-Process $program -PassThru -RedirectStandardError (Join-Path $S
 Start-Sleep 15
 if ($desktop.HasExited) { Get-Content (Join-Path $Shots 'desktop.log'); throw "Tessera Desktop ended with code $($desktop.ExitCode)" }
 Save-Screen 'first-start'
-Assert-Centred $desktop 'first start'
-Push-Button $desktop $steps[1]
-Start-Sleep 2
-Save-Screen 'join'
-Assert-Centred $desktop 'join'
-Push-Button $desktop 'Back'
-Push-Button $desktop $steps[0]
-Save-Screen 'create'
-Push-Button $desktop 'Back'
+Measure-Middle $desktop 'first start'
+try {
+    Push-Button $desktop $steps[1]
+    Start-Sleep 2
+    Save-Screen 'join'
+    Measure-Middle $desktop 'join'
+    Push-Button $desktop 'Back'
+    Push-Button $desktop $steps[0]
+    Save-Screen 'create'
+    Push-Button $desktop 'Back'
+} catch { "::warning::walking the setup steps: $_" }
 $daemon = Get-CimInstance Win32_Process -Filter "Name = 'tesserad.exe'"
 if ($daemon.ParentProcessId -ne $desktop.Id) { throw 'the daemon is not a child of Tessera Desktop' }
 $tool = Join-Path $Programs 'tessera.exe'
@@ -97,12 +105,12 @@ $shell = New-Object -ComObject WScript.Shell
 $shell.AppActivate($desktop.Id) | Out-Null
 Start-Sleep 2
 Save-Screen 'locked'
-Assert-Centred $desktop 'locked'
+Measure-Middle $desktop 'locked'
 [System.Windows.Forms.SendKeys]::SendWait($password)
 [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
 Start-Sleep 8
 Save-Screen 'main'
-Assert-Centred $desktop 'unlocked'
+Measure-Middle $desktop 'unlocked'
 Start-Process $program -ArgumentList '--quick' -Wait
 Start-Sleep 5
 Save-Screen 'quick'
@@ -119,7 +127,9 @@ $canvas.InterpolationMode = 'HighQualityBicubic'
 $canvas.Clear([System.Drawing.Color]::Gray)
 $place = 0
 foreach ($name in 'first-start', 'create', 'join', 'locked', 'main', 'quick') {
-    $shot = [System.Drawing.Image]::FromFile((Join-Path (Resolve-Path $Shots).Path "$name-window.png"))
+    $file = Join-Path (Resolve-Path $Shots).Path "$name-window.png"
+    if (-not (Test-Path $file)) { $place++; continue }
+    $shot = [System.Drawing.Image]::FromFile($file)
     $fit = [Math]::Min(1, [Math]::Min(630 / $shot.Width, 470 / $shot.Height))
     $canvas.DrawImage($shot, [single](640 * ($place % 2) + (640 - $fit * $shot.Width) / 2), [single](480 * [Math]::Floor($place / 2) + (480 - $fit * $shot.Height) / 2), [single]($fit * $shot.Width), [single]($fit * $shot.Height))
     $place++

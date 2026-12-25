@@ -4215,6 +4215,16 @@
         <translation>使っていない端末があれば、マスターパスワードで Tessera を開き、「デバイス」から削除してください。</translation>
     </message>
     <message>
+        <location line="+0" />
+        <source>%1 has not heard of this computer yet, it will sync by itself soon</source>
+        <translation>%1 はまだこのコンピューターを認識していません。まもなく自動で同期されます</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>Some devices have not heard of this computer yet, they will sync by themselves soon</source>
+        <translation>一部のデバイスはまだこのコンピューターを認識していません。まもなく自動で同期されます</translation>
+    </message>
+    <message>
         <location line="+529" />
         <source>%1 is offline · synced %2</source>
         <translation>%1 はオフライン · 同期 %2</translation>

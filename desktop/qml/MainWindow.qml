@@ -2086,6 +2086,14 @@ Window {
         event.accepted = true
     }
 
+    function waitingLine() {
+        const waiting = status.waiting || []
+        if (waiting.length === 0) {
+            return ""
+        }
+        return waiting.length === 1 ? qsTr("%1 has not heard of this computer yet, it will sync by itself soon").arg(waiting[0]) : qsTr("Some devices have not heard of this computer yet, they will sync by themselves soon")
+    }
+
     function offlineLine() {
         const offline = status.offline || []
         if (offline.length === 0 || !status.lastSync) {
@@ -2111,6 +2119,9 @@ Window {
         if (status.recovery) {
             return qsTr("Recovery needed")
         }
+        if (waitingLine().length > 0) {
+            return waitingLine()
+        }
         if (offlineLine().length > 0) {
             return offlineLine()
         }
@@ -2129,6 +2140,9 @@ Window {
         }
         if (status.syncError && status.syncError.length > 0) {
             return qsTr("Last sync failed - %1").arg(status.syncError)
+        }
+        if (waitingLine().length > 0) {
+            return waitingLine()
         }
         if (offlineLine().length > 0) {
             return offlineLine()

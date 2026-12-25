@@ -4223,6 +4223,16 @@
         <translation>Jeśli któreś nie jest już używane, otwórz Tessera hasłem głównym i usuń je w sekcji Urządzenia.</translation>
     </message>
     <message>
+        <location line="+0" />
+        <source>%1 has not heard of this computer yet, it will sync by itself soon</source>
+        <translation>%1 nie zna jeszcze tego komputera, wkrótce zsynchronizuje się samo</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>Some devices have not heard of this computer yet, they will sync by themselves soon</source>
+        <translation>Niektóre urządzenia nie znają jeszcze tego komputera, wkrótce zsynchronizują się same</translation>
+    </message>
+    <message>
         <location line="+529" />
         <source>%1 is offline · synced %2</source>
         <translation>%1 jest offline · zsynchronizowano %2</translation>

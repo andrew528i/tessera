@@ -94,6 +94,7 @@ impl From<Error> for TesseraError {
             Error::Conflict => Self::Conflict,
             Error::Invalid(detail) => Self::Invalid { detail },
             Error::Newer => Self::Invalid { detail: error.to_string() },
+            Error::Unknown => Self::Invalid { detail: "the other device does not know this one".into() },
             Error::Network(detail) => Self::Network { detail },
             Error::Corrupt => Self::Corrupt,
             Error::Throttled { seconds } => Self::Throttled { seconds },
@@ -1098,6 +1099,7 @@ pub struct SyncResult {
     pub reached: Vec<String>,
     pub failures: Vec<String>,
     pub offline: Vec<String>,
+    pub waiting: Vec<String>,
     pub inbox: Vec<InboxResult>,
 }
 
@@ -1695,7 +1697,7 @@ impl Tessera {
             let mut replica = self.open_replica()?;
             sync::sync(&mut replica, &invite.peer, &mut client).await
         })?;
-        Ok(SyncResult { received: report.received as u32, sent: report.sent as u32, files: report.files as u32, peers: 1, reached: vec![invite.peer], failures: Vec::new(), offline: Vec::new(), inbox: Vec::new() })
+        Ok(SyncResult { received: report.received as u32, sent: report.sent as u32, files: report.files as u32, peers: 1, reached: vec![invite.peer], failures: Vec::new(), offline: Vec::new(), waiting: Vec::new(), inbox: Vec::new() })
     }
 
     pub fn code_owner(&self, link: String) -> Outcome<CodeOwner> {
@@ -2711,6 +2713,8 @@ impl Tessera {
         let mut result = SyncResult::default();
         let mut reached = std::collections::BTreeSet::new();
         let mut away = Vec::new();
+        let mut waiting = Vec::new();
+        let newcomer = self.open_replica()?.members()?.is_newcomer(&self.identity.fingerprint(), now_millis());
         for target in targets {
             if reached.contains(&target.fingerprint) {
                 continue;
@@ -2733,6 +2737,7 @@ impl Tessera {
                     result.files += report.files as u32;
                     reached.insert(target.fingerprint);
                 }
+                Err(Error::Unknown) if newcomer => waiting.push((target.fingerprint, target.name)),
                 Err(error) => {
                     if matches!(error, Error::Network(_)) {
                         away.push((target.fingerprint, target.name.clone()));
@@ -2741,8 +2746,13 @@ impl Tessera {
                 }
             }
         }
+        for (fingerprint, name) in &waiting {
+            if !reached.contains(fingerprint) && !result.waiting.contains(name) {
+                result.waiting.push(name.clone());
+            }
+        }
         for (fingerprint, name) in away {
-            if !reached.contains(&fingerprint) && !result.offline.contains(&name) {
+            if !reached.contains(&fingerprint) && !result.offline.contains(&name) && !result.waiting.contains(&name) {
                 result.offline.push(name);
             }
         }

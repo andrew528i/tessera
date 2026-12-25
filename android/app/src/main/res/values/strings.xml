@@ -49,6 +49,7 @@
     <string name="core_totp_period_range">The 2FA period must be 1 to 300 seconds</string>
     <string name="core_totp_period_number">The 2FA period must be a number</string>
     <string name="core_totp_secret_short">The 2FA secret is too short</string>
+    <string name="core_passkey_id_invalid">The passkey ID is not valid</string>
     <string name="core_backup_newer">This backup was made by a newer Tessera (format %1$s)</string>
     <string name="core_device_holds_vault">This device already holds a vault</string>
     <string name="core_device_holds_no_vault">This device holds no vault yet</string>

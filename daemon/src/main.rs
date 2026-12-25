@@ -27,6 +27,7 @@ use crate::push::Push;
 use crate::state::{Listen, Shared};
 
 const TAKEOVER: Duration = Duration::from_secs(10);
+const FIRST_RETRY: Duration = Duration::from_secs(2);
 
 #[derive(Parser)]
 #[command(name = "tesserad", version, about = "Tessera daemon: this device's replica, its peer server and the local socket")]
@@ -169,7 +170,16 @@ fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
         tokio::spawn(async move {
             let _ = syncer.sync_all().await;
             let mut listening = true;
+            let mut retry = FIRST_RETRY;
             loop {
+                let pause = if syncer.status().waiting.is_empty() {
+                    retry = FIRST_RETRY;
+                    interval
+                } else {
+                    let pause = retry;
+                    retry = (retry * 2).min(interval);
+                    pause
+                };
                 tokio::select! {
                     _ = syncer.wake.notified() => {}
                     change = changes.recv(), if listening => {
@@ -185,7 +195,7 @@ fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
                             Ok(Event::Enrolled { .. }) | Err(broadcast::error::RecvError::Lagged(_)) => {}
                         }
                     }
-                    _ = tokio::time::sleep(interval) => {}
+                    _ = tokio::time::sleep(pause) => {}
                 }
                 tokio::time::sleep(Duration::from_millis(300)).await;
                 let _ = syncer.sync_all().await;

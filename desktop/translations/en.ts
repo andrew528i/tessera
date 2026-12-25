@@ -4219,6 +4219,16 @@
         <translation>If one is no longer in use, open Tessera with the master password and remove it in Devices.</translation>
     </message>
     <message>
+        <location line="+0" />
+        <source>%1 has not heard of this computer yet, it will sync by itself soon</source>
+        <translation>%1 has not heard of this computer yet, it will sync by itself soon</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>Some devices have not heard of this computer yet, they will sync by themselves soon</source>
+        <translation>Some devices have not heard of this computer yet, they will sync by themselves soon</translation>
+    </message>
+    <message>
         <location line="+529" />
         <source>%1 is offline · synced %2</source>
         <translation>%1 is offline · synced %2</translation>

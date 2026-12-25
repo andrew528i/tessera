@@ -1,5 +1,6 @@
 package dev.panzer.tessera
 
+import android.os.Build
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.assertTextEquals
@@ -36,6 +37,7 @@ import uniffi.tessera.GuestStage
 import uniffi.tessera.JoinNote
 import uniffi.tessera.JoinStage
 import uniffi.tessera.Kind
+import uniffi.tessera.Target
 import uniffi.tessera.Tessera
 
 @RunWith(AndroidJUnit4::class)
@@ -400,6 +402,69 @@ class PairingFlowTest {
         shot("guest-5-declined")
         assertTrue(first != runBlocking { app.vault.joinStatus(emptyMap()) }.link)
         assertEquals(1, spare.peers().size)
+    }
+
+    private fun withTower(host: String, address: String, link: String, run: (Tessera, Target) -> Unit) {
+        val folder = File(app.cacheDir, "pairing-tower").apply { deleteRecursively() }
+        val tower = Tessera(folder.path)
+        try {
+            tower.pair(link, "Tower", address)
+            tower.unlock(PASSWORD)
+            val served = tower.serve(checkNotNull(Addresses.wifi(app)))
+            tower.sync(listOf(Target(host, "Host", address)))
+            run(tower, Target(tower.fingerprint(), "Tower", served))
+        } finally {
+            tower.stopServing()
+            tower.lock()
+            folder.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun aThirdDeviceHearsOfTheNewOneFromThisPhoneAtOnce() {
+        val invite = runBlocking {
+            app.settings.setSetupSeen(SETUP_VERSION)
+            app.vault.createVault(PASSWORD, "Emulator")
+            app.vault.enter()
+            app.vault.invite(checkNotNull(Addresses.wifi(app)), null).link
+        }
+        val inviter = spare.inviteHost(invite)
+        withTower(inviter.fingerprint, inviter.address, invite) { tower, _ ->
+            spare.joinStart("Spare phone")
+            openAddDevice()
+            ScannedCodes.show(checkNotNull(spare.joinStatus().link))
+            click("guestScan")
+            click("guestAllow")
+            click("back")
+            compose.waitUntil("the tower hears of the spare phone", 30_000) { tower.peers().any { it.fingerprint == spare.fingerprint() } }
+        }
+    }
+
+    @Test
+    fun aDeviceThatHasNotHeardOfThisPhoneIsWaitedForCalmly() {
+        spare.createVault(PASSWORD, "Spare phone")
+        val address = spare.serve(checkNotNull(Addresses.wifi(app)))
+        withTower(spare.fingerprint(), address, spare.invite(null).link) { tower, target ->
+            click("joinVault")
+            click("joinShow")
+            waitFor("joinCode")
+            spare.guestExpect(checkNotNull(runBlocking { app.vault.joinStatus(emptyMap()) }.link))
+            waitFor("joinConfirm")
+            spare.guestAnswer(true)
+            waitFor("password")
+            assertEquals("the tower knows itself and the spare phone", 2, tower.peers().size)
+            runBlocking { app.settings.setSetupSeen(SETUP_VERSION) }
+            compose.onNodeWithTag("password").performTextInput(PASSWORD)
+            click("unlock")
+            compose.waitUntil("the phone waits for the tower", 30_000) { app.vault.sync.value.waiting == listOf("Tower") }
+            assertEquals("waiting is no failure", null, app.vault.sync.value.error)
+            waitFor("syncStatus")
+            compose.onNodeWithTag("syncStatus").assertTextEquals(app.getString(R.string.sync_waiting_one, "Tower"))
+            shot("waiting")
+            spare.sync(listOf(target))
+            compose.waitUntil("it tries again by itself", 40_000) { app.vault.sync.value.waiting.isEmpty() }
+            assertTrue(tower.peers().any { it.name == Build.MODEL })
+        }
     }
 
     private companion object {

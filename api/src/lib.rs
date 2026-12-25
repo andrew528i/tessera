@@ -1095,6 +1095,8 @@ pub struct Status {
     pub sync_error: Option<String>,
     #[serde(default)]
     pub offline: Vec<String>,
+    #[serde(default)]
+    pub waiting: Vec<String>,
     pub recovery: bool,
     #[serde(default)]
     pub newer_format: bool,
@@ -1228,7 +1230,7 @@ impl From<tessera_core::Error> for ApiError {
             Error::Duplicate { id } => ErrorCode::Duplicate { id: *id },
             Error::Conflict => ErrorCode::Conflict,
             Error::Invalid(_) => ErrorCode::Invalid,
-            Error::Newer => ErrorCode::Invalid,
+            Error::Newer | Error::Unknown => ErrorCode::Invalid,
             Error::Network(_) => ErrorCode::Network,
             Error::Corrupt => ErrorCode::Corrupt,
             Error::Throttled { seconds } => ErrorCode::Throttled { seconds: *seconds },

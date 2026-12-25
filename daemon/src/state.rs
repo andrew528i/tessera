@@ -271,7 +271,17 @@ impl Shared {
         Ok(())
     }
 
+    pub fn found_vault(&self, create: impl FnOnce(&Path) -> Result<Vault>) -> Result<Vault> {
+        lock(&self.server).release()?;
+        let created = create(&self.replica);
+        self.reopen_replica()?;
+        created
+    }
+
     pub fn forget_replica(&self) {
+        if let Err(error) = lock(&self.server).release() {
+            eprintln!("tesserad: cannot let go of the vault file: {error}");
+        }
         Vault::discard(&self.replica);
         if let Err(error) = self.reopen_replica() {
             eprintln!("tesserad: cannot start the vault file again: {error}");

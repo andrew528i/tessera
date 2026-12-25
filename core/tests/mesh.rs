@@ -148,6 +148,19 @@ fn value(device: &mut Device, id: Id, name: &str) -> Option<String> {
 }
 
 #[test]
+#[cfg(target_os = "linux")]
+fn a_released_replica_keeps_no_hold_on_the_vault_file() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("replica.db");
+    let held = || std::fs::read_dir("/proc/self/fd").unwrap().filter_map(|entry| std::fs::read_link(entry.unwrap().path()).ok()).any(|target| target.starts_with(folder.path()));
+    let mut replica = Replica::open(&path).unwrap();
+    assert!(held());
+    replica.release().unwrap();
+    assert!(!held(), "Windows cannot delete a file that is still open");
+    assert!(replica.header().unwrap().is_none());
+}
+
+#[test]
 fn concurrent_edits_merge_field_by_field_and_settle_without_ping_pong() {
     let mut desk = Device::founder("desk");
     let mut phone = Device::join("phone", &desk);

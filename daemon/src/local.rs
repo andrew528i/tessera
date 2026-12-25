@@ -727,8 +727,8 @@ impl Session {
             Some(name) => tessera_core::members::device_name(name)?,
             None => self.shared.name(),
         };
-        self.shared.reopen_replica()?;
-        let vault = Vault::create_with_hidden(&self.shared.replica, password.as_bytes(), hidden.map(|secret| secret.as_bytes()), KdfParams::recommended()?)?;
+        let kdf = KdfParams::recommended()?;
+        let vault = self.shared.found_vault(|path| Vault::create_with_hidden(path, password.as_bytes(), hidden.map(|secret| secret.as_bytes()), kdf))?;
         let (vault, ()) = self.founded(vault, &name, |_| Ok(()))?;
         self.shared.set_name(name);
         self.opened(vault);
@@ -836,8 +836,7 @@ impl Session {
             None => backup::info(&bytes)?.kdf,
         };
         let name = if name.trim().is_empty() { self.shared.name() } else { tessera_core::members::device_name(name)? };
-        self.shared.reopen_replica()?;
-        let vault = Vault::create(&self.shared.replica, password.as_bytes(), kdf)?;
+        let vault = self.shared.found_vault(|path| Vault::create(path, password.as_bytes(), kdf))?;
         let (vault, imported) = self.founded(vault, &name, |vault| {
             let imported = vault.import(&opened)?;
             vault.restore_opaque(&opened)?;

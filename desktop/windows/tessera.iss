@@ -111,10 +111,9 @@ begin
   Result := Ran and WizardSilent;
 end;
 
-function InitializeUninstall: Boolean;
+function VaultMayGo: Boolean;
 begin
-  Result := True;
-  DeletesVault := DirExists(ExpandConstant('{localappdata}\Tessera'))
+  Result := DirExists(ExpandConstant('{localappdata}\Tessera'))
     and (SuppressibleMsgBox(CustomMessage('KeepVault'), mbConfirmation, MB_YESNO, IDYES) = IDNO)
     and (SuppressibleMsgBox(CustomMessage('DeleteVault'), mbCriticalError, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES);
 end;
@@ -125,6 +124,7 @@ var
 begin
   if Step = usUninstall then
   begin
+    DeletesVault := VaultMayGo;
     Quit;
     Exec(ExpandConstant('{sys}\taskkill.exe'), '/f /im tessera-browser-host.exe /fi "USERNAME eq ' + GetUserNameString + '"', '', SW_HIDE, ewWaitUntilTerminated, Code);
     Sleep(1500);

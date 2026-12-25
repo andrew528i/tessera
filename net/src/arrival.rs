@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -38,6 +38,7 @@ pub struct ArrivalOptions {
     pub name: String,
     pub kind: DeviceKind,
     pub lifetime: Duration,
+    pub addresses: fn(usize) -> Vec<IpAddr>,
     pub neighbours: bool,
     pub settled: Settled,
 }
@@ -202,7 +203,7 @@ impl Inner {
     }
 
     fn view(&self) -> Result<ArrivalView> {
-        let addresses = lan::own_addresses(MAX_ADDRESSES);
+        let addresses = (self.options.addresses)(MAX_ADDRESSES);
         let mut state = self.lock();
         let mut view = ArrivalView {
             stage: ArrivalStage::Waiting,

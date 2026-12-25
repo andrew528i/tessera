@@ -35,6 +35,7 @@ pub fn start(shared: &Arc<Shared>) -> Outcome<JoinView> {
             name: shared.name(),
             kind: DeviceKind::Desktop,
             lifetime: CODE_LIFETIME,
+            addresses: tessera_net::lan::own_addresses,
             neighbours: true,
             settled: Arc::new(move || settled(&weak)),
         };

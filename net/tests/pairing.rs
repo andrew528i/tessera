@@ -107,6 +107,7 @@ impl Newcomer {
             name: "New laptop".into(),
             kind: DeviceKind::Desktop,
             lifetime,
+            addresses: |_| vec!["127.0.0.1".parse().unwrap()],
             neighbours: false,
             settled: Arc::new(move || port),
         };

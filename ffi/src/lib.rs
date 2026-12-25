@@ -1719,6 +1719,7 @@ impl Tessera {
             name,
             kind: DeviceKind::Mobile,
             lifetime: CODE_LIFETIME,
+            addresses: tessera_net::lan::own_addresses,
             neighbours: false,
             settled: Arc::new(|| None),
         };

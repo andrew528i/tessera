@@ -170,13 +170,13 @@ ColumnLayout {
     }
 
     Rectangle {
+        id: groupCard
         Layout.fillWidth: true
         Layout.preferredHeight: Math.min(320, groupModel.count * 52 + (manager.editingPath ? 40 : 0))
         radius: theme.radiusM
         color: theme.base
         border.width: 1
         border.color: theme.mid
-        clip: true
 
     ListView {
         id: groupList
@@ -185,7 +185,7 @@ ColumnLayout {
         model: ListModel { id: groupModel }
         currentIndex: manager.currentIndex
         clip: true
-        ScrollBar.vertical: TesseraScrollBar {}
+        ScrollBar.vertical: TesseraScrollBar { parent: groupCard; x: parent.width + theme.spaceXs; height: parent.height }
         spacing: 0
         interactive: contentHeight > height
         boundsBehavior: Flickable.StopAtBounds

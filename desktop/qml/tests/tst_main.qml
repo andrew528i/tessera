@@ -3168,6 +3168,10 @@ TestCase {
         const list = named("activityList")
         const title = named("mainActivity").mapToItem(main.contentItem, 0, 0).y
         verify(list.mapToItem(main.contentItem, 0, 0).y - title < 80, "the journal card starts under the title, not in the middle of the window")
+        main.setActivity(Array.from({ "length": 60 }, (_, index) => ({ "id": "act-" + index, "action": "inbox", "time": 1797456700000 - index, "device": "Phone", "format": "", "outcome": "Saved \"Mail\"", "placement": "", "merged": 0, "entries": [], "groups": [], "edited": null, "undone": null })))
+        settle()
+        const bar = Array.from(list.parent.children).find(child => child.thickness !== undefined)
+        verify(bar && bar.visible && bar.mapToItem(list, 0, 0).x >= list.width, "the scrollbar stands beside the card, not on its edge")
     }
 
     function test_select_all_takes_what_the_search_shows() {

@@ -2328,6 +2328,7 @@ ColumnLayout {
                         text: importExport.undoneText()
                     }
                     Rectangle {
+                        id: resultCard
                         visible: !importExport.reportUndone && importExport.importedRows().length > 0
                         Layout.fillWidth: true
                         Layout.preferredHeight: Math.min(resultList.contentHeight, 352) + 2
@@ -2335,7 +2336,6 @@ ColumnLayout {
                         color: theme.base
                         border.width: 1
                         border.color: theme.mid
-                        clip: true
 
                         ListView {
                             id: resultList
@@ -2345,7 +2345,7 @@ ColumnLayout {
                             clip: true
                             spacing: 0
                             model: importExport.importedRows()
-                            ScrollBar.vertical: TesseraScrollBar {}
+                            ScrollBar.vertical: TesseraScrollBar { parent: resultCard; x: parent.width + theme.spaceXs; height: parent.height }
                             delegate: ResultRow {
                                 required property var modelData
                                 required property int index

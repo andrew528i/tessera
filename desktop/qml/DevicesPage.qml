@@ -94,6 +94,7 @@ Item {
                     font.weight: Font.DemiBold
                 }
                 Rectangle {
+                    id: devicesCard
                     visible: main.devicesLoaded && !main.devicesFailed && main.devices.length > 0
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -105,14 +106,13 @@ Item {
                     color: theme.base
                     border.width: 1
                     border.color: theme.mid
-                    clip: true
 
                     ListView {
                         id: devicesList
                         objectName: "devicesList"
                         anchors.fill: parent
                         clip: true
-                        ScrollBar.vertical: TesseraScrollBar {}
+                        ScrollBar.vertical: TesseraScrollBar { parent: devicesCard; x: parent.width + theme.spaceXs; height: parent.height }
                         spacing: 0
                         model: main.devices
                         delegate: Rectangle {

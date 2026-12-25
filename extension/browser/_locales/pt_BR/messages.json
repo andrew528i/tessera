@@ -191,7 +191,7 @@
     "message": "Não foi possível acessar o Tessera"
   },
   "missingBody": {
-    "message": "Este navegador ainda não está conectado ao aplicativo Tessera. O guia mostra como conectá-lo."
+    "message": "Abra o Tessera uma vez neste computador e volte aqui. Se nada mudar, o guia ajuda."
   },
   "notRunningTitle": {
     "message": "O daemon Tessera não está em execução"

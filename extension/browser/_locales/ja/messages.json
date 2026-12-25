@@ -191,7 +191,7 @@
     "message": "Tessera に接続できません"
   },
   "missingBody": {
-    "message": "このブラウザはまだ Tessera アプリに接続されていません。接続方法はガイドをご覧ください。"
+    "message": "このコンピューターで Tessera を一度開いてから、ここに戻ってください。変わらない場合はガイドをご覧ください。"
   },
   "notRunningTitle": {
     "message": "Tessera デーモンが実行されていません"

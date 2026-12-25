@@ -191,7 +191,7 @@
     "message": "Impossibile raggiungere Tessera"
   },
   "missingBody": {
-    "message": "Questo browser non è ancora collegato all’app Tessera. La guida spiega come collegarlo."
+    "message": "Apri Tessera una volta su questo computer, poi torna qui. Se non cambia nulla, la guida ti aiuta."
   },
   "notRunningTitle": {
     "message": "Il demone Tessera non è in esecuzione"

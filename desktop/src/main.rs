@@ -102,6 +102,7 @@ fn quick() -> ExitCode {
 
 fn launch() -> ExitCode {
     platform::register_app();
+    std::thread::spawn(platform::browsers::connect);
     native::ffi::prepare_application();
     if native::ffi::use_software_without_opengl() {
         eprintln!("OpenGL is not available, so Tessera draws its windows in software");

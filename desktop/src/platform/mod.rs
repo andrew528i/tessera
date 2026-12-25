@@ -3,6 +3,8 @@ pub mod atspi;
 #[cfg(target_os = "linux")]
 pub mod autostart;
 #[cfg(target_os = "linux")]
+pub mod browsers;
+#[cfg(target_os = "linux")]
 pub mod camera;
 #[cfg(target_os = "linux")]
 pub mod file_dialog;

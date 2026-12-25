@@ -191,7 +191,7 @@
     "message": "Tessera can't be reached"
   },
   "missingBody": {
-    "message": "This browser is not connected to the Tessera app yet. The guide shows how to connect it."
+    "message": "Open Tessera on this computer once, then come back here. If this stays, the guide helps."
   },
   "notRunningTitle": {
     "message": "The Tessera daemon is not running"

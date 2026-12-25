@@ -245,12 +245,15 @@ function showPrompt(tabId, shown) {
   extension.tabs.sendMessage(tabId, { ...visible, op: "prompt", prompt: visible.kind }, { frameId: 0 }).catch(() => {});
 }
 
-function submitted(message, sender) {
-  const tabId = sender.tab.id;
-  const running = (submissions.get(tabId) ?? Promise.resolve()).then(() => judgeSubmission(message, sender)).catch(() => null);
+function inTurn(tabId, run) {
+  const running = (submissions.get(tabId) ?? Promise.resolve()).then(run).catch(() => null);
   submissions.set(tabId, running);
   running.finally(() => submissions.get(tabId) === running && submissions.delete(tabId));
   return running;
+}
+
+function submitted(message, sender) {
+  return inTurn(sender.tab.id, () => judgeSubmission(message, sender));
 }
 
 async function judgeSubmission(message, sender) {
@@ -449,7 +452,7 @@ async function choose(message, sender) {
     return { error: "changed" };
   }
   if (menu.kind === "generate") {
-    const outcome = menu.generated && message.id === "generated" ? await fillGenerated(tabId, page.origin, menu.generated, menu.opened) : "not_found";
+    const outcome = menu.generated && message.id === "generated" ? ((await inTurn(tabId, () => fillGenerated(tabId, page.origin, menu.generated, menu.opened))) ?? "failed") : "not_found";
     if (outcome === "filled") {
       await close(tabId, menu.token, true);
       return { ok: true };

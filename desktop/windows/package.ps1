@@ -12,6 +12,9 @@ foreach ($program in 'target/release/tesserad.exe', 'target/release/tessera.exe'
 }
 windeployqt --release --svg --no-translations --no-compiler-runtime --no-opengl-sw --qmldir (Join-Path $root 'desktop/qml') (Join-Path $Target 'tessera-desktop.exe')
 if ($LASTEXITCODE) { throw 'windeployqt failed' }
+foreach ($unused in 'qmltooling', 'qml/QtTest', 'Qt6Test.dll', 'Qt6QuickTest.dll') {
+    Remove-Item -Recurse -ErrorAction SilentlyContinue (Join-Path $Target $unused)
+}
 foreach ($plugin in 'imageformats/qsvg.dll', 'platforms/qwindows.dll', 'styles', 'qml/QtQuick/Controls/Basic') {
     if (-not (Test-Path (Join-Path $Target $plugin))) { throw "windeployqt left out $plugin" }
 }

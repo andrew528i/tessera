@@ -218,7 +218,7 @@ Window {
         roomyWidth = 0
         roomyHeight = 0
         compact = false
-        resizeTo(setupWidth, setupHeight)
+        resizeCentred(setupWidth, setupHeight)
         setupSize = Qt.size(setupWidth, setupHeight)
         setupSettleTimer.restart()
     }

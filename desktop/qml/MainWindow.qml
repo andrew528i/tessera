@@ -1902,7 +1902,7 @@ Window {
                     iconName: "alert"
                     iconColor: theme.warning
                     title: qsTr("Tessera cannot open your vault yet")
-                    text: qsTr("Its background service is not running. Tessera goes on by itself as soon as it runs. If this stays, restart the computer.")
+                    text: main.status.vaultTrouble || qsTr("Its background service is not running. Tessera goes on by itself as soon as it runs. If this stays, restart the computer.")
                     actionText: qsTr("Try again")
                     actionObjectName: "serviceDownRetry"
                     onActionTriggered: main.api.requestStatus()

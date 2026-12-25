@@ -226,6 +226,7 @@ pub struct Controller {
     pub settings: Settings,
     pub status: Option<Status>,
     pub unreachable: bool,
+    pub vault_trouble: String,
     pub syncing: bool,
     pub follows_windows: bool,
     pub current_target: Arc<Mutex<String>>,
@@ -339,6 +340,7 @@ impl Controller {
             settings,
             status: None,
             unreachable: false,
+            vault_trouble: String::new(),
             syncing: false,
             settings_dir,
             pending_undo: None,
@@ -1986,6 +1988,10 @@ impl Controller {
                     return;
                 }
                 controller.unreachable = status.is_err();
+                controller.vault_trouble = match &status {
+                    Err(failure) if failure.import_kind() == "storage" => failure.message().to_owned(),
+                    _ => String::new(),
+                };
                 match status {
                     Ok(status) if controller.session_ended() => {
                         controller.status = Some(status);
@@ -6805,6 +6811,32 @@ mod tests {
         let events = updates(&fixture.settle());
         assert!(events.contains(&"clear secrets".to_owned()), "{events:?}");
         assert!(fixture.controller.unreachable && fixture.controller.status.is_none());
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn a_vault_folder_that_cannot_be_written_is_not_called_a_missing_service() {
+        use std::os::unix::fs::PermissionsExt;
+        let mut fixture = Fixture::unlocked();
+        let state = fixture._daemon.as_ref().unwrap().state();
+        let files: Vec<_> = std::fs::read_dir(&state).unwrap().map(|file| file.unwrap().path()).filter(|path| path.is_file()).collect();
+        let allow = |file: u32, folder: u32| {
+            for path in &files {
+                std::fs::set_permissions(path, std::fs::Permissions::from_mode(file)).unwrap();
+            }
+            std::fs::set_permissions(&state, std::fs::Permissions::from_mode(folder)).unwrap();
+        };
+        fixture.controller.lock_session(true);
+        fixture.settle();
+        allow(0o400, 0o500);
+        fixture.controller.refresh_status();
+        fixture.settle();
+        let (unreachable, trouble) = (fixture.controller.unreachable, fixture.controller.vault_trouble.clone());
+        allow(0o600, 0o700);
+        assert!(unreachable && trouble.contains("could not be read or written"), "{unreachable} {trouble}");
+        fixture.controller.refresh_status();
+        fixture.settle();
+        assert!(!fixture.controller.unreachable && fixture.controller.vault_trouble.is_empty());
     }
 
     #[test]

@@ -4820,6 +4820,10 @@ TestCase {
         tryVerify(() => effectivelyVisible(named("serviceDown")), 3000)
         press("serviceDownRetry")
         verify(fake.last("requestStatus") !== null)
+        fake.info = { "known": false, "unreachable": true, "vaultTrouble": "There is no space left on the disk. Free some space and try again.", "vault": false, "unlocked": false }
+        main.reloadStatus()
+        settle()
+        compare(named("serviceDown").text, "There is no space left on the disk. Free some space and try again.", "a disk fault is not blamed on the service")
         fake.info = { "known": true, "unreachable": false, "vault": true, "unlocked": false }
         main.reloadStatus()
         settle()
@@ -4932,17 +4936,6 @@ TestCase {
         main.changePasswordOpen = false
     }
 
-    function test_a_small_screen_leaves_room_for_the_panel_and_the_title_bar() {
-        const panel = 48
-        const title = 32
-        for (const height of [720, 768, 600]) {
-            const window = Math.min(720, main.roomOf(height, true, 720))
-            verify(window + title <= height - panel, "a window of " + window + " and its title fit beside the panel of a screen of " + height)
-        }
-        compare(main.roomOf(728, false, 720), 680, "a desktop that says how much room is free is taken at its word")
-        compare(main.roomOf(0, true, 720), 720)
-    }
-
     function test_undo_stands_only_beside_its_own_message() {
         fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
         main.reloadStatus()
@@ -4955,6 +4948,17 @@ TestCase {
         verify(!named("undoButton") || !named("undoButton").visible, "another message has nothing to undo")
         fake.undoAvailable = false
         main.showMessage("", false)
+    }
+
+    function test_a_small_screen_leaves_room_for_the_panel_and_the_title_bar() {
+        const panel = 48
+        const title = 32
+        for (const height of [720, 768, 600]) {
+            const window = Math.min(720, main.roomOf(height, true, 720))
+            verify(window + title <= height - panel, "a window of " + window + " and its title fit beside the panel of a screen of " + height)
+        }
+        compare(main.roomOf(728, false, 720), 680, "a desktop that says how much room is free is taken at its word")
+        compare(main.roomOf(0, true, 720), 720)
     }
 
     function test_ages_go_on_while_nothing_else_changes() {

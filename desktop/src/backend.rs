@@ -1478,6 +1478,7 @@ impl qobject::Backend {
         let value = serde_json::json!({
             "known": status.is_some(),
             "unreachable": controller.unreachable,
+            "vaultTrouble": controller.vault_trouble,
             "vault": status.is_some_and(|status| status.vault),
             "unlocked": controller.unlocked(),
             "devices": status.map_or(0, |status| status.devices),

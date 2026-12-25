@@ -88,30 +88,14 @@ FocusScope {
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
         width: Math.min(parent.width, theme.pageWidth)
-        spacing: theme.spaceL
+        spacing: theme.cardGap
 
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.bottomMargin: theme.spaceXs
-            spacing: theme.spaceM
-            OverlayButton {
-                objectName: "browsersBack"
-                variant: "quiet"
-                iconName: "back"
-                Layout.preferredWidth: theme.controlHeight
-                Accessible.name: qsTr("Back")
-                onClicked: page.closeRequested()
-                hint: qsTr("Back")
-            }
-            Label {
-                objectName: "browsersTitle"
-                Layout.fillWidth: true
-                text: qsTr("Browsers")
-                color: theme.windowText
-                font.pixelSize: theme.fontTitle
-                font.weight: Font.DemiBold
-                elide: Text.ElideRight
-            }
+        PageHeader {
+            title: qsTr("Browsers")
+            titleObjectName: "browsersTitle"
+            back: true
+            backObjectName: "browsersBack"
+            onBackRequested: page.closeRequested()
         }
 
         Item {
@@ -119,7 +103,9 @@ FocusScope {
             Layout.fillHeight: true
 
             ColumnLayout {
-                anchors.fill: parent
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: Math.min(parent.height, implicitHeight)
                 visible: page.loaded && page.browsers.length > 0
                 spacing: theme.spaceL
                 Label {
@@ -132,7 +118,6 @@ FocusScope {
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.alignment: Qt.AlignTop
                     Layout.minimumHeight: 64
                     Layout.preferredHeight: browsersList.contentHeight
                     Layout.maximumHeight: Math.max(64, browsersList.contentHeight)

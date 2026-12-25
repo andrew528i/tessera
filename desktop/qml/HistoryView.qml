@@ -87,13 +87,12 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: theme.spaceS
+        spacing: theme.spaceL
 
         OverlayButton {
             objectName: history.embedded ? "detailsTab" : "historyBack"
-            variant: "quiet"
             iconName: "back"
-            Layout.preferredWidth: theme.controlHeight
+            Layout.preferredWidth: 40
             onClicked: history.backRequested()
             hint: qsTr("Back")
             shortcut: history.shortcuts.back || ""
@@ -124,7 +123,6 @@ ColumnLayout {
     Label {
         visible: (!history.versions && history.error.length === 0) || (!!history.versions && history.versions.length > 0)
         Layout.fillWidth: true
-        Layout.leftMargin: theme.spaceXs
         text: !history.versions ? qsTr("Loading history…") : qsTr("Click a version to see what it held. Fields changed by that save are marked.")
         wrapMode: Text.WordWrap
         color: theme.placeholderText

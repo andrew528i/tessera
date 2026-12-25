@@ -23,7 +23,7 @@ Item {
     readonly property bool framed: !split && width >= columnWidth + 2 * framePadding + 2 * theme.spaceHuge
     readonly property int barHeight: welcomeLanguage.y + welcomeLanguage.height
     readonly property int stepMargin: split ? 2 * theme.spaceHuge : theme.spaceS
-    readonly property int stepTop: Math.max(barHeight + stepMargin, Math.min(Math.round((height - (split ? 520 : 600)) / 2), Math.round(height * 0.22)))
+    readonly property int stepTop: height <= wantedHeight ? barHeight + stepMargin : Math.max(barHeight + stepMargin, Math.min(Math.round((height - (split ? 520 : 600)) / 2), Math.round(height * 0.22)))
     readonly property int topOffset: Math.max(barHeight + theme.spaceS, Math.min(stepTop, height - card.height - theme.spaceHuge))
     readonly property int stepHeight: barHeight + stepMargin + card.height + stepMargin + (split ? 0 : barHeight)
     readonly property int sideHeight: sideColumn.implicitHeight + 2 * (theme.spaceHuge + theme.spaceXxl)

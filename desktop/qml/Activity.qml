@@ -267,6 +267,15 @@ ColumnLayout {
             onActionTriggered: activity.retry()
         }
 
+        TesseraBusyIndicator {
+            objectName: "activityLoading"
+            visible: !activity.loaded && activity.items.length === 0 && activity.error.length === 0
+            running: visible
+            anchors.centerIn: parent
+            width: 24
+            height: 24
+        }
+
         Label {
             id: errorLine
             objectName: "activityError"

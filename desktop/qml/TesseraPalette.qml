@@ -31,14 +31,15 @@ QtObject {
     readonly property var tagOrder: ["note", "card", "ssh", "wifi", "app", "totp", "passkey", "files"]
     readonly property var tiles: ["#4a6178", "#4f6b5c", "#7a5c45", "#746843", "#46696e", "#5f6670", "#6e504a", "#56664a", "#3f5a73", "#6b6250"]
 
-    readonly property int fontTiny: 10
-    readonly property int fontCaption: 11
-    readonly property int fontSmall: 12
-    readonly property int fontBody: 13
-    readonly property int fontLarge: 15
-    readonly property int fontTitle: 17
-    readonly property int fontHeadline: 22
-    readonly property int fontDisplay: 28
+    readonly property real fontScale: ThemeJs.state().fontScale
+    readonly property int fontTiny: Math.round(10 * fontScale)
+    readonly property int fontCaption: Math.round(11 * fontScale)
+    readonly property int fontSmall: Math.round(12 * fontScale)
+    readonly property int fontBody: Math.round(13 * fontScale)
+    readonly property int fontLarge: Math.round(15 * fontScale)
+    readonly property int fontTitle: Math.round(17 * fontScale)
+    readonly property int fontHeadline: Math.round(22 * fontScale)
+    readonly property int fontDisplay: Math.round(28 * fontScale)
 
     readonly property int spaceXxs: 2
     readonly property int spaceXs: 4
@@ -48,6 +49,9 @@ QtObject {
     readonly property int spaceXl: 12
     readonly property int spaceXxl: 16
     readonly property int spaceHuge: 24
+    readonly property int windowMargin: 40
+    readonly property int pageMargin: 16
+    readonly property int cardGap: 12
 
     readonly property int radiusXs: 2
     readonly property int radiusS: 6

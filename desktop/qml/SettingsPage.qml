@@ -122,7 +122,7 @@ Item {
             objectName: "settingsColumn"
             width: Math.min(settingsScroll.availableWidth, theme.pageWidth)
             x: Math.max(0, (settingsScroll.availableWidth - width) / 2)
-            spacing: theme.spaceL
+            spacing: theme.cardGap
 
             Label {
                 objectName: "settingsTitle"
@@ -487,7 +487,6 @@ Item {
                     onClicked: main.selectSection("importExport")
                 }
             }
-            Item { Layout.preferredHeight: 8 }
         }
     }
     HiddenSpacesPage {

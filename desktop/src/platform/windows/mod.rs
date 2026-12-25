@@ -1,5 +1,4 @@
 pub mod autostart;
-#[path = "../no_camera.rs"]
 pub mod camera;
 mod capture;
 mod daemon;

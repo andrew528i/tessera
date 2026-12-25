@@ -19,8 +19,9 @@ foreach ($plugin in 'imageformats/qsvg.dll', 'platforms/qwindows.dll', 'styles',
     if (-not (Test-Path (Join-Path $Target $plugin))) { throw "windeployqt left out $plugin" }
 }
 
+$arch = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLower()
 $studio = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -property installationPath
-$runtime = Get-ChildItem "$studio/VC/Redist/MSVC/*/x64/Microsoft.VC*.CRT" -Directory | Sort-Object FullName | Select-Object -Last 1
+$runtime = Get-ChildItem "$studio/VC/Redist/MSVC/*/$arch/Microsoft.VC*.CRT" -Directory | Sort-Object FullName | Select-Object -Last 1
 if (-not $runtime) { throw 'the redistributable Visual C++ files are missing' }
 foreach ($library in 'vcruntime140.dll', 'vcruntime140_1.dll', 'msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_2.dll') {
     Copy-Item (Join-Path $runtime $library) $Target

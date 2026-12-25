@@ -2,14 +2,8 @@ name: macOS
 
 on:
   push:
-    branches: [master, wave10/macos, wave10/windows]
-    paths-ignore:
-      - android/**
-      - site/**
-  pull_request:
-    paths-ignore:
-      - android/**
-      - site/**
+    branches: [build/macos]
+  workflow_dispatch:
 
 permissions:
   contents: read

@@ -1,6 +1,6 @@
 # Tessera Desktop on a Mac
 
-Tessera Desktop needs macOS 13 or newer, on Apple silicon or Intel. There is no download yet: build it as described [below](#build), or take the disk image from a CI run.
+Tessera Desktop needs macOS 13 or newer, on Apple silicon or Intel. There is no download yet: build it as described [below](#build), or take the disk image from a CI run (pushing to the branch `build/macos` starts one).
 
 ## Install
 

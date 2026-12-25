@@ -16,8 +16,13 @@ DefaultDirName={userpf}\Tessera
 DisableProgramGroupPage=yes
 DisableDirPage=yes
 DisableReadyPage=yes
+#if Arch == "arm64"
+ArchitecturesAllowed=arm64
+ArchitecturesInstallIn64BitMode=arm64
+#else
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+#endif
 MinVersion=10.0.17763
 CloseApplications=force
 RestartApplications=no
@@ -28,7 +33,7 @@ WizardStyle=modern dynamic
 WizardImageFile=tessera-side.png
 WizardSmallImageFile=tessera.png
 ShowLanguageDialog=auto
-OutputBaseFilename=Tessera-{#Version}-x64
+OutputBaseFilename=Tessera-{#Version}-{#Arch}
 Compression=lzma2/max
 SolidCompression=yes
 

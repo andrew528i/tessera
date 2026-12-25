@@ -6,6 +6,8 @@ FocusScope {
     id: page
     required property var main
     property var browsers: []
+    property var extension: null
+    readonly property bool installed: extension !== null && extension.state === "installed"
     property bool loaded: false
     property var removing: null
     property string removeName: ""
@@ -58,6 +60,7 @@ FocusScope {
         if (visible) {
             browsers = []
             reload()
+            main.api.lookForExtension()
             forceActiveFocus()
         }
     }
@@ -70,6 +73,8 @@ FocusScope {
             if (screen === "browsers") {
                 page.browsers = JSON.parse(data) || []
                 page.loaded = true
+            } else if (screen === "extension") {
+                page.extension = JSON.parse(data)
             } else if (screen === "browserRemoved") {
                 page.removed(JSON.parse(data))
             }
@@ -126,7 +131,11 @@ FocusScope {
                 }
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Math.max(64, Math.min(browsersList.contentHeight, page.height - 160))
+                    Layout.fillHeight: true
+                    Layout.alignment: Qt.AlignTop
+                    Layout.minimumHeight: 64
+                    Layout.preferredHeight: browsersList.contentHeight
+                    Layout.maximumHeight: Math.max(64, browsersList.contentHeight)
                     onHeightChanged: browsersList.forceLayout()
                     radius: theme.radiusM
                     color: theme.base
@@ -203,7 +212,6 @@ FocusScope {
                         }
                     }
                 }
-                Item { Layout.fillHeight: true }
             }
 
             TesseraBusyIndicator {
@@ -220,7 +228,11 @@ FocusScope {
                 visible: page.loaded && page.browsers.length === 0
                 anchors.fill: parent
                 iconName: "globe"
-                text: qsTr("No browsers are paired. Open the Tessera extension in your browser to pair it.")
+                text: page.installed ? qsTr("The Tessera extension is in %1. Open it from the browser’s toolbar, and Tessera asks here whether to allow it.").arg(page.extension.browsers.join(", "))
+                    : qsTr("No browsers are paired. Open the Tessera extension in your browser to pair it.")
+                actionText: page.installed ? "" : qsTr("How to install it")
+                actionObjectName: "browsersInstall"
+                onActionTriggered: main.api.openUrl("https://github.com/andrew528i/tessera/blob/master/docs/browser.md")
             }
 
             EmptyState {

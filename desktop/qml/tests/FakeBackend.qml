@@ -5,7 +5,7 @@ QtObject {
     property bool mainVisible: true
     property string mainSection: "passwords"
     property bool undoAvailable: false
-    property bool systemDark: false
+    property string systemScheme: "light"
     property bool appliedThemeDark: false
     property bool sshKeys: false
     property string generatorLengths: "{\"strong\":{\"from\":8,\"to\":64,\"initial\":20},\"words\":{\"from\":4,\"to\":8,\"initial\":4},\"pin\":{\"from\":4,\"to\":12,\"initial\":6},\"letters\":{\"from\":8,\"to\":64,\"initial\":20},\"symbols\":{\"from\":8,\"to\":64,\"initial\":20}}"
@@ -22,6 +22,7 @@ QtObject {
         "trayIcon": true,
         "language": "system",
         "setupDone": true,
+        "closedSteps": [],
         "backgroundNotified": true,
         "lockAfter": 1440,
         "lockOnScreenLock": true,
@@ -194,7 +195,9 @@ QtObject {
     function setTheme(theme) { prefs.theme = theme; record("setTheme", [theme]); commit() }
     function applyThemeDark(dark) { appliedThemeDark = dark; record("applyThemeDark", [dark]) }
     function dismissSetup() { prefs.setupDone = true; record("dismissSetup"); commit() }
-    function showSetup() { prefs.setupDone = false; record("showSetup"); commit() }
+    function showSetup() { prefs.setupDone = false; prefs.closedSteps = []; record("showSetup"); commit() }
+    function closeStep(step) { prefs.closedSteps = prefs.closedSteps.concat([step]); record("closeStep", [step]); commit() }
+    function lookForExtension() { record("lookForExtension") }
     function passwordStrength(text) { return text.length >= 20 ? 4 : text.length >= 12 ? 3 : text.length >= 10 ? 2 : 1 }
     function setListen(enabled, temporary) { record("setListen", [enabled, !!temporary]) }
     function joinStart() { record("joinStart") }

@@ -22,7 +22,7 @@ pub mod x11;
 #[cfg(target_os = "linux")]
 pub use linux::{
     Desktop, hand_over, hold_focus_on_kwin, import_totp, newer_install, notify, notify_open, on_vpn, open_running, quick_running, raise_on_kwin, raise_quick_on_kwin, raise_running, register_app, release_focus_on_kwin, running,
-    screenshot, show_running, still_active, tray_action,
+    screenshot, show_running, still_active, system_dark, tray_action, tried_install,
 };
 #[cfg(target_os = "linux")]
 pub use typing::Typer;
@@ -61,6 +61,7 @@ pub enum Event {
     Open(String),
     FocusFollowsMouse(bool),
     ReducedMotion(bool),
+    SystemDark(Option<bool>),
     QuickDeactivated,
     Activation(String),
 }

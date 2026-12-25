@@ -12,8 +12,8 @@ Window {
     objectName: "mainWindow"
     width: 980
     height: 660
-    minimumWidth: setup || setupSize.width > 0 ? 360 : compact ? compactWidth : 720
-    minimumHeight: setup || setupSize.width > 0 ? 420 : compact ? compactHeight : 480
+    minimumWidth: setup || setupSize.width > 0 ? 360 : compact ? compactWidth : 600
+    minimumHeight: setup || setupSize.width > 0 ? 280 : compact ? compactHeight : 360
     visible: api ? api.mainVisible && ready : false
     title: qsTr("Tessera")
     color: theme.window
@@ -23,6 +23,7 @@ Window {
     property var status: ({})
     property var entries: []
     property var groupPaths: []
+    property bool entriesLoaded: false
     property var currentGroup: ""
     property string searchText: ""
     property string selectedPath: ""
@@ -184,13 +185,18 @@ Window {
     property bool compact: false
     readonly property bool setup: !!status.known && !status.vault
     readonly property int setupWidth: Screen.desktopAvailableWidth > 0 ? Math.min(880, Screen.desktopAvailableWidth - 2 * theme.spaceHuge) : 880
-    readonly property int setupWanted: welcome.wantedHeight + 2 * welcome.outerMargin
+    readonly property int setupWanted: welcome.wantedHeight
     readonly property int setupHeight: Screen.desktopAvailableHeight > 0 ? Math.min(setupWanted, Screen.desktopAvailableHeight - 2 * theme.spaceHuge) : setupWanted
     onSetupHeightChanged: Qt.callLater(fitSetup)
+    Timer { id: setupStepTimer; interval: 500 }
     function fitSetup() {
-        if (setup && setupUntouched() && height !== setupHeight) {
+        if (setup && setupUntouched() && height !== setupHeight && (setupStepTimer.running || !welcome.fits)) {
             setupSize = Qt.size(width, setupHeight)
-            resizeCentred(width, setupHeight)
+            if (setupStepTimer.running) {
+                resizeCentred(width, setupHeight)
+            } else {
+                resizeTo(width, setupHeight)
+            }
             setupSettleTimer.restart()
         }
     }
@@ -224,9 +230,18 @@ Window {
     function leaveSetup() {
         const untouched = setupUntouched()
         setupSize = Qt.size(0, 0)
-        if (untouched && !locked) {
+        if (untouched) {
             const room = Screen.desktopAvailableWidth > 0 ? Qt.size(Screen.desktopAvailableWidth - 2 * theme.spaceHuge, Screen.desktopAvailableHeight - 2 * theme.spaceHuge) : afterSetup
-            resizeCentred(Math.min(afterSetup.width, room.width), Math.min(afterSetup.height, room.height))
+            const newWidth = Math.min(afterSetup.width, room.width)
+            const newHeight = Math.min(afterSetup.height, room.height)
+            if (locked) {
+                roomyX = x + Math.round((width - newWidth) / 2)
+                roomyY = y + Math.round((height - newHeight) / 2)
+                roomyWidth = newWidth
+                roomyHeight = newHeight
+            } else {
+                resizeCentred(newWidth, newHeight)
+            }
         }
         Qt.callLater(fitToLock)
     }
@@ -434,6 +449,12 @@ Window {
         function onColorSchemeChanged() { main.applyTheme() }
     }
 
+    Connections {
+        target: main.api
+        ignoreUnknownSignals: true
+        function onSystemSchemeChanged() { main.applyTheme() }
+    }
+
     function present() {
         if (main.visibility === Window.Minimized) {
             main.hide()
@@ -464,15 +485,6 @@ Window {
         main.height = compactHeight
         reloadSettings()
         reloadStatus()
-        if (setup) {
-            afterSetup = Qt.size(roomyWidth, roomyHeight)
-            roomyWidth = 0
-            roomyHeight = 0
-            compact = false
-            main.width = setupWidth
-            main.height = setupHeight
-            setupSize = Qt.size(setupWidth, setupHeight)
-        }
     }
 
     onClosing: function(close) {
@@ -496,8 +508,8 @@ Window {
     }
 
     function systemDarkNow() {
-        if (api && typeof api.systemDark !== "undefined") {
-            return !!api.systemDark
+        if (api && api.systemScheme) {
+            return api.systemScheme === "dark"
         }
         if (typeof Qt.styleHints === "undefined" || !Qt.styleHints) {
             return true
@@ -655,6 +667,10 @@ Window {
     }
 
     function setFileChosen(request, path, error) {
+        if (request === welcome.fileRequest) {
+            welcome.setFileChosen(path, error)
+            return
+        }
         importExportPage.view.setFileChosen(request, path, error)
     }
 
@@ -718,6 +734,7 @@ Window {
         selectedPaths = []
         entries = []
         groupPaths = []
+        entriesLoaded = false
         historyVersions = []
         historyError = ""
         devices = []
@@ -809,6 +826,7 @@ Window {
     function setEntries(list, groups) {
         entries = list.map(entry => Object.assign({ "tags": "", "sites": "", "iconQuality": 0 }, entry))
         groupPaths = groups !== undefined && groups !== null ? groups : []
+        entriesLoaded = true
         const built = Groups.buildGroups(entries, groupPaths, ungrouped)
         if (pendingGroupSelect.length > 0 && built.groups.indexOf(pendingGroupSelect) >= 0) {
             currentGroup = pendingGroupSelect
@@ -1148,7 +1166,9 @@ Window {
     }
 
     function handleScreen(screen, data) {
-        if (screen === "devices") {
+        if (screen === "wizardField") {
+            main.wizardField = data
+        } else if (screen === "devices") {
             if (!data.failed) {
                 main.setDevices(data)
             }
@@ -1728,6 +1748,8 @@ Window {
         }
     }
     property string wizardError: ""
+    property string wizardField: ""
+    onWizardErrorChanged: wizardField = ""
 
 
 
@@ -1894,9 +1916,9 @@ Window {
             objectName: "sidebar"
             main: main
             visible: main.status.known && !!main.status.vault && main.status.unlocked === true && !(main.section === "importExport" && importExportPage.view.onboarding)
-            Layout.preferredWidth: main.width < 980 ? 144 : 228
-            Layout.minimumWidth: main.width < 980 ? 144 : 228
-            Layout.maximumWidth: 228
+            Layout.preferredWidth: rail ? 52 : fullWidth
+            Layout.minimumWidth: rail ? 52 : fullWidth
+            Layout.maximumWidth: fullWidth
             Layout.fillHeight: true
         }
 
@@ -1906,7 +1928,7 @@ Window {
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: main.setup || main.width < 980 ? theme.spaceS : theme.spaceXxl
+                anchors.margins: main.setup ? 0 : main.locked ? theme.spaceS : theme.spaceXxl
                 spacing: theme.spaceL
 
                 WelcomePage {
@@ -1914,7 +1936,10 @@ Window {
                     main: main
                     visible: main.status.known && !main.status.vault
                     objectName: "welcome"
-                    outerMargin: theme.spaceS
+                    onStepChanged: {
+                        setupStepTimer.restart()
+                        Qt.callLater(main.fitSetup)
+                    }
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                 }

@@ -8,6 +8,7 @@ use tessera_core::protocol::{Blob, Hello, MAX_BLOB, Page, Welcome};
 use tessera_core::sync::{Applied, Remote};
 use tessera_core::{Error, Header, Id, Result};
 use tokio::net::TcpStream;
+use tokio::task::JoinSet;
 use tokio_rustls::TlsConnector;
 use tonic::transport::{Channel, Endpoint, Uri};
 
@@ -20,6 +21,7 @@ use crate::pb::peer_client::PeerClient as Grpc;
 use crate::{MAX_MESSAGE, tls};
 
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+const NEXT_ADDRESS: Duration = Duration::from_millis(250);
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
 const SERVER_NAME: &str = "peer.tessera";
 
@@ -48,6 +50,28 @@ impl PeerClient {
             .await
             .map_err(|failure| Error::Network(format!("{address} is not reachable: {}", describe(&failure))))?;
         Ok(Self::over(channel))
+    }
+
+    pub async fn connect_any(addresses: &[String], peer: &str, identity: &Arc<Identity>) -> Result<Self> {
+        let mut attempts = JoinSet::new();
+        for (address, turn) in addresses.iter().cloned().zip(0..) {
+            let (peer, identity) = (peer.to_owned(), identity.clone());
+            attempts.spawn(async move {
+                tokio::time::sleep(NEXT_ADDRESS * turn).await;
+                tokio::time::timeout(CONNECT_TIMEOUT, Self::connect(&address, &peer, &identity))
+                    .await
+                    .unwrap_or_else(|_| Err(Error::Network(format!("{address} did not answer"))))
+            });
+        }
+        let mut failure = Error::Network("the device has no known address".into());
+        while let Some(attempt) = attempts.join_next().await {
+            match attempt {
+                Ok(Ok(client)) => return Ok(client),
+                Ok(Err(error)) => failure = error,
+                Err(_) => {}
+            }
+        }
+        Err(failure)
     }
 
     pub(crate) async fn unproven(tcp: TcpStream, identity: &Identity) -> Result<(Self, String)> {

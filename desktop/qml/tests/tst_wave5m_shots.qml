@@ -116,7 +116,7 @@ TestCase {
 
     function applyMode(value) {
         mode = value
-        fake.systemDark = value === "dark"
+        fake.systemScheme = value
         fake.prefs.theme = value
         main.reloadSettings()
         settle()

@@ -216,6 +216,7 @@ struct Atoms {
     gtk_id: Atom,
     desktop: Atom,
     pid: Atom,
+    state: Atom,
     utf8: Atom,
 }
 
@@ -230,6 +231,7 @@ impl Atoms {
             gtk_id: atom("_GTK_APPLICATION_ID")?,
             desktop: atom("_KDE_NET_WM_DESKTOP_FILE")?,
             pid: atom("_NET_WM_PID")?,
+            state: atom("WM_STATE")?,
             utf8: atom("UTF8_STRING")?,
         })
     }
@@ -258,7 +260,7 @@ pub fn active_target() -> Option<Option<(String, String, String, String)>> {
     let (connection, screen_number) = x11rb::connect(None).ok()?;
     let root = connection.setup().roots[screen_number].root;
     let atoms = Atoms::intern(&connection)?;
-    let window = active_window(&connection, root, &atoms)?;
+    let window = keyboard_window(&connection, root, &atoms).or_else(|| active_window(&connection, root, &atoms))?;
     if number_property(&connection, window, atoms.pid, AtomEnum::CARDINAL) == Some(std::process::id()) {
         return Some(None);
     }
@@ -297,6 +299,17 @@ fn activate(connection: &impl Connection, root: Window, window: &str) -> Result<
 
 fn focused_window(connection: &impl Connection) -> Option<Window> {
     connection.get_input_focus().ok()?.reply().ok().map(|reply| reply.focus)
+}
+
+fn keyboard_window(connection: &impl Connection, root: Window, atoms: &Atoms) -> Option<Window> {
+    let mut window = focused_window(connection)?;
+    while window > POINTER_ROOT && window != root {
+        if connection.get_property(false, window, atoms.state, AtomEnum::ANY, 0, 0).ok()?.reply().ok()?.type_ != u32::from(AtomEnum::NONE) {
+            return Some(window);
+        }
+        window = connection.query_tree(window).ok()?.reply().ok()?.parent;
+    }
+    None
 }
 
 fn belongs_to(connection: &impl Connection, root: Window, mut window: Window, expected: Window) -> bool {

@@ -108,6 +108,7 @@ impl Newcomer {
             kind: DeviceKind::Desktop,
             lifetime,
             neighbours: false,
+            addresses: |_| vec!["127.0.0.1".parse().unwrap()],
             settled: Arc::new(move || port),
         };
         let arrival = Arrival::start(listener, identity.clone(), options).unwrap();

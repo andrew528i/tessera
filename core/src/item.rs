@@ -1498,7 +1498,7 @@ mod tests {
 
     #[test]
     fn an_option_on_a_non_note_is_ignored_and_dropped_by_merge() {
-        let mut ours = login();
+        let ours = login();
         let mut theirs = login();
         theirs.options.insert(option::MARKDOWN.to_owned(), OptionField { value: Some(option::ON.to_owned()), stamp: stamp(5, 2) });
         assert_eq!(theirs.option(option::MARKDOWN), None);

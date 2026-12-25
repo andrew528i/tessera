@@ -1720,6 +1720,7 @@ impl Tessera {
             kind: DeviceKind::Mobile,
             lifetime: CODE_LIFETIME,
             neighbours: false,
+            addresses: tessera_net::lan::own_addresses,
             settled: Arc::new(|| None),
         };
         let identity = self.identity.clone();

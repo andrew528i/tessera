@@ -3697,10 +3697,12 @@ TestCase {
         named("createPassword").field.text = "correct horse"
         named("createRepeat").field.text = "correct horse"
         settle()
-        const above = named("createRepeat").mapToItem(main.contentItem, 0, 0).y
+        const top = name => named(name).mapToItem(main.contentItem, 0, 0).y
+        tryVerify(() => named("createStrength").visible && top("createRepeat") > top("createStrength"), 5000, "the strength hint has its place")
+        const above = top("createRepeat")
         press("createHiddenToggle")
         settle()
-        compare(named("createRepeat").mapToItem(main.contentItem, 0, 0).y, above, "opening the hidden space moves nothing above it")
+        compare(top("createRepeat"), above, "opening the hidden space moves nothing above it")
         named("createHiddenPassword").field.text = "abc"
         named("createHiddenRepeat").field.text = "def"
         const before = fake.calls.length

@@ -3,7 +3,8 @@
 (() => {
   const { Page, FIELDS } = module.exports;
   const options = JSON.parse(decodeURIComponent(location.hash.slice(1)));
-  const sent = JSON.parse(sessionStorage.getItem("sent") ?? "[]");
+  const run = new URLSearchParams(location.search).get("run");
+  const sent = JSON.parse(sessionStorage.getItem(`sent ${run}`) ?? "[]");
   const framed = new Map();
   const world = {
     get now() {
@@ -16,13 +17,13 @@
     world,
     submitted: (page, kind, values) => {
       sent.push({ kind, values, outcome: page.outcome, number: sent.length });
-      sessionStorage.setItem("sent", JSON.stringify(sent));
+      sessionStorage.setItem(`sent ${run}`, JSON.stringify(sent));
     },
   };
   const tab = {
     content: null,
     load: (page) => {
-      location.href = `${location.origin}/page.html?${Math.random()}#${encodeURIComponent(JSON.stringify({ site: page.site, kind: page.kind, ...page.options }))}`;
+      location.href = `${location.origin}/page.html?run=${run}&${Math.random()}#${encodeURIComponent(JSON.stringify({ site: page.site, kind: page.kind, ...page.options }))}`;
     },
   };
   const page = new Page(chain, options);

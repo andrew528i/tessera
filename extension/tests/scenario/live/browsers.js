@@ -176,7 +176,8 @@ class Firefox {
   }
 
   async reload() {
-    return false;
+    await this.script(`const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs"); return AddonManager.getAddonByID("${FIREFOX_ID}").then((addon) => addon.reload()).then(() => true);`, { chrome: true });
+    await pause(1500);
   }
 
   async shot(file) {
@@ -360,7 +361,6 @@ class Chromium {
   async reload() {
     await this.worker("chrome.runtime.reload()").catch(() => {});
     await pause(1500);
-    return true;
   }
 
   async shot(file) {

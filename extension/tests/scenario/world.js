@@ -14,6 +14,7 @@ const ROOT = `chrome-extension://${EXTENSION}/`;
 const FRAME_MILLIS = 100;
 const KEY = "k".repeat(43);
 const tracing = { on: false };
+const manifest = JSON.parse(fs.readFileSync(path.join(BROWSER, "manifest.chromium.json"), "utf8"));
 const messages = JSON.parse(fs.readFileSync(path.join(BROWSER, "_locales/en/messages.json"), "utf8"));
 const scripts = new Map();
 
@@ -259,7 +260,8 @@ class World {
             const reply = this.native(copy(message));
             this.at(this.latency(20), () => (reply ? resolve(reply) : reject(new Error("Specified native messaging host not found."))));
           }),
-        getManifest: () => ({ version: "0" }),
+        onInstalled: listen(owner.installed ?? []),
+        getManifest: () => copy(manifest),
       },
       i18n: {
         getMessage: (name, values = []) => {
@@ -279,7 +281,7 @@ class World {
           }
           return { id, url: tab.url };
         },
-        query: async () => (this.active ? [{ id: this.active.id, url: this.active.url }] : []),
+        query: async ({ url }) => (url ? this.tabs.filter((tab) => !tab.closed && tab.content) : [this.active]).map((tab) => ({ id: tab.id, url: tab.url })),
         sendMessage: (id, message) =>
           send(`the worker told the page "${message.op}"`, (resolve, reject) => {
             const target = tabOf(id)?.content;
@@ -300,11 +302,18 @@ class World {
         },
       },
     };
-    api.scripting.executeScript = ({ target, args }) =>
-      send(`the worker ran "${args[0]}" in the page`, (resolve, reject) => {
+    api.scripting.executeScript = ({ target, args, files }) =>
+      send(`the worker ran "${files ?? args[0]}" in the page`, (resolve, reject) => {
         const tab = tabOf(target.tabId);
         if (!tab?.content || tab.loading) {
           reject(new Error("Cannot access contents of the page."));
+          return;
+        }
+        if (files) {
+          if (files.includes("content.js")) {
+            tab.inject(files);
+          }
+          resolve([]);
           return;
         }
         const run = tab.content.orphan ? null : tab.window.tesseraPage;
@@ -328,7 +337,7 @@ class World {
     if (this.worker && !this.worker.dead) {
       return;
     }
-    const worker = { name: "the worker", kind: "worker", listeners: [], removed: [], answering: new Set(), dead: false };
+    const worker = { name: "the worker", kind: "worker", listeners: [], removed: [], installed: [], answering: new Set(), dead: false };
     this.worker = worker;
     const context = vm.createContext({ console, URL, structuredClone, TextEncoder, TextDecoder, btoa, atob, crypto: globalThis.crypto });
     context.globalThis = context;
@@ -400,6 +409,7 @@ class World {
     this.session.clear();
     refused.forEach((reject) => reject(new Error("The message port closed before a response was received.")));
     this.wake();
+    this.worker.installed.forEach((listener) => listener({ reason: "update" }));
   }
 
   dom(html, url, owner, prepare) {
@@ -413,7 +423,7 @@ class World {
     const dom = new JSDOM(html, { url, runScripts: "outside-only", virtualConsole: console, contentType: "text/html" });
     const window = dom.window;
     this.basics(window, owner);
-    Object.defineProperty(window, "performance", { value: { now: () => this.now }, configurable: true });
+    Object.defineProperty(window, "performance", { value: { now: () => this.now, timeOrigin: EPOCH + this.now + this.order / 1000 }, configurable: true });
     layout(window);
     prepare?.(window);
     return dom;
@@ -620,6 +630,7 @@ class Tab {
     const dom = world.dom(page.html, page.url, content);
     const window = dom.window;
     this.window = window;
+    this.context = dom.getInternalVMContext();
     window.chrome = world.api(content, () => ({ id: EXTENSION, tab: { id: this.id }, frameId: 0, url: this.url }));
     const attach = window.Element.prototype.attachShadow;
     const tab = this;
@@ -642,11 +653,21 @@ class Tab {
     world.at(world.slow ? 700 : 20, () => {
       this.loading = false;
       if (!content.orphan) {
-        for (const name of ["page.js", "covered.js", "content.js"]) {
+        for (const name of manifest.content_scripts.find(({ js }) => js.includes("content.js")).js) {
           script(name).runInContext(dom.getInternalVMContext());
         }
       }
     }, content);
+  }
+
+  inject(files) {
+    const content = { name: "the page script", kind: "content", listeners: [], answering: new Set(), dead: false };
+    this.menu?.close();
+    this.world.retire(this.content);
+    this.content = content;
+    this.world.timers(this.window, content);
+    this.window.chrome = this.world.api(content, () => ({ id: EXTENSION, tab: { id: this.id }, frameId: 0, url: this.url }));
+    files.forEach((name) => script(name).runInContext(this.context));
   }
 
   fire(target, kind, type, details = {}) {

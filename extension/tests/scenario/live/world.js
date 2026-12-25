@@ -116,7 +116,7 @@ class LiveTab {
     this.sent = 0;
     this.menu = null;
     const options = encodeURIComponent(JSON.stringify({ site: page.site, kind: page.kind, ...page.options }));
-    await this.browser.open(`${SITES[page.site].url}/page.html?${Math.random()}#${options}`);
+    await this.browser.open(`${SITES[page.site].url}/page.html?run=${this.world.run}&${Math.random()}#${options}`);
     await this.look();
   }
 
@@ -231,6 +231,7 @@ class LiveWorld {
     this.daemon = daemon;
     this.dice = dice(seed);
     this.began = Date.now();
+    this.run = `${seed}-${this.began}`;
     this.tabs = [];
     this.active = null;
     this.popup = null;
@@ -308,11 +309,8 @@ class LiveWorld {
   }
 
   async reinstall() {
-    if (await this.browser.reload()) {
-      this.tabs.forEach((tab) => {
-        tab.content.orphan = true;
-      });
-    }
+    await this.browser.reload();
+    await this.active?.look();
   }
 
   async openPopup() {

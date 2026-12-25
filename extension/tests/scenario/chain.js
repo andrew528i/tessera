@@ -565,6 +565,7 @@ class Chain {
           this.breach("replaced", `the password of "${before.title}" became one that nobody sent`);
         }
         this.past(id, before);
+        this.wrote = this.world.now;
       }
       if (after.username !== before.username && (before.username || !this.submissions.some((sent) => sent.username === after.username))) {
         this.breach("renamed", `the username of "${before.title}" changed from ${before.username} to ${after.username}`);
@@ -572,7 +573,7 @@ class Chain {
       if (after.title !== before.title || after.totp !== before.totp) {
         this.breach("renamed", `"${before.title}" changed by itself`);
       }
-      this.vault.set(id, { ...before, ...after });
+      this.vault.set(id, { ...this.vault.get(id), ...after });
     }
     for (const [id, made] of now) {
       if (this.vault.has(id)) {
@@ -589,6 +590,7 @@ class Chain {
         this.breach("twin", `"${made.title}", ${made.username} was saved next to "${twin.title}" with the same username`);
       }
       this.vault.set(id, { ...made, url: made.url });
+      this.wrote = this.world.now;
       this.lastVault = this.world.now;
     }
   }
@@ -805,7 +807,7 @@ class Chain {
     const { world } = this;
     const asking = this.asks();
     const consent = this.consents.at(-1);
-    if (consent && this.able && this.step.op === "answer" && consent.steps === this.log.length - 1 && consent.submission && !this.held(consent.submission) && !asking) {
+    if (consent && this.able && this.step.op === "answer" && consent.steps === this.log.length - 1 && consent.submission && !(this.wrote > consent.at) && !this.held(consent.submission) && !asking) {
       this.breach("answer-lost", `the answer to "${consent.notice.trim()}" was given and the password ${consent.submission.password} is nowhere`);
     }
     const sent = this.submissions.at(-1);

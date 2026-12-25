@@ -185,9 +185,8 @@ Item {
                 }
                 Item {
                     visible: page.stage === "waiting" || page.stage === "starting"
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.preferredWidth: page.stage === "waiting" ? joinQr.width : joinQr.limit
-                    Layout.preferredHeight: Layout.preferredWidth
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: joinQr.limit
                     QrCode {
                         id: joinQr
                         anchors.centerIn: parent

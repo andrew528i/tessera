@@ -1094,8 +1094,7 @@ impl Client {
     }
 
     pub fn sync_now(&self) -> Outcome<SyncReport> {
-        let mut session = guard(&self.session);
-        self.call(&mut session, &Request::Sync, REQUEST_TIMEOUT)
+        self.alone(&Request::Sync, REQUEST_TIMEOUT)
     }
 
     pub fn devices(&self) -> Outcome<Vec<DeviceView>> {
@@ -1592,7 +1591,7 @@ mod tests {
     use std::os::unix::fs::PermissionsExt;
     use std::path::Path;
     use std::thread;
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     use serde_json::{Map, json};
 
@@ -1640,6 +1639,48 @@ mod tests {
 
     fn titles(entries: &[Value], key: &str) -> Vec<Value> {
         entries.iter().map(|entry| entry[key].clone()).collect()
+    }
+
+    #[test]
+    fn a_sync_with_silent_computers_and_their_codes_hold_up_no_answer() {
+        let vault = Vault::new();
+        let path = vault.add("Mail", "", "me", "mail.example.com", "");
+        let mut silent = Vec::new();
+        for name in ["laptop", "tower"] {
+            let mut other = Daemon::empty();
+            let invited = vault.daemon.unlocked(&[json!({ "op": "invite", "name": name })]);
+            let paired = other.request(&[json!({ "op": "pair", "link": invited["ok"]["link"], "name": name })]);
+            assert!(paired.get("ok").is_some(), "{paired}");
+            let deadline = Instant::now() + Duration::from_secs(20);
+            let address = loop {
+                let known = vault.client.devices().unwrap().into_iter().find(|device| device.name == name).and_then(|device| device.addresses.first().cloned());
+                if let Some(address) = known {
+                    break address;
+                }
+                assert!(Instant::now() < deadline, "the address of {name} never came");
+                std::thread::sleep(Duration::from_millis(100));
+            };
+            other.kill();
+            silent.push(std::net::TcpListener::bind(address).unwrap());
+        }
+        std::thread::scope(|scope| {
+            let syncing = scope.spawn(|| vault.client.sync_now());
+            for _ in 0..3 {
+                scope.spawn(|| vault.client.codes());
+                let quick = |what: &str, asked: Instant| assert!(asked.elapsed() < Duration::from_millis(200), "{what} took {:?}", asked.elapsed());
+                let asked = Instant::now();
+                assert_eq!(vault.client.value(&path, "password").unwrap().as_str(), "secret-Mail");
+                quick("the password", asked);
+                let asked = Instant::now();
+                vault.client.details(&path).unwrap();
+                quick("the details", asked);
+                let asked = Instant::now();
+                assert_eq!(vault.client.entries().unwrap().0.len(), 1);
+                quick("the list", asked);
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            assert!(!syncing.is_finished(), "the other computers were still being asked");
+        });
     }
 
     #[test]

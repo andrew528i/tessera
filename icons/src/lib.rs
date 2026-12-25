@@ -1,3 +1,4 @@
+mod fonts;
 mod links;
 mod tile;
 mod web;
@@ -6,15 +7,16 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use image::{ImageFormat, RgbaImage};
+use regex::Regex;
 use resvg::{tiny_skia, usvg};
 use serde::{Deserialize, Serialize};
 
 pub use links::{declared, manifest_icons, manifest_icons_from, parse, square, well_known, Candidate, Declared, SourceKind};
-pub use tile::{app_tile, flat, opaque, tile, SIZE};
+pub use tile::{app_tile, blank, flat, opaque, tile, SIZE};
 pub use web::{Failure, Http, Page, Trust, Web, BROWSER};
 
 const SMALLEST: u32 = 16;
@@ -29,7 +31,13 @@ const DIRECT: &str = "direct";
 const RETRY: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 const SHARPEN: Duration = Duration::from_secs(24 * 60 * 60);
 const MAX_DOWNLOADS: usize = 24;
+const LARGEST_EMBEDDED: u32 = 4096;
+const DEEPEST_VARIABLE: usize = 8;
+const HEAD: usize = 4096;
 const WELL_KNOWN: [&str; 3] = ["apple-touch-icon.png", "favicon.svg", "favicon.ico"];
+
+static CSS_VARIABLE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(--[\w-]+)\s*:\s*([^;{}<>]{1,200})").expect("a valid pattern"));
+static CSS_USE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"var\(\s*(--[\w-]+)\s*(?:,\s*((?:[^()]|\([^()]*\))*))?\)").expect("a valid pattern"));
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Quality {
@@ -535,15 +543,61 @@ pub fn tile_quality(png: &[u8], quality: &Quality) -> Quality {
 pub fn valid_tile(bytes: &[u8]) -> bool {
     matches!(image::load_from_memory_with_format(bytes, ImageFormat::Png), Ok(image) if {
         let image = image.to_rgba8();
-        image.width() == SIZE && image.height() == SIZE
+        image.width() == SIZE && image.height() == SIZE && !blank(&image)
     })
 }
 
-pub fn drawn(text: &str) -> Option<RgbaImage> {
+fn vector(bytes: &[u8]) -> bool {
+    let head = String::from_utf8_lossy(&bytes[..bytes.len().min(HEAD)]);
+    head.trim_start_matches(|letter: char| letter.is_whitespace() || letter == '\u{feff}').starts_with('<') && head.contains("<svg")
+}
+
+fn embedded(data: &[u8], deeper: bool) -> Option<usvg::ImageKind> {
+    if vector(data) {
+        return if deeper { parsed(&String::from_utf8_lossy(data), false).map(usvg::ImageKind::SVG) } else { None };
+    }
+    let mut reader = image::ImageReader::new(Cursor::new(data)).with_guessed_format().ok()?;
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(LARGEST_EMBEDDED);
+    limits.max_image_height = Some(LARGEST_EMBEDDED);
+    reader.limits(limits);
+    let mut encoded = Cursor::new(Vec::new());
+    reader.decode().ok()?.to_rgba8().write_to(&mut encoded, ImageFormat::Png).ok()?;
+    Some(usvg::ImageKind::PNG(Arc::new(encoded.into_inner())))
+}
+
+fn with_colors(text: &str) -> String {
+    let mut values: HashMap<&str, &str> = HashMap::new();
+    for found in CSS_VARIABLE.captures_iter(text) {
+        if let (Some(name), Some(value)) = (found.get(1), found.get(2)) {
+            values.entry(name.as_str()).or_insert(value.as_str().trim());
+        }
+    }
+    CSS_USE
+        .replace_all(text, |found: &regex::Captures| {
+            let fallback = found.get(2).map(|value| value.as_str().trim());
+            let mut value = values.get(&found[1]).copied().or(fallback).unwrap_or("currentColor");
+            for _ in 0..DEEPEST_VARIABLE {
+                let Some(next) = CSS_USE.captures(value).and_then(|inner| inner.get(1)).and_then(|name| values.get(name.as_str())) else {
+                    break;
+                };
+                value = next;
+            }
+            value.to_owned()
+        })
+        .into_owned()
+}
+
+fn parsed(text: &str, deeper: bool) -> Option<usvg::Tree> {
     let resolvers = usvg::Resolvers {
-        image_href: usvg::ImageHrefResolver { resolve_data: Box::new(|_, _, _, _| None), resolve_string: Box::new(|_, _, _| None) },
+        image_href: usvg::ImageHrefResolver { resolve_data: Box::new(move |_, data, _, _| embedded(&data, deeper)), resolve_string: Box::new(|_, _, _| None) },
+        font: fonts::system(),
     };
-    let tree = usvg::Tree::from_str(text, &usvg::Options::default(), &resolvers).ok()?;
+    usvg::Tree::from_str(&with_colors(text), &usvg::Options::default(), &resolvers).ok()
+}
+
+pub fn drawn(text: &str) -> Option<RgbaImage> {
+    let tree = parsed(text, true)?;
     let size = tree.size();
     let scale = FULL as f32 / size.width().max(size.height());
     let left = (FULL as f32 - size.width() * scale) / 2.0;
@@ -558,10 +612,8 @@ pub fn drawn(text: &str) -> Option<RgbaImage> {
 }
 
 fn picture(bytes: &[u8], source: SourceKind) -> Option<Picture> {
-    let head = String::from_utf8_lossy(&bytes[..bytes.len().min(512)]);
-    let head = head.trim_start();
-    if head.starts_with("<svg") || (head.starts_with("<?xml") && head.contains("<svg")) {
-        return drawn(&String::from_utf8_lossy(bytes)).map(|image| {
+    if vector(bytes) {
+        return drawn(&String::from_utf8_lossy(bytes)).filter(|image| !blank(image)).map(|image| {
             let quality = Quality { source, pixels: FULL, opaque: opaque(&image), vector: true, unverified: false, flat: flat(&image) };
             Picture { image, quality }
         });
@@ -570,7 +622,7 @@ fn picture(bytes: &[u8], source: SourceKind) -> Option<Picture> {
     let bytes = frame.as_deref().unwrap_or(bytes);
     let image = image::load_from_memory(bytes).ok()?.to_rgba8();
     let (width, height) = image.dimensions();
-    if width < SMALLEST || height < SMALLEST || !square(width, height) {
+    if width < SMALLEST || height < SMALLEST || !square(width, height) || blank(&image) {
         return None;
     }
     let quality = Quality { source, pixels: width.min(height), opaque: opaque(&image), vector: false, unverified: false, flat: flat(&image) };
@@ -635,6 +687,7 @@ fn modified(path: &Path) -> Option<u64> {
 
 #[cfg(test)]
 mod tests {
+    use base64::{Engine, engine::general_purpose::STANDARD};
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use image::Rgba;
@@ -718,6 +771,48 @@ mod tests {
         assert_eq!(both.get_pixel(40, 40)[3], 0);
     }
 
+    const WRAPPED_PICTURE: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="32" height="32" viewBox="0 0 32 32"><image width="32" height="32" xlink:href="data:image/png;base64,iVBORw0KGgo="/></svg>"##;
+
+    #[test]
+    fn a_vector_icon_that_draws_nothing_gives_way_to_the_next_picture() {
+        assert!(quality_of(WRAPPED_PICTURE.as_bytes(), SourceKind::Icon).is_none());
+        let fake = Fake::default();
+        fake.serve_page("https://wrapped.example/", r#"<link rel="icon" href="/favicon.svg"><link rel="apple-touch-icon" href="/touch.png">"#);
+        fake.serve("https://wrapped.example/favicon.svg", WRAPPED_PICTURE.as_bytes().to_vec());
+        fake.serve("https://wrapped.example/touch.png", png(180));
+        let (directory, icons) = store_with(fake);
+        let nothing = RgbaImage::new(FULL, FULL);
+        nothing.save(directory.path().join("wrapped.example.png")).unwrap();
+        fs::write(directory.path().join("wrapped.example.quality"), r#"{"source":"icon","pixels":192,"opaque":false,"vector":true}"#).unwrap();
+        let shared = icons.shared_data("wrapped.example").unwrap();
+        assert!(!tile_quality(&shared.png, &Quality { flat: false, ..shared.quality }).good(), "nor is the empty tile another device has shared");
+        assert!(!valid_tile(&shared.png), "and it is not taken over from there");
+        assert!(!icons.quality("wrapped.example").unwrap().good(), "an empty picture kept by an older version is not good");
+        assert!(icons.retry("wrapped.example", false).is_some());
+        let quality = icons.quality("wrapped.example").unwrap();
+        assert_eq!((quality.source, quality.pixels, quality.vector), (SourceKind::AppleTouch, 180, false));
+    }
+
+    #[test]
+    fn a_picture_inside_a_vector_icon_is_drawn() {
+        let encoded = STANDARD.encode(png(64));
+        let wrapped = WRAPPED_PICTURE.replace("iVBORw0KGgo=", &encoded);
+        let image = drawn(&wrapped).unwrap();
+        assert_eq!(*image.get_pixel(96, 96), Rgba([40, 90, 200, 255]));
+        let nested = WRAPPED_PICTURE.replace("image/png;base64,iVBORw0KGgo=", &format!("image/svg+xml;base64,{}", STANDARD.encode(&wrapped)));
+        assert_eq!(*drawn(&nested).unwrap().get_pixel(96, 96), Rgba([40, 90, 200, 255]));
+        let outside = WRAPPED_PICTURE.replace("data:image/png;base64,iVBORw0KGgo=", "https://elsewhere.example/a.png");
+        assert!(blank(&drawn(&outside).unwrap()), "addresses outside the file are never opened");
+    }
+
+    #[test]
+    fn colours_kept_in_css_variables_are_drawn() {
+        let svg = r##"<!-- made by hand --><svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><style>:root { --base: #ff0000; --fill: var(--base); }</style><rect width="100" height="50" fill="var(--fill)"/><rect y="50" width="100" height="50" fill="var(--none, #0000ff)"/></svg>"##;
+        let picture = picture(svg.as_bytes(), SourceKind::Icon).unwrap();
+        assert_eq!(*picture.image.get_pixel(96, 40), Rgba([255, 0, 0, 255]));
+        assert_eq!(*picture.image.get_pixel(96, 150), Rgba([0, 0, 255, 255]));
+    }
+
     #[test]
     fn broken_svg_gives_no_icon() {
         assert!(drawn("<svg").is_none());
@@ -784,12 +879,12 @@ mod tests {
         assert_eq!(icons.size("small.example.org"), Some(180), "a blurry subdomain icon falls back to the main domain");
     }
 
-    const BLANK_DISC: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180"><style>:root { --fill: #fff; --mark: #000; }</style><rect width="180" height="180" rx="90" fill="var(--fill)"/><path fill="var(--mark)" d="M60 60h60v60H60z"/></svg>"##;
+    const BLANK_DISC: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180"><rect width="180" height="180" rx="90"/><path d="M60 60h60v60H60z"/></svg>"##;
 
     #[test]
     fn a_picture_that_draws_as_one_blank_shape_loses_to_a_real_logo() {
         let flat_disc = quality_of(BLANK_DISC.as_bytes(), SourceKind::Icon).unwrap();
-        assert!(flat_disc.flat, "CSS variables are not drawn, so the disc and its mark come out as one black shape");
+        assert!(flat_disc.flat, "the mark has the colour of the disc");
         assert!(!flat_disc.good());
         let fake = Fake::default();
         fake.serve_page("https://knot.example/", r#"<link rel="icon" href="/favicon.svg"><link rel="apple-touch-icon" href="/apple-icon.png">"#);

@@ -1258,6 +1258,10 @@ impl Vault {
         replica::device(&self.db)
     }
 
+    pub fn changes(&self) -> Result<u64> {
+        replica::seq(&self.db)
+    }
+
     pub fn refresh(&mut self) -> Result<()> {
         let version = replica::data_version(&self.db)?;
         if self.seen == Some(version) {

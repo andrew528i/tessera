@@ -128,7 +128,14 @@ fn paper(source: &RgbaImage, whole: Area) -> Option<RgbaImage> {
     ((found.longest() as f32) < whole.longest() as f32 * GLYPH_SHARE).then(|| draw(source, found, GLYPH_SHARE, margin))
 }
 
+pub fn blank(source: &RgbaImage) -> bool {
+    source.pixels().all(|pixel| pixel[3] < VISIBLE) || source.pixels().all(|pixel| *pixel == LIGHT_TILE)
+}
+
 pub fn flat(source: &RgbaImage) -> bool {
+    if blank(source) {
+        return true;
+    }
     let whole = Area { left: 0, top: 0, right: source.width(), bottom: source.height() };
     if whole.width() == 0 || whole.height() == 0 {
         return false;

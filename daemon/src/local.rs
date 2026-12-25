@@ -39,7 +39,6 @@ use crate::state::{Shared, locked};
 use crate::views;
 
 const IDLE: Duration = Duration::from_secs(24 * 60 * 60);
-const UNLOCK_SYNC: Duration = Duration::from_millis(1500);
 const MAX_PAGE_QUERY: usize = 200;
 const MAX_PAGE_RESULTS: usize = 50;
 const UNSAVE_MILLIS: u64 = 10 * 60 * 1000;
@@ -178,6 +177,7 @@ impl Session {
             Request::RestoreBackup { data, password, name } => self.restore(&data, &password, &name),
             Request::Listen => ok(self.shared.listen_view()),
             Request::SetListen { enabled, port, temporary } => self.shared.set_listen(enabled, port, temporary, Some(self.id)).and_then(ok),
+            Request::Sync => self.shared.handle.block_on(self.shared.sync_now()).and_then(ok),
             Request::Generate { style } => ok(Generated { password: generate(style)? }),
             Request::DeleteHiddenSpace { password } => self.delete_hidden_space(&password),
             Request::PageState { token } => self.page("state", &token, |_| done()),
@@ -412,7 +412,6 @@ impl Session {
                 vault.create_hidden_space_open(hidden.as_bytes())?;
                 done()
             }
-            Request::Sync => self.shared.handle.block_on(self.shared.sync_now()).and_then(ok),
             Request::Devices => devices(&self.shared),
             Request::GuestExpect { link } => ok(joining::expect(&self.shared, vault, &link, self.id)?),
             Request::GuestAnswer { allow } => ok(joining::answer(&self.shared, allow.then(|| vault.invite_keys()).transpose()?)?),
@@ -425,7 +424,7 @@ impl Session {
             Request::Codes => {
                 let codes: Vec<SmsCode> = self
                     .shared
-                    .recent_codes()?
+                    .recent_codes()
                     .into_iter()
                     .map(|known| SmsCode { code: known.code, sender: known.sender, received: known.received, device: known.device })
                     .collect();
@@ -577,6 +576,7 @@ impl Session {
                 ok(search::rank(&found, &query, &[], now_millis()))
             }
             Request::Status
+            | Request::Sync
             | Request::Init { .. }
             | Request::InitWithHidden { .. }
             | Request::Unlock { .. }
@@ -669,6 +669,7 @@ impl Session {
             hidden,
             hidden_status,
             joined_through: if self.vault.is_none() { arrival::joined_through(&self.shared.replica) } else { None },
+            changes: self.vault.as_ref().map(Vault::changes).transpose()?,
         })
     }
 
@@ -738,18 +739,15 @@ impl Session {
             self.shared.publish_profile()?;
         }
         self.opened(vault);
-        self.sync_soon(UNLOCK_SYNC);
+        self.sync_soon();
         done()
     }
 
-    fn sync_soon(&self, wait: Duration) {
+    fn sync_soon(&self) {
         let shared = self.shared.clone();
-        let task = self.shared.handle.spawn(async move {
+        self.shared.handle.spawn(async move {
             let _ = shared.sync_now().await;
         });
-        if !wait.is_zero() {
-            let _ = self.shared.handle.block_on(async move { tokio::time::timeout(wait, task).await });
-        }
     }
 
     fn opened(&mut self, vault: Vault) {
@@ -763,7 +761,7 @@ impl Session {
             && std::mem::take(&mut self.dirty)
         {
             drop(vault);
-            self.sync_soon(Duration::ZERO);
+            self.sync_soon();
         }
         if let Some(ring) = self.ring.take() {
             self.shared.unregister(ring);
@@ -835,7 +833,7 @@ impl Session {
         self.dirty = true;
         self.shared.publish_profile()?;
         self.shared.wake.notify_one();
-        self.sync_soon(Duration::ZERO);
+        self.sync_soon();
         ok(ImportReport { added: imported.added, merged: imported.merged, skipped: imported.skipped })
     }
 

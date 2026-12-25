@@ -26,6 +26,7 @@ use crate::tray::{TrayModel, TrayState};
 use crate::{qr, totp};
 
 const TASK_LABEL_CHARS: usize = 40;
+const CODES_SOON: &[Duration] = &[Duration::from_millis(300), Duration::from_millis(700)];
 const SEARCH_MEMORY: Duration = Duration::from_secs(300);
 const QUICK_FOCUS_SETTLE: Duration = Duration::from_millis(400);
 const SEARCHES_KEPT: usize = 8;
@@ -243,6 +244,7 @@ pub struct Controller {
     refreshing: bool,
     refresh_again: bool,
     entries_shown: bool,
+    changes_shown: Option<u64>,
     reading_value: bool,
     pending_value: bool,
     value_generation: u64,
@@ -354,6 +356,7 @@ impl Controller {
             refreshing: false,
             refresh_again: false,
             entries_shown: false,
+            changes_shown: None,
             reading_value: false,
             pending_value: false,
             value_generation: 0,
@@ -472,7 +475,7 @@ impl Controller {
         } else if !self.reading_value {
             self.load_entries(self.entries_shown);
         }
-        self.load_codes();
+        self.load_codes_within(CODES_SOON);
     }
 
     fn hide(&mut self, reason: &str) {
@@ -1700,17 +1703,31 @@ impl Controller {
             self.load_generated();
         }
         self.ui(Update::OpenGenerated);
-        self.load_codes();
+        self.load_codes_within(CODES_SOON);
     }
 
     pub fn load_codes(&mut self) {
+        self.load_codes_within(&[]);
+    }
+
+    fn load_codes_within(&mut self, pauses: &'static [Duration]) {
         if !self.window.visible || self.fetching_codes || self.locking || !self.client.unlocked() {
             return;
         }
         self.fetching_codes = true;
         let (token, client) = (self.session_generation, self.client.clone());
         self.work(
-            move || client.codes(),
+            move || {
+                let mut codes = client.codes();
+                for pause in pauses {
+                    if !matches!(&codes, Ok(known) if known.is_empty()) {
+                        break;
+                    }
+                    thread::sleep(*pause);
+                    codes = client.codes();
+                }
+                codes
+            },
             move |controller, codes| {
                 controller.fetching_codes = false;
                 match codes {
@@ -1920,9 +1937,14 @@ impl Controller {
 
     fn status_loaded(&mut self, status: Status) {
         let changed = self.status.as_ref() != Some(&status);
+        let changes = status.changes;
         self.status = Some(status);
         if changed {
             self.ui(Update::StatusChanged);
+        }
+        if changes != self.changes_shown && self.entries_shown && (self.window.visible || self.main.visible) && !self.loading_entries && !self.reading_value && !self.typing_active {
+            self.changes_shown = changes;
+            self.load_entries(true);
         }
     }
 
@@ -3076,6 +3098,7 @@ impl Controller {
         self.refreshing = false;
         self.refresh_again = false;
         self.entries_shown = false;
+        self.changes_shown = None;
         self.reading_value = false;
         self.locking = true;
         self.ui(Update::Loading(false));
@@ -4265,6 +4288,7 @@ mod tests {
             hidden: false,
             hidden_status: None,
             joined_through: None,
+            changes: None,
         });
         let state = controller.tray_state(1_000_000);
         assert_eq!(state.icon, crate::tray::ICON_LOCKED, "a locked client stays locked even when the daemon reports a sync problem");
@@ -4296,6 +4320,7 @@ mod tests {
             hidden: false,
             hidden_status: None,
             joined_through: None,
+            changes: None,
         });
         controller.tray_action("open");
         let events = updates(&controller.take_effects());
@@ -4335,6 +4360,26 @@ mod tests {
         controller.load_entries(true);
         assert!(controller.refresh_again);
         assert!(controller.take_effects().is_empty());
+    }
+
+    #[test]
+    fn an_entry_added_elsewhere_appears_in_an_open_window() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.load_entries(false);
+        fixture.settle();
+        let known = fixture.controller.client.entries().unwrap().0.len();
+        for (added, main) in [(1, true), (2, false)] {
+            fixture.controller.main.visible = main;
+            fixture.controller.window.visible = !main;
+            let saved = fixture._daemon.as_ref().unwrap().unlocked(&[json!({ "op": "create", "kind": "login", "fields": [{ "name": "title", "value": format!("Elsewhere {added}") }] })]);
+            assert!(saved.get("ok").is_some(), "{saved}");
+            fixture.controller.refresh_status();
+            let events = updates(&fixture.settle());
+            assert!(events.contains(&format!("entries {}", known + added)), "{events:?}");
+        }
+        fixture.controller.refresh_status();
+        let events = updates(&fixture.settle());
+        assert!(!events.iter().any(|update| update.starts_with("entries")), "nothing changed, so nothing is read again: {events:?}");
     }
 
     #[test]
@@ -5849,6 +5894,7 @@ mod tests {
             hidden: true,
             hidden_status: None,
             joined_through: None,
+            changes: None,
         });
         let client = fixture.controller.client.clone();
         client
@@ -5899,6 +5945,7 @@ mod tests {
             hidden: true,
             hidden_status: None,
             joined_through: None,
+            changes: None,
         });
         assert!(fixture.controller.hidden_space(), "the hook follows the open space");
         fixture.controller.load_entries(false);

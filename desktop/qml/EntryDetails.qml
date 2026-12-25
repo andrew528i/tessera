@@ -11,6 +11,7 @@ ColumnLayout {
     property var fields: []
     property var attachments: []
     property string totpCode: ""
+    property string awaitedCode: ""
     property int totpPeriod: 30
     property double now: Date.now() / 1000
     readonly property int remaining: !!entry.hasTotp && expiresAt > 0 ? Math.max(0, Math.ceil(expiresAt - now)) : 0
@@ -100,7 +101,11 @@ ColumnLayout {
             showCardPage(1)
         }
     }
-    onVisibleChanged: if (!visible) shareNetworkDialog.close()
+    onVisibleChanged: if (!visible) {
+        shareNetworkDialog.close()
+        awaitedCode = ""
+    }
+    onTotpShownChanged: Qt.callLater(copyAwaitedCode)
     onFieldsLoadedChanged: if (!fieldsLoaded) shareNetworkDialog.close()
 
     Connections {
@@ -227,9 +232,20 @@ ColumnLayout {
         copyRequested(value, message, validUntil, sensitive)
     }
 
+    function copyAwaitedCode() {
+        const path = awaitedCode
+        if (totpShown && path) {
+            awaitedCode = ""
+            if (path === entry.path) {
+                copyAndMark("totp", copyTotp)
+            }
+        }
+    }
+
     function copyTotp() {
         updateRemaining()
         if (loading || !totpCode || (expiresAt > 0 && Date.now() / 1000 >= expiresAt)) {
+            awaitedCode = entry.path || ""
             return false
         }
         copyValue(totpCode, qsTr("Code copied. The clipboard clears in %n seconds.", "", details.clipboardSeconds), expiresAt, true)
@@ -973,7 +989,6 @@ ColumnLayout {
                             id: totpCopyAction
                             objectName: "detailsTotpCopyButton"
                             iconName: "copy"
-                            enabled: details.totpShown
                             confirmed: details.copiedKey === (details.entry.path || "") + "\n" + "totp"
                             onClicked: details.copyAndMark("totp", () => details.copyTotp())
                             hint: totpCopyAction.confirmed ? qsTr("%1 copied").arg(qsTr("One-time code")) : qsTr("Copy %1").arg(qsTr("One-time code"))

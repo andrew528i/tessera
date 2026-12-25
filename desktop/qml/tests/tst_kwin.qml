@@ -160,6 +160,7 @@ TestCase {
             kwin.typing = ""
             kwin.pass(1000)
             compare(pointer(), [policy, policy > 0], "the person's own setting is back")
+            kwin.pass(5000)
             compare(kwin.timers.length, 0)
         }
     }
@@ -179,6 +180,29 @@ TestCase {
         again.close(second, login)
         again.pass(1000)
         compare(again.options.focusPolicy, 1)
+    }
+
+    function test_a_setting_chosen_meanwhile_is_kept_and_click_is_never_taken_for_the_persons_own() {
+        const login = kwinWindow("login", "Sign in", "firefox")
+        const kwin = overlayOver([login], 1)
+        kwin.options.focusPolicy = 2
+        kwin.options.configChanged.emit()
+        compare(kwin.options.focusPolicy, 0)
+        kwin.typing = "login"
+        kwin.close(kwin.quick, login)
+        kwin.pass(50)
+        const second = tesseraWindow("second", 580, true)
+        kwin.open(second)
+        kwin.pass(50)
+        kwin.close(second, login)
+        kwin.pass(150)
+        const third = tesseraWindow("third", 580, true)
+        kwin.open(third)
+        kwin.pass(3000)
+        kwin.typing = ""
+        kwin.close(third, login)
+        kwin.pass(1000)
+        compare(kwin.options.focusPolicy, 2, "opened three times while typing ends")
     }
 
     function test_typing_gives_the_focus_back_to_its_window_until_the_person_leaves() {

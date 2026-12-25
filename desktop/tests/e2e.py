@@ -1209,10 +1209,14 @@ def run(binary, daemon, fixture):
         if not code_labels:
             raise Failure(f"no one-time code is shown in the quick details: {app.labels(qframe)}")
         shown_code = code_labels[0].replace(" ", "")
-        app.details_copy("One-time code", scope=qframe)
+        copy_code = wait("the quick code copy button", lambda: app.find("button", "Copy One-time code", scope=qframe), 8.0)
+        app.dismiss_messages(qframe)
+        area = app.extents(copy_code)
+        time.sleep(30 - time.time() % 30 + 0.05)
+        app.x11.click(area.x + area.width // 2, area.y + area.height // 2)
         wait("the quick code copy", lambda: "Code copied" in " ".join(app.labels(qframe)), 8.0)
         copied_code = app.clipboard()
-        if copied_code != shown_code and copied_code not in {totp_code("KRSXG5CTMVRXEZLU"), totp_code("KRSXG5CTMVRXEZLU", period=30)}:
+        if copied_code not in {totp_code("KRSXG5CTMVRXEZLU"), totp_code("KRSXG5CTMVRXEZLU", period=30)}:
             raise Failure(f"the quick window copied {copied_code!r} instead of the one-time code {shown_code!r}")
         app.click_found("button", "Open in window", scope=qframe)
         wait("the quick window to close from Open in window", lambda: not app.quick_visible(), 8.0)

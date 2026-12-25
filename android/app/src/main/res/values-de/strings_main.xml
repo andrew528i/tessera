@@ -7,7 +7,6 @@
     <string name="start_import">Von einem anderen Passwortmanager umziehen?</string>
     <string name="start_join">Ich nutze Tessera schon auf einem anderen Gerät</string>
     <string name="start_restore">Aus einem Backup wiederherstellen</string>
-    <string name="start_device_name">Name dieses Smartphones</string>
 
     <string name="restore_subtitle">Holt den Tresor aus einer Tessera-Sicherungsdatei zurück. Danach lassen sich weitere Geräte hinzufügen.</string>
     <string name="restore_choose">Backup-Datei auswählen</string>
@@ -40,6 +39,8 @@
     <string name="restore_wrong_password">Dieses Passwort öffnet das Backup nicht.</string>
     <string name="steps_title">Nächste Schritte</string>
     <string name="steps_hide">Ausblenden</string>
+    <string name="steps_close">Nicht mehr anbieten</string>
+    <string name="steps_show">Nächste Schritte anzeigen</string>
     <string name="steps_fill_title">Autofill einschalten</string>
     <string name="steps_device_text">Die Passwörter auch auf dem Computer oder einem anderen Telefon, immer synchron.</string>
     <string name="steps_import_text">Aus einem anderen Passwort-Manager oder einem Browser importieren.</string>

@@ -91,6 +91,7 @@ import dev.panzer.tessera.data.WebsiteIcons
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.data.generator
 import dev.panzer.tessera.data.passwordLength
+import dev.panzer.tessera.ui.components.ALL_GROUPS
 import dev.panzer.tessera.ui.components.Avatar
 import dev.panzer.tessera.ui.components.Divider
 import dev.panzer.tessera.ui.components.EntryChoice
@@ -167,6 +168,7 @@ fun SettingsScreen(
     onPermissions: () -> Unit,
     onJournal: () -> Unit,
     onImport: () -> Unit,
+    onNextSteps: () -> Unit,
     onHiddenSpaces: () -> Unit,
     onMessage: (String) -> Unit,
     openChangePassword: Boolean = false,
@@ -358,6 +360,21 @@ fun SettingsScreen(
                             tag = "permissions",
                         )
                         Divider()
+                        if (rememberHiddenSteps(settings, entries.isEmpty())) {
+                            SettingRow(
+                                stringResource(R.string.steps_show),
+                                null,
+                                onClick = {
+                                    scope.launch(Dispatchers.Main.immediate) {
+                                        app.settings.showSteps()
+                                        app.filters.group.value = ALL_GROUPS
+                                        onNextSteps()
+                                    }
+                                },
+                                tag = "showSteps",
+                            )
+                            Divider()
+                        }
                         if (!biometric.available) {
                             SettingRow(
                                 title = stringResource(R.string.settings_biometric),

@@ -7,7 +7,6 @@
     <string name="start_import">Перейти из другого менеджера паролей?</string>
     <string name="start_join">Я уже пользуюсь Tessera на другом устройстве</string>
     <string name="start_restore">Восстановить из резервной копии</string>
-    <string name="start_device_name">Название этого телефона</string>
 
     <string name="restore_subtitle">Верните хранилище из файла резервной копии Tessera. Потом к нему можно добавить другие устройства.</string>
     <string name="restore_choose">Выбрать файл резервной копии</string>
@@ -40,6 +39,8 @@
     <string name="restore_wrong_password">Этот пароль не открывает резервную копию.</string>
     <string name="steps_title">Что дальше</string>
     <string name="steps_hide">Скрыть</string>
+    <string name="steps_close">Больше не предлагать</string>
+    <string name="steps_show">Показать, что дальше</string>
     <string name="steps_fill_title">Включите автозаполнение</string>
     <string name="steps_device_text">Ваши пароли и на компьютере или другом телефоне, всегда синхронно.</string>
     <string name="steps_import_text">Импортируйте их из другого менеджера паролей или браузера.</string>

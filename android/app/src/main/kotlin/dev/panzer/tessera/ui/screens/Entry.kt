@@ -292,7 +292,7 @@ private fun CreateScreen(importing: Boolean, onBack: () -> Unit, onCreated: () -
             )
         }
         error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("createError")) }
-        PrimaryButton(text = stringResource(if (importing) R.string.create_button_import else R.string.create_button), onClick = { create() }, busy = busy, tag = "create")
+        PrimaryButton(text = stringResource(if (importing) R.string.create_button_import else R.string.create_button), onClick = { create() }, modifier = Modifier.fillMaxWidth(), busy = busy, tag = "create")
     }
 }
 
@@ -412,13 +412,13 @@ private fun RestoreScreen(onBack: () -> Unit, onRestored: () -> Unit) {
             insist = true,
         )
         error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("restoreError")) }
-        PrimaryButton(text = stringResource(R.string.restore_button), onClick = { restore() }, busy = busy, tag = "restore")
+        PrimaryButton(text = stringResource(R.string.restore_button), onClick = { restore() }, modifier = Modifier.fillMaxWidth(), busy = busy, tag = "restore")
     }
 }
 
 private const val MIN_PASSWORD = 8
 
-private fun phoneName(): String = Build.MODEL?.trim()?.ifEmpty { null } ?: "Phone"
+internal fun phoneName(): String = Build.MODEL?.trim()?.ifEmpty { null } ?: "Phone"
 
 internal suspend fun keepFingerprint(activity: FragmentActivity, settings: AppSettings?, renew: Boolean = false) {
     val app = TesseraApplication.of(activity)
@@ -503,7 +503,7 @@ internal fun PasswordOnce(activity: FragmentActivity, onConfirmed: () -> Unit) {
         problem = if (throttle.active) stringResource(R.string.error_throttled, throttle.seconds) else error,
         insist = true,
     )
-    PrimaryButton(text = stringResource(R.string.setup_continue), onClick = { confirm() }, enabled = !throttle.active, busy = busy, tag = "onceConfirm")
+    PrimaryButton(text = stringResource(R.string.setup_continue), onClick = { confirm() }, modifier = Modifier.fillMaxWidth(), enabled = !throttle.active, busy = busy, tag = "onceConfirm")
 }
 
 @Composable

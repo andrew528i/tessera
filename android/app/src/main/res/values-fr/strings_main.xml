@@ -7,7 +7,6 @@
     <string name="start_import">Vous venez d’un autre gestionnaire de mots de passe ?</string>
     <string name="start_join">J\'utilise déjà Tessera sur un autre appareil</string>
     <string name="start_restore">Restaurer une sauvegarde</string>
-    <string name="start_device_name">Nom de ce téléphone</string>
 
     <string name="restore_subtitle">Récupérez votre coffre à partir d’un fichier de sauvegarde Tessera. Ensuite, vous pourrez y ajouter vos autres appareils.</string>
     <string name="restore_choose">Choisir le fichier de sauvegarde</string>
@@ -40,6 +39,8 @@
     <string name="restore_wrong_password">Ce mot de passe n’ouvre pas la sauvegarde.</string>
     <string name="steps_title">Étapes suivantes</string>
     <string name="steps_hide">Masquer</string>
+    <string name="steps_close">Ne plus proposer</string>
+    <string name="steps_show">Afficher les étapes suivantes</string>
     <string name="steps_fill_title">Activez la saisie automatique</string>
     <string name="steps_device_text">Vos mots de passe aussi sur votre ordinateur ou un autre téléphone, toujours synchronisés.</string>
     <string name="steps_import_text">Importez-les depuis un autre gestionnaire de mots de passe ou un navigateur.</string>

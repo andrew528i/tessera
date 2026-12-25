@@ -7,7 +7,6 @@
     <string name="start_import">Przechodzisz z innego menedżera haseł?</string>
     <string name="start_join">Tessera jest już używana na innym urządzeniu</string>
     <string name="start_restore">Przywróć z kopii zapasowej</string>
-    <string name="start_device_name">Nazwa tego telefonu</string>
 
     <string name="restore_subtitle">Przywróć swój sejf z pliku kopii zapasowej Tessera. Potem możesz dodać do niego inne urządzenia.</string>
     <string name="restore_choose">Wybierz plik kopii zapasowej</string>
@@ -40,6 +39,8 @@
     <string name="restore_wrong_password">To hasło nie otwiera kopii zapasowej.</string>
     <string name="steps_title">Następne kroki</string>
     <string name="steps_hide">Ukryj</string>
+    <string name="steps_close">Nie proponuj ponownie</string>
+    <string name="steps_show">Pokaż następne kroki</string>
     <string name="steps_fill_title">Włącz autouzupełnianie</string>
     <string name="steps_device_text">Twoje hasła także na komputerze lub innym telefonie, zawsze zsynchronizowane.</string>
     <string name="steps_import_text">Zaimportuj je z innego menedżera haseł lub przeglądarki.</string>

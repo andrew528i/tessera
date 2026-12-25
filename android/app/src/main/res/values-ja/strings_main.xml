@@ -7,7 +7,6 @@
     <string name="start_import">別のパスワード管理アプリから移行しますか？</string>
     <string name="start_join">別のデバイスで Tessera を使用中</string>
     <string name="start_restore">バックアップから復元</string>
-    <string name="start_device_name">このスマートフォンの名前</string>
 
     <string name="restore_subtitle">Tessera のバックアップファイルから保管庫を復元します。その後、ほかのデバイスを追加できます。</string>
     <string name="restore_choose">バックアップファイルを選択</string>
@@ -40,6 +39,8 @@
     <string name="restore_wrong_password">このパスワードではバックアップを開けません。</string>
     <string name="steps_title">次のステップ</string>
     <string name="steps_hide">非表示</string>
+    <string name="steps_close">今後は表示しない</string>
+    <string name="steps_show">次のステップを表示</string>
     <string name="steps_fill_title">自動入力をオンにする</string>
     <string name="steps_device_text">パソコンや別のスマートフォンでも同じパスワードを、常に同期して。</string>
     <string name="steps_import_text">ほかのパスワード管理アプリやブラウザーから取り込みます。</string>

@@ -7,7 +7,6 @@
     <string name="start_import">¿Vienes de otro gestor de contraseñas?</string>
     <string name="start_join">Ya uso Tessera en otro dispositivo</string>
     <string name="start_restore">Restaurar desde una copia de seguridad</string>
-    <string name="start_device_name">Nombre de este teléfono</string>
 
     <string name="restore_subtitle">Recupera tu bóveda desde un archivo de copia de seguridad de Tessera. Después podrás añadir tus otros dispositivos.</string>
     <string name="restore_choose">Elegir el archivo de copia de seguridad</string>
@@ -40,6 +39,8 @@
     <string name="restore_wrong_password">Esta contraseña no abre la copia de seguridad.</string>
     <string name="steps_title">Próximos pasos</string>
     <string name="steps_hide">Ocultar</string>
+    <string name="steps_close">No volver a ofrecer</string>
+    <string name="steps_show">Mostrar los próximos pasos</string>
     <string name="steps_fill_title">Activa el autocompletado</string>
     <string name="steps_device_text">Tus contraseñas también en tu ordenador o en otro teléfono, siempre sincronizadas.</string>
     <string name="steps_import_text">Impórtalas desde otro gestor de contraseñas o un navegador.</string>

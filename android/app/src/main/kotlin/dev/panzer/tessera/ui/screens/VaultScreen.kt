@@ -392,6 +392,12 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
                                 NextSteps(
                                     steps,
                                     onStep = onStep,
+                                    onClose = { step ->
+                                        scope.launch(Dispatchers.Main.immediate) {
+                                            if (step == NextStep.Autofill) app.settings.decline(Grants(context).missing)
+                                            app.settings.closeStep(step.name)
+                                        }
+                                    },
                                     onHide = {
                                         scope.launch(Dispatchers.Main.immediate) {
                                             app.settings.decline(Grants(context).missing)

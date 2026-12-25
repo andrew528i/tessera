@@ -2,7 +2,6 @@ package dev.panzer.tessera.ui.screens
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -172,9 +171,9 @@ private fun ColumnScope.NetworkHint(obstacle: NetworkObstacle, scanned: Boolean)
                 Text(stringResource(R.string.hint_goes_on), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
             }
             if (obstacle == NetworkObstacle.NOT_ALLOWED) {
-                PrimaryButton(text = stringResource(R.string.hint_allow), onClick = { asking.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) }, tag = "hintAllow")
+                PrimaryButton(text = stringResource(R.string.hint_allow), onClick = { asking.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) }, modifier = Modifier.fillMaxWidth(), tag = "hintAllow")
             } else {
-                OutlinedButton(stringResource(R.string.hint_open_wifi), onClick = { LocalNetwork.choose(context) }, tag = "hintWifi")
+                OutlinedButton(stringResource(R.string.hint_open_wifi), onClick = { LocalNetwork.choose(context) }, modifier = Modifier.fillMaxWidth(), tag = "hintWifi")
             }
         }
     }
@@ -229,7 +228,6 @@ fun JoinScreen(initialLink: String?, onBack: () -> Unit) {
     var way by rememberSaveable { mutableStateOf(if (initialLink.isNullOrBlank()) Way.Scan else Way.Link) }
     var link by rememberSaveable { mutableStateOf(initialLink.orEmpty()) }
     var linkTouched by remember { mutableStateOf(false) }
-    var name by rememberSaveable { mutableStateOf(Build.MODEL ?: "Phone") }
     var scanning by remember { mutableStateOf(false) }
     var round by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
@@ -251,7 +249,7 @@ fun JoinScreen(initialLink: String?, onBack: () -> Unit) {
                 while (!newDevice && vault.networkMissing() != null) delay(POLL_MILLIS)
                 vault.followNetwork()
                 if (newDevice) error = resources.getString(R.string.join_other_new_device)
-                else vault.pair(link, name.trim().ifEmpty { "Phone" })
+                else vault.pair(link, phoneName())
             }.onFailure {
                 if (it is CancellationException) throw it
                 error = describe(context, it)
@@ -276,7 +274,7 @@ fun JoinScreen(initialLink: String?, onBack: () -> Unit) {
     BackHandler(onBack = leave)
     if (way == Way.Show) {
         LaunchedEffect(Unit) {
-            runCatching { vault.joinStart(name.trim().ifEmpty { "Phone" }) }.onFailure { error = describe(context, it) }
+            runCatching { vault.joinStart(phoneName()) }.onFailure { error = describe(context, it) }
             var found = emptyMap<String, String>()
             val looking = launch { runCatching { vault.nearby.hosts().collect { found = it } } }
             while (error == null) {
@@ -321,11 +319,10 @@ fun JoinScreen(initialLink: String?, onBack: () -> Unit) {
             way == Way.Link -> {
                 Said(stringResource(R.string.join_link_text))
                 missing?.let { NetworkHint(it, scanned = busy) }
-                TesseraTextField(value = link, onValueChange = { link = it; linkTouched = true; error = null }, label = stringResource(R.string.pair_link), monospace = true, tag = "link")
+                TesseraTextField(value = link, onValueChange = { link = it; linkTouched = true; error = null }, label = stringResource(R.string.pair_link), monospace = true, imeAction = ImeAction.Done, onDone = { if (link.isNotBlank()) pair() }, tag = "link")
                 DisabledReason(stringResource(R.string.reason_pair_link), tag = "pairReason", show = link.isBlank() && linkTouched)
-                TesseraTextField(value = name, onValueChange = { name = it }, label = stringResource(R.string.start_device_name), imeAction = ImeAction.Done, onDone = { if (link.isNotBlank()) pair() }, tag = "deviceName")
                 error?.let { Said(it, Palette.danger, "pairError") }
-                PrimaryButton(text = stringResource(R.string.join_button), onClick = { if (link.isBlank()) linkTouched = true else pair() }, busy = busy, tag = "pair")
+                PrimaryButton(text = stringResource(R.string.join_button), onClick = { if (link.isBlank()) linkTouched = true else pair() }, modifier = Modifier.fillMaxWidth(), busy = busy, tag = "pair")
             }
             else -> {
                 Said(stringResource(R.string.join_text), tag = "joinText")
@@ -371,7 +368,7 @@ private fun ColumnScope.Shown(join: JoinInfo?, error: String?, missing: NetworkO
         JoinStage.NO_NETWORK -> Said(stringResource(R.string.join_no_network), Palette.warning, "joinNoNetwork")
         JoinStage.EXPIRED -> {
             Said(stringResource(R.string.join_expired))
-            PrimaryButton(text = stringResource(R.string.devices_show_new_code), onClick = onRenew, tag = "joinRenew")
+            PrimaryButton(text = stringResource(R.string.devices_show_new_code), onClick = onRenew, modifier = Modifier.fillMaxWidth(), tag = "joinRenew")
         }
         JoinStage.CONFIRM -> {
             Headline(stringResource(R.string.join_confirm, host), "joinConfirm")
@@ -516,7 +513,7 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
                 Headline(stringResource(R.string.guest_added, added), "deviceJoined", Palette.synced)
                 Said(stringResource(R.string.guest_added_text, added))
                 Twin(added)
-                PrimaryButton(text = stringResource(R.string.guest_done), onClick = onBack, tag = "guestDone")
+                PrimaryButton(text = stringResource(R.string.guest_done), onClick = onBack, modifier = Modifier.fillMaxWidth(), tag = "guestDone")
             }
             scanning -> {
                 missing?.let { NetworkHint(it, scanned = false) }
@@ -541,7 +538,7 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
                 TesseraTextField(value = link, onValueChange = { link = it; error = null }, label = stringResource(R.string.pair_link), monospace = true, tag = "guestLink")
                 error?.let { Said(it, Palette.danger, "scanError") }
                 DisabledReason(stringResource(R.string.reason_guest_link), tag = "guestLinkReason", show = link.isBlank() && linkTouched)
-                PrimaryButton(text = stringResource(R.string.setup_continue), onClick = { if (link.isBlank()) linkTouched = true else expect(link) }, busy = busy, tag = "guestLinkSubmit")
+                PrimaryButton(text = stringResource(R.string.setup_continue), onClick = { if (link.isBlank()) linkTouched = true else expect(link) }, modifier = Modifier.fillMaxWidth(), busy = busy, tag = "guestLinkSubmit")
             }
             else -> {
                 Said(stringResource(R.string.guest_text), tag = "guestText")

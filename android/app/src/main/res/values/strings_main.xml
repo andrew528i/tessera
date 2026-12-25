@@ -7,7 +7,6 @@
     <string name="start_import">Moving from another password manager?</string>
     <string name="start_join">I already use Tessera on another device</string>
     <string name="start_restore">Restore from a backup</string>
-    <string name="start_device_name">Name of this phone</string>
 
     <string name="restore_subtitle">Bring back your vault from a Tessera backup file. Afterwards you can add your other devices to it.</string>
     <string name="restore_choose">Choose the backup file</string>
@@ -40,6 +39,8 @@
     <string name="restore_wrong_password">This password does not open the backup.</string>
     <string name="steps_title">Next steps</string>
     <string name="steps_hide">Hide</string>
+    <string name="steps_close">Do not offer this again</string>
+    <string name="steps_show">Show next steps</string>
     <string name="steps_fill_title">Turn on autofill</string>
     <string name="steps_device_text">Your passwords on your computer or another phone too, kept in sync.</string>
     <string name="steps_import_text">Import them from another password manager or a browser.</string>

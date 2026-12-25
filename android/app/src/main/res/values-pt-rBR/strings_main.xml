@@ -7,7 +7,6 @@
     <string name="start_import">Migrando de outro gerenciador de senhas?</string>
     <string name="start_join">Já uso o Tessera em outro dispositivo</string>
     <string name="start_restore">Restaurar de um backup</string>
-    <string name="start_device_name">Nome deste celular</string>
 
     <string name="restore_subtitle">Recupere seu cofre a partir de um arquivo de backup do Tessera. Depois você pode adicionar seus outros dispositivos.</string>
     <string name="restore_choose">Escolher o arquivo de backup</string>
@@ -40,6 +39,8 @@
     <string name="restore_wrong_password">Esta senha não abre o backup.</string>
     <string name="steps_title">Próximos passos</string>
     <string name="steps_hide">Ocultar</string>
+    <string name="steps_close">Não oferecer novamente</string>
+    <string name="steps_show">Mostrar os próximos passos</string>
     <string name="steps_fill_title">Ative o preenchimento automático</string>
     <string name="steps_device_text">Suas senhas também no computador ou em outro celular, sempre sincronizadas.</string>
     <string name="steps_import_text">Importe-as de outro gerenciador de senhas ou de um navegador.</string>

@@ -428,6 +428,7 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
                         onPermissions = { navigation.navigate("permissions") },
                         onJournal = { navigation.navigate("journal") },
                         onImport = { navigation.navigate("import") },
+                        onNextSteps = { navigation.popBackStack("vault", inclusive = false) },
                         onHiddenSpaces = { navigation.navigate("hiddenSpaces") },
                         onMessage = message,
                         openChangePassword = changePassword,

@@ -125,7 +125,17 @@ class StartFlowTest {
         compose.onNodeWithTag("nextStep:Device").performScrollTo().performClick()
         waitFor("guestScan")
         compose.onNodeWithTag("back").performClick()
-        waitFor("nextStepsHide")
+        waitFor("nextStepClose:Device")
+        compose.onNodeWithTag("nextStepClose:Device").performScrollTo().performClick()
+        compose.waitUntil(10_000) { !compose.exists("nextStep:Device") }
+        assertTrue("only the closed step goes away", compose.exists("nextStep:Autofill") && compose.exists("nextStep:Import"))
+        compose.activityRule.scenario.recreate()
+        waitFor("nextStep:Autofill")
+        assertTrue("a closed step is remembered", !compose.exists("nextStep:Device"))
+        compose.onNodeWithTag("settings").performClick()
+        waitFor("showSteps")
+        compose.onNodeWithTag("showSteps").performScrollTo().performClick()
+        waitFor("nextStep:Device")
         compose.onNodeWithTag("nextStepsHide").performClick()
         compose.waitUntil(10_000) { !compose.exists("nextSteps") }
         waitFor("emptyVault")

@@ -7,7 +7,6 @@
     <string name="start_import">Passi da un altro gestore di password?</string>
     <string name="start_join">Uso già Tessera su un altro dispositivo</string>
     <string name="start_restore">Ripristina da un backup</string>
-    <string name="start_device_name">Nome di questo telefono</string>
 
     <string name="restore_subtitle">Recupera la tua cassaforte da un file di backup di Tessera. Dopo potrai aggiungere gli altri tuoi dispositivi.</string>
     <string name="restore_choose">Scegli il file di backup</string>
@@ -40,6 +39,8 @@
     <string name="restore_wrong_password">Questa password non apre il backup.</string>
     <string name="steps_title">Prossimi passi</string>
     <string name="steps_hide">Nascondi</string>
+    <string name="steps_close">Non proporre più</string>
+    <string name="steps_show">Mostra i prossimi passi</string>
     <string name="steps_fill_title">Attiva la compilazione automatica</string>
     <string name="steps_device_text">Le tue password anche sul computer o su un altro telefono, sempre sincronizzate.</string>
     <string name="steps_import_text">Importale da un altro gestore di password o da un browser.</string>

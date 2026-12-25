@@ -330,7 +330,7 @@ fun SetupScreen(activity: FragmentActivity, onDone: () -> Unit) {
             )
         }
         Spacer(Modifier.height(8.dp))
-        PrimaryButton(text = stringResource(if (everything) R.string.setup_done else R.string.setup_continue), onClick = finish, tag = "setupDone")
+        PrimaryButton(text = stringResource(if (everything) R.string.setup_done else R.string.setup_continue), onClick = finish, modifier = Modifier.fillMaxWidth(), tag = "setupDone")
     }
 }
 

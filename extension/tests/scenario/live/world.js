@@ -4,6 +4,8 @@ const { FIELDS, SITES } = require("../pages.js");
 const { dice } = require("../dice.js");
 const { pause } = require("./browsers.js");
 
+const FRAME_MILLIS = 200;
+
 class LivePage {
   constructor(chain, { site, kind, shadow = false, trap = null, late = false, search = false, formless = false }) {
     this.chain = chain;
@@ -11,6 +13,7 @@ class LivePage {
     this.kind = kind;
     this.options = { shadow, trap, late, search, formless };
     this.uid = null;
+    this.nonce = String(Math.random());
     this.builds = 0;
     this.touchedAt = 0;
     this.outcome = "next";
@@ -116,7 +119,7 @@ class LiveTab {
     this.sent = 0;
     this.menu = null;
     const options = encodeURIComponent(JSON.stringify({ site: page.site, kind: page.kind, ...page.options }));
-    await this.browser.open(`${SITES[page.site].url}/page.html?run=${this.world.run}&${Math.random()}#${options}`);
+    await this.browser.open(`${SITES[page.site].url}/page.html?run=${this.world.run}&nonce=${page.nonce}#${options}`);
     await this.look();
   }
 
@@ -125,7 +128,7 @@ class LiveTab {
       return;
     }
     const seen = await this.browser.run("window.scenario ? window.scenario.look() : null").catch(() => null);
-    if (!seen) {
+    if (!seen || (this.page.uid === null && seen.nonce !== this.page.nonce)) {
       return;
     }
     const { chain } = this.page;
@@ -198,6 +201,7 @@ class LiveTab {
 
   async type(text) {
     await this.browser.type(text);
+    await pause(this.focused()?.key.startsWith("frame-") ? FRAME_MILLIS : 0);
     await this.look();
   }
 

@@ -61,7 +61,7 @@
         fields.push(...state.fields.map((field) => ({ ...field, key: `frame-${field.key}`, group: "frame", box: { ...field.box, left: field.box.left + outer.left + 1, top: field.box.top + outer.top + 1 } })));
       }
     }
-    return { uid, site: page.site, kind: page.kind, options: page.options, builds: page.builds, sent, fields, buttons: page.buttons().map((button) => ({ text: button.textContent, box: button.getBoundingClientRect().toJSON() })) };
+    return { uid, nonce: new URLSearchParams(location.search).get("nonce"), site: page.site, kind: page.kind, options: page.options, builds: page.builds, sent, fields, buttons: page.buttons().map((button) => ({ text: button.textContent, box: button.getBoundingClientRect().toJSON() })) };
   }
 
   const known = (key) => page.known[Number(key.split("-")[1])];

@@ -4955,4 +4955,20 @@ TestCase {
         fake.undoAvailable = false
         main.showMessage("", false)
     }
+
+    function test_ages_go_on_while_nothing_else_changes() {
+        const past = Date.now()
+        fake.info = Object.assign({}, fake.info, { "now": undefined, "vault": true, "unlocked": true, "offline": [] })
+        main.reloadStatus()
+        main.clock = past
+        compare(main.timeAgo(past), "just now")
+        main.selectSection("devices")
+        settle()
+        const page = named("devicesView")
+        const device = { "name": "Laptop", "seen": past }
+        compare(page.lastContact(device), "Online now")
+        main.clock = past + 20 * 60 * 1000
+        compare(main.timeAgo(past), "20\u00a0min\u00a0ago")
+        compare(page.lastContact(device), "Synced 20\u00a0min\u00a0ago", "a device is not online for ever")
+    }
 }

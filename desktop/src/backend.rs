@@ -1498,7 +1498,6 @@ impl qobject::Backend {
                 "opaqueRows": hidden.opaque_rows,
             }))),
             "syncing": controller.syncing,
-            "now": (controller::epoch() * 1000.0) as u64,
         });
         QString::from(&value.to_string())
     }

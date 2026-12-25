@@ -94,6 +94,8 @@ Window {
     property var chooseTicked: ({})
     property string messageText: ""
     property string undoMessage: ""
+    property double clock: Date.now()
+    readonly property double now: status.now ? Number(status.now) : clock
     property bool taskPending: false
     property bool taskUndo: false
     property bool messageError: false
@@ -350,6 +352,14 @@ Window {
         target: main.api
         ignoreUnknownSignals: true
         function onSystemSchemeChanged() { main.applyTheme() }
+    }
+
+    Timer {
+        interval: 30000
+        repeat: true
+        triggeredOnStart: true
+        running: main.visible
+        onTriggered: main.clock = Date.now()
     }
 
     function roomOf(available, unknown, fallback) {
@@ -1619,7 +1629,7 @@ Window {
     }
 
     function timeAgo(millis, now) {
-        const at = now !== undefined && now !== null ? Number(now) : (main.status.now ? Number(main.status.now) : Date.now())
+        const at = now !== undefined && now !== null ? Number(now) : main.now
         return Groups.ago(Math.max(0, Math.floor((at - millis) / 1000)))
     }
 

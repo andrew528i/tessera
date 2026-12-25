@@ -19,6 +19,7 @@ ColumnLayout {
     property double expiresAt: 0
     property bool rolloverRequested: false
     property bool loading: false
+    property bool holdsHeight: false
     property bool ready: false
     property bool fieldsLoaded: false
     property int maxFieldsHeight: 360
@@ -844,7 +845,7 @@ ColumnLayout {
         id: fieldsFlick
         objectName: "detailsBody"
         Layout.fillWidth: true
-        Layout.fillHeight: details.embedded
+        Layout.fillHeight: details.embedded || details.holdsHeight
         Layout.preferredHeight: details.embedded ? -1 : Math.min(body.implicitHeight, details.maxFieldsHeight)
         contentHeight: body.implicitHeight
         interactive: contentHeight > height

@@ -27,6 +27,8 @@ ApplicationWindow {
     readonly property real menuHeight: moreMenu.visible ? moreButton.mapToItem(panel, 0, moreButton.height).y + moreMenu.implicitHeight + theme.spaceXxl : 0
     readonly property bool endsWithRows: (view === "list" && !unlockVisible || generatedView.visible && generatedView.keptCount > 0) && !statusPanel.visible && !helpReveal.visible
     readonly property real targetHeight: Math.max(42 + 2 * theme.sheetPaddingV, Math.min(fixedHeight, Math.max(mainColumn.implicitHeight + theme.sheetPaddingV + (endsWithRows ? theme.spaceM : theme.sheetPaddingV), dialogHeight + 2 * theme.spaceXxl, menuHeight)))
+    readonly property bool awaitsDetails: view === "details" && entryDetails.loading && !entryDetails.fieldsLoaded
+    property real heightBeforeDetails: 0
     readonly property real panelHeight: Math.ceil(targetHeight)
     property real shownHeight: panelHeight
     property var movingReveals: ({})
@@ -90,7 +92,7 @@ ApplicationWindow {
     property bool undoAvailable: false
     property bool taskPending: false
     property bool taskUndo: false
-    property bool focusFollowsMouse: false
+    property bool desktopReportsFocus: false
     property bool anotherAppActive: Qt.application.state !== Qt.ApplicationActive
     property bool hadFocus: false
     required property var searchEntries
@@ -122,6 +124,8 @@ ApplicationWindow {
     property bool detailsAfterReload: false
     property bool discardArmed: false
     property double hiddenAt: 0
+    property string openedEntryPath: ""
+    property real highlightedBefore: 0
     property string rememberedEntryPath: ""
     property double rememberedEntryTime: 0
     property string usedEntryPath: ""
@@ -198,7 +202,7 @@ ApplicationWindow {
     signal searchEdited(string text)
     signal unlockRequested(string password)
     signal lockRequested()
-    signal closeRequested()
+    signal closeRequested(string reason)
     signal setupRequested()
     signal undoRequested()
     signal copyOfferAccepted()
@@ -449,7 +453,7 @@ ApplicationWindow {
         case "toggle-master": showMasterPassword = !showMasterPassword; break
         case "help": toggleHelp(); break
         case "lock": lockRequested(); break
-        case "close": closeRequested(); break
+        case "close": closeRequested("the Close action"); break
         }
     }
 
@@ -627,7 +631,7 @@ ApplicationWindow {
         if (helpVisible) {
             hideHelp()
         } else if (unlockVisible) {
-            closeRequested()
+            closeRequested("Escape")
         } else if (view === "editor") {
             entryForm.dismiss()
         } else if (view === "generated" && generatedView.deleteId) {
@@ -650,7 +654,7 @@ ApplicationWindow {
         } else if (currentTag) {
             selectTag(currentTag)
         } else {
-            closeRequested()
+            closeRequested("Escape")
         }
     }
 
@@ -674,6 +678,16 @@ ApplicationWindow {
     readonly property var loginSlots: ["username", "password", "totp"]
     readonly property var cardSlots: ["card.number", "card.expiry", "card.cvv", "card.holder", "card.pin"]
 
+    function justChanged() {
+        const newest = allEntries.reduce((latest, entry) => !latest || (entry.modified || 0) > (latest.modified || 0) ? entry : latest, null)
+        return newest && Date.now() - (newest.modified || 0) < 300000 ? newest : null
+    }
+
+    function changedSinceHighlight() {
+        const changed = justChanged()
+        return changed !== null && changed.modified > highlightedBefore
+    }
+
     function rememberUse(path) {
         usedEntryPath = path
         usedEntryTime = Date.now()
@@ -685,7 +699,8 @@ ApplicationWindow {
             currentGroup = ""
             currentTag = ""
         }
-        pendingEntryPath = recentEntryPath()
+        highlightedBefore = Math.max(rememberedEntryTime, usedEntryTime)
+        pendingEntryPath = changedSinceHighlight() ? "" : recentEntryPath()
         list.currentIndex = -1
         search.text = searchText
         status = pendingTotpImport ? qsTr("QR scanned. Select an entry and press Enter to add or replace its TOTP.") : ""
@@ -698,6 +713,7 @@ ApplicationWindow {
         raise()
         requestActivate()
         reloadModel()
+        openedEntryPath = currentEntry() ? currentEntry().path : ""
         Qt.callLater(function() {
             focusCurrentField()
             search.selectAll()
@@ -790,6 +806,11 @@ ApplicationWindow {
             status = pendingTotpImport ? qsTr("QR scanned. Select an entry and press Enter to add or replace its TOTP.") : ""
             statusError = false
         }
+        const untouched = openedEntryPath && currentEntry() && currentEntry().path === openedEntryPath && !search.text
+        if (untouched && changedSinceHighlight()) {
+            list.currentIndex = -1
+        }
+        openedEntryPath = ""
         reloadModel()
         validateEditor()
         Qt.callLater(focusCurrentField)
@@ -932,6 +953,7 @@ ApplicationWindow {
 
     function ranked(list, query, byRecent) {
         const context = Search.windowContext(targetContext)
+        const changed = byRecent && !query.trim() ? justChanged() : null
         const candidates = list.map(entry => ({
             "path": entry.path || "",
             "title": entry.title || "",
@@ -940,7 +962,7 @@ ApplicationWindow {
             "group": entry.group || "",
             "tags": entry.tags || "",
             "touched": byRecent ? Math.round((entry.recent || 0) * 1000) : 0,
-            "boost": Search.contextScore(entry, context)
+            "boost": Math.max(Search.contextScore(entry, context), changed && entry.path === changed.path ? Search.JUST_CHANGED : 0)
         }))
         return searchEntries(candidates, query).map(index => list[index])
     }
@@ -1264,6 +1286,7 @@ ApplicationWindow {
         entryDetails.fieldsLoaded = false
         entryDetails.ready = false
         entryDetails.loading = true
+        heightBeforeDetails = panelHeight
         detailsError = ""
         entryDetails.loadError = ""
         hideHelp()
@@ -1628,12 +1651,12 @@ ApplicationWindow {
     }
 
     function deactivated() {
-        if (!focusFollowsMouse) {
-            focusLost()
+        if (!desktopReportsFocus) {
+            focusLost("it is no longer the active window")
         }
     }
 
-    function focusLost() {
+    function focusLost(reason) {
         if (!hadFocus || !visible || loading || savingEntry || (view === "details" && entryDetails.passkeyExporting) || (view === "importExport" && importExportView.fileDialogRequest !== 0)) {
             return
         }
@@ -1641,17 +1664,17 @@ ApplicationWindow {
             return
         }
         if (helpVisible) {
-            Qt.callLater(closeIfAnotherAppIsActive)
+            Qt.callLater(closeIfAnotherAppIsActive, reason)
             return
         }
         hadFocus = false
-        closeRequested()
+        closeRequested(reason)
     }
 
-    function closeIfAnotherAppIsActive() {
+    function closeIfAnotherAppIsActive(reason) {
         if (visible && anotherAppActive) {
             hadFocus = false
-            closeRequested()
+            closeRequested(reason)
         }
     }
 
@@ -1798,6 +1821,8 @@ ApplicationWindow {
             EntryDetails {
                 id: entryDetails
                 objectName: "entryDetails"
+                holdsHeight: window.awaitsDetails
+                Layout.minimumHeight: holdsHeight ? window.heightBeforeDetails - 2 * theme.sheetPaddingV : 0
                 shortcuts: ({ "copy": copyPrimaryShortcut.nativeText, "copyTotp": copyTotpShortcut.nativeText, "back": escapeShortcut.nativeText, "openWindow": openWindowShortcut.nativeText, "edit": editShortcut.nativeText, "history": historyShortcut.nativeText })
                 cardFace: window.cardFace
                 maxDialogHeight: window.fixedHeight

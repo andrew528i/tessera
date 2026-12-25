@@ -342,7 +342,7 @@ ColumnLayout {
             readonly property bool deleting: generated.deleteId === id
             objectName: "kept:" + index
             width: keptList.width
-            height: generated.rowHeight
+            height: Math.max(generated.rowHeight, Math.ceil(keptTexts.implicitHeight) + 2 * theme.spaceS)
             radius: theme.radiusM
             color: selected ? theme.selection : rowMouse.pressed ? theme.mid : rowMouse.containsMouse ? theme.midlight : "transparent"
 
@@ -379,6 +379,7 @@ ColumnLayout {
                     size: 30
                 }
                 ColumnLayout {
+                    id: keptTexts
                     Layout.fillWidth: true
                     spacing: theme.spaceXxs
 

@@ -857,7 +857,7 @@
     } else if (event.key === "Enter" && at.localName === "input" && state.elements.includes(at)) {
       submitting(at.form, false);
     }
-    if (event.composedPath()[0] !== state.field) {
+    if (at !== state.field || at.localName !== "input") {
       return;
     }
     const plain = !event.ctrlKey && !event.metaKey && !event.shiftKey;

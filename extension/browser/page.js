@@ -42,7 +42,8 @@ function tesseraPage(mode, origin, signature, values) {
   walk(document);
   const inputs = fields.filter(shown).slice(0, 200);
   const kind = (field) => (field.localName === "select" ? "select" : field.type);
-  const signed = inputs.map((field) => [kind(field), field.name, field.id].join("\u0001")).join("\u0002");
+  const page = (globalThis.tesseraDocument ??= crypto.randomUUID());
+  const signed = [page, ...inputs.map((field) => [kind(field), field.name, field.id].join("\u0001"))].join("\u0002");
   const containers = [];
   const group = (field) => {
     if (field.form) {
@@ -167,6 +168,7 @@ function tesseraPage(mode, origin, signature, values) {
     }));
     return {
       origin: top,
+      document: page,
       signature: signed,
       form: {
         fields: described,

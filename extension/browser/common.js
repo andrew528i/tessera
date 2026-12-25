@@ -2,6 +2,7 @@
 
 const HOST = "dev.panzer.tessera";
 const CLEAR_SECONDS = 15;
+const ANSWER_MILLIS = 12 * 1000;
 const GUIDE = "https://github.com/andrew528i/tessera/blob/master/docs/browser.md";
 const extension = globalThis.browser ?? globalThis.chrome;
 const text = (name, ...values) => extension.i18n.getMessage(name, values);
@@ -43,11 +44,17 @@ async function browserName() {
 }
 
 async function ask(message) {
+  let timer = 0;
   try {
     const request = message.op === "judge" ? message : { ...message, token: await pairingKey() };
-    return (await extension.runtime.sendNativeMessage(HOST, request)) ?? { error: "failed" };
+    const late = new Promise((done) => {
+      timer = setTimeout(() => done({ error: "failed" }), ANSWER_MILLIS);
+    });
+    return (await Promise.race([extension.runtime.sendNativeMessage(HOST, request), late])) ?? { error: "failed" };
   } catch {
     return { error: "missing" };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -63,14 +70,14 @@ async function inPage(tabId, ...args) {
 const SETTLE_POLL_MILLIS = 150;
 const SETTLE_MOST_MILLIS = 2000;
 
-async function settledPage(tabId, origin) {
+async function settledPage(tabId, origin, document) {
   const deadline = Date.now() + SETTLE_MOST_MILLIS;
   let last = null;
   let steady = 0;
   while (Date.now() < deadline) {
     await new Promise((done) => setTimeout(done, SETTLE_POLL_MILLIS));
     const page = await inPage(tabId, "describe");
-    if (!page || page.origin !== origin) {
+    if (!page || page.origin !== origin || page.document !== document) {
       return null;
     }
     steady = last && page.signature === last.signature ? steady + 1 : 0;
@@ -103,9 +110,9 @@ function fillRequest(origin, login, page, anchor, card) {
   return request;
 }
 
-async function fillTab(tabId, origin, login, { anchor = null, card = false } = {}) {
+async function fillTab(tabId, origin, login, { anchor = null, card = false, document = null } = {}) {
   let page = await inPage(tabId, "describe");
-  if (!page || page.origin !== origin) {
+  if (!page || page.origin !== origin || (document && page.document !== document)) {
     return "changed";
   }
   const reply = await ask(fillRequest(origin, login, page, anchor, card));
@@ -122,7 +129,7 @@ async function fillTab(tabId, origin, login, { anchor = null, card = false } = {
     if ((await inPage(tabId, "fill", origin, page.signature, first)) !== true) {
       return "changed";
     }
-    const settled = await settledPage(tabId, origin);
+    const settled = await settledPage(tabId, origin, page.document);
     if (!settled) {
       return "changed";
     }

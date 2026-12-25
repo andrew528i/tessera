@@ -8,7 +8,9 @@ NAME = "saves@example.com"
 
 
 def main():
-    walk = Walk(options(argparse.ArgumentParser(description="Walk what Tessera offers to save: buttons of every kind, sign-ups over an existing login, a sign-in that failed")))
+    parser = argparse.ArgumentParser(description="Walk what Tessera offers to save: buttons of every kind, sign-ups over an existing login, a sign-in that failed")
+    parser.add_argument("--older", action="store_true", help="the helper or the daemon is 1.3.1, which cannot keep a generated password apart")
+    walk = Walk(options(parser))
     b = lambda: walk.b
     english = walk.english
     host = FRESH.split("//")[1]
@@ -131,6 +133,18 @@ def main():
         walk.asked(english("updatedTitle"))
         walk.check("once it is stored the recent list lets it go", made not in recent() and walk.stored(kept) == made, recent())
 
+    def generated_older():
+        walk.clear(FRESH)
+        kept = walk.login("Existing", NAME, "saves-Good-1", FRESH)
+        fresh("register.html")
+        walk.type_into("username", NAME)
+        walk.click("new")
+        walk.seen(lambda view: view["rows"])
+        walk.pick()
+        shown = walk.asked(english("savedTitle"))
+        stored = [walk.stored(entry["id"]) for entry in walk.entries(FRESH)]
+        walk.check("an older Tessera saves the strong password as a new login and says so", shown and walk.value("new") in stored and walk.stored(kept) == "saves-Good-1", (b().notice(), stored))
+
     def failed():
         walk.clear(FRESH)
         kept = walk.login("Good", NAME, "saves-Good-1", FRESH)
@@ -145,7 +159,8 @@ def main():
         notice = b().notice()
         walk.check("the right password typed next takes the old question away", notice is None, notice)
 
-    walk.run([("buttons", buttons), ("keyboard", keyboard), ("not yet", not_yet), ("over existing", over_existing), ("nameless", nameless), ("generated over existing", generated_over_existing), ("generated ignored", generated_ignored), ("failed", failed)])
+    made = [("generated older", generated_older)] if walk.arguments.older else [("generated over existing", generated_over_existing), ("generated ignored", generated_ignored)]
+    walk.run([("buttons", buttons), ("keyboard", keyboard), ("not yet", not_yet), ("over existing", over_existing), ("nameless", nameless), *made, ("failed", failed)])
 
 
 if __name__ == "__main__":

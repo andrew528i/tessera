@@ -189,7 +189,7 @@ async function fill(login) {
   const outcome = await fillTab(view.tab.id, view.origin, login);
   view.busy = false;
   if (outcome === "filled" || outcome === "partly") {
-    await extension.runtime.sendMessage({ op: "filled", tabId: view.tab.id, origin: view.origin, login: { id: login.id, totp: login.totp }, partial: outcome === "partly" }).catch(() => {});
+    await extension.runtime.sendMessage({ op: "filled", tabId: view.tab.id, origin: view.origin, login: { id: login.id, username: login.username, totp: login.totp }, partial: outcome === "partly" }).catch(() => {});
     window.close();
     return;
   }

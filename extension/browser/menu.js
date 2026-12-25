@@ -2,9 +2,10 @@
 
 const token = location.hash.slice(1);
 const UNLOCK_POLL_MILLIS = 1500;
+const WATCH_MILLIS = 1000;
 const node = (id) => document.getElementById(id);
 const pictures = new Map();
-const menu = { items: [], all: null, details: null, query: "", active: -1, pending: 0, enter: false, busy: false, seen: !("isVisible" in IntersectionObserverEntry.prototype) };
+const menu = { items: [], all: null, details: null, query: "", active: -1, pending: 0, enter: false, busy: false, timer: 0, kind: null, last: "", seen: !("isVisible" in IntersectionObserverEntry.prototype) };
 
 function report() {
   const list = node("list");
@@ -166,7 +167,30 @@ function waitForUnlock() {
       node("unlock").focus();
     }
   }
-  setTimeout(load, UNLOCK_POLL_MILLIS);
+  again(load, UNLOCK_POLL_MILLIS);
+}
+
+function again(run, millis) {
+  clearTimeout(menu.timer);
+  menu.timer = setTimeout(run, millis);
+}
+
+async function current() {
+  const op = menu.kind === "generate" ? "menu-state" : "menu-items";
+  return extension.runtime.sendMessage({ op, token }).catch(() => null);
+}
+
+async function watch() {
+  const reply = await current();
+  if (!reply || menu.busy) {
+    return;
+  }
+  const same = menu.kind === "generate" ? !reply.error : JSON.stringify(reply) === menu.last;
+  if (same) {
+    again(watch, WATCH_MILLIS);
+  } else {
+    load();
+  }
 }
 
 async function load() {
@@ -179,6 +203,11 @@ async function load() {
   if (!reply) {
     show("changed");
     return;
+  }
+  if (!reply.locked) {
+    menu.kind = reply.kind ?? null;
+    menu.last = JSON.stringify(reply);
+    again(watch, WATCH_MILLIS);
   }
   if (reply.error) {
     show(reply.error);

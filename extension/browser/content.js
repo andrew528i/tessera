@@ -20,6 +20,10 @@
   const SEEN_MILLIS = 1500;
   const CODE_BOXES = 4;
   const LIKELY = /pass|login|log-in|signin|sign-in|user|email|e-mail|mail|account|ident|phone|otp|one-time|2fa|code|card|cc-|cvc|cvv|csc|expir|логин|почт|пароль|карт|passwort|kennwort|benutzer|correo|contraseña|tarjeta|mot de passe|identifiant|carte|utente|carta|hasło|karta|senha|cartão|パスワード|メール|カード/i;
+  globalThis.tesseraRetire?.();
+  document.querySelectorAll("tessera-inline").forEach((left) => left.remove());
+  const life = new AbortController();
+  const { signal } = life;
   const host = tesseraHost("tessera-inline");
   const shadow = host.attachShadow({ mode: "closed" });
   const style = document.createElement("style");
@@ -31,6 +35,7 @@
     .words strong, .words span { all: initial; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; font: 600 13px/1.35 system-ui, sans-serif; }
     .words strong { white-space: normal; overflow-wrap: anywhere; }
     .words span { color: #626873; font: 12px/1.35 system-ui, sans-serif; }
+    .words .remark { all: initial; margin-top: 4px; color: inherit; font: 12px/1.35 system-ui, sans-serif; overflow-wrap: anywhere; }
     .notice.ask { flex-wrap: wrap; row-gap: 8px; padding: 12px 10px 10px 14px; }
     .notice.ask .words { flex-basis: 100%; }
     .actions { all: initial; display: flex; flex-wrap: wrap; justify-content: flex-end; flex: none; gap: 4px; max-width: 100%; margin-left: auto; }
@@ -87,6 +92,7 @@
   const dismissed = new WeakSet();
   const presented = new WeakSet();
   const listening = new WeakSet();
+  const heard = new WeakSet();
 
   function offerFor(role, reply) {
     if (reply.locked) {
@@ -148,7 +154,7 @@
       state.signature = page.signature;
       state.judged = wording(page);
       const elements = tesseraPage("elements");
-      elements.forEach((element) => listen(element.ownerDocument));
+      elements.forEach(listenAround);
       if (!page.form.fields.length || !worthAsking(page.form)) {
         state.planned = [];
         state.offers.clear();
@@ -156,7 +162,7 @@
         leave();
         return;
       }
-      const reply = await runtime.sendMessage({ op: "inline", form: page.form });
+      const reply = await runtime.sendMessage({ op: "inline", form: page.form, document: page.document, signature: page.signature });
       state.retry = !reply || Boolean(reply.retry);
       state.retried = Date.now();
       state.locked = Boolean(reply?.locked);
@@ -366,10 +372,11 @@
       return;
     }
     state.opening = true;
+    const field = state.field;
     try {
       const token = crypto.randomUUID();
-      const reply = await runtime.sendMessage({ op: "menu", token, anchor: offer.index, kind: offer.offer, role: offer.role });
-      if (!reply?.ok || state.menu) {
+      const reply = await runtime.sendMessage({ op: "menu", token, anchor: offer.index, kind: offer.offer, role: offer.role, document: globalThis.tesseraDocument });
+      if (!reply?.ok || state.menu || state.field !== field) {
         return;
       }
       state.token = token;
@@ -396,6 +403,9 @@
       follow(menu);
     } finally {
       state.opening = false;
+      if (state.field && state.field !== field) {
+        invite();
+      }
     }
   }
 
@@ -470,7 +480,18 @@
     }, millis);
   }
 
+  function remark(words) {
+    const line = state.notice.querySelector(".remark") ?? document.createElement("em");
+    line.className = "remark";
+    line.textContent = words;
+    state.notice.querySelector(".words").append(line);
+  }
+
   function codeFilled(message) {
+    if (state.notice?.classList.contains("ask")) {
+      remark(extension.i18n.getMessage("codeFilled", [message.title]));
+      return;
+    }
     notice({
       title: extension.i18n.getMessage("codeFilled", [message.title]),
       detail: message.username,
@@ -489,7 +510,7 @@
     const who = [message.username, message.host].filter(Boolean).join(" · ");
     const entry = [message.title, message.username].filter(Boolean).join(" · ");
     const kinds = {
-      locked: { title: text("lockedSaveTitle"), detail: who, actions: [{ label: text("unlock"), run: answer("unlock"), primary: true, stay: true }, later], millis: LOCKED_MILLIS },
+      locked: { title: text("lockedSaveTitle"), detail: who, actions: [{ label: text("unlock"), run: () => answer("unlock")().then((reply) => reply?.error && state.notice === showing && remark(text("unlockFailed"))), primary: true, stay: true }, later], millis: LOCKED_MILLIS },
       either: { title: text("eitherAsk", message.host, entry), detail: "", actions: [{ label: text("saveNew"), run: answer("save"), primary: true }, { label: text("updatePassword"), run: answer("update") }, later], millis: ASK_MILLIS },
       save: { title: text("saveAsk"), detail: who, actions: [{ label: text("saveLogin"), run: answer("save"), primary: true }, later, { label: text("neverSite"), run: answer("never") }], millis: ASK_MILLIS },
       update: { title: text("updateAsk", message.username || message.title || message.host, message.host), detail: message.host.startsWith(message.title) ? "" : message.title, actions: [{ label: text("updatePassword"), run: answer("update"), primary: true }, later], millis: ASK_MILLIS },
@@ -501,9 +522,16 @@
     if (!shown) {
       return;
     }
+    if (state.notice?.classList.contains("ask") && state.noticeId !== message.answers && ["created", "updated", "added"].includes(message.prompt)) {
+      remark([shown.title, shown.detail].filter(Boolean).join(" · "));
+      return;
+    }
     notice({ ...shown, expire: answer("dismiss") });
     state.noticeId = message.id;
     const showing = state.notice;
+    if (message.failed) {
+      remark(text("editFailed"));
+    }
     setTimeout(() => state.notice === showing && runtime.sendMessage({ op: "prompt-seen", id: message.id }).catch(() => {}), SEEN_MILLIS);
     if (message.prompt === "locked") {
       const poll = setInterval(() => {
@@ -543,7 +571,16 @@
     return aimed(target) || Boolean(target.ownerDocument?.defaultView?.navigator.userActivation?.isActive);
   }
 
+  function unheard(event) {
+    const fresh = !heard.has(event);
+    heard.add(event);
+    return fresh;
+  }
+
   function focused(event) {
+    if (!unheard(event)) {
+      return;
+    }
     const target = event.composedPath()[0];
     if (target === host) {
       return;
@@ -567,6 +604,9 @@
   }
 
   function blurred(event) {
+    if (!unheard(event)) {
+      return;
+    }
     const leaving = event.composedPath()[0];
     if (leaving !== state.field) {
       return;
@@ -640,8 +680,9 @@
   }
 
   function submitted(event) {
-    if (event.isTrusted && event.target?.localName === "form") {
-      submitting(event.target);
+    const form = event.composedPath()[0];
+    if (event.isTrusted && form?.localName === "form") {
+      submitting(form);
     }
   }
 
@@ -686,6 +727,8 @@
     }
     if (event.key === "Enter" && state.known.has(at) && !(state.menu && (state.highlighted || state.highlightKey))) {
       submitting(at.form);
+    } else if (event.key === "Enter" && at.localName === "input" && state.elements.includes(at)) {
+      submitting(at.form, false);
     }
     if (event.composedPath()[0] !== state.field) {
       return;
@@ -752,20 +795,32 @@
     }
   }
 
+  function listenAround(element) {
+    listen(element.ownerDocument);
+    for (let root = element.getRootNode(); root instanceof ShadowRoot; root = root.host.getRootNode()) {
+      if (!listening.has(root)) {
+        listening.add(root);
+        root.addEventListener("focusin", focused, { capture: true, signal });
+        root.addEventListener("focusout", blurred, { capture: true, signal });
+        root.addEventListener("submit", submitted, { capture: true, signal });
+      }
+    }
+  }
+
   function listen(target) {
     if (listening.has(target)) {
       return;
     }
     listening.add(target);
-    target.addEventListener("focusin", focused, true);
-    target.addEventListener("focusout", blurred, true);
+    target.addEventListener("focusin", focused, { capture: true, signal });
+    target.addEventListener("focusout", blurred, { capture: true, signal });
     if (target !== document || !globalThis.tesseraEarlyListening) {
-      (target.defaultView ?? target).addEventListener("keydown", pressed, true);
-      target.addEventListener("pointerdown", pointed, true);
+      (target.defaultView ?? target).addEventListener("keydown", pressed, { capture: true, signal });
+      target.addEventListener("pointerdown", pointed, { capture: true, signal });
     }
-    (target.defaultView ?? target).addEventListener("keyup", released, true);
-    target.addEventListener("input", typed, true);
-    target.addEventListener("submit", submitted, true);
+    (target.defaultView ?? target).addEventListener("keyup", released, { capture: true, signal });
+    target.addEventListener("input", typed, { capture: true, signal });
+    target.addEventListener("submit", submitted, { capture: true, signal });
   }
 
   globalThis.tesseraEarly = { keydown: pressed, pointerdown: pointed };
@@ -780,11 +835,21 @@
         scan();
       }
     },
-    true,
+    { capture: true, signal },
   );
 
-  addEventListener("scroll", place, { capture: true, passive: true });
-  addEventListener("resize", place, { passive: true });
+  addEventListener("pagehide", () => {
+    closeMenu();
+    closeNotice();
+  }, { signal });
+  addEventListener("pageshow", (event) => {
+    if (event.persisted) {
+      scan(true);
+      runtime.sendMessage({ op: "pending" }).catch(() => {});
+    }
+  }, { signal });
+  addEventListener("scroll", place, { capture: true, passive: true, signal });
+  addEventListener("resize", place, { passive: true, signal });
 
   function relevant(change) {
     const target = change.target;
@@ -804,7 +869,7 @@
 
   let timer = 0;
   let first = 0;
-  new MutationObserver((changes) => {
+  const observer = new MutationObserver((changes) => {
     if (state.menu && !host.isConnected) {
       attach();
     }
@@ -821,7 +886,18 @@
       first = 0;
       scan();
     }, delay);
-  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["type", "autocomplete", "style", "class", "hidden"] });
+  });
+  observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["type", "autocomplete", "style", "class", "hidden"] });
+
+  globalThis.tesseraRetire = () => {
+    life.abort();
+    observer.disconnect();
+    clearTimeout(timer);
+    clearInterval(held.timer);
+    state.menu = null;
+    state.notice = null;
+    host.remove();
+  };
 
   runtime.onMessage.addListener((message, sender, reply) => {
     if (sender.id !== runtime.id) {
@@ -858,6 +934,10 @@
     return false;
   });
 
+  const early = globalThis.tesseraFirst;
+  if (early && early === deepActive()) {
+    Object.assign(state, { field: early, invited: early, asked: true, clicked: true });
+  }
   scan();
   runtime.sendMessage({ op: "pending" }).catch(() => {});
 })();

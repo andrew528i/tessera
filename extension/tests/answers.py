@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+import argparse
+import time
+
+from walk import FRESH, OTHER, SITE, Walk, options
+
+LOGIN = SITE + "/login.html"
+NAME = "answers@example.com"
+
+
+def main():
+    walk = Walk(options(argparse.ArgumentParser(description="Walk answers that come late, twice, never, after a navigation or after locking, and pages that outlive the extension")))
+    b = lambda: walk.b
+    english = walk.english
+    listed = lambda seconds=6: walk.seen(lambda view: view["rows"], seconds)
+
+    def prepare():
+        walk.clear(SITE, OTHER, FRESH)
+        walk.login("Main login", "main@example.com", "answers-Main-1", SITE)
+
+    def sign_in(password):
+        b().open(FRESH + "/app.html?button=submit")
+        walk.type_into("username", NAME)
+        walk.type_into("password", password)
+        walk.click("go")
+
+    def another_page():
+        prepare()
+        walk.login("Other login", "other@example.com", "answers-Other-2", OTHER)
+        b().open(LOGIN)
+        b().background(f"(async () => {{ const store = (globalThis.browser ?? chrome).storage.session; const all = await store.get(null); for (const key of Object.keys(all).filter((name) => name.startsWith('page:'))) await store.set({{[key]: {{...all[key], origin: '{OTHER}', logins: []}}}}); return true; }})()")
+        walk.click("username")
+        view = listed()
+        walk.check("an answer meant for an earlier page never lists its logins here", view and view["rows"] == ["Main login"], view)
+        if view:
+            walk.pick()
+            time.sleep(1.5)
+        walk.check("and the login of this page fills", walk.value("password") == "answers-Main-1")
+
+    def never():
+        prepare()
+        b().open(LOGIN)
+        walk.pause_daemon(40)
+        started = time.time()
+        walk.click("username")
+        view = walk.seen(seconds=30)
+        walk.check("a daemon that does not answer is reported instead of waiting for ever", view and view["state"] == "failed", (view, round(time.time() - started)))
+        time.sleep(max(0, 42 - (time.time() - started)))
+        b().key("Escape")
+        walk.click("password")
+        view = listed(8)
+        walk.check("once it answers again the logins appear without a reload", view and view["rows"] == ["Main login"], view)
+
+    def locked_meanwhile():
+        walk.clear(FRESH)
+        sign_in("answers-New-3")
+        walk.check("the question is there", walk.asked(english("saveAsk")))
+        walk.lock()
+        b().press_notice(english("saveLogin"))
+        shown = walk.asked(english("lockedSaveTitle"))
+        walk.check("Save pressed after Tessera locked says so and keeps the login", shown, b().notice())
+        if shown:
+            b().press_notice(english("unlock"))
+            told = walk.asked(english("unlockFailed"), 6)
+            walk.check("Unlock says when Tessera cannot be opened", told, b().notice())
+            walk.shot("unlock failed")
+        walk.unlock()
+        walk.check("after unlocking the save is finished and named", walk.asked(english("savedTitle")), b().notice())
+        walk.check("and the login is stored", [walk.stored(entry["id"]) for entry in walk.entries(FRESH)] == ["answers-New-3"])
+
+    def stopped_meanwhile():
+        walk.clear(FRESH)
+        sign_in("answers-New-4")
+        walk.asked(english("saveAsk"))
+        walk.stop_daemon()
+        b().press_notice(english("saveLogin"))
+        shown = walk.asked(english("editFailed"))
+        walk.check("Save that failed says so and stays", shown and english("saveLogin") in shown["buttons"], b().notice())
+        walk.shot("save failed")
+        walk.start_daemon()
+        walk.unlock()
+        if shown:
+            b().press_notice(english("saveLogin"))
+            walk.asked(english("savedTitle"))
+        walk.check("pressed again it is stored", [walk.stored(entry["id"]) for entry in walk.entries(FRESH)] == ["answers-New-4"])
+
+    def quick_tab():
+        prepare()
+        for wait in (0, 0.05, 0.15):
+            b().open(LOGIN)
+            walk.click("username")
+            time.sleep(wait)
+            b().key("Tab")
+            view = listed()
+            at = b().menu() or {}
+            left = b().run("return document.getElementById('password').getBoundingClientRect().left;")
+            walk.check(f"Tab {wait} s after the click brings the menu to the password field", view and abs(at.get("left", 0) - left) < 4, (view, at, left))
+
+    def twice():
+        prepare()
+        b().open(LOGIN)
+        walk.click("username")
+        listed()
+        time.sleep(1)
+        menu = b().menu()
+        for _ in range(2):
+            b().click(menu["left"] + 60, menu["top"] + 63)
+        time.sleep(2)
+        walk.check("a double click fills once and leaves the page alone", (walk.value("username"), walk.value("password")) == ("main@example.com", "answers-Main-1") and b().menu() is None)
+
+    def back():
+        prepare()
+        b().open(LOGIN)
+        walk.click("username")
+        listed()
+        b().run("location.href = 'welcome.html'; return true;")
+        time.sleep(2)
+        b().run("history.back(); return true;")
+        time.sleep(3)
+        walk.check("going back shows no dead menu", b().menu() is None or listed(1))
+        b().key("Escape")
+        walk.click("password")
+        view = listed()
+        walk.check("and the menu works there again", view and view["rows"] == ["Main login"], view)
+
+    def reloaded():
+        prepare()
+        b().open(LOGIN)
+        walk.click("username")
+        listed()
+        b().reload_extension()
+        time.sleep(6)
+        walk.check("an updated extension leaves no dead menu behind", b().menu() is None or listed(1), b().menu())
+        walk.click("password")
+        view = listed()
+        walk.check("an open page works on after the extension was updated", view and view["rows"] == ["Main login"], view)
+        if view:
+            walk.pick()
+            time.sleep(1.5)
+        walk.check("and fills", walk.value("password") == "answers-Main-1", walk.value("password"))
+
+    background = [("another page", another_page)] if walk.arguments.browser == "brave" else []
+    walk.run([*background, ("locked meanwhile", locked_meanwhile), ("stopped meanwhile", stopped_meanwhile), ("quick tab", quick_tab), ("twice", twice), ("back", back), ("never", never), ("reloaded", reloaded)])
+
+
+if __name__ == "__main__":
+    main()

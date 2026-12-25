@@ -503,8 +503,13 @@ async fn scheme(settings: &Settings) -> Option<bool> {
     match settings.color_scheme().await.ok()? {
         ColorScheme::PreferDark => Some(true),
         ColorScheme::PreferLight => Some(false),
+        ColorScheme::NoPreference if on_gnome() => Some(false),
         ColorScheme::NoPreference => settings.read::<String>(GTK_SETTINGS, GTK_THEME).await.ok().map(|theme| dark_theme(&theme)),
     }
+}
+
+fn on_gnome() -> bool {
+    std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|desktop| desktop.split(':').any(|name| name == "GNOME"))
 }
 
 fn dark_theme(name: &str) -> bool {

@@ -80,6 +80,9 @@ ColumnLayout {
     property string fileDialogPurpose: ""
     readonly property real boundHeight: embedded ? height : maxHeight
     readonly property real availableHeight: Math.max(160, boundHeight - headerRow.implicitHeight - spacing)
+    function stageHeight(needed) {
+        return embedded ? availableHeight : Math.min(availableHeight, needed)
+    }
     spacing: theme.spaceM
 
     signal closeRequested()
@@ -1484,7 +1487,7 @@ ColumnLayout {
     Item {
         visible: importExport.stage === "home"
         Layout.fillWidth: true
-        Layout.preferredHeight: importExport.availableHeight
+        Layout.preferredHeight: importExport.stageHeight(childrenRect.height)
 
         ColumnLayout {
             anchors.left: parent.left
@@ -1546,7 +1549,7 @@ ColumnLayout {
     Item {
         visible: importExport.stage === "source"
         Layout.fillWidth: true
-        Layout.preferredHeight: importExport.availableHeight
+        Layout.preferredHeight: importExport.stageHeight(childrenRect.height)
 
         ColumnLayout {
             anchors.left: parent.left
@@ -1743,7 +1746,7 @@ ColumnLayout {
     Item {
         visible: importExport.stage === "profile"
         Layout.fillWidth: true
-        Layout.preferredHeight: importExport.availableHeight
+        Layout.preferredHeight: importExport.stageHeight(childrenRect.height)
 
         ColumnLayout {
             anchors.left: parent.left
@@ -1798,7 +1801,7 @@ ColumnLayout {
     Item {
         visible: importExport.stage === "pick"
         Layout.fillWidth: true
-        Layout.preferredHeight: importExport.availableHeight
+        Layout.preferredHeight: importExport.stageHeight(childrenRect.height)
 
         ColumnLayout {
             anchors.left: parent.left
@@ -1889,7 +1892,7 @@ ColumnLayout {
     Item {
         visible: importExport.stage === "credentials"
         Layout.fillWidth: true
-        Layout.preferredHeight: importExport.availableHeight
+        Layout.preferredHeight: importExport.stageHeight(childrenRect.height)
 
         ColumnLayout {
             anchors.left: parent.left
@@ -2006,9 +2009,10 @@ ColumnLayout {
     Item {
         visible: importExport.stage === "preview" && !importExport.busy
         Layout.fillWidth: true
-        Layout.preferredHeight: importExport.availableHeight
+        Layout.preferredHeight: importExport.stageHeight(previewStage.implicitHeight)
 
         ColumnLayout {
+        id: previewStage
         anchors.fill: parent
         spacing: theme.spaceS
         Label {
@@ -2132,7 +2136,7 @@ ColumnLayout {
     Item {
         visible: importExport.stage === "placement"
         Layout.fillWidth: true
-        Layout.preferredHeight: importExport.availableHeight
+        Layout.preferredHeight: importExport.stageHeight(childrenRect.height)
 
         ColumnLayout {
             anchors.left: parent.left
@@ -2199,7 +2203,7 @@ ColumnLayout {
     Item {
         visible: importExport.stage === "summary"
         Layout.fillWidth: true
-        Layout.preferredHeight: importExport.availableHeight
+        Layout.preferredHeight: importExport.stageHeight(summaryColumn.implicitHeight)
 
         ScrollView {
             id: summaryScroll
@@ -2409,7 +2413,7 @@ ColumnLayout {
     Item {
         visible: importExport.stage === "exportCredentials"
         Layout.fillWidth: true
-        Layout.preferredHeight: importExport.availableHeight
+        Layout.preferredHeight: importExport.stageHeight(childrenRect.height)
 
         ColumnLayout {
             anchors.left: parent.left

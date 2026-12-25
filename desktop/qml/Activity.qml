@@ -18,7 +18,8 @@ ColumnLayout {
     property var undoPreview: ({})
     property real maxHeight: 100000
     readonly property real errorSpace: errorLine.visible ? errorLine.implicitHeight + theme.spaceM : 0
-    readonly property real contentHeight: embedded ? Math.max(120, height - headerRow.implicitHeight - spacing) : Math.max(120, maxHeight - headerRow.implicitHeight - spacing)
+    readonly property real neededHeight: items.length > 0 ? activityList.contentHeight + 2 + errorSpace : (error.length > 0 ? failedState : emptyState).implicitHeight
+    readonly property real contentHeight: embedded ? Math.max(120, height - headerRow.implicitHeight - spacing) : Math.min(neededHeight, Math.max(120, maxHeight - headerRow.implicitHeight - spacing))
     spacing: theme.spaceL
 
     signal closeRequested()
@@ -241,8 +242,9 @@ ColumnLayout {
         Layout.preferredHeight: activity.contentHeight
 
         EmptyState {
+            id: emptyState
             anchors.fill: parent
-            anchors.topMargin: theme.spaceHuge * 2
+            anchors.topMargin: activity.embedded ? theme.spaceHuge * 2 : 0
             visible: activity.loaded && activity.items.length === 0 && activity.error.length === 0
             titleObjectName: "activityEmptyTitle"
             title: qsTr("Nothing here yet")
@@ -253,8 +255,9 @@ ColumnLayout {
         }
 
         EmptyState {
+            id: failedState
             anchors.fill: parent
-            anchors.topMargin: theme.spaceHuge * 2
+            anchors.topMargin: activity.embedded ? theme.spaceHuge * 2 : 0
             visible: activity.items.length === 0 && activity.error.length > 0
             titleObjectName: "activityErrorTitle"
             title: qsTr("Could not load the journal")

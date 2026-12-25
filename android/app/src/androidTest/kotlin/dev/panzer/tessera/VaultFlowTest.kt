@@ -123,6 +123,8 @@ class VaultFlowTest {
         compose.onNodeWithTag("password").performTextClearance()
         compose.onNodeWithTag("password").performTextInput(password!!)
         compose.onNodeWithTag("unlock").performClick()
+        waitFor("nextStep:Autofill")
+        compose.onNodeWithTag("nextStep:Autofill").performClick()
         waitFor("setup")
         compose.onNodeWithTag("setupAutofill").assertIsDisplayed()
         if (InstrumentationRegistry.getInstrumentation().targetContext.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING)) {
@@ -140,6 +142,10 @@ class VaultFlowTest {
             compose.waitUntil(10_000) { !compose.exists("setupAutofillAction") }
         }
         compose.onNodeWithTag("setupDone").performScrollTo().performClick()
+        waitFor("nextStepsHide")
+        assertTrue("a phone that joined has another device and the passwords already", !compose.exists("nextStep:Device") && !compose.exists("nextStep:Import"))
+        compose.onNodeWithTag("nextStepsHide").performClick()
+        compose.waitUntil(10_000) { !compose.exists("nextSteps") }
         waitFor("entries")
         initial = runBlocking { app.vault.entries.value.map { it.id }.toSet() }
         generatedInitial = app.generated.load().map { it.id }.toSet()
@@ -354,7 +360,7 @@ class VaultFlowTest {
         compose.onNodeWithTag("password").performTextInput(password)
         compose.onNodeWithTag("password").performImeAction()
         waitFor("entry:GitHub")
-        assertTrue("the setup shows only once", !compose.exists("setup"))
+        assertTrue("hidden steps stay hidden", !compose.exists("nextSteps"))
         compose.onNodeWithTag("lock").performClick()
         waitFor("password")
     }

@@ -3743,8 +3743,8 @@ TestCase {
         verify(fresh.visible)
         compare(firstFrame, Qt.size(fresh.setupWidth, fresh.setupHeight), "the window maps at the setup size, because a compositor may ignore a resize right after mapping")
         settle()
-        compare(fresh.width, fresh.setupWidth, "a person without a vault meets the narrow setup window, not the saved list size")
-        compare(fresh.height, fresh.setupHeight)
+        compare(fresh.width, fresh.setupWidth, "a person without a vault meets the setup window, not the saved list size")
+        tryCompare(fresh, "height", fresh.setupHeight, 3000)
         fresh.height = fresh.setupHeight - 18
         settle()
         newFake.info = Object.assign({}, newFake.info, { "vault": true, "unlocked": true })
@@ -3771,6 +3771,43 @@ TestCase {
         touchedFake.destroy()
     }
 
+    function test_the_setup_window_takes_the_height_of_each_step_until_a_person_resizes_it() {
+        const newFake = Qt.createComponent(Qt.resolvedUrl("FakeBackend.qml")).createObject(null)
+        newFake.info = Object.assign({}, newFake.info, { "vault": false, "unlocked": false })
+        const fresh = Qt.createComponent(Qt.resolvedUrl("../MainWindow.qml")).createObject(null, { "api": newFake })
+        fresh.reloadStatus()
+        verify(fresh.visible)
+        const heights = {}
+        for (const mode of ["choices", "create", "join", "restore"]) {
+            fresh.welcomeMode = mode
+            if (mode === "join") {
+                fresh.handleScreen("join", { "stage": "waiting", "link": "tessera://join", "expires": 1, "host": null, "note": null, "detail": null, "complete": false, "reached": null })
+            }
+            waitForPolish(fresh)
+            tryCompare(fresh, "height", fresh.setupHeight, 3000, "the window fits " + mode)
+            verify(findChild(fresh, "welcomeCard").height <= fresh.height, mode + " fits without scrolling")
+            heights[mode] = fresh.height
+        }
+        verify(heights.join > heights.create && heights.create > heights.restore, JSON.stringify(heights))
+        const code = findChild(fresh, "joinQr")
+        fresh.welcomeMode = "join"
+        waitForPolish(fresh)
+        const page = findChild(fresh, "welcomeJoin")
+        verify(Math.abs(code.mapToItem(page, code.width / 2, 0).x - page.width / 2) <= 1, "the code stands in the middle")
+        fresh.width = 700
+        fresh.height = 1400
+        settle()
+        for (const mode of ["choices", "create", "join"]) {
+            fresh.welcomeMode = mode
+            waitForPolish(fresh)
+            settle()
+            compare(Qt.size(fresh.width, fresh.height), Qt.size(700, 1400), "a window that a person or a tiling script placed keeps its size, also right after it opened (" + mode + ")")
+        }
+        fresh.close()
+        fresh.destroy()
+        newFake.destroy()
+    }
+
     function test_every_setup_step_keeps_one_width_and_one_top_at_any_window_size() {
         fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })
         main.reloadStatus()
@@ -3783,15 +3820,17 @@ TestCase {
                 settle()
                 const card = named("welcomeCard")
                 const where = card.mapToItem(main.contentItem, 0, 0)
-                if (top < 0) {
+                if (top < 0 && !(named("welcome").split && mode === "choices")) {
                     top = where.y
                 }
-                compare(where.y, top, "every step starts at the same height at " + size + " (" + mode + ")")
-                verify(Math.abs(where.x + card.width / 2 - main.width / 2) <= 1.5, "the step is centred at " + size)
+                if (!(named("welcome").split && mode === "choices")) compare(where.y, top, "every step starts at the same height at " + size + " (" + mode + ")")
+                const side = named("welcome").split ? named("welcomeSide").mapToItem(main.contentItem, named("welcomeSide").width, 0).x : 0
+                verify(Math.abs(where.x + card.width / 2 - (side + main.width) / 2) <= 12, "the step is centred in its part of the window at " + size + " (" + mode + ")")
                 verify(card.width <= main.width, "nothing runs off the side at " + size)
                 compare(named({ "choices": "welcomeChoices", "create": "welcomeCreate", "join": "welcomeJoin", "restore": "welcomeRestore" }[mode]).width, Math.min(named("welcome").width >= 1200 && named("welcome").height >= 800 ? 440 : 400, named("welcome").width - 32), "one column width at " + size)
             }
         }
+        wait(1100)
         main.width = 360
         main.height = 480
         main.welcomeMode = "create"

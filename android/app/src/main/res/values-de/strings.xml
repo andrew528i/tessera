@@ -66,6 +66,7 @@
     <string name="copied">%1$s kopiert</string>
     <string name="copied_sensitive">%1$s kopiert · wird in %2$d s gelöscht</string>
     <string name="biometric_use_password">Passwort verwenden</string>
+    <string name="password_once_text">Das Master-Passwort einmal eingeben. Danach genügt auch hier der Fingerabdruck.</string>
 
     <string name="tag_note">Notiz</string>
     <string name="tag_card">Karte</string>

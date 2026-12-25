@@ -1,6 +1,7 @@
 package dev.panzer.tessera.ui.screens
 
 import android.net.InetAddresses
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -45,6 +46,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -163,8 +165,13 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
         var name by remember(device.fingerprint) { mutableStateOf(device.name) }
         var renameTouched by remember(device.fingerprint) { mutableStateOf(false) }
         var removing by remember(device.fingerprint) { mutableStateOf(removeChosen) }
+        var unsigned by remember(device.fingerprint) { mutableStateOf(false) }
         fun confirm() {
             scope.launch(Dispatchers.Main.immediate) {
+                if (runCatching { vault.needsPasswordOnce() }.getOrDefault(false)) {
+                    unsigned = true
+                    return@launch
+                }
                 runCatching { if (removing) vault.removeDevice(device.fingerprint) else vault.renameDevice(device.fingerprint, name.trim()) }
                     .onSuccess {
                         if (removing) onRemoved(device.name) else onMessage(resources.getString(R.string.devices_renamed, name.trim()))
@@ -174,7 +181,21 @@ fun DevicesScreen(onBack: () -> Unit, onAdd: () -> Unit, onMessage: (String) -> 
                     .onFailure { onMessage(describe(context, it)) }
             }
         }
-        Ungated {
+        if (unsigned) {
+            val activity = LocalActivity.current as FragmentActivity
+            PasswordDialog(
+                title = if (removing) stringResource(R.string.devices_remove_title, device.name) else device.name,
+                text = stringResource(R.string.password_once_text),
+                action = stringResource(R.string.setup_continue),
+                busyAction = stringResource(R.string.import_preview_checking),
+                tag = "once",
+                run = { confirmOnce(activity, it) },
+                onDone = { confirmed ->
+                    unsigned = false
+                    if (confirmed != null) confirm()
+                },
+            )
+        } else Ungated {
             AlertDialog(
                 onDismissRequest = { chosen = null },
                 modifier = Modifier.veiled(),

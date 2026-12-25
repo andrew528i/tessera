@@ -120,8 +120,8 @@ function fillRequest(origin, login, page, anchor) {
   return request;
 }
 
-async function fillTab(tabId, origin, login, { anchor = null, opened = null } = {}) {
-  const page = await inPage(tabId, "describe");
+async function fillTab(tabId, origin, login, { anchor = null, opened = null, frameId = 0 } = {}) {
+  const page = await inFrame(tabId, frameId, "describe");
   if (!page || page.origin !== origin || (opened && page.opened !== opened)) {
     return "changed";
   }
@@ -134,7 +134,7 @@ async function fillTab(tabId, origin, login, { anchor = null, opened = null } = 
     const reason = reply.ok?.reason ?? "failed";
     return reason === "no_form" && (await needsPhone(origin, login, page)) ? "needs_phone" : reason;
   }
-  if ((await inPage(tabId, "fill", origin, page.signature, values)) !== true) {
+  if ((await inFrame(tabId, frameId, "fill", origin, page.signature, values)) !== true) {
     return "changed";
   }
   return values.some((value) => value.kind === "password") ? "filled" : "partly";

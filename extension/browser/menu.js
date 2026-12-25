@@ -115,8 +115,16 @@ function render(items, details) {
   const shown = filtered(items);
   menu.all = items;
   menu.details = details;
+  if (!shown.length) {
+    closeMenu();
+    return;
+  }
   menu.active = shown.findIndex((item) => item.id === active);
   draw(shown);
+}
+
+function closeMenu() {
+  extension.runtime.sendMessage({ op: "menu-close", token }).catch(() => {});
 }
 
 function filtered(items) {

@@ -2,10 +2,11 @@
 import argparse
 import time
 
-from walk import FRESH, OTHER, SITE, Walk, options
+from walk import FRESH, OTHER, PORT, SITE, Walk, options
 
 LOGIN = SITE + "/login.html"
 NAME = "answers@example.com"
+INSIDE = (100, 22)
 
 
 def main():
@@ -96,6 +97,35 @@ def main():
             left = b().run("return document.getElementById('password').getBoundingClientRect().left;")
             walk.check(f"Tab {wait} s after the click brings the menu to the password field", view and abs(at.get("left", 0) - left) < 4, (view, at, left))
 
+    def show_button():
+        prepare()
+        b().open(SITE + "/app.html?formless&button=button")
+        walk.click("username")
+        listed()
+        walk.pick()
+        time.sleep(1.5)
+        walk.check("a show button beside the password does not split the form", (walk.value("username"), walk.value("password")) == ("main@example.com", "answers-Main-1"), (walk.value("username"), walk.value("password")))
+
+    def framed():
+        prepare()
+        walk.login("Frame login", "frame@example.com", "answers-Frame-5", f"http://127.0.0.1:{PORT + 20}")
+        b().open(f"{SITE}/company.html?http://127.0.0.1:{PORT + 20}/framed-login.html")
+        time.sleep(1)
+        spot = b().run("const r = document.getElementById('inner').getBoundingClientRect(); return {x: r.left, y: r.top};")
+        b().click(spot["x"] + INSIDE[0], spot["y"] + INSIDE[1])
+        view = listed()
+        walk.shot("framed")
+        walk.check("a sign-in in a frame of the same company lists the logins of the frame", view and view["rows"] == ["Frame login"], view)
+        if view:
+            walk.pick()
+            time.sleep(2)
+            told = b().run("return window.told;")
+            walk.check("and fills them there", told == "frame@example.com|answers-Frame-5", told)
+        b().open(f"{SITE}/company.html?http://localhost:{PORT + 20}/framed-login.html")
+        time.sleep(1)
+        b().click(spot["x"] + INSIDE[0], spot["y"] + INSIDE[1])
+        walk.check("a frame of another site gets nothing", walk.silent())
+
     def jealous():
         prepare()
         b().open(SITE + "/jealous.html")
@@ -170,7 +200,7 @@ def main():
         walk.check("and fills", walk.value("password") == "answers-Main-1", walk.value("password"))
 
     background = [("another page", another_page)] if walk.arguments.browser == "brave" else []
-    walk.run([*background, ("locked meanwhile", locked_meanwhile), ("stopped meanwhile", stopped_meanwhile), ("quick tab", quick_tab), ("jealous", jealous), ("wars", wars), ("twice", twice), ("back", back), ("never", never), ("reloaded", reloaded)])
+    walk.run([*background, ("locked meanwhile", locked_meanwhile), ("stopped meanwhile", stopped_meanwhile), ("quick tab", quick_tab), ("show button", show_button), ("framed", framed), ("jealous", jealous), ("wars", wars), ("twice", twice), ("back", back), ("never", never), ("reloaded", reloaded)])
 
 
 if __name__ == "__main__":

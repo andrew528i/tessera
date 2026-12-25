@@ -264,6 +264,7 @@ class Walk:
     def run(self, groups):
         pages = pathlib.Path(__file__).resolve().parent / "pages"
         servers = [http.server.ThreadingHTTPServer((address, PORT), functools.partial(Quiet, directory=str(pages))) for address in ("127.0.0.1", "127.0.0.2", "127.0.0.3")]
+        servers.append(http.server.ThreadingHTTPServer(("127.0.0.1", PORT + 20), functools.partial(Quiet, directory=str(pages))))
         for server in servers:
             threading.Thread(target=server.serve_forever, daemon=True).start()
         self.process = None

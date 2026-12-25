@@ -7,6 +7,7 @@ FocusScope {
     required property var main
     property var browsers: []
     property var extension: null
+    property var apart: []
     readonly property bool installed: extension !== null && extension.state === "installed"
     property bool loaded: false
     property var removing: null
@@ -23,6 +24,11 @@ FocusScope {
 
     function pairedText(browser) {
         return qsTr("Paired %1").arg(new Date(Number(browser.added)).toLocaleString(dateLocale, "d MMM yyyy"))
+    }
+
+    function apartText(browser) {
+        const kind = browser.kind === "snap" ? "Snap" : "Flatpak"
+        return qsTr("%1 is installed as a %2, which keeps it apart from other programs, so Tessera cannot connect to it. Install %1 in the ordinary way to use Tessera in it.").arg(browser.name).arg(kind)
     }
 
     function askRemove(browser) {
@@ -61,6 +67,7 @@ FocusScope {
             browsers = []
             reload()
             main.api.lookForExtension()
+            main.api.lookForBrowsersApart()
             forceActiveFocus()
         }
     }
@@ -73,6 +80,8 @@ FocusScope {
             if (screen === "browsers") {
                 page.browsers = JSON.parse(data) || []
                 page.loaded = true
+            } else if (screen === "browsersApart") {
+                page.apart = JSON.parse(data) || []
             } else if (screen === "extension") {
                 page.extension = JSON.parse(data)
             } else if (screen === "browserRemoved") {
@@ -96,6 +105,20 @@ FocusScope {
             back: true
             backObjectName: "browsersBack"
             onBackRequested: page.closeRequested()
+        }
+
+        Repeater {
+            model: page.apart
+
+            Label {
+                required property var modelData
+                objectName: "browserApart:" + modelData.name
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: page.apartText(modelData)
+                color: theme.placeholderText
+                font.pixelSize: theme.fontSmall
+            }
         }
 
         Item {

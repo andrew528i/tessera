@@ -80,6 +80,18 @@ function tesseraPage(mode, origin, signature, values) {
   const page = (globalThis.tesseraDocument ??= crypto.randomUUID());
   const signed = [page, ...inputs.map((field) => [kind(field), field.name, field.id].join("\u0001"))].join("\u0002");
   const containers = [];
+  const named = (node) => [...node.querySelectorAll("button, input[type=submit], [role=button]")].filter((button) => (button.innerText || button.value || "").trim().length > 1);
+  const around = (form) => {
+    if ([...form.elements].some((control) => control.type === "submit")) {
+      return form;
+    }
+    for (let node = form.parentElement; node && node !== form.ownerDocument.body; node = node.parentElement) {
+      if (named(node).some((button) => !form.contains(button))) {
+        return node;
+      }
+    }
+    return form;
+  };
   const group = (field) => {
     if (field.form) {
       if (!forms.includes(field.form)) {
@@ -87,15 +99,24 @@ function tesseraPage(mode, origin, signature, values) {
       }
       return forms.indexOf(field.form);
     }
+    const alone = (node) => field.type === "password" && inputs.every((other) => other === field || !node.contains(other));
+    let own = null;
     for (let node = field.parentElement; node && node !== field.ownerDocument.body; node = node.parentElement) {
-      if (node.querySelector("button, input[type=submit], [role=button]")) {
-        if (!containers.includes(node)) {
-          containers.push(node);
+      if (named(node).length) {
+        own ??= node;
+        if (!alone(node)) {
+          own = node;
+          break;
         }
-        return 1000 + containers.indexOf(node);
       }
     }
-    return -1;
+    if (!own) {
+      return -1;
+    }
+    if (!containers.includes(own)) {
+      containers.push(own);
+    }
+    return 1000 + containers.indexOf(own);
   };
   const phoneHints = (field) => {
     if (field.localName !== "input" || !(field.type === "tel" || /tel|phone|mobile/i.test(`${field.name} ${field.id} ${field.getAttribute("autocomplete") ?? ""}`))) {
@@ -216,7 +237,7 @@ function tesseraPage(mode, origin, signature, values) {
         screen: clip([document.title, ...roots.map((root) => texts(root, "h1, h2, legend", 400))].join(" "), 1000),
         buttons: clip(roots.map((root) => texts(root, "button, input[type=submit], [role=button]", 400)).join(" "), 1000),
         forms: [
-          ...forms.map((form, index) => ({ group: index, buttons: texts(form, "button, input[type=submit], [role=button]", 500) })),
+          ...forms.map((form, index) => ({ group: index, buttons: texts(around(form), "button, input[type=submit], [role=button]", 500) })),
           ...containers.map((node, index) => ({ group: 1000 + index, buttons: texts(node, "button, input[type=submit], [role=button]", 500) })),
         ].slice(0, 200),
         headings: headings(),

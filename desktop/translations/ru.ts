@@ -573,6 +573,11 @@
 <context>
     <name>BrowsersPage</name>
     <message>
+        <location filename="../qml/BrowsersPage.qml" line="33" />
+        <source>%1 is installed as a %2, which keeps it apart from other programs, so Tessera cannot connect to it. Install %1 in the ordinary way to use Tessera in it.</source>
+        <translation>%1 установлен как %2 и&#xa0;поэтому отделён от&#xa0;других программ, так что Tessera не&#xa0;может с&#xa0;ним связаться. Чтобы пользоваться Tessera в&#xa0;%1, установите его обычным способом.</translation>
+    </message>
+    <message>
         <source>The Tessera extension is in %1. Open it from the browser’s toolbar, and Tessera asks here whether to allow it.</source>
         <translation>Расширение Tessera есть в %1. Откройте его с панели инструментов браузера, и Tessera спросит здесь, разрешить ли его.</translation>
     </message>

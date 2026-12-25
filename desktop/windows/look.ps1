@@ -7,6 +7,8 @@ $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
 $packaged = (Get-ChildItem $Programs -Recurse -File | Sort-Object FullName | ForEach-Object { "$($_.FullName) $($_.Length)" }) -join "`n"
 $program = (Resolve-Path (Join-Path $Programs 'tessera-desktop.exe')).Path
 
+New-NetFirewallRule -DisplayName 'Tessera under test' -Direction Inbound -Action Allow -Program (Resolve-Path (Join-Path $Programs 'tesserad.exe')).Path | Out-Null
+
 function Save-Screen([string]$name) {
     $bounds = [System.Windows.Forms.SystemInformation]::VirtualScreen
     $picture = [System.Drawing.Bitmap]::new($bounds.Width, $bounds.Height)
@@ -135,11 +137,15 @@ foreach ($name in 'first-start', 'create', 'join', 'locked', 'main', 'quick') {
     $place++
 }
 $jpeg = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
-foreach ($quality in 80, 65, 50, 40, 30, 20) {
-    $settings = [System.Drawing.Imaging.EncoderParameters]::new(1)
-    $settings.Param[0] = [System.Drawing.Imaging.EncoderParameter]::new([System.Drawing.Imaging.Encoder]::Quality, [long]$quality)
-    $stream = [IO.MemoryStream]::new()
-    $sheet.Save($stream, $jpeg, $settings)
+foreach ($width in 1280, 1000, 800) {
+    $picture = [System.Drawing.Bitmap]::new($sheet, $width, [int](1440 * $width / 1280))
+    foreach ($quality in 80, 65, 50, 40, 30) {
+        $settings = [System.Drawing.Imaging.EncoderParameters]::new(1)
+        $settings.Param[0] = [System.Drawing.Imaging.EncoderParameter]::new([System.Drawing.Imaging.Encoder]::Quality, [long]$quality)
+        $stream = [IO.MemoryStream]::new()
+        $picture.Save($stream, $jpeg, $settings)
+        if ($stream.Length -le 30000) { break }
+    }
     if ($stream.Length -le 30000) { break }
 }
 $text = [Convert]::ToBase64String($stream.ToArray())

@@ -45,4 +45,5 @@ if (Get-Process tessera-desktop, tesserad -ErrorAction SilentlyContinue) { throw
 if (Test-Path $app) { throw "the uninstaller left files: $((Get-ChildItem $app -Recurse).Name -join ', ')" }
 foreach ($key in $hosts) { if (Test-Path $key) { throw "the uninstaller left $key" } }
 if (-not (Test-Path $vault)) { throw 'the uninstaller deleted the vault without asking' }
+"::notice title=$(Split-Path -Leaf $setup)::SHA-256 $((Get-FileHash $setup -Algorithm SHA256).Hash.ToLower())"
 "installed, updated while running, and removed without touching the vault: $([Math]::Round((Get-Item $setup).Length / 1MB)) MB"

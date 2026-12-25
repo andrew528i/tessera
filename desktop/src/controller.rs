@@ -820,8 +820,15 @@ impl Controller {
 
     pub fn open_url(&mut self, url: String) {
         if !url.is_empty() {
-            self.hide("a website opens");
             self.effects.push(Effect::OpenUrl(url));
+        }
+    }
+
+    pub fn url_opened(&mut self, opened: bool) {
+        if opened {
+            self.hide("a website opens");
+        } else {
+            self.ui(Update::Error("The website could not be opened. Check that a browser is installed.".into()));
         }
     }
 
@@ -6440,6 +6447,17 @@ mod tests {
         assert!(events.iter().any(|update| update == "loading true"), "{events:?}");
         assert!(events.iter().any(|update| update == "loading false"), "a failed unlock stops the spinner: {events:?}");
         assert!(events.iter().any(|update| update.starts_with("error ")), "{events:?}");
+    }
+
+    #[test]
+    fn a_website_that_does_not_open_is_said_and_the_window_stays() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.open_url("https://example.com".into());
+        assert_eq!(updates(&fixture.controller.take_effects()), Vec::<String>::new(), "nothing closes before the browser answers");
+        fixture.controller.url_opened(false);
+        assert_eq!(updates(&fixture.controller.take_effects()), ["error The website could not be opened. Check that a browser is installed."]);
+        fixture.controller.url_opened(true);
+        assert_eq!(updates(&fixture.controller.take_effects()), ["hide"]);
     }
 
     #[test]

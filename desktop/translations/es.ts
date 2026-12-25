@@ -7888,5 +7888,9 @@
         <source>The start at login could not be changed. Check that your settings folder can be written to.</source>
         <translation>No se pudo cambiar el inicio al iniciar sesión. Comprueba que se pueda escribir en tu carpeta de ajustes.</translation>
     </message>
+    <message>
+        <source>The website could not be opened. Check that a browser is installed.</source>
+        <translation>No se ha podido abrir el sitio web. Comprueba que haya un navegador instalado.</translation>
+    </message>
 </context>
 </TS>

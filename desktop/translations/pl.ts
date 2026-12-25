@@ -7894,5 +7894,9 @@
         <source>The start at login could not be changed. Check that your settings folder can be written to.</source>
         <translation>Nie udało się zmienić uruchamiania przy logowaniu. Sprawdź, czy można zapisywać w folderze ustawień.</translation>
     </message>
+    <message>
+        <source>The website could not be opened. Check that a browser is installed.</source>
+        <translation>Nie udało się otworzyć strony. Sprawdź, czy jest zainstalowana przeglądarka.</translation>
+    </message>
 </context>
 </TS>

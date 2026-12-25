@@ -200,6 +200,7 @@ QT_TRANSLATE_NOOP("rust", "The start at login could not be changed. Check that y
 QT_TRANSLATE_NOOP("rust", "The vault file on this computer could not be read or written. Try again. If it goes on, check the disk.")
 QT_TRANSLATE_NOOP("rust", "The vault is busy. Try again in a moment.")
 QT_TRANSLATE_NOOP("rust", "The vault is not open yet")
+QT_TRANSLATE_NOOP("rust", "The website could not be opened. Check that a browser is installed.")
 QT_TRANSLATE_NOOP("rust", "There is no space left on the disk. Free some space and try again.")
 QT_TRANSLATE_NOOP("rust", "There is no value to copy.")
 QT_TRANSLATE_NOOP("rust", "This Wi-Fi network is already saved. Change its name to keep both, or open the saved one instead.")

@@ -7882,5 +7882,9 @@
         <source>The start at login could not be changed. Check that your settings folder can be written to.</source>
         <translation>ログイン時の起動を変更できませんでした。設定フォルダーに書き込めるか確認してください。</translation>
     </message>
+    <message>
+        <source>The website could not be opened. Check that a browser is installed.</source>
+        <translation>ウェブサイトを開けませんでした。ブラウザがインストールされているか確認してください。</translation>
+    </message>
 </context>
 </TS>

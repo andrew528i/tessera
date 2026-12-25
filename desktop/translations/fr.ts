@@ -7888,5 +7888,9 @@
         <source>The start at login could not be changed. Check that your settings folder can be written to.</source>
         <translation>Le lancement à l&apos;ouverture de session n&apos;a pas pu être modifié. Vérifiez que votre dossier de paramètres est accessible en écriture.</translation>
     </message>
+    <message>
+        <source>The website could not be opened. Check that a browser is installed.</source>
+        <translation>Impossible d&apos;ouvrir le site web. Vérifiez qu&apos;un navigateur est installé.</translation>
+    </message>
 </context>
 </TS>

@@ -912,7 +912,10 @@ impl Backend {
             Effect::HoldFocus(window) => platform::hold_focus(&window),
             Effect::ReleaseFocus => platform::hold_focus(""),
             Effect::CancelTyping => self.rust().typer.cancel(),
-            Effect::OpenUrl(url) => native::open_url(&QString::from(&url)),
+            Effect::OpenUrl(url) => {
+                let opened = native::open_url(&QString::from(&url));
+                self.drive(move |controller| controller.url_opened(opened));
+            }
             Effect::HandOver(command) => {
                 eprintln!("A newer Tessera is installed, handing over to {command}");
                 self.hand_over(command);

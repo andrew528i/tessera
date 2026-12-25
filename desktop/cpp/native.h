@@ -15,7 +15,7 @@ bool anyWindowActive();
 bool grabKeyboard(bool grab);
 void setQuickInputRegion(int x, int y, int width, int height);
 std::uint64_t focusWindowXid();
-void openUrl(const QString& url);
+bool openUrl(const QString& url);
 void quit();
 int execApplication();
 bool trayAvailable();

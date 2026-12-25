@@ -10,7 +10,6 @@
     <string name="recent_passwords_empty">No generated passwords yet</string>
     <string name="reason_master_password">Enter your master password</string>
     <string name="reason_at_least_8">Use at least 8 characters</string>
-    <string name="reason_repeat_password">Repeat the password to match it</string>
     <string name="reason_pair_link">Paste the pairing link or scan the code</string>
     <string name="reason_choose_entries">Select entries to add or remove</string>
     <string name="reason_device_name">Enter a device name</string>

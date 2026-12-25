@@ -5,27 +5,44 @@
     <string name="start_subtitle">Twoje hasła, zaszyfrowane na Twoich urządzeniach i synchronizowane bezpośrednio między nimi.</string>
     <string name="start_create">Utwórz nowy sejf</string>
     <string name="start_import">Przechodzisz z innego menedżera haseł?</string>
-    <string name="start_join">Używam już Tessery na innym urządzeniu</string>
+    <string name="start_join">Tessera jest już używana na innym urządzeniu</string>
     <string name="start_restore">Przywróć z kopii zapasowej</string>
     <string name="start_device_name">Nazwa tego telefonu</string>
 
     <string name="restore_subtitle">Przywróć swój sejf z pliku kopii zapasowej Tessera. Potem możesz dodać do niego inne urządzenia.</string>
     <string name="restore_choose">Wybierz plik kopii zapasowej</string>
     <string name="restore_made">Utworzono %1$s</string>
-    <string name="restore_choose_another">Wybierz inny plik</string>
     <string name="restore_password">Hasło główne kopii zapasowej</string>
     <string name="restore_button">Przywróć sejf</string>
 
     <string name="create_subtitle">Otwiera Tessera na wszystkich Twoich urządzeniach. Nikt nie może go zresetować, nawet my, więc przechowuj je w bezpiecznym miejscu.</string>
-    <plurals name="create_password">
-        <item quantity="one">Hasło główne, co najmniej %1$d znak</item>
-        <item quantity="few">Hasło główne, co najmniej %1$d znaki</item>
-        <item quantity="many">Hasło główne, co najmniej %1$d znaków</item>
-        <item quantity="other">Hasło główne, co najmniej %1$d znaku</item>
-    </plurals>
     <string name="create_repeat">Powtórz hasło główne</string>
     <string name="create_mismatch">Hasła się nie zgadzają</string>
     <string name="create_button">Utwórz sejf</string>
+    <string name="create_title">Wybierz hasło główne</string>
+    <string name="create_title_import">Najpierw hasło główne, potem import</string>
+    <string name="create_button_import">Utwórz sejf i importuj</string>
+    <string name="create_missing">Wpisz hasło główne</string>
+    <string name="create_again">Wpisz ponownie hasło główne</string>
+    <string name="strength_strong">Silne hasło</string>
+    <string name="strength_good">Dobre hasło</string>
+    <string name="strength_fair">Przeciętne hasło: kilka słów więcej znacznie je wzmocni</string>
+    <string name="strength_weak">Słabe hasło: krótkie zdanie z nietypowych słów łatwiej zapamiętać i jest znacznie silniejsze</string>
+    <string name="hidden_remove_option">Bez ukrytej przestrzeni</string>
+    <string name="hidden_intro">Ukryta przestrzeń to drugi zestaw wpisów chroniony własnym hasłem. Po odblokowaniu nim widać tylko te wpisy, a nic w zwykłym sejfie na nią nie wskazuje. Kolejne ukryte przestrzenie możesz dodać później.</string>
+    <string name="hidden_space_password">Hasło ukrytej przestrzeni</string>
+    <string name="hidden_space_repeat">Powtórz hasło ukrytej przestrzeni</string>
+    <string name="hidden_missing">Wpisz hasło ukrytej przestrzeni albo ją zamknij</string>
+    <string name="hidden_short">Ukryte hasło musi mieć co najmniej 8 znaków</string>
+    <string name="hidden_again">Wpisz ponownie ukryte hasło</string>
+    <string name="restore_choose_first">Najpierw wybierz plik kopii zapasowej Tessera</string>
+    <string name="restore_damaged">Ten plik nie jest kopią zapasową Tessera albo jest uszkodzony.</string>
+    <string name="restore_wrong_password">To hasło nie otwiera kopii zapasowej.</string>
+    <string name="steps_title">Następne kroki</string>
+    <string name="steps_hide">Ukryj</string>
+    <string name="steps_fill_title">Włącz autouzupełnianie</string>
+    <string name="steps_device_text">Twoje hasła także na komputerze lub innym telefonie, zawsze zsynchronizowane.</string>
+    <string name="steps_import_text">Zaimportuj je z innego menedżera haseł lub przeglądarki.</string>
 
     <string name="pair_cancel_scanning">Anuluj skanowanie</string>
     <string name="pair_link">Link do połączenia</string>

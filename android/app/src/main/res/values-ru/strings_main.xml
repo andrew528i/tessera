@@ -5,27 +5,44 @@
     <string name="start_subtitle">Ваши пароли, зашифрованные на ваших устройствах и синхронизируемые между ними напрямую.</string>
     <string name="start_create">Создать хранилище</string>
     <string name="start_import">Перейти из другого менеджера паролей?</string>
-    <string name="start_join">Я уже пользуюсь Tessera на другом устройстве</string>
+    <string name="start_join">Я уже пользуюсь Tessera на другом устройстве</string>
     <string name="start_restore">Восстановить из резервной копии</string>
     <string name="start_device_name">Название этого телефона</string>
 
-    <string name="restore_subtitle">Верните хранилище из файла резервной копии Tessera. Потом к нему можно добавить другие устройства.</string>
+    <string name="restore_subtitle">Верните хранилище из файла резервной копии Tessera. Потом к нему можно добавить другие устройства.</string>
     <string name="restore_choose">Выбрать файл резервной копии</string>
     <string name="restore_made">Создана %1$s</string>
-    <string name="restore_choose_another">Выбрать другой файл</string>
     <string name="restore_password">Мастер-пароль резервной копии</string>
     <string name="restore_button">Восстановить хранилище</string>
 
     <string name="create_subtitle">Он открывает Tessera на всех ваших устройствах. Сбросить его не может никто, даже мы, поэтому храните его в надёжном месте.</string>
-    <plurals name="create_password">
-        <item quantity="one">Мастер-пароль, не менее %1$d символа</item>
-        <item quantity="few">Мастер-пароль, не менее %1$d символов</item>
-        <item quantity="many">Мастер-пароль, не менее %1$d символов</item>
-        <item quantity="other">Мастер-пароль, не менее %1$d символа</item>
-    </plurals>
     <string name="create_repeat">Повторите мастер-пароль</string>
     <string name="create_mismatch">Пароли не совпадают</string>
     <string name="create_button">Создать хранилище</string>
+    <string name="create_title">Придумайте мастер-пароль</string>
+    <string name="create_title_import">Сначала мастер-пароль, потом импорт</string>
+    <string name="create_button_import">Создать хранилище и импортировать</string>
+    <string name="create_missing">Введите мастер-пароль</string>
+    <string name="create_again">Введите мастер-пароль ещё раз</string>
+    <string name="strength_strong">Надёжный пароль</string>
+    <string name="strength_good">Хороший пароль</string>
+    <string name="strength_fair">Пароль средний: ещё несколько слов сделают его намного надёжнее</string>
+    <string name="strength_weak">Слабый пароль: короткая фраза из необычных слов запоминается легче и гораздо надёжнее</string>
+    <string name="hidden_remove_option">Без скрытого пространства</string>
+    <string name="hidden_intro">Скрытое пространство - это второй набор записей под своим паролем. При разблокировке этим паролем видны только они, и ничто в обычном хранилище на него не указывает. Позже можно добавить и другие скрытые пространства.</string>
+    <string name="hidden_space_password">Пароль скрытого пространства</string>
+    <string name="hidden_space_repeat">Повторите пароль скрытого пространства</string>
+    <string name="hidden_missing">Введите пароль скрытого пространства или закройте его</string>
+    <string name="hidden_short">Скрытый пароль должен содержать не менее 8 символов</string>
+    <string name="hidden_again">Введите скрытый пароль ещё раз</string>
+    <string name="restore_choose_first">Сначала выберите файл резервной копии Tessera</string>
+    <string name="restore_damaged">Этот файл не является резервной копией Tessera или повреждён.</string>
+    <string name="restore_wrong_password">Этот пароль не открывает резервную копию.</string>
+    <string name="steps_title">Что дальше</string>
+    <string name="steps_hide">Скрыть</string>
+    <string name="steps_fill_title">Включите автозаполнение</string>
+    <string name="steps_device_text">Ваши пароли и на компьютере или другом телефоне, всегда синхронно.</string>
+    <string name="steps_import_text">Импортируйте их из другого менеджера паролей или браузера.</string>
 
     <string name="pair_cancel_scanning">Отменить сканирование</string>
     <string name="pair_link">Ссылка для подключения</string>

@@ -251,7 +251,6 @@
     <string name="import_source_tessera">Tessera backup</string>
     <string name="import_source_keepassxc">KeePassXC</string>
     <string name="import_source_onepassword">1Password</string>
-    <string name="import_source_skip">Skip</string>
     <string name="import_pick_tessera">Pick a Tessera backup file</string>
     <string name="import_pick_keepassxc">Pick a KeePassXC export or database</string>
     <string name="import_pick_onepassword">Pick a 1Password export</string>
@@ -303,7 +302,6 @@
     <string name="activity_undo_text">%1$d entries will move to the trash, %2$d of them were edited after the import. They can be restored for 30 days</string>
     <string name="activity_undo_wait">Checking what will move to the trash...</string>
     <string name="bring_title">Bring your passwords</string>
-    <string name="bring_text">Tessera can bring in your passwords from a Tessera backup or another password manager</string>
     <plurals name="import_count_logins">
         <item quantity="one">%1$d login</item>
         <item quantity="other">%1$d logins</item>

@@ -275,7 +275,6 @@
     <string name="import_source_tessera">Резервная копия Tessera</string>
     <string name="import_source_keepassxc">KeePassXC</string>
     <string name="import_source_onepassword">1Password</string>
-    <string name="import_source_skip">Пропустить</string>
     <string name="import_pick_tessera">Выберите файл резервной копии Tessera</string>
     <string name="import_pick_keepassxc">Выберите экспорт или базу KeePassXC</string>
     <string name="import_pick_onepassword">Выберите экспорт 1Password</string>
@@ -327,7 +326,6 @@
     <string name="activity_undo_text">%1$d записей переместятся в корзину, %2$d из них изменены после импорта. Их можно восстановить в течение 30 дней</string>
     <string name="activity_undo_wait">Проверяем, что перейдёт в корзину...</string>
     <string name="bring_title">Перенесите свои пароли</string>
-    <string name="bring_text">Tessera может перенести пароли из резервной копии Tessera или из другого менеджера паролей</string>
     <plurals name="import_count_logins">
         <item quantity="one">%1$d логин</item>
         <item quantity="few">%1$d логина</item>

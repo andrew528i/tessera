@@ -12,17 +12,37 @@
     <string name="restore_subtitle">Tessera のバックアップファイルから保管庫を復元します。その後、ほかのデバイスを追加できます。</string>
     <string name="restore_choose">バックアップファイルを選択</string>
     <string name="restore_made">作成日時：%1$s</string>
-    <string name="restore_choose_another">別のファイルを選択</string>
     <string name="restore_password">バックアップのマスターパスワード</string>
     <string name="restore_button">保管庫を復元</string>
 
     <string name="create_subtitle">すべてのデバイスで Tessera を開くためのパスワードです。私たちを含め誰もリセットできないので、安全な場所に控えておいてください。</string>
-    <plurals name="create_password">
-        <item quantity="other">マスターパスワード（%1$d 文字以上）</item>
-    </plurals>
     <string name="create_repeat">マスターパスワードを再入力</string>
     <string name="create_mismatch">パスワードが一致しません</string>
     <string name="create_button">保管庫を作成</string>
+    <string name="create_title">マスターパスワードを決める</string>
+    <string name="create_title_import">まずマスターパスワード、次に取り込み</string>
+    <string name="create_button_import">保管庫を作成して取り込む</string>
+    <string name="create_missing">マスターパスワードを入力してください</string>
+    <string name="create_again">マスターパスワードをもう一度入力してください</string>
+    <string name="strength_strong">強力なパスワード</string>
+    <string name="strength_good">良いパスワード</string>
+    <string name="strength_fair">まずまずのパスワード：単語をいくつか足すとずっと強くなります</string>
+    <string name="strength_weak">弱いパスワード：珍しい単語を並べた短い文のほうが覚えやすく、ずっと強くなります</string>
+    <string name="hidden_remove_option">隠しスペースなし</string>
+    <string name="hidden_intro">隠しスペースは、専用のパスワードで守られたもう一つの項目のまとまりです。そのパスワードでロックを解除すると、その項目だけが表示され、通常の保管庫からはその存在がわかりません。隠しスペースは後から追加することもできます。</string>
+    <string name="hidden_space_password">隠しスペースのパスワード</string>
+    <string name="hidden_space_repeat">隠しスペースのパスワードをもう一度</string>
+    <string name="hidden_missing">隠しスペースのパスワードを入力するか、閉じてください</string>
+    <string name="hidden_short">隠しパスワードは 8 文字以上にしてください</string>
+    <string name="hidden_again">隠しパスワードをもう一度入力してください</string>
+    <string name="restore_choose_first">先に Tessera のバックアップファイルを選んでください</string>
+    <string name="restore_damaged">このファイルは Tessera のバックアップではないか、壊れています。</string>
+    <string name="restore_wrong_password">このパスワードではバックアップを開けません。</string>
+    <string name="steps_title">次のステップ</string>
+    <string name="steps_hide">非表示</string>
+    <string name="steps_fill_title">自動入力をオンにする</string>
+    <string name="steps_device_text">パソコンや別のスマートフォンでも同じパスワードを、常に同期して。</string>
+    <string name="steps_import_text">ほかのパスワード管理アプリやブラウザーから取り込みます。</string>
 
     <string name="pair_cancel_scanning">スキャンをキャンセル</string>
     <string name="pair_link">ペアリングリンク</string>

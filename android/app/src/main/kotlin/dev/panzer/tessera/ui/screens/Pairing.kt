@@ -100,7 +100,7 @@ private val LocalCentered = compositionLocalOf { false }
 private fun textAlign(): TextAlign = if (LocalCentered.current) TextAlign.Center else TextAlign.Start
 
 @Composable
-private fun PairingPage(title: String, centered: Boolean, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun PairingPage(title: String, centered: Boolean, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconAction(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.devices_back), onBack, tag = "back")

@@ -345,7 +345,7 @@ class Vault(
         opened()
     }
 
-    fun backupCreated(backup: ByteArray): Long? = runCatching { core.backupCreated(backup).toLong() }.getOrNull()
+    suspend fun backupCreated(backup: ByteArray): Long = stateless { it.backupCreated(backup).toLong() }
 
     suspend fun restoreVault(backup: ByteArray, password: String, name: String): ImportResult {
         val restored = call { it.restoreVault(backup, password, name) }

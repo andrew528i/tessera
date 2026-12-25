@@ -263,7 +263,6 @@
     <string name="import_source_tessera">Sauvegarde Tessera</string>
     <string name="import_source_keepassxc">KeePassXC</string>
     <string name="import_source_onepassword">1Password</string>
-    <string name="import_source_skip">Passer</string>
     <string name="import_pick_tessera">Choisissez un fichier de sauvegarde Tessera</string>
     <string name="import_pick_keepassxc">Choisissez un export ou une base KeePassXC</string>
     <string name="import_pick_onepassword">Choisissez un export 1Password</string>
@@ -315,7 +314,6 @@
     <string name="activity_undo_text">%1$d entrées seront déplacées dans la corbeille, dont %2$d modifiées après l’importation. Elles peuvent être restaurées pendant 30 jours</string>
     <string name="activity_undo_wait">Vérification de ce qui ira dans la corbeille...</string>
     <string name="bring_title">Apportez vos mots de passe</string>
-    <string name="bring_text">Tessera peut récupérer vos mots de passe depuis une sauvegarde Tessera ou un autre gestionnaire de mots de passe</string>
     <plurals name="import_count_logins">
         <item quantity="one">%1$d identifiant</item>
         <item quantity="other">%1$d identifiants</item>

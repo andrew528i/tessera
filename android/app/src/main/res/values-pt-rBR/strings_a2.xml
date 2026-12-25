@@ -10,7 +10,6 @@
     <string name="recent_passwords_empty">Nenhuma senha gerada ainda</string>
     <string name="reason_master_password">Digite sua senha mestra</string>
     <string name="reason_at_least_8">Use pelo menos 8 caracteres</string>
-    <string name="reason_repeat_password">Repita a senha para conferir</string>
     <string name="reason_pair_link">Cole o link de pareamento ou escaneie o código</string>
     <string name="reason_choose_entries">Selecione entradas para adicionar ou remover</string>
     <string name="reason_device_name">Digite um nome para o dispositivo</string>

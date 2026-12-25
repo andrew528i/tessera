@@ -251,7 +251,6 @@
     <string name="import_source_tessera">Tessera-Sicherung</string>
     <string name="import_source_keepassxc">KeePassXC</string>
     <string name="import_source_onepassword">1Password</string>
-    <string name="import_source_skip">Überspringen</string>
     <string name="import_pick_tessera">Wählen Sie eine Tessera-Sicherungsdatei</string>
     <string name="import_pick_keepassxc">Wählen Sie einen KeePassXC-Export oder eine Datenbank</string>
     <string name="import_pick_onepassword">Wählen Sie einen 1Password-Export</string>
@@ -303,7 +302,6 @@
     <string name="activity_undo_text">%1$d Einträge wandern in den Papierkorb, %2$d davon wurden nach dem Import geändert. Sie können 30 Tage lang wiederhergestellt werden</string>
     <string name="activity_undo_wait">Es wird geprüft, was in den Papierkorb wandert...</string>
     <string name="bring_title">Bringen Sie Ihre Passwörter mit</string>
-    <string name="bring_text">Tessera kann Ihre Passwörter aus einer Tessera-Sicherung oder einem anderen Passwortmanager übernehmen</string>
     <plurals name="import_count_logins">
         <item quantity="one">%1$d Login</item>
         <item quantity="other">%1$d Login</item>

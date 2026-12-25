@@ -263,7 +263,6 @@
     <string name="import_source_tessera">Backup Tessera</string>
     <string name="import_source_keepassxc">KeePassXC</string>
     <string name="import_source_onepassword">1Password</string>
-    <string name="import_source_skip">Salta</string>
     <string name="import_pick_tessera">Scegli un file di backup Tessera</string>
     <string name="import_pick_keepassxc">Scegli un export o database KeePassXC</string>
     <string name="import_pick_onepassword">Scegli un export 1Password</string>
@@ -315,7 +314,6 @@
     <string name="activity_undo_text">%1$d voci andranno nel cestino, %2$d modificate dopo l’importazione. Possono essere ripristinate per 30 giorni</string>
     <string name="activity_undo_wait">Controllo di cosa andrà nel cestino...</string>
     <string name="bring_title">Porta le tue password</string>
-    <string name="bring_text">Tessera può importare le tue password da un backup Tessera o da un altro gestore di password</string>
     <plurals name="import_count_logins">
         <item quantity="one">%1$d accesso</item>
         <item quantity="other">%1$d accessi</item>

@@ -694,7 +694,7 @@ class Chain {
       const wanted = kind === "password" ? "password" : "username";
       const entry = picked?.entry ?? picked?.gone;
       const now = entry && this.vault.get(entry.id);
-      return Boolean(entry && picked.page === page && FAMILY[Object.keys(SITES).find((name) => SITES[name].url === entry.url)] === FAMILY[page.site] && [entry[wanted], now?.[wanted]].includes(value));
+      return Boolean(entry && picked.page === page && FAMILY[Object.keys(SITES).find((name) => SITES[name].url === entry.url)] === FAMILY[page.site] && ([entry[wanted], now?.[wanted]].includes(value) || (wanted === "password" && this.submissions.some((sent) => sent.password === value && FAMILY[sent.site] === FAMILY[page.site]))));
     }
     if (kind === "fresh" || kind === "confirm") {
       return picked?.page === page && picked.generated === value;

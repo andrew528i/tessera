@@ -114,7 +114,7 @@ class Firefox {
   }
 
   forget() {
-    return this.script(`const { extension } = WebExtensionPolicy.getByID("${FIREFOX_ID}"); const page = [...extension.views].find((view) => view.viewType === "background")?.xulBrowser.contentWindow; return page ? page.wrappedJSObject.browser.storage.session.clear().then(() => true) : true;`, { chrome: true });
+    return this.script(`const { extension } = WebExtensionPolicy.getByID("${FIREFOX_ID}"); const page = [...extension.views].find((view) => view.viewType === "background")?.xulBrowser.contentWindow; if (!page) return true; const { storage } = page.wrappedJSObject.browser; return storage.session.clear().then(() => storage.local.remove("never")).then(() => true);`, { chrome: true });
   }
 
   run(source) {
@@ -272,7 +272,7 @@ class Chromium {
   }
 
   forget() {
-    return this.worker("chrome.storage.session.clear()");
+    return this.worker('chrome.storage.session.clear().then(() => chrome.storage.local.remove("never"))');
   }
 
   run(source) {

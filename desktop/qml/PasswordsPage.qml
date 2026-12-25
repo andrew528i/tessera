@@ -362,7 +362,7 @@ Item {
                 prefix: "maingroup"
                 Layout.fillWidth: true
                 Layout.preferredHeight: 28
-                model: Groups.buildGroups(main.entries, main.groupPaths, main.ungrouped).chips
+                model: main.grouped.chips
                 current: main.searchText.trim().length > 0 ? "" : main.currentGroup
                 background: theme.window
                 reorderable: true
@@ -661,7 +661,7 @@ Item {
                                 anchors.leftMargin: theme.spaceM
                                 anchors.verticalCenter: parent.verticalCenter
                                 title: maskRow.modelData.title
-                                source: maskRow.modelData.icon || ""
+                                source: main.iconOf(maskRow.modelData)
                                 size: 28
                             }
                             Column {

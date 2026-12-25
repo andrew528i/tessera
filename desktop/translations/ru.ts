@@ -8076,4 +8076,12 @@
         <translation>Windows может спросить, разрешить ли Tessera доступ к сети. Нажмите «Разрешить», чтобы другое устройство могло подключиться к этому компьютеру.</translation>
     </message>
 </context>
+<context>
+    <name>NetworkStep</name>
+    <message>
+        <location filename="../qml/NetworkStep.qml" line="+1"/>
+        <source>Continue</source>
+        <translation>Продолжить</translation>
+    </message>
+</context>
 </TS>

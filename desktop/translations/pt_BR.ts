@@ -8070,4 +8070,12 @@
         <translation>O Windows pode perguntar se o Tessera pode usar a rede. Clique em Permitir para que o outro dispositivo alcance este computador.</translation>
     </message>
 </context>
+<context>
+    <name>NetworkStep</name>
+    <message>
+        <location filename="../qml/NetworkStep.qml" line="+1"/>
+        <source>Continue</source>
+        <translation>Continuar</translation>
+    </message>
+</context>
 </TS>

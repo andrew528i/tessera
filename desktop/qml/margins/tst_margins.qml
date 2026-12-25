@@ -336,6 +336,11 @@ OverlayTestCase {
             goto("join")
             join({})
             shot("22join-network-" + permission)
+            if (permission === "asks") {
+                findChild(f("joinNetworkMode"), "networkStepContinue").clicked()
+                join({})
+                shot("22join-network-told")
+            }
         }
         f("joinHelp").clicked()
         shot("23join-help")

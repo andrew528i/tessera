@@ -8064,4 +8064,12 @@
         <translation>Tessera によるネットワークの使用を許可するか、Windows が確認することがあります。「許可」を押すと、もう一方のデバイスがこのコンピューターに接続できます。</translation>
     </message>
 </context>
+<context>
+    <name>NetworkStep</name>
+    <message>
+        <location filename="../qml/NetworkStep.qml" line="+1"/>
+        <source>Continue</source>
+        <translation>続ける</translation>
+    </message>
+</context>
 </TS>

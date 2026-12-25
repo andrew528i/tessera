@@ -187,6 +187,8 @@ Window {
     onWantedHeightChanged: Qt.callLater(fit)
     onFormChanged: Qt.callLater(fit)
     Timer { id: setupStepTimer; interval: 500 }
+    onSetupChanged: if (setup && api) { api.loadListen() }
+    function beginSetupStep() { setupStepTimer.restart() }
     function onScreen(wanted, size, start, room) {
         return Math.max(start, Math.min(wanted, start + room - size))
     }
@@ -1471,6 +1473,12 @@ Window {
 
     function userActivity() { if (api && api.touch) api.touch() }
     property bool temporaryListen: false
+    property bool networkTold: false
+    readonly property bool tellingNetwork: !networkTold && listen.permission === "asks" && !listen.enabled && !listen.managed && listenLoaded
+    function networkUnderstood() {
+        networkTold = true
+        prepareInvite()
+    }
     function openBrowsers() {
         selectSection("settings")
         settingsPage.browsersOpen = true
@@ -1478,6 +1486,7 @@ Window {
 
     function openAddDevice() {
         temporaryListen = false
+        networkTold = false
         baselineDevices = devices.slice()
         invite = null
         joiningResult = ""
@@ -1491,7 +1500,7 @@ Window {
             if (invite === null && guest === null && joiningResult.length === 0) {
                 api.addDevice("")
             }
-        } else if (!listen.managed && !temporaryListen) {
+        } else if (!listen.managed && !temporaryListen && !tellingNetwork) {
             temporaryListen = true
             api.setListen(true, true)
         }

@@ -7,7 +7,7 @@ use qt_build_utils::{QResource, QResourceFile, QResources};
 #[path = "windows/resource.rs"]
 mod resource;
 
-const QML: [&str; 91] = [
+const QML: [&str; 92] = [
     "qml/AppDialog.qml",
     "qml/Main.qml",
     "qml/Overlay.qml",
@@ -21,6 +21,7 @@ const QML: [&str; 91] = [
     "qml/TesseraDialog.qml",
     "qml/Hint.qml",
     "qml/NetworkNote.qml",
+    "qml/NetworkStep.qml",
     "qml/EntryDetails.qml",
     "qml/EntryForm.qml",
     "qml/MarkdownLinkDialog.qml",

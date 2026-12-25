@@ -270,6 +270,39 @@ TestCase {
         settle()
     }
 
+    function test_the_firewall_question_of_windows_is_told_before_it_comes() {
+        const listen = { "enabled": false, "managed": false, "address": "", "port": 7700, "permission": "asks" }
+        fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })
+        main.reloadStatus()
+        settle()
+        verify(fake.count("loadListen") > 0)
+        main.handleScreen("listen", listen)
+        press("welcomeJoinButton")
+        settle()
+        verify(named("joinNetworkMode").visible && !named("joinCodeMode").visible)
+        verify(findChild(named("joinNetworkMode"), "networkStepNote").text.indexOf("Press Allow") > 0)
+        compare(fake.count("joinStart"), 0, "nothing listens yet, so Windows does not ask yet")
+        verify(!named("joinUseLink").visible && !named("joinUseCamera").visible, "the other ways come with the code")
+        findChild(named("joinNetworkMode"), "networkStepContinue").clicked()
+        settle()
+        compare(fake.count("joinStart"), 1)
+        verify(named("joinCodeMode").visible && !named("joinNetworkMode").visible)
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        settle()
+        main.openAddDevice()
+        main.handleScreen("listen", listen)
+        settle()
+        const step = findChild(main, "addDeviceNetworkMode")
+        verify(step.visible, "adding a device tells it too")
+        compare(fake.last("setListen"), null)
+        findChild(step, "networkStepContinue").clicked()
+        settle()
+        compare(fake.last("setListen"), ["setListen", true, true])
+        verify(!step.visible)
+        main.closeAddDevice()
+    }
+
     function test_a_new_computer_shows_a_code_and_follows_the_other_device() {
         openJoin()
         main.handleScreen("join", { "stage": "waiting", "link": "TESSERA://JOIN/AE", "expires": 1, "host": null, "note": null, "detail": null, "complete": false, "reached": null })

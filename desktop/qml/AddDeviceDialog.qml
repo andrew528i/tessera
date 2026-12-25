@@ -10,7 +10,7 @@ AppDialog {
     property bool scanBusy: false
     readonly property var guest: main.guest
     readonly property string state: guest ? guest.state : ""
-    readonly property string shown: guest ? "guest" : main.joiningResult.length > 0 ? "joined" : mode
+    readonly property string shown: guest ? "guest" : main.joiningResult.length > 0 ? "joined" : main.tellingNetwork ? "network" : mode
     readonly property bool finished: state === "joined" || shown === "joined"
     readonly property var added: finished ? main.devices.find(device => device.fingerprint === main.joinedFingerprint) || null : null
     readonly property var twin: added && added.twin ? main.devices.find(device => device.fingerprint === added.twin) || null : null
@@ -123,6 +123,13 @@ AppDialog {
                 color: dialog.finished ? theme.synced : theme.windowText
                 font.pixelSize: theme.fontTitle
                 font.weight: Font.DemiBold
+            }
+
+            NetworkStep {
+                objectName: "addDeviceNetworkMode"
+                visible: dialog.shown === "network"
+                main: dialog.main
+                onUnderstood: main.networkUnderstood()
             }
 
             ColumnLayout {

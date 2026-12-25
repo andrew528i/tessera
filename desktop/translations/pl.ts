@@ -8076,4 +8076,12 @@
         <translation>System Windows może zapytać, czy Tessera może korzystać z sieci. Naciśnij Zezwalaj, aby drugie urządzenie mogło połączyć się z tym komputerem.</translation>
     </message>
 </context>
+<context>
+    <name>NetworkStep</name>
+    <message>
+        <location filename="../qml/NetworkStep.qml" line="+1"/>
+        <source>Continue</source>
+        <translation>Dalej</translation>
+    </message>
+</context>
 </TS>

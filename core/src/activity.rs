@@ -4,6 +4,7 @@ use crate::clock::Stamp;
 use crate::error::{Error, Result};
 use crate::id::Id;
 use crate::item::{Item, Kind};
+use crate::protocol::MAX_FIELD;
 use crate::vault::{Batch, Vault};
 
 pub const ACTIVITY_LIMIT: usize = 200;
@@ -89,9 +90,7 @@ impl Activity {
 
     pub(crate) fn from_item(item: &Item) -> Option<Self> {
         let action = Action::parse(item.value(ACTION)?)?;
-        let ids = |name: &str| -> Vec<Id> {
-            item.value(name).map(|text| text.lines().filter_map(|line| line.parse::<Id>().ok()).collect()).unwrap_or_default()
-        };
+        let ids = |name: &str| -> Vec<Id> { lines(item, name).filter_map(|line| line.parse::<Id>().ok()).collect() };
         Some(Self {
             id: item.id,
             action,
@@ -103,21 +102,16 @@ impl Activity {
             entries: ids(ENTRIES),
             groups: ids(GROUPS),
             merged: item.value(MERGED).and_then(|text| text.parse().ok()).unwrap_or(0),
-            restores: item
-                .value(RESTORE)
-                .map(|text| {
-                    text.lines()
-                        .filter_map(|line| {
-                            let mut parts = line.split(' ');
-                            let id = parts.next()?.parse::<Id>().ok()?;
-                            let millis = parts.next()?.parse::<u64>().ok()?;
-                            let counter = parts.next()?.parse::<u32>().ok()?;
-                            let device = parts.next()?.parse::<Id>().ok()?;
-                            Some((id, Stamp { millis, counter, device }))
-                        })
-                        .collect()
+            restores: lines(item, RESTORE)
+                .filter_map(|line| {
+                    let mut parts = line.split(' ');
+                    let id = parts.next()?.parse::<Id>().ok()?;
+                    let millis = parts.next()?.parse::<u64>().ok()?;
+                    let counter = parts.next()?.parse::<u32>().ok()?;
+                    let device = parts.next()?.parse::<Id>().ok()?;
+                    Some((id, Stamp { millis, counter, device }))
                 })
-                .unwrap_or_default(),
+                .collect(),
             removed_groups: item
                 .value(REMOVED_GROUPS)
                 .and_then(|text| serde_json::from_str::<Vec<(String, String)>>(text).ok())
@@ -129,22 +123,15 @@ impl Activity {
     }
 
     fn write(&self, item: &mut Item, stamp: Stamp) {
-        let list = |ids: &[Id]| ids.iter().map(Id::to_string).collect::<Vec<_>>().join("\n");
         item.set(TIME, Some(self.time.to_string()), false, stamp);
         item.set(DEVICE, Some(self.device.clone()), false, stamp);
         item.set(FORMAT, Some(self.format.clone()), false, stamp);
         item.set(OUTCOME, Some(self.outcome.clone()), false, stamp);
         item.set(PLACEMENT, Some(self.placement.clone()), false, stamp);
-        item.set(ENTRIES, Some(list(&self.entries)), false, stamp);
-        item.set(GROUPS, Some(list(&self.groups)), false, stamp);
+        set_lines(item, ENTRIES, self.entries.iter().map(Id::to_string), stamp);
+        set_lines(item, GROUPS, self.groups.iter().map(Id::to_string), stamp);
         item.set(MERGED, Some(self.merged.to_string()), false, stamp);
-        let restores = self
-            .restores
-            .iter()
-            .map(|(id, at)| format!("{id} {} {} {}", at.millis, at.counter, at.device))
-            .collect::<Vec<_>>()
-            .join("\n");
-        item.set(RESTORE, Some(restores), false, stamp);
+        set_lines(item, RESTORE, self.restores.iter().map(|(id, at)| format!("{id} {} {} {}", at.millis, at.counter, at.device)), stamp);
         let removed = self
             .removed_groups
             .iter()
@@ -152,6 +139,31 @@ impl Activity {
             .collect::<Vec<_>>()
             .join("\n");
         item.set(REMOVED_GROUPS, Some(removed), false, stamp);
+    }
+}
+
+fn part(name: &str, index: usize) -> String {
+    if index == 0 { name.to_owned() } else { format!("{name}.{}", index + 1) }
+}
+
+fn lines<'a>(item: &'a Item, name: &'a str) -> impl Iterator<Item = &'a str> {
+    (0..).map_while(move |index| item.value(&part(name, index))).flat_map(str::lines)
+}
+
+fn set_lines(item: &mut Item, name: &str, lines: impl Iterator<Item = String>, stamp: Stamp) {
+    let mut parts = vec![String::new()];
+    for line in lines {
+        if parts.last().is_some_and(|last| last.len() + line.len() + 1 > MAX_FIELD) {
+            parts.push(String::new());
+        }
+        let last = parts.last_mut().expect("there is always a part");
+        if !last.is_empty() {
+            last.push('\n');
+        }
+        last.push_str(&line);
+    }
+    for (index, text) in parts.into_iter().enumerate() {
+        item.set(&part(name, index), Some(text), false, stamp);
     }
 }
 

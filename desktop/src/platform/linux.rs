@@ -769,6 +769,15 @@ mod tests {
     }
 
     #[test]
+    fn a_new_version_that_cannot_start_leaves_the_name_with_the_running_one() {
+        let connection = future::block_on(zbus::connection::Builder::session().name(SERVICE).build()).unwrap();
+        assert!(hand_over(&connection, "/nix/store/new/bin/tessera-desktop").is_err());
+        let holder = future::block_on(owner(&connection, SERVICE)).unwrap();
+        assert_eq!(Some(holder.as_str()), connection.unique_name().map(|name| name.as_str()));
+        assert_eq!(tried_install().as_deref(), Some("/nix/store/new/bin/tessera-desktop"), "the next start does not try it again");
+    }
+
+    #[test]
     fn a_dark_theme_is_known_by_its_name() {
         for dark in ["Adwaita-dark", "Mint-Y-Dark-Aqua", "Yaru-blue-dark", "Adwaita:dark", "Arc-Dark"] {
             assert!(dark_theme(dark), "{dark}");

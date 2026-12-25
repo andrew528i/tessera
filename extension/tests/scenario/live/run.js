@@ -158,9 +158,10 @@ async function main() {
     if (found.error) {
       broken += 1;
       if (found.error instanceof Broken) {
-        process.stderr.write(`\nBROKEN [${found.error.rule}] ${found.error.message}\n${BROWSER}, ${saved ? `the saved chain "${saved.name}"` : `seed ${seed}`}\n  ${found.chain.log.join("\n  ")}\n`);
+        process.stderr.write(`\nBROKEN [${found.error.rule}] ${found.error.message}\n${BROWSER}, ${saved ? `the saved chain "${saved.name}"` : `seed ${seed}`}\n  ${found.chain.log.join("\n  ")}\n${browser.said.slice(-6).map((line) => `  the console: ${line}\n`).join("")}`);
       }
     }
+    browser.said.length = 0;
   }
   const words = [...totals].map(([rule, times]) => `${rule} ${times}`).join(", ") || "no rule broken";
   process.stderr.write(`${BROWSER} scenarios: ${count} random chains, ${steps} steps in ${Math.round((Date.now() - began) / 1000)} s: ${words}\n`);

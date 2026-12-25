@@ -46,6 +46,7 @@ class Firefox {
       fs.mkdirSync(target, { recursive: true });
       fs.writeFileSync(path.join(target, `${HOST}.json`), JSON.stringify({ name: HOST, description: "Tessera browser helper", path: host, type: "stdio", allowed_extensions: [FIREFOX_ID] }));
     }
+    this.said = [];
     this.extension = extension;
     this.port = port;
     this.counter = 0;
@@ -110,6 +111,10 @@ class Firefox {
 
   async pair() {
     await this.script(`const { extension } = WebExtensionPolicy.getByID("${FIREFOX_ID}"); const page = [...extension.views].find((view) => view.viewType === "background").xulBrowser.contentWindow; page.wrappedJSObject.ask(Cu.cloneInto({ op: "pair", name: "Firefox" }, page)); return true;`, { chrome: true });
+  }
+
+  forget() {
+    return this.script(`const { extension } = WebExtensionPolicy.getByID("${FIREFOX_ID}"); const page = [...extension.views].find((view) => view.viewType === "background")?.xulBrowser.contentWindow; return page ? page.wrappedJSObject.browser.storage.session.clear().then(() => true) : true;`, { chrome: true });
   }
 
   run(source) {
@@ -191,6 +196,7 @@ class Chromium {
     fs.mkdirSync(path.join(this.profile, "NativeMessagingHosts"));
     fs.writeFileSync(path.join(this.profile, "NativeMessagingHosts", `${HOST}.json`), JSON.stringify({ name: HOST, description: "Tessera browser helper", path: host, type: "stdio", allowed_origins: [`chrome-extension://${CHROMIUM_ID}/`] }));
     this.port = port;
+    this.said = [];
     this.process = spawn(program, ["--headless=new", "--no-sandbox", `--remote-debugging-port=${port}`, "--remote-allow-origins=*", `--user-data-dir=${this.profile}`, `--load-extension=${extension}`, `--disable-extensions-except=${extension}`, "--no-first-run", "--no-default-browser-check", "--password-store=basic", "--disable-features=PasswordManager", "--window-size=1280,900", "about:blank"], { env: environment, stdio: "ignore" });
   }
 
@@ -214,6 +220,10 @@ class Chromium {
     let counter = 0;
     socket.onmessage = ({ data }) => {
       const reply = JSON.parse(data);
+      if (["Runtime.consoleAPICalled", "Runtime.exceptionThrown", "Log.entryAdded"].includes(reply.method)) {
+        const { args, exceptionDetails, entry } = reply.params;
+        this.said.push(entry?.text ?? exceptionDetails?.exception?.description ?? args?.map((arg) => arg.value ?? arg.description).join(" "));
+      }
       const waiting = answers.get(reply.id);
       if (waiting) {
         answers.delete(reply.id);
@@ -259,6 +269,10 @@ class Chromium {
 
   pair() {
     return until("the worker's scripts", () => this.worker(`pairingKey().then((token) => { chrome.runtime.sendNativeMessage("${HOST}", { op: "pair", name: "Chromium", token }); return true; })`));
+  }
+
+  forget() {
+    return this.worker("chrome.storage.session.clear()");
   }
 
   run(source) {
@@ -335,7 +349,7 @@ class Chromium {
     const target = await until("the tab", async () => (await this.targets()).find((candidate) => candidate.id === handle));
     this.session = await this.connect(target);
     this.handle = handle;
-    for (const domain of ["Page", "Runtime", "DOM"]) {
+    for (const domain of ["Page", "Runtime", "DOM", "Log"]) {
       await this.session.call(`${domain}.enable`);
     }
     await this.session.call("Page.bringToFront");

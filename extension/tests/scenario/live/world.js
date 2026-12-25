@@ -340,6 +340,7 @@ class LiveWorld {
     }
     await this.browser.turnTo(this.tabs[0].handle);
     await this.browser.open("about:blank");
+    await this.browser.forget();
   }
 }
 

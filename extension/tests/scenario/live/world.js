@@ -69,13 +69,13 @@ class LivePage {
   }
 
   async change(call) {
-    await this.tab.browser.run(`window.scenario.${call}`);
+    await this.tab.browser.run(`window.scenario?.${call}`);
     this.touchedAt = this.chain.world.now;
     await this.tab.look();
   }
 
   promise(outcome) {
-    return this.tab.browser.run(`window.scenario.promise(${JSON.stringify(outcome)})`);
+    return this.tab.browser.run(`window.scenario?.promise(${JSON.stringify(outcome)})`);
   }
 
   build(kind) {
@@ -164,7 +164,7 @@ class LiveTab {
 
   async click(target) {
     if (target.key) {
-      await this.browser.run(`window.scenario.show(${JSON.stringify(target.key)})`);
+      await this.browser.run(`window.scenario?.show(${JSON.stringify(target.key)})`);
       await this.look();
     }
     const inPage = Boolean(target.key || target.textContent);

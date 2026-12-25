@@ -253,6 +253,7 @@ pub(crate) fn claim_of(statement: &[u8]) -> Option<(Claim, u64)> {
 pub struct Member {
     pub fingerprint: String,
     pub name: String,
+    pub given: String,
     pub kind: DeviceKind,
     pub addresses: Vec<String>,
     pub push: Option<String>,
@@ -302,6 +303,10 @@ fn rank(claim: &Claim) -> u8 {
     }
 }
 
+fn same_name(name: &str) -> String {
+    name.trim().to_lowercase()
+}
+
 impl Members {
     pub fn compute(header: Option<&Header>, statements: &[Vec<u8>]) -> Members {
         Self::compute_at(header, statements, crate::clock::now_millis())
@@ -333,6 +338,7 @@ impl Members {
                     let member = members.devices.entry(fingerprint.clone()).or_insert_with(|| Member {
                         fingerprint: fingerprint.clone(),
                         name: name.clone(),
+                        given: name.clone(),
                         kind: *kind,
                         addresses: Vec::new(),
                         push: None,
@@ -341,7 +347,7 @@ impl Members {
                         release: None,
                         reported: None,
                     });
-                    member.name = name.clone();
+                    member.given = name.clone();
                     member.kind = *kind;
                     member.added = member.added.min(statement.at);
                     latest.insert((fingerprint.clone(), 1), statement.digest.clone());
@@ -349,7 +355,7 @@ impl Members {
                 }
                 Claim::Rename { fingerprint, name } => {
                     if let Some(member) = members.devices.get_mut(fingerprint) {
-                        member.name = name.clone();
+                        member.given = name.clone();
                         latest.insert((fingerprint.clone(), 2), statement.digest.clone());
                     }
                 }
@@ -374,7 +380,25 @@ impl Members {
             }
         }
         members.keep = latest.into_values().collect();
+        members.tell_apart();
         members
+    }
+
+    fn tell_apart(&mut self) {
+        let given: BTreeSet<String> = self.devices.values().map(|member| same_name(&member.given)).collect();
+        let mut taken = BTreeSet::new();
+        let mut order: Vec<(u64, String)> = self.devices.values().map(|member| (member.added, member.fingerprint.clone())).collect();
+        order.sort();
+        for (_, fingerprint) in order {
+            let Some(member) = self.devices.get_mut(&fingerprint) else { continue };
+            member.name = member.given.clone();
+            let mut number = 2;
+            while taken.contains(&same_name(&member.name)) || (number > 2 && given.contains(&same_name(&member.name))) {
+                member.name = format!("{} {number}", member.given.trim());
+                number += 1;
+            }
+            taken.insert(same_name(&member.name));
+        }
     }
 
     pub fn contains(&self, fingerprint: &str) -> bool {
@@ -393,7 +417,7 @@ impl Members {
         let member = self.devices.get(fingerprint)?;
         self.devices
             .values()
-            .filter(|other| other.added < member.added && other.kind == member.kind && other.name.trim().to_lowercase() == member.name.trim().to_lowercase())
+            .filter(|other| other.added < member.added && other.kind == member.kind && same_name(&other.given) == same_name(&member.given))
             .max_by_key(|other| other.added)
     }
 
@@ -483,6 +507,25 @@ mod tests {
         for alone in [&first, &other, &phone] {
             assert!(members.older_twin(&alone.fingerprint()).is_none(), "only the newer one of the same kind asks about the older");
         }
+    }
+
+    #[test]
+    fn devices_of_one_name_are_told_apart_and_get_the_name_back() {
+        let (header, keys) = Header::create(b"pw", test_kdf()).unwrap();
+        let (first, second, third, numbered) = (Device::new(), Device::new(), Device::new(), Device::new());
+        let mut statements = vec![
+            add(&first, "Laptop", 10, &header, &keys),
+            add(&second, "laptop", 20, &header, &keys),
+            add(&numbered, "Laptop 2", 30, &header, &keys),
+            add(&third, "Laptop", 40, &header, &keys),
+        ];
+        let name = |members: &Members, device: &Device| members.get(&device.fingerprint()).unwrap().name.clone();
+        let members = Members::compute(Some(&header), &statements);
+        assert_eq!([&first, &second, &numbered, &third].map(|device| name(&members, device)), ["Laptop", "laptop 3", "Laptop 2", "Laptop 4"]);
+        statements.reverse();
+        assert_eq!(Members::compute(Some(&header), &statements), members, "every device shows the same names");
+        statements.push(sign_vault(Claim::Remove { fingerprint: first.fingerprint() }, 50, &header, &keys).unwrap());
+        assert_eq!(name(&Members::compute(Some(&header), &statements), &second), "laptop", "the name is free again once the old device is removed");
     }
 
     #[test]
@@ -621,6 +664,7 @@ mod tests {
         let older = |release: &str| Member {
             fingerprint: String::new(),
             name: String::new(),
+            given: String::new(),
             kind: DeviceKind::Mobile,
             addresses: Vec::new(),
             push: None,

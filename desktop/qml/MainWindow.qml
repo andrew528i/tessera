@@ -12,8 +12,8 @@ Window {
     objectName: "mainWindow"
     width: 980
     height: 660
-    minimumWidth: setup || setupSize.width > 0 ? 360 : compact ? compactWidth : 720
-    minimumHeight: setup || setupSize.width > 0 ? 480 : compact ? compactHeight : 480
+    minimumWidth: setup || setupSize.width > 0 ? 360 : compact ? compactWidth : 600
+    minimumHeight: setup || setupSize.width > 0 ? 480 : compact ? compactHeight : 360
     visible: api ? api.mainVisible && ready : false
     title: qsTr("Tessera")
     color: theme.window
@@ -1888,8 +1888,8 @@ Window {
             objectName: "sidebar"
             main: main
             visible: main.status.known && !!main.status.vault && main.status.unlocked === true && !(main.section === "importExport" && importExportPage.view.onboarding)
-            Layout.preferredWidth: main.width < 980 ? 144 : 228
-            Layout.minimumWidth: main.width < 980 ? 144 : 228
+            Layout.preferredWidth: rail ? 52 : 228
+            Layout.minimumWidth: rail ? 52 : 228
             Layout.maximumWidth: 228
             Layout.fillHeight: true
         }

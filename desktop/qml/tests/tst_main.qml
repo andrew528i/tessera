@@ -2207,6 +2207,7 @@ TestCase {
     }
 
     function test_newer_format_status_asks_to_update_and_hides_when_gone() {
+        main.width = 980
         fake.info.newerFormat = true
         main.reloadStatus()
         settle()
@@ -3602,7 +3603,7 @@ TestCase {
         settle()
         tryCompare(main, "width", 1100)
         tryCompare(main, "height", 720)
-        compare(main.minimumWidth, 720)
+        compare(main.minimumWidth, 600)
         tryCompare(named("windowContent"), "opacity", 1, 3000)
     }
 

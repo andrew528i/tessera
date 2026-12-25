@@ -129,16 +129,87 @@ TestCase {
         verify(editPos.x + edit.width <= contentRight + 0.5, "Edit fits inside the padded details content at 720 px")
     }
 
-    function test_status_lines_stay_on_one_line_at_the_minimum_width() {
+    function sections() {
+        return main.sectionNames.map(section => named("section:" + section[0]))
+    }
+
+    function sectionLabel(section) {
+        const stack = [section]
+        while (stack.length > 0) {
+            const current = stack.pop()
+            if (current.objectName === "sectionLabel") {
+                return current
+            }
+            stack.push(...current.children)
+        }
+        return null
+    }
+
+    function test_the_sidebar_shows_whole_names_or_icons_with_hints() {
+        for (const width of [main.minimumWidth, 720, 899]) {
+            main.width = width
+            settle()
+            tryCompare(named("sidebar"), "width", 52, 3000, "a narrow window leaves the room to the content")
+            for (const section of sections()) {
+                verify(!sectionLabel(section).visible, "only the icon is shown at " + width)
+                verify(section.Accessible.name.length > 0, "the icon keeps its name")
+            }
+            const lock = named("sidebarLockButton")
+            const right = lock.mapToItem(named("sidebar"), lock.width, 0).x
+            verify(right <= 52, "the buttons stay inside the rail")
+        }
+        for (const width of [900, 979, 980]) {
+            main.width = width
+            settle()
+            tryCompare(named("sidebar"), "width", 228)
+            for (const section of sections()) {
+                const label = sectionLabel(section)
+                verify(label.visible && !label.truncated, label.text + " is whole at " + width)
+            }
+        }
+    }
+
+    function test_the_smallest_window_keeps_every_part_inside() {
+        verify(main.minimumWidth <= 640 && main.minimumHeight <= 380, "it fits a 720x450 screen next to a panel and a title bar")
+        main.width = main.minimumWidth
+        main.height = main.minimumHeight
+        settle()
+        main.selectEntry("/Work/GitHub")
+        main.setDetails("/Work/GitHub", detailsFieldsForNarrow(), [], "482913", 2000000030)
+        settle()
+        for (const name of ["mainNewEntryButton", "groupMenuButton", "detailsEditButton", "sidebarLockButton", "sidebarSyncButton"]) {
+            const button = named(name)
+            verify(button !== null && button.visible, name + " is shown")
+            const end = button.mapToItem(main.contentItem, button.width, button.height)
+            verify(end.x <= main.width && end.y <= main.height, name + " is not cut: " + end)
+        }
+    }
+
+    function test_the_rail_warns_when_something_needs_attention() {
         main.width = 720
+        settle()
+        const warning = named("sidebarAttentionButton")
+        verify(!warning.visible, "an everyday state shows no warning")
+        fake.info.newerFormat = true
+        main.reloadStatus()
+        settle()
+        verify(warning.visible)
+        compare(warning.hint, qsTranslate("MainWindow", "Synced · Update ›"))
+        warning.clicked()
+        verify(main.newerFormatOpen, "the warning opens what the status line opens")
+        main.newerFormatOpen = false
+    }
+
+    function test_status_lines_stay_on_one_line_in_the_full_sidebar() {
+        main.width = 900
         main.height = 480
-        wait(20)
+        settle()
         const status = named("statusLine")
         verify(!status.text.includes("Tessera"))
         verify(status.lineCount === 1, "the synced status stays on one line: " + status.text)
         fake.info.newerFormat = true
         main.reloadStatus()
-        wait(20)
+        settle()
         compare(status.text, qsTranslate("MainWindow", "Synced · Update ›"))
         verify(status.lineCount === 1, "the update status stays on one line: " + status.text)
     }

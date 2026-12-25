@@ -11,13 +11,19 @@ function Save-Screen([string]$name) {
     $picture = [System.Drawing.Bitmap]::new($bounds.Width, $bounds.Height)
     [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
     $picture.Save((Join-Path (Resolve-Path $Shots).Path "$name.png"))
+    $edges = [System.Drawing.Rectangle]::Empty
+    [Look.Native]::GetWindowRect([Look.Native]::GetForegroundWindow(), [ref]$edges) | Out-Null
+    $seen = [System.Drawing.Rectangle]::Intersect($bounds, [System.Drawing.Rectangle]::FromLTRB($edges.X, $edges.Y, $edges.Width, $edges.Height))
+    if ($seen.Width -gt 0) { $picture.Clone($seen, $picture.PixelFormat).Save((Join-Path (Resolve-Path $Shots).Path "$name-window.png")) }
 }
 
 Add-Type -Name Native -Namespace Look -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out System.Drawing.Rectangle place);
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 '@ -ReferencedAssemblies System.Drawing.Primitives
 [Look.Native]::SetProcessDPIAware() | Out-Null
+(New-Object -ComObject Shell.Application).MinimizeAll()
 
 function Assert-Centred([Diagnostics.Process]$process, [string]$when) {
     $process.Refresh()
@@ -55,9 +61,12 @@ foreach ($entry in @(('GitHub', 'alex', 'https://github.com'), ('Wikipedia', 'al
     $password | & $tool add --title $entry[0] --username $entry[1] --url $entry[2] --generate
     if ($LASTEXITCODE) { throw 'the command line cannot add an entry' }
 }
+Start-Process $program -ArgumentList '--quit' -Wait
+$desktop = Start-Process $program -PassThru -RedirectStandardError (Join-Path $Shots 'desktop-2.log')
+Start-Sleep 12
 $shell = New-Object -ComObject WScript.Shell
 $shell.AppActivate($desktop.Id) | Out-Null
-Start-Sleep 5
+Start-Sleep 2
 Save-Screen 'locked'
 Assert-Centred $desktop 'locked'
 [System.Windows.Forms.SendKeys]::SendWait($password)
@@ -77,10 +86,12 @@ Get-Content (Join-Path $Shots 'desktop.log')
 $sheet = [System.Drawing.Bitmap]::new(1280, 960)
 $canvas = [System.Drawing.Graphics]::FromImage($sheet)
 $canvas.InterpolationMode = 'HighQualityBicubic'
+$canvas.Clear([System.Drawing.Color]::Gray)
 $place = 0
 foreach ($name in 'first-start', 'locked', 'main', 'quick') {
-    $shot = [System.Drawing.Image]::FromFile((Join-Path (Resolve-Path $Shots).Path "$name.png"))
-    $canvas.DrawImage($shot, 640 * ($place % 2), 480 * [Math]::Floor($place / 2), 640, 480)
+    $shot = [System.Drawing.Image]::FromFile((Join-Path (Resolve-Path $Shots).Path "$name-window.png"))
+    $fit = [Math]::Min(1, [Math]::Min(630 / $shot.Width, 470 / $shot.Height))
+    $canvas.DrawImage($shot, [single](640 * ($place % 2) + (640 - $fit * $shot.Width) / 2), [single](480 * [Math]::Floor($place / 2) + (480 - $fit * $shot.Height) / 2), [single]($fit * $shot.Width), [single]($fit * $shot.Height))
     $place++
 }
 $jpeg = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'

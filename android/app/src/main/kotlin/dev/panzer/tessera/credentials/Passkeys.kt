@@ -29,7 +29,11 @@ class StoredPasskey(
     val discoverable: Boolean = true,
     val added: Long = 0,
     val updated: Boolean = false,
+    val label: String = "",
+    val used: Long = 0,
 ) {
+    val credential: String get() = Base64Url.encode(credentialId)
+
     fun offered(allowed: List<ByteArray>): Boolean = if (allowed.isEmpty()) discoverable else allowed.any { it.contentEquals(credentialId) }
 }
 
@@ -64,10 +68,12 @@ object Passkeys {
 
     fun stored(entries: List<Entry>, rpId: String? = null): List<StoredPasskey> = entries
         .filter { it.kind == Kind.LOGIN && it.trashed == null }
-        .mapNotNull { entry ->
-            val passkey = entry.passkey?.takeIf { rpId == null || it.rp == rpId } ?: return@mapNotNull null
-            val credentialId = runCatching { Base64Url.decode(passkey.credentialId) }.getOrNull() ?: return@mapNotNull null
-            StoredPasskey(entry.id, entry.title, passkey.rp, credentialId, passkey.userName, passkey.discoverable, passkey.added.toLong(), passkey.updated)
+        .flatMap { entry ->
+            entry.passkeys.ifEmpty { listOfNotNull(entry.passkey) }.filter { rpId == null || it.rp == rpId }.mapNotNull { passkey ->
+                val credentialId = runCatching { Base64Url.decode(passkey.credentialId) }.getOrNull() ?: return@mapNotNull null
+                val used = (passkey.used ?: entry.used)?.toLong() ?: 0
+                StoredPasskey(entry.id, entry.title, passkey.rp, credentialId, passkey.userName, passkey.discoverable, passkey.added.toLong(), passkey.updated, passkey.label, used)
+            }
         }
 
     fun day(millis: Long): String = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(millis))
@@ -77,19 +83,20 @@ object Passkeys {
     fun labelled(context: Context, shown: List<StoredPasskey>): List<Pair<StoredPasskey, String?>> =
         shown.groupBy { it.userName.lowercase() }.values.flatMap { group ->
             val signIn = group.filter { it.discoverable }
-            group.sortedByDescending { it.added }.map { passkey ->
-                val twins = signIn.filter { it.entryId != passkey.entryId }
-                passkey to when {
+            group.map { passkey ->
+                val twins = signIn.filter { !it.credentialId.contentEquals(passkey.credentialId) }
+                val note = when {
                     !passkey.discoverable -> context.getString(R.string.item_passkey_second_step)
-                    twins.isEmpty() || passkey.added <= 0 -> null
+                    twins.isEmpty() || passkey.added <= 0 || passkey.label.isNotBlank() -> null
                     else -> {
                         val sameDay = twins.any { localDay(it.added) == localDay(passkey.added) }
                         val day = if (sameDay) DateUtils.formatDateTime(context, passkey.added, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH) else day(passkey.added)
                         context.getString(if (passkey.updated) R.string.item_passkey_updated else R.string.item_passkey_added, day)
                     }
                 }
+                passkey to listOfNotNull(passkey.label.trim().ifEmpty { null }, note).joinToString(" · ").ifEmpty { null }
             }
-        }
+        }.sortedWith(compareByDescending<Pair<StoredPasskey, String?>> { it.first.used }.thenByDescending { it.first.added })
 
     fun sha256(bytes: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(bytes)
 }

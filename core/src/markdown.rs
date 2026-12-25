@@ -144,6 +144,94 @@ pub fn mark_task(text: &str, line: usize, done: bool) -> Option<String> {
     None
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ListEdit {
+    pub text: String,
+    pub cursor: usize,
+}
+
+pub fn continue_list(text: &str, cursor: usize) -> Option<ListEdit> {
+    if cursor > text.len() || !text.is_char_boundary(cursor) {
+        return None;
+    }
+    let start = text[..cursor].rfind('\n').map_or(0, |index| index + 1);
+    let end = text[cursor..].find(['\r', '\n']).map_or(text.len(), |index| cursor + index);
+    let line = &text[start..end];
+    let (marker, body) = list_item(line)?;
+    if cursor < start + body || in_code(&text[..start]) {
+        return None;
+    }
+    let mut edited = String::with_capacity(text.len() + marker.len() + 1);
+    edited.push_str(&text[..start]);
+    if line[body..].trim().is_empty() {
+        edited.push_str(&text[end..]);
+        return Some(ListEdit { text: edited, cursor: start });
+    }
+    edited.push_str(&text[start..cursor]);
+    edited.push('\n');
+    edited.push_str(&marker);
+    let caret = edited.len();
+    edited.push_str(text[cursor..end].trim_start_matches([' ', '\t']));
+    edited.push_str(&text[end..]);
+    Some(ListEdit { text: edited, cursor: caret })
+}
+
+pub fn continue_list_utf16(text: &str, cursor: usize) -> Option<ListEdit> {
+    let mut unit = 0;
+    let at = text.char_indices().map(|(index, character)| {
+        let here = (index, unit);
+        unit += character.len_utf16();
+        here
+    });
+    let byte = at.chain(std::iter::once((text.len(), text.encode_utf16().count()))).find(|(_, unit)| *unit == cursor)?.0;
+    let edit = continue_list(text, byte)?;
+    let cursor = edit.text[..edit.cursor].encode_utf16().count();
+    Some(ListEdit { cursor, ..edit })
+}
+
+fn list_item(line: &str) -> Option<(String, usize)> {
+    let content = line.trim_start_matches([' ', '\t']);
+    if rule(content.trim()) {
+        return None;
+    }
+    let indent = &line[..line.len() - content.len()];
+    let (marker, after) = if content.starts_with(['-', '*', '+']) {
+        (content[..1].to_string(), &content[1..])
+    } else {
+        let digits = content.chars().take_while(char::is_ascii_digit).count();
+        if digits == 0 || digits > 9 {
+            return None;
+        }
+        let delimiter = content[digits..].chars().next().filter(|delimiter| matches!(delimiter, '.' | ')'))?;
+        let number: u32 = content[..digits].parse().ok()?;
+        (format!("{}{delimiter}", number + 1), &content[digits + 1..])
+    };
+    let rest = after.trim_start_matches([' ', '\t']);
+    if rest.len() == after.len() {
+        return None;
+    }
+    let gap = &after[..after.len() - rest.len()];
+    let task = rest.strip_prefix("[ ]").or_else(|| rest.strip_prefix("[x]")).or_else(|| rest.strip_prefix("[X]"));
+    let (task, rest) = match task.filter(|after| after.is_empty() || after.starts_with([' ', '\t'])) {
+        Some(after) => ("[ ] ", after.trim_start_matches([' ', '\t'])),
+        None => ("", rest),
+    };
+    Some((format!("{indent}{marker}{gap}{task}"), line.len() - rest.len()))
+}
+
+fn in_code(before: &str) -> bool {
+    let mut fence: Option<&str> = None;
+    for (_, line) in source_lines(before) {
+        let trimmed = line.trim();
+        match fence {
+            Some(open) if fence_marker(trimmed) == Some(open) => fence = None,
+            Some(_) => {}
+            None => fence = fence_marker(trimmed),
+        }
+    }
+    fence.is_some()
+}
+
 fn source_lines(text: &str) -> impl Iterator<Item = (usize, &str)> {
     let mut start = 0;
     let mut finished = false;
@@ -762,5 +850,110 @@ mod tests {
             assert!(started.elapsed() < std::time::Duration::from_secs(1), "a wall of markers takes {:?}", started.elapsed());
         }
         assert!(highlights(&"# a\n".repeat(MAX_FORMAT_BYTES / 4 + 1)).is_empty(), "notes too long to format are not highlighted either");
+    }
+
+    #[test]
+    fn enter_continues_a_list_item_with_the_same_indent() {
+        let enter = |text: &str| continue_list(text, text.len()).map(|edit| (edit.text, edit.cursor));
+        assert_eq!(enter("- milk"), Some(("- milk\n- ".into(), 9)));
+        assert_eq!(enter("* milk"), Some(("* milk\n* ".into(), 9)));
+        assert_eq!(enter("+ milk"), Some(("+ milk\n+ ".into(), 9)));
+        assert_eq!(enter("  - nested"), Some(("  - nested\n  - ".into(), 15)));
+        assert_eq!(enter("\t* tabbed"), Some(("\t* tabbed\n\t* ".into(), 13)));
+        assert_eq!(enter("- [x] packed"), Some(("- [x] packed\n- [ ] ".into(), 19)));
+        assert_eq!(enter("- [X] packed"), Some(("- [X] packed\n- [ ] ".into(), 19)));
+        assert_eq!(enter("* [ ] todo"), Some(("* [ ] todo\n* [ ] ".into(), 17)));
+        assert_eq!(enter("3. third"), Some(("3. third\n4. ".into(), 12)));
+        assert_eq!(enter("9) ninth"), Some(("9) ninth\n10) ".into(), 13)));
+        assert_eq!(enter("   12. deep"), Some(("   12. deep\n   13. ".into(), 19)));
+        assert_eq!(enter("1. [x] done"), Some(("1. [x] done\n2. [ ] ".into(), 19)));
+        assert_eq!(enter("-   wide"), Some(("-   wide\n-   ".into(), 13)), "the gap after the marker is kept");
+        assert_eq!(enter("1.\tfirst"), Some(("1.\tfirst\n2.\t".into(), 12)));
+        assert_eq!(enter("- [x]   packed"), Some(("- [x]   packed\n- [ ] ".into(), 21)));
+        assert_eq!(continue_list("# Trip\n- passport\nnotes", 17), Some(ListEdit { text: "# Trip\n- passport\n- \nnotes".into(), cursor: 20 }));
+    }
+
+    #[test]
+    fn enter_gives_what_the_desktop_editor_gave_before_the_core_owned_it() {
+        for (text, expected) in [
+            ("- milk", "- milk\n- "),
+            ("- milk\n- ", "- milk\n"),
+            ("1. first", "1. first\n2. "),
+            ("- [x] passport", "- [x] passport\n- [ ] "),
+            ("  * nested", "  * nested\n  * "),
+        ] {
+            assert_eq!(continue_list(text, text.len()).unwrap().text, expected, "{text:?}");
+        }
+        assert_eq!(continue_list("plain line", 10), None, "other text gets the editor's plain new line");
+    }
+
+    #[test]
+    fn enter_in_the_middle_splits_the_item_and_leaves_other_lines_alone() {
+        let text = "# Trip\n- passport visa\n- tickets";
+        let edit = continue_list(text, 17).unwrap();
+        assert_eq!(edit.text, "# Trip\n- passport\n- visa\n- tickets");
+        assert_eq!(&edit.text[edit.cursor..], "visa\n- tickets");
+        let edit = continue_list("- [x] a b", 7).unwrap();
+        assert_eq!((edit.text.as_str(), edit.cursor), ("- [x] a\n- [ ] b", 14));
+        let edit = continue_list("- milk\r\n- bread", 6).unwrap();
+        assert_eq!(edit.text, "- milk\n- \r\n- bread", "a CRLF line keeps its own ending");
+    }
+
+    #[test]
+    fn enter_on_an_empty_item_removes_its_marker() {
+        for (text, expected, cursor) in [
+            ("- milk\n- ", "- milk\n", 7),
+            ("- milk\n- [ ] ", "- milk\n", 7),
+            ("- milk\n- [ ]", "- milk\n", 7),
+            ("1. one\n2. ", "1. one\n", 7),
+            ("- milk\n  - \n- bread", "- milk\n\n- bread", 7),
+            ("- ", "", 0),
+            ("- milk\n-   ", "- milk\n", 7),
+            ("- milk\n- [x]  ", "- milk\n", 7),
+        ] {
+            let edit = continue_list(text, text.find("\n- bread").unwrap_or(text.len())).unwrap();
+            assert_eq!((edit.text.as_str(), edit.cursor), (expected, cursor), "{text:?}");
+        }
+    }
+
+    #[test]
+    fn enter_outside_a_list_item_is_left_to_the_editor() {
+        for (text, cursor) in [
+            ("plain text", 10),
+            ("", 0),
+            ("-", 1),
+            ("-milk", 5),
+            ("1.milk", 6),
+            ("**bold**", 8),
+            ("---", 3),
+            ("- - -", 5),
+            ("* * *", 5),
+            ("1234567890. too long", 20),
+            ("> - quoted", 10),
+            ("- milk", 0),
+            ("- milk", 1),
+            ("  - milk", 2),
+            ("- [ ] milk", 4),
+            ("```\n- not a list\n", 16),
+            ("~~~\n- not a list", 16),
+            ("- milk", 7),
+            ("- é", 3),
+        ] {
+            assert_eq!(continue_list(text, cursor), None, "{text:?} at {cursor}");
+        }
+        assert!(continue_list("```\ncode\n```\n- list", 19).is_some(), "a closed fence ends the code block");
+        assert!(continue_list("```\ncode\n~~~\n- list", 19).is_none(), "only the same fence closes it");
+    }
+
+    #[test]
+    fn the_utf16_cursor_counts_like_android_and_qt() {
+        let text = "- 🎉 party";
+        let edit = continue_list_utf16(text, text.encode_utf16().count()).unwrap();
+        assert_eq!(edit.text, "- 🎉 party\n- ");
+        assert_eq!(edit.cursor, edit.text.encode_utf16().count());
+        let edit = continue_list_utf16("- é 🎉 a", 3).unwrap();
+        assert_eq!((edit.text.as_str(), edit.cursor), ("- é\n- 🎉 a", 6));
+        assert_eq!(continue_list_utf16("- 🎉", 3), None, "a cursor inside a surrogate pair is refused");
+        assert_eq!(continue_list_utf16("- milk", 7), None);
     }
 }

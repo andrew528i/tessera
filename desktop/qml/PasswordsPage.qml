@@ -33,6 +33,35 @@ Item {
         return qsTr("Choose a group first")
     }
 
+    property int pairedBrowsers: -1
+    function loadNextSteps() {
+        main.refreshDevices()
+        main.api.loadBrowsers()
+    }
+    function nextStep(id) {
+        if (id === "phone") {
+            main.selectSection("devices")
+            main.openAddDevice()
+        } else if (id === "browser") {
+            main.openBrowsers()
+        } else if (id === "import") {
+            main.selectSection("importExport")
+        } else if (id === "shortcut") {
+            main.api.setShortcut(setupCard.shortcutText)
+        } else if (id === "autostart") {
+            main.api.setAutostart(true)
+        }
+    }
+    Connections {
+        target: page.main.api
+        ignoreUnknownSignals: true
+        function onScreenReady(screen, data) {
+            if (screen === "browsers") {
+                page.pairedBrowsers = (JSON.parse(data) || []).length
+            }
+        }
+    }
+
     TesseraPalette { id: theme }
 
     Connections {
@@ -87,9 +116,19 @@ Item {
 
         Rectangle {
             id: setupCard
-            visible: !main.settings.setupDone && main.status.recovery !== true
+            objectName: "nextSteps"
+            readonly property string shortcutText: main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : "Super+Shift+P"
+            readonly property bool phoneLeft: main.devices.length <= 1
+            readonly property bool browserLeft: page.pairedBrowsers === 0
+            readonly property bool importLeft: main.entries.length === 0
+            readonly property bool shortcutLeft: ["bound", "pending"].indexOf(main.settings.shortcutState) < 0
+            readonly property bool autostartLeft: !main.settings.autostart && !main.settings.autostartManaged
+            readonly property bool anyLeft: phoneLeft || browserLeft || importLeft || shortcutLeft || autostartLeft
+            visible: !main.settings.setupDone && main.status.recovery !== true && anyLeft && !main.editing && !main.creatingEntry
+            onVisibleChanged: if (visible) page.loadNextSteps()
+            Component.onCompleted: if (visible) page.loadNextSteps()
             Layout.fillWidth: true
-            Layout.preferredHeight: visible ? setupColumn.implicitHeight + 20 : 0
+            Layout.preferredHeight: visible ? setupColumn.implicitHeight + 2 * theme.spaceL : 0
             radius: theme.radiusM
             color: theme.base
             border.width: 1
@@ -100,20 +139,43 @@ Item {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.margins: theme.spaceL
-                spacing: theme.spaceS
+                spacing: theme.spaceM
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: theme.spaceS
-                    Label { Layout.fillWidth: true; text: qsTr("Finish setting up"); color: theme.windowText; font.pixelSize: theme.fontSmall; font.weight: Font.DemiBold }
-                    OverlayButton { objectName: "setupDismiss"; variant: "quiet"; compact: true; iconName: "close"; iconSize: 12; text: qsTr("Dismiss"); onClicked: main.api.dismissSetup() }
+                    Label { objectName: "nextStepsTitle"; Layout.fillWidth: true; text: qsTr("Next steps"); color: theme.windowText; font.pixelSize: theme.fontBody; font.weight: Font.DemiBold }
+                    OverlayButton { objectName: "setupDismiss"; variant: "quiet"; compact: true; iconName: "close"; iconSize: 12; text: qsTr("Hide"); hint: qsTr("Hide these steps. Settings can show them again."); onClicked: main.api.dismissSetup() }
                 }
-                Label { objectName: "setupShortcutHint"; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.settings.shortcutBackend === "manual" ? qsTr("Bind a key to %1 in your desktop settings to open Tessera from anywhere.").arg("tessera-desktop --quick") : ["bound", "pending"].indexOf(main.settings.shortcutState) >= 0 ? qsTr("Open Tessera with %1 from anywhere.").arg(main.settings.shortcut) : qsTr("The shortcut is off. Turn it on to open Tessera from anywhere."); color: theme.placeholderText; font.pixelSize: theme.fontCaption }
-                Flow {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: implicitHeight
-                    spacing: theme.spaceS
-                    OverlayButton { objectName: "setupUseShortcut"; visible: main.settings.shortcutBackend !== "manual" && ["bound", "pending"].indexOf(main.settings.shortcutState) < 0; variant: "primary"; compact: true; text: qsTr("Use %1").arg(main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : "Super+Shift+P"); onClicked: main.api.setShortcut(main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : "Super+Shift+P") }
-                    OverlayButton { objectName: "setupAutostart"; visible: !main.settings.autostart && !main.settings.autostartManaged; variant: "normal"; compact: true; text: qsTr("Start at login"); onClicked: main.api.setAutostart(!main.settings.autostart) }
+                Repeater {
+                    model: [
+                        { "id": "phone", "icon": "devices", "left": setupCard.phoneLeft, "title": qsTr("Add your phone"), "detail": qsTr("Your passwords on your phone too, kept in sync."), "action": qsTr("Add a phone") },
+                        { "id": "browser", "icon": "globe", "left": setupCard.browserLeft, "title": qsTr("Fill passwords in your browser"), "detail": qsTr("Install the Tessera extension for Firefox or Brave."), "action": qsTr("Set up") },
+                        { "id": "import", "icon": "transfer", "left": setupCard.importLeft, "title": qsTr("Bring your passwords"), "detail": qsTr("Import them from another password manager or a browser."), "action": qsTr("Import") },
+                        { "id": "shortcut", "icon": "keyboard", "left": setupCard.shortcutLeft, "title": qsTr("Open Tessera from anywhere"), "detail": main.settings.shortcutBackend === "manual" ? qsTr("Bind a key to %1 in your desktop settings.").arg("tessera-desktop --quick") : qsTr("With %1, in any app.").arg(setupCard.shortcutText), "action": main.settings.shortcutBackend === "manual" ? "" : qsTr("Turn on") },
+                        { "id": "autostart", "icon": "power", "left": setupCard.autostartLeft, "title": qsTr("Start Tessera when you log in"), "detail": qsTr("So the shortcut and the browser extension always work."), "action": qsTr("Turn on") }
+                    ]
+                    delegate: RowLayout {
+                        required property var modelData
+                        objectName: "nextStep:" + modelData.id
+                        visible: modelData.left
+                        Layout.fillWidth: true
+                        spacing: theme.spaceL
+                        Icon { name: modelData.icon; color: theme.placeholderText; size: 16; Layout.alignment: Qt.AlignVCenter }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 0
+                            Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: modelData.title; color: theme.windowText; font.pixelSize: theme.fontSmall; font.weight: Font.DemiBold }
+                            Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: modelData.detail; color: theme.placeholderText; font.pixelSize: theme.fontCaption }
+                        }
+                        OverlayButton {
+                            objectName: "nextStepAction:" + modelData.id
+                            visible: modelData.action.length > 0
+                            compact: true
+                            text: modelData.action
+                            Layout.alignment: Qt.AlignVCenter
+                            onClicked: page.nextStep(modelData.id)
+                        }
+                    }
                 }
             }
         }

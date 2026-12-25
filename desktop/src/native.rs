@@ -2,6 +2,13 @@ pub use cxx_qt_lib::QString;
 
 #[cxx_qt::bridge(namespace = "tessera")]
 pub mod ffi {
+    struct CameraFrame {
+        serial: u64,
+        width: i32,
+        height: i32,
+        rgb: Vec<u8>,
+    }
+
     unsafe extern "C++" {
         include!("cxx-qt-lib/qstring.h");
         #[namespace = ""]
@@ -60,6 +67,7 @@ pub mod ffi {
     extern "Rust" {
         fn tray_action(id: &QString);
         fn markdown_highlights(text: &QString) -> Vec<i32>;
+        fn camera_frame(seen: u64) -> CameraFrame;
     }
 }
 
@@ -72,6 +80,13 @@ fn markdown_highlights(text: &QString) -> Vec<i32> {
         .into_iter()
         .flat_map(|highlight| [highlight.style as i32, highlight.start as i32, highlight.end as i32])
         .collect()
+}
+
+fn camera_frame(seen: u64) -> ffi::CameraFrame {
+    match crate::camera::newer(seen) {
+        Some((serial, picture)) => ffi::CameraFrame { serial, width: picture.width as i32, height: picture.height as i32, rgb: picture.rgb },
+        None => ffi::CameraFrame { serial: seen, width: 0, height: 0, rgb: Vec::new() },
+    }
 }
 
 const HIDDEN_WAITING: &str = "devices to update before the hidden space can change: ";

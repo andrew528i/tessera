@@ -23,6 +23,7 @@ const KEY_TIMEOUT: Duration = Duration::from_secs(2);
 const KEY_PAUSE: Duration = Duration::from_millis(25);
 const FOCUS_WAIT: Duration = Duration::from_secs(2);
 const POLL: Duration = Duration::from_millis(40);
+const PAUSE_LIMIT: u32 = 3;
 const LAYOUT_WAIT: Duration = Duration::from_secs(1);
 const LINGER: Duration = Duration::from_millis(500);
 const RESTORE_TOKEN_FILE: &str = "remote-input.token";
@@ -150,7 +151,7 @@ async fn type_into_portal(text: &str, restore: &Mutex<Option<String>>, live: &im
         let token = load_token().or_else(|| restore.lock().unwrap_or_else(PoisonError::into_inner).clone());
         let devices = SelectDevicesOptions::default()
             .set_devices(DeviceType::KEYBOARD)
-            .set_persist_mode(PersistMode::Application)
+            .set_persist_mode(PersistMode::ExplicitlyRevoked)
             .set_restore_token(token.as_deref());
         requested(live, async { portal.select_devices(&session, devices).await?.response() }).await?;
         let started = requested(live, async { portal.start(&session, None, StartOptions::default()).await?.response() }).await?;
@@ -323,12 +324,16 @@ where
     P: Fn(u32, KeyState) -> F,
     F: Future<Output = Result<(), ashpd::Error>>,
 {
+    let mut pauses = 0;
     for step in steps {
         if !live() {
             return Ok(());
         }
         if !allowed() {
-            return Err(TypeFailure::window_changed());
+            if !paused(live, allowed, keys, &mut pauses).await? {
+                return Ok(());
+            }
+            keyboard.reapply(keys).await?;
         }
         match step {
             Step::Layout(index) => {
@@ -344,6 +349,19 @@ where
     Ok(())
 }
 
+async fn paused<P, F>(live: &impl Fn() -> bool, allowed: &impl Fn() -> bool, keys: &mut Keys<'_, P>, pauses: &mut u32) -> Result<bool, TypeFailure>
+where
+    P: Fn(u32, KeyState) -> F,
+    F: Future<Output = Result<(), ashpd::Error>>,
+{
+    keys.release_all().await;
+    *pauses += 1;
+    if *pauses > PAUSE_LIMIT {
+        return Err(TypeFailure::window_changed());
+    }
+    focused(live, allowed).await
+}
+
 async fn type_keysyms<P, F>(text: &str, press: &P, live: &impl Fn() -> bool, allowed: &impl Fn() -> bool) -> Result<(), TypeFailure>
 where
     P: Fn(u32, KeyState) -> F,
@@ -351,13 +369,20 @@ where
 {
     let mut keys = Keys::new(press);
     let mut typed = Ok(());
+    let mut pauses = 0;
     for character in text.chars() {
         if !live() {
             break;
         }
         if !allowed() {
-            typed = Err(TypeFailure::window_changed());
-            break;
+            match paused(live, allowed, &mut keys, &mut pauses).await {
+                Ok(true) => {}
+                Ok(false) => break,
+                Err(failure) => {
+                    typed = Err(failure);
+                    break;
+                }
+            }
         }
         let symbol = keymap::keysym(character);
         typed = match keys.down(symbol).await {
@@ -451,6 +476,20 @@ impl Keyboard {
             eprintln!("No keyboard layout of this session can type a character of the value");
             TypeFailure::offer(crate::native::tr("Your keyboard layouts cannot type every character of this value. Copy it instead."))
         })
+    }
+
+    async fn reapply<P, F>(&mut self, keys: &mut Keys<'_, P>) -> Result<(), TypeFailure>
+    where
+        P: Fn(u32, KeyState) -> F,
+        F: Future<Output = Result<(), ashpd::Error>>,
+    {
+        match self.active {
+            Some(index) if index != self.original => {
+                self.active = None;
+                self.switch(index, keys).await
+            }
+            _ => Ok(()),
+        }
     }
 
     async fn switch<P, F>(&mut self, index: usize, keys: &mut Keys<'_, P>) -> Result<(), TypeFailure>
@@ -882,6 +921,39 @@ mod tests {
         let result = future::block_on(run(&steps, &mut plain_keyboard(), &mut keys, &|| true, &allowed));
         assert_eq!(result, Err(TypeFailure::window_changed()));
         assert_eq!(log.take(), [(30, true), (30, false)]);
+    }
+
+    #[test]
+    fn typing_pauses_while_the_focus_is_away_and_goes_on_with_the_next_key() {
+        let log = RefCell::new(Vec::new());
+        let press = logged(&log, None);
+        let mut keys = Keys::new(&press);
+        let checks = Cell::new(0);
+        let allowed = || {
+            checks.set(checks.get() + 1);
+            !matches!(checks.get(), 2 | 3 | 5)
+        };
+        let key = |code| Step::Key(Press { code, modifiers: [None, None] });
+        let steps = [key(30), shifted(31), key(32)];
+        let result = future::block_on(run(&steps, &mut plain_keyboard(), &mut keys, &|| true, &allowed));
+        assert_eq!(result, Ok(()));
+        assert_eq!(log.take(), [(30, true), (30, false), (42, true), (31, true), (31, false), (42, false), (32, true), (32, false)], "every key once, in order, no modifier held over a pause");
+    }
+
+    #[test]
+    fn typing_that_keeps_losing_the_focus_stops() {
+        let log = RefCell::new(Vec::new());
+        let press = logged(&log, None);
+        let mut keys = Keys::new(&press);
+        let checks = Cell::new(0);
+        let allowed = || {
+            checks.set(checks.get() + 1);
+            checks.get() % 2 == 1
+        };
+        let steps: Vec<Step> = (30..36).map(|code| Step::Key(Press { code, modifiers: [None, None] })).collect();
+        let result = future::block_on(run(&steps, &mut plain_keyboard(), &mut keys, &|| true, &allowed));
+        assert_eq!(result, Err(TypeFailure::window_changed()));
+        assert_eq!(log.take().len(), 2 * 4, "the fourth take-away stops before its key");
     }
 
     #[test]

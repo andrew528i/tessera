@@ -245,19 +245,98 @@ TestCase {
         press("welcomeCreateButton")
         named("createPassword").field.text = "correct horse"
         named("createRepeat").field.text = "correct horse"
-        named("createName").field.text = "Desk"
         press("createSubmit")
         const created = fake.last("initVault")
         verify(created !== null)
-        compare(created, ["initVault", "correct horse", "correct horse", "Desk", false, "", ""])
+        compare(created, ["initVault", "correct horse", "correct horse", "", false, "", ""])
 
         main.welcomeMode = "choices"
         press("welcomeJoinButton")
-        named("joinLink").field.text = "tessera://PAIR"
-        named("joinPassword").field.text = "correct horse"
-        named("joinName").field.text = "Desk"
-        press("joinSubmit")
-        compare(fake.last("joinVault"), ["joinVault", "tessera://PAIR", "correct horse", "Desk"])
+        verify(fake.last("joinStart") !== null, "the code is asked for at once")
+        press("joinBack")
+        verify(fake.last("joinStop") !== null, "leaving the page stops waiting")
+        verify(named("welcomeChoices").visible)
+    }
+
+    function openJoin() {
+        fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })
+        main.reloadStatus()
+        settle()
+        press("welcomeJoinButton")
+        settle()
+    }
+
+    function test_a_new_computer_shows_a_code_and_follows_the_other_device() {
+        openJoin()
+        main.handleScreen("join", { "stage": "waiting", "link": "TESSERA://JOIN/AE", "expires": 1, "host": null, "note": null, "detail": null, "complete": false, "reached": null })
+        settle()
+        verify(named("joinQr").visible && named("joinQr").width >= 150)
+        verify(named("joinInstruction").visible)
+        verify(!named("joinUseCamera").visible, "no camera, no camera option")
+        main.handleScreen("camera", { "present": true })
+        settle()
+        verify(named("joinUseCamera").visible)
+        main.handleScreen("join", { "stage": "confirm", "link": null, "host": "Pixel 9", "note": null })
+        settle()
+        compare(named("joinTitle").text, "Confirm on Pixel 9")
+        verify(!named("joinQr").visible, "a scanned code leaves the screen")
+        press("joinStartOver")
+        compare(fake.last("joinStop"), ["joinStop"])
+        main.handleScreen("join", { "stage": "waiting", "link": "TESSERA://JOIN/AE", "host": null, "note": "declined" })
+        settle()
+        verify(named("joinNote").visible && named("joinNote").text.indexOf("did not add") > 0, named("joinNote").text)
+        main.handleScreen("join", { "stage": "no-network", "link": null, "host": null, "note": null })
+        settle()
+        verify(named("joinProblem").visible && !named("joinQr").visible)
+        main.handleScreen("join", { "stage": "expired", "link": null, "host": null, "note": null })
+        settle()
+        press("joinRetry")
+        verify(fake.last("joinRenew") !== null)
+        main.handleScreen("join", { "stage": "copying", "link": null, "host": "Pixel 9", "note": null })
+        settle()
+        compare(named("joinTitle").text, "Copying your vault from Pixel 9…")
+        verify(!named("joinStartOver").visible)
+        main.handleScreen("join", { "stage": "joined", "link": null, "host": "Pixel 9", "note": null })
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": false, "joinedThrough": "Pixel 9" })
+        main.reloadStatus()
+        settle()
+        verify(named("joinedThrough").visible && named("joinedThrough").text.indexOf("Joined through Pixel 9.") === 0, "who answered is named before anything is typed")
+        press("joinedStartOver")
+        compare(fake.last("joinLeave"), ["joinLeave"])
+    }
+
+    function test_a_link_and_a_camera_join_too_and_wrong_codes_are_explained() {
+        openJoin()
+        main.handleScreen("camera", { "present": true })
+        settle()
+        press("joinUseLink")
+        press("joinLinkSubmit")
+        verify(named("joinLink").error.indexOf("Paste the link") === 0, "an empty field is marked instead of a dead button")
+        named("joinLink").field.text = " tessera://pair?host=1 "
+        press("joinLinkSubmit")
+        compare(fake.last("joinLink"), ["joinLink", "tessera://pair?host=1"])
+        main.handleScreen("joinLink", { "failed": "The other device is not reachable." })
+        settle()
+        compare(named("joinLink").error, "The other device is not reachable.")
+        press("joinBack")
+        press("joinUseCamera")
+        compare(fake.last("openCamera"), ["openCamera", ""])
+        main.handleScreen("camera", { "trouble": "busy" })
+        settle()
+        verify(named("cameraRetry").visible && named("cameraState").text.indexOf("Close other apps") > 0, named("cameraState").text)
+        main.handleScreen("camera", { "code": "https://example.com" })
+        settle()
+        compare(named("cameraProblem").text, "This is not a Tessera code.")
+        main.handleScreen("camera", { "code": "TESSERA://JOIN/AE" })
+        settle()
+        verify(named("cameraProblem").text.indexOf("another new device") > 0)
+        main.handleScreen("camera", { "sources": [{ "id": "a", "name": "Front" }, { "id": "b", "name": "Desk" }], "current": "a" })
+        settle()
+        verify(named("cameraChoice").visible, "several cameras can be chosen from")
+        main.handleScreen("camera", { "code": "tessera://pair?host=2" })
+        settle()
+        compare(fake.last("joinLink"), ["joinLink", "tessera://pair?host=2"])
+        verify(fake.last("closeCamera") !== null, "the camera stops once the code is read")
     }
 
     function test_welcome_offers_the_quiet_hidden_space_option() {
@@ -270,7 +349,6 @@ TestCase {
         verify(!named("createHiddenRepeat").visible)
         named("createPassword").field.text = "correct horse"
         named("createRepeat").field.text = "correct horse"
-        named("createName").field.text = "Desk"
         press("createHiddenToggle")
         settle()
         verify(named("createHiddenIntro").visible, "one line says what a hidden space is")
@@ -279,7 +357,7 @@ TestCase {
         named("createHiddenPassword").field.text = "quiet hidden"
         named("createHiddenRepeat").field.text = "quiet hidden"
         press("createSubmit")
-        compare(fake.last("initVault"), ["initVault", "correct horse", "correct horse", "Desk", false, "quiet hidden", "quiet hidden"])
+        compare(fake.last("initVault"), ["initVault", "correct horse", "correct horse", "", false, "quiet hidden", "quiet hidden"])
         main.welcomeMode = "choices"
         main.welcomeImport = false
         settle()
@@ -759,20 +837,19 @@ TestCase {
         verify(named("welcomeSubtitle").height + 0.5 >= named("welcomeSubtitle").contentHeight)
         const choices = centerOf("welcomeChoices")
         verify(Math.abs(choices.x - main.width / 2) <= 1.5, "welcome is centered horizontally")
-        verify(Math.abs(choices.y - main.height / 2) <= 1.5, "welcome is centered vertically")
-        verify(choices.width <= 600.5)
-        const create = named("welcomeCreateButton")
-        verify(create.width >= 220 && create.width <= 300, "the primary welcome button has a sensible desktop width")
-        verify(create.width < choices.width - 100, "the primary button is not full width")
+        compare(named("welcomeChoices").width, 400, "the setup column has one constant width")
+        compare(named("welcomeCreateButton").width, 400, "the main action spans the column")
         compare(named("welcomeImportButton").variant, "quiet")
-        compare(named("welcomeJoinButton").variant, "quiet")
         compare(named("welcomeJoinButton").text, "I already use Tessera on another device")
         press("welcomeImportButton")
         settle()
         const form = centerOf("welcomeCreate")
         verify(Math.abs(form.x - main.width / 2) <= 1.5, "the create form is centered horizontally")
-        verify(Math.abs(form.y - main.height / 2) <= 1.5, "the create form is centered vertically")
-        verify(form.width <= 420.5)
+        compare(named("welcomeCreate").width, 400)
+        compare(named("createTitle").text, "First a master password, then the import")
+        main.welcomeMode = "choices"
+        main.welcomeImport = false
+        settle()
 
         fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
         main.reloadStatus()
@@ -875,9 +952,8 @@ TestCase {
             press("welcomeImportButton")
             named("createPassword").field.text = "correct horse"
             named("createRepeat").field.text = "correct horse"
-            named("createName").field.text = "Desk"
-            press("createSubmit")
-            compare(fake.last("initVault"), ["initVault", "correct horse", "correct horse", "Desk", true, "", ""])
+                press("createSubmit")
+            compare(fake.last("initVault"), ["initVault", "correct horse", "correct horse", "", true, "", ""])
             fake.finishOnboarding()
             settle()
             const view = named("mainImportExport")
@@ -1230,13 +1306,13 @@ TestCase {
         main.openAddDevice()
         main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
         settle()
-        const showCode = named("showCodeButton")
-        tryVerify(() => showCode.visible && showCode.enabled, 3000)
-        showCode.forceActiveFocus()
-        verify(showCode.activeFocus)
-        main.handleScreen("invite", { "link": "tessera://PAIR?x=1", "expires": 2000000065000 })
+        const scan = named("addDeviceUseLink")
+        tryVerify(() => scan.visible && scan.enabled, 3000)
+        scan.forceActiveFocus()
+        verify(scan.activeFocus)
+        main.handleScreen("guest", { "fingerprint": "new", "name": "Laptop", "kind": "desktop", "known": false, "state": "asking", "reached": null })
         settle()
-        verify(!showCode.visible)
+        verify(!scan.visible)
         verify(main.activeFocusItem !== null && main.activeFocusItem.objectName !== "focusHome", "the keyboard stays in the dialog: " + main.activeFocusItem)
         verify(main.activeFocusItem.visible, "the focus is on something visible: " + main.activeFocusItem)
     }
@@ -1444,31 +1520,108 @@ TestCase {
         verify(fake.last("loadListen") !== null)
         main.handleScreen("listen", { "enabled": false, "managed": false, "address": "", "port": 7700 })
         settle()
-        press("addDeviceListenToggle")
-        compare(fake.last("setListen"), ["setListen", true, true])
+        compare(fake.last("setListen"), ["setListen", true, true], "opening the dialog lets the new device in for as long as it is open")
         main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
         settle()
-        named("addDeviceName").field.text = "New phone"
-        press("showCodeButton")
-        compare(fake.last("addDevice"), ["addDevice", "New phone"])
+        compare(fake.last("addDevice"), ["addDevice", ""])
         main.handleScreen("invite", { "link": "tessera://PAIR", "expires": 2000000060000 })
         settle()
         verify(named("addDeviceQr").visible)
         compare(named("addDeviceQr").width, named("addDeviceQr").height)
         verify(named("addDeviceQr").width > 100)
-        verify(named("inviteCountdown").text.indexOf("Works once,") === 0, named("inviteCountdown").text)
-        verify(/Works once, (1:00|0:59) left/.test(named("inviteCountdown").text), named("inviteCountdown").text)
-        press("copyPairingCommand")
-        compare(fake.last("copyValue")[1], "tessera pair 'tessera://PAIR'")
-        main.handleScreen("devices", [
-            { "fingerprint": "self", "name": "Desk", "kind": "desktop", "this": true, "added": 1, "seen": 2000000000000, "addresses": ["10.0.0.2:7700"] },
-            { "fingerprint": "phone1", "name": "Pixel 9", "kind": "mobile", "this": false, "added": 1, "seen": 1999990000000, "addresses": [] },
-            { "fingerprint": "phone2", "name": "Pixel 9", "kind": "mobile", "this": false, "added": 2, "seen": 2000000000000, "addresses": [] }
-        ])
-        compare(main.joiningResult, "Pixel 9 joined the vault and is syncing now.")
+        press("addDeviceUseLink")
+        press("copyPairingLink")
+        compare(fake.last("copyValue")[1], "tessera://PAIR")
+        press("addDeviceBack")
         press("cancelAddDevice")
         verify(!findChild(main, "addDeviceDialog").visible)
         compare(fake.last("setListen"), ["setListen", false, true], "cancelling releases only the listener it turned on")
+
+        press("addDeviceButton")
+        main.handleScreen("listen", { "enabled": false, "managed": false, "address": "", "port": 7700 })
+        main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
+        main.handleScreen("invite", { "link": "tessera://PAIR", "expires": 2000000060000 })
+        main.handleScreen("devices", [
+            { "fingerprint": "self", "name": "Desk", "kind": "desktop", "this": true, "added": 1, "seen": 2000000000000, "addresses": ["10.0.0.2:7700"] },
+            { "fingerprint": "phone1", "name": "Pixel 9", "kind": "mobile", "this": false, "added": 1, "seen": 1999990000000, "addresses": [] },
+            { "fingerprint": "phone2", "name": "Pixel 11", "kind": "mobile", "this": false, "added": 2, "seen": 2000000000000, "addresses": [] }
+        ])
+        settle()
+        compare(named("addDeviceTitle").text, "Pixel 11 was added")
+        compare(fake.last("setListen"), ["setListen", true, false], "a device that joined can come back to sync")
+        press("cancelAddDevice")
+        verify(!findChild(main, "addDeviceDialog").visible)
+    }
+
+    function guest(state, more) {
+        main.handleScreen("guest", Object.assign({ "fingerprint": "new", "name": "Laptop", "kind": "desktop", "known": false, "state": state, "reached": null }, more || {}))
+        settle()
+    }
+
+    function test_the_code_of_a_new_device_is_scanned_confirmed_once_and_followed() {
+        main.selectSection("devices")
+        settle()
+        press("addDeviceButton")
+        main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
+        main.handleScreen("camera", { "present": true })
+        settle()
+        press("addDeviceScan")
+        main.handleScreen("camera", { "code": "tessera://pair?host=1" })
+        settle()
+        verify(named("cameraProblem").text.indexOf("already has a vault") > 0)
+        main.handleScreen("camera", { "code": "TESSERA://JOIN/AE" })
+        settle()
+        compare(fake.last("guestExpect"), ["guestExpect", "TESSERA://JOIN/AE"])
+        guest("asking")
+        compare(named("addDeviceTitle").text, "Add “Laptop” to your vault?")
+        verify(named("guestText").text.indexOf("This computer gets a copy of everything") === 0)
+        press("guestAllow")
+        compare(fake.last("guestAnswer"), ["guestAnswer", true])
+        guest("connecting", { "name": "", "obstacle": "no-network", "vpn": false })
+        compare(named("addDeviceTitle").text, "This computer is not connected to a network")
+        verify(!named("guestReasons").visible)
+        guest("unreachable", { "name": "", "obstacle": "no-answer", "vpn": true })
+        compare(named("addDeviceTitle").text, "The new device does not answer")
+        verify(named("guestReasons").visible && named("guestReasons").children[0].text.indexOf("This computer uses a VPN") === 0, "what is known for sure comes first")
+        guest("unreachable", { "name": "", "obstacle": "other-network", "vpn": true })
+        verify(named("guestReasons").children[0].text.indexOf("another Wi-Fi") > 0)
+        guest("lost")
+        verify(named("guestText").text.indexOf("tries again by itself") > 0)
+        guest("copying")
+        compare(named("addDeviceTitle").text, "Copying your vault to Laptop…")
+        guest("joined", { "reached": false })
+        compare(named("addDeviceTitle").text, "Laptop was added")
+        verify(named("guestBlocked").visible, "the firewall is a quiet second line")
+        main.handleScreen("devices", [
+            { "fingerprint": "self", "name": "Desk", "kind": "desktop", "this": true, "added": 1, "addresses": [] },
+            { "fingerprint": "old", "name": "Laptop", "kind": "desktop", "this": false, "added": 2, "addresses": [] },
+            { "fingerprint": "new", "name": "Laptop", "kind": "desktop", "this": false, "added": 3, "addresses": [], "twin": "old" }
+        ])
+        settle()
+        verify(named("twinText").visible && named("twinText").text.indexOf("Is it the same device") > 0)
+        compare(fake.last("removeDevice"), null, "nothing is removed by itself")
+        press("twinRemove")
+        compare(fake.last("removeDevice"), ["removeDevice", "old"])
+        compare(named("twinText").text, "The old entry “Laptop” was removed.")
+        guest("taken")
+        press("guestAgain")
+        compare(fake.last("guestStop"), ["guestStop"])
+        verify(named("addDeviceInstruction").visible)
+        press("cancelAddDevice")
+    }
+
+    function test_a_blocked_computer_says_what_to_open_without_alarm() {
+        main.selectSection("devices")
+        settle()
+        verify(!named("firewallNote").visible)
+        main.handleScreen("listen", { "enabled": true, "managed": false, "address": "", "port": 7700, "firewall": { "system": "nixos", "command": "services.tessera.listen.enable = true;", "port": 7700 } })
+        settle()
+        verify(named("firewallNote").visible)
+        compare(named("firewallCommand").text, "services.tessera.listen.enable = true;")
+        press("firewallCopy")
+        compare(fake.last("copyValue")[1], "services.tessera.listen.enable = true;")
+        press("firewallDismiss")
+        compare(fake.last("firewallSeen"), ["firewallSeen"])
     }
 
     function test_auto_lock_while_add_a_device_is_open_closes_it_with_a_message() {
@@ -1477,7 +1630,6 @@ TestCase {
         press("addDeviceButton")
         main.handleScreen("listen", { "enabled": false, "managed": false, "address": "", "port": 7700 })
         settle()
-        press("addDeviceListenToggle")
         main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
         settle()
         verify(findChild(main, "addDeviceDialog").visible)
@@ -1493,7 +1645,6 @@ TestCase {
         press("addDeviceButton")
         main.handleScreen("listen", { "enabled": false, "managed": false, "address": "", "port": 7700 })
         settle()
-        press("addDeviceListenToggle")
         main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
         settle()
         main.handleScreen("listen", { "enabled": false, "managed": false, "address": "", "port": 7700 })
@@ -1635,7 +1786,7 @@ TestCase {
         const note = named("versionNote")
         compare(note.interactive, false, "checklists in an old version cannot be ticked")
         verify(note.color.a > 0 && note.color.a < 0.5, "the whole note carries the change tint: " + note.color)
-        verify(note.label.indexOf("Changed") >= 0, note.label)
+        compare(note.badge, "Changed", "the change is the same accent word as on other fields")
         verify(!effectivelyVisible(named("versionValue:notes")), "the raw Markdown is not shown as well")
     }
 
@@ -1889,32 +2040,65 @@ TestCase {
         verify(fake.last("markBackgroundNotified") !== null)
     }
 
-    function test_finish_setup_card_offers_the_shortcut_and_autostart_once() {
-        fake.prefs = Object.assign({}, fake.prefs, { "setupDone": false, "shortcutState": "off", "shortcutReason": "unanswered" })
+    function test_next_steps_lead_to_the_page_of_each_step() {
+        fake.prefs = Object.assign({}, fake.prefs, { "setupDone": false, "shortcutState": "off", "shortcutReason": "", "autostart": false, "autostartManaged": false })
+        fake.commit()
+        main.setEntries([], [])
+        fake.screenReady("browsers", "[]")
+        for (const [step, section] of [["phone", "devices"], ["browser", "settings"], ["import", "importExport"]]) {
+            main.selectSection("passwords")
+            settle()
+            press("nextStepAction:" + step)
+            settle()
+            compare(main.section, section, step)
+            compare(fake.last("openMain"), ["openMain", section], step)
+        }
+        main.selectSection("passwords")
+        settle()
+        main.startNew()
+        settle()
+        verify(main.creatingEntry && !named("nextSteps").visible, "the editor gets the whole height for the first entry")
+        main.cancelEditor()
+        settle()
+        verify(named("nextSteps").visible, "the card is back after the editor")
+        press("nextStepAction:phone")
+        verify(main.addDeviceOpen, "the code for the phone opens at once")
+        main.closeAddDevice(true)
+    }
+
+    function test_next_steps_card_offers_each_step_once_in_plain_words() {
+        fake.prefs = Object.assign({}, fake.prefs, { "setupDone": false, "shortcutState": "off", "shortcutReason": "", "autostart": false, "autostartManaged": false })
         fake.commit()
         settle()
-        verify(named("setupUseShortcut").visible, "the finish setup card is offered " + JSON.stringify(main.settings))
-        compare(named("setupShortcutHint").text, "The shortcut is off. Turn it on to open Tessera from anywhere.")
+        verify(fake.last("loadBrowsers") !== null, "the card learns whether a browser is paired")
+        fake.screenReady("browsers", "[]")
+        settle()
+        verify(named("nextSteps").visible, "the card is offered " + JSON.stringify(main.settings))
+        compare(named("nextStepsTitle").text, "Next steps")
+        verify(named("nextStep:browser").visible, "no paired browser, so the extension is offered")
+        fake.screenReady("browsers", "[{\"id\": \"1\", \"name\": \"Firefox\"}]")
+        settle()
+        verify(!named("nextStep:browser").visible, "a paired browser is not offered again")
+        verify(!named("nextStep:import").visible, "a vault with entries is not offered an import")
+        verify(named("nextStep:shortcut").visible)
+        press("nextStepAction:shortcut")
+        compare(fake.last("setShortcut"), ["setShortcut", "Super+Shift+P"], "the desktop dialog opens only when the person asks")
         fake.prefs = Object.assign({}, fake.prefs, { "shortcutState": "bound", "shortcutActive": "Super+Shift+P" })
         fake.commit()
         settle()
-        verify(!named("setupUseShortcut").visible, "a working shortcut is not offered again")
-        compare(named("setupShortcutHint").text, "Open Tessera with Super+Shift+P from anywhere.")
+        verify(!named("nextStep:shortcut").visible, "a working shortcut is not offered again")
         fake.prefs = Object.assign({}, fake.prefs, { "shortcutBackend": "manual", "shortcutState": "manual" })
         fake.commit()
         settle()
-        verify(!named("setupUseShortcut").visible)
-        compare(named("setupShortcutHint").text, "Bind a key to tessera-desktop --quick in your desktop settings to open Tessera from anywhere.", "no promise a manual desktop cannot keep")
+        verify(!named("nextStepAction:shortcut").visible, "no button a manual desktop cannot keep")
         fake.prefs = Object.assign({}, fake.prefs, { "shortcutBackend": "portal" })
         fake.commit()
-        press("setupAutostart")
+        press("nextStepAction:autostart")
         compare(fake.last("setAutostart"), ["setAutostart", true])
-        settle()
-        verify(!named("setupAutostart").visible, "autostart that is on is not offered again")
-        fake.prefs = Object.assign({}, fake.prefs, { "autostart": false, "autostartManaged": true })
+        fake.prefs = Object.assign({}, fake.prefs, { "autostart": true })
         fake.commit()
         settle()
-        verify(!named("setupAutostart").visible, "autostart set by the system configuration is not offered")
+        verify(!named("nextStep:autostart").visible, "autostart that is on is not offered again")
         main.selectEntry("/Work/GitHub")
         settle()
         press("setupDismiss")
@@ -1922,7 +2106,7 @@ TestCase {
         fake.prefs = Object.assign({}, fake.prefs, { "setupDone": true })
         fake.commit()
         settle()
-        verify(!named("setupUseShortcut").visible)
+        verify(!named("nextSteps").visible, "a hidden card stays hidden")
         const pane = named("detailsPane")
         const list = named("mainEntryList")
         compare(pane.mapToItem(main.contentItem, 0, 0).y, list.mapToItem(main.contentItem, 0, 0).y, "the details pane starts with the list once the banner is gone")
@@ -1931,15 +2115,19 @@ TestCase {
         verify(details.mapToItem(pane, 0, 0).y <= 24, "details start at the top of the pane, not lower")
     }
 
-    function test_countdown_uses_the_real_invite_expiry_in_minutes_and_seconds() {
+    function test_a_code_is_replaced_before_it_expires() {
         main.openAddDevice()
         main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
         main.handleScreen("invite", { "link": "tessera://PAIR?x=1", "expires": 2000000065000 })
         settle()
         main.countdownNow = main.inviteShownAt
-        compare(named("inviteCountdown").text, "Works once, 1:05 left")
-        main.countdownNow = main.inviteShownAt + 6000
-        compare(named("inviteCountdown").text, "Works once, 0:59 left")
+        compare(main.countdownSeconds, 65)
+        const asked = fake.count("addDevice")
+        main.countdownNow = main.inviteShownAt + 30000
+        compare(fake.count("addDevice"), asked, "a code that still lasts stays")
+        main.countdownNow = main.inviteShownAt + 36000
+        settle()
+        compare(fake.count("addDevice"), asked + 1, "the next code is asked for in time")
     }
 
     function test_rows_show_the_website_icon_path_from_the_backend_and_update_it() {
@@ -1980,6 +2168,26 @@ TestCase {
         compare(statusX, sections[0].mapToItem(sidebar, 0, 0).x, "the status line shares the content edge with the sections")
         const markX = mark.mapToItem(sidebar, 0, 0).x
         verify(statusX < markX, "the status line sits on the content edge, not under the title beside the mark: " + statusX + " vs " + markX)
+    }
+
+    function test_a_device_that_is_switched_off_is_a_quiet_line_and_a_real_failure_is_red() {
+        fake.info = Object.assign({}, fake.info, { "offline": ["Workstation"], "syncError": "" })
+        main.reloadStatus()
+        settle()
+        const status = named("statusLine")
+        verify(status.text.startsWith("Workstation is offline · synced ") && status.text.endsWith("ago"), status.text)
+        verify(status.text.indexOf("127.0.0.1") < 0 && status.text.indexOf("os error") < 0, "no transport details in the sidebar")
+        verify(!Qt.colorEqual(status.color, named("sidebarLockButton").dangerColor), "an everyday state is not an alarm")
+        fake.info = Object.assign({}, fake.info, { "offline": ["Workstation", "Phone"] })
+        main.reloadStatus()
+        settle()
+        verify(status.text.startsWith("Some devices are offline · synced "), status.text)
+        fake.info = Object.assign({}, fake.info, { "offline": [], "syncError": "Phone: the vault there is damaged" })
+        main.reloadStatus()
+        settle()
+        verify(Qt.colorEqual(status.color, named("sidebarLockButton").dangerColor), "something to act on stays red")
+        fake.info = Object.assign({}, fake.info, { "offline": [], "syncError": "" })
+        main.reloadStatus()
     }
 
     function test_ctrl_a_and_shift_arrows_select_the_passwords_list() {
@@ -3466,45 +3674,53 @@ TestCase {
         compare(main.height, 700)
     }
 
-    function test_welcome_forms_explain_a_disabled_action_and_restore_a_backup() {
+    function test_welcome_forms_mark_the_missing_field_and_restore_a_backup() {
         fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })
         main.reloadStatus()
         main.welcomeMode = "choices"
         settle()
         verify(named("welcomeRestoreButton").visible, "the welcome screen offers to restore a backup")
         verify(named("welcomeLanguage") !== null, "a language choice exists before a vault does")
+        verify(named("welcomeLanguage").text !== "System default", "the language button names a language")
         press("welcomeCreateButton")
         settle()
-        const create = named("createSubmit")
-        verify(!create.enabled, "Create vault is disabled while empty")
-        verify(named("createHint").visible && named("createHint").text.length > 0, "the disabled Create vault says why")
-        named("createPassword").field.text = "short"
-        named("createRepeat").field.text = "other"
-        settle()
-        compare(named("createRepeat").issue, "The passwords do not match")
-        verify(named("createHint").text.indexOf("do not match") < 0, "the mismatch is shown once, at the field")
+        verify(named("createPassword").field.activeFocus, "the master password field has the focus")
         named("createPassword").field.text = "correct horse"
-        named("createRepeat").field.text = "correct horse"
-        named("createName").field.text = "Desk"
+        named("createRepeat").field.forceActiveFocus()
+        named("createRepeat").field.text = "correct"
         settle()
-        verify(create.enabled)
+        compare(named("createRepeat").issue, "", "no mismatch while the second field is still being typed")
         named("createPassword").field.forceActiveFocus()
         settle()
+        compare(named("createRepeat").issue, "The passwords do not match", "the mismatch shows once the field is left")
+        verify(named("createStrength").visible, "a strength hint follows the master password")
+        named("createPassword").field.text = ""
+        named("createRepeat").field.text = ""
+        const before = fake.calls.length
+        press("createSubmit")
+        settle()
+        compare(fake.calls.length, before, "nothing is created while the password is missing")
+        compare(named("createPassword").issue, "Type a master password", "the missing field says so")
+        verify(named("createPassword").field.activeFocus, "and gets the focus")
+        named("createPassword").field.text = "correct horse"
+        named("createRepeat").field.text = "correct horse"
+        named("createRepeat").field.forceActiveFocus()
+        settle()
         keyClick(Qt.Key_Return)
-        compare(fake.last("initVault"), ["initVault", "correct horse", "correct horse", "Desk", false, "", ""], "Enter creates the vault")
+        compare(fake.last("initVault"), ["initVault", "correct horse", "correct horse", "", false, "", ""], "Enter creates the vault")
         main.welcomeMode = "choices"
         press("welcomeRestoreButton")
         settle()
-        verify(!named("restoreSubmit").enabled)
-        verify(named("restoreHint").visible, "the disabled Restore says why")
-        named("restorePassword").field.text = "correct horse"
-        main.welcomeMode = "restore"
-        const welcome = named("welcome")
-        welcome.restorePath = "/tmp/backup.tessera"
+        press("restoreSubmit")
         settle()
-        verify(named("restoreSubmit").enabled)
+        verify(named("restoreFileIssue").visible, "Restore without a file says what is missing next to the file button")
+        named("restorePassword").field.text = "correct horse"
+        named("welcome").restorePath = "/tmp/backup.tessera"
+        settle()
         press("restoreSubmit")
         compare(fake.last("restoreBackup"), ["restoreBackup", "/tmp/backup.tessera", "correct horse", ""])
+        main.welcomeMode = "choices"
+        settle()
     }
 
     function test_turning_the_hidden_space_off_clears_its_validation() {
@@ -3516,26 +3732,125 @@ TestCase {
         settle()
         named("createPassword").field.text = "correct horse"
         named("createRepeat").field.text = "correct horse"
-        named("createName").field.text = "Desk"
+        settle()
+        const above = named("createRepeat").mapToItem(main.contentItem, 0, 0).y
         press("createHiddenToggle")
         settle()
+        compare(named("createRepeat").mapToItem(main.contentItem, 0, 0).y, above, "opening the hidden space moves nothing above it")
         named("createHiddenPassword").field.text = "abc"
         named("createHiddenRepeat").field.text = "def"
+        const before = fake.calls.length
+        press("createSubmit")
         settle()
-        verify(!named("createSubmit").enabled, "the short hidden password disables Create vault")
+        compare(fake.calls.length, before, "a short hidden password creates nothing")
+        verify(named("createHiddenPassword").field.activeFocus, "the short hidden password gets the focus")
         press("createHiddenToggle")
         settle()
-        verify(named("createSubmit").enabled, "turning the hidden space off lets the vault be created")
         verify(!named("createHiddenPassword").visible)
         press("createHiddenToggle")
         settle()
-        compare(named("createHiddenPassword").field.text, "", "the hidden fields start empty when turned back on")
-        compare(named("createHint").text, "Type a hidden password or turn the hidden space off", "the disabled action still says why")
+        compare(named("createHiddenPassword").field.text, "", "the hidden fields start empty when opened again")
+        compare(named("createHiddenPassword").issue, "", "fields opened after a failed try stay calm until the next try")
+        compare(named("createHiddenRepeat").issue, "")
         press("createHiddenToggle")
         settle()
         press("createSubmit")
-        compare(fake.last("initVault"), ["initVault", "correct horse", "correct horse", "Desk", false, "", ""])
+        compare(fake.last("initVault"), ["initVault", "correct horse", "correct horse", "", false, "", ""])
         main.welcomeMode = "choices"
+        settle()
+    }
+
+    function test_a_first_start_opens_the_setup_size_once_the_status_arrives() {
+        const fakeComponent = Qt.createComponent(Qt.resolvedUrl("FakeBackend.qml"))
+        const newFake = fakeComponent.createObject(null)
+        newFake.info = Object.assign({}, newFake.info, { "known": false, "vault": false, "unlocked": false })
+        const component = Qt.createComponent(Qt.resolvedUrl("../MainWindow.qml"))
+        const fresh = component.createObject(null, { "api": newFake })
+        let firstFrame = null
+        fresh.visibleChanged.connect(() => { if (fresh.visible && !firstFrame) firstFrame = Qt.size(fresh.width, fresh.height) })
+        wait(50)
+        newFake.info = Object.assign({}, newFake.info, { "known": true })
+        fresh.reloadStatus()
+        verify(fresh.visible)
+        compare(firstFrame, Qt.size(fresh.setupWidth, fresh.setupHeight), "the window maps at the setup size, because a compositor may ignore a resize right after mapping")
+        settle()
+        compare(fresh.width, fresh.setupWidth, "a person without a vault meets the narrow setup window, not the saved list size")
+        compare(fresh.height, fresh.setupHeight)
+        fresh.height = fresh.setupHeight - 18
+        settle()
+        newFake.info = Object.assign({}, newFake.info, { "vault": true, "unlocked": true })
+        fresh.reloadStatus()
+        verify(fresh.afterSetup.width > 720, "the saved list size is wider than the plain minimum: " + fresh.afterSetup.width)
+        tryCompare(fresh, "width", Math.min(fresh.afterSetup.width, fresh.screen.desktopAvailableWidth - 48), 3000, "an untouched setup window grows to the full list size once, not just to its minimum")
+        fresh.close()
+        fresh.destroy()
+        newFake.destroy()
+        const touchedFake = fakeComponent.createObject(null)
+        touchedFake.info = Object.assign({}, touchedFake.info, { "vault": false, "unlocked": false })
+        const touched = component.createObject(null, { "api": touchedFake })
+        touched.reloadStatus()
+        verify(touched.visible)
+        wait(1100)
+        touched.width = 760
+        settle()
+        touchedFake.info = Object.assign({}, touchedFake.info, { "vault": true, "unlocked": true })
+        touched.reloadStatus()
+        settle()
+        compare(touched.width, 760, "a window the person resized during setup keeps its size")
+        touched.close()
+        touched.destroy()
+        touchedFake.destroy()
+    }
+
+    function test_every_setup_step_keeps_one_width_and_one_top_at_any_window_size() {
+        fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })
+        main.reloadStatus()
+        for (const size of [[520, 660], [360, 480], [700, 1400], [1920, 1080]]) {
+            main.width = size[0]
+            main.height = size[1]
+            let top = -1
+            for (const mode of ["choices", "create", "join", "restore"]) {
+                main.welcomeMode = mode
+                settle()
+                const card = named("welcomeCard")
+                const where = card.mapToItem(main.contentItem, 0, 0)
+                if (top < 0) {
+                    top = where.y
+                }
+                compare(where.y, top, "every step starts at the same height at " + size + " (" + mode + ")")
+                verify(Math.abs(where.x + card.width / 2 - main.width / 2) <= 1.5, "the step is centred at " + size)
+                verify(card.width <= main.width, "nothing runs off the side at " + size)
+                compare(named({ "choices": "welcomeChoices", "create": "welcomeCreate", "join": "welcomeJoin", "restore": "welcomeRestore" }[mode]).width, Math.min(named("welcome").width >= 1200 && named("welcome").height >= 800 ? 440 : 400, named("welcome").width - 32), "one column width at " + size)
+            }
+        }
+        main.width = 360
+        main.height = 480
+        main.welcomeMode = "create"
+        press("createHiddenToggle")
+        settle()
+        const scroller = named("welcomeScroller")
+        verify(scroller.contentHeight > scroller.height, "the open hidden space scrolls in a small window")
+        scroller.contentY = scroller.contentHeight - scroller.height
+        settle()
+        const language = named("welcomeLanguage")
+        verify(language.mapToItem(main.contentItem, 0, language.height).y <= named("welcomeCard").mapToItem(main.contentItem, 0, 0).y, "the language button scrolls away with the page instead of covering the text")
+        press("createHiddenToggle")
+        scroller.contentY = 0
+        main.welcomeMode = "join"
+        main.handleScreen("join", { "stage": "waiting", "link": "tessera://join?v=1&n=" + "Qk9PS1NIRUxGLWxpbmstd2l0aC1hLXJlYWwtbGVuZ3Ro".repeat(3), "expires": 1, "host": null, "note": null, "detail": null, "complete": false, "reached": null })
+        for (const size of [[520, 700], [960, 540]]) {
+            main.width = size[0]
+            main.height = size[1]
+            settle()
+            const code = named("joinQr")
+            const bottom = code.mapToItem(main.contentItem, 0, code.height).y
+            verify(code.width >= 280 && code.width <= 340, "the code is large enough for a weak camera and stays inside the column at " + size + ": " + code.width)
+            verify(bottom <= main.height, "the whole code is visible without scrolling at " + size)
+            verify(named("joinInstruction").width <= named("welcomeJoin").width + 0.5, "the instruction stays inside the column at " + size)
+        }
+        main.welcomeMode = "choices"
+        main.width = 980
+        main.height = 660
         settle()
     }
 
@@ -3807,14 +4122,12 @@ TestCase {
         verify(named("addDeviceListenError").visible, "the Add a device dialog shows the error")
         compare(named("addDeviceListenError").text, "The Tessera daemon is not running")
         verify(named("addDeviceListenRetry").visible, "the dialog offers Retry")
-        verify(!named("showCodeHint").visible, "the dialog no longer says Checking")
-        verify(!named("showCodeButton").enabled, "Show code stays disabled until listen is known")
         press("addDeviceListenRetry")
         settle()
         verify(!named("addDeviceListenError").visible, "Retry clears the error")
         main.handleScreen("listen", { "enabled": true, "managed": false, "address": "10.0.0.2:7700", "port": 7700 })
         settle()
-        verify(named("showCodeButton").enabled, "Show code works again after Retry")
+        compare(fake.last("addDevice"), ["addDevice", ""], "the code is asked for again after Retry")
         main.closeAddDevice()
         settle()
     }

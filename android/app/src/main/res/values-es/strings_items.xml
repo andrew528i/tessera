@@ -67,6 +67,16 @@
     <string name="item_passkey_second_step">Solo para el segundo paso</string>
     <string name="item_passkey_added">Añadida el %1$s</string>
     <string name="item_passkey_updated">Actualizada el %1$s</string>
+    <string name="item_passkeys">Llaves de acceso</string>
+    <string name="item_passkey_name">Nombre</string>
+    <string name="item_passkey_name_title">Nombrar esta llave de acceso</string>
+    <string name="item_passkey_name_explanation">Opcional. Un nombre como Portátil o 2FA distingue las llaves y aparece siempre que Tessera ofrece esta llave de acceso.</string>
+    <string name="item_passkey_named">Llave de acceso llamada %1$s</string>
+    <string name="item_passkey_unnamed">Nombre de la llave de acceso quitado</string>
+    <string name="item_passkey_remove">Quitar</string>
+    <string name="item_passkey_remove_question">¿Quitar esta llave de acceso?</string>
+    <string name="item_passkey_remove_explanation">Ya no servirá para iniciar sesión en %1$s. El historial guarda una copia. Quítala también en el sitio.</string>
+    <string name="item_passkey_removed">Llave de acceso de %1$s quitada</string>
     <string name="item_passkey_export">Exportar a un archivo…</string>
     <string name="item_passkey_exported">Llave de acceso guardada en el archivo</string>
     <string name="passkey_export_title">¿Exportar esta llave de acceso?</string>

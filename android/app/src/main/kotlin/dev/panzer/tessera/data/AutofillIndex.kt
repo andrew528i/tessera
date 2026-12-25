@@ -30,10 +30,20 @@ class AutofillIndex(context: Context) {
                     .put("tags", JSONArray(entry.tags.map { it.name }))
                     .put("used", entry.used?.toLong() ?: JSONObject.NULL)
                     .put(
-                        "passkey",
-                        entry.passkey?.let {
-                            JSONObject().put("rp", it.rp).put("id", it.credentialId).put("name", it.userName).put("discoverable", it.discoverable).put("added", it.added.toLong()).put("updated", it.updated)
-                        } ?: JSONObject.NULL,
+                        "passkeys",
+                        JSONArray(
+                            entry.passkeys.map {
+                                JSONObject()
+                                    .put("rp", it.rp)
+                                    .put("id", it.credentialId)
+                                    .put("name", it.userName)
+                                    .put("discoverable", it.discoverable)
+                                    .put("added", it.added.toLong())
+                                    .put("updated", it.updated)
+                                    .put("label", it.label)
+                                    .put("used", it.used?.toLong() ?: JSONObject.NULL)
+                            },
+                        ),
                     ),
             )
         }
@@ -66,7 +76,20 @@ class AutofillIndex(context: Context) {
                 val item = list.getJSONObject(index)
                 val urls = item.getJSONArray("urls")
                 val tags = item.optJSONArray("tags") ?: JSONArray()
-                val passkey = item.optJSONObject("passkey")
+                val stored = item.optJSONArray("passkeys") ?: JSONArray().also { list -> item.optJSONObject("passkey")?.let { list.put(it) } }
+                val passkeys = (0 until stored.length()).map { index ->
+                    val it = stored.getJSONObject(index)
+                    EntryPasskey(
+                        it.getString("rp"),
+                        it.getString("id"),
+                        it.optString("name"),
+                        it.optBoolean("discoverable", true),
+                        it.optLong("added").toULong(),
+                        it.optBoolean("updated"),
+                        it.optString("label"),
+                        it.takeIf { it.has("used") && !it.isNull("used") }?.getLong("used")?.toULong(),
+                    )
+                }
                 val group = item.optString("group").takeIf { !item.isNull("group") && it.isNotEmpty() }
                 Entry(
                     id = item.getString("id"),
@@ -84,9 +107,8 @@ class AutofillIndex(context: Context) {
                     trashed = null,
                     used = item.takeIf { it.has("used") && !it.isNull("used") }?.getLong("used")?.toULong(),
                     tags = (0 until tags.length()).mapNotNull { index -> Tag.entries.firstOrNull { it.name == tags.getString(index) } },
-                    passkey = passkey?.let {
-                        EntryPasskey(it.getString("rp"), it.getString("id"), it.optString("name"), it.optBoolean("discoverable", true), it.optLong("added").toULong(), it.optBoolean("updated"))
-                    },
+                    passkey = passkeys.firstOrNull(),
+                    passkeys = passkeys,
                 ) to item.optString("ending").takeIf { !item.isNull("ending") && it.isNotEmpty() }
             }
             Stored(entries, groups)

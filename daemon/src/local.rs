@@ -27,10 +27,11 @@ use tessera_core::members::{Claim, DeviceKind};
 use tessera_core::sync::{self, Replica};
 use tessera_core::{Change, Error, FieldEdit, Item, Kind, Vault, backup, save, search};
 use tessera_net::invites::INVITE_MILLIS;
-use tessera_net::{Invite, PeerClient};
+use tessera_net::{Invite, PeerClient, Scanned, arrival, pairing};
 use zeroize::Zeroizing;
 
 use crate::extensions;
+use crate::joining;
 use crate::passkeys;
 use crate::state::{Shared, locked};
 use crate::system;
@@ -138,6 +139,21 @@ impl Session {
                 done()
             }
             Request::Pair { link, name } => self.pair(&link, &name),
+            Request::JoinStart => ok(joining::start(&self.shared)?),
+            Request::JoinStatus => ok(joining::status(&self.shared)?),
+            Request::JoinRenew => ok(joining::renew(&self.shared)?),
+            Request::JoinStop => {
+                joining::stop(&self.shared);
+                done()
+            }
+            Request::JoinLeave => {
+                joining::leave(&self.shared)?;
+                done()
+            }
+            Request::FirewallSeen => {
+                self.shared.forget_firewall();
+                done()
+            }
             Request::RestoreBackup { data, password, name } => self.restore(&data, &password, &name),
             Request::Listen => ok(self.shared.listen_view()),
             Request::SetListen { enabled, port, temporary } => self.shared.set_listen(enabled, port, temporary, Some(self.id)).and_then(ok),
@@ -159,14 +175,14 @@ impl Session {
             Request::PageEditable { token, id } => self.page("editable", &token, |vault| page_editable(vault, id)),
             Request::PageEdit { token, id, changes } => self.page("edit", &token, |vault| page_edit(vault, id, &changes)),
             Request::BrowserPair { name, token } => self.browser_pair(&name, &token),
-            Request::PagePasskeys { token, origin, request, create, top_origin } => {
-                self.page("passkeys", &token, |vault| ok(passkeys::list(vault, &origin, top_origin.as_deref(), &request, create)?))
+            Request::PagePasskeys { token, origin, request, create, top_origin, related } => {
+                self.page("passkeys", &token, |vault| ok(passkeys::list(vault, &passkeys::Page { origin: &origin, top_origin: top_origin.as_deref(), related: related.as_deref() }, &request, create)?))
             }
-            Request::PagePasskeySign { token, origin, id, request, top_origin } => {
-                self.page("passkey", &token, |vault| ok(passkeys::sign(vault, &origin, top_origin.as_deref(), id, &request)?))
+            Request::PagePasskeySign { token, origin, id, request, top_origin, credential, related } => {
+                self.page("passkey", &token, |vault| ok(passkeys::sign(vault, &passkeys::Page { origin: &origin, top_origin: top_origin.as_deref(), related: related.as_deref() }, id, credential.as_deref(), &request)?))
             }
-            Request::PagePasskeyCreate { token, origin, request, top_origin } => {
-                let reply = self.page("new passkey", &token, |vault| ok(passkeys::create(vault, &origin, top_origin.as_deref(), &request)?));
+            Request::PagePasskeyCreate { token, origin, request, top_origin, related } => {
+                let reply = self.page("new passkey", &token, |vault| ok(passkeys::create(vault, &passkeys::Page { origin: &origin, top_origin: top_origin.as_deref(), related: related.as_deref() }, &request)?));
                 if reply.is_ok() {
                     announce(&self.shared);
                 }
@@ -377,6 +393,13 @@ impl Session {
             }
             Request::Sync => self.shared.handle.block_on(self.shared.sync_all()).and_then(ok),
             Request::Devices => devices(&self.shared),
+            Request::GuestExpect { link } => ok(joining::expect(&self.shared, vault, &link, self.id)?),
+            Request::GuestAnswer { allow } => ok(joining::answer(&self.shared, allow.then(|| vault.invite_keys()).transpose()?)?),
+            Request::GuestStatus => ok(if vault.space() == tessera_core::Space::Ordinary { joining::guest_status(&self.shared)? } else { None }),
+            Request::GuestStop => {
+                joining::guest_stop(&self.shared, self.id);
+                done()
+            }
             Request::Invite { name } => invite(&self.shared, vault, name.as_deref()),
             Request::Codes => {
                 let codes: Vec<SmsCode> = self
@@ -449,7 +472,18 @@ impl Session {
                 let exported = vault.export(password.as_bytes(), KdfParams::recommended()?, &self.shared.name(), now_millis())?;
                 ok(Exported { activity: exported.activity, data: Zeroizing::new(STANDARD.encode(exported.data.as_slice())) })
             }
-            Request::ExportPasskey { id, password } => ok(ExportedPasskey { file: vault.export_passkey(id, password.as_bytes())? }),
+            Request::ExportPasskey { id, password, credential } => {
+                let credential = credential.as_deref().map(passkeys::credential).transpose()?;
+                ok(ExportedPasskey { file: vault.export_passkey(id, credential.as_deref(), password.as_bytes())? })
+            }
+            Request::RemovePasskey { id, credential } => {
+                vault.remove_passkey(id, &passkeys::credential(&credential)?)?;
+                done()
+            }
+            Request::NamePasskey { id, credential, label } => {
+                vault.name_passkey(id, &passkeys::credential(&credential)?, &label)?;
+                done()
+            }
             Request::Import { data, password } => {
                 let bytes = STANDARD
                     .decode(data.as_bytes())
@@ -527,6 +561,12 @@ impl Session {
             | Request::Unlock { .. }
             | Request::Lock
             | Request::Pair { .. }
+            | Request::JoinStart
+            | Request::JoinStatus
+            | Request::JoinRenew
+            | Request::JoinStop
+            | Request::JoinLeave
+            | Request::FirewallSeen
             | Request::RestoreBackup { .. }
             | Request::Listen
             | Request::SetListen { .. }
@@ -601,10 +641,12 @@ impl Session {
             listening: self.shared.listening(),
             last_sync: sync.last,
             sync_error: sync.error,
+            offline: sync.offline,
             recovery,
             newer_format,
             hidden,
             hidden_status,
+            joined_through: if self.vault.is_none() { arrival::joined_through(&self.shared.replica) } else { None },
         })
     }
 
@@ -641,6 +683,7 @@ impl Session {
         if Vault::is_set_up(&self.shared.replica)? {
             return Err(ApiError::new(ErrorCode::Invalid, "this device already holds a vault"));
         }
+        joining::stop(&self.shared);
         check_password(password)?;
         if let Some(hidden) = hidden {
             if hidden.as_bytes() == password.as_bytes() {
@@ -667,6 +710,7 @@ impl Session {
         }
         let mut vault = Vault::unlock(&self.shared.replica, password.as_bytes())?;
         vault.hidden_inbox_public()?;
+        arrival::settle(&self.shared.replica);
         if vault.header()?.is_legacy() && (!self.shared.legacy.is_empty() || self.shared.legacy_peer.is_none()) {
             vault.upgrade_header(password.as_bytes(), &self.shared.legacy_claims())?;
             self.shared.publish_profile()?;
@@ -708,7 +752,10 @@ impl Session {
         if Vault::is_set_up(&self.shared.replica)? {
             return Err(ApiError::new(ErrorCode::Invalid, "this device already holds a vault"));
         }
-        let invite = Invite::parse(link)?;
+        let invite = match pairing::read(link)? {
+            Scanned::Pair(invite) => invite,
+            Scanned::Join(_) => return Err(ApiError::new(ErrorCode::Invalid, "this is the code of another new device, scan it with a device that already has your vault")),
+        };
         let name = if name.trim().is_empty() { self.shared.name() } else { tessera_core::members::device_name(name)? };
         let enrolled = name.clone();
         let shared = self.shared.clone();
@@ -720,6 +767,10 @@ impl Session {
             let mut replica = Replica::open(&shared.replica)?;
             sync::sync(&mut replica, &invite.peer, &mut client).await
         })?;
+        if joining::waiting(&self.shared) {
+            joining::stop(&self.shared);
+            self.shared.keep_listening();
+        }
         self.shared.set_name(name);
         self.shared.publish_profile()?;
         self.shared.wake.notify_one();
@@ -730,6 +781,7 @@ impl Session {
         if Vault::is_set_up(&self.shared.replica)? {
             return Err(ApiError::new(ErrorCode::Invalid, "this device already holds a vault"));
         }
+        joining::stop(&self.shared);
         let bytes = STANDARD
             .decode(data.as_bytes())
             .map_err(|_| ApiError::new(ErrorCode::Invalid, "the backup is not base64"))?;
@@ -872,6 +924,7 @@ fn devices(shared: &Shared) -> Reply {
             behind: member.behind(),
             outdated: member.outdated(),
             silent: member.silent(seen.get(&member.fingerprint).copied(), now),
+            twin: members.older_twin(&member.fingerprint).filter(|twin| twin.fingerprint != shared.me).map(|twin| twin.fingerprint.clone()),
         })
         .collect();
     views.sort_by_key(|view| (!view.this, view.name.to_lowercase()));
@@ -1173,6 +1226,8 @@ fn mutates(request: &Request) -> bool {
             | Request::Move { .. }
             | Request::MoveMany { .. }
             | Request::Trash { .. }
+            | Request::RemovePasskey { .. }
+            | Request::NamePasskey { .. }
             | Request::Restore { .. }
             | Request::Purge { .. }
             | Request::CreateGroup { .. }

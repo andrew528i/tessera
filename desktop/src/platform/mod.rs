@@ -13,8 +13,8 @@ mod system;
 use std::sync::{Arc, OnceLock};
 
 pub use system::{
-    DEFAULT_SHORTCUT, Desktop, Typer, autostart, cache_dir, config_dir, confirm_quit, file_dialog, guard, hand_over, import_totp, newer_install, notify, notify_open, on_vpn, open_permission, open_running, permissions,
-    quick_running, quit_running, raise_main, raise_quick, raise_running, register_app, running, screenshot, show_running, still_active,
+    DEFAULT_SHORTCUT, Desktop, Typer, autostart, cache_dir, camera, config_dir, confirm_quit, file_dialog, guard, hand_over, hold_focus, import_totp, newer_install, notify, notify_open, on_vpn, open_permission, open_running,
+    permissions, quick_running, quit_running, raise_main, raise_quick, raise_running, register_app, release_focus, running, screenshot, show_running, still_active,
 };
 
 type Sink = Arc<dyn Fn(Event) + Send + Sync>;
@@ -26,24 +26,25 @@ pub struct TypeFailure {
     pub message: String,
     pub offer_copy: bool,
     pub permission: bool,
+    pub focus_lost: bool,
 }
 
 impl TypeFailure {
     pub fn stop(message: String) -> Self {
-        Self { message, offer_copy: false, permission: false }
+        Self { message, offer_copy: false, permission: false, focus_lost: false }
     }
 
     pub fn offer(message: String) -> Self {
-        Self { message, offer_copy: true, permission: false }
+        Self { message, offer_copy: true, permission: false, focus_lost: false }
     }
 
     #[cfg(target_os = "macos")]
     pub fn permission(message: String) -> Self {
-        Self { message, offer_copy: true, permission: true }
+        Self { message, offer_copy: true, permission: true, focus_lost: false }
     }
 
     pub fn window_changed() -> Self {
-        Self::offer(crate::native::tr("Window changed during Auto-Type. Typing stopped."))
+        Self { message: crate::native::tr("Window changed during Auto-Type. Typing stopped."), offer_copy: true, permission: false, focus_lost: true }
     }
 }
 
@@ -65,6 +66,7 @@ pub enum Event {
     QuickDeactivated,
     #[cfg_attr(target_os = "linux", allow(dead_code))]
     TypingAllowed,
+    Activation(String),
 }
 
 pub fn typeable(character: char) -> bool {

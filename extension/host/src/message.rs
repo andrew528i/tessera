@@ -18,6 +18,7 @@ pub const MAX_HOSTS: usize = 50;
 pub const MAX_OPTIONS: usize = 400;
 pub const MAX_NAME: usize = 64;
 pub const MAX_PASSKEY_REQUEST: usize = 64 * 1024;
+pub const MAX_CREDENTIAL_ID: usize = 1366;
 pub const MAX_SECRET: usize = 1024;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -59,9 +60,9 @@ pub enum Command {
     Judge { origin: String, page: Page, previous: Option<String> },
     Fill { token: Secret, origin: String, id: Id, page: Page, anchor: Option<usize>, code: bool },
     FillCard { token: Secret, origin: String, id: Id, page: Page, anchor: Option<usize> },
-    Passkeys { token: Secret, origin: String, request: String, create: bool, top_origin: Option<String> },
-    PasskeySign { token: Secret, origin: String, id: Id, request: String, top_origin: Option<String> },
-    PasskeyCreate { token: Secret, origin: String, request: String, top_origin: Option<String> },
+    Passkeys { token: Secret, origin: String, request: String, create: bool, top_origin: Option<String>, related: Option<String> },
+    PasskeySign { token: Secret, origin: String, id: Id, request: String, top_origin: Option<String>, credential: Option<String>, related: Option<String> },
+    PasskeyCreate { token: Secret, origin: String, request: String, top_origin: Option<String>, related: Option<String> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -103,9 +104,9 @@ enum Message {
     Judge { origin: String, form: Form, #[serde(default)] previous: Option<String> },
     Fill { token: Secret, origin: String, id: Id, form: Form, #[serde(default)] anchor: Option<usize>, #[serde(default)] code: bool },
     FillCard { token: Secret, origin: String, id: Id, form: Form, #[serde(default)] anchor: Option<usize> },
-    Passkeys { token: Secret, origin: String, request: String, #[serde(default)] create: bool, #[serde(default)] top_origin: Option<String> },
-    PasskeySign { token: Secret, origin: String, id: Id, request: String, #[serde(default)] top_origin: Option<String> },
-    PasskeyCreate { token: Secret, origin: String, request: String, #[serde(default)] top_origin: Option<String> },
+    Passkeys { token: Secret, origin: String, request: String, #[serde(default)] create: bool, #[serde(default)] top_origin: Option<String>, #[serde(default)] related: Option<String> },
+    PasskeySign { token: Secret, origin: String, id: Id, request: String, #[serde(default)] top_origin: Option<String>, #[serde(default)] credential: Option<String>, #[serde(default)] related: Option<String> },
+    PasskeyCreate { token: Secret, origin: String, request: String, #[serde(default)] top_origin: Option<String>, #[serde(default)] related: Option<String> },
 }
 
 #[derive(Deserialize)]
@@ -305,25 +306,29 @@ pub fn parse(bytes: &[u8]) -> Result<Command, Refusal> {
             let page = checked_form(form)?;
             Command::FillCard { token: checked_token(token)?, origin: checked_origin(origin)?, id, anchor: checked_anchor(anchor, &page)?, page }
         }
-        Message::Passkeys { token, origin, request, create, top_origin } => Command::Passkeys {
+        Message::Passkeys { token, origin, request, create, top_origin, related } => Command::Passkeys {
             token: checked_token(token)?,
             origin: checked_origin(origin)?,
             request: checked_request(request)?,
             create,
             top_origin: top_origin.map(checked_origin).transpose()?,
+            related: related.map(checked_related).transpose()?,
         },
-        Message::PasskeySign { token, origin, id, request, top_origin } => Command::PasskeySign {
+        Message::PasskeySign { token, origin, id, request, top_origin, credential, related } => Command::PasskeySign {
             token: checked_token(token)?,
             origin: checked_origin(origin)?,
             id,
             request: checked_request(request)?,
             top_origin: top_origin.map(checked_origin).transpose()?,
+            credential: credential.map(checked_credential).transpose()?,
+            related: related.map(checked_related).transpose()?,
         },
-        Message::PasskeyCreate { token, origin, request, top_origin } => Command::PasskeyCreate {
+        Message::PasskeyCreate { token, origin, request, top_origin, related } => Command::PasskeyCreate {
             token: checked_token(token)?,
             origin: checked_origin(origin)?,
             request: checked_request(request)?,
             top_origin: top_origin.map(checked_origin).transpose()?,
+            related: related.map(checked_related).transpose()?,
         },
     })
 }
@@ -356,6 +361,15 @@ fn checked_origin(origin: String) -> Result<String, Refusal> {
 
 fn checked_request(request: String) -> Result<String, Refusal> {
     if request.len() <= MAX_PASSKEY_REQUEST && serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(&request).is_ok() { Ok(request) } else { Err(Refusal::Invalid) }
+}
+
+fn checked_related(related: String) -> Result<String, Refusal> {
+    if related.len() <= tessera_core::webauthn::MAX_RELATED_BYTES { Ok(related) } else { Err(Refusal::Invalid) }
+}
+
+fn checked_credential(credential: String) -> Result<String, Refusal> {
+    let valid = (1..=MAX_CREDENTIAL_ID).contains(&credential.len()) && credential.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'));
+    if valid { Ok(credential) } else { Err(Refusal::Invalid) }
 }
 
 fn checked_anchor(anchor: Option<usize>, page: &Page) -> Result<Option<usize>, Refusal> {
@@ -637,7 +651,17 @@ mod tests {
         assert!(matches!(command(&body("passkeys", "https://example.com", r#"{"challenge":"abc"}"#)), Ok(Command::Passkeys { create: false, .. })));
         assert!(matches!(command(&body("passkey_create", "http://localhost:8080", "{}")), Ok(Command::PasskeyCreate { .. })));
         let signing = body("passkey_sign", "https://example.com", "{}").replacen(r#""op":"passkey_sign","#, &format!(r#""op":"passkey_sign","id":"{}","#, Id([7; 16])), 1);
-        assert!(matches!(command(&signing), Ok(Command::PasskeySign { .. })));
+        assert!(matches!(command(&signing), Ok(Command::PasskeySign { credential: None, .. })));
+        let chosen = signing.replacen(r#""op":"passkey_sign","#, r#""op":"passkey_sign","credential":"AAEC-_x","#, 1);
+        assert!(matches!(command(&chosen), Ok(Command::PasskeySign { credential: Some(credential), .. }) if credential == "AAEC-_x"));
+        let related = signing.replacen(r#""op":"passkey_sign","#, r#""op":"passkey_sign","related":"{\"origins\":[]}","#, 1);
+        assert!(matches!(command(&related), Ok(Command::PasskeySign { related: Some(_), .. })));
+        let huge = signing.replacen(r#""op":"passkey_sign","#, &format!(r#""op":"passkey_sign","related":"{}","#, "a".repeat(tessera_core::webauthn::MAX_RELATED_BYTES + 1)), 1);
+        assert!(command(&huge).is_err(), "an oversized well-known file is refused");
+        for wrong in ["", "AA EC", "AA.EC", &"A".repeat(MAX_CREDENTIAL_ID + 1)] {
+            let refused = signing.replacen(r#""op":"passkey_sign","#, &format!(r#""op":"passkey_sign","credential":"{wrong}","#), 1);
+            assert!(command(&refused).is_err(), "credential {wrong:?} is refused");
+        }
         let long = format!(r#"{{"challenge":"{}"}}"#, "a".repeat(MAX_PASSKEY_REQUEST));
         for refused in [
             body("passkeys", "https://example.com", "not json"),

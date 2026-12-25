@@ -67,6 +67,16 @@
     <string name="item_passkey_second_step">Only for the second step</string>
     <string name="item_passkey_added">Added %1$s</string>
     <string name="item_passkey_updated">Updated %1$s</string>
+    <string name="item_passkeys">Passkeys</string>
+    <string name="item_passkey_name">Name</string>
+    <string name="item_passkey_name_title">Name this passkey</string>
+    <string name="item_passkey_name_explanation">Optional. A name such as Laptop or 2FA tells keys apart and shows wherever Tessera offers this passkey.</string>
+    <string name="item_passkey_named">Passkey named %1$s</string>
+    <string name="item_passkey_unnamed">Passkey name removed</string>
+    <string name="item_passkey_remove">Remove</string>
+    <string name="item_passkey_remove_question">Remove this passkey?</string>
+    <string name="item_passkey_remove_explanation">Signing in to %1$s with it stops working. History keeps a copy. Remove it on the site too.</string>
+    <string name="item_passkey_removed">Passkey for %1$s removed</string>
     <string name="item_passkey_export">Export to a file…</string>
     <string name="item_passkey_exported">Passkey saved to the file</string>
     <string name="passkey_export_title">Export this passkey?</string>

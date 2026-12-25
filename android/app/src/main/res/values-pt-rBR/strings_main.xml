@@ -2,21 +2,21 @@
 <resources>
     <string name="main_undo">Desfazer</string>
 
-    <string name="start_subtitle">Suas senhas ficam criptografadas nos seus próprios dispositivos e são sincronizadas diretamente entre eles</string>
+    <string name="start_subtitle">Suas senhas, criptografadas nos seus próprios dispositivos e sincronizadas diretamente entre eles.</string>
     <string name="start_create">Criar um novo cofre</string>
     <string name="start_import">Migrando de outro gerenciador de senhas?</string>
     <string name="start_join">Já uso o Tessera em outro dispositivo</string>
     <string name="start_restore">Restaurar de um backup</string>
     <string name="start_device_name">Nome deste celular</string>
 
-    <string name="restore_subtitle">Recupere um cofre a partir de um arquivo de backup. Ele começa aqui como um novo cofre, e depois você pode adicionar seus outros dispositivos a ele</string>
+    <string name="restore_subtitle">Recupere seu cofre a partir de um arquivo de backup do Tessera. Depois você pode adicionar seus outros dispositivos.</string>
     <string name="restore_choose">Escolher o arquivo de backup</string>
     <string name="restore_made">Criado em %1$s</string>
     <string name="restore_choose_another">Escolher outro arquivo</string>
     <string name="restore_password">Senha mestra do backup</string>
     <string name="restore_button">Restaurar o cofre</string>
 
-    <string name="create_subtitle">Escolha uma senha mestra. Ela abre o cofre em todos os dispositivos, e ninguém consegue recuperá-la se ela for perdida, então guarde-a em um lugar seguro</string>
+    <string name="create_subtitle">Ela abre o Tessera em todos os seus dispositivos. Ninguém pode redefini-la, nem nós, então guarde-a em um lugar seguro.</string>
     <plurals name="create_password">
         <item quantity="one">Senha mestra, pelo menos %1$d caractere</item>
         <item quantity="many">Senha mestra, pelo menos %1$d caracteres</item>
@@ -26,12 +26,8 @@
     <string name="create_mismatch">As senhas não coincidem</string>
     <string name="create_button">Criar o cofre</string>
 
-    <string name="pair_subtitle">Vincule este celular ao seu cofre usando qualquer um dos seus dispositivos: execute tessera device add em um computador ou abra Configurações → Dispositivos em um celular e depois escaneie o código</string>
     <string name="pair_cancel_scanning">Cancelar leitura</string>
-    <string name="pair_scan">Escanear o código QR</string>
-    <string name="pair_or_paste">ou cole o link</string>
     <string name="pair_link">Link de vinculação</string>
-    <string name="pair_button">Vincular</string>
 
     <string name="unlock_subtitle">Desbloqueie com sua senha mestra</string>
     <string name="unlock_prompt_title">Desbloquear o Tessera</string>
@@ -81,6 +77,8 @@
     <string name="sync_failed">Falha na sincronização · detalhes em Configurações</string>
     <string name="sync_stale">Última sincronização %1$s · veja Dispositivos</string>
     <string name="sync_synced">Sincronizado %1$s</string>
+    <string name="sync_offline_one">%1$s está offline · sincronizado %2$s</string>
+    <string name="sync_offline_some">Alguns dispositivos estão offline · sincronizado %1$s</string>
     <string name="sync_never">Ainda não sincronizado</string>
 
     <string name="setup_back">Voltar</string>
@@ -130,7 +128,7 @@
     <string name="browser_hint_row_title">Preenchimento automático do %1$s</string>
     <string name="setup_codes_title">Códigos de notificações</string>
     <string name="setup_codes_text">Lê códigos de uso único e links de confirmação em notificações do Gmail e de outros apps de e-mail e oferece o código enquanto você digita. Os códigos ficam na memória por 5 minutos e nunca são salvos.</string>
-    <string name="hidden_add_option">Adicionar um espaço oculto (opcional)</string>
+    <string name="hidden_add_option">Adicionar também um espaço oculto</string>
     <string name="hidden_password">Senha oculta, pelo menos 8 caracteres</string>
     <string name="hidden_repeat">Repita a senha oculta</string>
     <string name="hidden_different">A senha oculta deve ser diferente da senha mestra</string>

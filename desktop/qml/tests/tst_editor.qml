@@ -535,7 +535,7 @@ OverlayTestCase {
         child("entryNotesField").text = "ASUS\ncorrect horse"
         click(save)
         compare(savedEntries[savedEntries.length - 1].kind, "note")
-        compare(savedEntries[savedEntries.length - 1].values, { "notes": "ASUS\ncorrect horse", "totp": "" })
+        compare(savedEntries[savedEntries.length - 1].values, { "notes": "ASUS\ncorrect horse", "totp": "", "urls": "" })
     }
 
     function test_a_wifi_network_needs_only_its_name_and_keeps_its_kind_when_edited() {
@@ -547,7 +547,7 @@ OverlayTestCase {
         keyClick(Qt.Key_5, Qt.AltModifier)
         compare(form.kind, "wifi")
         verify(item("entryKindButton:wifi").selected)
-        verify(!child("entryUrlField").visible, "a Wi-Fi network has no websites")
+        compare(findItem("entryUrlField"), null, "a Wi-Fi network has no websites")
         verify(!child("entryTotpField").visible)
         verify(!child("addTotpButton").visible, "a Wi-Fi network has no one-time code")
         compare(child("entryUsernameField").Accessible.name, "Network")

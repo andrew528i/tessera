@@ -6,8 +6,8 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 use tempfile::TempDir;
 use tessera_api::{
-    ApiError, BrowserPairing, BrowserPendingView, BrowserView, Client, Code, Created, DeviceView, Entry, EntryRef, ErrorCode, Exported, ExportedPasskey, FieldInput, Generated, GeneratedView, GroupView, HealthView,
-    HiddenDeleted, ImportReport, InviteView, ItemView, ListenView, MoveRef, Moved, PageCardSecret, PageCardView, PageEditView, PageEdited, PageFieldChange, PageLogin, PagePasskeys, PageSaveInput, PageSaveMatch, PageSaved, PageSecret, PasskeyCreated, PasskeySigned, Request, Revealed, SearchCandidate, SmsCode, Status, Style, SyncReport, WebsiteIconView,
+    ApiError, BrowserPairing, BrowserPendingView, BrowserView, Client, Code, Created, DeviceView, Entry, EntryRef, ErrorCode, Exported, ExportedPasskey, FieldInput, FieldView, Generated, GeneratedView, GroupView, GuestView, HealthView,
+    HiddenDeleted, ImportReport, InviteView, ItemView, JoinView, ListenView, MoveRef, Moved, PageCardSecret, PageCardView, PageEditView, PageEdited, PageFieldChange, PageLogin, PagePasskeys, PageSaveInput, PageSaveMatch, PageSaved, PageSecret, PasskeyCreated, PasskeySigned, Request, Revealed, SearchCandidate, SmsCode, Status, Style, SyncReport, WebsiteIconView,
 };
 use tessera_core::Kind;
 use tessera_core::members::DeviceKind;
@@ -451,6 +451,9 @@ fn adding_a_device_is_refused_inside_a_hidden_space_with_a_plain_reason() {
     let refused = desk.call::<InviteView>(&Request::Invite { name: None }).unwrap_err();
     assert_eq!(refused.code, ErrorCode::Invalid);
     assert_eq!(refused.message, "Open the vault with the master password to add a device");
+    let scanned = desk.call::<GuestView>(&Request::GuestExpect { link: secret("TESSERA://JOIN/AE") }).unwrap_err();
+    assert_eq!(scanned.message, refused.message, "a scanned code is refused before it is even read");
+    assert_eq!(desk.call::<Option<GuestView>>(&Request::GuestStatus).unwrap(), None);
     assert!(desk.call::<Status>(&Request::Status).unwrap().unlocked, "the space stays open");
 }
 
@@ -506,6 +509,110 @@ fn a_desktop_listens_without_a_host_name_and_offers_only_a_reachable_address() {
         Ok(invite) => assert!(status.listening.is_some() && !invite.link.is_empty()),
         Err(error) => assert!(status.listening.is_none() && error.message.contains("no network address"), "{}", error.message),
     }
+}
+
+#[test]
+fn a_link_joins_too_while_the_code_is_on_the_screen_and_a_new_vault_ends_the_waiting() {
+    let desk = Daemon::start(Some(free_port()));
+    let mut host = desk.client();
+    host.call::<()>(&Request::Init { password: secret("correct horse battery"), name: Some("desk".into()) }).unwrap();
+    let laptop = Daemon::start(None);
+    let mut newcomer = laptop.client();
+    newcomer.call::<ListenView>(&Request::SetListen { enabled: false, port: Some(free_port()), temporary: false }).unwrap();
+    newcomer.call::<JoinView>(&Request::JoinStart).unwrap();
+    let link = host.call::<InviteView>(&Request::Invite { name: None }).unwrap().link;
+    newcomer.call::<()>(&Request::Pair { link, name: String::new() }).unwrap();
+    assert!(newcomer.call::<JoinView>(&Request::JoinStatus).is_err(), "the code is taken off the screen");
+    assert!(newcomer.call::<ListenView>(&Request::Listen).unwrap().enabled, "the others can come back to sync");
+
+    let own = Daemon::start(None);
+    let mut founder = own.client();
+    founder.call::<ListenView>(&Request::SetListen { enabled: false, port: Some(free_port()), temporary: false }).unwrap();
+    founder.call::<JoinView>(&Request::JoinStart).unwrap();
+    founder.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
+    assert!(founder.call::<JoinView>(&Request::JoinStatus).is_err());
+    assert!(founder.call::<ListenView>(&Request::SetListen { enabled: true, port: None, temporary: false }).unwrap().enabled, "the port is free again");
+}
+
+fn join_stage(client: &mut Client, wanted: &str) -> JoinView {
+    let started = Instant::now();
+    loop {
+        let view = client.call::<JoinView>(&Request::JoinStatus).unwrap();
+        if view.stage == wanted {
+            return view;
+        }
+        assert!(started.elapsed() < Duration::from_secs(30), "{view:?} never became {wanted}");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+fn let_in(newcomer: &mut Client, host: &mut Client, link: Zeroizing<String>) -> GuestView {
+    host.call::<GuestView>(&Request::GuestExpect { link }).unwrap();
+    assert_eq!(join_stage(newcomer, "confirm").host.as_deref(), Some("desk"));
+    let started = Instant::now();
+    let asked = loop {
+        let guest = host.call::<Option<GuestView>>(&Request::GuestStatus).unwrap().unwrap();
+        if guest.state == "asking" {
+            break guest;
+        }
+        assert!(started.elapsed() < Duration::from_secs(20), "{guest:?} was never asked about");
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    assert_eq!(asked.kind, "desktop");
+    host.call::<Option<GuestView>>(&Request::GuestAnswer { allow: true }).unwrap();
+    assert!(join_stage(newcomer, "joined").complete);
+    asked
+}
+
+#[test]
+fn a_new_computer_shows_a_code_joins_may_start_over_and_then_opens_the_vault() {
+    let desk = Daemon::start(Some(free_port()));
+    let mut host = desk.client();
+    host.call::<()>(&Request::Init { password: secret("correct horse battery"), name: Some("desk".into()) }).unwrap();
+    host.call::<Created>(&Request::Create { kind: Kind::Login, fields: vec![input(field::TITLE, "Mail")], group: None }).unwrap();
+
+    let laptop = Daemon::start(None);
+    let mut newcomer = laptop.client();
+    newcomer.call::<ListenView>(&Request::SetListen { enabled: false, port: Some(free_port()), temporary: false }).unwrap();
+    assert!(newcomer.call::<JoinView>(&Request::JoinStatus).is_err(), "nothing waits before it is asked to");
+    let shown = newcomer.call::<JoinView>(&Request::JoinStart).unwrap();
+    let Some(link) = shown.link else {
+        assert_eq!(shown.stage, "no-network", "a computer without a network says so");
+        return;
+    };
+    let refused = newcomer.call::<GuestView>(&Request::GuestExpect { link: link.clone() }).unwrap_err();
+    assert_eq!(refused.code, ErrorCode::Locked);
+    let old = host.call::<InviteView>(&Request::Invite { name: None }).unwrap().link;
+    let refused = host.call::<GuestView>(&Request::GuestExpect { link: old }).unwrap_err();
+    assert!(refused.message.contains("already has a vault"), "{refused}");
+
+    assert!(!let_in(&mut newcomer, &mut host, link).known);
+    let status = newcomer.call::<Status>(&Request::Status).unwrap();
+    assert!(status.vault && !status.unlocked);
+    assert_eq!(status.joined_through.as_deref(), Some("desk"));
+    assert_eq!(unlock(&mut newcomer, "some other password").unwrap_err().code, ErrorCode::WrongPassword);
+
+    newcomer.call::<()>(&Request::JoinLeave).unwrap();
+    let status = newcomer.call::<Status>(&Request::Status).unwrap();
+    assert!(!status.vault && status.joined_through.is_none(), "starting over leaves nothing behind");
+    assert!(!newcomer.call::<ListenView>(&Request::Listen).unwrap().enabled);
+
+    let link = newcomer.call::<JoinView>(&Request::JoinStart).unwrap().link.unwrap();
+    assert!(let_in(&mut newcomer, &mut host, link).known, "the host remembers a device it added before");
+    unlock(&mut newcomer, "correct horse battery").unwrap();
+    assert_eq!(titles(&mut newcomer), ["Mail"]);
+    assert!(newcomer.call::<Status>(&Request::Status).unwrap().joined_through.is_none());
+    assert!(newcomer.call::<()>(&Request::JoinLeave).is_err(), "an opened vault stays");
+    let started = Instant::now();
+    while newcomer.call::<JoinView>(&Request::JoinStatus).unwrap().reached.is_none() {
+        assert!(started.elapsed() < Duration::from_secs(20), "the host never checked the way back");
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    let listen = newcomer.call::<ListenView>(&Request::Listen).unwrap();
+    assert!(listen.enabled && listen.firewall.is_none(), "{listen:?}");
+    newcomer.call::<()>(&Request::JoinStop).unwrap();
+    assert!(newcomer.call::<ListenView>(&Request::Listen).unwrap().enabled, "the computer goes on accepting its own devices");
+    assert_eq!(host.call::<Vec<DeviceView>>(&Request::Devices).unwrap().len(), 2);
 }
 
 #[test]
@@ -640,9 +747,9 @@ fn a_backup_from_one_desktop_merges_into_another_once() {
     let exported: Exported = desk.call(&Request::Export { password: secret("correct horse battery") }).unwrap();
     let keyed = vec![input(field::TITLE, "Keyed"), input(field::PASSKEY_RP, "shop.test"), input(field::PASSKEY_ID, "AAEC"), input(field::PASSKEY_KEY, "AQID")];
     let passkey: Created = desk.call(&Request::Create { kind: Kind::Login, fields: keyed, group: None }).unwrap();
-    let refused = desk.call::<ExportedPasskey>(&Request::ExportPasskey { id: passkey.id, password: secret("wrong horse battery") }).unwrap_err();
+    let refused = desk.call::<ExportedPasskey>(&Request::ExportPasskey { id: passkey.id, password: secret("wrong horse battery"), credential: None }).unwrap_err();
     assert_eq!(refused.code, ErrorCode::WrongPassword, "a passkey leaves only with the master password");
-    let file: ExportedPasskey = desk.call(&Request::ExportPasskey { id: passkey.id, password: secret("correct horse battery") }).unwrap();
+    let file: ExportedPasskey = desk.call(&Request::ExportPasskey { id: passkey.id, password: secret("correct horse battery"), credential: None }).unwrap();
     assert!(file.file.contains("\"relyingParty\": \"shop.test\""));
 
     let second = Daemon::start(None);
@@ -1455,9 +1562,9 @@ fn a_browser_creates_and_uses_passkeys_that_never_leave_the_daemon() {
     let daemon = Daemon::start(None);
     let mut browser = daemon.client();
     let origin = "https://login.example.com";
-    let listed = |client: &mut Client, request: String, create: bool| client.call::<PagePasskeys>(&Request::PagePasskeys { token: secret(BROWSER), origin: origin.into(), request, create, top_origin: None });
-    let made = |client: &mut Client, request: String| client.call::<PasskeyCreated>(&Request::PagePasskeyCreate { token: secret(BROWSER), origin: origin.into(), request, top_origin: None });
-    let signed = |client: &mut Client, id, request: String| client.call::<PasskeySigned>(&Request::PagePasskeySign { token: secret(BROWSER), origin: origin.into(), id, request, top_origin: None });
+    let listed = |client: &mut Client, request: String, create: bool| client.call::<PagePasskeys>(&Request::PagePasskeys { token: secret(BROWSER), origin: origin.into(), request, create, top_origin: None, related: None });
+    let made = |client: &mut Client, request: String| client.call::<PasskeyCreated>(&Request::PagePasskeyCreate { token: secret(BROWSER), origin: origin.into(), request, top_origin: None, related: None });
+    let signed = |client: &mut Client, id, request: String| client.call::<PasskeySigned>(&Request::PagePasskeySign { token: secret(BROWSER), origin: origin.into(), id, request, top_origin: None, credential: None, related: None });
     assert_eq!(made(&mut browser, passkey_request("example.com", "jane@example.com", &[])).unwrap_err().code, ErrorCode::Unpaired);
 
     let mut desk = daemon.client();
@@ -1522,13 +1629,13 @@ fn a_browser_never_signs_with_a_hidden_space_passkey() {
     unlock(&mut desk, "quiet hidden room").unwrap();
     let mut browser = daemon.client();
     pair(&mut browser, &mut desk);
-    let made = browser.call::<PasskeyCreated>(&Request::PagePasskeyCreate { token: secret(BROWSER), origin: "https://example.com".into(), request: passkey_request("example.com", "jane", &[]), top_origin: None });
+    let made = browser.call::<PasskeyCreated>(&Request::PagePasskeyCreate { token: secret(BROWSER), origin: "https://example.com".into(), request: passkey_request("example.com", "jane", &[]), top_origin: None, related: None });
     assert_eq!(made.unwrap_err().code, ErrorCode::Locked, "an open hidden space looks locked, nothing is saved into it");
     let mut other = daemon.client();
     unlock(&mut other, "correct horse battery").unwrap();
-    let created = browser.call::<PasskeyCreated>(&Request::PagePasskeyCreate { token: secret(BROWSER), origin: "https://example.com".into(), request: passkey_request("example.com", "jane", &[]), top_origin: None }).unwrap();
+    let created = browser.call::<PasskeyCreated>(&Request::PagePasskeyCreate { token: secret(BROWSER), origin: "https://example.com".into(), request: passkey_request("example.com", "jane", &[]), top_origin: None, related: None }).unwrap();
     assert!(titles(&mut desk).is_empty(), "the hidden space did not get the passkey");
-    let listed: PagePasskeys = browser.call(&Request::PagePasskeys { token: secret(BROWSER), origin: "https://example.com".into(), request: sign_request("example.com", &[]), create: false, top_origin: None }).unwrap();
+    let listed: PagePasskeys = browser.call(&Request::PagePasskeys { token: secret(BROWSER), origin: "https://example.com".into(), request: sign_request("example.com", &[]), create: false, top_origin: None, related: None }).unwrap();
     assert_eq!(listed.passkeys.iter().map(|passkey| passkey.id).collect::<Vec<_>>(), [created.id]);
 }
 
@@ -1543,25 +1650,55 @@ fn a_frame_of_another_site_and_a_second_step_key_are_answered_by_the_spec() {
     let second: serde_json::Value = serde_json::from_str(&passkey_request("example.com", "jane", &[])).unwrap();
     let mut second = second;
     second["authenticatorSelection"] = serde_json::json!({ "residentKey": "discouraged" });
-    let planned: PagePasskeys = browser.call(&Request::PagePasskeys { token: secret(BROWSER), origin: origin.into(), request: second.to_string(), create: true, top_origin: None }).unwrap();
+    let planned: PagePasskeys = browser.call(&Request::PagePasskeys { token: secret(BROWSER), origin: origin.into(), request: second.to_string(), create: true, top_origin: None, related: None }).unwrap();
     assert!(planned.second_step, "the save sheet learns the site keeps it for the second step");
-    let kept = browser.call::<PasskeyCreated>(&Request::PagePasskeyCreate { token: secret(BROWSER), origin: origin.into(), request: second.to_string(), top_origin: None }).unwrap();
-    let login = browser.call::<PasskeyCreated>(&Request::PagePasskeyCreate { token: secret(BROWSER), origin: origin.into(), request: passkey_request("example.com", "jane", &[]), top_origin: None }).unwrap();
-    assert_ne!(kept.id, login.id, "a sign-in key never replaces the second-step key");
+    let kept = browser.call::<PasskeyCreated>(&Request::PagePasskeyCreate { token: secret(BROWSER), origin: origin.into(), request: second.to_string(), top_origin: None, related: None }).unwrap();
+    let login = browser.call::<PasskeyCreated>(&Request::PagePasskeyCreate { token: secret(BROWSER), origin: origin.into(), request: passkey_request("example.com", "jane", &[]), top_origin: None, related: None }).unwrap();
+    assert_eq!((kept.id, login.saved), (login.id, PasskeySaved::Added), "a sign-in key joins the entry of the second-step key and never replaces it");
     let kept_id = serde_json::from_str::<Value>(&kept.credential).unwrap()["id"].as_str().unwrap().to_owned();
-    let mut listed = |request: String| browser.call::<PagePasskeys>(&Request::PagePasskeys { token: secret(BROWSER), origin: origin.into(), request, create: false, top_origin: None }).unwrap().passkeys;
+    let mut listed = |request: String| browser.call::<PagePasskeys>(&Request::PagePasskeys { token: secret(BROWSER), origin: origin.into(), request, create: false, top_origin: None, related: None }).unwrap().passkeys;
     let open = listed(sign_request("example.com", &[]));
     assert_eq!(open.iter().map(|passkey| passkey.id).collect::<Vec<_>>(), [login.id], "a sign-in without a list offers only the sign-in key");
     assert!(open[0].discoverable && open[0].added > 0);
     let named = listed(sign_request("example.com", &[&kept_id]));
     assert_eq!((named.len(), named[0].discoverable), (1, false));
 
-    let framed = browser.call::<PasskeySigned>(&Request::PagePasskeySign { token: secret(BROWSER), origin: origin.into(), id: login.id, request: sign_request("example.com", &[]), top_origin: Some("https://shop.test".into()) }).unwrap();
+    let framed = browser.call::<PasskeySigned>(&Request::PagePasskeySign { token: secret(BROWSER), origin: origin.into(), id: login.id, request: sign_request("example.com", &[]), top_origin: Some("https://shop.test".into()), credential: None, related: None }).unwrap();
     let response = &serde_json::from_str::<Value>(&framed.credential).unwrap()["response"];
     let client: Value = serde_json::from_slice(&base64url(response["clientDataJSON"].as_str().unwrap())).unwrap();
     assert_eq!((client["origin"].as_str(), client["crossOrigin"].as_bool(), client["topOrigin"].as_str()), (Some(origin), Some(true), Some("https://shop.test")));
-    let foreign = browser.call::<PasskeySigned>(&Request::PagePasskeySign { token: secret(BROWSER), origin: "https://shop.test".into(), id: login.id, request: sign_request("example.com", &[]), top_origin: Some(origin.into()) });
+    let foreign = browser.call::<PasskeySigned>(&Request::PagePasskeySign { token: secret(BROWSER), origin: "https://shop.test".into(), id: login.id, request: sign_request("example.com", &[]), top_origin: Some(origin.into()), credential: None, related: None });
     assert_eq!(foreign.unwrap_err().code, ErrorCode::Refused { reason: Reason::Security }, "the rpId is checked against the frame's own origin");
-    let bad = browser.call::<PagePasskeys>(&Request::PagePasskeys { token: secret(BROWSER), origin: origin.into(), request: sign_request("example.com", &[]), create: false, top_origin: Some("javascript:1".into()) });
+    let bad = browser.call::<PagePasskeys>(&Request::PagePasskeys { token: secret(BROWSER), origin: origin.into(), request: sign_request("example.com", &[]), create: false, top_origin: Some("javascript:1".into()), related: None });
     assert_eq!(bad.unwrap_err().code, ErrorCode::Invalid);
+    let related = serde_json::json!({ "origins": ["https://login.example.org"] }).to_string();
+    let elsewhere = |browser: &mut Client, related: Option<String>| {
+        browser.call::<PagePasskeys>(&Request::PagePasskeys { token: secret(BROWSER), origin: "https://login.example.org".into(), request: sign_request("example.com", &[]), create: false, top_origin: None, related })
+    };
+    assert_eq!(elsewhere(&mut browser, None).unwrap_err().code, ErrorCode::Refused { reason: Reason::Security }, "another site needs the relying party's well-known file");
+    assert_eq!(elsewhere(&mut browser, Some(related.clone())).unwrap().rp_id, "example.com", "a site listed in it may use its passkeys");
+    let listed_sign = browser.call::<PasskeySigned>(&Request::PagePasskeySign { token: secret(BROWSER), origin: "https://login.example.org".into(), id: login.id, request: sign_request("example.com", &[]), top_origin: None, credential: None, related: Some(related) }).unwrap();
+    let client: Value = serde_json::from_slice(&base64url(serde_json::from_str::<Value>(&listed_sign.credential).unwrap()["response"]["clientDataJSON"].as_str().unwrap())).unwrap();
+    assert_eq!(client["origin"], "https://login.example.org", "the client data names the page's own origin");
+
+    let login_id = serde_json::from_str::<Value>(&login.credential).unwrap()["id"].as_str().unwrap().to_owned();
+    let both = sign_request("example.com", &[&kept_id, &login_id]);
+    let sign = |browser: &mut Client, credential: &str| {
+        browser.call::<PasskeySigned>(&Request::PagePasskeySign { token: secret(BROWSER), origin: origin.into(), id: login.id, request: both.clone(), top_origin: None, credential: Some(credential.into()), related: None })
+    };
+    let signed = sign(&mut browser, &kept_id).unwrap();
+    assert_eq!(serde_json::from_str::<Value>(&signed.credential).unwrap()["id"].as_str(), Some(kept_id.as_str()), "the chosen key of the entry signs");
+    let listed = browser.call::<PagePasskeys>(&Request::PagePasskeys { token: secret(BROWSER), origin: origin.into(), request: both.clone(), create: false, top_origin: None, related: None }).unwrap().passkeys;
+    assert_eq!(listed.iter().map(|passkey| passkey.credential.as_str()).collect::<Vec<_>>(), [kept_id.as_str(), login_id.as_str()], "the key used last comes first");
+    assert_eq!(sign(&mut browser, "AAAA").unwrap_err().code, ErrorCode::Refused { reason: Reason::NotAllowed }, "an unknown key never falls back to another one");
+    desk.call::<()>(&Request::NamePasskey { id: login.id, credential: login_id.clone(), label: "Laptop".into() }).unwrap();
+    let view = desk.call::<ItemView>(&Request::Item { id: login.id }).unwrap();
+    assert_eq!(view.passkeys.iter().map(|passkey| (passkey.credential.as_str(), passkey.label.as_str(), passkey.discoverable)).collect::<Vec<_>>(), [(kept_id.as_str(), "", false), (login_id.as_str(), "Laptop", true)]);
+    let keys: Vec<&FieldView> = view.fields.iter().filter(|field| field.name.ends_with(".key")).collect();
+    assert!(keys.len() == 3 && keys.iter().all(|field| field.protected && field.value.is_none()), "no private key reaches the item view: {keys:?}");
+    assert!(!serde_json::to_string(&view).unwrap().contains(&format!("passkey.{login_id}.key\",\"value\":\"")));
+    assert_eq!(desk.call::<()>(&Request::RemovePasskey { id: login.id, credential: "not base64!".into() }).unwrap_err().code, ErrorCode::Invalid);
+    desk.call::<()>(&Request::RemovePasskey { id: login.id, credential: kept_id.clone() }).unwrap();
+    let left = browser.call::<PagePasskeys>(&Request::PagePasskeys { token: secret(BROWSER), origin: origin.into(), request: both.clone(), create: false, top_origin: None, related: None }).unwrap().passkeys;
+    assert_eq!(left.iter().map(|passkey| (passkey.credential.as_str(), passkey.label.as_str())).collect::<Vec<_>>(), [(login_id.as_str(), "Laptop")]);
 }

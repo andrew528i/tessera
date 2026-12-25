@@ -1,4 +1,6 @@
 pub mod autostart;
+#[path = "../no_camera.rs"]
+pub mod camera;
 mod capture;
 mod daemon;
 pub mod file_dialog;
@@ -116,6 +118,10 @@ pub fn notify(summary: &str, body: &str) {
 pub fn notify_open(summary: &str, body: &str, _action: &str) {
     notify(summary, body);
 }
+
+pub fn hold_focus(_window: &str, _typing: bool) {}
+
+pub fn release_focus() {}
 
 pub fn raise_main() {
     unsafe { tesseraRaise(false) };

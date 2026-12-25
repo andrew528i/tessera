@@ -2,21 +2,21 @@
 <resources>
     <string name="main_undo">Undo</string>
 
-    <string name="start_subtitle">Your passwords live encrypted on your own devices and sync between them directly</string>
+    <string name="start_subtitle">Your passwords, encrypted on your own devices and synced between them directly.</string>
     <string name="start_create">Create a new vault</string>
     <string name="start_import">Moving from another password manager?</string>
     <string name="start_join">I already use Tessera on another device</string>
     <string name="start_restore">Restore from a backup</string>
     <string name="start_device_name">Name of this phone</string>
 
-    <string name="restore_subtitle">Bring back a vault from a backup file. It starts here as a new vault, and you can add your other devices to it afterwards</string>
+    <string name="restore_subtitle">Bring back your vault from a Tessera backup file. Afterwards you can add your other devices to it.</string>
     <string name="restore_choose">Choose the backup file</string>
     <string name="restore_made">Made %1$s</string>
     <string name="restore_choose_another">Choose another file</string>
     <string name="restore_password">Master password of the backup</string>
     <string name="restore_button">Restore the vault</string>
 
-    <string name="create_subtitle">Choose a master password. It opens the vault on every device, and nobody can recover it if it is lost, so keep it somewhere safe</string>
+    <string name="create_subtitle">It opens Tessera on all your devices. Nobody can reset it, not even us, so keep it somewhere safe.</string>
     <plurals name="create_password">
         <item quantity="one">Master password, at least %1$d character</item>
         <item quantity="other">Master password, at least %1$d characters</item>
@@ -25,12 +25,8 @@
     <string name="create_mismatch">The passwords do not match</string>
     <string name="create_button">Create the vault</string>
 
-    <string name="pair_subtitle">Join your vault from any of your devices: run tessera device add on a computer or open Settings → Devices on a phone, then scan the code</string>
     <string name="pair_cancel_scanning">Cancel scanning</string>
-    <string name="pair_scan">Scan the QR code</string>
-    <string name="pair_or_paste">or paste the link</string>
     <string name="pair_link">Pairing link</string>
-    <string name="pair_button">Pair</string>
 
     <string name="unlock_subtitle">Unlock with your master password</string>
     <string name="unlock_prompt_title">Unlock Tessera</string>
@@ -80,6 +76,8 @@
     <string name="sync_failed">Sync failed · details in Settings</string>
     <string name="sync_stale">Last synced %1$s · see Devices</string>
     <string name="sync_synced">Synced %1$s</string>
+    <string name="sync_offline_one">%1$s is offline · synced %2$s</string>
+    <string name="sync_offline_some">Some devices are offline · synced %1$s</string>
     <string name="sync_never">Not synced yet</string>
 
     <string name="setup_back">Back</string>
@@ -129,7 +127,7 @@
     <string name="browser_hint_row_title">%1$s autofill</string>
     <string name="setup_codes_title">Codes from notifications</string>
     <string name="setup_codes_text">Reads one-time codes and confirmation links in notifications from Gmail and other mail apps, and offers the code while you type. Codes stay in memory for 5 minutes and are never saved.</string>
-    <string name="hidden_add_option">Add a hidden space (optional)</string>
+    <string name="hidden_add_option">Also add a hidden space</string>
     <string name="hidden_password">Hidden password, at least 8 characters</string>
     <string name="hidden_repeat">Repeat the hidden password</string>
     <string name="hidden_different">The hidden password must be different from the master password</string>

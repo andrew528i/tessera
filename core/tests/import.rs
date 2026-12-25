@@ -1918,7 +1918,10 @@ fn bitwarden_json_maps_every_item_type_and_reports_losses() {
     assert_eq!(value(two, "custom.TOTP").as_deref(), Some("%%% invalid totp %%%"));
     assert_eq!(protected(two, "custom.TOTP"), Some(true));
     assert!(parsed.warnings.iter().any(|warning| matches!(warning, Warning::Totp(title) if title == "Two passkeys")));
-    assert!(parsed.warnings.iter().any(|warning| matches!(warning, Warning::Lost { title, what: Lost::Passkeys } if title == "Two passkeys")));
+    assert_eq!(value(two, "passkey.6NiHiekW4ZY8vYHa-ucbvA.rp").as_deref(), Some("mail.example.com"), "the first key also has its own slot");
+    assert_eq!(value(two, "passkey.c2Vjb25kLWNyZWRlbnRpYWw.rp").as_deref(), Some("mail.example.org"), "the second key joins the entry");
+    assert_eq!(protected(two, "passkey.c2Vjb25kLWNyZWRlbnRpYWw.key"), Some(true));
+    assert!(!parsed.warnings.iter().any(|warning| matches!(warning, Warning::Lost { title, what: Lost::Passkeys } if title == "Two passkeys")), "no key is lost");
 
     let note = titled(&parsed, "Secure note — 秘密");
     assert_eq!(note.kind, Kind::Note);

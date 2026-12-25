@@ -104,6 +104,7 @@ ApplicationWindow {
     property var wifiNetwork: (title, username) => ""
     property var wifiCode: (network, password) => ""
     property var looksMarkdown: text => false
+    property var listEdit: (text, cursor) => ({})
     property var highlightMarkdown: (document, colors) => {}
     property var searchBusy: () => false
     property int searchRevision: 0
@@ -179,7 +180,9 @@ ApplicationWindow {
     signal totpImportRequested(string path, string uri)
     signal entryDeleteRequested(string path)
     signal openInMainRequested(string path)
-    signal passkeyExportRequested(string path, string password, string file)
+    signal passkeyExportRequested(string path, string credential, string password, string file)
+    signal passkeyNameRequested(string path, string credential, string label)
+    signal passkeyRemoveRequested(string path, string credential, string site)
     signal taskMarkRequested(string path, string revision, int line, bool done, string label)
     signal groupCreateRequested(string path)
     signal groupRenameRequested(string oldPath, string newPath)
@@ -1805,7 +1808,9 @@ ApplicationWindow {
                 clipboardSeconds: window.clipboardSeconds
                 throttleSeconds: window.throttleSeconds
                 throttleMessage: window.throttleMessage
-                onPasskeyExportRequested: (path, password, file) => window.passkeyExportRequested(path, password, file)
+                onPasskeyExportRequested: (path, credential, password, file) => window.passkeyExportRequested(path, credential, password, file)
+                onPasskeyNameRequested: (path, credential, label) => window.passkeyNameRequested(path, credential, label)
+                onPasskeyRemoveRequested: (path, credential, site) => window.passkeyRemoveRequested(path, credential, site)
                 onTaskMarkRequested: (path, revision, line, done, label) => {
                     window.taskPending = true
                     window.taskMarkRequested(path, revision, line, done, label)
@@ -1869,6 +1874,7 @@ ApplicationWindow {
                 typedValue: window.typedValue
                 renderMarkdown: window.renderMarkdown
                 looksMarkdown: window.looksMarkdown
+                listEdit: window.listEdit
                 highlightMarkdown: window.highlightMarkdown
                 onLinkOpenRequested: url => window.urlOpenRequested(url)
                 onCopyValueRequested: (value, message, sensitive) => window.copyValueRequested(value, message, 0, sensitive)

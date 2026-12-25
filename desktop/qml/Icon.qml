@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Shapes
 import QtQuick.Window
 import "Icons.js" as Icons
 
@@ -9,28 +8,18 @@ Item {
     property color color: "black"
     property real size: 16
     readonly property bool known: Icons.paths[name] !== undefined
+    readonly property string stroke: "rgb(" + Math.round(color.r * 255) + "," + Math.round(color.g * 255) + "," + Math.round(color.b * 255) + ")"
 
     implicitWidth: size
     implicitHeight: size
-    layer.enabled: GraphicsInfo.api === GraphicsInfo.Software
-    layer.textureSize: Qt.size(Math.ceil(size * Screen.devicePixelRatio), Math.ceil(size * Screen.devicePixelRatio))
-    layer.smooth: true
     Accessible.ignored: true
 
-    Shape {
+    Image {
+        objectName: "iconImage"
         anchors.fill: parent
-        preferredRendererType: Shape.CurveRenderer
-        antialiasing: true
         visible: icon.known
-
-        ShapePath {
-            scale: Qt.size(icon.size / 16, icon.size / 16)
-            strokeColor: icon.color
-            strokeWidth: 1.5 * icon.size / 16
-            fillColor: "transparent"
-            capStyle: ShapePath.RoundCap
-            joinStyle: ShapePath.RoundJoin
-            PathSvg { path: icon.known ? Icons.paths[icon.name] : "" }
-        }
+        smooth: true
+        sourceSize: Qt.size(Math.ceil(icon.size * Screen.devicePixelRatio), Math.ceil(icon.size * Screen.devicePixelRatio))
+        source: icon.known ? "data:image/svg+xml;utf8," + encodeURIComponent("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" width=\"16\" height=\"16\"><path d=\"" + Icons.paths[icon.name] + "\" fill=\"none\" stroke=\"" + icon.stroke + "\" stroke-opacity=\"" + icon.color.a + "\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>") : ""
     }
 }

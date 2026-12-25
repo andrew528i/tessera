@@ -108,7 +108,7 @@ function drawPasskeys(passkeys, site) {
       row.addEventListener("mouseenter", () => select(index));
       row.addEventListener("click", (event) => {
         if (event.isTrusted) {
-          choose(passkey.id);
+          choose(passkey.key);
         }
       });
       return row;
@@ -142,7 +142,7 @@ async function load() {
   }
   node("state").hidden = true;
   node("heading").hidden = false;
-  const framed = reply.frame ? text("passkeyFrame", reply.frame, reply.page) : "";
+  const framed = [reply.asking ? text("passkeyRelatedSite", reply.asking, reply.site) : "", reply.frame ? text("passkeyFrame", reply.frame, reply.page) : ""].filter(Boolean).join(" ");
   if (reply.kind === "create") {
     node("heading").textContent = text("passkeySaveTitle");
     const body = text(reply.secondStep ? "passkeySaveSecondStepBody" : "passkeySaveBody", reply.user || text("noUsername"));
@@ -189,7 +189,7 @@ document.addEventListener("keydown", (event) => {
     select(sheet.active + step);
   } else if (event.key === "Enter" && document.activeElement === node("list") && sheet.passkeys[sheet.active]) {
     event.preventDefault();
-    choose(sheet.passkeys[sheet.active].id);
+    choose(sheet.passkeys[sheet.active].key);
   } else if (event.key === "Escape") {
     event.preventDefault();
     send({ op: sheet.finished ? "passkey-close" : "passkey-cancel" });

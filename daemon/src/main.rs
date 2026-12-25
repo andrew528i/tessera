@@ -1,6 +1,7 @@
 mod agent;
 mod extensions;
 mod features;
+mod joining;
 mod local;
 mod legacy;
 mod nearby;

@@ -21,6 +21,25 @@
       }
     }
   },
+  "passkeyRelatedSite": {
+    "message": "$PAGE$ запрашивает ваш ключ доступа к $SITE$.",
+    "placeholders": {
+      "page": {
+        "content": "$1"
+      },
+      "site": {
+        "content": "$2"
+      }
+    }
+  },
+  "passkeyRelatedMenu": {
+    "message": "для $SITE$",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      }
+    }
+  },
   "passkeyAddedOn": {
     "message": "Добавлен $VALUE$",
     "placeholders": {

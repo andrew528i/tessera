@@ -92,6 +92,16 @@ pub enum Request {
     Sync,
     Devices,
     Invite { #[serde(default)] name: Option<String> },
+    JoinStart,
+    JoinStatus,
+    JoinRenew,
+    JoinStop,
+    JoinLeave,
+    GuestExpect { link: Secret },
+    GuestAnswer { allow: bool },
+    GuestStatus,
+    GuestStop,
+    FirewallSeen,
     Codes,
     Generated,
     KeepGenerated { password: Secret, #[serde(default)] place: Option<String> },
@@ -100,7 +110,9 @@ pub enum Request {
     RemoveDevice { fingerprint: String },
     Recover { password: Secret },
     Export { password: Secret },
-    ExportPasskey { id: Id, password: Secret },
+    ExportPasskey { id: Id, password: Secret, #[serde(default)] credential: Option<String> },
+    RemovePasskey { id: Id, credential: String },
+    NamePasskey { id: Id, credential: String, label: String },
     Import { data: Secret, password: Secret },
     ImportPreview { path: String, #[serde(default)] password: Option<Secret>, #[serde(default)] key_file: Option<String> },
     ImportPreviewData {
@@ -173,9 +185,9 @@ pub enum Request {
     BrowserAnswer { code: String, allow: bool },
     Browsers,
     RemoveBrowser { id: String },
-    PagePasskeys { token: Secret, origin: String, request: String, #[serde(default)] create: bool, #[serde(default)] top_origin: Option<String> },
-    PagePasskeySign { token: Secret, origin: String, id: Id, request: String, #[serde(default)] top_origin: Option<String> },
-    PagePasskeyCreate { token: Secret, origin: String, request: String, #[serde(default)] top_origin: Option<String> },
+    PagePasskeys { token: Secret, origin: String, request: String, #[serde(default)] create: bool, #[serde(default)] top_origin: Option<String>, #[serde(default)] related: Option<String> },
+    PagePasskeySign { token: Secret, origin: String, id: Id, request: String, #[serde(default)] top_origin: Option<String>, #[serde(default)] credential: Option<String>, #[serde(default)] related: Option<String> },
+    PagePasskeyCreate { token: Secret, origin: String, request: String, #[serde(default)] top_origin: Option<String>, #[serde(default)] related: Option<String> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -402,11 +414,7 @@ impl ImportPreviewView {
             notes: count(Kind::Note),
             cards: count(Kind::Card),
             ssh: count(Kind::Ssh),
-            passkeys: parsed
-                .drafts
-                .iter()
-                .filter(|draft| draft.changes.iter().any(|change| change.name == tessera_core::item::field::PASSKEY_KEY))
-                .count(),
+            passkeys: parsed.drafts.iter().map(|draft| tessera_core::webauthn::keys_in(&draft.changes)).sum(),
             total: parsed.drafts.len(),
             skipped: parsed.skipped.iter().map(|skipped| SkippedView { title: skipped.title.clone(), reason: skipped_reason(skipped.reason) }).collect(),
             warnings: parsed.warnings.iter().map(warning_view).collect(),
@@ -703,6 +711,8 @@ pub struct ListenView {
     pub managed: bool,
     pub address: Option<String>,
     pub port: u16,
+    #[serde(default)]
+    pub firewall: Option<FirewallView>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -769,6 +779,18 @@ pub struct ItemView {
     pub passkey_added: Option<tessera_core::webauthn::Added>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub changes: Option<Vec<FieldChange>>,
+    #[serde(default)]
+    pub passkeys: Vec<PasskeyView>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PasskeyView {
+    pub credential: String,
+    pub rp_id: String,
+    pub user_name: String,
+    pub label: String,
+    pub discoverable: bool,
+    pub added: tessera_core::webauthn::Added,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -901,6 +923,10 @@ pub struct PagePasskey {
     pub id: Id,
     pub title: String,
     pub user_name: String,
+    #[serde(default)]
+    pub credential: String,
+    #[serde(default)]
+    pub label: String,
     #[serde(default = "yes")]
     pub discoverable: bool,
     #[serde(default)]
@@ -1067,6 +1093,8 @@ pub struct Status {
     pub listening: Option<String>,
     pub last_sync: Option<u64>,
     pub sync_error: Option<String>,
+    #[serde(default)]
+    pub offline: Vec<String>,
     pub recovery: bool,
     #[serde(default)]
     pub newer_format: bool,
@@ -1074,6 +1102,8 @@ pub struct Status {
     pub hidden: bool,
     #[serde(default)]
     pub hidden_status: Option<HiddenView>,
+    #[serde(default)]
+    pub joined_through: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -1115,12 +1145,45 @@ pub struct DeviceView {
     pub outdated: bool,
     #[serde(default)]
     pub silent: bool,
+    #[serde(default)]
+    pub twin: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct InviteView {
     pub link: Secret,
     pub expires: u64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct JoinView {
+    pub stage: String,
+    pub link: Option<Secret>,
+    pub expires: u64,
+    pub host: Option<String>,
+    pub note: Option<String>,
+    pub detail: Option<String>,
+    pub complete: bool,
+    pub reached: Option<bool>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GuestView {
+    pub fingerprint: String,
+    pub name: String,
+    pub kind: String,
+    pub known: bool,
+    pub state: String,
+    pub reached: Option<bool>,
+    pub obstacle: Option<String>,
+    pub vpn: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FirewallView {
+    pub system: String,
+    pub command: Option<String>,
+    pub port: u16,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

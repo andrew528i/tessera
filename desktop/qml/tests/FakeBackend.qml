@@ -114,6 +114,7 @@ QtObject {
         return JSON.stringify({ "blocks": blocks, "links": links, "plain": text.replace(/[#*]/g, "").trim(), "tooLarge": text.length > 60000 })
     }
     function looksMarkdown(text) { return /^(# |- )|\*\*/m.test(text) }
+    function continueList(text, cursor) { record("continueList", [text, cursor]); return "{}" }
     function highlightMarkdown(document, colors) {}
     function typedValue(name, text) { return text }
     function typedShown(name, value) { return value }
@@ -196,7 +197,25 @@ QtObject {
     function setTheme(theme) { prefs.theme = theme; record("setTheme", [theme]); commit() }
     function applyThemeDark(dark) { appliedThemeDark = dark; record("applyThemeDark", [dark]) }
     function dismissSetup() { prefs.setupDone = true; record("dismissSetup"); commit() }
+    function showSetup() { prefs.setupDone = false; record("showSetup"); commit() }
+    function passwordStrength(text) { return text.length >= 20 ? 4 : text.length >= 12 ? 3 : text.length >= 10 ? 2 : 1 }
     function setListen(enabled, temporary) { record("setListen", [enabled, !!temporary]) }
+    function joinStart() { record("joinStart") }
+    function joinStatus() { record("joinStatus") }
+    function joinRenew() { record("joinRenew") }
+    function joinStop() { record("joinStop") }
+    function joinLeave() { record("joinLeave") }
+    function joinLink(link) { record("joinLink", [link]) }
+    function firewallSeen() { record("firewallSeen") }
+    function guestExpect(link) { record("guestExpect", [link]) }
+    function guestAnswer(allow) { record("guestAnswer", [allow]) }
+    function guestStatus() { record("guestStatus") }
+    function guestStop() { record("guestStop") }
+    function lookForCamera() { record("lookForCamera") }
+    function openCamera(source) { record("openCamera", [source]) }
+    function closeCamera() { record("closeCamera") }
+    function scannedEditorTotp(editor, path, site, oldTotp, text) { record("scannedEditorTotp", [editor, path, site, oldTotp, text]) }
+    function watchDevices() { record("watchDevices") }
     function addDevice(name) { record("addDevice", [name]) }
     function renameDevice(fingerprint, name) { record("renameDevice", [fingerprint, name]) }
     function removeDevice(fingerprint) { record("removeDevice", [fingerprint]) }
@@ -225,7 +244,6 @@ QtObject {
     function deleteHiddenSpace(password) { record("deleteHiddenSpace", [password]) }
     function recover(password) { record("recover", [password]) }
     function initVault(password, confirm, name, importAfter, hidden, hiddenConfirm) { record("initVault", [password, confirm, name, importAfter, hidden, hiddenConfirm]) }
-    function joinVault(link, password, name) { record("joinVault", [link, password, name]) }
     function restoreBackup(path, password, name) { record("restoreBackup", [path, password, name]) }
     function finishOnboarding() {
         info = Object.assign({}, info, { "vault": true, "unlocked": true })
@@ -244,7 +262,9 @@ QtObject {
     function openUrl(url) { record("openUrl", [url]) }
     function notify(message) { record("notify", [message]) }
     function markBackgroundNotified() { record("markBackgroundNotified") }
-    function exportPasskey(path, password, file) { record("exportPasskey", [path]) }
+    function exportPasskey(path, credential, password, file) { record("exportPasskey", [path, credential]) }
+    function namePasskey(path, credential, label) { record("namePasskey", [path, credential, label]) }
+    function removePasskey(path, credential, site) { record("removePasskey", [path, credential, site]) }
     function captureEditorTotp(editor, path, site, oldTotp) { record("captureEditorTotp", [editor, path, site, oldTotp]) }
     function discardEditorTotp(editor, path) { record("discardEditorTotp", [editor, path]) }
     function noteEditor(editor, open, path) { record("noteEditor", [editor, open, path]) }

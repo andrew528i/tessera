@@ -49,18 +49,22 @@ def product_problems(lang, src, text):
         problems.append(f'{lang}.ts: product name must stay "tesserad" in translation of {src!r}: {text!r}')
     return problems
 
-def qml_sources():
-    out = set()
+def qml_contexts():
+    out = {}
     for f in list(glob.glob(str(ROOT / 'qml' / '*.qml'))) + [str(ROOT / 'qml' / 'Groups.js')]:
         if f.endswith('TesseraPalette.qml'):
             continue
+        sources = out.setdefault(pathlib.Path(f).stem, set())
         text = open(f).read()
         for m in re.finditer(r'\bqsTr\("((?:[^"\\]|\\.)*)"\)', text):
             try:
-                out.add(json.loads('"' + m.group(1) + '"'))
+                sources.add(json.loads('"' + m.group(1) + '"'))
             except Exception:
-                out.add(m.group(1))
+                sources.add(m.group(1))
     return out
+
+def qml_sources():
+    return set().union(*qml_contexts().values())
 
 def check_current():
     generated = subprocess.run([sys.executable, str(HERE / 'extract_rust.py')], capture_output=True, text=True)
@@ -111,6 +115,9 @@ def check_current():
             problems.append(f'{lang}.ts: missing source {src!r}')
         for src in sorted(rust - {src for src, names in seen_in.items() if 'rust' in names}):
             problems.append(f'{lang}.ts: Rust string {src!r} is not in the rust context')
+        for ctx_name, sources in sorted(qml_contexts().items()):
+            for src in sorted(src for src in sources if ctx_name not in seen_in.get(src, set())):
+                problems.append(f'{lang}.ts: {src!r} is not in the {ctx_name} context, so the screen shows it in English')
     return problems
 
 def unwrapped_literals():

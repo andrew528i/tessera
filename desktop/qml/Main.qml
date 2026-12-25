@@ -20,12 +20,16 @@ Item {
             "tray.synced": qsTr("Unlocked · synced {ago}"),
             "tray.never-synced": qsTr("Unlocked · not synced yet"),
             "tray.sync-failed": qsTr("Sync failed - {reason}"),
+            "tray.offline": qsTr("{reason} is offline · synced {ago}"),
+            "tray.offline-many": qsTr("Some devices are offline · synced {ago}"),
             "tray.recovery": qsTr("Action needed - recover your changes"),
             "tray.tooltip-locked": qsTr("Tessera - locked"),
             "tray.tooltip-no-vault": qsTr("Tessera - not set up yet"),
             "tray.tooltip-unlocked": qsTr("Tessera - unlocked"),
             "tray.tooltip-synced": qsTr("Tessera - unlocked · synced {ago}"),
             "tray.tooltip-sync-failed": qsTr("Tessera - sync failed: {reason}"),
+            "tray.tooltip-offline": qsTr("Tessera - {reason} is offline · synced {ago}"),
+            "tray.tooltip-offline-many": qsTr("Tessera - some devices are offline · synced {ago}"),
             "tray.tooltip-recovery": qsTr("Tessera - recovery needed"),
             "tray.open": qsTr("Open Tessera"),
             "tray.generate": qsTr("Generate password"),
@@ -229,6 +233,7 @@ Item {
         wifiCode: (network, password) => backend.wifiCode(network, password)
         renderMarkdown: (text, link, code) => JSON.parse(backend.markdown(text, link, code))
         looksMarkdown: text => backend.looksMarkdown(text)
+        listEdit: (text, cursor) => JSON.parse(backend.continueList(text, cursor))
         highlightMarkdown: (document, colors) => backend.highlightMarkdown(document, colors)
         searchBusy: () => backend.searchBusy()
         fileExists: path => backend.fileExists(path)
@@ -261,7 +266,9 @@ Item {
         onEditorStateRequested: (open, path) => backend.noteEditor("quick", open, path)
         onEntryDeleteRequested: path => backend.deleteEntries(JSON.stringify([path]))
         onOpenInMainRequested: path => backend.openEntryInMain(path)
-        onPasskeyExportRequested: (path, password, file) => backend.exportPasskey(path, password, file)
+        onPasskeyExportRequested: (path, credential, password, file) => backend.exportPasskey(path, credential, password, file)
+        onPasskeyNameRequested: (path, credential, label) => backend.namePasskey(path, credential, label)
+        onPasskeyRemoveRequested: (path, credential, site) => backend.removePasskey(path, credential, site)
         onTaskMarkRequested: (path, revision, line, done, label) => backend.markTask(path, revision, line, done, label)
         onGroupCreateRequested: path => backend.createGroup(path)
         onGroupRenameRequested: (oldPath, newPath) => backend.renameGroup(oldPath, newPath)

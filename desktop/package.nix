@@ -10,9 +10,11 @@
   libxkbcommon,
   tessera,
   dbus,
+  pkg-config,
 }:
 
 let
+  pipewire-client = callPackage ./pipewire-client.nix { };
   qt = qt6.env "qt-tessera-desktop" (
     with qt6;
     [
@@ -37,6 +39,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     ]) (lib.fileset.unions [
       ../core/fuzz
       ./package.nix
+      ./pipewire-client.nix
       ./e2e.nix
       ./tests/e2e.py
     ]);
@@ -48,12 +51,15 @@ rustPlatform.buildRustPackage (finalAttrs: {
   nativeBuildInputs = [
     cmake
     llvmPackages.bintools
+    pkg-config
+    rustPlatform.bindgenHook
     qt
     qt6.wrapQtAppsHook
   ];
   buildInputs = [
     libGL
     libxkbcommon
+    pipewire-client
     qt6.qtbase
     qt6.qtdeclarative
     qt6.qtsvg

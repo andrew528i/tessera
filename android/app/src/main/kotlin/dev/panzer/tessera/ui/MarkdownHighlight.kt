@@ -5,16 +5,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
 import dev.panzer.tessera.ui.theme.Mono
 import dev.panzer.tessera.ui.theme.Palette
 import uniffi.tessera.MarkdownStyle
+import uniffi.tessera.markdownContinueList
 import uniffi.tessera.markdownHighlights
 
 data class MarkdownColors(val marker: Color, val link: Color, val muted: Color, val rule: Color, val code: Color)
@@ -60,4 +63,13 @@ class MarkdownHighlighting(private val colors: MarkdownColors) : VisualTransform
 fun rememberMarkdownHighlighting(): VisualTransformation {
     val colors = MarkdownColors(marker = Palette.steel, link = Palette.accent, muted = Palette.muted, rule = Palette.faint, code = Palette.outline)
     return remember(colors) { MarkdownHighlighting(colors) }
+}
+
+fun continueMarkdownList(before: TextFieldValue, after: TextFieldValue): TextFieldValue? {
+    val start = before.selection.min
+    val end = before.selection.max
+    if (after.selection != TextRange(start + 1) || after.text.length != before.text.length - (end - start) + 1) return null
+    if (after.text[start] != '\n' || !after.text.startsWith(before.text.substring(0, start)) || !after.text.endsWith(before.text.substring(end))) return null
+    val edit = markdownContinueList(before.text.removeRange(start, end), start.toUInt()) ?: return null
+    return TextFieldValue(edit.text, TextRange(edit.cursor.toInt()))
 }

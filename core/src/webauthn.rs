@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use zeroize::Zeroizing;
 
 use crate::id::Id;
-use crate::item::{Item, Kind, field};
+use crate::item::{Item, Kind, PASSKEY_PARTS, field, passkey_field, passkey_field_name};
 use crate::site;
 use crate::vault::Change;
 
@@ -51,11 +51,16 @@ pub struct Caller {
     pub package: Option<String>,
     pub client_data_hash: Option<Vec<u8>>,
     pub top_origin: Option<String>,
+    pub related: Option<String>,
 }
 
 impl Caller {
     pub fn web(origin: &str) -> Self {
-        Self { origin: origin.to_owned(), package: None, client_data_hash: None, top_origin: None }
+        Self { origin: origin.to_owned(), package: None, client_data_hash: None, top_origin: None, related: None }
+    }
+
+    pub fn related(self, well_known: Option<String>) -> Self {
+        Self { related: well_known, ..self }
     }
 
     pub fn framed(origin: &str, top_origin: &str) -> Self {
@@ -70,6 +75,7 @@ pub struct Passkey {
     pub user_handle: Vec<u8>,
     pub user_name: String,
     pub discoverable: bool,
+    pub label: String,
     private_key: Zeroizing<Vec<u8>>,
 }
 
@@ -79,36 +85,141 @@ impl std::fmt::Debug for Passkey {
     }
 }
 
+fn part<'a>(item: &'a Item, slot: Option<&str>, part: &str) -> Option<&'a str> {
+    item.value(&passkey_field_name(slot, part))
+}
+
+fn slots(item: &Item) -> std::collections::BTreeSet<&str> {
+    item.fields.keys().filter_map(|name| passkey_field(name).and_then(|(slot, _)| slot)).collect()
+}
+
 impl Passkey {
-    pub fn of(item: &Item) -> Option<Self> {
-        let rp_id = item.value(field::PASSKEY_RP).filter(|rp| !rp.is_empty())?;
-        let credential_id = item.value(field::PASSKEY_ID).filter(|id| !id.is_empty()).and_then(decode)?;
-        let user_handle = item.value(field::PASSKEY_USER).and_then(decode)?;
-        let private_key = Zeroizing::new(item.value(field::PASSKEY_KEY).filter(|key| !key.is_empty()).and_then(decode)?);
+    fn read(item: &Item, slot: Option<&str>) -> Option<Self> {
+        let rp_id = part(item, slot, "rp").filter(|rp| !rp.is_empty())?;
+        let credential_id = part(item, slot, "id").filter(|id| !id.is_empty()).and_then(decode)?;
+        let user_handle = part(item, slot, "user").and_then(decode)?;
+        let private_key = Zeroizing::new(part(item, slot, "key").filter(|key| !key.is_empty()).and_then(decode)?);
         Some(Self {
             rp_id: rp_id.to_owned(),
             credential_id,
             user_handle,
-            user_name: item.value(field::PASSKEY_NAME).unwrap_or_default().to_owned(),
-            discoverable: discoverable(item),
+            user_name: part(item, slot, "name").unwrap_or_default().to_owned(),
+            discoverable: part(item, slot, "discoverable") != Some("false"),
+            label: part(item, slot, "label").unwrap_or_default().to_owned(),
             private_key,
         })
     }
 
-    pub fn changes(&self) -> Vec<Change> {
+    pub fn all(item: &Item) -> Vec<Self> {
+        let dropped = dropped_first(item);
+        let mut found: Vec<(u64, Self)> = slots(item)
+            .into_iter()
+            .filter(|slot| dropped.as_ref().is_none_or(|(id, cleared)| id != slot || key_stamp(item, Some(slot)).is_some_and(|stamp| stamp > *cleared)))
+            .filter_map(|slot| Some((key_stamp(item, Some(slot))?, Self::read(item, Some(slot))?)))
+            .collect();
+        if let Some(first) = Self::read(item, None)
+            && !found.iter().any(|(_, kept)| kept.credential_id == first.credential_id)
+        {
+            found.push((key_stamp(item, None).unwrap_or_default(), first));
+        }
+        found.sort_by_key(|(stamp, _)| *stamp);
+        found.into_iter().map(|(_, passkey)| passkey).collect()
+    }
+
+    pub fn of(item: &Item) -> Option<Self> {
+        Self::all(item).into_iter().next()
+    }
+
+    pub fn find(item: &Item, credential_id: &[u8]) -> Option<Self> {
+        Self::all(item).into_iter().find(|passkey| passkey.credential_id == credential_id)
+    }
+
+    fn fields(&self, slot: Option<&str>) -> Vec<Change> {
+        let name = |part: &str| passkey_field_name(slot, part);
         vec![
-            Change::set(field::PASSKEY_RP, self.rp_id.as_str()),
-            Change::set(field::PASSKEY_ID, encode(&self.credential_id)),
-            Change::set(field::PASSKEY_USER, encode(&self.user_handle)),
-            Change::set(field::PASSKEY_NAME, self.user_name.as_str()),
-            Change::secret(field::PASSKEY_KEY, encode(&self.private_key)),
-            if self.discoverable { Change::clear(field::PASSKEY_DISCOVERABLE) } else { Change::set(field::PASSKEY_DISCOVERABLE, "false") },
+            Change::set(&name("rp"), self.rp_id.as_str()),
+            Change::set(&name("id"), encode(&self.credential_id)),
+            Change::set(&name("user"), encode(&self.user_handle)),
+            Change::set(&name("name"), self.user_name.as_str()),
+            Change::secret(&name("key"), encode(&self.private_key)),
+            if self.discoverable { Change::clear(&name("discoverable")) } else { Change::set(&name("discoverable"), "false") },
+            if self.label.is_empty() { Change::clear(&name("label")) } else { Change::set(&name("label"), self.label.as_str()) },
         ]
+    }
+
+    pub fn replaces(&self, kept: &Passkey) -> bool {
+        kept.credential_id == self.credential_id || (kept.discoverable && self.discoverable && kept.rp_id == self.rp_id && kept.user_handle == self.user_handle)
+    }
+
+    pub fn changes(&self, into: &Item) -> Vec<Change> {
+        let slot = encode(&self.credential_id);
+        let replaced = Self::all(into).into_iter().find(|kept| self.replaces(kept));
+        let first = part(into, None, "key").is_none_or(str::is_empty)
+            || [Some(slot.clone()), replaced.as_ref().map(|kept| encode(&kept.credential_id))].iter().flatten().any(|id| part(into, None, "id") == Some(id.as_str()));
+        let mut changes = self.fields(Some(&slot));
+        if first {
+            changes.extend(self.fields(None));
+        }
+        if let Some(kept) = replaced.filter(|kept| kept.credential_id != self.credential_id) {
+            changes.extend(Self::removal(into, &kept.credential_id).into_iter().filter(|clear| !changes.iter().any(|change| change.name == clear.name)).collect::<Vec<_>>());
+        }
+        changes
+    }
+
+    pub fn first_changes(&self) -> Vec<Change> {
+        let slot = encode(&self.credential_id);
+        [self.fields(Some(&slot)), self.fields(None)].concat()
+    }
+
+    pub fn removal(item: &Item, credential_id: &[u8]) -> Vec<Change> {
+        let slot = encode(credential_id);
+        let mut targets = vec![Some(slot.as_str())];
+        if part(item, None, "id") == Some(slot.as_str()) {
+            targets.push(None);
+        }
+        targets
+            .into_iter()
+            .flat_map(|target| PASSKEY_PARTS.iter().map(move |part| passkey_field_name(target, part)))
+            .filter(|name| item.value(name).is_some())
+            .map(|name| Change::clear(&name))
+            .collect()
+    }
+
+    pub fn naming(item: &Item, credential_id: &[u8], label: &str) -> Vec<Change> {
+        let slot = encode(credential_id);
+        let mut targets = Vec::new();
+        if slots(item).contains(slot.as_str()) {
+            targets.push(Some(slot.as_str()));
+        }
+        if part(item, None, "id") == Some(slot.as_str()) {
+            targets.push(None);
+        }
+        let label = label.trim();
+        targets
+            .into_iter()
+            .map(|target| if label.is_empty() { Change::clear(&passkey_field_name(target, "label")) } else { Change::set(&passkey_field_name(target, "label"), label) })
+            .collect()
     }
 }
 
+fn dropped_first(item: &Item) -> Option<(String, u64)> {
+    let cleared = item.fields.get(field::PASSKEY_KEY).filter(|key| key.value.is_none())?.stamp.millis;
+    let id = item.history.iter().rev().find_map(|version| version.fields.get(field::PASSKEY_ID).filter(|_| version.fields.contains_key(field::PASSKEY_KEY)))?;
+    Some((id.value.clone(), cleared))
+}
+
+fn key_stamp(item: &Item, slot: Option<&str>) -> Option<u64> {
+    item.fields.get(&passkey_field_name(slot, "key")).filter(|key| key.value.as_deref().is_some_and(|value| !value.is_empty())).map(|key| key.stamp.millis)
+}
+
+pub fn keys_in(changes: &[Change]) -> usize {
+    let slotted = changes.iter().filter(|change| change.value.is_some() && matches!(passkey_field(&change.name), Some((Some(_), "key")))).count();
+    let first = changes.iter().any(|change| change.value.is_some() && change.name == field::PASSKEY_KEY);
+    slotted.max(usize::from(first))
+}
+
 pub fn discoverable(item: &Item) -> bool {
-    item.value(field::PASSKEY_DISCOVERABLE) != Some("false")
+    Passkey::of(item).is_none_or(|passkey| passkey.discoverable)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -119,6 +230,7 @@ pub struct StoredPasskey {
     pub credential_id: Vec<u8>,
     pub user_name: String,
     pub discoverable: bool,
+    pub label: String,
     pub added: Added,
 }
 
@@ -134,25 +246,41 @@ impl StoredPasskey {
     }
 }
 
-pub fn added(item: &Item) -> Option<Added> {
-    let key = item.fields.get(field::PASSKEY_KEY).filter(|key| key.value.as_deref().is_some_and(|value| !value.is_empty()))?;
-    let updated = item.history.iter().any(|version| version.fields.get(field::PASSKEY_KEY).is_some_and(|old| Some(old.value.as_str()) != key.value.as_deref()));
+pub fn added_for(item: &Item, credential_id: &[u8]) -> Option<Added> {
+    let slot = encode(credential_id);
+    let slot = slots(item).contains(slot.as_str()).then_some(slot);
+    let key = item.fields.get(&passkey_field_name(slot.as_deref(), "key")).filter(|key| key.value.as_deref().is_some_and(|value| !value.is_empty()))?;
+    let user = part(item, slot.as_deref(), "user").unwrap_or_default();
+    let live: std::collections::BTreeSet<&str> = item.fields.iter().filter(|(name, _)| passkey_field(name).is_some_and(|(_, part)| part == "key")).filter_map(|(_, field)| field.value.as_deref()).collect();
+    let updated = item.history.iter().any(|version| {
+        version.fields.iter().any(|(name, old)| match passkey_field(name) {
+            Some((kept, "key")) => !live.contains(old.value.as_str()) && version.fields.get(&passkey_field_name(kept, "user")).map_or("", |user| user.value.as_str()) == user,
+            _ => false,
+        })
+    });
     Some(Added { millis: key.stamp.millis, updated })
+}
+
+pub fn added(item: &Item) -> Option<Added> {
+    added_for(item, &Passkey::of(item)?.credential_id)
 }
 
 pub fn stored<'a>(items: impl IntoIterator<Item = &'a Item>) -> Vec<StoredPasskey> {
     items
         .into_iter()
-        .filter(|item| item.kind == Kind::Login && item.trashed_at().is_none() && item.value(field::PASSKEY_KEY).is_some_and(|key| !key.is_empty()))
-        .filter_map(|item| {
-            Some(StoredPasskey {
-                id: item.id,
-                title: item.value(field::TITLE).unwrap_or_default().to_owned(),
-                rp_id: item.value(field::PASSKEY_RP).filter(|rp| !rp.is_empty())?.to_owned(),
-                credential_id: item.value(field::PASSKEY_ID).filter(|id| !id.is_empty()).and_then(decode)?,
-                user_name: item.value(field::PASSKEY_NAME).unwrap_or_default().to_owned(),
-                discoverable: discoverable(item),
-                added: added(item)?,
+        .filter(|item| item.kind == Kind::Login && item.trashed_at().is_none())
+        .flat_map(|item| {
+            Passkey::all(item).into_iter().filter_map(move |passkey| {
+                Some(StoredPasskey {
+                    id: item.id,
+                    title: item.value(field::TITLE).unwrap_or_default().to_owned(),
+                    added: added_for(item, &passkey.credential_id)?,
+                    rp_id: passkey.rp_id,
+                    credential_id: passkey.credential_id,
+                    user_name: passkey.user_name,
+                    discoverable: passkey.discoverable,
+                    label: passkey.label,
+                })
             })
         })
         .collect()
@@ -239,6 +367,7 @@ fn rp_id(named: Option<&str>, caller: &Caller) -> Result<String, Refusal> {
     };
     if let Some(host) = host
         && !may_use(&host, &rp_id)
+        && !caller.related.as_deref().is_some_and(|well_known| related_origin(&caller.origin, &rp_id, well_known))
     {
         return Err(refuse(Reason::Security, format!("{host} cannot use passkeys of {rp_id}")));
     }
@@ -250,6 +379,47 @@ pub fn may_use(host: &str, rp_id: &str) -> bool {
         return false;
     }
     host == rp_id || (host.ends_with(&format!(".{rp_id}")) && psl::domain_str(rp_id).is_some())
+}
+
+pub const MAX_RELATED_LABELS: usize = 5;
+pub const MAX_RELATED_BYTES: usize = 64 * 1024;
+
+pub fn related_origin(caller_origin: &str, rp_id: &str, well_known: &str) -> bool {
+    let Some(caller) = site::origin(caller_origin).filter(|caller| caller.secure) else {
+        return false;
+    };
+    if well_known.len() > MAX_RELATED_BYTES || site::origin(&format!("https://{rp_id}")).is_none_or(|parsed| parsed.host != rp_id || parsed.port.is_some()) || psl::domain_str(rp_id).is_none() {
+        return false;
+    }
+    let Ok(document) = serde_json::from_str::<Value>(well_known) else {
+        return false;
+    };
+    let Some(origins) = document.get("origins").and_then(Value::as_array) else {
+        return false;
+    };
+    let mut labels: Vec<String> = Vec::new();
+    for item in origins.iter().filter_map(Value::as_str) {
+        let Some(origin) = site::origin(item.strip_suffix('/').unwrap_or(item)) else {
+            continue;
+        };
+        let Some(label) = psl::domain(origin.host.as_bytes()).and_then(|domain| {
+            let suffix = domain.suffix().as_bytes().len();
+            let whole = domain.as_bytes();
+            std::str::from_utf8(&whole[..whole.len().saturating_sub(suffix + 1)]).ok().filter(|label| !label.is_empty()).map(str::to_owned)
+        }) else {
+            continue;
+        };
+        if labels.len() >= MAX_RELATED_LABELS && !labels.contains(&label) {
+            continue;
+        }
+        if origin == caller {
+            return true;
+        }
+        if !labels.contains(&label) {
+            labels.push(label);
+        }
+    }
+    false
 }
 
 pub fn request_rp_id(request: &str, caller: &Caller) -> Result<String, Refusal> {
@@ -363,7 +533,7 @@ pub fn register(request: &str, caller: &Caller, known: &[StoredPasskey]) -> Resu
         response["clientDataJSON"] = Value::String(encode(&data));
     }
     let json = credential(&credential_id, response, json!({ "credProps": { "rk": discoverable } }));
-    Ok(Registered { passkey: Passkey { rp_id, credential_id, user_handle, user_name, discoverable, private_key }, json })
+    Ok(Registered { passkey: Passkey { rp_id, credential_id, user_handle, user_name, discoverable, label: String::new(), private_key }, json })
 }
 
 pub fn authenticate(request: &str, caller: &Caller, passkey: &Passkey) -> Result<String, Refusal> {
@@ -503,7 +673,7 @@ mod tests {
     }
 
     fn passkey(rp_id: &str, private_key: Vec<u8>) -> Passkey {
-        Passkey { rp_id: rp_id.into(), credential_id: vec![1, 2, 3, 4], user_handle: vec![9, 8], user_name: "Jane".into(), discoverable: true, private_key: Zeroizing::new(private_key) }
+        Passkey { rp_id: rp_id.into(), credential_id: vec![1, 2, 3, 4], user_handle: vec![9, 8], user_name: "Jane".into(), discoverable: true, label: String::new(), private_key: Zeroizing::new(private_key) }
     }
 
     fn generated() -> (Vec<u8>, Vec<u8>) {
@@ -553,6 +723,26 @@ mod tests {
     }
 
     #[test]
+    fn a_site_may_use_the_passkeys_of_another_site_that_lists_it_in_its_well_known_file() {
+        let get = |rp_id: &str| json!({ "rpId": rp_id, "challenge": "c2lnbg" }).to_string();
+        let live = "https://login.live.com";
+        let listed = json!({ "origins": ["https://login.microsoft.com", "https://login.live.com/", "https://account.live.com"] }).to_string();
+        let caller = |origin: &str, well_known: Option<&str>| Caller::web(origin).related(well_known.map(str::to_owned));
+        assert_eq!(reason(request_rp_id(&get("login.microsoft.com"), &caller(live, None))), Reason::Security, "without the file it is another site");
+        assert_eq!(request_rp_id(&get("login.microsoft.com"), &caller(live, Some(&listed))).unwrap(), "login.microsoft.com");
+        assert_eq!(reason(request_rp_id(&get("login.microsoft.com"), &caller("https://evil.live.com", Some(&listed)))), Reason::Security, "only the exact origins listed");
+        assert_eq!(reason(request_rp_id(&get("login.microsoft.com"), &caller("http://login.live.com", Some(&listed)))), Reason::Security);
+        assert_eq!(reason(request_rp_id(&get("com"), &caller(live, Some(&listed)))), Reason::Security, "a public suffix is never a relying party");
+        let crowded = json!({ "origins": ["https://a.example", "https://b.example", "https://c.example", "https://d.example", "https://e.example", "https://login.live.com"] }).to_string();
+        assert!(!related_origin(live, "login.microsoft.com", &crowded), "at most five site labels are read");
+        let repeats = json!({ "origins": ["https://a.example", "https://www.a.example", "https://a.co.uk", "https://b.example", "https://c.example", "https://d.example", "https://login.live.com"] }).to_string();
+        assert!(related_origin(live, "login.microsoft.com", &repeats), "one label counts once");
+        for broken in ["", "not json", "{\"origins\": \"https://login.live.com\"}", "[]", &format!("{{\"origins\": [\"{live}\"], \"pad\": \"{}\"}}", "x".repeat(MAX_RELATED_BYTES))] {
+            assert!(!related_origin(live, "login.microsoft.com", broken), "{} bytes refused", broken.len());
+        }
+    }
+
+    #[test]
     fn the_spec_test_vector_key_signs_and_encodes_like_the_spec() {
         let private_key = pkcs8_without_public_key(&hex(SPEC_KEY));
         let pair = EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &private_key).expect("a PKCS#8 key without its public point, as Java writes it, is read");
@@ -587,7 +777,7 @@ mod tests {
         let browser = Caller::web("https://login.example.com");
         let hash = decode(android["appHash"].as_str().unwrap()).unwrap();
         let hashed = Caller { client_data_hash: Some(hash.clone()), ..browser.clone() };
-        let app = Caller { origin: "android:apk-key-hash:abc".into(), package: Some("com.example.app".into()), client_data_hash: None, top_origin: None };
+        let app = Caller { origin: "android:apk-key-hash:abc".into(), package: Some("com.example.app".into()), client_data_hash: None, top_origin: None, related: None };
         for (name, caller) in [("signed", &browser), ("signedWithHash", &hashed), ("signedForApk", &app)] {
             let before = &android[name]["response"];
             let signed_hash = if caller.client_data_hash.is_some() { hash.clone() } else { sha256(&bytes(before, "clientDataJSON")) };
@@ -679,8 +869,8 @@ mod tests {
 
         let stored = &registered.passkey;
         assert_eq!((stored.rp_id.as_str(), stored.user_name.as_str(), stored.user_handle.as_slice()), ("example.com", "jane@example.com", [9, 8, 7].as_slice()));
-        let saved = item(&stored.changes().iter().filter_map(|change| Some((change.name.as_str(), change.value.as_deref()?))).collect::<Vec<_>>());
-        assert!(stored.changes().iter().all(|change| change.protected == (change.name == field::PASSKEY_KEY)), "only the private key is a secret field");
+        let saved = item(&stored.first_changes().iter().filter_map(|change| Some((change.name.as_str(), change.value.as_deref()?))).collect::<Vec<_>>());
+        assert!(stored.first_changes().iter().all(|change| change.protected == change.name.ends_with(".key")), "only the private keys are secret fields");
         let reread = Passkey::of(&saved).unwrap();
         assert_eq!(reread.credential_id, credential_id);
         let signed = response(&authenticate(&get(Some("example.com"), &[&encode(credential_id)]), &caller, &reread).unwrap());
@@ -701,7 +891,7 @@ mod tests {
         assert!(privileged.get("clientDataJSON").is_none(), "a browser that hashed its own client data gets none back");
         assert!(verifies(&point, &privileged, &[7, 7, 7]));
 
-        let app = Caller { origin: "android:apk-key-hash:abc".into(), package: Some("com.example.app".into()), client_data_hash: None, top_origin: None };
+        let app = Caller { origin: "android:apk-key-hash:abc".into(), package: Some("com.example.app".into()), client_data_hash: None, top_origin: None, related: None };
         let native = response(&authenticate(&get(Some("example.com"), &[]), &app, &key).unwrap());
         let client: Value = serde_json::from_slice(&bytes(&native, "clientDataJSON")).unwrap();
         assert_eq!(client["origin"], "android:apk-key-hash:abc");
@@ -742,7 +932,7 @@ mod tests {
             assert_eq!(reason(request_rp_id(&get(Some(rp_id), &[]), &Caller::web(origin))), Reason::Security, "{origin} must not use {rp_id}");
         }
         assert_eq!(request_rp_id(&get(None, &[]), &Caller::web("https://www.example.com:8443")).as_deref(), Ok("www.example.com"), "without an rpId the page's host is the rpId");
-        let app = Caller { origin: "android:apk-key-hash:abc".into(), package: Some("com.example.app".into()), client_data_hash: None, top_origin: None };
+        let app = Caller { origin: "android:apk-key-hash:abc".into(), package: Some("com.example.app".into()), client_data_hash: None, top_origin: None, related: None };
         assert_eq!(request_rp_id(&get(Some("example.com"), &[]), &app).as_deref(), Ok("example.com"), "an Android app names its site as before");
         assert_eq!(reason(request_rp_id(&get(None, &[]), &app)), Reason::Security);
     }
@@ -769,7 +959,7 @@ mod tests {
     #[test]
     fn registration_refuses_what_the_site_or_tessera_already_has() {
         let caller = Caller::web("https://example.com");
-        let known = [StoredPasskey { id: Id([1; 16]), title: "Example".into(), rp_id: "example.com".into(), credential_id: vec![1, 2, 3, 4], user_name: "Jane".into(), discoverable: true, added: Added { millis: 0, updated: false } }];
+        let known = [StoredPasskey { id: Id([1; 16]), title: "Example".into(), rp_id: "example.com".into(), credential_id: vec![1, 2, 3, 4], user_name: "Jane".into(), discoverable: true, label: String::new(), added: Added { millis: 0, updated: false } }];
         let mut excluded = create(None);
         excluded["excludeCredentials"] = json!([{ "type": "public-key", "id": encode(&[1, 2, 3, 4]) }]);
         assert_eq!(reason(register(&excluded.to_string(), &caller, &known)), Reason::InvalidState);

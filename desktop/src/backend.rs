@@ -11,6 +11,7 @@ use serde_json::Value;
 use tessera_core::format;
 use zeroize::Zeroizing;
 
+use crate::camera::Camera;
 use crate::client::Client;
 use crate::controller::{self, Clock, Controller, Effect, Reply, Update, Window};
 use crate::features;
@@ -236,6 +237,9 @@ pub mod qobject {
         #[cxx_name = "looksMarkdown"]
         fn looks_markdown(self: &Backend, text: &QString) -> bool;
         #[qinvokable]
+        #[cxx_name = "continueList"]
+        fn continue_list(self: &Backend, text: &QString, cursor: i32) -> QString;
+        #[qinvokable]
         #[cxx_name = "setQuickInputRegion"]
         fn set_quick_input_region(self: &Backend, x: i32, y: i32, width: i32, height: i32);
         #[qinvokable]
@@ -297,7 +301,13 @@ pub mod qobject {
         fn delete_entry(self: Pin<&mut Backend>, path: &QString);
         #[qinvokable]
         #[cxx_name = "exportPasskey"]
-        fn export_passkey(self: Pin<&mut Backend>, path: &QString, password: &QString, file: &QString);
+        fn export_passkey(self: Pin<&mut Backend>, path: &QString, credential: &QString, password: &QString, file: &QString);
+        #[qinvokable]
+        #[cxx_name = "namePasskey"]
+        fn name_passkey(self: Pin<&mut Backend>, path: &QString, credential: &QString, label: &QString);
+        #[qinvokable]
+        #[cxx_name = "removePasskey"]
+        fn remove_passkey(self: Pin<&mut Backend>, path: &QString, credential: &QString, site: &QString);
         #[qinvokable]
         #[cxx_name = "previewImport"]
         fn preview_import(self: Pin<&mut Backend>, path: &QString, password: &QString, key_file: &QString, request: i32);
@@ -393,6 +403,9 @@ pub mod qobject {
         #[cxx_name = "trayAvailable"]
         fn tray_available(self: &Backend) -> bool;
         #[qinvokable]
+        #[cxx_name = "passwordStrength"]
+        fn password_strength(self: &Backend, password: &QString) -> i32;
+        #[qinvokable]
         #[cxx_name = "openMain"]
         fn open_main(self: Pin<&mut Backend>, section: &QString);
         #[qinvokable]
@@ -465,6 +478,9 @@ pub mod qobject {
         #[cxx_name = "dismissSetup"]
         fn dismiss_setup(self: Pin<&mut Backend>);
         #[qinvokable]
+        #[cxx_name = "showSetup"]
+        fn show_setup(self: Pin<&mut Backend>);
+        #[qinvokable]
         #[cxx_name = "applySettings"]
         fn apply_settings(self: Pin<&mut Backend>);
         #[qinvokable]
@@ -478,9 +494,6 @@ pub mod qobject {
             hidden: &QString,
             hidden_confirm: &QString,
         );
-        #[qinvokable]
-        #[cxx_name = "joinVault"]
-        fn join_vault(self: Pin<&mut Backend>, link: &QString, password: &QString, name: &QString);
         #[qinvokable]
         #[cxx_name = "restoreBackup"]
         fn restore_backup(self: Pin<&mut Backend>, path: &QString, password: &QString, name: &QString);
@@ -496,6 +509,54 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "addDevice"]
         fn add_device(self: Pin<&mut Backend>, name: &QString);
+        #[qinvokable]
+        #[cxx_name = "joinStart"]
+        fn join_start(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "joinStatus"]
+        fn join_status(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "joinRenew"]
+        fn join_renew(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "joinStop"]
+        fn join_stop(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "joinLeave"]
+        fn join_leave(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "joinLink"]
+        fn join_link(self: Pin<&mut Backend>, link: &QString);
+        #[qinvokable]
+        #[cxx_name = "firewallSeen"]
+        fn firewall_seen(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "guestExpect"]
+        fn guest_expect(self: Pin<&mut Backend>, link: &QString);
+        #[qinvokable]
+        #[cxx_name = "guestAnswer"]
+        fn guest_answer(self: Pin<&mut Backend>, allow: bool);
+        #[qinvokable]
+        #[cxx_name = "guestStatus"]
+        fn guest_status(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "guestStop"]
+        fn guest_stop(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "lookForCamera"]
+        fn look_for_camera(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "watchDevices"]
+        fn watch_devices(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "openCamera"]
+        fn open_camera(self: Pin<&mut Backend>, source: &QString);
+        #[qinvokable]
+        #[cxx_name = "closeCamera"]
+        fn close_camera(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "scannedEditorTotp"]
+        fn scanned_editor_totp(self: Pin<&mut Backend>, editor: &QString, path: &QString, site: &QString, old_totp: &QString, text: &QString);
         #[qinvokable]
         #[cxx_name = "loadBrowserRequests"]
         fn load_browser_requests(self: Pin<&mut Backend>);
@@ -615,6 +676,7 @@ pub struct BackendRust {
     phrases: crate::tray::Table,
     shortcut: Option<crate::platform::shortcut::Binding>,
     recording_shortcut: bool,
+    camera: Option<Camera>,
 }
 
 struct SystemClock {
@@ -657,6 +719,7 @@ impl Default for BackendRust {
             phrases: crate::tray::Table::default(),
             shortcut: None,
             recording_shortcut: false,
+            camera: None,
         }
     }
 }
@@ -742,11 +805,16 @@ impl Backend {
                 self.as_mut().quick_deactivated();
                 return;
             }
+            Event::Activation(ref token) => {
+                native::use_activation_token(&QString::from(token.as_str()));
+                return;
+            }
             Event::Tray(ref id) if id == "quit" && !platform::confirm_quit() => return,
             Event::Open(ref token) if !token.is_empty() => native::use_activation_token(&QString::from(token.as_str())),
             _ => {}
         }
-        let opened = matches!(event, Event::Open(_));
+        let setup = matches!(event, Event::Show | Event::Quick) && self.rust().controller.needs_setup();
+        let opened = matches!(event, Event::Open(_)) || setup;
         let behind = matches!(event, Event::Quick) && *self.window_visible() && !*self.window_active();
         self.as_mut().drive(move |controller| match event {
             Event::Show => controller.show(),
@@ -761,7 +829,7 @@ impl Backend {
             Event::Open(_) => controller.open_main(String::new()),
             Event::TypingAllowed => controller.typing_allowed(),
             Event::ShortcutStatus(token, status) => controller.shortcut_changed(token, status),
-            Event::FocusFollowsMouse(_) | Event::ReducedMotion(_) | Event::QuickDeactivated => {}
+            Event::FocusFollowsMouse(_) | Event::ReducedMotion(_) | Event::QuickDeactivated | Event::Activation(_) => {}
         });
         if opened {
             native::use_activation_token(&QString::default());
@@ -812,6 +880,8 @@ impl Backend {
                 native::clear_clipboard_if(&QString::from(value.as_str()));
             }
             Effect::Type { text, expected, valid_until } => self.type_text(text, expected, valid_until),
+            Effect::HoldFocus { window, typing } => platform::hold_focus(&window, typing),
+            Effect::ReleaseFocus => platform::release_focus(),
             Effect::CancelTyping => self.rust().typer.cancel(),
             Effect::OpenUrl(url) => native::open_url(&QString::from(&url)),
             Effect::HandOver(command) => {
@@ -1041,6 +1111,12 @@ impl qobject::Backend {
         tessera_core::markdown::looks(&text.to_string())
     }
 
+    pub fn continue_list(&self, text: &QString, cursor: i32) -> QString {
+        let edit = usize::try_from(cursor).ok().and_then(|cursor| tessera_core::markdown::continue_list_utf16(&text.to_string(), cursor));
+        let value = edit.map_or_else(|| serde_json::json!({}), |edit| serde_json::json!({ "text": edit.text, "cursor": edit.cursor }));
+        QString::from(&value.to_string())
+    }
+
     pub fn set_quick_input_region(&self, x: i32, y: i32, width: i32, height: i32) {
         native::set_quick_input_region(x, y, width, height);
     }
@@ -1144,9 +1220,19 @@ impl qobject::Backend {
         self.drive(move |controller| controller.reoffer_totp(uri));
     }
 
-    pub fn export_passkey(self: Pin<&mut Self>, path: &QString, password: &QString, file: &QString) {
-        let (path, password, file) = (path.to_string(), Zeroizing::new(password.to_string()), file.to_string());
-        self.drive(move |controller| controller.export_passkey(path, password, file));
+    pub fn export_passkey(self: Pin<&mut Self>, path: &QString, credential: &QString, password: &QString, file: &QString) {
+        let (path, credential, password, file) = (path.to_string(), credential.to_string(), Zeroizing::new(password.to_string()), file.to_string());
+        self.drive(move |controller| controller.export_passkey(path, credential, password, file));
+    }
+
+    pub fn name_passkey(self: Pin<&mut Self>, path: &QString, credential: &QString, label: &QString) {
+        let (path, credential, label) = (path.to_string(), credential.to_string(), label.to_string());
+        self.drive(move |controller| controller.name_passkey(path, credential, label));
+    }
+
+    pub fn remove_passkey(self: Pin<&mut Self>, path: &QString, credential: &QString, site: &QString) {
+        let (path, credential, site) = (path.to_string(), credential.to_string(), site.to_string());
+        self.drive(move |controller| controller.remove_passkey(path, credential, site));
     }
 
     pub fn preview_import(self: Pin<&mut Self>, path: &QString, password: &QString, key_file: &QString, request: i32) {
@@ -1335,8 +1421,10 @@ impl qobject::Backend {
             "listening": status.and_then(|status| status.listening.clone()),
             "lastSync": status.and_then(|status| status.last_sync).unwrap_or(0),
             "syncError": status.and_then(|status| status.sync_error.clone()).unwrap_or_default(),
+            "offline": status.map(|status| status.offline.clone()).unwrap_or_default(),
             "recovery": status.is_some_and(|status| status.recovery),
             "newerFormat": status.is_some_and(|status| status.newer_format),
+            "joinedThrough": status.and_then(|status| status.joined_through.clone()).unwrap_or_default(),
             "hidden": status.is_some_and(|status| status.hidden),
             "hiddenStatus": status.and_then(|status| status.hidden_status.as_ref().map(|hidden| serde_json::json!({
                 "waitingForDevices": hidden.waiting_for_devices,
@@ -1391,6 +1479,10 @@ impl qobject::Backend {
 
     pub fn tray_available(&self) -> bool {
         platform::tray_available()
+    }
+
+    pub fn password_strength(&self, password: &QString) -> i32 {
+        i32::from(tessera_core::health::password_strength(&Zeroizing::new(password.to_string())))
     }
 
     pub fn open_main(self: Pin<&mut Self>, section: &QString) {
@@ -1514,6 +1606,10 @@ impl qobject::Backend {
         self.drive(Controller::dismiss_setup);
     }
 
+    pub fn show_setup(self: Pin<&mut Self>) {
+        self.drive(Controller::show_setup);
+    }
+
     pub fn apply_settings(self: Pin<&mut Self>) {
         self.drive(|controller| {
             controller.apply_shortcut();
@@ -1543,11 +1639,6 @@ impl qobject::Backend {
         self.drive(move |controller| controller.init_vault(password, confirm, name, import_after, hidden, hidden_confirm));
     }
 
-    pub fn join_vault(self: Pin<&mut Self>, link: &QString, password: &QString, name: &QString) {
-        let (link, password, name) = (Zeroizing::new(link.to_string()), Zeroizing::new(password.to_string()), name.to_string());
-        self.drive(move |controller| controller.join_vault(link, password, name));
-    }
-
     pub fn restore_backup(self: Pin<&mut Self>, path: &QString, password: &QString, name: &QString) {
         let (path, password, name) = (path.to_string(), Zeroizing::new(password.to_string()), name.to_string());
         self.drive(move |controller| controller.restore_backup(path, password, name));
@@ -1570,6 +1661,78 @@ impl qobject::Backend {
     pub fn add_device(self: Pin<&mut Self>, name: &QString) {
         let name = name.to_string();
         self.drive(move |controller| controller.invite(name));
+    }
+
+    pub fn join_start(self: Pin<&mut Self>) {
+        self.drive(Controller::join_start);
+    }
+
+    pub fn join_status(self: Pin<&mut Self>) {
+        self.drive(Controller::join_status);
+    }
+
+    pub fn join_renew(self: Pin<&mut Self>) {
+        self.drive(Controller::join_renew);
+    }
+
+    pub fn join_stop(self: Pin<&mut Self>) {
+        self.drive(Controller::join_stop);
+    }
+
+    pub fn join_leave(self: Pin<&mut Self>) {
+        self.drive(Controller::join_leave);
+    }
+
+    pub fn join_link(self: Pin<&mut Self>, link: &QString) {
+        let link = Zeroizing::new(link.to_string());
+        self.drive(move |controller| controller.join_link(link));
+    }
+
+    pub fn firewall_seen(self: Pin<&mut Self>) {
+        self.drive(Controller::firewall_seen);
+    }
+
+    pub fn guest_expect(self: Pin<&mut Self>, link: &QString) {
+        let link = Zeroizing::new(link.to_string());
+        self.drive(move |controller| controller.guest_expect(link));
+    }
+
+    pub fn guest_answer(self: Pin<&mut Self>, allow: bool) {
+        self.drive(move |controller| controller.guest_answer(allow));
+    }
+
+    pub fn guest_status(self: Pin<&mut Self>) {
+        self.drive(Controller::guest_status);
+    }
+
+    pub fn guest_stop(self: Pin<&mut Self>) {
+        self.drive(Controller::guest_stop);
+    }
+
+    pub fn look_for_camera(self: Pin<&mut Self>) {
+        self.drive(Controller::look_for_camera);
+    }
+
+    pub fn watch_devices(self: Pin<&mut Self>) {
+        self.drive(Controller::watch_devices);
+    }
+
+    pub fn open_camera(mut self: Pin<&mut Self>, source: &QString) {
+        let thread = Mutex::new(self.qt_thread());
+        let camera = Camera::open(source.to_string(), move |report| {
+            let thread = thread.lock().unwrap_or_else(PoisonError::into_inner);
+            deliver(&thread, Box::new(move |controller: &mut Controller| controller.camera_reported(report)));
+        });
+        self.as_mut().rust_mut().camera = Some(camera);
+    }
+
+    pub fn close_camera(mut self: Pin<&mut Self>) {
+        self.as_mut().rust_mut().camera = None;
+    }
+
+    pub fn scanned_editor_totp(self: Pin<&mut Self>, editor: &QString, path: &QString, site: &QString, old_totp: &QString, text: &QString) {
+        let (editor, path, site, old_totp, text) = (editor.to_string(), path.to_string(), site.to_string(), old_totp.to_string(), text.to_string());
+        self.drive(move |controller| controller.scanned_editor_totp(editor, path, site, old_totp, text));
     }
 
     pub fn load_browser_requests(self: Pin<&mut Self>) {

@@ -56,6 +56,7 @@ pub mod field {
     pub const PASSKEY_NAME: &str = "passkey.name";
     pub const PASSKEY_KEY: &str = "passkey.key";
     pub const PASSKEY_DISCOVERABLE: &str = "passkey.discoverable";
+    pub const PASSKEY_LABEL: &str = "passkey.label";
     pub const GROUP: &str = "group";
     pub const TRASHED: &str = "trashed";
     pub const SOURCE: &str = "source";
@@ -150,6 +151,7 @@ pub fn field_changes(
     let mut names: Vec<&String> = before.keys().chain(after.keys()).filter(tracked).collect();
     names.sort();
     names.dedup();
+    let mut keys: Vec<FieldChangeKind> = Vec::new();
     let mut changes: Vec<FieldChange> = names
         .into_iter()
         .filter_map(|name| {
@@ -159,9 +161,24 @@ pub fn field_changes(
                 (Some(old), Some(new)) if old != new => FieldChangeKind::Changed,
                 _ => return None,
             };
+            if let Some((_, part)) = passkey_field(name) {
+                keys.push(if part == "key" { kind } else { FieldChangeKind::Changed });
+                return None;
+            }
             Some(FieldChange { name: name.clone(), kind })
         })
         .collect();
+    if !keys.is_empty() {
+        let whole = |wanted: FieldChangeKind| keys.contains(&wanted) && keys.iter().all(|kind| *kind == wanted || *kind == FieldChangeKind::Changed);
+        let kind = if whole(FieldChangeKind::Added) {
+            FieldChangeKind::Added
+        } else if whole(FieldChangeKind::Removed) {
+            FieldChangeKind::Removed
+        } else {
+            FieldChangeKind::Changed
+        };
+        changes.push(FieldChange { name: PASSKEY.to_owned(), kind });
+    }
     if let (Some(before), Some(after)) = (before_options, after_options) {
         let chosen = |options: &BTreeMap<String, String>, name: &str| options.get(name).filter(|value| value.as_str() != option::DETECTED).cloned();
         for name in option::ALL {
@@ -184,8 +201,29 @@ const SECRET_FIELDS: [&str; 9] = [
     field::INBOX_KEY,
 ];
 
+pub const PASSKEY: &str = "passkey";
+
+pub const PASSKEY_PARTS: [&str; 7] = ["rp", "id", "user", "name", "key", "discoverable", "label"];
+
+pub fn passkey_field(name: &str) -> Option<(Option<&str>, &str)> {
+    let rest = name.strip_prefix("passkey.")?;
+    let (slot, part) = match rest.rsplit_once('.') {
+        Some((slot, part)) if !slot.is_empty() && slot.chars().all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_')) => (Some(slot), part),
+        Some(_) => return None,
+        None => (None, rest),
+    };
+    PASSKEY_PARTS.contains(&part).then_some((slot, part))
+}
+
+pub fn passkey_field_name(slot: Option<&str>, part: &str) -> String {
+    match slot {
+        Some(slot) => format!("passkey.{slot}.{part}"),
+        None => format!("passkey.{part}"),
+    }
+}
+
 pub fn is_secret_field(name: &str) -> bool {
-    SECRET_FIELDS.contains(&name)
+    SECRET_FIELDS.contains(&name) || passkey_field(name).is_some_and(|(_, part)| part == "key")
 }
 
 pub fn is_billing_field(name: &str) -> bool {
@@ -196,10 +234,10 @@ pub fn is_known_field(name: &str) -> bool {
     use field::*;
     [
         TITLE, USERNAME, PASSWORD, URLS, NOTES, TOTP, CARD_HOLDER, CARD_NUMBER, CARD_EXPIRY, CARD_CVV, CARD_PIN,
-        SSH_PRIVATE, SSH_PUBLIC, SSH_PASSPHRASE, PASSKEY_RP, PASSKEY_ID, PASSKEY_USER, PASSKEY_NAME, PASSKEY_KEY, PASSKEY_DISCOVERABLE,
-        GROUP, TRASHED,
+        SSH_PRIVATE, SSH_PUBLIC, SSH_PASSPHRASE, GROUP, TRASHED,
     ]
     .contains(&name)
+        || passkey_field(name).is_some()
         || is_billing_field(name)
         || name.strip_prefix(CUSTOM_PREFIX).is_some_and(|custom| !custom.trim().is_empty())
 }
@@ -572,7 +610,7 @@ impl Item {
             wifi.then_some(Tag::Wifi),
             app.then_some(Tag::App),
             self.value(field::TOTP).is_some().then_some(Tag::Totp),
-            self.value(field::PASSKEY_KEY).is_some().then_some(Tag::Passkey),
+            self.fields.iter().any(|(name, field)| field.value.is_some() && passkey_field(name).is_some_and(|(_, part)| part == "key")).then_some(Tag::Passkey),
             self.live_attachments().next().is_some().then_some(Tag::Files),
         ]
         .into_iter()
@@ -761,21 +799,40 @@ impl Item {
         Ok(merged)
     }
 
+    pub fn visible_history(&self) -> &[Version] {
+        let mut end = self.history.len();
+        while end > 0 && self.unchanged_since(&self.history[end - 1]) {
+            end -= 1;
+        }
+        &self.history[..end]
+    }
+
     pub fn version_changes(&self) -> Vec<Option<Vec<FieldChange>>> {
-        self.history
+        let history = self.visible_history();
+        history
             .iter()
             .enumerate()
             .map(|(index, version)| {
-                let previous = index.checked_sub(1).map(|earlier| &self.history[earlier])?;
+                let previous = index.checked_sub(1).map(|earlier| &history[earlier])?;
                 Some(field_changes(&previous.fields, previous.options.as_ref(), &version.fields, version.options.as_ref()))
             })
             .collect()
     }
 
     pub fn current_changes(&self) -> Option<Vec<FieldChange>> {
-        let newest = self.history.last()?;
+        let newest = self.visible_history().last()?;
         let options = self.options();
         Some(field_changes(&newest.fields, newest.options.as_ref(), &self.content(), Some(&options)))
+    }
+
+    pub fn forget_unchanged(&mut self, stamp: Stamp) {
+        if self.history.last().is_some_and(|newest| newest.stamp == stamp && self.unchanged_since(newest)) {
+            self.history.pop();
+        }
+    }
+
+    fn unchanged_since(&self, version: &Version) -> bool {
+        field_changes(&version.fields, version.options.as_ref(), &self.content(), Some(&self.options())).is_empty()
     }
 
     fn trim_history(&mut self) {
@@ -1025,11 +1082,42 @@ mod tests {
     }
 
     #[test]
+    fn every_passkey_change_reads_as_one_passkey_change_without_raw_field_names() {
+        let mut item = login();
+        let key = |item: &mut Item, slot: Option<&str>, value: Option<&str>, at: u64| {
+            for part in ["rp", "id", "user"] {
+                item.set(&passkey_field_name(slot, part), value.map(|_| format!("{part}-{}", slot.unwrap_or("first"))), false, stamp(at, 1));
+            }
+            item.set(&passkey_field_name(slot, "key"), value.map(str::to_owned), true, stamp(at, 1));
+        };
+        key(&mut item, None, Some("k1"), 10);
+        key(&mut item, Some("AAEC"), Some("k1"), 10);
+        item.remember(stamp(20, 1));
+        key(&mut item, Some("AAED"), Some("k2"), 20);
+        key(&mut item, Some("AAEE"), Some("k3"), 20);
+        assert_eq!(changed(&item.current_changes()), [(PASSKEY, FieldChangeKind::Added)], "two keys added at once are one passkey change");
+        item.remember(stamp(30, 1));
+        item.set(&passkey_field_name(Some("AAED"), "label"), Some("Laptop".into()), false, stamp(30, 1));
+        assert_eq!(changed(&item.current_changes()), [(PASSKEY, FieldChangeKind::Changed)], "a new name changes the passkey");
+        item.remember(stamp(40, 1));
+        key(&mut item, Some("AAEE"), None, 40);
+        key(&mut item, None, None, 40);
+        key(&mut item, Some("AAEC"), None, 40);
+        assert_eq!(changed(&item.current_changes()), [(PASSKEY, FieldChangeKind::Removed)]);
+        item.remember(stamp(50, 1));
+        key(&mut item, Some("AAED"), None, 50);
+        key(&mut item, Some("AAEF"), Some("k4"), 50);
+        assert_eq!(changed(&item.current_changes()), [(PASSKEY, FieldChangeKind::Changed)], "one key out and another in at once is a change");
+        let names: Vec<String> = item.version_changes().into_iter().flatten().flatten().map(|change| change.name).collect();
+        assert!(names.iter().all(|name| !name.starts_with("passkey.")), "{names:?}");
+    }
+
+    #[test]
     fn the_oldest_version_kept_after_trimming_is_not_compared() {
         let mut item = login();
         for round in 0..15u64 {
-            item.set(field::PASSWORD, Some(format!("p{round}")), true, stamp(round * 2 + 10, 1));
             item.remember(stamp(round * 2 + 11, 1));
+            item.set(field::PASSWORD, Some(format!("p{round}")), true, stamp(round * 2 + 11, 1));
         }
         let versions = item.version_changes();
         assert_eq!(versions.len(), MAX_HISTORY);
@@ -1069,6 +1157,58 @@ mod tests {
         let current = phone.current_changes();
         names.extend(changed(&current).into_iter().map(|(name, _)| name));
         assert!(names.contains(&field::PASSWORD) && names.contains(&field::USERNAME), "{names:?}");
+    }
+
+    #[test]
+    fn a_save_that_changes_nothing_keeps_no_version() {
+        let mut item = login();
+        item.set(field::PASSWORD, Some("same".into()), true, stamp(10, 1));
+        item.remember(stamp(20, 1));
+        item.set(field::PASSWORD, Some("same".into()), true, stamp(20, 1));
+        item.forget_unchanged(stamp(20, 1));
+        assert!(item.history.is_empty(), "the same value saved again is not a version");
+        item.remember(stamp(30, 1));
+        item.set(field::WEBSITE_ICON, Some("icon".into()), false, stamp(30, 1));
+        item.forget_unchanged(stamp(30, 1));
+        assert!(item.history.is_empty(), "icon bookkeeping is not a version");
+        item.remember(stamp(40, 1));
+        item.set(field::PASSWORD, Some("other".into()), true, stamp(40, 1));
+        item.forget_unchanged(stamp(40, 1));
+        assert_eq!(item.history.len(), 1, "a real change keeps the state before it");
+    }
+
+    #[test]
+    fn an_old_twin_of_the_current_state_is_hidden_from_the_list() {
+        let mut item = login();
+        item.set(field::PASSWORD, Some("first".into()), true, stamp(10, 1));
+        item.remember(stamp(20, 1));
+        item.set(field::PASSWORD, Some("second".into()), true, stamp(20, 1));
+        item.remember(stamp(30, 1));
+        assert_eq!(item.history.len(), 2, "a vault written before this rule holds a twin of now");
+        assert_eq!(item.visible_history().len(), 1);
+        assert_eq!(item.version_changes(), vec![None]);
+        assert_eq!(changed(&item.current_changes()), [(field::PASSWORD, FieldChangeKind::Changed)], "now names the real last change, not the twin");
+    }
+
+    #[test]
+    fn a_save_that_changes_nothing_on_one_device_gives_the_same_history_in_both_merge_orders() {
+        let mut start = login();
+        start.set(field::PASSWORD, Some("start".into()), true, stamp(10, 1));
+        let mut phone = start.clone();
+        phone.remember(stamp(20, 1));
+        phone.set(field::PASSWORD, Some("start".into()), true, stamp(20, 1));
+        phone.forget_unchanged(stamp(20, 1));
+        let mut laptop = start.clone();
+        laptop.remember(stamp(30, 2));
+        laptop.set(field::PASSWORD, Some("laptop".into()), true, stamp(30, 2));
+        laptop.forget_unchanged(stamp(30, 2));
+        let mut one = phone.clone();
+        one.merge(&laptop).unwrap();
+        let mut two = laptop.clone();
+        two.merge(&phone).unwrap();
+        assert_eq!(one.history, two.history, "both orders agree");
+        assert_eq!(one.history.len(), 1, "only the real change left a version: {:?}", one.history);
+        assert_eq!(one.visible_history().len(), 1);
     }
 
     #[test]

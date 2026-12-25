@@ -1,5 +1,6 @@
 mod atspi;
 pub mod autostart;
+pub mod camera;
 pub mod file_dialog;
 pub mod guard;
 pub mod hotkey;
@@ -38,6 +39,10 @@ const KWIN_RAISE: &str = include_str!("../../../data/kwin-raise.js");
 const KWIN_RAISE_NAME: &str = "tessera-desktop-raise";
 const KWIN_RAISE_QUICK: &str = include_str!("../../../data/kwin-raise-quick.js");
 const KWIN_RAISE_QUICK_NAME: &str = "tessera-desktop-raise-quick";
+const KWIN_HOLD: &str = include_str!("../../../data/kwin-hold.js");
+const KWIN_HOLD_NAME: &str = "tessera-desktop-hold";
+const HOLD_AFTER_CLOSE: Duration = Duration::from_millis(600);
+const HOLD_WHILE_TYPING: Duration = Duration::from_secs(60);
 const SNAPSHOT_WAIT: Duration = Duration::from_millis(250);
 const KWIN_RELOAD_TRIES: u32 = 10;
 const KWIN_RELOAD_PAUSE: Duration = Duration::from_millis(500);
@@ -107,7 +112,10 @@ pub fn quick_running() -> bool {
         if !owned(&connection).await? {
             return Ok(false);
         }
-        connection.call_method(Some(SERVICE), PATH, Some(SERVICE), "quick", &()).await?;
+        let token = std::env::var("XDG_ACTIVATION_TOKEN").unwrap_or_default();
+        if token.is_empty() || connection.call_method(Some(SERVICE), PATH, Some(SERVICE), "quickActivated", &(token,)).await.is_err() {
+            connection.call_method(Some(SERVICE), PATH, Some(SERVICE), "quick", &()).await?;
+        }
         zbus::Result::Ok(true)
     })
     .unwrap_or(false)
@@ -404,6 +412,12 @@ impl Service {
         (self.sink)(Event::Quick);
     }
 
+    #[zbus(name = "quickActivated")]
+    fn quick_activated(&self, token: String) {
+        (self.sink)(Event::Activation(token));
+        (self.sink)(Event::Quick);
+    }
+
     #[zbus(name = "close")]
     fn close(&self) {
         (self.sink)(Event::Close);
@@ -644,6 +658,29 @@ pub fn raise_quick() {
     run_kwin_once("kwin-raise-quick.js", KWIN_RAISE_QUICK, KWIN_RAISE_QUICK_NAME);
 }
 
+pub fn hold_focus(window: &str, typing: bool) {
+    if let Some(script) = hold_script(window, if typing { HOLD_WHILE_TYPING } else { HOLD_AFTER_CLOSE }) {
+        run_kwin_once("kwin-hold.js", &script, KWIN_HOLD_NAME);
+    }
+}
+
+pub fn release_focus() {
+    if guard::check("the KWin window script").is_err() {
+        return;
+    }
+    let _ = future::block_on(async {
+        let connection = Connection::session().await?;
+        let scripting = zbus::Proxy::new(&connection, "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting").await?;
+        scripting.call_method("unloadScript", &(KWIN_HOLD_NAME,)).await
+    });
+}
+
+fn hold_script(window: &str, hold: Duration) -> Option<String> {
+    let id = window.strip_prefix('{').and_then(|rest| rest.strip_suffix('}'))?;
+    let valid = id.len() == 36 && id.bytes().all(|byte| byte.is_ascii_hexdigit() || byte == b'-');
+    valid.then(|| KWIN_HOLD.replace("__TARGET__", window).replace("__HOLD__", &hold.as_millis().to_string()))
+}
+
 fn run_kwin_once(file: &str, content: &str, name: &str) {
     if guard::check("the KWin window script").is_err() {
         return;
@@ -683,6 +720,16 @@ mod tests {
         let script = kwin_script();
         assert!(!script.contains("__TESSERA_PID__"));
         assert!(script.contains(&format!("var OWN_PID = {}", std::process::id())));
+    }
+
+    #[test]
+    fn focus_is_held_only_for_a_window_named_by_its_kwin_id() {
+        let script = hold_script("{0d2f3c4b-5a69-4788-9a0b-1c2d3e4f5a6b}", HOLD_WHILE_TYPING).unwrap();
+        assert!(script.contains(r#"var TARGET = "{0d2f3c4b-5a69-4788-9a0b-1c2d3e4f5a6b}""#));
+        assert!(script.contains("var HOLD = 60000\n"));
+        for window in ["", "x11:1234", "atspi:1:2", "{0d2f3c4b\"; workspace.activeWindow = null; //}", "{0d2f3c4b-5a69-4788-9a0b-1c2d3e4f5a6}"] {
+            assert_eq!(hold_script(window, HOLD_AFTER_CLOSE), None, "{window}");
+        }
     }
 
     #[test]

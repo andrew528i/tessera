@@ -23,6 +23,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -64,8 +65,12 @@ import uniffi.tessera.SaveResult
 import uniffi.tessera.SavedLogin
 import uniffi.tessera.UndoPreview
 import uniffi.tessera.ItemDetails
+import uniffi.tessera.CodeOwner
+import uniffi.tessera.GuestInfo
 import uniffi.tessera.InviteInfo
+import uniffi.tessera.JoinInfo
 import uniffi.tessera.Kind
+import uniffi.tessera.NetworkObstacle
 import uniffi.tessera.PasswordHealth
 import uniffi.tessera.PeerInfo
 import uniffi.tessera.Style
@@ -102,6 +107,7 @@ private operator fun SyncResult.plus(other: SyncResult) = SyncResult(
     peers = peers + other.peers,
     reached = reached + other.reached,
     failures = failures + other.failures,
+    offline = (offline + other.offline).distinct(),
     inbox = inbox + other.inbox,
 )
 
@@ -119,7 +125,7 @@ private fun visible(tag: Tag): Boolean = when (tag) {
     else -> true
 }
 
-data class SyncState(val running: Boolean = false, val last: Long = 0, val error: String? = null)
+data class SyncState(val running: Boolean = false, val last: Long = 0, val error: String? = null, val offline: List<String> = emptyList())
 
 data class ItemOpening(val item: ItemDetails, val code: Result<Code>?)
 
@@ -153,6 +159,8 @@ class Vault(
     private val openings = java.util.concurrent.ConcurrentHashMap<String, ItemOpening>()
     internal val searchOrders = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
 
+    private val _joinedThrough = MutableStateFlow(core.joinedThrough())
+    val joinedThrough: StateFlow<String?> = _joinedThrough.asStateFlow()
     private val _stage = MutableStateFlow(if (core.isSetUp()) Stage.Locked else Stage.Unpaired)
     val stage: StateFlow<Stage> = _stage.asStateFlow()
 
@@ -254,6 +262,84 @@ class Vault(
         _stage.value = Stage.Locked
     }
 
+    private var joinEnd: Job? = null
+
+    suspend fun joinStart(name: String) {
+        joinEnd?.let { if (it.isActive) it.cancelAndJoin() }
+        network { core ->
+            if (joinEnd != null) core.joinStop()
+            core.joinStart(name)
+        }
+        joinEnd = null
+    }
+
+    suspend fun joinStatus(found: Map<String, String>): JoinInfo = network { core ->
+        core.joinFound(core.joinTags().mapNotNull(found::get))
+        core.joinStatus()
+    }
+
+    suspend fun joinRenew() = network { it.joinRenew() }
+
+    fun joinStop(afterMillis: Long = 0) {
+        LocalNetwork.release(context)
+        joinEnd = scope.launch {
+            delay(afterMillis)
+            network { it.joinStop() }
+        }
+    }
+
+    fun joined() {
+        sessionLock.forget()
+        _joinedThrough.value = core.joinedThrough()
+        _stage.value = Stage.Locked
+        joinStop(JOIN_FAREWELL_MILLIS)
+    }
+
+    suspend fun joinLeave() {
+        network { it.joinLeave() }
+        _joinedThrough.value = null
+        _stage.value = Stage.Unpaired
+    }
+
+    suspend fun codeOwner(link: String): CodeOwner = stateless { it.codeOwner(link) }
+
+    private var guestTag: String? = null
+    private var guestHost: String? = null
+
+    suspend fun expectGuest(link: String) {
+        guestTag = call { it.guestExpect(link) }
+        guestHost = null
+        followNetwork()
+    }
+
+    suspend fun followNetwork() {
+        val place = LocalNetwork.place(context)
+        LocalNetwork.hold(context, place)
+        val tag = guestTag ?: return
+        val reached = place?.address?.takeIf { LocalNetwork.state(context).allowed }
+        if (reached == guestHost) return
+        guestHost = reached
+        if (place != null) {
+            serve(place.address)
+            Addresses.split(network { it.serve(place.address) })?.let { (_, port) -> nearby.host(tag, port) }
+        }
+    }
+
+    suspend fun networkMissing(): NetworkObstacle? = stateless { it.networkMissing(LocalNetwork.state(context)) }
+
+    suspend fun guestObstacle(): NetworkObstacle? = stateless { it.guestObstacle(LocalNetwork.state(context)) }
+
+    suspend fun answerGuest(allow: Boolean) = call { it.guestAnswer(allow) }
+
+    suspend fun guest(): GuestInfo? = network { it.guestStatus() }
+
+    fun stopGuest() {
+        guestTag = null
+        LocalNetwork.release(context)
+        nearby.unhost()
+        val _ = scope.launch { network { it.guestStop() } }
+    }
+
     suspend fun createVault(password: String, name: String, hidden: String? = null) {
         if (hidden.isNullOrEmpty()) call { it.createVault(password, name) } else call { it.createVaultWithHidden(password, hidden, name) }
         opened()
@@ -269,7 +355,7 @@ class Vault(
 
     suspend fun exportBackup(password: String): ByteArray = call { it.exportBackup(password) }
 
-    suspend fun exportPasskey(id: String, password: String): String = call { it.exportPasskey(id, password) }
+    suspend fun exportPasskey(id: String, credentialId: String?, password: String): String = call { it.exportPasskey(id, credentialId, password) }
 
     suspend fun importBackup(backup: ByteArray, password: String): ImportResult = changed { it.importBackup(backup, password) }
 
@@ -366,6 +452,7 @@ class Vault(
     }
 
     private suspend fun opened() {
+        _joinedThrough.value = null
         val hiddenBefore = hiddenOpen || lastSpaceHidden
         hiddenOpen = runCatching { call { it.isHidden() } }.getOrDefault(false)
         lastSpaceHidden = hiddenOpen
@@ -888,7 +975,11 @@ class Vault(
         it.moveTo(id, group)
     }
 
-    suspend fun signPasskey(id: String, request: String, caller: PasskeyCaller): String = call { it.signPasskey(id, request, caller) }
+    suspend fun signPasskey(id: String, credentialId: String?, request: String, caller: PasskeyCaller): String = call { it.signPasskey(id, credentialId, request, caller) }
+
+    suspend fun removePasskey(id: String, credentialId: String) = call { it.removePasskey(id, credentialId) }
+
+    suspend fun namePasskey(id: String, credentialId: String, label: String) = call { it.namePasskey(id, credentialId, label) }
 
     suspend fun createPasskey(request: String, caller: PasskeyCaller): CreatedPasskey = changed { it.createPasskey(request, caller) }
 
@@ -960,7 +1051,7 @@ class Vault(
             val now = System.currentTimeMillis()
             settings.setLastSync(now)
             settings.setLastFetch(now)
-            _sync.value = SyncState(running = false, last = now, error = null)
+            _sync.value = SyncState(running = false, last = now, error = null, offline = result.offline)
             if (core.isUnlocked()) reload()
             result
         } catch (cancelled: CancellationException) {
@@ -970,7 +1061,7 @@ class Vault(
             val away = error is NoPeers || error is TesseraException.Network
             val line = "failed: ${error.message ?: error.javaClass.simpleName}"
             if (away) Diagnostics.logAnySpace("sync", line) else Diagnostics.log("sync", line)
-            _sync.update { it.copy(running = false, error = if (away) null else describe(context, error)) }
+            _sync.update { it.copy(running = false, error = if (away) null else describe(context, error), offline = (error as? NoPeers)?.offline ?: it.offline) }
             throw error
         }
     }
@@ -981,7 +1072,7 @@ class Vault(
         val now = System.currentTimeMillis()
         settings.setLastSync(now)
         settings.setLastFetch(now)
-        _sync.update { if (it.running) it else it.copy(last = now, error = null) }
+        _sync.update { if (it.running) it else it.copy(last = now, error = null, offline = result.offline) }
         if (result.received > 0u && core.isUnlocked()) reload()
         result.received.toInt()
     }
@@ -995,14 +1086,14 @@ class Vault(
         } else {
             val second = reach(others.filter { !it.desktop }, files = files, listed = !background, only = only)
             when {
-                first == null -> second ?: throw NoPeers()
+                first == null -> second ?: throw NoPeers(others.map { it.name }.distinct())
                 second == null -> first
                 else -> first + second
             }
         }
         if (result.peers == 0u) {
             Diagnostics.logAnySpace("sync", "nobody reachable: ${result.failures}")
-            throw NoPeers()
+            throw NoPeers(others.map { it.name }.distinct())
         }
         return result
     }
@@ -1121,6 +1212,7 @@ class Vault(
         private const val HELD = "held-"
         private const val SYNC_DELAY_MILLIS = 1_500L
         private const val RESET_SYNC_MILLIS = 15_000L
+        private const val JOIN_FAREWELL_MILLIS = 10_000L
         private const val FILE_NOT_DOWNLOADED = "the file is not downloaded yet, sync this device with another one"
     }
 }

@@ -122,10 +122,10 @@ ColumnLayout {
     }
 
     Label {
-        visible: (history.versions === null && history.error.length === 0) || (history.versions !== null && history.versions.length > 0)
+        visible: (!history.versions && history.error.length === 0) || (!!history.versions && history.versions.length > 0)
         Layout.fillWidth: true
         Layout.leftMargin: theme.spaceXs
-        text: history.versions === null ? qsTr("Loading history…") : qsTr("Click a version to see what it held. Fields changed by that save are marked.")
+        text: !history.versions ? qsTr("Loading history…") : qsTr("Click a version to see what it held. Fields changed by that save are marked.")
         wrapMode: Text.WordWrap
         color: theme.placeholderText
         font.pixelSize: theme.fontSmall
@@ -134,7 +134,7 @@ ColumnLayout {
     ListView {
         id: historyList
         objectName: "historyList"
-        visible: history.versions !== null && history.versions.length > 0
+        visible: !!history.versions && history.versions.length > 0
         Layout.fillWidth: true
         Layout.fillHeight: history.embedded
         Layout.preferredHeight: history.embedded ? -1 : history.listHeight
@@ -357,7 +357,8 @@ ColumnLayout {
                                     anchors.right: parent.right
                                     anchors.rightMargin: theme.spaceS
                                     anchors.verticalCenter: parent.verticalCenter
-                                    label: versionField.change.length > 0 ? versionField.modelData.label + "  ·  " + (versionField.change === "added" ? qsTr("Added") : qsTr("Changed")) : versionField.modelData.label
+                                    label: versionField.modelData.label
+                                    badge: versionField.change.length === 0 ? "" : versionField.change === "added" ? qsTr("Added") : qsTr("Changed")
                                     source: versionField.formatted ? versionField.modelData.value : ""
                                     secret: versionField.modelData.secret
                                     renderMarkdown: history.renderMarkdown
@@ -499,7 +500,7 @@ ColumnLayout {
 
     EmptyState {
         objectName: "historyEmpty"
-        visible: history.versions !== null && history.versions.length === 0
+        visible: !!history.versions && history.versions.length === 0
         Layout.fillWidth: true
         Layout.fillHeight: history.embedded
         title: qsTr("No earlier versions yet")
@@ -507,7 +508,7 @@ ColumnLayout {
     }
     EmptyState {
         objectName: "historyErrorState"
-        visible: history.versions === null && history.error.length > 0
+        visible: !history.versions && history.error.length > 0
         Layout.fillWidth: true
         Layout.fillHeight: history.embedded
         title: qsTr("Could not load")
@@ -517,7 +518,7 @@ ColumnLayout {
         onActionTriggered: history.retryRequested()
     }
     Item {
-        visible: history.embedded && history.versions === null && history.error.length === 0
+        visible: history.embedded && !history.versions && history.error.length === 0
         Layout.fillHeight: true
     }
 

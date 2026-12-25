@@ -10,6 +10,7 @@ use tessera_core::protocol::{Blob, Hello, Page, Welcome};
 use tessera_core::sync::{self, Applied, Remote, Replica, Report};
 use tessera_core::generated::Origin;
 use tessera_core::vault::SILENT_MILLIS;
+use tessera_core::webauthn::{self, Caller};
 use tessera_core::{Change, Error, Header, Item, Kind, Result, Vault};
 
 const PASSWORD: &[u8] = b"correct horse battery";
@@ -697,4 +698,150 @@ fn a_good_website_icon_is_shared_with_the_other_device() {
     assert!(phone.vault().entries().unwrap().is_empty(), "the shared icon is not an entry on the receiving device");
     phone.vault().remember_website_icon("rutracker.org", &png, &tessera_icons::Quality { source: tessera_icons::SourceKind::Icon, pixels: 16, opaque: false, vector: false, unverified: false, flat: false }).unwrap();
     assert_eq!(phone.vault().website_icon("rutracker.org").unwrap().unwrap().quality, high, "a poor icon never replaces a shared good one");
+}
+
+fn passkey_options(user: &str, discoverable: bool) -> String {
+    serde_json::json!({
+        "rp": { "id": "example.com", "name": "Example" },
+        "user": { "id": if discoverable { "dXNlcg" } else { "c2Vjb25k" }, "name": user, "displayName": user },
+        "challenge": "Y3JlYXRl",
+        "pubKeyCredParams": [{ "type": "public-key", "alg": -7 }],
+        "authenticatorSelection": { "residentKey": if discoverable { "required" } else { "discouraged" } },
+    })
+    .to_string()
+}
+
+fn add_passkey(device: &mut Device, discoverable: bool) -> Vec<u8> {
+    let created = device.vault().create_passkey(&passkey_options("jane", discoverable), &Caller::web("https://example.com")).unwrap();
+    let credential: serde_json::Value = serde_json::from_str(&created.json).unwrap();
+    webauthn::decode(credential["id"].as_str().unwrap()).unwrap()
+}
+
+fn keys(device: &mut Device) -> Vec<(Vec<u8>, String)> {
+    let mut keys: Vec<(Vec<u8>, String)> = device.vault().passkeys().unwrap().into_iter().map(|stored| (stored.credential_id, stored.label)).collect();
+    keys.sort();
+    keys
+}
+
+fn paired() -> (Device, Device) {
+    let desk = Device::founder("desk");
+    let mut phone = Device::join("phone", &desk);
+    phone.unlock(PASSWORD).unwrap();
+    (desk, phone)
+}
+
+fn settle(phone: &mut Device, desk: &mut Device) {
+    sync(phone, desk);
+    sync(phone, desk);
+    assert_eq!(desk.snapshot(), phone.snapshot());
+}
+
+#[test]
+fn a_removed_passkey_stays_removed_after_a_device_that_missed_it_syncs() {
+    let (mut desk, mut phone) = paired();
+    let first = add_passkey(&mut desk, false);
+    let second = add_passkey(&mut desk, true);
+    settle(&mut phone, &mut desk);
+    let id = desk.vault().passkeys().unwrap()[0].id;
+    desk.vault().remove_passkey(id, &second).unwrap();
+    phone.vault().update(id, &[Change::set(field::TITLE, "Example on phone")]).unwrap();
+    phone.vault().name_passkey(id, &first, "2FA").unwrap();
+    settle(&mut phone, &mut desk);
+    assert_eq!(keys(&mut phone), vec![(first.clone(), "2FA".to_owned())], "the removal wins and the other edits stay");
+    assert_eq!(value(&mut desk, id, field::TITLE).as_deref(), Some("Example on phone"));
+    desk.vault().remove_passkey(id, &first).unwrap();
+    phone.vault().name_passkey(id, &first, "renamed after the removal").unwrap();
+    settle(&mut phone, &mut desk);
+    assert!(keys(&mut desk).is_empty(), "a name given on a device that missed the removal brings no key back");
+}
+
+#[test]
+fn passkeys_added_on_two_devices_at_once_are_both_kept() {
+    let (mut desk, mut phone) = paired();
+    let one = add_passkey(&mut desk, true);
+    settle(&mut phone, &mut desk);
+    let id = desk.vault().passkeys().unwrap()[0].id;
+    let from_desk = add_passkey(&mut desk, false);
+    let from_phone = add_passkey(&mut phone, false);
+    settle(&mut phone, &mut desk);
+    let mut expected = vec![(one, String::new()), (from_desk, String::new()), (from_phone, String::new())];
+    expected.sort();
+    assert_eq!(keys(&mut desk), expected);
+    assert_eq!(desk.vault().entries().unwrap().len(), 1, "both join the same entry");
+    assert!(desk.vault().passkeys().unwrap().iter().all(|stored| stored.id == id));
+}
+
+#[test]
+fn concurrent_first_passkeys_on_a_new_login_are_both_kept() {
+    let (mut desk, mut phone) = paired();
+    let id = desk.vault().create_item(Kind::Login, &[Change::set(field::TITLE, "Example"), Change::set(field::USERNAME, "jane"), Change::set(field::URLS, "https://example.com")]).unwrap();
+    settle(&mut phone, &mut desk);
+    let from_desk = add_passkey(&mut desk, true);
+    let from_phone = add_passkey(&mut phone, false);
+    settle(&mut phone, &mut desk);
+    let mut expected = vec![(from_desk, String::new()), (from_phone, String::new())];
+    expected.sort();
+    assert_eq!(keys(&mut desk), expected, "each key keeps its own fields, whichever wins the first slot");
+    assert!(desk.vault().passkeys().unwrap().iter().all(|stored| stored.id == id));
+}
+
+#[test]
+fn a_rename_on_one_device_and_a_sign_in_on_the_other_both_survive() {
+    let (mut desk, mut phone) = paired();
+    let key = add_passkey(&mut desk, true);
+    let other = add_passkey(&mut desk, false);
+    settle(&mut phone, &mut desk);
+    let id = desk.vault().passkeys().unwrap()[0].id;
+    desk.vault().name_passkey(id, &key, "Laptop").unwrap();
+    let request = serde_json::json!({ "rpId": "example.com", "challenge": "c2lnbg" }).to_string();
+    phone.vault().sign_passkey(id, Some(&key), &request, &Caller::web("https://example.com")).unwrap();
+    phone.vault().mark_passkey_used(id, &key).unwrap();
+    settle(&mut phone, &mut desk);
+    let mut expected = vec![(key.clone(), "Laptop".to_owned()), (other.clone(), String::new())];
+    expected.sort();
+    assert_eq!(keys(&mut desk), expected);
+    let used = desk.vault().passkeys_used().unwrap();
+    assert!(used.contains_key(&(id, key)) && !used.contains_key(&(id, other)), "the desk learns which key the phone used");
+    assert!(desk.vault().used().unwrap().contains_key(&id), "the entry itself reads as used for older clients");
+}
+
+#[test]
+fn restoring_a_version_brings_back_its_own_set_of_passkeys() {
+    let (mut desk, mut phone) = paired();
+    let first = add_passkey(&mut desk, false);
+    let id = desk.vault().passkeys().unwrap()[0].id;
+    let second = add_passkey(&mut desk, true);
+    let with_one = desk.vault().item(id).unwrap().history.last().unwrap().stamp;
+    desk.vault().remove_passkey(id, &first).unwrap();
+    assert_eq!(keys(&mut desk), vec![(second.clone(), String::new())]);
+    desk.vault().restore_version(id, with_one).unwrap();
+    assert_eq!(keys(&mut desk), vec![(first.clone(), String::new())], "the version held only the first key");
+    let both = desk.vault().item(id).unwrap().history.iter().rev().find(|candidate| candidate.fields.keys().filter(|name| name.ends_with(".key")).count() == 3).unwrap().stamp;
+    desk.vault().restore_version(id, both).unwrap();
+    let mut expected = vec![(first, String::new()), (second, String::new())];
+    expected.sort();
+    assert_eq!(keys(&mut desk), expected, "a version with both keys brings both back");
+    settle(&mut phone, &mut desk);
+    assert_eq!(keys(&mut phone), expected);
+}
+
+#[test]
+fn an_older_client_that_only_knows_the_first_passkey_cannot_lose_or_revive_keys() {
+    let (mut desk, mut phone) = paired();
+    let first = add_passkey(&mut desk, false);
+    let second = add_passkey(&mut desk, true);
+    settle(&mut phone, &mut desk);
+    let id = desk.vault().passkeys().unwrap()[0].id;
+    assert_eq!(value(&mut phone, id, field::PASSKEY_ID), Some(webauthn::encode(&first)), "1.3.1 reads the first key where it always did");
+    phone.vault().update(id, &[Change::set(field::TITLE, "Renamed on 1.3.1")]).unwrap();
+    settle(&mut phone, &mut desk);
+    assert_eq!(keys(&mut desk).len(), 2, "editing the title on an older client keeps both keys");
+    let old_removal: Vec<Change> = [field::PASSKEY_RP, field::PASSKEY_ID, field::PASSKEY_USER, field::PASSKEY_NAME, field::PASSKEY_KEY, field::PASSKEY_DISCOVERABLE]
+        .into_iter()
+        .filter(|name| phone.vault().item(id).unwrap().value(name).is_some())
+        .map(Change::clear)
+        .collect();
+    phone.vault().update(id, &old_removal).unwrap();
+    settle(&mut phone, &mut desk);
+    assert_eq!(keys(&mut desk), vec![(second, String::new())], "the key 1.3.1 removed stays removed and the other one stays");
 }

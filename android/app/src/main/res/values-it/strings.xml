@@ -52,7 +52,7 @@
     <string name="core_device_holds_vault">Questo dispositivo ha già una cassaforte</string>
     <string name="core_device_holds_no_vault">Questo dispositivo non ha ancora una cassaforte</string>
     <string name="core_not_a_backup">Questo non è un backup di Tessera</string>
-    <string name="core_not_a_pairing_link">Questo non è un link di associazione di Tessera</string>
+    <string name="core_not_a_pairing_link">Questo non è un codice o un link di Tessera</string>
     <string name="core_phone_holds_vault">Questo telefono ha già una cassaforte</string>
     <string name="core_totp_digits_range">I codici 2FA hanno da 6 a 8 cifre</string>
     <string name="core_totp_digits_number">Le cifre 2FA devono essere un numero</string>

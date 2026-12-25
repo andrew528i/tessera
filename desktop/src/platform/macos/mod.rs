@@ -1,4 +1,6 @@
 pub mod autostart;
+#[path = "../no_camera.rs"]
+pub mod camera;
 mod cocoa;
 pub mod file_dialog;
 pub mod guard;
@@ -155,6 +157,10 @@ fn popup_over(front: &str, pid: i32, number: i64, windows: &str, known: &str) ->
     let listed = |list: &str, wanted: i64| list.split(',').any(|entry| entry.parse() == Ok(wanted));
     parts(front).is_some_and(|(front_pid, top)| front_pid == pid && !listed(known, top)) && listed(windows, number)
 }
+
+pub fn hold_focus(_window: &str, _typing: bool) {}
+
+pub fn release_focus() {}
 
 pub fn raise_main() {
     cocoa::activate();

@@ -13,8 +13,8 @@ Window {
     objectName: "mainWindow"
     width: 980
     height: 660
-    minimumWidth: compact ? compactWidth : 720
-    minimumHeight: compact ? compactHeight : 480
+    minimumWidth: setup || setupSize.width > 0 ? 360 : compact ? compactWidth : 720
+    minimumHeight: setup || setupSize.width > 0 ? 480 : compact ? compactHeight : 480
     visible: api ? api.mainVisible && ready : false
     title: qsTr("Tessera")
     color: theme.window
@@ -80,8 +80,8 @@ Window {
     property var listen: ({ "enabled": false, "managed": false, "address": "", "port": 7700 })
     property var invite: null
     property var baselineDevices: []
-    property string joiningName: ""
     property string joiningResult: ""
+    property string joinedFingerprint: ""
     property double inviteNow: 0
     property double inviteShownAt: 0
     property double countdownNow: Date.now()
@@ -128,7 +128,13 @@ Window {
     property string recordedShortcut: ""
     onRecordingShortcutChanged: if (api) { api.grabShortcutKeys(recordingShortcut) }
     onActiveChanged: if (!active) { recordingShortcut = false }
-    onVisibleChanged: if (!visible) { recordingShortcut = false }
+    onVisibleChanged: {
+        if (!visible) {
+            recordingShortcut = false
+        } else if (setupSize.width > 0) {
+            setupSettleTimer.restart()
+        }
+    }
     property string lastError: ""
     property bool throttled: false
     property int throttleSeconds: 0
@@ -145,6 +151,23 @@ Window {
     property string duplicatePath: ""
     property string duplicateMessage: ""
     property bool wizardBusy: false
+    property var join: ({})
+    property var guest: null
+    property var camera: ({ "present": false, "sources": [], "current": "", "live": false, "trouble": "" })
+    signal cameraCodeRead(string text)
+    signal joinLinkAnswered(var data)
+    signal guestAnswered(string error)
+
+    function cameraOpening() {
+        camera = Object.assign({}, camera, { "live": false, "trouble": "" })
+    }
+
+    function dropGuest() {
+        if (guest !== null) {
+            api.guestStop()
+            guest = null
+        }
+    }
     property var totpOffer: null
     property string pendingImportPath: ""
     property bool pendingEditorReload: false
@@ -160,6 +183,35 @@ Window {
     property int roomyVisibility: Window.Windowed
     readonly property bool enlarged: visibility === Window.Maximized || visibility === Window.FullScreen
     property bool compact: false
+    readonly property bool setup: !!status.known && !status.vault
+    readonly property int setupWidth: Screen.desktopAvailableWidth > 0 ? Math.min(520, Screen.desktopAvailableWidth - 2 * theme.spaceHuge) : 520
+    readonly property int setupHeight: Screen.desktopAvailableHeight > 0 ? Math.min(700, Screen.desktopAvailableHeight - 2 * theme.spaceHuge) : 700
+    property size setupSize: Qt.size(0, 0)
+    property size afterSetup: Qt.size(980, 660)
+    onSetupChanged: Qt.callLater(setup ? enterSetup : leaveSetup)
+    function enterSetup() {
+        if (!setup || setupSize.width > 0 || visibility === Window.Maximized || visibility === Window.FullScreen) {
+            return
+        }
+        if (roomyWidth > 0) {
+            afterSetup = Qt.size(roomyWidth, roomyHeight)
+        }
+        roomyWidth = 0
+        roomyHeight = 0
+        compact = false
+        resizeTo(setupWidth, setupHeight)
+        setupSize = Qt.size(setupWidth, setupHeight)
+        setupSettleTimer.restart()
+    }
+    function leaveSetup() {
+        const untouched = setupSize.width > 0 && visibility === Window.Windowed && width === setupSize.width && height === setupSize.height
+        setupSize = Qt.size(0, 0)
+        if (untouched && !locked) {
+            const room = Screen.desktopAvailableWidth > 0 ? Qt.size(Screen.desktopAvailableWidth - 2 * theme.spaceHuge, Screen.desktopAvailableHeight - 2 * theme.spaceHuge) : afterSetup
+            resizeTo(Math.min(afterSetup.width, room.width), Math.min(afterSetup.height, room.height))
+        }
+        Qt.callLater(fitToLock)
+    }
     property bool reshaping: false
     property bool ready: false
     property bool sized: false
@@ -185,7 +237,19 @@ Window {
     onVisibilityChanged: Qt.callLater(fitToLock)
     onCompactHeightChanged: Qt.callLater(fitToLock)
     property bool normalizing: false
-    onWidthChanged: if (normalizing && !enlarged) normalized()
+    onWidthChanged: {
+        if (normalizing && !enlarged) {
+            normalized()
+        }
+        settleSetup()
+    }
+    onHeightChanged: settleSetup()
+    Timer { id: setupSettleTimer; interval: 1000 }
+    function settleSetup() {
+        if (setupSettleTimer.running && setupSize.width > 0 && visibility === Window.Windowed) {
+            setupSize = Qt.size(width, height)
+        }
+    }
     Timer { id: normalizeTimer; interval: 500; onTriggered: main.normalized() }
     property int enlarging: Window.Windowed
     Timer { id: enlargeTimer; interval: 500; onTriggered: main.enlarge() }
@@ -212,6 +276,13 @@ Window {
     }
     function fitToLock() {
         if (normalizing) {
+            return
+        }
+        if (setup) {
+            compact = false
+            if (reshaping) {
+                reshapeTimer.restart()
+            }
             return
         }
         if (locked) {
@@ -374,6 +445,15 @@ Window {
         main.height = compactHeight
         reloadSettings()
         reloadStatus()
+        if (setup) {
+            afterSetup = Qt.size(roomyWidth, roomyHeight)
+            roomyWidth = 0
+            roomyHeight = 0
+            compact = false
+            main.width = setupWidth
+            main.height = setupHeight
+            setupSize = Qt.size(setupWidth, setupHeight)
+        }
     }
 
     onClosing: function(close) {
@@ -450,7 +530,11 @@ Window {
             locked = !!status.vault && status.unlocked !== true
             if (!sized) {
                 sized = true
-                fitToLock()
+                if (setup) {
+                    enterSetup()
+                } else {
+                    fitToLock()
+                }
                 ready = true
             }
         }
@@ -482,6 +566,7 @@ Window {
         }
         if (name === "devices") {
             refreshDevices()
+            api.loadListen()
         } else if (name === "trash") {
             api.loadTrash()
         } else if (name === "health") {
@@ -658,6 +743,7 @@ Window {
             addDeviceOpen = false
             temporaryListen = false
             invite = null
+            guest = null
             joiningResult = ""
             pollTimer.stop()
             countdownTimer.stop()
@@ -1044,10 +1130,12 @@ Window {
 
     function handleScreen(screen, data) {
         if (screen === "devices") {
-            main.setDevices(data)
+            if (!data.failed) {
+                main.setDevices(data)
+            }
         } else if (screen === "invite") {
             main.showInvite(data)
-        } else if (screen === "listen") {
+        } else if (screen === "listen" && !data.failed) {
             const wasEnabled = main.listen.enabled
             main.listen = data
             main.listenLoaded = true
@@ -1056,6 +1144,33 @@ Window {
                 main.temporaryListen = false
                 main.closeAddDevice(true)
                 main.showMessage(qsTr("The vault locked, so other devices can no longer connect."), true)
+            }
+            if (main.addDeviceOpen) {
+                main.prepareInvite()
+            }
+        } else if (screen === "join") {
+            main.join = data
+        } else if (screen === "joinLink") {
+            main.joinLinkAnswered(data)
+        } else if (screen === "guest") {
+            if (data && data.failed) {
+                main.guestAnswered(data.failed)
+            } else if (main.addDeviceOpen) {
+                const joined = data && data.state === "joined" && (!main.guest || main.guest.state !== "joined")
+                main.guest = data
+                main.guestAnswered("")
+                if (joined) {
+                    main.joinedFingerprint = data.fingerprint
+                    main.temporaryListen = false
+                    main.refreshListen()
+                    main.api.loadDevices()
+                }
+            }
+        } else if (screen === "camera") {
+            if (data.code !== undefined) {
+                main.cameraCodeRead(data.code)
+            } else {
+                main.camera = Object.assign({}, main.camera, data)
             }
         } else if (screen === "trash") {
             main.trash = data
@@ -1416,8 +1531,8 @@ Window {
     }
 
     function refreshDevicesIfJoining() {
-        if (invite !== null && joiningName.length > 0) {
-            api.loadDevices()
+        if (invite !== null) {
+            api.watchDevices()
         }
     }
 
@@ -1428,41 +1543,73 @@ Window {
         }
         devicesLoaded = true
         devicesFailed = false
-        if (invite !== null && baselineDevices.length >= 0) {
+        if (invite !== null && guest === null) {
             const known = baselineDevices.map(device => device.fingerprint)
             const joined = devices.find(device => !device.this && known.indexOf(device.fingerprint) < 0)
             if (joined) {
-                joiningResult = qsTr("%1 joined the vault and is syncing now.").arg(joined.name)
-                joinedTimer.start()
+                joinedFingerprint = joined.fingerprint
+                joiningResult = qsTr("%1 was added").arg(joined.name)
+                invite = null
+                pollTimer.stop()
+                if (temporaryListen) {
+                    temporaryListen = false
+                    api.setListen(true, false)
+                }
             }
         }
     }
 
     function userActivity() { if (api && api.touch) api.touch() }
     property bool temporaryListen: false
+    function openBrowsers() {
+        selectSection("settings")
+        settingsPage.browsersOpen = true
+    }
+
     function openAddDevice() {
         temporaryListen = false
         baselineDevices = devices.slice()
         invite = null
-        joiningName = ""
         joiningResult = ""
-        refreshListen()
+        guest = null
         addDeviceOpen = true
+        refreshListen()
+        api.lookForCamera()
+    }
+    function prepareInvite() {
+        if (listen.enabled) {
+            if (invite === null && guest === null && joiningResult.length === 0) {
+                api.addDevice("")
+            }
+        } else if (!listen.managed && !temporaryListen) {
+            temporaryListen = true
+            api.setListen(true, true)
+        }
     }
     property bool addDeviceOpen: false
     readonly property bool screenErrorInline: (section === "devices" && devicesFailed) || (listenFailed && (section === "settings" || addDeviceOpen))
 
     function showInvite(data) {
+        if (!addDeviceOpen || data.failed) {
+            if (data.failed) {
+                lastError = data.failed
+                listenFailed = true
+            }
+            return
+        }
         inviteNow = main.status.now ? Number(main.status.now) : Date.now()
         inviteShownAt = Date.now()
         countdownNow = Date.now()
         invite = data
-        baselineDevices = devices.slice()
         pollTimer.restart()
         countdownTimer.restart()
     }
 
     function closeAddDevice(quiet) {
+        if (guest !== null) {
+            dropGuest()
+            temporaryListen = false
+        }
         addDeviceOpen = false
         invite = null
         joiningResult = ""
@@ -1504,6 +1651,22 @@ Window {
             }
         }
         return qsTr("System default")
+    }
+
+    function currentLanguageName() {
+        const code = settings.language || "system"
+        for (let index = 1; index < languages.length; ++index) {
+            if (languages[index][0] === code) {
+                return languages[index][1]
+            }
+        }
+        const system = Qt.locale().name
+        for (let index = 1; index < languages.length; ++index) {
+            if (system === languages[index][0] || system.split("_")[0] === languages[index][0]) {
+                return languages[index][1]
+            }
+        }
+        return languages[1][1]
     }
 
     function openHistory() {
@@ -1600,8 +1763,26 @@ Window {
     Timer { id: messageTimer; objectName: "messageTimer"; interval: 6000; onTriggered: main.messageText = "" }
     Timer { id: pollTimer; interval: 2000; repeat: true; onTriggered: main.refreshDevicesIfJoining() }
     Timer { id: countdownTimer; interval: 1000; repeat: true; running: main.invite !== null; onTriggered: main.countdownNow = Date.now() }
-    Timer { id: joinedTimer; interval: 1600; onTriggered: main.closeAddDevice() }
-    Timer { id: statusTimer; interval: 30000; repeat: true; running: true; onTriggered: main.api.requestStatus() }
+    onCountdownSecondsChanged: if (addDeviceOpen && invite !== null && countdownSeconds <= 30 && guest === null) prepareNextInvite()
+    function prepareNextInvite() {
+        invite = null
+        prepareInvite()
+    }
+    readonly property bool opened: status.known === true && status.vault === true && status.unlocked === true
+    onOpenedChanged: if (opened) firewallTimer.restart()
+    Timer { id: firewallTimer; interval: 12000; onTriggered: if (main.opened) main.api.loadListen() }
+    Timer {
+        id: statusTimer
+        interval: 30000
+        repeat: true
+        running: true
+        onTriggered: {
+            main.api.requestStatus()
+            if (main.opened && main.listen.firewall) {
+                main.api.loadListen()
+            }
+        }
+    }
 
     signal focusSearchRequested()
     signal editorResetRequested()
@@ -1764,6 +1945,7 @@ Window {
                     }
 
                     SettingsPage {
+                        id: settingsPage
                         main: main
                         anchors.fill: parent
                         visible: main.section === "settings"
@@ -1804,6 +1986,15 @@ Window {
                     }
                 }
 
+                Banner {
+                    Layout.fillWidth: true
+                    text: main.opened && main.listen.firewall && main.section === "passwords" ? qsTr("Your other devices cannot reach this computer yet.") : ""
+                    textObjectName: "firewallBanner"
+                    actionText: qsTr("What to do")
+                    actionObjectName: "firewallBannerAction"
+                    onActionTriggered: main.selectSection("devices")
+                    onCloseRequested: main.api.firewallSeen()
+                }
                 Banner {
                     Layout.fillWidth: true
                     text: main.status.known && main.status.vault && main.status.unlocked && !main.changePasswordOpen && !main.screenErrorInline ? main.lastError : ""
@@ -1849,6 +2040,15 @@ Window {
         event.accepted = true
     }
 
+    function offlineLine() {
+        const offline = status.offline || []
+        if (offline.length === 0 || !status.lastSync) {
+            return ""
+        }
+        const ago = Groups.ago(Math.max(0, Math.floor(((status.now || Date.now()) - status.lastSync) / 1000)))
+        return offline.length === 1 ? qsTr("%1 is offline · synced %2").arg(offline[0]).arg(ago) : qsTr("Some devices are offline · synced %1").arg(ago)
+    }
+
     function statusLine() {
         if (!status.known) {
             return ""
@@ -1865,6 +2065,9 @@ Window {
         if (status.recovery) {
             return qsTr("Recovery needed")
         }
+        if (offlineLine().length > 0) {
+            return offlineLine()
+        }
         if (status.newerFormat === true) {
             return qsTr("Synced · Update ›")
         }
@@ -1880,6 +2083,9 @@ Window {
         }
         if (status.syncError && status.syncError.length > 0) {
             return qsTr("Last sync failed - %1").arg(status.syncError)
+        }
+        if (offlineLine().length > 0) {
+            return offlineLine()
         }
         if (status.lastSync) {
             return qsTr("Last synced %1").arg(Groups.ago(Math.max(0, Math.floor(((status.now || Date.now()) - status.lastSync) / 1000))))

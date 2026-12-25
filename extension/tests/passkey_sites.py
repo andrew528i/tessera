@@ -101,11 +101,10 @@ class Probe:
         self.browser.open(site["url"])
         time.sleep(3)
         self.browser.run(HOOKS)
-        calls = []
         if site.get("button") and (spot := button(self.browser, site["button"])):
             self.browser.click(spot["x"], spot["y"])
             time.sleep(4)
-            calls = self.probe()["calls"]
+        calls = self.probe()["calls"]
         result["request"] = calls[-1] if calls else None
         rp = (calls[-1]["rpId"] if calls and calls[-1]["rpId"] else None) or site["name"]
         result["rp"] = rp
@@ -215,6 +214,7 @@ def main():
             time.sleep(1)
             browser = Chromium(9333)
             browser.attach()
+            browser.call("Page.addScriptToEvaluateOnNewDocument", source=f"(() => {{ {HOOKS} }})();")
         probe = Probe(browser, desk, arguments.browser == "firefox", out, arguments.browser)
         for site in SITES:
             if arguments.site and site["name"] not in arguments.site:

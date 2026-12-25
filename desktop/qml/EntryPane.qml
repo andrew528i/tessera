@@ -148,7 +148,9 @@ Rectangle {
             onRefreshRequested: main.api.loadDetails(main.selectedPath, !!main.detailsEntry.hasTotp, true, main.detailsEntry.totpPeriod || 30)
             onRetryRequested: main.retryDetails()
             onHistoryRequested: main.openHistory()
-            onPasskeyExportRequested: (path, password, file) => main.api.exportPasskey(path, password, file)
+            onPasskeyExportRequested: (path, credential, password, file) => main.api.exportPasskey(path, credential, password, file)
+            onPasskeyNameRequested: (path, credential, label) => main.api.namePasskey(path, credential, label)
+            onPasskeyRemoveRequested: (path, credential, site) => main.api.removePasskey(path, credential, site)
             onTaskMarkRequested: (path, revision, line, done, label) => main.markTask(path, revision, line, done, label)
             onCloseRequested: main.selectedPath = ""
         }
@@ -220,6 +222,7 @@ Rectangle {
         typedShown: (name, value) => main.api.typedShown(name, value)
         renderMarkdown: (text, link, code) => JSON.parse(main.api.markdown(text, link, code))
         looksMarkdown: text => main.api.looksMarkdown(text)
+        listEdit: (text, cursor) => JSON.parse(main.api.continueList(text, cursor))
         highlightMarkdown: (document, colors) => main.api.highlightMarkdown(document, colors)
         onLinkOpenRequested: url => main.api.openUrl(url)
         onCopyValueRequested: (value, message, sensitive) => main.api.copyValue(value, message, 0, sensitive)
@@ -233,6 +236,9 @@ Rectangle {
         onSaveRequested: function(request) { main.api.saveEntryFrom("main", JSON.stringify(request)) }
         onGenerateRequested: {}
         onTotpCaptureRequested: main.api.captureEditorTotp("main", editorForm.originalPath, editorForm.title.trim(), editorForm.totpUri)
+        cameraPresent: main.camera.present === true
+        onVisibleChanged: if (visible && main.api) main.api.lookForCamera()
+        onTotpScanRequested: scanCodeDialog.open()
         onTotpWaiting: message => main.showMessage(message, false)
         onTotpDiscarded: {
             main.api.discardEditorTotp("main", editorForm.originalPath)
@@ -241,6 +247,12 @@ Rectangle {
         onCancelRequested: pane.requestCloseEditor()
         onCloseRequested: pane.requestCloseEditor()
         onTrashRequested: pane.trashEditedEntry()
+    }
+
+    ScanCodeDialog {
+        id: scanCodeDialog
+        main: pane.main
+        onScanned: text => main.api.scannedEditorTotp("main", editorForm.originalPath, editorForm.title.trim(), editorForm.totpUri, text)
     }
 
     AppDialog {

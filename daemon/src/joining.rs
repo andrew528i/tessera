@@ -1,6 +1,9 @@
+use std::io::ErrorKind;
+use std::net::{Ipv6Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Weak};
 
+use socket2::{Domain, Socket, Type};
 use tessera_api::{ApiError, ErrorCode, FirewallView, GuestView, JoinView};
 use tessera_core::members::DeviceKind;
 use tessera_core::sync::Replica;
@@ -13,6 +16,7 @@ use tokio::net::TcpListener;
 use crate::state::{Shared, lock};
 
 const FIREWALL_FILE: &str = "firewall";
+const BACKLOG: i32 = 1024;
 const FAREWELL: std::time::Duration = std::time::Duration::from_secs(4);
 
 type Outcome<T> = Result<T, ApiError>;
@@ -35,8 +39,8 @@ pub fn start(shared: &Arc<Shared>) -> Outcome<JoinView> {
             name: shared.name(),
             kind: DeviceKind::Desktop,
             lifetime: CODE_LIFETIME,
-            neighbours: true,
             addresses: tessera_net::lan::own_addresses,
+            neighbours: true,
             settled: Arc::new(move || settled(&weak)),
         };
         let identity = shared.identity.clone();
@@ -55,12 +59,31 @@ pub fn start(shared: &Arc<Shared>) -> Outcome<JoinView> {
 }
 
 async fn bind(port: u16) -> Outcome<TcpListener> {
-    for address in [format!("[::]:{port}"), format!("0.0.0.0:{port}"), "[::]:0".to_owned()] {
-        if let Ok(listener) = TcpListener::bind(&address).await {
-            return Ok(listener);
+    match both_protocols(port) {
+        Ok(listener) => return Ok(listener),
+        Err(error) if matches!(error.kind(), ErrorKind::AddrInUse | ErrorKind::PermissionDenied) => {
+            if let Ok(listener) = both_protocols(0) {
+                return Ok(listener);
+            }
+        }
+        Err(_) => {
+            if let Ok(listener) = TcpListener::bind(("0.0.0.0", port)).await {
+                return Ok(listener);
+            }
         }
     }
     TcpListener::bind("0.0.0.0:0").await.map_err(|error| ApiError::new(ErrorCode::Network, format!("cannot wait for the other device: {error}")))
+}
+
+fn both_protocols(port: u16) -> std::io::Result<TcpListener> {
+    let socket = Socket::new(Domain::IPV6, Type::STREAM, None)?;
+    socket.set_only_v6(false)?;
+    #[cfg(unix)]
+    socket.set_reuse_address(true)?;
+    socket.set_nonblocking(true)?;
+    socket.bind(&SocketAddr::from((Ipv6Addr::UNSPECIFIED, port)).into())?;
+    socket.listen(BACKLOG)?;
+    TcpListener::from_std(socket.into())
 }
 
 fn settled(shared: &Weak<Shared>) -> Option<u16> {
@@ -76,7 +99,7 @@ fn settled(shared: &Weak<Shared>) -> Option<u16> {
 pub fn status(shared: &Arc<Shared>) -> Outcome<JoinView> {
     let current = lock(&shared.arrival);
     let arrival = current.as_ref().ok_or_else(|| ApiError::new(ErrorCode::NotFound, "this device is not waiting to join a vault"))?;
-    if let Some(nearby) = &shared.nearby {
+    if let Some(nearby) = shared.nearby() {
         arrival.found(nearby.hosts(&arrival.tags()));
     }
     let view = arrival.view()?;
@@ -112,7 +135,7 @@ pub fn settle_firewall(shared: &Shared) {
     if let Some(reached) = reached {
         *current = None;
         drop(current);
-        if let Some(nearby) = &shared.nearby {
+        if let Some(nearby) = shared.started_nearby() {
             nearby.stop_hosts();
         }
         if !reached {
@@ -143,7 +166,7 @@ fn end(shared: &Arc<Shared>) {
     let arrival = lock(&shared.arrival).take();
     if let Some(arrival) = arrival {
         shared.handle.block_on(arrival.stop());
-        if let Some(nearby) = &shared.nearby {
+        if let Some(nearby) = shared.started_nearby() {
             nearby.stop_hosts();
         }
         shared.resume_listen();
@@ -157,9 +180,11 @@ pub fn leave(shared: &Arc<Shared>) -> Outcome<()> {
     end(shared);
     let _syncing = shared.handle.block_on(shared.syncing.lock());
     let mut server = lock(&shared.server);
-    arrival::leave(&shared.replica)?;
+    server.close()?;
+    let left = arrival::leave(&shared.replica);
     *server = Replica::open(&shared.replica)?;
     drop(server);
+    left?;
     shared.stop_kept_listening();
     shared.forget_firewall();
     Ok(())
@@ -179,8 +204,8 @@ pub fn expect(shared: &Arc<Shared>, vault: &Vault, link: &str, session: u64) -> 
     let tag = code.tag();
     let guest = shared.guests.expect(code, known)?;
     shared.listen_for_guest(session);
-    if let Some(nearby) = &shared.nearby
-        && shared.listens()
+    if shared.listens()
+        && let Some(nearby) = shared.nearby()
         && let Err(error) = nearby.host(&tag, shared.sync_port())
     {
         eprintln!("tesserad: the new device cannot find this one by itself: {error}");
@@ -233,7 +258,7 @@ pub fn guest_status(shared: &Arc<Shared>) -> Outcome<Option<GuestView>> {
 pub fn guest_stop(shared: &Arc<Shared>, session: u64) {
     let _ = guest_status(shared);
     shared.guests.decline();
-    if let Some(nearby) = &shared.nearby {
+    if let Some(nearby) = shared.started_nearby() {
         nearby.unhost();
     }
     let guest = shared.guests.current();
@@ -252,7 +277,9 @@ pub fn firewall_file(state: &Path) -> PathBuf {
 
 pub fn firewall(port: u16) -> FirewallView {
     let read = |path: &str| std::fs::read_to_string(path).unwrap_or_default();
-    let (system, command) = if Path::new("/etc/NIXOS").exists() {
+    let (system, command) = if cfg!(windows) {
+        ("windows", None)
+    } else if Path::new("/etc/NIXOS").exists() {
         ("nixos", Some("services.tessera.listen.enable = true;".to_owned()))
     } else if Path::new("/usr/sbin/firewalld").exists() {
         ("firewalld", Some(format!("sudo firewall-cmd --permanent --add-port={port}/tcp && sudo firewall-cmd --permanent --add-service=mdns && sudo firewall-cmd --reload")))
@@ -262,4 +289,32 @@ pub fn firewall(port: u16) -> FirewallView {
         ("other", None)
     };
     FirewallView { system: system.into(), command, port }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    async fn reached(listener: &TcpListener, host: &str) -> bool {
+        let port = listener.local_addr().unwrap().port();
+        tokio::net::TcpStream::connect((host, port)).await.is_ok()
+    }
+
+    #[tokio::test]
+    async fn a_waiting_computer_hears_ipv4_and_ipv6() {
+        let listener = bind(0).await.unwrap();
+        assert!(reached(&listener, "127.0.0.1").await, "IPv4, the address in the code");
+        if TcpListener::bind("[::1]:0").await.is_ok() {
+            assert!(reached(&listener, "::1").await, "IPv6 on a network that has nothing else");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_waiting_computer_takes_another_port_when_its_own_is_busy() {
+        let busy = bind(0).await.unwrap();
+        let port = busy.local_addr().unwrap().port();
+        let listener = bind(port).await.unwrap();
+        assert_ne!(listener.local_addr().unwrap().port(), port);
+        assert!(reached(&listener, "127.0.0.1").await);
+    }
 }

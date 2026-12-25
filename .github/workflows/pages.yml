@@ -5,6 +5,8 @@ on:
     branches: [master]
     paths:
       - site/**
+      - extension/signed/**
+      - extension/updates.py
       - docs/**
       - .github/workflows/pages.yml
   workflow_dispatch:
@@ -31,6 +33,7 @@ jobs:
           mkdir -p _site/images
           cp -r site/. _site/
           cp docs/logo.svg docs/social.png _site/images/
+          python3 extension/updates.py _site
           if [ -d docs/images ]; then cp docs/images/*.png _site/images/ 2>/dev/null || true; fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4

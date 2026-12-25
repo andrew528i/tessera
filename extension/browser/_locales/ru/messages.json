@@ -191,7 +191,7 @@
     "message": "Не удаётся связаться с Tessera"
   },
   "missingBody": {
-    "message": "Браузер не может запустить помощник Tessera для браузера. Установите его, как описано в руководстве, и перезапустите браузер."
+    "message": "Откройте Tessera на этом компьютере один раз и вернитесь сюда. Если не помогло, поможет руководство."
   },
   "notRunningTitle": {
     "message": "Демон Tessera не запущен"
@@ -394,7 +394,7 @@
     "message": "Не удалось открыть Tessera. Откройте её из списка приложений и разблокируйте."
   },
   "menuEmptyBody": {
-    "message": "Добавьте их в приложении Tessera с адресом этого сайта."
+    "message": "Войдите как обычно: после этого Tessera предложит сохранить вход."
   },
   "noCardsTitle": {
     "message": "Нет сохранённых карт"
@@ -426,6 +426,26 @@
         "content": "$2"
       }
     }
+  },
+  "eitherAsk": {
+    "message": "Сохранить новый вход для $SITE$ или обновить «$ENTRY$»?",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "entry": {
+        "content": "$2"
+      }
+    }
+  },
+  "saveNew": {
+    "message": "Сохранить как новый"
+  },
+  "connectedTitle": {
+    "message": "Браузер подключён"
+  },
+  "connectedBody": {
+    "message": "Щёлкните поле входа на любом сайте, и Tessera предложит ваши логины. Эту страницу можно закрыть."
   },
   "saveLogin": {
     "message": "Сохранить"
@@ -532,5 +552,43 @@
   },
   "websiteInvalid": {
     "message": "Сайт должен быть веб-адресом, например example.com."
+  },
+  "byHandTitle": {
+    "message": "Эту форму не получается заполнить"
+  },
+  "byHandBody": {
+    "message": "Скопируйте здесь каждое значение и вставьте в форму."
+  },
+  "copyCardNumber": {
+    "message": "Копировать номер карты"
+  },
+  "copyCardExpiry": {
+    "message": "Копировать срок действия"
+  },
+  "copyCardCode": {
+    "message": "Копировать код безопасности"
+  },
+  "copiedCardNumber": {
+    "message": "Номер карты скопирован."
+  },
+  "copiedCardExpiry": {
+    "message": "Срок действия скопирован."
+  },
+  "copiedCardCode": {
+    "message": "Код безопасности скопирован."
+  },
+  "yourCards": {
+    "message": "Ваши карты"
+  },
+  "cardFrame": {
+    "message": "Карта уйдёт на $SITE$ - это форма оплаты на странице $PAGE$.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "page": {
+        "content": "$2"
+      }
+    }
   }
 }

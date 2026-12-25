@@ -75,6 +75,7 @@ OverlayTestCase {
         compare(child("generatorLengthLabel").text, "4 words")
         click(item("generatorStyle:pin"))
         compare(child("generatorLengthLabel").text, "6 digits")
+        settle()
         const slider = child("generatorLength")
         clickAt(slider, slider.width - 2, slider.height / 2)
         click(item("generatorStyle:pin"))

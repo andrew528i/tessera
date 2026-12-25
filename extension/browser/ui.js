@@ -21,6 +21,7 @@ const STATES = {
   not_running: ["alert", "notRunningTitle", "notRunningBody", true],
   missing: ["alert", "missingTitle", "missingBody", true],
   outdated: ["alert", "outdatedTitle", "outdatedBody"],
+  connected: ["check", "connectedTitle", "connectedBody"],
   busy: ["clock", "busyTitle", "busyBody"],
   unpaired: ["lock", "unpairedTitle", "unpairedBody"],
   unsupported: ["globe", "unsupportedTitle", "unsupportedBody"],
@@ -34,6 +35,7 @@ const STATES = {
   nothing_saved: ["alert", "nothingSavedTitle", "nothingSavedBody"],
   not_found: ["alert", "notFoundTitle", "notFoundBody"],
   changed: ["alert", "changedTitle", "changedBody"],
+  by_hand: ["card", "byHandTitle", "byHandBody"],
   hidden: ["alert", "hiddenTitle", "hiddenBody"],
   insecure: ["lock", "insecureTitle", "insecureBody"],
   failed: ["alert", "failedTitle", "failedBody"],
@@ -79,6 +81,23 @@ function tile(login, pictures) {
   return box;
 }
 
+function cardTile() {
+  const box = element("span", "tile");
+  box.style.background = tileColor("card");
+  box.append(icon("card"));
+  return box;
+}
+
+function cardDetails(card) {
+  return [card.last ? `•••• ${card.last}` : "", card.expiry ?? ""].filter(Boolean).join(" · ");
+}
+
+function cardWords(card) {
+  const words = element("span", "text");
+  words.append(element("span", "title", card.title || text("noTitle")), element("span", "subtitle", cardDetails(card)));
+  return words;
+}
+
 function showState(state, value) {
   const [glyph, title, body, guide] = STATES[state] ?? STATES.failed;
   const area = document.getElementById("state");
@@ -99,6 +118,15 @@ function showState(state, value) {
   }
   area.hidden = false;
   return area;
+}
+
+function showPairing(digits) {
+  const area = showState("unpaired");
+  const badge = element("span", "state-icon");
+  badge.append(icon("lock"));
+  const code = element("p", "code", `${digits.slice(0, 3)} ${digits.slice(3)}`);
+  code.setAttribute("aria-label", digits.split("").join(" "));
+  area.replaceChildren(badge, element("h2", null, text("pairTitle")), element("p", null, text("pairBody")), code, element("p", "hint", text("pairWaiting")));
 }
 
 function offerUnlock(area, unlock) {
@@ -123,6 +151,25 @@ function offerUnlock(area, unlock) {
   });
   area.append(button, hint);
   return button;
+}
+
+const CARD_VALUES = [
+  ["number", "card", "copyCardNumber", "copiedCardNumber"],
+  ["expiry", "clock", "copyCardExpiry", "copiedCardExpiry"],
+  ["code", "lock", "copyCardCode", "copiedCardCode"],
+];
+
+function copyText(value) {
+  const area = document.createElement("textarea");
+  area.value = value;
+  area.className = "offscreen";
+  document.body.append(area);
+  const focused = document.activeElement;
+  area.select();
+  const copied = document.execCommand("copy");
+  area.remove();
+  focused?.focus();
+  return copied;
 }
 
 function element(tag, className, content) {

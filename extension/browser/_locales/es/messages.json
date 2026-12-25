@@ -191,7 +191,7 @@
     "message": "No se puede contactar con Tessera"
   },
   "missingBody": {
-    "message": "El navegador no puede iniciar el asistente de navegador de Tessera. Instálalo como indica la guía y reinicia el navegador."
+    "message": "Abre Tessera una vez en este ordenador y vuelve aquí. Si sigue igual, la guía te ayudará."
   },
   "notRunningTitle": {
     "message": "El demonio Tessera no se está ejecutando"
@@ -394,7 +394,7 @@
     "message": "No se pudo abrir Tessera. Ábrelo desde tus apps y desbloquéalo."
   },
   "menuEmptyBody": {
-    "message": "Añade uno en la app Tessera con la dirección de este sitio web."
+    "message": "Inicia sesión como siempre: después Tessera te ofrecerá guardar el inicio de sesión."
   },
   "noCardsTitle": {
     "message": "No hay tarjetas guardadas"
@@ -426,6 +426,26 @@
         "content": "$2"
       }
     }
+  },
+  "eitherAsk": {
+    "message": "¿Guardar un nuevo inicio de sesión para $SITE$ o actualizar «$ENTRY$»?",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "entry": {
+        "content": "$2"
+      }
+    }
+  },
+  "saveNew": {
+    "message": "Guardar como nuevo"
+  },
+  "connectedTitle": {
+    "message": "Este navegador está conectado"
+  },
+  "connectedBody": {
+    "message": "Haz clic en un campo de inicio de sesión de cualquier sitio web y Tessera te ofrecerá tus datos. Puedes cerrar esta página."
   },
   "saveLogin": {
     "message": "Guardar"
@@ -532,5 +552,43 @@
   },
   "websiteInvalid": {
     "message": "El sitio web debe ser una dirección web, como example.com."
+  },
+  "byHandTitle": {
+    "message": "Este formulario no se puede rellenar"
+  },
+  "byHandBody": {
+    "message": "Copia aquí cada dato y pégalo en el formulario."
+  },
+  "copyCardNumber": {
+    "message": "Copiar número de tarjeta"
+  },
+  "copyCardExpiry": {
+    "message": "Copiar fecha de caducidad"
+  },
+  "copyCardCode": {
+    "message": "Copiar código de seguridad"
+  },
+  "copiedCardNumber": {
+    "message": "Número de tarjeta copiado."
+  },
+  "copiedCardExpiry": {
+    "message": "Fecha de caducidad copiada."
+  },
+  "copiedCardCode": {
+    "message": "Código de seguridad copiado."
+  },
+  "yourCards": {
+    "message": "Tus tarjetas"
+  },
+  "cardFrame": {
+    "message": "La tarjeta se envía a $SITE$, el formulario de pago dentro de $PAGE$.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "page": {
+        "content": "$2"
+      }
+    }
   }
 }

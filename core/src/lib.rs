@@ -38,6 +38,8 @@ pub mod vault;
 pub mod webauthn;
 pub mod websites;
 pub mod vector;
+#[cfg(windows)]
+pub mod windows;
 
 pub use activity::{Action, Activity};
 pub use error::{Error, Result};

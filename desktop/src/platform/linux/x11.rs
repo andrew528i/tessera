@@ -8,9 +8,9 @@ use x11rb::protocol::xproto::{Atom, AtomEnum, ClientMessageEvent, ConnectionExt,
 use x11rb::protocol::xtest::ConnectionExt as XtestExt;
 use x11rb::rust_connection::RustConnection;
 
-use super::TypeFailure;
 use super::keymap::keysym;
-use super::typing::{caps_lock_refused, focused_blocking, runtime_file, window_changed, write_private};
+use super::typing::{caps_lock_refused, focused_blocking, runtime_file, write_private};
+use crate::platform::TypeFailure;
 
 const KEY_PRESS: u8 = 2;
 const KEY_RELEASE: u8 = 3;
@@ -105,7 +105,7 @@ pub fn type_text(text: &str, live: &impl Fn() -> bool, allowed: &impl Fn() -> bo
     };
     thread::sleep(FOCUS_RETURN);
     if live() && !allowed() {
-        activate(&connection, root, &super::linux::typing_window())?;
+        activate(&connection, root, &super::typing_window())?;
     }
     if !focused_blocking(live, allowed)? {
         return Ok(());
@@ -155,7 +155,7 @@ pub fn type_text(text: &str, live: &impl Fn() -> bool, allowed: &impl Fn() -> bo
                     return Ok(());
                 }
                 if !allowed() {
-                    return Err(window_changed());
+                    return Err(TypeFailure::window_changed());
                 }
                 let keycode = distinct.iter().position(|known| known == symbol).map(|index| borrowed[index]).unwrap_or_default();
                 fake_key(KEY_PRESS, keycode).and(fake_key(KEY_RELEASE, keycode))?;

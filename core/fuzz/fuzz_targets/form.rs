@@ -332,6 +332,7 @@ fn check_verdict(input: &Input, verdict: &Verdict) {
     assert!(verdict.steps as usize <= input.previous.len());
     for (index, field) in input.fields.iter().enumerate() {
         if field.kind == FieldKind::Phone
+            && !input.phone_logins
             && !mentions(
                 field,
                 &[
@@ -402,7 +403,8 @@ fn structured(data: &[u8]) {
     for _ in 0..mode_count {
         previous_modes.push(*u.choose(&modes).unwrap_or(&Screen::Unknown));
     }
-    let input = Input { fields, screen, buttons, manual, previous, previous_modes, place: String::new() };
+    let phone_logins = u.arbitrary().unwrap_or(false);
+    let input = Input { fields, screen, buttons, manual, previous, previous_modes, place: String::new(), phone_logins };
     let Some(verdict) = quiet_known(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| form::classify(&input)))) else {
         return;
     };

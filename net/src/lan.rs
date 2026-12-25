@@ -1,14 +1,22 @@
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
-const VIRTUAL: [&str; 17] =
-    ["docker", "veth", "virbr", "br-", "tun", "tap", "wg", "tailscale", "zt", "ygg", "ppp", "nordlynx", "proton", "wwan", "rmnet", "ccmni", "v4-"];
-const VPN: [&str; 7] = ["tun", "wg", "tailscale", "ppp", "nordlynx", "proton", "ipsec"];
+const VIRTUAL: [&str; 21] = [
+    "docker", "veth", "virbr", "br-", "tun", "tap", "wg", "tailscale", "zt", "ygg", "ppp", "nordlynx", "proton", "wwan", "rmnet", "ccmni", "v4-", "virtualbox", "vmware", "openvpn", "mullvad",
+];
+const VPN: [&str; 9] = ["tun", "wg", "tailscale", "ppp", "nordlynx", "proton", "ipsec", "openvpn", "mullvad"];
+#[cfg(not(windows))]
 const NEIGHBOURS: &str = "/proc/net/arp";
 const MAX_NEIGHBOURS: usize = 32;
+#[cfg(not(windows))]
 const COMPLETE: u32 = 0x2;
 
 pub fn is_virtual(interface: &str) -> bool {
-    VIRTUAL.iter().any(|prefix| interface.starts_with(prefix))
+    named(interface, &VIRTUAL)
+}
+
+fn named(interface: &str, prefixes: &[&str]) -> bool {
+    let interface = interface.to_ascii_lowercase();
+    prefixes.iter().any(|prefix| interface.starts_with(prefix))
 }
 
 pub fn rank(ip: Ipv4Addr) -> u8 {
@@ -57,7 +65,7 @@ pub fn shares_any(addresses: &[IpAddr]) -> bool {
 
 pub fn on_vpn() -> bool {
     let interfaces = if_addrs::get_if_addrs().unwrap_or_default();
-    interfaces.iter().any(|interface| interface.is_oper_up() && VPN.iter().any(|prefix| interface.name.starts_with(prefix)))
+    interfaces.iter().any(|interface| interface.is_oper_up() && named(&interface.name, &VPN))
 }
 
 fn is_private(ip: IpAddr) -> bool {
@@ -85,12 +93,33 @@ fn same_v6(own: Ipv6Addr, mask: Ipv6Addr, ip: Ipv6Addr) -> bool {
     mask != 0 && u128::from(own) & mask == u128::from(ip) & mask
 }
 
+#[cfg(windows)]
+pub fn neighbours() -> Vec<IpAddr> {
+    use windows_sys::Win32::NetworkManagement::IpHelper::{FreeMibTable, GetIpNetTable2, MIB_IPNET_TABLE2};
+    use windows_sys::Win32::Networking::WinSock::{AF_INET, NlnsDelay, NlnsPermanent, NlnsProbe, NlnsReachable, NlnsStale};
+    let mut table: *mut MIB_IPNET_TABLE2 = std::ptr::null_mut();
+    if unsafe { GetIpNetTable2(AF_INET, &mut table) } != 0 {
+        return Vec::new();
+    }
+    let rows = unsafe { std::slice::from_raw_parts((&raw const (*table).Table).cast::<windows_sys::Win32::NetworkManagement::IpHelper::MIB_IPNET_ROW2>(), (*table).NumEntries as usize) };
+    let found = rows
+        .iter()
+        .filter(|row| [NlnsProbe, NlnsDelay, NlnsStale, NlnsReachable, NlnsPermanent].contains(&row.State))
+        .map(|row| IpAddr::V4(Ipv4Addr::from(u32::from_be(unsafe { row.Address.Ipv4.sin_addr.S_un.S_addr }))))
+        .filter(|ip| shares_any(&[*ip]))
+        .collect();
+    unsafe { FreeMibTable(table.cast()) };
+    bounded(found)
+}
+
+#[cfg(not(windows))]
 pub fn neighbours() -> Vec<IpAddr> {
     std::fs::read_to_string(NEIGHBOURS).map(|table| parse_neighbours(&table)).unwrap_or_default()
 }
 
+#[cfg(not(windows))]
 fn parse_neighbours(table: &str) -> Vec<IpAddr> {
-    let mut found: Vec<IpAddr> = table
+    let found = table
         .lines()
         .skip(1)
         .filter_map(|line| {
@@ -103,6 +132,11 @@ fn parse_neighbours(table: &str) -> Vec<IpAddr> {
             (flags & COMPLETE != 0 && !is_virtual(device) && is_private(ip)).then_some(ip)
         })
         .collect();
+    bounded(found)
+}
+
+fn bounded(mut found: Vec<IpAddr>) -> Vec<IpAddr> {
+    found.retain(|ip| is_private(*ip) && !matches!(ip, IpAddr::V4(v4) if v4.is_broadcast() || v4.is_multicast()));
     found.sort();
     found.dedup();
     found.truncate(MAX_NEIGHBOURS);
@@ -151,6 +185,17 @@ mod tests {
         assert!(!same_v4("203.0.113.9".parse().unwrap(), Ipv4Addr::UNSPECIFIED, "8.8.8.8".parse().unwrap()));
     }
 
+    #[test]
+    fn adapters_of_windows_programs_are_virtual_too() {
+        for name in ["vEthernet (WSL (Hyper-V firewall))", "VirtualBox Host-Only Network", "VMware Network Adapter VMnet8", "OpenVPN TAP-Windows6", "Tailscale", "ProtonVPN"] {
+            assert!(is_virtual(name), "{name}");
+        }
+        for name in ["Ethernet", "Wi-Fi", "Беспроводная сеть", "wlan0", "enp1s0", "en0"] {
+            assert!(!is_virtual(name), "{name}");
+        }
+    }
+
+    #[cfg(not(windows))]
     #[test]
     fn neighbours_are_private_answered_and_bounded() {
         let head = "IP address       HW type     Flags       HW address            Mask     Device\n";

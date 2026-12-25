@@ -573,19 +573,6 @@
 <context>
     <name>BrowsersPage</name>
     <message>
-        <source>The Tessera extension is in %1. Open it from the browser’s toolbar, and Tessera asks here whether to allow it.</source>
-        <translation>Tessera 拡張機能は %1 にあります。ブラウザのツールバーから開くと、許可するかどうかを Tessera がここで確認します。</translation>
-    </message>
-    <message>
-        <source>How to install it</source>
-        <translation>インストール方法</translation>
-    </message>
-    <message>
-        <location filename="../qml/BrowsersPage.qml" line="+23" />
-        <source>Paired %1</source>
-        <translation>%1 にペアリング</translation>
-    </message>
-    <message>
         <location line="+27" />
         <source>Browser removed: %1</source>
         <translation>ブラウザを削除しました: %1</translation>
@@ -602,11 +589,6 @@
         <translation>ブラウザ</translation>
     </message>
     <message>
-        <location line="+19" />
-        <source>To pair another browser, open the Tessera extension in it.</source>
-        <translation>別のブラウザをペアリングするには、そのブラウザで Tessera 拡張機能を開きます。</translation>
-    </message>
-    <message>
         <location line="+67" />
         <location line="+56" />
         <source>Remove</source>
@@ -616,11 +598,6 @@
         <location line="-55" />
         <source>Remove %1</source>
         <translation>%1 を削除</translation>
-    </message>
-    <message>
-        <location line="+32" />
-        <source>No browsers are paired. Open the Tessera extension in your browser to pair it.</source>
-        <translation>ペアリング済みのブラウザはありません。ペアリングするには、ブラウザで Tessera 拡張機能を開いてください。</translation>
     </message>
     <message>
         <location line="+9" />
@@ -646,6 +623,54 @@
         <location line="+3" />
         <source>Cancel</source>
         <translation>キャンセル</translation>
+    </message>
+    <message>
+        <location filename="../qml/BrowsersPage.qml" line="+1"/>
+        <source>The extension is there. Open it from the browser’s toolbar to connect it.</source>
+        <translation>拡張機能は入っています。ブラウザのツールバーから開いて接続してください。</translation>
+    </message>
+    <message>
+        <location filename="../qml/BrowsersPage.qml" line="+1"/>
+        <source>Tessera fills passwords in the browsers that are connected here.</source>
+        <translation>Tessera は、ここで接続したブラウザにパスワードを入力します。</translation>
+    </message>
+    <message>
+        <location filename="../qml/BrowsersPage.qml" line="+1"/>
+        <source>The extension is no longer in this browser.</source>
+        <translation>この拡張機能はこのブラウザに入っていません。</translation>
+    </message>
+    <message>
+        <location filename="../qml/BrowsersPage.qml" line="33" />
+        <source>%1 is installed as a %2, which keeps it apart from other programs, so Tessera cannot connect to it. Install %1 in the ordinary way to use Tessera in it.</source>
+        <translation>%1 は %2 としてインストールされていて他のプログラムから隔離されているため、Tessera は接続できません。Tessera を使うには、%1 を通常の方法でインストールしてください。</translation>
+    </message>
+    <message>
+        <source>Added, waiting for you to allow it.</source>
+        <translation>追加しました。許可を待っています。</translation>
+    </message>
+    <message>
+        <source>%1 asks whether to add the extension. Confirm it there.</source>
+        <translation>%1 が拡張機能を追加するか確認しています。そちらで承認してください。</translation>
+    </message>
+    <message>
+        <source>Tessera fills passwords here once the extension is added.</source>
+        <translation>拡張機能を追加すると、Tessera がここでパスワードを入力します。</translation>
+    </message>
+    <message>
+        <source>The extension for this browser is coming.</source>
+        <translation>このブラウザ用の拡張機能は準備中です。</translation>
+    </message>
+    <message>
+        <source>Connected since %1</source>
+        <translation>%1 から接続中</translation>
+    </message>
+    <message>
+        <source>Add to %1</source>
+        <translation>%1 に追加</translation>
+    </message>
+    <message>
+        <source>No browser was found on this computer. Tessera looks again when you come back to this page.</source>
+        <translation>このコンピューターにブラウザが見つかりません。このページに戻ると、Tessera がもう一度探します。</translation>
     </message>
 </context>
 <context>
@@ -1930,6 +1955,11 @@
         <location line="+10" />
         <source>Got it</source>
         <translation>了解</translation>
+    </message>
+    <message>
+        <location filename="../qml/FirewallNote.qml" line="+1" />
+        <source>To let them in, open Windows Security, choose Firewall &amp; network protection, then Allow an app through firewall, and tick both boxes of Tessera.</source>
+        <translation>接続を許可するには、「Windows セキュリティ」を開き、「ファイアウォールとネットワーク保護」、「ファイアウォールによるアプリケーションの許可」の順に選び、Tessera の両方のチェックボックスをオンにしてください。</translation>
     </message>
 </context>
 <context>
@@ -4970,6 +5000,11 @@
         <source>History</source>
         <translation>履歴</translation>
     </message>
+    <message>
+        <location filename="../qml/Overlay.qml" line="+1" />
+        <source>Open settings</source>
+        <translation>設定を開く</translation>
+    </message>
 </context>
 <context>
     <name>OverlayButton</name>
@@ -5051,14 +5086,6 @@
     <message>
         <source>Connect</source>
         <translation>接続</translation>
-    </message>
-    <message>
-        <source>With the Tessera extension for Firefox or Brave.</source>
-        <translation>Firefox または Brave 用の Tessera 拡張機能を使います。</translation>
-    </message>
-    <message>
-        <source>Install</source>
-        <translation>インストール</translation>
     </message>
     <message>
         <location line="+29" />
@@ -5257,10 +5284,6 @@
         <translation>ほかのパスワード管理アプリやブラウザーから取り込みます。</translation>
     </message>
     <message>
-        <source>Install the Tessera extension for Firefox or Brave.</source>
-        <translation>Firefox または Brave 用の Tessera 拡張機能をインストールします。</translation>
-    </message>
-    <message>
         <source>Next steps</source>
         <translation>次のステップ</translation>
     </message>
@@ -5307,6 +5330,26 @@
     <message>
         <source>Move right</source>
         <translation>右に移動</translation>
+    </message>
+    <message>
+        <source>Added, waiting for you to allow it.</source>
+        <translation>追加しました。許可を待っています。</translation>
+    </message>
+    <message>
+        <source>%1 asks whether to add the extension. Confirm it there.</source>
+        <translation>%1 が拡張機能を追加するか確認しています。そちらで承認してください。</translation>
+    </message>
+    <message>
+        <source>Add to %1</source>
+        <translation>%1 に追加</translation>
+    </message>
+    <message>
+        <source>With the Tessera extension.</source>
+        <translation>Tessera の拡張機能を使います。</translation>
+    </message>
+    <message>
+        <source>With the Tessera extension. %1 asks you once.</source>
+        <translation>Tessera の拡張機能を使います。%1 が一度だけ確認します。</translation>
     </message>
 </context>
 <context>
@@ -5789,6 +5832,50 @@
     <message>
         <source>Show next steps</source>
         <translation>次のステップを表示</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Permissions</source>
+        <translation>権限</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Allowed</source>
+        <translation>許可済み</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Notifications</source>
+        <translation>通知</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Typing into other apps</source>
+        <translation>ほかのアプリへの入力</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Tessera asks when it first needs this</source>
+        <translation>Tessera が初めて必要になったときに確認します</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Off. Allow Tessera under Accessibility and it can type logins for you.</source>
+        <translation>オフです。「アクセシビリティ」で Tessera を許可すると、ログイン情報を代わりに入力できます。</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Off. Tessera cannot tell you when a browser wants to connect.</source>
+        <translation>オフです。ブラウザーが接続しようとしても Tessera は通知できません。</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Open settings</source>
+        <translation>設定を開く</translation>
+    </message>
+    <message>
+        <source>Show icon in the menu bar</source>
+        <translation>メニューバーにアイコンを表示</translation>
     </message>
 </context>
 <context>
@@ -7859,6 +7946,150 @@
         <translation>このバックアップは新しい Tessera で作成されています。先にこのコンピューターの Tessera を更新してください。</translation>
     </message>
     <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Allow Tessera to record the screen in the macOS privacy settings, then scan again.</source>
+        <translation>macOS のプライバシー設定で Tessera に画面収録を許可してから、もう一度スキャンしてください。</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Auto-Type is allowed now. Choose the value again.</source>
+        <translation>Auto-Type が許可されました。値をもう一度選んでください。</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Cancel</source>
+        <translation>キャンセル</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Do not ask again</source>
+        <translation>今後は確認しない</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Quit</source>
+        <translation>終了</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Quit Tessera?</source>
+        <translation>Tessera を終了しますか?</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Sync and filling in your browsers stop until you open Tessera again.</source>
+        <translation>Tessera をもう一度開くまで、同期とブラウザーでの入力は止まります。</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>This window runs as administrator, so Windows does not let Tessera type into it. Copy the value instead.</source>
+        <translation>このウィンドウは管理者として実行されているため、Windows は Tessera の入力を許可しません。代わりに値をコピーしてください。</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>To type for you, Tessera needs your permission in macOS under Accessibility.</source>
+        <translation>Tessera が代わりに入力するには、macOS の「アクセシビリティ」での許可が必要です。</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Windows did not accept the typed keys. Copy the value instead.</source>
+        <translation>Windows がキー入力を受け付けませんでした。代わりに値をコピーしてください。</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>macOS took back the permission to type. Allow Tessera under Accessibility again.</source>
+        <translation>macOS が入力の許可を取り消しました。「アクセシビリティ」で Tessera をもう一度許可してください。</translation>
+    </message>
+    <message>
+        <source>Also move the vault to the Trash</source>
+        <translation>保管庫もゴミ箱に入れる</translation>
+    </message>
+    <message>
+        <source>If no other device has this vault and you have no backup, its passwords are lost when you empty the Trash.</source>
+        <translation>ほかの端末にこの保管庫がなく、バックアップもない場合、ゴミ箱を空にするとパスワードは失われます。</translation>
+    </message>
+    <message>
+        <source>Move the vault to the Trash too?</source>
+        <translation>保管庫もゴミ箱に入れますか？</translation>
+    </message>
+    <message>
+        <source>Move to the Trash</source>
+        <translation>ゴミ箱に入れる</translation>
+    </message>
+    <message>
+        <source>Remove Tessera from this Mac?</source>
+        <translation>この Mac から Tessera を削除しますか？</translation>
+    </message>
+    <message>
+        <source>Tessera moves to the Trash and stops filling in your browsers. Your vault stays on this Mac unless you choose otherwise.</source>
+        <translation>Tessera はゴミ箱に移動し、ブラウザでの入力も止まります。別の選択をしないかぎり、保管庫はこの Mac に残ります。</translation>
+    </message>
+    <message>
+        <source>About Tessera</source>
+        <translation>Tessera について</translation>
+    </message>
+    <message>
+        <source>Remove Tessera from this Mac…</source>
+        <translation>この Mac から Tessera を削除…</translation>
+    </message>
+    <message>
+        <source>Close window</source>
+        <translation>ウインドウを閉じる</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>ファイル</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>編集</translation>
+    </message>
+    <message>
+        <source>Window</source>
+        <translation>ウインドウ</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>取り消す</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>やり直す</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>カット</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>コピー</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>ペースト</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>すべてを選択</translation>
+    </message>
+    <message>
+        <source>Minimize</source>
+        <translation>しまう</translation>
+    </message>
+    <message>
+        <source>Zoom</source>
+        <translation>拡大/縮小</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>削除</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1"/>
+        <source>The browser could not be opened</source>
+        <translation>ブラウザを開けませんでした</translation>
+    </message>
+    <message>
         <source>This entry was changed elsewhere while you edited it. Both changes are in the form now, check them and save again.</source>
         <translation>編集中に、このエントリは別の場所で変更されました。両方の変更がフォームに入っています。確認してもう一度保存してください。</translation>
     </message>
@@ -7885,6 +8116,27 @@
     <message>
         <source>The website could not be opened. Check that a browser is installed.</source>
         <translation>ウェブサイトを開けませんでした。ブラウザがインストールされているか確認してください。</translation>
+    </message>
+</context>
+<context>
+    <name>NetworkNote</name>
+    <message>
+        <location filename="../qml/NetworkNote.qml" line="+1"/>
+        <source>Windows keeps other devices away from Tessera. Open Windows Security, choose Firewall &amp; network protection, then Allow an app through firewall, and tick both boxes of Tessera.</source>
+        <translation>Windows が他のデバイスから Tessera への接続を遮断しています。Windows セキュリティを開き、「ファイアウォールとネットワーク保護」、「ファイアウォールによるアプリケーションの許可」の順に選び、Tessera の両方のチェックボックスをオンにしてください。</translation>
+    </message>
+    <message>
+        <location filename="../qml/NetworkNote.qml" line="+1"/>
+        <source>Windows may ask whether Tessera may use the network. Press Allow, so that your other device can reach this computer.</source>
+        <translation>Tessera によるネットワークの使用を許可するか、Windows が確認することがあります。「許可」を押すと、もう一方のデバイスがこのコンピューターに接続できます。</translation>
+    </message>
+</context>
+<context>
+    <name>NetworkStep</name>
+    <message>
+        <location filename="../qml/NetworkStep.qml" line="+1"/>
+        <source>Continue</source>
+        <translation>続ける</translation>
     </message>
 </context>
 </TS>

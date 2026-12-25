@@ -1,4 +1,5 @@
 .pragma library
+.import "Keys.js" as Shown
 
 function buildGroups(entries, groupPaths, ungrouped) {
     const names = []
@@ -65,5 +66,5 @@ function ago(seconds) {
 }
 
 function shownKeys(keys) {
-    return keys.replace(/\bCtrl\b/g, qsTr("Ctrl"))
+    return Shown.hint(keys.replace(/\bCtrl\b/g, qsTr("Ctrl")))
 }

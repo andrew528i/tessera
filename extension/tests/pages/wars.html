@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Sign in</title></head>
+<body>
+  <main id="app"></main>
+  <script>
+    const kind = new URLSearchParams(location.search).get("kind");
+    const form = '<h1>Sign in</h1><form onsubmit="return false"><label>Email <input id="username" type="email" autocomplete="username"></label><label>Password <input id="password" type="password" autocomplete="current-password"></label><button>Sign in</button></form>';
+    const app = document.getElementById("app");
+    window.moves = 0;
+    window.frames60 = 0;
+    const frame = () => { window.frames60 += 1; requestAnimationFrame(frame); };
+    frame();
+    const foreign = (act) => new MutationObserver((changes) => {
+      if (changes.some((change) => [...change.addedNodes].some((node) => node.localName?.startsWith("tessera")))) {
+        window.moves += 1;
+        act();
+      }
+    }).observe(document.documentElement, { childList: true, subtree: true });
+    app.innerHTML = kind === "dialog" ? `<dialog id="box">${form}</dialog>` : kind === "popover" ? `<div id="box" popover="manual">${form}</div>` : form;
+    const box = document.getElementById("box");
+    const wars = {
+      dialog: () => {
+        const top = () => { box.close(); box.showModal(); };
+        top();
+        foreign(top);
+      },
+      popover: () => {
+        const top = () => { box.hidePopover(); box.showPopover(); };
+        box.showPopover();
+        foreign(top);
+      },
+      trap: () => {
+        addEventListener("focusout", () => { window.moves += 1; setTimeout(() => document.getElementById("username").focus()); });
+      },
+      restore: () => {
+        app.addEventListener("input", (event) => {
+          window.moves += 1;
+          event.target.value = "";
+          event.target.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+      },
+      redraw: () => {
+        const draw = () => { app.innerHTML = form; document.getElementById("username").focus(); };
+        foreign(() => setTimeout(draw));
+      },
+      bounce: () => setInterval(() => {
+        window.moves += 1;
+        document.getElementById(document.activeElement.id === "username" ? "password" : "username").focus();
+      }, 5),
+      storm: () => setInterval(() => {
+        for (let index = 0; index < 300; index += 1) {
+          app.classList.toggle("on");
+        }
+      }, 5),
+    };
+    wars[kind]();
+  </script>
+</body>
+</html>

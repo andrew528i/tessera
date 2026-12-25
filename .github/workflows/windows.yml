@@ -1,0 +1,226 @@
+name: Windows
+
+on:
+  push:
+    branches: [wave10/windows, build/windows-x64, build/windows-arm64]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST: 1.95.0
+
+jobs:
+  workspace:
+    name: Core, daemon, command line and browser helper
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(contains(github.ref, 'arm64') && '["arm64"]' || '["x64"]') }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'windows-11-arm' || 'windows-2022' }}
+    timeout-minutes: 90
+    env:
+      AWS_LC_SYS_PREBUILT_NASM: 1
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Rust
+        run: ./.github/report.ps1 { rustup toolchain install $env:RUST --profile minimal && rustup default $env:RUST }
+      - name: protoc
+        run: ./.github/report.ps1 { ./.github/protoc.ps1 C:\protoc }
+      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: workspace-${{ matrix.arch }}-${{ env.RUST }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            workspace-${{ matrix.arch }}-${{ env.RUST }}-${{ hashFiles('Cargo.lock') }}-
+            workspace-${{ matrix.arch }}-${{ env.RUST }}-
+      - name: Build
+        run: ./.github/report.ps1 { cargo test --no-run -p tessera-core -p tessera-icons -p tessera-net -p tessera-api -p tessera-daemon -p tessera-cli -p tessera-browser-host }
+      - name: Another user cannot reach the daemon
+        run: |
+          $password = "T-$([guid]::NewGuid())"
+          "::add-mask::$password"
+          New-LocalUser tessera-other -Password (ConvertTo-SecureString $password -AsPlainText -Force) | Out-Null
+          Add-LocalGroupMember -SID S-1-5-32-545 -Member tessera-other
+          $env:TESSERA_OTHER_USER = 'tessera-other'
+          $env:TESSERA_OTHER_PASSWORD = $password
+          ./.github/report.ps1 -Tests 1 { cargo test -p tessera-api -- --ignored another_user }
+      - name: Test
+        timeout-minutes: 25
+        run: ./.github/report.ps1 -Tests 600 { cargo test --no-fail-fast -p tessera-core -p tessera-icons -p tessera-net -p tessera-api -p tessera-daemon -p tessera-cli -p tessera-browser-host }
+      - name: Hung
+        if: always()
+        run: ./.github/hung.ps1
+      - uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
+        if: always()
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: workspace-${{ matrix.arch }}-${{ env.RUST }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+  desktop:
+    name: Tessera Desktop
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(contains(github.ref, 'arm64') && '["arm64"]' || '["x64"]') }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'windows-11-arm' || 'windows-2022' }}
+    timeout-minutes: 120
+    outputs:
+      ready: ${{ steps.ready.outputs.ready }}
+      interface: ${{ steps.interface.outcome }}
+    env:
+      AWS_LC_SYS_PREBUILT_NASM: 1
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Rust
+        run: ./.github/report.ps1 { rustup toolchain install $env:RUST --profile minimal && rustup default $env:RUST }
+      - name: Qt
+        run: ./.github/report.ps1 { ./desktop/windows/qt.ps1 C:\Qt }
+      - name: protoc
+        run: ./.github/report.ps1 { ./.github/protoc.ps1 C:\protoc }
+      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+            desktop/target
+          key: desktop-${{ matrix.arch }}-${{ env.RUST }}-${{ hashFiles('Cargo.lock', 'desktop/Cargo.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            desktop-${{ matrix.arch }}-${{ env.RUST }}-${{ hashFiles('Cargo.lock', 'desktop/Cargo.lock') }}-
+            desktop-${{ matrix.arch }}-${{ env.RUST }}-
+      - name: Build
+        run: ./.github/report.ps1 { cargo build --release -p tessera-daemon -p tessera-cli -p tessera-browser-host && cargo build --release --manifest-path desktop/Cargo.toml }
+      - name: Package
+        run: ./.github/report.ps1 { ./desktop/windows/package.ps1 dist }
+      - name: Defender
+        run: ./.github/report.ps1 { ./desktop/windows/scan.ps1 dist }
+      - name: First start
+        timeout-minutes: 10
+        run: ./.github/report.ps1 { ./desktop/windows/look.ps1 dist shots }
+      - name: Hung
+        if: always()
+        run: ./.github/hung.ps1
+      - name: Installer
+        if: always()
+        timeout-minutes: 15
+        run: ./.github/report.ps1 { ./desktop/windows/installer.ps1 dist installer }
+      - name: Hung
+        if: always()
+        run: ./.github/hung.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: tessera-windows-${{ matrix.arch }}
+          path: |
+            dist
+            installer
+            shots
+          retention-days: 5
+      - name: Rust tests
+        if: always()
+        timeout-minutes: 20
+        env:
+          TESSERA_ISOLATED: 1
+          QT_QPA_PLATFORM: offscreen
+          TESSERAD: ${{ github.workspace }}\target\release\tesserad.exe
+        run: ./.github/report.ps1 -Tests 200 { cargo test --manifest-path desktop/Cargo.toml --bin tessera-desktop }
+      - name: Hung
+        if: always()
+        run: ./.github/hung.ps1
+      - name: Interface tests
+        id: interface
+        if: always()
+        timeout-minutes: 20
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QML_XHR_ALLOW_FILE_READ: 1
+          QV4_GC_TIMELIMIT: 0
+          QT_QPA_FONTDIR: ${{ github.workspace }}\dist\fonts
+        run: ./.github/report.ps1 -Tests 400 { qmltestrunner -input desktop/qml/tests -o qml.txt,txt | Out-Null; $code = $LASTEXITCODE; Get-Content qml.txt; $global:LASTEXITCODE = $code }
+      - name: Hung
+        if: always()
+        run: ./.github/hung.ps1
+      - name: Ready
+        id: ready
+        run: '"ready=yes" >> $env:GITHUB_OUTPUT'
+      - uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
+        if: always()
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+            desktop/target
+          key: desktop-${{ matrix.arch }}-${{ env.RUST }}-${{ hashFiles('Cargo.lock', 'desktop/Cargo.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+  publish:
+    name: Test build in the releases
+    needs: [workspace, desktop]
+    if: >-
+      always() && github.event_name == 'push' && github.repository == 'andrew528i/tessera'
+      && contains(fromJSON('["refs/heads/wave10/windows", "refs/heads/build/windows-arm64"]'), github.ref)
+      && needs.workspace.result == 'success' && needs.desktop.outputs.ready == 'yes'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: windows-preview
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ARCH: ${{ contains(github.ref, 'arm64') && 'arm64' || 'x64' }}
+      INTERFACE: ${{ needs.desktop.outputs.interface }}
+      TAG: windows-preview
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: tessera-windows-${{ env.ARCH }}
+          path: build
+      - name: Publish
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          **A test build of Tessera Desktop for Windows 10 and 11.** Do not keep your real passwords in it yet.
+
+          - `x64`: for most computers, with an Intel or AMD processor.
+          - `arm64`: for computers with an ARM processor, such as Snapdragon.
+
+          Settings > System > About shows yours next to System type.
+
+          It is not signed yet, so Windows may warn that it protected your PC: press More info, then Run anyway. It installs for your account only and needs no administrator. Remove it in Settings, Apps.
+          NOTES
+          mapfile -t found < <(find build/installer -name "Tessera-*-$ARCH.exe")
+          test "${#found[@]}" = 1
+          state="$ARCH from ${GITHUB_SHA:0:8}, $(date -u +'%Y-%m-%d %H:%M UTC')"
+          if [ "$INTERFACE" != success ]; then state="$state, some interface tests fail"; fi
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            gh release create "$TAG" --target "$GITHUB_SHA" --prerelease --latest=false --title "Tessera for Windows, test build" --notes-file notes.md
+          fi
+          old=$(gh release view "$TAG" --json assets --jq ".assets[].name | select(endswith(\"-$ARCH.exe\"))")
+          gh release upload "$TAG" "${found[0]}#$(basename "${found[0]}") ($state)" --clobber
+          for name in $old; do
+            if [ "$name" != "$(basename "${found[0]}")" ]; then gh release delete-asset "$TAG" "$name" --yes; fi
+          done
+          mkdir all
+          gh release download "$TAG" --pattern '*.exe' --dir all
+          (cd all && sha256sum -- *.exe) > SHA256SUMS.txt
+          (cd all && sha256sum -c ../SHA256SUMS.txt)
+          cmp "${found[0]}" "all/$(basename "${found[0]}")"
+          gh release upload "$TAG" SHA256SUMS.txt --clobber
+          gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true > /dev/null
+          gh release edit "$TAG" --prerelease --latest=false --title "Tessera for Windows, test build" --notes-file notes.md

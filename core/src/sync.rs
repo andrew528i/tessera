@@ -52,6 +52,11 @@ impl Replica {
         Ok(Self { db: replica::open(path)?, journal: journal::Journal::new(folder, journal::LIMIT) })
     }
 
+    pub fn close(&mut self) -> Result<()> {
+        self.db = replica::open(Path::new(":memory:"))?;
+        Ok(())
+    }
+
     pub fn note(&self, area: &str, message: &str) {
         let _ = self.journal.write(area, message);
     }

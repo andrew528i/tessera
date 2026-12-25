@@ -191,7 +191,7 @@
     "message": "Não foi possível acessar o Tessera"
   },
   "missingBody": {
-    "message": "O navegador não consegue iniciar o assistente de navegador do Tessera. Instale-o como o guia descreve e reinicie o navegador."
+    "message": "Abra o Tessera uma vez neste computador e volte aqui. Se nada mudar, o guia ajuda."
   },
   "notRunningTitle": {
     "message": "O daemon Tessera não está em execução"
@@ -394,7 +394,7 @@
     "message": "Não foi possível abrir o Tessera. Abra-o pelos seus apps e desbloqueie-o."
   },
   "menuEmptyBody": {
-    "message": "Adicione um no app Tessera com o endereço deste site."
+    "message": "Entre como de costume: depois o Tessera oferece salvar o login."
   },
   "noCardsTitle": {
     "message": "Nenhum cartão salvo"
@@ -426,6 +426,26 @@
         "content": "$2"
       }
     }
+  },
+  "eitherAsk": {
+    "message": "Salvar um novo login para $SITE$ ou atualizar “$ENTRY$”?",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "entry": {
+        "content": "$2"
+      }
+    }
+  },
+  "saveNew": {
+    "message": "Salvar como novo"
+  },
+  "connectedTitle": {
+    "message": "Este navegador está conectado"
+  },
+  "connectedBody": {
+    "message": "Clique em um campo de login em qualquer site e o Tessera oferece seus logins. Você pode fechar esta página."
   },
   "saveLogin": {
     "message": "Salvar"
@@ -532,5 +552,43 @@
   },
   "websiteInvalid": {
     "message": "O site precisa ser um endereço da web, como example.com."
+  },
+  "byHandTitle": {
+    "message": "Este formulário não pode ser preenchido"
+  },
+  "byHandBody": {
+    "message": "Copie cada valor aqui e cole no formulário."
+  },
+  "copyCardNumber": {
+    "message": "Copiar número do cartão"
+  },
+  "copyCardExpiry": {
+    "message": "Copiar data de validade"
+  },
+  "copyCardCode": {
+    "message": "Copiar código de segurança"
+  },
+  "copiedCardNumber": {
+    "message": "Número do cartão copiado."
+  },
+  "copiedCardExpiry": {
+    "message": "Data de validade copiada."
+  },
+  "copiedCardCode": {
+    "message": "Código de segurança copiado."
+  },
+  "yourCards": {
+    "message": "Seus cartões"
+  },
+  "cardFrame": {
+    "message": "O cartão vai para $SITE$, o formulário de pagamento dentro de $PAGE$.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "page": {
+        "content": "$2"
+      }
+    }
   }
 }

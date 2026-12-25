@@ -1037,7 +1037,7 @@ def run(binary, daemon, fixture):
             ("Passwords", "label", "No passwords yet", None),
             ("Journal", "label", "Nothing here yet", None),
             ("Devices", "button", "Add a device", None),
-            ("Password check", None, None, [("label", "All your passwords look good"), ("label", "Reused passwords"), ("label", "Weak passwords")]),
+            ("Password check", None, None, [("label", "No passwords to check yet"), ("label", "All your passwords look good"), ("label", "Reused passwords"), ("label", "Weak passwords")]),
             ("Import and export", "button", "Import from a file…", None),
             ("Trash", "label", "The trash is empty", None),
             ("Settings", "label", "General", None),

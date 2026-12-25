@@ -7,7 +7,13 @@ FocusScope {
     required property var main
     property var browsers: []
     property var extension: null
-    readonly property bool installed: extension !== null && extension.state === "installed"
+    property string asked: ""
+    readonly property var rows: {
+        const here = extension === null ? [] : extension.found || []
+        const same = (browser, found) => browser.name.toLowerCase().indexOf(found.name.toLowerCase()) >= 0
+        const paired = browsers.map(browser => Object.assign({}, here.find(found => same(browser, found)), browser, { "paired": true, "program": (here.find(found => same(browser, found)) || browser).name }))
+        return paired.concat(here.filter(found => !browsers.some(browser => same(browser, found))).map(found => Object.assign({ "paired": false, "program": found.name }, found)))
+    }
     property bool loaded: false
     property var removing: null
     property string removeName: ""
@@ -22,7 +28,31 @@ FocusScope {
     }
 
     function pairedText(browser) {
-        return qsTr("Paired %1").arg(new Date(Number(browser.added)).toLocaleString(dateLocale, "d MMM yyyy"))
+        return qsTr("Connected since %1").arg(new Date(Number(browser.added)).toLocaleString(dateLocale, "d MMM yyyy"))
+    }
+
+    function stateText(browser) {
+        if (browser.apart) {
+            return qsTr("%1 is installed as a %2, which keeps it apart from other programs, so Tessera cannot connect to it. Install %1 in the ordinary way to use Tessera in it.").arg(browser.name).arg(browser.apart === "snap" ? "Snap" : "Flatpak")
+        }
+        if (browser.paired && browser.state !== "missing") {
+            return pairedText(browser)
+        }
+        if (browser.state === "installed") {
+            return browser.program === asked ? qsTr("Added, waiting for you to allow it.") : qsTr("The extension is there. Open it from the browser’s toolbar to connect it.")
+        }
+        if (browser.program === asked) {
+            return qsTr("%1 asks whether to add the extension. Confirm it there.").arg(browser.name)
+        }
+        if (browser.paired) {
+            return qsTr("The extension is no longer in this browser.")
+        }
+        return browser.installs ? qsTr("Tessera fills passwords here once the extension is added.") : qsTr("The extension for this browser is coming.")
+    }
+
+    function install(browser) {
+        asked = browser.program
+        main.api.installExtension(browser.program)
     }
 
     function askRemove(browser) {
@@ -57,6 +87,7 @@ FocusScope {
         removeDialog.close()
         removing = null
         removingId = ""
+        asked = ""
         if (visible) {
             browsers = []
             reload()
@@ -65,6 +96,15 @@ FocusScope {
         }
     }
     Keys.onEscapePressed: closeRequested()
+
+    Connections {
+        target: page.main
+        function onActiveChanged() {
+            if (page.main.active && page.visible) {
+                main.api.lookForExtension()
+            }
+        }
+    }
 
     Connections {
         target: page.main.api
@@ -78,6 +118,17 @@ FocusScope {
             } else if (screen === "browserRemoved") {
                 page.removed(JSON.parse(data))
             }
+        }
+    }
+
+    Timer {
+        objectName: "browsersFollow"
+        interval: 2000
+        repeat: true
+        running: page.visible && page.asked.length > 0 && !page.rows.some(browser => browser.paired && browser.program === page.asked && browser.state !== "missing")
+        onTriggered: {
+            page.main.api.loadBrowsers()
+            page.main.api.lookForExtension()
         }
     }
 
@@ -106,12 +157,12 @@ FocusScope {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 height: Math.min(parent.height, implicitHeight)
-                visible: page.loaded && page.browsers.length > 0
+                visible: page.loaded && page.rows.length > 0
                 spacing: theme.spaceL
                 Label {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
-                    text: qsTr("To pair another browser, open the Tessera extension in it.")
+                    text: qsTr("Tessera fills passwords in the browsers that are connected here.")
                     color: theme.placeholderText
                     font.pixelSize: theme.fontSmall
                 }
@@ -135,7 +186,7 @@ FocusScope {
                         clip: true
                         ScrollBar.vertical: TesseraScrollBar { parent: browsersCard; x: parent.width + theme.spaceXs; height: parent.height }
                         spacing: 0
-                        model: page.browsers
+                        model: page.rows
                         delegate: Rectangle {
                             required property var modelData
                             required property int index
@@ -168,16 +219,25 @@ FocusScope {
                                         elide: Text.ElideRight
                                     }
                                     Label {
-                                        objectName: "browserPaired:" + modelData.name
+                                        objectName: "browserState:" + modelData.name
                                         Layout.fillWidth: true
-                                        elide: Text.ElideRight
-                                        text: page.pairedText(modelData)
+                                        wrapMode: Text.WordWrap
+                                        text: page.stateText(modelData)
                                         color: theme.placeholderText
                                         font.pixelSize: theme.fontSmall
                                     }
                                 }
                                 OverlayButton {
+                                    objectName: "installExtension:" + modelData.name
+                                    visible: modelData.installs === true && (modelData.state === "missing" || !modelData.paired && modelData.state === "unknown")
+                                    compact: true
+                                    text: qsTr("Add to %1").arg(modelData.program)
+                                    Accessible.name: qsTr("Add to %1").arg(modelData.program)
+                                    onClicked: page.install(modelData)
+                                }
+                                OverlayButton {
                                     objectName: "removeBrowser:" + modelData.name
+                                    visible: modelData.paired
                                     compact: true
                                     variant: "danger"
                                     enabled: page.removingId.length === 0
@@ -192,7 +252,7 @@ FocusScope {
                                 anchors.bottom: parent.bottom
                                 height: 1
                                 color: theme.mid
-                                visible: index < page.browsers.length - 1
+                                visible: index < page.rows.length - 1
                             }
                         }
                     }
@@ -201,7 +261,7 @@ FocusScope {
 
             TesseraBusyIndicator {
                 objectName: "browsersLoading"
-                visible: !page.loaded && page.loadError.length === 0
+                visible: (!page.loaded || page.rows.length === 0 && page.extension === null) && page.loadError.length === 0
                 running: visible
                 anchors.centerIn: parent
                 width: 24
@@ -210,14 +270,10 @@ FocusScope {
 
             EmptyState {
                 objectName: "browsersEmpty"
-                visible: page.loaded && page.browsers.length === 0
+                visible: page.loaded && page.extension !== null && page.rows.length === 0
                 anchors.fill: parent
                 iconName: "globe"
-                text: page.installed ? qsTr("The Tessera extension is in %1. Open it from the browser’s toolbar, and Tessera asks here whether to allow it.").arg(page.extension.browsers.join(", "))
-                    : qsTr("No browsers are paired. Open the Tessera extension in your browser to pair it.")
-                actionText: page.installed ? "" : qsTr("How to install it")
-                actionObjectName: "browsersInstall"
-                onActionTriggered: main.api.openUrl("https://github.com/andrew528i/tessera/blob/master/docs/browser.md")
+                text: qsTr("No browser was found on this computer. Tessera looks again when you come back to this page.")
             }
 
             EmptyState {

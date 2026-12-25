@@ -16,7 +16,7 @@ import urllib.request
 from fido2.server import Fido2Server
 from fido2.webauthn import AttestedCredentialData, PublicKeyCredentialRpEntity, PublicKeyCredentialUserEntity, ResidentKeyRequirement, UserVerificationRequirement
 
-from e2e import Daemon, Marionette, firefox_profile, install_manifests, wait
+from e2e import Daemon, Marionette, add_extension, firefox_profile, install_manifests, wait
 from real_sites import CHROMIUM_ID, Chromium, Firefox, WebSocket, devtools_ready, pair_firefox
 
 PORT = 8790
@@ -702,7 +702,7 @@ def main():
             if langpack.exists():
                 m.call("Addon:Install", path=str(langpack), temporary=True)
                 time.sleep(3)
-            m.call("Addon:Install", path=arguments.extension, temporary=True)
+            add_extension(m, arguments.extension)
             time.sleep(2)
             pair_firefox(m, desk)
             run = FirefoxRun(Firefox(m), desk, arguments.password, shots, f"firefox-{arguments.language}{'-dark' if arguments.dark else ''}", messages)

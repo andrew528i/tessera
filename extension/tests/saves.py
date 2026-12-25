@@ -68,6 +68,26 @@ def main():
         if shown:
             b().press_notice(english("notNow"))
 
+    def change_nameless():
+        walk.clear(FRESH)
+        walk.login("Carl", "carl@example.com", "saves-Carl-1", FRESH)
+        kept = walk.login("Without a name", None, "saves-Plain-1", FRESH)
+        fresh("identifier.html")
+        walk.click("document.querySelector('input')")
+        walk.seen(lambda view: "Carl" in view["rows"])
+        walk.pick(walk.seen()["rows"].index("Carl"))
+        time.sleep(1)
+        fresh("change.html")
+        for field, text in (("current", "saves-Plain-1"), ("new", "saves-Plain-2"), ("confirm", "saves-Plain-2")):
+            walk.type_into(field, text)
+        walk.click("submit")
+        shown = walk.asked(update("Without a name"))
+        walk.check("a login without a username is named by its title, not by the account used before", shown, b().notice())
+        if shown:
+            b().press_notice(english("updatePassword"))
+            walk.asked(english("updatedTitle"))
+            walk.check("and it gets no name of another account", walk.stored(kept) == "saves-Plain-2" and [entry["username"] for entry in walk.entries(FRESH)].count("carl@example.com") == 1, walk.entries(FRESH))
+
     def nameless():
         walk.clear(FRESH)
         kept = walk.login("Only login", NAME, "saves-Good-1", FRESH)
@@ -160,7 +180,7 @@ def main():
         walk.check("the right password typed next takes the old question away", notice is None, notice)
 
     made = [("generated older", generated_older)] if walk.arguments.older else [("generated over existing", generated_over_existing), ("generated ignored", generated_ignored)]
-    walk.run([("buttons", buttons), ("keyboard", keyboard), ("not yet", not_yet), ("over existing", over_existing), ("nameless", nameless), *made, ("failed", failed)])
+    walk.run([("buttons", buttons), ("keyboard", keyboard), ("not yet", not_yet), ("over existing", over_existing), ("change nameless", change_nameless), ("nameless", nameless), *made, ("failed", failed)])
 
 
 if __name__ == "__main__":

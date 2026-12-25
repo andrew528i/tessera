@@ -280,14 +280,15 @@ async function judgeSubmission(message, sender) {
   }
   const record = typedName ? null : await signIn(tabId);
   const known = record && (await sameSite(origin, record.origin)) ? (record.entry ? record.entry.username : record.name) : null;
-  const username = typedName || known || null;
-  const save = fresh && password ? { username, password: fresh, current: password, changing: true } : { username, password: fresh || password, signup: Boolean(fresh) };
+  const save = fresh && password
+    ? { username: typedName || null, password: fresh, current: password, changing: true }
+    : { username: typedName || known || null, password: fresh || password, signup: Boolean(fresh) };
   if (message.held) {
-    await keep("held", tabId, { origin, save, at: Date.now() });
+    await keep("held", tabId, { origin, save, known, at: Date.now() });
     return null;
   }
   await keep("held", tabId, null);
-  await decide(tabId, origin, save);
+  await decide(tabId, origin, save, { known });
   return null;
 }
 
@@ -299,24 +300,24 @@ async function judgeHeld(tabId, wanted) {
   const held = await session("held", tabId);
   await keep("held", tabId, null);
   if (wanted && held && Date.now() - held.at < HELD_MILLIS) {
-    await decide(tabId, held.origin, held.save);
+    await decide(tabId, held.origin, held.save, held);
   }
   return null;
 }
 
-async function decide(tabId, origin, save, answers = null) {
+async function decide(tabId, origin, save, { known = null, answers = null } = {}) {
   const username = save.username ?? "";
   const checked = await ask({ op: "save_check", origin, save });
   const found = checked.ok;
   if (checked.error === "locked") {
-    await announce(tabId, origin, { kind: "locked", username, save }, answers);
+    await announce(tabId, origin, { kind: "locked", username, save, known }, answers);
     return;
   }
   if (!found) {
     return;
   }
   if (save.changing && !found.entry) {
-    await decide(tabId, origin, { ...save, changing: false, current: null }, answers);
+    await decide(tabId, origin, { ...save, username: save.username ?? known, changing: false, current: null }, { answers });
     return;
   }
   if (found.entry && !found.same) {
@@ -370,7 +371,7 @@ async function retried(message, sender) {
   if (shown.next) {
     await store(tabId, shown.origin, { ...shown.next.question, id: shown.id }, shown.next.update);
   } else {
-    await decide(tabId, shown.origin, shown.save, shown.id);
+    await decide(tabId, shown.origin, shown.save, { known: shown.known, answers: shown.id });
     await settleQuestion(tabId, shown.id);
   }
   return { done: true };

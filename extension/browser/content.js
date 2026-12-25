@@ -19,6 +19,7 @@
   const HELD_POLL_MILLIS = 400;
   const SEEN_MILLIS = 1500;
   const CODE_BOXES = 4;
+  const FRAME_EDGE = 16;
   const LIKELY = /pass|login|log-in|signin|sign-in|user|email|e-mail|mail|account|ident|phone|otp|one-time|2fa|code|card|cc-|cvc|cvv|csc|expir|логин|почт|пароль|карт|passwort|kennwort|benutzer|correo|contraseña|tarjeta|mot de passe|identifiant|carte|utente|carta|hasło|karta|senha|cartão|パスワード|メール|カード/i;
   globalThis.tesseraRetire?.();
   document.querySelectorAll("tessera-inline").forEach((left) => left.remove());
@@ -76,6 +77,7 @@
     explained: null,
     clicked: false,
     judged: null,
+    framed: null,
     invited: null,
     asked: false,
     highlightKey: null,
@@ -108,7 +110,7 @@
       return reply.generate || reply.problem ? "generate" : null;
     }
     if (role && (role.startsWith("card_") || role.startsWith("billing_"))) {
-      return reply.cards > 0 ? "card" : null;
+      return reply.cards > 0 || role.startsWith("card_") ? "card" : null;
     }
     return null;
   }
@@ -116,6 +118,9 @@
   function explains(role, reply) {
     if (reply.problem) {
       return reply.problem;
+    }
+    if (role.startsWith("card_") && !reply.locked && !reply.cards) {
+      return "no_cards";
     }
     return LOGIN_ROLES.has(role) && !reply.locked && !reply.logins && !reply.continued ? (reply.never ? "never" : "empty") : null;
   }
@@ -159,10 +164,12 @@
         state.planned = [];
         state.offers.clear();
         state.known.clear();
-        leave();
+        if (!state.framed) {
+          leave();
+        }
         return;
       }
-      const reply = await runtime.sendMessage({ op: "inline", form: page.form, document: page.document, signature: page.signature });
+      const reply = await runtime.sendMessage({ op: "inline", form: page.form, opened: page.opened, signature: page.signature });
       state.retry = !reply || Boolean(reply.retry);
       state.retried = Date.now();
       state.locked = Boolean(reply?.locked);
@@ -252,15 +259,28 @@
     return new DOMRect(outer.left + box.left, outer.top + box.top, box.width, box.height);
   }
 
+  function framedBox({ frame, place, box }) {
+    const outer = frame.getBoundingClientRect();
+    if (!place) {
+      return outer;
+    }
+    const left = Math.min(Math.max(outer.left + place.left + box.left, outer.left), outer.right);
+    const top = Math.min(Math.max(outer.top + place.top + box.top, outer.top), outer.bottom);
+    const lower = Math.min(top + box.height, outer.bottom);
+    const bottom = outer.bottom - lower <= FRAME_EDGE ? outer.bottom : lower;
+    return new DOMRect(left, top, Math.min(box.width, outer.right - left), bottom - top);
+  }
+
   function place() {
-    if (!state.field) {
+    const anchor = state.framed?.frame ?? state.field;
+    if (!anchor) {
       return;
     }
-    if (!state.field.isConnected) {
+    if (!anchor.isConnected) {
       leave();
       return;
     }
-    const box = frameBox(state.field);
+    const box = state.framed ? framedBox(state.framed) : frameBox(state.field);
     if (state.menu) {
       const left = Math.max(8, Math.min(box.left, innerWidth - MENU_WIDTH - 16));
       const room = { below: innerHeight - box.bottom - 14, above: box.top - 14 };
@@ -349,14 +369,16 @@
 
   function closeMenu() {
     if (state.menu) {
+      const token = state.token;
       state.menu.remove();
       state.menu = null;
+      state.framed = null;
       state.token = null;
       state.shownAt = 0;
       state.highlightKey = null;
       state.highlighted = false;
       state.queued = [];
-      runtime.sendMessage({ op: "page-close" }).catch(() => {});
+      runtime.sendMessage({ op: "page-close", token }).catch(() => {});
     }
   }
 
@@ -375,38 +397,71 @@
     const field = state.field;
     try {
       const token = crypto.randomUUID();
-      const reply = await runtime.sendMessage({ op: "menu", token, anchor: offer.index, kind: offer.offer, role: offer.role, document: globalThis.tesseraDocument });
+      const reply = await runtime.sendMessage({ op: "menu", token, anchor: offer.index, kind: offer.offer, role: offer.role, opened: globalThis.tesseraDocument });
       if (!reply?.ok || state.menu || state.field !== field) {
         return;
       }
-      state.token = token;
-      const menu = document.createElement("iframe");
-      menu.src = `${runtime.getURL("menu.html")}#${token}`;
-      menu.title = "Tessera";
-      menu.style.width = `${MENU_WIDTH}px`;
-      menu.style.height = `${MENU_HEIGHT.least}px`;
-      state.menuHeight = MENU_HEIGHT.least;
-      menu.addEventListener("load", () => {
-        state.shownAt = performance.now();
-        const queued = state.queued;
-        state.queued = [];
-        if (state.highlightKey && !queued.some((message) => message.key?.startsWith("Arrow"))) {
-          queued.unshift({ op: "menu-key", key: state.highlightKey });
-          state.highlighted = true;
-        }
-        queued.forEach(tell);
-      });
-      state.menu = menu;
-      attach();
-      shadow.append(menu);
-      place();
-      follow(menu);
+      mount(token);
     } finally {
       state.opening = false;
       if (state.field && state.field !== field) {
         invite();
       }
     }
+  }
+
+  function openFramed(message) {
+    const frame = deepActive();
+    if (frame?.localName !== "iframe") {
+      return null;
+    }
+    if (!frame.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || (!message.known && state.explained === "no_cards")) {
+      return false;
+    }
+    state.explained = message.known ? state.explained : "no_cards";
+    closeMenu();
+    state.field = null;
+    state.invited = null;
+    state.asked = true;
+    state.framed = { frame, place: message.place, box: message.box };
+    mount(message.token);
+    return true;
+  }
+
+  function fromFrame(message) {
+    if (!state.framed || message.token !== state.token) {
+      return;
+    }
+    if (message.op === "frame-key") {
+      steer(message.key);
+    } else if (message.op === "frame-dismiss" || deepActive() !== host) {
+      closeMenu();
+    }
+  }
+
+  function mount(token) {
+    state.token = token;
+    const menu = document.createElement("iframe");
+    menu.src = `${runtime.getURL("menu.html")}#${token}`;
+    menu.title = "Tessera";
+    menu.style.width = `${MENU_WIDTH}px`;
+    menu.style.height = `${MENU_HEIGHT.least}px`;
+    state.menuHeight = MENU_HEIGHT.least;
+    menu.addEventListener("load", () => {
+      state.shownAt = performance.now();
+      const queued = state.queued;
+      state.queued = [];
+      if (state.highlightKey && !queued.some((message) => message.key?.startsWith("Arrow"))) {
+        queued.unshift({ op: "menu-key", key: state.highlightKey });
+        state.highlighted = true;
+      }
+      queued.forEach(tell);
+    });
+    state.menu = menu;
+    attach();
+    shadow.append(menu);
+    place();
+    follow(menu);
   }
 
   function closeNotice() {
@@ -784,7 +839,7 @@
 
   function typed(event) {
     if (event.isTrusted) {
-      globalThis.tesseraTyped = performance.now();
+      globalThis.tesseraTyped = Date.now();
       globalThis.tesseraTypedFields ??= new WeakSet();
       globalThis.tesseraTypedFields.add(event.composedPath()[0]);
     }
@@ -910,6 +965,12 @@
     if (message?.op === "size" && state.menu && message.token === state.token) {
       state.menuHeight = Math.round(Math.min(MENU_HEIGHT.most, Math.max(MENU_HEIGHT.least, message.height)));
       place();
+    } else if (message?.op === "frame-tabbed") {
+      reply(performance.now() - gesture.tabbed < GESTURE_MILLIS);
+    } else if (message?.op === "frame-menu" && typeof message.token === "string") {
+      reply(openFramed(message));
+    } else if (["frame-key", "frame-left", "frame-dismiss"].includes(message?.op)) {
+      fromFrame(message);
     } else if (message?.op === "code-filled" && typeof message.title === "string") {
       closeMenu();
       codeFilled(message);
@@ -921,14 +982,15 @@
       }
     } else if (message?.op === "highlight" && state.menu && message.token === state.token) {
       state.highlighted = true;
-    } else if (message?.op === "close") {
+    } else if (message?.op === "close" && message.token === state.token) {
       const field = state.field;
+      const frame = state.framed?.frame;
       if (field) {
         dismissed.add(field);
       }
       closeMenu();
       if (!message.filled) {
-        field?.focus();
+        (field ?? frame)?.focus();
       }
     }
     return false;

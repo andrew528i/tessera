@@ -11,7 +11,7 @@ function report() {
   const list = node("list");
   const last = list.lastElementChild;
   const rows = last ? last.getBoundingClientRect().bottom + list.scrollTop + parseFloat(getComputedStyle(list).paddingBottom) + 1 : 0;
-  const height = Math.ceil(list.hidden || !last ? document.querySelector(".bar").offsetHeight + node("state").scrollHeight + 10 : rows);
+  const height = Math.ceil(list.hidden || !last ? document.querySelector(".bar").offsetHeight + node("frame").offsetHeight + node("state").scrollHeight + 10 : rows);
   extension.runtime.sendMessage({ op: "menu-size", token, height }).catch(() => {});
 }
 
@@ -20,13 +20,6 @@ function show(state, value) {
   node("list").hidden = true;
   showState(state, value);
   report();
-}
-
-function cardTile() {
-  const box = element("span", "tile");
-  box.style.background = tileColor("card");
-  box.append(icon("card"));
-  return box;
 }
 
 function keyTile() {
@@ -71,6 +64,8 @@ async function choose(item) {
     const reply = await extension.runtime.sendMessage({ op: "menu-choose", token, id: item.id });
     if (reply?.error === "locked") {
       waitForUnlock();
+    } else if (reply?.error === "by_hand") {
+      showByHand(item);
     } else if (reply?.error) {
       show(reply.error);
     } else if (!reply?.ok) {
@@ -81,6 +76,37 @@ async function choose(item) {
   } finally {
     menu.busy = false;
   }
+}
+
+async function copyCard(item, field, hint, copied) {
+  const reply = await extension.runtime.sendMessage({ op: "menu-copy", token, id: item.id, field }).catch(() => null);
+  const done = Boolean(reply?.ok) && copyText(reply.ok);
+  if (done) {
+    extension.runtime.sendMessage({ op: "forget", value: reply.ok }).catch(() => {});
+  }
+  hint.textContent = done ? `${text(copied)} ${text("clearsSoon", String(CLEAR_SECONDS))}` : text("copyFailed");
+  hint.hidden = false;
+  report();
+}
+
+function showByHand(item) {
+  show("by_hand");
+  const hint = element("p", "hint");
+  hint.hidden = true;
+  const buttons = CARD_VALUES.map(([field, glyph, label, copied]) => {
+    const button = element("button", "secondary copy", text(label));
+    button.type = "button";
+    button.dataset.field = field;
+    button.prepend(icon(glyph));
+    button.addEventListener("click", (event) => {
+      if (event.isTrusted && menu.seen) {
+        copyCard(item, field, hint, copied);
+      }
+    });
+    return button;
+  });
+  node("state").append(...buttons, hint);
+  report();
 }
 
 function render(items, details) {
@@ -214,6 +240,8 @@ async function load() {
     return;
   }
   node("site").textContent = reply.site;
+  node("frame").textContent = reply.frame ? text("cardFrame", reply.frame, reply.site) : "";
+  node("frame").hidden = !reply.frame;
   if (reply.locked) {
     waitForUnlock();
     return;
@@ -226,7 +254,7 @@ async function load() {
       show("no_cards");
       return;
     }
-    render(cards, (card) => [card.last ? `•••• ${card.last}` : "", card.expiry ?? ""].filter(Boolean).join(" · "));
+    render(cards, cardDetails);
   } else {
     const first = (login) => login.id === reply.continued;
     const ordered = [...reply.logins].sort((left, right) => first(right) - first(left));

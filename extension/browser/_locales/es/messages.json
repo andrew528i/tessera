@@ -546,5 +546,43 @@
   },
   "websiteInvalid": {
     "message": "El sitio web debe ser una dirección web, como example.com."
+  },
+  "byHandTitle": {
+    "message": "Este formulario no se puede rellenar"
+  },
+  "byHandBody": {
+    "message": "Copia aquí cada dato y pégalo en el formulario."
+  },
+  "copyCardNumber": {
+    "message": "Copiar número de tarjeta"
+  },
+  "copyCardExpiry": {
+    "message": "Copiar fecha de caducidad"
+  },
+  "copyCardCode": {
+    "message": "Copiar código de seguridad"
+  },
+  "copiedCardNumber": {
+    "message": "Número de tarjeta copiado."
+  },
+  "copiedCardExpiry": {
+    "message": "Fecha de caducidad copiada."
+  },
+  "copiedCardCode": {
+    "message": "Código de seguridad copiado."
+  },
+  "yourCards": {
+    "message": "Tus tarjetas"
+  },
+  "cardFrame": {
+    "message": "La tarjeta se envía a $SITE$, el formulario de pago dentro de $PAGE$.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "page": {
+        "content": "$2"
+      }
+    }
   }
 }

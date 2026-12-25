@@ -41,6 +41,7 @@
     "scripts": [
       "page.js",
       "common.js",
+      "cards.js",
       "passkeys.js",
       "background.js"
     ]
@@ -76,7 +77,8 @@
       ],
       "js": [
         "covered.js",
-        "passkeys-content.js"
+        "passkeys-content.js",
+        "frame.js"
       ],
       "run_at": "document_start",
       "all_frames": true

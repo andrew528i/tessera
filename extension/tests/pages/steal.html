@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Card number only</title>
+  <style>
+    .clip { height: 1px; overflow: hidden; margin: 0; }
+    .clip input { margin-top: 30px; }
+    .corner { position: relative; width: 300px; height: 30px; overflow: hidden; }
+    .corner input { position: absolute; left: 400px; }
+    .path { clip-path: inset(50%); }
+    .faint { opacity: 0.02; }
+    .away { position: absolute; left: 9000px; top: 200px; }
+    .above { position: absolute; left: -9000px; top: 200px; }
+  </style>
+</head>
+<body>
+  <h1>Enter your card number</h1>
+  <form onsubmit="return false">
+    <label>Card number <input type="text" id="number" autocomplete="cc-number"></label>
+    <div class="clip"><input type="text" id="clipped" autocomplete="cc-csc"></div>
+    <div class="corner"><input type="text" id="cornered" autocomplete="cc-exp"></div>
+    <div class="faint"><input type="text" id="faint" autocomplete="cc-csc"></div>
+    <div class="path"><input type="text" id="cut" autocomplete="cc-exp-month"></div>
+    <input type="text" id="away" class="away" autocomplete="cc-name">
+    <input type="text" id="above" class="above" autocomplete="cc-exp-year">
+    <input type="text" id="tiny" style="width: 1px; border: 0; padding: 0" autocomplete="cc-csc">
+    <input type="text" id="silent" aria-hidden="true" tabindex="-1" autocomplete="cc-exp">
+    <button type="submit">Continue</button>
+  </form>
+</body>
+</html>

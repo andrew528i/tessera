@@ -61,6 +61,7 @@ pub enum Command {
     Judge { origin: String, page: Page, previous: Option<String> },
     Fill { token: Secret, origin: String, id: Id, page: Page, anchor: Option<usize>, code: bool },
     FillCard { token: Secret, origin: String, id: Id, page: Page, anchor: Option<usize> },
+    CardValue { token: Secret, id: Id, field: CopiedCard },
     Passkeys { token: Secret, origin: String, request: String, create: bool, top_origin: Option<String>, related: Option<String> },
     PasskeySign { token: Secret, origin: String, id: Id, request: String, top_origin: Option<String>, credential: Option<String>, related: Option<String> },
     PasskeyCreate { token: Secret, origin: String, request: String, top_origin: Option<String>, related: Option<String> },
@@ -82,6 +83,14 @@ impl Copied {
             Self::Code => "code",
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CopiedCard {
+    Number,
+    Expiry,
+    Code,
 }
 
 #[derive(Deserialize)]
@@ -106,6 +115,7 @@ enum Message {
     Judge { origin: String, form: Form, #[serde(default)] previous: Option<String> },
     Fill { token: Secret, origin: String, id: Id, form: Form, #[serde(default)] anchor: Option<usize>, #[serde(default)] code: bool },
     FillCard { token: Secret, origin: String, id: Id, form: Form, #[serde(default)] anchor: Option<usize> },
+    CardValue { token: Secret, id: Id, field: CopiedCard },
     Passkeys { token: Secret, origin: String, request: String, #[serde(default)] create: bool, #[serde(default)] top_origin: Option<String>, #[serde(default)] related: Option<String> },
     PasskeySign { token: Secret, origin: String, id: Id, request: String, #[serde(default)] top_origin: Option<String>, #[serde(default)] credential: Option<String>, #[serde(default)] related: Option<String> },
     PasskeyCreate { token: Secret, origin: String, request: String, #[serde(default)] top_origin: Option<String>, #[serde(default)] related: Option<String> },
@@ -217,6 +227,8 @@ pub struct Filled {
 #[derive(Debug, Serialize)]
 pub struct Value {
     pub index: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub role: Option<&'static str>,
     pub kind: &'static str,
     pub value: Secret,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -295,6 +307,7 @@ pub fn parse(bytes: &[u8]) -> Result<Command, Refusal> {
         Message::Search { token, query } if !query.trim().is_empty() && query.chars().count() <= MAX_QUERY => Command::Search { token: checked_token(token)?, query },
         Message::Search { .. } => return Err(Refusal::Invalid),
         Message::Value { token, id, field } => Command::Value { token: checked_token(token)?, id, field },
+        Message::CardValue { token, id, field } => Command::CardValue { token: checked_token(token)?, id, field },
         Message::Icons { token, hosts } if hosts.len() <= MAX_HOSTS && hosts.iter().all(|host| tessera_core::site::origin(&format!("https://{host}")).is_some()) => {
             Command::Icons { token: checked_token(token)?, hosts }
         }
@@ -555,6 +568,9 @@ mod tests {
         assert!(matches!(command(&with_token(r#"{"op":"cards"}"#)), Ok(Command::Cards { .. })));
         assert!(matches!(command(&with_token(r#"{"op":"keep_generated","origin":"https://github.com","password":"made-Secret-1"}"#)), Ok(Command::KeepGenerated { .. })));
         assert!(command(&with_token(r#"{"op":"keep_generated","origin":"https://github.com","password":""}"#)).is_err());
+        let id = Id([7; 16]);
+        assert!(matches!(command(&with_token(&format!(r#"{{"op":"card_value","id":"{id}","field":"number"}}"#))), Ok(Command::CardValue { field: CopiedCard::Number, .. })));
+        assert!(command(&with_token(&format!(r#"{{"op":"card_value","id":"{id}","field":"pin"}}"#))).is_err());
         assert!(matches!(command(&with_token(&format!(r#"{{"op":"used","id":"{}"}}"#, Id([7; 16])))), Ok(Command::Used { .. })));
         assert_eq!(command(&with_token(r#"{"op":"used","id":"github"}"#)).unwrap_err(), Refusal::Invalid, "only a real entry id is marked as used");
         let save = r#""save":{"username":"alex","password":"typed-Secret-1","signup":true}"#;

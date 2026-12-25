@@ -546,5 +546,43 @@
   },
   "websiteInvalid": {
     "message": "Witryna musi być adresem internetowym, np. example.com."
+  },
+  "byHandTitle": {
+    "message": "Tego formularza nie można wypełnić"
+  },
+  "byHandBody": {
+    "message": "Skopiuj tutaj każdą wartość i wklej ją do formularza."
+  },
+  "copyCardNumber": {
+    "message": "Kopiuj numer karty"
+  },
+  "copyCardExpiry": {
+    "message": "Kopiuj datę ważności"
+  },
+  "copyCardCode": {
+    "message": "Kopiuj kod zabezpieczający"
+  },
+  "copiedCardNumber": {
+    "message": "Skopiowano numer karty."
+  },
+  "copiedCardExpiry": {
+    "message": "Skopiowano datę ważności."
+  },
+  "copiedCardCode": {
+    "message": "Skopiowano kod zabezpieczający."
+  },
+  "yourCards": {
+    "message": "Twoje karty"
+  },
+  "cardFrame": {
+    "message": "Karta trafi do $SITE$, formularza płatności na stronie $PAGE$.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "page": {
+        "content": "$2"
+      }
+    }
   }
 }

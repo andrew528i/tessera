@@ -58,26 +58,30 @@ async function ask(message) {
   }
 }
 
-async function inPage(tabId, ...args) {
+async function inFrame(tabId, frameId, ...args) {
   try {
-    const [frame] = await extension.scripting.executeScript({ target: { tabId, frameIds: [0] }, func: tesseraPage, args });
+    const [frame] = await extension.scripting.executeScript({ target: { tabId, frameIds: [frameId] }, func: tesseraPage, args });
     return frame?.result;
   } catch {
     return undefined;
   }
 }
 
+function inPage(tabId, ...args) {
+  return inFrame(tabId, 0, ...args);
+}
+
 const SETTLE_POLL_MILLIS = 150;
 const SETTLE_MOST_MILLIS = 2000;
 
-async function settledPage(tabId, origin, document) {
+async function settled(read) {
   const deadline = Date.now() + SETTLE_MOST_MILLIS;
   let last = null;
   let steady = 0;
   while (Date.now() < deadline) {
     await new Promise((done) => setTimeout(done, SETTLE_POLL_MILLIS));
-    const page = await inPage(tabId, "describe");
-    if (!page || page.origin !== origin || page.document !== document) {
+    const page = await read();
+    if (!page) {
       return null;
     }
     steady = last && page.signature === last.signature ? steady + 1 : 0;
@@ -87,6 +91,13 @@ async function settledPage(tabId, origin, document) {
     }
   }
   return last;
+}
+
+function settledPage(tabId, origin, opened) {
+  return settled(async () => {
+    const page = await inPage(tabId, "describe");
+    return page?.origin === origin && page.opened === opened ? page : null;
+  });
 }
 
 function phoneLike(text) {
@@ -101,48 +112,30 @@ async function needsPhone(origin, login, page) {
   return Boolean(judged.ok?.roles.includes("username"));
 }
 
-function fillRequest(origin, login, page, anchor, card) {
-  const form = card ? page.form : { ...page.form, phone_logins: phoneLike(login.username) };
-  const request = card ? { op: "fill_card", origin, id: login.id, form } : { op: "fill", origin, id: login.id, form, code: Boolean(login.totp) };
+function fillRequest(origin, login, page, anchor) {
+  const request = { op: "fill", origin, id: login.id, form: { ...page.form, phone_logins: phoneLike(login.username) }, code: Boolean(login.totp) };
   if (anchor !== null && anchor < page.form.fields.length) {
     request.anchor = anchor;
   }
   return request;
 }
 
-async function fillTab(tabId, origin, login, { anchor = null, card = false, document = null } = {}) {
-  let page = await inPage(tabId, "describe");
-  if (!page || page.origin !== origin || (document && page.document !== document)) {
+async function fillTab(tabId, origin, login, { anchor = null, opened = null } = {}) {
+  const page = await inPage(tabId, "describe");
+  if (!page || page.origin !== origin || (opened && page.opened !== opened)) {
     return "changed";
   }
-  const reply = await ask(fillRequest(origin, login, page, anchor, card));
+  const reply = await ask(fillRequest(origin, login, page, anchor));
   if (reply.error) {
     return reply.error;
   }
-  if (!reply.ok?.values?.length) {
+  const values = reply.ok?.values ?? [];
+  if (!values.length) {
     const reason = reply.ok?.reason ?? "failed";
-    return reason === "no_form" && !card && (await needsPhone(origin, login, page)) ? "needs_phone" : reason;
+    return reason === "no_form" && (await needsPhone(origin, login, page)) ? "needs_phone" : reason;
   }
-  let values = reply.ok.values;
-  const first = values.filter((value) => value.first);
-  if (first.length && first.length < values.length) {
-    if ((await inPage(tabId, "fill", origin, page.signature, first)) !== true) {
-      return "changed";
-    }
-    const settled = await settledPage(tabId, origin, page.document);
-    if (!settled) {
-      return "changed";
-    }
-    const again = await ask(fillRequest(origin, login, settled, null, card));
-    if (again.error) {
-      return again.error;
-    }
-    values = again.ok?.values ?? [];
-    page = settled;
-    values = values.filter((value) => !value.first);
-  }
-  if (values.length && (await inPage(tabId, "fill", origin, page.signature, values)) !== true) {
+  if ((await inPage(tabId, "fill", origin, page.signature, values)) !== true) {
     return "changed";
   }
-  return reply.ok.values.some((value) => value.kind === "password") ? "filled" : "partly";
+  return values.some((value) => value.kind === "password") ? "filled" : "partly";
 }

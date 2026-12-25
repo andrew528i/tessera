@@ -546,5 +546,43 @@
   },
   "websiteInvalid": {
     "message": "O site precisa ser um endereço da web, como example.com."
+  },
+  "byHandTitle": {
+    "message": "Este formulário não pode ser preenchido"
+  },
+  "byHandBody": {
+    "message": "Copie cada valor aqui e cole no formulário."
+  },
+  "copyCardNumber": {
+    "message": "Copiar número do cartão"
+  },
+  "copyCardExpiry": {
+    "message": "Copiar data de validade"
+  },
+  "copyCardCode": {
+    "message": "Copiar código de segurança"
+  },
+  "copiedCardNumber": {
+    "message": "Número do cartão copiado."
+  },
+  "copiedCardExpiry": {
+    "message": "Data de validade copiada."
+  },
+  "copiedCardCode": {
+    "message": "Código de segurança copiado."
+  },
+  "yourCards": {
+    "message": "Seus cartões"
+  },
+  "cardFrame": {
+    "message": "O cartão vai para $SITE$, o formulário de pagamento dentro de $PAGE$.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "page": {
+        "content": "$2"
+      }
+    }
   }
 }

@@ -39,6 +39,41 @@ function tesseraPage(mode, origin, signature, values) {
     }
     return field.checkVisibility({ opacityProperty: true, visibilityProperty: true });
   };
+  const veiled = (field) => {
+    if (field.getAttribute("aria-hidden") === "true") {
+      return true;
+    }
+    const view = field.ownerDocument.defaultView;
+    let { left, top: upper, right, bottom } = field.getBoundingClientRect();
+    if (left >= view.innerWidth) {
+      return true;
+    }
+    let opacity = 1;
+    let loose = "";
+    for (let node = field; node && node !== node.ownerDocument.body && node !== node.ownerDocument.documentElement; node = node.parentElement ?? node.getRootNode().host) {
+      const look = view.getComputedStyle(node);
+      opacity *= Number(look.opacity);
+      if (opacity < 0.1 || /inset\((50|100)%/.test(look.clipPath) || (look.position === "absolute" && /^rect\(([01]px)(, [01]px){3}\)$/.test(look.clip))) {
+        return true;
+      }
+      const holds = look.transform !== "none" || (loose === "absolute" && look.position !== "static") || !loose;
+      if (node !== field && holds && `${look.overflowX}${look.overflowY}` !== "visiblevisible") {
+        const edge = node.getBoundingClientRect();
+        if (/hidden|clip/.test(`${look.overflowX}${look.overflowY}`)) {
+          [left, upper, right, bottom] = [Math.max(left, edge.left), Math.max(upper, edge.top), Math.min(right, edge.right), Math.min(bottom, edge.bottom)];
+          if (right - left < 2 || bottom - upper < 2) {
+            return true;
+          }
+        } else {
+          ({ left, top: upper, right, bottom } = edge);
+        }
+      }
+      if (node === field || holds) {
+        loose = ["absolute", "fixed"].includes(look.position) ? look.position : "";
+      }
+    }
+    return false;
+  };
   walk(document);
   const inputs = fields.filter(shown).slice(0, 200);
   const kind = (field) => (field.localName === "select" ? "select" : field.type);
@@ -166,10 +201,16 @@ function tesseraPage(mode, origin, signature, values) {
       group: group(field),
       options: field.localName === "select" ? [...field.options].slice(0, 400).map((option) => ({ value: clip(option.value), text: clip(option.text) })) : [],
     }));
+    const filled = inputs.map((field) => Boolean(globalThis.tesseraFilledFields?.has(field)));
+    const untouched = (field, index) => !globalThis.tesseraTypedFields?.has(field) && (field.localName === "select" ? !filled[index] : field.value === "" || bareDial.test(field.value));
     return {
       origin: top,
-      document: page,
       signature: signed,
+      opened: page,
+      typed: globalThis.tesseraTyped ?? 0,
+      filled,
+      open: inputs.map(untouched),
+      veiled: inputs.map(veiled),
       form: {
         fields: described,
         screen: clip([document.title, ...roots.map((root) => texts(root, "h1, h2, legend", 400))].join(" "), 1000),
@@ -181,15 +222,6 @@ function tesseraPage(mode, origin, signature, values) {
         headings: headings(),
       },
     };
-  }
-
-  if (mode === "wiped") {
-    const filled = globalThis.tesseraFilled;
-    if (!filled || location.origin !== origin || (globalThis.tesseraTyped ?? 0) > filled.at) {
-      return false;
-    }
-    const lost = filled.indexes.filter((index) => !inputs[index] || inputs[index].value === "").length;
-    return lost > 0 && lost * 2 >= filled.indexes.length;
   }
 
   if (location.origin !== origin || signed !== signature) {
@@ -219,7 +251,8 @@ function tesseraPage(mode, origin, signature, values) {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, value);
     field.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
   };
-  globalThis.tesseraFilledFields = new WeakSet(targets.map(({ field }) => field));
+  globalThis.tesseraFilledFields ??= new WeakSet();
+  targets.forEach(({ field }) => globalThis.tesseraFilledFields.add(field));
   for (const { field, wanted, value, prefix, code, national } of targets) {
     if (wanted === "select") {
       if (field.selectedIndex === Number(value)) {
@@ -247,8 +280,58 @@ function tesseraPage(mode, origin, signature, values) {
     }
   }
   globalThis.tesseraFilled = {
-    at: performance.now(),
     indexes: targets.filter(({ wanted }) => wanted !== "select").map(({ field }) => inputs.indexOf(field)),
   };
   return true;
+}
+
+function tesseraFramePath() {
+  let depth = 0;
+  for (let frame = window; frame !== frame.parent; frame = frame.parent) {
+    depth += 1;
+  }
+  let active = document.activeElement;
+  while (active?.shadowRoot?.activeElement) {
+    active = active.shadowRoot.activeElement;
+  }
+  if (!document.hasFocus() || active?.localName !== "iframe") {
+    return { depth, box: null };
+  }
+  const box = active.getBoundingClientRect();
+  const look = getComputedStyle(active);
+  return {
+    depth,
+    shown: active.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+    box: { left: box.left + active.clientLeft + parseFloat(look.paddingLeft), top: box.top + active.clientTop + parseFloat(look.paddingTop) },
+  };
+}
+
+function tesseraFrameKin(nonce, origin, clicked) {
+  const frames = (root) => [...root.querySelectorAll("*")].flatMap((node) => (node.localName === "iframe" ? [node] : node.shadowRoot ? frames(node.shadowRoot) : []));
+  const shown = (frame) => {
+    const box = frame.getBoundingClientRect();
+    return box.width >= 2 && box.height >= 2 && box.right + scrollX > 0 && box.bottom + scrollY > 0 && frame.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  };
+  return new Promise((done) => {
+    let kin = clicked;
+    const hear = (event) => {
+      const message = event.data;
+      if (message?.channel !== "tessera-frames" || message.nonce !== nonce) {
+        return;
+      }
+      if (message.step === "clicked") {
+        frames(document).filter(shown).forEach((frame) => frame.contentWindow?.postMessage({ channel: "tessera-frames", nonce, step: "kin" }, origin));
+      } else if (message.step === "kin" && event.source === window.parent) {
+        kin = true;
+      }
+    };
+    addEventListener("message", hear);
+    if (clicked) {
+      [0, 60, 140].forEach((delay) => setTimeout(() => window.parent.postMessage({ channel: "tessera-frames", nonce, step: "clicked" }, "*"), delay));
+    }
+    setTimeout(() => {
+      removeEventListener("message", hear);
+      done(kin && self.origin === origin);
+    }, 240);
+  });
 }

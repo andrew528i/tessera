@@ -756,6 +756,26 @@ def main():
             split = wait("the split card fill", lambda: b.values("return document.getElementById('number').value ? ['number', 'month', 'year', 'cvc'].map((id) => document.getElementById(id).value) : null;"))
             check("split month and year selects are chosen", split == ["4111111111111111", "8", "29", "123"], split)
 
+        def popup_cards():
+            b.open(site + "/payment.html?frames=one:provider:sandboxed")
+            time.sleep(1)
+            b.popup()
+            state = b.popup_state(lambda state: CARD in state.get("logins", []))
+            b.shot_popup("popup-cards")
+            check("the popup lists the cards when a frame Tessera cannot fill asks for one", state["logins"][0] == CARD and state["section"].startswith(english("yourCards")), state)
+            b.press(CTRL, "c")
+            toast = wait("the copy", lambda: b.popup_run("return page.getElementById('toast').textContent || null;"))
+            check("and copies the card number", toast.startswith(english("copiedCardNumber")), toast)
+            b.close_popup()
+            b.open(site + "/login.html")
+            b.popup()
+            state = b.popup_state(lambda state: "logins" in state)
+            check("a page without a payment form lists no cards", CARD not in state["logins"], state)
+            b.type("visa")
+            state = b.popup_state(lambda state: CARD in state.get("logins", []))
+            check("a search finds the card on any page", CARD in state["logins"], state)
+            b.close_popup()
+
         def billing():
             created.append(create(desk, "card", [("title", "Billing Visa"), ("card.holder", "Alex Doe"), ("card.number", "5555 5555 5555 4444"), ("card.expiry", "09/30"),
                                                  ("card.cvv", "321"), ("card.billing.name", "Alex Billing"), ("card.billing.email", "alex@example.com"),
@@ -1243,7 +1263,7 @@ def main():
             for name, run in [("popup", popup_fill), ("popup search", popup_search_and_copy), ("popup states", popup_states),
                               ("inline login", inline_login), ("menu on focus", inline_focus), ("page dialog", inline_dialog), ("inline negative", inline_negative), ("clickjacking", inline_clickjacking),
                               ("multi-step", multi_step_reload), ("single page", multi_step_spa), ("shadow and frames", shadow_and_frames),
-                              ("one-time code", one_time_code), ("cards", cards), ("lock while open", lock_while_open),
+                              ("one-time code", one_time_code), ("cards", cards), ("popup cards", popup_cards), ("lock while open", lock_while_open),
                               ("fast Enter in search", search_enter_race), ("code-less login", code_less_login), ("fast and double", fast_and_double),
                               ("menu error state", menu_error_state), ("form-less page", formless), ("insecure card", insecure_card), ("billing address", billing), ("rebuilt checkout", rebuilt_checkout), ("keyboard", keyboard), ("modal and late field", modal_and_late), ("dialling code beside", dial_beside), ("phone sign-in", phone_sign_in), ("masked phone", masked_checkout),
                               ("keyboard opening", keyboard_open), ("fresh data", fresh_data), ("code after login", code_after_login), ("saving", saving), ("popup editing", popup_editing)]:

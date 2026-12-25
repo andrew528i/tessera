@@ -5136,16 +5136,6 @@
         <translation>新しいグループ…</translation>
     </message>
     <message>
-        <location line="-333" />
-        <source>Move up</source>
-        <translation>上に移動</translation>
-    </message>
-    <message>
-        <location line="+9" />
-        <source>Move down</source>
-        <translation>下に移動</translation>
-    </message>
-    <message>
         <location line="+12" />
         <source>Delete group</source>
         <translation>グループを削除</translation>
@@ -5302,6 +5292,14 @@
     <message>
         <source>Import</source>
         <translation>インポート</translation>
+    </message>
+    <message>
+        <source>Move left</source>
+        <translation>左に移動</translation>
+    </message>
+    <message>
+        <source>Move right</source>
+        <translation>右に移動</translation>
     </message>
 </context>
 <context>

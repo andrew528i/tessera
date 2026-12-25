@@ -464,7 +464,7 @@ Item {
             TesseraMenuItem {
                 objectName: "groupMoveUp"
                 enabled: main.groupList().indexOf(main.currentGroup) > 0
-                text: qsTr("Move up")
+                text: qsTr("Move left")
                 ToolTip.visible: hovered && !enabled
                 ToolTip.delay: 300
                 ToolTip.text: qsTr("Already the first group")
@@ -473,7 +473,7 @@ Item {
             TesseraMenuItem {
                 objectName: "groupMoveDown"
                 enabled: main.groupList().indexOf(main.currentGroup) >= 0 && main.groupList().indexOf(main.currentGroup) < main.groupList().length - 1
-                text: qsTr("Move down")
+                text: qsTr("Move right")
                 ToolTip.visible: hovered && !enabled
                 ToolTip.delay: 300
                 ToolTip.text: qsTr("Already the last group")

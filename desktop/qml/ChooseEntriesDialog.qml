@@ -56,7 +56,7 @@ AppDialog {
                 event.accepted = true
             }
         }
-        Label { anchors.right: parent.right; anchors.rightMargin: theme.spaceL; anchors.verticalCenter: parent.verticalCenter; visible: chooseSearch.text.length === 0; text: qsTr("Search"); color: theme.placeholderText; font.pixelSize: theme.fontBody }
+        Label { anchors.left: parent.left; anchors.leftMargin: theme.spaceL; anchors.verticalCenter: parent.verticalCenter; visible: chooseSearch.text.length === 0; text: qsTr("Search"); color: theme.placeholderText; font.pixelSize: theme.fontBody }
     }
     ListView {
         id: chooseList

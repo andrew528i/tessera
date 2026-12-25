@@ -1270,6 +1270,7 @@ ColumnLayout {
                             contentWidth: width
                             contentHeight: groupChoices.implicitHeight
                             interactive: contentHeight > height
+                            ScrollBar.vertical: TesseraScrollBar { parent: groupField; x: groupScroller.width + theme.spaceXs; height: groupScroller.height; visible: groupScroller.visible && size < 1 }
                             boundsBehavior: Flickable.StopAtBounds
                             clip: true
                             onContentHeightChanged: Qt.callLater(revealSelected)

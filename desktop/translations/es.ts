@@ -5141,16 +5141,6 @@
         <translation>Nuevo grupo…</translation>
     </message>
     <message>
-        <location line="-333" />
-        <source>Move up</source>
-        <translation>Subir</translation>
-    </message>
-    <message>
-        <location line="+9" />
-        <source>Move down</source>
-        <translation>Bajar</translation>
-    </message>
-    <message>
         <location line="+12" />
         <source>Delete group</source>
         <translation>Eliminar grupo</translation>
@@ -5307,6 +5297,14 @@
     <message>
         <source>Import</source>
         <translation>Importar</translation>
+    </message>
+    <message>
+        <source>Move left</source>
+        <translation>Mover a la izquierda</translation>
+    </message>
+    <message>
+        <source>Move right</source>
+        <translation>Mover a la derecha</translation>
     </message>
 </context>
 <context>

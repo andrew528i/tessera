@@ -2,7 +2,9 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
+use futures_lite::future;
 use serde::Serialize;
+use zbus::Connection;
 
 use super::guard;
 
@@ -188,12 +190,14 @@ fn helper(own: Option<PathBuf>, search: &[PathBuf]) -> Option<PathBuf> {
 }
 
 fn portal() -> bool {
-    let Ok(connection) = zbus::blocking::Connection::session() else {
-        return false;
-    };
-    connection
-        .call_method(Some("org.freedesktop.portal.Desktop"), "/org/freedesktop/portal/desktop", Some("org.freedesktop.DBus.Introspectable"), "Introspect", &())
-        .is_ok_and(|reply| reply.body().deserialize::<String>().is_ok_and(|text| text.contains(PORTAL)))
+    future::block_on(async {
+        let connection = Connection::session().await?;
+        let reply = connection
+            .call_method(Some("org.freedesktop.portal.Desktop"), "/org/freedesktop/portal/desktop", Some("org.freedesktop.DBus.Introspectable"), "Introspect", &())
+            .await?;
+        Ok::<_, zbus::Error>(reply.body().deserialize::<String>()?.contains(PORTAL))
+    })
+    .unwrap_or(false)
 }
 
 pub fn connect() {

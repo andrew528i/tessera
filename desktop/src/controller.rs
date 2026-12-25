@@ -2279,10 +2279,10 @@ impl Controller {
     pub fn look_for_browsers_apart(&mut self) {
         self.work(
             || {
-                platform::browsers::connect();
-                Ok(platform::browsers::apart())
+                crate::platform::browsers::connect();
+                Ok(crate::platform::browsers::apart())
             },
-            |controller, found: Outcome<Vec<platform::browsers::Apart>>| controller.show_screen("browsersApart", &found.unwrap_or_default()),
+            |controller, found: Outcome<Vec<crate::platform::browsers::Apart>>| controller.show_screen("browsersApart", &found.unwrap_or_default()),
         );
     }
 

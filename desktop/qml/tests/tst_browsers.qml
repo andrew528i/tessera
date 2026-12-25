@@ -201,6 +201,10 @@ TestCase {
         fake.screenReady("browsers", JSON.stringify([]))
         wait(0)
         verify(named("browsersEmpty").visible, "the empty state shows")
+        verify(fake.count("lookForBrowsersApart") > 0)
+        fake.screenReady("browsersApart", JSON.stringify([{ "name": "Chromium", "kind": "snap" }]))
+        wait(0)
+        verify(named("browserApart:Chromium").text.startsWith("Chromium is installed as a Snap"), "a browser Tessera cannot reach is named with the reason")
         press("browsersBack")
         verify(named("settingsScroll").visible, "Back returns to Settings")
     }

@@ -341,6 +341,7 @@ private fun RestoreScreen(onBack: () -> Unit, onRestored: suspend () -> Unit) {
 
     LaunchedEffect(chosen) {
         val uri = chosen ?: return@LaunchedEffect
+        tried = false
         backup = null
         made = null
         fileProblem = null

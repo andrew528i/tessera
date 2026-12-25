@@ -5013,4 +5013,13 @@ TestCase {
             tryVerify(() => !menu.visible, 3000)
         }
     }
+
+    function test_locking_twenty_times_leaves_the_window_in_its_place() {
+        let place = 65
+        for (let round = 0; round < 20; ++round) {
+            place = main.centred(place, 720, 341)
+            place = main.centred(place, 341, 720)
+        }
+        compare(place, 65, "an odd difference is rounded the same way there and back")
+    }
 }

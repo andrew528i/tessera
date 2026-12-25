@@ -196,14 +196,17 @@ Window {
     function onScreen(wanted, size, start, room) {
         return Math.max(start, Math.min(wanted, start + room - size))
     }
+    function centred(start, size, wanted) {
+        return start + Math.trunc((size - wanted) / 2)
+    }
     function fit() {
         const sameStep = setup && width === wantedWidth && !setupStepTimer.running
         if (sameStep && welcome.fits) {
             return
         }
         if (width !== wantedWidth || height !== wantedHeight || maximumWidth !== wantedWidth || maximumHeight !== wantedHeight) {
-            const left = onScreen(x + Math.round((width - wantedWidth) / 2), wantedWidth, Screen.virtualX, Screen.width)
-            const top = sameStep ? y : onScreen(y + Math.round((height - wantedHeight) / 2), wantedHeight, Screen.virtualY, Screen.height)
+            const left = onScreen(centred(x, width, wantedWidth), wantedWidth, Screen.virtualX, Screen.width)
+            const top = sameStep ? y : onScreen(centred(y, height, wantedHeight), wantedHeight, Screen.virtualY, Screen.height)
             minimumWidth = 0
             minimumHeight = 0
             maximumWidth = wantedWidth

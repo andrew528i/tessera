@@ -76,7 +76,11 @@ pub enum Section {
 const SECTION_TEXT: usize = 40;
 
 static NUMBER: LazyLock<Regex> = LazyLock::new(|| {
-    pattern(r"card.?(number|num|no)(?:[^a-z]|$)|(?:^|[^a-z])cc.?(number|num|no)(?:[^a-z]|$)|(credit|debit).?card|kartennummer|num[eé]ro de (la )?carte|n[uú]mero de (la )?tarjeta|n[uú]mero do cart[aã]o|numero (della |di )?carta|numer karty|номер карты|номер банковской карты|カード番号")
+    pattern(r"card.?(number|num|no)(?:[^a-z]|$)|(?:^|[^a-z])cc.?(number|num|no)(?:[^a-z]|$)|(credit|debit).?card|kartennummer|num[eé]ro de (la )?carte|n[uú]mero de (la )?tarjeta|n[uú]mero do cart[aã]o|numero (della |di )?carta|numer karty|номер карты|номер банковской карты|カード番号|(?:^|\D)\d{4}[ -]\d{4}[ -]\d{4}[ -]\d{4}(?:\D|$)|[x•*_]{4}[ -][x•*_]{4}[ -][x•*_]{4}[ -][x•*_]{4}")
+});
+static BANK_CARD: LazyLock<Regex> = LazyLock::new(|| pattern(r"(credit|debit|bank|payment|visa|mastercard).{0,12}card|kreditkarte|carte (bancaire|de cr[eé]dit)|tarjeta de (cr[eé]dito|d[eé]bito)|cart[aã]o de (cr[eé]dito|d[eé]bito)|carta di (credito|debito)|karty (kredytowej|płatniczej)|банковск|クレジットカード"));
+static OTHER_CARD: LazyLock<Regex> = LazyLock::new(|| {
+    pattern(r"gift|voucher|coupon|loyalty|reward|bonus|member|club|library|discount|store.?credit|sim.?card|id.?card|insurance|geschenk|gutschein|kundenkarte|cadeau|fid[eé]lit[eé]|regalo|fidelidad|fedelt[aà]|presente|podarunk|lojalno|подароч|бонус|скидочн|читательск|полис|ギフト|ポイント")
 });
 static HOLDER: LazyLock<Regex> = LazyLock::new(|| {
     pattern(r"card.?holder|holder.?name|name.?on.?(the.?)?card|(?:^|[^a-z])cc.?name(?:[^a-z]|$)|karteninhaber|titular de (la )?tarjeta|titular do cart[aã]o|titulaire de (la )?carte|titolare (della )?carta|posiadacz karty|владел[еь]ц карты|имя (на|владельца) карты|カード名義")
@@ -249,6 +253,12 @@ fn shipping(tokens: &[String], words: &str, section: Option<Section>) -> bool {
     tokens.iter().any(|token| token == "shipping") || SHIPPING.is_match(words) || section == Some(Section::Shipping)
 }
 
+fn lone_number(field: &Field) -> bool {
+    let words = field.words();
+    let digits = matches!(field.html_type().as_str(), "tel" | "number") || matches!(field.inputmode.as_str(), "numeric" | "tel" | "decimal") || (16..=24).contains(&field.max_length);
+    !OTHER_CARD.is_match(&words) && (digits || BANK_CARD.is_match(&words))
+}
+
 fn card_form(hinted: &[Part], worded: &[Part]) -> bool {
     !hinted.is_empty() || (worded.contains(&Part::Number) && worded.iter().any(|part| matches!(part, Part::Code | Part::Expiry | Part::Month | Part::Year)))
 }
@@ -258,6 +268,7 @@ pub fn classify(fields: &[Field], sections: &[Option<Section>]) -> Vec<Option<Pa
     let mut worded = Vec::new();
     let mut found: Vec<(Option<Part>, Option<Part>, bool)> = Vec::with_capacity(fields.len());
     let mut bare = Vec::new();
+    let mut lone = false;
     for (index, field) in fields.iter().enumerate() {
         if !field.visible {
             found.push((None, None, false));
@@ -266,6 +277,7 @@ pub fn classify(fields: &[Field], sections: &[Option<Section>]) -> Vec<Option<Pa
         let tokens = tokens(field);
         let words = field.words();
         let card = hinted_card(&tokens).inspect(|part| hinted.push(*part)).or_else(|| worded_card(&words).inspect(|part| worded.push(*part)));
+        lone |= card == Some(Part::Number) && lone_number(field);
         let section = sections.get(index).copied().flatten();
         let billing = if card.is_none() && !shipping(&tokens, &words, section) {
             hinted_billing(&tokens).or_else(|| worded_billing(&words)).or_else(|| typed_billing(field))
@@ -288,7 +300,7 @@ pub fn classify(fields: &[Field], sections: &[Option<Section>]) -> Vec<Option<Pa
             _ => None,
         };
     }
-    let card_form = card_form(&hinted, &worded);
+    let card_form = lone || card_form(&hinted, &worded);
     found.into_iter().map(|(card, billing, marked)| if card_form { card.or(billing) } else if marked { billing } else { None }).collect()
 }
 
@@ -645,6 +657,23 @@ mod tests {
         assert_eq!(classify(&gift, &[]), [None], "a card number without an expiry or a code is not a payment form");
         let billing_step = [field("text", "zip", "ZIP", "billing postal-code"), field("text", "city", "City", "billing address-level2")];
         assert_eq!(classify(&billing_step, &[]), [Some(Part::Postal), Some(Part::City)], "a billing section is filled from a card");
+    }
+
+    #[test]
+    fn a_card_number_alone_is_enough_when_it_can_only_be_a_bank_card() {
+        let numeric = |label: &str| Field { inputmode: "numeric".into(), ..field("text", "", label, "") };
+        assert_eq!(classify(&[numeric("Card number")], &[]), [Some(Part::Number)]);
+        assert_eq!(classify(&[numeric("Номер карты")], &[]), [Some(Part::Number)]);
+        assert_eq!(classify(&[field("tel", "card-number", "", "")], &[]), [Some(Part::Number)]);
+        assert_eq!(classify(&[field("text", "", "Credit card number", "")], &[]), [Some(Part::Number)]);
+        assert_eq!(classify(&[Field { max_length: 19, ..field("text", "", "Kartennummer", "") }], &[]), [Some(Part::Number)]);
+        assert_eq!(classify(&[Field { placeholder: Some("0000 0000 0000 0000".into()), ..field("tel", "number", "", "") }], &[]), [Some(Part::Number)]);
+        assert_eq!(classify(&[field("text", "cardnumber", "", "cc-number")], &[]), [Some(Part::Number)]);
+        for other in ["Gift card number", "Loyalty card number", "Library card number", "Номер бонусной карты", "Номер подарочной карты", "Geschenkkarte Kartennummer"] {
+            assert_eq!(classify(&[numeric(other)], &[]), [None], "{other}");
+        }
+        assert_eq!(classify(&[field("text", "", "Card number", "")], &[]), [None], "nothing says these are digits of a bank card");
+        assert_eq!(classify(&[field("tel", "phone", "Phone", "tel")], &[]), [None]);
     }
 
     #[test]

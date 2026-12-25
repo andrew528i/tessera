@@ -6,8 +6,9 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use windows_sys::Win32::Foundation::HWND;
+use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, GetKeyState, GetKeyboardLayout, GetKeyboardLayoutList, HKL, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE,
+    GetAsyncKeyState, GetKeyState, GetKeyboardLayout, GetKeyboardLayoutList, GetKeyboardState, HKL, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE,
     MAPVK_VK_TO_VSC_EX, MAPVK_VSC_TO_VK_EX, MapVirtualKeyExW, SendInput, ToUnicodeEx, VK_CAPITAL, VK_CONTROL, VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_MENU, VK_RCONTROL, VK_RETURN, VK_RMENU,
     VK_RSHIFT, VK_RWIN, VK_SHIFT, VK_SPACE, VK_TAB, VkKeyScanExW,
 };
@@ -22,6 +23,7 @@ const POLL: Duration = Duration::from_millis(20);
 const PAUSE_LIMIT: u32 = 3;
 const SWITCH_WAIT: Duration = Duration::from_millis(600);
 const KEY_PAUSE: Duration = Duration::from_millis(8);
+const TAKEN_WAIT: Duration = Duration::from_secs(3);
 const REMOTE_PAUSE: Duration = Duration::from_millis(30);
 const LATIN: [(u16, &str, &str); 6] = [
     (0x02, "1234567890-=", "!@#$%^&*()_+"),
@@ -87,6 +89,7 @@ fn type_into_target(text: &str, live: &impl Fn() -> bool, allowed: &impl Fn() ->
     release_held().map_err(refused)?;
     let codes_only = target.reads_key_codes();
     let mut switch = Switch::new(&target);
+    let mut follower = None;
     let plan = if codes_only || target.takes_text() {
         None
     } else {
@@ -96,6 +99,7 @@ fn type_into_target(text: &str, live: &impl Fn() -> bool, allowed: &impl Fn() ->
         if !plan.iter().all(|&layout| switch.to(layout)) {
             return Err(TypeFailure::offer(crate::native::tr("The keyboard layout could not be switched. Auto-Type stopped.")));
         }
+        follower = Some(Follower::new(target.thread()));
         Some(plan)
     };
     let places = if codes_only { places(text, switch.original) } else { Some(false) };
@@ -118,10 +122,57 @@ fn type_into_target(text: &str, live: &impl Fn() -> bool, allowed: &impl Fn() ->
         {
             return Err(TypeFailure::offer(crate::native::tr("The keyboard layout could not be switched. Auto-Type stopped.")));
         }
-        press(character, unsafe { GetForegroundWindow() }, latin_places, codes_only || plan.is_some()).map_err(refused)?;
+        let before = follower.as_ref().map(Follower::toggles);
+        let key = press(character, unsafe { GetForegroundWindow() }, latin_places, codes_only || plan.is_some()).map_err(refused)?;
+        if let (Some(follower), Some(before), Some(key)) = (&follower, before, key)
+            && !follower.took(key, &before)
+        {
+            return Err(refused(io::Error::from(io::ErrorKind::TimedOut)));
+        }
         thread::sleep(if codes_only { REMOTE_PAUSE } else { KEY_PAUSE });
     }
     Ok(())
+}
+
+struct Follower {
+    thread: u32,
+    attached: bool,
+}
+
+impl Follower {
+    fn new(thread: u32) -> Self {
+        unsafe { GetKeyState(0) };
+        Self { thread, attached: unsafe { AttachThreadInput(GetCurrentThreadId(), thread, 1) } != 0 }
+    }
+
+    fn toggles(&self) -> [u8; 256] {
+        let mut state = [0u8; 256];
+        unsafe { GetKeyboardState(state.as_mut_ptr()) };
+        state
+    }
+
+    fn took(&self, key: u16, before: &[u8; 256]) -> bool {
+        if !self.attached {
+            thread::sleep(REMOTE_PAUSE);
+            return true;
+        }
+        let sent = Instant::now();
+        while (unsafe { GetKeyState(i32::from(key)) } & 1) as u8 == before[usize::from(key)] & 1 {
+            if sent.elapsed() > TAKEN_WAIT {
+                return false;
+            }
+            thread::sleep(Duration::from_millis(1));
+        }
+        true
+    }
+}
+
+impl Drop for Follower {
+    fn drop(&mut self) {
+        if self.attached {
+            unsafe { AttachThreadInput(GetCurrentThreadId(), self.thread, 0) };
+        }
+    }
 }
 
 struct Switch {
@@ -303,7 +354,7 @@ fn places(text: &str, layout: HKL) -> Option<bool> {
     (own || latin).then_some(!own)
 }
 
-fn press(character: char, window: HWND, latin_places: bool, keys_only: bool) -> io::Result<()> {
+fn press(character: char, window: HWND, latin_places: bool, keys_only: bool) -> io::Result<Option<u16>> {
     let layout = unsafe { GetKeyboardLayout(GetWindowThreadProcessId(window, ptr::null_mut())) };
     let caps = unsafe { GetKeyState(i32::from(VK_CAPITAL)) } & 1 != 0;
     if latin_places && let Some((scan, shift)) = latin(character, caps) {
@@ -313,14 +364,14 @@ fn press(character: char, window: HWND, latin_places: bool, keys_only: bool) -> 
             events.insert(0, key_event(VK_LSHIFT, layout, false));
             events.push(key_event(VK_LSHIFT, layout, true));
         }
-        return send(&events);
+        return send(&events).map(|()| Some(key));
     }
     if keys_only && let Some((key, held)) = dead(character, layout, caps) {
         send(&strokes(key, held, layout))?;
-        return send(&strokes(VK_SPACE, 0, layout));
+        return send(&strokes(VK_SPACE, 0, layout)).map(|()| Some(VK_SPACE));
     }
     match stroke(character, layout, caps) {
-        Stroke::Key { key, held } => send(&strokes(key, held, layout)),
+        Stroke::Key { key, held } => send(&strokes(key, held, layout)).map(|()| Some(key)),
         Stroke::Text(character) => {
             let mut units = [0u16; 2];
             let events: Vec<INPUT> = character
@@ -328,7 +379,7 @@ fn press(character: char, window: HWND, latin_places: bool, keys_only: bool) -> 
                 .iter()
                 .flat_map(|&unit| [KEYEVENTF_UNICODE, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP].map(|flags| event(0, unit, flags)))
                 .collect();
-            send(&events)
+            send(&events).map(|()| None)
         }
     }
 }

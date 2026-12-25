@@ -204,6 +204,20 @@ def main():
         view = listed()
         walk.check("and the menu works there again", view and view["rows"] == ["Main login"], view)
 
+    def one_key():
+        keys = b().background("(async () => { const kept = await chrome.storage.local.get('key'); await chrome.storage.local.remove('key'); const made = await Promise.all([pairingKey(), pairingKey(), pairingKey()]); const { key } = await chrome.storage.local.get('key'); await chrome.storage.local.set(kept); return [...made, key]; })()")
+        walk.check("several callers at once make one pairing key", len(set(keys)) == 1, len(set(keys)))
+
+    def update_waits():
+        walk.clear(FRESH)
+        sign_in("answers-New-8")
+        walk.asked(english("saveAsk"))
+        b().background("chrome.storage.session.set({ update: true }).then(updateWhenSettled).then(() => true)")
+        time.sleep(3)
+        walk.check("an update waits for an open question", b().notice() and english("saveAsk") in b().notice()["text"], b().notice())
+        b().press_notice(english("saveLogin"))
+        walk.check("and the login is saved", walk.asked(english("savedTitle")))
+
     def reloaded():
         prepare()
         b().open(LOGIN)
@@ -220,7 +234,7 @@ def main():
             time.sleep(1.5)
         walk.check("and fills", walk.value("password") == "answers-Main-1", walk.value("password"))
 
-    background = [("another page", another_page)] if walk.arguments.browser == "brave" else []
+    background = [("another page", another_page), ("one key", one_key), ("update waits", update_waits)] if walk.arguments.browser == "brave" else []
     walk.run([*background, ("locked meanwhile", locked_meanwhile), ("stopped meanwhile", stopped_meanwhile), ("other tab", other_tab), ("low field", low_field), ("quick tab", quick_tab), ("show button", show_button), ("framed", framed), ("jealous", jealous), ("wars", wars), ("twice", twice), ("back", back), ("never", never), ("reloaded", reloaded)])
 
 

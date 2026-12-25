@@ -256,7 +256,12 @@ function showPrompt(tabId, shown) {
 function inTurn(tabId, run) {
   const running = (submissions.get(tabId) ?? Promise.resolve()).then(run).catch(() => null);
   submissions.set(tabId, running);
-  running.finally(() => submissions.get(tabId) === running && submissions.delete(tabId));
+  running.finally(() => {
+    if (submissions.get(tabId) === running) {
+      submissions.delete(tabId);
+      updateWhenSettled().catch(() => {});
+    }
+  });
   return running;
 }
 
@@ -781,10 +786,11 @@ extension.runtime.onMessage.addListener((message, sender, reply) => {
   return false;
 });
 
-extension.tabs.onRemoved.addListener((tabId) => {
+extension.tabs.onRemoved.addListener(async (tabId) => {
   for (const name of ["page", "signin", "menu", "prompt", "held", "coded", "passkey"]) {
-    keep(name, tabId, null).catch(() => {});
+    await keep(name, tabId, null).catch(() => {});
   }
+  updateWhenSettled().catch(() => {});
 });
 
 if (extension.offscreen) {
@@ -797,6 +803,23 @@ if (extension.offscreen) {
     }
   });
 }
+
+function unsettled(name, value) {
+  const age = Date.now() - (value?.at ?? 0);
+  return (name.startsWith("prompt:") && QUESTIONS.has(value.kind) && age < PROMPT_MILLIS) || (name.startsWith("held:") && age < HELD_MILLIS) || (name.startsWith("signin:") && age < REMEMBER_MILLIS);
+}
+
+async function updateWhenSettled() {
+  const kept = await extension.storage.session.get(null);
+  if (kept.update && !Object.entries(kept).some(([name, value]) => unsettled(name, value))) {
+    extension.runtime.reload();
+  }
+}
+
+extension.runtime.onUpdateAvailable.addListener(async () => {
+  await extension.storage.session.set({ update: true });
+  await updateWhenSettled();
+});
 
 extension.runtime.onInstalled.addListener(({ reason }) => {
   if (reason === "install") {

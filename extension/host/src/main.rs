@@ -18,7 +18,7 @@ use tessera_core::checkout::{self, Card};
 use tessera_core::webauthn::Reason;
 use zeroize::Zeroizing;
 
-use crate::message::{Command, Filled, Judged, Page, Refusal, Reply, Value};
+use crate::message::{Command, CopiedCard, Filled, Judged, Page, Refusal, Reply, Value};
 
 const FIREFOX_ID: &str = "tessera@panzer.dev";
 const CHROMIUM_ORIGIN: &str = "chrome-extension://fmjicmdijbdlkanalofapibkigndflbh/";
@@ -92,6 +92,7 @@ fn answer(socket: &Path, command: Command, output: &mut impl std::io::Write) -> 
         Command::Judge { origin, page, previous } => send(output, Ok::<_, &str>(judge(&origin, &page, previous.as_deref()))),
         Command::Fill { token, origin, id, page, anchor, code } => send(output, fill(socket, token, origin, id, &page, anchor, code)),
         Command::FillCard { token, origin, id, page, anchor } => send(output, fill_card(socket, token, &origin, id, &page, anchor)),
+        Command::CardValue { token, id, field } => send(output, card_value(socket, token, id, field)),
         Command::Passkeys { token, origin, request, create, top_origin, related } => send(output, call::<PagePasskeys>(socket, &Request::PagePasskeys { token, origin, request, create, top_origin, related })),
         Command::PasskeySign { token, origin, id, request, top_origin, credential, related } => {
             send(output, call::<PasskeySigned>(socket, &Request::PagePasskeySign { token, origin, id, request, top_origin, credential, related }).map(|signed| signed.credential))
@@ -166,7 +167,7 @@ fn fill(socket: &Path, token: Secret, origin: String, id: Id, page: &Page, ancho
     let mut values: Vec<Value> = [("text", targets.username, secret.username), ("password", targets.password, secret.password)]
         .into_iter()
         .chain(code_values.into_iter().map(|(index, value)| ("text", index, value)))
-        .filter_map(|(kind, index, value)| Some(Value { index: index?, kind, value: value?, prefix: None, first: false, code: None, national: None }))
+        .filter_map(|(kind, index, value)| Some(Value { index: index?, role: None, kind, value: value?, prefix: None, first: false, code: None, national: None }))
         .collect();
     if let Some(username) = values.iter_mut().find(|value| Some(value.index) == targets.username) {
         let dial = page.dials[username.index].as_ref();
@@ -221,6 +222,7 @@ fn fill_card(socket: &Path, token: Secret, origin: &str, id: Id, page: &Page, an
         .into_iter()
         .map(|found| Value {
             index: found.index,
+            role: Some(found.role),
             kind: found.kind,
             value: Zeroizing::new(found.value),
             prefix: found.prefix,
@@ -231,6 +233,17 @@ fn fill_card(socket: &Path, token: Secret, origin: &str, id: Id, page: &Page, an
         .collect();
     let reason = values.is_empty().then_some("no_form");
     Ok(Filled { values, reason })
+}
+
+fn card_value(socket: &Path, token: Secret, id: Id, field: CopiedCard) -> Result<Secret, &'static str> {
+    let secret: PageCardSecret = call(socket, &Request::PageCard { token, id })?;
+    match field {
+        CopiedCard::Number => secret.number.map(|number| Zeroizing::new(number.chars().filter(|character| !character.is_whitespace()).collect())),
+        CopiedCard::Expiry => secret.expiry,
+        CopiedCard::Code => secret.code,
+    }
+    .filter(|value| !value.trim().is_empty())
+    .ok_or("not_found")
 }
 
 fn connect(socket: &Path) -> Result<Client, &'static str> {

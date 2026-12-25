@@ -754,13 +754,17 @@ class Chain {
     if (!picked || picked.blind || picked.hasty || this.step.op !== "pick" || picked.page !== this.page || !this.able || world.locked || picked.at < this.page.touchedAt || !(picked.entry || picked.generated) || this.lastVault > picked.at || this.away > picked.at) {
       return;
     }
+    const wanted = picked.generated ? { fresh: picked.generated, confirm: picked.generated } : { username: picked.entry.username, nickname: picked.entry.username, password: picked.entry.password };
+    const group = picked.anchor?.dataset?.group;
+    const fillable = this.page.visible().filter((field) => !hiddenBy(field) && field.dataset.group === group && wanted[field.dataset.kind]);
+    if (!fillable.length) {
+      return;
+    }
     if (this.tab.menu) {
       const { state } = this.tab.menu.view();
       this.breach("not-filled", `"${picked.row.title}" was chosen and the menu stays with "${state}"`);
     }
-    const wanted = picked.generated ? { fresh: picked.generated, confirm: picked.generated } : { username: picked.entry.username, nickname: picked.entry.username, password: picked.entry.password };
-    const group = picked.anchor?.dataset?.group;
-    const empty = this.page.visible().find((field) => !hiddenBy(field) && field.dataset.group === group && wanted[field.dataset.kind] && field.value !== wanted[field.dataset.kind]);
+    const empty = fillable.find((field) => field.value !== wanted[field.dataset.kind]);
     if (empty && PAGES[this.page.kind].next !== undefined) {
       this.breach("not-filled", `"${picked.row.title}" was chosen and ${this.describe(empty)} holds "${empty.value}"`);
     }

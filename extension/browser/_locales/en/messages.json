@@ -546,5 +546,43 @@
   },
   "websiteInvalid": {
     "message": "The website must be a web address, like example.com."
+  },
+  "byHandTitle": {
+    "message": "This form can't be filled for you"
+  },
+  "byHandBody": {
+    "message": "Copy each value here and paste it into the form."
+  },
+  "copyCardNumber": {
+    "message": "Copy card number"
+  },
+  "copyCardExpiry": {
+    "message": "Copy expiry date"
+  },
+  "copyCardCode": {
+    "message": "Copy security code"
+  },
+  "copiedCardNumber": {
+    "message": "Card number copied."
+  },
+  "copiedCardExpiry": {
+    "message": "Expiry date copied."
+  },
+  "copiedCardCode": {
+    "message": "Security code copied."
+  },
+  "yourCards": {
+    "message": "Your cards"
+  },
+  "cardFrame": {
+    "message": "The card goes to $SITE$, the payment form inside $PAGE$.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "page": {
+        "content": "$2"
+      }
+    }
   }
 }

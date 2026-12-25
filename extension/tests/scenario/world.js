@@ -23,6 +23,14 @@ function script(name) {
   return scripts.get(name);
 }
 
+const PAGES = Object.fromEntries(["menu.html", "popup.html"].map((name) => [name, fs.readFileSync(path.join(BROWSER, name), "utf8")]));
+
+function runAll(name, context) {
+  for (const [, source] of PAGES[name].matchAll(/<script src="([^"]+)"/g)) {
+    script(source).runInContext(context);
+  }
+}
+
 const copy = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
 const drained = () => new Promise((done) => setImmediate(done));
 
@@ -406,15 +414,13 @@ class World {
     this.closePopup();
     const tab = this.active;
     const owner = { name: "the popup", kind: "popup", listeners: [], dead: false };
-    const dom = this.dom(fs.readFileSync(path.join(BROWSER, "popup.html"), "utf8"), `${ROOT}popup.html`, owner);
+    const dom = this.dom(PAGES["popup.html"], `${ROOT}popup.html`, owner);
     const window = dom.window;
     window.chrome = this.api(owner, () => ({ id: EXTENSION, url: `${ROOT}popup.html` }));
     Object.defineProperty(window.navigator, "clipboard", { value: this.clipboards(), configurable: true });
     window.close = () => this.closePopup();
     this.popup = { window, owner, tab };
-    for (const name of ["page.js", "common.js", "ui.js", "popup.js"]) {
-      script(name).runInContext(dom.getInternalVMContext());
-    }
+    runAll("popup.html", dom.getInternalVMContext());
   }
 
   closePopup() {
@@ -524,6 +530,12 @@ function layout(window) {
       opacity: value("opacity", "1"),
       filter: value("filter", "none"),
       content: "none",
+      clip: "auto",
+      clipPath: "none",
+      transform: "none",
+      position: value("position", "static"),
+      overflowX: "visible",
+      overflowY: "visible",
       paddingBottom: "0px",
       getPropertyValue: () => "",
     };
@@ -709,7 +721,6 @@ class Tab {
   }
 }
 
-const MENU_PAGE = fs.readFileSync(path.join(BROWSER, "menu.html"), "utf8");
 
 class Menu {
   constructor(tab, frame) {
@@ -722,7 +733,7 @@ class Menu {
     tab.menu = this;
     const world = tab.world;
     const outer = this;
-    const dom = world.dom(MENU_PAGE, frame.src, this.owner);
+    const dom = world.dom(PAGES["menu.html"], frame.src, this.owner);
     this.window = dom.window;
     this.window.chrome = world.api(this.owner, () => ({ id: EXTENSION, tab: { id: tab.id }, frameId: 7, url: frame.src }));
     this.window.document.hasFocus = () => this.focused;
@@ -739,9 +750,7 @@ class Menu {
       },
     });
     world.at(world.latency(60), () => {
-      for (const name of ["page.js", "common.js", "ui.js", "menu.js"]) {
-        script(name).runInContext(dom.getInternalVMContext());
-      }
+      runAll("menu.html", dom.getInternalVMContext());
       if (frame.isConnected) {
         frame.dispatchEvent(new tab.window.Event("load"));
       }

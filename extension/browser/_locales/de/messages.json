@@ -546,5 +546,43 @@
   },
   "websiteInvalid": {
     "message": "Die Website muss eine Webadresse sein, zum Beispiel example.com."
+  },
+  "byHandTitle": {
+    "message": "Dieses Formular lässt sich nicht ausfüllen"
+  },
+  "byHandBody": {
+    "message": "Kopieren Sie hier jeden Wert und fügen Sie ihn in das Formular ein."
+  },
+  "copyCardNumber": {
+    "message": "Kartennummer kopieren"
+  },
+  "copyCardExpiry": {
+    "message": "Ablaufdatum kopieren"
+  },
+  "copyCardCode": {
+    "message": "Sicherheitscode kopieren"
+  },
+  "copiedCardNumber": {
+    "message": "Kartennummer kopiert."
+  },
+  "copiedCardExpiry": {
+    "message": "Ablaufdatum kopiert."
+  },
+  "copiedCardCode": {
+    "message": "Sicherheitscode kopiert."
+  },
+  "yourCards": {
+    "message": "Ihre Karten"
+  },
+  "cardFrame": {
+    "message": "Die Karte geht an $SITE$, das Zahlungsformular in $PAGE$.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "page": {
+        "content": "$2"
+      }
+    }
   }
 }

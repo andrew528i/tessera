@@ -40,6 +40,7 @@ pub fn sure_code(page: &Page, roles: &[Option<Role>]) -> bool {
 
 pub struct CardValue {
     pub index: usize,
+    pub role: &'static str,
     pub kind: &'static str,
     pub value: String,
     pub prefix: Option<String>,
@@ -85,7 +86,7 @@ pub fn card_values(page: &Page, roles: &[Option<Role>], anchor: Option<usize>, c
                 (Some((code, national)), true) => (Some(code.clone()), Some(national.clone())),
                 _ => (None, None),
             };
-            Some(CardValue { index, kind, value, prefix, first, code, national })
+            Some(CardValue { index, role: Role::Card(part).name(), kind, value, prefix, first, code, national })
         })
         .collect()
 }
@@ -188,6 +189,8 @@ mod tests {
             [(1, "text", "4111111111111111", false), (2, "select", "2", false), (3, "select", "0", false), (4, "text", "123", false), (5, "text", "10115", false), (6, "select", "1", true)],
             "the country list goes first because changing it can rebuild the form"
         );
+        let named: Vec<&str> = values.iter().map(|found| found.role).collect();
+        assert_eq!(named, ["card_number", "card_month", "card_year", "card_code", "billing_postal", "billing_country"]);
         assert!(card_values(&checkout, &roles_of, Some(0), &card).len() == values.len(), "a click in the search box still finds the payment form");
     }
 

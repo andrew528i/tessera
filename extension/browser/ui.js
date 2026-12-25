@@ -34,6 +34,7 @@ const STATES = {
   nothing_saved: ["alert", "nothingSavedTitle", "nothingSavedBody"],
   not_found: ["alert", "notFoundTitle", "notFoundBody"],
   changed: ["alert", "changedTitle", "changedBody"],
+  by_hand: ["card", "byHandTitle", "byHandBody"],
   hidden: ["alert", "hiddenTitle", "hiddenBody"],
   insecure: ["lock", "insecureTitle", "insecureBody"],
   failed: ["alert", "failedTitle", "failedBody"],
@@ -77,6 +78,23 @@ function tile(login, pictures) {
     box.textContent = (Array.from(login.title.trim())[0] ?? "?").toLocaleUpperCase().slice(0, 2);
   }
   return box;
+}
+
+function cardTile() {
+  const box = element("span", "tile");
+  box.style.background = tileColor("card");
+  box.append(icon("card"));
+  return box;
+}
+
+function cardDetails(card) {
+  return [card.last ? `•••• ${card.last}` : "", card.expiry ?? ""].filter(Boolean).join(" · ");
+}
+
+function cardWords(card) {
+  const words = element("span", "text");
+  words.append(element("span", "title", card.title || text("noTitle")), element("span", "subtitle", cardDetails(card)));
+  return words;
 }
 
 function showState(state, value) {
@@ -123,6 +141,25 @@ function offerUnlock(area, unlock) {
   });
   area.append(button, hint);
   return button;
+}
+
+const CARD_VALUES = [
+  ["number", "card", "copyCardNumber", "copiedCardNumber"],
+  ["expiry", "clock", "copyCardExpiry", "copiedCardExpiry"],
+  ["code", "lock", "copyCardCode", "copiedCardCode"],
+];
+
+function copyText(value) {
+  const area = document.createElement("textarea");
+  area.value = value;
+  area.className = "offscreen";
+  document.body.append(area);
+  const focused = document.activeElement;
+  area.select();
+  const copied = document.execCommand("copy");
+  area.remove();
+  focused?.focus();
+  return copied;
 }
 
 function element(tag, className, content) {

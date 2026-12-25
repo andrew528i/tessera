@@ -507,15 +507,16 @@ Item {
                     options: main.generatorStyles
                     currentValue: main.settings.generatorStyle
                     prefix: "generatorStyle"
-                    onPicked: value => main.api.setGenerator(value, main.settings.generatorLength)
+                    onPicked: value => main.api.setGenerator(value, main.generatorLength(value, main.settings.generatorLength))
                 }
-                SettingsDivider {}
+                SettingsDivider { visible: main.generatorLengthOptions().length > 0 }
                 SettingsChoiceRow {
+                    visible: main.generatorLengthOptions().length > 0
                     icon: "key"
                     compact: main.width < 980
                     label: qsTr("Length")
                     options: main.generatorLengthOptions()
-                    currentValue: main.settings.generatorLength
+                    currentValue: main.generatorLength(main.settings.generatorStyle, main.settings.generatorLength)
                     prefix: "generatorLength"
                     numeric: true
                     onPicked: value => main.api.setGenerator(main.settings.generatorStyle, value)

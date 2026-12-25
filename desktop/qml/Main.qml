@@ -363,7 +363,7 @@ Item {
         onEntrySaved: (editor, path) => { if (editor === "quick") overlay.entrySaved(path) }
         onEntrySavedOpen: (editor, path) => { if (editor === "quick") overlay.entrySaved(path, true) }
         onMutationDone: message => overlay.mutationFinished(message)
-        onPasswordGenerated: password => overlay.generatedPassword(password)
+        onPasswordGenerated: password => { if (!mainWindow.takeGenerated(password)) overlay.generatedPassword(password) }
         onWebsiteIconReady: (site, icon, quality) => overlay.setWebsiteIcon(site, icon, quality)
         onLoadingAssigned: loading => { overlay.loading = loading; mainWindow.loading = loading }
         onStatusAssigned: status => overlay.status = status

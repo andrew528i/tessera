@@ -7,6 +7,7 @@ Item {
     id: page
     required property var main
     function resetEditor() { entryPane.resetEditor() }
+    function setPassword(password) { entryPane.setPassword(password) }
     function leaveEditor(then) { entryPane.leaveEditor(then) }
     readonly property var rows: main.filtered()
     readonly property real rowStep: 50 + theme.spaceXxs

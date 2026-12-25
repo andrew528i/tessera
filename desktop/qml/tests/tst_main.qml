@@ -1275,7 +1275,7 @@ TestCase {
         press("lockOnScreenLockToggle")
         compare(fake.last("setLockOnScreenLock"), ["setLockOnScreenLock", false])
         press("generatorStyle:words")
-        compare(fake.last("setGenerator"), ["setGenerator", "words", 20])
+        compare(fake.last("setGenerator"), ["setGenerator", "words", 4])
         press("settingsQuit")
         verify(fake.last("quitApp") !== null)
     }
@@ -4853,5 +4853,34 @@ TestCase {
         verify(row !== null && row.selected, "the row is there")
         const top = row.mapToItem(list, 0, 0).y
         verify(top >= 0 && top + row.height <= list.height, "and in sight: " + top)
+    }
+
+    function test_the_generate_button_fills_the_password_in_the_chosen_style() {
+        fake.setGenerator("words", 20)
+        main.startNew("")
+        main.setEditorValues("", {}, "", [])
+        settle()
+        press("generatePasswordButton")
+        compare(fake.last("generatePassword"), ["generatePassword", "words", 4])
+        verify(main.takeGenerated("four words made here"))
+        compare(named("entryPasswordField").text, "four words made here")
+        verify(!main.takeGenerated("for the quick window"), "an answer nobody here asked for goes on to the quick window")
+        compare(named("entryPasswordField").text, "four words made here")
+    }
+
+    function test_the_generator_settings_always_show_a_length_that_counts() {
+        main.selectSection("settings")
+        settle()
+        verify(named("generatorLength:20") === null, "a strong password has no length to choose")
+        press("generatorStyle:words")
+        settle()
+        compare(fake.last("setGenerator"), ["setGenerator", "words", 4])
+        verify(named("generatorLength:4").chosen)
+        press("generatorStyle:letters")
+        settle()
+        verify(named("generatorLength:20").chosen)
+        press("generatorLength:32")
+        settle()
+        verify(named("generatorLength:32").chosen)
     }
 }

@@ -11,6 +11,11 @@ Rectangle {
     readonly property bool several: main.selectedPaths.length > 1
     property double editedClock: Date.now()
     function resetEditor() { editorForm.reset() }
+    function setPassword(password) {
+        if (editorForm.visible) {
+            editorForm.setPassword(password)
+        }
+    }
     property var afterDiscard: () => {}
     function leaveEditor(then) {
         if (editorForm.changed()) {
@@ -239,7 +244,7 @@ Rectangle {
         maxCardsHeight: height
         onEdited: {}
         onSaveRequested: function(request) { main.api.saveEntryFrom("main", JSON.stringify(request)) }
-        onGenerateRequested: {}
+        onGenerateRequested: main.requestPassword()
         onTotpCaptureRequested: main.api.captureEditorTotp("main", editorForm.originalPath, editorForm.title.trim(), editorForm.totpUri)
         cameraPresent: main.camera.present === true
         onVisibleChanged: if (visible && main.api) main.api.lookForCamera()

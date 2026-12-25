@@ -631,6 +631,7 @@ Window {
         pendingImportPath = ""
         pendingShowPath = ""
         savedPath = ""
+        generating = false
         searchText = ""
         currentGroup = ""
         chooseEntriesOpen = false
@@ -2003,21 +2004,36 @@ Window {
         }
     }
 
+    function generatorLength(style, wanted) {
+        const info = generatorLengths[style]
+        return !info ? 0 : wanted >= info.from && wanted <= info.to ? wanted : info.initial
+    }
+
     function generatorLengthOptions() {
-        const info = generatorLengths[settings.generatorStyle] || { "from": 8, "to": 32, "initial": 20 }
-        const options = []
-        const from = info.from
-        const to = Math.min(info.to, from + 12)
-        for (let value = from; value <= to; ++value) {
-            options.push(value)
-            if (options.length >= 5) {
-                break
-            }
+        const info = generatorLengths[settings.generatorStyle]
+        if (!info) {
+            return []
         }
-        if (options.indexOf(info.initial) < 0) {
-            options.push(info.initial)
+        const every = Array.from({ length: info.to - info.from + 1 }, (_, index) => info.from + index)
+        if (every.length <= 9) {
+            return every
         }
-        return options
+        const kept = [12, 16, 20, 24, 32, info.initial, generatorLength(settings.generatorStyle, settings.generatorLength)]
+        return every.filter(value => kept.indexOf(value) >= 0)
+    }
+
+    property bool generating: false
+    function requestPassword() {
+        generating = true
+        api.generatePassword(settings.generatorStyle, generatorLength(settings.generatorStyle, settings.generatorLength))
+    }
+    function takeGenerated(password) {
+        if (!generating) {
+            return false
+        }
+        generating = false
+        passwords.setPassword(password)
+        return true
     }
 
     function settingsShortcutKeys(event) {

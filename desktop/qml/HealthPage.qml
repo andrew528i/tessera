@@ -8,6 +8,7 @@ Item {
     readonly property string loadError: main.screenErrors["health"] || ""
     readonly property bool loading: loadError.length === 0 && (main.healthLoading || main.screenLoaded["health"] !== true)
     readonly property bool empty: !loading && loadError.length === 0 && main.health.reused.length === 0 && main.health.weak.length === 0
+    readonly property bool nothingToCheck: !main.entries.some(entry => entry.hasPassword)
     readonly property bool hasFindings: !loading && loadError.length === 0 && (main.health.reused.length > 0 || main.health.weak.length > 0)
     TesseraPalette { id: theme }
 
@@ -69,9 +70,9 @@ Item {
             visible: page.empty
             Layout.fillWidth: true
             Layout.fillHeight: true
-            iconName: "check"
-            iconColor: theme.synced
-            title: qsTr("All your passwords look good")
+            iconName: page.nothingToCheck ? "key" : "check"
+            iconColor: page.nothingToCheck ? theme.placeholderText : theme.synced
+            title: page.nothingToCheck ? qsTr("No passwords to check yet") : qsTr("All your passwords look good")
         }
 
         Flickable {

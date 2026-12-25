@@ -2299,6 +2299,10 @@
         <source>These are easy to guess. Replace them with generated ones.</source>
         <translation>Ils sont faciles à deviner. Remplacez-les par des mots de passe générés.</translation>
     </message>
+    <message>
+        <source>No passwords to check yet</source>
+        <translation>Pas encore de mots de passe à vérifier</translation>
+    </message>
 </context>
 <context>
     <name>HiddenSpacesPage</name>

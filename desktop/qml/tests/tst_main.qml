@@ -3465,6 +3465,9 @@ TestCase {
         settle()
         verify(named("healthEmpty").visible)
         verify(named("healthEmpty").iconName === "check")
+        main.setEntries([], [])
+        settle()
+        compare(named("healthEmpty").title, "No passwords to check yet", "without a single password nothing is praised")
         verify(!named("healthLoading").visible)
     }
 

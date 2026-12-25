@@ -2303,6 +2303,10 @@
         <source>These are easy to guess. Replace them with generated ones.</source>
         <translation>Их легко подобрать. Замените их сгенерированными.</translation>
     </message>
+    <message>
+        <source>No passwords to check yet</source>
+        <translation>Пока нет паролей для проверки</translation>
+    </message>
 </context>
 <context>
     <name>HiddenSpacesPage</name>

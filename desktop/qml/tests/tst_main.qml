@@ -1715,7 +1715,7 @@ TestCase {
         compare(named("versionSummary:1").text, "Changed: Password  ·  Added: Website  ·  Removed: Notes")
         compare(named("versionDiffers:1").text, "Different from now: Username, Password")
         verify(named("versionSummary:1").color !== named("versionDiffers:1").color, "changed in that save and different from now never look alike")
-        verify(named("versionDate:1").text.length > 0)
+        verify(named("versionDate:1").text.startsWith("Until "), "the date is when the version was replaced, not when it was saved")
         verify(named("restoreVersion:1000") === null || !effectivelyVisible(named("restoreVersion:1000")), "a closed version shows no actions")
         press("version:1")
         settle()

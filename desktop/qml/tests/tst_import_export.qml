@@ -215,7 +215,7 @@ OverlayTestCase {
         compare(child("importPickError").text, "Export again and choose “Password protected” JSON")
         verify(child("importPickHow").visible)
         click(child("importPickHow"))
-        compare(child("importPickHowStep1").text, "1. Open Bitwarden → Tools → Export vault")
+        compare(child("importPickHowStep1").text, "1. Open Bitwarden → Settings → Export vault")
         compare(child("importPickHowStep3").text, "3. Enter a file password and export")
         verify(child("importChooseAnother").visible)
         verify(!child("chooseImportFile").visible)

@@ -121,6 +121,7 @@
     <string name="item_different_from_now">現在との違い：%1$s</string>
     <string name="item_restore_version">このバージョンを復元</string>
     <string name="history_now">現在</string>
+    <string name="history_until">%1$sまで</string>
     <string name="history_first">保存されている最も古いバージョン</string>
     <string name="history_no_changes">見える変更はありません</string>
     <string name="history_changed_list">変更：%1$s</string>

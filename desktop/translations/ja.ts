@@ -2562,6 +2562,10 @@
         <source>Link</source>
         <translation>リンク</translation>
     </message>
+    <message>
+        <source>Until %1</source>
+        <translation>%1 まで</translation>
+    </message>
 </context>
 <context>
     <name>ImportExport</name>
@@ -5450,14 +5454,13 @@
         <translation>キャンセル</translation>
     </message>
     <message>
-        <location line="+3" />
-        <source>%1 is back to the version from %2.</source>
-        <translation>%1 を %2 のバージョンに戻しました。</translation>
-    </message>
-    <message>
         <location line="+0" />
         <source>The entry</source>
         <translation>項目</translation>
+    </message>
+    <message>
+        <source>%1 is back to the version in use until %2.</source>
+        <translation>%1 を、%2 まで使われていたバージョンに戻しました。</translation>
     </message>
 </context>
 <context>

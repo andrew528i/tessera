@@ -2566,6 +2566,10 @@
         <source>Link</source>
         <translation>Enlace</translation>
     </message>
+    <message>
+        <source>Until %1</source>
+        <translation>Hasta el %1</translation>
+    </message>
 </context>
 <context>
     <name>ImportExport</name>
@@ -5455,14 +5459,13 @@
         <translation>Cancelar</translation>
     </message>
     <message>
-        <location line="+3" />
-        <source>%1 is back to the version from %2.</source>
-        <translation>%1 vuelve a la versión del %2.</translation>
-    </message>
-    <message>
         <location line="+0" />
         <source>The entry</source>
         <translation>El elemento</translation>
+    </message>
+    <message>
+        <source>%1 is back to the version in use until %2.</source>
+        <translation>%1 vuelve a la versión usada hasta el %2.</translation>
     </message>
 </context>
 <context>

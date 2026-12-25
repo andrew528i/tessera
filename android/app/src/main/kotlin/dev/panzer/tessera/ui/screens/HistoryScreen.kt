@@ -311,7 +311,10 @@ private fun VersionDetails(current: ItemDetails, version: Version, onBack: () ->
 private fun summaryColor(changes: List<FieldChange>?) = if (changes.isNullOrEmpty()) Palette.muted else Palette.accent
 
 private fun versionTime(context: Context, version: Version): String =
-    DateUtils.formatDateTime(context, version.millis.toLong(), DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_SHOW_TIME)
+    context.getString(
+        R.string.history_until,
+        DateUtils.formatDateTime(context, version.millis.toLong(), DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_SHOW_TIME),
+    )
 
 private fun ordered(kind: Kind, fields: List<Field>): List<Field> {
     val order = listOf(TITLE) + kindFields.getValue(kind).map { it.name }

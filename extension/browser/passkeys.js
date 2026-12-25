@@ -187,8 +187,8 @@ async function passkeyRequest(message, sender) {
   if (conditional) {
     return { waiting: true };
   }
-  const opened = await extension.tabs.sendMessage(tabId, { op: "passkey-open", token, id: message.id }, { frameId: 0 }).then(() => true, () => false);
-  if (!opened) {
+  const opened = await extension.tabs.sendMessage(tabId, { op: "passkey-open", token, id: message.id }, { frameId: 0 }).catch(() => false);
+  if (opened !== true) {
     await keep("passkey", tabId, null);
     return { fallback: true };
   }

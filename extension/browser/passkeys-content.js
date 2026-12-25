@@ -116,6 +116,7 @@
     }
     if (message?.op === "passkey-open" && typeof message.token === "string" && window.top === window) {
       open(message.token, message.id);
+      reply(true);
     } else if (message?.op === "passkey-done" && typeof message.id === "string") {
       const { credential, fallback, error } = message;
       if (!message.sheetOnly) {

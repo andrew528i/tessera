@@ -32,6 +32,10 @@ ColumnLayout {
         return new Date(at).toLocaleString(dateLocale, "d MMM yyyy, HH:mm:ss")
     }
 
+    function versionTitle(at) {
+        return qsTr("Until %1").arg(versionDate(at))
+    }
+
     function changeOf(version, name) {
         const found = (version.changes || []).find(change => change.name === name)
         return found ? found.kind : ""
@@ -222,7 +226,7 @@ ColumnLayout {
                     hoverEnabled: true
                     focusPolicy: Qt.StrongFocus
                     Accessible.role: Accessible.Button
-                    Accessible.name: history.versionDate(versionCard.modelData.at)
+                    Accessible.name: history.versionTitle(versionCard.modelData.at)
                     Accessible.description: [versionSummary.text, versionDiffers.text].filter(text => text.length > 0).join(". ")
                     Keys.onReturnPressed: clicked()
                     Keys.onEnterPressed: clicked()
@@ -259,7 +263,7 @@ ColumnLayout {
                                 Label {
                                     objectName: "versionDate:" + versionCard.index
                                     Layout.fillWidth: true
-                                    text: history.versionDate(versionCard.modelData.at)
+                                    text: history.versionTitle(versionCard.modelData.at)
                                     elide: Text.ElideRight
                                     color: theme.windowText
                                     font.pixelSize: theme.fontBody

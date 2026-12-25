@@ -12,5 +12,5 @@ AppDialog {
     rejectText: qsTr("Cancel")
     acceptObjectName: "restoreVersionAccept"
     rejectObjectName: "restoreVersionCancel"
-    onAccepted: main.restoreVersion(version, qsTr("%1 is back to the version from %2.").arg(entryTitle || qsTr("The entry")).arg(when))
+    onAccepted: main.restoreVersion(version, qsTr("%1 is back to the version in use until %2.").arg(entryTitle || qsTr("The entry")).arg(when))
 }

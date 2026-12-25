@@ -2303,6 +2303,10 @@
         <source>These are easy to guess. Replace them with generated ones.</source>
         <translation>Их легко подобрать. Замените их сгенерированными.</translation>
     </message>
+    <message>
+        <source>No passwords to check yet</source>
+        <translation>Пока нет паролей для проверки</translation>
+    </message>
 </context>
 <context>
     <name>HiddenSpacesPage</name>
@@ -2566,6 +2570,10 @@
         <source>Link</source>
         <translation>Ссылка</translation>
     </message>
+    <message>
+        <source>Until %1</source>
+        <translation>До %1</translation>
+    </message>
 </context>
 <context>
     <name>ImportExport</name>
@@ -2678,8 +2686,8 @@
     </message>
     <message>
         <location line="+1" />
-        <source>Firefox → Logins → Export</source>
-        <translation>Firefox → Логины → Экспорт</translation>
+        <source>Firefox → Passwords → Export</source>
+        <translation>Firefox → Пароли → Экспорт</translation>
     </message>
     <message>
         <location line="+1" />
@@ -2748,8 +2756,8 @@
     </message>
     <message>
         <location line="+40" />
-        <source>Open Bitwarden → Tools → Export vault</source>
-        <translation>Откройте Bitwarden → Инструменты → Экспорт хранилища</translation>
+        <source>Open Bitwarden → Settings → Export vault</source>
+        <translation>Откройте Bitwarden → Настройки → Экспорт хранилища</translation>
     </message>
     <message>
         <location line="+1" />
@@ -2930,11 +2938,6 @@
         <location line="+16" />
         <source>Export…</source>
         <translation>Экспорт…</translation>
-    </message>
-    <message>
-        <location line="+10" />
-        <source>Encrypted with your master password. Everything in the vault is kept, including attachments and earlier versions.</source>
-        <translation>Зашифровано вашим мастер-паролем. В хранилище сохраняется всё, включая вложения и прежние версии.</translation>
     </message>
     <message>
         <location line="+18" />
@@ -3634,6 +3637,10 @@
     <message>
         <source>%1: choose the file to import</source>
         <translation>%1: выберите файл для импорта</translation>
+    </message>
+    <message>
+        <source>An export is encrypted with your master password and keeps everything in the vault, including attachments and earlier versions.</source>
+        <translation>Экспорт зашифрован вашим мастер-паролем и содержит всё из хранилища, включая вложения и прежние версии.</translation>
     </message>
 </context>
 <context>
@@ -5146,16 +5153,6 @@
         <translation>Новая группа…</translation>
     </message>
     <message>
-        <location line="-333" />
-        <source>Move up</source>
-        <translation>Вверх</translation>
-    </message>
-    <message>
-        <location line="+9" />
-        <source>Move down</source>
-        <translation>Двигаться вниз</translation>
-    </message>
-    <message>
         <location line="+12" />
         <source>Delete group</source>
         <translation>Удалить группу</translation>
@@ -5313,6 +5310,14 @@
         <source>Import</source>
         <translation>Импортировать</translation>
     </message>
+    <message>
+        <source>Move left</source>
+        <translation>Сдвинуть влево</translation>
+    </message>
+    <message>
+        <source>Move right</source>
+        <translation>Сдвинуть вправо</translation>
+    </message>
 </context>
 <context>
     <name>PurgeDialog</name>
@@ -5459,14 +5464,13 @@
         <translation>Отмена</translation>
     </message>
     <message>
-        <location line="+3" />
-        <source>%1 is back to the version from %2.</source>
-        <translation>%1: восстановлена версия от %2.</translation>
-    </message>
-    <message>
         <location line="+0" />
         <source>The entry</source>
         <translation>Запись</translation>
+    </message>
+    <message>
+        <source>%1 is back to the version in use until %2.</source>
+        <translation>%1: возвращена версия, которая была до %2.</translation>
     </message>
 </context>
 <context>
@@ -7889,6 +7893,10 @@
     <message>
         <source>The start at login could not be changed. Check that your settings folder can be written to.</source>
         <translation>Не удалось изменить запуск при входе. Проверьте, что в папку настроек можно записывать.</translation>
+    </message>
+    <message>
+        <source>The website could not be opened. Check that a browser is installed.</source>
+        <translation>Не удалось открыть сайт. Проверьте, установлен ли браузер.</translation>
     </message>
 </context>
 </TS>

@@ -11,8 +11,7 @@ Item {
         if (!device.seen || (main.status.offline || []).indexOf(device.name) >= 0) {
             return false
         }
-        const now = main.status.now ? Number(main.status.now) : Date.now()
-        return now - Number(device.seen) <= 5 * 60 * 1000
+        return main.now - Number(device.seen) <= 5 * 60 * 1000
     }
     function lastContact(device) {
         if (device.this) {
@@ -34,8 +33,7 @@ Item {
         if (!device.last_seen) {
             return qsTr("Not seen for a long time")
         }
-        const now = main.status.now ? Number(main.status.now) : Date.now()
-        const days = Math.max(1, Math.floor((now - Number(device.last_seen)) / (24 * 60 * 60 * 1000)))
+        const days = Math.max(1, Math.floor((main.now - Number(device.last_seen)) / (24 * 60 * 60 * 1000)))
         return qsTr("Not seen for %n days", "", days)
     }
     function deviceWarning(device) {

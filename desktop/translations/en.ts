@@ -2299,6 +2299,10 @@
         <source>These are easy to guess. Replace them with generated ones.</source>
         <translation>These are easy to guess. Replace them with generated ones.</translation>
     </message>
+    <message>
+        <source>No passwords to check yet</source>
+        <translation>No passwords to check yet</translation>
+    </message>
 </context>
 <context>
     <name>HiddenSpacesPage</name>
@@ -2562,6 +2566,10 @@
         <source>Link</source>
         <translation>Link</translation>
     </message>
+    <message>
+        <source>Until %1</source>
+        <translation>Until %1</translation>
+    </message>
 </context>
 <context>
     <name>ImportExport</name>
@@ -2674,8 +2682,8 @@
     </message>
     <message>
         <location line="+1" />
-        <source>Firefox → Logins → Export</source>
-        <translation>Firefox → Logins → Export</translation>
+        <source>Firefox → Passwords → Export</source>
+        <translation>Firefox → Passwords → Export</translation>
     </message>
     <message>
         <location line="+1" />
@@ -2744,8 +2752,8 @@
     </message>
     <message>
         <location line="+40" />
-        <source>Open Bitwarden → Tools → Export vault</source>
-        <translation>Open Bitwarden → Tools → Export vault</translation>
+        <source>Open Bitwarden → Settings → Export vault</source>
+        <translation>Open Bitwarden → Settings → Export vault</translation>
     </message>
     <message>
         <location line="+1" />
@@ -2926,11 +2934,6 @@
         <location line="+16" />
         <source>Export…</source>
         <translation>Export…</translation>
-    </message>
-    <message>
-        <location line="+10" />
-        <source>Encrypted with your master password. Everything in the vault is kept, including attachments and earlier versions.</source>
-        <translation>Encrypted with your master password. Everything in the vault is kept, including attachments and earlier versions.</translation>
     </message>
     <message>
         <location line="+18" />
@@ -3630,6 +3633,10 @@
     <message>
         <source>%1: choose the file to import</source>
         <translation>%1: choose the file to import</translation>
+    </message>
+    <message>
+        <source>An export is encrypted with your master password and keeps everything in the vault, including attachments and earlier versions.</source>
+        <translation>An export is encrypted with your master password and keeps everything in the vault, including attachments and earlier versions.</translation>
     </message>
 </context>
 <context>
@@ -5141,16 +5148,6 @@
         <translation>New group…</translation>
     </message>
     <message>
-        <location line="-333" />
-        <source>Move up</source>
-        <translation>Move up</translation>
-    </message>
-    <message>
-        <location line="+9" />
-        <source>Move down</source>
-        <translation>Move down</translation>
-    </message>
-    <message>
         <location line="+12" />
         <source>Delete group</source>
         <translation>Delete group</translation>
@@ -5308,6 +5305,14 @@
         <source>Import</source>
         <translation>Import</translation>
     </message>
+    <message>
+        <source>Move left</source>
+        <translation>Move left</translation>
+    </message>
+    <message>
+        <source>Move right</source>
+        <translation>Move right</translation>
+    </message>
 </context>
 <context>
     <name>PurgeDialog</name>
@@ -5454,14 +5459,13 @@
         <translation>Cancel</translation>
     </message>
     <message>
-        <location line="+3" />
-        <source>%1 is back to the version from %2.</source>
-        <translation>%1 is back to the version from %2.</translation>
-    </message>
-    <message>
         <location line="+0" />
         <source>The entry</source>
         <translation>The entry</translation>
+    </message>
+    <message>
+        <source>%1 is back to the version in use until %2.</source>
+        <translation>%1 is back to the version in use until %2.</translation>
     </message>
 </context>
 <context>
@@ -7883,6 +7887,10 @@
     <message>
         <source>The start at login could not be changed. Check that your settings folder can be written to.</source>
         <translation>The start at login could not be changed. Check that your settings folder can be written to.</translation>
+    </message>
+    <message>
+        <source>The website could not be opened. Check that a browser is installed.</source>
+        <translation>The website could not be opened. Check that a browser is installed.</translation>
     </message>
 </context>
 </TS>

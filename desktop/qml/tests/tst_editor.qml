@@ -197,7 +197,7 @@ OverlayTestCase {
         const password = child("entryPasswordField")
         const url = child("entryUrlField")
         const group = child("entryGroupField")
-        title.forceActiveFocus()
+        tryVerify(() => title.activeFocus, 3000, "a new entry starts in its title")
         verify(title.activeFocus)
 
         for (const expected of [group, username, password, url]) {
@@ -244,7 +244,7 @@ OverlayTestCase {
         settle()
         const second = child("entryUrlField1")
         verify(second !== null, "a second website row appears")
-        second.forceActiveFocus()
+        verify(second.activeFocus, "typing goes on in the new row, not in the title")
         for (const character of "b.example.com") {
             keyClick(character)
         }
@@ -326,7 +326,7 @@ OverlayTestCase {
         click(child("addEntryButton"))
         const title = child("entryTitleField")
         title.text = "Preserve me"
-        title.forceActiveFocus()
+        tryVerify(() => title.activeFocus, 3000, "a new entry starts in its title")
         keyClick(Qt.Key_Escape)
         compare(root.view, "list")
         verify(root.editorDraftAvailable)
@@ -749,6 +749,7 @@ OverlayTestCase {
         settle()
         click(child("entryCustomAdd"))
         settle()
+        verify(child("entryCustomNewName").activeFocus, "the next field starts with its name")
         compare(child("entryForm").customFields.length, 1)
         click(child("entryCustomHidden:0"))
         settle()
@@ -931,7 +932,7 @@ OverlayTestCase {
         root.startAdd()
         settle()
         const form = child("entryForm")
-        child("entryTitleField").forceActiveFocus()
+        tryVerify(() => child("entryTitleField").activeFocus, 3000, "a new entry starts in its title")
         let reached = false
         for (let step = 0; step < 20 && !reached; ++step) {
             keyClick(Qt.Key_Tab)

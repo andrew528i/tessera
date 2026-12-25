@@ -50,6 +50,15 @@ Item {
     property bool hiddenOpen: false
     property bool browsersOpen: false
 
+    function stepBack() {
+        if (hiddenOpen) {
+            if (!hiddenPage.busy) {
+                hiddenPage.closeRequested()
+            }
+        } else if (browsersOpen) {
+            browsersPage.closeRequested()
+        }
+    }
     function focusTool(name) {
         const row = { "health": healthTool, "activity": activityTool, "importExport": importExportTool }[name]
         if (row) {
@@ -367,8 +376,8 @@ Item {
                     value: main.currentLanguageLabel()
                     trailing: "▾"
                     onClicked: {
-                        const below = languagePicker.mapToItem(null, 0, languagePicker.height).y + languageMenu.implicitHeight <= main.height
-                        languageMenu.popup(languagePicker, languagePicker.width - languageMenu.width, below ? languagePicker.height : -languageMenu.implicitHeight)
+                        languageMenu.roomBelow = main.height - languagePicker.mapToItem(null, 0, languagePicker.height).y
+                        languageMenu.open()
                     }
                 }
                 SettingsDivider { visible: settingsRoot.stepsHidden }
@@ -526,6 +535,7 @@ Item {
         }
     }
     HiddenSpacesPage {
+        id: hiddenPage
         objectName: "hiddenSpacesView"
         anchors.fill: parent
         visible: settingsRoot.hiddenOpen
@@ -533,6 +543,7 @@ Item {
         onCloseRequested: settingsRoot.hiddenOpen = false
     }
     BrowsersPage {
+        id: browsersPage
         objectName: "browsersView"
         anchors.fill: parent
         visible: settingsRoot.browsersOpen
@@ -545,6 +556,10 @@ Item {
     TesseraMenu {
         id: languageMenu
         objectName: "languageMenu"
+        property real roomBelow: 0
+        parent: languagePicker
+        x: parent.width - width
+        y: implicitHeight <= roomBelow ? parent.height : -implicitHeight
         Instantiator {
             model: main.languages
             delegate: TesseraMenuItem {

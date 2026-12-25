@@ -93,6 +93,9 @@ Window {
     property string chooseGroup: ""
     property var chooseTicked: ({})
     property string messageText: ""
+    property string undoMessage: ""
+    property double clock: Date.now()
+    readonly property double now: status.now ? Number(status.now) : clock
     property bool taskPending: false
     property bool taskUndo: false
     property bool messageError: false
@@ -181,8 +184,9 @@ Window {
     property bool locked: false
     property string form: "locked"
     readonly property bool setup: form === "setup"
-    readonly property int roomWidth: Screen.desktopAvailableWidth > 0 ? Screen.desktopAvailableWidth - 2 * theme.spaceHuge : 1080
-    readonly property int roomHeight: Screen.desktopAvailableHeight > 0 ? Screen.desktopAvailableHeight - 2 * theme.spaceHuge : 720
+    readonly property bool panelsUnknown: Screen.desktopAvailableWidth === Screen.width && Screen.desktopAvailableHeight === Screen.height
+    readonly property int roomWidth: roomOf(Screen.desktopAvailableWidth, panelsUnknown, 1080)
+    readonly property int roomHeight: roomOf(Screen.desktopAvailableHeight, panelsUnknown, 720)
     readonly property int wantedWidth: Math.min(roomWidth, setup ? 880 : form === "locked" ? unlock.formWidth + 2 * theme.windowMargin : 1080)
     readonly property int wantedHeight: Math.min(roomHeight, setup ? welcome.wantedHeight : form === "locked" ? Math.ceil(unlock.contentHeight) + 2 * theme.windowMargin : 720)
     onWantedWidthChanged: Qt.callLater(fit)
@@ -192,14 +196,17 @@ Window {
     function onScreen(wanted, size, start, room) {
         return Math.max(start, Math.min(wanted, start + room - size))
     }
+    function centred(start, size, wanted) {
+        return start + Math.trunc((size - wanted) / 2)
+    }
     function fit() {
         const sameStep = setup && width === wantedWidth && !setupStepTimer.running
         if (sameStep && welcome.fits) {
             return
         }
         if (width !== wantedWidth || height !== wantedHeight || maximumWidth !== wantedWidth || maximumHeight !== wantedHeight) {
-            const left = onScreen(x + Math.round((width - wantedWidth) / 2), wantedWidth, Screen.virtualX, Screen.width)
-            const top = sameStep ? y : onScreen(y + Math.round((height - wantedHeight) / 2), wantedHeight, Screen.virtualY, Screen.height)
+            const left = onScreen(centred(x, width, wantedWidth), wantedWidth, Screen.virtualX, Screen.width)
+            const top = sameStep ? y : onScreen(centred(y, height, wantedHeight), wantedHeight, Screen.virtualY, Screen.height)
             minimumWidth = 0
             minimumHeight = 0
             maximumWidth = wantedWidth
@@ -297,6 +304,7 @@ Window {
         ignoreUnknownSignals: true
         function onSettingsChanged() { main.reloadSettings() }
         function onStatusChanged() { main.reloadStatus() }
+        function onUndoAvailableChanged() { main.undoMessage = main.api.undoAvailable ? main.messageText : "" }
         function onWebsiteIconReady(site, icon, quality) { main.setWebsiteIcon(site, icon, quality) }
         function onImportOnboarding() { main.section = "importExport"; importExportPage.view.startOnboarding() }
         function onImportRowReady(details) { main.setImportRowDetails(JSON.parse(details)) }
@@ -349,6 +357,18 @@ Window {
         function onSystemSchemeChanged() { main.applyTheme() }
     }
 
+    Timer {
+        interval: 30000
+        repeat: true
+        triggeredOnStart: true
+        running: main.visible
+        onTriggered: main.clock = Date.now()
+    }
+
+    function roomOf(available, unknown, fallback) {
+        return available > 0 ? available - 2 * theme.spaceHuge - (unknown ? theme.panelRoom : 0) : fallback
+    }
+
     function present() {
         if (main.visibility === Window.Minimized) {
             main.hide()
@@ -383,6 +403,7 @@ Window {
         recordingShortcut = false
         openSection(section)
         openPendingImport()
+        Qt.callLater(holdKeyboard)
     }
 
     function systemDarkNow() {
@@ -752,7 +773,7 @@ Window {
                 searchText = ""
                 currentGroup = ""
             }
-            passwords.scrollToEntry(filtered().findIndex(entry => entry.path === saved))
+            passwords.showEntryClear(filtered().findIndex(entry => entry.path === saved))
         }
         if (currentGroup.length > 0 || searchText.trim().length > 0) {
             pruneSelection()
@@ -1612,7 +1633,7 @@ Window {
     }
 
     function timeAgo(millis, now) {
-        const at = now !== undefined && now !== null ? Number(now) : (main.status.now ? Number(main.status.now) : Date.now())
+        const at = now !== undefined && now !== null ? Number(now) : main.now
         return Groups.ago(Math.max(0, Math.floor((at - millis) / 1000)))
     }
 
@@ -1823,7 +1844,24 @@ Window {
         Accessible.name: main.title
         Keys.onTabPressed: main.focusFromHome(true, Qt.TabFocusReason)
         Keys.onBacktabPressed: main.focusFromHome(false, Qt.BacktabFocusReason)
+        Keys.onEscapePressed: main.stepBack()
         Keys.onPressed: event => passwords.typeToSearch(event)
+    }
+
+    function holdKeyboard() {
+        if (opened && (activeFocusItem === null || activeFocusItem === contentItem || !activeFocusItem.visible)) {
+            focusHome.forceActiveFocus()
+        }
+    }
+
+    function stepBack() {
+        if (section === "importExport") {
+            importExportPage.view.back()
+        } else if (toolSections.indexOf(section) >= 0) {
+            backToSettings()
+        } else if (section === "settings") {
+            settingsPage.stepBack()
+        }
     }
 
     function focusFromHome(forward, reason) {
@@ -1885,7 +1923,7 @@ Window {
                     iconName: "alert"
                     iconColor: theme.warning
                     title: qsTr("Tessera cannot open your vault yet")
-                    text: qsTr("Its background service is not running. Tessera goes on by itself as soon as it runs. If this stays, restart the computer.")
+                    text: main.status.vaultTrouble || qsTr("Its background service is not running. Tessera goes on by itself as soon as it runs. If this stays, restart the computer.")
                     actionText: qsTr("Try again")
                     actionObjectName: "serviceDownRetry"
                     onActionTriggered: main.api.requestStatus()
@@ -1976,7 +2014,7 @@ Window {
                     text: main.messageText
                     error: main.messageError
                     textObjectName: "messageText"
-                    actionText: main.api && main.api.undoAvailable ? qsTr("Undo") : ""
+                    actionText: main.undoMessage.length > 0 && main.undoMessage === main.messageText ? qsTr("Undo") : ""
                     actionObjectName: "undoButton"
                     onActionTriggered: {
                         main.taskPending = main.taskUndo
@@ -2074,7 +2112,7 @@ Window {
         if (offline.length === 0 || !status.lastSync) {
             return ""
         }
-        const ago = Groups.ago(Math.max(0, Math.floor(((status.now || Date.now()) - status.lastSync) / 1000)))
+        const ago = Groups.ago(Math.max(0, Math.floor((main.now - status.lastSync) / 1000)))
         return offline.length === 1 ? qsTr("%1 is offline · synced %2").arg(offline[0]).arg(ago) : qsTr("Some devices are offline · synced %1").arg(ago)
     }
 
@@ -2107,7 +2145,7 @@ Window {
             return ""
         }
         if (status.lastSync) {
-            return qsTr("Synced · %1").arg(Groups.ago(Math.max(0, Math.floor(((status.now || Date.now()) - status.lastSync) / 1000))))
+            return qsTr("Synced · %1").arg(Groups.ago(Math.max(0, Math.floor((main.now - status.lastSync) / 1000))))
         }
         return qsTr("Not synced yet")
     }
@@ -2126,7 +2164,7 @@ Window {
             return offlineLine()
         }
         if (status.lastSync) {
-            return qsTr("Last synced %1").arg(Groups.ago(Math.max(0, Math.floor(((status.now || Date.now()) - status.lastSync) / 1000))))
+            return qsTr("Last synced %1").arg(Groups.ago(Math.max(0, Math.floor((main.now - status.lastSync) / 1000))))
         }
         return qsTr("Not synced yet")
     }

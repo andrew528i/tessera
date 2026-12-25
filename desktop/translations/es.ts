@@ -2299,6 +2299,10 @@
         <source>These are easy to guess. Replace them with generated ones.</source>
         <translation>Son fáciles de adivinar. Cámbialas por otras generadas.</translation>
     </message>
+    <message>
+        <source>No passwords to check yet</source>
+        <translation>Aún no hay contraseñas que comprobar</translation>
+    </message>
 </context>
 <context>
     <name>HiddenSpacesPage</name>
@@ -2562,6 +2566,10 @@
         <source>Link</source>
         <translation>Enlace</translation>
     </message>
+    <message>
+        <source>Until %1</source>
+        <translation>Hasta el %1</translation>
+    </message>
 </context>
 <context>
     <name>ImportExport</name>
@@ -2674,8 +2682,8 @@
     </message>
     <message>
         <location line="+1" />
-        <source>Firefox → Logins → Export</source>
-        <translation>Firefox → Inicios de sesión → Exportar</translation>
+        <source>Firefox → Passwords → Export</source>
+        <translation>Firefox → Contraseñas → Exportar</translation>
     </message>
     <message>
         <location line="+1" />
@@ -2744,8 +2752,8 @@
     </message>
     <message>
         <location line="+40" />
-        <source>Open Bitwarden → Tools → Export vault</source>
-        <translation>Abre Bitwarden → Herramientas → Exportar bóveda</translation>
+        <source>Open Bitwarden → Settings → Export vault</source>
+        <translation>Abre Bitwarden → Ajustes → Exportar bóveda</translation>
     </message>
     <message>
         <location line="+1" />
@@ -2926,11 +2934,6 @@
         <location line="+16" />
         <source>Export…</source>
         <translation>Exportar…</translation>
-    </message>
-    <message>
-        <location line="+10" />
-        <source>Encrypted with your master password. Everything in the vault is kept, including attachments and earlier versions.</source>
-        <translation>Cifrado con tu contraseña maestra. Todo en la bóveda se conserva, incluidos los archivos adjuntos y las versiones anteriores.</translation>
     </message>
     <message>
         <location line="+18" />
@@ -3630,6 +3633,10 @@
     <message>
         <source>%1: choose the file to import</source>
         <translation>%1: elige el archivo que quieres importar</translation>
+    </message>
+    <message>
+        <source>An export is encrypted with your master password and keeps everything in the vault, including attachments and earlier versions.</source>
+        <translation>Una exportación se cifra con tu contraseña maestra e incluye todo lo que hay en la bóveda, también los archivos adjuntos y las versiones anteriores.</translation>
     </message>
 </context>
 <context>
@@ -5141,16 +5148,6 @@
         <translation>Nuevo grupo…</translation>
     </message>
     <message>
-        <location line="-333" />
-        <source>Move up</source>
-        <translation>Subir</translation>
-    </message>
-    <message>
-        <location line="+9" />
-        <source>Move down</source>
-        <translation>Bajar</translation>
-    </message>
-    <message>
         <location line="+12" />
         <source>Delete group</source>
         <translation>Eliminar grupo</translation>
@@ -5308,6 +5305,14 @@
         <source>Import</source>
         <translation>Importar</translation>
     </message>
+    <message>
+        <source>Move left</source>
+        <translation>Mover a la izquierda</translation>
+    </message>
+    <message>
+        <source>Move right</source>
+        <translation>Mover a la derecha</translation>
+    </message>
 </context>
 <context>
     <name>PurgeDialog</name>
@@ -5454,14 +5459,13 @@
         <translation>Cancelar</translation>
     </message>
     <message>
-        <location line="+3" />
-        <source>%1 is back to the version from %2.</source>
-        <translation>%1 vuelve a la versión del %2.</translation>
-    </message>
-    <message>
         <location line="+0" />
         <source>The entry</source>
         <translation>El elemento</translation>
+    </message>
+    <message>
+        <source>%1 is back to the version in use until %2.</source>
+        <translation>%1 vuelve a la versión usada hasta el %2.</translation>
     </message>
 </context>
 <context>
@@ -7883,6 +7887,10 @@
     <message>
         <source>The start at login could not be changed. Check that your settings folder can be written to.</source>
         <translation>No se pudo cambiar el inicio al iniciar sesión. Comprueba que se pueda escribir en tu carpeta de ajustes.</translation>
+    </message>
+    <message>
+        <source>The website could not be opened. Check that a browser is installed.</source>
+        <translation>No se ha podido abrir el sitio web. Comprueba que haya un navegador instalado.</translation>
     </message>
 </context>
 </TS>

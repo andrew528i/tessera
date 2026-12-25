@@ -371,7 +371,7 @@
     <string name="import_error_unsupported_line">上に表示されたアプリからエクスポートしたファイルを選択してください</string>
     <string name="import_error_restricted_title">このファイルは Bitwarden でのみ開けます</string>
     <string name="import_error_restricted_line">もう一度エクスポートし、「パスワード保護」JSON を選んでください</string>
-    <string name="import_error_restricted_step1">Bitwarden を開く → ツール → 保管庫をエクスポート</string>
+    <string name="import_error_restricted_step1">Bitwarden を開く → 設定 → 保管庫をエクスポート</string>
     <string name="import_error_restricted_step2">ファイル形式で JSON と「パスワード保護」を選ぶ</string>
     <string name="import_error_restricted_step3">ファイルのパスワードを入力してエクスポート</string>
     <string name="import_how">方法</string>

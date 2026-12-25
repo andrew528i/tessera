@@ -396,7 +396,7 @@
     <string name="import_error_unsupported_line">Scegli un file esportato da una delle app precedenti</string>
     <string name="import_error_restricted_title">Questo file si apre solo in Bitwarden</string>
     <string name="import_error_restricted_line">Esportalo di nuovo e scegli JSON «Protetto da password»</string>
-    <string name="import_error_restricted_step1">Apri Bitwarden → Strumenti → Esporta cassaforte</string>
+    <string name="import_error_restricted_step1">Apri Bitwarden → Impostazioni → Esporta cassaforte</string>
     <string name="import_error_restricted_step2">Scegli Formato file: JSON e «Protetto da password»</string>
     <string name="import_error_restricted_step3">Inserisci una password del file ed esporta</string>
     <string name="import_how">Come?</string>

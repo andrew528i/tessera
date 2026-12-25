@@ -578,7 +578,7 @@ ColumnLayout {
         case "import_source_bitwarden_subtitle": return qsTr("Bitwarden → Settings → Export vault")
         case "import_source_chrome_subtitle": return qsTr("Chrome → Password Manager → Export")
         case "import_source_chromium_subtitle": return qsTr("Chromium → Password Manager → Export")
-        case "import_source_firefox_subtitle": return qsTr("Firefox → Logins → Export")
+        case "import_source_firefox_subtitle": return qsTr("Firefox → Passwords → Export")
         case "import_source_librewolf_subtitle": return qsTr("LibreWolf → Passwords → Export")
         case "import_source_brave_subtitle": return qsTr("Brave → Settings → Passwords → Export")
         case "import_source_vivaldi_subtitle": return qsTr("Vivaldi → Settings → Privacy → Passwords → Export")
@@ -658,7 +658,7 @@ ColumnLayout {
 
     function restrictedSteps() {
         return [
-            qsTr("Open Bitwarden → Tools → Export vault"),
+            qsTr("Open Bitwarden → Settings → Export vault"),
             qsTr("Choose File format: JSON and “Password protected”"),
             qsTr("Enter a file password and export")
         ]
@@ -1603,7 +1603,7 @@ ColumnLayout {
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: qsTr("Encrypted with your master password. Everything in the vault is kept, including attachments and earlier versions.")
+                text: qsTr("An export is encrypted with your master password and keeps everything in the vault, including attachments and earlier versions.")
                 color: theme.placeholderText
                 font.pixelSize: theme.fontCaption
             }

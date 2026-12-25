@@ -913,7 +913,10 @@ impl Backend {
             Effect::HoldFocus(window) => platform::hold_focus(&window),
             Effect::ReleaseFocus => platform::hold_focus(""),
             Effect::CancelTyping => self.rust().typer.cancel(),
-            Effect::OpenUrl(url) => native::open_url(&QString::from(&url)),
+            Effect::OpenUrl(url) => {
+                let opened = native::open_url(&QString::from(&url));
+                self.drive(move |controller| controller.url_opened(opened));
+            }
             Effect::HandOver(command) => {
                 eprintln!("A newer Tessera is installed, handing over to {command}");
                 self.hand_over(command);
@@ -1479,6 +1482,7 @@ impl qobject::Backend {
         let value = serde_json::json!({
             "known": status.is_some(),
             "unreachable": controller.unreachable,
+            "vaultTrouble": controller.vault_trouble,
             "vault": status.is_some_and(|status| status.vault),
             "unlocked": controller.unlocked(),
             "devices": status.map_or(0, |status| status.devices),
@@ -1499,7 +1503,6 @@ impl qobject::Backend {
                 "opaqueRows": hidden.opaque_rows,
             }))),
             "syncing": controller.syncing,
-            "now": (controller::epoch() * 1000.0) as u64,
         });
         QString::from(&value.to_string())
     }

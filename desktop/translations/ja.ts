@@ -2295,6 +2295,10 @@
         <source>These are easy to guess. Replace them with generated ones.</source>
         <translation>推測されやすいパスワードです。生成したパスワードに変えましょう。</translation>
     </message>
+    <message>
+        <source>No passwords to check yet</source>
+        <translation>チェックするパスワードはまだありません</translation>
+    </message>
 </context>
 <context>
     <name>HiddenSpacesPage</name>
@@ -2558,6 +2562,10 @@
         <source>Link</source>
         <translation>リンク</translation>
     </message>
+    <message>
+        <source>Until %1</source>
+        <translation>%1 まで</translation>
+    </message>
 </context>
 <context>
     <name>ImportExport</name>
@@ -2670,8 +2678,8 @@
     </message>
     <message>
         <location line="+1" />
-        <source>Firefox → Logins → Export</source>
-        <translation>Firefox → ログイン情報 → エクスポート</translation>
+        <source>Firefox → Passwords → Export</source>
+        <translation>Firefox → パスワード → エクスポート</translation>
     </message>
     <message>
         <location line="+1" />
@@ -2740,8 +2748,8 @@
     </message>
     <message>
         <location line="+40" />
-        <source>Open Bitwarden → Tools → Export vault</source>
-        <translation>Bitwarden を開く → ツール → 保管庫をエクスポート</translation>
+        <source>Open Bitwarden → Settings → Export vault</source>
+        <translation>Bitwarden を開く → 設定 → 保管庫をエクスポート</translation>
     </message>
     <message>
         <location line="+1" />
@@ -2922,11 +2930,6 @@
         <location line="+16" />
         <source>Export…</source>
         <translation>エクスポート…</translation>
-    </message>
-    <message>
-        <location line="+10" />
-        <source>Encrypted with your master password. Everything in the vault is kept, including attachments and earlier versions.</source>
-        <translation>マスター パスワードで暗号化されます。添付ファイルや以前のバージョンも含め、保管庫内のすべてが保持されます。</translation>
     </message>
     <message>
         <location line="+18" />
@@ -3626,6 +3629,10 @@
     <message>
         <source>%1: choose the file to import</source>
         <translation>%1: インポートするファイルを選択</translation>
+    </message>
+    <message>
+        <source>An export is encrypted with your master password and keeps everything in the vault, including attachments and earlier versions.</source>
+        <translation>エクスポートはマスターパスワードで暗号化され、添付ファイルや以前のバージョンを含む保管庫のすべてが含まれます。</translation>
     </message>
 </context>
 <context>
@@ -5136,16 +5143,6 @@
         <translation>新しいグループ…</translation>
     </message>
     <message>
-        <location line="-333" />
-        <source>Move up</source>
-        <translation>上に移動</translation>
-    </message>
-    <message>
-        <location line="+9" />
-        <source>Move down</source>
-        <translation>下に移動</translation>
-    </message>
-    <message>
         <location line="+12" />
         <source>Delete group</source>
         <translation>グループを削除</translation>
@@ -5303,6 +5300,14 @@
         <source>Import</source>
         <translation>インポート</translation>
     </message>
+    <message>
+        <source>Move left</source>
+        <translation>左に移動</translation>
+    </message>
+    <message>
+        <source>Move right</source>
+        <translation>右に移動</translation>
+    </message>
 </context>
 <context>
     <name>PurgeDialog</name>
@@ -5449,14 +5454,13 @@
         <translation>キャンセル</translation>
     </message>
     <message>
-        <location line="+3" />
-        <source>%1 is back to the version from %2.</source>
-        <translation>%1 を %2 のバージョンに戻しました。</translation>
-    </message>
-    <message>
         <location line="+0" />
         <source>The entry</source>
         <translation>項目</translation>
+    </message>
+    <message>
+        <source>%1 is back to the version in use until %2.</source>
+        <translation>%1 を、%2 まで使われていたバージョンに戻しました。</translation>
     </message>
 </context>
 <context>
@@ -7877,6 +7881,10 @@
     <message>
         <source>The start at login could not be changed. Check that your settings folder can be written to.</source>
         <translation>ログイン時の起動を変更できませんでした。設定フォルダーに書き込めるか確認してください。</translation>
+    </message>
+    <message>
+        <source>The website could not be opened. Check that a browser is installed.</source>
+        <translation>ウェブサイトを開けませんでした。ブラウザがインストールされているか確認してください。</translation>
     </message>
 </context>
 </TS>

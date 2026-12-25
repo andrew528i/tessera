@@ -226,6 +226,7 @@ pub struct Controller {
     pub settings: Settings,
     pub status: Option<Status>,
     pub unreachable: bool,
+    pub vault_trouble: String,
     pub syncing: bool,
     pub follows_windows: bool,
     pub current_target: Arc<Mutex<String>>,
@@ -339,6 +340,7 @@ impl Controller {
             settings,
             status: None,
             unreachable: false,
+            vault_trouble: String::new(),
             syncing: false,
             settings_dir,
             pending_undo: None,
@@ -818,8 +820,15 @@ impl Controller {
 
     pub fn open_url(&mut self, url: String) {
         if !url.is_empty() {
-            self.hide("a website opens");
             self.effects.push(Effect::OpenUrl(url));
+        }
+    }
+
+    pub fn url_opened(&mut self, opened: bool) {
+        if opened {
+            self.hide("a website opens");
+        } else {
+            self.ui(Update::Error("The website could not be opened. Check that a browser is installed.".into()));
         }
     }
 
@@ -1986,6 +1995,10 @@ impl Controller {
                     return;
                 }
                 controller.unreachable = status.is_err();
+                controller.vault_trouble = match &status {
+                    Err(failure) if failure.import_kind() == "storage" => failure.message().to_owned(),
+                    _ => String::new(),
+                };
                 match status {
                     Ok(status) if controller.session_ended() => {
                         controller.status = Some(status);
@@ -3115,6 +3128,9 @@ impl Controller {
     }
 
     fn ui(&mut self, update: Update) {
+        if matches!(update, Update::MutationFinished(_) | Update::Status(_) | Update::Error(_)) && self.pending_undo.take().is_some() {
+            self.effects.push(Effect::Ui(Update::UndoAvailable(false)));
+        }
         match &update {
             Update::Hide => self.window.visible = false,
             Update::Open(_) => self.window.visible = true,
@@ -6434,6 +6450,36 @@ mod tests {
     }
 
     #[test]
+    fn a_website_that_does_not_open_is_said_and_the_window_stays() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.open_url("https://example.com".into());
+        assert_eq!(updates(&fixture.controller.take_effects()), Vec::<String>::new(), "nothing closes before the browser answers");
+        fixture.controller.url_opened(false);
+        assert_eq!(updates(&fixture.controller.take_effects()), ["error The website could not be opened. Check that a browser is installed."]);
+        fixture.controller.url_opened(true);
+        assert_eq!(updates(&fixture.controller.take_effects()), ["hide"]);
+    }
+
+    #[test]
+    fn undo_is_offered_only_with_the_message_it_belongs_to() {
+        let mut fixture = Fixture::unlocked();
+        let path = fixture.controller.client.save_entry(&json!({ "kind": "login", "title": "Old mail", "values": {} })).unwrap();
+        fixture.controller.delete_entries(vec![path]);
+        let events = updates(&fixture.settle());
+        assert_eq!(events.iter().rfind(|update| update.starts_with("undo ")).map(String::as_str), Some("undo true"), "{events:?}");
+        fixture.controller.change_password(
+            Zeroizing::new(crate::testing::MASTER.into()),
+            Zeroizing::new("second ordinary".into()),
+            Zeroizing::new("second ordinary".into()),
+        );
+        let events = updates(&fixture.settle());
+        let retired = events.iter().position(|update| update == "undo false").expect("the older undo is taken back");
+        let changed = events.iter().position(|update| update == "done Master password changed").unwrap();
+        assert!(retired < changed, "{events:?}");
+        assert!(fixture.controller.pending_undo.is_none());
+    }
+
+    #[test]
     fn changing_the_master_password_reports_the_finished_dialog() {
         let mut fixture = Fixture::unlocked();
         fixture.controller.change_password(
@@ -6783,6 +6829,32 @@ mod tests {
         let events = updates(&fixture.settle());
         assert!(events.contains(&"clear secrets".to_owned()), "{events:?}");
         assert!(fixture.controller.unreachable && fixture.controller.status.is_none());
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn a_vault_folder_that_cannot_be_written_is_not_called_a_missing_service() {
+        use std::os::unix::fs::PermissionsExt;
+        let mut fixture = Fixture::unlocked();
+        let state = fixture._daemon.as_ref().unwrap().state();
+        let files: Vec<_> = std::fs::read_dir(&state).unwrap().map(|file| file.unwrap().path()).filter(|path| path.is_file()).collect();
+        let allow = |file: u32, folder: u32| {
+            for path in &files {
+                std::fs::set_permissions(path, std::fs::Permissions::from_mode(file)).unwrap();
+            }
+            std::fs::set_permissions(&state, std::fs::Permissions::from_mode(folder)).unwrap();
+        };
+        fixture.controller.lock_session(true);
+        fixture.settle();
+        allow(0o400, 0o500);
+        fixture.controller.refresh_status();
+        fixture.settle();
+        let (unreachable, trouble) = (fixture.controller.unreachable, fixture.controller.vault_trouble.clone());
+        allow(0o600, 0o700);
+        assert!(unreachable && trouble.contains("could not be read or written"), "{unreachable} {trouble}");
+        fixture.controller.refresh_status();
+        fixture.settle();
+        assert!(!fixture.controller.unreachable && fixture.controller.vault_trouble.is_empty());
     }
 
     #[test]

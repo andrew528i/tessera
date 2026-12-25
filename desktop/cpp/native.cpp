@@ -561,9 +561,9 @@ std::uint64_t focusWindowXid()
     return focused->winId();
 }
 
-void openUrl(const QString& url)
+bool openUrl(const QString& url)
 {
-    QDesktopServices::openUrl(QUrl::fromUserInput(url));
+    return QDesktopServices::openUrl(QUrl::fromUserInput(url));
 }
 
 void quit()

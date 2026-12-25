@@ -215,7 +215,7 @@ OverlayTestCase {
         compare(child("importPickError").text, "Export again and choose “Password protected” JSON")
         verify(child("importPickHow").visible)
         click(child("importPickHow"))
-        compare(child("importPickHowStep1").text, "1. Open Bitwarden → Tools → Export vault")
+        compare(child("importPickHowStep1").text, "1. Open Bitwarden → Settings → Export vault")
         compare(child("importPickHowStep3").text, "3. Enter a file password and export")
         verify(child("importChooseAnother").visible)
         verify(!child("chooseImportFile").visible)
@@ -785,7 +785,6 @@ OverlayTestCase {
             compare(view.stage, stage)
             verify(child("importExportBack").visible && child("importExportBack").enabled, stage)
             verify(child("importExportCancel").visible && child("importExportCancel").enabled, stage)
-            view.forceActiveFocus()
             keyClick(Qt.Key_Escape)
             compare(view.stage, previous, "Escape steps back from " + stage)
         }
@@ -802,7 +801,6 @@ OverlayTestCase {
         click(child("importNextButton"))
         click(child("importConfirmButton"))
         root.loading = true
-        view.forceActiveFocus()
         keyClick(Qt.Key_Escape)
         compare(view.stage, "placement", "the running import keeps its step")
         verify(!child("importExportCancel").enabled)

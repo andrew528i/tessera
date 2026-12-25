@@ -16,6 +16,8 @@ AppDialog {
     readonly property var twin: added && added.twin ? main.devices.find(device => device.fingerprint === added.twin) || null : null
     property bool twinKept: false
     property string twinRemoved: ""
+    property string twinProblem: ""
+    property var twinLeaving: null
     readonly property bool ended: finished || state === "taken" || state === "cancelled" || state === "expired" || state === "declined"
     readonly property string obstacle: guest && guest.obstacle ? guest.obstacle : ""
     readonly property bool silent: obstacle === "no-answer" || obstacle === "other-network"
@@ -38,6 +40,8 @@ AppDialog {
         cameraScanner.problem = ""
         twinKept = false
         twinRemoved = ""
+        twinProblem = ""
+        twinLeaving = null
     }
     function expect(text) {
         const link = text.trim()
@@ -68,6 +72,19 @@ AppDialog {
 
     Connections {
         target: dialog.main
+        function onDevicesChanged() {
+            const leaving = dialog.twinLeaving
+            if (leaving && !dialog.main.devices.some(device => device.fingerprint === leaving.fingerprint)) {
+                dialog.twinRemoved = leaving.name
+                dialog.twinLeaving = null
+            }
+        }
+        function onLastErrorChanged() {
+            if (dialog.twinLeaving && dialog.main.lastError.length > 0) {
+                dialog.twinProblem = dialog.main.lastError
+                dialog.twinLeaving = null
+            }
+        }
         function onGuestAnswered(error) {
             dialog.scanBusy = false
             dialog.scanError = error
@@ -377,6 +394,15 @@ AppDialog {
                     color: theme.windowText
                     font.pixelSize: theme.fontBody
                 }
+                Label {
+                    objectName: "twinProblem"
+                    visible: dialog.twinProblem.length > 0 && dialog.twinRemoved.length === 0
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: dialog.twinProblem
+                    color: theme.danger
+                    font.pixelSize: theme.fontSmall
+                }
                 Flow {
                     visible: dialog.twinRemoved.length === 0
                     Layout.fillWidth: true
@@ -384,13 +410,15 @@ AppDialog {
                     OverlayButton {
                         objectName: "twinRemove"
                         text: qsTr("Yes, remove the old entry")
+                        enabled: dialog.twinLeaving === null
                         onClicked: {
-                            const twin = dialog.twin
-                            dialog.twinRemoved = twin.name
-                            main.api.removeDevice(twin.fingerprint)
+                            dialog.twinProblem = ""
+                            main.lastError = ""
+                            dialog.twinLeaving = dialog.twin
+                            main.api.removeDevice(dialog.twin.fingerprint)
                         }
                     }
-                    OverlayButton { objectName: "twinKeep"; variant: "quiet"; text: qsTr("No, keep both"); onClicked: dialog.twinKept = true }
+                    OverlayButton { objectName: "twinKeep"; variant: "quiet"; text: qsTr("No, keep both"); enabled: dialog.twinLeaving === null; onClicked: dialog.twinKept = true }
                 }
             }
 

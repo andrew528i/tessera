@@ -1402,7 +1402,7 @@ TestCase {
         settle()
         press("shortcutChange")
         verify(main.recordingShortcut)
-        named("shortcutRecorder").forceActiveFocus()
+        tryVerify(() => named("shortcutRecorder").activeFocus, 3000, "the recorder listens at once")
         keyClick(Qt.Key_Tab)
         verify(!named("shortcutRecorder").activeFocus, "Tab leaves the recorder for Remove and Cancel")
         verify(main.recordingShortcut)
@@ -1431,7 +1431,7 @@ TestCase {
         verify(named("shortcutRemove").visible, "Remove lives inside the Change flow")
         verify(named("shortcutCancel").visible)
         settle()
-        named("shortcutRecorder").forceActiveFocus()
+        tryVerify(() => named("shortcutRecorder").activeFocus, 3000, "the recorder listens at once")
         keyClick(Qt.Key_W, Qt.ControlModifier)
         verify(main.visible, "the window's own shortcuts wait while a shortcut is recorded")
         keyClick(Qt.Key_P, Qt.ControlModifier | Qt.MetaModifier)
@@ -1448,7 +1448,7 @@ TestCase {
         verify(!named("shortcutRemove").visible)
         press("shortcutChange")
         settle()
-        named("shortcutRecorder").forceActiveFocus()
+        tryVerify(() => named("shortcutRecorder").activeFocus, 3000, "the recorder listens at once")
         keyClick(Qt.Key_K, Qt.AltModifier)
         keyClick(Qt.Key_Escape)
         verify(!main.recordingShortcut)
@@ -1576,6 +1576,14 @@ TestCase {
         compare(fake.last("removeDevice"), null, "nothing is removed by itself")
         press("twinRemove")
         compare(fake.last("removeDevice"), ["removeDevice", "old"])
+        verify(named("twinText").text.indexOf("Is it the same device") > 0, "nothing is called removed before it is")
+        verify(!named("twinRemove").enabled)
+        main.lastError = "The vault is busy. Try again in a moment."
+        settle()
+        compare(named("twinProblem").text, "The vault is busy. Try again in a moment.")
+        press("twinRemove")
+        main.handleScreen("devices", main.devices.filter(device => device.fingerprint !== "old"))
+        settle()
         compare(named("twinText").text, "The old entry “Laptop” was removed.")
         guest("taken")
         press("guestAgain")
@@ -1715,7 +1723,7 @@ TestCase {
         compare(named("versionSummary:1").text, "Changed: Password  ·  Added: Website  ·  Removed: Notes")
         compare(named("versionDiffers:1").text, "Different from now: Username, Password")
         verify(named("versionSummary:1").color !== named("versionDiffers:1").color, "changed in that save and different from now never look alike")
-        verify(named("versionDate:1").text.length > 0)
+        verify(named("versionDate:1").text.startsWith("Until "), "the date is when the version was replaced, not when it was saved")
         verify(named("restoreVersion:1000") === null || !effectivelyVisible(named("restoreVersion:1000")), "a closed version shows no actions")
         press("version:1")
         settle()
@@ -1957,6 +1965,8 @@ TestCase {
         settle()
         const scroller = named("groupScroller")
         verify(scroller.height <= 2 * 32 + 6 + 0.5, "the group picker uses at most two rows: " + scroller.height)
+        const bar = Array.from(scroller.parent.children).find(child => child.thickness !== undefined)
+        verify(bar && bar.visible && bar.height === scroller.height, "a scrollbar shows that there are more groups")
         tryVerify(() => scroller.contentY > 0, 2000, "the selected group scrolls into view")
         const selected = named("groupChoice:Group 13")
         const top = selected.mapToItem(scroller, 0, 0).y
@@ -2077,6 +2087,11 @@ TestCase {
         settle()
         verify(!named("nextStep:browser").visible, "a paired browser is not offered again")
         verify(!named("nextStep:import").visible, "a vault with entries is not offered an import")
+        named("passwordsView").nextStep("import")
+        settle()
+        verify(effectivelyVisible(named("importSourceKeepass")), "Import asks where the passwords come from at once")
+        main.selectSection("passwords")
+        settle()
         verify(named("nextStep:shortcut").visible)
         press("nextStepAction:shortcut")
         compare(fake.last("setShortcut"), ["setShortcut", "Super+Shift+P"], "the desktop dialog opens only when the person asks")
@@ -3364,7 +3379,7 @@ TestCase {
         verify(list.activeFocus, "and gives the keyboard back to the list")
         keyClick(Qt.Key_F, Qt.ControlModifier)
         keyClick(Qt.Key_Escape)
-        list.forceActiveFocus()
+        verify(list.activeFocus, "Escape gives the keyboard back to the list")
         keyClick(Qt.Key_A, Qt.ControlModifier)
         compare(input.text, "", "shortcuts with Ctrl are not typed into the search")
     }
@@ -3463,6 +3478,9 @@ TestCase {
         settle()
         verify(named("healthEmpty").visible)
         verify(named("healthEmpty").iconName === "check")
+        main.setEntries([], [])
+        settle()
+        compare(named("healthEmpty").title, "No passwords to check yet", "without a single password nothing is praised")
         verify(!named("healthLoading").visible)
     }
 
@@ -3629,7 +3647,7 @@ TestCase {
         const dialog = findChild(main, "chooseEntriesDialog")
         tryVerify(() => dialog.opened, 3000, "the choose dialog opens")
         const search = named("chooseSearch")
-        search.forceActiveFocus()
+        tryVerify(() => search.activeFocus, 3000, "the search has the cursor when the dialog opens")
         settle()
         keyClick(Qt.Key_Tab)
         settle()
@@ -3726,7 +3744,7 @@ TestCase {
         compare(named("mainUnlockPassword").field.echoMode, TextInput.Password, "a reopened field is masked again")
         named("mainUnlockPassword").field.text = "correct horse"
         settle()
-        named("mainUnlockPassword").field.forceActiveFocus()
+        tryVerify(() => named("mainUnlockPassword").field.activeFocus, 3000, "the password can be typed at once")
         settle()
         keyClick(Qt.Key_Return)
         settle()
@@ -4174,6 +4192,7 @@ TestCase {
         verify(dialog.opened, "an error keeps the dialog open")
         compare(named("changeCurrent").field.text, "correct horse", "the input is kept")
         compare(named("changeCurrent").error, "The current password is wrong", "the error is next to Current password")
+        verify(named("changeCurrent").field.activeFocus && named("changeCurrent").field.selectedText.length === named("changeCurrent").text.length, "the refused password is ready to be typed again")
         compare(dialog.error, "", "the error is shown once")
         compare(named("errorText").text, "", "no error banner behind the dialog")
         verify(named("changePasswordAccept").enabled, "the busy state resets after an error")
@@ -4468,7 +4487,6 @@ TestCase {
         press("importButton")
         settle()
         compare(view.stage, "source")
-        view.forceActiveFocus()
         keyClick(Qt.Key_Escape)
         settle()
         compare(view.stage, "home")
@@ -4817,6 +4835,10 @@ TestCase {
         tryVerify(() => effectivelyVisible(named("serviceDown")), 3000)
         press("serviceDownRetry")
         verify(fake.last("requestStatus") !== null)
+        fake.info = { "known": false, "unreachable": true, "vaultTrouble": "There is no space left on the disk. Free some space and try again.", "vault": false, "unlocked": false }
+        main.reloadStatus()
+        settle()
+        compare(named("serviceDown").text, "There is no space left on the disk. Free some space and try again.", "a disk fault is not blamed on the service")
         fake.info = { "known": true, "unreachable": false, "vault": true, "unlocked": false }
         main.reloadStatus()
         settle()
@@ -4857,6 +4879,10 @@ TestCase {
         verify(row !== null && row.selected, "the row is there")
         const top = row.mapToItem(list, 0, 0).y
         verify(top >= 0 && top + row.height <= list.height, "and in sight: " + top)
+        main.mutationFinished("Saved to Tessera · Site 150 new")
+        settle()
+        verify(row.mapToItem(null, 0, row.height).y <= named("messageBanners").mapToItem(null, 0, 0).y, "the message about the saving does not cover it")
+        main.showMessage("", false)
     }
 
     function test_the_generate_button_fills_the_password_in_the_chosen_style() {
@@ -4927,5 +4953,89 @@ TestCase {
         settle()
         steady("changePasswordAccept", [["changeCurrent", "old"], ["changeNew", "abc"], ["changeNew", "correct horse"], ["changeRepeat", "cor"], ["changeRepeat", "correct horse"]], "the button that changes the password")
         main.changePasswordOpen = false
+    }
+
+    function test_undo_stands_only_beside_its_own_message() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        main.mutationFinished("1 entry moved to the trash")
+        fake.undoAvailable = true
+        settle()
+        verify(named("undoButton").visible, "the deletion can be taken back")
+        main.showMessage("Browser paired: Firefox", false)
+        settle()
+        verify(!named("undoButton") || !named("undoButton").visible, "another message has nothing to undo")
+        fake.undoAvailable = false
+        main.showMessage("", false)
+    }
+
+    function test_a_small_screen_leaves_room_for_the_panel_and_the_title_bar() {
+        const panel = 48
+        const title = 32
+        for (const height of [720, 768, 600]) {
+            const window = Math.min(720, main.roomOf(height, true, 720))
+            verify(window + title <= height - panel, "a window of " + window + " and its title fit beside the panel of a screen of " + height)
+        }
+        compare(main.roomOf(728, false, 720), 680, "a desktop that says how much room is free is taken at its word")
+        compare(main.roomOf(0, true, 720), 720)
+    }
+
+    function test_ages_go_on_while_nothing_else_changes() {
+        const past = Date.now()
+        fake.info = Object.assign({}, fake.info, { "now": undefined, "vault": true, "unlocked": true, "offline": [] })
+        main.reloadStatus()
+        main.clock = past
+        compare(main.timeAgo(past), "just now")
+        main.selectSection("devices")
+        settle()
+        const page = named("devicesView")
+        const device = { "name": "Laptop", "seen": past }
+        compare(page.lastContact(device), "Online now")
+        main.clock = past + 20 * 60 * 1000
+        compare(main.timeAgo(past), "20\u00a0min\u00a0ago")
+        compare(page.lastContact(device), "Synced 20\u00a0min\u00a0ago", "a device is not online for ever")
+    }
+
+    function test_the_language_list_never_covers_its_row() {
+        main.selectSection("settings")
+        settle()
+        const picker = named("languagePicker")
+        const menu = findChild(main, "languageMenu")
+        for (const opening of ["first", "second"]) {
+            press("languagePicker")
+            tryVerify(() => menu.opened, 3000)
+            settle()
+            const top = menu.contentItem.mapToItem(null, 0, 0).y - menu.topPadding
+            const row = picker.mapToItem(null, 0, 0).y
+            verify(top >= row + picker.height - 1 || top + menu.height <= row + 1, opening + " opening: list from " + top + " to " + (top + menu.height) + ", row from " + row + " to " + (row + picker.height))
+            menu.close()
+            tryVerify(() => !menu.visible, 3000)
+        }
+    }
+
+    function test_locking_twenty_times_leaves_the_window_in_its_place() {
+        let place = 65
+        for (let round = 0; round < 20; ++round) {
+            place = main.centred(place, 720, 341)
+            place = main.centred(place, 341, 720)
+        }
+        compare(place, 65, "an odd difference is rounded the same way there and back")
+    }
+
+    function test_escape_leads_back_from_every_tool_wherever_the_keyboard_is() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        for (const tool of ["health", "activity", "importExport"]) {
+            main.selectSection(tool)
+            settle()
+            keyClick(Qt.Key_Escape)
+            settle()
+            compare(main.section, "settings", "Escape leaves " + tool)
+        }
+        main.openBrowsers()
+        settle()
+        keyClick(Qt.Key_Escape)
+        settle()
+        verify(!findChild(main, "settingsView").browsersOpen, "Escape leaves the browsers")
     }
 }

@@ -37,7 +37,7 @@ pub mod ffi {
         #[rust_name = "focus_window_xid"]
         fn focusWindowXid() -> u64;
         #[rust_name = "open_url"]
-        fn openUrl(url: &QString);
+        fn openUrl(url: &QString) -> bool;
         fn quit();
         #[rust_name = "exec_application"]
         fn execApplication() -> i32;

@@ -31,6 +31,13 @@ Item {
         entryList.forceLayout()
         entryList.positionViewAtIndex(index, ListView.Contain)
     }
+    function showEntryClear(index) {
+        entryList.forceLayout()
+        const top = entryList.originY + index * rowStep
+        if (index >= 0 && (top < entryList.contentY || top + 2 * rowStep > entryList.contentY + entryList.height)) {
+            entryList.positionViewAtIndex(index, ListView.Center)
+        }
+    }
     function typeToSearch(event) {
         const typed = event.text
         const modified = (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) !== 0
@@ -139,7 +146,7 @@ Item {
         } else if (id === "browser") {
             main.openBrowsers()
         } else if (id === "import") {
-            main.selectSection("importExport")
+            main.showImportSources()
         } else if (id === "shortcut") {
             main.api.setShortcut(setupCard.shortcutText)
         } else if (id === "autostart") {
@@ -464,7 +471,7 @@ Item {
             TesseraMenuItem {
                 objectName: "groupMoveUp"
                 enabled: main.groupList().indexOf(main.currentGroup) > 0
-                text: qsTr("Move up")
+                text: qsTr("Move left")
                 ToolTip.visible: hovered && !enabled
                 ToolTip.delay: 300
                 ToolTip.text: qsTr("Already the first group")
@@ -473,7 +480,7 @@ Item {
             TesseraMenuItem {
                 objectName: "groupMoveDown"
                 enabled: main.groupList().indexOf(main.currentGroup) >= 0 && main.groupList().indexOf(main.currentGroup) < main.groupList().length - 1
-                text: qsTr("Move down")
+                text: qsTr("Move right")
                 ToolTip.visible: hovered && !enabled
                 ToolTip.delay: 300
                 ToolTip.text: qsTr("Already the last group")

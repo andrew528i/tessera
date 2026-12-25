@@ -654,7 +654,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 text: details.entry.title || qsTr("Untitled")
                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                maximumLineCount: details.embedded ? 4 : 1
+                maximumLineCount: details.embedded ? 8 : 1
                 elide: Text.ElideRight
                 color: theme.windowText
                 font.pixelSize: details.embedded && details.width >= 320 ? theme.fontHeadline : theme.fontTitle

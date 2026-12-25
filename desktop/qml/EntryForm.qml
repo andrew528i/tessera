@@ -1126,6 +1126,8 @@ ColumnLayout {
         }
     }
 
+    ScrollRoom { id: formRoom; flick: formFlick }
+
     Flickable {
         id: formFlick
         objectName: "entryFormFlick"
@@ -1158,7 +1160,7 @@ ColumnLayout {
 
         ColumnLayout {
             id: cards
-            width: formFlick.width - (formFlick.interactive ? theme.spaceXl : 0)
+            width: formFlick.width - formRoom.space
             spacing: theme.cardGap
 
             Card {

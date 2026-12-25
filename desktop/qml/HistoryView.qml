@@ -133,6 +133,8 @@ ColumnLayout {
         font.pixelSize: theme.fontSmall
     }
 
+    ScrollRoom { id: historyRoom; flick: historyList }
+
     ListView {
         id: historyList
         objectName: "historyList"
@@ -147,7 +149,7 @@ ColumnLayout {
         ScrollBar.vertical: TesseraScrollBar {}
         model: history.versions || []
         header: Item {
-            width: historyList.width - (historyList.interactive ? theme.spaceXl : 0)
+            width: historyList.width - historyRoom.space
             height: nowCard.implicitHeight + historyList.spacing
 
             Rectangle {
@@ -205,7 +207,7 @@ ColumnLayout {
             readonly property var removed: history.labelsOf(modelData, "removed")
             property bool opened: false
             onOpenChanged: if (open) opened = true
-            width: historyList.width - (historyList.interactive ? theme.spaceXl : 0)
+            width: historyList.width - historyRoom.space
             height: versionColumn.implicitHeight
             radius: theme.radiusL
             color: theme.base

@@ -868,6 +868,8 @@ ColumnLayout {
         }
     }
 
+    ScrollRoom { id: fieldsRoom; flick: fieldsFlick }
+
     Flickable {
         id: fieldsFlick
         objectName: "detailsBody"
@@ -884,7 +886,7 @@ ColumnLayout {
 
         ColumnLayout {
             id: body
-            width: fieldsFlick.width - (fieldsFlick.interactive ? theme.spaceXl : 0)
+            width: fieldsFlick.width - fieldsRoom.space
             spacing: theme.spaceXxl
 
             Label {

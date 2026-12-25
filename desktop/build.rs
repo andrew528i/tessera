@@ -7,9 +7,10 @@ use qt_build_utils::{QResource, QResourceFile, QResources};
 #[path = "windows/resource.rs"]
 mod resource;
 
-const QML: [&str; 93] = [
+const QML: [&str; 94] = [
     "qml/AppDialog.qml",
     "qml/SteadyLabel.qml",
+    "qml/ScrollRoom.qml",
     "qml/Main.qml",
     "qml/Overlay.qml",
     "qml/BankCard.qml",

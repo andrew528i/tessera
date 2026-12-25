@@ -249,13 +249,13 @@ Item {
         searchBusy: () => backend.searchBusy()
         fileExists: path => backend.fileExists(path)
         nextRequest: () => root.nextRequest()
-        focusFollowsMouse: backend.focusFollowsMouse
+        desktopReportsFocus: backend.desktopReportsFocus
 
         onGeneratorStyleChanged: backend.setGenerator(overlay.generatorStyle, overlay.generatorLength)
         onGeneratorLengthChanged: backend.setGenerator(overlay.generatorStyle, overlay.generatorLength)
         onUnlockRequested: password => backend.unlock(password)
         onLockRequested: backend.lock()
-        onCloseRequested: backend.close()
+        onCloseRequested: reason => backend.close(reason)
         onSetupRequested: backend.openMain("welcome")
         onUndoRequested: backend.undo()
         onCopyOfferAccepted: backend.acceptCopyOffer()
@@ -316,7 +316,7 @@ Item {
         windowStatus: overlay.status
 
         onHideRequested: overlay.hide()
-        onQuickDeactivated: overlay.focusLost()
+        onQuickDeactivated: overlay.focusLost("another window became active")
         onOpenRequested: search => overlay.openOverlay(search)
         onTargetContextChanged: (caption, resourceClass, desktopFileName) => overlay.setTargetContext(caption, resourceClass, desktopFileName)
         onUnlockShown: {

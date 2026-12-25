@@ -1,3 +1,5 @@
+var JUST_CHANGED = 3
+
 function words(text) {
     let result = ""
     let word = false

@@ -61,7 +61,8 @@
 
 ## Install
 
-- **Android 13 and newer:** join the closed test on Google Play (the `play` build), or install the `full` APK built from this repository. The two builds differ only in SMS and mail codes, which are `full` only: see [Android](docs/android.md).
+- **Android 13 and newer:** join the closed test on Google Play (the `play` build), or install the `full` APK from the [releases](https://github.com/andrew528i/tessera/releases). The two builds differ only in SMS and mail codes, which are `full` only: see [Android](docs/android.md).
+- **Windows 10 and 11, macOS 13 and newer:** take the installer from the [releases](https://github.com/andrew528i/tessera/releases): see [Windows](docs/windows.md) and [Mac](docs/macos.md).
 - **Linux Desktop:** add the flake to NixOS and enable the daemon; Tessera Desktop comes as a Home Manager module:
 
 ```nix

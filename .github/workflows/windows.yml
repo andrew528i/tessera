@@ -4,6 +4,11 @@ on:
   push:
     branches: [wave10/windows, build/windows-x64, build/windows-arm64]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      arches:
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -21,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arch: ${{ fromJSON(contains(github.ref, 'arm64') && '["arm64"]' || '["x64"]') }}
+        arch: ${{ fromJSON(inputs.arches || (contains(github.ref, 'arm64') && '["arm64"]' || '["x64"]')) }}
     runs-on: ${{ matrix.arch == 'arm64' && 'windows-11-arm' || 'windows-2022' }}
     timeout-minutes: 90
     env:
@@ -74,7 +79,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arch: ${{ fromJSON(contains(github.ref, 'arm64') && '["arm64"]' || '["x64"]') }}
+        arch: ${{ fromJSON(inputs.arches || (contains(github.ref, 'arm64') && '["arm64"]' || '["x64"]')) }}
     runs-on: ${{ matrix.arch == 'arm64' && 'windows-11-arm' || 'windows-2022' }}
     timeout-minutes: 120
     outputs:

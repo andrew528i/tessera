@@ -1,0 +1,44 @@
+name: Release
+
+on:
+  push:
+    branches: [build/release]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-build
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows
+    permissions:
+      contents: write
+    uses: ./.github/workflows/windows.yml
+    with:
+      arches: '["x64", "arm64"]'
+
+  macos:
+    name: macOS
+    uses: ./.github/workflows/macos.yml
+
+  draft:
+    name: Draft with the files for Windows and macOS
+    needs: [windows, macos]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: release
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          path: built
+      - run: ./.github/release.sh draft built

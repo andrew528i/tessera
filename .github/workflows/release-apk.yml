@@ -1,0 +1,24 @@
+name: Android file for the release
+
+on:
+  push:
+    branches: [build/release-apk]
+
+permissions:
+  contents: read
+
+jobs:
+  attach:
+    name: Check the APK and add it to the draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: release
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: ./.github/release.sh apk

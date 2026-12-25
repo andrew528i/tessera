@@ -2936,11 +2936,6 @@
         <translation>Экспорт…</translation>
     </message>
     <message>
-        <location line="+10" />
-        <source>Encrypted with your master password. Everything in the vault is kept, including attachments and earlier versions.</source>
-        <translation>Зашифровано вашим мастер-паролем. В хранилище сохраняется всё, включая вложения и прежние версии.</translation>
-    </message>
-    <message>
         <location line="+18" />
         <source>Where do your passwords come from?</source>
         <translation>Откуда ваши пароли?</translation>
@@ -3638,6 +3633,10 @@
     <message>
         <source>%1: choose the file to import</source>
         <translation>%1: выберите файл для импорта</translation>
+    </message>
+    <message>
+        <source>An export is encrypted with your master password and keeps everything in the vault, including attachments and earlier versions.</source>
+        <translation>Экспорт зашифрован вашим мастер-паролем и содержит всё из хранилища, включая вложения и прежние версии.</translation>
     </message>
 </context>
 <context>

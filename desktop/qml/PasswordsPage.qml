@@ -146,7 +146,7 @@ Item {
         } else if (id === "browser") {
             main.openBrowsers()
         } else if (id === "import") {
-            main.selectSection("importExport")
+            main.showImportSources()
         } else if (id === "shortcut") {
             main.api.setShortcut(setupCard.shortcutText)
         } else if (id === "autostart") {

@@ -1603,7 +1603,7 @@ ColumnLayout {
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: qsTr("Encrypted with your master password. Everything in the vault is kept, including attachments and earlier versions.")
+                text: qsTr("An export is encrypted with your master password and keeps everything in the vault, including attachments and earlier versions.")
                 color: theme.placeholderText
                 font.pixelSize: theme.fontCaption
             }

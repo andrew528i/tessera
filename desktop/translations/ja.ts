@@ -2928,11 +2928,6 @@
         <translation>エクスポート…</translation>
     </message>
     <message>
-        <location line="+10" />
-        <source>Encrypted with your master password. Everything in the vault is kept, including attachments and earlier versions.</source>
-        <translation>マスター パスワードで暗号化されます。添付ファイルや以前のバージョンも含め、保管庫内のすべてが保持されます。</translation>
-    </message>
-    <message>
         <location line="+18" />
         <source>Where do your passwords come from?</source>
         <translation>パスワードの入手元は？</translation>
@@ -3630,6 +3625,10 @@
     <message>
         <source>%1: choose the file to import</source>
         <translation>%1: インポートするファイルを選択</translation>
+    </message>
+    <message>
+        <source>An export is encrypted with your master password and keeps everything in the vault, including attachments and earlier versions.</source>
+        <translation>エクスポートはマスターパスワードで暗号化され、添付ファイルや以前のバージョンを含む保管庫のすべてが含まれます。</translation>
     </message>
 </context>
 <context>

@@ -2932,11 +2932,6 @@
         <translation>Exportar…</translation>
     </message>
     <message>
-        <location line="+10" />
-        <source>Encrypted with your master password. Everything in the vault is kept, including attachments and earlier versions.</source>
-        <translation>Criptografado com sua senha mestra. Tudo no cofre é mantido, incluindo anexos e versões anteriores.</translation>
-    </message>
-    <message>
         <location line="+18" />
         <source>Where do your passwords come from?</source>
         <translation>De onde vêm as suas senhas?</translation>
@@ -3634,6 +3629,10 @@
     <message>
         <source>%1: choose the file to import</source>
         <translation>%1: escolha o arquivo para importar</translation>
+    </message>
+    <message>
+        <source>An export is encrypted with your master password and keeps everything in the vault, including attachments and earlier versions.</source>
+        <translation>Uma exportação é criptografada com sua senha mestra e contém tudo o que há no cofre, inclusive anexos e versões anteriores.</translation>
     </message>
 </context>
 <context>

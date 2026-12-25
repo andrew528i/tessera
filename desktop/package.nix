@@ -77,6 +77,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     dbus
   ];
   dontUseCmakeConfigure = true;
+  qtWrapperArgs = [ "--suffix PATH : ${lib.makeBinPath [ tessera ]}" ];
 
   preBuild = ''
     export QMAKE=${qt}/bin/qmake

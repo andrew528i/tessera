@@ -200,12 +200,14 @@ fn works(file: &Path, wanted: &str) -> bool {
 }
 
 fn helper(own: Option<PathBuf>, search: &[PathBuf]) -> Option<PathBuf> {
-    own.into_iter()
+    let found: Vec<PathBuf> = own
+        .into_iter()
         .filter_map(|own| own.parent().map(Path::to_path_buf))
         .chain(search.iter().cloned())
-        .filter(|folder| !folder.starts_with(STORE))
         .map(|folder| folder.join(HELPER))
-        .find(|helper| executable(helper))
+        .filter(|helper| executable(helper))
+        .collect();
+    found.iter().find(|helper| !helper.starts_with(STORE)).or(found.first()).cloned()
 }
 
 fn portal() -> bool {
@@ -228,6 +230,7 @@ pub fn connect() {
         return;
     };
     let Some(helper) = helper(env::current_exe().ok(), &system.search) else {
+        eprintln!("Browsers stay unconnected: {HELPER} is neither beside Tessera nor on the PATH");
         return;
     };
     if let Err(error) = system.connect(&helper) {
@@ -350,7 +353,7 @@ mod tests {
     }
 
     #[test]
-    fn the_helper_is_never_named_by_a_store_path() {
+    fn a_lasting_place_of_the_helper_is_preferred() {
         let root = tempfile::tempdir().unwrap();
         let (system, installed) = system(root.path());
         assert_eq!(helper(Some(PathBuf::from("/nix/store/abc-tessera-desktop/bin/.tessera-desktop-wrapped")), &system.search), Some(installed.clone()));

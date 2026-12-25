@@ -2752,8 +2752,8 @@
     </message>
     <message>
         <location line="+40" />
-        <source>Open Bitwarden → Tools → Export vault</source>
-        <translation>Otwórz Bitwarden → Narzędzia → Eksportuj sejf</translation>
+        <source>Open Bitwarden → Settings → Export vault</source>
+        <translation>Otwórz Bitwarden → Ustawienia → Eksportuj sejf</translation>
     </message>
     <message>
         <location line="+1" />

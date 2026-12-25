@@ -412,7 +412,7 @@
     <string name="import_error_unsupported_line">Wybierz plik wyeksportowany z jednej z powyższych aplikacji</string>
     <string name="import_error_restricted_title">Ten plik otwiera się tylko w Bitwarden</string>
     <string name="import_error_restricted_line">Wyeksportuj go ponownie i wybierz JSON „Chroniony hasłem”</string>
-    <string name="import_error_restricted_step1">Otwórz Bitwarden → Narzędzia → Eksportuj sejf</string>
+    <string name="import_error_restricted_step1">Otwórz Bitwarden → Ustawienia → Eksportuj sejf</string>
     <string name="import_error_restricted_step2">Wybierz Format pliku: JSON i „Chroniony hasłem”</string>
     <string name="import_error_restricted_step3">Wpisz hasło pliku i wyeksportuj</string>
     <string name="import_how">Jak?</string>

@@ -2752,8 +2752,8 @@
     </message>
     <message>
         <location line="+40" />
-        <source>Open Bitwarden → Tools → Export vault</source>
-        <translation>Откройте Bitwarden → Инструменты → Экспорт хранилища</translation>
+        <source>Open Bitwarden → Settings → Export vault</source>
+        <translation>Откройте Bitwarden → Настройки → Экспорт хранилища</translation>
     </message>
     <message>
         <location line="+1" />

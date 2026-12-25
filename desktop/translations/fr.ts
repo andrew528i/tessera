@@ -2748,8 +2748,8 @@
     </message>
     <message>
         <location line="+40" />
-        <source>Open Bitwarden → Tools → Export vault</source>
-        <translation>Ouvrez Bitwarden → Outils → Exporter le coffre</translation>
+        <source>Open Bitwarden → Settings → Export vault</source>
+        <translation>Ouvrez Bitwarden → Réglages → Exporter le coffre</translation>
     </message>
     <message>
         <location line="+1" />

@@ -658,7 +658,7 @@ ColumnLayout {
 
     function restrictedSteps() {
         return [
-            qsTr("Open Bitwarden → Tools → Export vault"),
+            qsTr("Open Bitwarden → Settings → Export vault"),
             qsTr("Choose File format: JSON and “Password protected”"),
             qsTr("Enter a file password and export")
         ]

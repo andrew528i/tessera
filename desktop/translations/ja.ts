@@ -2744,8 +2744,8 @@
     </message>
     <message>
         <location line="+40" />
-        <source>Open Bitwarden → Tools → Export vault</source>
-        <translation>Bitwarden を開く → ツール → 保管庫をエクスポート</translation>
+        <source>Open Bitwarden → Settings → Export vault</source>
+        <translation>Bitwarden を開く → 設定 → 保管庫をエクスポート</translation>
     </message>
     <message>
         <location line="+1" />

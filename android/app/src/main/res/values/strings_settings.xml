@@ -384,7 +384,7 @@
     <string name="import_error_unsupported_line">Choose a file exported from one of the apps above</string>
     <string name="import_error_restricted_title">This file opens only in Bitwarden</string>
     <string name="import_error_restricted_line">Export again and choose “Password protected” JSON</string>
-    <string name="import_error_restricted_step1">Open Bitwarden → Tools → Export vault</string>
+    <string name="import_error_restricted_step1">Open Bitwarden → Settings → Export vault</string>
     <string name="import_error_restricted_step2">Choose File format: JSON and “Password protected”</string>
     <string name="import_error_restricted_step3">Enter a file password and export</string>
     <string name="import_how">How?</string>

@@ -2094,7 +2094,7 @@ Window {
         if (offline.length === 0 || !status.lastSync) {
             return ""
         }
-        const ago = Groups.ago(Math.max(0, Math.floor(((status.now || Date.now()) - status.lastSync) / 1000)))
+        const ago = Groups.ago(Math.max(0, Math.floor((main.now - status.lastSync) / 1000)))
         return offline.length === 1 ? qsTr("%1 is offline · synced %2").arg(offline[0]).arg(ago) : qsTr("Some devices are offline · synced %1").arg(ago)
     }
 
@@ -2127,7 +2127,7 @@ Window {
             return ""
         }
         if (status.lastSync) {
-            return qsTr("Synced · %1").arg(Groups.ago(Math.max(0, Math.floor(((status.now || Date.now()) - status.lastSync) / 1000))))
+            return qsTr("Synced · %1").arg(Groups.ago(Math.max(0, Math.floor((main.now - status.lastSync) / 1000))))
         }
         return qsTr("Not synced yet")
     }
@@ -2146,7 +2146,7 @@ Window {
             return offlineLine()
         }
         if (status.lastSync) {
-            return qsTr("Last synced %1").arg(Groups.ago(Math.max(0, Math.floor(((status.now || Date.now()) - status.lastSync) / 1000))))
+            return qsTr("Last synced %1").arg(Groups.ago(Math.max(0, Math.floor((main.now - status.lastSync) / 1000))))
         }
         return qsTr("Not synced yet")
     }

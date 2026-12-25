@@ -223,8 +223,11 @@ fn desktops_form_a_mesh_that_survives_the_device_that_started_it() {
     let codes: Vec<SmsCode> = desk.call(&Request::Codes).unwrap();
     assert_eq!(codes.len(), 1);
     assert_eq!((codes[0].code.as_str(), codes[0].sender.as_str(), codes[0].device.as_str()), ("482913", "Bank", "Pixel, work"));
-    let codes: Vec<SmsCode> = mbp.call(&Request::Codes).unwrap();
-    assert_eq!(codes.len(), 1, "another desktop reads the codes a phone relayed elsewhere");
+    let asked = Instant::now();
+    while mbp.call::<Vec<SmsCode>>(&Request::Codes).unwrap().len() != 1 {
+        assert!(asked.elapsed() < Duration::from_secs(5), "another desktop reads the codes a phone relayed elsewhere");
+        std::thread::sleep(Duration::from_millis(50));
+    }
     let mut locked = founder.client();
     assert_eq!(locked.call::<Vec<SmsCode>>(&Request::Codes).unwrap_err().code, ErrorCode::Locked);
 
@@ -619,6 +622,49 @@ fn eventually(what: &str, mut ready: impl FnMut() -> bool) {
         assert!(started.elapsed() < Duration::from_secs(20), "{what}");
         std::thread::sleep(Duration::from_millis(200));
     }
+}
+
+#[test]
+fn computers_that_never_answer_keep_nobody_waiting() {
+    let founder = Daemon::start(Some(free_port()));
+    let mut desk = founder.client();
+    desk.call::<()>(&Request::Init { password: secret("correct horse battery"), name: Some("desk".into()) }).unwrap();
+    let fields = vec![input(field::TITLE, "Mail"), input(field::PASSWORD, "hunter22")];
+    let id = desk.call::<Created>(&Request::Create { kind: Kind::Login, fields, group: None }).unwrap().id;
+    let mut silent = Vec::new();
+    for name in ["laptop", "tower"] {
+        let port = free_port();
+        let mut other = Daemon::start(Some(port));
+        let link = desk.call::<InviteView>(&Request::Invite { name: Some(name.into()) }).unwrap().link;
+        other.client().call::<()>(&Request::Pair { link, name: name.into() }).unwrap();
+        eventually("the desk knows where the other computer is", || {
+            desk.call::<Vec<DeviceView>>(&Request::Devices).unwrap().iter().any(|device| device.name == name && !device.addresses.is_empty())
+        });
+        let _ = other.child.kill();
+        let _ = other.child.wait();
+        silent.push(TcpListener::bind(("127.0.0.1", port)).unwrap());
+    }
+    let mut person = founder.client();
+    unlock(&mut person, "correct horse battery").unwrap();
+    let mut busy = founder.client();
+    let syncing = std::thread::spawn(move || busy.call::<SyncReport>(&Request::Sync));
+    let quick = |what: &str, asked: Instant| assert!(asked.elapsed() < Duration::from_millis(200), "{what} took {:?}", asked.elapsed());
+    for _ in 0..3 {
+        let asked = Instant::now();
+        assert!(person.call::<Vec<SmsCode>>(&Request::Codes).unwrap().is_empty());
+        quick("the codes", asked);
+        let asked = Instant::now();
+        assert_eq!(titles(&mut person), ["Mail"]);
+        quick("the list", asked);
+        let asked = Instant::now();
+        person.call::<ItemView>(&Request::Item { id }).unwrap();
+        quick("the details", asked);
+        let asked = Instant::now();
+        assert_eq!(person.call::<Revealed>(&Request::Reveal { id, field: field::PASSWORD.into(), version: None }).unwrap().value.as_str(), "hunter22");
+        quick("the value", asked);
+    }
+    assert!(!syncing.is_finished(), "the other computers were still being asked");
+    let _ = syncing.join().unwrap();
 }
 
 #[test]

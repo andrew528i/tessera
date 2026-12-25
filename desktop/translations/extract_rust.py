@@ -99,6 +99,7 @@ EXCLUDE = {
     '{part} is refused: a debug build runs only with TESSERA_ISOLATED=1, on a machine without a real vault',
     '{part} is refused: run Desktop through make -C desktop test (TESSERA_ISOLATED=1 and a private TESSERA_HOME)',
     '{shortcut} is not a usable shortcut',
+    'The camera {} sent no picture',
     'devices to update before the hidden space can change','every device needs to update before the hidden space can change',
     '<a href=\\"{index}\\" style=\\"color:{};text-decoration:underline\\">{label}</a>','<span style=\\"font-family:monospace;background-color:{}\\">{}</span>',
 }

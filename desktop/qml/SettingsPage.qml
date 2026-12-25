@@ -48,6 +48,13 @@ Item {
     property bool hiddenOpen: false
     property bool browsersOpen: false
 
+    function focusTool(name) {
+        const row = { "health": healthTool, "activity": activityTool, "importExport": importExportTool }[name]
+        if (row) {
+            row.forceActiveFocus()
+        }
+    }
+
     function resetScroll() {
         if (flick && flick.contentY !== undefined) {
             flick.contentY = 0
@@ -165,6 +172,38 @@ Item {
                     anchors.fill: parent
                     pressAndHoldInterval: 600
                     onPressAndHold: settingsRoot.hiddenOpen = true
+                }
+            }
+
+            SettingsCard {
+                SettingsActionRow {
+                    id: healthTool
+                    objectName: "tool:health"
+                    iconName: "shield"
+                    text: main.sectionTitle("health")
+                    subtitle: qsTr("Finds weak passwords and those used more than once")
+                    shortcut: main.sectionKeys("health")
+                    onClicked: main.selectSection("health")
+                }
+                SettingsDivider {}
+                SettingsActionRow {
+                    id: activityTool
+                    objectName: "tool:activity"
+                    iconName: "clock"
+                    text: main.sectionTitle("activity")
+                    subtitle: qsTr("Imports, exports and saves made while locked")
+                    shortcut: main.sectionKeys("activity")
+                    onClicked: main.selectSection("activity")
+                }
+                SettingsDivider {}
+                SettingsActionRow {
+                    id: importExportTool
+                    objectName: "tool:importExport"
+                    iconName: "transfer"
+                    text: main.sectionTitle("importExport")
+                    subtitle: qsTr("Bring passwords from another manager or save a backup")
+                    shortcut: main.sectionKeys("importExport")
+                    onClicked: main.selectSection("importExport")
                 }
             }
 
@@ -476,16 +515,6 @@ Item {
                 }
             }
 
-            Label { text: qsTr("Backup"); color: theme.windowText; font.pixelSize: theme.fontLarge; font.weight: Font.DemiBold; Layout.topMargin: theme.spaceS }
-            SettingsCard {
-                SettingsActionRow {
-                    objectName: "backupOpen"
-                    iconName: "archive"
-                    text: qsTr("Import and export")
-                    subtitle: qsTr("Bring passwords from another manager or save a backup")
-                    onClicked: main.selectSection("importExport")
-                }
-            }
             Item { Layout.preferredHeight: 8 }
         }
     }

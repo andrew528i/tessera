@@ -86,6 +86,7 @@ ColumnLayout {
     spacing: theme.spaceM
 
     signal closeRequested()
+    signal onboardingFinished()
     signal previewRequested(string path, string password, string keyFile, int request)
     signal rowPreviewRequested(string path, string password, string keyFile, string key)
     signal verifyRequested(string password)
@@ -456,7 +457,7 @@ ColumnLayout {
     function finishOnboarding() {
         onboarding = false
         reset()
-        closeRequested()
+        onboardingFinished()
     }
 
     function browserOf(id) {
@@ -1460,8 +1461,9 @@ ColumnLayout {
         spacing: theme.spaceM
         OverlayButton {
             objectName: "importExportBack"
+            variant: importExport.embedded ? "quiet" : "normal"
             iconName: "back"
-            Layout.preferredWidth: 40
+            Layout.preferredWidth: importExport.embedded ? theme.controlHeight : 40
             enabled: !importExport.busy
             onClicked: importExport.back()
             hint: qsTr("Back")

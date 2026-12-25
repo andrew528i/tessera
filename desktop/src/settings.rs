@@ -24,6 +24,7 @@ pub struct Settings {
     pub autostart: bool,
     pub autostart_managed: bool,
     pub tray_icon: bool,
+    pub sidebar_narrow: bool,
     pub language: String,
     pub setup_done: bool,
     pub background_notified: bool,
@@ -45,6 +46,7 @@ impl Default for Settings {
             autostart: false,
             autostart_managed: false,
             tray_icon: true,
+            sidebar_narrow: false,
             language: "system".to_owned(),
             setup_done: false,
             background_notified: false,
@@ -177,6 +179,7 @@ pub fn load(directory: &Path) -> Settings {
         autostart: managed.flag("general", "autostart").or_else(|| stored.flag("general", "autostart")).unwrap_or(defaults.autostart),
         autostart_managed,
         tray_icon: stored.flag("general", "tray-icon").unwrap_or(defaults.tray_icon),
+        sidebar_narrow: stored.flag("general", "sidebar-narrow").unwrap_or(defaults.sidebar_narrow),
         language: language.to_owned(),
         setup_done: stored.flag("general", "setup-done").unwrap_or(defaults.setup_done),
         background_notified: stored.flag("general", "background-noticed").unwrap_or(defaults.background_notified),
@@ -201,6 +204,7 @@ pub fn save(directory: &Path, settings: &Settings) -> std::io::Result<()> {
         general.insert("autostart".to_owned(), settings.autostart.to_string());
     }
     general.insert("tray-icon".to_owned(), settings.tray_icon.to_string());
+    general.insert("sidebar-narrow".to_owned(), settings.sidebar_narrow.to_string());
     general.insert("language".to_owned(), settings.language.clone());
     general.insert("setup-done".to_owned(), settings.setup_done.to_string());
     general.insert("background-noticed".to_owned(), settings.background_notified.to_string());
@@ -261,6 +265,7 @@ mod tests {
             shortcut: "Super+Shift+P".into(),
             shortcut_consent: "granted".into(),
             tray_icon: false,
+            sidebar_narrow: true,
             language: "ru".into(),
             setup_done: true,
             lock_after: 60,

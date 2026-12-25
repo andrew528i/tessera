@@ -220,9 +220,9 @@ ColumnLayout {
         spacing: theme.spaceM
         OverlayButton {
             objectName: "activityBack"
-            visible: !activity.embedded
+            variant: activity.embedded ? "quiet" : "normal"
             iconName: "back"
-            Layout.preferredWidth: 40
+            Layout.preferredWidth: activity.embedded ? theme.controlHeight : 40
             enabled: !activity.busy
             onClicked: activity.closeRequested()
             hint: qsTr("Back")

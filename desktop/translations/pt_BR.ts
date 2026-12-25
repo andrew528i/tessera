@@ -2225,6 +2225,10 @@
 <context>
     <name>HealthPage</name>
     <message>
+        <source>Back</source>
+        <translation>Voltar</translation>
+    </message>
+    <message>
         <location filename="../qml/HealthPage.qml" line="+31" />
         <source>Password check</source>
         <translation>Verificação de senhas</translation>
@@ -5398,6 +5402,14 @@
 <context>
     <name>SettingsPage</name>
     <message>
+        <source>Imports, exports and saves made while locked</source>
+        <translation>Importações, exportações e salvamentos com o cofre bloqueado</translation>
+    </message>
+    <message>
+        <source>Finds weak passwords and those used more than once</source>
+        <translation>Encontra senhas fracas e repetidas</translation>
+    </message>
+    <message>
         <location filename="../qml/SettingsPage.qml" line="+171" />
         <source>General</source>
         <translation>Geral</translation>
@@ -5709,6 +5721,14 @@
 </context>
 <context>
     <name>Sidebar</name>
+    <message>
+        <source>Show only the icons</source>
+        <translation>Mostrar só os ícones</translation>
+    </message>
+    <message>
+        <source>Show the names</source>
+        <translation>Mostrar os nomes</translation>
+    </message>
     <message>
         <location filename="../qml/Sidebar.qml" line="+42" />
         <source>Tessera</source>

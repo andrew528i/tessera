@@ -1325,14 +1325,14 @@ TestCase {
         settle()
         const quit = named("settingsQuit")
         const change = named("changePasswordButton")
-        const backup = named("backupOpen")
+        const backup = named("tool:importExport")
         verify(quit && change && backup, "all action rows exist")
         compare(quit.height, change.height, "action rows share one height")
         compare(change.height, backup.height, "action rows share one height")
         compare(quit.width, change.width, "action rows share one width")
         compare(quit.trailing, "", "Quit Tessera is an action, not navigation")
         compare(change.iconName, "lock", "Change master password uses a lock")
-        compare(backup.iconName, "archive", "Import and export uses the archive icon")
+        compare(backup.iconName, "transfer", "Import and export keeps its icon")
         compare(named("languagePicker").value, "System default")
         verify(named("shortcutChange").visible)
         verify(!named("shortcutRemove").visible)
@@ -2132,10 +2132,91 @@ TestCase {
         const sections = descendants(sidebar).filter(item => item.objectName && item.objectName.indexOf("section:") === 0)
         verify(sidebar !== null && status !== null && mark !== null, "the sidebar header and status are shown")
         verify(sections.length > 0, "the sidebar sections are shown")
-        const statusX = status.mapToItem(sidebar, 0, 0).x
-        compare(statusX, sections[0].mapToItem(sidebar, 0, 0).x, "the status line shares the content edge with the sections")
-        const markX = mark.mapToItem(sidebar, 0, 0).x
-        verify(statusX < markX, "the status line sits on the content edge, not under the title beside the mark: " + statusX + " vs " + markX)
+        const edge = 20
+        compare(status.mapToItem(sidebar, 0, 0).x, edge, "the status line shares the edge of the icons")
+        for (const section of sections) {
+            const icon = descendants(section).find(item => item.name !== undefined && item.known === true)
+            compare(icon.mapToItem(sidebar, 0, 0).x, edge, section.objectName + " stands on the same edge")
+        }
+        const toggle = named("sidebarToggle")
+        compare(toggle.mapToItem(sidebar, toggle.width / 2, 0).x, edge + 8, "the switch stands over the icons")
+    }
+
+    function test_the_sidebar_can_show_names_or_only_icons_and_nothing_else_moves() {
+        const sidebar = named("sidebar")
+        const place = name => { const item = named(name); return JSON.stringify(item.mapToItem(sidebar, item.width / 2, item.height / 2)) }
+        const kept = ["section:passwords", "section:devices", "section:trash", "section:settings", "sidebarLockButton"]
+        verify(!sidebar.rail, "a new person reads the names")
+        const width = main.width
+        const toggle = place("sidebarToggle")
+        const rows = kept.map(name => named(name).mapToItem(sidebar, 0, 0).y)
+        named("sidebarToggle").forceActiveFocus()
+        keyClick(Qt.Key_Return)
+        compare(fake.last("setSidebarNarrow"), ["setSidebarNarrow", true], "the choice is kept on this computer")
+        tryCompare(sidebar, "width", 56, 3000)
+        settle()
+        verify(sidebar.rail)
+        compare(main.width, width, "the window keeps its size")
+        compare(place("sidebarToggle"), toggle, "the switch stays under the pointer")
+        for (let index = 0; index < 3; ++index) {
+            compare(named(kept[index]).mapToItem(sidebar, 0, 0).y, rows[index], kept[index] + " stays on its line")
+        }
+        verify(named("sidebarToggle").hint !== "" && named("sidebarToggle").Accessible.name !== "", "the switch says what it does")
+        fake.info = Object.assign({}, fake.info, { "offline": ["Workstation"], "syncError": "" })
+        main.reloadStatus()
+        settle()
+        verify(named("sidebarAwayDot").visible, "the icon tells that a device is away")
+        verify(named("sidebarSyncButton").hint.indexOf(main.statusLine()) >= 0, "its hint says it in words")
+        fake.info = Object.assign({}, fake.info, { "syncError": "no answer" })
+        main.reloadStatus()
+        settle()
+        verify(named("sidebarAttentionButton").visible && !named("sidebarAwayDot").visible)
+        press("sidebarToggle")
+        compare(fake.last("setSidebarNarrow"), ["setSidebarNarrow", false])
+        tryCompare(sidebar, "width", sidebar.wideWidth, 3000)
+        verify(named("statusLine").visible && !named("sidebarAttentionButton").visible)
+        main.width = 720
+        settle()
+        verify(sidebar.rail && !named("sidebarToggle").visible, "a window without room for the names offers no switch")
+        verify(named("sidebarMark").visible)
+    }
+
+    function test_the_moved_pages_open_from_settings_and_lead_back() {
+        for (const name of ["health", "activity", "importExport"]) {
+            verify(named("section:" + name) === null, name + " is not in the sidebar")
+            main.selectSection("settings")
+            settle()
+            const row = named("tool:" + name)
+            verify(row.visible && row.text.length > 0 && row.subtitle.length > 0 && row.iconName.length > 0, name + " is explained")
+            row.clicked()
+            settle()
+            compare(main.section, name)
+            verify(named("section:settings").Accessible.checked, "Settings stays marked")
+            press({ "health": "healthBack", "activity": "activityBack", "importExport": "importExportBack" }[name])
+            settle()
+            compare(main.section, "settings")
+            tryVerify(() => row.activeFocus, 3000, "the keyboard is back on " + name)
+        }
+    }
+
+    function test_every_other_way_still_lands_on_the_moved_pages() {
+        const at = name => { settle(); compare(main.section, name); verify(named("section:settings").Accessible.checked); main.selectSection("passwords"); settle() }
+        main.requestActivate()
+        for (const [key, name] of [[Qt.Key_3, "health"], [Qt.Key_4, "activity"], [Qt.Key_5, "importExport"]]) {
+            keyClick(key, Qt.ControlModifier)
+            at(name)
+        }
+        named("mainImportExport").healthRequested()
+        at("health")
+        main.openImport("/tmp/vault.tessera")
+        settle()
+        compare(fake.last("previewImport") === null && named("mainImportExport").stage === "home", false, "a file opened from outside starts its import")
+        at("importExport")
+        fake.mainSection = "activity"
+        at("activity")
+        named("mainActivity").importRequested()
+        compare(named("mainImportExport").stage, "source")
+        at("importExport")
     }
 
     function test_a_device_that_is_switched_off_is_a_quiet_line_and_a_real_failure_is_red() {
@@ -2940,7 +3021,7 @@ TestCase {
         ])
         settle()
         compare(main.section, "activity")
-        verify(!named("activityBack").visible, "the embedded journal has no back button")
+        verify(named("activityBack").visible, "the journal leads back to Settings")
         compare(named("mainActivity").dateLocale.name.substr(0, 2), "ru")
         verify(item("Saved while locked") !== null)
         verify(item("Saved “Mail” to Tessera") !== null)
@@ -4280,7 +4361,7 @@ TestCase {
         compare(view.stage, "home")
         press("importExportBack")
         settle()
-        compare(main.section, "passwords", "back on the landing page returns to the list")
+        compare(main.section, "settings", "back on the landing page returns to Settings, where it was opened")
     }
 
     function test_the_import_result_screen_undo_goes_through_the_journal_and_clears_the_summary() {

@@ -2221,6 +2221,10 @@
 <context>
     <name>HealthPage</name>
     <message>
+        <source>Back</source>
+        <translation>戻る</translation>
+    </message>
+    <message>
         <location filename="../qml/HealthPage.qml" line="+31" />
         <source>Password check</source>
         <translation>パスワードチェック</translation>
@@ -5393,6 +5397,14 @@
 <context>
     <name>SettingsPage</name>
     <message>
+        <source>Imports, exports and saves made while locked</source>
+        <translation>インポート、エクスポート、ロック中の保存</translation>
+    </message>
+    <message>
+        <source>Finds weak passwords and those used more than once</source>
+        <translation>弱いパスワードと使い回しを見つけます</translation>
+    </message>
+    <message>
         <location filename="../qml/SettingsPage.qml" line="+171" />
         <source>General</source>
         <translation>一般</translation>
@@ -5704,6 +5716,14 @@
 </context>
 <context>
     <name>Sidebar</name>
+    <message>
+        <source>Show only the icons</source>
+        <translation>アイコンだけを表示</translation>
+    </message>
+    <message>
+        <source>Show the names</source>
+        <translation>名前を表示</translation>
+    </message>
     <message>
         <location filename="../qml/Sidebar.qml" line="+42" />
         <source>Tessera</source>

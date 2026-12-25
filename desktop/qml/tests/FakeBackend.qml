@@ -20,6 +20,7 @@ QtObject {
         "autostart": false,
         "autostartManaged": false,
         "trayIcon": true,
+        "sidebarNarrow": false,
         "language": "system",
         "setupDone": true,
         "backgroundNotified": true,
@@ -185,6 +186,7 @@ QtObject {
     function acceptCopyOffer() { record("acceptCopyOffer") }
     function setAutostart(enabled) { prefs.autostart = enabled; record("setAutostart", [enabled]); commit() }
     function setTrayIcon(enabled) { prefs.trayIcon = enabled; record("setTrayIcon", [enabled]); commit() }
+    function setSidebarNarrow(narrow) { prefs.sidebarNarrow = narrow; record("setSidebarNarrow", [narrow]); commit() }
     function setLanguage(code) { prefs.language = code; record("setLanguage", [code]); commit() }
     function setLockAfter(minutes) { prefs.lockAfter = minutes; record("setLockAfter", [minutes]); commit() }
     function setLockOnScreenLock(enabled) { prefs.lockOnScreenLock = enabled; record("setLockOnScreenLock", [enabled]); commit() }

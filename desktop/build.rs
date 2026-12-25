@@ -74,6 +74,7 @@ const QML: [&str; 88] = [
     "qml/SettingsPage.qml",
     "qml/SettingsRow.qml",
     "qml/Sidebar.qml",
+    "qml/SidebarRow.qml",
     "qml/ToggleSwitch.qml",
     "qml/TotpOfferDialog.qml",
     "qml/TrashPage.qml",

@@ -17,7 +17,7 @@ Item {
         busy: main.loading
         embedded: true
         dateLocale: Qt.locale(main.settings.language && main.settings.language !== "system" ? main.settings.language : Qt.locale().name)
-        onCloseRequested: main.selectSection("passwords")
+        onCloseRequested: main.backToSettings()
         onImportRequested: main.showImportSources()
         onActivityRequested: main.api.loadActivity()
         onUndoPreviewRequested: id => main.api.undoPreview(id)

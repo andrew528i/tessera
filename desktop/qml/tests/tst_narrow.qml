@@ -130,7 +130,7 @@ TestCase {
     }
 
     function sections() {
-        return main.sectionNames.map(section => named("section:" + section[0]))
+        return main.sidebarSections.map(name => named("section:" + name))
     }
 
     function sectionLabel(section) {
@@ -149,7 +149,7 @@ TestCase {
         for (const width of [main.minimumWidth, 720, 899]) {
             main.width = width
             settle()
-            tryCompare(named("sidebar"), "width", 52, 3000, "a narrow window leaves the room to the content")
+            tryCompare(named("sidebar"), "width", 56, 3000, "a narrow window leaves the room to the content")
             for (const section of sections()) {
                 verify(!sectionLabel(section).visible, "only the icon is shown at " + width)
                 verify(section.Accessible.name.length > 0, "the icon keeps its name")
@@ -161,12 +161,12 @@ TestCase {
             }
             const lock = named("sidebarLockButton")
             const right = lock.mapToItem(named("sidebar"), lock.width, 0).x
-            verify(right <= 52, "the buttons stay inside the rail")
+            verify(right <= 56, "the buttons stay inside the rail")
         }
         for (const width of [900, 979, 980]) {
             main.width = width
             settle()
-            tryCompare(named("sidebar"), "width", 228)
+            tryCompare(named("sidebar"), "width", named("sidebar").wideWidth)
             for (const section of sections()) {
                 const label = sectionLabel(section)
                 verify(label.visible && !label.truncated, label.text + " is whole at " + width)
@@ -175,20 +175,19 @@ TestCase {
     }
 
     function test_a_long_section_name_widens_the_sidebar() {
-        main.width = 1100
+        const component = Qt.createComponent(Qt.resolvedUrl("../Sidebar.qml"))
+        verify(component.status === Component.Ready, component.errorString())
+        const names = { "passwords": "Passwörter und Zugangsdaten", "devices": "D", "trash": "T", "settings": "S" }
+        const sidebar = component.createObject(main.contentItem, { "height": 600, "main": {
+            "width": 1100, "height": 700, "sidebarSection": "passwords", "sidebarSections": Object.keys(names), "status": {}, "settings": {},
+            "shortcuts": { "sections": [], "lock": "", "sync": "" }, "statusLine": () => "", "offlineLine": () => "", "sectionTitle": name => names[name], "sectionKeys": () => ""
+        } })
+        sidebar.width = Qt.binding(() => sidebar.shownWidth)
         settle()
-        const sidebar = named("sidebar")
-        const room = () => sidebar.wantedWidth - 2 * sidebar.margin
-        compare(sidebar.wantedWidth, 228)
-        const short = sidebar.nameWidth
-        sidebar.main = { "width": 1100, "height": 700, "section": "", "status": {}, "settings": {}, "shortcuts": { "sections": [], "lock": "", "sync": "" }, "statusLine": () => "", "sectionNames": [["health", "Vérification des mots de passe"]] }
-        settle()
-        verify(sidebar.nameWidth > short)
-        const label = sectionLabel(named("section:health"))
-        tryVerify(() => !label.truncated, 3000, "the longest name of any language is whole")
-        verify(room() >= sidebar.nameWidth)
-        sidebar.main = main
-        settle()
+        verify(sidebar.wideWidth > named("sidebar").wideWidth)
+        const label = sectionLabel(sidebar.children[0].children.find(child => child.objectName === "section:passwords"))
+        verify(label.visible && !label.truncated, "the longest name of any language is whole")
+        sidebar.destroy()
     }
 
     function test_the_smallest_window_keeps_every_part_inside() {

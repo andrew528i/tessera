@@ -355,6 +355,23 @@ Window {
     readonly property var themeChoices: [["system", qsTr("System")], ["light", qsTr("Light")], ["dark", qsTr("Dark")]]
     readonly property var generatorLengths: api ? JSON.parse(api.generatorLengths) : ({})
     readonly property var sectionNames: [["passwords", qsTr("Passwords")], ["devices", qsTr("Devices")], ["health", qsTr("Password check")], ["activity", qsTr("Journal")], ["importExport", qsTr("Import and export")], ["trash", qsTr("Trash")], ["settings", qsTr("Settings")]]
+    readonly property var sidebarSections: ["passwords", "devices", "trash", "settings"]
+    readonly property var toolSections: ["health", "activity", "importExport"]
+    readonly property string sidebarSection: toolSections.indexOf(section) >= 0 ? "settings" : section
+
+    function sectionTitle(name) {
+        return sectionNames.find(section => section[0] === name)[1]
+    }
+
+    function sectionKeys(name) {
+        return shortcuts.sections[sectionNames.findIndex(section => section[0] === name)] || ""
+    }
+
+    function backToSettings() {
+        const from = section
+        selectSection("settings")
+        settingsPage.focusTool(from)
+    }
 
     TesseraPalette { id: theme }
     palette.window: theme.window
@@ -1909,9 +1926,9 @@ Window {
             objectName: "sidebar"
             main: main
             visible: main.status.known && !!main.status.vault && main.status.unlocked === true && !(main.section === "importExport" && importExportPage.view.onboarding)
-            Layout.preferredWidth: wantedWidth
-            Layout.minimumWidth: wantedWidth
-            Layout.maximumWidth: wantedWidth
+            Layout.preferredWidth: shownWidth
+            Layout.minimumWidth: shownWidth
+            Layout.maximumWidth: shownWidth
             Layout.fillHeight: true
         }
 

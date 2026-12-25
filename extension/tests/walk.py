@@ -33,11 +33,19 @@ class Fox(Firefox):
         return self.system(MENU)
 
     def notice(self):
-        return self.system(INLINE)["notice"]
+        return (self.system(INLINE) or {}).get("notice")
 
     def press_notice(self, label):
         spot = wait(f"the button {label}", lambda: (self.notice() or {}).get("buttons", {}).get(label))
         self.click(spot["x"], spot["y"])
+
+    def elsewhere(self, seconds):
+        here = self.m.call("WebDriver:GetWindowHandle")["value"]
+        other = self.m.call("WebDriver:NewWindow", type="tab", focus=True)["handle"]
+        self.m.call("WebDriver:SwitchToWindow", handle=other, focus=True)
+        time.sleep(seconds)
+        self.m.call("WebDriver:CloseWindow")
+        self.m.call("WebDriver:SwitchToWindow", handle=here, focus=True)
 
     def reload_extension(self):
         self.m.context("chrome")
@@ -75,6 +83,12 @@ class Brv(Brave):
 
     def press_notice(self, label):
         self.click(*self.inline()["buttons"][label])
+
+    def elsewhere(self, seconds):
+        tab = json.loads(urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{self.port}/json/new?about:blank", method="PUT"), timeout=10).read())
+        time.sleep(seconds)
+        urllib.request.urlopen(f"http://127.0.0.1:{self.port}/json/close/{tab['id']}", timeout=10).read()
+        self.call("Page.bringToFront")
 
     def background(self, script):
         targets = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{self.port}/json").read())
@@ -157,7 +171,7 @@ class Walk:
 
     def start_browser(self):
         self.profile = tempfile.TemporaryDirectory(prefix="tessera-walk-profile-")
-        environment = {**os.environ, "TESSERA_SOCKET": self.socket}
+        environment = {**os.environ, "TESSERA_SOCKET": self.socket, "DBUS_SESSION_BUS_ADDRESS": "unix:path=/nonexistent"}
         if self.arguments.browser == "firefox":
             self.written = install_manifests(self.arguments.host)
             firefox_profile(pathlib.Path(self.profile.name), 2835, self.arguments.dark, "en-US", 1.0)

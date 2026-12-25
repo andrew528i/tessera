@@ -58,6 +58,7 @@ pub enum Command {
     Edit { token: Secret, id: Id, changes: Vec<PageFieldChange> },
     Generate { token: Secret },
     KeepGenerated { token: Secret, origin: String, password: Secret },
+    Rested { token: Secret, visit: bool },
     Judge { origin: String, page: Page, previous: Option<String> },
     Fill { token: Secret, origin: String, id: Id, page: Page, anchor: Option<usize>, code: bool },
     FillCard { token: Secret, origin: String, id: Id, page: Page, anchor: Option<usize> },
@@ -112,6 +113,7 @@ enum Message {
     Edit { token: Secret, id: Id, changes: Vec<PageFieldChange> },
     Generate { token: Secret },
     KeepGenerated { token: Secret, origin: String, password: Secret },
+    Rested { token: Secret, visit: bool },
     Judge { origin: String, form: Form, #[serde(default)] previous: Option<String> },
     Fill { token: Secret, origin: String, id: Id, form: Form, #[serde(default)] anchor: Option<usize>, #[serde(default)] code: bool },
     FillCard { token: Secret, origin: String, id: Id, form: Form, #[serde(default)] anchor: Option<usize> },
@@ -302,6 +304,7 @@ pub fn parse(bytes: &[u8]) -> Result<Command, Refusal> {
         Message::KeepGenerated { token, origin, password } if !password.is_empty() && password.chars().count() <= MAX_SECRET => {
             Command::KeepGenerated { token: checked_token(token)?, origin: checked_origin(origin)?, password }
         }
+        Message::Rested { token, visit } => Command::Rested { token: checked_token(token)?, visit },
         Message::KeepGenerated { .. } => return Err(Refusal::Invalid),
         Message::Logins { token, origin } => Command::Logins { token: checked_token(token)?, origin: checked_origin(origin)? },
         Message::Search { token, query } if !query.trim().is_empty() && query.chars().count() <= MAX_QUERY => Command::Search { token: checked_token(token)?, query },
@@ -568,6 +571,7 @@ mod tests {
         assert!(matches!(command(&with_token(r#"{"op":"cards"}"#)), Ok(Command::Cards { .. })));
         assert!(matches!(command(&with_token(r#"{"op":"keep_generated","origin":"https://github.com","password":"made-Secret-1"}"#)), Ok(Command::KeepGenerated { .. })));
         assert!(command(&with_token(r#"{"op":"keep_generated","origin":"https://github.com","password":""}"#)).is_err());
+        assert!(matches!(command(&with_token(r#"{"op":"rested","visit":true}"#)), Ok(Command::Rested { visit: true, .. })));
         let id = Id([7; 16]);
         assert!(matches!(command(&with_token(&format!(r#"{{"op":"card_value","id":"{id}","field":"number"}}"#))), Ok(Command::CardValue { field: CopiedCard::Number, .. })));
         assert!(command(&with_token(&format!(r#"{{"op":"card_value","id":"{id}","field":"pin"}}"#))).is_err());

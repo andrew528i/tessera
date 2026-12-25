@@ -719,6 +719,8 @@ extension.runtime.onMessage.addListener((message, sender, reply) => {
         return fromPage(sender) ? submitted(message, sender) : null;
       case "released":
         return fromPage(sender) ? released(sender.tab.id, message.wanted === true) : null;
+      case "rested":
+        return fromPage(sender) ? ask({ op: "rested", visit: message.visit === true }).then(() => null) : null;
       case "pending":
         return fromPage(sender) ? pending(sender) : null;
       case "prompt-seen":

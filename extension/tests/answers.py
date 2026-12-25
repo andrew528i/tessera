@@ -85,6 +85,27 @@ def main():
             walk.asked(english("savedTitle"))
         walk.check("pressed again it is stored", [walk.stored(entry["id"]) for entry in walk.entries(FRESH)] == ["answers-New-4"])
 
+    def other_tab():
+        walk.clear(FRESH)
+        sign_in("answers-New-6")
+        walk.asked(english("saveAsk"))
+        b().elsewhere(33)
+        walk.check("a question waits while the person is in another tab", walk.asked(english("saveAsk"), 3), b().notice())
+        b().press_notice(english("notNow"))
+
+    def low_field():
+        prepare()
+        b().open(FRESH + "/app.html?button=submit")
+        b().run("document.body.style.paddingTop = `${innerHeight - 190}px`; return true;")
+        walk.type_into("username", NAME)
+        walk.type_into("password", "answers-Low-7")
+        b().key("Enter")
+        shown = walk.asked(english("saveAsk"))
+        height = b().run("return innerHeight;")
+        lowest = max(spot["y"] if isinstance(spot, dict) else spot[1] for spot in shown["buttons"].values()) if shown else None
+        walk.shot("low field")
+        walk.check("a question at the lower edge keeps its buttons in the window", shown and lowest < height - 10, (lowest, height))
+
     def quick_tab():
         prepare()
         for wait in (0, 0.05, 0.15):
@@ -200,7 +221,7 @@ def main():
         walk.check("and fills", walk.value("password") == "answers-Main-1", walk.value("password"))
 
     background = [("another page", another_page)] if walk.arguments.browser == "brave" else []
-    walk.run([*background, ("locked meanwhile", locked_meanwhile), ("stopped meanwhile", stopped_meanwhile), ("quick tab", quick_tab), ("show button", show_button), ("framed", framed), ("jealous", jealous), ("wars", wars), ("twice", twice), ("back", back), ("never", never), ("reloaded", reloaded)])
+    walk.run([*background, ("locked meanwhile", locked_meanwhile), ("stopped meanwhile", stopped_meanwhile), ("other tab", other_tab), ("low field", low_field), ("quick tab", quick_tab), ("show button", show_button), ("framed", framed), ("jealous", jealous), ("wars", wars), ("twice", twice), ("back", back), ("never", never), ("reloaded", reloaded)])
 
 
 if __name__ == "__main__":

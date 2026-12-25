@@ -342,6 +342,7 @@
       return true;
     }
     state.resting = true;
+    runtime.sendMessage({ op: "rested", visit: reactions.count > REACTIONS.visit }).catch(() => {});
     observer.disconnect();
     clearTimeout(timer);
     first = 0;
@@ -519,8 +520,7 @@
   }
 
   function unfill() {
-    const inputs = tesseraPage("elements");
-    const fields = (globalThis.tesseraFilled?.indexes ?? []).map((index) => inputs[index]).filter(Boolean);
+    const fields = (globalThis.tesseraFilled?.fields ?? []).filter((field) => field.isConnected);
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
     for (const field of fields) {
       setter.call(field, "");
@@ -566,10 +566,11 @@
     }
     notice.append(words, buttons);
     const field = deepActive();
+    let below = null;
     if (field?.localName === "input" && state.offers.has(field)) {
       const box = frameBox(field);
       notice.style.left = `${Math.round(Math.max(8, Math.min(box.left, innerWidth - MENU_WIDTH - 16)))}px`;
-      notice.style.top = `${Math.round(box.bottom + 70 > innerHeight && box.top > 70 ? box.top - 64 : box.bottom + 6)}px`;
+      below = box;
     } else {
       notice.style.right = "16px";
       notice.style.top = "16px";
@@ -577,10 +578,22 @@
     state.notice = notice;
     attach();
     shadow.append(notice);
-    state.noticeTimer = setTimeout(() => {
-      closeNotice();
-      expire?.();
-    }, millis);
+    if (below) {
+      const { height } = notice.getBoundingClientRect();
+      const upward = below.bottom + height + 12 > innerHeight && below.top > height + 12;
+      notice.style.top = `${Math.round(upward ? below.top - height - 6 : below.bottom + 6)}px`;
+    }
+    const leaveLater = () => {
+      state.noticeTimer = setTimeout(() => {
+        if (document.hidden) {
+          leaveLater();
+          return;
+        }
+        closeNotice();
+        expire?.();
+      }, millis);
+    };
+    leaveLater();
   }
 
   function remark(words) {

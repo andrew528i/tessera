@@ -30,19 +30,11 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         width: Math.min(parent.width, theme.pageWidth)
         spacing: theme.spaceL
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: theme.spaceM
-            OverlayButton {
-                objectName: "healthBack"
-                variant: "quiet"
-                iconName: "back"
-                Layout.preferredWidth: theme.controlHeight
-                Accessible.name: qsTr("Back")
-                hint: qsTr("Back")
-                onClicked: main.backToSettings()
-            }
-            Label { Layout.fillWidth: true; text: qsTr("Password check"); color: theme.windowText; font.pixelSize: theme.fontTitle; font.weight: Font.DemiBold }
+        PageHeader {
+            title: qsTr("Password check")
+            back: true
+            backObjectName: "healthBack"
+            onBackRequested: main.backToSettings()
         }
 
         Item {

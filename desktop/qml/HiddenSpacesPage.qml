@@ -114,31 +114,15 @@ FocusScope {
         ColumnLayout {
             width: Math.min(hiddenScroll.availableWidth, theme.pageWidth)
             x: Math.max(0, (hiddenScroll.availableWidth - width) / 2)
-            spacing: theme.spaceL
+            spacing: theme.cardGap
 
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.bottomMargin: theme.spaceXs
-                spacing: theme.spaceM
-                OverlayButton {
-                    objectName: "hiddenSpacesBack"
-                    variant: "quiet"
-                    iconName: "back"
-                    Layout.preferredWidth: theme.controlHeight
-                    enabled: !hiddenRoot.busy
-                    Accessible.name: qsTr("Back")
-                    onClicked: hiddenRoot.closeRequested()
-                    hint: qsTr("Back")
-                }
-                Label {
-                    objectName: "hiddenSpacesTitle"
-                    Layout.fillWidth: true
-                    text: qsTr("Hidden spaces")
-                    color: theme.windowText
-                    font.pixelSize: theme.fontTitle
-                    font.weight: Font.DemiBold
-                    elide: Text.ElideRight
-                }
+            PageHeader {
+                title: qsTr("Hidden spaces")
+                titleObjectName: "hiddenSpacesTitle"
+                back: true
+                backObjectName: "hiddenSpacesBack"
+                backEnabled: !hiddenRoot.busy
+                onBackRequested: hiddenRoot.closeRequested()
             }
 
             Label {
@@ -288,7 +272,6 @@ FocusScope {
                     }
                 }
             }
-            Item { Layout.preferredHeight: theme.spaceM }
         }
     }
 

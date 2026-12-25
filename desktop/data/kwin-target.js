@@ -3,7 +3,6 @@ var TESSERA = "dev.panzer.tessera.Desktop"
 var PORTAL = "org.freedesktop.impl.portal.desktop.kde"
 var ABOVE_CENTER = 240
 var MARGIN = 24
-var CENTRED = 12
 var CLICK_TO_FOCUS = 0
 var DIALOG_WAIT = 10000
 
@@ -93,7 +92,7 @@ function activated(window) {
 }
 
 function isQuick(window) {
-    return window.normalWindow && window.desktopFileName === TESSERA && window.minSize.width === window.maxSize.width
+    return window.normalWindow && window.desktopFileName === TESSERA && window.minSize.width === window.maxSize.width && window.minSize.height !== window.maxSize.height
 }
 
 function anchor(window) {
@@ -110,20 +109,11 @@ function anchor(window) {
 }
 
 function keepCentred(window, before) {
-    if (window.move || window.resize || window.fullScreen || window.tile) {
-        return
-    }
     var geometry = window.frameGeometry
-    var resizedItself = before && before.x === geometry.x && before.y === geometry.y && (before.width !== geometry.width || before.height !== geometry.height)
-    if (!resizedItself) {
+    if (window.tile || !before || before.x !== geometry.x || before.y !== geometry.y || (before.width === geometry.width && before.height === geometry.height)) {
         return
     }
-    var area = workspace.clientArea(KWin.PlacementArea, window)
-    var middleX = area.x + area.width / 2
-    var middleY = area.y + area.height / 2
-    if (Math.abs(before.x + before.width / 2 - middleX) <= CENTRED && Math.abs(before.y + before.height / 2 - middleY) <= CENTRED) {
-        window.frameGeometry = { x: Math.round(middleX - geometry.width / 2), y: Math.round(middleY - geometry.height / 2), width: geometry.width, height: geometry.height }
-    }
+    window.frameGeometry = { x: Math.round(before.x + (before.width - geometry.width) / 2), y: Math.round(before.y + (before.height - geometry.height) / 2), width: geometry.width, height: geometry.height }
 }
 
 function watch(window) {

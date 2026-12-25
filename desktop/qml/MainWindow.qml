@@ -1,4 +1,3 @@
-import QtCore
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -10,10 +9,9 @@ import "Versions.js" as Versions
 Window {
     id: main
     objectName: "mainWindow"
-    width: 980
-    height: 660
-    minimumWidth: setup || setupSize.width > 0 ? 360 : compact ? compactWidth : 600
-    minimumHeight: setup || setupSize.width > 0 ? 280 : compact ? compactHeight : 360
+    width: wantedWidth
+    height: wantedHeight
+    flags: Qt.Window | Qt.CustomizeWindowHint | Qt.WindowTitleHint | Qt.WindowSystemMenuHint | Qt.WindowMinimizeButtonHint | Qt.WindowCloseButtonHint
     visible: api ? api.mainVisible && ready : false
     title: qsTr("Tessera")
     color: theme.window
@@ -131,8 +129,6 @@ Window {
     onVisibleChanged: {
         if (!visible) {
             recordingShortcut = false
-        } else if (setupSize.width > 0) {
-            setupSettleTimer.restart()
         }
     }
     property string lastError: ""
@@ -174,78 +170,44 @@ Window {
     property bool wasUnlocked: false
     property bool loading: false
     property bool locked: false
-    readonly property int compactWidth: 380 + 2 * theme.spaceHuge + 2 * theme.spaceS
-    readonly property int compactHeight: Math.ceil(unlock.contentHeight) + 4 * theme.spaceHuge + 2 * theme.spaceS
-    property int roomyWidth: 0
-    property int roomyHeight: 0
-    property int roomyX: 0
-    property int roomyY: 0
-    property int roomyVisibility: Window.Windowed
-    readonly property bool enlarged: visibility === Window.Maximized || visibility === Window.FullScreen
-    property bool compact: false
-    readonly property bool setup: !!status.known && !status.vault
-    readonly property int setupWidth: Screen.desktopAvailableWidth > 0 ? Math.min(880, Screen.desktopAvailableWidth - 2 * theme.spaceHuge) : 880
-    readonly property int setupWanted: welcome.wantedHeight
-    readonly property int setupHeight: Screen.desktopAvailableHeight > 0 ? Math.min(setupWanted, Screen.desktopAvailableHeight - 2 * theme.spaceHuge) : setupWanted
-    onSetupHeightChanged: Qt.callLater(fitSetup)
+    property string form: "locked"
+    readonly property bool setup: form === "setup"
+    readonly property int roomWidth: Screen.desktopAvailableWidth > 0 ? Screen.desktopAvailableWidth - 2 * theme.spaceHuge : 1080
+    readonly property int roomHeight: Screen.desktopAvailableHeight > 0 ? Screen.desktopAvailableHeight - 2 * theme.spaceHuge : 720
+    readonly property int wantedWidth: Math.min(roomWidth, setup ? 880 : form === "locked" ? unlock.formWidth + 2 * theme.windowMargin : 1080)
+    readonly property int wantedHeight: Math.min(roomHeight, setup ? welcome.wantedHeight : form === "locked" ? Math.ceil(unlock.contentHeight) + 2 * theme.windowMargin : 720)
+    onWantedWidthChanged: Qt.callLater(fit)
+    onWantedHeightChanged: Qt.callLater(fit)
+    onFormChanged: Qt.callLater(fit)
     Timer { id: setupStepTimer; interval: 500 }
-    function fitSetup() {
-        if (setup && setupUntouched() && height !== setupHeight && (setupStepTimer.running || !welcome.fits)) {
-            setupSize = Qt.size(width, setupHeight)
-            if (setupStepTimer.running) {
-                resizeCentred(width, setupHeight)
-            } else {
-                resizeTo(width, setupHeight)
-            }
-            setupSettleTimer.restart()
-        }
+    function onScreen(wanted, size, start, room) {
+        return Math.max(start, Math.min(wanted, start + room - size))
     }
-    function setupUntouched() {
-        return setupSize.width > 0 && visibility === Window.Windowed && width === setupSize.width && height === setupSize.height
-    }
-    function resizeCentred(newWidth, newHeight) {
-        if (visible) {
-            setGeometry(x + Math.round((width - newWidth) / 2), y + Math.round((height - newHeight) / 2), newWidth, newHeight)
-        } else {
-            resizeTo(newWidth, newHeight)
-        }
-    }
-    property size setupSize: Qt.size(0, 0)
-    property size afterSetup: Qt.size(980, 660)
-    onSetupChanged: Qt.callLater(setup ? enterSetup : leaveSetup)
-    function enterSetup() {
-        if (!setup || setupSize.width > 0 || visibility === Window.Maximized || visibility === Window.FullScreen) {
+    function fit() {
+        const sameStep = setup && width === wantedWidth && !setupStepTimer.running
+        if (sameStep && welcome.fits) {
             return
         }
-        if (roomyWidth > 0) {
-            afterSetup = Qt.size(roomyWidth, roomyHeight)
-        }
-        roomyWidth = 0
-        roomyHeight = 0
-        compact = false
-        resizeTo(setupWidth, setupHeight)
-        setupSize = Qt.size(setupWidth, setupHeight)
-        setupSettleTimer.restart()
-    }
-    function leaveSetup() {
-        const untouched = setupUntouched()
-        setupSize = Qt.size(0, 0)
-        if (untouched) {
-            const room = Screen.desktopAvailableWidth > 0 ? Qt.size(Screen.desktopAvailableWidth - 2 * theme.spaceHuge, Screen.desktopAvailableHeight - 2 * theme.spaceHuge) : afterSetup
-            const newWidth = Math.min(afterSetup.width, room.width)
-            const newHeight = Math.min(afterSetup.height, room.height)
-            if (locked) {
-                roomyX = x + Math.round((width - newWidth) / 2)
-                roomyY = y + Math.round((height - newHeight) / 2)
-                roomyWidth = newWidth
-                roomyHeight = newHeight
+        if (width !== wantedWidth || height !== wantedHeight || maximumWidth !== wantedWidth || maximumHeight !== wantedHeight) {
+            const left = onScreen(x + Math.round((width - wantedWidth) / 2), wantedWidth, Screen.virtualX, Screen.width)
+            const top = sameStep ? y : onScreen(y + Math.round((height - wantedHeight) / 2), wantedHeight, Screen.virtualY, Screen.height)
+            minimumWidth = 0
+            minimumHeight = 0
+            maximumWidth = wantedWidth
+            maximumHeight = wantedHeight
+            if (visible) {
+                setGeometry(left, top, wantedWidth, wantedHeight)
             } else {
-                resizeCentred(newWidth, newHeight)
+                width = wantedWidth
+                height = wantedHeight
             }
+            minimumWidth = wantedWidth
+            minimumHeight = wantedHeight
         }
-        Qt.callLater(fitToLock)
+        if (windowContent.opacity === 0) {
+            reshapeTimer.restart()
+        }
     }
-    property bool reshaping: false
     property bool ready: false
     property bool sized: false
     Timer { id: readyTimer; interval: 1500; running: !main.ready && !!main.api && main.api.mainVisible; onTriggered: main.ready = true }
@@ -253,107 +215,15 @@ Window {
         if (visible) {
             contentFade.stop()
             windowContent.opacity = 0
-            reshaping = true
         }
-        Qt.callLater(fitToLock)
     }
     Timer { id: reshapeTimer; interval: 120; onTriggered: main.reshaped() }
     NumberAnimation { id: contentFade; target: windowContent; property: "opacity"; to: 1; duration: theme.motionQuick; easing.type: Easing.OutCubic }
     function reshaped() {
-        reshaping = false
         if (theme.reducedMotion) {
             windowContent.opacity = 1
         } else {
             contentFade.restart()
-        }
-    }
-    onVisibilityChanged: Qt.callLater(fitToLock)
-    onCompactHeightChanged: Qt.callLater(fitToLock)
-    property bool normalizing: false
-    onWidthChanged: {
-        if (normalizing && !enlarged) {
-            normalized()
-        }
-        settleSetup()
-    }
-    onHeightChanged: settleSetup()
-    Timer { id: setupSettleTimer; interval: 1000 }
-    function settleSetup() {
-        const shrunkToTheScreen = width === setupWidth && height < setupHeight && height > setupHeight - 120
-        if (setupSettleTimer.running && setupSize.width > 0 && visibility === Window.Windowed && shrunkToTheScreen) {
-            setupSize = Qt.size(width, height)
-        }
-    }
-    Timer { id: normalizeTimer; interval: 500; onTriggered: main.normalized() }
-    property int enlarging: Window.Windowed
-    Timer { id: enlargeTimer; interval: 500; onTriggered: main.enlarge() }
-    function enlarge() {
-        if (enlarging === Window.Maximized) {
-            showMaximized()
-        } else if (enlarging === Window.FullScreen) {
-            showFullScreen()
-        }
-        enlarging = Window.Windowed
-    }
-    function normalized() {
-        normalizeTimer.stop()
-        normalizing = false
-        Qt.callLater(fitToLock)
-    }
-    function resizeTo(newWidth, newHeight) {
-        if (visible) {
-            setGeometry(x, y, newWidth, newHeight)
-        } else {
-            width = newWidth
-            height = newHeight
-        }
-    }
-    function fitToLock() {
-        if (normalizing) {
-            return
-        }
-        if (setup) {
-            compact = false
-            if (reshaping) {
-                reshapeTimer.restart()
-            }
-            return
-        }
-        if (locked) {
-            if (roomyWidth === 0 && enlarged) {
-                roomyVisibility = visibility
-                normalizing = true
-                normalizeTimer.restart()
-                showNormal()
-                return
-            }
-            if (!enlarged) {
-                if (roomyWidth === 0) {
-                    roomyWidth = width
-                    roomyHeight = height
-                    roomyX = x
-                    roomyY = y
-                }
-                compact = true
-                if (width !== compactWidth || height !== compactHeight) {
-                    resizeCentred(compactWidth, compactHeight)
-                }
-            }
-        } else {
-            if (roomyWidth > 0 && !enlarged) {
-                resizeCentred(roomyWidth, roomyHeight)
-                roomyWidth = 0
-                roomyHeight = 0
-                if (roomyVisibility !== Window.Windowed) {
-                    enlarging = roomyVisibility
-                    enlargeTimer.restart()
-                }
-                roomyVisibility = Window.Windowed
-            }
-            compact = false
-        }
-        if (reshaping) {
-            reshapeTimer.restart()
         }
     }
     signal unlockedNow()
@@ -410,10 +280,6 @@ Window {
     palette.disabled.text: theme.faint
     palette.disabled.buttonText: theme.faint
     palette.disabled.windowText: theme.faint
-
-    Settings {
-        id: geometry
-    }
 
     Connections {
         target: main.api
@@ -475,10 +341,8 @@ Window {
     function present() {
         if (main.visibility === Window.Minimized) {
             main.hide()
-            main.show()
-        } else if (main.visibility !== Window.Maximized && main.visibility !== Window.FullScreen) {
-            main.show()
         }
+        main.show()
         main.raise()
         main.requestActivate()
     }
@@ -487,30 +351,16 @@ Window {
         if (main.api) {
             main.section = main.api.mainSection
         }
-        roomyWidth = Number(geometry.value("width", 980))
-        roomyHeight = Number(geometry.value("height", 660))
-        const x = Number(geometry.value("x", -1))
-        const y = Number(geometry.value("y", -1))
-        if (x >= 0 && y >= 0) {
-            main.x = x
-            main.y = y
-        }
-        roomyX = main.x
-        roomyY = main.y
-        compact = true
-        main.width = compactWidth
-        main.height = compactHeight
         reloadSettings()
         reloadStatus()
+        fit()
+        x = Screen.virtualX + Math.round((Screen.desktopAvailableWidth - width) / 2)
+        y = Screen.virtualY + Math.round((Screen.desktopAvailableHeight - height) / 2)
     }
 
     onClosing: function(close) {
         close.accepted = false
         if (main.addDeviceOpen) main.closeAddDevice()
-        geometry.setValue("x", main.roomyWidth > 0 ? main.roomyX : main.x)
-        geometry.setValue("y", main.roomyWidth > 0 ? main.roomyY : main.y)
-        geometry.setValue("width", main.roomyWidth > 0 ? main.roomyWidth : main.width)
-        geometry.setValue("height", main.roomyHeight > 0 ? main.roomyHeight : main.height)
         main.api.closeMain()
         if ((!main.api.trayAvailable() || !main.settings.trayIcon) && !main.settings.backgroundNotified) {
             main.api.notify(qsTr("Tessera keeps running in the background. Open it with the shortcut or from the application menu."))
@@ -576,13 +426,10 @@ Window {
         status = JSON.parse(api.statusJson())
         if (status.known === true) {
             locked = !!status.vault && status.unlocked !== true
+            form = !status.vault ? "setup" : locked ? "locked" : "list"
             if (!sized) {
                 sized = true
-                if (setup) {
-                    enterSetup()
-                } else {
-                    fitToLock()
-                }
+                fit()
                 ready = true
             }
         }
@@ -1945,7 +1792,7 @@ Window {
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: main.setup ? 0 : main.locked ? theme.spaceS : theme.spaceXxl
+                anchors.margins: main.form === "list" ? theme.pageMargin : 0
                 spacing: theme.spaceL
 
                 WelcomePage {
@@ -1955,7 +1802,7 @@ Window {
                     objectName: "welcome"
                     onStepChanged: {
                         setupStepTimer.restart()
-                        Qt.callLater(main.fitSetup)
+                        Qt.callLater(main.fit)
                     }
                     Layout.fillWidth: true
                     Layout.fillHeight: true

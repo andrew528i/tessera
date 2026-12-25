@@ -2179,16 +2179,14 @@ TestCase {
         fresh.welcomeMode = "join"
         fresh.handleScreen("join", { "stage": "joined", "link": null, "host": "Pixel 9", "note": null })
         waitForPolish(fresh)
-        tryCompare(fresh, "height", fresh.setupHeight, 3000)
-        const wantedWidth = Math.min(fresh.afterSetup.width, fresh.screen.desktopAvailableWidth - 48)
-        const wantedHeight = Math.min(fresh.afterSetup.height, fresh.screen.desktopAvailableHeight - 48)
+        tryCompare(fresh, "height", fresh.wantedHeight, 3000)
         newFake.info = Object.assign({}, newFake.info, { "vault": true, "unlocked": false, "joinedThrough": "Pixel 9" })
         fresh.reloadStatus()
-        tryCompare(fresh, "width", fresh.compactWidth, 3000, "the locked window is small")
+        tryCompare(fresh, "width", 460, 3000, "the locked window is small")
         newFake.info = Object.assign({}, newFake.info, { "unlocked": true })
         fresh.reloadStatus()
-        tryCompare(fresh, "width", wantedWidth, 3000, "unlocking opens the list at its own size, not at the size of the setup")
-        compare(fresh.height, wantedHeight)
+        tryCompare(fresh, "width", Math.min(1080, fresh.roomWidth), 3000, "unlocking opens the list at its own size, not at the size of the setup")
+        compare(fresh.height, Math.min(720, fresh.roomHeight))
         fresh.close()
         fresh.destroy()
         newFake.destroy()
@@ -2235,6 +2233,7 @@ TestCase {
     }
 
     function test_the_sidebar_header_and_status_line_share_the_content_edge() {
+        main.width = 980
         main.selectSection("passwords")
         settle()
         const sidebar = named("sidebar")
@@ -3731,44 +3730,40 @@ TestCase {
         lockedFake.info = Object.assign({}, lockedFake.info, { "known": false, "vault": true, "unlocked": false })
         const component = Qt.createComponent(Qt.resolvedUrl("../MainWindow.qml"))
         const fresh = component.createObject(null, { "api": lockedFake })
-        const savedWidth = fresh.roomyWidth
-        const savedHeight = fresh.roomyHeight
         wait(50)
         verify(!fresh.visible, "the window waits for the vault status before it shows")
         lockedFake.info = Object.assign({}, lockedFake.info, { "known": true })
         fresh.reloadStatus()
         verify(fresh.visible, "it shows as soon as the status is known")
-        compare(fresh.width, fresh.compactWidth, "a locked start shows the compact window, not the saved roomy size")
-        compare(fresh.height, fresh.compactHeight)
+        compare(fresh.width, 460, "a locked start shows the small window")
+        compare(fresh.height, fresh.wantedHeight)
+        const listWidth = Math.min(1080, fresh.roomWidth)
+        const listHeight = Math.min(720, fresh.roomHeight)
         lockedFake.info = Object.assign({}, lockedFake.info, { "unlocked": true })
         fresh.reloadStatus()
-        tryCompare(fresh, "width", savedWidth, 3000, "unlocking brings the saved size")
-        compare(fresh.height, savedHeight)
+        tryCompare(fresh, "width", listWidth, 3000, "unlocking brings the size of the list")
+        compare(fresh.height, listHeight)
         fresh.close()
         fresh.destroy()
         const openFake = fakeComponent.createObject(null)
         const open = component.createObject(null, { "api": openFake })
         open.reloadStatus()
         verify(open.visible)
-        compare(open.width, savedWidth, "an unlocked start shows the saved size right away")
-        compare(open.height, savedHeight)
+        compare(open.width, listWidth, "an unlocked start shows the list size right away")
+        compare(open.height, listHeight)
         open.close()
         open.destroy()
     }
 
     function test_the_locked_window_fits_its_form_and_gives_the_size_back_after_unlock() {
-        main.width = 1100
-        main.height = 720
-        settle()
         fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": false })
         main.reloadStatus()
         compare(named("windowContent").opacity, 0, "the old content is hidden before the window changes size")
         settle()
-        tryCompare(main, "width", main.compactWidth)
-        tryCompare(main, "height", main.compactHeight)
+        tryCompare(main, "width", 460)
+        tryCompare(main, "height", main.wantedHeight)
         tryCompare(named("windowContent"), "opacity", 1, 3000, "the unlock form shows once the size is final")
-        compare(main.minimumWidth, main.compactWidth, "the compact window may stay compact")
-        verify(main.width < 600 && main.height < 450, "the locked window is compact: " + main.width + "x" + main.height)
+        verify(main.width < 600 && main.height < 460, "the locked window is compact: " + main.width + "x" + main.height)
         const form = named("mainUnlockPassword")
         const button = named("mainUnlockButton")
         const mark = named("unlockMark")
@@ -3786,63 +3781,54 @@ TestCase {
         const hint = named("unlockHint")
         verify(hint.visible && hint.text.indexOf("The vault locked") === 0, "the message takes the hint line: " + hint.text)
         verify(hint.mapToItem(main.contentItem, 0, hint.height).y <= button.mapToItem(main.contentItem, 0, 0).y, "the message sits above Unlock")
-        tryCompare(main, "height", main.compactHeight)
+        tryCompare(main, "height", main.wantedHeight)
         verify(button.mapToItem(main.contentItem, 0, button.height).y <= main.height, "the wrapped message still fits")
         const tall = main.height
         main.messageText = ""
         settle()
         waitForRendering(named("mainUnlock"))
         tryVerify(() => main.height < tall, 3000, "the window shrinks back when the message goes")
-        compare(main.height, main.compactHeight)
+        compare(main.height, main.wantedHeight)
         fake.info = Object.assign({}, fake.info, { "known": false })
         main.reloadStatus()
         settle()
-        compare(main.width, main.compactWidth, "a missed status check keeps the locked window compact")
+        compare(main.width, 460, "a missed status check keeps the locked window compact")
         fake.info = Object.assign({}, fake.info, { "known": true })
         fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
         main.reloadStatus()
-        compare(named("windowContent").opacity, 0, "the unlocked content waits for the roomy size")
+        compare(named("windowContent").opacity, 0, "the unlocked content waits for the size of the list")
         settle()
-        tryCompare(main, "width", 1100)
-        tryCompare(main, "height", 720)
-        compare(main.minimumWidth, 600)
+        tryCompare(main, "width", Math.min(1080, main.roomWidth))
+        tryCompare(main, "height", Math.min(720, main.roomHeight))
         tryCompare(named("windowContent"), "opacity", 1, 3000)
     }
 
-    function test_a_maximized_window_locks_compact_and_unlocks_maximized_again() {
-        main.width = 1000
-        main.height = 700
-        settle()
-        main.showMaximized()
-        tryCompare(main, "visibility", Window.Maximized)
-        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": false })
-        main.reloadStatus()
-        tryCompare(main, "width", main.compactWidth, 3000)
-        compare(main.visibility, Window.Windowed)
-        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
-        main.reloadStatus()
-        tryCompare(main, "visibility", Window.Maximized, 3000)
-        main.showNormal()
-        tryCompare(main, "width", 1000, 3000)
-        compare(main.height, 700, "un-maximizing gives the user's own size, not the compact one")
+    function test_a_locked_window_at_the_edge_of_the_screen_unlocks_inside_it() {
+        for (const [x, y] of [[0, 0], [main.screen.width - 460, main.screen.height - 400]]) {
+            fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": false })
+            main.reloadStatus()
+            tryCompare(main, "width", 460, 3000)
+            main.x = x
+            main.y = y
+            fake.info = Object.assign({}, fake.info, { "unlocked": true })
+            main.reloadStatus()
+            tryCompare(main, "width", main.wantedWidth, 3000)
+            verify(main.x >= 0 && main.y >= 0 && main.x + main.width <= main.screen.width && main.y + main.height <= main.screen.height, "the window stays on the screen: " + [main.x, main.y, main.width, main.height])
+        }
     }
 
-    function test_maximizing_the_locked_window_and_unlocking_keeps_the_users_size_for_later() {
-        main.width = 1000
-        main.height = 700
-        settle()
-        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": false })
-        main.reloadStatus()
-        tryCompare(main, "width", main.compactWidth, 3000)
-        main.showMaximized()
-        tryCompare(main, "visibility", Window.Maximized)
-        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
-        main.reloadStatus()
-        settle()
-        compare(main.visibility, Window.Maximized, "the user's maximize is kept")
-        main.showNormal()
-        tryCompare(main, "width", 1000, 3000)
-        compare(main.height, 700)
+    function test_a_person_cannot_change_the_size_of_the_window() {
+        for (const [info, width, height] of [[{ "vault": true, "unlocked": true }, 1080, 720], [{ "vault": true, "unlocked": false }, 460, 0], [{ "vault": false, "unlocked": false }, 880, 0]]) {
+            fake.info = Object.assign({}, fake.info, info)
+            main.reloadStatus()
+            settle()
+            tryVerify(() => main.width === main.wantedWidth && main.height === main.wantedHeight, 3000, JSON.stringify(info))
+            compare(main.width, Math.min(width, main.roomWidth), "the window is smaller only when the screen has less room")
+            if (height > 0) compare(main.height, Math.min(height, main.roomHeight))
+            compare([main.minimumWidth, main.maximumWidth, main.minimumHeight, main.maximumHeight], [main.width, main.width, main.height, main.height], "no edge can be dragged " + JSON.stringify(info))
+        }
+        verify((main.flags & Qt.WindowMaximizeButtonHint) === 0 && (main.flags & Qt.WindowFullscreenButtonHint) === 0, "no maximise and no full screen button")
+        verify((main.flags & Qt.WindowMinimizeButtonHint) !== 0 && (main.flags & Qt.WindowCloseButtonHint) !== 0)
     }
 
     function test_welcome_forms_mark_the_missing_field_and_restore_a_backup() {
@@ -3969,37 +3955,19 @@ TestCase {
         newFake.info = Object.assign({}, newFake.info, { "known": true })
         fresh.reloadStatus()
         verify(fresh.visible)
-        compare(firstFrame, Qt.size(fresh.setupWidth, fresh.setupHeight), "the window maps at the setup size, because a compositor may ignore a resize right after mapping")
+        compare(firstFrame, Qt.size(fresh.wantedWidth, fresh.wantedHeight), "the window maps at the setup size, because a compositor may ignore a resize right after mapping")
         settle()
-        compare(fresh.width, fresh.setupWidth, "a person without a vault meets the setup window, not the saved list size")
-        tryCompare(fresh, "height", fresh.setupHeight, 3000)
-        fresh.height = fresh.setupHeight - 18
-        settle()
+        compare(fresh.width, fresh.wantedWidth, "a person without a vault meets the setup window, not the saved list size")
+        tryCompare(fresh, "height", fresh.wantedHeight, 3000)
         newFake.info = Object.assign({}, newFake.info, { "vault": true, "unlocked": true })
         fresh.reloadStatus()
-        verify(fresh.afterSetup.width > 720, "the saved list size is wider than the plain minimum: " + fresh.afterSetup.width)
-        tryCompare(fresh, "width", Math.min(fresh.afterSetup.width, fresh.screen.desktopAvailableWidth - 48), 3000, "an untouched setup window grows to the full list size once, not just to its minimum")
+        tryCompare(fresh, "width", Math.min(1080, fresh.roomWidth), 3000, "the setup window grows to the size of the list")
         fresh.close()
         fresh.destroy()
         newFake.destroy()
-        const touchedFake = fakeComponent.createObject(null)
-        touchedFake.info = Object.assign({}, touchedFake.info, { "vault": false, "unlocked": false })
-        const touched = component.createObject(null, { "api": touchedFake })
-        touched.reloadStatus()
-        verify(touched.visible)
-        wait(1100)
-        touched.width = 760
-        settle()
-        touchedFake.info = Object.assign({}, touchedFake.info, { "vault": true, "unlocked": true })
-        touched.reloadStatus()
-        settle()
-        compare(touched.width, 760, "a window the person resized during setup keeps its size")
-        touched.close()
-        touched.destroy()
-        touchedFake.destroy()
     }
 
-    function test_the_setup_window_takes_the_height_of_each_step_until_a_person_resizes_it() {
+    function test_the_setup_window_takes_the_height_of_each_step() {
         const newFake = Qt.createComponent(Qt.resolvedUrl("FakeBackend.qml")).createObject(null)
         newFake.info = Object.assign({}, newFake.info, { "vault": false, "unlocked": false })
         const fresh = Qt.createComponent(Qt.resolvedUrl("../MainWindow.qml")).createObject(null, { "api": newFake })
@@ -4012,7 +3980,7 @@ TestCase {
                 fresh.handleScreen("join", { "stage": "waiting", "link": "tessera://join", "expires": 1, "host": null, "note": null, "detail": null, "complete": false, "reached": null })
             }
             waitForPolish(fresh)
-            tryCompare(fresh, "height", fresh.setupHeight, 3000, "the window fits " + mode)
+            tryCompare(fresh, "height", fresh.wantedHeight, 3000, "the window fits " + mode)
             verify(!findChild(fresh, "welcomeScroller").interactive, mode + " fits without scrolling")
             heights[mode] = fresh.height
         }
@@ -4034,7 +4002,7 @@ TestCase {
         fresh.wizardError = ""
         fresh.welcomeMode = "create"
         waitForPolish(fresh)
-        tryCompare(fresh, "height", fresh.setupHeight, 3000)
+        tryCompare(fresh, "height", fresh.wantedHeight, 3000)
         wait(600)
         findChild(fresh, "createPassword").field.text = "correct horse"
         findChild(fresh, "createRepeat").field.text = "correct"
@@ -4044,7 +4012,7 @@ TestCase {
         fresh.welcomeMode = "join"
         fresh.handleScreen("join", { "stage": "no-network", "link": null, "host": null, "note": null })
         waitForPolish(fresh)
-        tryCompare(fresh, "height", fresh.setupHeight, 3000)
+        tryCompare(fresh, "height", fresh.wantedHeight, 3000)
         const card = findChild(fresh, "welcomeCard")
         const bar = findChild(fresh, "welcomeLanguage").y + findChild(fresh, "welcomeLanguage").height
         verify(!findChild(fresh, "welcome").split || Math.abs(card.y - bar - (fresh.height - card.y - card.height)) <= 1, "a short step has the same space above and below it")
@@ -4056,15 +4024,6 @@ TestCase {
         waitForPolish(fresh)
         const page = findChild(fresh, "welcomeJoin")
         verify(Math.abs(code.mapToItem(page, code.width / 2, 0).x - page.width / 2) <= 1, "the code stands in the middle")
-        fresh.width = 700
-        fresh.height = 1400
-        settle()
-        for (const mode of ["choices", "create", "join"]) {
-            fresh.welcomeMode = mode
-            waitForPolish(fresh)
-            settle()
-            compare(Qt.size(fresh.width, fresh.height), Qt.size(700, 1400), "a window that a person or a tiling script placed keeps its size, also right after it opened (" + mode + ")")
-        }
         fresh.close()
         fresh.destroy()
         newFake.destroy()
@@ -4098,6 +4057,9 @@ TestCase {
         main.height = 480
         main.welcomeMode = "create"
         press("createHiddenToggle")
+        settle()
+        main.width = 360
+        main.height = 480
         settle()
         const scroller = named("welcomeScroller")
         verify(scroller.contentHeight > scroller.height, "the open hidden space scrolls in a small window")

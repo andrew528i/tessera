@@ -146,7 +146,7 @@ TestCase {
     }
 
     function test_the_sidebar_shows_whole_names_or_icons_with_hints() {
-        for (const width of [main.minimumWidth, 720, 899]) {
+        for (const width of [600, 720, 899]) {
             main.width = width
             settle()
             tryCompare(named("sidebar"), "width", named("sidebar").narrowWidth, 3000, "a narrow window leaves the room to the content")
@@ -213,10 +213,9 @@ TestCase {
         return found
     }
 
-    function test_the_smallest_window_keeps_every_part_inside() {
-        verify(main.minimumWidth <= 640 && main.minimumHeight <= 380, "it fits a 720x450 screen next to a panel and a title bar")
-        main.width = main.minimumWidth
-        main.height = main.minimumHeight
+    function test_a_small_screen_keeps_every_part_inside() {
+        main.width = 600
+        main.height = 360
         settle()
         main.selectEntry("/Work/GitHub")
         main.setDetails("/Work/GitHub", detailsFieldsForNarrow(), [], "482913", 2000000030)

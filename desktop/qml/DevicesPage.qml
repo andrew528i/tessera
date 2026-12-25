@@ -53,11 +53,9 @@ Item {
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
         width: Math.min(parent.width, theme.pageWidth)
-        spacing: theme.spaceL
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: theme.spaceM
-            Label { text: qsTr("Devices"); color: theme.windowText; font.pixelSize: theme.fontTitle; font.weight: Font.DemiBold; Layout.fillWidth: true }
+        spacing: theme.cardGap
+        PageHeader {
+            title: qsTr("Devices")
             OverlayButton { objectName: "addDeviceButton"; variant: "primary"; iconName: "plus"; text: qsTr("Add a device"); enabled: main.status.hidden !== true; onClicked: main.openAddDevice() }
         }
         Label {
@@ -83,7 +81,9 @@ Item {
             Layout.topMargin: theme.spaceXs
 
             ColumnLayout {
-                anchors.fill: parent
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: Math.min(parent.height, implicitHeight)
                 spacing: theme.spaceS
                 Label {
                     objectName: "devicesCount"
@@ -97,7 +97,6 @@ Item {
                     visible: main.devicesLoaded && !main.devicesFailed && main.devices.length > 0
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.alignment: Qt.AlignTop
                     Layout.minimumHeight: 64
                     Layout.preferredHeight: devicesList.contentHeight
                     Layout.maximumHeight: Math.max(64, devicesList.contentHeight)

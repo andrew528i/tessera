@@ -85,6 +85,7 @@ TesseraDialog {
     }
 
     focus: true
+    neededWidth: Math.ceil(buttonRow.implicitWidth) + 2 * padding
     onAboutToShow: focusOrigin = parent ? parent.Window.activeFocusItem : null
     onOpened: focusFirstInput()
     onClosed: restoreFocus()
@@ -144,6 +145,7 @@ TesseraDialog {
         }
 
         RowLayout {
+            id: buttonRow
             Layout.fillWidth: true
             Layout.topMargin: theme.spaceXs
             visible: control.acceptText.length > 0 || control.rejectText.length > 0

@@ -193,7 +193,7 @@ Item {
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
         width: Math.min(parent.width, 1080)
-        spacing: theme.spaceS
+        spacing: theme.cardGap
 
         Rectangle {
             id: setupCard
@@ -527,7 +527,7 @@ Item {
             visible: main.filtered().length > 0 || main.editing || main.creatingEntry || main.searchBusy()
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: main.width < 980 ? theme.spaceS : theme.spaceXl
+            spacing: theme.cardGap
 
             ColumnLayout {
                 Layout.minimumWidth: main.width < 980 ? 220 : 280

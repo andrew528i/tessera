@@ -42,6 +42,9 @@ TestCase {
         if (fixed) {
             window.minSize = { width: width, height: 20 }
             window.maxSize = { width: width, height: 2147483647 }
+        } else {
+            window.minSize = { width: width, height: 300 }
+            window.maxSize = { width: width, height: 300 }
         }
         return window
     }
@@ -294,7 +297,7 @@ TestCase {
         compare(quick.keepAbove, true, "another app's window does not lower the overlay")
     }
 
-    function test_a_centred_main_window_that_changes_its_size_stays_centred() {
+    function test_the_main_window_changes_its_size_around_its_middle() {
         const main = tesseraWindow("main", 880, false)
         main.frameGeometry = { x: 2760, y: 514, width: 880, height: 452 }
         runScript([main], 0)
@@ -305,12 +308,10 @@ TestCase {
             return [main.frameGeometry.x, main.frameGeometry.y, main.frameGeometry.width, main.frameGeometry.height]
         }
         compare(change({ x: 2760, y: 514, width: 880, height: 620 }), [2760, 430, 880, 620], "a taller step grows both ways")
-        compare(change({ x: 2760, y: 430, width: 980, height: 660 }), [2710, 410, 980, 660], "the list after the setup stands in the middle too")
-        compare(change({ x: 1920, y: 40, width: 1280, height: 1400 }), [1920, 40, 1280, 1400], "a tiling script keeps its place")
-        compare(change({ x: 1920, y: 40, width: 1280, height: 700 }), [1920, 40, 1280, 700], "a window that was not centred is left alone")
-        main.frameGeometry = { x: 2760, y: 514, width: 880, height: 452 }
-        main.resize = true
-        compare(change({ x: 2760, y: 514, width: 900, height: 500 }), [2760, 514, 900, 500], "a person who drags the edge decides")
+        compare(change({ x: 2760, y: 430, width: 1080, height: 720 }), [2660, 380, 1080, 720], "the list after the setup takes the same middle")
+        compare(change({ x: 300, y: 200, width: 1080, height: 720 }), [300, 200, 1080, 720], "a window that is moved stays where it was put")
+        main.tile = {}
+        compare(change({ x: 300, y: 200, width: 1280, height: 1400 }), [300, 200, 1280, 1400], "a tiler keeps its place")
     }
 
     function test_only_the_quick_window_is_anchored_and_kept_out_of_the_taskbar() {

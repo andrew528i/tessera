@@ -129,7 +129,7 @@ Item {
             objectName: "settingsColumn"
             width: Math.min(settingsScroll.availableWidth, theme.pageWidth)
             x: Math.max(0, (settingsScroll.availableWidth - width) / 2)
-            spacing: theme.spaceL
+            spacing: theme.cardGap
 
             Label {
                 objectName: "settingsTitle"
@@ -137,7 +137,8 @@ Item {
                 color: theme.windowText
                 font.pixelSize: theme.fontTitle
                 font.weight: Font.DemiBold
-                Layout.bottomMargin: theme.spaceXs
+                verticalAlignment: Text.AlignVCenter
+                Layout.preferredHeight: theme.controlHeight
                 activeFocusOnTab: true
                 Keys.onPressed: function(event) {
                     if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
@@ -519,7 +520,6 @@ Item {
                 }
             }
 
-            Item { Layout.preferredHeight: 8 }
         }
     }
     HiddenSpacesPage {

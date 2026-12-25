@@ -20,7 +20,7 @@ function target() {
 
 function quickShown() {
     return workspace.windowList().some(function(window) {
-        return window.normalWindow && window.desktopFileName === TESSERA && window.minSize.width === window.maxSize.width
+        return window.normalWindow && window.desktopFileName === TESSERA && window.minSize.width === window.maxSize.width && window.minSize.height !== window.maxSize.height
     })
 }
 

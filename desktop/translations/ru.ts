@@ -8063,4 +8063,17 @@
         <translation>Не удалось открыть браузер</translation>
     </message>
 </context>
+<context>
+    <name>NetworkNote</name>
+    <message>
+        <location filename="../qml/NetworkNote.qml" line="+1"/>
+        <source>Windows keeps other devices away from Tessera. Open Windows Security, choose Firewall &amp; network protection, then Allow an app through firewall, and tick both boxes of Tessera.</source>
+        <translation>Windows не пускает другие устройства к Tessera. Откройте «Безопасность Windows», выберите «Брандмауэр и защита сети», затем «Разрешить работу с приложением через брандмауэр» и поставьте обе галочки у Tessera.</translation>
+    </message>
+    <message>
+        <location filename="../qml/NetworkNote.qml" line="+1"/>
+        <source>Windows may ask whether Tessera may use the network. Press Allow, so that your other device can reach this computer.</source>
+        <translation>Windows может спросить, разрешить ли Tessera доступ к сети. Нажмите «Разрешить», чтобы другое устройство могло подключиться к этому компьютеру.</translation>
+    </message>
+</context>
 </TS>

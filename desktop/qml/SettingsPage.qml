@@ -509,6 +509,13 @@ Item {
                     }
                     OverlayButton { objectName: "listenRetry"; compact: true; Layout.alignment: Qt.AlignVCenter; visible: main.listenFailed; text: qsTr("Retry"); onClicked: main.refreshListen() }
                 }
+                NetworkNote {
+                    objectName: "settingsNetwork"
+                    main: settingsRoot.main
+                    Layout.leftMargin: 2 * theme.spaceXl + 16
+                    Layout.rightMargin: theme.spaceXl
+                    Layout.bottomMargin: theme.spaceM
+                }
                 SettingsDivider {}
                 SettingsActionRow {
                     id: browsersRow

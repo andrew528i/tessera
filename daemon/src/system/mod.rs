@@ -14,4 +14,9 @@ pub use macos::{REACH, harden, host_name};
 #[cfg(unix)]
 pub use unix::{create_state, stopped};
 #[cfg(windows)]
-pub use windows::{REACH, create_state, harden, host_name, stopped};
+pub use windows::{REACH, create_state, harden, host_name, network_permission, stopped};
+
+#[cfg(not(windows))]
+pub fn network_permission() -> Option<&'static str> {
+    None
+}

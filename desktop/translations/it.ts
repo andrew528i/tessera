@@ -8057,4 +8057,17 @@
         <translation>Impossibile aprire il browser</translation>
     </message>
 </context>
+<context>
+    <name>NetworkNote</name>
+    <message>
+        <location filename="../qml/NetworkNote.qml" line="+1"/>
+        <source>Windows keeps other devices away from Tessera. Open Windows Security, choose Firewall &amp; network protection, then Allow an app through firewall, and tick both boxes of Tessera.</source>
+        <translation>Windows tiene gli altri dispositivi lontani da Tessera. Apri Sicurezza di Windows, scegli Protezione firewall e della rete, poi Consenti app tramite firewall, e spunta entrambe le caselle di Tessera.</translation>
+    </message>
+    <message>
+        <location filename="../qml/NetworkNote.qml" line="+1"/>
+        <source>Windows may ask whether Tessera may use the network. Press Allow, so that your other device can reach this computer.</source>
+        <translation>Windows potrebbe chiedere se Tessera può usare la rete. Premi Consenti, così l’altro dispositivo può raggiungere questo computer.</translation>
+    </message>
+</context>
 </TS>

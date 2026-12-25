@@ -137,6 +137,7 @@ AppDialog {
                     color: theme.windowText
                     font.pixelSize: theme.fontBody
                 }
+                NetworkNote { main: dialog.main; objectName: "addDeviceNetwork" }
                 Item {
                     Layout.alignment: Qt.AlignHCenter
                     Layout.preferredWidth: main.invite !== null ? addQr.width : addQr.limit

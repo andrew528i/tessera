@@ -8057,4 +8057,17 @@
         <translation>Impossible d’ouvrir le navigateur</translation>
     </message>
 </context>
+<context>
+    <name>NetworkNote</name>
+    <message>
+        <location filename="../qml/NetworkNote.qml" line="+1"/>
+        <source>Windows keeps other devices away from Tessera. Open Windows Security, choose Firewall &amp; network protection, then Allow an app through firewall, and tick both boxes of Tessera.</source>
+        <translation>Windows empêche les autres appareils d’accéder à Tessera. Ouvrez Sécurité Windows, choisissez Pare-feu et protection du réseau, puis Autoriser une application via le pare-feu, et cochez les deux cases de Tessera.</translation>
+    </message>
+    <message>
+        <location filename="../qml/NetworkNote.qml" line="+1"/>
+        <source>Windows may ask whether Tessera may use the network. Press Allow, so that your other device can reach this computer.</source>
+        <translation>Windows peut demander si Tessera peut utiliser le réseau. Cliquez sur Autoriser pour que votre autre appareil puisse joindre cet ordinateur.</translation>
+    </message>
+</context>
 </TS>

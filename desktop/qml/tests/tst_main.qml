@@ -276,6 +276,16 @@ TestCase {
         settle()
         verify(named("joinQr").visible && named("joinQr").width >= 150)
         verify(named("joinInstruction").visible)
+        verify(fake.count("loadListen") > 0, "the page asks whether the firewall of Windows lets others in")
+        const network = findChild(named("joinCodeMode"), "networkNote")
+        verify(!network.visible, "nothing is said when there is nothing to do")
+        const told = permission => {
+            main.handleScreen("listen", { "enabled": true, "managed": false, "address": "", "port": 7700, "permission": permission })
+            return network.visible ? network.text : ""
+        }
+        verify(told("asks").indexOf("Press Allow") > 0, network.text)
+        verify(told("blocked").indexOf("Open Windows Security") > 0, "Windows does not ask twice, so the way back is told")
+        compare(told(null), "", "the sentence leaves once Windows lets others in")
         verify(!named("joinUseCamera").visible, "no camera, no camera option")
         main.handleScreen("camera", { "present": true })
         settle()

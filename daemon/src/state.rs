@@ -18,6 +18,7 @@ use crate::joining;
 use crate::legacy::LegacyPeer;
 use crate::nearby::{Nearby, lan_address};
 use crate::push::Push;
+use crate::system;
 
 const CODES_TIMEOUT: Duration = Duration::from_secs(4);
 const CODES_FRESH: Duration = Duration::from_secs(10);
@@ -314,7 +315,7 @@ impl Shared {
 
     pub fn listen_view(&self) -> ListenView {
         let managed = lock(&self.listen).configured.is_some();
-        ListenView { enabled: self.active_listen().is_some(), managed, address: self.listening(), port: self.listen_port(), firewall: self.firewall() }
+        ListenView { enabled: self.active_listen().is_some(), managed, address: self.listening(), port: self.listen_port(), firewall: self.firewall(), permission: system::network_permission().map(str::to_owned) }
     }
 
     pub fn set_listen(self: &Arc<Self>, enabled: bool, port: Option<u16>, temporary: bool, session: Option<u64>) -> std::result::Result<ListenView, ApiError> {

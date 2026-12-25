@@ -1,6 +1,8 @@
 mod agent;
 mod extensions;
 mod features;
+#[cfg(any(windows, test))]
+mod firewall;
 mod joining;
 mod local;
 mod legacy;

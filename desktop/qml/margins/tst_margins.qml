@@ -330,6 +330,13 @@ OverlayTestCase {
         shot("21join-code")
         main.camera = Object.assign({}, main.camera, { "present": true })
         shot("22join-camera-present")
+        for (const permission of ["asks", "blocked", null]) {
+            goto("choices")
+            main.handleScreen("listen", { "enabled": true, "managed": false, "address": "", "port": 7700, "permission": permission })
+            goto("join")
+            join({})
+            shot("22join-network-" + permission)
+        }
         f("joinHelp").clicked()
         shot("23join-help")
         for (const n of ["declined", "lost"]) {
@@ -637,6 +644,13 @@ OverlayTestCase {
             f("settingsView").hiddenOpen = false
             f("settingsView").browsersOpen = true
             shot("76browsers-loading")
+            f("settingsView").browsersOpen = false
+            for (const permission of ["asks", "blocked"]) {
+                main.handleScreen("listen", { "enabled": true, "managed": false, "address": "", "port": 7700, "permission": permission })
+                shot("76network-" + permission)
+            }
+            main.handleScreen("listen", { "enabled": false, "managed": false, "address": "", "port": 7700 })
+            f("settingsView").browsersOpen = true
             fake.screenReady("browsers", "[]")
             fake.screenReady("extension", JSON.stringify({ "state": "unknown", "browsers": [], "found": [] }))
             shot("77browsers-empty")

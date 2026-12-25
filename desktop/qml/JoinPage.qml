@@ -74,6 +74,7 @@ Item {
 
     onActiveChanged: {
         if (active) {
+            main.api.loadListen()
             start()
         } else {
             clear()
@@ -172,6 +173,12 @@ Item {
                     color: theme.windowText
                     font.pixelSize: theme.fontBody
                 }
+                NetworkNote {
+                    id: networkLine
+                    main: page.main
+                    visible: sentence.length > 0 && instruction.visible
+                    horizontalAlignment: page.textAlignment
+                }
                 Label {
                     id: noteLine
                     objectName: "joinNote"
@@ -197,7 +204,7 @@ Item {
                         codeObjectName: "joinQr"
                         name: qsTr("Code to scan with the device that has your vault")
                         rows: page.join.link && page.main.api ? page.main.api.qrMatrix(page.join.link) : ""
-                        limit: page.embedded ? Math.min(320, page.width - 2 * theme.spaceHuge) : Math.max(200, Math.min(400, page.height - 220 - instruction.implicitHeight - (noteLine.visible ? noteLine.implicitHeight + theme.spaceL : 0)))
+                        limit: page.embedded ? Math.min(320, page.width - 2 * theme.spaceHuge) : Math.max(200, Math.min(400, page.height - 220 - instruction.implicitHeight - (networkLine.visible ? networkLine.implicitHeight + theme.spaceL : 0) - (noteLine.visible ? noteLine.implicitHeight + theme.spaceL : 0)))
                     }
                     TesseraBusyIndicator {
                         visible: page.stage === "starting"

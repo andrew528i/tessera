@@ -713,6 +713,8 @@ pub struct ListenView {
     pub port: u16,
     #[serde(default)]
     pub firewall: Option<FirewallView>,
+    #[serde(default)]
+    pub permission: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -8063,4 +8063,17 @@
         <translation>Nie udało się otworzyć przeglądarki</translation>
     </message>
 </context>
+<context>
+    <name>NetworkNote</name>
+    <message>
+        <location filename="../qml/NetworkNote.qml" line="+1"/>
+        <source>Windows keeps other devices away from Tessera. Open Windows Security, choose Firewall &amp; network protection, then Allow an app through firewall, and tick both boxes of Tessera.</source>
+        <translation>System Windows nie wpuszcza innych urządzeń do Tessera. Otwórz Zabezpieczenia Windows, wybierz Zapora i ochrona sieci, potem Zezwalaj aplikacji na dostęp przez zaporę i zaznacz oba pola przy Tessera.</translation>
+    </message>
+    <message>
+        <location filename="../qml/NetworkNote.qml" line="+1"/>
+        <source>Windows may ask whether Tessera may use the network. Press Allow, so that your other device can reach this computer.</source>
+        <translation>System Windows może zapytać, czy Tessera może korzystać z sieci. Naciśnij Zezwalaj, aby drugie urządzenie mogło połączyć się z tym komputerem.</translation>
+    </message>
+</context>
 </TS>

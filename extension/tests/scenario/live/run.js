@@ -141,8 +141,11 @@ async function main() {
   const began = Date.now();
   const totals = new Map();
   let [count, steps, broken] = [0, 0, 0];
-  for (let seed = first; count < chains && Date.now() - began < seconds * 1000; seed += 1) {
-    const found = await attempt(chainOf(seed, { live: true }), seed);
+  const kept = JSON.parse(fs.readFileSync(path.join(__dirname, "../saved.json"), "utf8"));
+  const ahead = process.env.SCENARIO_SAVED === undefined ? [] : kept.filter(({ name }) => name.includes(process.env.SCENARIO_SAVED));
+  for (let seed = first; (ahead.length || count < chains) && Date.now() - began < seconds * 1000; seed += ahead.length ? 0 : 1) {
+    const saved = ahead.shift();
+    const found = await attempt(saved?.steps ?? chainOf(seed, { live: true }), seed);
     count += 1;
     steps += found.chain.log.length;
     for (const rule of [...found.chain.met, ...(found.error ? [found.error.rule ?? "harness"] : [])]) {
@@ -151,7 +154,7 @@ async function main() {
     if (found.error) {
       broken += 1;
       if (found.error instanceof Broken) {
-        process.stderr.write(`\nBROKEN [${found.error.rule}] ${found.error.message}\n${BROWSER}, seed ${seed}\n  ${found.chain.log.join("\n  ")}\n`);
+        process.stderr.write(`\nBROKEN [${found.error.rule}] ${found.error.message}\n${BROWSER}, ${saved ? `the saved chain "${saved.name}"` : `seed ${seed}`}\n  ${found.chain.log.join("\n  ")}\n`);
       }
     }
   }

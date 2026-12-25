@@ -88,6 +88,8 @@ The core also carries scenario and fuzz suites: `core/tests/scenario.rs` walks r
 
 `make -C extension scenario` does the same for the browser extension: the real content script, worker, menu and popup run in jsdom on a clock of their own, against the real helper and daemon with a throwaway vault, and a plain model judges every step. A broken rule prints the shortest chain in plain words with its seed; `SCENARIO_SEED=<seed> SCENARIO_CHAINS=1` replays it, `SCENARIO_TRACE=1` adds every message. Chains that once found a bug stay in `extension/tests/scenario/saved.json`.
 
+`make -C extension browsers BROWSER=firefox` (or `chromium`) walks such chains in the real browser, payment frames included, a few in a minute. It writes the helper's manifest into the home folder, so run it in a virtual machine or as a user of its own.
+
 ## Continuous integration
 
 - `ci.yml` runs `nix flake check`, the Android unit tests in a Nix shell, and gitleaks over the history on every push to `master` and every pull request.

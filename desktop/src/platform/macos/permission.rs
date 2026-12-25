@@ -19,7 +19,7 @@ static WAITING: AtomicBool = AtomicBool::new(false);
 pub fn ask_accessibility() {
     let first = !cocoa::trusted(false) && !ASKED.swap(true, Ordering::SeqCst);
     if first {
-        forget_other_builds();
+        forget();
     }
     if cocoa::trusted(first) || WAITING.swap(true, Ordering::SeqCst) {
         return;
@@ -35,7 +35,7 @@ pub fn ask_accessibility() {
     });
 }
 
-fn forget_other_builds() {
+pub fn forget() {
     let Some(identifier) = cocoa::bundle_identifier() else {
         return;
     };

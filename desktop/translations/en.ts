@@ -4120,6 +4120,10 @@
         <source>History</source>
         <translation>History</translation>
     </message>
+    <message>
+        <source>Open settings</source>
+        <translation>Open settings</translation>
+    </message>
 </context>
 <context>
     <name>OverlayButton</name>
@@ -4848,6 +4852,38 @@
     <message>
         <source>Browsers where the Tessera extension fills your logins</source>
         <translation>Browsers where the Tessera extension fills your logins</translation>
+    </message>
+    <message>
+        <source>Open settings</source>
+        <translation>Open settings</translation>
+    </message>
+    <message>
+        <source>Permissions</source>
+        <translation>Permissions</translation>
+    </message>
+    <message>
+        <source>Typing into other apps</source>
+        <translation>Typing into other apps</translation>
+    </message>
+    <message>
+        <source>Notifications</source>
+        <translation>Notifications</translation>
+    </message>
+    <message>
+        <source>Allowed</source>
+        <translation>Allowed</translation>
+    </message>
+    <message>
+        <source>Tessera asks when it first needs this</source>
+        <translation>Tessera asks when it first needs this</translation>
+    </message>
+    <message>
+        <source>Off. Allow Tessera under Accessibility and it can type logins for you.</source>
+        <translation>Off. Allow Tessera under Accessibility and it can type logins for you.</translation>
+    </message>
+    <message>
+        <source>Off. Tessera cannot tell you when a browser wants to connect.</source>
+        <translation>Off. Tessera cannot tell you when a browser wants to connect.</translation>
     </message>
 </context>
 <context>
@@ -6705,6 +6741,126 @@
     <message>
         <source>Markdown</source>
         <translation>Markdown</translation>
+    </message>
+    <message>
+        <source>Allow Tessera to record the screen in the macOS privacy settings, then scan again.</source>
+        <translation>Allow Tessera to record the screen in the macOS privacy settings, then scan again.</translation>
+    </message>
+    <message>
+        <source>Also move the vault to the Trash</source>
+        <translation>Also move the vault to the Trash</translation>
+    </message>
+    <message>
+        <source>Auto-Type is allowed now. Choose the value again.</source>
+        <translation>Auto-Type is allowed now. Choose the value again.</translation>
+    </message>
+    <message>
+        <source>Do not ask again</source>
+        <translation>Do not ask again</translation>
+    </message>
+    <message>
+        <source>If no other device has this vault and you have no backup, its passwords are lost when you empty the Trash.</source>
+        <translation>If no other device has this vault and you have no backup, its passwords are lost when you empty the Trash.</translation>
+    </message>
+    <message>
+        <source>Move the vault to the Trash too?</source>
+        <translation>Move the vault to the Trash too?</translation>
+    </message>
+    <message>
+        <source>Move to the Trash</source>
+        <translation>Move to the Trash</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>Quit</translation>
+    </message>
+    <message>
+        <source>Quit Tessera?</source>
+        <translation>Quit Tessera?</translation>
+    </message>
+    <message>
+        <source>Remove Tessera from this Mac?</source>
+        <translation>Remove Tessera from this Mac?</translation>
+    </message>
+    <message>
+        <source>Sync and filling in your browsers stop until you open Tessera again.</source>
+        <translation>Sync and filling in your browsers stop until you open Tessera again.</translation>
+    </message>
+    <message>
+        <source>Tessera moves to the Trash and stops filling in your browsers. Your vault stays on this Mac unless you choose otherwise.</source>
+        <translation>Tessera moves to the Trash and stops filling in your browsers. Your vault stays on this Mac unless you choose otherwise.</translation>
+    </message>
+    <message>
+        <source>To type for you, Tessera needs your permission in macOS under Accessibility.</source>
+        <translation>To type for you, Tessera needs your permission in macOS under Accessibility.</translation>
+    </message>
+    <message>
+        <source>macOS took back the permission to type. Allow Tessera under Accessibility again.</source>
+        <translation>macOS took back the permission to type. Allow Tessera under Accessibility again.</translation>
+    </message>
+    <message>
+        <source>About Tessera</source>
+        <translation>About Tessera</translation>
+    </message>
+    <message>
+        <source>Remove Tessera from this Mac…</source>
+        <translation>Remove Tessera from this Mac…</translation>
+    </message>
+    <message>
+        <source>Close window</source>
+        <translation>Close window</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>File</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Edit</translation>
+    </message>
+    <message>
+        <source>Window</source>
+        <translation>Window</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Undo</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Redo</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>Cut</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Copy</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Paste</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>Select all</translation>
+    </message>
+    <message>
+        <source>Minimize</source>
+        <translation>Minimize</translation>
+    </message>
+    <message>
+        <source>Zoom</source>
+        <translation>Zoom</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Remove</translation>
     </message>
 </context>
 <context>

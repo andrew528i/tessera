@@ -4125,6 +4125,10 @@
         <source>History</source>
         <translation>Historia</translation>
     </message>
+    <message>
+        <source>Open settings</source>
+        <translation>Otwórz ustawienia</translation>
+    </message>
 </context>
 <context>
     <name>OverlayButton</name>
@@ -4853,6 +4857,38 @@
     <message>
         <source>Browsers where the Tessera extension fills your logins</source>
         <translation>Przeglądarki, w których rozszerzenie Tessera wypełnia loginy</translation>
+    </message>
+    <message>
+        <source>Open settings</source>
+        <translation>Otwórz ustawienia</translation>
+    </message>
+    <message>
+        <source>Permissions</source>
+        <translation>Uprawnienia</translation>
+    </message>
+    <message>
+        <source>Typing into other apps</source>
+        <translation>Pisanie w innych aplikacjach</translation>
+    </message>
+    <message>
+        <source>Notifications</source>
+        <translation>Powiadomienia</translation>
+    </message>
+    <message>
+        <source>Allowed</source>
+        <translation>Dozwolone</translation>
+    </message>
+    <message>
+        <source>Tessera asks when it first needs this</source>
+        <translation>Tessera zapyta, gdy będzie tego potrzebować po raz pierwszy</translation>
+    </message>
+    <message>
+        <source>Off. Allow Tessera under Accessibility and it can type logins for you.</source>
+        <translation>Wyłączone. Zezwól Tessera w sekcji Dostępność, a będzie wpisywać dane logowania za Ciebie.</translation>
+    </message>
+    <message>
+        <source>Off. Tessera cannot tell you when a browser wants to connect.</source>
+        <translation>Wyłączone. Tessera nie może powiadomić, gdy przeglądarka chce się połączyć.</translation>
     </message>
 </context>
 <context>
@@ -6711,6 +6747,126 @@
     <message>
         <source>Markdown</source>
         <translation>Markdown</translation>
+    </message>
+    <message>
+        <source>Allow Tessera to record the screen in the macOS privacy settings, then scan again.</source>
+        <translation>Zezwól Tessera na nagrywanie ekranu w ustawieniach prywatności macOS i zeskanuj ponownie.</translation>
+    </message>
+    <message>
+        <source>Also move the vault to the Trash</source>
+        <translation>Przenieś do Kosza także sejf</translation>
+    </message>
+    <message>
+        <source>Auto-Type is allowed now. Choose the value again.</source>
+        <translation>Auto-Type jest już dozwolone. Wybierz wartość ponownie.</translation>
+    </message>
+    <message>
+        <source>Do not ask again</source>
+        <translation>Nie pytaj ponownie</translation>
+    </message>
+    <message>
+        <source>If no other device has this vault and you have no backup, its passwords are lost when you empty the Trash.</source>
+        <translation>Jeśli żadne inne urządzenie nie ma tego sejfu i nie masz kopii zapasowej, jego hasła przepadną po opróżnieniu Kosza.</translation>
+    </message>
+    <message>
+        <source>Move the vault to the Trash too?</source>
+        <translation>Przenieść do Kosza także sejf?</translation>
+    </message>
+    <message>
+        <source>Move to the Trash</source>
+        <translation>Przenieś do Kosza</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>Zakończ</translation>
+    </message>
+    <message>
+        <source>Quit Tessera?</source>
+        <translation>Zakończyć Tessera?</translation>
+    </message>
+    <message>
+        <source>Remove Tessera from this Mac?</source>
+        <translation>Usunąć Tessera z tego Maca?</translation>
+    </message>
+    <message>
+        <source>Sync and filling in your browsers stop until you open Tessera again.</source>
+        <translation>Synchronizacja i wypełnianie w przeglądarkach zatrzymają się do ponownego otwarcia Tessera.</translation>
+    </message>
+    <message>
+        <source>Tessera moves to the Trash and stops filling in your browsers. Your vault stays on this Mac unless you choose otherwise.</source>
+        <translation>Tessera trafi do Kosza i przestanie wypełniać dane w przeglądarkach. Sejf zostanie na tym Macu, chyba że wybierzesz inaczej.</translation>
+    </message>
+    <message>
+        <source>To type for you, Tessera needs your permission in macOS under Accessibility.</source>
+        <translation>Aby pisać za Ciebie, Tessera potrzebuje Twojej zgody w macOS w sekcji Dostępność.</translation>
+    </message>
+    <message>
+        <source>macOS took back the permission to type. Allow Tessera under Accessibility again.</source>
+        <translation>macOS cofnął zgodę na pisanie. Zezwól ponownie Tessera w sekcji Dostępność.</translation>
+    </message>
+    <message>
+        <source>About Tessera</source>
+        <translation>Tessera - informacje</translation>
+    </message>
+    <message>
+        <source>Remove Tessera from this Mac…</source>
+        <translation>Usuń Tessera z tego Maca…</translation>
+    </message>
+    <message>
+        <source>Close window</source>
+        <translation>Zamknij okno</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>Plik</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Edycja</translation>
+    </message>
+    <message>
+        <source>Window</source>
+        <translation>Okno</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Cofnij</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Ponów</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>Wytnij</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Kopiuj</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Wklej</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>Zaznacz wszystko</translation>
+    </message>
+    <message>
+        <source>Minimize</source>
+        <translation>Umieść w Docku</translation>
+    </message>
+    <message>
+        <source>Zoom</source>
+        <translation>Powiększ</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Anuluj</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Usuń</translation>
     </message>
 </context>
 <context>

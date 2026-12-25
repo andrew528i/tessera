@@ -6,6 +6,7 @@ pub mod guard;
 pub mod hotkey;
 mod instance;
 mod permission;
+mod removal;
 mod service;
 mod typing;
 
@@ -183,13 +184,17 @@ extern "C" fn signalled(kind: c_int, text: *const c_char) {
         4 => sink(Event::OpenFile(text)),
         5 => sink(Event::ReducedMotion(text == "1")),
         6 if text == "about" => cocoa::about(),
+        6 if text == "remove" => {
+            if removal::remove() {
+                crate::native::ffi::quit();
+            }
+        }
         6 => sink(Event::Tray(text)),
         _ => {}
     }
 }
 
 pub struct Desktop {
-    service: Option<Service>,
     _instance: Instance,
     sink: Sink,
 }
@@ -199,17 +204,19 @@ impl Desktop {
         guard::check("the Desktop service")?;
         let sink = with_target(Arc::new(sink));
         let instance = Instance::take(sink.clone())?;
-        let service = if std::env::var_os("TESSERA_SOCKET").is_none() { Service::start().map_err(|error| eprintln!("{error}")).ok() } else { None };
+        if std::env::var_os("TESSERA_SOCKET").is_none()
+            && let Err(error) = Service::start()
+        {
+            eprintln!("{error}");
+        }
         let _ = SINK.set(sink.clone());
         cocoa::start(signalled);
         browsers::connect();
-        Ok(Self { service, _instance: instance, sink })
+        Ok(Self { _instance: instance, sink })
     }
 
     pub fn stop(&self) {
-        if let Some(service) = &self.service {
-            service.stop();
-        }
+        Service::stop();
     }
 
     pub fn follows_windows(&self) -> bool {

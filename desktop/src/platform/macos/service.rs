@@ -15,6 +15,8 @@ const RESTART_PAUSE: Duration = Duration::from_secs(1);
 const QUICK_FAILURE: Duration = Duration::from_secs(5);
 const TRIES: u32 = 5;
 
+static RUNNING: Mutex<Option<Service>> = Mutex::new(None);
+
 pub struct Service {
     child: Arc<Mutex<Option<Child>>>,
     stopping: Arc<AtomicBool>,
@@ -38,7 +40,7 @@ fn answers() -> bool {
 }
 
 impl Service {
-    pub fn start() -> Result<Self, String> {
+    pub fn start() -> Result<(), String> {
         let program = program().ok_or("The Tessera service is missing from the application")?;
         let mut first = launch(&program).map_err(|error| format!("Cannot start the Tessera service: {error}"))?;
         let started = Instant::now();
@@ -53,7 +55,8 @@ impl Service {
         }
         let service = Self { child: Arc::new(Mutex::new(Some(first))), stopping: Arc::default() };
         service.watch(program);
-        Ok(service)
+        *RUNNING.lock().unwrap_or_else(PoisonError::into_inner) = Some(service);
+        Ok(())
     }
 
     fn watch(&self, program: PathBuf) {
@@ -79,17 +82,17 @@ impl Service {
         });
     }
 
-    pub fn stop(&self) {
-        self.stopping.store(true, Ordering::SeqCst);
-        if let Some(mut child) = self.child.lock().unwrap_or_else(PoisonError::into_inner).take() {
-            drop(child.stdin.take());
-            let _ = child.wait();
-        }
+    pub fn stop() {
+        drop(RUNNING.lock().unwrap_or_else(PoisonError::into_inner).take());
     }
 }
 
 impl Drop for Service {
     fn drop(&mut self) {
-        self.stop();
+        self.stopping.store(true, Ordering::SeqCst);
+        if let Some(mut child) = self.child.lock().unwrap_or_else(PoisonError::into_inner).take() {
+            drop(child.stdin.take());
+            let _ = child.wait();
+        }
     }
 }

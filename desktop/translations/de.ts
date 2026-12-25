@@ -4120,6 +4120,10 @@
         <source>History</source>
         <translation>Verlauf</translation>
     </message>
+    <message>
+        <source>Open settings</source>
+        <translation>Einstellungen öffnen</translation>
+    </message>
 </context>
 <context>
     <name>OverlayButton</name>
@@ -4848,6 +4852,38 @@
     <message>
         <source>Browsers where the Tessera extension fills your logins</source>
         <translation>Browser, in denen die Tessera-Erweiterung Ihre Logins ausfüllt</translation>
+    </message>
+    <message>
+        <source>Open settings</source>
+        <translation>Einstellungen öffnen</translation>
+    </message>
+    <message>
+        <source>Permissions</source>
+        <translation>Berechtigungen</translation>
+    </message>
+    <message>
+        <source>Typing into other apps</source>
+        <translation>Tippen in anderen Programmen</translation>
+    </message>
+    <message>
+        <source>Notifications</source>
+        <translation>Mitteilungen</translation>
+    </message>
+    <message>
+        <source>Allowed</source>
+        <translation>Erlaubt</translation>
+    </message>
+    <message>
+        <source>Tessera asks when it first needs this</source>
+        <translation>Tessera fragt, sobald es das zum ersten Mal braucht</translation>
+    </message>
+    <message>
+        <source>Off. Allow Tessera under Accessibility and it can type logins for you.</source>
+        <translation>Aus. Erlauben Sie Tessera unter Bedienungshilfen, dann kann es Zugangsdaten für Sie tippen.</translation>
+    </message>
+    <message>
+        <source>Off. Tessera cannot tell you when a browser wants to connect.</source>
+        <translation>Aus. Tessera kann Ihnen nicht sagen, wenn sich ein Browser verbinden will.</translation>
     </message>
 </context>
 <context>
@@ -6705,6 +6741,126 @@
     <message>
         <source>Markdown</source>
         <translation>Markdown</translation>
+    </message>
+    <message>
+        <source>Allow Tessera to record the screen in the macOS privacy settings, then scan again.</source>
+        <translation>Erlauben Sie Tessera in den macOS-Datenschutzeinstellungen die Bildschirmaufnahme und scannen Sie dann erneut.</translation>
+    </message>
+    <message>
+        <source>Also move the vault to the Trash</source>
+        <translation>Auch den Tresor in den Papierkorb legen</translation>
+    </message>
+    <message>
+        <source>Auto-Type is allowed now. Choose the value again.</source>
+        <translation>Auto-Type ist jetzt erlaubt. Wählen Sie den Wert noch einmal.</translation>
+    </message>
+    <message>
+        <source>Do not ask again</source>
+        <translation>Nicht mehr fragen</translation>
+    </message>
+    <message>
+        <source>If no other device has this vault and you have no backup, its passwords are lost when you empty the Trash.</source>
+        <translation>Wenn kein anderes Gerät diesen Tresor hat und Sie keine Sicherung besitzen, sind seine Passwörter verloren, sobald Sie den Papierkorb leeren.</translation>
+    </message>
+    <message>
+        <source>Move the vault to the Trash too?</source>
+        <translation>Auch den Tresor in den Papierkorb legen?</translation>
+    </message>
+    <message>
+        <source>Move to the Trash</source>
+        <translation>In den Papierkorb legen</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>Beenden</translation>
+    </message>
+    <message>
+        <source>Quit Tessera?</source>
+        <translation>Tessera beenden?</translation>
+    </message>
+    <message>
+        <source>Remove Tessera from this Mac?</source>
+        <translation>Tessera von diesem Mac entfernen?</translation>
+    </message>
+    <message>
+        <source>Sync and filling in your browsers stop until you open Tessera again.</source>
+        <translation>Abgleich und Ausfüllen in Ihren Browsern pausieren, bis Sie Tessera wieder öffnen.</translation>
+    </message>
+    <message>
+        <source>Tessera moves to the Trash and stops filling in your browsers. Your vault stays on this Mac unless you choose otherwise.</source>
+        <translation>Tessera wird in den Papierkorb gelegt und füllt in Ihren Browsern nichts mehr aus. Ihr Tresor bleibt auf diesem Mac, wenn Sie nichts anderes wählen.</translation>
+    </message>
+    <message>
+        <source>To type for you, Tessera needs your permission in macOS under Accessibility.</source>
+        <translation>Damit Tessera für Sie tippen kann, braucht es in macOS Ihre Erlaubnis unter Bedienungshilfen.</translation>
+    </message>
+    <message>
+        <source>macOS took back the permission to type. Allow Tessera under Accessibility again.</source>
+        <translation>macOS hat die Erlaubnis zum Tippen zurückgenommen. Erlauben Sie Tessera unter Bedienungshilfen erneut.</translation>
+    </message>
+    <message>
+        <source>About Tessera</source>
+        <translation>Über Tessera</translation>
+    </message>
+    <message>
+        <source>Remove Tessera from this Mac…</source>
+        <translation>Tessera von diesem Mac entfernen …</translation>
+    </message>
+    <message>
+        <source>Close window</source>
+        <translation>Fenster schließen</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>Ablage</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Bearbeiten</translation>
+    </message>
+    <message>
+        <source>Window</source>
+        <translation>Fenster</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Rückgängig</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Wiederholen</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>Ausschneiden</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Kopieren</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Einsetzen</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>Alles auswählen</translation>
+    </message>
+    <message>
+        <source>Minimize</source>
+        <translation>Im Dock ablegen</translation>
+    </message>
+    <message>
+        <source>Zoom</source>
+        <translation>Zoomen</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Entfernen</translation>
     </message>
 </context>
 <context>

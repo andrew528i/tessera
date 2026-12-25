@@ -4,6 +4,17 @@ import glob, pathlib, re, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 EXCLUDE = {
+    'A browser keeps the entry of the Tessera helper: {error}','A request to the running Tessera failed: {error}','Accessibility','Another Tessera already runs',
+    'AppTranslocation','Arc/User Data','Auto-Type','BraveSoftware/Brave-Browser',
+    'Browsers cannot find the Tessera helper: {error}','Cannot listen on {}: {error}','Cannot open the lock of Tessera: {error}','Cannot prepare the folder of Tessera: {error}',
+    'Cannot start the Tessera service: {error}','Chromium','Google/Chrome','Library/Application Support',
+    'LibreWolf','Microsoft Edge','Mozilla','Super+Ctrl+P',
+    'The Tessera service did not answer','The Tessera service ended at once: {status}','The Tessera service ended, starting it again','The Tessera service is missing from the application',
+    'The Tessera service keeps ending, it is not started again','The key {} is not on this keyboard','The login item stays: {error}','The permission of an earlier Tessera cannot be cleared: {error}',
+    'Vivaldi','macOS did not register the shortcut','macOS has no shortcut settings for this program','macOS or another program already holds this shortcut',
+    'process {owner}','the file dialog','the global shortcut','the login item',
+    'the permissions','the running Desktop','the running Tessera refused the request','the screen capture',
+    '{owner} holds Secure Input while Tessera types','{part} is refused: run Desktop through make -C desktop test (TESSERA_ISOLATED=1 and a private TESSERA_HOME)',
     'ActiveChanged','Another program already holds this shortcut ({error})','Auto-Type stopped: {} expected={expected:?} current={current:?}',
     'Cannot close the remote input session: {error}','Cannot close the shortcut session: {error}','Cannot load the interface from {url}',
     'Cannot prepare the KWin script: {error}','Cannot remove the screen capture {}: {error}','Cannot save the settings: {error}',

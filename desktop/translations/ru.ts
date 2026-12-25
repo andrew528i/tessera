@@ -4125,6 +4125,10 @@
         <source>History</source>
         <translation>История</translation>
     </message>
+    <message>
+        <source>Open settings</source>
+        <translation>Открыть настройки</translation>
+    </message>
 </context>
 <context>
     <name>OverlayButton</name>
@@ -4853,6 +4857,38 @@
     <message>
         <source>Browsers where the Tessera extension fills your logins</source>
         <translation>Браузеры, в которых расширение Tessera заполняет ваши логины</translation>
+    </message>
+    <message>
+        <source>Open settings</source>
+        <translation>Открыть настройки</translation>
+    </message>
+    <message>
+        <source>Permissions</source>
+        <translation>Разрешения</translation>
+    </message>
+    <message>
+        <source>Typing into other apps</source>
+        <translation>Ввод в других программах</translation>
+    </message>
+    <message>
+        <source>Notifications</source>
+        <translation>Уведомления</translation>
+    </message>
+    <message>
+        <source>Allowed</source>
+        <translation>Разрешено</translation>
+    </message>
+    <message>
+        <source>Tessera asks when it first needs this</source>
+        <translation>Tessera спросит, когда это впервые понадобится</translation>
+    </message>
+    <message>
+        <source>Off. Allow Tessera under Accessibility and it can type logins for you.</source>
+        <translation>Выключено. Разрешите Tessera в разделе «Универсальный доступ», и она сможет вводить логины за вас.</translation>
+    </message>
+    <message>
+        <source>Off. Tessera cannot tell you when a browser wants to connect.</source>
+        <translation>Выключено. Tessera не сможет сообщить, когда браузер захочет подключиться.</translation>
     </message>
 </context>
 <context>
@@ -6711,6 +6747,126 @@
     <message>
         <source>Markdown</source>
         <translation>Markdown</translation>
+    </message>
+    <message>
+        <source>Allow Tessera to record the screen in the macOS privacy settings, then scan again.</source>
+        <translation>Разрешите Tessera запись экрана в настройках конфиденциальности macOS и отсканируйте ещё раз.</translation>
+    </message>
+    <message>
+        <source>Also move the vault to the Trash</source>
+        <translation>Переместить в корзину и хранилище</translation>
+    </message>
+    <message>
+        <source>Auto-Type is allowed now. Choose the value again.</source>
+        <translation>Auto-Type теперь разрешён. Выберите значение ещё раз.</translation>
+    </message>
+    <message>
+        <source>Do not ask again</source>
+        <translation>Больше не спрашивать</translation>
+    </message>
+    <message>
+        <source>If no other device has this vault and you have no backup, its passwords are lost when you empty the Trash.</source>
+        <translation>Если этого хранилища нет на других устройствах и у вас нет резервной копии, пароли пропадут, когда вы очистите корзину.</translation>
+    </message>
+    <message>
+        <source>Move the vault to the Trash too?</source>
+        <translation>Переместить в корзину и хранилище?</translation>
+    </message>
+    <message>
+        <source>Move to the Trash</source>
+        <translation>Переместить в корзину</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>Выйти</translation>
+    </message>
+    <message>
+        <source>Quit Tessera?</source>
+        <translation>Выйти из Tessera?</translation>
+    </message>
+    <message>
+        <source>Remove Tessera from this Mac?</source>
+        <translation>Удалить Tessera с этого Mac?</translation>
+    </message>
+    <message>
+        <source>Sync and filling in your browsers stop until you open Tessera again.</source>
+        <translation>Синхронизация и заполнение в браузерах остановятся, пока вы снова не откроете Tessera.</translation>
+    </message>
+    <message>
+        <source>Tessera moves to the Trash and stops filling in your browsers. Your vault stays on this Mac unless you choose otherwise.</source>
+        <translation>Tessera переместится в корзину и перестанет заполнять данные в браузерах. Хранилище останется на этом Mac, если вы не выберете иное.</translation>
+    </message>
+    <message>
+        <source>To type for you, Tessera needs your permission in macOS under Accessibility.</source>
+        <translation>Чтобы печатать за вас, Tessera нужно ваше разрешение в macOS, в разделе «Универсальный доступ».</translation>
+    </message>
+    <message>
+        <source>macOS took back the permission to type. Allow Tessera under Accessibility again.</source>
+        <translation>macOS отозвала разрешение печатать. Снова разрешите Tessera в разделе «Универсальный доступ».</translation>
+    </message>
+    <message>
+        <source>About Tessera</source>
+        <translation>О Tessera</translation>
+    </message>
+    <message>
+        <source>Remove Tessera from this Mac…</source>
+        <translation>Удалить Tessera с этого Mac…</translation>
+    </message>
+    <message>
+        <source>Close window</source>
+        <translation>Закрыть окно</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>Файл</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Правка</translation>
+    </message>
+    <message>
+        <source>Window</source>
+        <translation>Окно</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Отменить</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Повторить</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>Вырезать</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Скопировать</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Вставить</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>Выбрать все</translation>
+    </message>
+    <message>
+        <source>Minimize</source>
+        <translation>Убрать в Dock</translation>
+    </message>
+    <message>
+        <source>Zoom</source>
+        <translation>Изменить масштаб</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Удалить</translation>
     </message>
 </context>
 <context>

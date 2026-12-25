@@ -552,6 +552,7 @@ void buildMenuBar()
     QAction* quit = action(file, "Quit Tessera", ask("quit"));
     quit->setMenuRole(QAction::QuitRole);
     quit->setShortcut(QKeySequence::Quit);
+    action(file, "Remove Tessera from this Mac…", ask("remove"))->setMenuRole(QAction::ApplicationSpecificRole);
     action(file, "Close window", [] { [NSApp.keyWindow performClose:nil]; });
 
     QMenu* edit = menu("Edit");
@@ -761,6 +762,37 @@ bool tesseraMacConfirmQuit(const char* title, const char* body, const char* quit
         }
     });
     return agreed;
+}
+
+int tesseraMacConfirmRemoval(const char* title, const char* body, const char* vault, const char* remove, const char* cancel)
+{
+    __block int answer = 0;
+    onMain(^{
+        [NSApp activateIgnoringOtherApps:YES];
+        NSAlert* alert = [NSAlert new];
+        alert.messageText = text(title);
+        alert.informativeText = text(body);
+        [alert addButtonWithTitle:text(remove)].hasDestructiveAction = YES;
+        [alert addButtonWithTitle:text(cancel)];
+        if (vault) {
+            alert.showsSuppressionButton = YES;
+            alert.suppressionButton.title = text(vault);
+        }
+        if ([alert runModal] == NSAlertFirstButtonReturn) {
+            answer = vault && alert.suppressionButton.state == NSControlStateValueOn ? 2 : 1;
+        }
+    });
+    return answer;
+}
+
+bool tesseraMacTrash(const char* path)
+{
+    NSError* error = nil;
+    if ([NSFileManager.defaultManager trashItemAtURL:[NSURL fileURLWithPath:text(path)] resultingItemURL:nil error:&error]) {
+        return true;
+    }
+    fprintf(stderr, "Cannot move %s to the Trash: %s\n", path, error.localizedDescription.UTF8String);
+    return false;
 }
 
 char* tesseraMacFront(bool withTitle)

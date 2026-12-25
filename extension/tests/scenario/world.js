@@ -281,6 +281,7 @@ class World {
             this.at(this.latency(20), () => (reply ? resolve(reply) : reject(new Error("Specified native messaging host not found."))));
           }),
         onInstalled: listen(owner.installed ?? []),
+        onUpdateAvailable: { addListener() {} },
         getManifest: () => copy(manifest),
       },
       i18n: {

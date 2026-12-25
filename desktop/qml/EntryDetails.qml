@@ -657,7 +657,7 @@ ColumnLayout {
                 maximumLineCount: details.embedded ? 4 : 1
                 elide: Text.ElideRight
                 color: theme.windowText
-                font.pixelSize: details.embedded ? theme.fontHeadline : theme.fontTitle
+                font.pixelSize: details.embedded && details.width >= 320 ? theme.fontHeadline : theme.fontTitle
                 font.weight: Font.DemiBold
             }
             Label {

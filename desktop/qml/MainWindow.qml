@@ -137,6 +137,7 @@ Window {
             recordingShortcut = false
         }
     }
+    onVisibilityChanged: if (visibility === Window.Maximized || visibility === Window.FullScreen) Qt.callLater(showNormal)
     property string lastError: ""
     property bool throttled: false
     property int throttleSeconds: 0

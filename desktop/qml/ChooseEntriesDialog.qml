@@ -74,7 +74,7 @@ AppDialog {
         model: main.chooseRows("")
 
         function rowAt(index) {
-            return main.chooseRows(chooseSearch.text)[index] || null
+            return chooseList.model[index] || null
         }
 
         function selectable(index) {

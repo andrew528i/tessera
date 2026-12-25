@@ -1,6 +1,7 @@
 .pragma library
 
 const MAC = Qt.platform.os === "osx"
+const WINDOWS = Qt.platform.os === "windows"
 const HINT_MARKS = { "Ctrl": "⌘", "Strg": "⌘", "Control": "⌘", "Alt": "⌥", "Shift": "⇧", "Umschalt": "⇧", "Maj": "⇧", "Mayús": "⇧", "Maiusc": "⇧" }
 const GLOBAL_MARKS = { "Super": "⌘", "Ctrl": "⌃", "Alt": "⌥", "Shift": "⇧" }
 const KEY_MARKS = { "Enter": "↩", "Return": "↩", "Escape": "⎋", "Backspace": "⌫", "Delete": "⌦", "Tab": "⇥", "Up": "↑", "Down": "↓", "Left": "←", "Right": "→", "PageUp": "⇞", "PageDown": "⇟", "Home": "↖", "End": "↘" }
@@ -20,7 +21,7 @@ function hint(text, mac) {
 
 function combination(text, mac) {
     if (!(mac === undefined ? MAC : mac)) {
-        return text
+        return WINDOWS ? text.replace("Super+", "Win+") : text
     }
     const parts = text.split("+")
     const key = parts.pop()

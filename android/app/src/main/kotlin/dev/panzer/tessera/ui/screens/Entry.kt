@@ -231,6 +231,13 @@ internal suspend fun confirmOnce(activity: FragmentActivity, password: String) {
 }
 
 @Composable
+internal fun passwordOnceText(activity: FragmentActivity): String {
+    val app = TesseraApplication.of(activity)
+    val settings by app.settings.values.collectAsStateWithLifecycle(AppSettings())
+    return stringResource(if (settings.biometric && app.biometric.available) R.string.password_once_text else R.string.password_once_plain)
+}
+
+@Composable
 internal fun PasswordOnce(activity: FragmentActivity, onConfirmed: () -> Unit) {
     val scope = rememberCoroutineScope()
     val throttle = rememberThrottle()
@@ -260,7 +267,7 @@ internal fun PasswordOnce(activity: FragmentActivity, onConfirmed: () -> Unit) {
     }
 
     LaunchedEffect(Unit) { focus.requestFocus() }
-    Text(stringResource(R.string.password_once_text), style = MaterialTheme.typography.bodyMedium, color = Palette.muted, modifier = Modifier.testTag("passwordOnce"))
+    Text(passwordOnceText(activity), style = MaterialTheme.typography.bodyMedium, color = Palette.muted, modifier = Modifier.testTag("passwordOnce"))
     TesseraTextField(
         value = password,
         onValueChange = {

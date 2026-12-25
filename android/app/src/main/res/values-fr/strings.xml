@@ -67,6 +67,7 @@
     <string name="copied_sensitive">Copié : %1$s · effacé dans %2$d s</string>
     <string name="biometric_use_password">Utiliser le mot de passe</string>
     <string name="password_once_text">Saisissez le mot de passe principal une fois. Ensuite, l’empreinte suffira ici aussi.</string>
+    <string name="password_once_plain">Saisissez une fois le mot de passe principal pour continuer.</string>
 
     <string name="tag_note">Note</string>
     <string name="tag_card">Carte</string>

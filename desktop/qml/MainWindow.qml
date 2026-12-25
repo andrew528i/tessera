@@ -403,6 +403,7 @@ Window {
         recordingShortcut = false
         openSection(section)
         openPendingImport()
+        Qt.callLater(holdKeyboard)
     }
 
     function systemDarkNow() {
@@ -1843,7 +1844,24 @@ Window {
         Accessible.name: main.title
         Keys.onTabPressed: main.focusFromHome(true, Qt.TabFocusReason)
         Keys.onBacktabPressed: main.focusFromHome(false, Qt.BacktabFocusReason)
+        Keys.onEscapePressed: main.stepBack()
         Keys.onPressed: event => passwords.typeToSearch(event)
+    }
+
+    function holdKeyboard() {
+        if (opened && (activeFocusItem === null || activeFocusItem === contentItem || !activeFocusItem.visible)) {
+            focusHome.forceActiveFocus()
+        }
+    }
+
+    function stepBack() {
+        if (section === "importExport") {
+            importExportPage.view.back()
+        } else if (toolSections.indexOf(section) >= 0) {
+            backToSettings()
+        } else if (section === "settings") {
+            settingsPage.stepBack()
+        }
     }
 
     function focusFromHome(forward, reason) {

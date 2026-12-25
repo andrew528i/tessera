@@ -1402,7 +1402,7 @@ TestCase {
         settle()
         press("shortcutChange")
         verify(main.recordingShortcut)
-        named("shortcutRecorder").forceActiveFocus()
+        tryVerify(() => named("shortcutRecorder").activeFocus, 3000, "the recorder listens at once")
         keyClick(Qt.Key_Tab)
         verify(!named("shortcutRecorder").activeFocus, "Tab leaves the recorder for Remove and Cancel")
         verify(main.recordingShortcut)
@@ -1431,7 +1431,7 @@ TestCase {
         verify(named("shortcutRemove").visible, "Remove lives inside the Change flow")
         verify(named("shortcutCancel").visible)
         settle()
-        named("shortcutRecorder").forceActiveFocus()
+        tryVerify(() => named("shortcutRecorder").activeFocus, 3000, "the recorder listens at once")
         keyClick(Qt.Key_W, Qt.ControlModifier)
         verify(main.visible, "the window's own shortcuts wait while a shortcut is recorded")
         keyClick(Qt.Key_P, Qt.ControlModifier | Qt.MetaModifier)
@@ -1448,7 +1448,7 @@ TestCase {
         verify(!named("shortcutRemove").visible)
         press("shortcutChange")
         settle()
-        named("shortcutRecorder").forceActiveFocus()
+        tryVerify(() => named("shortcutRecorder").activeFocus, 3000, "the recorder listens at once")
         keyClick(Qt.Key_K, Qt.AltModifier)
         keyClick(Qt.Key_Escape)
         verify(!main.recordingShortcut)
@@ -3379,7 +3379,7 @@ TestCase {
         verify(list.activeFocus, "and gives the keyboard back to the list")
         keyClick(Qt.Key_F, Qt.ControlModifier)
         keyClick(Qt.Key_Escape)
-        list.forceActiveFocus()
+        verify(list.activeFocus, "Escape gives the keyboard back to the list")
         keyClick(Qt.Key_A, Qt.ControlModifier)
         compare(input.text, "", "shortcuts with Ctrl are not typed into the search")
     }
@@ -3647,7 +3647,7 @@ TestCase {
         const dialog = findChild(main, "chooseEntriesDialog")
         tryVerify(() => dialog.opened, 3000, "the choose dialog opens")
         const search = named("chooseSearch")
-        search.forceActiveFocus()
+        tryVerify(() => search.activeFocus, 3000, "the search has the cursor when the dialog opens")
         settle()
         keyClick(Qt.Key_Tab)
         settle()
@@ -3744,7 +3744,7 @@ TestCase {
         compare(named("mainUnlockPassword").field.echoMode, TextInput.Password, "a reopened field is masked again")
         named("mainUnlockPassword").field.text = "correct horse"
         settle()
-        named("mainUnlockPassword").field.forceActiveFocus()
+        tryVerify(() => named("mainUnlockPassword").field.activeFocus, 3000, "the password can be typed at once")
         settle()
         keyClick(Qt.Key_Return)
         settle()
@@ -4487,7 +4487,6 @@ TestCase {
         press("importButton")
         settle()
         compare(view.stage, "source")
-        view.forceActiveFocus()
         keyClick(Qt.Key_Escape)
         settle()
         compare(view.stage, "home")
@@ -5021,5 +5020,22 @@ TestCase {
             place = main.centred(place, 341, 720)
         }
         compare(place, 65, "an odd difference is rounded the same way there and back")
+    }
+
+    function test_escape_leads_back_from_every_tool_wherever_the_keyboard_is() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        for (const tool of ["health", "activity", "importExport"]) {
+            main.selectSection(tool)
+            settle()
+            keyClick(Qt.Key_Escape)
+            settle()
+            compare(main.section, "settings", "Escape leaves " + tool)
+        }
+        main.openBrowsers()
+        settle()
+        keyClick(Qt.Key_Escape)
+        settle()
+        verify(!findChild(main, "settingsView").browsersOpen, "Escape leaves the browsers")
     }
 }

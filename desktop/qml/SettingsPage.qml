@@ -50,6 +50,15 @@ Item {
     property bool hiddenOpen: false
     property bool browsersOpen: false
 
+    function stepBack() {
+        if (hiddenOpen) {
+            if (!hiddenPage.busy) {
+                hiddenPage.closeRequested()
+            }
+        } else if (browsersOpen) {
+            browsersPage.closeRequested()
+        }
+    }
     function focusTool(name) {
         const row = { "health": healthTool, "activity": activityTool, "importExport": importExportTool }[name]
         if (row) {
@@ -526,6 +535,7 @@ Item {
         }
     }
     HiddenSpacesPage {
+        id: hiddenPage
         objectName: "hiddenSpacesView"
         anchors.fill: parent
         visible: settingsRoot.hiddenOpen
@@ -533,6 +543,7 @@ Item {
         onCloseRequested: settingsRoot.hiddenOpen = false
     }
     BrowsersPage {
+        id: browsersPage
         objectName: "browsersView"
         anchors.fill: parent
         visible: settingsRoot.browsersOpen

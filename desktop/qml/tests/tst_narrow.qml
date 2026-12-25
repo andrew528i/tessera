@@ -185,6 +185,18 @@ TestCase {
         }
     }
 
+    function test_a_low_window_offers_one_next_step_at_a_time() {
+        fake.prefs = Object.assign({}, fake.prefs, { "setupDone": false, "shortcutState": "off", "shortcutReason": "", "autostart": false, "autostartManaged": false })
+        fake.commit()
+        main.height = 480
+        settle()
+        const shown = () => ["phone", "browser", "import", "shortcut", "autostart"].filter(id => named("nextStep:" + id).visible)
+        tryVerify(() => shown().length === 1, 3000, "the entries keep the room")
+        main.height = 700
+        settle()
+        tryVerify(() => shown().length > 1)
+    }
+
     function test_the_rail_warns_when_something_needs_attention() {
         main.width = 720
         settle()

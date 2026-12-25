@@ -7,6 +7,7 @@ const SETTLED = 4000;
 const PATIENCE = 20000;
 const HANGING = 30000;
 const ASKING = 12000;
+const HURRY = 100;
 const VEIL = "veil";
 const TOTP = "otpauth://totp/Example:anna?secret=JBSWY3DPEHPK3PXP&issuer=Example";
 const CARD = { number: "4111111111111111", expiry: "08/31", cvc: "737", holder: "Anna Petrosyan" };
@@ -176,6 +177,7 @@ class Chain {
       this.step = { ...step, words };
       this.current = index;
       const settled = step.pause >= SETTLED;
+      this.stepped = this.world.now;
       await this.world.pass(settled && this.world.slow ? step.pause + PATIENCE : step.pause);
       this.check(settled);
     }
@@ -239,7 +241,7 @@ class Chain {
         if (!field) {
           return null;
         }
-        this.watching = { field, at: world.now, early: tab.loading, value: field.value };
+        this.watching = { field, at: world.now, hurried: world.now - this.stepped < HURRY, early: tab.loading, value: field.value };
         await tab.click(field);
         return `click ${this.describe(field)}`;
       }
@@ -367,6 +369,7 @@ class Chain {
         return (await world.sleep()) ? "the browser puts the worker to sleep" : null;
       case "reinstall":
         await world.reinstall();
+        this.away = world.now;
         world.tabs.forEach((other) => {
           other.name = null;
         });
@@ -790,7 +793,7 @@ class Chain {
     if (!watching || this.step.op !== "click" || !this.able || world.popup || watching.field !== this.tab.focused() || !watching.field.isConnected || page.unseen(watching.field) || page !== this.tab.page) {
       return;
     }
-    if (world.now - this.away < SETTLED || watching.at < page.touchedAt || this.lastVault > watching.at) {
+    if (watching.at - this.away < SETTLED || watching.at < page.touchedAt || this.lastVault > watching.at || watching.hurried) {
       return;
     }
     if (watching.value !== watching.field.value) {

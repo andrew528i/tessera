@@ -166,7 +166,7 @@ pub fn site(address: &str) -> String {
 }
 
 fn url(path: &Path, quality: u32) -> String {
-    format!("file://{}?q={quality}", path.display())
+    url::Url::from_file_path(path).map(|url| format!("{url}?q={quality}")).unwrap_or_default()
 }
 
 fn safe_package(package: &str) -> Option<String> {

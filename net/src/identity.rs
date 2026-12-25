@@ -74,9 +74,6 @@ pub use tessera_core::members::fingerprint;
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
-    use std::os::unix::fs::PermissionsExt;
-
     use super::*;
 
     #[test]
@@ -86,7 +83,8 @@ mod tests {
         let first = Identity::load_or_create(&path).unwrap();
         let second = Identity::load_or_create(&path).unwrap();
         assert_eq!(first.spki(), second.spki());
-        assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+        #[cfg(unix)]
+        assert_eq!(std::os::unix::fs::PermissionsExt::mode(&std::fs::metadata(&path).unwrap().permissions()) & 0o777, 0o600);
         assert_eq!(first.fingerprint().len(), 43);
         let signature = first.sign(b"profile").unwrap();
         assert!(tessera_core::keys::verify(first.spki(), b"profile", &signature));

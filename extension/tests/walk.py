@@ -11,7 +11,7 @@ import threading
 import time
 import urllib.request
 
-from e2e import INLINE, MENU, Browser, Daemon, Marionette, Quiet, create, firefox_profile, install_manifests, wait
+from e2e import INLINE, MENU, Browser, Daemon, Marionette, Quiet, create, firefox_profile, install_manifests, wait, welcome_tab
 from brave_flows import Brave
 from real_sites import CHROMIUM_ID, KEYS, Firefox, WebSocket, box, devtools_ready, pair_firefox
 
@@ -182,9 +182,16 @@ class Walk:
             m.socket.settimeout(240)
             m.call("WebDriver:NewSession", capabilities={"pageLoadStrategy": "eager", "timeouts": {"pageLoad": 25000, "script": 60000}})
             m.call("Addon:Install", path=self.arguments.extension, temporary=True)
-            time.sleep(2)
-            pair_firefox(m, self.desk)
+            found = welcome_tab(m)
             self.b = Fox(m)
+            if not found:
+                pair_firefox(m, self.desk)
+                return
+            here, other = found
+            m.call("WebDriver:SwitchToWindow", handle=other, focus=True)
+            self.welcome(lambda: m.run("return document.body.innerText;"))
+            m.call("WebDriver:CloseWindow")
+            m.call("WebDriver:SwitchToWindow", handle=here, focus=True)
             return
         hosts = pathlib.Path.home() / ".config/BraveSoftware/Brave-Browser/NativeMessagingHosts"
         hosts.mkdir(parents=True, exist_ok=True)
@@ -198,14 +205,33 @@ class Walk:
              "--no-first-run", "--no-default-browser-check", "--password-store=basic", "--window-size=1280,860", *(["--force-dark-mode"] if self.arguments.dark else []), "about:blank"],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=environment)
         wait("the DevTools port", devtools_ready, 30)
-        popup = json.loads(urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:9333/json/new?chrome-extension://{CHROMIUM_ID}/popup.html", method="PUT"), timeout=10).read())
-        pending = wait("the pairing request", lambda: self.desk.call({"op": "browser-pending"}) or None, 20)
-        self.desk.call({"op": "browser-answer", "code": pending[0]["code"], "allow": True})
-        time.sleep(2)
-        urllib.request.urlopen(f"http://127.0.0.1:9333/json/close/{popup['id']}", timeout=10).read()
-        time.sleep(1)
         self.b = Brv(9333)
+        listed = lambda: json.loads(urllib.request.urlopen("http://127.0.0.1:9333/json", timeout=10).read())
+        try:
+            page = wait("the welcome page", lambda: next((target for target in listed() if target["url"].endswith("/welcome.html")), None), 10)
+        except AssertionError:
+            page = json.loads(urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:9333/json/new?chrome-extension://{CHROMIUM_ID}/popup.html", method="PUT"), timeout=10).read())
+            pending = wait("the pairing request", lambda: self.desk.call({"op": "browser-pending"}) or None, 20)
+            self.desk.call({"op": "browser-answer", "code": pending[0]["code"], "allow": True})
+            time.sleep(2)
+        else:
+            inside = Brave(9333)
+            inside.socket = WebSocket(page["webSocketDebuggerUrl"])
+            self.welcome(lambda: inside.run("return document.body.innerText;"))
+            inside.socket.sock.close()
+        urllib.request.urlopen(f"http://127.0.0.1:9333/json/close/{page['id']}", timeout=10).read()
+        time.sleep(1)
         self.b.attach()
+
+    def welcome(self, read):
+        pending = wait("the pairing request", lambda: self.desk.call({"op": "browser-pending"}) or None, 20)
+        code = pending[0]["code"]
+        shown = wait("the code on the welcome page", lambda: (lambda words: words if words and f"{code[:3]} {code[3:]}" in words else None)(read()))
+        self.desk.call({"op": "browser-answer", "code": code, "allow": True})
+        try:
+            wait("the connected page", lambda: self.english("connectedTitle") in (read() or ""), 10)
+        except AssertionError:
+            self.check("the welcome page turns to connected by itself", False, shown)
 
     def stop_browser(self):
         if self.process is None:

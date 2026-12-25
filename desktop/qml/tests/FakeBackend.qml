@@ -82,6 +82,9 @@ QtObject {
         return fake.calls.filter(call => call[0] === name).length
     }
     function settingsJson() { return JSON.stringify(fake.prefs) }
+    property var granted: []
+    function permissionsJson() { return JSON.stringify(fake.granted) }
+    function openPermission(id) { record("openPermission", [id]) }
     function statusJson() { return JSON.stringify(fake.info) }
     function importSources() { return JSON.stringify(fake.sources) }
     function trayAvailable() { return fake.tray }
@@ -201,7 +204,7 @@ QtObject {
     function showSetup() { prefs.setupDone = false; prefs.closedSteps = []; record("showSetup"); commit() }
     function closeStep(step) { prefs.closedSteps = prefs.closedSteps.concat([step]); record("closeStep", [step]); commit() }
     function lookForExtension() { record("lookForExtension") }
-    function lookForBrowsersApart() { record("lookForBrowsersApart") }
+    function installExtension(browser) { record("installExtension", [browser]) }
     function passwordStrength(text) { return text.length >= 20 ? 4 : text.length >= 12 ? 3 : text.length >= 10 ? 2 : 1 }
     function setListen(enabled, temporary) { record("setListen", [enabled, !!temporary]) }
     function joinStart() { record("joinStart") }

@@ -441,6 +441,12 @@
   "saveNew": {
     "message": "Salva come nuovo"
   },
+  "connectedTitle": {
+    "message": "Questo browser è collegato"
+  },
+  "connectedBody": {
+    "message": "Fai clic in un campo di accesso su qualsiasi sito web e Tessera propone i tuoi accessi. Puoi chiudere questa pagina."
+  },
   "saveLogin": {
     "message": "Salva"
   },

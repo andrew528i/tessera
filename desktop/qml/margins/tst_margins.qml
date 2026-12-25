@@ -330,6 +330,18 @@ OverlayTestCase {
         shot("21join-code")
         main.camera = Object.assign({}, main.camera, { "present": true })
         shot("22join-camera-present")
+        for (const permission of ["asks", "blocked", null]) {
+            goto("choices")
+            main.handleScreen("listen", { "enabled": true, "managed": false, "address": "", "port": 7700, "permission": permission })
+            goto("join")
+            join({})
+            shot("22join-network-" + permission)
+            if (permission === "asks") {
+                findChild(f("joinNetworkMode"), "networkStepContinue").clicked()
+                join({})
+                shot("22join-network-told")
+            }
+        }
         f("joinHelp").clicked()
         shot("23join-help")
         for (const n of ["declined", "lost"]) {
@@ -637,10 +649,28 @@ OverlayTestCase {
             f("settingsView").hiddenOpen = false
             f("settingsView").browsersOpen = true
             shot("76browsers-loading")
+            f("settingsView").browsersOpen = false
+            for (const permission of ["asks", "blocked"]) {
+                main.handleScreen("listen", { "enabled": true, "managed": false, "address": "", "port": 7700, "permission": permission })
+                shot("76network-" + permission)
+            }
+            main.handleScreen("listen", { "enabled": false, "managed": false, "address": "", "port": 7700 })
+            f("settingsView").browsersOpen = true
             fake.screenReady("browsers", "[]")
+            fake.screenReady("extension", JSON.stringify({ "state": "unknown", "browsers": [], "found": [] }))
             shot("77browsers-empty")
             fake.screenReady("browsers", JSON.stringify([{ "id": "b1", "name": "Firefox", "added": 1e12 }, { "id": "b2", "name": lot, "added": 1e12 }]))
             shot("78browsers")
+            fake.screenReady("extension", JSON.stringify({ "state": "installed", "browsers": ["Edge"], "found": [
+                { "name": "Firefox", "state": "missing", "installs": true },
+                { "name": "LibreWolf", "state": "missing", "installs": true },
+                { "name": "Edge", "state": "installed", "installs": false },
+                { "name": "Vivaldi", "state": "unknown", "installs": false },
+                { "name": "Chromium", "state": "missing", "installs": false }
+            ] }))
+            shot("78browsers-on-this-computer")
+            press("installExtension:LibreWolf")
+            shot("78browsers-asked")
             f("settingsView").browsersOpen = false
         })
         part("narrow sidebar", () => {

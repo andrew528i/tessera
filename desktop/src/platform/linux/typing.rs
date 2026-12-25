@@ -14,8 +14,8 @@ use futures_lite::future;
 use zbus::Connection;
 use zeroize::Zeroizing;
 
-use super::TypeFailure;
-use super::keymap::{self, Layout, Press, Step, Table, supported};
+use super::keymap::{self, Layout, Press, Step, Table};
+use crate::platform::{TypeFailure, typeable};
 use crate::settings;
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
@@ -65,7 +65,7 @@ impl Typer {
             }
             let typed = if text.is_empty() {
                 Err(TypeFailure::stop(crate::native::tr("The selected value is empty")))
-            } else if text.chars().any(|character| !supported(character)) {
+            } else if text.chars().any(|character| !typeable(character)) {
                 Err(TypeFailure::offer(crate::native::tr("Auto-Type cannot type this value. Copy it instead.")))
             } else if super::x11::available() {
                 super::x11::type_text(&text, &live, &allowed)
@@ -208,7 +208,7 @@ async fn focused(live: &impl Fn() -> bool, allowed: &impl Fn() -> bool) -> Resul
             return Ok(true);
         }
         if started.elapsed() >= FOCUS_WAIT {
-            return Err(window_changed());
+            return Err(TypeFailure::window_changed());
         }
         async_io::Timer::after(POLL).await;
     }
@@ -216,10 +216,6 @@ async fn focused(live: &impl Fn() -> bool, allowed: &impl Fn() -> bool) -> Resul
 
 pub fn focused_blocking(live: &impl Fn() -> bool, allowed: &impl Fn() -> bool) -> Result<bool, TypeFailure> {
     future::block_on(focused(live, allowed))
-}
-
-pub fn window_changed() -> TypeFailure {
-    TypeFailure::focus_lost(crate::native::tr("Window changed during Auto-Type. Typing stopped."))
 }
 
 fn keys_refused() -> TypeFailure {
@@ -361,7 +357,7 @@ where
     keys.release_all().await;
     *pauses += 1;
     if *pauses > PAUSE_LIMIT {
-        return Err(window_changed());
+        return Err(TypeFailure::window_changed());
     }
     focused(live, allowed).await
 }
@@ -923,7 +919,7 @@ mod tests {
         };
         let steps = [Step::Key(Press { code: 30, modifiers: [None, None] }), shifted(3)];
         let result = future::block_on(run(&steps, &mut plain_keyboard(), &mut keys, &|| true, &allowed));
-        assert_eq!(result, Err(window_changed()));
+        assert_eq!(result, Err(TypeFailure::window_changed()));
         assert_eq!(log.take(), [(30, true), (30, false)]);
     }
 
@@ -956,7 +952,7 @@ mod tests {
         };
         let steps: Vec<Step> = (30..36).map(|code| Step::Key(Press { code, modifiers: [None, None] })).collect();
         let result = future::block_on(run(&steps, &mut plain_keyboard(), &mut keys, &|| true, &allowed));
-        assert_eq!(result, Err(window_changed()));
+        assert_eq!(result, Err(TypeFailure::window_changed()));
         assert_eq!(log.take().len(), 2 * 4, "the fourth take-away stops before its key");
     }
 
@@ -992,7 +988,7 @@ mod tests {
         assert_eq!(future::block_on(focused(&|| true, &allowed)), Ok(true));
         assert_eq!(future::block_on(focused(&|| false, &|| true)), Ok(false));
         let started = Instant::now();
-        assert_eq!(future::block_on(focused(&|| true, &|| false)), Err(window_changed()));
+        assert_eq!(future::block_on(focused(&|| true, &|| false)), Err(TypeFailure::window_changed()));
         assert!(started.elapsed() >= FOCUS_WAIT);
     }
 

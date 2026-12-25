@@ -441,6 +441,12 @@
   "saveNew": {
     "message": "Enregistrer comme nouveau"
   },
+  "connectedTitle": {
+    "message": "Ce navigateur est relié"
+  },
+  "connectedBody": {
+    "message": "Cliquez dans un champ de connexion sur n’importe quel site et Tessera propose vos identifiants. Vous pouvez fermer cette page."
+  },
   "saveLogin": {
     "message": "Enregistrer"
   },

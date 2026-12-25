@@ -441,6 +441,12 @@
   "saveNew": {
     "message": "新規保存"
   },
+  "connectedTitle": {
+    "message": "このブラウザは接続されました"
+  },
+  "connectedBody": {
+    "message": "ウェブサイトのログイン欄をクリックすると、Tessera がログインを候補に表示します。このページは閉じてかまいません。"
+  },
   "saveLogin": {
     "message": "保存"
   },

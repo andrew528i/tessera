@@ -30,6 +30,32 @@ struct Boot {
     millis: u64,
 }
 
+#[cfg(target_os = "macos")]
+fn boot() -> Option<Boot> {
+    let mut id = [0u8; 64];
+    let mut length = id.len();
+    let mut now = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+    let read = unsafe {
+        libc::sysctlbyname(c"kern.bootsessionuuid".as_ptr(), id.as_mut_ptr().cast(), &mut length, std::ptr::null_mut(), 0) == 0
+            && libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut now) == 0
+    };
+    if !read {
+        return None;
+    }
+    let id = std::ffi::CStr::from_bytes_until_nul(&id).ok()?.to_str().ok()?.to_owned();
+    let millis = u64::try_from(now.tv_sec).ok()?.checked_mul(1000)?.checked_add(u64::try_from(now.tv_nsec).ok()? / 1_000_000)?;
+    (!id.is_empty()).then_some(Boot { id, millis })
+}
+
+#[cfg(windows)]
+fn boot() -> Option<Boot> {
+    use windows_sys::Win32::System::SystemInformation::GetTickCount64;
+    const SHARED_BOOT_ID: usize = 0x7ffe_02c4;
+    let id = unsafe { std::ptr::with_exposed_provenance::<u32>(SHARED_BOOT_ID).read_volatile() };
+    (id != 0).then(|| Boot { id: format!("windows-{id}"), millis: unsafe { GetTickCount64() } })
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 fn boot() -> Option<Boot> {
     let id = std::fs::read_to_string("/proc/sys/kernel/random/boot_id").ok()?.trim().to_owned();
     let uptime = std::fs::read_to_string("/proc/uptime").ok()?;
@@ -61,14 +87,13 @@ fn load(path: &Path) -> State {
 
 fn store(path: &Path, state: &State) -> bool {
     use std::io::Write;
-    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
     let Ok(bytes) = serde_json::to_vec(state) else {
         return false;
     };
     let target = state_file(path);
     let result = (|| -> std::io::Result<()> {
-        let mut file = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&target)?;
-        let _ = file.set_permissions(std::fs::Permissions::from_mode(0o600));
+        let mut file = crate::files::create_private(&target, false)?;
+        let _ = crate::files::restrict(&file);
         file.write_all(&bytes)?;
         file.sync_all()
     })();

@@ -21,6 +21,7 @@ const STATES = {
   not_running: ["alert", "notRunningTitle", "notRunningBody", true],
   missing: ["alert", "missingTitle", "missingBody", true],
   outdated: ["alert", "outdatedTitle", "outdatedBody"],
+  connected: ["check", "connectedTitle", "connectedBody"],
   busy: ["clock", "busyTitle", "busyBody"],
   unpaired: ["lock", "unpairedTitle", "unpairedBody"],
   unsupported: ["globe", "unsupportedTitle", "unsupportedBody"],
@@ -117,6 +118,15 @@ function showState(state, value) {
   }
   area.hidden = false;
   return area;
+}
+
+function showPairing(digits) {
+  const area = showState("unpaired");
+  const badge = element("span", "state-icon");
+  badge.append(icon("lock"));
+  const code = element("p", "code", `${digits.slice(0, 3)} ${digits.slice(3)}`);
+  code.setAttribute("aria-label", digits.split("").join(" "));
+  area.replaceChildren(badge, element("h2", null, text("pairTitle")), element("p", null, text("pairBody")), code, element("p", "hint", text("pairWaiting")));
 }
 
 function offerUnlock(area, unlock) {

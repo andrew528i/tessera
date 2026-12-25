@@ -1,6 +1,5 @@
 use std::io::Write;
 use std::num::NonZeroU32;
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 
 use aws_lc_rs::cipher::{self, DecryptionContext, PaddedBlockDecryptingKey, UnboundCipherKey};
@@ -104,10 +103,10 @@ fn profile_bytes_in(base: &Path, logins_bytes: &[u8], database_bytes: &[u8], pas
         return Err(invalid(format!("the file is larger than {MAX_FILE} bytes")));
     }
     let directory = base.join(format!("tessera-firefox-{}", crate::Id::random()?));
-    std::fs::DirBuilder::new().mode(0o700).create(&directory).map_err(|_| Error::Crypto)?;
+    crate::files::create_private_directory(&directory).map_err(|_| Error::Crypto)?;
     let guard = TempDirectory(directory);
     let database = guard.path().join("key4.db");
-    let mut file = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&database).map_err(|_| Error::Crypto)?;
+    let mut file = crate::files::create_private(&database, true).map_err(|_| Error::Crypto)?;
     file.write_all(database_bytes).map_err(|_| Error::Crypto)?;
     drop(file);
     profile_opened(logins_bytes, &database, password)

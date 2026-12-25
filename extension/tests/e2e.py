@@ -108,6 +108,26 @@ class Marionette:
         self.call("WebDriver:ReleaseActions")
 
 
+def welcome_tab(m, seconds=6):
+    here = m.call("WebDriver:GetWindowHandle")["value"]
+    handles = lambda: (lambda found: found if isinstance(found, list) else found["value"])(m.call("WebDriver:GetWindowHandles"))
+    try:
+        other = wait("the welcome page", lambda: next((handle for handle in handles() if handle != here), None), seconds)
+    except AssertionError:
+        return None
+    return here, other
+
+
+def add_extension(m, path):
+    m.call("Addon:Install", path=path, temporary=True)
+    found = welcome_tab(m)
+    if found:
+        here, other = found
+        m.call("WebDriver:SwitchToWindow", handle=other, focus=True)
+        m.call("WebDriver:CloseWindow")
+        m.call("WebDriver:SwitchToWindow", handle=here, focus=True)
+
+
 def wait(what, check, seconds=15):
     deadline = time.time() + seconds
     while True:
@@ -397,7 +417,7 @@ def main():
         if langpack.exists():
             m.call("Addon:Install", path=str(langpack), temporary=True)
             time.sleep(3)
-        m.call("Addon:Install", path=arguments.extension, temporary=True)
+        add_extension(m, arguments.extension)
         b = Browser(m, shots)
         empty = lambda found: all(not field["value"] for field in found.values())
 

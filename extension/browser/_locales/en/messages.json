@@ -441,6 +441,12 @@
   "saveNew": {
     "message": "Save as new"
   },
+  "connectedTitle": {
+    "message": "This browser is connected"
+  },
+  "connectedBody": {
+    "message": "Click into a sign-in field on any website and Tessera offers your logins. You can close this page."
+  },
   "saveLogin": {
     "message": "Save"
   },

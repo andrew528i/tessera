@@ -2,7 +2,8 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub const DEFAULT_SHORTCUT: &str = "Super+Shift+P";
+pub use crate::platform::{DEFAULT_SHORTCUT, config_dir};
+
 pub const OLD_DEFAULT_SHORTCUT: &str = "Super+P";
 pub const CONSENTS: [&str; 5] = ["unasked", "requested", "asked", "granted", "declined"];
 pub const DEFAULT_LOCK_AFTER: u32 = 24 * 60;
@@ -62,15 +63,6 @@ impl Default for Settings {
             theme: "system".to_owned(),
         }
     }
-}
-
-pub fn config_dir() -> PathBuf {
-    std::env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .filter(|path| path.is_absolute())
-        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))
-        .unwrap_or_else(std::env::temp_dir)
-        .join("tessera-desktop")
 }
 
 pub fn settings_path(directory: &Path) -> PathBuf {
@@ -248,7 +240,7 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let settings = load(directory.path());
         assert_eq!(settings, Settings::default());
-        assert_eq!(settings.shortcut, "Super+Shift+P");
+        assert_eq!(settings.shortcut, DEFAULT_SHORTCUT);
         assert_eq!(settings.shortcut_consent, "unasked");
         assert_eq!(settings.lock_after, 1440);
         assert_eq!(settings.clipboard_seconds, 15);
@@ -272,7 +264,7 @@ mod tests {
         fs::write(settings_path(directory.path()), "[generator]\nstyle=words\nlength=5\n").unwrap();
         let settings = load(directory.path());
         assert_eq!((settings.generator_style.as_str(), settings.generator_length), ("words", 5));
-        assert_eq!(settings.shortcut, "Super+Shift+P", "the old file has no shortcut, the new default fills it");
+        assert_eq!(settings.shortcut, DEFAULT_SHORTCUT, "the old file has no shortcut, the new default fills it");
         save(directory.path(), &settings).unwrap();
         let text = fs::read_to_string(settings_path(directory.path())).unwrap();
         let generator = Ini::parse(&text);

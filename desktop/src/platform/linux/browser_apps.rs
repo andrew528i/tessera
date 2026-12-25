@@ -1,27 +1,29 @@
-use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::{env, fs, io, thread};
 
 use futures_lite::future;
-use serde::Serialize;
 use zbus::Connection;
 
 use super::guard;
+use crate::extension::{Engine, Place};
 
 const FILE: &str = "dev.panzer.tessera.json";
 const HELPER: &str = "tessera-browser-host";
 const PLACEHOLDER: &str = "@HOST@";
 const STORE: &str = "/nix/store";
-const FIREFOX: &str = include_str!("../../../extension/host/firefox.json");
-const CHROMIUM: &str = include_str!("../../../extension/host/chromium.json");
+const FIREFOX: &str = include_str!("../../../../extension/host/firefox.json");
+const CHROMIUM: &str = include_str!("../../../../extension/host/chromium.json");
 const PORTAL: &str = "org.freedesktop.portal.WebExtensions";
 
 struct Browser {
     name: &'static str,
+    engine: Engine,
     programs: &'static [&'static str],
     folders: &'static [&'static str],
-    manifests: &'static [&'static str],
-    manifest: &'static str,
+    profiles: &'static [&'static str],
+    helpers: &'static [&'static str],
     flatpak: &'static str,
     snap: &'static str,
 }
@@ -29,74 +31,75 @@ struct Browser {
 const BROWSERS: [Browser; 7] = [
     Browser {
         name: "Firefox",
+        engine: Engine::Firefox,
         programs: &["firefox", "firefox-esr", "firefox-developer-edition"],
         folders: &[".mozilla", ".config/mozilla"],
-        manifests: &[".mozilla/native-messaging-hosts", ".config/mozilla/native-messaging-hosts"],
-        manifest: FIREFOX,
+        profiles: &[".mozilla/firefox", ".config/mozilla/firefox"],
+        helpers: &[".mozilla/native-messaging-hosts", ".config/mozilla/native-messaging-hosts"],
         flatpak: "org.mozilla.firefox",
         snap: "firefox",
     },
     Browser {
         name: "LibreWolf",
+        engine: Engine::Firefox,
         programs: &["librewolf"],
         folders: &[".librewolf"],
-        manifests: &[".librewolf/native-messaging-hosts"],
-        manifest: FIREFOX,
+        profiles: &[".librewolf"],
+        helpers: &[".librewolf/native-messaging-hosts"],
         flatpak: "io.gitlab.librewolf-community",
         snap: "librewolf",
     },
     Browser {
         name: "Brave",
+        engine: Engine::Chromium,
         programs: &["brave", "brave-browser", "brave-browser-stable"],
         folders: &[".config/BraveSoftware/Brave-Browser"],
-        manifests: &[".config/BraveSoftware/Brave-Browser/NativeMessagingHosts"],
-        manifest: CHROMIUM,
+        profiles: &[".config/BraveSoftware/Brave-Browser"],
+        helpers: &[".config/BraveSoftware/Brave-Browser/NativeMessagingHosts"],
         flatpak: "com.brave.Browser",
         snap: "brave",
     },
     Browser {
         name: "Chrome",
+        engine: Engine::Chromium,
         programs: &["google-chrome", "google-chrome-stable"],
         folders: &[".config/google-chrome"],
-        manifests: &[".config/google-chrome/NativeMessagingHosts"],
-        manifest: CHROMIUM,
+        profiles: &[".config/google-chrome"],
+        helpers: &[".config/google-chrome/NativeMessagingHosts"],
         flatpak: "com.google.Chrome",
         snap: "",
     },
     Browser {
         name: "Chromium",
+        engine: Engine::Chromium,
         programs: &["chromium", "chromium-browser"],
         folders: &[".config/chromium"],
-        manifests: &[".config/chromium/NativeMessagingHosts"],
-        manifest: CHROMIUM,
+        profiles: &[".config/chromium"],
+        helpers: &[".config/chromium/NativeMessagingHosts"],
         flatpak: "org.chromium.Chromium",
         snap: "chromium",
     },
     Browser {
         name: "Edge",
+        engine: Engine::Chromium,
         programs: &["microsoft-edge", "microsoft-edge-stable"],
         folders: &[".config/microsoft-edge"],
-        manifests: &[".config/microsoft-edge/NativeMessagingHosts"],
-        manifest: CHROMIUM,
+        profiles: &[".config/microsoft-edge"],
+        helpers: &[".config/microsoft-edge/NativeMessagingHosts"],
         flatpak: "com.microsoft.Edge",
         snap: "",
     },
     Browser {
         name: "Vivaldi",
+        engine: Engine::Chromium,
         programs: &["vivaldi", "vivaldi-stable"],
         folders: &[".config/vivaldi"],
-        manifests: &[".config/vivaldi/NativeMessagingHosts"],
-        manifest: CHROMIUM,
+        profiles: &[".config/vivaldi"],
+        helpers: &[".config/vivaldi/NativeMessagingHosts"],
         flatpak: "com.vivaldi.Vivaldi",
         snap: "vivaldi",
     },
 ];
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct Apart {
-    pub name: &'static str,
-    pub kind: &'static str,
-}
 
 struct System {
     home: PathBuf,
@@ -107,9 +110,9 @@ struct System {
 
 impl System {
     fn current() -> Option<Self> {
-        let home = std::env::home_dir().filter(|home| home.is_absolute())?;
+        let home = env::home_dir().filter(|home| home.is_absolute())?;
         Some(Self {
-            search: std::env::var_os("PATH").iter().flat_map(std::env::split_paths).filter(|folder| folder.is_absolute()).collect(),
+            search: env::var_os("PATH").iter().flat_map(env::split_paths).filter(|folder| folder.is_absolute()).collect(),
             flatpaks: vec![PathBuf::from("/var/lib/flatpak/app"), home.join(".local/share/flatpak/app")],
             snaps: PathBuf::from("/snap"),
             home,
@@ -128,22 +131,23 @@ impl System {
         }
     }
 
-    fn program(&self, browser: &Browser) -> bool {
-        self.search
-            .iter()
-            .filter(|folder| !folder.starts_with(&self.snaps))
-            .any(|folder| browser.programs.iter().any(|program| executable(&folder.join(program))))
+    fn program(&self, browser: &Browser) -> Option<PathBuf> {
+        if self.snap(browser) {
+            return Some(self.snaps.join("bin").join(browser.snap));
+        }
+        browser.programs.iter().find_map(|program| self.search.iter().map(|folder| folder.join(program)).find(|file| executable(file)))
     }
 
     fn present(&self, browser: &Browser) -> bool {
-        self.program(browser) || self.sandbox(browser).is_some() || browser.folders.iter().any(|folder| self.home.join(folder).is_dir())
+        self.program(browser).is_some() || self.sandbox(browser).is_some() || browser.folders.iter().any(|folder| self.home.join(folder).is_dir())
     }
 
-    fn connect(&self, helper: &Path) -> std::io::Result<()> {
+    fn connect(&self, helper: &Path) -> io::Result<()> {
         let helper = helper.to_string_lossy().replace('\\', "\\\\").replace('"', "\\\"");
         for browser in BROWSERS.iter().filter(|browser| self.present(browser)) {
-            let wanted = browser.manifest.replace(PLACEHOLDER, &helper);
-            for folder in browser.manifests {
+            let manifest = if browser.engine == Engine::Firefox { FIREFOX } else { CHROMIUM };
+            let wanted = manifest.replace(PLACEHOLDER, &helper);
+            for folder in browser.helpers {
                 let file = self.home.join(folder).join(FILE);
                 if works(&file, &wanted) {
                     continue;
@@ -157,13 +161,28 @@ impl System {
         Ok(())
     }
 
-    fn apart(&self, portal: bool) -> Vec<Apart> {
-        BROWSERS
-            .iter()
-            .filter(|browser| !(portal && browser.manifest == FIREFOX))
-            .filter(|browser| self.snap(browser) || !self.program(browser))
-            .filter_map(|browser| self.sandbox(browser).map(|kind| Apart { name: browser.name, kind }))
-            .collect()
+    fn place(&self, browser: &Browser, portal: bool) -> Place {
+        let program = self.program(browser);
+        let alone = self.snap(browser) || program.is_none();
+        let reached = portal && browser.engine == Engine::Firefox;
+        let mut profiles: Vec<PathBuf> = browser.profiles.iter().map(|folder| self.home.join(folder)).collect();
+        if self.snap(browser) {
+            let own = self.home.join("snap").join(browser.snap).join("common");
+            profiles.extend(browser.profiles.iter().map(|folder| own.join(folder)));
+        }
+        Place { name: browser.name, engine: browser.engine, profiles, program, apart: self.sandbox(browser).filter(|_| alone && !reached) }
+    }
+
+    fn handed(&self, program: &Path, file: &Path) -> io::Result<PathBuf> {
+        let Some(name) = program.strip_prefix(&self.snaps).ok().and_then(Path::file_name) else {
+            return Ok(file.to_owned());
+        };
+        let folder = self.home.join("snap").join(name).join("common");
+        fs::create_dir_all(&folder)?;
+        let copy = folder.join(file.file_name().unwrap_or_default());
+        fs::copy(file, &copy)?;
+        fs::set_permissions(&copy, fs::Permissions::from_mode(0o644))?;
+        Ok(copy)
     }
 }
 
@@ -208,7 +227,7 @@ pub fn connect() {
     let Some(system) = System::current() else {
         return;
     };
-    let Some(helper) = helper(std::env::current_exe().ok(), &system.search) else {
+    let Some(helper) = helper(env::current_exe().ok(), &system.search) else {
         return;
     };
     if let Err(error) = system.connect(&helper) {
@@ -216,11 +235,24 @@ pub fn connect() {
     }
 }
 
-pub fn apart() -> Vec<Apart> {
-    if guard::check("looking for browsers").is_err() {
-        return Vec::new();
-    }
-    System::current().map(|system| system.apart(portal())).unwrap_or_default()
+pub fn places() -> Vec<Place> {
+    let Some(system) = System::current() else { return Vec::new() };
+    let portal = guard::check("looking for browsers").is_ok() && portal();
+    BROWSERS.iter().map(|browser| system.place(browser, portal)).collect()
+}
+
+pub fn shipped() -> Option<PathBuf> {
+    Some(env::current_exe().ok()?.parent()?.parent()?.join("share/tessera-desktop"))
+}
+
+pub fn open(program: &Path, file: &Path) -> io::Result<()> {
+    let file = match System::current() {
+        Some(system) if file.is_file() => system.handed(program, file)?,
+        _ => file.to_owned(),
+    };
+    let mut started = Command::new(program).arg(file).spawn()?;
+    thread::spawn(move || started.wait());
+    Ok(())
 }
 
 #[cfg(test)]
@@ -299,9 +331,22 @@ mod tests {
         fs::create_dir_all(root.path().join("flatpak/com.google.Chrome")).unwrap();
         program(&root.path().join("usr/bin/firefox"));
         program(&root.path().join("usr/bin/google-chrome"));
-        let kept = |portal| system.apart(portal).into_iter().map(|found| (found.name, found.kind)).collect::<Vec<_>>();
+        let kept = |portal| BROWSERS.iter().map(|browser| system.place(browser, portal)).filter_map(|place| Some((place.name, place.apart?))).collect::<Vec<_>>();
         assert_eq!(kept(false), [("Firefox", "snap"), ("Brave", "flatpak"), ("Chromium", "snap")], "Ubuntu's firefox program only starts the snap, and an ordinary Chrome beside the Flatpak works");
         assert_eq!(kept(true), [("Brave", "flatpak"), ("Chromium", "snap")], "the desktop portal starts the helper for Firefox");
+        assert_eq!(system.place(&BROWSERS[0], true).program, Some(root.path().join("snap/bin/firefox")));
+    }
+
+    #[test]
+    fn a_snap_gets_the_file_where_it_may_read_it() {
+        let root = tempfile::tempdir().unwrap();
+        let (system, _) = system(root.path());
+        let file = root.path().join("tessera-firefox.xpi");
+        fs::write(&file, "signed").unwrap();
+        assert_eq!(system.handed(&root.path().join("usr/bin/firefox"), &file).unwrap(), file);
+        let copy = system.handed(&root.path().join("snap/bin/firefox"), &file).unwrap();
+        assert_eq!(copy, system.home.join("snap/firefox/common/tessera-firefox.xpi"));
+        assert_eq!(fs::read_to_string(copy).unwrap(), "signed");
     }
 
     #[test]

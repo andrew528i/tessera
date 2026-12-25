@@ -1,10 +1,10 @@
 # Browser extension
 
-The Tessera extension fills saved logins and cards and signs in with passkeys in Firefox and in Brave (and other Chromium browsers). Saving new logins and the generator come later.
+The Tessera extension fills saved logins and cards and signs in with passkeys in Firefox and in Brave (and other Chromium browsers). It also makes strong passwords for sign-ups and offers to save or update a login after you sign in.
 
-## Pair the browser first
+## Connect the browser
 
-The first time you open the Tessera button, the popup shows a six-digit code and Tessera Desktop asks "Allow this browser?" with the same code and the browser's name (unlock Tessera Desktop if it is locked; when its window is closed, a notification brings the request forward). Allow it only if the codes match. After that the browser is paired; Tessera Desktop lists paired browsers in Settings, where you can remove one at any time. Until a browser is paired, Tessera answers nothing to it: no logins, no search, no cards.
+In Tessera Desktop open Settings > Browsers and press **Add to Firefox**. Firefox asks once whether to add the extension. Then a page opens and shows a six-digit code and Tessera Desktop asks "Allow this browser?" with the same code and the browser's name (unlock Tessera Desktop if it is locked; when its window is closed, a notification brings the request forward). Allow it only if the codes match. After that the browser is paired; Tessera Desktop lists paired browsers in Settings, where you can remove one at any time. Until a browser is paired, Tessera answers nothing to it: no logins, no search, no cards.
 
 ## Using it
 
@@ -59,6 +59,10 @@ The extension works while Tessera is unlocked on this computer, in Tessera Deskt
 
 The extension has no network access and keeps nothing. It talks to a small helper, `tessera-browser-host`, which the browser starts and which asks the Tessera daemon for what the page needs.
 
+## How the browser finds Tessera
+
+Tessera Desktop connects the browsers of this computer itself: at every start, and each time its window opens, it writes a small file with the place of `tessera-browser-host` into the folders where the browsers look for helpers. A file that already works, such as one from a package or Home Manager, is left alone. A Flatpak or Snap browser is kept apart from other programs and cannot reach the helper; Settings > Browsers says so. The exception is Firefox where the desktop portal can start helpers (Ubuntu's Firefox snap): Ubuntu then asks once more.
+
 ## Install on NixOS
 
 The `tessera` package ships the helper, its browser manifests and the extension. Enable the helper in Home Manager:
@@ -79,12 +83,16 @@ sudo install -m755 target/release/tessera-browser-host /usr/local/bin/
 make -C extension build install-host HOST=/usr/local/bin/tessera-browser-host
 ```
 
-`install-host` writes the manifest for Firefox, LibreWolf, Brave, Chromium and Chrome when their profile folder exists, and says which browsers it skipped (start that browser once and run it again). Edge, Vivaldi and Flatpak or Snap browsers are not covered yet. The daemon must be running, as described in [desktop.md](desktop.md); the helper finds it at `/run/tessera/tessera.sock` or at `TESSERA_SOCKET`.
+`install-host` writes the manifest for Firefox, LibreWolf, Brave, Chromium and Chrome when their profile folder exists, and says which browsers it skipped (start that browser once and run it again). Tessera Desktop does the same by itself and covers more browsers. The daemon must be running, as described in [desktop.md](desktop.md); the helper finds it at `/run/tessera/tessera.sock` or at `TESSERA_SOCKET`.
 
 ## Add the extension to the browser
 
+In Tessera Desktop, Settings > Browsers lists the browsers of the computer and says for each whether it is connected, has the extension but is not connected yet, or has none. **Add to Firefox** hands it the signed extension that comes with Tessera; Firefox asks whether to add it.
+
+For development, or until the extension is in their store:
+
 - **Brave, Chromium, Chrome:** open `brave://extensions` (or `chrome://extensions`), turn on Developer mode, choose Load unpacked and pick `extension/build/chromium`. It stays installed.
-- **Firefox:** release Firefox keeps only signed extensions. Until Tessera is signed, open `about:debugging`, choose This Firefox, Load Temporary Add-on and pick `extension/build/firefox/manifest.json`; it stays until Firefox restarts. Firefox Developer Edition, Nightly and ESR can install the unsigned package for good: set `xpinstall.signatures.required` to false in `about:config`, run `make -C extension xpi` and open `extension/build/tessera-firefox.xpi`.
+- **Firefox:** release Firefox keeps only signed extensions. To try an unsigned build, open `about:debugging`, choose This Firefox, Load Temporary Add-on and pick `extension/build/firefox/manifest.json`; it stays until Firefox restarts. Firefox Developer Edition, Nightly and ESR can install the unsigned package for good: set `xpinstall.signatures.required` to false in `about:config`, run `make -C extension xpi` and open `extension/build/tessera-firefox.xpi`.
 
 ## Security
 
@@ -100,9 +108,10 @@ make -C extension build install-host HOST=/usr/local/bin/tessera-browser-host
 ## When something does not work
 
 - No menu under a field: the browser is not paired yet, no saved login matches this site, the window is private and the browser keeps extensions out of private windows, or (for cards) the page is not https. Open the Tessera button to see which.
-- "Tessera can't be reached": the helper is not installed for this browser (see above) or the browser was not restarted after installing it.
+- "Tessera can't be reached": open Tessera Desktop once on this computer, it connects the browser. The browser needs no restart.
 - "The Tessera daemon is not running": start the daemon (`services.tessera` on NixOS).
 - "Tessera needs an update": the daemon is older than the extension.
+- A page that keeps changing without end gets no menu until the next click; the daemon notes that, without the site.
 - The daemon logs failed browser requests (without sites or values) to its journal: `journalctl -u tessera`.
 
 ## Tests
@@ -118,3 +127,7 @@ python3 extension/tests/e2e.py --host "$(command -v tessera-browser-host)" --ext
 It needs a running daemon with a vault (the test VMs after `tessera demo`) and adds and removes its own test login.
 
 The passkey logic lives in the core (`core/src/webauthn.rs`, tested against the WebAuthn specification's test vectors and passkeys the Android app made before the logic moved to the core). `extension/tests/passkeys.py` runs a small relying party that verifies registrations and sign-ins with the `fido2` library and drives Firefox (`--browser firefox`) or Brave (`--browser brave`) through creating, signing in, cancelling, the security-key fallback, a locked Tessera, a covered sheet and passkey autofill. `extension/tests/real_passkeys.py` registers and signs in on webauthn.io and passkeys.io.
+
+## Updates of the Firefox extension
+
+The extension in the package is signed by Mozilla but not listed in its store, so Firefox asks the address in `update_url` of `extension/browser/manifest.firefox.json` for newer versions. `extension/updates.py FOLDER` writes that list and the signed file next to it; the site workflow runs it. `extension/tests/signed.py --release` stops a package whose signed file is missing, unsigned or older than the source.

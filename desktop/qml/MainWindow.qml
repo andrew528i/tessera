@@ -5,13 +5,14 @@ import QtQuick.Window
 import "Groups.js" as Groups
 import "Theme.js" as ThemeJs
 import "Versions.js" as Versions
+import "Keys.js" as Shown
 
 Window {
     id: main
     objectName: "mainWindow"
     width: wantedWidth
     height: wantedHeight
-    flags: Qt.Window | Qt.CustomizeWindowHint | Qt.WindowTitleHint | Qt.WindowSystemMenuHint | Qt.WindowMinimizeButtonHint | Qt.WindowCloseButtonHint
+    flags: Qt.Window | Qt.CustomizeWindowHint | Qt.WindowTitleHint | Qt.WindowSystemMenuHint | Qt.WindowMinimizeButtonHint | Qt.WindowCloseButtonHint | (Qt.platform.os === "windows" ? Qt.MSWindowsFixedSizeDialogHint : 0)
     visible: api ? api.mainVisible && ready : false
     title: qsTr("Tessera")
     color: theme.window
@@ -185,6 +186,8 @@ Window {
     onWantedHeightChanged: Qt.callLater(fit)
     onFormChanged: Qt.callLater(fit)
     Timer { id: setupStepTimer; interval: 500 }
+    onSetupChanged: if (setup && api) { api.loadListen() }
+    function beginSetupStep() { setupStepTimer.restart() }
     function onScreen(wanted, size, start, room) {
         return Math.max(start, Math.min(wanted, start + room - size))
     }
@@ -1526,6 +1529,12 @@ Window {
     function keyboardUsed(used) { ThemeJs.state().keyboard = used }
     function userActivity() { if (api && api.touch) api.touch() }
     property bool temporaryListen: false
+    property bool networkTold: false
+    readonly property bool tellingNetwork: !networkTold && listen.permission === "asks" && !listen.enabled && !listen.managed && listenLoaded
+    function networkUnderstood() {
+        networkTold = true
+        prepareInvite()
+    }
     function openBrowsers() {
         selectSection("settings")
         settingsPage.browsersOpen = true
@@ -1533,6 +1542,7 @@ Window {
 
     function openAddDevice() {
         temporaryListen = false
+        networkTold = false
         baselineDevices = devices.slice()
         invite = null
         joiningResult = ""
@@ -1546,7 +1556,7 @@ Window {
             if (invite === null && guest === null && joiningResult.length === 0) {
                 api.addDevice("")
             }
-        } else if (!listen.managed && !temporaryListen) {
+        } else if (!listen.managed && !temporaryListen && !tellingNetwork) {
             temporaryListen = true
             api.setListen(true, true)
         }
@@ -1685,23 +1695,11 @@ Window {
     }
 
     function recordShortcutKey(event) {
-        let modifier = ""
         const mods = event.modifiers
+        const modifier = Shown.recorded((mods & Qt.MetaModifier) !== 0, (mods & Qt.ControlModifier) !== 0, (mods & Qt.AltModifier) !== 0, (mods & Qt.ShiftModifier) !== 0)
         const key = event.key
         if (key === Qt.Key_Control || key === Qt.Key_Shift || key === Qt.Key_Alt || key === Qt.Key_Meta || key === Qt.Key_Super_L || key === Qt.Key_Super_R) {
             return
-        }
-        if ((mods & Qt.MetaModifier) !== 0) {
-            modifier += "Super+"
-        }
-        if ((mods & Qt.ControlModifier) !== 0) {
-            modifier += "Ctrl+"
-        }
-        if ((mods & Qt.AltModifier) !== 0) {
-            modifier += "Alt+"
-        }
-        if ((mods & Qt.ShiftModifier) !== 0) {
-            modifier += "Shift+"
         }
         if (modifier.length === 0) {
             return

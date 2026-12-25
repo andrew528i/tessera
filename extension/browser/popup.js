@@ -328,13 +328,7 @@ async function pair() {
     start();
     return;
   }
-  const area = showState("unpaired");
-  area.replaceChildren();
-  const badge = element("span", "state-icon");
-  badge.append(icon("lock"));
-  const code = element("p", "code", `${reply.ok.code.slice(0, 3)} ${reply.ok.code.slice(3)}`);
-  code.setAttribute("aria-label", reply.ok.code.split("").join(" "));
-  area.append(badge, element("h2", null, text("pairTitle")), element("p", null, text("pairBody")), code, element("p", "hint", text("pairWaiting")));
+  showPairing(reply.ok.code);
   setTimeout(pair, 2000);
 }
 

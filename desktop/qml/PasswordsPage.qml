@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import "Groups.js" as Groups
+import "Keys.js" as Shown
 
 Item {
     id: page
@@ -98,15 +99,37 @@ Item {
         shownSteps = shownSteps.filter(step => step !== id)
         main.api.closeStep(id)
     }
+    property string askedBrowser: ""
+    readonly property var addable: extension === null ? null : (extension.found || []).find(browser => browser.installs && browser.state !== "installed") || null
     function browserStep() {
         if (extension !== null && extension.state === "installed") {
-            return { "title": qsTr("Connect your browser"), "detail": qsTr("The Tessera extension is in %1. Open it from the browser’s toolbar to connect it.").arg(extension.browsers.join(", ")), "action": qsTr("Connect") }
+            const waiting = extension.browsers.indexOf(askedBrowser) >= 0
+            return { "title": qsTr("Connect your browser"), "detail": waiting ? qsTr("Added, waiting for you to allow it.") : qsTr("The Tessera extension is in %1. Open it from the browser’s toolbar to connect it.").arg(extension.browsers.join(", ")), "action": qsTr("Connect") }
         }
-        const missing = extension !== null && extension.state === "missing"
+        if (addable === null) {
+            return { "title": qsTr("Fill passwords in your browser"), "detail": qsTr("With the Tessera extension."), "action": qsTr("Set up") }
+        }
         return {
             "title": qsTr("Fill passwords in your browser"),
-            "detail": missing ? qsTr("Install the Tessera extension for Firefox or Brave.") : qsTr("With the Tessera extension for Firefox or Brave."),
-            "action": missing ? qsTr("Install") : qsTr("Set up")
+            "detail": askedBrowser === addable.name ? qsTr("%1 asks whether to add the extension. Confirm it there.").arg(askedBrowser) : qsTr("With the Tessera extension. %1 asks you once.").arg(addable.name),
+            "action": qsTr("Add to %1").arg(addable.name)
+        }
+    }
+    function openBrowserStep() {
+        if (addable === null || extension.state === "installed") {
+            main.openBrowsers()
+        } else {
+            askedBrowser = addable.name
+            main.api.installExtension(askedBrowser)
+        }
+    }
+    Timer {
+        interval: 2000
+        repeat: true
+        running: page.visible && page.stepsWanted && page.askedBrowser.length > 0 && page.pairedBrowsers === 0
+        onTriggered: {
+            page.main.api.loadBrowsers()
+            page.main.api.lookForExtension()
         }
     }
     Timer { id: closeGuard; interval: 400 }
@@ -137,7 +160,7 @@ Item {
             main.selectSection("devices")
             main.openAddDevice()
         } else if (id === "browser") {
-            main.openBrowsers()
+            openBrowserStep()
         } else if (id === "import") {
             main.selectSection("importExport")
         } else if (id === "shortcut") {
@@ -213,7 +236,7 @@ Item {
         Rectangle {
             id: setupCard
             objectName: "nextSteps"
-            readonly property string shortcutText: main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : "Super+Shift+P"
+            readonly property string shortcutText: main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : main.settings.shortcutDefault || "Super+Shift+P"
             readonly property int room: main.height < 600 ? 1 : 3
             readonly property var offered: page.shownSteps.slice(0, room)
             readonly property bool wanted: page.stepsWanted && offered.length > 0
@@ -246,7 +269,7 @@ Item {
                         { "id": "phone", "icon": "devices", "title": qsTr("Add your phone"), "detail": qsTr("Your passwords on your phone too, kept in sync."), "action": qsTr("Add a phone") },
                         Object.assign({ "id": "browser", "icon": "globe" }, page.browserStep()),
                         { "id": "import", "icon": "transfer", "title": qsTr("Bring your passwords"), "detail": qsTr("Import them from another password manager or a browser."), "action": qsTr("Import") },
-                        { "id": "shortcut", "icon": "keyboard", "title": qsTr("Open Tessera from anywhere"), "detail": main.settings.shortcutBackend === "manual" ? qsTr("Bind a key to %1 in your desktop settings.").arg("tessera-desktop --quick") : qsTr("With %1, in any app.").arg(Groups.shownKeys(setupCard.shortcutText)), "action": main.settings.shortcutBackend === "manual" ? "" : qsTr("Turn on") },
+                        { "id": "shortcut", "icon": "keyboard", "title": qsTr("Open Tessera from anywhere"), "detail": main.settings.shortcutBackend === "manual" ? qsTr("Bind a key to %1 in your desktop settings.").arg("tessera-desktop --quick") : qsTr("With %1, in any app.").arg(Groups.shownKeys(Shown.combination(setupCard.shortcutText))), "action": main.settings.shortcutBackend === "manual" ? "" : qsTr("Turn on") },
                         { "id": "autostart", "icon": "power", "title": qsTr("Start Tessera when you log in"), "detail": qsTr("So the shortcut and the browser extension always work."), "action": qsTr("Turn on") }
                     ]
                     delegate: RowLayout {

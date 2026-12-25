@@ -441,6 +441,12 @@
   "saveNew": {
     "message": "Zapisz jako nowe"
   },
+  "connectedTitle": {
+    "message": "Ta przeglądarka jest połączona"
+  },
+  "connectedBody": {
+    "message": "Kliknij pole logowania na dowolnej stronie, a Tessera zaproponuje Twoje dane logowania. Możesz zamknąć tę stronę."
+  },
   "saveLogin": {
     "message": "Zapisz"
   },

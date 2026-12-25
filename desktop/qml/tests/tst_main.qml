@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import "../Keys.js" as Shown
 
 TestCase {
     id: testCase
@@ -274,12 +275,55 @@ TestCase {
         settle()
     }
 
+    function test_the_firewall_question_of_windows_is_told_before_it_comes() {
+        const listen = { "enabled": false, "managed": false, "address": "", "port": 7700, "permission": "asks" }
+        fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })
+        main.reloadStatus()
+        settle()
+        verify(fake.count("loadListen") > 0)
+        main.handleScreen("listen", listen)
+        press("welcomeJoinButton")
+        settle()
+        verify(named("joinNetworkMode").visible && !named("joinCodeMode").visible)
+        verify(findChild(named("joinNetworkMode"), "networkStepNote").text.indexOf("Press Allow") > 0)
+        compare(fake.count("joinStart"), 0, "nothing listens yet, so Windows does not ask yet")
+        verify(!named("joinUseLink").visible && !named("joinUseCamera").visible, "the other ways come with the code")
+        findChild(named("joinNetworkMode"), "networkStepContinue").clicked()
+        settle()
+        compare(fake.count("joinStart"), 1)
+        verify(named("joinCodeMode").visible && !named("joinNetworkMode").visible)
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        settle()
+        main.openAddDevice()
+        main.handleScreen("listen", listen)
+        settle()
+        const step = findChild(main, "addDeviceNetworkMode")
+        verify(step.visible, "adding a device tells it too")
+        compare(fake.last("setListen"), null)
+        findChild(step, "networkStepContinue").clicked()
+        settle()
+        compare(fake.last("setListen"), ["setListen", true, true])
+        verify(!step.visible)
+        main.closeAddDevice()
+    }
+
     function test_a_new_computer_shows_a_code_and_follows_the_other_device() {
         openJoin()
         main.handleScreen("join", { "stage": "waiting", "link": "TESSERA://JOIN/AE", "expires": 1, "host": null, "note": null, "detail": null, "complete": false, "reached": null })
         settle()
         verify(named("joinQr").visible && named("joinQr").width >= 150)
         verify(named("joinInstruction").visible)
+        verify(fake.count("loadListen") > 0, "the page asks whether the firewall of Windows lets others in")
+        const network = findChild(named("joinCodeMode"), "networkNote")
+        verify(!network.visible, "nothing is said when there is nothing to do")
+        const told = permission => {
+            main.handleScreen("listen", { "enabled": true, "managed": false, "address": "", "port": 7700, "permission": permission })
+            return network.visible ? network.text : ""
+        }
+        verify(told("asks").indexOf("Press Allow") > 0, network.text)
+        verify(told("blocked").indexOf("Open Windows Security") > 0, "Windows does not ask twice, so the way back is told")
+        compare(told(null), "", "the sentence leaves once Windows lets others in")
         verify(!named("joinUseCamera").visible, "no camera, no camera option")
         main.handleScreen("camera", { "present": true })
         settle()
@@ -1361,6 +1405,10 @@ TestCase {
         verify(named("shortcutChange").visible)
     }
 
+    function shownKeys(text) {
+        return text.replace(/Super\+(Shift\+|Ctrl\+)?P/, keys => Shown.combination(keys))
+    }
+
     function test_every_shortcut_state_is_one_readable_sentence_with_the_right_action() {
         main.selectSection("settings")
         const show = (changes) => {
@@ -1370,19 +1418,19 @@ TestCase {
             settle()
             return named("shortcutValue").text
         }
-        compare(show({ "shortcutState": "bound", "shortcutActive": "Super+Shift+P" }), "Super+Shift+P")
+        compare(show({ "shortcutState": "bound", "shortcutActive": "Super+Shift+P" }), shownKeys("Super+Shift+P"))
         verify(!named("shortcutRetry").visible)
         verify(named("shortcutConfigure").visible)
         compare(show({ "shortcutState": "pending" }), "Waiting for your answer in the desktop dialog…")
         verify(!named("shortcutChange").visible, "no second dialog while one waits")
         verify(!named("shortcutRetry").visible && !named("shortcutConfigure").visible)
         const reasons = {
-            "declined": "Super+Shift+P is off: the permission was declined",
-            "conflict": "Super+Shift+P is off: another program uses it",
-            "unanswered": "Super+Shift+P is off: the permission request was not answered",
-            "nokeys": "Super+Shift+P is off: the desktop keeps this shortcut without keys",
-            "stopped": "Super+Shift+P is off: the desktop stopped it",
-            "failed": "Super+Shift+P is off: the desktop could not set it up"
+            "declined": shownKeys("Super+Shift+P is off: the permission was declined"),
+            "conflict": shownKeys("Super+Shift+P is off: another program uses it"),
+            "unanswered": shownKeys("Super+Shift+P is off: the permission request was not answered"),
+            "nokeys": shownKeys("Super+Shift+P is off: the desktop keeps this shortcut without keys"),
+            "stopped": shownKeys("Super+Shift+P is off: the desktop stopped it"),
+            "failed": shownKeys("Super+Shift+P is off: the desktop could not set it up")
         }
         for (const reason in reasons) {
             compare(show({ "shortcutState": "off", "shortcutReason": reason }), reasons[reason])
@@ -1390,11 +1438,46 @@ TestCase {
         }
         press("shortcutRetry")
         compare(fake.last("setShortcut"), ["setShortcut", "Super+Shift+P"])
-        compare(show({ "shortcutState": "manual", "shortcutBackend": "manual" }), "Bind Super+Shift+P in your desktop settings")
+        compare(show({ "shortcutState": "manual", "shortcutBackend": "manual" }), shownKeys("Bind Super+Shift+P in your desktop settings"))
         verify(!named("shortcutRetry").visible, "without a shortcut service there is nothing to retry")
         compare(named("shortcutCommand").text, "tessera-desktop --quick")
-        compare(show({ "shortcutState": "off", "shortcutReason": "conflict", "shortcutBackend": "x11", "shortcutConfigurable": false }), "Super+Shift+P is off: another program uses it")
+        compare(show({ "shortcutState": "off", "shortcutReason": "conflict", "shortcutBackend": "system", "shortcutConfigurable": false }), shownKeys("Super+Shift+P is off: another program uses it"))
         verify(named("shortcutRetry").visible && !named("shortcutConfigure").visible)
+    }
+
+    function test_shortcuts_are_shown_the_way_the_computer_shows_them() {
+        compare(Shown.hint("Esc / Ctrl+D", false), "Esc / Ctrl+D")
+        compare(Shown.hint("Ctrl+Alt+1…5", true), "⌥⌘1…5")
+        compare(Shown.hint("Journal (Ctrl+Shift+A)", true), "Journal (⇧⌘A)")
+        compare(Shown.hint("Strg+Umschalt+A", true), "⇧⌘A")
+        compare(Shown.hint("Ctrl+Enter", true), "⌘↩")
+        compare(Shown.hint("Copy", true), "Copy")
+        compare(Shown.combination("Super+Ctrl+P", true), "⌃⌘P")
+        compare(Shown.combination("Super+Ctrl+P", false), Qt.platform.os === "windows" ? "Win+Ctrl+P" : "Super+Ctrl+P")
+        compare(Shown.combination("", true), "")
+        compare(Shown.recorded(true, false, false, true, false), "Super+Shift+")
+        compare(Shown.recorded(true, false, false, true, true), "Ctrl+Shift+", "Qt calls the Control key of a Mac Meta")
+        compare(Shown.recorded(false, true, true, false, true), "Super+Alt+")
+    }
+
+    function test_permissions_are_shown_only_where_the_system_has_them_and_follow_it() {
+        main.selectSection("settings")
+        settle()
+        verify(!named("permissionsCard").visible, "Linux has no such list")
+        main.selectSection("passwords")
+        fake.granted = [{ "id": "accessibility", "state": "off" }, { "id": "notifications", "state": "unasked" }]
+        main.selectSection("settings")
+        settle()
+        tryVerify(() => named("permissionsCard").visible)
+        verify(!named("permission-notifications").visible, "a permission nobody asked for yet needs no button")
+        named("permission-accessibility").clicked()
+        compare(fake.last("openPermission"), ["openPermission", "accessibility"])
+        fake.granted = [{ "id": "accessibility", "state": "granted" }, { "id": "notifications", "state": "denied" }]
+        tryVerify(() => !named("permission-accessibility").visible, 4000, "a permission given in the system settings is noticed")
+        verify(named("permission-notifications").visible)
+        fake.granted = [{ "id": "accessibility", "state": "off" }, { "id": "notifications", "state": "denied" }]
+        tryVerify(() => named("permission-accessibility").visible, 4000, "and so is one that was taken back")
+        fake.granted = []
     }
 
     function test_recording_a_shortcut_never_keeps_the_keyboard() {
@@ -1422,7 +1505,7 @@ TestCase {
         settle()
         main.selectSection("settings")
         settle()
-        compare(named("shortcutValue").text, "Super+Shift+P")
+        compare(named("shortcutValue").text, shownKeys("Super+Shift+P"))
         verify(named("shortcutChange").visible)
         verify(!named("shortcutRemove").visible)
         press("shortcutChange")
@@ -1435,10 +1518,11 @@ TestCase {
         keyClick(Qt.Key_W, Qt.ControlModifier)
         verify(main.visible, "the window's own shortcuts wait while a shortcut is recorded")
         keyClick(Qt.Key_P, Qt.ControlModifier | Qt.MetaModifier)
-        compare(named("shortcutValue").text, "Super+Ctrl+P", "the recorder spells the logo key Super")
+        compare(named("shortcutValue").text, shownKeys("Super+Ctrl+P"), "the recorder spells the logo key Super")
         keyClick(Qt.Key_P, Qt.ControlModifier)
         keyClick(Qt.Key_Enter)
-        compare(fake.last("setShortcut"), ["setShortcut", "Ctrl+P"])
+        const kept = Qt.platform.os === "osx" ? "Super+P" : "Ctrl+P"
+        compare(fake.last("setShortcut"), ["setShortcut", kept])
         verify(!main.recordingShortcut)
         fake.prefs = Object.assign({}, fake.prefs, { "shortcutState": "bound", "shortcutActive": "Ctrl+P" })
         fake.commit()
@@ -1452,7 +1536,7 @@ TestCase {
         keyClick(Qt.Key_K, Qt.AltModifier)
         keyClick(Qt.Key_Escape)
         verify(!main.recordingShortcut)
-        compare(fake.last("setShortcut"), ["setShortcut", "Ctrl+P"], "escape keeps the old shortcut")
+        compare(fake.last("setShortcut"), ["setShortcut", kept], "escape keeps the old shortcut")
         press("shortcutChange")
         settle()
         press("shortcutRemove")
@@ -2061,18 +2145,24 @@ TestCase {
         fake.screenReady("browsers", "[]")
         settle()
         verify(!named("nextSteps").visible, "nothing is offered before every answer is there")
-        answerSteps([{ "fingerprint": "p", "name": "Pixel", "kind": "mobile" }], [], { "state": "missing" })
+        answerSteps([{ "fingerprint": "p", "name": "Pixel", "kind": "mobile" }], [], { "state": "missing", "browsers": [], "found": [{ "name": "Firefox", "state": "missing", "installs": true }] })
         tryVerify(() => named("nextSteps").visible, 3000, "the card is offered " + JSON.stringify(main.settings))
         compare(named("nextStepsTitle").text, "Next steps")
         compare(shownSteps(), ["browser", "shortcut", "autostart"], "a vault with a phone is not offered one")
         const texts = () => descendants(named("nextStep:browser")).map(item => item.text).filter(text => text)
-        verify(texts().indexOf("Install the Tessera extension for Firefox or Brave.") >= 0, JSON.stringify(texts()))
+        verify(texts().indexOf("With the Tessera extension. Firefox asks you once.") >= 0, JSON.stringify(texts()))
+        press("nextStepAction:browser")
+        compare(fake.last("installExtension"), ["installExtension", "Firefox"], "one press hands the extension to the browser")
+        verify(texts().indexOf("Firefox asks whether to add the extension. Confirm it there.") >= 0, JSON.stringify(texts()))
         fake.screenReady("extension", JSON.stringify({ "state": "unknown" }))
         settle()
-        verify(!texts().some(text => /install/i.test(text)), "an unknown state claims nothing: " + JSON.stringify(texts()))
+        verify(texts().indexOf("With the Tessera extension.") >= 0 && !texts().some(text => /Add to/.test(text)), "an unknown state claims nothing: " + JSON.stringify(texts()))
         fake.screenReady("extension", JSON.stringify({ "state": "installed", "browsers": ["Firefox", "Brave"] }))
         settle()
-        verify(texts().indexOf("Connect") >= 0 && texts().some(text => text.indexOf("is in Firefox, Brave.") > 0), JSON.stringify(texts()))
+        verify(texts().indexOf("Connect") >= 0 && texts().indexOf("Added, waiting for you to allow it.") >= 0, JSON.stringify(texts()))
+        fake.screenReady("extension", JSON.stringify({ "state": "installed", "browsers": ["Brave"] }))
+        settle()
+        verify(texts().some(text => text.indexOf("is in Brave.") > 0), JSON.stringify(texts()))
         fake.screenReady("browsers", "[{\"id\": \"1\", \"name\": \"Firefox\"}]")
         settle()
         verify(!named("nextStep:browser").visible, "a paired browser is not offered again")
@@ -2578,14 +2668,14 @@ TestCase {
         const addHint = findChild(add, "buttonHintLoader")
         tryVerify(() => addHint.item && addHint.item.opened, 3000)
         compare(findChild(addHint.item.contentItem, "hintLabel").text, "New entry")
-        compare(findChild(addHint.item.contentItem, "hintKeys").text, "Ctrl+N")
-        compare(add.Accessible.description, "Ctrl+N")
+        compare(findChild(addHint.item.contentItem, "hintKeys").text, Shown.hint("Ctrl+N"))
+        compare(add.Accessible.description, Shown.hint("Ctrl+N"))
         const lock = named("sidebarLockButton")
         mouseMove(lock, lock.width / 2, lock.height / 2)
         verify(!addHint.active, "the hint leaves with the pointer")
         const lockHint = findChild(lock, "buttonHintLoader")
         tryVerify(() => lockHint.item && lockHint.item.opened, 3000)
-        compare(findChild(lockHint.item.contentItem, "hintKeys").text, "Ctrl+L")
+        compare(findChild(lockHint.item.contentItem, "hintKeys").text, Shown.hint("Ctrl+L"))
         const sync = named("sidebarSyncButton")
         mouseMove(sync, sync.width / 2, sync.height / 2)
         const syncHint = findChild(sync, "buttonHintLoader")
@@ -2928,7 +3018,7 @@ TestCase {
     function test_every_settings_label_starts_on_the_same_x() {
         main.selectSection("settings")
         settle()
-        const labels = ["Shortcut", "Start at login", "Show icon in the tray", "Language", "Quit Tessera", "Lock after", "Lock when the screen locks or the computer sleeps", "Clear copied passwords after", "Change master password"]
+        const labels = ["Shortcut", "Start at login", Qt.platform.os === "osx" ? "Show icon in the menu bar" : "Show icon in the tray", "Language", "Quit Tessera", "Lock after", "Lock when the screen locks or the computer sleeps", "Clear copied passwords after", "Change master password"]
         let expected = -1
         for (const text of labels) {
             let found = null
@@ -4097,7 +4187,7 @@ TestCase {
             const bottom = code.mapToItem(main.contentItem, 0, code.height).y
             verify(code.width >= 280 && code.width <= 340, "the code is large enough for a weak camera and stays inside the column at " + size + ": " + code.width)
             verify(bottom <= main.height, "the whole code is visible without scrolling at " + size)
-            verify(named("joinInstruction").width <= named("welcomeJoin").width + 0.5, "the instruction stays inside the column at " + size)
+            verify(named("joinInstruction").width <= named("welcomeJoin").width + 0.5, "the instruction stays inside the column at " + size + ": " + named("joinInstruction").width + " in " + named("welcomeJoin").width)
         }
         main.welcomeMode = "choices"
         main.width = 980

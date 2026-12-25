@@ -441,6 +441,12 @@
   "saveNew": {
     "message": "Guardar como nuevo"
   },
+  "connectedTitle": {
+    "message": "Este navegador está conectado"
+  },
+  "connectedBody": {
+    "message": "Haz clic en un campo de inicio de sesión de cualquier sitio web y Tessera te ofrecerá tus datos. Puedes cerrar esta página."
+  },
   "saveLogin": {
     "message": "Guardar"
   },

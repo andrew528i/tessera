@@ -1,11 +1,11 @@
 use std::io::{Read, Write};
-use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::sync::Arc;
 
 use signature::Signer;
 use ssh_key::PrivateKey;
 use ssh_key::encoding::Encode;
+use tessera_api::local::{Stream, User};
 use tessera_core::item::field;
 use tessera_core::{Kind, Vault};
 use zeroize::Zeroizing;
@@ -26,11 +26,11 @@ pub struct Identity {
     comment: String,
 }
 
-pub fn listen(shared: Arc<Shared>, path: &Path, owner: u32) -> std::io::Result<()> {
+pub fn listen(shared: Arc<Shared>, path: &Path, owner: User) -> std::io::Result<()> {
     local::accept(path, owner, "agent", move |stream| serve(&shared, stream))
 }
 
-fn serve(shared: &Shared, mut stream: UnixStream) {
+fn serve(shared: &Shared, mut stream: Stream) {
     while let Some(message) = read_message(&mut stream) {
         let reply = respond(&message, || identities(shared)).unwrap_or_else(|| vec![FAILURE]);
         let mut framed = Zeroizing::new(Vec::with_capacity(reply.len() + 4));

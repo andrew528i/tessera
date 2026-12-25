@@ -1,59 +1,67 @@
-#[cfg(target_os = "linux")]
-pub mod atspi;
-#[cfg(target_os = "linux")]
-pub mod autostart;
-#[cfg(target_os = "linux")]
-pub mod browsers;
-#[cfg(target_os = "linux")]
-pub mod camera;
-#[cfg(target_os = "linux")]
-pub mod file_dialog;
-#[cfg(target_os = "linux")]
-pub mod guard;
-#[cfg(target_os = "linux")]
-mod keymap;
-#[cfg(target_os = "linux")]
-mod linux;
-#[cfg(target_os = "linux")]
 pub mod shortcut;
-#[cfg(target_os = "linux")]
-mod typing;
-#[cfg(target_os = "linux")]
-pub mod x11;
 
 #[cfg(target_os = "linux")]
-pub use linux::{
-    Desktop, hand_over, hold_focus_on_kwin, import_totp, newer_install, notify, notify_open, on_vpn, open_running, quick_running, raise_on_kwin, raise_quick_on_kwin, raise_running, register_app, release_focus_on_kwin, running,
-    screenshot, show_running, still_active, system_dark, tray_action, tried_install, uptime,
+#[path = "linux/mod.rs"]
+mod system;
+#[cfg(windows)]
+#[path = "windows/mod.rs"]
+mod system;
+#[cfg(target_os = "macos")]
+#[path = "macos/mod.rs"]
+mod system;
+
+use std::sync::{Arc, OnceLock};
+
+pub use system::{
+    DEFAULT_SHORTCUT, Desktop, Typer, autostart, browser_apps, cache_dir, camera, config_dir, confirm_quit, file_dialog, guard, hold_focus, import_totp, newer_install, notify, notify_open, on_vpn, open_permission, open_running,
+    permissions, quick_running, quit_running, raise_main, raise_quick, raise_running, register_app, release_focus, running, screenshot, show_running, still_active, system_dark, tried_install,
 };
 #[cfg(target_os = "linux")]
-pub use typing::Typer;
+pub use system::uptime;
+
+#[cfg(not(target_os = "linux"))]
+pub fn uptime() -> std::time::Duration {
+    static STARTED: OnceLock<std::time::Instant> = OnceLock::new();
+    STARTED.get_or_init(std::time::Instant::now).elapsed()
+}
+
+type Sink = Arc<dyn Fn(Event) + Send + Sync>;
+
+static SINK: OnceLock<Sink> = OnceLock::new();
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TypeFailure {
     pub message: String,
     pub offer_copy: bool,
+    pub permission: bool,
     pub focus_lost: bool,
 }
 
 impl TypeFailure {
     pub fn stop(message: String) -> Self {
-        Self { message, offer_copy: false, focus_lost: false }
+        Self { message, offer_copy: false, permission: false, focus_lost: false }
     }
 
     pub fn offer(message: String) -> Self {
-        Self { message, offer_copy: true, focus_lost: false }
+        Self { message, offer_copy: true, permission: false, focus_lost: false }
     }
 
-    pub fn focus_lost(message: String) -> Self {
-        Self { message, offer_copy: true, focus_lost: true }
+    #[cfg(target_os = "macos")]
+    pub fn permission(message: String) -> Self {
+        Self { message, offer_copy: true, permission: true, focus_lost: false }
+    }
+
+    pub fn window_changed() -> Self {
+        Self { message: crate::native::tr("Window changed during Auto-Type. Typing stopped."), offer_copy: true, permission: false, focus_lost: true }
     }
 }
 
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub enum Event {
     Show,
     Quick,
     Close,
+    Quit,
     Target { window: String, caption: String, class: String, desktop: String, external: bool },
     ImportTotp(String),
     OpenFile(String),
@@ -65,7 +73,19 @@ pub enum Event {
     ReducedMotion(bool),
     SystemDark(Option<bool>),
     QuickDeactivated,
+    #[cfg_attr(target_os = "linux", allow(dead_code))]
+    TypingAllowed,
     Activation(String),
+}
+
+pub fn typeable(character: char) -> bool {
+    character == '\n' || character == '\t' || !character.is_control()
+}
+
+pub fn tray_action(id: &str) {
+    if let Some(sink) = SINK.get() {
+        sink(Event::Tray(id.to_owned()));
+    }
 }
 
 pub fn tray_available() -> bool {
@@ -87,4 +107,15 @@ pub fn tray_hide() {
         return;
     }
     crate::native::ffi::tray_hide();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn control_characters_are_refused_rather_than_typed_as_keys() {
+        assert!(typeable('\n') && typeable('\t') && typeable('a') && typeable('я') && typeable('€'));
+        assert!(!typeable('\u{0000}') && !typeable('\u{0007}') && !typeable('\u{007f}') && !typeable('\u{0085}'));
+    }
 }

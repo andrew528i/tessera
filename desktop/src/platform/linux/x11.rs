@@ -8,9 +8,9 @@ use x11rb::protocol::xproto::{Atom, AtomEnum, ConnectionExt, KeyButMask, Window}
 use x11rb::protocol::xtest::ConnectionExt as XtestExt;
 use x11rb::rust_connection::RustConnection;
 
-use super::TypeFailure;
 use super::keymap::keysym;
-use super::typing::{caps_lock_refused, focused_blocking, runtime_file, window_changed, write_private};
+use super::typing::{caps_lock_refused, focused_blocking, runtime_file, write_private};
+use crate::platform::TypeFailure;
 
 const KEY_PRESS: u8 = 2;
 const KEY_RELEASE: u8 = 3;
@@ -123,7 +123,7 @@ pub fn type_text(text: &str, live: &impl Fn() -> bool, allowed: &impl Fn() -> bo
             break;
         }
         if !allowed() {
-            typed = Err(window_changed());
+            typed = Err(TypeFailure::window_changed());
             break;
         }
         let symbol = keysym(character);

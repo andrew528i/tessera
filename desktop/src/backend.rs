@@ -67,7 +67,7 @@ pub mod qobject {
         fn error_shown(self: Pin<&mut Backend>, message: QString);
         #[qsignal]
         #[cxx_name = "typingFailed"]
-        fn typing_failed(self: Pin<&mut Backend>, message: QString, offer_copy: bool, secret: bool);
+        fn typing_failed(self: Pin<&mut Backend>, message: QString, offer_copy: bool, secret: bool, permission: bool);
         #[qsignal]
         #[cxx_name = "copyWithdrawn"]
         fn copy_withdrawn(self: Pin<&mut Backend>);
@@ -488,11 +488,11 @@ pub mod qobject {
         #[cxx_name = "closeStep"]
         fn close_step(self: Pin<&mut Backend>, step: &QString);
         #[qinvokable]
-        #[cxx_name = "lookForBrowsersApart"]
-        fn look_for_browsers_apart(self: Pin<&mut Backend>);
-        #[qinvokable]
         #[cxx_name = "lookForExtension"]
         fn look_for_extension(self: Pin<&mut Backend>);
+        #[qinvokable]
+        #[cxx_name = "installExtension"]
+        fn install_extension(self: Pin<&mut Backend>, browser: &QString);
         #[qinvokable]
         #[cxx_name = "applySettings"]
         fn apply_settings(self: Pin<&mut Backend>);
@@ -646,6 +646,12 @@ pub mod qobject {
         #[cxx_name = "changePassword"]
         fn change_password(self: Pin<&mut Backend>, current: &QString, fresh: &QString, confirm: &QString);
         #[qinvokable]
+        #[cxx_name = "permissionsJson"]
+        fn permissions_json(self: &Backend) -> QString;
+        #[qinvokable]
+        #[cxx_name = "openPermission"]
+        fn open_permission(self: &Backend, id: &QString);
+        #[qinvokable]
         #[cxx_name = "createHiddenSpace"]
         fn create_hidden_space(self: Pin<&mut Backend>, hidden: &QString, confirm: &QString);
         #[qinvokable]
@@ -701,12 +707,8 @@ impl Clock for SystemClock {
 
 impl Default for BackendRust {
     fn default() -> Self {
-        let socket = std::env::var_os("TESSERA_SOCKET").map_or_else(|| tessera_api::DEFAULT_SOCKET.into(), std::path::PathBuf::from);
-        let cache = std::env::var_os("XDG_CACHE_HOME")
-            .map(std::path::PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|home| std::path::PathBuf::from(home).join(".cache")))
-            .unwrap_or_else(std::env::temp_dir)
-            .join("tessera-desktop");
+        let socket = std::env::var_os("TESSERA_SOCKET").map_or_else(tessera_api::default_socket, std::path::PathBuf::from);
+        let cache = platform::cache_dir();
         let clock = Box::new(SystemClock);
         let directory = crate::settings::config_dir();
         let preferences = crate::settings::load(&directory);
@@ -840,34 +842,37 @@ impl Backend {
                 native::use_activation_token(&QString::from(token.as_str()));
                 return;
             }
+            Event::Tray(ref id) if id == "quit" && !platform::confirm_quit() => return,
             Event::Open(ref token) if !token.is_empty() => native::use_activation_token(&QString::from(token.as_str())),
             _ => {}
         }
         let setup = matches!(event, Event::Show | Event::Quick) && self.rust().controller.needs_setup();
         let opened = matches!(event, Event::Open(_)) || setup;
         if matches!(event, Event::Show | Event::Quick | Event::Open(_)) {
-            std::thread::spawn(platform::browsers::connect);
+            std::thread::spawn(platform::browser_apps::connect);
         }
         let behind = matches!(event, Event::Quick) && *self.window_visible() && !*self.window_active();
         self.as_mut().drive(move |controller| match event {
             Event::Show => controller.show(),
             Event::Quick => controller.quick(),
             Event::Close => controller.close(),
+            Event::Quit => controller.quit(),
             Event::Target { window, caption, class, desktop, external } => controller.target_changed(window, caption, class, desktop, external),
             Event::ImportTotp(uri) => controller.import_totp(&uri),
             Event::OpenFile(path) => controller.open_import(path),
             Event::Locked => controller.screen_locked(),
             Event::Tray(id) => controller.tray_action(&id),
             Event::Open(_) => controller.open_main(String::new()),
+            Event::TypingAllowed => controller.typing_allowed(),
             Event::ShortcutStatus(token, status) => controller.shortcut_changed(token, status),
             Event::FocusFollowsMouse(_) | Event::ReducedMotion(_) | Event::SystemDark(_) | Event::QuickDeactivated | Event::Activation(_) => {}
         });
         if opened {
             native::use_activation_token(&QString::default());
-            platform::raise_on_kwin();
+            platform::raise_main();
         }
         if behind && *self.window_visible() {
-            platform::raise_quick_on_kwin();
+            platform::raise_quick();
         }
     }
 
@@ -914,8 +919,8 @@ impl Backend {
                 native::clear_clipboard_if(&QString::from(value.as_str()));
             }
             Effect::Type { text, expected, valid_until } => self.type_text(text, expected, valid_until),
-            Effect::HoldFocus { window, typing } => platform::hold_focus_on_kwin(&window, typing),
-            Effect::ReleaseFocus => platform::release_focus_on_kwin(),
+            Effect::HoldFocus { window, typing } => platform::hold_focus(&window, typing),
+            Effect::ReleaseFocus => platform::release_focus(),
             Effect::CancelTyping => self.rust().typer.cancel(),
             Effect::OpenUrl(url) => native::open_url(&QString::from(&url)),
             Effect::HandOver(command) => {
@@ -1043,7 +1048,7 @@ impl Backend {
             Update::Screen { screen, data } => self.screen_ready(text(screen), text(&data)),
             Update::ScreenFailed { screen } => self.screen_failed(text(screen)),
             Update::UndoAvailable(available) => self.as_mut().set_undo_available(available),
-            Update::TypingFailed { message, offer_copy, secret } => self.typing_failed(text(&crate::native::tr(&message)), offer_copy, secret),
+            Update::TypingFailed { message, offer_copy, secret, permission } => self.typing_failed(text(&crate::native::tr(&message)), offer_copy, secret, permission),
             Update::WithdrawCopy => self.copy_withdrawn(),
             Update::Throttled(seconds) => {
                 let message = if seconds > 0 { crate::native::trn("Too many wrong passwords. Try again in %1 s", &[&seconds.to_string()]) } else { String::new() };
@@ -1057,12 +1062,12 @@ impl Backend {
         if let Some(shortcut) = self.as_mut().rust_mut().shortcut.take() {
             shortcut.stop();
         }
-        let Some(connection) = self.rust().desktop.as_ref().map(Desktop::connection) else {
+        let Some(hand_over) = self.rust().desktop.as_ref().map(Desktop::hand_over) else {
             return;
         };
         let thread = self.qt_thread();
         thread::spawn(move || {
-            let handed = platform::hand_over(&connection, &command);
+            let handed = hand_over(&command);
             let queued = thread.queue(move |backend| match handed {
                 Ok(()) => native::quit(),
                 Err(error) => {
@@ -1443,10 +1448,11 @@ impl qobject::Backend {
         let capabilities = crate::platform::shortcut::capabilities();
         let value = serde_json::json!({
             "shortcut": settings.shortcut,
+            "shortcutDefault": crate::settings::DEFAULT_SHORTCUT,
             "shortcutManaged": settings.shortcut_managed,
             "shortcutBackend": match capabilities.backend {
                 crate::platform::shortcut::Backend::Portal => "portal",
-                crate::platform::shortcut::Backend::X11 => "x11",
+                crate::platform::shortcut::Backend::System => "system",
                 crate::platform::shortcut::Backend::Manual => "manual",
             },
             "shortcutState": self.rust().controller.shortcut_state,
@@ -1575,7 +1581,17 @@ impl qobject::Backend {
     }
 
     pub fn quit_app(self: Pin<&mut Self>) {
-        self.drive(Controller::quit);
+        if platform::confirm_quit() {
+            self.drive(Controller::quit);
+        }
+    }
+
+    pub fn permissions_json(&self) -> QString {
+        QString::from(&Value::from(platform::permissions()).to_string())
+    }
+
+    pub fn open_permission(&self, id: &QString) {
+        platform::open_permission(&id.to_string());
     }
 
     pub fn generate_and_copy(self: Pin<&mut Self>) {
@@ -1676,12 +1692,13 @@ impl qobject::Backend {
         self.drive(move |controller| controller.close_step(step));
     }
 
-    pub fn look_for_browsers_apart(self: Pin<&mut Self>) {
-        self.drive(Controller::look_for_browsers_apart);
-    }
-
     pub fn look_for_extension(self: Pin<&mut Self>) {
         self.drive(Controller::look_for_extension);
+    }
+
+    pub fn install_extension(self: Pin<&mut Self>, browser: &QString) {
+        let browser = browser.to_string();
+        self.drive(move |controller| controller.install_extension(browser));
     }
 
     pub fn apply_settings(self: Pin<&mut Self>) {

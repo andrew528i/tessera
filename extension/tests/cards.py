@@ -12,7 +12,7 @@ import time
 import urllib.parse
 import urllib.request
 
-from e2e import MENU, Daemon, Marionette, Quiet, create, firefox_profile, install_manifests, wait
+from e2e import MENU, Daemon, Marionette, Quiet, add_extension, create, firefox_profile, install_manifests, wait
 from real_sites import CHROMIUM_ID, Chromium, Firefox, WebSocket, box, devtools_ready, pair_firefox
 
 PORT = 8776
@@ -372,7 +372,7 @@ def main():
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={**os.environ, "TESSERA_SOCKET": arguments.socket, "MOZ_HEADLESS": "1", "MOZ_HEADLESS_WIDTH": "1280", "MOZ_HEADLESS_HEIGHT": "860"})
             m = Marionette(2832)
             m.call("WebDriver:NewSession", capabilities={})
-            m.call("Addon:Install", path=arguments.extension, temporary=True)
+            add_extension(m, arguments.extension)
             time.sleep(2)
             pair_firefox(m, desk)
             browser = Firefox(m)

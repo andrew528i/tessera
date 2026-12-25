@@ -18,7 +18,9 @@ Item {
     property real codeHeight: 0
     readonly property int submitHeight: embedded ? 38 : theme.controlHeight
     readonly property int textAlignment: embedded ? Text.AlignLeft : Text.AlignHCenter
-    readonly property string shownMode: arriving ? "progress" : mode
+    property bool told: false
+    readonly property bool telling: !told && !arriving && main.listen.permission === "asks"
+    readonly property string shownMode: arriving ? "progress" : telling ? "network" : mode
     signal backRequested()
 
     function goBack() {
@@ -29,9 +31,14 @@ Item {
         }
     }
     function start() {
+        told = true
         main.join = ({})
         main.api.joinStart()
         main.api.lookForCamera()
+    }
+    function goOn() {
+        main.beginSetupStep()
+        start()
     }
     function startOver() {
         main.join = ({})
@@ -74,7 +81,11 @@ Item {
 
     onActiveChanged: {
         if (active) {
-            start()
+            told = false
+            main.api.loadListen()
+            if (!telling) {
+                start()
+            }
         } else {
             clear()
             main.api.joinStop()
@@ -96,13 +107,13 @@ Item {
     Timer {
         interval: 700
         repeat: true
-        running: page.active && page.stage !== "failed" && page.stage !== "joined"
+        running: page.active && !page.telling && page.stage !== "failed" && page.stage !== "joined"
         onTriggered: page.main.api.joinStatus()
     }
     Timer {
         interval: 5000
         repeat: true
-        running: page.active && page.mode === "code" && !page.arriving
+        running: page.active && !page.telling && page.mode === "code" && !page.arriving
         onTriggered: page.main.api.lookForCamera()
     }
     Timer {
@@ -154,6 +165,14 @@ Item {
                 font.weight: Font.DemiBold
             }
 
+            NetworkStep {
+                objectName: "joinNetworkMode"
+                visible: page.shownMode === "network"
+                main: page.main
+                buttonHeight: page.submitHeight
+                onUnderstood: page.goOn()
+            }
+
             ColumnLayout {
                 objectName: "joinCodeMode"
                 visible: page.shownMode === "code"
@@ -171,6 +190,12 @@ Item {
                     text: qsTr("On your phone or another device that already has your vault, open Devices, choose Add a device and scan this code.")
                     color: theme.windowText
                     font.pixelSize: theme.fontBody
+                }
+                NetworkNote {
+                    id: networkLine
+                    main: page.main
+                    visible: sentence.length > 0 && instruction.visible
+                    horizontalAlignment: page.textAlignment
                 }
                 Label {
                     id: noteLine
@@ -197,7 +222,7 @@ Item {
                         codeObjectName: "joinQr"
                         name: qsTr("Code to scan with the device that has your vault")
                         rows: page.join.link && page.main.api ? page.main.api.qrMatrix(page.join.link) : ""
-                        limit: page.embedded ? Math.min(320, page.width - 2 * theme.spaceHuge) : Math.max(200, Math.min(400, page.height - 220 - instruction.implicitHeight - (noteLine.visible ? noteLine.implicitHeight + theme.spaceL : 0)))
+                        limit: page.embedded ? Math.min(320, page.width - 2 * theme.spaceHuge) : Math.max(200, Math.min(400, page.height - 220 - instruction.implicitHeight - (networkLine.visible ? networkLine.implicitHeight + theme.spaceL : 0) - (noteLine.visible ? noteLine.implicitHeight + theme.spaceL : 0)))
                     }
                     TesseraBusyIndicator {
                         visible: page.stage === "starting"
@@ -366,7 +391,7 @@ Item {
                 id: ways
                 objectName: "joinWays"
                 readonly property var shown: [bottomBack, useCamera, useLink].filter(button => button.visible)
-                visible: !page.arriving
+                visible: !page.arriving && !(page.telling && page.embedded)
                 Layout.alignment: Qt.AlignHCenter
                 columns: shown.reduce((sum, button) => sum + button.implicitWidth + columnSpacing, -columnSpacing) <= column.width ? 3 : 1
                 columnSpacing: theme.spaceM
@@ -385,7 +410,7 @@ Item {
                     id: useCamera
                     objectName: "joinUseCamera"
                     Layout.alignment: Qt.AlignHCenter
-                    visible: page.mode === "code" && page.main.camera.present === true
+                    visible: page.shownMode === "code" && page.main.camera.present === true
                     variant: "quiet"
                     iconName: "camera"
                     text: qsTr("Scan with the camera")
@@ -395,7 +420,7 @@ Item {
                     id: useLink
                     objectName: "joinUseLink"
                     Layout.alignment: Qt.AlignHCenter
-                    visible: page.mode === "code"
+                    visible: page.shownMode === "code"
                     variant: "quiet"
                     text: qsTr("Use a link")
                     onClicked: {

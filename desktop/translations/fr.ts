@@ -573,24 +573,6 @@
 <context>
     <name>BrowsersPage</name>
     <message>
-        <location filename="../qml/BrowsersPage.qml" line="33" />
-        <source>%1 is installed as a %2, which keeps it apart from other programs, so Tessera cannot connect to it. Install %1 in the ordinary way to use Tessera in it.</source>
-        <translation>%1 est installé sous forme de %2, ce qui l’isole des autres programmes&#x202f;: Tessera ne peut donc pas s’y connecter. Installez %1 de la manière habituelle pour y utiliser Tessera.</translation>
-    </message>
-    <message>
-        <source>The Tessera extension is in %1. Open it from the browser’s toolbar, and Tessera asks here whether to allow it.</source>
-        <translation>L’extension Tessera est dans %1. Ouvrez-la depuis la barre d’outils du navigateur, et Tessera demandera ici si vous l’autorisez.</translation>
-    </message>
-    <message>
-        <source>How to install it</source>
-        <translation>Comment l’installer</translation>
-    </message>
-    <message>
-        <location filename="../qml/BrowsersPage.qml" line="+23" />
-        <source>Paired %1</source>
-        <translation>Appairé le %1</translation>
-    </message>
-    <message>
         <location line="+27" />
         <source>Browser removed: %1</source>
         <translation>Navigateur supprimé : %1</translation>
@@ -607,11 +589,6 @@
         <translation>Navigateurs</translation>
     </message>
     <message>
-        <location line="+19" />
-        <source>To pair another browser, open the Tessera extension in it.</source>
-        <translation>Pour appairer un autre navigateur, ouvrez-y l&apos;extension Tessera.</translation>
-    </message>
-    <message>
         <location line="+67" />
         <location line="+56" />
         <source>Remove</source>
@@ -621,11 +598,6 @@
         <location line="-55" />
         <source>Remove %1</source>
         <translation>Retirer %1</translation>
-    </message>
-    <message>
-        <location line="+32" />
-        <source>No browsers are paired. Open the Tessera extension in your browser to pair it.</source>
-        <translation>Aucun navigateur n&apos;est appairé. Ouvrez l&apos;extension Tessera dans votre navigateur pour l&apos;appairer.</translation>
     </message>
     <message>
         <location line="+9" />
@@ -651,6 +623,54 @@
         <location line="+3" />
         <source>Cancel</source>
         <translation>Annuler</translation>
+    </message>
+    <message>
+        <location filename="../qml/BrowsersPage.qml" line="+1"/>
+        <source>The extension is there. Open it from the browser’s toolbar to connect it.</source>
+        <translation>L’extension est là. Ouvrez-la depuis la barre d’outils du navigateur pour le connecter.</translation>
+    </message>
+    <message>
+        <location filename="../qml/BrowsersPage.qml" line="+1"/>
+        <source>Tessera fills passwords in the browsers that are connected here.</source>
+        <translation>Tessera remplit les mots de passe dans les navigateurs connectés ici.</translation>
+    </message>
+    <message>
+        <location filename="../qml/BrowsersPage.qml" line="+1"/>
+        <source>The extension is no longer in this browser.</source>
+        <translation>L’extension n’est plus dans ce navigateur.</translation>
+    </message>
+    <message>
+        <location filename="../qml/BrowsersPage.qml" line="33" />
+        <source>%1 is installed as a %2, which keeps it apart from other programs, so Tessera cannot connect to it. Install %1 in the ordinary way to use Tessera in it.</source>
+        <translation>%1 est installé sous forme de %2, ce qui l’isole des autres programmes&#x202f;: Tessera ne peut donc pas s’y connecter. Installez %1 de la manière habituelle pour y utiliser Tessera.</translation>
+    </message>
+    <message>
+        <source>Added, waiting for you to allow it.</source>
+        <translation>Ajoutée, en attente de votre accord.</translation>
+    </message>
+    <message>
+        <source>%1 asks whether to add the extension. Confirm it there.</source>
+        <translation>%1 demande s’il faut ajouter l’extension. Confirmez-le là-bas.</translation>
+    </message>
+    <message>
+        <source>Tessera fills passwords here once the extension is added.</source>
+        <translation>Tessera remplira ici les mots de passe dès que l’extension sera ajoutée.</translation>
+    </message>
+    <message>
+        <source>The extension for this browser is coming.</source>
+        <translation>L’extension pour ce navigateur arrive.</translation>
+    </message>
+    <message>
+        <source>Connected since %1</source>
+        <translation>Relié depuis le %1</translation>
+    </message>
+    <message>
+        <source>Add to %1</source>
+        <translation>Ajouter à %1</translation>
+    </message>
+    <message>
+        <source>No browser was found on this computer. Tessera looks again when you come back to this page.</source>
+        <translation>Aucun navigateur n’a été trouvé sur cet ordinateur. Tessera cherchera de nouveau quand vous reviendrez sur cette page.</translation>
     </message>
 </context>
 <context>
@@ -1939,6 +1959,11 @@
         <location line="+10" />
         <source>Got it</source>
         <translation>Compris</translation>
+    </message>
+    <message>
+        <location filename="../qml/FirewallNote.qml" line="+1" />
+        <source>To let them in, open Windows Security, choose Firewall &amp; network protection, then Allow an app through firewall, and tick both boxes of Tessera.</source>
+        <translation>Pour les laisser entrer, ouvrez Sécurité Windows, choisissez Pare-feu et protection du réseau, puis Autoriser une application via le pare-feu, et cochez les deux cases de Tessera.</translation>
     </message>
 </context>
 <context>
@@ -4949,6 +4974,11 @@
         <source>History</source>
         <translation>Historique</translation>
     </message>
+    <message>
+        <location filename="../qml/Overlay.qml" line="+1" />
+        <source>Open settings</source>
+        <translation>Ouvrir les réglages</translation>
+    </message>
 </context>
 <context>
     <name>OverlayButton</name>
@@ -5030,14 +5060,6 @@
     <message>
         <source>Connect</source>
         <translation>Connecter</translation>
-    </message>
-    <message>
-        <source>With the Tessera extension for Firefox or Brave.</source>
-        <translation>Avec l’extension Tessera pour Firefox ou Brave.</translation>
-    </message>
-    <message>
-        <source>Install</source>
-        <translation>Installer</translation>
     </message>
     <message>
         <location line="+29" />
@@ -5246,10 +5268,6 @@
         <translation>Importez-les depuis un autre gestionnaire de mots de passe ou un navigateur.</translation>
     </message>
     <message>
-        <source>Install the Tessera extension for Firefox or Brave.</source>
-        <translation>Installez l’extension Tessera pour Firefox ou Brave.</translation>
-    </message>
-    <message>
         <source>Next steps</source>
         <translation>Étapes suivantes</translation>
     </message>
@@ -5288,6 +5306,26 @@
     <message>
         <source>Import</source>
         <translation>Importer</translation>
+    </message>
+    <message>
+        <source>Added, waiting for you to allow it.</source>
+        <translation>Ajoutée, en attente de votre accord.</translation>
+    </message>
+    <message>
+        <source>%1 asks whether to add the extension. Confirm it there.</source>
+        <translation>%1 demande s’il faut ajouter l’extension. Confirmez-le là-bas.</translation>
+    </message>
+    <message>
+        <source>Add to %1</source>
+        <translation>Ajouter à %1</translation>
+    </message>
+    <message>
+        <source>With the Tessera extension.</source>
+        <translation>Avec l’extension Tessera.</translation>
+    </message>
+    <message>
+        <source>With the Tessera extension. %1 asks you once.</source>
+        <translation>Avec l’extension Tessera. %1 vous demande une seule fois.</translation>
     </message>
 </context>
 <context>
@@ -5771,6 +5809,50 @@
     <message>
         <source>Show next steps</source>
         <translation>Afficher les étapes suivantes</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Permissions</source>
+        <translation>Autorisations</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Allowed</source>
+        <translation>Autorisé</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Notifications</source>
+        <translation>Notifications</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Typing into other apps</source>
+        <translation>Saisie dans d&apos;autres apps</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Tessera asks when it first needs this</source>
+        <translation>Tessera demandera lorsqu&apos;elle en aura besoin</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Off. Allow Tessera under Accessibility and it can type logins for you.</source>
+        <translation>Désactivé. Autorisez Tessera sous Accessibilité pour qu&apos;elle saisisse vos identifiants.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Off. Tessera cannot tell you when a browser wants to connect.</source>
+        <translation>Désactivé. Tessera ne peut pas vous prévenir lorsqu&apos;un navigateur veut se connecter.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPage.qml" line="+1" />
+        <source>Open settings</source>
+        <translation>Ouvrir les réglages</translation>
+    </message>
+    <message>
+        <source>Show icon in the menu bar</source>
+        <translation>Afficher l’icône dans la barre des menus</translation>
     </message>
 </context>
 <context>
@@ -7847,6 +7929,150 @@
         <translation>Cette sauvegarde a été faite par un Tessera plus récent. Mettez d’abord Tessera à jour sur cet ordinateur.</translation>
     </message>
     <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Allow Tessera to record the screen in the macOS privacy settings, then scan again.</source>
+        <translation>Autorisez Tessera à enregistrer l&apos;écran dans les réglages de confidentialité de macOS, puis scannez à nouveau.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Auto-Type is allowed now. Choose the value again.</source>
+        <translation>Auto-Type est maintenant autorisé. Choisissez à nouveau la valeur.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Cancel</source>
+        <translation>Annuler</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Do not ask again</source>
+        <translation>Ne plus demander</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Quit</source>
+        <translation>Quitter</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Quit Tessera?</source>
+        <translation>Quitter Tessera ?</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Sync and filling in your browsers stop until you open Tessera again.</source>
+        <translation>La synchronisation et le remplissage dans vos navigateurs s&apos;arrêtent jusqu&apos;à la prochaine ouverture de Tessera.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>This window runs as administrator, so Windows does not let Tessera type into it. Copy the value instead.</source>
+        <translation>Cette fenêtre s&apos;exécute en tant qu&apos;administrateur, Windows empêche donc Tessera d&apos;y écrire. Copiez plutôt la valeur.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>To type for you, Tessera needs your permission in macOS under Accessibility.</source>
+        <translation>Pour saisir à votre place, Tessera a besoin de votre autorisation dans macOS, sous Accessibilité.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>Windows did not accept the typed keys. Copy the value instead.</source>
+        <translation>Windows n&apos;a pas accepté la saisie. Copiez plutôt la valeur.</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1" />
+        <source>macOS took back the permission to type. Allow Tessera under Accessibility again.</source>
+        <translation>macOS a retiré l&apos;autorisation de saisir. Autorisez à nouveau Tessera sous Accessibilité.</translation>
+    </message>
+    <message>
+        <source>Also move the vault to the Trash</source>
+        <translation>Mettre aussi le coffre-fort à la corbeille</translation>
+    </message>
+    <message>
+        <source>If no other device has this vault and you have no backup, its passwords are lost when you empty the Trash.</source>
+        <translation>Si aucun autre appareil n’a ce coffre-fort et que vous n’avez pas de sauvegarde, ses mots de passe seront perdus quand vous viderez la corbeille.</translation>
+    </message>
+    <message>
+        <source>Move the vault to the Trash too?</source>
+        <translation>Mettre aussi le coffre-fort à la corbeille ?</translation>
+    </message>
+    <message>
+        <source>Move to the Trash</source>
+        <translation>Mettre à la corbeille</translation>
+    </message>
+    <message>
+        <source>Remove Tessera from this Mac?</source>
+        <translation>Supprimer Tessera de ce Mac ?</translation>
+    </message>
+    <message>
+        <source>Tessera moves to the Trash and stops filling in your browsers. Your vault stays on this Mac unless you choose otherwise.</source>
+        <translation>Tessera est mis à la corbeille et ne remplit plus rien dans vos navigateurs. Votre coffre-fort reste sur ce Mac, sauf si vous en décidez autrement.</translation>
+    </message>
+    <message>
+        <source>About Tessera</source>
+        <translation>À propos de Tessera</translation>
+    </message>
+    <message>
+        <source>Remove Tessera from this Mac…</source>
+        <translation>Supprimer Tessera de ce Mac…</translation>
+    </message>
+    <message>
+        <source>Close window</source>
+        <translation>Fermer la fenêtre</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>Fichier</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Édition</translation>
+    </message>
+    <message>
+        <source>Window</source>
+        <translation>Fenêtre</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Annuler</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Rétablir</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>Couper</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Copier</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Coller</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>Tout sélectionner</translation>
+    </message>
+    <message>
+        <source>Minimize</source>
+        <translation>Placer dans le Dock</translation>
+    </message>
+    <message>
+        <source>Zoom</source>
+        <translation>Agrandir</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Retirer</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1"/>
+        <source>The browser could not be opened</source>
+        <translation>Impossible d’ouvrir le navigateur</translation>
+    </message>
+    <message>
         <source>This entry was changed elsewhere while you edited it. Both changes are in the form now, check them and save again.</source>
         <translation>Cette entrée a été modifiée ailleurs pendant que vous la modifiiez. Les deux modifications sont maintenant dans le formulaire : vérifiez-les et enregistrez à nouveau.</translation>
     </message>
@@ -7865,6 +8091,27 @@
     <message>
         <source>The vault file on this computer could not be read or written. Try again. If it goes on, check the disk.</source>
         <translation>Le fichier du coffre sur cet ordinateur n&apos;a pas pu être lu ou écrit. Réessayez. Si cela continue, vérifiez le disque.</translation>
+    </message>
+</context>
+<context>
+    <name>NetworkNote</name>
+    <message>
+        <location filename="../qml/NetworkNote.qml" line="+1"/>
+        <source>Windows keeps other devices away from Tessera. Open Windows Security, choose Firewall &amp; network protection, then Allow an app through firewall, and tick both boxes of Tessera.</source>
+        <translation>Windows empêche les autres appareils d’accéder à Tessera. Ouvrez Sécurité Windows, choisissez Pare-feu et protection du réseau, puis Autoriser une application via le pare-feu, et cochez les deux cases de Tessera.</translation>
+    </message>
+    <message>
+        <location filename="../qml/NetworkNote.qml" line="+1"/>
+        <source>Windows may ask whether Tessera may use the network. Press Allow, so that your other device can reach this computer.</source>
+        <translation>Windows peut demander si Tessera peut utiliser le réseau. Cliquez sur Autoriser pour que votre autre appareil puisse joindre cet ordinateur.</translation>
+    </message>
+</context>
+<context>
+    <name>NetworkStep</name>
+    <message>
+        <location filename="../qml/NetworkStep.qml" line="+1"/>
+        <source>Continue</source>
+        <translation>Continuer</translation>
     </message>
 </context>
 </TS>

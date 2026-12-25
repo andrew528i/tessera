@@ -780,3 +780,9 @@ if (extension.offscreen) {
     }
   });
 }
+
+extension.runtime.onInstalled.addListener(({ reason }) => {
+  if (reason === "install") {
+    extension.tabs.create({ url: extension.runtime.getURL("welcome.html") }).catch(() => {});
+  }
+});

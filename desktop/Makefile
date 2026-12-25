@@ -10,7 +10,9 @@ WALK_SECONDS ?= 60
 SEED ?= 0
 ISOLATED := $(CURDIR)/isolated.sh
 
-.PHONY: tesserad build test qml margins translations e2e walk soak
+QT_ROOT ?= $(HOME)/Qt/6.11.3/macos
+
+.PHONY: tesserad build test test-macos qml margins translations e2e walk soak
 
 tesserad:
 	@cd $(ROOT) && CARGO_BUILD_JOBS=$(CARGO_BUILD_JOBS) $(CARGO) build --bin tesserad
@@ -21,12 +23,15 @@ build:
 test: tesserad
 	@TESSERAD=$(TESSERAD) TESSERA_ISOLATED_DISPLAY=offscreen $(ISOLATED) $(CARGO) test --bin tessera-desktop
 
+test-macos: tesserad
+	@QMAKE=$(QT_ROOT)/bin/qmake DYLD_FRAMEWORK_PATH=$(QT_ROOT)/lib QT_QPA_PLATFORM=offscreen TESSERAD=$(TESSERAD) TESSERA_ISOLATED=1 TESSERA_HOME=$(CURDIR)/target/test-home $(CARGO) test --bin tessera-desktop
+
 qml:
-	@TESSERA_ISOLATED_DISPLAY=offscreen QML_XHR_ALLOW_FILE_READ=1 $(ISOLATED) $(QMLTESTRUNNER) -input qml/tests
+	@TESSERA_ISOLATED_DISPLAY=offscreen QML_XHR_ALLOW_FILE_READ=1 QV4_GC_TIMELIMIT=0 $(ISOLATED) $(QMLTESTRUNNER) -input qml/tests
 
 margins:
 	@for language in en de ru ja; do \
-		TESSERA_ISOLATED_DISPLAY=offscreen QT_QPA_PLATFORM=offscreen:configfile=qml/margins/screen.json QML_XHR_ALLOW_FILE_READ=1 $(ISOLATED) $(QMLTESTRUNNER) -input qml/margins -translation translations/$$language.qm || exit 1; \
+		TESSERA_ISOLATED_DISPLAY=offscreen QT_QPA_PLATFORM=offscreen:configfile=qml/margins/screen.json QML_XHR_ALLOW_FILE_READ=1 QV4_GC_TIMELIMIT=0 $(ISOLATED) $(QMLTESTRUNNER) -input qml/margins -translation translations/$$language.qm || exit 1; \
 	done
 
 translations:

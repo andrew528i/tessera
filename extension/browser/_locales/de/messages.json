@@ -441,6 +441,12 @@
   "saveNew": {
     "message": "Neu speichern"
   },
+  "connectedTitle": {
+    "message": "Dieser Browser ist verbunden"
+  },
+  "connectedBody": {
+    "message": "Klicken Sie auf einer Website in ein Anmeldefeld, und Tessera bietet Ihre Anmeldungen an. Sie können diese Seite schließen."
+  },
   "saveLogin": {
     "message": "Speichern"
   },

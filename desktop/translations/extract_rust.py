@@ -4,6 +4,7 @@ import glob, pathlib, re, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 EXCLUDE = {
+    'Auto-Type loses its window, the focus goes to: {kind}','Auto-Type stopped: {reason}','Auto-Type stopped: {reason} (active: {}, focus policy: {})','The quick window closes: {reason}','a QR code is read from the screen','a file is imported in the main window','a value is typed','a value was copied','a website opens','asked to from outside','asked to show it again','follows mouse','its shortcut again','strictly under mouse','the entry opens in the main window','the main window opens','the vault is locked','under mouse',
     'ActiveChanged','Another program already holds this shortcut ({error})','Auto-Type stopped: {} expected={expected:?} current={current:?}',
     'Cannot close the remote input session: {error}','Cannot close the shortcut session: {error}','Cannot load the interface from {url}',
     'Cannot prepare the KWin script: {error}','Cannot remove the screen capture {}: {error}','Cannot save the settings: {error}',

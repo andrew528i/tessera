@@ -6305,11 +6305,6 @@
     </message>
     <message>
         <location line="+1" />
-        <source>%1 is no longer the active window. Auto-Type stopped; nothing was copied.</source>
-        <translation>%1 n'est plus la fenêtre active. La saisie automatique s'est arrêtée ; rien n'a été copié.</translation>
-    </message>
-    <message>
-        <location line="+1" />
         <source>%1 lost the focus during Auto-Type. Typing stopped.</source>
         <translation>%1 a perdu le focus pendant la saisie automatique. La frappe s'est arrêtée.</translation>
     </message>

@@ -6299,11 +6299,6 @@
     </message>
     <message>
         <location line="+1" />
-        <source>%1 is no longer the active window. Auto-Type stopped; nothing was copied.</source>
-        <translation>%1 はアクティブなウィンドウではなくなりました。自動入力が停止しました。何もコピーされませんでした。</translation>
-    </message>
-    <message>
-        <location line="+1" />
         <source>%1 lost the focus during Auto-Type. Typing stopped.</source>
         <translation>自動入力中に %1 からフォーカスが外れました。入力を停止しました。</translation>
     </message>

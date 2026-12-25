@@ -360,8 +360,11 @@ function added(window) {
         })
     }
     watch(window)
-    if (window === quick && workspace.activeWindow && workspace.activeWindow !== window) {
-        track(workspace.activeWindow)
+    if (window === quick && workspace.activeWindow !== window) {
+        if (workspace.activeWindow) {
+            track(workspace.activeWindow)
+        }
+        workspace.activeWindow = window
     }
 }
 

@@ -268,6 +268,7 @@ TestCase {
         const targets = started.sent.filter(call => call[0] === "targetChanged").map(call => call.slice(1))
         compare(targets.length, 1, "opening the quick window reports the window it opens over")
         compare(targets.pop(), ["login", "Sign in", "firefox", "firefox", "window"], "also when the first report after a start was lost")
+        compare(started.workspace.activeWindow, quick, "the overlay has the keyboard also where new windows wait for the pointer")
     }
 
     function test_kwin_script_follows_the_target_window_and_its_caption() {

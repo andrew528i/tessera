@@ -19,7 +19,7 @@ Item {
     readonly property int columnWidth: Math.min(width >= 1200 && height >= 800 ? 440 : 400, width - sideWidth - 2 * theme.spaceXxl)
     readonly property int framePadding: 32
     readonly property bool framed: !split && width >= columnWidth + 2 * framePadding + 2 * theme.spaceHuge
-    readonly property int topOffset: Math.max(welcomeLanguage.y + welcomeLanguage.height + theme.spaceS, Math.min(Math.round((height - (split ? 520 : 600)) / 2), Math.round(height * 0.22)))
+    readonly property int topOffset: Math.max(welcomeLanguage.y + welcomeLanguage.height + theme.spaceS, Math.min(Math.round((height - (split ? 520 : 600)) / 2), Math.round((height - card.height) / 2), Math.round(height * 0.22)))
     readonly property int wantedHeight: Math.max(440, card.height + 2 * (welcomeLanguage.height + theme.spaceL + theme.spaceS))
     readonly property int strength: createPassword.text.length > 0 && main.api && main.api.passwordStrength ? main.api.passwordStrength(createPassword.text) : 0
 
@@ -268,7 +268,7 @@ Item {
                     spacing: theme.spaceL
                     visible: main.welcomeMode === "create"
                     enabled: !main.wizardBusy
-                    OverlayButton { objectName: "createBack"; variant: "quiet"; flush: true; iconName: "back"; text: qsTr("Back"); Layout.alignment: Qt.AlignLeft; onClicked: welcomeRoot.goto("choices") }
+                    OverlayButton { objectName: "createBack"; visible: !welcomeRoot.split; variant: "quiet"; flush: true; iconName: "back"; text: qsTr("Back"); Layout.alignment: Qt.AlignLeft; onClicked: welcomeRoot.goto("choices") }
                     Label { objectName: "createTitle"; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.welcomeImport ? qsTr("First a master password, then the import") : qsTr("Choose a master password"); color: theme.windowText; font.pixelSize: theme.fontTitle; font.weight: Font.DemiBold }
                     Label {
                         objectName: "createIntro"
@@ -348,6 +348,7 @@ Item {
                     objectName: "welcomeJoin"
                     main: welcomeRoot.main
                     embedded: true
+                    ownBack: !welcomeRoot.split
                     width: parent.width
                     height: contentHeight
                     visible: main.welcomeMode === "join"
@@ -362,7 +363,7 @@ Item {
                     spacing: theme.spaceL
                     visible: main.welcomeMode === "restore"
                     enabled: !main.wizardBusy
-                    OverlayButton { objectName: "restoreBack"; variant: "quiet"; flush: true; iconName: "back"; text: qsTr("Back"); Layout.alignment: Qt.AlignLeft; onClicked: welcomeRoot.goto("choices") }
+                    OverlayButton { objectName: "restoreBack"; visible: !welcomeRoot.split; variant: "quiet"; flush: true; iconName: "back"; text: qsTr("Back"); Layout.alignment: Qt.AlignLeft; onClicked: welcomeRoot.goto("choices") }
                     Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Restore from a backup"); color: theme.windowText; font.pixelSize: theme.fontTitle; font.weight: Font.DemiBold }
                     Label {
                         Layout.fillWidth: true
@@ -392,6 +393,21 @@ Item {
                 }
             }
         }
+    }
+
+    OverlayButton {
+        objectName: "welcomeBack"
+        parent: scroller.contentItem
+        anchors.left: parent.left
+        anchors.top: welcomeLanguage.top
+        anchors.leftMargin: theme.spaceL
+        visible: welcomeRoot.split && main.welcomeMode !== "choices" && !(main.welcomeMode === "join" && joinPage.arriving)
+        enabled: !main.wizardBusy
+        variant: "quiet"
+        compact: true
+        iconName: "back"
+        text: qsTr("Back")
+        onClicked: main.welcomeMode === "join" ? joinPage.goBack() : welcomeRoot.goto("choices")
     }
 
     OverlayButton {

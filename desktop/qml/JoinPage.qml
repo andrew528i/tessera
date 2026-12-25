@@ -7,6 +7,7 @@ Item {
     required property var main
     property bool active: false
     property bool embedded: false
+    property bool ownBack: true
     readonly property real contentHeight: column.implicitHeight
     property string mode: "code"
     property string linkError: ""
@@ -104,7 +105,7 @@ Item {
     }
     Timer {
         interval: 40000
-        running: page.active && page.stage === "waiting" && page.mode === "code"
+        running: page.active && !page.embedded && page.stage === "waiting" && page.mode === "code"
         onTriggered: connectionHelp.open = true
     }
     onStageChanged: if (active && stage === "joined") main.api.requestStatus()
@@ -128,7 +129,7 @@ Item {
 
             OverlayButton {
                 objectName: "joinBack"
-                visible: page.embedded && !page.arriving
+                visible: page.embedded && page.ownBack && !page.arriving
                 variant: "quiet"
                 flush: true
                 iconName: "back"
@@ -228,13 +229,21 @@ Item {
                 }
                 Label {
                     objectName: "joinSameNetwork"
-                    visible: page.stage === "waiting"
+                    visible: page.stage === "waiting" || page.stage === "starting"
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
                     text: qsTr("Both devices need to be on the same network. The code renews itself.")
                     color: theme.placeholderText
                     font.pixelSize: theme.fontSmall
+                }
+                OverlayButton {
+                    objectName: "joinHelp"
+                    visible: page.embedded && (page.stage === "waiting" || page.stage === "starting") && !connectionHelp.open
+                    variant: "quiet"
+                    Layout.alignment: Qt.AlignHCenter
+                    text: qsTr("Nothing happens after scanning?")
+                    onClicked: connectionHelp.open = true
                 }
                 ConnectionHelp { id: connectionHelp; visible: page.stage === "waiting" && (!page.embedded || open); Layout.fillWidth: true }
             }
@@ -348,20 +357,29 @@ Item {
                 }
             }
 
-            RowLayout {
+            GridLayout {
+                id: ways
+                objectName: "joinWays"
+                readonly property var shown: [bottomBack, useCamera, useLink].filter(button => button.visible)
                 visible: !page.arriving
                 Layout.alignment: Qt.AlignHCenter
-                spacing: theme.spaceM
+                columns: shown.reduce((sum, button) => sum + button.implicitWidth + columnSpacing, -columnSpacing) <= column.width ? 3 : 1
+                columnSpacing: theme.spaceM
+                rowSpacing: theme.spaceS
 
                 OverlayButton {
+                    id: bottomBack
                     objectName: "joinBottomBack"
+                    Layout.alignment: Qt.AlignHCenter
                     visible: !page.embedded
                     iconName: "back"
                     text: qsTr("Back")
                     onClicked: page.goBack()
                 }
                 OverlayButton {
+                    id: useCamera
                     objectName: "joinUseCamera"
+                    Layout.alignment: Qt.AlignHCenter
                     visible: page.mode === "code" && page.main.camera.present === true
                     variant: "quiet"
                     iconName: "camera"
@@ -369,14 +387,9 @@ Item {
                     onClicked: page.mode = "camera"
                 }
                 OverlayButton {
-                    objectName: "joinHelp"
-                    visible: page.embedded && page.mode === "code" && page.stage === "waiting" && !connectionHelp.open
-                    variant: "quiet"
-                    text: qsTr("Nothing happens after scanning?")
-                    onClicked: connectionHelp.open = true
-                }
-                OverlayButton {
+                    id: useLink
                     objectName: "joinUseLink"
+                    Layout.alignment: Qt.AlignHCenter
                     visible: page.mode === "code"
                     variant: "quiet"
                     text: qsTr("Use a link")

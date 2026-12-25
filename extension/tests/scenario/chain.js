@@ -367,6 +367,12 @@ class Chain {
         return (await world.sleep()) ? "the browser puts the worker to sleep" : null;
       case "reinstall":
         await world.reinstall();
+        world.tabs.forEach((other) => {
+          other.name = null;
+        });
+        this.submissions.forEach((sent) => {
+          sent.settled = true;
+        });
         return "the extension is reloaded";
       case "elsewhere":
         return this.elsewhere(step);
@@ -694,7 +700,7 @@ class Chain {
       return picked?.page === page && picked.generated === value;
     }
     if (kind === "code") {
-      return /^\d{6}$/.test(value) && this.family(page.site).some((entry) => entry.totp);
+      return /^\d{6}$/.test(value) && [...this.family(page.site), ...(this.gone?.values() ?? [])].some((entry) => entry.totp);
     }
     if (CARD[kind]) {
       return Boolean(picked?.card && picked.page === page && CARD[kind].replace(/\D/g, "") === value.replace(/\D/g, ""));

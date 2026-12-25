@@ -138,7 +138,8 @@ Item {
         }
     }
     function startFolder() {
-        return StandardPaths.locate(StandardPaths.DownloadLocation, "", StandardPaths.LocateDirectory) || StandardPaths.writableLocation(StandardPaths.HomeLocation)
+        const downloads = StandardPaths.locate(StandardPaths.DownloadLocation, "", StandardPaths.LocateDirectory)
+        return String(downloads).length > 0 ? downloads : StandardPaths.writableLocation(StandardPaths.HomeLocation)
     }
     function strengthText(score) {
         return score >= 4 ? qsTr("Strong password") : score === 3 ? qsTr("Good password") : score === 2 ? qsTr("Fair password: a few more words make it much stronger") : qsTr("Weak password: a short sentence of unusual words is easier to remember and much stronger")

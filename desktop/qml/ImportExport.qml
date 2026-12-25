@@ -1268,7 +1268,8 @@ ColumnLayout {
     }
 
     function sourceFolder() {
-        return StandardPaths.locate(StandardPaths.DownloadLocation, "", StandardPaths.LocateDirectory) || homeFolder()
+        const downloads = StandardPaths.locate(StandardPaths.DownloadLocation, "", StandardPaths.LocateDirectory)
+        return String(downloads).length > 0 ? downloads : homeFolder()
     }
 
     function requestFile(kind, title, name, purpose) {

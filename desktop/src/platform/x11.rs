@@ -20,8 +20,9 @@ const KEYCODE_FILE: &str = "x11-keycode";
 const CAPS_LOCK: u32 = 0xFFE5;
 const LOCK_WAIT: Duration = Duration::from_secs(1);
 const PREFIX: &str = "x11:";
+const POINTER_ROOT: Window = 1;
 
-static WATCHER: Mutex<Option<(RustConnection, Window, Atoms)>> = Mutex::new(None);
+static WATCHER: Mutex<Option<(RustConnection, Window)>> = Mutex::new(None);
 
 pub fn available() -> bool {
     let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some_and(|value| !value.is_empty());
@@ -255,11 +256,27 @@ pub fn active_target() -> Option<Option<(String, String, String, String)>> {
     Some(Some((format!("{PREFIX}{window}"), caption, class, desktop)))
 }
 
-fn watcher() -> Option<(RustConnection, Window, Atoms)> {
+fn watcher() -> Option<(RustConnection, Window)> {
     let (connection, screen_number) = x11rb::connect(None).ok()?;
     let root = connection.setup().roots[screen_number].root;
-    let atoms = Atoms::intern(&connection)?;
-    Some((connection, root, atoms))
+    Some((connection, root))
+}
+
+fn focused_window(connection: &impl Connection) -> Option<Window> {
+    connection.get_input_focus().ok()?.reply().ok().map(|reply| reply.focus)
+}
+
+fn belongs_to(connection: &impl Connection, root: Window, mut window: Window, expected: Window) -> bool {
+    while window > POINTER_ROOT && window != root {
+        if window == expected {
+            return true;
+        }
+        let Some(parent) = connection.query_tree(window).ok().and_then(|cookie| cookie.reply().ok()).map(|reply| reply.parent) else {
+            return false;
+        };
+        window = parent;
+    }
+    false
 }
 
 pub fn is_active(window: &str) -> bool {
@@ -270,14 +287,14 @@ pub fn is_active(window: &str) -> bool {
     if cached.is_none() {
         *cached = watcher();
     }
-    let Some((connection, root, atoms)) = cached.as_ref() else {
+    let Some((connection, root)) = cached.as_ref() else {
         return false;
     };
-    let active = active_window(connection, *root, atoms);
-    if active.is_none() {
-        *cached = None;
+    if let Some(window) = focused_window(connection) {
+        return belongs_to(connection, *root, window, expected);
     }
-    active == Some(expected)
+    *cached = None;
+    false
 }
 
 #[cfg(test)]

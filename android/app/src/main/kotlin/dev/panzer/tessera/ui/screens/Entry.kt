@@ -292,7 +292,7 @@ private fun CreateScreen(importing: Boolean, onBack: () -> Unit, onCreated: () -
             )
         }
         error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("createError")) }
-        PrimaryButton(text = stringResource(if (importing) R.string.create_button_import else R.string.create_button), onClick = { create() }, modifier = Modifier.fillMaxWidth(), busy = busy, tag = "create")
+        PrimaryButton(text = stringResource(if (importing) R.string.create_button_import else R.string.create_button), onClick = { create() }, busy = busy, tag = "create")
     }
 }
 
@@ -390,7 +390,7 @@ private fun RestoreScreen(onBack: () -> Unit, onRestored: () -> Unit) {
     PairingPage(stringResource(R.string.start_restore), centered = false, leave) {
         Text(stringResource(R.string.restore_subtitle), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedButton(backup?.name ?: stringResource(R.string.restore_choose), onClick = { pick.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth(), enabled = !busy, tag = "restoreChoose")
+            OutlinedButton(backup?.name ?: stringResource(R.string.restore_choose), onClick = { pick.launch(arrayOf("*/*")) }, enabled = !busy, tag = "restoreChoose")
             val issue = fileProblem ?: stringResource(R.string.restore_choose_first).takeIf { tried && chosen == null }
             val date = made?.let { DateUtils.formatDateTime(context, it, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR) }
             if (issue != null) Text(issue, style = MaterialTheme.typography.bodyMedium, color = Palette.warning, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("restoreFileProblem"))
@@ -412,7 +412,7 @@ private fun RestoreScreen(onBack: () -> Unit, onRestored: () -> Unit) {
             insist = true,
         )
         error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("restoreError")) }
-        PrimaryButton(text = stringResource(R.string.restore_button), onClick = { restore() }, modifier = Modifier.fillMaxWidth(), busy = busy, tag = "restore")
+        PrimaryButton(text = stringResource(R.string.restore_button), onClick = { restore() }, busy = busy, tag = "restore")
     }
 }
 
@@ -503,7 +503,7 @@ internal fun PasswordOnce(activity: FragmentActivity, onConfirmed: () -> Unit) {
         problem = if (throttle.active) stringResource(R.string.error_throttled, throttle.seconds) else error,
         insist = true,
     )
-    PrimaryButton(text = stringResource(R.string.setup_continue), onClick = { confirm() }, modifier = Modifier.fillMaxWidth(), enabled = !throttle.active, busy = busy, tag = "onceConfirm")
+    PrimaryButton(text = stringResource(R.string.setup_continue), onClick = { confirm() }, enabled = !throttle.active, busy = busy, tag = "onceConfirm")
 }
 
 @Composable

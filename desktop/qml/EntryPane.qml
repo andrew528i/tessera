@@ -10,13 +10,17 @@ Rectangle {
     property bool slowDetails: false
     property double editedClock: Date.now()
     function resetEditor() { editorForm.reset() }
-    function requestCloseEditor() {
+    property var afterDiscard: null
+    function leaveEditor(then) {
         if (editorForm.changed()) {
+            afterDiscard = then
             discardDialog.open()
         } else {
             main.cancelEditor()
+            then()
         }
     }
+    function requestCloseEditor() { leaveEditor(() => {}) }
     function trashEditedEntry() {
         const path = editorForm.originalPath
         if (path.length === 0) {
@@ -265,8 +269,12 @@ Rectangle {
         rejectText: qsTr("Keep editing")
         acceptObjectName: "discardAccept"
         rejectObjectName: "discardKeepEditing"
-        onAccepted: main.cancelEditor()
+        onAccepted: {
+            main.cancelEditor()
+            pane.afterDiscard()
+        }
         onRejected: Qt.callLater(editorForm.focusTitle)
+        onClosed: pane.afterDiscard = null
     }
 
     AppDialog {

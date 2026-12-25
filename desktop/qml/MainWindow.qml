@@ -233,6 +233,7 @@ Window {
         }
     }
     signal unlockedNow()
+    signal secretsForgotten()
     signal historyReloaded()
     property string pendingShowPath: ""
     property var importSources: []
@@ -622,8 +623,19 @@ Window {
         listen = ({ "enabled": false, "managed": false, "address": "", "port": 7700 })
         invite = null
         pendingImportPath = ""
+        pendingShowPath = ""
+        searchText = ""
+        currentGroup = ""
         chooseEntriesOpen = false
         chooseTicked = ({})
+        deleteConfirmOpen = false
+        deleteConfirmPaths = []
+        purgePath = ""
+        emptyTrashOpen = false
+        renameDeviceOpen = false
+        removeDeviceOpen = false
+        newerFormatOpen = false
+        importRowDetails = ({})
         duplicateOpen = false
         totpOffer = null
         if (totpOfferDialog.opened) {
@@ -655,6 +667,7 @@ Window {
             countdownTimer.stop()
             showMessage(qsTr("The vault locked, so other devices can no longer connect."), true)
         }
+        secretsForgotten()
     }
 
     function selectSection(name) {
@@ -708,9 +721,16 @@ Window {
         if (detailsEntry.path) {
             const fresh = entries.find(entry => entry.path === detailsEntry.path)
             if (fresh) {
+                const changed = detailsLoaded && fresh.modified !== detailsEntry.modified
                 detailsEntry = Object.assign({}, detailsEntry, fresh)
-            } else if (!editing) {
-                detailsEntry = ({})
+                if (changed) {
+                    refreshDetails()
+                    if (detailsTab === "history") {
+                        api.loadHistory(selectedPath)
+                    }
+                }
+            } else if (!editing && pendingShowPath !== detailsEntry.path) {
+                selectedPath = ""
             }
         }
         if (currentGroup.length > 0 || searchText.trim().length > 0) {
@@ -795,6 +815,14 @@ Window {
         api.loadDetails(path, !!detailsEntry.hasTotp, false, detailsEntry.totpPeriod || 30)
     }
 
+    function pickEntry(path) {
+        if (editing || creatingEntry) {
+            passwords.leaveEditor(() => selectEntry(path))
+        } else {
+            selectEntry(path)
+        }
+    }
+
     function retryDetails() {
         if (selectedPath.length === 0 || detailsLoading) {
             return
@@ -855,7 +883,7 @@ Window {
         } else {
             main.selectedPaths = []
         }
-        main.selectEntry(path)
+        main.pickEntry(path)
         passwords.scrollToEntry(index)
     }
 
@@ -894,7 +922,11 @@ Window {
     }
 
     function startNew(group) {
-        if (!api) {
+        if (!opened) {
+            return
+        }
+        if (editing || creatingEntry) {
+            passwords.leaveEditor(() => startNew(group))
             return
         }
         creatingEntry = true
@@ -905,10 +937,13 @@ Window {
     }
 
     function startEdit() {
-        if (!selectedPath) {
+        if (!selectedPath || !opened || editing) {
             return
         }
-        creatingEntry = false
+        if (creatingEntry) {
+            passwords.leaveEditor(startEdit)
+            return
+        }
         editing = true
         pendingEditorPath = selectedPath
         reportEditorState()
@@ -1723,6 +1758,7 @@ Window {
     property string pendingEditorTotpNew: ""
     property string pendingEditorTotpSite: ""
     readonly property bool shortcutsEnabled: visible && !recordingShortcut
+    readonly property bool vaultShortcutsEnabled: shortcutsEnabled && opened
     readonly property var shortcuts: ({
         "search": searchShortcut.nativeText,
         "new": newShortcut.nativeText,
@@ -1732,21 +1768,21 @@ Window {
         "sections": [sectionShortcut1, sectionShortcut2, sectionShortcut3, sectionShortcut4, sectionShortcut5, sectionShortcut6, sectionShortcut7].map(shortcut => shortcut.nativeText)
     })
 
-    Shortcut { id: searchShortcut; sequence: "Ctrl+F"; enabled: main.shortcutsEnabled; onActivated: { main.section = "passwords"; main.focusSearchRequested() } }
-    Shortcut { id: newShortcut; sequence: "Ctrl+N"; enabled: main.shortcutsEnabled; onActivated: main.startNew("") }
-    Shortcut { id: editShortcut; sequence: "Ctrl+E"; enabled: main.shortcutsEnabled; onActivated: main.startEdit() }
-    Shortcut { sequence: "Delete"; enabled: main.shortcutsEnabled && main.section === "passwords" && !main.editing; onActivated: main.deleteSelected() }
-    Shortcut { sequence: "Ctrl+,"; enabled: main.shortcutsEnabled; onActivated: main.selectSection("settings") }
-    Shortcut { id: syncShortcut; sequence: "F5"; enabled: main.shortcutsEnabled; onActivated: main.api.syncNow() }
-    Shortcut { id: lockShortcut; sequence: "Ctrl+L"; enabled: main.shortcutsEnabled; onActivated: main.api.lock() }
+    Shortcut { id: searchShortcut; sequence: "Ctrl+F"; enabled: main.vaultShortcutsEnabled; onActivated: { main.section = "passwords"; main.focusSearchRequested() } }
+    Shortcut { id: newShortcut; sequence: "Ctrl+N"; enabled: main.vaultShortcutsEnabled; onActivated: main.startNew("") }
+    Shortcut { id: editShortcut; sequence: "Ctrl+E"; enabled: main.vaultShortcutsEnabled; onActivated: main.startEdit() }
+    Shortcut { sequence: "Delete"; enabled: main.vaultShortcutsEnabled && main.section === "passwords" && !main.editing && !main.creatingEntry; onActivated: main.deleteSelected() }
+    Shortcut { sequence: "Ctrl+,"; enabled: main.vaultShortcutsEnabled; onActivated: main.selectSection("settings") }
+    Shortcut { id: syncShortcut; sequence: "F5"; enabled: main.vaultShortcutsEnabled; onActivated: main.api.syncNow() }
+    Shortcut { id: lockShortcut; sequence: "Ctrl+L"; enabled: main.vaultShortcutsEnabled; onActivated: main.api.lock() }
     Shortcut { sequence: "Ctrl+W"; enabled: main.shortcutsEnabled; onActivated: main.close() }
-    Shortcut { id: sectionShortcut1; sequence: "Ctrl+1"; enabled: main.shortcutsEnabled && main.sectionNames.length > 0; onActivated: main.selectSection(main.sectionNames[0][0]) }
-    Shortcut { id: sectionShortcut2; sequence: "Ctrl+2"; enabled: main.shortcutsEnabled && main.sectionNames.length > 1; onActivated: main.selectSection(main.sectionNames[1][0]) }
-    Shortcut { id: sectionShortcut3; sequence: "Ctrl+3"; enabled: main.shortcutsEnabled && main.sectionNames.length > 2; onActivated: main.selectSection(main.sectionNames[2][0]) }
-    Shortcut { id: sectionShortcut4; sequence: "Ctrl+4"; enabled: main.shortcutsEnabled && main.sectionNames.length > 3; onActivated: main.selectSection(main.sectionNames[3][0]) }
-    Shortcut { id: sectionShortcut5; sequence: "Ctrl+5"; enabled: main.shortcutsEnabled && main.sectionNames.length > 4; onActivated: main.selectSection(main.sectionNames[4][0]) }
-    Shortcut { id: sectionShortcut6; sequence: "Ctrl+6"; enabled: main.shortcutsEnabled && main.sectionNames.length > 5; onActivated: main.selectSection(main.sectionNames[5][0]) }
-    Shortcut { id: sectionShortcut7; sequence: "Ctrl+7"; enabled: main.shortcutsEnabled && main.sectionNames.length > 6; onActivated: main.selectSection(main.sectionNames[6][0]) }
+    Shortcut { id: sectionShortcut1; sequence: "Ctrl+1"; enabled: main.vaultShortcutsEnabled && main.sectionNames.length > 0; onActivated: main.selectSection(main.sectionNames[0][0]) }
+    Shortcut { id: sectionShortcut2; sequence: "Ctrl+2"; enabled: main.vaultShortcutsEnabled && main.sectionNames.length > 1; onActivated: main.selectSection(main.sectionNames[1][0]) }
+    Shortcut { id: sectionShortcut3; sequence: "Ctrl+3"; enabled: main.vaultShortcutsEnabled && main.sectionNames.length > 2; onActivated: main.selectSection(main.sectionNames[2][0]) }
+    Shortcut { id: sectionShortcut4; sequence: "Ctrl+4"; enabled: main.vaultShortcutsEnabled && main.sectionNames.length > 3; onActivated: main.selectSection(main.sectionNames[3][0]) }
+    Shortcut { id: sectionShortcut5; sequence: "Ctrl+5"; enabled: main.vaultShortcutsEnabled && main.sectionNames.length > 4; onActivated: main.selectSection(main.sectionNames[4][0]) }
+    Shortcut { id: sectionShortcut6; sequence: "Ctrl+6"; enabled: main.vaultShortcutsEnabled && main.sectionNames.length > 5; onActivated: main.selectSection(main.sectionNames[5][0]) }
+    Shortcut { id: sectionShortcut7; sequence: "Ctrl+7"; enabled: main.vaultShortcutsEnabled && main.sectionNames.length > 6; onActivated: main.selectSection(main.sectionNames[6][0]) }
     Shortcut { sequence: "Escape"; enabled: main.visible && main.recordingShortcut; onActivated: main.recordingShortcut = false }
 
     property Item focusLeft: null

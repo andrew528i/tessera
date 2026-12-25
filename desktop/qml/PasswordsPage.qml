@@ -7,6 +7,7 @@ Item {
     id: page
     required property var main
     function resetEditor() { entryPane.resetEditor() }
+    function leaveEditor(then) { entryPane.leaveEditor(then) }
     function scrollToEntry(index) { entryList.positionViewAtIndex(index, ListView.Contain) }
     function typeToSearch(event) {
         const typed = event.text
@@ -631,8 +632,7 @@ Item {
                                     }
                                 } else {
                                     main.selectedPaths = []
-                                    entryList.currentIndex = maskRow.index
-                                    main.selectEntry(maskRow.modelData.path)
+                                    main.pickEntry(maskRow.modelData.path)
                                 }
                                 entryList.pointerFocus = true
                                 entryList.forceActiveFocus()

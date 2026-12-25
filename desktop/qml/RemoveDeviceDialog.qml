@@ -26,5 +26,5 @@ AppDialog {
         color: theme.placeholderText
         font.pixelSize: theme.fontSmall
     }
-    OverlayButton { objectName: "changePasswordLink"; variant: "quiet"; flush: true; compact: true; Layout.alignment: Qt.AlignLeft; text: qsTr("Change master password"); onClicked: { main.removeDeviceOpen = false; main.selectSection("settings"); main.changePasswordOpen = true } }
+    OverlayButton { objectName: "changePasswordLink"; variant: "quiet"; flush: true; compact: true; Layout.alignment: Qt.AlignLeft; text: qsTr("Change master password"); onClicked: { main.removeDeviceOpen = false; main.selectSection("settings"); main.openChangePassword() } }
 }

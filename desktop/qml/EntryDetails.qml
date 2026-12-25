@@ -112,7 +112,12 @@ ColumnLayout {
         }
     }
 
+    readonly property string entryPath: entry.path || ""
     onEntryChanged: {
+        rolloverRequested = false
+        now = Date.now() / 1000
+    }
+    onEntryPathChanged: {
         cardPages.sideways = 0
         cardPages.instant = true
         cardPages.currentIndex = 0
@@ -125,8 +130,6 @@ ColumnLayout {
         bankCard.backShown = false
         markdownNote.shown = false
         shareNetworkDialog.close()
-        rolloverRequested = false
-        now = Date.now() / 1000
     }
     onExpiresAtChanged: {
         rolloverRequested = false

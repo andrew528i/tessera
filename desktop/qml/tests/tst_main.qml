@@ -4587,4 +4587,107 @@ TestCase {
         verify(chooseTop < top + back.height + 120, "the pick content starts right under the header, not in the middle of the page: " + chooseTop)
     }
 
+    function test_locking_closes_every_question_and_forgets_what_was_searched() {
+        main.setEntries([
+            { "title": "GitHub", "path": "github", "kind": "login", "group": "Work" },
+            { "title": "GitLab", "path": "gitlab", "kind": "login", "group": "Work" }
+        ], ["Work"])
+        settle()
+        main.searchText = "git"
+        main.currentGroup = "Work"
+        main.selectedPaths = ["github", "gitlab"]
+        const dialogs = ["deleteConfirmDialog", "groupDeleteDialog", "removeDeviceDialog", "renameDeviceDialog", "groupNameDialog"].map(name => findChild(main, name))
+        const opened = () => dialogs.filter(dialog => dialog.opened).map(dialog => dialog.objectName)
+        main.deleteSelected()
+        main.deleteGroupFromMenu("Work")
+        main.startRemoveDevice({ "fingerprint": "phone", "name": "Phone" })
+        main.startRenameDevice({ "fingerprint": "phone", "name": "Phone" })
+        main.createGroupFromMenu()
+        main.purgePath = "github"
+        main.emptyTrashOpen = true
+        tryVerify(() => opened().length === dialogs.length, 3000, "every question is open: " + opened())
+        main.clearSecrets()
+        tryVerify(() => opened().length === 0, 3000, "no question stays over the locked window: " + opened())
+        compare(main.purgePath, "")
+        verify(!main.emptyTrashOpen)
+        compare(main.deleteConfirmPaths, [])
+        compare(main.searchText, "")
+        compare(named("mainSearch").text, "")
+        compare(main.currentGroup, "")
+        compare(fake.count("deleteEntries"), 0)
+    }
+
+    function test_a_new_entry_never_throws_away_an_unsaved_one() {
+        main.selectEntry("/Work/GitHub")
+        main.startEdit()
+        main.setEditorValues("/Work/GitHub", { "username": "octocat", "password": "x" }, "rev", [])
+        settle()
+        const editor = named("mainEditor")
+        editor.title = "GitHub changed"
+        main.startNew("")
+        settle()
+        const discard = findChild(main, "discardDialog")
+        tryVerify(() => discard.opened, 3000, "unsaved edits are asked about first")
+        verify(main.editing)
+        compare(editor.title, "GitHub changed")
+        press("discardKeepEditing")
+        tryVerify(() => !discard.opened, 3000)
+        verify(main.editing && !main.creatingEntry)
+        main.startNew("")
+        tryVerify(() => discard.opened, 3000)
+        press("discardAccept")
+        tryVerify(() => main.creatingEntry, 3000, "the new entry opens once the edits are given up")
+        verify(!main.editing)
+        compare(fake.last("editEntry"), ["editEntry", ""])
+    }
+
+    function test_the_keyboard_opens_no_editor_while_the_vault_is_locked() {
+        fake.info = Object.assign({}, fake.info, { "unlocked": false })
+        main.clearSecrets()
+        main.reloadStatus()
+        settle()
+        const asked = fake.count("editEntry")
+        keyClick(Qt.Key_N, Qt.ControlModifier)
+        settle()
+        verify(!main.creatingEntry)
+        compare(fake.count("editEntry"), asked)
+    }
+
+    function test_an_open_entry_follows_what_happens_to_it_elsewhere() {
+        main.selectEntry("/Work/GitHub")
+        main.setDetails("/Work/GitHub", [{ "name": "password", "label": "Password", "value": "old", "secret": true }], [], "", 0)
+        const asked = fake.count("loadDetails")
+        main.setEntries(entries().map(entry => Object.assign({ "modified": 1 }, entry)), ["Work", "Personal"])
+        compare(fake.count("loadDetails"), asked + 1, "a changed entry is read again")
+        main.setDetails("/Work/GitHub", [{ "name": "password", "label": "Password", "value": "new", "secret": true }], [], "", 0)
+        main.setEntries(entries().map(entry => Object.assign({ "modified": 1 }, entry, { "recent": 5 })), ["Work", "Personal"])
+        compare(fake.count("loadDetails"), asked + 1, "being used is no reason to read it again")
+        main.setEntries(entries().filter(entry => entry.title !== "GitHub"), ["Work", "Personal"])
+        compare(main.selectedPath, "", "an entry that is gone leaves the details")
+        compare(main.detailsFields, [])
+    }
+
+    function test_a_quiet_list_refresh_leaves_the_open_details_alone() {
+        const card = [{ "title": "Visa", "path": "visa", "kind": "card", "modified": 1, "recent": 1 }]
+        main.setEntries(card, [])
+        main.selectEntry("visa")
+        main.setDetails("visa", [{ "name": "card.number", "label": "Card number", "value": "4111111111111111", "shown": "4111 1111 1111 1111", "masked": "•••• 1111", "secret": true }], [], "", 0)
+        settle()
+        const details = named("mainDetails")
+        details.showCardPage(1)
+        details.passkeySecret = "half typed"
+        verify(!details.cardView)
+        main.setEntries([Object.assign({}, card[0], { "recent": 2 })], [])
+        settle()
+        verify(!details.cardView, "the page the person turned to stays")
+        compare(details.passkeySecret, "half typed")
+    }
+
+    function test_the_lost_device_question_leads_to_the_password_change() {
+        main.startRemoveDevice({ "fingerprint": "phone", "name": "Phone" })
+        tryVerify(() => findChild(main, "removeDeviceDialog").opened, 3000)
+        press("changePasswordLink")
+        tryVerify(() => main.changePasswordDialog !== null && main.changePasswordDialog.opened, 3000, "the password change opens")
+        compare(main.section, "settings")
+    }
 }

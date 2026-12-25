@@ -51,7 +51,7 @@ class Firefox {
     this.port = port;
     this.counter = 0;
     this.answers = new Map();
-    this.process = spawn("firefox", ["--headless", "--marionette", "--remote-allow-system-access", "--no-remote", "--profile", this.profile, "about:blank"], { env: { ...environment, MOZ_HEADLESS_WIDTH: "1280", MOZ_HEADLESS_HEIGHT: "900" }, stdio: "ignore" });
+    this.process = spawn("firefox", ["--headless", "--marionette", "--remote-allow-system-access", "--no-remote", "--profile", this.profile, "about:blank"], { env: { ...environment, MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: "1", MOZ_HEADLESS_WIDTH: "1280", MOZ_HEADLESS_HEIGHT: "900" }, stdio: "ignore" });
   }
 
   async start() {

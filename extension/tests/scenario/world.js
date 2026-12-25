@@ -241,6 +241,10 @@ class World {
             throw new Error("Extension context invalidated.");
           }
           const sent = copy(message);
+          if (owner.kind === "worker") {
+            this.clipboard = sent.op === "clear" && this.clipboard === sent.value ? "" : this.clipboard;
+            return Promise.resolve();
+          }
           const from = sender();
           this.sent.push({ from: owner.kind, message: sent });
           this.trace(owner.name, sent);
@@ -272,6 +276,7 @@ class World {
         },
         getUILanguage: () => "en",
       },
+      offscreen: { hasDocument: async () => true, closeDocument: async () => {} },
       storage: { session: area(() => this.session), local: area(() => this.local) },
       tabs: {
         get: async (id) => {

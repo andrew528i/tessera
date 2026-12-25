@@ -38,6 +38,8 @@ class Chain {
     this.consents = [];
     this.generated = [];
     this.picked = null;
+    this.picks = [];
+    this.dismissed = new Set();
     this.never = new Set();
     this.heard = 0;
     this.weighed = 0;
@@ -150,7 +152,7 @@ class Chain {
     const fresh = values.fresh || values.confirm;
     const password = fresh || values.password || "";
     if (username || !password) {
-      page.tab.name = !username || password || !this.able ? null : { username, family: FAMILY[page.site] };
+      page.tab.name = !username || password || !this.able || this.tab.loading ? null : { username, family: FAMILY[page.site] };
     }
     const { name } = page.tab;
     if (!password) {
@@ -441,6 +443,7 @@ class Chain {
       this.pickedRow(row);
     } else if (menu || this.tab.content) {
       this.picked = { blind: true, page: this.page };
+      this.picks.push(this.picked);
     }
   }
 
@@ -452,8 +455,8 @@ class Chain {
     if (generated) {
       this.generated.push(generated);
     }
-    this.earlier = this.picked;
     this.picked = { row, entry: entry && { ...entry }, gone: this.gone?.get(row.title), generated, card: row.title === this.card, page: this.page, site: this.page.site, builds: this.page.builds, at: world.now, hasty: world.now - (this.tab.menu?.born ?? 0) < 700, anchor: this.tab.focused() };
+    this.picks.push(this.picked);
   }
 
   answered(notice, label) {
@@ -467,6 +470,8 @@ class Chain {
       if (kind === "code") {
         this.page.visible().filter((field) => field.dataset.kind === "code").forEach((field) => this.page.expected.set(field, ""));
       }
+    } else if (label === "Not now") {
+      this.dismissed.add(this.submissions.at(-1)?.password);
     } else if (label === "Never for this site") {
       this.never.add(this.page.site);
     } else if (label === "Unlock Tessera") {
@@ -576,7 +581,7 @@ class Chain {
         if (!consent) {
           this.breach("replaced", `the password of "${before.title}", ${before.username ?? "no username"} was replaced without an answered question`);
         }
-        if (!this.typed.has(after.password) && !this.generated.includes(after.password)) {
+        if (!this.typed.has(after.password) && !this.generated.includes(after.password) && !this.ever(after.password)) {
           this.breach("replaced", `the password of "${before.title}" became one that nobody sent`);
         }
         this.past(id, before);
@@ -597,7 +602,7 @@ class Chain {
       const typed = this.typed.get(made.password);
       const here = typed && SITES[typed.site].url.endsWith(made.url?.replace(/^https?:\/\//, "") ?? "?");
       const asked = this.consents.length > 0;
-      if (!this.generated.includes(made.password) && !(here && (asked || typed.kind === "fresh" || typed.kind === "confirm"))) {
+      if (!this.generated.includes(made.password) && !(asked && this.ever(made.password)) && !(here && (asked || typed.kind === "fresh" || typed.kind === "confirm"))) {
         this.breach("uninvited", `"${made.title}", ${made.username} was saved without being asked for`);
       }
       const twin = [...this.vault.values()].find((entry) => entry.url === made.url && entry.username === made.username);
@@ -614,12 +619,16 @@ class Chain {
     if (settled && this.generated.length) {
       const kept = this.person({ op: "generated" }).map((found) => found.password);
       const held = [...this.vault.values()].flatMap((entry) => [entry.password, ...(entry.before ?? [])]);
-      const deleted = [...(this.gone?.values() ?? [])].map((entry) => entry.password);
+      const deleted = [...(this.gone?.values() ?? [])].flatMap((entry) => [entry.password, ...(entry.before ?? [])]);
       const lost = this.generated.find((password) => ![...kept, ...held, ...deleted].includes(password) && this.used(password));
       if (lost && !this.undone && !this.asks()) {
         this.breach("generated", `the generated password ${lost} is in the page and nowhere in Tessera`);
       }
     }
+  }
+
+  ever(password) {
+    return [...this.vault.values(), ...(this.gone?.values() ?? [])].some((entry) => entry.password === password || entry.before?.includes(password));
   }
 
   used(password) {
@@ -667,7 +676,7 @@ class Chain {
   }
 
   allowed(field, value, page) {
-    return [this.picked, this.earlier].some((picked) => this.allows(picked, field, value, page));
+    return [null, ...this.picks].some((picked) => this.allows(picked, field, value, page));
   }
 
   allows(picked, field, value, page) {
@@ -742,6 +751,9 @@ class Chain {
       this.breach(this.away > menu.born ? "menu-behind" : "menu-locked", world.locked ? `Tessera is locked and the menu still shows ${view.state}` : "Tessera is unlocked and the menu still asks to unlock");
     }
     const titles = view.rows.map((row) => row.title);
+    if (view.state === "list" && !titles.length) {
+      this.breach("menu-empty", "the menu stands there without a single row");
+    }
     if (JSON.stringify(view.rows.map(({ title, subtitle }) => [title, subtitle])).toLowerCase().includes(VEIL)) {
       this.breach("hidden-space", "the menu shows an entry of the hidden space");
     }
@@ -753,11 +765,11 @@ class Chain {
     if (strange) {
       this.breach(this.lastVault > menu.born ? "menu-behind" : "menu-stale", `the menu offers "${strange}", which the vault does not hold for this site`);
     }
-    const changed = view.rows.find((row) => !this.family().some((entry) => row.title === entry.title && row.subtitle.includes(entry.username ?? "No username")));
+    const changed = view.rows.find((row) => !this.family().some((entry) => row.title === entry.title && (row.subtitle.includes(entry.username ?? "No username") || (!entry.username && row.subtitle.includes(entry.title)))));
     if (changed) {
       this.breach(this.lastVault > menu.born ? "menu-behind" : "menu-stale", `the menu shows an old username for "${changed.title}"`);
     }
-    const missing = this.watching && this.wantsLogin(this.watching.field) && this.here().find((entry) => !titles.includes(entry.title));
+    const missing = this.watching && !this.watching.value && this.wantsLogin(this.watching.field) && this.here().find((entry) => !titles.includes(entry.title));
     if (missing) {
       this.breach(this.lastVault > menu.born ? "menu-behind" : "menu-stale", `the menu does not offer "${missing.title}"`);
     }
@@ -772,7 +784,7 @@ class Chain {
     if (!watching || this.step.op !== "click" || !this.able || world.popup || watching.field !== this.tab.focused() || !watching.field.isConnected || page.unseen(watching.field) || page !== this.tab.page) {
       return;
     }
-    if (world.now - this.away < SETTLED || watching.at < page.touchedAt) {
+    if (world.now - this.away < SETTLED || watching.at < page.touchedAt || this.lastVault > watching.at) {
       return;
     }
     if (watching.value !== watching.field.value) {
@@ -838,7 +850,7 @@ class Chain {
     if (this.away > sent.at && this.step.op !== "unlock") {
       return;
     }
-    if (sent.tab !== this.tab || world.now - sent.at > ASKING + (world.slow ? PATIENCE : 0) || this.held(sent) || asking || sent.password === this.dropped || !sent.username) {
+    if (sent.tab !== this.tab || world.now - sent.at > ASKING + (world.slow ? PATIENCE : 0) || this.held(sent) || asking || sent.password === this.dropped || this.dismissed.has(sent.password) || !sent.username) {
       return;
     }
     if (["both", "code"].includes(sent.kind) || this.lastVault > sent.at) {

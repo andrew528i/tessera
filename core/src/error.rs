@@ -12,6 +12,8 @@ pub enum Error {
     Newer,
     #[error("Too many wrong passwords. Try again in {seconds} s")]
     Throttled { seconds: u32 },
+    #[error("the other device does not know this one")]
+    Unknown,
     #[error("no such item")]
     NotFound,
     #[error("this entry already exists")]

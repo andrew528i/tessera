@@ -1416,6 +1416,7 @@ impl qobject::Backend {
             "lastSync": status.and_then(|status| status.last_sync).unwrap_or(0),
             "syncError": status.and_then(|status| status.sync_error.clone()).unwrap_or_default(),
             "offline": status.map(|status| status.offline.clone()).unwrap_or_default(),
+            "waiting": status.map(|status| status.waiting.clone()).unwrap_or_default(),
             "recovery": status.is_some_and(|status| status.recovery),
             "newerFormat": status.is_some_and(|status| status.newer_format),
             "joinedThrough": status.and_then(|status| status.joined_through.clone()).unwrap_or_default(),

@@ -434,7 +434,7 @@ impl Inner {
             }
             reply = match tokio::time::timeout(ANSWER_TIMEOUT, client.meet(self.introduction())).await {
                 Ok(Ok(reply)) => reply,
-                Ok(Err(Error::Invalid(_))) => return End::Forgotten,
+                Ok(Err(Error::Invalid(_) | Error::Unknown)) => return End::Forgotten,
                 _ => return End::Broken,
             };
         }

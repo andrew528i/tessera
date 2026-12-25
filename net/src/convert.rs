@@ -151,7 +151,7 @@ pub fn status(error: Error) -> Status {
         Error::Duplicate { .. } => Status::already_exists("the entry already exists"),
         Error::Conflict => Status::failed_precondition("the entry changed while it was being edited"),
         Error::Corrupt => Status::data_loss("the data is damaged"),
-        Error::WrongPassword | Error::Rekeyed | Error::Crypto | Error::Network(_) | Error::Storage(_) | Error::Throttled { .. } | Error::Refused(_) => {
+        Error::Unknown | Error::WrongPassword | Error::Rekeyed | Error::Crypto | Error::Network(_) | Error::Storage(_) | Error::Throttled { .. } | Error::Refused(_) => {
             Status::internal("the other device failed")
         }
     }
@@ -160,7 +160,7 @@ pub fn status(error: Error) -> Status {
 pub fn error(status: Status) -> Error {
     match status.code() {
         Code::InvalidArgument => Error::Invalid(status.message().to_owned()),
-        Code::Unauthenticated => Error::Invalid("the other device does not know this one".into()),
+        Code::Unauthenticated => Error::Unknown,
         Code::NotFound => Error::NotFound,
         Code::DataLoss => Error::Corrupt,
         _ => Error::Network(format!("the other device is not reachable: {}", status.message())),

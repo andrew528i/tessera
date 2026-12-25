@@ -11,6 +11,7 @@ use crate::keys::{Header, Keys, verify};
 use crate::protocol::MAX_DEVICE_NAME;
 use crate::RELEASE;
 
+const NEWCOMER_MILLIS: u64 = 24 * 60 * 60 * 1000;
 const DOMAIN: &[u8] = b"tessera/statement/v1";
 pub const MAX_ADDRESSES: usize = 8;
 const MAX_ADDRESS: usize = 255;
@@ -382,6 +383,10 @@ impl Members {
 
     pub fn get(&self, fingerprint: &str) -> Option<&Member> {
         self.devices.get(fingerprint)
+    }
+
+    pub fn is_newcomer(&self, fingerprint: &str, now: u64) -> bool {
+        self.get(fingerprint).is_some_and(|member| now.saturating_sub(member.added) < NEWCOMER_MILLIS)
     }
 
     pub fn older_twin(&self, fingerprint: &str) -> Option<&Member> {

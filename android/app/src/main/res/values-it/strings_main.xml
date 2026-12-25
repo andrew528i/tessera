@@ -79,6 +79,8 @@
     <string name="sync_synced">Sincronizzato %1$s</string>
     <string name="sync_offline_one">%1$s è offline · sincronizzato %2$s</string>
     <string name="sync_offline_some">Alcuni dispositivi sono offline · sincronizzato %1$s</string>
+    <string name="sync_waiting_one">%1$s non conosce ancora questo telefono, presto si sincronizzerà da solo</string>
+    <string name="sync_waiting_some">Alcuni dispositivi non conoscono ancora questo telefono, presto si sincronizzeranno da soli</string>
     <string name="sync_never">Non ancora sincronizzato</string>
 
     <string name="setup_back">Indietro</string>

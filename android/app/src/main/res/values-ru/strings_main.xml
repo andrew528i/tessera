@@ -84,6 +84,8 @@
     <string name="sync_synced">Синхронизировано %1$s</string>
     <string name="sync_offline_one">%1$s не в сети · синхронизировано %2$s</string>
     <string name="sync_offline_some">Некоторые устройства не в сети · синхронизировано %1$s</string>
+    <string name="sync_waiting_one">%1$s ещё не знает об этом телефоне, скоро всё синхронизируется само</string>
+    <string name="sync_waiting_some">Некоторые устройства ещё не знают об этом телефоне, скоро всё синхронизируется само</string>
     <string name="sync_never">Ещё не синхронизировано</string>
 
     <string name="setup_back">Назад</string>

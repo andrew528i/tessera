@@ -78,6 +78,8 @@
     <string name="sync_synced">Synced %1$s</string>
     <string name="sync_offline_one">%1$s is offline · synced %2$s</string>
     <string name="sync_offline_some">Some devices are offline · synced %1$s</string>
+    <string name="sync_waiting_one">%1$s has not heard of this phone yet, it will sync by itself soon</string>
+    <string name="sync_waiting_some">Some devices have not heard of this phone yet, they will sync by themselves soon</string>
     <string name="sync_never">Not synced yet</string>
 
     <string name="setup_back">Back</string>

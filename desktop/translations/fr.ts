@@ -4206,6 +4206,16 @@
         <translation>Si l’un d’eux ne sert plus, ouvrez Tessera avec le mot de passe principal et retirez-le dans Appareils.</translation>
     </message>
     <message>
+        <location line="+0" />
+        <source>%1 has not heard of this computer yet, it will sync by itself soon</source>
+        <translation>%1 ne connaît pas encore cet ordinateur, la synchronisation se fera bientôt d’elle-même</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>Some devices have not heard of this computer yet, they will sync by themselves soon</source>
+        <translation>Certains appareils ne connaissent pas encore cet ordinateur, la synchronisation se fera bientôt d’elle-même</translation>
+    </message>
+    <message>
         <location line="+529" />
         <source>%1 is offline · synced %2</source>
         <translation>%1 est hors ligne · synchronisé %2</translation>

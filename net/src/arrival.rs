@@ -40,7 +40,6 @@ pub struct ArrivalOptions {
     pub lifetime: Duration,
     pub addresses: fn(usize) -> Vec<IpAddr>,
     pub neighbours: bool,
-    pub addresses: fn(usize) -> Vec<IpAddr>,
     pub settled: Settled,
 }
 

@@ -36,6 +36,17 @@ function runAll(name, context) {
 const copy = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
 const drained = () => new Promise((done) => setImmediate(done));
 
+function lockManager() {
+  const last = new Map();
+  return {
+    request: (name, run) => {
+      const turn = (last.get(name) ?? Promise.resolve()).then(run);
+      last.set(name, turn.catch(() => {}));
+      return turn;
+    },
+  };
+}
+
 class World {
   constructor(bridge, seed) {
     this.bridge = bridge;
@@ -60,6 +71,7 @@ class World {
     this.clipboard = "";
     this.unlocks = 0;
     this.slows = true;
+    this.locks = lockManager();
   }
 
   at(delay, run, owner = null) {
@@ -352,7 +364,7 @@ class World {
     const context = vm.createContext({ console, URL, structuredClone, TextEncoder, TextDecoder, btoa, atob, crypto: globalThis.crypto });
     context.globalThis = context;
     this.basics(vm.runInContext("globalThis", context), worker);
-    context.navigator = { userAgentData: { brands: [{ brand: "Chromium" }] }, clipboard: this.clipboards() };
+    context.navigator = { userAgentData: { brands: [{ brand: "Chromium" }] }, clipboard: this.clipboards(), locks: this.locks };
     context.chrome = this.api(worker, () => ({ id: EXTENSION, url: `${ROOT}background.js` }));
     context.importScripts = (...names) => names.forEach((name) => script(name).runInContext(context));
     script("background.js").runInContext(context);
@@ -447,6 +459,7 @@ class World {
     const window = dom.window;
     window.chrome = this.api(owner, () => ({ id: EXTENSION, url: `${ROOT}popup.html` }));
     Object.defineProperty(window.navigator, "clipboard", { value: this.clipboards(), configurable: true });
+    Object.defineProperty(window.navigator, "locks", { value: this.locks, configurable: true });
     window.close = () => this.closePopup();
     this.popup = { window, owner, tab };
     runAll("popup.html", dom.getInternalVMContext());

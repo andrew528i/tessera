@@ -8,6 +8,7 @@ function inlineView(root) {
   return {
     frames: [...root.querySelectorAll("iframe")].map((frame) => ({ src: frame.src, box: box(frame) })),
     notices: [...root.querySelectorAll(".notice")].map((notice) => ({
+      box: box(notice),
       title: notice.querySelector("strong")?.textContent ?? "",
       detail: notice.querySelector("span")?.textContent ?? "",
       buttons: [...notice.querySelectorAll("button")].map((button) => ({ text: button.textContent, box: box(button) })),

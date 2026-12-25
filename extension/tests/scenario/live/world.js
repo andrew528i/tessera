@@ -167,9 +167,23 @@ class LiveTab {
       await this.browser.run(`window.scenario.show(${JSON.stringify(target.key)})`);
       await this.look();
     }
+    const inPage = Boolean(target.key || target.textContent);
+    if (inPage && this.menu && !this.openSpot(target.box)) {
+      await this.browser.key("Escape");
+      await this.look();
+    }
+    const spot = inPage && this.openSpot(target.box);
     const { left, top, width, height } = target.box;
-    await this.browser.click(left + Math.min(30, width / 2), top + height / 2);
+    await this.browser.click(spot ? spot.x : left + Math.min(30, width / 2), top + height / 2);
     await this.look();
+  }
+
+  openSpot(box) {
+    const covers = [...this.seen.frames.map((frame) => frame.box), ...this.seen.notices.map((notice) => notice.box)];
+    const y = box.top + box.height / 2;
+    const free = [0.12, 0.5, 0.95].map((share) => box.left + box.width * share);
+    const x = free.find((at) => covers.every((cover) => at < cover.left || at > cover.left + cover.width || y < cover.top || y > cover.top + cover.height));
+    return x === undefined ? null : { x, y };
   }
 
   async clickBeside() {

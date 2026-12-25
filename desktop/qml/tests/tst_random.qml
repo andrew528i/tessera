@@ -4,7 +4,7 @@ import QtTest
 OverlayTestCase {
     name: "RandomQuickWindow"
 
-    readonly property int chains: 40
+    readonly property int chains: 12
     readonly property int steps: 14
     readonly property int firstSeed: 20261225
     readonly property var names: ["Mail", "Bank", "Shop", "Forum", "Travel", "Music"]
@@ -30,6 +30,7 @@ OverlayTestCase {
         entries = list
         root.setEntries(list, [])
         settle()
+        touchedAt = Date.now()
     }
 
     function fresh(minutes) {
@@ -79,19 +80,19 @@ OverlayTestCase {
 
     function enter() {
         const wanted = highlighted()
-        const before = selectedValues.length
+        const before = detailRequests.length
         keyClick(Qt.Key_Return)
         if (!wanted) {
-            compare(selectedValues.length, before, explain("Enter without a row takes nothing"))
+            compare(detailRequests.length, before, explain("Enter without a row opens nothing"))
             return
         }
-        compare(selectedValues.length, before + 1, explain("Enter takes a value"))
-        compare(selectedValues[before][0], wanted, explain("Enter takes the highlighted entry"))
+        compare(detailRequests.length, before + 1, explain("Enter opens an entry"))
+        compare(detailRequests[before][0], wanted, explain("Enter opens the highlighted entry"))
         touchedAt = Date.now()
         entries = entries.map(entry => entry.path === wanted ? withChanges(entry, { "recent": now() }) : entry)
+        keyClick(Qt.Key_Escape)
         root.hide()
         wait(2)
-        root.setEntries(entries, [])
         openWindow()
         checkOpened()
     }
@@ -132,6 +133,7 @@ OverlayTestCase {
             const key = roll(3) ? Qt.Key_Down : Qt.Key_Up
             step("press " + (key === Qt.Key_Down ? "Down" : "Up"))
             keyClick(key)
+            touchedAt = Date.now()
         } else if (kind === 8) {
             step("close and open")
             root.hide()

@@ -12,6 +12,7 @@ import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -531,8 +532,9 @@ class BackupFlowTest {
         waitFor("journal")
         waitFor("logArea:import")
         compose.onNodeWithTag("logArea:import").performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitUntil(15_000) { compose.onAllNodes(hasTestTag("undo:${activity.id}"), useUnmergedTree = true).fetchSemanticsNodes().size == 1 }
-        compose.onNodeWithTag("undo:${activity.id}").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        val undo = hasTestTag("undo:${activity.id}") and hasAnyAncestor(hasTestTag("journalRows"))
+        compose.waitUntil(15_000) { compose.onAllNodes(undo, useUnmergedTree = true).fetchSemanticsNodes().size == 1 }
+        compose.onNode(undo, useUnmergedTree = true).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         waitForText("go back to their previous version")
         compose.onNodeWithTag("undoConfirm").performClick()
         waitFor("undone:${activity.id}")

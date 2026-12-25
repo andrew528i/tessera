@@ -62,6 +62,7 @@ class StartFlowTest {
     fun aFreshPhoneStartsItsOwnVaultAndBringsInAnotherDevice() {
         assumeTrue("needs a freshly installed app, run make check", InstrumentationRegistry.getArguments().getString("fresh") != null)
         assertEquals(Stage.Unpaired, app.vault.stage.value)
+        runBlocking { app.settings.setSetupSeen(0) }
         val password = "correct horse battery"
 
         waitFor("createVault")

@@ -117,6 +117,7 @@ class Integration5rHiddenShotsTest {
             setTheme(mode)
             unpaired()
             waitFor("createVault")
+            runBlocking { app.settings.setSetupSeen(0) }
             compose.onNodeWithTag("createVault").performClick()
             waitFor("newPassword")
             type("newPassword", password)

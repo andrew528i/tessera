@@ -158,6 +158,7 @@ class HiddenSpaceTest {
 
     private fun createFromUi(password: String, hiddenPassword: String?) {
         waitFor("createVault")
+        runBlocking { app.settings.setSetupSeen(0) }
         compose.onNodeWithTag("createVault").performClick()
         waitFor("newPassword")
         type("newPassword", password)
@@ -194,6 +195,7 @@ class HiddenSpaceTest {
     fun createsAtSetupUnlocksEachSpaceOnlyAndLeavesNoTrace() {
         assumeTrue("needs a freshly installed app, run make check", arguments.getString("fresh") != null)
         fresh(ordinary)
+        runBlocking { app.settings.setSetupSeen(0) }
         compose.onNodeWithTag("createVault").performClick()
         waitFor("newPassword")
         type("newPassword", ordinary)

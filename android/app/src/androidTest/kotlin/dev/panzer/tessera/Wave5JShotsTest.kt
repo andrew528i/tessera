@@ -75,6 +75,7 @@ class Wave5JShotsTest {
             }
         }
         waitFor("createVault")
+        runBlocking { app.settings.setSetupSeen(0) }
         compose.onNodeWithTag("createVault").performClick()
         waitFor("newPassword")
         type("newPassword", password)

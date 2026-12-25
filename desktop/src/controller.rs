@@ -5136,7 +5136,7 @@ mod tests {
         }
         let effects = controller.take_effects();
         assert!(effects.iter().any(|effect| matches!(effect, Effect::Type { expected, .. } if expected == "browser")), "a window that comes forward meanwhile does not become the target");
-        controller.typing_done(Err(crate::platform::TypeFailure::focus_lost("Window changed during Auto-Type. Typing stopped.".into())));
+        controller.typing_done(Err(crate::platform::TypeFailure::window_changed()));
         assert!(!controller.typing_active, "a refusal frees the overlay");
         assert!(updates(&controller.take_effects()).iter().any(|update| update.starts_with("typing failed true true")));
 

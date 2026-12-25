@@ -118,7 +118,11 @@ pub fn notify_open(summary: &str, body: &str, _action: &str) {
     notify(summary, body);
 }
 
-pub fn hold_focus(_window: &str, _typing: bool) {}
+pub fn hold_focus(window: &str, typing: bool) {
+    if !typing {
+        target::give_back_focus(window);
+    }
+}
 
 pub fn release_focus() {}
 

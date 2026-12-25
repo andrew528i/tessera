@@ -35,6 +35,10 @@ Windows 11 23H2 gives it away, and it works with an English and a Russian keyboa
 
 Tessera listens to nothing outside this computer until the vault has a second device or you let other devices connect. Then Windows asks whether to let it through the firewall. If you refuse, this computer still connects to the others, but they cannot start a sync with it.
 
+## Camera
+
+Tessera can read the code of another device or of a 2FA setup with a webcam. If Windows refuses, allow desktop apps to use the camera in Settings, Privacy & security, Camera.
+
 ## Browsers
 
 The installer tells Firefox, Chrome, Edge, Brave and Chromium where the Tessera helper is. LibreWolf, Vivaldi and Opera should find it through the settings of Firefox or Chrome; that is not checked yet. Sync and filling in browsers work while Tessera runs; quitting it stops both.

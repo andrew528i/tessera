@@ -6,7 +6,7 @@ use std::sync::{Mutex, PoisonError};
 use windows_sys::Win32::Foundation::{HANDLE, HWND};
 use windows_sys::Win32::Security::{GetSidSubAuthority, GetSidSubAuthorityCount, GetTokenInformation, TOKEN_MANDATORY_LABEL, TOKEN_QUERY, TokenIntegrityLevel};
 use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW};
-use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowTextW, GetWindowThreadProcessId};
+use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowTextW, GetWindowThreadProcessId, SetForegroundWindow};
 
 use crate::platform::Event;
 
@@ -68,6 +68,13 @@ pub fn remembered() -> Option<Window> {
 
 pub fn still_active(window: &str) -> bool {
     active().is_some_and(|active| active.name() == window)
+}
+
+pub fn give_back_focus(window: &str) {
+    let ours = active().is_some_and(|active| active.process == std::process::id());
+    if ours && let Some(target) = remembered().filter(|target| target.name() == window) {
+        unsafe { SetForegroundWindow(target.handle()) };
+    }
 }
 
 pub fn out_of_reach(window: &Window) -> bool {

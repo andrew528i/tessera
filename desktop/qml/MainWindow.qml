@@ -181,8 +181,9 @@ Window {
     property bool locked: false
     property string form: "locked"
     readonly property bool setup: form === "setup"
-    readonly property int roomWidth: Screen.desktopAvailableWidth > 0 ? Screen.desktopAvailableWidth - 2 * theme.spaceHuge : 1080
-    readonly property int roomHeight: Screen.desktopAvailableHeight > 0 ? Screen.desktopAvailableHeight - 2 * theme.spaceHuge : 720
+    readonly property bool panelsUnknown: Screen.desktopAvailableWidth === Screen.width && Screen.desktopAvailableHeight === Screen.height
+    readonly property int roomWidth: roomOf(Screen.desktopAvailableWidth, panelsUnknown, 1080)
+    readonly property int roomHeight: roomOf(Screen.desktopAvailableHeight, panelsUnknown, 720)
     readonly property int wantedWidth: Math.min(roomWidth, setup ? 880 : form === "locked" ? unlock.formWidth + 2 * theme.windowMargin : 1080)
     readonly property int wantedHeight: Math.min(roomHeight, setup ? welcome.wantedHeight : form === "locked" ? Math.ceil(unlock.contentHeight) + 2 * theme.windowMargin : 720)
     onWantedWidthChanged: Qt.callLater(fit)
@@ -347,6 +348,10 @@ Window {
         target: main.api
         ignoreUnknownSignals: true
         function onSystemSchemeChanged() { main.applyTheme() }
+    }
+
+    function roomOf(available, unknown, fallback) {
+        return available > 0 ? available - 2 * theme.spaceHuge - (unknown ? theme.panelRoom : 0) : fallback
     }
 
     function present() {

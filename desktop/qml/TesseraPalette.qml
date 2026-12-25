@@ -51,6 +51,7 @@ QtObject {
     readonly property int spaceXxl: 16
     readonly property int spaceHuge: 24
     readonly property int windowMargin: 40
+    readonly property int panelRoom: 56
     readonly property int pageMargin: 16
     readonly property int cardGap: 12
 

@@ -4930,4 +4930,15 @@ TestCase {
         steady("changePasswordAccept", [["changeCurrent", "old"], ["changeNew", "abc"], ["changeNew", "correct horse"], ["changeRepeat", "cor"], ["changeRepeat", "correct horse"]], "the button that changes the password")
         main.changePasswordOpen = false
     }
+
+    function test_a_small_screen_leaves_room_for_the_panel_and_the_title_bar() {
+        const panel = 48
+        const title = 32
+        for (const height of [720, 768, 600]) {
+            const window = Math.min(720, main.roomOf(height, true, 720))
+            verify(window + title <= height - panel, "a window of " + window + " and its title fit beside the panel of a screen of " + height)
+        }
+        compare(main.roomOf(728, false, 720), 680, "a desktop that says how much room is free is taken at its word")
+        compare(main.roomOf(0, true, 720), 720)
+    }
 }

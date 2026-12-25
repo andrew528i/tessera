@@ -21,11 +21,11 @@
     <string name="join_not_yours">Не ваше? Начать заново</string>
     <string name="join_through">Подключено через %1$s. Введите мастер-пароль, который используется там.</string>
     <string name="join_other_new_device">Это код другого нового устройства. Отсканируйте код устройства, где уже есть хранилище.</string>
-    <string name="guest_text">Откройте Tessera на новом устройстве и выберите «Я уже пользуюсь Tessera на другом устройстве». Появится код: отсканируйте его этим телефоном.</string>
+    <string name="guest_text">Откройте Tessera на новом устройстве и выберите «Я уже пользуюсь Tessera на другом устройстве». Появится код: отсканируйте его этим телефоном.</string>
     <string name="guest_scan">Сканировать код нового устройства</string>
     <string name="guest_scan_text">Наведите камеру на код на новом устройстве.</string>
     <string name="guest_show">Показать код здесь</string>
-    <string name="guest_show_text">На новом устройстве выберите «Я уже пользуюсь Tessera на другом устройстве» и отсканируйте этот код.</string>
+    <string name="guest_show_text">На новом устройстве выберите «Я уже пользуюсь Tessera на другом устройстве» и отсканируйте этот код.</string>
     <string name="guest_link_text">Вставьте ссылку, которую показывает новое устройство.</string>
     <string name="reason_guest_link">Ссылка ещё не вставлена</string>
     <string name="guest_copy_link">Скопировать ссылку</string>

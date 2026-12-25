@@ -2,7 +2,6 @@ package dev.panzer.tessera.ui.screens
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -102,11 +103,11 @@ private val LocalCentered = compositionLocalOf { false }
 private fun textAlign(): TextAlign = if (LocalCentered.current) TextAlign.Center else TextAlign.Start
 
 @Composable
-private fun PairingPage(title: String, centered: Boolean, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun PairingPage(title: String, centered: Boolean, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconAction(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.devices_back), onBack, tag = "back")
-            Text(title, style = MaterialTheme.typography.titleLarge, color = Palette.text)
+            Text(title, style = MaterialTheme.typography.titleLarge, color = Palette.text, modifier = Modifier.padding(top = 8.dp, end = 16.dp, bottom = 8.dp))
         }
         BoxWithConstraints(Modifier.weight(1f)) {
             CompositionLocalProvider(LocalCentered provides centered) {
@@ -118,6 +119,14 @@ private fun PairingPage(title: String, centered: Boolean, onBack: () -> Unit, co
             }
         }
     }
+}
+
+@Composable
+private fun edge(): Alignment.Horizontal = if (LocalCentered.current) Alignment.CenterHorizontally else Alignment.Start
+
+@Composable
+private fun ColumnScope.Choices(content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.align(edge()).width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
 }
 
 @Composable
@@ -217,7 +226,7 @@ private fun ColumnScope.Scanner(text: String, round: Int, onResult: (String) -> 
     androidx.compose.runtime.key(round) {
         QrScanner(onResult = onResult, modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.large).testTag("scanner"))
     }
-    QuietButton(stringResource(R.string.pair_cancel_scanning), onClick = onCancel, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "cancelScan")
+    QuietButton(stringResource(R.string.pair_cancel_scanning), onClick = onCancel, flush = true, tag = "cancelScan")
 }
 
 @Composable
@@ -229,7 +238,6 @@ fun JoinScreen(initialLink: String?, onBack: () -> Unit) {
     var way by rememberSaveable { mutableStateOf(if (initialLink.isNullOrBlank()) Way.Scan else Way.Link) }
     var link by rememberSaveable { mutableStateOf(initialLink.orEmpty()) }
     var linkTouched by remember { mutableStateOf(false) }
-    var name by rememberSaveable { mutableStateOf(Build.MODEL ?: "Phone") }
     var scanning by remember { mutableStateOf(false) }
     var round by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
@@ -251,7 +259,7 @@ fun JoinScreen(initialLink: String?, onBack: () -> Unit) {
                 while (!newDevice && vault.networkMissing() != null) delay(POLL_MILLIS)
                 vault.followNetwork()
                 if (newDevice) error = resources.getString(R.string.join_other_new_device)
-                else vault.pair(link, name.trim().ifEmpty { "Phone" })
+                else vault.pair(link, phoneName())
             }.onFailure {
                 if (it is CancellationException) throw it
                 error = describe(context, it)
@@ -276,7 +284,7 @@ fun JoinScreen(initialLink: String?, onBack: () -> Unit) {
     BackHandler(onBack = leave)
     if (way == Way.Show) {
         LaunchedEffect(Unit) {
-            runCatching { vault.joinStart(name.trim().ifEmpty { "Phone" }) }.onFailure { error = describe(context, it) }
+            runCatching { vault.joinStart(phoneName()) }.onFailure { error = describe(context, it) }
             var found = emptyMap<String, String>()
             val looking = launch { runCatching { vault.nearby.hosts().collect { found = it } } }
             while (error == null) {
@@ -321,18 +329,19 @@ fun JoinScreen(initialLink: String?, onBack: () -> Unit) {
             way == Way.Link -> {
                 Said(stringResource(R.string.join_link_text))
                 missing?.let { NetworkHint(it, scanned = busy) }
-                TesseraTextField(value = link, onValueChange = { link = it; linkTouched = true; error = null }, label = stringResource(R.string.pair_link), monospace = true, tag = "link")
+                TesseraTextField(value = link, onValueChange = { link = it; linkTouched = true; error = null }, label = stringResource(R.string.pair_link), monospace = true, imeAction = ImeAction.Done, onDone = { if (link.isNotBlank()) pair() }, tag = "link")
                 DisabledReason(stringResource(R.string.reason_pair_link), tag = "pairReason", show = link.isBlank() && linkTouched)
-                TesseraTextField(value = name, onValueChange = { name = it }, label = stringResource(R.string.start_device_name), imeAction = ImeAction.Done, onDone = { if (link.isNotBlank()) pair() }, tag = "deviceName")
                 error?.let { Said(it, Palette.danger, "pairError") }
                 PrimaryButton(text = stringResource(R.string.join_button), onClick = { if (link.isBlank()) linkTouched = true else pair() }, busy = busy, tag = "pair")
             }
             else -> {
                 Said(stringResource(R.string.join_text), tag = "joinText")
                 error?.let { Said(it, Palette.danger, "pairError") }
-                PrimaryButton(text = stringResource(R.string.join_scan), onClick = startScanning, modifier = Modifier.fillMaxWidth(), tag = "scan")
-                OutlinedButton(stringResource(R.string.join_show), onClick = { error = null; way = Way.Show }, modifier = Modifier.fillMaxWidth(), tag = "joinShow")
-                QuietButton(stringResource(R.string.join_use_link), onClick = { error = null; way = Way.Link }, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "joinUseLink")
+                Choices {
+                    PrimaryButton(text = stringResource(R.string.join_scan), onClick = startScanning, modifier = Modifier.fillMaxWidth(), tag = "scan")
+                    OutlinedButton(stringResource(R.string.join_show), onClick = { error = null; way = Way.Show }, modifier = Modifier.fillMaxWidth(), tag = "joinShow")
+                }
+                QuietButton(stringResource(R.string.join_use_link), onClick = { error = null; way = Way.Link }, flush = true, tag = "joinUseLink")
             }
         }
     }
@@ -371,7 +380,7 @@ private fun ColumnScope.Shown(join: JoinInfo?, error: String?, missing: NetworkO
         JoinStage.NO_NETWORK -> Said(stringResource(R.string.join_no_network), Palette.warning, "joinNoNetwork")
         JoinStage.EXPIRED -> {
             Said(stringResource(R.string.join_expired))
-            PrimaryButton(text = stringResource(R.string.devices_show_new_code), onClick = onRenew, tag = "joinRenew")
+            PrimaryButton(text = stringResource(R.string.devices_show_new_code), onClick = onRenew, modifier = Modifier.align(edge()), tag = "joinRenew")
         }
         JoinStage.CONFIRM -> {
             Headline(stringResource(R.string.join_confirm, host), "joinConfirm")
@@ -516,7 +525,7 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
                 Headline(stringResource(R.string.guest_added, added), "deviceJoined", Palette.synced)
                 Said(stringResource(R.string.guest_added_text, added))
                 Twin(added)
-                PrimaryButton(text = stringResource(R.string.guest_done), onClick = onBack, tag = "guestDone")
+                PrimaryButton(text = stringResource(R.string.guest_done), onClick = onBack, modifier = Modifier.align(edge()), tag = "guestDone")
             }
             scanning -> {
                 missing?.let { NetworkHint(it, scanned = false) }
@@ -547,9 +556,11 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
                 Said(stringResource(R.string.guest_text), tag = "guestText")
                 missing?.let { NetworkHint(it, scanned = false) }
                 error?.let { Said(it, Palette.danger, "scanError") }
-                PrimaryButton(text = stringResource(R.string.guest_scan), onClick = startScanning, modifier = Modifier.fillMaxWidth(), tag = "guestScan")
-                OutlinedButton(stringResource(R.string.guest_show), onClick = { error = null; way = Way.Show }, modifier = Modifier.fillMaxWidth(), tag = "showInvite")
-                QuietButton(stringResource(R.string.join_use_link), onClick = { error = null; way = Way.Link }, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "guestUseLink")
+                Choices {
+                    PrimaryButton(text = stringResource(R.string.guest_scan), onClick = startScanning, modifier = Modifier.fillMaxWidth(), tag = "guestScan")
+                    OutlinedButton(stringResource(R.string.guest_show), onClick = { error = null; way = Way.Show }, modifier = Modifier.fillMaxWidth(), tag = "showInvite")
+                }
+                QuietButton(stringResource(R.string.join_use_link), onClick = { error = null; way = Way.Link }, flush = true, tag = "guestUseLink")
             }
         }
     }
@@ -580,7 +591,7 @@ private fun ColumnScope.Twin(name: String) {
                 runCatching { vault.removeDevice(old) }.onSuccess { said = removed }.onFailure { said = describe(context, it) }
             }
         },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.align(edge()),
         tag = "twinRemove",
     )
     QuietButton(stringResource(R.string.twin_keep), onClick = { said = "" }, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "twinKeep")
@@ -628,12 +639,14 @@ private fun ColumnScope.Guest(guest: GuestInfo, obstacle: NetworkObstacle?, erro
     error?.let { Said(it, Palette.danger, "guestError") }
     when (guest.stage) {
         GuestStage.ASKING -> {
-            PrimaryButton(text = stringResource(R.string.guest_allow), onClick = { onAnswer(true) }, modifier = Modifier.fillMaxWidth(), tag = "guestAllow")
-            OutlinedButton(stringResource(R.string.guest_refuse), onClick = { onAnswer(false) }, modifier = Modifier.fillMaxWidth(), color = Palette.muted, tag = "guestRefuse")
+            Choices {
+                PrimaryButton(text = stringResource(R.string.guest_allow), onClick = { onAnswer(true) }, modifier = Modifier.fillMaxWidth(), tag = "guestAllow")
+                OutlinedButton(stringResource(R.string.guest_refuse), onClick = { onAnswer(false) }, modifier = Modifier.fillMaxWidth(), color = Palette.muted, tag = "guestRefuse")
+            }
         }
         GuestStage.CONNECTING, GuestStage.COPYING, GuestStage.UNREACHABLE, GuestStage.LOST -> Working()
-        GuestStage.JOINED -> PrimaryButton(text = stringResource(R.string.guest_done), onClick = onDone, modifier = Modifier.fillMaxWidth(), tag = "guestDone")
+        GuestStage.JOINED -> PrimaryButton(text = stringResource(R.string.guest_done), onClick = onDone, modifier = Modifier.align(edge()), tag = "guestDone")
         GuestStage.TAKEN, GuestStage.CANCELLED, GuestStage.EXPIRED, GuestStage.DECLINED ->
-            PrimaryButton(text = stringResource(R.string.guest_scan_again), onClick = onAgain, modifier = Modifier.fillMaxWidth(), tag = "guestAgain")
+            PrimaryButton(text = stringResource(R.string.guest_scan_again), onClick = onAgain, modifier = Modifier.align(edge()), tag = "guestAgain")
     }
 }

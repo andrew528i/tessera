@@ -175,4 +175,16 @@ mod tests {
     fn the_desktop_crate_carries_the_product_release() {
         assert_eq!(env!("CARGO_PKG_VERSION"), tessera_core::RELEASE, "desktop/Cargo.toml repeats the version of the root Cargo.toml");
     }
+
+    #[test]
+    fn every_screen_file_is_built_into_the_app() {
+        let build = include_str!("../build.rs");
+        let files = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/qml")).unwrap();
+        let missing: Vec<String> = files
+            .map(|file| file.unwrap().file_name().into_string().unwrap())
+            .filter(|name| name.ends_with(".qml") || name.ends_with(".js"))
+            .filter(|name| !build.contains(&format!("\"qml/{name}\"")))
+            .collect();
+        assert!(missing.is_empty(), "add them to desktop/build.rs: {missing:?}");
+    }
 }

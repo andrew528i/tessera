@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import "Hints.js" as Hints
+import "Groups.js" as Groups
 
 ToolTip {
     id: hint
@@ -57,7 +58,7 @@ ToolTip {
             objectName: "hintKeys"
             visible: hint.keys.length > 0
             Layout.rightMargin: theme.spaceM
-            text: hint.keys
+            text: Groups.shownKeys(hint.keys)
             color: theme.placeholderText
             font.pixelSize: theme.fontCaption
             font.family: "monospace"

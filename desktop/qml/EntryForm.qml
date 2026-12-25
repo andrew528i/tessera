@@ -1134,7 +1134,7 @@ ColumnLayout {
         ColumnLayout {
             id: cards
             width: formFlick.width - (formFlick.interactive ? theme.spaceXl : 0)
-            spacing: form.spacing
+            spacing: theme.cardGap
 
             Card {
                 RowLayout {

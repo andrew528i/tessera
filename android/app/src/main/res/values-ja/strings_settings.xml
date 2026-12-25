@@ -239,7 +239,6 @@
     <string name="import_source_tessera">Tesseraのバックアップ</string>
     <string name="import_source_keepassxc">KeePassXC</string>
     <string name="import_source_onepassword">1Password</string>
-    <string name="import_source_skip">スキップ</string>
     <string name="import_pick_tessera">Tesseraのバックアップファイルを選択</string>
     <string name="import_pick_keepassxc">KeePassXCのエクスポートまたはデータベースを選択</string>
     <string name="import_pick_onepassword">1Passwordのエクスポートを選択</string>
@@ -291,7 +290,6 @@
     <string name="activity_undo_text">%1$d件のエントリがごみ箱に移動します。うち%2$d件はインポート後に編集されています。30日間は復元できます</string>
     <string name="activity_undo_wait">ごみ箱に移動する内容を確認しています...</string>
     <string name="bring_title">パスワードを取り込む</string>
-    <string name="bring_text">TesseraはTesseraのバックアップまたは別のパスワード管理アプリからパスワードを取り込めます</string>
     <plurals name="import_count_logins">
         <item quantity="one">%1$d件のログイン</item>
         <item quantity="other">%1$d件のログイン</item>

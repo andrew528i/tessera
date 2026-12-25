@@ -23,7 +23,8 @@ Item {
         throttleMessage: main.throttleMessage
         fileExists: path => main.api.fileExists(path)
         nextRequest: main.nextRequest
-        onCloseRequested: main.selectSection("passwords")
+        onCloseRequested: main.backToSettings()
+        onOnboardingFinished: main.selectSection("passwords")
         onNotify: message => main.showMessage(message, false)
         onPreviewRequested: (path, password, keyFile, request) => main.api.previewImport(path, password, keyFile, request)
         onRowPreviewRequested: (path, password, keyFile, key) => main.api.previewImportRow(path, password, keyFile, key)

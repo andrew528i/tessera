@@ -214,27 +214,13 @@ ColumnLayout {
 
     focus: true
 
-    RowLayout {
+    PageHeader {
         id: headerRow
-        Layout.fillWidth: true
-        spacing: theme.spaceM
-        OverlayButton {
-            objectName: "activityBack"
-            visible: !activity.embedded
-            iconName: "back"
-            Layout.preferredWidth: 40
-            enabled: !activity.busy
-            onClicked: activity.closeRequested()
-            hint: qsTr("Back")
-            Accessible.name: qsTr("Back")
-        }
-        Label {
-            text: qsTr("Journal")
-            color: theme.windowText
-            font.pixelSize: theme.fontTitle
-            font.weight: Font.DemiBold
-        }
-        Item { Layout.fillWidth: true }
+        title: qsTr("Journal")
+        back: true
+        backObjectName: "activityBack"
+        backEnabled: !activity.busy
+        onBackRequested: activity.closeRequested()
     }
 
     Item {
@@ -265,6 +251,15 @@ ColumnLayout {
             actionText: qsTr("Try again")
             actionObjectName: "activityRetry"
             onActionTriggered: activity.retry()
+        }
+
+        TesseraBusyIndicator {
+            objectName: "activityLoading"
+            visible: !activity.loaded && activity.items.length === 0 && activity.error.length === 0
+            running: visible
+            anchors.centerIn: parent
+            width: 24
+            height: 24
         }
 
         Label {

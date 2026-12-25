@@ -26,6 +26,7 @@ pub struct Settings {
     pub autostart: bool,
     pub autostart_managed: bool,
     pub tray_icon: bool,
+    pub sidebar_narrow: bool,
     pub language: String,
     pub setup_done: bool,
     pub closed_steps: Vec<String>,
@@ -48,6 +49,7 @@ impl Default for Settings {
             autostart: false,
             autostart_managed: false,
             tray_icon: true,
+            sidebar_narrow: false,
             language: "system".to_owned(),
             setup_done: false,
             closed_steps: Vec::new(),
@@ -172,6 +174,7 @@ pub fn load(directory: &Path) -> Settings {
         autostart: managed.flag("general", "autostart").or_else(|| stored.flag("general", "autostart")).unwrap_or(defaults.autostart),
         autostart_managed,
         tray_icon: stored.flag("general", "tray-icon").unwrap_or(defaults.tray_icon),
+        sidebar_narrow: stored.flag("general", "sidebar-narrow").unwrap_or(defaults.sidebar_narrow),
         language: language.to_owned(),
         setup_done: stored.flag("general", "setup-done").unwrap_or(defaults.setup_done),
         closed_steps: stored.get("general", "closed-steps").unwrap_or_default().split(',').filter(|step| STEPS.contains(step)).map(str::to_owned).collect(),
@@ -197,6 +200,7 @@ pub fn save(directory: &Path, settings: &Settings) -> std::io::Result<()> {
         general.insert("autostart".to_owned(), settings.autostart.to_string());
     }
     general.insert("tray-icon".to_owned(), settings.tray_icon.to_string());
+    general.insert("sidebar-narrow".to_owned(), settings.sidebar_narrow.to_string());
     general.insert("language".to_owned(), settings.language.clone());
     general.insert("setup-done".to_owned(), settings.setup_done.to_string());
     general.insert("closed-steps".to_owned(), settings.closed_steps.join(","));
@@ -258,6 +262,7 @@ mod tests {
             shortcut: "Super+Shift+P".into(),
             shortcut_consent: "granted".into(),
             tray_icon: false,
+            sidebar_narrow: true,
             language: "ru".into(),
             setup_done: true,
             closed_steps: vec!["phone".into(), "browser".into()],

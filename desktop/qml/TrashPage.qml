@@ -26,11 +26,9 @@ Item {
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
         width: Math.min(parent.width, theme.pageWidth)
-        spacing: theme.spaceM
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: theme.spaceM
-            Label { text: qsTr("Trash"); color: theme.windowText; font.pixelSize: theme.fontTitle; font.weight: Font.DemiBold; Layout.fillWidth: true }
+        spacing: theme.cardGap
+        PageHeader {
+            title: qsTr("Trash")
             OverlayButton { objectName: "emptyTrashButton"; visible: trashView.hasItems; variant: "dangerQuiet"; iconName: "trash"; text: qsTr("Empty trash"); onClicked: { main.emptyTrashOpen = true; emptyTrashDialog.open() } }
         }
         Label { visible: trashView.hasItems; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Items stay in the trash for 30 days"); color: theme.placeholderText; font.pixelSize: theme.fontCaption }

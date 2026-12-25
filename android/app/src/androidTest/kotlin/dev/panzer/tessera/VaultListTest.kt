@@ -2,7 +2,6 @@ package dev.panzer.tessera
 
 import android.content.ClipboardManager
 import android.content.res.Configuration
-import android.database.sqlite.SQLiteDatabase
 import android.util.Base64
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
@@ -361,7 +360,7 @@ class VaultListTest {
                     FieldValue("passkey.id", "AAEC", false),
                     FieldValue("passkey.user", "dXNlcg", false),
                     FieldValue("passkey.name", "me@keyed.example", false),
-                    FieldValue("passkey.key", "private-key-bytes", true),
+                    FieldValue("passkey.key", "AQID", true),
                 ),
                 null,
             )
@@ -694,16 +693,25 @@ class VaultListTest {
         compose.onNodeWithTag("group:all").assertIsSelected()
     }
 
+    private fun changeReplicaFromAnotherProcess(sql: String) {
+        val script = File(app.filesDir, "change.sh")
+        script.writeText("sqlite3 files/vault/replica.db \"$sql\" && echo changed")
+        try {
+            assertEquals("changed", UiDevice.getInstance(instrumentation).executeShellCommand("run-as ${app.packageName} sh files/change.sh").trim())
+        } finally {
+            script.delete()
+        }
+    }
+
     @Test
     fun theHeaderNotesThatAnotherDeviceUsesANewerTessera() {
         waitFor("entries")
         val body = """{"format":2}""".toByteArray()
         val statement = """{"body":"${Base64.encodeToString(body, Base64.NO_WRAP)}","signature":"AA=="}""".toByteArray()
         val digest = MessageDigest.getInstance("SHA-256").digest(statement)
-        val path = File(File(app.filesDir, "vault"), "replica.db").path
-        val db = SQLiteDatabase.openDatabase(path, null, SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING or SQLiteDatabase.NO_LOCALIZED_COLLATORS)
+        fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it) }
         try {
-            db.execSQL("INSERT OR REPLACE INTO statements (digest, body) VALUES (?, ?)", arrayOf<Any>(digest, statement))
+            changeReplicaFromAnotherProcess("INSERT OR REPLACE INTO statements (digest, body) VALUES (x'${hex(digest)}', x'${hex(statement)}');")
             runBlocking { app.vault.reload() }
             compose.waitUntil(15_000) {
                 compose.onAllNodes(hasTestTag("syncStatus") and hasText(app.getString(R.string.sync_newer_format)), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
@@ -721,8 +729,7 @@ class VaultListTest {
             compose.onNodeWithTag("newerFormatLater").performClick()
             waitGone("newerFormatHelp")
         } finally {
-            db.execSQL("DELETE FROM statements WHERE digest = ?", arrayOf<Any>(digest))
-            db.close()
+            changeReplicaFromAnotherProcess("DELETE FROM statements WHERE digest = x'${hex(digest)}';")
             runBlocking { app.vault.reload() }
         }
         compose.waitUntil(15_000) {

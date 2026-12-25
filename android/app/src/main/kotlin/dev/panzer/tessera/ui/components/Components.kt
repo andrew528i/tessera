@@ -98,6 +98,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -252,14 +253,14 @@ fun PrimaryButton(
             .background(if (enabled) Palette.accent else Palette.raised)
             .clickable(interactionSource = source, indication = LocalIndication.current, enabled = enabled && !busy, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = text }
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = 20.dp, vertical = 8.dp)
             .testTag(tag),
         contentAlignment = Alignment.Center,
     ) {
         if (busy) {
             CircularProgressIndicator(modifier = Modifier.size(22.dp), color = Color.White, strokeWidth = 2.dp)
         } else {
-            Text(text, style = MaterialTheme.typography.labelLarge, color = if (enabled) Color.White else Palette.faint)
+            Text(text, style = MaterialTheme.typography.labelLarge, color = if (enabled) Color.White else Palette.faint, textAlign = TextAlign.Center)
         }
     }
 }
@@ -277,11 +278,11 @@ fun OutlinedButton(text: String, onClick: () -> Unit, modifier: Modifier = Modif
             .clip(shape)
             .border(1.dp, tint, shape)
             .clickable(interactionSource = source, indication = LocalIndication.current, enabled = enabled && !busy, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = 20.dp, vertical = 8.dp)
             .testTag(tag),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = MaterialTheme.typography.labelLarge, color = tint)
+        Text(text, style = MaterialTheme.typography.labelLarge, color = tint, textAlign = TextAlign.Center)
     }
 }
 
@@ -289,16 +290,22 @@ internal fun outlinedTint(enabled: Boolean, color: Color, disabled: Color): Colo
     if (enabled) color else disabled.copy(alpha = 0.45f)
 
 @Composable
-fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Palette.accent, tag: String = "", flush: Boolean = false, enabled: Boolean = true) {
-    Box(
+fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Palette.accent, tag: String = "", flush: Boolean = false, enabled: Boolean = true, icon: ImageVector? = null) {
+    val tint = if (enabled) color else Palette.faint
+    Row(
         modifier = modifier
             .clip(MaterialTheme.shapes.small)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = if (flush) 0.dp else 14.dp, vertical = 12.dp)
             .testTag(tag),
-        contentAlignment = Alignment.Center,
+        horizontalArrangement = if (flush) Arrangement.Start else Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, style = MaterialTheme.typography.labelLarge, color = if (enabled) color else Palette.faint)
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(text, style = MaterialTheme.typography.labelLarge, color = tint, textAlign = if (flush) TextAlign.Start else TextAlign.Center)
     }
 }
 
@@ -337,6 +344,7 @@ fun TesseraTextField(
     shown: (String) -> String = { it },
     problem: String? = null,
     insist: Boolean = false,
+    supporting: @Composable (() -> Unit)? = null,
     highlight: VisualTransformation? = null,
     markdownLists: Boolean = false,
 ) {
@@ -430,6 +438,8 @@ fun TesseraTextField(
                 color = Palette.warning,
                 modifier = Modifier.padding(top = 6.dp).testTag("$tag:problem"),
             )
+        } else {
+            supporting?.invoke()
         }
     }
 }

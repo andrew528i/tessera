@@ -2,6 +2,13 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="fr" sourcelanguage="en">
 <context>
+    <name>PageHeader</name>
+    <message>
+        <source>Back</source>
+        <translation>Retour</translation>
+    </message>
+</context>
+<context>
     <name>Activity</name>
     <message>
         <location filename="../qml/Activity.qml" line="+231" />
@@ -2241,6 +2248,10 @@
 <context>
     <name>Groups</name>
     <message>
+        <source>Ctrl</source>
+        <translation>Ctrl</translation>
+    </message>
+    <message>
         <location filename="../qml/Groups.js" line="+31" />
         <source>All</source>
         <translation>Tout</translation>
@@ -2273,6 +2284,10 @@
 </context>
 <context>
     <name>HealthPage</name>
+    <message>
+        <source>Back</source>
+        <translation>Retour</translation>
+    </message>
     <message>
         <location filename="../qml/HealthPage.qml" line="+31" />
         <source>Password check</source>
@@ -5486,6 +5501,14 @@
 <context>
     <name>SettingsPage</name>
     <message>
+        <source>Imports, exports and saves made while locked</source>
+        <translation>Imports, exports et enregistrements avec le coffre verrouillé</translation>
+    </message>
+    <message>
+        <source>Finds weak passwords and those used more than once</source>
+        <translation>Trouve les mots de passe faibles ou réutilisés</translation>
+    </message>
+    <message>
         <location filename="../qml/SettingsPage.qml" line="+171" />
         <source>General</source>
         <translation>Général</translation>
@@ -5841,6 +5864,14 @@
 </context>
 <context>
     <name>Sidebar</name>
+    <message>
+        <source>Show only the icons</source>
+        <translation>Afficher seulement les icônes</translation>
+    </message>
+    <message>
+        <source>Show the names</source>
+        <translation>Afficher les noms</translation>
+    </message>
     <message>
         <location filename="../qml/Sidebar.qml" line="+42" />
         <source>Tessera</source>

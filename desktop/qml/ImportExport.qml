@@ -87,6 +87,7 @@ ColumnLayout {
     spacing: theme.spaceM
 
     signal closeRequested()
+    signal onboardingFinished()
     signal previewRequested(string path, string password, string keyFile, int request)
     signal rowPreviewRequested(string path, string password, string keyFile, string key)
     signal verifyRequested(string password)
@@ -457,7 +458,7 @@ ColumnLayout {
     function finishOnboarding() {
         onboarding = false
         reset()
-        closeRequested()
+        onboardingFinished()
     }
 
     function browserOf(id) {
@@ -1440,31 +1441,18 @@ ColumnLayout {
         }
     }
 
-    RowLayout {
+    PageHeader {
         id: headerRow
-        Layout.fillWidth: true
-        spacing: theme.spaceM
-        OverlayButton {
-            objectName: "importExportBack"
-            iconName: "back"
-            Layout.preferredWidth: 40
-            enabled: !importExport.busy
-            onClicked: importExport.back()
-            hint: qsTr("Back")
-            Accessible.name: qsTr("Back")
-        }
-        Label {
-            objectName: "importExportTitle"
-            text: importExport.stage === "home"
-                ? qsTr("Import and export")
-                : importExport.stage === "exportCredentials"
-                    ? qsTranslate("ImportTitle", "Export")
-                    : qsTranslate("ImportTitle", "Import")
-            color: theme.windowText
-            font.pixelSize: theme.fontLarge
-            font.weight: Font.DemiBold
-        }
-        Item { Layout.fillWidth: true }
+        title: importExport.stage === "home"
+            ? qsTr("Import and export")
+            : importExport.stage === "exportCredentials"
+                ? qsTranslate("ImportTitle", "Export")
+                : qsTranslate("ImportTitle", "Import")
+        titleObjectName: "importExportTitle"
+        back: true
+        backObjectName: "importExportBack"
+        backEnabled: !importExport.busy
+        onBackRequested: importExport.back()
         OverlayButton {
             objectName: "importExportCancel"
             visible: importExport.stage !== "home" && importExport.stage !== "summary"

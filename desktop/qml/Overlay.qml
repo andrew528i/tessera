@@ -161,7 +161,7 @@ ApplicationWindow {
     readonly property int rowPitch: 50
     readonly property int maxListHeight: rowPitch * Math.max(2, Math.min(7, Math.floor((screenHeight - 258) / rowPitch))) - 2
     property int listRows: 0
-    readonly property int listAreaHeight: Math.max(rowPitch * 3 - 2, Math.min(maxListHeight - (helpReveal.visible ? helpReveal.implicitHeight + mainColumn.spacing : 0), listRows * rowPitch - 2))
+    readonly property int listAreaHeight: Math.max(rowPitch * (helpReveal.visible ? 1 : 3) - 2, Math.min(maxListHeight - (helpReveal.visible ? helpReveal.implicitHeight + mainColumn.spacing : 0), listRows * rowPitch - 2))
         - (tagStrip.shown ? tagStrip.Layout.preferredHeight + theme.spaceL : 0)
     readonly property color errorColor: theme.danger
 
@@ -2533,7 +2533,7 @@ ApplicationWindow {
                                 Label {
                                     id: keyText
                                     anchors.centerIn: parent
-                                    text: Shown.hint(hint.modelData.keys)
+                                    text: Groups.shownKeys(hint.modelData.keys)
                                     color: theme.placeholderText
                                     font.pixelSize: theme.fontTiny
                                     font.family: "monospace"

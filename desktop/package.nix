@@ -44,7 +44,9 @@ rustPlatform.buildRustPackage (finalAttrs: {
       ./package.nix
       ./pipewire-client.nix
       ./e2e.nix
+      ./margins.nix
       ./tests/e2e.py
+      ./qml/margins
     ]);
   };
   buildAndTestSubdir = "desktop";
@@ -122,8 +124,11 @@ rustPlatform.buildRustPackage (finalAttrs: {
     platforms = lib.platforms.linux;
   };
 
-  passthru.tests.e2e = callPackage ./e2e.nix {
-    inherit tessera;
-    tessera-desktop = finalAttrs.finalPackage;
+  passthru.tests = {
+    e2e = callPackage ./e2e.nix {
+      inherit tessera;
+      tessera-desktop = finalAttrs.finalPackage;
+    };
+    margins = callPackage ./margins.nix { };
   };
 })

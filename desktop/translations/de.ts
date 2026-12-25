@@ -2,6 +2,13 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="de" sourcelanguage="en">
 <context>
+    <name>PageHeader</name>
+    <message>
+        <source>Back</source>
+        <translation>Zurück</translation>
+    </message>
+</context>
+<context>
     <name>Activity</name>
     <message>
         <location filename="../qml/Activity.qml" line="+231" />
@@ -73,7 +80,7 @@
     <message>
         <location line="+9" />
         <source>%1 skipped by you</source>
-        <translation>%1 von Ihnen übersprungen</translation>
+        <translation>von Ihnen übersprungen: %1</translation>
     </message>
     <message>
         <location line="+3" />
@@ -2029,7 +2036,7 @@
     <message>
         <location line="+10" />
         <source>Type</source>
-        <translation>Typ</translation>
+        <translation>Eintippen</translation>
     </message>
     <message>
         <location line="+19" />
@@ -2241,6 +2248,10 @@
 <context>
     <name>Groups</name>
     <message>
+        <source>Ctrl</source>
+        <translation>Strg</translation>
+    </message>
+    <message>
         <location filename="../qml/Groups.js" line="+31" />
         <source>All</source>
         <translation>Alle</translation>
@@ -2273,6 +2284,10 @@
 </context>
 <context>
     <name>HealthPage</name>
+    <message>
+        <source>Back</source>
+        <translation>Zurück</translation>
+    </message>
     <message>
         <location filename="../qml/HealthPage.qml" line="+31" />
         <source>Password check</source>
@@ -3504,7 +3519,7 @@
     <message>
         <location line="+10" />
         <source>%1 skipped by you</source>
-        <translation>%1 von Ihnen übersprungen</translation>
+        <translation>von Ihnen übersprungen: %1</translation>
     </message>
     <message>
         <location line="+1" />
@@ -4514,7 +4529,7 @@
         <location line="+7" />
         <location line="+1854" />
         <source>Type</source>
-        <translation>Typ</translation>
+        <translation>Eintippen</translation>
     </message>
     <message>
         <location line="-1853" />
@@ -4657,7 +4672,7 @@
     <message>
         <location line="+13" />
         <source>Journal (Ctrl+Shift+A)</source>
-        <translation>Journal (Ctrl+Shift+A)</translation>
+        <translation>Journal (Strg+Shift+A)</translation>
     </message>
     <message>
         <location line="+681" />
@@ -4753,7 +4768,7 @@
     <message>
         <location line="+399" />
         <source>Generated passwords (Ctrl+P)</source>
-        <translation>Generierte Passwörter (Ctrl+P)</translation>
+        <translation>Generierte Passwörter (Strg+P)</translation>
     </message>
     <message>
         <location line="+3" />
@@ -4763,7 +4778,7 @@
     <message>
         <location line="+1" />
         <source>Import and export (Ctrl+I)</source>
-        <translation>Import und Export (Ctrl+I)</translation>
+        <translation>Import und Export (Strg+I)</translation>
     </message>
     <message>
         <location line="-3" />
@@ -5486,6 +5501,14 @@
 <context>
     <name>SettingsPage</name>
     <message>
+        <source>Imports, exports and saves made while locked</source>
+        <translation>Importe, Exporte und Speicherungen bei gesperrtem Tresor</translation>
+    </message>
+    <message>
+        <source>Finds weak passwords and those used more than once</source>
+        <translation>Findet schwache und mehrfach verwendete Passwörter</translation>
+    </message>
+    <message>
         <location filename="../qml/SettingsPage.qml" line="+171" />
         <source>General</source>
         <translation>Allgemein</translation>
@@ -5841,6 +5864,14 @@
 </context>
 <context>
     <name>Sidebar</name>
+    <message>
+        <source>Show only the icons</source>
+        <translation>Nur Symbole anzeigen</translation>
+    </message>
+    <message>
+        <source>Show the names</source>
+        <translation>Namen anzeigen</translation>
+    </message>
     <message>
         <location filename="../qml/Sidebar.qml" line="+42" />
         <source>Tessera</source>

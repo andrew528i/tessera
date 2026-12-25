@@ -10,7 +10,6 @@
     <string name="recent_passwords_empty">Aucun mot de passe généré pour l\'instant</string>
     <string name="reason_master_password">Saisissez votre mot de passe maître</string>
     <string name="reason_at_least_8">Utilisez au moins 8 caractères</string>
-    <string name="reason_repeat_password">Répétez le mot de passe à l\'identique</string>
     <string name="reason_pair_link">Collez le lien d\'appairage ou scannez le code</string>
     <string name="reason_choose_entries">Sélectionnez des entrées à ajouter ou retirer</string>
     <string name="reason_device_name">Saisissez un nom d\'appareil</string>

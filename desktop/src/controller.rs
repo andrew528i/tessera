@@ -2131,6 +2131,13 @@ impl Controller {
         }
     }
 
+    pub fn set_sidebar_narrow(&mut self, narrow: bool) {
+        if self.settings.sidebar_narrow != narrow {
+            self.settings.sidebar_narrow = narrow;
+            self.save_settings();
+        }
+    }
+
     pub fn set_language(&mut self, language: String) {
         if settings::LANGUAGES.contains(&language.as_str()) && self.settings.language != language {
             self.settings.language = language;
@@ -4147,6 +4154,7 @@ mod tests {
         controller.set_clipboard_seconds(60);
         controller.set_language("ru".into());
         controller.set_tray_icon(false);
+        controller.set_sidebar_narrow(true);
         controller.set_website_icons(false);
         controller.set_theme("neon".into());
         assert_eq!(controller.settings.theme, "system", "only the offered themes are accepted");
@@ -4155,6 +4163,7 @@ mod tests {
         let saved = settings::load(directory.path());
         assert_eq!((saved.shortcut.as_str(), saved.autostart, saved.lock_after, saved.clipboard_seconds), ("Super+Shift+P", true, 240, 60));
         assert_eq!((saved.language.as_str(), saved.tray_icon, saved.website_icons), ("ru", false, false));
+        assert!(saved.sidebar_narrow, "the narrow sidebar is remembered");
         assert_eq!((saved.generator_style.as_str(), saved.generator_length), ("pin", 8));
         assert_eq!(saved.theme, "light");
         controller.set_shortcut(String::new());

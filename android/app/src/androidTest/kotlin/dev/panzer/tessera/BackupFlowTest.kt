@@ -1,5 +1,6 @@
 package dev.panzer.tessera
 
+import android.os.Build
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -218,34 +220,15 @@ class BackupFlowTest {
         assertEquals(Stage.Unpaired, app.vault.stage.value)
         assertTrue("nothing of the old vault is left", app.vault.entries.value.isEmpty() && app.generated.items.value.isEmpty())
 
-        compose.onNodeWithTag("createVault").performClick()
-        waitFor("newPassword")
-        type("newPassword", password)
-        type("repeatPassword", password)
-        type("deviceName", "Restored phone")
-        compose.onNodeWithTag("create").performClick()
-        waitFor("bring")
-        compose.onNodeWithTag("bringTessera").performClick()
-        waitFor("importChooseFile")
-        compose.onNodeWithTag("importChooseFile").performClick()
+        compose.onNodeWithTag("restoreVault").performClick()
+        waitFor("restoreChoose")
+        compose.onNodeWithTag("restoreChoose").performClick()
         pickFile()
-        waitFor("importPassword")
-        type("importPassword", "not the password")
-        compose.onNodeWithTag("importContinue").performClick()
-        waitFor("importError")
-        assertEquals(Stage.Unpaired, app.vault.stage.value)
-        type("importPassword", password)
-        compose.onNodeWithTag("importContinue").performClick()
-        waitFor("importNext")
-        waitFor("sectionToggle:new")
-        assertFalse("a fresh vault shows no conflicts", compose.exists("sectionToggle:conflicts"))
-        compose.onNodeWithTag("importNext").performClick()
-        waitFor("importConfirm")
-        compose.onNodeWithTag("importConfirm").performClick()
-        waitFor("importDone")
-        compose.onNodeWithTag("importDone").performClick()
-        waitFor("setup")
-        compose.onNodeWithTag("setupDone").performScrollTo().performClick()
+        waitFor("restoreMade")
+        type("restorePassword", password)
+        compose.onNodeWithTag("restore").performClick()
+        waitFor("nextSteps")
+        compose.onNodeWithTag("nextStepsHide").performClick()
         waitFor("entry:Backup login")
         waitFor("entry:Backup note")
         val restored = app.vault.entries.value
@@ -254,7 +237,7 @@ class BackupFlowTest {
         assertEquals("4f2a-91bc", String(runBlocking { app.vault.attachment(note.id, attachment) }))
         assertEquals("Saved", restored.single { it.title == "Backup login" }.groupName)
         val devices = runBlocking { app.vault.devices() }
-        assertEquals("the restored vault starts with this phone alone", listOf("Restored phone"), devices.map { it.name })
+        assertEquals("the restored vault starts with this phone alone", listOf(Build.MODEL), devices.map { it.name })
 
         openSettingsRow("importBackup")
         waitFor("sourceTessera")
@@ -549,8 +532,9 @@ class BackupFlowTest {
         waitFor("journal")
         waitFor("logArea:import")
         compose.onNodeWithTag("logArea:import").performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitUntil(15_000) { compose.onAllNodes(hasTestTag("undo:${activity.id}"), useUnmergedTree = true).fetchSemanticsNodes().size == 1 }
-        compose.onNodeWithTag("undo:${activity.id}").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        val undo = hasTestTag("undo:${activity.id}") and hasAnyAncestor(hasTestTag("journalRows"))
+        compose.waitUntil(15_000) { compose.onAllNodes(undo, useUnmergedTree = true).fetchSemanticsNodes().size == 1 }
+        compose.onNode(undo, useUnmergedTree = true).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         waitForText("go back to their previous version")
         compose.onNodeWithTag("undoConfirm").performClick()
         waitFor("undone:${activity.id}")

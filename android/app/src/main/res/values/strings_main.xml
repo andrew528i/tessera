@@ -7,23 +7,43 @@
     <string name="start_import">Moving from another password manager?</string>
     <string name="start_join">I already use Tessera on another device</string>
     <string name="start_restore">Restore from a backup</string>
-    <string name="start_device_name">Name of this phone</string>
 
     <string name="restore_subtitle">Bring back your vault from a Tessera backup file. Afterwards you can add your other devices to it.</string>
     <string name="restore_choose">Choose the backup file</string>
     <string name="restore_made">Made %1$s</string>
-    <string name="restore_choose_another">Choose another file</string>
     <string name="restore_password">Master password of the backup</string>
     <string name="restore_button">Restore the vault</string>
 
     <string name="create_subtitle">It opens Tessera on all your devices. Nobody can reset it, not even us, so keep it somewhere safe.</string>
-    <plurals name="create_password">
-        <item quantity="one">Master password, at least %1$d character</item>
-        <item quantity="other">Master password, at least %1$d characters</item>
-    </plurals>
     <string name="create_repeat">Repeat the master password</string>
     <string name="create_mismatch">The passwords do not match</string>
     <string name="create_button">Create the vault</string>
+    <string name="create_title">Choose a master password</string>
+    <string name="create_title_import">First a master password, then the import</string>
+    <string name="create_button_import">Create the vault and import</string>
+    <string name="create_missing">Type a master password</string>
+    <string name="create_again">Type the master password again</string>
+    <string name="strength_strong">Strong password</string>
+    <string name="strength_good">Good password</string>
+    <string name="strength_fair">Fair password: a few more words make it much stronger</string>
+    <string name="strength_weak">Weak password: a short sentence of unusual words is easier to remember and much stronger</string>
+    <string name="hidden_remove_option">No hidden space</string>
+    <string name="hidden_intro">A hidden space is a second set of entries behind its own password. Unlocking with it shows only those entries, and nothing in the ordinary vault points to it. You can add more hidden spaces later.</string>
+    <string name="hidden_space_password">Hidden space password</string>
+    <string name="hidden_space_repeat">Repeat the hidden space password</string>
+    <string name="hidden_missing">Type a password for the hidden space, or close it</string>
+    <string name="hidden_short">The hidden password needs at least 8 characters</string>
+    <string name="hidden_again">Type the hidden password again</string>
+    <string name="restore_choose_first">Choose the Tessera backup file first</string>
+    <string name="restore_damaged">This file is not a Tessera backup, or it is damaged.</string>
+    <string name="restore_wrong_password">This password does not open the backup.</string>
+    <string name="steps_title">Next steps</string>
+    <string name="steps_hide">Hide</string>
+    <string name="steps_close">Do not offer this again</string>
+    <string name="steps_show">Show next steps</string>
+    <string name="steps_fill_title">Turn on autofill</string>
+    <string name="steps_device_text">Your passwords on your computer or another phone too, kept in sync.</string>
+    <string name="steps_import_text">Import them from another password manager or a browser.</string>
 
     <string name="pair_cancel_scanning">Cancel scanning</string>
     <string name="pair_link">Pairing link</string>

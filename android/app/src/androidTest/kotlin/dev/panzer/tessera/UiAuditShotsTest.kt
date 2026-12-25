@@ -1,5 +1,6 @@
 package dev.panzer.tessera
 
+import android.os.Build
 import android.content.res.Configuration
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -176,15 +177,16 @@ class UiAuditShotsTest {
         shot("03-create")
         type("newPassword", password)
         type("repeatPassword", password)
-        type("deviceName", "Pixel 9")
         click("create")
-        waitFor("bring")
-        shot("04-bring-passwords")
-        click("bringSkip")
+        waitFor("nextSteps")
+        shot("04-next-steps")
+        click("nextStep:Autofill")
         waitFor("setup")
         shot("05-setup")
         clickScrolled("setupDone")
-        waitFor("entries")
+        waitFor("nextStepsHide")
+        click("nextStepsHide")
+        compose.waitUntil(10_000) { !compose.exists("nextSteps") }
         waitFor("emptyVault")
         shot("06-vault-empty")
 
@@ -369,6 +371,8 @@ class UiAuditShotsTest {
         waitFor("restoreVersion")
         shot("20-history-version")
         click("back")
+        waitFor("versions")
+        click("back")
         waitFor("title")
         click("back")
         waitFor("entries")
@@ -415,7 +419,7 @@ class UiAuditShotsTest {
         waitFor("devices")
 
         clickScrolled("devices")
-        waitFor("device:Pixel 9")
+        waitFor("device:${Build.MODEL}")
         shot("30-devices")
         click("addDevice")
         waitFor("showInvite")
@@ -424,7 +428,9 @@ class UiAuditShotsTest {
         compose.waitUntil(20_000) { compose.exists("inviteCode") || compose.exists("inviteError") }
         shot("32-add-device-code")
         click("back")
-        waitFor("device:Pixel 9")
+        waitFor("showInvite")
+        click("back")
+        waitFor("device:${Build.MODEL}")
         click("back")
         waitFor("generator")
 

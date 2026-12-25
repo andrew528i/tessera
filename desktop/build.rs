@@ -7,7 +7,7 @@ use qt_build_utils::{QResource, QResourceFile, QResources};
 #[path = "windows/resource.rs"]
 mod resource;
 
-const QML: [&str; 88] = [
+const QML: [&str; 90] = [
     "qml/AppDialog.qml",
     "qml/Main.qml",
     "qml/Overlay.qml",
@@ -64,6 +64,7 @@ const QML: [&str; 88] = [
     "qml/JournalPage.qml",
     "qml/LabeledField.qml",
     "qml/NewerFormatDialog.qml",
+    "qml/PageHeader.qml",
     "qml/PasswordsPage.qml",
     "qml/PurgeDialog.qml",
     "qml/RecoverDialog.qml",
@@ -78,6 +79,7 @@ const QML: [&str; 88] = [
     "qml/SettingsPage.qml",
     "qml/SettingsRow.qml",
     "qml/Sidebar.qml",
+    "qml/SidebarRow.qml",
     "qml/ToggleSwitch.qml",
     "qml/TotpOfferDialog.qml",
     "qml/TrashPage.qml",

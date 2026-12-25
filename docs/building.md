@@ -64,6 +64,7 @@ Tessera Desktop runs on a real desktop session, so its checks are isolated from 
 ```sh
 make -C desktop test    # Rust unit and scenario tests
 make -C desktop qml     # Qt Quick tests
+make -C desktop margins # the margins of every screen, dialog and menu in four languages
 make -C desktop e2e     # the real binary against the real daemon and a fixture vault
 make -C desktop walk    # a longer exploratory UI walk
 ```
@@ -77,6 +78,7 @@ Every target goes through `desktop/isolated.sh`: its own `dbus-run-session`, pri
 | Rust workspace: core, net, api, daemon, cli, ffi, icons | `cargo test --workspace` |
 | Tessera Desktop: Rust, translations, smoke, Qt Quick | `nix build .#tessera-desktop` |
 | Tessera Desktop: the real binary end to end over AT-SPI | `nix build .#checks.x86_64-linux.desktop-e2e` |
+| Tessera Desktop: the margins of every screen in four languages | `nix build .#checks.x86_64-linux.desktop-margins` |
 | Android unit tests, both `full` and `play` | `make -C android test` |
 | Android device tests on an emulator | `make -C android check` |
 | NixOS VM with two computers syncing | `nix flake check` |

@@ -452,6 +452,9 @@ pub mod qobject {
         #[cxx_name = "setTrayIcon"]
         fn set_tray_icon(self: Pin<&mut Backend>, enabled: bool);
         #[qinvokable]
+        #[cxx_name = "setSidebarNarrow"]
+        fn set_sidebar_narrow(self: Pin<&mut Backend>, narrow: bool);
+        #[qinvokable]
         #[cxx_name = "setLanguage"]
         fn set_language(self: Pin<&mut Backend>, language: &QString);
         #[qinvokable]
@@ -1455,6 +1458,7 @@ impl qobject::Backend {
             "autostart": settings.autostart,
             "autostartManaged": settings.autostart_managed,
             "trayIcon": settings.tray_icon,
+            "sidebarNarrow": settings.sidebar_narrow,
             "language": settings.language,
             "setupDone": settings.setup_done,
             "closedSteps": settings.closed_steps,
@@ -1623,6 +1627,10 @@ impl qobject::Backend {
 
     pub fn set_autostart(self: Pin<&mut Self>, enabled: bool) {
         self.drive(move |controller| controller.set_autostart(enabled));
+    }
+
+    pub fn set_sidebar_narrow(self: Pin<&mut Self>, narrow: bool) {
+        self.drive(move |controller| controller.set_sidebar_narrow(narrow));
     }
 
     pub fn set_tray_icon(self: Pin<&mut Self>, enabled: bool) {

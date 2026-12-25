@@ -99,6 +99,7 @@ import dev.panzer.tessera.data.Clipboard
 import dev.panzer.tessera.data.GroupFilter
 import dev.panzer.tessera.data.NoPeers
 import dev.panzer.tessera.data.Prompts
+import dev.panzer.tessera.data.SETUP_VERSION
 import dev.panzer.tessera.data.Search
 import dev.panzer.tessera.data.Stage
 import dev.panzer.tessera.data.SyncState
@@ -157,7 +158,7 @@ import uniffi.tessera.shownValue
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onChooseEntries: (String) -> Unit, onSettings: () -> Unit, onPermissions: () -> Unit, onMessage: (String) -> Unit, onUndoable: (String, suspend () -> Unit) -> Unit) {
+fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onChooseEntries: (String) -> Unit, onSettings: () -> Unit, onPermissions: () -> Unit, onStep: (NextStep) -> Unit, onMessage: (String) -> Unit, onUndoable: (String, suspend () -> Unit) -> Unit) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val app = TesseraApplication.of(context)
@@ -232,6 +233,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
         onError = { onMessage(describe(context, it)) },
     )
 
+    val steps = rememberNextSteps(empty = loaded && entries.isEmpty())
     val add = stringResource(R.string.vault_add)
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -327,7 +329,7 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
                 } else if (hiddenInfo?.weakerDeniability == true) {
                     Text(stringResource(R.string.hidden_warning_size), style = MaterialTheme.typography.bodyMedium, color = Palette.warning, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 6.dp).testTag("hiddenWarning"))
                 }
-                TurnOnReminder(onPermissions)
+                if (steps?.isEmpty() == true) TurnOnReminder(onPermissions)
                 SearchField(query, onFocus = { searching = it }) { query = it }
                 TagFilter(searching || query.isNotEmpty() || tag != null, tags, entries, tag) { tagName = it?.name }
                 GroupPills(tabs, entries, groups, filterKey, Modifier.padding(bottom = 10.dp), if (selecting) null else actions)
@@ -385,10 +387,30 @@ fun VaultScreen(onOpen: (String) -> Unit, onCreate: (Kind, String?) -> Unit, onC
                         modifier = Modifier.fillMaxSize().nestedScroll(connection).testTag(if (page == tabs.pager.currentPage) "entries" else "entries:$key"),
                         contentPadding = PaddingValues(bottom = if (rows.isEmpty() || selecting) 0.dp else 120.dp),
                     ) {
+                        if (!steps.isNullOrEmpty() && key == ALL_GROUPS && !narrowed && !selecting) {
+                            item(key = "nextSteps") {
+                                NextSteps(
+                                    steps,
+                                    onStep = onStep,
+                                    onClose = { step ->
+                                        scope.launch(Dispatchers.Main.immediate) {
+                                            if (step == NextStep.Autofill) app.settings.decline(Grants(context).missing)
+                                            app.settings.closeStep(step.name)
+                                        }
+                                    },
+                                    onHide = {
+                                        scope.launch(Dispatchers.Main.immediate) {
+                                            app.settings.decline(Grants(context).missing)
+                                            app.settings.setSetupSeen(SETUP_VERSION)
+                                        }
+                                    },
+                                )
+                            }
+                        }
                         if (empty != null) {
                             item {
                                 when (empty) {
-                                    EmptyState.Vault -> EmptyVault(Modifier.fillParentMaxSize()) { onCreate(Kind.LOGIN, null) }
+                                    EmptyState.Vault -> EmptyVault(if (steps.isNullOrEmpty()) Modifier.fillParentMaxSize() else Modifier.fillParentMaxWidth().padding(top = 28.dp)) { onCreate(Kind.LOGIN, null) }
                                     is EmptyState.NoMatches -> Empty(stringResource(R.string.vault_no_matches, empty.query))
                                     is EmptyState.Tagged -> Empty(stringResource(R.string.vault_nothing_tagged, empty.name))
                                     EmptyState.Group -> EmptyGroup(Modifier.fillParentMaxSize(), onChoose = { onChooseEntries(key) }, onAdd = { onCreate(Kind.LOGIN, key) })

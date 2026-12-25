@@ -10,7 +10,6 @@
     <string name="recent_passwords_empty">生成したパスワードはまだありません</string>
     <string name="reason_master_password">マスターパスワードを入力してください</string>
     <string name="reason_at_least_8">8文字以上にしてください</string>
-    <string name="reason_repeat_password">同じパスワードをもう一度入力してください</string>
     <string name="reason_pair_link">ペアリングリンクを貼り付けるか、コードをスキャンしてください</string>
     <string name="reason_choose_entries">追加または削除する項目を選んでください</string>
     <string name="reason_device_name">デバイス名を入力してください</string>

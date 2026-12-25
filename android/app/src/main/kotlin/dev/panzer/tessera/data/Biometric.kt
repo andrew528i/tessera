@@ -9,6 +9,9 @@ import androidx.annotation.StringRes
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import androidx.biometric.BiometricPrompt
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import dev.panzer.tessera.R
@@ -29,8 +32,8 @@ class Biometric(private val context: Context) {
     val available: Boolean
         get() = BiometricManager.from(context).canAuthenticate(BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
 
-    val enrolled: Boolean
-        get() = file.exists() && keyStore.containsAlias(ALIAS)
+    var enrolled: Boolean by mutableStateOf(file.exists() && keyStore.containsAlias(ALIAS))
+        private set
 
     fun encrypter(): Cipher {
         val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -68,6 +71,7 @@ class Biometric(private val context: Context) {
             temporary.copyTo(file, overwrite = true)
             temporary.delete()
         }
+        enrolled = true
         secret.fill(0)
     }
 
@@ -77,6 +81,7 @@ class Biometric(private val context: Context) {
     }
 
     fun disable() {
+        enrolled = false
         file.delete()
         if (keyStore.containsAlias(ALIAS)) keyStore.deleteEntry(ALIAS)
     }

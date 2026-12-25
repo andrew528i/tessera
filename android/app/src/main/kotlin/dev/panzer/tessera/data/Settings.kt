@@ -41,6 +41,7 @@ data class AppSettings(
     val smsNotification: Boolean = true,
     val smsRelay: Boolean = true,
     val setupSeen: Int = 0,
+    val closedSteps: Set<String> = emptySet(),
     val generatorStyle: String = "",
     val generatorLength: Int = 0,
     val declined: Set<String> = emptySet(),
@@ -108,6 +109,7 @@ class Settings(private val context: Context) {
         val smsNotification = booleanPreferencesKey("sms_notification")
         val smsRelay = booleanPreferencesKey("sms_relay")
         val setupSeen = intPreferencesKey("setup_seen")
+        val closedSteps = stringSetPreferencesKey("closed_steps")
         val generatorStyle = stringPreferencesKey("generator_style")
         val generatorLength = intPreferencesKey("generator_length")
         val declined = stringSetPreferencesKey("declined_prompts")
@@ -135,6 +137,7 @@ class Settings(private val context: Context) {
         smsNotification = stored[Keys.smsNotification] ?: true,
         smsRelay = stored[Keys.smsRelay] ?: true,
         setupSeen = stored[Keys.setupSeen] ?: 0,
+        closedSteps = stored[Keys.closedSteps].orEmpty(),
         generatorStyle = stored[Keys.generatorStyle].orEmpty(),
         generatorLength = stored[Keys.generatorLength] ?: 0,
         declined = stored[Keys.declined].orEmpty(),
@@ -179,6 +182,13 @@ class Settings(private val context: Context) {
 
     suspend fun setSetupSeen(value: Int) = context.store.edit { it[Keys.setupSeen] = value }
 
+    suspend fun closeStep(step: String) = context.store.edit { it[Keys.closedSteps] = it[Keys.closedSteps].orEmpty() + step }
+
+    suspend fun showSteps() = context.store.edit {
+        it.remove(Keys.setupSeen)
+        it.remove(Keys.closedSteps)
+    }
+
     suspend fun setSaveGroup(value: String?) = context.store.edit { if (value.isNullOrEmpty()) it.remove(Keys.saveGroup) else it[Keys.saveGroup] = value }
 
     suspend fun setBrowserHintDismissed(value: Boolean) = context.store.edit { it[Keys.browserHintDismissed] = value }
@@ -196,6 +206,7 @@ class Settings(private val context: Context) {
         it.remove(Keys.lastSync)
         it.remove(Keys.lastFetch)
         it.remove(Keys.setupSeen)
+        it.remove(Keys.closedSteps)
         it.remove(Keys.deviceRemoved)
     }
 }

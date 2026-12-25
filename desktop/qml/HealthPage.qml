@@ -22,13 +22,20 @@ Item {
         }
     }
 
+    Keys.onEscapePressed: main.backToSettings()
+
     ColumnLayout {
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
         width: Math.min(parent.width, theme.pageWidth)
-        spacing: theme.spaceL
-        Label { text: qsTr("Password check"); color: theme.windowText; font.pixelSize: theme.fontTitle; font.weight: Font.DemiBold }
+        spacing: theme.cardGap
+        PageHeader {
+            title: qsTr("Password check")
+            back: true
+            backObjectName: "healthBack"
+            onBackRequested: main.backToSettings()
+        }
 
         Item {
             objectName: "healthLoading"

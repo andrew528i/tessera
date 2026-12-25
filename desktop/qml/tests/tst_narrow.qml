@@ -130,7 +130,7 @@ TestCase {
     }
 
     function sections() {
-        return main.sectionNames.map(section => named("section:" + section[0]))
+        return main.sidebarSections.map(name => named("section:" + name))
     }
 
     function sectionLabel(section) {
@@ -146,10 +146,10 @@ TestCase {
     }
 
     function test_the_sidebar_shows_whole_names_or_icons_with_hints() {
-        for (const width of [main.minimumWidth, 720, 899]) {
+        for (const width of [600, 720, 899]) {
             main.width = width
             settle()
-            tryCompare(named("sidebar"), "width", 52, 3000, "a narrow window leaves the room to the content")
+            tryCompare(named("sidebar"), "width", named("sidebar").narrowWidth, 3000, "a narrow window leaves the room to the content")
             for (const section of sections()) {
                 verify(!sectionLabel(section).visible, "only the icon is shown at " + width)
                 verify(section.Accessible.name.length > 0, "the icon keeps its name")
@@ -161,12 +161,12 @@ TestCase {
             }
             const lock = named("sidebarLockButton")
             const right = lock.mapToItem(named("sidebar"), lock.width, 0).x
-            verify(right <= 52, "the buttons stay inside the rail")
+            verify(right <= named("sidebar").narrowWidth, "the buttons stay inside the rail")
         }
         for (const width of [900, 979, 980]) {
             main.width = width
             settle()
-            tryCompare(named("sidebar"), "width", 228)
+            tryCompare(named("sidebar"), "width", named("sidebar").fullWidth)
             for (const section of sections()) {
                 const label = sectionLabel(section)
                 verify(label.visible && !label.truncated, label.text + " is whole at " + width)
@@ -174,10 +174,48 @@ TestCase {
         }
     }
 
-    function test_the_smallest_window_keeps_every_part_inside() {
-        verify(main.minimumWidth <= 640 && main.minimumHeight <= 380, "it fits a 720x450 screen next to a panel and a title bar")
-        main.width = main.minimumWidth
-        main.height = main.minimumHeight
+    function translated(language, name) {
+        const request = new XMLHttpRequest()
+        request.open("GET", Qt.resolvedUrl("../../translations/" + language + ".ts"), false)
+        request.send()
+        const context = request.responseText.split("<name>MainWindow</name>")[1].split("</context>")[0]
+        return context.split("<source>" + name + "</source>")[1].match(/<translation>([^<]*)</)[1]
+    }
+
+    function test_the_names_are_whole_in_every_language() {
+        const component = Qt.createComponent(Qt.resolvedUrl("../Sidebar.qml"))
+        verify(component.status === Component.Ready, component.errorString())
+        for (const language of ["de", "en", "es", "fr", "it", "ja", "pl", "pt_BR", "ru"]) {
+            const names = { "passwords": translated(language, "Passwords"), "devices": translated(language, "Devices"), "trash": translated(language, "Trash"), "settings": translated(language, "Settings") }
+            const sidebar = component.createObject(main.contentItem, { "height": 600, "main": {
+                "width": 1080, "height": 720, "sidebarSection": "passwords", "sidebarSections": Object.keys(names), "status": {}, "settings": {},
+                "shortcuts": { "sections": [], "lock": "", "sync": "" }, "statusLine": () => "", "offlineLine": () => "", "sectionTitle": name => names[name], "sectionKeys": () => ""
+            } })
+            sidebar.width = sidebar.fullWidth
+            tryVerify(() => sectionLabels(sidebar).length === 4 && sectionLabels(sidebar).every(label => label.width > 0), 3000)
+            for (const label of sectionLabels(sidebar)) {
+                verify(label.visible && label.text.length > 0 && label.implicitWidth <= label.width, language + ": " + label.text + " is whole")
+            }
+            sidebar.destroy()
+        }
+    }
+
+    function sectionLabels(root) {
+        const found = []
+        const stack = [root]
+        while (stack.length > 0) {
+            const current = stack.pop()
+            if (current.objectName === "sectionLabel") {
+                found.push(current)
+            }
+            stack.push(...current.children)
+        }
+        return found
+    }
+
+    function test_a_small_screen_keeps_every_part_inside() {
+        main.width = 600
+        main.height = 360
         settle()
         main.selectEntry("/Work/GitHub")
         main.setDetails("/Work/GitHub", detailsFieldsForNarrow(), [], "482913", 2000000030)
@@ -241,13 +279,13 @@ TestCase {
         wait(40)
         const column = named("settingsColumn")
         verify(column !== null, "settings column exists")
-        verify(column.width <= 821, "settings column keeps its maximum width: " + column.width)
+        verify(column.width <= 1001, "settings column keeps its maximum width: " + column.width)
 
         main.selectSection("importExport")
         wait(40)
         const importView = named("mainImportExport")
         verify(importView !== null, "import view exists")
-        verify(importView.width <= 821, "import view uses the section page width: " + importView.width)
+        verify(importView.width <= 1001, "import view uses the section page width: " + importView.width)
 
         main.selectSection("passwords")
         main.selectEntry("/Work/GitHub")

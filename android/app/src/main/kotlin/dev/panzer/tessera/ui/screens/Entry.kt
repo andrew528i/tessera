@@ -1,30 +1,33 @@
 package dev.panzer.tessera.ui.screens
 
-import android.Manifest
-import android.annotation.SuppressLint
+import android.net.Uri
 import android.os.Build
+import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Fingerprint
-import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,6 +36,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -45,7 +49,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -63,11 +66,11 @@ import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.AppSettings
 import dev.panzer.tessera.data.Biometric
-import dev.panzer.tessera.data.Permissions
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.data.passwordLength
 import dev.panzer.tessera.ui.components.DisabledReason
 import dev.panzer.tessera.ui.components.Mark
+import dev.panzer.tessera.ui.components.OutlinedButton
 import dev.panzer.tessera.ui.components.PrimaryButton
 import dev.panzer.tessera.ui.components.QuietButton
 import dev.panzer.tessera.ui.components.TesseraTextField
@@ -78,6 +81,9 @@ import dev.panzer.tessera.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import uniffi.tessera.TesseraException
+import uniffi.tessera.passwordStrength
 
 @Composable
 internal fun Brand(subtitle: String) {
@@ -90,116 +96,329 @@ internal fun Brand(subtitle: String) {
     }
 }
 
+private enum class Start { Choose, Create, Move, Import, Join, Restore }
+
+private object StartDraft {
+    var password by mutableStateOf("")
+    var repeat by mutableStateOf("")
+    var hiddenOpen by mutableStateOf(false)
+    var hidden by mutableStateOf("")
+    var hiddenRepeat by mutableStateOf("")
+    var backupPassword by mutableStateOf("")
+
+    fun clear() {
+        password = ""
+        repeat = ""
+        closeHidden()
+        backupPassword = ""
+    }
+
+    fun closeHidden() {
+        hiddenOpen = false
+        hidden = ""
+        hiddenRepeat = ""
+    }
+}
+
 @Composable
 fun StartScreen(activity: FragmentActivity, initialLink: String?) {
-    var created by rememberSaveable { mutableStateOf(false) }
-    var importing by rememberSaveable { mutableStateOf(false) }
-    if (created) {
-        BackHandler {}
-        if (importing) OnboardingImportScreen(activity) else BringPasswordsScreen(activity, onFinish = {})
-        return
-    }
+    val vault = TesseraApplication.of(activity).vault
     var choice by rememberSaveable { mutableStateOf(if (initialLink.isNullOrBlank()) Start.Choose else Start.Join) }
     LaunchedEffect(initialLink) { if (!initialLink.isNullOrBlank()) choice = Start.Join }
-    if (choice != Start.Choose) BackHandler { choice = Start.Choose }
+    DisposableEffect(Unit) { onDispose { if (activity.isFinishing || vault.isPaired()) StartDraft.clear() } }
+    val back = { choice = Start.Choose }
     when (choice) {
-        Start.Choose -> Welcome(onCreate = { importing = false; choice = Start.Create }, onImport = { importing = true; choice = Start.Create }, onJoin = { choice = Start.Join })
-        Start.Create -> CreateScreen(activity, onCreated = { created = true })
-        Start.Join -> JoinScreen(initialLink, onBack = { choice = Start.Choose })
-    }
-}
-
-private enum class Start { Choose, Create, Join }
-
-@Composable
-private fun Welcome(onCreate: () -> Unit, onImport: () -> Unit, onJoin: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .padding(horizontal = 24.dp, vertical = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
-    ) {
-        Brand(stringResource(R.string.start_subtitle))
-        Spacer(Modifier.height(8.dp))
-        PrimaryButton(text = stringResource(R.string.start_create), onClick = onCreate, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "createVault")
-        QuietButton(stringResource(R.string.start_import), onClick = onImport, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "welcomeImport")
-        QuietButton(stringResource(R.string.start_join), onClick = onJoin, modifier = Modifier.align(Alignment.CenterHorizontally), tag = "joinVault")
+        Start.Choose -> Welcome { choice = it }
+        Start.Create -> CreateScreen(importing = false, onBack = back) { vault.enter() }
+        Start.Move -> CreateScreen(importing = true, onBack = back) { choice = Start.Import }
+        Start.Import -> OnboardingImportScreen(activity)
+        Start.Join -> JoinScreen(initialLink, onBack = back)
+        Start.Restore -> RestoreScreen(onBack = back) { vault.enter() }
     }
 }
 
 @Composable
-private fun CreateScreen(activity: FragmentActivity, onCreated: () -> Unit) {
-    val app = TesseraApplication.of(activity)
+private fun Welcome(onChoose: (Start) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = maxHeight)
+                .padding(horizontal = 24.dp, vertical = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
+        ) {
+            Brand(stringResource(R.string.start_subtitle))
+            Spacer(Modifier.height(8.dp))
+            Column(Modifier.width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                PrimaryButton(text = stringResource(R.string.start_create), onClick = { onChoose(Start.Create) }, modifier = Modifier.fillMaxWidth(), tag = "createVault")
+                OutlinedButton(stringResource(R.string.start_join), onClick = { onChoose(Start.Join) }, modifier = Modifier.fillMaxWidth(), tag = "joinVault")
+                OutlinedButton(stringResource(R.string.start_restore), onClick = { onChoose(Start.Restore) }, modifier = Modifier.fillMaxWidth(), tag = "restoreVault")
+            }
+            QuietButton(stringResource(R.string.start_import), onClick = { onChoose(Start.Move) }, tag = "welcomeImport")
+        }
+    }
+}
+
+@Composable
+private fun CreateScreen(importing: Boolean, onBack: () -> Unit, onCreated: () -> Unit) {
+    val context = LocalContext.current
+    val vault = TesseraApplication.of(context).vault
     val scope = rememberCoroutineScope()
-    var password by remember { mutableStateOf("") }
-    var repeat by remember { mutableStateOf("") }
-    var passwordTouched by remember { mutableStateOf(false) }
-    var hiddenOpen by remember { mutableStateOf(false) }
-    var hidden by remember { mutableStateOf("") }
-    var hiddenRepeat by remember { mutableStateOf("") }
-    var hiddenTouched by remember { mutableStateOf(false) }
-    var name by rememberSaveable { mutableStateOf(Build.MODEL ?: "Phone") }
+    val draft = StartDraft
+    var tried by remember { mutableStateOf(false) }
+    var hiddenTried by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val long = password.passwordLength() >= MIN_PASSWORD
-    val same = repeat == password
-    val hiddenSame = hiddenRepeat == hidden
-    val hiddenDifferent = hidden != password
-    val hiddenOk = !hiddenOpen || (hidden.passwordLength() >= MIN_PASSWORD && hiddenSame && hiddenDifferent)
+    val passwordFocus = remember { FocusRequester() }
+    val repeatFocus = remember { FocusRequester() }
+    val hiddenFocus = remember { FocusRequester() }
+    val hiddenRepeatFocus = remember { FocusRequester() }
+
+    fun unfinished(): FocusRequester? = when {
+        draft.password.passwordLength() < MIN_PASSWORD -> passwordFocus
+        draft.repeat != draft.password -> repeatFocus
+        !draft.hiddenOpen -> null
+        draft.hidden.passwordLength() < MIN_PASSWORD || draft.hidden == draft.password -> hiddenFocus
+        draft.hiddenRepeat != draft.hidden -> hiddenRepeatFocus
+        else -> null
+    }
 
     fun create() {
-        if (!long || !same || !hiddenOk || busy) return
+        if (busy) return
+        tried = true
+        hiddenTried = true
+        error = null
+        val field = unfinished()
+        if (field != null) {
+            field.requestFocus()
+            return
+        }
+        busy = true
+        scope.launch(Dispatchers.Main.immediate) {
+            runCatching { vault.createVault(draft.password, phoneName(), if (draft.hiddenOpen) draft.hidden else null) }
+                .onSuccess {
+                    draft.clear()
+                    onCreated()
+                }
+                .onFailure {
+                    error = describe(context, it)
+                    busy = false
+                }
+        }
+    }
+
+    val leave = { if (!busy) onBack() }
+    BackHandler(onBack = leave)
+    LaunchedEffect(Unit) { passwordFocus.requestFocus() }
+    LaunchedEffect(draft.hiddenOpen) { if (draft.hiddenOpen) hiddenFocus.requestFocus() }
+
+    PairingPage(stringResource(if (importing) R.string.create_title_import else R.string.create_title), centered = false, leave) {
+        Text(stringResource(R.string.create_subtitle), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
+        TesseraTextField(
+            value = draft.password,
+            onValueChange = { draft.password = it },
+            label = stringResource(R.string.backup_master_password),
+            secret = true,
+            tag = "newPassword",
+            focusRequester = passwordFocus,
+            problem = when {
+                draft.password.isEmpty() -> stringResource(R.string.create_missing).takeIf { tried }
+                draft.password.passwordLength() < MIN_PASSWORD -> stringResource(R.string.core_master_password_short)
+                else -> null
+            },
+            insist = tried,
+            supporting = { Strength(draft.password) },
+        )
+        TesseraTextField(
+            value = draft.repeat,
+            onValueChange = { draft.repeat = it },
+            label = stringResource(R.string.create_repeat),
+            secret = true,
+            imeAction = if (draft.hiddenOpen) ImeAction.Next else ImeAction.Done,
+            onDone = { create() },
+            tag = "repeatPassword",
+            focusRequester = repeatFocus,
+            problem = when {
+                draft.repeat.isEmpty() -> stringResource(R.string.create_again).takeIf { tried }
+                draft.repeat != draft.password -> stringResource(R.string.create_mismatch)
+                else -> null
+            },
+            insist = tried,
+        )
+        QuietButton(
+            stringResource(if (draft.hiddenOpen) R.string.hidden_remove_option else R.string.hidden_add_option),
+            onClick = {
+                hiddenTried = false
+                if (draft.hiddenOpen) draft.closeHidden() else draft.hiddenOpen = true
+            },
+            flush = true,
+            icon = if (draft.hiddenOpen) Icons.Rounded.Remove else Icons.Rounded.Add,
+            tag = "hiddenToggle",
+        )
+        if (draft.hiddenOpen) {
+            Text(stringResource(R.string.hidden_intro), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
+            TesseraTextField(
+                value = draft.hidden,
+                onValueChange = { draft.hidden = it },
+                label = stringResource(R.string.hidden_space_password),
+                secret = true,
+                tag = "hiddenPassword",
+                focusRequester = hiddenFocus,
+                problem = when {
+                    draft.hidden.isEmpty() -> stringResource(R.string.hidden_missing).takeIf { hiddenTried }
+                    draft.hidden.passwordLength() < MIN_PASSWORD -> stringResource(R.string.hidden_short)
+                    draft.hidden == draft.password -> stringResource(R.string.hidden_different)
+                    else -> null
+                },
+                insist = hiddenTried,
+            )
+            TesseraTextField(
+                value = draft.hiddenRepeat,
+                onValueChange = { draft.hiddenRepeat = it },
+                label = stringResource(R.string.hidden_space_repeat),
+                secret = true,
+                imeAction = ImeAction.Done,
+                onDone = { create() },
+                tag = "hiddenRepeat",
+                focusRequester = hiddenRepeatFocus,
+                problem = when {
+                    draft.hiddenRepeat.isEmpty() -> stringResource(R.string.hidden_again).takeIf { hiddenTried }
+                    draft.hiddenRepeat != draft.hidden -> stringResource(R.string.create_mismatch)
+                    else -> null
+                },
+                insist = hiddenTried,
+            )
+        }
+        error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("createError")) }
+        PrimaryButton(text = stringResource(if (importing) R.string.create_button_import else R.string.create_button), onClick = { create() }, busy = busy, tag = "create")
+    }
+}
+
+@Composable
+private fun Strength(password: String) {
+    val score by produceState<Int?>(null, password) {
+        value = if (password.passwordLength() < MIN_PASSWORD) null else withContext(Dispatchers.Default) { passwordStrength(password).toInt() }
+    }
+    val (text, color) = when (score) {
+        null -> R.string.reason_at_least_8 to Palette.muted
+        4 -> R.string.strength_strong to Palette.success
+        3 -> R.string.strength_good to Palette.success
+        2 -> R.string.strength_fair to Palette.warning
+        else -> R.string.strength_weak to Palette.danger
+    }
+    Text(stringResource(text), style = MaterialTheme.typography.bodyMedium, color = color, modifier = Modifier.padding(top = 6.dp).testTag("strength"))
+}
+
+@Composable
+private fun RestoreScreen(onBack: () -> Unit, onRestored: () -> Unit) {
+    val context = LocalContext.current
+    val vault = TesseraApplication.of(context).vault
+    val scope = rememberCoroutineScope()
+    val draft = StartDraft
+    var chosen by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var backup by remember { mutableStateOf<PickedFile?>(null) }
+    var made by remember { mutableStateOf<Long?>(null) }
+    var tried by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var fileProblem by remember { mutableStateOf<String?>(null) }
+    var passwordProblem by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val passwordFocus = remember { FocusRequester() }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) chosen = it }
+
+    fun explain(failure: Throwable) {
+        when (failure) {
+            is TesseraException.WrongPassword -> passwordProblem = context.getString(R.string.restore_wrong_password)
+            is TesseraException.Corrupt -> fileProblem = context.getString(R.string.restore_damaged)
+            is TesseraException.Invalid -> fileProblem = describe(context, failure)
+            else -> error = describe(context, failure)
+        }
+    }
+
+    fun open(uri: Uri) = scope.launch(Dispatchers.Main.immediate) {
+        tried = false
+        backup = null
+        made = null
+        fileProblem = null
+        passwordProblem = null
+        error = null
+        val picked = runCatching { readPickedFile(context, uri) }.getOrElse {
+            fileProblem = context.getString(R.string.backup_unreadable)
+            return@launch
+        }
+        backup = picked
+        runCatching { vault.backupCreated(picked.data) }
+            .onSuccess {
+                made = it
+                passwordFocus.requestFocus()
+            }
+            .onFailure { explain(it) }
+    }
+
+    LaunchedEffect(chosen) { chosen?.let { open(it) } }
+
+    fun restore() {
+        if (busy) return
+        tried = true
+        val picked = backup
+        if (picked == null || fileProblem != null) return
+        if (draft.backupPassword.isEmpty()) {
+            passwordFocus.requestFocus()
+            return
+        }
         busy = true
         error = null
         scope.launch(Dispatchers.Main.immediate) {
-            runCatching { app.vault.createVault(password, name.trim().ifEmpty { "Phone" }, if (hiddenOpen) hidden else null) }
-                .onSuccess { onCreated() }
-                .onFailure { error = describe(activity, it) }
-            busy = false
+            runCatching { vault.restoreVault(picked.data, draft.backupPassword, phoneName()) }
+                .onSuccess {
+                    draft.clear()
+                    onRestored()
+                }
+                .onFailure {
+                    explain(it)
+                    busy = false
+                    if (passwordProblem != null) passwordFocus.requestFocus()
+                }
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-    ) {
-        Brand(stringResource(R.string.create_subtitle))
-        TesseraTextField(value = password, onValueChange = { password = it; passwordTouched = true }, label = pluralStringResource(R.plurals.create_password, MIN_PASSWORD, MIN_PASSWORD), secret = true, tag = "newPassword")
-        TesseraTextField(value = repeat, onValueChange = { repeat = it; passwordTouched = true }, label = stringResource(R.string.create_repeat), secret = true, tag = "repeatPassword")
-        if (repeat.isNotEmpty() && !same) Text(stringResource(R.string.create_mismatch), color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("passwordMismatch"))
-        val reason = when {
-            password.length < MIN_PASSWORD -> stringResource(R.string.reason_at_least_8)
-            repeat.isEmpty() -> stringResource(R.string.reason_repeat_password)
-            repeat != password -> null
-            else -> null
+    val leave = { if (!busy) onBack() }
+    BackHandler(onBack = leave)
+
+    PairingPage(stringResource(R.string.start_restore), centered = false, leave) {
+        Text(stringResource(R.string.restore_subtitle), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedButton(backup?.name ?: stringResource(R.string.restore_choose), onClick = { pick.launch(arrayOf("*/*")) }, enabled = !busy, tag = "restoreChoose")
+            val issue = fileProblem ?: stringResource(R.string.restore_choose_first).takeIf { tried && chosen == null }
+            val date = made?.let { DateUtils.formatDateTime(context, it, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR) }
+            if (issue != null) Text(issue, style = MaterialTheme.typography.bodyMedium, color = Palette.warning, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("restoreFileProblem"))
+            else if (date != null) Text(stringResource(R.string.restore_made, date), style = MaterialTheme.typography.bodyMedium, color = Palette.muted, modifier = Modifier.testTag("restoreMade"))
         }
-        DisabledReason(reason.orEmpty(), tag = "createReason", show = passwordTouched && reason != null)
-        TesseraTextField(value = name, onValueChange = { name = it }, label = stringResource(R.string.start_device_name), imeAction = ImeAction.Done, onDone = { create() }, tag = "deviceName")
-        QuietButton(stringResource(R.string.hidden_add_option), onClick = { hiddenOpen = !hiddenOpen }, flush = true, tag = "hiddenToggle")
-        if (hiddenOpen) {
-            TesseraTextField(value = hidden, onValueChange = { hidden = it; hiddenTouched = true }, label = stringResource(R.string.hidden_password), secret = true, tag = "hiddenPassword")
-            TesseraTextField(value = hiddenRepeat, onValueChange = { hiddenRepeat = it; hiddenTouched = true }, label = stringResource(R.string.hidden_repeat), secret = true, tag = "hiddenRepeat")
-            if (hiddenRepeat.isNotEmpty() && !hiddenSame) Text(stringResource(R.string.create_mismatch), color = Palette.danger, style = MaterialTheme.typography.bodyMedium)
-            if (hidden.isNotEmpty() && !hiddenDifferent) Text(stringResource(R.string.hidden_different), color = Palette.danger, style = MaterialTheme.typography.bodyMedium)
-            val hiddenReason = when {
-                hidden.length < MIN_PASSWORD -> stringResource(R.string.reason_at_least_8)
-                hiddenRepeat.isEmpty() -> stringResource(R.string.reason_repeat_password)
-                else -> null
-            }
-            DisabledReason(hiddenReason.orEmpty(), tag = "hiddenReason", show = hiddenTouched && hiddenReason != null)
-        }
-        error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("createError")) }
-        PrimaryButton(text = stringResource(R.string.create_button), onClick = { create() }, enabled = long && same && hiddenOk, busy = busy, tag = "create")
+        TesseraTextField(
+            value = draft.backupPassword,
+            onValueChange = {
+                draft.backupPassword = it
+                passwordProblem = null
+            },
+            label = stringResource(R.string.restore_password),
+            secret = true,
+            imeAction = ImeAction.Done,
+            onDone = { restore() },
+            tag = "restorePassword",
+            focusRequester = passwordFocus,
+            problem = passwordProblem ?: stringResource(R.string.import_password_needed).takeIf { tried && backup != null && draft.backupPassword.isEmpty() },
+            insist = true,
+        )
+        error?.let { Text(it, color = Palette.danger, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("restoreError")) }
+        PrimaryButton(text = stringResource(R.string.restore_button), onClick = { restore() }, busy = busy, tag = "restore")
     }
 }
 
 private const val MIN_PASSWORD = 8
+
+internal fun phoneName(): String = Build.MODEL?.trim()?.ifEmpty { null } ?: "Phone"
 
 internal suspend fun keepFingerprint(activity: FragmentActivity, settings: AppSettings?, renew: Boolean = false) {
     val app = TesseraApplication.of(activity)
@@ -356,7 +575,7 @@ fun UnlockPanel(activity: FragmentActivity, subtitle: String, onStartOver: (() -
                 onUnlocked()
             }.onFailure {
                 error = describe(activity, it)
-                if (it is uniffi.tessera.TesseraException.Rekeyed) biometric.disable()
+                if (it is TesseraException.Rekeyed) biometric.disable()
             }
             busy = false
         }

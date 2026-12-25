@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import "Keys.js" as Shown
+import "Groups.js" as Groups
 
 Item {
     id: settingsRoot
@@ -61,6 +62,13 @@ Item {
     readonly property bool stepsHidden: main.settings.setupDone === true || (main.settings.closedSteps || []).length > 0
     property bool hiddenOpen: false
     property bool browsersOpen: false
+
+    function focusTool(name) {
+        const row = { "health": healthTool, "activity": activityTool, "importExport": importExportTool }[name]
+        if (row) {
+            row.forceActiveFocus()
+        }
+    }
 
     function resetScroll() {
         if (flick && flick.contentY !== undefined) {
@@ -136,7 +144,7 @@ Item {
             objectName: "settingsColumn"
             width: Math.min(settingsScroll.availableWidth, theme.pageWidth)
             x: Math.max(0, (settingsScroll.availableWidth - width) / 2)
-            spacing: theme.spaceL
+            spacing: theme.cardGap
 
             Label {
                 objectName: "settingsTitle"
@@ -144,7 +152,8 @@ Item {
                 color: theme.windowText
                 font.pixelSize: theme.fontTitle
                 font.weight: Font.DemiBold
-                Layout.bottomMargin: theme.spaceXs
+                verticalAlignment: Text.AlignVCenter
+                Layout.preferredHeight: theme.controlHeight
                 activeFocusOnTab: true
                 Keys.onPressed: function(event) {
                     if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
@@ -183,6 +192,38 @@ Item {
                 }
             }
 
+            SettingsCard {
+                SettingsActionRow {
+                    id: healthTool
+                    objectName: "tool:health"
+                    iconName: "shield"
+                    text: main.sectionTitle("health")
+                    subtitle: qsTr("Finds weak passwords and those used more than once")
+                    shortcut: main.sectionKeys("health")
+                    onClicked: main.selectSection("health")
+                }
+                SettingsDivider {}
+                SettingsActionRow {
+                    id: activityTool
+                    objectName: "tool:activity"
+                    iconName: "clock"
+                    text: main.sectionTitle("activity")
+                    subtitle: qsTr("Imports, exports and saves made while locked")
+                    shortcut: main.sectionKeys("activity")
+                    onClicked: main.selectSection("activity")
+                }
+                SettingsDivider {}
+                SettingsActionRow {
+                    id: importExportTool
+                    objectName: "tool:importExport"
+                    iconName: "transfer"
+                    text: main.sectionTitle("importExport")
+                    subtitle: qsTr("Bring passwords from another manager or save a backup")
+                    shortcut: main.sectionKeys("importExport")
+                    onClicked: main.selectSection("importExport")
+                }
+            }
+
             Label { text: qsTr("General"); color: theme.windowText; font.pixelSize: theme.fontLarge; font.weight: Font.DemiBold }
             SettingsCard {
                 SettingsRow {
@@ -194,7 +235,7 @@ Item {
                         objectName: "shortcutValue"
                         Layout.alignment: Qt.AlignVCenter
                         Layout.maximumWidth: 300
-                        text: settingsRoot.shortcutText
+                        text: Groups.shownKeys(settingsRoot.shortcutText)
                         color: main.recordingShortcut ? theme.highlight : theme.windowText
                         font.pixelSize: theme.fontBody
                         horizontalAlignment: Text.AlignRight
@@ -249,7 +290,7 @@ Item {
                     Layout.preferredWidth: 1
                     Layout.preferredHeight: 1
                     Accessible.role: Accessible.EditableText
-                    Accessible.name: settingsRoot.shortcutText
+                    Accessible.name: Groups.shownKeys(settingsRoot.shortcutText)
                     Keys.onPressed: function(event) { main.settingsShortcutKeys(event) }
                 }
                 Flow {
@@ -338,7 +379,10 @@ Item {
                     text: qsTr("Language")
                     value: main.currentLanguageLabel()
                     trailing: "▾"
-                    onClicked: languageMenu.popup(languagePicker, languagePicker.width - languageMenu.width, languagePicker.height)
+                    onClicked: {
+                        const below = languagePicker.mapToItem(null, 0, languagePicker.height).y + languageMenu.implicitHeight <= main.height
+                        languageMenu.popup(languagePicker, languagePicker.width - languageMenu.width, below ? languagePicker.height : -languageMenu.implicitHeight)
+                    }
                 }
                 SettingsDivider { visible: settingsRoot.stepsHidden }
                 SettingsActionRow {
@@ -526,17 +570,6 @@ Item {
                 }
             }
 
-            Label { text: qsTr("Backup"); color: theme.windowText; font.pixelSize: theme.fontLarge; font.weight: Font.DemiBold; Layout.topMargin: theme.spaceS }
-            SettingsCard {
-                SettingsActionRow {
-                    objectName: "backupOpen"
-                    iconName: "archive"
-                    text: qsTr("Import and export")
-                    subtitle: qsTr("Bring passwords from another manager or save a backup")
-                    onClicked: main.selectSection("importExport")
-                }
-            }
-            Item { Layout.preferredHeight: 8 }
         }
     }
     HiddenSpacesPage {

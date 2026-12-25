@@ -11,8 +11,8 @@ OverlayButton {
     property color labelColor: theme.windowText
     property color subtitleColor: theme.placeholderText
     Layout.fillWidth: true
-    Layout.preferredHeight: 44
-    implicitHeight: 44
+    Layout.preferredHeight: implicitHeight
+    implicitHeight: Math.max(44, rowTexts.implicitHeight + 2 * theme.rowPaddingV)
     padding: 0
     leftPadding: 0
     rightPadding: 0
@@ -26,7 +26,7 @@ OverlayButton {
         color: actionRow.activeFocus ? theme.selection : actionRow.hovered ? theme.midlight : "transparent"
     }
     contentItem: Item {
-        implicitHeight: 44
+        implicitHeight: actionRow.implicitHeight
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: theme.spaceXl
@@ -40,6 +40,7 @@ OverlayButton {
                 Layout.alignment: Qt.AlignVCenter
             }
             ColumnLayout {
+                id: rowTexts
                 Layout.fillWidth: true
                 Layout.minimumWidth: 80
                 Layout.alignment: Qt.AlignVCenter

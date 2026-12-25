@@ -4,6 +4,7 @@ import QtQuick.Controls.Basic
 Dialog {
     id: dialog
     property int preferredWidth: theme.dialogWidth
+    property real neededWidth: 0
     readonly property var surface: parent ? parent.Window.window : null
     readonly property rect area: surface && surface.dialogArea !== undefined ? surface.dialogArea : Qt.rect(0, 0, parent ? parent.width : 0, parent ? parent.height : 0)
     readonly property real areaRadius: surface && surface.dialogAreaRadius !== undefined ? surface.dialogAreaRadius : 0
@@ -11,7 +12,7 @@ Dialog {
     parent: Overlay.overlay
     modal: true
     padding: theme.dialogPadding
-    width: Math.min(preferredWidth, area.width - 2 * theme.spaceHuge)
+    width: Math.min(Math.max(preferredWidth, neededWidth), area.width - 2 * theme.spaceHuge)
     x: Math.round(area.x + (area.width - width) / 2)
     y: Math.round(area.y + Math.max(0, (area.height - height) / 2))
     header: null

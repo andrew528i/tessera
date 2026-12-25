@@ -9,7 +9,7 @@ use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, GetKeyState, GetKeyboardLayout, GetKeyboardLayoutList, HKL, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE,
     MAPVK_VK_TO_VSC_EX, MAPVK_VSC_TO_VK_EX, MapVirtualKeyExW, SendInput, ToUnicodeEx, VK_CAPITAL, VK_CONTROL, VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_MENU, VK_RCONTROL, VK_RETURN, VK_RMENU,
-    VK_RSHIFT, VK_RWIN, VK_SHIFT, VK_TAB, VkKeyScanExW,
+    VK_RSHIFT, VK_RWIN, VK_SHIFT, VK_SPACE, VK_TAB, VkKeyScanExW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, PostMessageW, SetForegroundWindow, WM_INPUTLANGCHANGEREQUEST};
 use zeroize::Zeroizing;
@@ -22,6 +22,7 @@ const POLL: Duration = Duration::from_millis(20);
 const PAUSE_LIMIT: u32 = 3;
 const SWITCH_WAIT: Duration = Duration::from_millis(600);
 const KEY_PAUSE: Duration = Duration::from_millis(8);
+const REMOTE_PAUSE: Duration = Duration::from_millis(30);
 const LATIN: [(u16, &str, &str); 6] = [
     (0x02, "1234567890-=", "!@#$%^&*()_+"),
     (0x10, "qwertyuiop[]", "QWERTYUIOP{}"),
@@ -97,9 +98,10 @@ fn type_into_target(text: &str, live: &impl Fn() -> bool, allowed: &impl Fn() ->
         }
         Some(plan)
     };
-    if codes_only && text.chars().any(|character| latin(character, false).is_none() && matches!(stroke(character, switch.original, false), Stroke::Text(_))) {
+    let places = if codes_only { places(text, switch.original) } else { Some(false) };
+    let Some(latin_places) = places else {
         return Err(TypeFailure::offer(crate::native::tr("Your keyboard layouts cannot type every character of this value. Copy it instead.")));
-    }
+    };
     let mut pauses = 0;
     for (index, character) in text.chars().enumerate() {
         if !live() {
@@ -116,8 +118,8 @@ fn type_into_target(text: &str, live: &impl Fn() -> bool, allowed: &impl Fn() ->
         {
             return Err(TypeFailure::offer(crate::native::tr("The keyboard layout could not be switched. Auto-Type stopped.")));
         }
-        press(character, unsafe { GetForegroundWindow() }, codes_only).map_err(refused)?;
-        thread::sleep(KEY_PAUSE);
+        press(character, unsafe { GetForegroundWindow() }, latin_places, codes_only || plan.is_some()).map_err(refused)?;
+        thread::sleep(if codes_only { REMOTE_PAUSE } else { KEY_PAUSE });
     }
     Ok(())
 }
@@ -179,15 +181,14 @@ fn layouts() -> Vec<HKL> {
 }
 
 fn plan(text: &str, original: HKL, installed: &[HKL]) -> Option<Vec<HKL>> {
-    let has = |layout: HKL, character: char| matches!(stroke(character, layout, false), Stroke::Key { .. });
     let known: Vec<HKL> = std::iter::once(original).chain(installed.iter().copied()).collect();
-    if let Some(&layout) = known.iter().find(|&&layout| text.chars().all(|character| has(layout, character))) {
+    if let Some(&layout) = known.iter().find(|&&layout| text.chars().all(|character| has_keys(character, layout))) {
         return Some(vec![layout; text.chars().count()]);
     }
     let mut current = original;
     text.chars()
         .map(|character| {
-            current = *std::iter::once(&current).chain(&known).find(|&&layout| has(layout, character))?;
+            current = *std::iter::once(&current).chain(&known).find(|&&layout| has_keys(character, layout))?;
             Some(current)
         })
         .collect()
@@ -257,7 +258,24 @@ fn stroke(character: char, layout: HKL, caps: bool) -> Stroke {
         .map_or(Stroke::Text(character), |held| Stroke::Key { key, held })
 }
 
+fn dead(character: char, layout: HKL, caps: bool) -> Option<(u16, u8)> {
+    let mut units = [0u16; 2];
+    let [unit] = *character.encode_utf16(&mut units) else { return None };
+    let found = unsafe { VkKeyScanExW(unit, layout) };
+    let (key, held) = (found as u16 & 0xff, (found as u16 >> 8) as u8);
+    (found != -1 && !composes(layout) && held & !(SHIFT | CONTROL | ALT) == 0 && translated(key, held, caps, layout) == (-1, unit)).then_some((key, held))
+}
+
+fn has_keys(character: char, layout: HKL) -> bool {
+    matches!(stroke(character, layout, false), Stroke::Key { .. }) || dead(character, layout, false).is_some()
+}
+
 fn produced(key: u16, held: u8, caps: bool, layout: HKL) -> Option<u16> {
+    let (length, unit) = translated(key, held, caps, layout);
+    (length == 1).then_some(unit)
+}
+
+fn translated(key: u16, held: u8, caps: bool, layout: HKL) -> (i32, u16) {
     let mut state = [0u8; 256];
     for (bit, key) in [(SHIFT, VK_SHIFT), (CONTROL, VK_CONTROL), (ALT, VK_MENU)] {
         if held & bit != 0 {
@@ -268,7 +286,7 @@ fn produced(key: u16, held: u8, caps: bool, layout: HKL) -> Option<u16> {
     let mut text = [0u16; 8];
     let scan = unsafe { MapVirtualKeyExW(u32::from(key), MAPVK_VK_TO_VSC_EX, layout) };
     let length = unsafe { ToUnicodeEx(u32::from(key), scan, state.as_ptr(), text.as_mut_ptr(), text.len() as i32, KEEP_STATE, layout) };
-    (length == 1).then_some(text[0])
+    (length, text[0])
 }
 
 fn latin(character: char, caps: bool) -> Option<(u16, bool)> {
@@ -279,15 +297,16 @@ fn latin(character: char, caps: bool) -> Option<(u16, bool)> {
     })
 }
 
-fn press(character: char, window: HWND, codes_only: bool) -> io::Result<()> {
+fn places(text: &str, layout: HKL) -> Option<bool> {
+    let own = text.chars().all(|character| has_keys(character, layout));
+    let latin = !has_keys('a', layout) && text.chars().all(|character| matches!(character, '\n' | '\t') || latin(character, false).is_some());
+    (own || latin).then_some(!own)
+}
+
+fn press(character: char, window: HWND, latin_places: bool, keys_only: bool) -> io::Result<()> {
     let layout = unsafe { GetKeyboardLayout(GetWindowThreadProcessId(window, ptr::null_mut())) };
     let caps = unsafe { GetKeyState(i32::from(VK_CAPITAL)) } & 1 != 0;
-    let typed = stroke(character, layout, caps);
-    if codes_only
-        && matches!(typed, Stroke::Text(_))
-        && matches!(stroke('a', layout, false), Stroke::Text(_))
-        && let Some((scan, shift)) = latin(character, caps)
-    {
+    if latin_places && let Some((scan, shift)) = latin(character, caps) {
         let key = unsafe { MapVirtualKeyExW(u32::from(scan), MAPVK_VSC_TO_VK_EX, layout) } as u16;
         let mut events = vec![event(key, scan, 0), event(key, scan, KEYEVENTF_KEYUP)];
         if shift {
@@ -296,18 +315,12 @@ fn press(character: char, window: HWND, codes_only: bool) -> io::Result<()> {
         }
         return send(&events);
     }
-    match typed {
-        Stroke::Key { key, held } => {
-            let modifiers: Vec<u16> = [(SHIFT, VK_LSHIFT), (CONTROL, VK_LCONTROL), (ALT, if held & CONTROL != 0 { VK_RMENU } else { VK_LMENU })]
-                .into_iter()
-                .filter_map(|(bit, modifier)| (held & bit != 0).then_some(modifier))
-                .collect();
-            let mut events: Vec<INPUT> = modifiers.iter().map(|&modifier| key_event(modifier, layout, false)).collect();
-            events.push(key_event(key, layout, false));
-            events.push(key_event(key, layout, true));
-            events.extend(modifiers.iter().rev().map(|&modifier| key_event(modifier, layout, true)));
-            send(&events)
-        }
+    if keys_only && let Some((key, held)) = dead(character, layout, caps) {
+        send(&strokes(key, held, layout))?;
+        return send(&strokes(VK_SPACE, 0, layout));
+    }
+    match stroke(character, layout, caps) {
+        Stroke::Key { key, held } => send(&strokes(key, held, layout)),
         Stroke::Text(character) => {
             let mut units = [0u16; 2];
             let events: Vec<INPUT> = character
@@ -318,6 +331,18 @@ fn press(character: char, window: HWND, codes_only: bool) -> io::Result<()> {
             send(&events)
         }
     }
+}
+
+fn strokes(key: u16, held: u8, layout: HKL) -> Vec<INPUT> {
+    let modifiers: Vec<u16> = [(SHIFT, VK_LSHIFT), (CONTROL, VK_LCONTROL), (ALT, if held & CONTROL != 0 { VK_RMENU } else { VK_LMENU })]
+        .into_iter()
+        .filter_map(|(bit, modifier)| (held & bit != 0).then_some(modifier))
+        .collect();
+    let mut events: Vec<INPUT> = modifiers.iter().map(|&modifier| key_event(modifier, layout, false)).collect();
+    events.push(key_event(key, layout, false));
+    events.push(key_event(key, layout, true));
+    events.extend(modifiers.iter().rev().map(|&modifier| key_event(modifier, layout, true)));
+    events
 }
 
 fn release_held() -> io::Result<()> {
@@ -399,6 +424,15 @@ mod tests {
     }
 
     #[test]
+    fn a_remote_window_gets_the_whole_value_in_the_places_of_one_layout() {
+        let (us, russian) = (layout("00000409"), layout("00000419"));
+        assert_eq!(places("a,\"", us), Some(false));
+        assert_eq!(places("ф,\"", russian), Some(false));
+        assert_eq!(places("a,\"\n", russian), Some(true), "a comma has another place on a Russian keyboard than the letter before it assumes");
+        assert_eq!(places("aф", russian), None);
+    }
+
+    #[test]
     fn a_program_that_reads_keys_gets_a_layout_for_every_character() {
         let (us, russian) = (layout("00000409"), layout("00000419"));
         assert_eq!(plan("aB1", russian, &[us, russian]), Some(vec![us; 3]), "one layout for the whole value when there is one");
@@ -413,5 +447,8 @@ mod tests {
         assert_eq!(stroke('^', german, false), Stroke::Text('^'));
         assert_eq!(stroke('@', german, false), key('Q', CONTROL | ALT));
         assert_eq!(stroke('z', german, false), key('Z', 0));
+        assert!(dead('^', german, false).is_some() && dead('z', german, false).is_none(), "a program that reads keys gets the dead key and a space");
+        assert_eq!(places("z^", german), Some(false));
+        assert_eq!(places("zф", german), None);
     }
 }

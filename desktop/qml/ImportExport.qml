@@ -44,6 +44,7 @@ ColumnLayout {
     property bool rowOpen: false
     property string rowTitle: ""
     property var rowDetails: ({})
+    property string rowKey: ""
     property bool rowRevealed: false
     property bool rowAsking: false
     property bool hiddenSpace: false
@@ -210,7 +211,7 @@ ColumnLayout {
         Accessible.role: Accessible.Button
         Accessible.name: text
         background: Rectangle {
-            color: sourceRow.activeFocus ? theme.selection : sourceRow.hovered ? theme.midlight : "transparent"
+            color: sourceRow.activeFocus && theme.keyboard ? theme.selection : sourceRow.hovered ? theme.midlight : "transparent"
         }
         contentItem: Item {
             implicitHeight: 44
@@ -256,7 +257,7 @@ ColumnLayout {
         Accessible.role: Accessible.Button
         Accessible.name: [title, group, outcome].filter(function (part) { return part.length > 0 }).join(", ")
         background: Rectangle {
-            color: resultRow.activeFocus ? theme.selection : resultRow.hovered ? theme.midlight : "transparent"
+            color: resultRow.activeFocus && theme.keyboard ? theme.selection : resultRow.hovered ? theme.midlight : "transparent"
             Rectangle {
                 visible: !resultRow.last
                 anchors.left: parent.left
@@ -634,13 +635,17 @@ ColumnLayout {
         if (request !== undefined && request >= 0 && request !== previewCurrent && request !== importCurrent) {
             return
         }
-        if (request !== undefined && request >= 0 && request === importCurrent) {
+        const importing = request !== undefined && request >= 0 && request === importCurrent
+        if (importing) {
             importCurrent = 0
         }
         previewCurrent = 0
         previewPending = false
-        if (kind === "busy") {
+        if (kind === "busy" || kind === "storage") {
             showIssue("", message, [])
+            if (importing) {
+                stage = "placement"
+            }
             return
         }
         if (kind === "restricted") {
@@ -931,12 +936,13 @@ ColumnLayout {
         rowPassword = ""
         rowCheckError = ""
         rowOpen = true
-        rowPreviewRequested(filePath, password, keyFilePath, row ? row.key : "")
+        rowKey = row ? row.key : ""
+        rowPreviewRequested(filePath, password, keyFilePath, rowKey)
     }
 
-    function setRowDetails(details) {
-        if (!rowOpen) return
-        rowDetails = details || ({})
+    function setRowDetails(answer) {
+        if (!rowOpen || answer.key !== rowKey) return
+        rowDetails = answer.details || ({})
     }
 
     function setPasswordChecked(ok, message) {
@@ -1002,6 +1008,7 @@ ColumnLayout {
 
     function requestImport() {
         if (!busy && filePath && !groupNameMissing()) {
+            clearIssue()
             importCurrent = newRequest()
             importRequested(filePath, password, keyFilePath, placement, groupName.trim(), importCurrent)
         }
@@ -1670,7 +1677,7 @@ ColumnLayout {
                                     Accessible.name: qsTr("Other browsers")
                                     text: qsTr("Other browsers")
                                     background: Rectangle {
-                                        color: otherBrowsersButton.activeFocus ? theme.selection : otherBrowsersButton.hovered ? theme.midlight : "transparent"
+                                        color: otherBrowsersButton.activeFocus && theme.keyboard ? theme.selection : otherBrowsersButton.hovered ? theme.midlight : "transparent"
                                     }
                                     contentItem: Item {
                                         implicitHeight: 44
@@ -2179,6 +2186,12 @@ ColumnLayout {
                 checked: importExport.placement === "none"
                 enabled: !importExport.busy
                 onClicked: importExport.placement = "none"
+            }
+            IssueBlock {
+                prefix: "importPlace"
+                visible: importExport.issueTitle.length > 0 || importExport.issueLine.length > 0
+                titleText: importExport.issueTitle
+                lineText: importExport.issueLine
             }
             OverlayButton {
                 objectName: "importConfirmButton"

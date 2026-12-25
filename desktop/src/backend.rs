@@ -3,7 +3,7 @@ use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
@@ -684,9 +684,7 @@ pub struct BackendRust {
     camera: Option<Camera>,
 }
 
-struct SystemClock {
-    started: Instant,
-}
+struct SystemClock;
 
 impl Clock for SystemClock {
     fn wall(&self) -> f64 {
@@ -694,7 +692,7 @@ impl Clock for SystemClock {
     }
 
     fn uptime(&self) -> Duration {
-        self.started.elapsed()
+        platform::uptime()
     }
 }
 
@@ -706,7 +704,7 @@ impl Default for BackendRust {
             .or_else(|| std::env::var_os("HOME").map(|home| std::path::PathBuf::from(home).join(".cache")))
             .unwrap_or_else(std::env::temp_dir)
             .join("tessera-desktop");
-        let clock = Box::new(SystemClock { started: Instant::now() });
+        let clock = Box::new(SystemClock);
         let directory = crate::settings::config_dir();
         let preferences = crate::settings::load(&directory);
         let events: Arc<dyn Fn(Event) + Send + Sync> = Arc::new(|_| {});
@@ -897,8 +895,11 @@ impl Backend {
             Effect::Soon(reply) => deliver(&self.qt_thread(), reply),
             Effect::MarkUsed(path) => {
                 let client = self.rust().controller.client().clone();
+                let hidden = self.rust().controller.hidden_space();
                 thread::spawn(move || {
-                    if let Err(failure) = client.mark_used(&path) {
+                    if let Err(failure) = client.mark_used(&path)
+                        && !hidden
+                    {
                         eprintln!("Cannot remember that the entry was used: {failure}");
                     }
                 });
@@ -1475,6 +1476,7 @@ impl qobject::Backend {
         let status = controller.status.as_ref();
         let value = serde_json::json!({
             "known": status.is_some(),
+            "unreachable": controller.unreachable,
             "vault": status.is_some_and(|status| status.vault),
             "unlocked": controller.unlocked(),
             "devices": status.map_or(0, |status| status.devices),

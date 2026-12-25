@@ -117,6 +117,18 @@ protected:
                 }
             }
         }
+        if (type == QEvent::KeyPress || type == QEvent::MouseButtonPress || type == QEvent::TouchBegin) {
+            const int key = type == QEvent::KeyPress ? static_cast<QKeyEvent*>(event)->key() : 0;
+            const bool modifier = key == Qt::Key_Control || key == Qt::Key_Shift || key == Qt::Key_Alt || key == Qt::Key_AltGr || key == Qt::Key_Meta;
+            if (!modifier && m_keyboard != (key != 0)) {
+                m_keyboard = key != 0;
+                for (QWindow* window : QGuiApplication::topLevelWindows()) {
+                    if (window->metaObject()->indexOfMethod("keyboardUsed(QVariant)") >= 0) {
+                        QMetaObject::invokeMethod(window, "keyboardUsed", QVariant(m_keyboard));
+                    }
+                }
+            }
+        }
         const bool input = type == QEvent::KeyPress || type == QEvent::MouseButtonPress || type == QEvent::MouseButtonRelease
             || type == QEvent::MouseMove || type == QEvent::Wheel || type == QEvent::TouchBegin || type == QEvent::HoverMove;
         if (input) {
@@ -133,6 +145,9 @@ protected:
         }
         return QObject::eventFilter(watched, event);
     }
+
+private:
+    bool m_keyboard = false;
 };
 
 }

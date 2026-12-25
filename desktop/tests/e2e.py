@@ -661,8 +661,8 @@ class Desktop:
         wait("the new entry form", lambda: self.find("label", "New entry", scope=frame) is not None, 8.0)
         self.assert_quick_hidden("when the new entry form opened")
         self.set_editor(title=title, username=username, password=password, website=website, notes=notes, totp=totp)
-        self.click_found("button", "Add entry", scope=frame)
-        wait("the entry to be saved", lambda: self.find("label", "Add entry", scope=frame) is None and self.find("label", title, scope=frame) is not None, 12.0)
+        self.click_found("button", "Save", scope=frame)
+        wait("the entry to be saved", lambda: self.find("label", "Save", scope=frame) is None and self.find("label", title, scope=frame) is not None, 12.0)
         self.assert_alive()
         self.assert_quick_hidden("after saving a new entry")
 

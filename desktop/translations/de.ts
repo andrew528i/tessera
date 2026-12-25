@@ -1636,11 +1636,6 @@
         <translation>Feldname</translation>
     </message>
     <message>
-        <location line="-839" />
-        <source>Add entry</source>
-        <translation>Neuer Eintrag</translation>
-    </message>
-    <message>
         <location line="+0" />
         <source>Save</source>
         <translation>Speichern</translation>
@@ -1814,6 +1809,14 @@
         <source>The 2FA code is filled in. Add what is missing, then save.</source>
         <translation>Der 2FA-Code ist eingetragen. Ergänzen Sie, was fehlt, und speichern Sie dann.</translation>
     </message>
+    <message>
+        <source>Give every custom field a name.</source>
+        <translation>Geben Sie jedem benutzerdefinierten Feld einen Namen.</translation>
+    </message>
+    <message>
+        <source>Two custom fields have the same name.</source>
+        <translation>Zwei benutzerdefinierte Felder haben denselben Namen.</translation>
+    </message>
 </context>
 <context>
     <name>EntryPane</name>
@@ -1883,6 +1886,10 @@
         <location line="+2" />
         <source>Move to trash</source>
         <translation>In den Papierkorb</translation>
+    </message>
+    <message>
+        <source>%1 selected</source>
+        <translation>%1 ausgewählt</translation>
     </message>
 </context>
 <context>
@@ -4247,6 +4254,18 @@
         <location line="+0" />
         <source>Some devices are offline · synced %1</source>
         <translation>Einige Geräte sind offline · synchronisiert %1</translation>
+    </message>
+    <message>
+        <source>Tessera cannot open your vault yet</source>
+        <translation>Tessera kann Ihren Tresor noch nicht öffnen</translation>
+    </message>
+    <message>
+        <source>Its background service is not running. Tessera goes on by itself as soon as it runs. If this stays, restart the computer.</source>
+        <translation>Der Hintergrunddienst läuft nicht. Tessera macht von selbst weiter, sobald er läuft. Wenn das so bleibt, starten Sie den Computer neu.</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Erneut versuchen</translation>
     </message>
 </context>
 <context>
@@ -7816,6 +7835,26 @@
     <message>
         <source>This backup was made by a newer Tessera. Update Tessera on this computer first.</source>
         <translation>Dieses Backup stammt von einer neueren Tessera-Version. Aktualisieren Sie zuerst Tessera auf diesem Computer.</translation>
+    </message>
+    <message>
+        <source>This entry was changed elsewhere while you edited it. Both changes are in the form now, check them and save again.</source>
+        <translation>Dieser Eintrag wurde anderswo geändert, während Sie ihn bearbeitet haben. Beide Änderungen stehen jetzt im Formular. Prüfen Sie sie und speichern Sie erneut.</translation>
+    </message>
+    <message>
+        <source>No other device is ready to sync right now</source>
+        <translation>Gerade ist kein anderes Gerät zur Synchronisierung bereit</translation>
+    </message>
+    <message>
+        <source>The settings could not be saved. Check the free space on the disk.</source>
+        <translation>Die Einstellungen konnten nicht gespeichert werden. Prüfen Sie den freien Speicherplatz.</translation>
+    </message>
+    <message>
+        <source>There is no space left on the disk. Free some space and try again.</source>
+        <translation>Auf dem Datenträger ist kein Speicherplatz mehr frei. Schaffen Sie Platz und versuchen Sie es erneut.</translation>
+    </message>
+    <message>
+        <source>The vault file on this computer could not be read or written. Try again. If it goes on, check the disk.</source>
+        <translation>Die Tresordatei auf diesem Computer konnte nicht gelesen oder geschrieben werden. Versuchen Sie es erneut. Wenn es weiter auftritt, prüfen Sie den Datenträger.</translation>
     </message>
 </context>
 </TS>

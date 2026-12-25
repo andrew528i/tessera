@@ -635,6 +635,15 @@ impl Session {
             return Err(locked());
         }
         let sync = self.shared.status();
+        let members = self.shared.members()?;
+        let last_sync = self
+            .shared
+            .seen()?
+            .into_iter()
+            .filter(|(fingerprint, _)| *fingerprint != self.shared.me && members.contains(fingerprint))
+            .map(|(_, seen)| seen)
+            .chain(sync.last)
+            .max();
         let mut hidden = false;
         let mut hidden_status = None;
         let (recovery, newer_format) = match self.vault.as_mut() {
@@ -658,9 +667,9 @@ impl Session {
         ok(Status {
             vault: Vault::is_set_up(&self.shared.replica)?,
             unlocked: self.vault.is_some(),
-            devices: self.shared.members()?.devices.len(),
+            devices: members.devices.len(),
             listening: self.shared.listening(),
-            last_sync: sync.last,
+            last_sync,
             sync_error: sync.error,
             offline: sync.offline,
             waiting: sync.waiting,
@@ -718,13 +727,28 @@ impl Session {
             Some(name) => tessera_core::members::device_name(name)?,
             None => self.shared.name(),
         };
-        let mut vault = Vault::create_with_hidden(&self.shared.replica, password.as_bytes(), hidden.map(|secret| secret.as_bytes()), KdfParams::recommended()?)?;
-        let statement = vault.sign_claim(Claim::Add { fingerprint: self.shared.me.clone(), name: name.clone(), kind: DeviceKind::Desktop })?;
-        vault.add_statements(&[statement])?;
+        self.shared.reopen_replica()?;
+        let vault = Vault::create_with_hidden(&self.shared.replica, password.as_bytes(), hidden.map(|secret| secret.as_bytes()), KdfParams::recommended()?)?;
+        let (vault, ()) = self.founded(vault, &name, |_| Ok(()))?;
         self.shared.set_name(name);
         self.opened(vault);
         self.shared.publish_profile()?;
         done()
+    }
+
+    fn founded<T>(&self, mut vault: Vault, name: &str, fill: impl FnOnce(&mut Vault) -> tessera_core::Result<T>) -> Result<(Vault, T), ApiError> {
+        let filled = vault
+            .sign_claim(Claim::Add { fingerprint: self.shared.me.clone(), name: name.to_owned(), kind: DeviceKind::Desktop })
+            .and_then(|statement| vault.add_statements(&[statement]))
+            .and_then(|_| fill(&mut vault));
+        match filled {
+            Ok(filled) => Ok((vault, filled)),
+            Err(error) => {
+                drop(vault);
+                self.shared.forget_replica();
+                Err(error.into())
+            }
+        }
     }
 
     fn unlock(&mut self, password: &Secret) -> Reply {
@@ -811,23 +835,14 @@ impl Session {
             Some(kdf) => kdf,
             None => backup::info(&bytes)?.kdf,
         };
-        let mut vault = Vault::create(&self.shared.replica, password.as_bytes(), kdf)?;
         let name = if name.trim().is_empty() { self.shared.name() } else { tessera_core::members::device_name(name)? };
-        let statement = vault.sign_claim(Claim::Add { fingerprint: self.shared.me.clone(), name: name.clone(), kind: DeviceKind::Desktop })?;
-        vault.add_statements(&[statement])?;
-        let imported = match vault.import(&opened).and_then(|imported| vault.restore_opaque(&opened).map(|_| imported)) {
-            Ok(imported) => imported,
-            Err(error) => {
-                drop(vault);
-                let replica = self.shared.replica.clone();
-                for suffix in ["", "-wal", "-shm"] {
-                    let mut path = replica.clone().into_os_string();
-                    path.push(suffix);
-                    let _ = fs::remove_file(path);
-                }
-                return Err(error.into());
-            }
-        };
+        self.shared.reopen_replica()?;
+        let vault = Vault::create(&self.shared.replica, password.as_bytes(), kdf)?;
+        let (vault, imported) = self.founded(vault, &name, |vault| {
+            let imported = vault.import(&opened)?;
+            vault.restore_opaque(&opened)?;
+            Ok(imported)
+        })?;
         self.shared.set_name(name);
         self.opened(vault);
         self.dirty = true;
@@ -922,7 +937,7 @@ impl Session {
 
 fn devices(shared: &Shared) -> Reply {
     let members = shared.members()?;
-    let seen: std::collections::BTreeMap<String, u64> = shared.server.lock().unwrap_or_else(std::sync::PoisonError::into_inner).seen()?.into_iter().collect();
+    let seen = shared.seen()?;
     let now = now_millis();
     let mut views: Vec<DeviceView> = members
         .devices

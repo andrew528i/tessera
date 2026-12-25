@@ -1632,11 +1632,6 @@
         <translation>フィールド名</translation>
     </message>
     <message>
-        <location line="-839" />
-        <source>Add entry</source>
-        <translation>新しい項目</translation>
-    </message>
-    <message>
         <location line="+0" />
         <source>Save</source>
         <translation>保存</translation>
@@ -1810,6 +1805,14 @@
         <source>The 2FA code is filled in. Add what is missing, then save.</source>
         <translation>2FA コードを入力しました。足りない項目を入力してから保存してください。</translation>
     </message>
+    <message>
+        <source>Give every custom field a name.</source>
+        <translation>すべてのカスタムフィールドに名前を付けてください。</translation>
+    </message>
+    <message>
+        <source>Two custom fields have the same name.</source>
+        <translation>同じ名前のカスタムフィールドが 2 つあります。</translation>
+    </message>
 </context>
 <context>
     <name>EntryPane</name>
@@ -1879,6 +1882,10 @@
         <location line="+2" />
         <source>Move to trash</source>
         <translation>ゴミ箱に移動</translation>
+    </message>
+    <message>
+        <source>%1 selected</source>
+        <translation>%1 件選択中</translation>
     </message>
 </context>
 <context>
@@ -4243,6 +4250,18 @@
         <location line="+0" />
         <source>Some devices are offline · synced %1</source>
         <translation>一部のデバイスがオフライン · 同期 %1</translation>
+    </message>
+    <message>
+        <source>Tessera cannot open your vault yet</source>
+        <translation>Tessera はまだ保管庫を開けません</translation>
+    </message>
+    <message>
+        <source>Its background service is not running. Tessera goes on by itself as soon as it runs. If this stays, restart the computer.</source>
+        <translation>バックグラウンドサービスが動作していません。動作し始めると Tessera は自動的に続行します。このままの場合はコンピューターを再起動してください。</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>再試行</translation>
     </message>
 </context>
 <context>
@@ -7810,6 +7829,26 @@
     <message>
         <source>This backup was made by a newer Tessera. Update Tessera on this computer first.</source>
         <translation>このバックアップは新しい Tessera で作成されています。先にこのコンピューターの Tessera を更新してください。</translation>
+    </message>
+    <message>
+        <source>This entry was changed elsewhere while you edited it. Both changes are in the form now, check them and save again.</source>
+        <translation>編集中に、このエントリは別の場所で変更されました。両方の変更がフォームに入っています。確認してもう一度保存してください。</translation>
+    </message>
+    <message>
+        <source>No other device is ready to sync right now</source>
+        <translation>今、同期できるほかのデバイスはありません</translation>
+    </message>
+    <message>
+        <source>The settings could not be saved. Check the free space on the disk.</source>
+        <translation>設定を保存できませんでした。ディスクの空き容量を確認してください。</translation>
+    </message>
+    <message>
+        <source>There is no space left on the disk. Free some space and try again.</source>
+        <translation>ディスクに空き容量がありません。空き容量を増やしてからもう一度お試しください。</translation>
+    </message>
+    <message>
+        <source>The vault file on this computer could not be read or written. Try again. If it goes on, check the disk.</source>
+        <translation>このコンピューター上の保管庫ファイルを読み書きできませんでした。もう一度お試しください。続く場合はディスクを確認してください。</translation>
     </message>
 </context>
 </TS>

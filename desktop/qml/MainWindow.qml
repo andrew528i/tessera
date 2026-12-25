@@ -137,6 +137,7 @@ Window {
             recordingShortcut = false
         }
     }
+    onVisibilityChanged: if (visibility === Window.Maximized || visibility === Window.FullScreen) Qt.callLater(showNormal)
     property string lastError: ""
     property bool throttled: false
     property int throttleSeconds: 0
@@ -147,7 +148,6 @@ Window {
     property bool newerFormatOpen: false
     property bool deleteConfirmOpen: false
     property var deleteConfirmPaths: []
-    property var importRowDetails: ({})
     readonly property string updateUrl: "https://andrew528i.github.io/tessera/"
     property bool duplicateOpen: false
     property string duplicatePath: ""
@@ -233,8 +233,10 @@ Window {
         }
     }
     signal unlockedNow()
+    signal secretsForgotten()
     signal historyReloaded()
     property string pendingShowPath: ""
+    property string savedPath: ""
     property var importSources: []
     readonly property string ungrouped: "\u0000general"
     readonly property color errorColor: theme.danger
@@ -439,6 +441,12 @@ Window {
                 ready = true
             }
         }
+        if (status.unreachable === true) {
+            locked = true
+            form = "locked"
+            sized = true
+            ready = true
+        }
         const unlocked = !!(status.known && status.vault && status.unlocked)
         if (unlocked && !wasUnlocked) {
             lastError = ""
@@ -622,8 +630,20 @@ Window {
         listen = ({ "enabled": false, "managed": false, "address": "", "port": 7700 })
         invite = null
         pendingImportPath = ""
+        pendingShowPath = ""
+        savedPath = ""
+        generating = false
+        searchText = ""
+        currentGroup = ""
         chooseEntriesOpen = false
         chooseTicked = ({})
+        deleteConfirmOpen = false
+        deleteConfirmPaths = []
+        purgePath = ""
+        emptyTrashOpen = false
+        renameDeviceOpen = false
+        removeDeviceOpen = false
+        newerFormatOpen = false
         duplicateOpen = false
         totpOffer = null
         if (totpOfferDialog.opened) {
@@ -655,6 +675,7 @@ Window {
             countdownTimer.stop()
             showMessage(qsTr("The vault locked, so other devices can no longer connect."), true)
         }
+        secretsForgotten()
     }
 
     function selectSection(name) {
@@ -708,10 +729,26 @@ Window {
         if (detailsEntry.path) {
             const fresh = entries.find(entry => entry.path === detailsEntry.path)
             if (fresh) {
+                const changed = detailsLoaded && fresh.modified !== detailsEntry.modified
                 detailsEntry = Object.assign({}, detailsEntry, fresh)
-            } else if (!editing) {
-                detailsEntry = ({})
+                if (changed) {
+                    refreshDetails()
+                    if (detailsTab === "history") {
+                        api.loadHistory(selectedPath)
+                    }
+                }
+            } else if (!editing && pendingShowPath !== detailsEntry.path) {
+                selectedPath = ""
             }
+        }
+        const saved = savedPath.length > 0 && !!itemById(savedPath).path ? savedPath : ""
+        if (saved.length > 0) {
+            savedPath = ""
+            if (!filtered().some(entry => entry.path === saved)) {
+                searchText = ""
+                currentGroup = ""
+            }
+            passwords.scrollToEntry(filtered().findIndex(entry => entry.path === saved))
         }
         if (currentGroup.length > 0 || searchText.trim().length > 0) {
             pruneSelection()
@@ -795,6 +832,14 @@ Window {
         api.loadDetails(path, !!detailsEntry.hasTotp, false, detailsEntry.totpPeriod || 30)
     }
 
+    function pickEntry(path) {
+        if (editing || creatingEntry) {
+            passwords.leaveEditor(() => selectEntry(path))
+        } else {
+            selectEntry(path)
+        }
+    }
+
     function retryDetails() {
         if (selectedPath.length === 0 || detailsLoading) {
             return
@@ -833,8 +878,7 @@ Window {
         const paths = main.filtered().map(entry => entry.path)
         main.selectedPaths = paths
         if (paths.length > 0 && main.selectedPath === "") {
-            main.selectedPath = paths[0]
-            main.detailsEntry = entries.find(entry => entry.path === paths[0]) || ({})
+            selectEntry(paths[0])
         }
     }
 
@@ -855,7 +899,7 @@ Window {
         } else {
             main.selectedPaths = []
         }
-        main.selectEntry(path)
+        main.pickEntry(path)
         passwords.scrollToEntry(index)
     }
 
@@ -894,7 +938,11 @@ Window {
     }
 
     function startNew(group) {
-        if (!api) {
+        if (!opened) {
+            return
+        }
+        if (editing || creatingEntry) {
+            passwords.leaveEditor(() => startNew(group))
             return
         }
         creatingEntry = true
@@ -905,10 +953,13 @@ Window {
     }
 
     function startEdit() {
-        if (!selectedPath) {
+        if (!selectedPath || !opened || editing) {
             return
         }
-        creatingEntry = false
+        if (creatingEntry) {
+            passwords.leaveEditor(startEdit)
+            return
+        }
         editing = true
         pendingEditorPath = selectedPath
         reportEditorState()
@@ -1031,6 +1082,7 @@ Window {
         historyError = ""
         duplicateOpen = false
         pendingShowPath = itemById(path).path ? "" : path
+        savedPath = path
         main.editorResetRequested()
         reportEditorState()
     }
@@ -1110,6 +1162,11 @@ Window {
         } else if (screen === "detailsError") {
             if (data) {
                 main.setDetailsError(data.path || "", data.error || "")
+            }
+        } else if (screen === "editorConflict") {
+            if (data.editor === "main" && editing && pendingEditorPath === data.path) {
+                pendingEditorReload = true
+                api.editEntry(data.path)
             }
         } else if (screen === "editorError") {
             if (data && ((creatingEntry && (data.path || "") === "") || pendingEditorPath === (data.path || ""))) {
@@ -1334,8 +1391,7 @@ Window {
     }
 
     function setImportRowDetails(details) {
-        importRowDetails = details || ({})
-        importExportPage.view.setRowDetails(importRowDetails)
+        importExportPage.view.setRowDetails(details)
     }
 
     function setPasswordChecked(ok, message) {
@@ -1468,6 +1524,7 @@ Window {
         }
     }
 
+    function keyboardUsed(used) { ThemeJs.state().keyboard = used }
     function userActivity() { if (api && api.touch) api.touch() }
     property bool temporaryListen: false
     function openBrowsers() {
@@ -1723,6 +1780,7 @@ Window {
     property string pendingEditorTotpNew: ""
     property string pendingEditorTotpSite: ""
     readonly property bool shortcutsEnabled: visible && !recordingShortcut
+    readonly property bool vaultShortcutsEnabled: shortcutsEnabled && opened
     readonly property var shortcuts: ({
         "search": searchShortcut.nativeText,
         "new": newShortcut.nativeText,
@@ -1732,21 +1790,21 @@ Window {
         "sections": [sectionShortcut1, sectionShortcut2, sectionShortcut3, sectionShortcut4, sectionShortcut5, sectionShortcut6, sectionShortcut7].map(shortcut => shortcut.nativeText)
     })
 
-    Shortcut { id: searchShortcut; sequence: "Ctrl+F"; enabled: main.shortcutsEnabled; onActivated: { main.section = "passwords"; main.focusSearchRequested() } }
-    Shortcut { id: newShortcut; sequence: "Ctrl+N"; enabled: main.shortcutsEnabled; onActivated: main.startNew("") }
-    Shortcut { id: editShortcut; sequence: "Ctrl+E"; enabled: main.shortcutsEnabled; onActivated: main.startEdit() }
-    Shortcut { sequence: "Delete"; enabled: main.shortcutsEnabled && main.section === "passwords" && !main.editing; onActivated: main.deleteSelected() }
-    Shortcut { sequence: "Ctrl+,"; enabled: main.shortcutsEnabled; onActivated: main.selectSection("settings") }
-    Shortcut { id: syncShortcut; sequence: "F5"; enabled: main.shortcutsEnabled; onActivated: main.api.syncNow() }
-    Shortcut { id: lockShortcut; sequence: "Ctrl+L"; enabled: main.shortcutsEnabled; onActivated: main.api.lock() }
+    Shortcut { id: searchShortcut; sequence: "Ctrl+F"; enabled: main.vaultShortcutsEnabled; onActivated: { main.section = "passwords"; main.focusSearchRequested() } }
+    Shortcut { id: newShortcut; sequence: "Ctrl+N"; enabled: main.vaultShortcutsEnabled; onActivated: main.startNew("") }
+    Shortcut { id: editShortcut; sequence: "Ctrl+E"; enabled: main.vaultShortcutsEnabled; onActivated: main.startEdit() }
+    Shortcut { sequence: "Delete"; enabled: main.vaultShortcutsEnabled && main.section === "passwords" && !main.editing && !main.creatingEntry; onActivated: main.deleteSelected() }
+    Shortcut { sequence: "Ctrl+,"; enabled: main.vaultShortcutsEnabled; onActivated: main.selectSection("settings") }
+    Shortcut { id: syncShortcut; sequence: "F5"; enabled: main.vaultShortcutsEnabled; onActivated: main.api.syncNow() }
+    Shortcut { id: lockShortcut; sequence: "Ctrl+L"; enabled: main.vaultShortcutsEnabled; onActivated: main.api.lock() }
     Shortcut { sequence: "Ctrl+W"; enabled: main.shortcutsEnabled; onActivated: main.close() }
-    Shortcut { id: sectionShortcut1; sequence: "Ctrl+1"; enabled: main.shortcutsEnabled && main.sectionNames.length > 0; onActivated: main.selectSection(main.sectionNames[0][0]) }
-    Shortcut { id: sectionShortcut2; sequence: "Ctrl+2"; enabled: main.shortcutsEnabled && main.sectionNames.length > 1; onActivated: main.selectSection(main.sectionNames[1][0]) }
-    Shortcut { id: sectionShortcut3; sequence: "Ctrl+3"; enabled: main.shortcutsEnabled && main.sectionNames.length > 2; onActivated: main.selectSection(main.sectionNames[2][0]) }
-    Shortcut { id: sectionShortcut4; sequence: "Ctrl+4"; enabled: main.shortcutsEnabled && main.sectionNames.length > 3; onActivated: main.selectSection(main.sectionNames[3][0]) }
-    Shortcut { id: sectionShortcut5; sequence: "Ctrl+5"; enabled: main.shortcutsEnabled && main.sectionNames.length > 4; onActivated: main.selectSection(main.sectionNames[4][0]) }
-    Shortcut { id: sectionShortcut6; sequence: "Ctrl+6"; enabled: main.shortcutsEnabled && main.sectionNames.length > 5; onActivated: main.selectSection(main.sectionNames[5][0]) }
-    Shortcut { id: sectionShortcut7; sequence: "Ctrl+7"; enabled: main.shortcutsEnabled && main.sectionNames.length > 6; onActivated: main.selectSection(main.sectionNames[6][0]) }
+    Shortcut { id: sectionShortcut1; sequence: "Ctrl+1"; enabled: main.vaultShortcutsEnabled && main.sectionNames.length > 0; onActivated: main.selectSection(main.sectionNames[0][0]) }
+    Shortcut { id: sectionShortcut2; sequence: "Ctrl+2"; enabled: main.vaultShortcutsEnabled && main.sectionNames.length > 1; onActivated: main.selectSection(main.sectionNames[1][0]) }
+    Shortcut { id: sectionShortcut3; sequence: "Ctrl+3"; enabled: main.vaultShortcutsEnabled && main.sectionNames.length > 2; onActivated: main.selectSection(main.sectionNames[2][0]) }
+    Shortcut { id: sectionShortcut4; sequence: "Ctrl+4"; enabled: main.vaultShortcutsEnabled && main.sectionNames.length > 3; onActivated: main.selectSection(main.sectionNames[3][0]) }
+    Shortcut { id: sectionShortcut5; sequence: "Ctrl+5"; enabled: main.vaultShortcutsEnabled && main.sectionNames.length > 4; onActivated: main.selectSection(main.sectionNames[4][0]) }
+    Shortcut { id: sectionShortcut6; sequence: "Ctrl+6"; enabled: main.vaultShortcutsEnabled && main.sectionNames.length > 5; onActivated: main.selectSection(main.sectionNames[5][0]) }
+    Shortcut { id: sectionShortcut7; sequence: "Ctrl+7"; enabled: main.vaultShortcutsEnabled && main.sectionNames.length > 6; onActivated: main.selectSection(main.sectionNames[6][0]) }
     Shortcut { sequence: "Escape"; enabled: main.visible && main.recordingShortcut; onActivated: main.recordingShortcut = false }
 
     property Item focusLeft: null
@@ -1810,6 +1868,20 @@ Window {
                         setupStepTimer.restart()
                         Qt.callLater(main.fit)
                     }
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                }
+
+                EmptyState {
+                    objectName: "serviceDown"
+                    visible: main.status.unreachable === true
+                    iconName: "alert"
+                    iconColor: theme.warning
+                    title: qsTr("Tessera cannot open your vault yet")
+                    text: qsTr("Its background service is not running. Tessera goes on by itself as soon as it runs. If this stays, restart the computer.")
+                    actionText: qsTr("Try again")
+                    actionObjectName: "serviceDownRetry"
+                    onActionTriggered: main.api.requestStatus()
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                 }
@@ -1933,21 +2005,36 @@ Window {
         }
     }
 
+    function generatorLength(style, wanted) {
+        const info = generatorLengths[style]
+        return !info ? 0 : wanted >= info.from && wanted <= info.to ? wanted : info.initial
+    }
+
     function generatorLengthOptions() {
-        const info = generatorLengths[settings.generatorStyle] || { "from": 8, "to": 32, "initial": 20 }
-        const options = []
-        const from = info.from
-        const to = Math.min(info.to, from + 12)
-        for (let value = from; value <= to; ++value) {
-            options.push(value)
-            if (options.length >= 5) {
-                break
-            }
+        const info = generatorLengths[settings.generatorStyle]
+        if (!info) {
+            return []
         }
-        if (options.indexOf(info.initial) < 0) {
-            options.push(info.initial)
+        const every = Array.from({ length: info.to - info.from + 1 }, (_, index) => info.from + index)
+        if (every.length <= 9) {
+            return every
         }
-        return options
+        const kept = [12, 16, 20, 24, 32, info.initial, generatorLength(settings.generatorStyle, settings.generatorLength)]
+        return every.filter(value => kept.indexOf(value) >= 0)
+    }
+
+    property bool generating: false
+    function requestPassword() {
+        generating = true
+        api.generatePassword(settings.generatorStyle, generatorLength(settings.generatorStyle, settings.generatorLength))
+    }
+    function takeGenerated(password) {
+        if (!generating) {
+            return false
+        }
+        generating = false
+        passwords.setPassword(password)
+        return true
     }
 
     function settingsShortcutKeys(event) {
@@ -2008,6 +2095,9 @@ Window {
         }
         if (status.newerFormat === true) {
             return qsTr("Synced · Update ›")
+        }
+        if (status.devices <= 1) {
+            return ""
         }
         if (status.lastSync) {
             return qsTr("Synced · %1").arg(Groups.ago(Math.max(0, Math.floor(((status.now || Date.now()) - status.lastSync) / 1000))))

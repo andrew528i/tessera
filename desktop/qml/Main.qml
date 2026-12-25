@@ -103,6 +103,7 @@ Item {
     }
 
     Component.onCompleted: {
+        ThemeJs.state().keyboard = false
         backend.loadPhrases(JSON.stringify(phrases()))
         applySettings()
         applyMotion()
@@ -138,6 +139,10 @@ Item {
                 overlay.setDetailsError(parsed.path || "", parsed.error || "")
             } else if (screen === "editorError") {
                 overlay.editorLoadFailed(parsed.path || "")
+            } else if (screen === "editorConflict") {
+                if (parsed.editor === "quick") {
+                    overlay.requestEditorReload(false)
+                }
             } else if (screen === "history") {
                 overlay.setHistory(parsed)
             } else if (screen === "historyVersion") {
@@ -358,7 +363,7 @@ Item {
         onEntrySaved: (editor, path) => { if (editor === "quick") overlay.entrySaved(path) }
         onEntrySavedOpen: (editor, path) => { if (editor === "quick") overlay.entrySaved(path, true) }
         onMutationDone: message => overlay.mutationFinished(message)
-        onPasswordGenerated: password => overlay.generatedPassword(password)
+        onPasswordGenerated: password => { if (!mainWindow.takeGenerated(password)) overlay.generatedPassword(password) }
         onWebsiteIconReady: (site, icon, quality) => overlay.setWebsiteIcon(site, icon, quality)
         onLoadingAssigned: loading => { overlay.loading = loading; mainWindow.loading = loading }
         onStatusAssigned: status => overlay.status = status

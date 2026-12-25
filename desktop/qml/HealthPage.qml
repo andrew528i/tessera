@@ -78,12 +78,13 @@ Item {
             visible: page.hasFindings
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.rightMargin: -theme.pageMargin
             contentHeight: healthColumn.implicitHeight
             clip: true
             ScrollBar.vertical: TesseraScrollBar {}
             ColumnLayout {
                 id: healthColumn
-                width: parent.width
+                width: parent.width - theme.pageMargin
                 spacing: theme.spaceL
 
                 ColumnLayout {
@@ -126,7 +127,7 @@ Item {
                                     Accessible.name: shown.title + (shown.username ? ", " + shown.username : "")
                                     Accessible.onPressAction: reusedRow.clicked()
                                     activeFocusOnTab: true
-                                    border.width: activeFocus ? 2 : 0
+                                    border.width: activeFocus && theme.keyboard ? 2 : 0
                                     border.color: theme.highlight
                                     Keys.onReturnPressed: reusedRow.clicked()
                                     Keys.onEnterPressed: reusedRow.clicked()
@@ -209,7 +210,7 @@ Item {
                                 Accessible.name: shown.title + (shown.username ? ", " + shown.username : "")
                                 Accessible.onPressAction: weakRow.clicked()
                                 activeFocusOnTab: true
-                                border.width: activeFocus ? 2 : 0
+                                border.width: activeFocus && theme.keyboard ? 2 : 0
                                 border.color: theme.highlight
                                 Keys.onReturnPressed: weakRow.clicked()
                                 Keys.onEnterPressed: weakRow.clicked()

@@ -147,7 +147,9 @@ impl Failure {
             return "throttled";
         }
         let raw = self.raw();
-        if raw.contains("account-restricted") {
+        if raw.starts_with("storage: ") {
+            "storage"
+        } else if raw.contains("account-restricted") {
             "restricted"
         } else if raw.contains("wrong password") || raw.contains("needs the password") || raw.contains("needs a password") || raw.contains("needs the key file") {
             "wrong-password"
@@ -225,6 +227,14 @@ fn daemon_failure(request: &Request, error: tessera_api::ApiError) -> Failure {
         ErrorCode::Throttled { seconds } => Failure::Throttled {
             message: crate::native::trn("Too many wrong passwords. Try again in %1 s", &[&seconds.to_string()]),
             seconds,
+        },
+        ErrorCode::Internal => Failure::Message {
+            message: crate::native::tr(if error.message.contains("disk is full") {
+                "There is no space left on the disk. Free some space and try again."
+            } else {
+                "The vault file on this computer could not be read or written. Try again. If it goes on, check the disk."
+            }),
+            raw: error.message,
         },
         _ => {
             let message = if error.message.is_empty() { "Tessera request failed".to_owned() } else { error.message };
@@ -1998,6 +2008,16 @@ mod tests {
         assert_eq!(after.values["password"], before.values["password"]);
         assert_eq!(after.values["totp"], before.values["totp"]);
         assert_eq!(after.values["urls"], before.values["urls"]);
+    }
+
+    #[test]
+    fn a_fault_of_the_disk_is_told_in_plain_words() {
+        let told = |message: &str| daemon_failure(&Request::Status, tessera_api::ApiError::new(ErrorCode::Internal, message)).message().to_owned();
+        assert!(told("storage: database or disk is full").starts_with("There is no space left on the disk"));
+        let other = told("storage: attempt to write a readonly database");
+        assert!(other.contains("could not be read or written") && !other.contains("storage"), "{other}");
+        let failure = daemon_failure(&Request::Status, tessera_api::ApiError::new(ErrorCode::Internal, "storage: database or disk is full"));
+        assert_eq!(failure.import_kind(), "storage", "a full disk is not a fault of the file that is imported");
     }
 
     #[test]

@@ -11,6 +11,7 @@ use ashpd::desktop::ResponseError;
 use ashpd::desktop::screenshot::Screenshot;
 use ashpd::desktop::settings::{ColorScheme, ReducedMotion, Settings};
 use futures_lite::{StreamExt, future};
+use rustix::time::{ClockId, clock_gettime};
 use zbus::fdo::{DBusProxy, RequestNameFlags};
 use zbus::message::{Header, Type as MessageType};
 use zbus::names::WellKnownName;
@@ -286,6 +287,11 @@ pub fn notify_open(summary: &str, body: &str, action: &str) {
     if let Err(error) = shown {
         eprintln!("{summary} {body} ({error})");
     }
+}
+
+pub fn uptime() -> Duration {
+    let now = clock_gettime(ClockId::Boottime);
+    Duration::new(now.tv_sec.unsigned_abs(), u32::try_from(now.tv_nsec).unwrap_or_default())
 }
 
 pub fn on_vpn() -> bool {

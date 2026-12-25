@@ -22,6 +22,9 @@ Window {
     property var status: ({})
     property var entries: []
     property var groupPaths: []
+    readonly property var grouped: Groups.buildGroups(entries, groupPaths, ungrouped)
+    property var siteIcons: ({})
+    property int iconRevision: 0
     property bool entriesLoaded: false
     property var currentGroup: ""
     property string searchText: ""
@@ -138,6 +141,7 @@ Window {
             recordingShortcut = false
         }
     }
+    onVisibilityChanged: if (main.visibility === Window.Maximized || main.visibility === Window.FullScreen) Qt.callLater(showNormal)
     property string lastError: ""
     property bool throttled: false
     property int throttleSeconds: 0
@@ -717,10 +721,11 @@ Window {
     }
 
     function setEntries(list, groups) {
+        siteIcons = ({})
         entries = list.map(entry => Object.assign({ "tags": "", "sites": "", "iconQuality": 0 }, entry))
         groupPaths = groups !== undefined && groups !== null ? groups : []
         entriesLoaded = true
-        const built = Groups.buildGroups(entries, groupPaths, ungrouped)
+        const built = grouped
         if (pendingGroupSelect.length > 0 && built.groups.indexOf(pendingGroupSelect) >= 0) {
             currentGroup = pendingGroupSelect
             pendingGroupSelect = ""
@@ -814,7 +819,7 @@ Window {
     onCurrentGroupChanged: pruneSelection()
 
     function groupList() {
-        return Groups.buildGroups(entries, groupPaths, ungrouped).groups
+        return grouped.groups
     }
 
     function selectEntry(path) {
@@ -1002,20 +1007,23 @@ Window {
         totpOfferDialog.open()
     }
 
+    function iconOf(entry) {
+        return ((_, icons) => icons[entry.site || ""] || entry.icon || "")(iconRevision, siteIcons)
+    }
+
     function setWebsiteIcon(site, icon, quality) {
-        const items = entries.slice()
         let changed = false
-        for (let index = 0; index < items.length; ++index) {
-            const entry = items[index]
-            const matches = entry.site === site
-                || (("\n" + (entry.sites || entry.site || "") + "\n").indexOf("\n" + site + "\n") >= 0 && quality > (entry.iconQuality || 0))
-            if (matches) {
-                items[index] = Object.assign({}, entry, { "site": site, "icon": icon, "iconQuality": quality })
+        for (const entry of entries) {
+            if (entry.site === site || (entry.sites === site && quality > (entry.iconQuality || 0))) {
+                entry.site = site
+                entry.icon = icon
+                entry.iconQuality = quality
                 changed = true
             }
         }
         if (changed) {
-            entries = items
+            siteIcons[site] = icon
+            iconRevision++
         }
         if (detailsEntry && detailsEntry.site === site) {
             detailsEntry = Object.assign({}, detailsEntry, { "icon": icon })
@@ -1242,8 +1250,8 @@ Window {
     }
 
     function moveGroupChip(from, to) {
-        const chips = Groups.buildGroups(main.entries, main.groupPaths, main.ungrouped).chips
-        const names = Groups.buildGroups(main.entries, main.groupPaths, main.ungrouped).groups
+        const chips = grouped.chips
+        const names = grouped.groups
         if (from < 0 || from >= chips.length || to < 0 || to >= chips.length) {
             return
         }

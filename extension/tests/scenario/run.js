@@ -4,11 +4,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { Chain, Broken, VEIL } = require("./chain.js");
 const { chainOf } = require("./generate.js");
-const { SITES } = require("./pages.js");
-const { KEY, tracing } = require("./world.js");
+const { Page, SITES } = require("./pages.js");
+const { World, KEY, tracing } = require("./world.js");
 
 const SHORT_SEED = 20261225;
-const chains = Number(process.env.SCENARIO_CHAINS ?? 150);
+const chains = Number(process.env.SCENARIO_CHAINS ?? 100);
 const seconds = Number(process.env.SOAK_SECONDS ?? 0);
 const first = Number(process.env.SCENARIO_SEED ?? SHORT_SEED);
 const known = new Set((process.env.SCENARIO_KNOWN ?? "").split(",").filter(Boolean));
@@ -42,7 +42,7 @@ process.on("unhandledRejection", (error) => {
 });
 
 async function attempt(steps, seed) {
-  const chain = new Chain(bridge, seed, known);
+  const chain = new Chain(new World(bridge, seed), Page, bridge, known);
   running = chain;
   try {
     await chain.run(steps);

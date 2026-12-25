@@ -3637,6 +3637,26 @@
         <source>Country</source>
         <translation>Paese</translation>
     </message>
+    <message>
+        <source>Change an entry you have, its old values go to History: %1</source>
+        <translation>Modificano una voce esistente, i vecchi valori vanno nella cronologia: %1</translation>
+    </message>
+    <message>
+        <source>Differ from an entry you have, both are kept: %1</source>
+        <translation>Diversi da una voce esistente, entrambi vengono conservati: %1</translation>
+    </message>
+    <message>
+        <source>Already in Tessera, not imported again: %1</source>
+        <translation>Già in Tessera, non importati di nuovo: %1</translation>
+    </message>
+    <message>
+        <source>In the recycle bin of the file, not imported: %1</source>
+        <translation>Nel cestino del file, non importati: %1</translation>
+    </message>
+    <message>
+        <source>Cannot be imported: %1</source>
+        <translation>Non importabili: %1</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -6411,11 +6431,6 @@
     </message>
     <message>
         <location line="+1" />
-        <source>%1 is no longer the active window. Auto-Type stopped; nothing was copied.</source>
-        <translation>%1 non è più la finestra attiva. La digitazione automatica è stata interrotta; nulla è stato copiato.</translation>
-    </message>
-    <message>
-        <location line="+1" />
         <source>%1 lost the focus during Auto-Type. Typing stopped.</source>
         <translation>%1 ha perso il focus durante la digitazione automatica. La digitazione si è interrotta.</translation>
     </message>
@@ -8091,6 +8106,10 @@
     <message>
         <source>The vault file on this computer could not be read or written. Try again. If it goes on, check the disk.</source>
         <translation>Impossibile leggere o scrivere il file della cassaforte su questo computer. Riprova. Se continua, controlla il disco.</translation>
+    </message>
+    <message>
+        <source>The start at login could not be changed. Check that your settings folder can be written to.</source>
+        <translation>Impossibile cambiare l&apos;avvio all&apos;accesso. Controlla che la cartella delle impostazioni sia scrivibile.</translation>
     </message>
 </context>
 <context>

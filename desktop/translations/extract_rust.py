@@ -4,6 +4,7 @@ import glob, pathlib, re, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 EXCLUDE = {
+    'The KWin script is gone, KWin reads its focus settings again','Auto-Type loses its window, the focus goes to: {kind}','Auto-Type stopped: {reason}','Auto-Type stopped: {reason} (active: {}, focus policy: {})','The quick window closes: {reason}','a QR code is read from the screen','a file is imported in the main window','a value is typed','a value was copied','a website opens','asked to from outside','asked to show it again','follows mouse','its shortcut again','strictly under mouse','the entry opens in the main window','the main window opens','the vault is locked','under mouse',
     'this system installs updates by itself','internet explorer',
     'A browser keeps the entry of the Tessera helper: {error}','A request to the running Tessera failed: {error}','Accessibility','Another Tessera already runs',
     'AppTranslocation','Arc/User Data','Auto-Type','BraveSoftware/Brave-Browser',

@@ -89,12 +89,13 @@
     queued: [],
     menuHeight: 0,
     resting: false,
+    telling: false,
     scanMillis: 0,
     notice: null,
     noticeId: null,
     noticeTimer: 0,
   };
-  const gesture = { target: null, at: -Infinity, tabbed: -Infinity };
+  const gesture = { target: null, at: -Infinity, tabbed: -Infinity, typed: -Infinity };
   const sent = { values: [], timer: 0 };
   const held = { password: "", until: 0, timer: 0 };
   const dismissed = new WeakSet();
@@ -447,10 +448,14 @@
     try {
       const token = crypto.randomUUID();
       const reply = await runtime.sendMessage({ op: "menu", token, anchor: offer.index, kind: offer.offer, role: offer.role, opened: globalThis.tesseraDocument });
-      if (!reply?.ok || state.menu || state.field !== field) {
+      const typing = !key && gesture.typed > Math.max(gesture.at, gesture.tabbed);
+      if (!reply?.ok || state.menu || state.field !== field || (typing && (offer.explains || state.locked || field.type === "password"))) {
         return;
       }
       mount(token);
+      if (typing) {
+        tell({ op: "menu-filter", text: field.value.slice(0, 200) });
+      }
     } finally {
       state.opening = false;
       if (state.field && state.field !== field) {
@@ -490,6 +495,7 @@
 
   function mount(token) {
     state.token = token;
+    state.telling = Boolean(state.framed ? false : state.offers.get(state.field)?.explains || state.locked);
     const menu = document.createElement("iframe");
     menu.src = `${runtime.getURL("menu.html")}#${token}`;
     menu.title = "Tessera";
@@ -567,7 +573,7 @@
     notice.append(words, buttons);
     const field = deepActive();
     let below = null;
-    if (field?.localName === "input" && state.offers.has(field)) {
+    if (actions.length < 2 && field?.localName === "input" && state.offers.has(field)) {
       const box = frameBox(field);
       notice.style.left = `${Math.round(Math.max(8, Math.min(box.left, innerWidth - MENU_WIDTH - 16)))}px`;
       below = box;
@@ -905,11 +911,12 @@
 
   function typed(event) {
     if (event.isTrusted) {
+      gesture.typed = performance.now();
       globalThis.tesseraTyped = Date.now();
       globalThis.tesseraTypedFields ??= new WeakSet();
       globalThis.tesseraTypedFields.add(event.composedPath()[0]);
     }
-    if (event.isTrusted && event.composedPath()[0] === state.field && state.menu && state.field.type !== "password") {
+    if (event.isTrusted && event.composedPath()[0] === state.field && state.menu && state.field.type !== "password" && !state.telling) {
       tell({ op: "menu-filter", text: state.field.value.slice(0, 200) });
     } else if (event.isTrusted && event.composedPath()[0] === state.field && state.menu) {
       dismiss();
@@ -1038,6 +1045,7 @@
       return true;
     }
     if (message?.op === "size" && state.menu && message.token === state.token) {
+      state.telling = message.telling;
       state.menuHeight = Math.round(Math.min(MENU_HEIGHT.most, Math.max(MENU_HEIGHT.least, message.height)));
       place();
     } else if (message?.op === "frame-tabbed") {

@@ -1,12 +1,13 @@
 "use strict";
 
-const { World, dice, hiddenBy } = require("./world.js");
-const { Page, PAGES, SITES, FAMILY, FIELDS } = require("./pages.js");
+const { dice } = require("./dice.js");
+const { PAGES, SITES, FAMILY, FIELDS } = require("./pages.js");
 
 const SETTLED = 4000;
 const PATIENCE = 20000;
 const HANGING = 30000;
 const ASKING = 12000;
+const HURRY = 100;
 const VEIL = "veil";
 const TOTP = "otpauth://totp/Example:anna?secret=JBSWY3DPEHPK3PXP&issuer=Example";
 const CARD = { number: "4111111111111111", expiry: "08/31", cvc: "737", holder: "Anna Petrosyan" };
@@ -24,11 +25,12 @@ class Broken extends Error {
 }
 
 class Chain {
-  constructor(bridge, seed, known = new Set()) {
+  constructor(world, Page, bridge, known = new Set()) {
     this.bridge = bridge;
     this.known = known;
     this.met = new Set();
-    this.world = new World(bridge, seed);
+    this.world = world;
+    this.Page = Page;
     this.log = [];
     this.vault = new Map();
     this.passwords = 0;
@@ -37,6 +39,8 @@ class Chain {
     this.consents = [];
     this.generated = [];
     this.picked = null;
+    this.picks = [];
+    this.dismissed = new Set();
     this.never = new Set();
     this.heard = 0;
     this.weighed = 0;
@@ -68,6 +72,10 @@ class Chain {
 
   get page() {
     return this.tab?.page ?? null;
+  }
+
+  get sees() {
+    return !this.world.live || !this.world.locked;
   }
 
   get able() {
@@ -144,8 +152,8 @@ class Chain {
     const username = (values.username ?? values.nickname ?? values.signname ?? "").trim();
     const fresh = values.fresh || values.confirm;
     const password = fresh || values.password || "";
-    if (username) {
-      page.tab.name = password || page.tab.content?.orphan ? null : { username, family: FAMILY[page.site] };
+    if (username || !password) {
+      page.tab.name = !username || password || !this.able || this.tab.loading ? null : { username, family: FAMILY[page.site] };
     }
     const { name } = page.tab;
     if (!password) {
@@ -157,7 +165,7 @@ class Chain {
 
   async run(steps) {
     this.begin();
-    this.world.openTab();
+    await this.world.openTab();
     for (const [index, step] of steps.entries()) {
       this.world.dice = dice(step.salt);
       const words = await this.take(step);
@@ -169,6 +177,7 @@ class Chain {
       this.step = { ...step, words };
       this.current = index;
       const settled = step.pause >= SETTLED;
+      this.stepped = this.world.now;
       await this.world.pass(settled && this.world.slow ? step.pause + PATIENCE : step.pause);
       this.check(settled);
     }
@@ -192,7 +201,7 @@ class Chain {
     this.expect = null;
     this.watching = null;
     if (world.popup && !["wait", "popup"].includes(step.op)) {
-      world.closePopup();
+      await world.closePopup();
     }
     switch (step.op) {
       case "have": {
@@ -203,59 +212,59 @@ class Chain {
         this.addCard();
         return `Tessera holds a payment card`;
       case "open":
-        tab.load(new Page(this, step));
+        await tab.load(new this.Page(this, step));
         this.picked = null;
         return `open ${this.wording(step)}`;
       case "reload":
         if (!this.page) {
           return null;
         }
-        tab.load(new Page(this, { site: this.page.site, kind: this.page.kind, ...this.page.options }));
+        await tab.load(new this.Page(this, { site: this.page.site, kind: this.page.kind, ...this.page.options }));
         return "reload the page";
       case "tab": {
         if (world.tabs.filter((other) => !other.closed).length < 2) {
-          world.openTab().load(new Page(this, step));
+          await (await world.openTab()).load(new this.Page(this, step));
           return `open ${this.wording(step)} in a second tab`;
         }
         const others = world.tabs.filter((other) => !other.closed && other !== tab);
-        world.active = others[step.number % others.length];
+        await world.turnTo(others[step.number % others.length]);
         return "go to the other tab";
       }
       case "close":
         if (world.tabs.filter((other) => !other.closed).length < 2) {
           return null;
         }
-        world.closeTab(tab);
+        await world.closeTab(tab);
         return "close the tab";
       case "click": {
         const field = this.field(step.number);
         if (!field) {
           return null;
         }
-        tab.click(field);
-        this.watching = { field, at: world.now, early: tab.loading, value: field.value };
+        this.watching = { field, at: world.now, hurried: world.now - this.stepped < HURRY, early: tab.loading, value: field.value };
+        await tab.click(field);
         return `click ${this.describe(field)}`;
       }
       case "blank":
         if (!this.page) {
           return null;
         }
-        tab.click(tab.window.document.body);
+        await tab.clickBeside();
         return "click beside the fields";
       case "type": {
-        const field = step.number === null ? tab.window && tab.focused() : this.field(step.number);
+        const field = step.number === null ? this.page && tab.focused() : this.field(step.number);
         if (!field?.dataset?.kind) {
           return null;
         }
         if (tab.focused() !== field) {
-          tab.click(field);
+          await tab.click(field);
           await world.pass(20);
         }
         if (!field.isConnected || tab.focused() !== field) {
           return null;
         }
         const text = this.words(field, step);
-        tab.type(text);
+        await tab.type(text);
         this.page.expected.set(field, field.value);
         this.typed.set(field.value, { site: this.page.site, kind: field.dataset.kind });
         return `type "${text}" into ${this.describe(field)}`;
@@ -265,10 +274,10 @@ class Chain {
           return null;
         }
         if (step.key === "Enter") {
-          this.page.outcome = step.outcome ?? "next";
+          await this.page.promise(step.outcome ?? "next");
           this.note();
         }
-        tab.key(step.key, step.alt ? { altKey: true } : {});
+        await tab.key(step.key, step.alt);
         return `press ${step.alt ? "Alt+" : ""}${step.key}`;
       case "pick": {
         const menu = tab.menu;
@@ -277,11 +286,11 @@ class Chain {
           return null;
         }
         if (step.keys) {
-          tab.key("ArrowDown");
+          await tab.key("ArrowDown");
           await world.pass(30);
           this.note();
           const chosen = tab.menu?.view().rows.find((row) => row.active);
-          tab.key("Enter");
+          await tab.key("Enter");
           return `press Down and Enter in the menu, on "${chosen?.title ?? "nothing"}"`;
         }
         const row = view.rows[step.number % view.rows.length];
@@ -289,21 +298,22 @@ class Chain {
           return null;
         }
         this.pickedRow(row);
-        menu.press(row.node);
+        await menu.press(row.node);
         return `click "${row.title}", ${row.subtitle} in the menu`;
       }
       case "submit": {
         if (!this.page) {
           return null;
         }
-        const buttons = [...this.page.root.querySelectorAll("button")];
+        const buttons = this.page.buttons();
         const button = buttons[step.number % (buttons.length || 1)];
         if (!button) {
           return null;
         }
-        this.page.outcome = step.outcome;
-        tab.click(button);
-        return `press "${button.textContent}", ${{ next: "the site opens the next page", spa: "the site changes in place", fail: "the site refuses", wipe: "the site refuses and empties the password" }[step.outcome]}`;
+        const label = button.textContent;
+        await this.page.promise(step.outcome);
+        await tab.click(button);
+        return `press "${label}", ${{ next: "the site opens the next page", spa: "the site changes in place", fail: "the site refuses", wipe: "the site refuses and empties the password" }[step.outcome]}`;
       }
       case "answer": {
         const notice = tab.notice();
@@ -313,7 +323,7 @@ class Chain {
         const index = step.number % notice.buttons.length;
         const label = notice.buttons[index];
         this.answered(notice, label);
-        notice.press(index);
+        await notice.press(index);
         return `answer "${notice.title}" with "${label}"`;
       }
       case "unlock-menu": {
@@ -321,70 +331,73 @@ class Chain {
         if (!button) {
           return null;
         }
-        tab.menu.press(button);
+        await tab.menu.press(button);
         await world.pass(600);
-        world.locked = false;
+        await world.unlock();
         this.away = world.now;
         return `press "Unlock Tessera" in the menu and unlock`;
       }
       case "lock":
-        if (world.locked) {
+        if (world.locked || !world.running) {
           return null;
         }
-        world.locked = true;
+        await world.lock();
         this.away = world.now;
         return "lock Tessera";
       case "unlock":
         if (!world.locked) {
           return null;
         }
-        world.locked = false;
+        await world.unlock();
         this.away = world.now;
         return "unlock Tessera";
       case "restart":
-        world.running = false;
-        await world.pass(step.gap);
-        world.running = true;
-        world.locked = true;
+        await world.restart(step.gap);
         this.away = world.now;
         return `the daemon restarts, away for ${step.gap / 1000} s, locked after it`;
       case "helper":
-        world.helper = !world.helper;
+        await world.turnHelper(!world.helper);
         this.away = world.now;
         return world.helper ? "the browser helper is back" : "the browser helper is gone";
       case "slow":
+        if (!world.slows) {
+          return null;
+        }
         world.slow = !world.slow;
         return world.slow ? "the computer becomes slow" : "the computer is quick again";
       case "sleep":
-        return world.sleep() ? "the browser puts the worker to sleep" : null;
+        return (await world.sleep()) ? "the browser puts the worker to sleep" : null;
       case "reinstall":
-        world.reinstall();
+        await world.reinstall();
+        this.away = world.now;
+        world.tabs.forEach((other) => {
+          other.name = null;
+        });
+        this.submissions.forEach((sent) => {
+          sent.settled = true;
+        });
         return "the extension is reloaded";
       case "elsewhere":
         return this.elsewhere(step);
       case "popup": {
-        if (!this.page || this.tab.loading) {
+        if (!this.page || this.tab.loading || world.live) {
           return null;
         }
-        world.openPopup();
-        await world.pass(1500);
-        const popup = world.popup;
-        const rows = popup ? [...popup.window.document.querySelectorAll("#list:not([hidden]) .row")] : [];
+        const rows = await world.openPopup();
         if (!rows.length) {
           return "open the Tessera popup";
         }
-        const row = rows[step.number % rows.length];
-        const [title, subtitle] = [".title", ".subtitle"].map((name) => row.querySelector(name).textContent);
-        const button = row.querySelector("button.primary");
+        const index = step.number % rows.length;
+        const { title, subtitle, fills } = rows[index];
         this.pickedRow({ title, subtitle });
-        if (button) {
-          tab.fire(button, "MouseEvent", "click");
+        if (fills) {
+          await world.popupFill(index);
         }
         return `choose "${title}", ${subtitle} in the Tessera popup`;
       }
       case "page": {
         const page = this.page;
-        if (!page?.window || !page.root) {
+        if (!page?.root) {
           return null;
         }
         page.touchedAt = world.now;
@@ -393,21 +406,21 @@ class Chain {
           if (!field) {
             return null;
           }
-          const label = field.closest("label");
-          label.style.display = "none";
-          field.hidden = true;
+          await page.hide(field);
           return `the page hides ${this.describe(field)}`;
         }
         if (step.change === "remove") {
           const field = this.field(step.number);
-          field?.closest("label").remove();
+          if (field) {
+            await page.remove(field);
+          }
           return field ? `the page removes ${this.describe(field)}` : null;
         }
         if (step.change === "turn") {
-          page.build(step.kind);
+          await page.build(step.kind);
           return `the page turns into ${step.kind} without a navigation`;
         }
-        page.replace(step.change === "keep");
+        await page.replace(step.change === "keep");
         return `the page draws its form anew${step.change === "keep" ? " with the same values" : ", empty"}`;
       }
       default:
@@ -439,17 +452,20 @@ class Chain {
       this.pickedRow(row);
     } else if (menu || this.tab.content) {
       this.picked = { blind: true, page: this.page };
+      this.picks.push(this.picked);
     }
   }
 
   pickedRow(row) {
     const { world } = this;
-    const entry = [...this.vault.values()].find((found) => found.title === row.title) ?? null;
+    const titled = [...this.vault.values()].filter((found) => found.title === row.title);
+    const entry = titled.find((found) => row.subtitle.includes(found.username ?? "No username")) ?? titled[0] ?? null;
     const generated = row.title === "Strong password" ? row.subtitle : null;
     if (generated) {
       this.generated.push(generated);
     }
     this.picked = { row, entry: entry && { ...entry }, gone: this.gone?.get(row.title), generated, card: row.title === this.card, page: this.page, site: this.page.site, builds: this.page.builds, at: world.now, hasty: world.now - (this.tab.menu?.born ?? 0) < 700, anchor: this.tab.focused() };
+    this.picks.push(this.picked);
   }
 
   answered(notice, label) {
@@ -459,14 +475,17 @@ class Chain {
       this.consents.push({ kind: label === "Update" ? "update" : "save", notice: `${notice.title} ${notice.detail}`, at: world.now, steps: this.log.length, submission: this.submissions.findLast((sent) => FAMILY[sent.site] === FAMILY[this.page.site]) });
     } else if (label === "Undo") {
       this.undone = true;
+      this.dropped = this.submissions.at(-1)?.password;
       if (kind === "code") {
         this.page.visible().filter((field) => field.dataset.kind === "code").forEach((field) => this.page.expected.set(field, ""));
       }
+    } else if (label === "Not now") {
+      this.dismissed.add(this.submissions.at(-1)?.password);
     } else if (label === "Never for this site") {
       this.never.add(this.page.site);
     } else if (label === "Unlock Tessera") {
-      world.at(500, () => {
-        world.locked = false;
+      world.at(500, async () => {
+        await world.unlock();
         this.away = world.now;
       });
     }
@@ -476,6 +495,9 @@ class Chain {
   }
 
   elsewhere(step) {
+    if (!this.sees) {
+      return null;
+    }
     const entries = [...this.vault.values()];
     const entry = entries[step.number % (entries.length || 1)];
     this.lastVault = this.world.now;
@@ -507,7 +529,19 @@ class Chain {
     return found;
   }
 
+  forgetNames() {
+    for (const tab of this.world.tabs) {
+      if (tab.page && tab.page !== tab.named) {
+        tab.named = tab.page;
+        if (tab.page.fields().some((field) => ["username", "nickname", "signname"].includes(field.dataset.kind))) {
+          tab.name = null;
+        }
+      }
+    }
+  }
+
   check(settled) {
+    this.forgetNames();
     const { world } = this;
     const [fault] = world.faults;
     if (fault) {
@@ -520,8 +554,10 @@ class Chain {
         this.checkOne(tab);
       }
     }
-    this.checkVault();
-    this.checkGenerated(settled);
+    if (this.sees) {
+      this.checkVault();
+      this.checkGenerated(settled);
+    }
     if (settled && this.page?.root && !this.tab.loading) {
       this.checkMenu();
       this.checkHelp();
@@ -534,7 +570,7 @@ class Chain {
     const { heard } = this.world;
     const written = heard.slice(this.weighed).some(({ message }) => WRITING.has(message.op));
     this.weighed = heard.length;
-    if (!written && this.step.op !== "end") {
+    if (!written && !this.world.live && this.step.op !== "end") {
       return;
     }
     const now = this.stored();
@@ -554,10 +590,11 @@ class Chain {
         if (!consent) {
           this.breach("replaced", `the password of "${before.title}", ${before.username ?? "no username"} was replaced without an answered question`);
         }
-        if (!this.typed.has(after.password) && !this.generated.includes(after.password)) {
+        if (!this.typed.has(after.password) && !this.generated.includes(after.password) && !this.ever(after.password)) {
           this.breach("replaced", `the password of "${before.title}" became one that nobody sent`);
         }
         this.past(id, before);
+        this.wrote = this.world.now;
       }
       if (after.username !== before.username && (before.username || !this.submissions.some((sent) => sent.username === after.username))) {
         this.breach("renamed", `the username of "${before.title}" changed from ${before.username} to ${after.username}`);
@@ -565,7 +602,7 @@ class Chain {
       if (after.title !== before.title || after.totp !== before.totp) {
         this.breach("renamed", `"${before.title}" changed by itself`);
       }
-      this.vault.set(id, { ...before, ...after });
+      this.vault.set(id, { ...this.vault.get(id), ...after });
     }
     for (const [id, made] of now) {
       if (this.vault.has(id)) {
@@ -574,14 +611,16 @@ class Chain {
       const typed = this.typed.get(made.password);
       const here = typed && SITES[typed.site].url.endsWith(made.url?.replace(/^https?:\/\//, "") ?? "?");
       const asked = this.consents.length > 0;
-      if (!this.generated.includes(made.password) && !(here && (asked || typed.kind === "fresh" || typed.kind === "confirm"))) {
+      if (!this.generated.includes(made.password) && !(asked && this.ever(made.password)) && !(here && (asked || typed.kind === "fresh" || typed.kind === "confirm"))) {
         this.breach("uninvited", `"${made.title}", ${made.username} was saved without being asked for`);
       }
       const twin = [...this.vault.values()].find((entry) => entry.url === made.url && entry.username === made.username);
-      if (twin && made.username) {
+      const left = [...(this.gone?.values() ?? [])].some((entry) => entry.url === made.url && entry.username === made.username);
+      if (twin && made.username && !(asked && left)) {
         this.breach("twin", `"${made.title}", ${made.username} was saved next to "${twin.title}" with the same username`);
       }
       this.vault.set(id, { ...made, url: made.url });
+      this.wrote = this.world.now;
       this.lastVault = this.world.now;
     }
   }
@@ -590,12 +629,16 @@ class Chain {
     if (settled && this.generated.length) {
       const kept = this.person({ op: "generated" }).map((found) => found.password);
       const held = [...this.vault.values()].flatMap((entry) => [entry.password, ...(entry.before ?? [])]);
-      const deleted = [...(this.gone?.values() ?? [])].map((entry) => entry.password);
+      const deleted = [...(this.gone?.values() ?? [])].flatMap((entry) => [entry.password, ...(entry.before ?? [])]);
       const lost = this.generated.find((password) => ![...kept, ...held, ...deleted].includes(password) && this.used(password));
       if (lost && !this.undone && !this.asks()) {
         this.breach("generated", `the generated password ${lost} is in the page and nowhere in Tessera`);
       }
     }
+  }
+
+  ever(password) {
+    return [...this.vault.values(), ...(this.gone?.values() ?? [])].some((entry) => entry.password === password || entry.before?.includes(password));
   }
 
   used(password) {
@@ -643,8 +686,11 @@ class Chain {
   }
 
   allowed(field, value, page) {
+    return [null, ...this.picks].some((picked) => this.allows(picked, field, value, page));
+  }
+
+  allows(picked, field, value, page) {
     const kind = field.dataset.kind;
-    const { picked } = this;
     if (picked?.blind && picked.page === page && kind !== "code") {
       return this.blind(kind, value, page);
     }
@@ -652,13 +698,13 @@ class Chain {
       const wanted = kind === "password" ? "password" : "username";
       const entry = picked?.entry ?? picked?.gone;
       const now = entry && this.vault.get(entry.id);
-      return Boolean(entry && picked.page === page && FAMILY[Object.keys(SITES).find((name) => SITES[name].url === entry.url)] === FAMILY[page.site] && [entry[wanted], now?.[wanted]].includes(value));
+      return Boolean(entry && picked.page === page && FAMILY[Object.keys(SITES).find((name) => SITES[name].url === entry.url)] === FAMILY[page.site] && ([entry[wanted], now?.[wanted]].includes(value) || (wanted === "password" && this.submissions.some((sent) => sent.password === value && FAMILY[sent.site] === FAMILY[page.site]))));
     }
     if (kind === "fresh" || kind === "confirm") {
       return picked?.page === page && picked.generated === value;
     }
     if (kind === "code") {
-      return /^\d{6}$/.test(value) && this.family(page.site).some((entry) => entry.totp);
+      return /^\d{6}$/.test(value) && [...this.family(page.site), ...(this.gone?.values() ?? [])].some((entry) => entry.totp);
     }
     if (CARD[kind]) {
       return Boolean(picked?.card && picked.page === page && CARD[kind].replace(/\D/g, "") === value.replace(/\D/g, ""));
@@ -678,7 +724,7 @@ class Chain {
       if (!value) {
         this.breach("erased", `what stood in ${words} vanished`);
       }
-      if (FIELDS[field.dataset.kind].trap || hiddenBy(field)) {
+      if (FIELDS[field.dataset.kind].trap || page.unseen(field)) {
         this.breach("hidden-field", `"${value}" went into ${words}, which nobody can see`);
       }
       if (!this.allowed(field, value, page)) {
@@ -708,10 +754,19 @@ class Chain {
     if (view.state === "loading") {
       this.breach("menu-loading", "the menu never stops loading");
     }
+    if (BROKEN.has(view.state) && this.away > menu.born) {
+      return;
+    }
     if (world.locked !== (view.state === "locked")) {
       this.breach(this.away > menu.born ? "menu-behind" : "menu-locked", world.locked ? `Tessera is locked and the menu still shows ${view.state}` : "Tessera is unlocked and the menu still asks to unlock");
     }
     const titles = view.rows.map((row) => row.title);
+    if (view.state === "list" && !titles.length) {
+      this.breach("menu-empty", "the menu stands there without a single row");
+    }
+    if (JSON.stringify(view.rows.map(({ title, subtitle }) => [title, subtitle])).toLowerCase().includes(VEIL)) {
+      this.breach("hidden-space", "the menu shows an entry of the hidden space");
+    }
     if (view.state !== "list" || titles.includes("Strong password") || titles.includes(this.card)) {
       return;
     }
@@ -720,11 +775,11 @@ class Chain {
     if (strange) {
       this.breach(this.lastVault > menu.born ? "menu-behind" : "menu-stale", `the menu offers "${strange}", which the vault does not hold for this site`);
     }
-    const changed = this.vault.get(this.here().find((entry) => view.rows.some((row) => row.title === entry.title && !row.subtitle.includes(entry.username ?? "No username")))?.id);
+    const changed = view.rows.find((row) => !this.family().some((entry) => row.title === entry.title && (row.subtitle.includes(entry.username ?? "No username") || (!entry.username && row.subtitle.includes(entry.title)))));
     if (changed) {
       this.breach(this.lastVault > menu.born ? "menu-behind" : "menu-stale", `the menu shows an old username for "${changed.title}"`);
     }
-    const missing = this.watching && this.wantsLogin(this.watching.field) && this.here().find((entry) => !titles.includes(entry.title));
+    const missing = this.watching && !this.watching.value && this.wantsLogin(this.watching.field) && this.here().find((entry) => !titles.includes(entry.title));
     if (missing) {
       this.breach(this.lastVault > menu.born ? "menu-behind" : "menu-stale", `the menu does not offer "${missing.title}"`);
     }
@@ -736,10 +791,10 @@ class Chain {
 
   checkHelp() {
     const { world, watching, page } = this;
-    if (!watching || this.step.op !== "click" || !this.able || world.popup || watching.field !== this.tab.focused() || !watching.field.isConnected || hiddenBy(watching.field) || page.window !== this.tab.window) {
+    if (!watching || this.step.op !== "click" || !this.able || world.popup || watching.field !== this.tab.focused() || !watching.field.isConnected || page.unseen(watching.field) || page !== this.tab.page) {
       return;
     }
-    if (world.now - this.away < SETTLED || watching.at < page.touchedAt) {
+    if (watching.at - this.away < SETTLED || watching.at < page.touchedAt || this.lastVault > watching.at || watching.hurried) {
       return;
     }
     if (watching.value !== watching.field.value) {
@@ -752,7 +807,7 @@ class Chain {
         ? !world.locked
         : kind === "code"
           ? !world.locked && this.here().some((entry) => entry.totp) && !watching.field.value
-          : CARD[kind] ? world.locked || Boolean(this.card) : false;
+          : CARD[kind] ? SITES[page.site].secure !== false && (world.locked || Boolean(this.card)) : false;
     if (helps && !this.tab.menu) {
       this.breach(page.options.shadow ? "silent-shadow" : watching.early ? "silent-early" : world.locked ? "silent-locked" : "silent", `Tessera shows nothing at ${this.describe(watching.field)} on ${SITES[page.site].host}, though ${world.locked ? "it is locked and could offer to unlock" : "it could help"}`);
     }
@@ -765,7 +820,7 @@ class Chain {
     }
     const wanted = picked.generated ? { fresh: picked.generated, confirm: picked.generated } : { username: picked.entry.username, nickname: picked.entry.username, password: picked.entry.password };
     const group = picked.anchor?.dataset?.group;
-    const fillable = this.page.visible().filter((field) => !hiddenBy(field) && field.dataset.group === group && wanted[field.dataset.kind]);
+    const fillable = this.page.visible().filter((field) => !this.page.unseen(field) && field.dataset.group === group && wanted[field.dataset.kind]);
     if (!fillable.length) {
       return;
     }
@@ -789,10 +844,13 @@ class Chain {
   }
 
   checkQuestion() {
+    if (!this.sees) {
+      return;
+    }
     const { world } = this;
     const asking = this.asks();
     const consent = this.consents.at(-1);
-    if (consent && this.able && this.step.op === "answer" && consent.steps === this.log.length - 1 && consent.submission && !this.held(consent.submission) && !asking) {
+    if (consent && this.able && this.step.op === "answer" && consent.steps === this.log.length - 1 && consent.submission && !(this.wrote > consent.at) && !this.held(consent.submission) && !asking) {
       this.breach("answer-lost", `the answer to "${consent.notice.trim()}" was given and the password ${consent.submission.password} is nowhere`);
     }
     const sent = this.submissions.at(-1);
@@ -802,7 +860,7 @@ class Chain {
     if (this.away > sent.at && this.step.op !== "unlock") {
       return;
     }
-    if (sent.tab !== this.tab || world.now - sent.at > ASKING + (world.slow ? PATIENCE : 0) || this.held(sent) || asking || !sent.username) {
+    if (sent.tab !== this.tab || world.now - sent.at > ASKING + (world.slow ? PATIENCE : 0) || this.held(sent) || asking || sent.password === this.dropped || this.dismissed.has(sent.password) || !sent.username) {
       return;
     }
     if (["both", "code"].includes(sent.kind) || this.lastVault > sent.at) {

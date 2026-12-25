@@ -692,7 +692,7 @@ async function menuUnlock(message, sender) {
 async function menuSize(message, sender) {
   const menu = fromMenu(sender) ? await session("menu", sender.tab.id) : null;
   if (menu && menu.token === message.token && Number.isFinite(message.height)) {
-    extension.tabs.sendMessage(sender.tab.id, { op: "size", token: menu.token, height: message.height }, { frameId: 0 }).catch(() => {});
+    extension.tabs.sendMessage(sender.tab.id, { op: "size", token: menu.token, height: message.height, telling: message.telling === true }, { frameId: 0 }).catch(() => {});
   }
   return null;
 }

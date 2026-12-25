@@ -1021,4 +1021,27 @@ OverlayTestCase {
         compare(child("importPlaceError").text, "There is no space left on the disk.")
         view.reset()
     }
+
+    function test_every_step_before_the_import_says_what_from_where_and_what_happens_to_twins() {
+        root.showImportExport()
+        const view = child("importExport")
+        view.source = "bitwarden"
+        view.fileName = "file.json"
+        view.filePath = "/tmp/file.json"
+        const row = (key, kind) => ({ "key": key, "kind": "login", "title": key, "status": { "kind": kind } })
+        view.setPreview({ "total": 5, "logins": 4, "cards": 1, "skipped": [{ "title": "Big", "reason": "too-large" }], "rows": [row("a", "new"), row("b", "copy"), row("c", "conflict"), row("d", "copy"), Object.assign(row("e", "new"), { "in_recycle_bin": true })] })
+        const fates = "Differ from an entry you have, both are kept: 1\nAlready in Tessera, not imported again: 2\nIn the recycle bin of the file, not imported: 1\nCannot be imported: 1"
+        for (const [stage, prefix] of [["preview", "importPreview"], ["placement", "importPlace"]]) {
+            view.stage = stage
+            settle()
+            verify(child(prefix + "Origin").visible, stage)
+            compare(child(prefix + "Origin").text, "Bitwarden · file.json")
+            compare(child(prefix + "Counts").text, "4 logins · 1 card")
+            compare(child(prefix + "Fates").text, fates)
+        }
+        const button = child("importConfirmButton")
+        const last = child("importPlaceNone")
+        verify(button.mapToItem(view, 0, 0).y - last.mapToItem(view, 0, last.height).y >= 12, "the button stands apart from the choices")
+        view.reset()
+    }
 }

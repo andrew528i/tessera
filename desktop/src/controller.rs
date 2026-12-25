@@ -109,8 +109,9 @@ pub enum Effect {
     ClearClipboard(Zeroizing<String>),
     Type { text: Zeroizing<String>, expected: String, valid_until: f64 },
     CancelTyping,
-    HoldFocus { window: String, typing: bool },
+    HoldFocus(String),
     ReleaseFocus,
+    ReturnFocus(String),
     OpenUrl(String),
     HandOver(String),
     BindShortcut { shortcut: Option<String>, token: u64 },
@@ -159,6 +160,12 @@ struct PendingCapture {
     editor: String,
     path: String,
     uri: Zeroizing<String>,
+}
+
+impl PendingCapture {
+    fn loose(uri: Zeroizing<String>) -> Self {
+        Self { editor: String::new(), path: String::new(), uri }
+    }
 }
 
 struct PendingTotp {
@@ -225,7 +232,8 @@ pub struct Controller {
     pub current_target: Arc<Mutex<String>>,
     pub shortcut_backend: shortcuts::Backend,
     target: String,
-    own_window_active: bool,
+    active_kind: String,
+    pub focus_policy: String,
     target_caption: String,
     typing_caption: String,
     quick_left: Option<Duration>,
@@ -263,7 +271,7 @@ pub struct Controller {
     editor_main: Option<String>,
     editor_quick: Option<String>,
     pending_edit: Option<String>,
-    pending_capture: Option<PendingCapture>,
+    captures: Vec<PendingCapture>,
     pending_totp: Option<PendingTotp>,
     offering_totp: bool,
     handing_over: bool,
@@ -284,6 +292,7 @@ pub struct Controller {
     pending_undo: Option<Undo>,
     pending_screens: VecDeque<PendingScreen>,
     changing: bool,
+    autostart_asked: bool,
     waiting_turns: VecDeque<Reply>,
     change_waiting: bool,
     status_generation: u64,
@@ -299,6 +308,16 @@ pub struct Controller {
     search_running: bool,
     search_generation: u64,
     search_failed: bool,
+}
+
+fn focus_policy_name(policy: &str) -> &'static str {
+    match policy {
+        "0" => "click",
+        "1" => "follows mouse",
+        "2" => "under mouse",
+        "3" => "strictly under mouse",
+        _ => "unknown",
+    }
 }
 
 impl Controller {
@@ -326,6 +345,7 @@ impl Controller {
             pending_undo: None,
             pending_screens: VecDeque::new(),
             changing: false,
+            autostart_asked: false,
             waiting_turns: VecDeque::new(),
             change_waiting: false,
             status_generation: 0,
@@ -333,7 +353,8 @@ impl Controller {
             current_target: Arc::default(),
             shortcut_backend: shortcuts::Backend::Manual,
             target: String::new(),
-            own_window_active: false,
+            active_kind: String::new(),
+            focus_policy: String::new(),
             target_caption: String::new(),
             typing_caption: String::new(),
             quick_left: None,
@@ -371,7 +392,7 @@ impl Controller {
             editor_main: None,
             editor_quick: None,
             pending_edit: None,
-            pending_capture: None,
+            captures: Vec::new(),
             pending_totp: None,
             offering_totp: false,
             handing_over: false,
@@ -421,7 +442,7 @@ impl Controller {
 
     pub fn show(&mut self) {
         if self.window.visible {
-            self.close();
+            self.close("asked to show it again");
             return;
         }
         self.reveal();
@@ -434,7 +455,7 @@ impl Controller {
     pub fn quick(&mut self) {
         let just_left = self.quick_left.take().is_some_and(|at| self.clock.uptime().saturating_sub(at) < QUICK_FOCUS_SETTLE);
         if just_left || (self.window.visible && self.window.active) {
-            self.close();
+            self.close("its shortcut again");
         } else {
             self.reveal();
         }
@@ -456,7 +477,7 @@ impl Controller {
         self.check_inactivity();
         self.last_activity = self.clock.uptime();
         self.cancel_pending_value();
-        if self.follows_windows && self.own_window_active && !self.window.visible && !self.target.is_empty() {
+        if self.follows_windows && self.active_kind == "own" && !self.window.visible && !self.target.is_empty() {
             self.target.clear();
             self.last_search.clear();
             self.ui(Update::TargetContext { caption: String::new(), class: String::new(), desktop: String::new() });
@@ -478,18 +499,25 @@ impl Controller {
         self.load_codes_within(CODES_SOON);
     }
 
-    pub fn close(&mut self) {
+    fn hide(&mut self, reason: &str) {
+        if self.window.visible {
+            self.log(&format!("The quick window closes: {reason}"));
+        }
+        self.ui(Update::Hide);
+    }
+
+    pub fn close(&mut self, reason: &str) {
         self.cancel_pending_value();
         let active = self.window.active;
-        self.ui(Update::Hide);
+        self.hide(reason);
         if active {
-            self.hold_focus(false);
+            self.return_focus();
         }
     }
 
-    fn hold_focus(&mut self, typing: bool) {
+    fn return_focus(&mut self) {
         if self.follows_windows && !self.target.is_empty() {
-            self.effects.push(Effect::HoldFocus { window: self.target.clone(), typing });
+            self.effects.push(Effect::ReturnFocus(self.target.clone()));
         }
     }
 
@@ -503,10 +531,10 @@ impl Controller {
         }
     }
 
-    pub fn target_changed(&mut self, window: String, caption: String, class: String, desktop: String, external: bool) {
+    pub fn target_changed(&mut self, window: String, caption: String, class: String, desktop: String, kind: String) {
         window.clone_into(&mut self.current_target.lock().unwrap_or_else(PoisonError::into_inner));
-        self.own_window_active = !external;
-        if !external {
+        self.active_kind = kind;
+        if self.active_kind != "window" {
             return;
         }
         if self.target != window {
@@ -801,7 +829,7 @@ impl Controller {
 
     pub fn open_url(&mut self, url: String) {
         if !url.is_empty() {
-            self.ui(Update::Hide);
+            self.hide("a website opens");
             self.effects.push(Effect::OpenUrl(url));
         }
     }
@@ -813,7 +841,7 @@ impl Controller {
         self.last_activity = self.clock.uptime();
         self.cancel_pending_value();
         if self.window.visible {
-            self.close();
+            self.close("a file is imported in the main window");
         }
         self.ui(Update::OpenImport(path));
     }
@@ -829,7 +857,7 @@ impl Controller {
         self.last_activity = self.clock.uptime();
         self.cancel_pending_value();
         if self.locking || !self.client.unlocked() {
-            self.pending_capture = Some(PendingCapture { editor: String::new(), path: String::new(), uri: Zeroizing::new(normalized) });
+            self.keep_capture(PendingCapture::loose(Zeroizing::new(normalized)));
             self.unlock_required();
         } else {
             self.offer_totp(Zeroizing::new(normalized));
@@ -854,16 +882,36 @@ impl Controller {
             return;
         }
         *slot = target.clone();
-        let moved = self.pending_capture.as_ref().is_some_and(|pending| {
+        let moved = self.captures.iter().position(|pending| {
             pending.editor == editor && !(open && pending.path == path)
         });
-        if moved {
-            let pending = self.pending_capture.take().expect("pending");
-            if self.client.unlocked() && !self.locking {
-                self.offer_totp(pending.uri);
-            } else {
-                self.pending_capture = Some(pending);
-            }
+        if let Some(at) = moved {
+            let pending = self.captures.remove(at);
+            self.keep_capture(PendingCapture::loose(pending.uri));
+            self.offer_kept();
+        }
+    }
+
+    fn keep_capture(&mut self, capture: PendingCapture) {
+        self.captures.retain(|known| if capture.editor.is_empty() { known.uri != capture.uri } else { known.editor != capture.editor });
+        self.captures.push(capture);
+    }
+
+    fn capture_open(&self, capture: &PendingCapture) -> bool {
+        match capture.editor.as_str() {
+            "main" => self.editor_main.as_deref() == Some(capture.path.as_str()),
+            "quick" => self.editor_quick.as_deref() == Some(capture.path.as_str()),
+            _ => false,
+        }
+    }
+
+    fn offer_kept(&mut self) {
+        if self.locking || !self.client.unlocked() || self.offering_totp || self.pending_totp.is_some() {
+            return;
+        }
+        if let Some(at) = self.captures.iter().position(|capture| !self.capture_open(capture)) {
+            let capture = self.captures.remove(at);
+            self.offer_totp(capture.uri);
         }
     }
 
@@ -871,26 +919,21 @@ impl Controller {
         if uri.is_empty() {
             return;
         }
-        self.pending_capture = Some(PendingCapture { editor: String::new(), path: String::new(), uri: Zeroizing::new(uri) });
-        if self.client.unlocked() && !self.locking {
-            let pending = self.pending_capture.take().expect("pending");
-            self.offer_totp(pending.uri);
-        }
+        self.keep_capture(PendingCapture::loose(Zeroizing::new(uri)));
+        self.offer_kept();
     }
 
     pub fn discard_editor_totp(&mut self, editor: String, path: String) {
-        if self.pending_capture.as_ref().is_some_and(|pending| pending.editor == editor && pending.path == path) {
-            self.pending_capture = None;
-        }
+        self.captures.retain(|pending| pending.editor != editor || pending.path != path);
     }
 
     fn offer_totp(&mut self, uri: Zeroizing<String>) {
-        if self.offering_totp {
-            self.pending_capture = Some(PendingCapture { editor: String::new(), path: String::new(), uri });
+        if self.offering_totp || self.pending_totp.is_some() {
+            self.keep_capture(PendingCapture::loose(uri));
             return;
         }
         if self.locking || !self.client.unlocked() {
-            self.pending_capture = Some(PendingCapture { editor: String::new(), path: String::new(), uri });
+            self.keep_capture(PendingCapture::loose(uri));
             self.unlock_required();
             return;
         }
@@ -903,7 +946,7 @@ impl Controller {
             move |controller, result| {
                 if token != controller.session_generation {
                     controller.offering_totp = false;
-                    controller.pending_capture = Some(PendingCapture { editor: String::new(), path: String::new(), uri });
+                    controller.keep_capture(PendingCapture::loose(uri));
                     return;
                 }
                 controller.offering_totp = false;
@@ -911,7 +954,6 @@ impl Controller {
                     Ok((destination, old_account)) => {
                         let totp = Totp::parse(&uri).ok();
                         let payload = offer_payload(&uri, &destination, old_account.as_deref(), totp.as_ref());
-                        controller.pending_capture = None;
                         controller.pending_totp = Some(PendingTotp { uri, destination, old_account });
                         controller.main.visible = true;
                         controller.main.section = "passwords".into();
@@ -924,11 +966,11 @@ impl Controller {
                         }
                     }
                     Err(failure) if failure.locked() => {
-                        controller.pending_capture = Some(PendingCapture { editor: String::new(), path: String::new(), uri });
+                        controller.keep_capture(PendingCapture::loose(uri));
                         controller.unlock_required();
                     }
                     Err(failure) => {
-                        controller.pending_capture = Some(PendingCapture { editor: String::new(), path: String::new(), uri });
+                        controller.keep_capture(PendingCapture::loose(uri));
                         controller.ui(Update::Error(failure.message().to_owned()));
                     }
                 }
@@ -990,6 +1032,9 @@ impl Controller {
             },
             move |controller, saved| {
                 if token != controller.session_generation {
+                    if saved.is_err() {
+                        controller.keep_capture(PendingCapture::loose(keep.uri));
+                    }
                     return;
                 }
                 controller.reading_value = false;
@@ -1001,6 +1046,7 @@ impl Controller {
                         controller.ui(Update::EntrySavedOpen { editor: "main".into(), path });
                         controller.ui(Update::MainShow("passwords".into()));
                         controller.load_entries(true);
+                        controller.offer_kept();
                     }
                     Ok(_) => {}
                     Err(failure) if failure.locked() => {
@@ -1024,6 +1070,7 @@ impl Controller {
     pub fn reject_totp_offer(&mut self) {
         if self.pending_totp.take().is_some() {
             self.ui(Update::MutationFinished(crate::native::tr("The scanned code was not saved.")));
+            self.offer_kept();
         }
     }
 
@@ -1154,7 +1201,7 @@ impl Controller {
             return;
         };
         self.ui(Update::Loading(true));
-        self.ui(Update::Hide);
+        self.hide("a QR code is read from the screen");
         self.work(
             || {
                 thread::sleep(CAPTURE_DELAY);
@@ -1647,13 +1694,12 @@ impl Controller {
                 match saved {
                     Ok(outcome) if controller.client.unlocked() => {
                         controller.reading_value = false;
-                        let captured = controller.pending_capture.as_ref().is_some_and(|pending| {
-                            pending.editor == editor && (pending.path.is_empty() || pending.path == outcome.path)
-                        });
+                        let kept = controller.captures.len();
+                        controller.captures.retain(|pending| pending.editor != editor || !pending.path.is_empty() && pending.path != outcome.path);
+                        let captured = controller.captures.len() < kept;
                         let message = saved_outcome_message(&outcome);
                         let path = outcome.path;
                         if captured {
-                            controller.pending_capture = None;
                             controller.ui(Update::EntrySavedOpen { editor, path });
                         } else {
                             controller.ui(Update::EntrySaved { editor, path });
@@ -1816,12 +1862,16 @@ impl Controller {
             return;
         }
         let named = failure.focus_lost.then(|| self.named_window("%1 lost the focus during Auto-Type. Typing stopped.")).flatten();
-        let message = named.unwrap_or(failure.message);
-        self.typing_failed(message, failure.offer_copy, failure.permission, value);
+        let reason = failure.message.clone();
+        self.typing_failed(&reason, named.unwrap_or(failure.message), failure.offer_copy, failure.permission, value);
     }
 
-    fn typing_failed(&mut self, message: String, offer_copy: bool, permission: bool, value: Option<(Zeroizing<String>, bool)>) {
-        self.log(&format!("Auto-Type stopped: {message}"));
+    fn typing_failed(&mut self, reason: &str, message: String, offer_copy: bool, permission: bool, value: Option<(Zeroizing<String>, bool)>) {
+        if self.follows_windows {
+            self.log(&format!("Auto-Type stopped: {reason} (active: {}, focus policy: {})", self.active_kind, focus_policy_name(&self.focus_policy)));
+        } else {
+            self.log(&format!("Auto-Type stopped: {reason}"));
+        }
         self.offered = value.filter(|_| offer_copy);
         let secret = self.offered.as_ref().is_some_and(|(_, secret)| *secret);
         self.ui(Update::TypingFailed { message, offer_copy: self.offered.is_some(), secret, permission });
@@ -1893,8 +1943,8 @@ impl Controller {
         self.last_activity = self.clock.uptime();
         self.cancel_pending_value();
         if self.window.visible {
+            self.hide("the entry opens in the main window");
             self.window.visible = false;
-            self.ui(Update::Hide);
         }
         self.main.visible = true;
         self.main.section = "passwords".to_owned();
@@ -1910,7 +1960,7 @@ impl Controller {
     pub fn open_main(&mut self, section: String) {
         let section = if section.is_empty() { "passwords".to_owned() } else { section };
         if self.window.visible {
-            self.close();
+            self.close("the main window opens");
         }
         self.main.visible = true;
         self.main.section.clone_from(&section);
@@ -1928,7 +1978,7 @@ impl Controller {
     }
 
     pub fn quit(&mut self) {
-        if self.pending_capture.is_some() || self.pending_totp.is_some() {
+        if !self.captures.is_empty() || self.pending_totp.is_some() {
             self.effects.push(Effect::Notify(crate::native::tr("The scanned code was not saved.")));
         }
         self.lock_session(false);
@@ -2183,6 +2233,7 @@ impl Controller {
             return;
         }
         self.settings.autostart = enabled;
+        self.autostart_asked = true;
         self.effects.push(Effect::ApplyAutostart(enabled));
         self.save_settings();
     }
@@ -2191,6 +2242,15 @@ impl Controller {
         if !(self.settings.autostart_managed && enabled) {
             self.effects.push(Effect::ApplyAutostart(enabled));
         }
+    }
+
+    pub fn autostart_failed(&mut self) {
+        if !std::mem::take(&mut self.autostart_asked) {
+            return;
+        }
+        self.settings.autostart = !self.settings.autostart;
+        self.save_settings();
+        self.ui(Update::Error("The start at login could not be changed. Check that your settings folder can be written to.".into()));
     }
 
     pub fn set_tray_icon(&mut self, enabled: bool) {
@@ -3074,7 +3134,7 @@ impl Controller {
             || self.main.visible
             || self.editor_main.is_some()
             || self.editor_quick.is_some()
-            || self.pending_capture.is_some()
+            || !self.captures.is_empty()
             || self.pending_totp.is_some()
             || self.typing_active
             || self.pending_value
@@ -3192,7 +3252,7 @@ impl Controller {
         self.last_search_time = None;
         self.forget_searches();
         if let Some(pending) = self.pending_totp.take() {
-            self.pending_capture = Some(PendingCapture { editor: String::new(), path: String::new(), uri: pending.uri });
+            self.keep_capture(PendingCapture::loose(pending.uri));
         }
         self.details_path.clear();
         self.details_refresh_pending = false;
@@ -3215,7 +3275,11 @@ impl Controller {
         self.client.cancel();
         self.clear_clipboard();
         self.ui(Update::ClearSecrets);
-        self.ui(if show_unlock { Update::ShowUnlock } else { Update::Hide });
+        if show_unlock {
+            self.ui(Update::ShowUnlock);
+        } else {
+            self.hide("the vault is locked");
+        }
         self.ui(Update::StatusChanged);
         let client = self.client.clone();
         self.work(
@@ -3302,20 +3366,7 @@ impl Controller {
         }
         self.ui(Update::Entries { entries, groups });
         self.fetch_icons(wanted);
-        if let Some(pending) = self.pending_capture.take() {
-            let open = match pending.editor.as_str() {
-                "main" => self.editor_main.as_deref() == Some(pending.path.as_str()),
-                "quick" => self.editor_quick.as_deref() == Some(pending.path.as_str()),
-                _ => false,
-            };
-            if open {
-                self.pending_capture = Some(pending);
-            } else if !self.offering_totp {
-                self.offer_totp(pending.uri);
-            } else {
-                self.pending_capture = Some(pending);
-            }
-        }
+        self.offer_kept();
         if !self.reload_error.is_empty() {
             let message = std::mem::take(&mut self.reload_error);
             self.ui(Update::Error(message));
@@ -3434,8 +3485,13 @@ impl Controller {
             self.failed("The TOTP expired before it could be used. Request a new code.");
             return;
         }
-        self.ui(Update::Hide);
-        self.hold_focus(action != "copy");
+        if action != "copy" && self.follows_windows {
+            self.effects.push(Effect::HoldFocus(self.target.clone()));
+        }
+        self.hide(if action == "copy" { "a value was copied" } else { "a value is typed" });
+        if action == "copy" {
+            self.return_focus();
+        }
         if !path.is_empty() {
             self.mark_used(path.to_owned());
         }
@@ -3478,19 +3534,16 @@ impl Controller {
             return;
         }
         let refusal = if valid_until > 0.0 && self.clock.wall() >= valid_until {
-            Some((crate::native::tr("The TOTP expired. Auto-Type stopped; nothing was copied."), false))
+            Some(("The TOTP expired. Auto-Type stopped; nothing was copied.", false))
         } else if self.follows_windows && expected.is_empty() {
-            Some((crate::native::tr("Target window is unknown. Auto-Type stopped; nothing was copied."), true))
-        } else if self.follows_windows && expected != self.target {
-            let message = self.named_window("%1 is no longer the active window. Auto-Type stopped; nothing was copied.");
-            Some((message.unwrap_or_else(|| crate::native::tr("Window changed. Auto-Type stopped; nothing was copied.")), true))
+            Some(("Target window is unknown. Auto-Type stopped; nothing was copied.", true))
         } else {
             None
         };
         if let Some((message, offer_copy)) = refusal {
             self.typing_finished();
             let value = self.typing_value.take();
-            self.typing_failed(message, offer_copy, false, value);
+            self.typing_failed(message, crate::native::tr(message), offer_copy, false, value);
             return;
         }
         self.effects.push(Effect::Type { text: value, expected, valid_until });
@@ -3663,7 +3716,6 @@ impl Controller {
                     }
                 };
                 if !still_open {
-                    self.pending_capture = Some(PendingCapture { editor, path, uri: Zeroizing::new(normalized.clone()) });
                     self.offer_totp(Zeroizing::new(normalized));
                     return;
                 }
@@ -3675,7 +3727,7 @@ impl Controller {
                     String::new()
                 };
                 let new_account = totp.as_ref().map_or_else(|| site.clone(), |parsed| parsed.account_name(&site));
-                self.pending_capture = Some(PendingCapture { editor: editor.clone(), path: path.clone(), uri: Zeroizing::new(normalized.clone()) });
+                self.keep_capture(PendingCapture { editor: editor.clone(), path: path.clone(), uri: Zeroizing::new(normalized.clone()) });
                 self.ui(Update::EditorTotp { editor, path, uri: normalized, replace, old_account, new_account, site });
             }
             Err(error) => self.ui(Update::Error(error)),
@@ -4185,7 +4237,7 @@ mod tests {
     }
 
     fn target(controller: &mut Controller, window: &str) {
-        controller.target_changed(window.to_owned(), String::new(), String::new(), String::new(), !window.is_empty());
+        controller.target_changed(window.to_owned(), String::new(), String::new(), String::new(), if window.is_empty() { "none" } else { "window" }.into());
         controller.take_effects();
     }
 
@@ -4257,6 +4309,17 @@ mod tests {
         assert_eq!(cleared(&effects), ["secret"]);
         assert!(effects.iter().any(|effect| matches!(effect, Effect::Quit)));
         assert!(!controller.main.visible);
+    }
+
+    #[test]
+    fn a_start_at_login_that_could_not_be_changed_is_said_and_the_switch_goes_back() {
+        let mut fixture = Fixture::offline();
+        fixture.controller.settings_dir = fixture.cache.path().to_owned();
+        fixture.controller.set_autostart(true);
+        fixture.controller.autostart_failed();
+        assert!(!fixture.controller.settings.autostart);
+        assert!(!settings::load(fixture.cache.path()).autostart);
+        assert!(updates(&fixture.controller.take_effects()).iter().any(|update| update.starts_with("error The start at login")));
     }
 
     #[test]
@@ -4466,13 +4529,13 @@ mod tests {
         let controller = &mut fixture.controller;
         target(controller, "window-id");
         controller.remember_search("github".into());
-        controller.target_changed("window-id".into(), "New caption".into(), "browser".into(), "browser.desktop".into(), true);
+        controller.target_changed("window-id".into(), "New caption".into(), "browser".into(), "browser.desktop".into(), "window".into());
         assert_eq!(controller.last_search, "github");
         assert_eq!(updates(&controller.take_effects()), ["context New caption browser browser.desktop"]);
-        controller.target_changed("overlay".into(), "Tessera".into(), "Tessera".into(), "dev.panzer.tessera.Desktop".into(), false);
+        controller.target_changed("overlay".into(), "Tessera".into(), "Tessera".into(), "dev.panzer.tessera.Desktop".into(), "quick".into());
         assert_eq!((controller.current_target.lock().unwrap().as_str(), controller.target.as_str(), controller.last_search.as_str()), ("overlay", "window-id", "github"));
         assert!(updates(&controller.take_effects()).is_empty(), "our own window or a dialog is never the context");
-        controller.target_changed("other-window".into(), "Other".into(), "editor".into(), "editor.desktop".into(), true);
+        controller.target_changed("other-window".into(), "Other".into(), "editor".into(), "editor.desktop".into(), "window".into());
         assert_eq!((controller.current_target.lock().unwrap().as_str(), controller.last_search.as_str()), ("other-window", ""));
         assert_eq!(updates(&controller.take_effects()), ["context Other editor editor.desktop"]);
     }
@@ -4547,27 +4610,20 @@ mod tests {
     }
 
     #[test]
-    fn a_changed_or_lost_target_fails_closed_without_clipboard_fallback() {
+    fn keys_are_bound_to_the_window_the_overlay_was_opened_from_and_never_go_without_one() {
         let mut fixture = Fixture::offline();
         let controller = &mut fixture.controller;
         controller.follows_windows = true;
         controller.value_generation = 1;
+        controller.type_value(1, String::new(), secret("secret"), 0.0);
+        let effects = controller.take_effects();
+        assert!(copies(&effects).is_empty() && typed(&effects).is_empty());
+        assert!(updates(&effects).last().unwrap().starts_with("typing failed false false Target window is unknown."));
         target(controller, "new-window");
         controller.type_value(1, "old-window".into(), secret("secret"), 0.0);
         let effects = controller.take_effects();
-        assert!(copies(&effects).is_empty() && typed(&effects).is_empty());
-        assert!(updates(&effects).last().unwrap().starts_with("typing failed false false Window changed."));
-        target(controller, "");
-        for expected in ["old-window", ""] {
-            controller.type_value(1, expected.into(), secret("secret"), 0.0);
-            let effects = controller.take_effects();
-            assert!(copies(&effects).is_empty() && typed(&effects).is_empty(), "{expected:?}");
-        }
-        target(controller, "old-window");
-        controller.type_value(1, "old-window".into(), secret("secret"), 0.0);
-        let effects = controller.take_effects();
-        assert_eq!(typed(&effects), ["secret"]);
         assert!(copies(&effects).is_empty());
+        assert!(effects.iter().any(|effect| matches!(effect, Effect::Type { expected, .. } if expected == "old-window")), "the keys wait for their own window");
     }
 
     #[test]
@@ -4973,8 +5029,8 @@ mod tests {
         let mut fixture = Fixture::offline();
         let controller = &mut fixture.controller;
         controller.follows_windows = true;
-        controller.target_changed("browser".into(), "GitHub".into(), "firefox".into(), "firefox".into(), true);
-        controller.target_changed("main".into(), "Tessera".into(), "tessera".into(), "dev.panzer.tessera.Desktop".into(), false);
+        controller.target_changed("browser".into(), "GitHub".into(), "firefox".into(), "firefox".into(), "window".into());
+        controller.target_changed("main".into(), "Tessera".into(), "tessera".into(), "dev.panzer.tessera.Desktop".into(), "own".into());
         controller.take_effects();
         controller.show();
         let effects = controller.take_effects();
@@ -4987,43 +5043,44 @@ mod tests {
         assert_eq!(updates(&effects).last().unwrap(), "typing failed true true Target window is unknown. Auto-Type stopped; nothing was copied.");
 
         controller.window.visible = true;
-        controller.target_changed("browser".into(), "GitHub".into(), "firefox".into(), "firefox".into(), true);
-        controller.target_changed("overlay".into(), "Tessera".into(), "tessera".into(), "dev.panzer.tessera.Desktop".into(), false);
+        controller.target_changed("browser".into(), "GitHub".into(), "firefox".into(), "firefox".into(), "window".into());
+        controller.target_changed("overlay".into(), "Tessera".into(), "tessera".into(), "dev.panzer.tessera.Desktop".into(), "quick".into());
         controller.show_unlock();
         assert_eq!(controller.target, "browser", "a shortcut pressed while the overlay is open keeps the target");
     }
 
-    fn returned(effects: &[Effect]) -> Vec<String> {
-        effects
-            .iter()
-            .filter_map(|effect| if let Effect::HoldFocus { window, typing } = effect { Some(format!("{window} {}", if *typing { "while typing" } else { "after closing" })) } else { None })
-            .collect()
+    #[test]
+    fn a_pointer_on_the_desktop_a_panel_or_between_windows_never_makes_the_overlay_forget_the_window() {
+        for kind in ["none", "desktop", "panel", "other", "permission", "quick"] {
+            let mut fixture = Fixture::offline();
+            let controller = &mut fixture.controller;
+            controller.follows_windows = true;
+            target(controller, "browser");
+            controller.target_changed(String::new(), String::new(), String::new(), String::new(), kind.into());
+            controller.show();
+            assert_eq!(controller.target, "browser", "{kind}");
+        }
     }
 
     #[test]
-    fn closing_the_quick_window_gives_the_focus_back_to_the_window_it_was_opened_from() {
+    fn the_window_is_held_for_typing_only_and_from_before_the_overlay_closes() {
         let mut fixture = Fixture::offline();
         let controller = &mut fixture.controller;
         controller.follows_windows = true;
         target(controller, "browser");
-        for (action, held) in [("type", "browser while typing"), ("copy", "browser after closing")] {
+        for (action, held) in [("type", vec!["browser"]), ("copy", vec![])] {
             controller.window = Window { visible: true, active: true, status: String::new() };
             let token = pending(controller);
             controller.value_fetched(token, "/Work/GitHub", "password", secret("secret"), action, 0.0);
-            assert_eq!(returned(&controller.take_effects()), [held], "{action}: the login window keeps the focus, not the window under the pointer");
+            let effects = controller.take_effects();
+            let holds: Vec<&str> = effects.iter().filter_map(|effect| if let Effect::HoldFocus(window) = effect { Some(window.as_str()) } else { None }).collect();
+            assert_eq!(holds, held, "{action}");
+            let hold = effects.iter().position(|effect| matches!(effect, Effect::HoldFocus(_)));
+            let hide = effects.iter().position(|effect| matches!(effect, Effect::Ui(Update::Hide)));
+            assert!(hold.is_none_or(|hold| hide.is_some_and(|hide| hold < hide)), "the desktop asks as soon as the overlay is gone");
         }
         controller.typing_done(Ok(()));
         assert!(controller.take_effects().iter().any(|effect| matches!(effect, Effect::ReleaseFocus)), "the hold ends with the typing");
-        controller.window = Window { visible: true, active: true, status: String::new() };
-        controller.close();
-        assert_eq!(returned(&controller.take_effects()), ["browser after closing"], "Escape returns to the window too");
-        controller.window = Window { visible: true, active: false, status: String::new() };
-        controller.close();
-        assert!(returned(&controller.take_effects()).is_empty(), "a window the user went to keeps the focus");
-        controller.follows_windows = false;
-        controller.window = Window { visible: true, active: true, status: String::new() };
-        controller.close();
-        assert!(returned(&controller.take_effects()).is_empty(), "without window tracking there is no window to return to");
     }
 
     #[test]
@@ -5032,21 +5089,13 @@ mod tests {
         let controller = &mut fixture.controller;
         controller.window.visible = true;
         controller.follows_windows = true;
-        controller.target_changed("login".into(), " Sign in - Acme ".into(), "browser".into(), "browser.desktop".into(), true);
+        controller.target_changed("login".into(), " Sign in - Acme ".into(), "browser".into(), "browser.desktop".into(), "window".into());
         let token = pending(controller);
         controller.value_fetched(token, "/Work/Acme", "password", secret("secret"), "type", 0.0);
         let effects = controller.take_effects();
-        controller.target_changed("editor".into(), "Notes".into(), "editor".into(), "editor.desktop".into(), true);
+        controller.target_changed("editor".into(), "Notes".into(), "editor".into(), "editor.desktop".into(), "window".into());
         controller.take_effects();
         for reply in later(effects) {
-            reply(controller);
-        }
-        assert_eq!(updates(&controller.take_effects()).last().unwrap(), "typing failed true true “Sign in - Acme” is no longer the active window. Auto-Type stopped; nothing was copied.");
-
-        controller.target_changed("login".into(), "Sign in - Acme".into(), "browser".into(), "browser.desktop".into(), true);
-        let token = pending(controller);
-        controller.value_fetched(token, "/Work/Acme", "password", secret("secret"), "type", 0.0);
-        for reply in later(controller.take_effects()) {
             reply(controller);
         }
         assert_eq!(typed(&controller.take_effects()), ["secret"]);
@@ -5070,9 +5119,10 @@ mod tests {
             reply(controller);
         }
         let effects = controller.take_effects();
-        assert!(typed(&effects).is_empty());
-        assert!(!controller.typing_active, "a refusal before typing frees the overlay");
-        assert_eq!(updates(&effects), ["loading false", "typing failed true true Window changed. Auto-Type stopped; nothing was copied."]);
+        assert!(effects.iter().any(|effect| matches!(effect, Effect::Type { expected, .. } if expected == "browser")), "a window that comes forward meanwhile does not become the target");
+        controller.typing_done(Err(crate::platform::TypeFailure::window_changed()));
+        assert!(!controller.typing_active, "a refusal frees the overlay");
+        assert!(updates(&controller.take_effects()).iter().any(|update| update.starts_with("typing failed true true")));
 
         let token = pending(controller);
         controller.value_fetched(token, "/Work/GitHub", "totp", secret("123456"), "type", fixture.clock.wall() + 30.0);
@@ -5461,6 +5511,39 @@ mod tests {
         fixture.controller.note_editor("main".into(), false, String::new());
         let shown = updates(&fixture.controller.take_effects());
         assert!(shown.iter().all(|update| !update.starts_with("totp offer")), "{shown:?}");
+    }
+
+    #[test]
+    fn codes_scanned_in_both_windows_are_kept_apart_and_both_survive_a_lock() {
+        let mut fixture = Fixture::unlocked();
+        let uri = |name: &str, secret: &str| format!("otpauth://totp/{name}:user?secret={secret}&issuer={name}");
+        fixture.controller.note_editor("main".into(), true, String::new());
+        fixture.controller.scanned_editor_totp("main".into(), String::new(), "Mail".into(), String::new(), uri("Mail", "JBSWY3DPEHPK3PXP"));
+        fixture.settle();
+        fixture.controller.note_editor("quick".into(), true, "/bank".into());
+        fixture.controller.scanned_editor_totp("quick".into(), "/bank".into(), "Bank".into(), uri("Bank", "KRSXG5DSMRVXIZLT"), uri("Bank", "GEZDGNBVGY3TQOJQ"));
+        fixture.settle();
+        fixture.controller.discard_editor_totp("quick".into(), "/bank".into());
+        fixture.controller.lock();
+        fixture.settle();
+        fixture.controller.unlock(secret(crate::testing::MASTER));
+        let shown = updates(&fixture.settle());
+        let offers: Vec<&String> = shown.iter().filter(|update| update.starts_with("totp offer ")).collect();
+        assert_eq!(offers.len(), 1, "{shown:?}");
+        assert!(offers[0].contains("JBSWY3DPEHPK3PXP"), "the code of the main editor is still there: {offers:?}");
+    }
+
+    #[test]
+    fn several_scanned_codes_are_offered_one_after_the_other() {
+        let mut fixture = Fixture::unlocked();
+        for (name, secret) in [("Mail", "JBSWY3DPEHPK3PXP"), ("Bank", "KRSXG5DSMRVXIZLT")] {
+            fixture.controller.import_totp(&format!("otpauth://totp/{name}:user?secret={secret}&issuer={name}"));
+        }
+        let first = updates(&fixture.settle());
+        assert_eq!(first.iter().filter(|update| update.starts_with("totp offer ")).count(), 1, "{first:?}");
+        fixture.controller.reject_totp_offer();
+        let second = updates(&fixture.settle());
+        assert!(second.iter().any(|update| update.starts_with("totp offer ") && update.contains("KRSXG5DSMRVXIZLT")), "{second:?}");
     }
 
     #[test]

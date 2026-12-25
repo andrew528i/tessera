@@ -1400,7 +1400,7 @@
         <location line="+2" />
         <location line="+222" />
         <source>optional</source>
-        <translation>Необязательные</translation>
+        <translation>Необязательно</translation>
     </message>
     <message>
         <location line="-201" />
@@ -3641,6 +3641,26 @@
         <source>Country</source>
         <translation>Страна</translation>
     </message>
+    <message>
+        <source>Change an entry you have, its old values go to History: %1</source>
+        <translation>Изменят имеющуюся запись, старые значения останутся в истории: %1</translation>
+    </message>
+    <message>
+        <source>Differ from an entry you have, both are kept: %1</source>
+        <translation>Отличаются от имеющейся записи, сохранятся обе: %1</translation>
+    </message>
+    <message>
+        <source>Already in Tessera, not imported again: %1</source>
+        <translation>Уже есть в Tessera, повторно не импортируются: %1</translation>
+    </message>
+    <message>
+        <source>In the recycle bin of the file, not imported: %1</source>
+        <translation>В корзине файла, не импортируются: %1</translation>
+    </message>
+    <message>
+        <source>Cannot be imported: %1</source>
+        <translation>Не получится импортировать: %1</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -4103,7 +4123,7 @@
     <message>
         <location line="+122" />
         <source>Tessera keeps running in the background. Open it with the shortcut or from the application menu.</source>
-        <translation>Tessera продолжает работать в фоновом режиме. Откройте его с помощью ярлыка или из меню приложения.</translation>
+        <translation>Tessera продолжает работать в фоновом режиме. Откройте её сочетанием клавиш или из меню приложений.</translation>
     </message>
     <message>
         <location line="+868" />
@@ -5549,7 +5569,7 @@
     <message>
         <location line="-380" />
         <source>No shortcut</source>
-        <translation>Нет ярлыка</translation>
+        <translation>Не задано</translation>
     </message>
     <message>
         <location line="+176" />
@@ -5564,7 +5584,7 @@
     <message>
         <location line="+46" />
         <source>Desktop shortcut settings</source>
-        <translation>Настройки ярлыка на рабочем столе</translation>
+        <translation>Сочетания клавиш в настройках системы</translation>
     </message>
     <message>
         <location line="-39" />
@@ -5574,7 +5594,7 @@
     <message>
         <location line="+47" />
         <source>No global shortcut service here. Bind a key to this command in your desktop settings:</source>
-        <translation>Здесь нет глобальной службы ярлыков. Привяжите клавишу к этой команде в настройках рабочего стола:</translation>
+        <translation>Здесь нет службы глобальных сочетаний клавиш. Назначьте клавишу этой команде в настройках системы:</translation>
     </message>
     <message>
         <location line="+15" />
@@ -6417,11 +6437,6 @@
     </message>
     <message>
         <location line="+1" />
-        <source>%1 is no longer the active window. Auto-Type stopped; nothing was copied.</source>
-        <translation>%1 больше не активное окно. Автоматический ввод остановлен; ничего не скопировано.</translation>
-    </message>
-    <message>
-        <location line="+1" />
         <source>%1 lost the focus during Auto-Type. Typing stopped.</source>
         <translation>%1 больше не активное окно. Автоматический ввод остановлен.</translation>
     </message>
@@ -6783,7 +6798,7 @@
     <message>
         <location line="+1" />
         <source>Synced: %1 received, %2 sent</source>
-        <translation>Синхронизировано: %1 получен, %2 отправлен.</translation>
+        <translation>Синхронизировано: получено %1, отправлено %2</translation>
     </message>
     <message>
         <location line="+1" />
@@ -6933,7 +6948,7 @@
     <message>
         <location line="+4" />
         <source>The global shortcut is not bound: {error}</source>
-        <translation>Глобальный ярлык не привязан: {error}.</translation>
+        <translation>Глобальное сочетание клавиш не назначено: {error}.</translation>
     </message>
     <message>
         <location line="+1" />
@@ -6988,7 +7003,7 @@
     <message>
         <location line="+4" />
         <source>This desktop has no global shortcut service</source>
-        <translation>На этом рабочем столе нет глобальной службы ярлыков.</translation>
+        <translation>В этой системе нет службы глобальных сочетаний клавиш.</translation>
     </message>
     <message>
         <location line="+2" />
@@ -8097,6 +8112,10 @@
     <message>
         <source>The vault file on this computer could not be read or written. Try again. If it goes on, check the disk.</source>
         <translation>Не удалось прочитать или записать файл хранилища на этом компьютере. Попробуйте ещё раз. Если это повторяется, проверьте диск.</translation>
+    </message>
+    <message>
+        <source>The start at login could not be changed. Check that your settings folder can be written to.</source>
+        <translation>Не удалось изменить запуск при входе. Проверьте, что в папку настроек можно записывать.</translation>
     </message>
 </context>
 <context>

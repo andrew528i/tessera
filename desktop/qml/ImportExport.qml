@@ -103,6 +103,39 @@ ColumnLayout {
 
     TesseraPalette { id: theme }
 
+    component ImportFacts: ColumnLayout {
+        id: facts
+        property string prefix: ""
+        Layout.fillWidth: true
+        spacing: theme.spaceXs
+        Label {
+            objectName: facts.prefix + "Origin"
+            Layout.fillWidth: true
+            text: importExport.originLine()
+            elide: Text.ElideMiddle
+            color: theme.windowText
+            font.pixelSize: theme.fontBody
+            font.weight: Font.DemiBold
+        }
+        Label {
+            objectName: facts.prefix + "Counts"
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: importExport.previewSummaryText()
+            color: theme.windowText
+            font.pixelSize: theme.fontSmall
+        }
+        Label {
+            objectName: facts.prefix + "Fates"
+            visible: text.length > 0
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: importExport.previewFates()
+            color: theme.placeholderText
+            font.pixelSize: theme.fontSmall
+        }
+    }
+
     component IssueBlock: ColumnLayout {
         id: issueRoot
         property string prefix: "import"
@@ -1076,6 +1109,21 @@ ColumnLayout {
         }
     }
 
+    function originLine() {
+        return [sourceTitle(source), fileName].filter(part => part.length > 0).join(" · ")
+    }
+
+    function previewFates() {
+        const fates = [
+            [previewUpdateRows, qsTr("Change an entry you have, its old values go to History: %1")],
+            [previewConflictRows, qsTr("Differ from an entry you have, both are kept: %1")],
+            [previewAlreadyRows, qsTr("Already in Tessera, not imported again: %1")],
+            [previewRecycleRows, qsTr("In the recycle bin of the file, not imported: %1")],
+            [preview.skipped || [], qsTr("Cannot be imported: %1")]
+        ]
+        return fates.filter(fate => fate[0].length > 0).map(fate => fate[1].arg(fate[0].length)).join("\n")
+    }
+
     function previewSummaryText() {
         const counts = previewCounts(preview)
         if (counts.length > 0) return counts
@@ -1423,6 +1471,8 @@ ColumnLayout {
     onStageChanged: {
         if (stage === "credentials" && visible) {
             Qt.callLater(() => importPassword.forceActiveFocus())
+        } else if (stage === "exportCredentials" && visible) {
+            Qt.callLater(() => exportPassword.forceActiveFocus())
         }
     }
 
@@ -2006,14 +2056,7 @@ ColumnLayout {
             font.pixelSize: theme.fontBody
             font.weight: Font.DemiBold
         }
-        Label {
-            objectName: "importPreviewCounts"
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            color: theme.windowText
-            font.pixelSize: theme.fontSmall
-            text: importExport.previewSummaryText()
-        }
+        ImportFacts { prefix: "importPreview"; Layout.bottomMargin: theme.spaceS }
         ScrollView {
             id: previewScroll
             objectName: "importPreviewScroll"
@@ -2128,6 +2171,7 @@ ColumnLayout {
             anchors.right: parent.right
             y: importExport.onboarding ? Math.max(0, Math.round((parent.height - height) / 2)) : 0
             spacing: theme.spaceS
+            ImportFacts { prefix: "importPlace"; Layout.bottomMargin: theme.spaceXl }
             Label {
                 text: qsTr("Where should the entries go?")
                 color: theme.windowText
@@ -2182,6 +2226,7 @@ ColumnLayout {
             OverlayButton {
                 objectName: "importConfirmButton"
                 variant: "primary"
+                Layout.topMargin: theme.spaceXl
                 Layout.alignment: Qt.AlignLeft
                 Layout.fillWidth: false
                 text: qsTr("Import")
@@ -2426,6 +2471,7 @@ ColumnLayout {
                 font.pixelSize: theme.fontCaption
             }
             TesseraTextField {
+                id: exportPassword
                 objectName: "exportPassword"
                 label: qsTr("Master password")
                 Layout.fillWidth: true

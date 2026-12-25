@@ -12,6 +12,9 @@ use crate::message::{self, Command, Reply};
 
 const MASTER: &str = "correct horse battery";
 const HIDDEN: &str = "another battery staple";
+const BROKEN: &str = "the extension broke a rule, the chain is above";
+const SLICE_SECONDS: u64 = 300;
+const SLICE_SEEDS: u64 = 1_000_000;
 
 struct Daemon {
     socket: PathBuf,
@@ -87,6 +90,21 @@ fn native(socket: &Path, sent: &Value) -> Value {
 #[test]
 #[ignore = "needs node and tesserad: make -C extension scenario"]
 fn scenario_browser_extension() {
+    let number = |name: &str| std::env::var(name).ok().and_then(|value| value.parse::<u64>().ok());
+    let Some(seconds) = number("SOAK_SECONDS") else {
+        return assert!(walk(&[]), "{BROKEN}");
+    };
+    let (began, first) = (Instant::now(), number("SCENARIO_SEED").unwrap_or(1));
+    let (mut slice, mut whole) = (0, true);
+    while began.elapsed().as_secs() < seconds {
+        let length = SLICE_SECONDS.min(seconds - began.elapsed().as_secs()).max(1);
+        whole &= walk(&[("SOAK_SECONDS", length.to_string()), ("SCENARIO_SEED", (first + slice * SLICE_SEEDS).to_string())]);
+        slice += 1;
+    }
+    assert!(whole, "{BROKEN}");
+}
+
+fn walk(settings: &[(&str, String)]) -> bool {
     let daemon = Daemon::start();
     let mut hidden = Session::open(&daemon.socket);
     let mut person = Session::open(&daemon.socket);
@@ -95,7 +113,7 @@ fn scenario_browser_extension() {
     assert!(hidden.call(&json!({ "op": "unlock", "password": HIDDEN })).get("ok").is_some());
     assert!(person.call(&json!({ "op": "unlock", "password": MASTER })).get("ok").is_some());
     let runner = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/scenario/run.js");
-    let mut node = Process::new("node").args(std::env::var("NODE_ARGS").iter().flat_map(|all| all.split(' '))).arg(runner).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+    let mut node = Process::new("node").args(std::env::var("NODE_ARGS").iter().flat_map(|all| all.split(' '))).arg(runner).envs(settings.iter().cloned()).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
     let mut answers = node.stdin.take().unwrap();
     for line in BufReader::new(node.stdout.take().unwrap()).lines() {
         let asked: Value = serde_json::from_str(&line.unwrap()).unwrap();
@@ -106,5 +124,5 @@ fn scenario_browser_extension() {
         };
         writeln!(answers, "{reply}").unwrap();
     }
-    assert!(node.wait().unwrap().success(), "the extension broke a rule, the chain is above");
+    node.wait().unwrap().success()
 }

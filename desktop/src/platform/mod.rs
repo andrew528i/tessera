@@ -14,16 +14,8 @@ use std::sync::{Arc, OnceLock};
 
 pub use system::{
     DEFAULT_SHORTCUT, Desktop, Typer, autostart, browser_apps, cache_dir, camera, config_dir, confirm_quit, file_dialog, guard, hold_focus, import_totp, newer_install, notify, notify_open, on_vpn, open_permission, open_running,
-    permissions, quick_running, quit_running, raise_main, raise_quick, raise_running, register_app, release_focus, running, screenshot, show_running, still_active, system_dark, tried_install,
+    permissions, quick_running, quit_running, raise_main, raise_quick, raise_running, register_app, release_focus, return_focus, running, screenshot, show_running, still_active, system_dark, tried_install, uptime,
 };
-#[cfg(target_os = "linux")]
-pub use system::uptime;
-
-#[cfg(not(target_os = "linux"))]
-pub fn uptime() -> std::time::Duration {
-    static STARTED: OnceLock<std::time::Instant> = OnceLock::new();
-    STARTED.get_or_init(std::time::Instant::now).elapsed()
-}
 
 type Sink = Arc<dyn Fn(Event) + Send + Sync>;
 
@@ -62,14 +54,14 @@ pub enum Event {
     Quick,
     Close,
     Quit,
-    Target { window: String, caption: String, class: String, desktop: String, external: bool },
+    Target { window: String, caption: String, class: String, desktop: String, kind: String },
     ImportTotp(String),
     OpenFile(String),
     Locked,
     Tray(String),
     ShortcutStatus(u64, shortcut::Status),
     Open(String),
-    FocusFollowsMouse(bool),
+    FocusPolicy(String),
     ReducedMotion(bool),
     SystemDark(Option<bool>),
     QuickDeactivated,

@@ -151,6 +151,29 @@ OverlayTestCase {
         compare(closeRequests, [true])
     }
 
+    function test_the_panel_keeps_its_height_until_the_details_are_there() {
+        const many = Array.from({ length: 12 }, (_, index) => withChanges(entries[1], { "path": "/many/" + index, "title": "Entry " + index }))
+        root.setEntries(many, ["Work"])
+        open("")
+        const listHeight = root.shownHeight
+        let lowest = listHeight
+        let changes = 0
+        let previous = listHeight
+        root.shownHeightChanged.connect(() => {
+            changes += root.shownHeight > previous ? 1 : 0
+            previous = root.shownHeight
+            lowest = Math.min(lowest, root.shownHeight)
+        })
+        root.showDetails()
+        wait(300)
+        compare(root.shownHeight, listHeight, "nothing moves while the entry is read")
+        root.setDetails(root.currentEntry().path, [{ "name": "username", "label": "Username", "value": "a@b.example", "protected": false }, { "name": "password", "label": "Password", "value": "", "protected": true }], [], "", 0)
+        settle()
+        tryVerify(() => root.shownHeight === root.panelHeight)
+        verify(root.panelHeight < listHeight)
+        compare([lowest, changes], [root.panelHeight, 0], "one change, without a dip")
+    }
+
     function test_the_unlock_prompt_stays_and_help_closes_only_when_another_app_takes_the_focus() {
         root.openOverlay("")
         settle()
@@ -178,7 +201,7 @@ OverlayTestCase {
         root.openOverlay("")
         settle()
         root.hadFocus = true
-        root.focusFollowsMouse = true
+        root.desktopReportsFocus = true
         root.deactivated()
         compare(closeRequests, [], "with focus following the mouse, leaving the window does not close the launcher")
         root.focusLost()
@@ -186,7 +209,7 @@ OverlayTestCase {
         root.openOverlay("")
         settle()
         root.hadFocus = true
-        root.focusFollowsMouse = false
+        root.desktopReportsFocus = false
         root.deactivated()
         compare(closeRequests, [true, true], "with click to focus, any focus loss closes it")
     }

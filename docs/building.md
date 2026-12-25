@@ -76,7 +76,7 @@ Every target goes through `desktop/isolated.sh`: its own `dbus-run-session`, pri
 | Suite | Command |
 | --- | --- |
 | Rust workspace: core, net, api, daemon, cli, ffi, icons | `cargo test --workspace` |
-| Browser extension: random chains, needs Node and npm | `nix develop -c make -C extension check` |
+| Browser extension: random chains, needs Node and npm | `nix develop -c make -C extension check`, `nix build .#checks.x86_64-linux.extension-scenario` |
 | Tessera Desktop: Rust, translations, smoke, Qt Quick | `nix build .#tessera-desktop` |
 | Tessera Desktop: the real binary end to end over AT-SPI | `nix build .#checks.x86_64-linux.desktop-e2e` |
 | Tessera Desktop: the margins of every screen in four languages | `nix build .#checks.x86_64-linux.desktop-margins` |
@@ -87,6 +87,8 @@ Every target goes through `desktop/isolated.sh`: its own `dbus-run-session`, pri
 The core also carries scenario and fuzz suites: `core/tests/scenario.rs` walks random chains of vault actions and checks the model rules after every step, and `core/fuzz` holds the fuzz targets for untrusted input (import parsers, HTML and manifest icon parsing, TOTP links, sync). Soak runs are started with `make soak` (`SOAK_SECONDS`, `FUZZ_SECONDS`, `UI_WALK_SECONDS`, `STOP=<epoch>`), which runs the fuzz soak and then the random chains of the core, the browser extension and the desktop.
 
 `make -C extension scenario` does the same for the browser extension: the real content script, worker, menu and popup run in jsdom on a clock of their own, against the real helper and daemon with a throwaway vault, and a plain model judges every step. A broken rule prints the shortest chain in plain words with its seed; `SCENARIO_SEED=<seed> SCENARIO_CHAINS=1` replays it, `SCENARIO_TRACE=1` adds every message. Chains that once found a bug stay in `extension/tests/scenario/saved.json`.
+
+`make -C extension browsers BROWSER=firefox` (or `chromium`) walks such chains in the real browser, payment frames included, a few in a minute. It writes the helper's manifest into the home folder, so run it in a virtual machine or as a user of its own.
 
 ## Continuous integration
 

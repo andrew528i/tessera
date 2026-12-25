@@ -9,7 +9,10 @@ TESSERAD ?= $(abspath ../target/debug/tesserad)
 CARGO ?= cargo
 CARGO_BUILD_JOBS ?= 4
 
-.PHONY: build xpi install-host check scenario
+BROWSER ?= firefox
+CHROMIUM ?= chromium
+
+.PHONY: build xpi install-host check scenario browsers
 
 build:
 	@for browser in firefox chromium; do \
@@ -42,3 +45,7 @@ tests/scenario/node_modules: tests/scenario/package-lock.json
 scenario: tests/scenario/node_modules
 	@cd .. && CARGO_BUILD_JOBS=$(CARGO_BUILD_JOBS) $(CARGO) build --bin tesserad
 	@TESSERAD=$(TESSERAD) CARGO_BUILD_JOBS=$(CARGO_BUILD_JOBS) $(CARGO) test -p tessera-browser-host scenario -- --ignored --nocapture
+
+browsers: build
+	@cd .. && CARGO_BUILD_JOBS=$(CARGO_BUILD_JOBS) $(CARGO) build --bin tesserad --bin tessera-browser-host
+	@BROWSER=$(BROWSER) CHROMIUM=$(CHROMIUM) TESSERAD=$(TESSERAD) TESSERA_HOST=$(abspath ../target/debug/tessera-browser-host) EXTENSION=$(abspath $(BUILD))/$(BROWSER) node tests/scenario/live/run.js

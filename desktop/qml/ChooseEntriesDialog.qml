@@ -71,10 +71,10 @@ AppDialog {
         currentIndex: -1
         Accessible.role: Accessible.List
         Accessible.name: qsTr("Entries")
-        model: main.chooseRows("")
+        model: []
 
         function rowAt(index) {
-            return main.chooseRows(chooseSearch.text)[index] || null
+            return chooseList.model[index] || null
         }
 
         function selectable(index) {

@@ -105,6 +105,11 @@ def main():
         lowest = max(spot["y"] if isinstance(spot, dict) else spot[1] for spot in shown["buttons"].values()) if shown else None
         walk.shot("low field")
         walk.check("a question at the lower edge keeps its buttons in the window", shown and lowest < height - 10, (lowest, height))
+        b().open(FRESH + "/app.html?button=submit")
+        walk.asked(english("saveAsk"))
+        walk.type_into("username", NAME)
+        walk.type_into("password", "answers-Low-7")
+        walk.check("an open question never covers the fields of the form", walk.value("password") == "answers-Low-7")
 
     def quick_tab():
         prepare()
@@ -146,6 +151,20 @@ def main():
         time.sleep(1)
         b().click(spot["x"] + INSIDE[0], spot["y"] + INSIDE[1])
         walk.check("a frame of another site gets nothing", walk.silent())
+
+    def typing_over():
+        prepare()
+        b().open(OTHER + "/login.html")
+        walk.click("username")
+        view = walk.seen(lambda view: view["state"] == "menu_empty")
+        b().type("t")
+        walk.check("a line that only explains goes with the first letter typed", view and b().menu() is None, (view, b().menu()))
+        b().open(OTHER + "/login.html")
+        walk.pause_daemon(3)
+        walk.click("username")
+        b().type("typed@example.com")
+        time.sleep(5)
+        walk.check("an answer that comes after the typing does not cover the next field", b().menu() is None, b().menu())
 
     def jealous():
         prepare()
@@ -235,7 +254,7 @@ def main():
         walk.check("and fills", walk.value("password") == "answers-Main-1", walk.value("password"))
 
     background = [("another page", another_page), ("one key", one_key), ("update waits", update_waits)] if walk.arguments.browser == "brave" else []
-    walk.run([*background, ("locked meanwhile", locked_meanwhile), ("stopped meanwhile", stopped_meanwhile), ("other tab", other_tab), ("low field", low_field), ("quick tab", quick_tab), ("show button", show_button), ("framed", framed), ("jealous", jealous), ("wars", wars), ("twice", twice), ("back", back), ("never", never), ("reloaded", reloaded)])
+    walk.run([*background, ("locked meanwhile", locked_meanwhile), ("stopped meanwhile", stopped_meanwhile), ("other tab", other_tab), ("low field", low_field), ("quick tab", quick_tab), ("show button", show_button), ("framed", framed), ("typing over", typing_over), ("jealous", jealous), ("wars", wars), ("twice", twice), ("back", back), ("never", never), ("reloaded", reloaded)])
 
 
 if __name__ == "__main__":

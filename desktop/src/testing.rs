@@ -19,6 +19,7 @@ const ATTEMPTS: usize = 3;
 pub struct Daemon {
     pub socket: PathBuf,
     process: Child,
+    managed: bool,
     _directory: TempDir,
 }
 
@@ -47,7 +48,7 @@ impl Daemon {
         let process = (0..ATTEMPTS)
             .find_map(|_| Self::launch(&directory, &socket, managed))
             .unwrap_or_else(|| panic!("tesserad did not start in {ATTEMPTS} attempts"));
-        Self { socket, process, _directory: directory }
+        Self { socket, process, managed, _directory: directory }
     }
 
     fn launch(directory: &TempDir, socket: &Path, managed: bool) -> Option<Child> {
@@ -107,6 +108,32 @@ impl Daemon {
 
     pub fn state(&self) -> PathBuf {
         self._directory.path().join("state")
+    }
+
+    pub fn restart(&mut self) {
+        self.kill();
+        self.process = (0..ATTEMPTS)
+            .find_map(|_| Self::launch(&self._directory, &self.socket, self.managed))
+            .unwrap_or_else(|| panic!("tesserad did not start again in {ATTEMPTS} attempts"));
+    }
+
+    pub fn silent_peer(&self, name: &str) -> TcpListener {
+        let mut other = Self::empty();
+        let invited = self.unlocked(&[json!({ "op": "invite", "name": name })]);
+        let paired = other.request(&[json!({ "op": "pair", "link": invited["ok"]["link"], "name": name })]);
+        assert!(paired.get("ok").is_some(), "{paired}");
+        let deadline = Instant::now() + Duration::from_secs(20);
+        let address = loop {
+            let devices = self.unlocked(&[json!({ "op": "devices" })]);
+            let known = devices["ok"].as_array().and_then(|devices| devices.iter().find(|device| device["name"] == name)).and_then(|device| device["addresses"][0].as_str().map(str::to_owned));
+            if let Some(address) = known {
+                break address;
+            }
+            assert!(Instant::now() < deadline, "the address of {name} never came");
+            thread::sleep(Duration::from_millis(100));
+        };
+        other.kill();
+        TcpListener::bind(address).unwrap()
     }
 
     pub fn kill(&mut self) {

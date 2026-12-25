@@ -37,6 +37,7 @@ const PAGES = {
   code: { title: "Two-factor authentication", button: "Verify", fields: ["code"], next: "welcome" },
   card: { title: "Checkout", button: "Pay", fields: ["number", "expiry", "cvc", "holder"], next: "welcome" },
   both: { title: "Your account", forms: ["login", "signup"], next: "welcome" },
+  framed: { title: "Checkout", button: "Pay", fields: ["coupon"], frame: "card", next: "welcome" },
   welcome: { title: "Welcome", button: "Go", fields: ["search"], next: "welcome" },
 };
 
@@ -54,6 +55,7 @@ class Page {
     this.mirror = new Map();
     this.changed = new Map();
     this.expected = new Map();
+    this.stamps = new Map();
     this.outcome = "next";
     this.touchedAt = 0;
     this.builds = 0;
@@ -90,6 +92,11 @@ class Page {
     this.touchedAt = this.chain.world.now;
     const kinds = PAGES[kind].forms ?? [kind];
     this.root.innerHTML = kinds.map((name, group) => this.markup(name, group)).join("");
+    if (PAGES[kind].frame) {
+      const frame = window.document.createElement("iframe");
+      frame.src = `http://127.0.0.1:${window.location.port}/page.html#${encodeURIComponent(JSON.stringify({ site: this.site, kind: PAGES[kind].frame }))}`;
+      this.root.prepend(frame);
+    }
     this.known = [...this.root.querySelectorAll("input")];
     this.known.forEach((field) => this.watch(field));
     for (const box of this.root.querySelectorAll("form, .box")) {
@@ -124,6 +131,34 @@ class Page {
     field.value = value;
     this.mirror.set(field, value);
     this.expected.set(field, value);
+    this.stamps.set(field, (this.stamps.get(field) ?? 0) + 1);
+  }
+
+  buttons() {
+    return [...this.root.querySelectorAll("button")];
+  }
+
+  promise(outcome) {
+    this.outcome = outcome;
+  }
+
+  hide(field) {
+    field.closest("label").style.display = "none";
+    field.hidden = true;
+  }
+
+  remove(field) {
+    field.closest("label").remove();
+  }
+
+  unseen(field) {
+    for (let node = field; node; node = node.parentElement ?? node.getRootNode().host ?? null) {
+      const { display, visibility, opacity } = node.style ?? {};
+      if (node.hidden || display === "none" || visibility === "hidden" || opacity === "0") {
+        return true;
+      }
+    }
+    return false;
   }
 
   replace(keep) {

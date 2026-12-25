@@ -276,7 +276,11 @@ class Walk:
         self.b.key("Escape")
         before = self.value(field)
         self.b.type(text)
-        wait(f"the text typed into {field}", lambda: self.value(field) == before + text, 30)
+        try:
+            wait(f"the text typed into {field}", lambda: self.value(field) == before + text, 30)
+        except AssertionError as error:
+            state = self.b.run("const inputs = Object.fromEntries([...document.querySelectorAll('input')].map((input) => [input.id, input.value])); return JSON.stringify([inputs, document.activeElement.localName + document.activeElement.id, document.hasFocus()]);")
+            raise AssertionError(f"{error}: {state}, menu {self.b.menu()}, notice {self.b.notice()}") from None
 
     def seen(self, ready=lambda view: True, seconds=5):
         def read():

@@ -42,6 +42,35 @@ OverlayTestCase {
         compare(contextOrder([recentEntry, appEntry], "Unrelated caption", "tessera"), ["/App", "/Recent"])
     }
 
+    function test_an_entry_changed_minutes_ago_stands_first_unless_a_site_matches() {
+        const changed = minutes => withChanges(site("New shop", "https://shop.example", "/new"), { "recent": now() - minutes * 60, "modified": (now() - minutes * 60) * 1000 })
+        const browserEntry = site("Firefox", "", "/browser")
+        const used = withChanges(site("Used later", "https://used.example", "/used"), { "recent": now(), "modified": (now() - 7200) * 1000 })
+        const github = site("Work", "https://github.com", "/github")
+        compare(contextOrder([browserEntry, used, github, changed(1)], "Account settings"), ["/new", "/browser", "/used", "/github"])
+        compare(contextOrder([browserEntry, used, github, changed(1)], "GitHub"), ["/github", "/new", "/browser", "/used"], "the site in front stays first")
+        compare(contextOrder([browserEntry, used, github, changed(6)], "Account settings"), ["/browser", "/used", "/new", "/github"], "after five minutes the usual order is back")
+    }
+
+    function test_an_entry_saved_just_now_is_highlighted_on_the_next_opening() {
+        const shop = withChanges(site("New shop", "https://shop.example", "/new"), { "recent": now(), "modified": Date.now() + 1000 })
+        open("")
+        verify(root.currentEntry().path !== "/new")
+        root.hide()
+        root.openOverlay("")
+        root.setEntries(entries.concat([shop]), ["Personal", "Work"])
+        settle()
+        compare(root.currentEntry().path, "/new", "the list arrives after the window")
+
+        root.setEntries(entries, ["Personal", "Work"])
+        root.openOverlay("")
+        root.moveSelection(1)
+        const chosen = root.currentEntry().path
+        root.setEntries(entries.concat([shop]), ["Personal", "Work"])
+        settle()
+        compare(root.currentEntry().path, chosen, "a row the person moved to stays")
+    }
+
     function test_explicit_query_ignores_generic_target_title() {
         root.setTargetContext("GitHub - Mozilla Firefox", "firefox", "firefox")
         open("gitlab")

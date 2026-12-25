@@ -6,6 +6,7 @@ import "Theme.js" as ThemeJs
 Item {
     id: root
     property int lastRequest: 0
+    property var waitingEntries: null
 
     function nextRequest() {
         lastRequest += 1
@@ -249,13 +250,13 @@ Item {
         searchBusy: () => backend.searchBusy()
         fileExists: path => backend.fileExists(path)
         nextRequest: () => root.nextRequest()
-        focusFollowsMouse: backend.focusFollowsMouse
+        desktopReportsFocus: backend.desktopReportsFocus
 
         onGeneratorStyleChanged: backend.setGenerator(overlay.generatorStyle, overlay.generatorLength)
         onGeneratorLengthChanged: backend.setGenerator(overlay.generatorStyle, overlay.generatorLength)
         onUnlockRequested: password => backend.unlock(password)
         onLockRequested: backend.lock()
-        onCloseRequested: backend.close()
+        onCloseRequested: reason => backend.close(reason)
         onSetupRequested: backend.openMain("welcome")
         onUndoRequested: backend.undo()
         onCopyOfferAccepted: backend.acceptCopyOffer()
@@ -317,21 +318,36 @@ Item {
         windowStatus: overlay.status
 
         onHideRequested: overlay.hide()
-        onQuickDeactivated: overlay.focusLost()
-        onOpenRequested: search => overlay.openOverlay(search)
+        onQuickDeactivated: overlay.focusLost("another window became active")
+        onOpenRequested: search => {
+            if (root.waitingEntries) {
+                const waiting = root.waitingEntries
+                root.waitingEntries = null
+                const highlighted = { "path": overlay.rememberedEntryPath, "time": overlay.rememberedEntryTime }
+                overlay.setEntries(waiting.entries, waiting.groups)
+                overlay.rememberedEntryPath = highlighted.path
+                overlay.rememberedEntryTime = highlighted.time
+            }
+            overlay.openOverlay(search)
+        }
         onTargetContextChanged: (caption, resourceClass, desktopFileName) => overlay.setTargetContext(caption, resourceClass, desktopFileName)
         onUnlockShown: {
             overlay.showUnlock()
             mainWindow.reloadStatus()
         }
         onSecretsCleared: {
+            root.waitingEntries = null
             overlay.clearSecrets()
             mainWindow.clearSecrets()
         }
         onEntriesReady: (entries, groups) => {
             const parsedEntries = JSON.parse(entries)
             const parsedGroups = JSON.parse(groups)
-            overlay.setEntries(parsedEntries, parsedGroups)
+            if (overlay.visible) {
+                overlay.setEntries(parsedEntries, parsedGroups)
+            } else {
+                root.waitingEntries = { "entries": parsedEntries, "groups": parsedGroups }
+            }
             mainWindow.setEntries(parsedEntries, parsedGroups)
         }
         onErrorShown: message => { if (overlay.visible || !mainWindow.visible) overlay.showError(message) }
@@ -365,7 +381,7 @@ Item {
         onEntrySavedOpen: (editor, path) => { if (editor === "quick") overlay.entrySaved(path, true) }
         onMutationDone: message => overlay.mutationFinished(message)
         onPasswordGenerated: password => { if (!mainWindow.takeGenerated(password)) overlay.generatedPassword(password) }
-        onWebsiteIconReady: (site, icon, quality) => overlay.setWebsiteIcon(site, icon, quality)
+        onWebsiteIconReady: (site, icon, quality) => { if (overlay.visible) overlay.setWebsiteIcon(site, icon, quality) }
         onLoadingAssigned: loading => { overlay.loading = loading; mainWindow.loading = loading }
         onStatusAssigned: status => overlay.status = status
         onStatusErrorAssigned: error => overlay.statusError = error

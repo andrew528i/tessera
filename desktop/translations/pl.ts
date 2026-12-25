@@ -3641,6 +3641,26 @@
         <source>Country</source>
         <translation>Kraj</translation>
     </message>
+    <message>
+        <source>Change an entry you have, its old values go to History: %1</source>
+        <translation>Zmieniają istniejący wpis, stare wartości trafiają do historii: %1</translation>
+    </message>
+    <message>
+        <source>Differ from an entry you have, both are kept: %1</source>
+        <translation>Różnią się od istniejącego wpisu, oba zostaną zachowane: %1</translation>
+    </message>
+    <message>
+        <source>Already in Tessera, not imported again: %1</source>
+        <translation>Już są w Tessera, nie zostaną zaimportowane ponownie: %1</translation>
+    </message>
+    <message>
+        <source>In the recycle bin of the file, not imported: %1</source>
+        <translation>W koszu pliku, nie zostaną zaimportowane: %1</translation>
+    </message>
+    <message>
+        <source>Cannot be imported: %1</source>
+        <translation>Nie można zaimportować: %1</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -6417,11 +6437,6 @@
     </message>
     <message>
         <location line="+1" />
-        <source>%1 is no longer the active window. Auto-Type stopped; nothing was copied.</source>
-        <translation>%1 nie jest już aktywnym oknem. Automatyczne wpisywanie zatrzymane; nic nie zostało skopiowane.</translation>
-    </message>
-    <message>
-        <location line="+1" />
         <source>%1 lost the focus during Auto-Type. Typing stopped.</source>
         <translation>%1 utraciło fokus podczas automatycznego pisania. Pisanie zatrzymane.</translation>
     </message>
@@ -8097,6 +8112,10 @@
     <message>
         <source>The vault file on this computer could not be read or written. Try again. If it goes on, check the disk.</source>
         <translation>Nie udało się odczytać lub zapisać pliku sejfu na tym komputerze. Spróbuj ponownie. Jeśli problem się powtarza, sprawdź dysk.</translation>
+    </message>
+    <message>
+        <source>The start at login could not be changed. Check that your settings folder can be written to.</source>
+        <translation>Nie udało się zmienić uruchamiania przy logowaniu. Sprawdź, czy można zapisywać w folderze ustawień.</translation>
     </message>
 </context>
 <context>

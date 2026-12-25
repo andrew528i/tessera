@@ -12,7 +12,7 @@ Window {
     objectName: "mainWindow"
     width: wantedWidth
     height: wantedHeight
-    flags: Qt.Window | Qt.CustomizeWindowHint | Qt.WindowTitleHint | Qt.WindowSystemMenuHint | Qt.WindowMinimizeButtonHint | Qt.WindowCloseButtonHint
+    flags: Qt.Window | Qt.CustomizeWindowHint | Qt.WindowTitleHint | Qt.WindowSystemMenuHint | Qt.WindowMinimizeButtonHint | Qt.WindowCloseButtonHint | (Qt.platform.os === "windows" ? Qt.MSWindowsFixedSizeDialogHint : 0)
     visible: api ? api.mainVisible && ready : false
     title: qsTr("Tessera")
     color: theme.window

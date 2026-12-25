@@ -3607,6 +3607,26 @@
         <source>Country</source>
         <translation>Country</translation>
     </message>
+    <message>
+        <source>Change an entry you have, its old values go to History: %1</source>
+        <translation>Change an entry you have, its old values go to History: %1</translation>
+    </message>
+    <message>
+        <source>Differ from an entry you have, both are kept: %1</source>
+        <translation>Differ from an entry you have, both are kept: %1</translation>
+    </message>
+    <message>
+        <source>Already in Tessera, not imported again: %1</source>
+        <translation>Already in Tessera, not imported again: %1</translation>
+    </message>
+    <message>
+        <source>In the recycle bin of the file, not imported: %1</source>
+        <translation>In the recycle bin of the file, not imported: %1</translation>
+    </message>
+    <message>
+        <source>Cannot be imported: %1</source>
+        <translation>Cannot be imported: %1</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -7855,6 +7875,10 @@
     <message>
         <source>The vault file on this computer could not be read or written. Try again. If it goes on, check the disk.</source>
         <translation>The vault file on this computer could not be read or written. Try again. If it goes on, check the disk.</translation>
+    </message>
+    <message>
+        <source>The start at login could not be changed. Check that your settings folder can be written to.</source>
+        <translation>The start at login could not be changed. Check that your settings folder can be written to.</translation>
     </message>
 </context>
 </TS>

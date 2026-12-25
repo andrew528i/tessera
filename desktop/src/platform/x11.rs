@@ -14,8 +14,9 @@ use super::typing::{caps_lock_refused, focused_blocking, runtime_file, window_ch
 
 const KEY_PRESS: u8 = 2;
 const KEY_RELEASE: u8 = 3;
-const MAPPING_SETTLE: Duration = Duration::from_millis(30);
-const KEY_SETTLE: Duration = Duration::from_millis(40);
+const MAPPING_SETTLE: Duration = Duration::from_millis(100);
+const KEY_SETTLE: Duration = Duration::from_millis(25);
+const PORTION_SETTLE: Duration = Duration::from_millis(500);
 const KEYCODE_FILE: &str = "x11-keycode";
 const CAPS_LOCK: u32 = 0xFFE5;
 const LOCK_WAIT: Duration = Duration::from_secs(1);
@@ -39,12 +40,29 @@ fn failure(what: &str, error: impl std::fmt::Display) -> TypeFailure {
     TypeFailure::offer(crate::native::tr("The desktop stopped accepting keys. Auto-Type stopped."))
 }
 
-fn spare(keysyms: &[u32], per: usize, first: u8) -> Option<u8> {
-    keysyms
-        .chunks_exact(per)
-        .position(|row| row.iter().all(|symbol| *symbol == 0))
-        .and_then(|index| u8::try_from(index).ok())
-        .and_then(|index| first.checked_add(index))
+fn spares(keysyms: &[u32], per: usize, first: u8) -> Vec<u8> {
+    let rows = keysyms.chunks_exact(per).enumerate();
+    rows.filter(|(_, row)| row.iter().all(|symbol| *symbol == 0)).filter_map(|(index, _)| first.checked_add(u8::try_from(index).ok()?)).collect()
+}
+
+fn portions(symbols: &[u32], room: usize) -> Vec<(Vec<u32>, &[u32])> {
+    let mut portions = Vec::new();
+    let mut start = 0;
+    let mut distinct = Vec::new();
+    for (index, symbol) in symbols.iter().enumerate() {
+        if distinct.contains(symbol) {
+            continue;
+        }
+        if distinct.len() == room {
+            portions.push((std::mem::take(&mut distinct), &symbols[start..index]));
+            start = index;
+        }
+        distinct.push(*symbol);
+    }
+    if !distinct.is_empty() {
+        portions.push((distinct, &symbols[start..]));
+    }
+    portions
 }
 
 fn ours(row: &[u32]) -> bool {
@@ -79,23 +97,29 @@ pub fn type_text(text: &str, live: &impl Fn() -> bool, allowed: &impl Fn() -> bo
         .reply()
         .map_err(|error| failure("keyboard mapping", error))?;
     let per = usize::from(mapping.keysyms_per_keycode);
-    let Some(keycode) = (per > 0).then(|| spare(&mapping.keysyms, per, setup.min_keycode)).flatten() else {
+    let keycodes = if per > 0 { spares(&mapping.keysyms, per, setup.min_keycode) } else { Vec::new() };
+    if keycodes.is_empty() {
         eprintln!("X11 has no free keycode to type with");
         return Err(TypeFailure::offer(crate::native::tr("Auto-Type is not available here. Copy the value instead.")));
     };
     if !focused_blocking(live, allowed)? {
         return Ok(());
     }
-    let blank = vec![0u32; per];
+    let symbols: Vec<u32> = text.chars().map(keysym).collect();
+    let portions = portions(&symbols, keycodes.len());
+    let borrowed = &keycodes[..portions.iter().map(|(distinct, _)| distinct.len()).max().unwrap_or_default()];
     if let Some(path) = runtime_file(KEYCODE_FILE) {
-        let _ = write_private(&path, &format!("{}\n{keycode}\n", display()));
+        let lines: Vec<String> = std::iter::once(display()).chain(borrowed.iter().map(u8::to_string)).collect();
+        let _ = write_private(&path, &(lines.join("\n") + "\n"));
     }
-    let map = |keysyms: &[u32]| -> Result<(), TypeFailure> {
-        connection
-            .change_keyboard_mapping(1, keycode, per as u8, keysyms)
-            .map_err(|error| failure("keyboard mapping", error))?
-            .check()
-            .map_err(|error| failure("keyboard mapping", error))?;
+    let map = |symbols: &[u32]| -> Result<(), TypeFailure> {
+        for (index, keycode) in borrowed.iter().enumerate() {
+            connection
+                .change_keyboard_mapping(1, *keycode, per as u8, &vec![symbols.get(index).copied().unwrap_or_default(); per])
+                .map_err(|error| failure("keyboard mapping", error))?
+                .check()
+                .map_err(|error| failure("keyboard mapping", error))?;
+        }
         connection.flush().map_err(|error| failure("flush", error))
     };
     let fake_key = |kind: u8, code: u8| -> Result<(), TypeFailure> {
@@ -106,7 +130,6 @@ pub fn type_text(text: &str, live: &impl Fn() -> bool, allowed: &impl Fn() -> bo
             .map_err(|error| failure("key", error))?;
         connection.flush().map_err(|error| failure("flush", error))
     };
-    let fake = |kind: u8| fake_key(kind, keycode);
     let caps_lock_key = mapping
         .keysyms
         .chunks_exact(per)
@@ -118,35 +141,29 @@ pub fn type_text(text: &str, live: &impl Fn() -> bool, allowed: &impl Fn() -> bo
     };
     let caps_lock_was_on = caps_lock(&connection, root) == Some(true);
     let mut typed = if caps_lock_was_on && !toggle(false) { Err(caps_lock_refused()) } else { Ok(()) };
-    let ready = typed.is_ok();
-    for character in text.chars() {
-        if !ready || !live() {
-            break;
-        }
-        if !allowed() {
-            typed = Err(window_changed());
-            break;
-        }
-        let symbol = keysym(character);
-        typed = map(&vec![symbol; per]).and_then(|()| {
+    if typed.is_ok() {
+        typed = portions.iter().try_for_each(|(distinct, symbols)| {
+            map(distinct)?;
             thread::sleep(MAPPING_SETTLE);
-            let pressed = fake(KEY_PRESS);
-            let released = fake(KEY_RELEASE);
-            thread::sleep(KEY_SETTLE);
-            pressed.and(released)
+            for symbol in *symbols {
+                if !live() {
+                    return Ok(());
+                }
+                if !allowed() {
+                    return Err(window_changed());
+                }
+                let keycode = distinct.iter().position(|known| known == symbol).map(|index| borrowed[index]).unwrap_or_default();
+                fake_key(KEY_PRESS, keycode).and(fake_key(KEY_RELEASE, keycode))?;
+                thread::sleep(KEY_SETTLE);
+            }
+            thread::sleep(PORTION_SETTLE);
+            Ok(())
         });
-        let cleared = map(&blank);
-        if typed.is_ok() {
-            typed = cleared;
-        }
-        if typed.is_err() {
-            break;
-        }
     }
     if caps_lock_was_on && caps_lock(&connection, root) == Some(false) && !toggle(true) {
         eprintln!("Cannot turn Caps Lock back on after Auto-Type");
     }
-    if map(&blank).is_ok()
+    if map(&[]).is_ok()
         && let Some(path) = runtime_file(KEYCODE_FILE)
     {
         let _ = fs::remove_file(path);
@@ -163,26 +180,26 @@ pub fn repair_keymap() {
     };
     let _ = fs::remove_file(&path);
     let mut lines = text.lines();
-    let (Some(saved), Some(Ok(keycode))) = (lines.next(), lines.next().map(str::parse::<u8>)) else {
-        return;
-    };
-    if saved != display() || !available() {
+    if lines.next().is_none_or(|saved| saved != display()) || !available() {
         return;
     }
     let Ok((connection, _)) = x11rb::connect(None) else {
         return;
     };
-    let Some(mapping) = connection.get_keyboard_mapping(keycode, 1).ok().and_then(|cookie| cookie.reply().ok()) else {
-        return;
-    };
-    let per = usize::from(mapping.keysyms_per_keycode);
-    if per == 0 || !ours(&mapping.keysyms) {
-        return;
+    let mut cleared = false;
+    for keycode in lines.filter_map(|line| line.parse::<u8>().ok()) {
+        let Some(mapping) = connection.get_keyboard_mapping(keycode, 1).ok().and_then(|cookie| cookie.reply().ok()) else {
+            continue;
+        };
+        let per = usize::from(mapping.keysyms_per_keycode);
+        if per == 0 || !ours(&mapping.keysyms) {
+            continue;
+        }
+        cleared |= connection.change_keyboard_mapping(1, keycode, per as u8, &vec![0u32; per]).ok().and_then(|cookie| cookie.check().ok()).is_some();
     }
-    let blank = vec![0u32; per];
-    if connection.change_keyboard_mapping(1, keycode, per as u8, &blank).ok().and_then(|cookie| cookie.check().ok()).is_some() {
+    if cleared {
         let _ = connection.flush();
-        eprintln!("Cleared the key an interrupted Auto-Type left in the keyboard map");
+        eprintln!("Cleared the keys an interrupted Auto-Type left in the keyboard map");
     }
 }
 
@@ -306,9 +323,16 @@ mod tests {
         let used = [0x61, 0x41, 0, 0];
         let free = [0, 0, 0, 0];
         let keysyms: Vec<u32> = [used, used, free, used].concat();
-        assert_eq!(spare(&keysyms, 4, 8), Some(10));
-        assert_eq!(spare(&[used, used].concat(), 4, 8), None, "a real key is never overwritten");
-        assert_eq!(spare(&[], 4, 8), None);
+        assert_eq!(spares(&keysyms, 4, 8), [10]);
+        assert!(spares(&[used, used].concat(), 4, 8).is_empty(), "a real key is never overwritten");
+        assert!(spares(&[], 4, 8).is_empty());
+    }
+
+    #[test]
+    fn a_text_is_typed_in_portions_that_fit_the_unused_keys() {
+        assert_eq!(portions(&[1, 2, 1, 2], 2), [(vec![1, 2], &[1, 2, 1, 2][..])], "the keys change once for the whole text");
+        assert_eq!(portions(&[1, 2, 1, 3, 1, 2], 2), [(vec![1, 2], &[1, 2, 1][..]), (vec![3, 1], &[3, 1][..]), (vec![2], &[2][..])]);
+        assert!(portions(&[], 2).is_empty());
     }
 
     #[test]

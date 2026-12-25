@@ -36,7 +36,7 @@ EXCLUDE = {
     'Switched the keyboard layout back after an interrupted Auto-Type','No keyboard layout of this session can type a character of the value',
     'Cannot switch the keyboard layout back after an interrupted Auto-Type yet','Cannot unload the KWin script: {error}','NameOwnerChanged','No keyboard shows its Caps Lock light, so Auto-Type cannot check Caps Lock','Cannot turn Caps Lock back on after Auto-Type','::capslock','brightness','Caps_Lock','The keyboard layouts of this desktop are unknown, so the value is typed as key symbols',
     'KWin restarted, its window reports are followed again','KWin restarts cannot be watched, so window reports stop after one: {error}',
-    'Cleared the key an interrupted Auto-Type left in the keyboard map','X11 has no free keycode to type with',
+    'Cleared the keys an interrupted Auto-Type left in the keyboard map','X11 has no free keycode to type with',
     'only compiled layouts are tried','No window on the accessibility bus is active','GNOME window tracking cannot read the accessibility tree: {error}','GNOME window tracking got no answer from the accessibility registry within {CALL_TIMEOUT:?}','no answer','The remote input session did not close: {error}','{summary} {body} ({error})','Could not import TOTP',
     'AEIOUaeiou ','AEIOUYaeiouyCcLlNnRrSsZz ','AEIOUaeiouCcGgHhJjSsWwYy ','ANOanoIiUu ','AaEeIiOoUu','AaEeGgIiOoUu','CcEeGgIZz',
     'AEIOUaeiouyY ','AaUu','OoUu','CcDdEeLlNnRrSsTtZz','CcGgKkLlNnRrSsTt','AaEeIiUu',

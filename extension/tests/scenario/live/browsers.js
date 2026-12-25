@@ -193,6 +193,8 @@ class Firefox {
 class Chromium {
   constructor({ extension, host, environment, port, program }) {
     this.profile = fs.mkdtempSync(path.join(os.tmpdir(), "tessera-scenario-chromium-"));
+    fs.mkdirSync(path.join(this.profile, "Default"));
+    fs.writeFileSync(path.join(this.profile, "Default", "Preferences"), JSON.stringify({ extensions: { ui: { developer_mode: true } } }));
     for (const folder of [path.join(this.profile, "NativeMessagingHosts"), path.join(os.homedir(), ".config/BraveSoftware/Brave-Browser/NativeMessagingHosts")]) {
       fs.mkdirSync(folder, { recursive: true });
       fs.writeFileSync(path.join(folder, `${HOST}.json`), JSON.stringify({ name: HOST, description: "Tessera browser helper", path: host, type: "stdio", allowed_origins: [`chrome-extension://${CHROMIUM_ID}/`] }));

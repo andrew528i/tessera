@@ -2219,12 +2219,10 @@ ColumnLayout {
                 onTextChanged: importExport.groupName = text
                 onAccepted: importExport.requestImport()
             }
-            Label {
+            SteadyLabel {
                 objectName: "importGroupNameHint"
-                visible: importExport.groupNameMissing()
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                text: qsTr("Enter a group name to import into one group.")
+                live: importExport.stage === "placement" && importExport.placement === "group"
+                wanted: importExport.groupNameMissing() ? qsTr("Enter a group name to import into one group.") : ""
                 color: theme.placeholderText
                 font.pixelSize: theme.fontCaption
             }
@@ -2498,12 +2496,10 @@ ColumnLayout {
                 onTextChanged: importExport.password = text
                 onAccepted: importExport.openExportDialog()
             }
-            Label {
+            SteadyLabel {
                 objectName: "exportPasswordHint"
-                visible: importExport.password.length === 0 && importExport.issueTitle.length === 0 && importExport.issueLine.length === 0
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                text: qsTr("Enter your master password to export.")
+                live: importExport.stage === "exportCredentials"
+                wanted: importExport.password.length === 0 && importExport.issueTitle.length === 0 && importExport.issueLine.length === 0 ? qsTr("Enter your master password to export.") : ""
                 color: theme.placeholderText
                 font.pixelSize: theme.fontCaption
             }
@@ -2666,14 +2662,12 @@ ColumnLayout {
                         onClicked: importExport.submitCheck()
                     }
                 }
-                Label {
+                SteadyLabel {
                     objectName: "importPreviewCheckError"
-                    Layout.fillWidth: true
-                    visible: text.length > 0
-                    text: importExport.rowThrottled && importExport.throttleSeconds > 0 ? importExport.throttleMessage : importExport.rowCheckError
+                    live: importExport.rowAsking
+                    wanted: importExport.rowThrottled && importExport.throttleSeconds > 0 ? importExport.throttleMessage : importExport.rowCheckError
                     color: theme.danger
                     font.pixelSize: theme.fontCaption
-                    wrapMode: Text.WordWrap
                 }
             }
 

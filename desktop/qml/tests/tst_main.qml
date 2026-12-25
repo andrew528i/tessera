@@ -484,7 +484,7 @@ TestCase {
         named("hiddenNewPassword").field.text = "quiet hidden room"
         named("hiddenNewPassword").edited("quiet hidden room")
         settle()
-        verify(!named("hiddenCreateError").visible, "the error goes away once the user edits")
+        compare(named("hiddenCreateError").text, "", "the error goes away once the user edits")
         named("hiddenRepeatPassword").field.text = "quiet hidden room"
         settle()
         const reason = named("hiddenCreateReason")
@@ -3868,7 +3868,7 @@ TestCase {
         named("createPassword").field.forceActiveFocus()
         settle()
         compare(named("createRepeat").issue, "The passwords do not match", "the mismatch shows once the field is left")
-        verify(named("createStrength").visible, "a strength hint follows the master password")
+        verify(named("createPasswordNote").text.length > 0 && named("createPassword").rated, "a strength hint follows the master password")
         named("createPassword").field.text = ""
         named("createRepeat").field.text = ""
         const before = fake.calls.length
@@ -3900,7 +3900,7 @@ TestCase {
         main.handleScreen("wizardField", "password")
         settle()
         compare(password.issue, "This password does not open the backup.", "a wrong password is marked at the password")
-        verify(!file.invalid && !named("restoreFileIssue").visible && !named("restoreError").visible, "and only there")
+        verify(!file.invalid && !named("restoreFileIssue").visible && named("restoreError").text === "", "and only there")
         password.edited("correct")
         settle()
         compare(password.issue, "", "typing again takes the mark away")
@@ -3909,16 +3909,16 @@ TestCase {
         settle()
         verify(file.invalid && named("restoreFileIssue").visible, "a problem with the file is marked at the file")
         compare(named("restoreFileIssue").text, "This file cannot be read")
-        verify(password.issue === "" && !named("restoreError").visible, "and only there")
+        verify(password.issue === "" && named("restoreError").text === "", "and only there")
         main.wizardError = "The daemon does not answer"
         settle()
-        verify(!file.invalid && password.issue === "" && named("restoreError").visible, "any other failure stands alone")
+        verify(!file.invalid && password.issue === "" && named("restoreError").text !== "", "any other failure stands alone")
         press("restoreChoose")
         compare(fake.last("chooseFile"), ["chooseFile", "backup", qsTranslate("WelcomePage", "Restore from a backup"), "", -1])
         main.setFileChosen(-1, "/tmp/other.tessera", "")
         settle()
         compare(named("welcome").restorePath, "/tmp/other.tessera")
-        verify(!named("restoreError").visible, "another file starts afresh")
+        verify(named("restoreError").text === "", "another file starts afresh")
         main.welcomeMode = "choices"
         settle()
     }
@@ -4899,5 +4899,29 @@ TestCase {
         settle()
         tryVerify(() => named("deviceStatus:Laptop") !== null, 3000)
         verify(named("deviceStatus:Laptop").text.indexOf("Online") < 0, named("deviceStatus:Laptop").text)
+    }
+
+    function test_nothing_moves_under_the_pointer_while_a_password_is_typed() {
+        const steady = (button, fields, message) => {
+            settle()
+            const place = named(button).mapToItem(null, 0, 0).y
+            for (const [field, text] of fields) {
+                named(field).field.text = text
+                settle()
+                compare(named(button).mapToItem(null, 0, 0).y, place, message + " after " + field + " " + text)
+            }
+        }
+        main.status = { "vault": false }
+        main.welcomeMode = "create"
+        steady("createSubmit", [["createPassword", "abc"], ["createPassword", "correct horse"], ["createRepeat", "correct"], ["createRepeat", "correct horse"], ["createPassword", ""]], "the button that creates the vault")
+        main.welcomeMode = "choices"
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        main.selectSection("settings")
+        settle()
+        press("changePasswordButton")
+        settle()
+        steady("changePasswordAccept", [["changeCurrent", "old"], ["changeNew", "abc"], ["changeNew", "correct horse"], ["changeRepeat", "cor"], ["changeRepeat", "correct horse"]], "the button that changes the password")
+        main.changePasswordOpen = false
     }
 }

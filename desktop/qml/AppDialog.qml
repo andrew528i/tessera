@@ -126,22 +126,11 @@ TesseraDialog {
             spacing: theme.spaceM
         }
 
-        Label {
-            Layout.fillWidth: true
-            visible: text.length > 0
-            text: control.error
-            color: theme.danger
+        SteadyLabel {
+            live: control.visible
+            wanted: control.error.length > 0 ? control.error : control.acceptEnabled ? "" : control.acceptHint
+            color: control.error.length > 0 ? theme.danger : theme.placeholderText
             font.pixelSize: theme.fontSmall
-            wrapMode: Text.WordWrap
-        }
-
-        Label {
-            Layout.fillWidth: true
-            visible: !control.acceptEnabled && text.length > 0
-            text: control.acceptHint
-            color: theme.placeholderText
-            font.pixelSize: theme.fontSmall
-            wrapMode: Text.WordWrap
         }
 
         RowLayout {

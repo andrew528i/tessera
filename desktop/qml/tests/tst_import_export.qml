@@ -359,7 +359,7 @@ OverlayTestCase {
         view.throttleSeconds = 0
         view.throttleMessage = ""
         settle()
-        verify(!child("importPreviewCheckError").visible, "the wait message clears when the wait ends")
+        compare(child("importPreviewCheckError").text, "", "the wait message clears when the wait ends")
         verify(child("importPreviewCheckConfirm").enabled)
     }
 
@@ -976,9 +976,12 @@ OverlayTestCase {
         verify(child("exportPasswordHint").visible)
         compare(child("exportPasswordLabel").text, "Master password")
         verify(child("exportPasswordLabel").visible, "the password field is named above it")
+        settle()
+        const place = child("exportChooseButton").mapToItem(view, 0, 0).y
         view.password = "master"
         settle()
-        verify(!child("exportPasswordHint").visible)
+        compare(child("exportPasswordHint").text, "")
+        compare(child("exportChooseButton").mapToItem(view, 0, 0).y, place, "the button stays where the person aims while the password is typed")
         compare(child("exportChooseButton").variant, "primary")
     }
 

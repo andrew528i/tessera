@@ -42,7 +42,7 @@ Rectangle {
         objectName: "sectionLabel"
         visible: !bar.rail
         x: bar.rowWidth
-        width: bar.wideWidth - 2 * bar.margin - bar.rowWidth - theme.spaceL
+        width: bar.fullWidth - 2 * bar.margin - bar.rowWidth - theme.spaceL
         anchors.verticalCenter: parent.verticalCenter
         text: sectionRow.title
         color: sectionRow.current ? theme.windowText : theme.placeholderText

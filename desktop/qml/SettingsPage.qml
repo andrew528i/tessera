@@ -45,6 +45,7 @@ Item {
     }
 
     readonly property var flick: settingsScroll.contentItem
+    readonly property bool stepsHidden: main.settings.setupDone === true || (main.settings.closedSteps || []).length > 0
     property bool hiddenOpen: false
     property bool browsersOpen: false
 
@@ -362,12 +363,15 @@ Item {
                     text: qsTr("Language")
                     value: main.currentLanguageLabel()
                     trailing: "▾"
-                    onClicked: languageMenu.popup(languagePicker, languagePicker.width - languageMenu.width, languagePicker.height)
+                    onClicked: {
+                        const below = languagePicker.mapToItem(null, 0, languagePicker.height).y + languageMenu.implicitHeight <= main.height
+                        languageMenu.popup(languagePicker, languagePicker.width - languageMenu.width, below ? languagePicker.height : -languageMenu.implicitHeight)
+                    }
                 }
-                SettingsDivider { visible: main.settings.setupDone === true }
+                SettingsDivider { visible: settingsRoot.stepsHidden }
                 SettingsActionRow {
                     objectName: "settingsShowSetup"
-                    visible: main.settings.setupDone === true
+                    visible: settingsRoot.stepsHidden
                     iconName: "check"
                     text: qsTr("Show next steps")
                     trailing: ""

@@ -149,7 +149,7 @@ TestCase {
         for (const width of [main.minimumWidth, 720, 899]) {
             main.width = width
             settle()
-            tryCompare(named("sidebar"), "width", 56, 3000, "a narrow window leaves the room to the content")
+            tryCompare(named("sidebar"), "width", named("sidebar").narrowWidth, 3000, "a narrow window leaves the room to the content")
             for (const section of sections()) {
                 verify(!sectionLabel(section).visible, "only the icon is shown at " + width)
                 verify(section.Accessible.name.length > 0, "the icon keeps its name")
@@ -161,12 +161,12 @@ TestCase {
             }
             const lock = named("sidebarLockButton")
             const right = lock.mapToItem(named("sidebar"), lock.width, 0).x
-            verify(right <= 56, "the buttons stay inside the rail")
+            verify(right <= named("sidebar").narrowWidth, "the buttons stay inside the rail")
         }
         for (const width of [900, 979, 980]) {
             main.width = width
             settle()
-            tryCompare(named("sidebar"), "width", named("sidebar").wideWidth)
+            tryCompare(named("sidebar"), "width", named("sidebar").fullWidth)
             for (const section of sections()) {
                 const label = sectionLabel(section)
                 verify(label.visible && !label.truncated, label.text + " is whole at " + width)
@@ -174,20 +174,43 @@ TestCase {
         }
     }
 
-    function test_a_long_section_name_widens_the_sidebar() {
+    function translated(language, name) {
+        const request = new XMLHttpRequest()
+        request.open("GET", Qt.resolvedUrl("../../translations/" + language + ".ts"), false)
+        request.send()
+        const context = request.responseText.split("<name>MainWindow</name>")[1].split("</context>")[0]
+        return context.split("<source>" + name + "</source>")[1].match(/<translation>([^<]*)</)[1]
+    }
+
+    function test_the_names_are_whole_in_every_language() {
         const component = Qt.createComponent(Qt.resolvedUrl("../Sidebar.qml"))
         verify(component.status === Component.Ready, component.errorString())
-        const names = { "passwords": "Passwörter und Zugangsdaten", "devices": "D", "trash": "T", "settings": "S" }
-        const sidebar = component.createObject(main.contentItem, { "height": 600, "main": {
-            "width": 1100, "height": 700, "sidebarSection": "passwords", "sidebarSections": Object.keys(names), "status": {}, "settings": {},
-            "shortcuts": { "sections": [], "lock": "", "sync": "" }, "statusLine": () => "", "offlineLine": () => "", "sectionTitle": name => names[name], "sectionKeys": () => ""
-        } })
-        sidebar.width = Qt.binding(() => sidebar.shownWidth)
-        settle()
-        verify(sidebar.wideWidth > named("sidebar").wideWidth)
-        const label = sectionLabel(sidebar.children[0].children.find(child => child.objectName === "section:passwords"))
-        verify(label.visible && !label.truncated, "the longest name of any language is whole")
-        sidebar.destroy()
+        for (const language of ["de", "en", "es", "fr", "it", "ja", "pl", "pt_BR", "ru"]) {
+            const names = { "passwords": translated(language, "Passwords"), "devices": translated(language, "Devices"), "trash": translated(language, "Trash"), "settings": translated(language, "Settings") }
+            const sidebar = component.createObject(main.contentItem, { "height": 600, "main": {
+                "width": 1080, "height": 720, "sidebarSection": "passwords", "sidebarSections": Object.keys(names), "status": {}, "settings": {},
+                "shortcuts": { "sections": [], "lock": "", "sync": "" }, "statusLine": () => "", "offlineLine": () => "", "sectionTitle": name => names[name], "sectionKeys": () => ""
+            } })
+            sidebar.width = sidebar.fullWidth
+            tryVerify(() => sectionLabels(sidebar).length === 4 && sectionLabels(sidebar).every(label => label.width > 0), 3000)
+            for (const label of sectionLabels(sidebar)) {
+                verify(label.visible && label.text.length > 0 && label.implicitWidth <= label.width, language + ": " + label.text + " is whole")
+            }
+            sidebar.destroy()
+        }
+    }
+
+    function sectionLabels(root) {
+        const found = []
+        const stack = [root]
+        while (stack.length > 0) {
+            const current = stack.pop()
+            if (current.objectName === "sectionLabel") {
+                found.push(current)
+            }
+            stack.push(...current.children)
+        }
+        return found
     }
 
     function test_the_smallest_window_keeps_every_part_inside() {
@@ -211,6 +234,9 @@ TestCase {
         fake.commit()
         main.height = 480
         settle()
+        main.handleScreen("devices", [{ "fingerprint": "self", "name": "Desk", "kind": "desktop", "this": true }])
+        fake.screenReady("browsers", "[]")
+        fake.screenReady("extension", "{\"state\":\"unknown\"}")
         const shown = () => ["phone", "browser", "import", "shortcut", "autostart"].filter(id => named("nextStep:" + id).visible)
         tryVerify(() => shown().length === 1, 3000, "the entries keep the room")
         main.height = 700
@@ -254,13 +280,13 @@ TestCase {
         wait(40)
         const column = named("settingsColumn")
         verify(column !== null, "settings column exists")
-        verify(column.width <= 681, "settings column keeps its maximum width: " + column.width)
+        verify(column.width <= 821, "settings column keeps its maximum width: " + column.width)
 
         main.selectSection("importExport")
         wait(40)
         const importView = named("mainImportExport")
         verify(importView !== null, "import view exists")
-        verify(importView.width <= 681, "import view uses the section page width: " + importView.width)
+        verify(importView.width <= 821, "import view uses the section page width: " + importView.width)
 
         main.selectSection("passwords")
         main.selectEntry("/Work/GitHub")

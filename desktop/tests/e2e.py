@@ -33,6 +33,8 @@ def assert_isolated():
         raise Failure(f"Desktop tests refuse the session bus {bus!r}: use make -C desktop e2e")
 
 
+TABS = ["Passwords", "Devices", "Trash", "Settings"]
+TOOLS = ["Password check", "Journal", "Import and export"]
 SLOW = float(os.environ.get("TESSERA_E2E_SLOW", "4"))
 
 
@@ -374,14 +376,13 @@ class Desktop:
         return self.quick_frame() is not None
 
     def click_tab_layout(self, name):
-        tabs = ["Passwords", "Devices", "Password check", "Journal", "Import and export", "Trash", "Settings"]
         frame = self.main_frame()
         frame_area = self.extents(frame) if frame is not None else None
-        if frame_area is None or name not in tabs:
+        if frame_area is None or name not in TABS:
             raise Failure(f"no layout position for section tab {name!r}")
-        index = tabs.index(name)
         print(f"clicking tab {name} from the frame layout")
-        self.x11.click(frame_area.x + 12 + 102, frame_area.y + 52 + 40 * index + 17)
+        below = frame_area.height - 85 if name == "Settings" else 63 + 40 * TABS.index(name)
+        self.x11.click(frame_area.x + 60, frame_area.y + below)
         time.sleep(0.15)
 
     def click_tab(self, name):
@@ -408,8 +409,7 @@ class Desktop:
             self.x11.click(area.x + area.width // 2, area.y + area.height // 2)
             time.sleep(0.15)
             return
-        tabs = ["Passwords", "Devices", "Password check", "Journal", "Import and export", "Trash", "Settings"]
-        if node.getRoleName() == "page tab" and node.name in tabs:
+        if node.getRoleName() == "page tab" and node.name in TABS:
             self.click_tab_layout(node.name)
             return
         try:
@@ -435,7 +435,11 @@ class Desktop:
         time.sleep(0.25)
 
     def select_section(self, name):
-        self.click_tab(name)
+        if name not in TOOLS:
+            self.click_tab(name)
+            return
+        self.click_tab("Settings")
+        self.click_found("button", name, scope=self.main_frame())
 
     def wait_section(self, name, marker_role, marker_name=None, substring=False, any_of=None):
         def present():

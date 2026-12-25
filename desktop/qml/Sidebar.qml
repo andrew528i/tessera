@@ -13,8 +13,8 @@ Rectangle {
     readonly property int rowWidth: 40
     readonly property int nameWidth: Math.ceil(Math.max(...main.sidebarSections.map(name => names.advanceWidth(main.sectionTitle(name)))))
     readonly property int narrowWidth: rowWidth + 2 * margin
-    readonly property int wideWidth: Math.max(200, nameWidth + 16 + 3 * theme.spaceL + 2 * margin)
-    property real shownWidth: rail ? narrowWidth : wideWidth
+    readonly property int fullWidth: Math.max(200, Math.min(280, rowWidth + nameWidth + theme.spaceL + 2 * margin))
+    property real shownWidth: rail ? narrowWidth : fullWidth
     property bool switching: false
     color: theme.base
     border.width: 0
@@ -98,8 +98,8 @@ Rectangle {
             Label {
                 id: statusLabel
                 objectName: "statusLine"
-                x: theme.spaceL
-                width: sidebar.wideWidth - 2 * sidebar.margin - 2 * theme.spaceL
+                x: (sidebar.rowWidth - 16) / 2
+                width: sidebar.fullWidth - 2 * sidebar.margin - 2 * x
                 text: sidebar.main.statusLine()
                 color: sidebar.main.status.syncError ? theme.danger : sidebar.main.status.newerFormat === true && sidebar.main.status.unlocked === true ? theme.warning : theme.placeholderText
                 font.pixelSize: theme.fontCaption

@@ -485,6 +485,12 @@ pub mod qobject {
         #[cxx_name = "showSetup"]
         fn show_setup(self: Pin<&mut Backend>);
         #[qinvokable]
+        #[cxx_name = "closeStep"]
+        fn close_step(self: Pin<&mut Backend>, step: &QString);
+        #[qinvokable]
+        #[cxx_name = "lookForExtension"]
+        fn look_for_extension(self: Pin<&mut Backend>);
+        #[qinvokable]
         #[cxx_name = "applySettings"]
         fn apply_settings(self: Pin<&mut Backend>);
         #[qinvokable]
@@ -1437,6 +1443,7 @@ impl qobject::Backend {
             "sidebarNarrow": settings.sidebar_narrow,
             "language": settings.language,
             "setupDone": settings.setup_done,
+            "closedSteps": settings.closed_steps,
             "backgroundNotified": settings.background_notified,
             "lockAfter": settings.lock_after,
             "lockOnScreenLock": settings.lock_on_screen_lock,
@@ -1644,6 +1651,15 @@ impl qobject::Backend {
 
     pub fn show_setup(self: Pin<&mut Self>) {
         self.drive(Controller::show_setup);
+    }
+
+    pub fn close_step(self: Pin<&mut Self>, step: &QString) {
+        let step = step.to_string();
+        self.drive(move |controller| controller.close_step(step));
+    }
+
+    pub fn look_for_extension(self: Pin<&mut Self>) {
+        self.drive(Controller::look_for_extension);
     }
 
     pub fn apply_settings(self: Pin<&mut Self>) {

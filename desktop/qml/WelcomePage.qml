@@ -21,14 +21,16 @@ Item {
     readonly property int columnWidth: Math.min(width >= 1200 && height >= 800 ? 440 : 400, width - sideWidth - 2 * theme.spaceXxl)
     readonly property int framePadding: 32
     readonly property bool framed: !split && width >= columnWidth + 2 * framePadding + 2 * theme.spaceHuge
-    readonly property int topOffset: Math.max(welcomeLanguage.y + welcomeLanguage.height + theme.spaceS, Math.min(Math.round((height - (split ? 520 : 600)) / 2), Math.round((height - card.height - (typing ? theme.spaceHuge : 0)) / 2), Math.round(height * 0.22)))
-    readonly property int stepHeight: card.height + 2 * (welcomeLanguage.y + welcomeLanguage.height + theme.spaceS)
+    readonly property int barHeight: welcomeLanguage.y + welcomeLanguage.height
+    readonly property int stepMargin: split ? 2 * theme.spaceHuge : theme.spaceS
+    readonly property int stepTop: Math.max(barHeight + stepMargin, Math.min(Math.round((height - (split ? 520 : 600)) / 2), Math.round(height * 0.22)))
+    readonly property int topOffset: Math.max(barHeight + theme.spaceS, Math.min(stepTop, height - card.height - theme.spaceHuge))
+    readonly property int stepHeight: barHeight + stepMargin + card.height + stepMargin + (split ? 0 : barHeight)
     readonly property int sideHeight: sideColumn.implicitHeight + 2 * (theme.spaceHuge + theme.spaceXxl)
-    readonly property bool typing: main.welcomeMode === "create" || main.welcomeMode === "restore" || main.welcomeMode === "join" && joinPage.shownMode === "link"
-    readonly property int wantedHeight: Math.max(main.welcomeMode === "choices" ? 452 : sideHeight, stepHeight + (typing ? theme.spaceHuge : 0))
-    readonly property string step: main.welcomeMode === "join" ? "join " + joinPage.shownMode + " " + joinPage.stage : main.welcomeMode + " " + createHidden
-    readonly property bool fits: scroller.contentHeight <= scroller.height
+    readonly property int wantedHeight: Math.max(main.welcomeMode === "choices" ? 452 : sideHeight, stepHeight)
     readonly property bool centred: split && (main.welcomeMode === "choices" || stepHeight < sideHeight)
+    readonly property string step: main.welcomeMode === "join" ? "join " + joinPage.shownMode + " " + joinPage.stage : main.welcomeMode + " " + createHidden
+    readonly property bool fits: barHeight + stepMargin + card.height + theme.spaceHuge <= height
     readonly property int strength: createPassword.text.length > 0 && main.api && main.api.passwordStrength ? main.api.passwordStrength(createPassword.text) : 0
 
     function goto(mode) {
@@ -52,7 +54,7 @@ Item {
         const top = item.mapToItem(scroller.contentItem, 0, 0).y
         const bottom = top + item.height + theme.spaceL
         if (bottom > scroller.contentY + scroller.height) {
-            scroller.contentY = Math.min(bottom - scroller.height, scroller.contentHeight - scroller.height)
+            scroller.contentY = Math.max(0, Math.min(bottom, scroller.contentHeight) - scroller.height)
         } else if (top - theme.spaceL < scroller.contentY) {
             scroller.contentY = Math.max(0, top - theme.spaceL)
         }
@@ -202,7 +204,7 @@ Item {
             id: card
             objectName: "welcomeCard"
             x: Math.round((scroller.width - width) / 2)
-            y: welcomeRoot.centred ? Math.max(welcomeRoot.topOffset, Math.round((scroller.height - height) / 2)) : welcomeRoot.topOffset
+            y: welcomeRoot.centred ? Math.max(welcomeRoot.topOffset, Math.round((scroller.height - height + (main.welcomeMode === "choices" ? 0 : welcomeRoot.barHeight)) / 2)) : welcomeRoot.topOffset
             width: welcomeRoot.columnWidth + (welcomeRoot.framed ? 2 * welcomeRoot.framePadding : 0)
             height: steps.y + steps.implicitHeight + (welcomeRoot.framed ? welcomeRoot.framePadding : 0)
             radius: theme.radiusL

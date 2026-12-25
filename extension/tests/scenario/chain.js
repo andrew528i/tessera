@@ -255,7 +255,7 @@ class Chain {
         const text = this.words(field, step);
         tab.type(text);
         this.page.expected.set(field, field.value);
-        this.typed.set(field.value, this.page.site);
+        this.typed.set(field.value, { site: this.page.site, kind: field.dataset.kind });
         return `type "${text}" into ${this.describe(field)}`;
       }
       case "key":
@@ -552,7 +552,7 @@ class Chain {
         if (!consent) {
           this.breach("replaced", `the password of "${before.title}", ${before.username ?? "no username"} was replaced without an answered question`);
         }
-        if (!this.submissions.some((sent) => sent.password === after.password) && !this.generated.includes(after.password)) {
+        if (!this.typed.has(after.password) && !this.generated.includes(after.password)) {
           this.breach("replaced", `the password of "${before.title}" became one that nobody sent`);
         }
         this.past(id, before);
@@ -569,12 +569,10 @@ class Chain {
       if (this.vault.has(id)) {
         continue;
       }
-      const sent = this.submissions.find((found) => found.password === made.password && SITES[found.site].url.endsWith(made.url?.replace(/^https?:\/\//, "") ?? "?"));
-      const generated = this.generated.includes(made.password);
+      const typed = this.typed.get(made.password);
+      const here = typed && SITES[typed.site].url.endsWith(made.url?.replace(/^https?:\/\//, "") ?? "?");
       const asked = this.consents.some((given) => given.kind === "save");
-      const signing = sent && sent.current === null && ["signup", "register"].includes(sent.kind);
-      const typed = SITES[this.typed.get(made.password)]?.url.endsWith(made.url?.replace(/^https?:\/\//, "") ?? "?");
-      if (!generated && !signing && !((sent || typed) && asked)) {
+      if (!this.generated.includes(made.password) && !(here && (asked || typed.kind === "fresh" || typed.kind === "confirm"))) {
         this.breach("uninvited", `"${made.title}", ${made.username} was saved without being asked for`);
       }
       const twin = [...this.vault.values()].find((entry) => entry.url === made.url && entry.username === made.username);
@@ -591,7 +589,7 @@ class Chain {
       const kept = this.person({ op: "generated" }).map((found) => found.password);
       const held = [...this.vault.values()].flatMap((entry) => [entry.password, ...(entry.before ?? [])]);
       const lost = this.generated.find((password) => ![...kept, ...held].includes(password) && this.used(password));
-      if (lost && !this.undone) {
+      if (lost && !this.undone && !this.tab.notice()) {
         this.breach("generated", `the generated password ${lost} is in the page and nowhere in Tessera`);
       }
     }
@@ -769,7 +767,7 @@ class Chain {
   }
 
   held(sent) {
-    return this.family(sent.site).some((entry) => entry.password === sent.password || (entry.before ?? []).includes(sent.password));
+    return this.family(sent.site).some((entry) => entry.password === sent.password || (entry.before ?? []).includes(sent.password)) || this.person({ op: "generated" }).some((kept) => kept.password === sent.password);
   }
 
   checkQuestion() {

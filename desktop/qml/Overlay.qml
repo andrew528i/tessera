@@ -1243,6 +1243,9 @@ ApplicationWindow {
     }
 
     function mutationFinished(message) {
+        if (view === "editor" && !savingEntry) {
+            return
+        }
         hideHelp()
         if (taskPending && view === "details") {
             taskPending = false

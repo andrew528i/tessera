@@ -783,6 +783,20 @@ OverlayTestCase {
         compare(savedEntries[savedEntries.length - 1]["values"]["custom.Pin"], undefined)
     }
 
+    function test_a_change_made_elsewhere_leaves_the_editor_open() {
+        open("")
+        root.startAdd()
+        settle()
+        child("entryTitleField").text = "Heron Books"
+        root.mutationFinished("Moved to the trash")
+        settle()
+        compare(root.view, "editor")
+        compare(child("entryTitleField").text, "Heron Books")
+        child("entryForm").submit()
+        root.mutationFinished("Entry saved")
+        compare(root.view, "list", "its own save closes it")
+    }
+
     function test_a_custom_field_is_never_lost_silently() {
         root.startAdd()
         const form = child("entryForm")

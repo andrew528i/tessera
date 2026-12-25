@@ -615,7 +615,8 @@ class Chain {
         this.breach("uninvited", `"${made.title}", ${made.username} was saved without being asked for`);
       }
       const twin = [...this.vault.values()].find((entry) => entry.url === made.url && entry.username === made.username);
-      if (twin && made.username) {
+      const left = [...(this.gone?.values() ?? [])].some((entry) => entry.url === made.url && entry.username === made.username);
+      if (twin && made.username && !(asked && left)) {
         this.breach("twin", `"${made.title}", ${made.username} was saved next to "${twin.title}" with the same username`);
       }
       this.vault.set(id, { ...made, url: made.url });

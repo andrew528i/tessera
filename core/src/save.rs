@@ -434,6 +434,25 @@ mod tests {
     }
 
     #[test]
+    fn a_page_gets_no_login_of_its_neighbour_under_a_public_suffix() {
+        let page = |origin: &str| site::origin(origin).unwrap();
+        let score = |url: &str, origin: &str| score_page(&[url.to_owned()], &page(origin));
+        for suffix in ["me.uk", "co.uk", "github.io", "myshopify.com"] {
+            assert_eq!(score(&format!("https://alice.{suffix}"), &format!("https://bob.{suffix}")), 0, "{suffix}");
+            assert_eq!(score(&format!("https://{suffix}"), &format!("https://bob.{suffix}")), 0, "{suffix}");
+            assert_eq!(score(&format!("https://alice.{suffix}"), &format!("https://admin.alice.{suffix}")), SAME_SITE, "{suffix}");
+            assert_eq!(score(&format!("https://{suffix}"), &format!("https://{suffix}")), EXACT, "a login saved for the parent itself stays with it");
+        }
+        assert_eq!(score("https://login.example.com", "https://shop.example.com"), SAME_SITE);
+        assert_eq!(score("https://192.168.1.1", "https://192.168.1.2"), 0);
+        assert_eq!(score("http://intranet", "http://intranet"), EXACT);
+        assert_eq!(score("http://localhost:3000", "http://localhost:3000"), EXACT);
+        let bob = target(Some("bob.myshopify.com"), None);
+        assert!(!belongs(&login(1, "Alice", None, &["https://alice.myshopify.com"], "a"), &bob), "a save for one shop never lands in another");
+        assert_eq!(site_title("alice.myshopify.com"), "Alice");
+    }
+
+    #[test]
     fn hosts_reduce_to_the_registrable_site() {
         assert_eq!(base("github.com"), "github.com");
         assert_eq!(base("gist.github.com"), "github.com");

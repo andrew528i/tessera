@@ -2934,7 +2934,7 @@
     <message>
         <location line="+10" />
         <source>Encrypted with your master password. Everything in the vault is kept, including attachments and earlier versions.</source>
-        <translation>Зашифровано вашим главным паролем. В хранилище сохраняется всё, включая вложения и прежние версии.</translation>
+        <translation>Зашифровано вашим мастер-паролем. В хранилище сохраняется всё, включая вложения и прежние версии.</translation>
     </message>
     <message>
         <location line="+18" />
@@ -3469,12 +3469,12 @@
     <message>
         <location line="-87" />
         <source>Everything in the vault, including attachments and earlier versions. Encrypted with your master password.</source>
-        <translation>Всё в хранилище, включая вложения и прежние версии. Зашифровано вашим главным паролем.</translation>
+        <translation>Всё в хранилище, включая вложения и прежние версии. Зашифровано вашим мастер-паролем.</translation>
     </message>
     <message>
         <location line="+25" />
         <source>Enter your master password to export.</source>
-        <translation>Введите главный пароль, чтобы экспортировать.</translation>
+        <translation>Введите мастер-пароль, чтобы экспортировать.</translation>
     </message>
     <message>
         <location line="+279" />
@@ -3610,6 +3610,30 @@
         <location line="+1" />
         <source>Country</source>
         <translation>Страна</translation>
+    </message>
+    <message>
+        <source>Change an entry you have, its old values go to History: %1</source>
+        <translation>Изменят имеющуюся запись, старые значения останутся в истории: %1</translation>
+    </message>
+    <message>
+        <source>Differ from an entry you have, both are kept: %1</source>
+        <translation>Отличаются от имеющейся записи, сохранятся обе: %1</translation>
+    </message>
+    <message>
+        <source>Already in Tessera, not imported again: %1</source>
+        <translation>Уже есть в Tessera, повторно не импортируются: %1</translation>
+    </message>
+    <message>
+        <source>In the recycle bin of the file, not imported: %1</source>
+        <translation>В корзине файла, не импортируются: %1</translation>
+    </message>
+    <message>
+        <source>Cannot be imported: %1</source>
+        <translation>Не получится импортировать: %1</translation>
+    </message>
+    <message>
+        <source>%1: choose the file to import</source>
+        <translation>%1: выберите файл для импорта</translation>
     </message>
 </context>
 <context>
@@ -7861,6 +7885,10 @@
     <message>
         <source>The vault file on this computer could not be read or written. Try again. If it goes on, check the disk.</source>
         <translation>Не удалось прочитать или записать файл хранилища на этом компьютере. Попробуйте ещё раз. Если это повторяется, проверьте диск.</translation>
+    </message>
+    <message>
+        <source>The start at login could not be changed. Check that your settings folder can be written to.</source>
+        <translation>Не удалось изменить запуск при входе. Проверьте, что в папку настроек можно записывать.</translation>
     </message>
 </context>
 </TS>

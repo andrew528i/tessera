@@ -160,6 +160,7 @@ OverlayTestCase {
         compare(view.stage, "credentials")
         compare(child("importError").text, "Wrong password, or this file also needs a key file")
         verify(child("importError").visible)
+        compare(child("importPassword").selectedText.length, child("importPassword").text.length, "typing again replaces the refused password")
         verify(child("chooseImportKeyFile").visible, "Choose key file sits right under the line")
         verify(!child("importIssueTitle").visible)
         view.pickKeyFile("/tmp/Passwords.key")
@@ -359,7 +360,7 @@ OverlayTestCase {
         view.throttleSeconds = 0
         view.throttleMessage = ""
         settle()
-        verify(!child("importPreviewCheckError").visible, "the wait message clears when the wait ends")
+        compare(child("importPreviewCheckError").text, "", "the wait message clears when the wait ends")
         verify(child("importPreviewCheckConfirm").enabled)
     }
 
@@ -976,9 +977,12 @@ OverlayTestCase {
         verify(child("exportPasswordHint").visible)
         compare(child("exportPasswordLabel").text, "Master password")
         verify(child("exportPasswordLabel").visible, "the password field is named above it")
+        settle()
+        const place = child("exportChooseButton").mapToItem(view, 0, 0).y
         view.password = "master"
         settle()
-        verify(!child("exportPasswordHint").visible)
+        compare(child("exportPasswordHint").text, "")
+        compare(child("exportChooseButton").mapToItem(view, 0, 0).y, place, "the button stays where the person aims while the password is typed")
         compare(child("exportChooseButton").variant, "primary")
     }
 
@@ -1004,6 +1008,29 @@ OverlayTestCase {
         settle()
         verify(child("importPlaceError").visible)
         compare(child("importPlaceError").text, "There is no space left on the disk.")
+        view.reset()
+    }
+
+    function test_every_step_before_the_import_says_what_from_where_and_what_happens_to_twins() {
+        root.showImportExport()
+        const view = child("importExport")
+        view.source = "bitwarden"
+        view.fileName = "file.json"
+        view.filePath = "/tmp/file.json"
+        const row = (key, kind) => ({ "key": key, "kind": "login", "title": key, "status": { "kind": kind } })
+        view.setPreview({ "total": 5, "logins": 4, "cards": 1, "skipped": [{ "title": "Big", "reason": "too-large" }], "rows": [row("a", "new"), row("b", "copy"), row("c", "conflict"), row("d", "copy"), Object.assign(row("e", "new"), { "in_recycle_bin": true })] })
+        const fates = "Differ from an entry you have, both are kept: 1\nAlready in Tessera, not imported again: 2\nIn the recycle bin of the file, not imported: 1\nCannot be imported: 1"
+        for (const [stage, prefix] of [["preview", "importPreview"], ["placement", "importPlace"]]) {
+            view.stage = stage
+            settle()
+            verify(child(prefix + "Origin").visible, stage)
+            compare(child(prefix + "Origin").text, "Bitwarden · file.json")
+            compare(child(prefix + "Counts").text, "4 logins · 1 card")
+            compare(child(prefix + "Fates").text, fates)
+        }
+        const button = child("importConfirmButton")
+        const last = child("importPlaceNone")
+        verify(button.mapToItem(view, 0, 0).y - last.mapToItem(view, 0, last.height).y >= 12, "the button stands apart from the choices")
         view.reset()
     }
 }

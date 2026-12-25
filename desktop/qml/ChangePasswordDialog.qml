@@ -57,8 +57,8 @@ AppDialog {
     TesseraPalette { id: theme }
 
     LabeledField { id: changeCurrent; objectName: "changeCurrent"; label: qsTr("Current password"); secret: true; error: changePasswordDialog.wrongCurrent ? changePasswordDialog.main.lastError : ""; onEdited: { if (changePasswordDialog.main.lastError.length > 0) changePasswordDialog.main.lastError = ""; changePasswordDialog.main.changePasswordWrongCurrent = false } }
-    LabeledField { id: changeNew; objectName: "changeNew"; label: qsTr("New password (at least 8 characters)"); secret: true; issue: text.length > 0 && text.length < 8 ? qsTr("The master password needs at least 8 characters") : "" }
-    LabeledField { id: changeRepeat; objectName: "changeRepeat"; label: qsTr("Repeat the new password"); secret: true; issue: text.length > 0 && text !== changeNew.text ? qsTr("The passwords do not match") : "" }
+    LabeledField { id: changeNew; reservedLines: 1; objectName: "changeNew"; label: qsTr("New password (at least 8 characters)"); secret: true; issue: text.length > 0 && text.length < 8 ? qsTr("The master password needs at least 8 characters") : "" }
+    LabeledField { id: changeRepeat; reservedLines: 1; objectName: "changeRepeat"; label: qsTr("Repeat the new password"); secret: true; issue: text.length > 0 && text !== changeNew.text ? qsTr("The passwords do not match") : "" }
     Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Every device needs the new password before it can open the vault again."); color: theme.placeholderText; font.pixelSize: theme.fontSmall }
     Label { objectName: "changePasswordThrottle"; visible: main.throttleSeconds > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.throttleMessage; color: theme.danger; font.pixelSize: theme.fontSmall }
 }

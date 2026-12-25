@@ -3607,6 +3607,30 @@
         <source>Country</source>
         <translation>Pays</translation>
     </message>
+    <message>
+        <source>Change an entry you have, its old values go to History: %1</source>
+        <translation>Modifient une entrée existante, les anciennes valeurs vont dans l&apos;historique : %1</translation>
+    </message>
+    <message>
+        <source>Differ from an entry you have, both are kept: %1</source>
+        <translation>Diffèrent d’une entrée existante, les deux sont conservées : %1</translation>
+    </message>
+    <message>
+        <source>Already in Tessera, not imported again: %1</source>
+        <translation>Déjà dans Tessera, non importées à nouveau : %1</translation>
+    </message>
+    <message>
+        <source>In the recycle bin of the file, not imported: %1</source>
+        <translation>Dans la corbeille du fichier, non importées : %1</translation>
+    </message>
+    <message>
+        <source>Cannot be imported: %1</source>
+        <translation>Impossibles à importer : %1</translation>
+    </message>
+    <message>
+        <source>%1: choose the file to import</source>
+        <translation>%1 : choisissez le fichier à importer</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -7855,6 +7879,10 @@
     <message>
         <source>The vault file on this computer could not be read or written. Try again. If it goes on, check the disk.</source>
         <translation>Le fichier du coffre sur cet ordinateur n&apos;a pas pu être lu ou écrit. Réessayez. Si cela continue, vérifiez le disque.</translation>
+    </message>
+    <message>
+        <source>The start at login could not be changed. Check that your settings folder can be written to.</source>
+        <translation>Le lancement à l&apos;ouverture de session n&apos;a pas pu être modifié. Vérifiez que votre dossier de paramètres est accessible en écriture.</translation>
     </message>
 </context>
 </TS>

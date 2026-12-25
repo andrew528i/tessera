@@ -233,6 +233,7 @@ ColumnLayout {
             anchors.topMargin: activity.embedded ? theme.spaceHuge * 2 : 0
             visible: activity.loaded && activity.items.length === 0 && activity.error.length === 0
             titleObjectName: "activityEmptyTitle"
+            iconName: "clock"
             title: qsTr("Nothing here yet")
             text: qsTr("Imports, exports and saves made while locked appear here.")
             actionText: qsTr("Import from a file…")
@@ -246,6 +247,8 @@ ColumnLayout {
             anchors.topMargin: activity.embedded ? theme.spaceHuge * 2 : 0
             visible: activity.items.length === 0 && activity.error.length > 0
             titleObjectName: "activityErrorTitle"
+            iconName: "alert"
+            iconColor: theme.warning
             title: qsTr("Could not load the journal")
             text: activity.error
             actionText: qsTr("Try again")
@@ -276,6 +279,7 @@ ColumnLayout {
         }
 
         Rectangle {
+            id: activityCard
             visible: activity.items.length > 0
             anchors.left: parent.left
             anchors.right: parent.right
@@ -286,7 +290,6 @@ ColumnLayout {
             color: theme.base
             border.width: 1
             border.color: theme.mid
-            clip: true
 
             Flickable {
                 id: activityList
@@ -297,7 +300,7 @@ ColumnLayout {
                 contentWidth: width
                 contentHeight: activityColumn.implicitHeight
                 boundsBehavior: Flickable.StopAtBounds
-                ScrollBar.vertical: TesseraScrollBar {}
+                ScrollBar.vertical: TesseraScrollBar { parent: activityCard; x: parent.width + theme.spaceXs; height: parent.height }
 
                 Column {
                     id: activityColumn

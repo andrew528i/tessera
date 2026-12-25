@@ -167,6 +167,7 @@ FocusScope {
                     spacing: theme.spaceL
                     LabeledField {
                         id: newPassword
+                        reservedLines: 1
                         objectName: "hiddenNewPassword"
                         label: qsTr("Hidden password (at least 8 characters)")
                         secret: true
@@ -176,6 +177,7 @@ FocusScope {
                     }
                     LabeledField {
                         id: repeatPassword
+                        reservedLines: 1
                         objectName: "hiddenRepeatPassword"
                         label: qsTr("Repeat the hidden password")
                         secret: true
@@ -183,12 +185,10 @@ FocusScope {
                         onEdited: hiddenRoot.createError = ""
                         onAccepted: hiddenRoot.submitCreate()
                     }
-                    Label {
+                    SteadyLabel {
                         objectName: "hiddenCreateError"
-                        Layout.fillWidth: true
-                        visible: text.length > 0
-                        wrapMode: Text.WordWrap
-                        text: hiddenRoot.throttled ? hiddenRoot.main.throttleMessage : hiddenRoot.createError
+                        live: hiddenRoot.visible
+                        wanted: hiddenRoot.throttled ? hiddenRoot.main.throttleMessage : hiddenRoot.createError
                         color: theme.danger
                         font.pixelSize: theme.fontSmall
                     }
@@ -242,12 +242,10 @@ FocusScope {
                         onEdited: hiddenRoot.deleteError = ""
                         onAccepted: hiddenRoot.askDelete()
                     }
-                    Label {
+                    SteadyLabel {
                         objectName: "hiddenDeleteError"
-                        Layout.fillWidth: true
-                        visible: text.length > 0
-                        wrapMode: Text.WordWrap
-                        text: hiddenRoot.throttled ? hiddenRoot.main.throttleMessage : hiddenRoot.deleteError
+                        live: hiddenRoot.visible
+                        wanted: hiddenRoot.throttled ? hiddenRoot.main.throttleMessage : hiddenRoot.deleteError
                         color: theme.danger
                         font.pixelSize: theme.fontSmall
                     }

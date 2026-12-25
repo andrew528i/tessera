@@ -923,6 +923,7 @@ impl Backend {
                 let program = crate::platform::autostart::program();
                 if let Err(error) = crate::platform::autostart::set(enabled, &program, crate::platform::autostart::ICON) {
                     eprintln!("Cannot change autostart: {error}");
+                    self.drive(Controller::autostart_failed);
                 }
             }
             Effect::Notify(message) => {

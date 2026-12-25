@@ -3607,6 +3607,30 @@
         <source>Country</source>
         <translation>País</translation>
     </message>
+    <message>
+        <source>Change an entry you have, its old values go to History: %1</source>
+        <translation>Cambian una entrada que ya tienes, los valores anteriores van al historial: %1</translation>
+    </message>
+    <message>
+        <source>Differ from an entry you have, both are kept: %1</source>
+        <translation>Difieren de una entrada que ya tienes, se conservan ambas: %1</translation>
+    </message>
+    <message>
+        <source>Already in Tessera, not imported again: %1</source>
+        <translation>Ya están en Tessera, no se importan de nuevo: %1</translation>
+    </message>
+    <message>
+        <source>In the recycle bin of the file, not imported: %1</source>
+        <translation>En la papelera del archivo, no se importan: %1</translation>
+    </message>
+    <message>
+        <source>Cannot be imported: %1</source>
+        <translation>No se pueden importar: %1</translation>
+    </message>
+    <message>
+        <source>%1: choose the file to import</source>
+        <translation>%1: elige el archivo que quieres importar</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -7855,6 +7879,10 @@
     <message>
         <source>The vault file on this computer could not be read or written. Try again. If it goes on, check the disk.</source>
         <translation>No se pudo leer o escribir el archivo de la bóveda en este ordenador. Vuelve a intentarlo. Si continúa, comprueba el disco.</translation>
+    </message>
+    <message>
+        <source>The start at login could not be changed. Check that your settings folder can be written to.</source>
+        <translation>No se pudo cambiar el inicio al iniciar sesión. Comprueba que se pueda escribir en tu carpeta de ajustes.</translation>
     </message>
 </context>
 </TS>

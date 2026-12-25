@@ -116,6 +116,7 @@ FocusScope {
                     font.pixelSize: theme.fontSmall
                 }
                 Rectangle {
+                    id: browsersCard
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.minimumHeight: 64
@@ -126,14 +127,13 @@ FocusScope {
                     color: theme.base
                     border.width: 1
                     border.color: theme.mid
-                    clip: true
 
                     ListView {
                         id: browsersList
                         objectName: "browsersList"
                         anchors.fill: parent
                         clip: true
-                        ScrollBar.vertical: TesseraScrollBar {}
+                        ScrollBar.vertical: TesseraScrollBar { parent: browsersCard; x: parent.width + theme.spaceXs; height: parent.height }
                         spacing: 0
                         model: page.browsers
                         delegate: Rectangle {

@@ -3607,6 +3607,30 @@
         <source>Country</source>
         <translation>Land</translation>
     </message>
+    <message>
+        <source>Change an entry you have, its old values go to History: %1</source>
+        <translation>Ändern einen vorhandenen Eintrag, die alten Werte kommen in den Verlauf: %1</translation>
+    </message>
+    <message>
+        <source>Differ from an entry you have, both are kept: %1</source>
+        <translation>Weichen von einem vorhandenen Eintrag ab, beide bleiben erhalten: %1</translation>
+    </message>
+    <message>
+        <source>Already in Tessera, not imported again: %1</source>
+        <translation>Schon in Tessera, werden nicht erneut importiert: %1</translation>
+    </message>
+    <message>
+        <source>In the recycle bin of the file, not imported: %1</source>
+        <translation>Im Papierkorb der Datei, werden nicht importiert: %1</translation>
+    </message>
+    <message>
+        <source>Cannot be imported: %1</source>
+        <translation>Können nicht importiert werden: %1</translation>
+    </message>
+    <message>
+        <source>%1: choose the file to import</source>
+        <translation>%1: Datei zum Importieren wählen</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -7855,6 +7879,10 @@
     <message>
         <source>The vault file on this computer could not be read or written. Try again. If it goes on, check the disk.</source>
         <translation>Die Tresordatei auf diesem Computer konnte nicht gelesen oder geschrieben werden. Versuchen Sie es erneut. Wenn es weiter auftritt, prüfen Sie den Datenträger.</translation>
+    </message>
+    <message>
+        <source>The start at login could not be changed. Check that your settings folder can be written to.</source>
+        <translation>Der Start bei der Anmeldung konnte nicht geändert werden. Prüfen Sie, ob Ihr Einstellungsordner beschreibbar ist.</translation>
     </message>
 </context>
 </TS>

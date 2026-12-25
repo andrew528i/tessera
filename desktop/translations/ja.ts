@@ -3603,6 +3603,30 @@
         <source>Country</source>
         <translation>国</translation>
     </message>
+    <message>
+        <source>Change an entry you have, its old values go to History: %1</source>
+        <translation>既存のエントリを変更し、以前の値は履歴に残ります: %1</translation>
+    </message>
+    <message>
+        <source>Differ from an entry you have, both are kept: %1</source>
+        <translation>既存のエントリと異なるため、両方を残します: %1</translation>
+    </message>
+    <message>
+        <source>Already in Tessera, not imported again: %1</source>
+        <translation>すでに Tessera にあるため、再度インポートしません: %1</translation>
+    </message>
+    <message>
+        <source>In the recycle bin of the file, not imported: %1</source>
+        <translation>ファイルのごみ箱にあるため、インポートしません: %1</translation>
+    </message>
+    <message>
+        <source>Cannot be imported: %1</source>
+        <translation>インポートできません: %1</translation>
+    </message>
+    <message>
+        <source>%1: choose the file to import</source>
+        <translation>%1: インポートするファイルを選択</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -7849,6 +7873,10 @@
     <message>
         <source>The vault file on this computer could not be read or written. Try again. If it goes on, check the disk.</source>
         <translation>このコンピューター上の保管庫ファイルを読み書きできませんでした。もう一度お試しください。続く場合はディスクを確認してください。</translation>
+    </message>
+    <message>
+        <source>The start at login could not be changed. Check that your settings folder can be written to.</source>
+        <translation>ログイン時の起動を変更できませんでした。設定フォルダーに書き込めるか確認してください。</translation>
     </message>
 </context>
 </TS>

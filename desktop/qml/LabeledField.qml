@@ -9,7 +9,9 @@ ColumnLayout {
     property alias field: field
     property bool secret: false
     property bool echo: false
-    property string hint: ""
+    property string note: ""
+    property color noteColor: theme.placeholderText
+    property int reservedLines: 0
     property string error: ""
     property string issue: ""
     property bool errorLine: true
@@ -75,13 +77,13 @@ ColumnLayout {
             onClicked: { labeledRoot.echo = !labeledRoot.echo; field.forceActiveFocus() }
         }
     }
-    Label { visible: labeledRoot.hint.length > 0 && field.text.length === 0 && labeledRoot.error.length === 0 && labeledRoot.issue.length === 0; text: labeledRoot.hint; color: theme.placeholderText; font.pixelSize: theme.fontCaption }
-    Label {
-        Layout.fillWidth: true
-        visible: (labeledRoot.errorLine && labeledRoot.error.length > 0) || labeledRoot.issue.length > 0
-        text: labeledRoot.errorLine && labeledRoot.error.length > 0 ? labeledRoot.error : labeledRoot.issue
-        color: theme.danger
+    SteadyLabel {
+        objectName: labeledRoot.objectName.length > 0 ? labeledRoot.objectName + "Note" : ""
+        readonly property string problem: labeledRoot.errorLine && labeledRoot.error.length > 0 ? labeledRoot.error : labeledRoot.issue
+        live: labeledRoot.visible
+        lines: labeledRoot.reservedLines
+        wanted: problem.length > 0 ? problem : labeledRoot.note
+        color: problem.length > 0 ? theme.danger : labeledRoot.noteColor
         font.pixelSize: theme.fontSmall
-        wrapMode: Text.WordWrap
     }
 }

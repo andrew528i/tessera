@@ -99,7 +99,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     python3 extension/tests/signed.py
     python3 desktop/tests/smoke.py "$desktop_bin"
     python3 desktop/tests/twice.py "$desktop_bin"
-    QML_XHR_ALLOW_FILE_READ=1 \
+    QV4_GC_TIMELIMIT=0 QML_XHR_ALLOW_FILE_READ=1 \
       QML2_IMPORT_PATH=${qt6.qtdeclarative}/${qt6.qtbase.qtQmlPrefix} \
       qmltestrunner -input desktop/qml/tests
   '';

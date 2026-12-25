@@ -115,6 +115,7 @@ Item {
         id: settingsScroll
         objectName: "settingsScroll"
         anchors.fill: parent
+        anchors.rightMargin: -theme.pageMargin
         visible: !settingsRoot.hiddenOpen && !settingsRoot.browsersOpen
         clip: true
         contentWidth: availableWidth
@@ -128,8 +129,8 @@ Item {
         ColumnLayout {
             id: settingsColumn
             objectName: "settingsColumn"
-            width: Math.min(settingsScroll.availableWidth, theme.pageWidth)
-            x: Math.max(0, (settingsScroll.availableWidth - width) / 2)
+            width: Math.min(settingsScroll.availableWidth - theme.pageMargin, theme.pageWidth)
+            x: Math.max(0, (settingsScroll.availableWidth - theme.pageMargin - width) / 2)
             spacing: theme.cardGap
 
             Label {

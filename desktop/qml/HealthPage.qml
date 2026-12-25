@@ -78,12 +78,13 @@ Item {
             visible: page.hasFindings
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.rightMargin: -theme.pageMargin
             contentHeight: healthColumn.implicitHeight
             clip: true
             ScrollBar.vertical: TesseraScrollBar {}
             ColumnLayout {
                 id: healthColumn
-                width: parent.width
+                width: parent.width - theme.pageMargin
                 spacing: theme.spaceL
 
                 ColumnLayout {

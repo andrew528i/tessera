@@ -892,7 +892,7 @@ fn import_paths_fail_clearly_for_missing_directories_and_large_files() {
                 .to_string_lossy()
                 .into_owned(),
             password: None,
-            key_file: Some("/missing.key".into()),
+            key_file: Some(std::env::temp_dir().join("missing.key").to_string_lossy().into_owned()),
         })
         .unwrap_err();
     assert!(key_error.message.contains("cannot read"), "{}", key_error.message);

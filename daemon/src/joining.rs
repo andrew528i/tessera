@@ -1,3 +1,4 @@
+use std::io::ErrorKind;
 use std::net::{Ipv6Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Weak};
@@ -58,14 +59,18 @@ pub fn start(shared: &Arc<Shared>) -> Outcome<JoinView> {
 }
 
 async fn bind(port: u16) -> Outcome<TcpListener> {
-    if let Ok(listener) = both_protocols(port) {
-        return Ok(listener);
-    }
-    if let Ok(listener) = TcpListener::bind(("0.0.0.0", port)).await {
-        return Ok(listener);
-    }
-    if let Ok(listener) = both_protocols(0) {
-        return Ok(listener);
+    match both_protocols(port) {
+        Ok(listener) => return Ok(listener),
+        Err(error) if matches!(error.kind(), ErrorKind::AddrInUse | ErrorKind::PermissionDenied) => {
+            if let Ok(listener) = both_protocols(0) {
+                return Ok(listener);
+            }
+        }
+        Err(_) => {
+            if let Ok(listener) = TcpListener::bind(("0.0.0.0", port)).await {
+                return Ok(listener);
+            }
+        }
     }
     TcpListener::bind("0.0.0.0:0").await.map_err(|error| ApiError::new(ErrorCode::Network, format!("cannot wait for the other device: {error}")))
 }
@@ -175,9 +180,11 @@ pub fn leave(shared: &Arc<Shared>) -> Outcome<()> {
     end(shared);
     let _syncing = shared.handle.block_on(shared.syncing.lock());
     let mut server = lock(&shared.server);
-    arrival::leave(&shared.replica)?;
+    server.close()?;
+    let left = arrival::leave(&shared.replica);
     *server = Replica::open(&shared.replica)?;
     drop(server);
+    left?;
     shared.stop_kept_listening();
     shared.forget_firewall();
     Ok(())

@@ -15,6 +15,7 @@ if ($failed -or $LASTEXITCODE) {
     $told = [System.Collections.Generic.List[string]]::new()
     $left = 0
     foreach ($line in $lines) {
+        if ($line -match '^(QWARN|QDEBUG|PASS|SKIP) ') { continue }
         if ($line -match '^---- .* stdout ----$') { $left = 9 }
         elseif ($line -match '^FAIL! ') { $left = 5 }
         elseif ($line -match '^(error(\[|:)|fatal error)|: (fatal )?error |LINK : ') { $left = 7 }
@@ -23,8 +24,14 @@ if ($failed -or $LASTEXITCODE) {
     }
     if (-not $told.Count) { $told.AddRange([string[]]@($lines | Select-Object -Last 30)) }
     if ($failed) { $told.Add($failed) }
-    $text = $told -join "`n"
-    if ($text.Length -gt 60000) { $text = $text.Substring(0, 60000) }
-    "::error::" + ($text -replace '%', '%25' -replace "`r", '' -replace "`n", '%0A')
+    $part = ''
+    $parts = [System.Collections.Generic.List[string]]::new()
+    foreach ($line in $told) {
+        $line = $line.Substring(0, [Math]::Min($line.Length, 1000))
+        if ($part.Length + $line.Length -gt 3800) { $parts.Add($part); $part = '' }
+        $part += "$line`n"
+    }
+    $parts.Add($part)
+    foreach ($part in $parts | Select-Object -First 9) { "::error::" + ($part -replace '%', '%25' -replace "`r", '' -replace "`n", '%0A') }
     exit [Math]::Max(1, [int]$code)
 }

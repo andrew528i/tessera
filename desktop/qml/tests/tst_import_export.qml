@@ -1,9 +1,24 @@
 import QtQuick
 import QtQuick.Dialogs
 import QtTest
+import "../Files.js" as Files
 
 OverlayTestCase {
     name: "OverlayImportExport"
+
+    function test_files_are_named_the_same_way_on_every_system() {
+        for (const [url, path, name, folder] of [
+            ["file:///home/alex/My%20vault.tessera", "/home/alex/My vault.tessera", "My vault.tessera", "/home/alex"],
+            ["file:///C:/Users/Alex/a%20b.csv", "C:/Users/Alex/a b.csv", "a b.csv", "C:/Users/Alex"],
+            ["file://nas/share/a.csv", "//nas/share/a.csv", "a.csv", "//nas/share"],
+            ["C:\\Users\\Alex\\a.csv", "C:\\Users\\Alex\\a.csv", "a.csv", "C:\\Users\\Alex"],
+            ["/tmp/a\\b.csv", "/tmp/a\\b.csv", "a\\b.csv", "/tmp"]
+        ]) {
+            compare(Files.localPath(url), path)
+            compare(Files.name(path), name)
+            compare(Files.folder(path), folder)
+        }
+    }
 
     function test_import_flows_from_source_to_preview_placement_and_summary() {
         root.showImportExport()

@@ -352,7 +352,8 @@ fn named(id: Id, title: &str) -> String {
 }
 
 fn prompt(text: &str) -> Result<Secret, String> {
-    if std::fs::File::open("/dev/tty").is_ok() {
+    let terminal = if cfg!(windows) { std::io::IsTerminal::is_terminal(&std::io::stdin()) } else { std::fs::File::open("/dev/tty").is_ok() };
+    if terminal {
         return rpassword::prompt_password(text)
             .map(Zeroizing::new)
             .map_err(|error| format!("cannot read the password: {error}"));

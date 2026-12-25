@@ -112,6 +112,7 @@ fn main() {
         "qml/Versions.js",
         "qml/Hints.js",
         "qml/Keys.js",
+        "qml/Files.js",
         "qml/Groups.js",
         "qml/Icons.js",
         "qml/qr-code.png",

@@ -4,6 +4,7 @@ import QtQuick.Window
 import QtQuick.Controls.Basic
 import QtQuick.Dialogs
 import QtQuick.Layouts
+import "Files.js" as Files
 
 ColumnLayout {
     id: importExport
@@ -603,21 +604,6 @@ ColumnLayout {
         return !["keepass", "keepassxc", "1password", "onepassword", "bitwarden", "tessera"].includes(source)
     }
 
-    function localPath(url) {
-        const text = url.toString()
-        return decodeURIComponent(text.replace(/^file:\/\//, ""))
-    }
-
-    function baseName(path) {
-        const parts = path.split("/")
-        return parts[parts.length - 1]
-    }
-
-    function folderName(path) {
-        const index = path.lastIndexOf("/")
-        return index > 0 ? path.slice(0, index) : "/"
-    }
-
     function restrictedSteps() {
         return [
             qsTr("Open Bitwarden → Tools → Export vault"),
@@ -769,7 +755,7 @@ ColumnLayout {
 
     function pickFile(path) {
         filePath = path
-        fileName = baseName(path)
+        fileName = Files.name(path)
         keyFilePath = ""
         password = ""
         keyHint = source === "keepass"
@@ -1210,7 +1196,7 @@ ColumnLayout {
         reset()
         source = "tessera"
         filePath = path
-        fileName = baseName(path)
+        fileName = Files.name(path)
         keyHint = false
         stage = /\.tessera$/i.test(path) ? "credentials" : "pick"
         if (stage !== "credentials") requestPreview()
@@ -1966,7 +1952,7 @@ ColumnLayout {
                     objectName: "importKeyFileName"
                     Layout.fillWidth: true
                     elide: Text.ElideMiddle
-                    text: qsTr("Key file: %1").arg(importExport.baseName(importExport.keyFilePath))
+                    text: qsTr("Key file: %1").arg(Files.name(importExport.keyFilePath))
                     color: theme.placeholderText
                     font.pixelSize: theme.fontCaption
                 }
@@ -2475,7 +2461,7 @@ ColumnLayout {
         title: importExport.sourceTitle(importExport.source)
         fileMode: FileDialog.OpenFile
         currentFolder: importExport.homeFolder()
-        onAccepted: importExport.pickFile(importExport.localPath(selectedFile))
+        onAccepted: importExport.pickFile(Files.localPath(selectedFile))
     }
 
     FileDialog {
@@ -2483,7 +2469,7 @@ ColumnLayout {
         title: qsTr("Key file")
         fileMode: FileDialog.OpenFile
         currentFolder: importExport.homeFolder()
-        onAccepted: importExport.pickKeyFile(importExport.localPath(selectedFile))
+        onAccepted: importExport.pickKeyFile(Files.localPath(selectedFile))
     }
 
     FileDialog {
@@ -2495,7 +2481,7 @@ ColumnLayout {
         nameFilters: ["Tessera (*.tessera)"]
         options: FileDialog.DontConfirmOverwrite
         currentFolder: importExport.homeFolder()
-        onAccepted: importExport.chooseExportFile(importExport.localPath(selectedFile))
+        onAccepted: importExport.chooseExportFile(Files.localPath(selectedFile))
     }
 
     UndoImportDialog {
@@ -2517,9 +2503,9 @@ ColumnLayout {
         id: replaceExportDialog
         objectName: "exportReplaceDialog"
         visible: importExport.replaceOpen
-        title: qsTr("Replace %1?").arg(importExport.baseName(importExport.pendingExportPath))
+        title: qsTr("Replace %1?").arg(Files.name(importExport.pendingExportPath))
         titleObjectName: "exportReplaceTitle"
-        message: qsTr("%1 already exists in %2. The backup will overwrite it.").arg(importExport.baseName(importExport.pendingExportPath)).arg(importExport.folderName(importExport.pendingExportPath))
+        message: qsTr("%1 already exists in %2. The backup will overwrite it.").arg(Files.name(importExport.pendingExportPath)).arg(Files.folder(importExport.pendingExportPath))
         messageObjectName: "exportReplaceText"
         acceptText: qsTr("Replace")
         acceptVariant: "danger"

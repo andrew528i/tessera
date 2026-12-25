@@ -1352,6 +1352,10 @@ TestCase {
         verify(named("shortcutChange").visible)
     }
 
+    function shownKeys(text) {
+        return Qt.platform.os === "windows" ? text.replace("Super+", "Win+") : text
+    }
+
     function test_every_shortcut_state_is_one_readable_sentence_with_the_right_action() {
         main.selectSection("settings")
         const show = (changes) => {
@@ -1361,19 +1365,19 @@ TestCase {
             settle()
             return named("shortcutValue").text
         }
-        compare(show({ "shortcutState": "bound", "shortcutActive": "Super+Shift+P" }), "Super+Shift+P")
+        compare(show({ "shortcutState": "bound", "shortcutActive": "Super+Shift+P" }), shownKeys("Super+Shift+P"))
         verify(!named("shortcutRetry").visible)
         verify(named("shortcutConfigure").visible)
         compare(show({ "shortcutState": "pending" }), "Waiting for your answer in the desktop dialog…")
         verify(!named("shortcutChange").visible, "no second dialog while one waits")
         verify(!named("shortcutRetry").visible && !named("shortcutConfigure").visible)
         const reasons = {
-            "declined": "Super+Shift+P is off: the permission was declined",
-            "conflict": "Super+Shift+P is off: another program uses it",
-            "unanswered": "Super+Shift+P is off: the permission request was not answered",
-            "nokeys": "Super+Shift+P is off: the desktop keeps this shortcut without keys",
-            "stopped": "Super+Shift+P is off: the desktop stopped it",
-            "failed": "Super+Shift+P is off: the desktop could not set it up"
+            "declined": shownKeys("Super+Shift+P is off: the permission was declined"),
+            "conflict": shownKeys("Super+Shift+P is off: another program uses it"),
+            "unanswered": shownKeys("Super+Shift+P is off: the permission request was not answered"),
+            "nokeys": shownKeys("Super+Shift+P is off: the desktop keeps this shortcut without keys"),
+            "stopped": shownKeys("Super+Shift+P is off: the desktop stopped it"),
+            "failed": shownKeys("Super+Shift+P is off: the desktop could not set it up")
         }
         for (const reason in reasons) {
             compare(show({ "shortcutState": "off", "shortcutReason": reason }), reasons[reason])
@@ -1381,10 +1385,10 @@ TestCase {
         }
         press("shortcutRetry")
         compare(fake.last("setShortcut"), ["setShortcut", "Super+Shift+P"])
-        compare(show({ "shortcutState": "manual", "shortcutBackend": "manual" }), "Bind Super+Shift+P in your desktop settings")
+        compare(show({ "shortcutState": "manual", "shortcutBackend": "manual" }), shownKeys("Bind Super+Shift+P in your desktop settings"))
         verify(!named("shortcutRetry").visible, "without a shortcut service there is nothing to retry")
         compare(named("shortcutCommand").text, "tessera-desktop --quick")
-        compare(show({ "shortcutState": "off", "shortcutReason": "conflict", "shortcutBackend": "system", "shortcutConfigurable": false }), "Super+Shift+P is off: another program uses it")
+        compare(show({ "shortcutState": "off", "shortcutReason": "conflict", "shortcutBackend": "system", "shortcutConfigurable": false }), shownKeys("Super+Shift+P is off: another program uses it"))
         verify(named("shortcutRetry").visible && !named("shortcutConfigure").visible)
     }
 
@@ -1396,7 +1400,7 @@ TestCase {
         compare(Shown.hint("Ctrl+Enter", true), "⌘↩")
         compare(Shown.hint("Copy", true), "Copy")
         compare(Shown.combination("Super+Ctrl+P", true), "⌃⌘P")
-        compare(Shown.combination("Super+Ctrl+P", false), "Super+Ctrl+P")
+        compare(Shown.combination("Super+Ctrl+P", false), shownKeys("Super+Ctrl+P"))
         compare(Shown.combination("", true), "")
         compare(Shown.recorded(true, false, false, true, false), "Super+Shift+")
         compare(Shown.recorded(true, false, false, true, true), "Ctrl+Shift+", "Qt calls the Control key of a Mac Meta")
@@ -1448,7 +1452,7 @@ TestCase {
         settle()
         main.selectSection("settings")
         settle()
-        compare(named("shortcutValue").text, "Super+Shift+P")
+        compare(named("shortcutValue").text, shownKeys("Super+Shift+P"))
         verify(named("shortcutChange").visible)
         verify(!named("shortcutRemove").visible)
         press("shortcutChange")
@@ -1461,7 +1465,7 @@ TestCase {
         keyClick(Qt.Key_W, Qt.ControlModifier)
         verify(main.visible, "the window's own shortcuts wait while a shortcut is recorded")
         keyClick(Qt.Key_P, Qt.ControlModifier | Qt.MetaModifier)
-        compare(named("shortcutValue").text, "Super+Ctrl+P", "the recorder spells the logo key Super")
+        compare(named("shortcutValue").text, shownKeys("Super+Ctrl+P"), "the recorder spells the logo key Super")
         keyClick(Qt.Key_P, Qt.ControlModifier)
         keyClick(Qt.Key_Enter)
         compare(fake.last("setShortcut"), ["setShortcut", "Ctrl+P"])
@@ -3849,7 +3853,7 @@ TestCase {
             const bottom = code.mapToItem(main.contentItem, 0, code.height).y
             verify(code.width >= 280 && code.width <= 340, "the code is large enough for a weak camera and stays inside the column at " + size + ": " + code.width)
             verify(bottom <= main.height, "the whole code is visible without scrolling at " + size)
-            verify(named("joinInstruction").width <= named("welcomeJoin").width + 0.5, "the instruction stays inside the column at " + size)
+            verify(named("joinInstruction").width <= named("welcomeJoin").width + 0.5, "the instruction stays inside the column at " + size + ": " + named("joinInstruction").width + " in " + named("welcomeJoin").width)
         }
         main.welcomeMode = "choices"
         main.width = 980

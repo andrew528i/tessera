@@ -6,7 +6,6 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use windows_sys::Win32::Foundation::HWND;
-use windows_sys::Win32::UI::Input::Ime::ImmIsIME;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, GetKeyState, GetKeyboardLayout, HKL, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE,
     MAPVK_VK_TO_VSC_EX, MAPVK_VSC_TO_VK_EX, MapVirtualKeyExW, SendInput, ToUnicodeEx, VK_CAPITAL, VK_CONTROL, VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_MENU, VK_RCONTROL, VK_RETURN, VK_RMENU,
@@ -31,6 +30,7 @@ const LATIN: [(u16, &str, &str); 6] = [
     (0x39, " ", " "),
 ];
 const HELD: [u16; 8] = [VK_LSHIFT, VK_RSHIFT, VK_LCONTROL, VK_RCONTROL, VK_LMENU, VK_RMENU, VK_LWIN, VK_RWIN];
+const COMPOSING_LANGUAGES: [usize; 3] = [0x04, 0x11, 0x12];
 const SHIFT: u8 = 1;
 const CONTROL: u8 = 2;
 const ALT: u8 = 4;
@@ -137,6 +137,10 @@ enum Stroke {
     Text(char),
 }
 
+fn composes(layout: HKL) -> bool {
+    COMPOSING_LANGUAGES.contains(&(layout.expose_provenance() & 0x3ff))
+}
+
 fn stroke(character: char, layout: HKL, caps: bool) -> Stroke {
     match character {
         '\n' => return Stroke::Key { key: VK_RETURN, held: 0 },
@@ -147,7 +151,7 @@ fn stroke(character: char, layout: HKL, caps: bool) -> Stroke {
     let [unit] = *character.encode_utf16(&mut units) else {
         return Stroke::Text(character);
     };
-    if unsafe { ImmIsIME(layout) } != 0 {
+    if composes(layout) {
         return Stroke::Text(character);
     }
     let found = unsafe { VkKeyScanExW(unit, layout) };
@@ -278,6 +282,15 @@ mod tests {
         assert_eq!(stroke('a', russian, false), Stroke::Text('a'));
         assert_eq!(stroke('ф', us, false), Stroke::Text('ф'));
         assert_eq!(stroke('😀', us, false), Stroke::Text('😀'));
+    }
+
+    #[test]
+    fn layouts_that_compose_get_text_so_no_input_method_catches_a_password() {
+        let layout = |id: usize| ptr::with_exposed_provenance_mut(id);
+        for id in [0x0411_0411, 0x0412_0412, 0x0804_0804, 0x0404_0404] {
+            assert_eq!(stroke('a', layout(id), false), Stroke::Text('a'), "{id:x}");
+        }
+        assert!(!composes(layout(0x0409_0409)) && !composes(layout(0x0419_0419)));
     }
 
     #[test]

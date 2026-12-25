@@ -19,6 +19,22 @@ if ($desktop.HasExited) { Get-Content (Join-Path $Shots 'desktop.log'); throw "T
 Save-Screen 'first-start'
 $daemon = Get-CimInstance Win32_Process -Filter "Name = 'tesserad.exe'"
 if ($daemon.ParentProcessId -ne $desktop.Id) { throw 'the daemon is not a child of Tessera Desktop' }
+$tool = Join-Path $Programs 'tessera.exe'
+$password = 'only for these pictures 7'
+$password, $password | & $tool init
+if ($LASTEXITCODE) { throw 'the command line cannot make a vault' }
+foreach ($entry in @(('GitHub', 'alex', 'https://github.com'), ('Wikipedia', 'alex.example', 'https://wikipedia.org'), ('Mail', 'alex@example.com', 'https://mail.example.com'))) {
+    $password | & $tool add --title $entry[0] --username $entry[1] --url $entry[2] --generate
+    if ($LASTEXITCODE) { throw 'the command line cannot add an entry' }
+}
+$shell = New-Object -ComObject WScript.Shell
+$shell.AppActivate($desktop.Id) | Out-Null
+Start-Sleep 5
+Save-Screen 'locked'
+[System.Windows.Forms.SendKeys]::SendWait($password)
+[System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+Start-Sleep 8
+Save-Screen 'main'
 Start-Process $program -ArgumentList '--quick' -Wait
 Start-Sleep 5
 Save-Screen 'quick'
@@ -27,3 +43,23 @@ Start-Sleep 3
 if (Get-Process tesserad -ErrorAction SilentlyContinue) { throw 'the daemon outlived Tessera Desktop' }
 Get-Content (Join-Path $Shots 'desktop.log')
 'started, showed the quick window, and took the daemon with it when it was killed'
+
+$sheet = [System.Drawing.Bitmap]::new(1280, 960)
+$canvas = [System.Drawing.Graphics]::FromImage($sheet)
+$canvas.InterpolationMode = 'HighQualityBicubic'
+$place = 0
+foreach ($name in 'first-start', 'locked', 'main', 'quick') {
+    $shot = [System.Drawing.Image]::FromFile((Join-Path (Resolve-Path $Shots).Path "$name.png"))
+    $canvas.DrawImage($shot, 640 * ($place % 2), 480 * [Math]::Floor($place / 2), 640, 480)
+    $place++
+}
+$jpeg = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
+foreach ($quality in 80, 65, 50, 40, 30, 20) {
+    $settings = [System.Drawing.Imaging.EncoderParameters]::new(1)
+    $settings.Param[0] = [System.Drawing.Imaging.EncoderParameter]::new([System.Drawing.Imaging.Encoder]::Quality, [long]$quality)
+    $stream = [IO.MemoryStream]::new()
+    $sheet.Save($stream, $jpeg, $settings)
+    if ($stream.Length -le 30000) { break }
+}
+$text = [Convert]::ToBase64String($stream.ToArray())
+for ($at = 0; $at -lt $text.Length -and $at -lt 40000; $at += 4000) { "::notice title=picture $([int]($at / 4000)) of quality ${quality}::" + $text.Substring($at, [Math]::Min(4000, $text.Length - $at)) }

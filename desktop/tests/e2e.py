@@ -438,7 +438,11 @@ class Desktop:
         if name not in TOOLS:
             self.click_tab(name)
             return
-        self.click_tab("Settings")
+        for _ in range(5):
+            self.click_tab("Settings")
+            if check(lambda: self.find("button", name, scope=self.main_frame())):
+                break
+            time.sleep(1.0)
         self.click_found("button", name, scope=self.main_frame())
 
     def wait_section(self, name, marker_role, marker_name=None, substring=False, any_of=None):
@@ -1044,6 +1048,8 @@ def run(binary, daemon, fixture):
         print("every sidebar section opens")
 
         app.select_section("Passwords")
+        app.click_found("button", "Hide", scope=app.main_frame())
+        wait("the next steps to leave", lambda: app.find("label", "Next steps", scope=app.main_frame()) is None, 5.0)
         uri_one = "otpauth://totp/GitHub:octocat?secret=JBSWY3DPEHPK3PXP&issuer=GitHub"
         uri_two = "otpauth://totp/GitLab:other%40example.com?secret=KRSXG5CTMVRXEZLU&issuer=GitLab"
         app.create_entry("GitHub", username="octocat", password="S3cret!@#", website="github.com", notes="notes v1", totp=uri_one)

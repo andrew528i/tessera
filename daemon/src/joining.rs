@@ -251,7 +251,9 @@ pub fn firewall_file(state: &Path) -> PathBuf {
 
 pub fn firewall(port: u16) -> FirewallView {
     let read = |path: &str| std::fs::read_to_string(path).unwrap_or_default();
-    let (system, command) = if Path::new("/etc/NIXOS").exists() {
+    let (system, command) = if cfg!(windows) {
+        ("windows", None)
+    } else if Path::new("/etc/NIXOS").exists() {
         ("nixos", Some("services.tessera.listen.enable = true;".to_owned()))
     } else if Path::new("/usr/sbin/firewalld").exists() {
         ("firewalld", Some(format!("sudo firewall-cmd --permanent --add-port={port}/tcp && sudo firewall-cmd --permanent --add-service=mdns && sudo firewall-cmd --reload")))

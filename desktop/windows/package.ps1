@@ -10,8 +10,11 @@ foreach ($program in 'target/release/tesserad.exe', 'target/release/tessera.exe'
     $about = (Get-Item (Join-Path $root $program)).VersionInfo
     if ($about.ProductName -ne 'Tessera' -or -not $about.ProductVersion) { throw "$program carries no version" }
 }
-windeployqt --release --no-translations --no-compiler-runtime --no-opengl-sw --qmldir (Join-Path $root 'desktop/qml') (Join-Path $Target 'tessera-desktop.exe')
+windeployqt --release --svg --no-translations --no-compiler-runtime --no-opengl-sw --qmldir (Join-Path $root 'desktop/qml') (Join-Path $Target 'tessera-desktop.exe')
 if ($LASTEXITCODE) { throw 'windeployqt failed' }
+foreach ($plugin in 'imageformats/qsvg.dll', 'platforms/qwindows.dll', 'styles', 'qml/QtQuick/Controls/Basic') {
+    if (-not (Test-Path (Join-Path $Target $plugin))) { throw "windeployqt left out $plugin" }
+}
 
 $studio = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -property installationPath
 $runtime = Get-ChildItem "$studio/VC/Redist/MSVC/*/x64/Microsoft.VC*.CRT" -Directory | Sort-Object FullName | Select-Object -Last 1

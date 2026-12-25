@@ -1909,6 +1909,11 @@
         <source>Got it</source>
         <translation>了解</translation>
     </message>
+    <message>
+        <location filename="../qml/FirewallNote.qml" line="+1" />
+        <source>To let them in, open Windows Security, choose Firewall &amp; network protection, then Allow an app through firewall, and tick both boxes of Tessera.</source>
+        <translation>接続を許可するには、「Windows セキュリティ」を開き、「ファイアウォールとネットワーク保護」、「ファイアウォールによるアプリケーションの許可」の順に選び、Tessera の両方のチェックボックスをオンにしてください。</translation>
+    </message>
 </context>
 <context>
     <name>GeneratedPasswords</name>

@@ -1913,6 +1913,11 @@
         <source>Got it</source>
         <translation>Compris</translation>
     </message>
+    <message>
+        <location filename="../qml/FirewallNote.qml" line="+1" />
+        <source>To let them in, open Windows Security, choose Firewall &amp; network protection, then Allow an app through firewall, and tick both boxes of Tessera.</source>
+        <translation>Pour les laisser entrer, ouvrez Sécurité Windows, choisissez Pare-feu et protection du réseau, puis Autoriser une application via le pare-feu, et cochez les deux cases de Tessera.</translation>
+    </message>
 </context>
 <context>
     <name>GeneratedPasswords</name>

@@ -1917,6 +1917,11 @@
         <source>Got it</source>
         <translation>Понятно</translation>
     </message>
+    <message>
+        <location filename="../qml/FirewallNote.qml" line="+1" />
+        <source>To let them in, open Windows Security, choose Firewall &amp; network protection, then Allow an app through firewall, and tick both boxes of Tessera.</source>
+        <translation>Чтобы пропустить их, откройте «Безопасность Windows», выберите «Брандмауэр и защита сети», затем «Разрешить работу с приложением через брандмауэр» и поставьте обе галочки у Tessera.</translation>
+    </message>
 </context>
 <context>
     <name>GeneratedPasswords</name>

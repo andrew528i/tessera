@@ -20,6 +20,7 @@ if ($failed -or $LASTEXITCODE) {
     foreach ($line in $lines) {
         if ($line -match '^(QWARN|QDEBUG|PASS|SKIP) ') { continue }
         if ($line -match '^---- .* stdout ----$') { $left = 9 }
+        elseif ($line -match "^thread '.*panicked at ") { $left = [Math]::Max($left, 4) }
         elseif ($line -match '^FAIL! ') { $left = 5 }
         elseif ($line -match '^(error(\[|:)|fatal error)|: (fatal )?error |LINK : ') { $left = 7 }
         elseif ($line -match '^test result: FAILED|^Totals: .* [1-9][0-9]* failed') { $left = 1 }

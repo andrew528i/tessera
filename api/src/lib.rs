@@ -16,21 +16,21 @@ use crate::local::Stream;
 pub use crate::local::{default_socket, default_state};
 
 #[cfg(target_os = "macos")]
-pub fn home() -> PathBuf {
+pub fn home() -> std::path::PathBuf {
     std::env::var_os("TESSERA_HOME")
-        .map(PathBuf::from)
+        .map(std::path::PathBuf::from)
         .filter(|path| path.is_absolute())
         .or_else(|| std::env::home_dir().map(|home| home.join("Library/Application Support/Tessera")))
-        .unwrap_or_else(|| PathBuf::from("/var/empty/Tessera"))
+        .unwrap_or_else(|| std::path::PathBuf::from("/var/empty/Tessera"))
 }
 
 #[cfg(target_os = "macos")]
-pub fn default_socket() -> PathBuf {
+pub fn default_socket() -> std::path::PathBuf {
     home().join("tessera.sock")
 }
 
 #[cfg(target_os = "macos")]
-pub fn default_state() -> PathBuf {
+pub fn default_state() -> std::path::PathBuf {
     home().join("vault.noindex")
 }
 

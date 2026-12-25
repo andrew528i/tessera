@@ -452,7 +452,7 @@ class Desktop:
         while time.time() < deadline:
             if check(present):
                 return
-            self.click_tab(name)
+            self.select_section(name)
             attempts += 1
             settle = min(deadline, time.time() + 5.0)
             while time.time() < settle:

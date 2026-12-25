@@ -13,7 +13,7 @@ Rectangle {
     readonly property int rowWidth: 40
     readonly property int nameWidth: Math.ceil(Math.max(...main.sidebarSections.map(name => names.advanceWidth(main.sectionTitle(name)))))
     readonly property int narrowWidth: rowWidth + 2 * margin
-    readonly property int fullWidth: Math.max(200, Math.min(280, rowWidth + nameWidth + theme.spaceL + 2 * margin))
+    readonly property int fullWidth: Math.max(216, Math.min(280, rowWidth + nameWidth + theme.spaceL + 2 * margin))
     property real shownWidth: rail ? narrowWidth : fullWidth
     property bool switching: false
     color: theme.base

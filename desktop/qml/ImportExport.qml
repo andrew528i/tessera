@@ -1437,6 +1437,8 @@ ColumnLayout {
     onStageChanged: {
         if (stage === "credentials" && visible) {
             Qt.callLater(() => importPassword.forceActiveFocus())
+        } else if (stage === "exportCredentials" && visible) {
+            Qt.callLater(() => exportPassword.forceActiveFocus())
         }
     }
 
@@ -2440,6 +2442,7 @@ ColumnLayout {
                 font.pixelSize: theme.fontCaption
             }
             TesseraTextField {
+                id: exportPassword
                 objectName: "exportPassword"
                 label: qsTr("Master password")
                 Layout.fillWidth: true

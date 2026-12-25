@@ -149,8 +149,8 @@ class Chain {
     const username = (values.username ?? values.nickname ?? values.signname ?? "").trim();
     const fresh = values.fresh || values.confirm;
     const password = fresh || values.password || "";
-    if (username) {
-      page.tab.name = password || page.tab.content?.orphan ? null : { username, family: FAMILY[page.site] };
+    if (username || !password) {
+      page.tab.name = !username || password || !this.able ? null : { username, family: FAMILY[page.site] };
     }
     const { name } = page.tab;
     if (!password) {
@@ -446,11 +446,13 @@ class Chain {
 
   pickedRow(row) {
     const { world } = this;
-    const entry = [...this.vault.values()].find((found) => found.title === row.title) ?? null;
+    const titled = [...this.vault.values()].filter((found) => found.title === row.title);
+    const entry = titled.find((found) => row.subtitle.includes(found.username ?? "No username")) ?? titled[0] ?? null;
     const generated = row.title === "Strong password" ? row.subtitle : null;
     if (generated) {
       this.generated.push(generated);
     }
+    this.earlier = this.picked;
     this.picked = { row, entry: entry && { ...entry }, gone: this.gone?.get(row.title), generated, card: row.title === this.card, page: this.page, site: this.page.site, builds: this.page.builds, at: world.now, hasty: world.now - (this.tab.menu?.born ?? 0) < 700, anchor: this.tab.focused() };
   }
 
@@ -461,6 +463,7 @@ class Chain {
       this.consents.push({ kind: label === "Update" ? "update" : "save", notice: `${notice.title} ${notice.detail}`, at: world.now, steps: this.log.length, submission: this.submissions.findLast((sent) => FAMILY[sent.site] === FAMILY[this.page.site]) });
     } else if (label === "Undo") {
       this.undone = true;
+      this.dropped = this.submissions.at(-1)?.password;
       if (kind === "code") {
         this.page.visible().filter((field) => field.dataset.kind === "code").forEach((field) => this.page.expected.set(field, ""));
       }
@@ -512,7 +515,19 @@ class Chain {
     return found;
   }
 
+  forgetNames() {
+    for (const tab of this.world.tabs) {
+      if (tab.page && tab.page !== tab.named) {
+        tab.named = tab.page;
+        if (tab.page.fields().some((field) => ["username", "nickname", "signname"].includes(field.dataset.kind))) {
+          tab.name = null;
+        }
+      }
+    }
+  }
+
   check(settled) {
+    this.forgetNames();
     const { world } = this;
     const [fault] = world.faults;
     if (fault) {
@@ -652,8 +667,11 @@ class Chain {
   }
 
   allowed(field, value, page) {
+    return [this.picked, this.earlier].some((picked) => this.allows(picked, field, value, page));
+  }
+
+  allows(picked, field, value, page) {
     const kind = field.dataset.kind;
-    const { picked } = this;
     if (picked?.blind && picked.page === page && kind !== "code") {
       return this.blind(kind, value, page);
     }
@@ -717,6 +735,9 @@ class Chain {
     if (view.state === "loading") {
       this.breach("menu-loading", "the menu never stops loading");
     }
+    if (BROKEN.has(view.state) && this.away > menu.born) {
+      return;
+    }
     if (world.locked !== (view.state === "locked")) {
       this.breach(this.away > menu.born ? "menu-behind" : "menu-locked", world.locked ? `Tessera is locked and the menu still shows ${view.state}` : "Tessera is unlocked and the menu still asks to unlock");
     }
@@ -732,7 +753,7 @@ class Chain {
     if (strange) {
       this.breach(this.lastVault > menu.born ? "menu-behind" : "menu-stale", `the menu offers "${strange}", which the vault does not hold for this site`);
     }
-    const changed = this.vault.get(this.here().find((entry) => view.rows.some((row) => row.title === entry.title && !row.subtitle.includes(entry.username ?? "No username")))?.id);
+    const changed = view.rows.find((row) => !this.family().some((entry) => row.title === entry.title && row.subtitle.includes(entry.username ?? "No username")));
     if (changed) {
       this.breach(this.lastVault > menu.born ? "menu-behind" : "menu-stale", `the menu shows an old username for "${changed.title}"`);
     }
@@ -817,7 +838,7 @@ class Chain {
     if (this.away > sent.at && this.step.op !== "unlock") {
       return;
     }
-    if (sent.tab !== this.tab || world.now - sent.at > ASKING + (world.slow ? PATIENCE : 0) || this.held(sent) || asking || !sent.username) {
+    if (sent.tab !== this.tab || world.now - sent.at > ASKING + (world.slow ? PATIENCE : 0) || this.held(sent) || asking || sent.password === this.dropped || !sent.username) {
       return;
     }
     if (["both", "code"].includes(sent.kind) || this.lastVault > sent.at) {

@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][scriptblock]$Command)
+param([Parameter(Mandatory)][scriptblock]$Command, [int]$Tests = 0)
 
 $ErrorActionPreference = 'Continue'
 $PSNativeCommandUseErrorActionPreference = $false
@@ -6,6 +6,9 @@ $global:LASTEXITCODE = 0
 $failed = $null
 try { & $Command 2>&1 | ForEach-Object { "$_" } | Tee-Object -Variable lines | Out-Host }
 catch { $failed = "$_" }
+$passed = 0
+foreach ($line in @($lines)) { if ($line -match '(?:^test result: ok\. |^Totals: )(\d+) passed') { $passed += [int]$Matches[1] } }
+if (-not $failed -and -not $LASTEXITCODE -and $passed -lt $Tests) { $failed = "only $passed tests ran, at least $Tests were expected" }
 if ($failed -or $LASTEXITCODE) {
     $code = $LASTEXITCODE
     $lines = @($lines)

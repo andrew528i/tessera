@@ -49,9 +49,9 @@ jobs:
           Add-LocalGroupMember -SID S-1-5-32-545 -Member tessera-other
           $env:TESSERA_OTHER_USER = 'tessera-other'
           $env:TESSERA_OTHER_PASSWORD = $password
-          ./.github/report.ps1 { cargo test -p tessera-api -- --ignored another_user }
+          ./.github/report.ps1 -Tests 1 { cargo test -p tessera-api -- --ignored another_user }
       - name: Test
-        run: ./.github/report.ps1 { cargo test --no-fail-fast -p tessera-core -p tessera-icons -p tessera-net -p tessera-api -p tessera-daemon -p tessera-cli -p tessera-browser-host }
+        run: ./.github/report.ps1 -Tests 600 { cargo test --no-fail-fast -p tessera-core -p tessera-icons -p tessera-net -p tessera-api -p tessera-daemon -p tessera-cli -p tessera-browser-host }
       - uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
         if: always()
         with:
@@ -112,13 +112,13 @@ jobs:
           TESSERA_ISOLATED: 1
           QT_QPA_PLATFORM: offscreen
           TESSERAD: ${{ github.workspace }}\target\release\tesserad.exe
-        run: ./.github/report.ps1 { cargo test --manifest-path desktop/Cargo.toml --bin tessera-desktop }
+        run: ./.github/report.ps1 -Tests 200 { cargo test --manifest-path desktop/Cargo.toml --bin tessera-desktop }
       - name: Interface tests
         if: always()
         env:
           QT_QPA_PLATFORM: offscreen
           QML_XHR_ALLOW_FILE_READ: 1
-        run: ./.github/report.ps1 { qmltestrunner -input desktop/qml/tests -o qml.txt,txt | Out-Null; $code = $LASTEXITCODE; Get-Content qml.txt; $global:LASTEXITCODE = $code }
+        run: ./.github/report.ps1 -Tests 400 { qmltestrunner -input desktop/qml/tests -o qml.txt,txt | Out-Null; $code = $LASTEXITCODE; Get-Content qml.txt; $global:LASTEXITCODE = $code }
       - uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
         if: always()
         with:

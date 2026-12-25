@@ -48,6 +48,9 @@ Item {
     }
 
     function systemDarkNow() {
+        if (backend.systemScheme) {
+            return backend.systemScheme === "dark"
+        }
         if (typeof Qt.styleHints === "undefined" || !Qt.styleHints) {
             return true
         }
@@ -122,6 +125,9 @@ Item {
         }
         function onStatusChanged() {
             root.applyStatus()
+        }
+        function onSystemSchemeChanged() {
+            root.applySettings()
         }
         function onReducedMotionChanged() {
             root.applyMotion()

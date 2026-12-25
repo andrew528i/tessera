@@ -10,12 +10,15 @@ Button {
     property bool compact: false
     property int fontSize: compact ? theme.fontCaption : theme.fontBody
     property bool flush: false
+    property int elide: Text.ElideRight
     property int iconSize: 16
     property string iconName: ""
     property bool confirmed: false
+    property bool invalid: false
     property string hint: ""
     property string shortcut: ""
     property bool hintSuppressed: false
+    property bool hintBeside: false
     readonly property string hintLabel: hint.length > 0 ? hint : text.length > 0 ? text : iconLabel()
     readonly property color dangerColor: theme.danger
     readonly property bool primary: variant === "primary"
@@ -34,6 +37,7 @@ Button {
         : Math.max(compact ? 64 : 72, contentItem.implicitWidth + (compact ? 2 * theme.spaceL : 2 * theme.spaceXl))
     implicitHeight: iconTile ? 40 : compact ? theme.controlHeightCompact : theme.controlHeight
     padding: flush ? 0 : theme.spaceM
+    horizontalPadding: flush ? 0 : theme.spaceL
     focusPolicy: Qt.TabFocus
     hoverEnabled: true
     Accessible.role: Accessible.Button
@@ -76,7 +80,11 @@ Button {
     }
 
     contentItem: Item {
-        implicitWidth: contentRow.implicitWidth
+        id: buttonContent
+        readonly property bool pictured: control.icon.source.toString().length > 0
+        readonly property real besideText: (control.iconName.length > 0 ? control.iconSize + contentRow.spacing : 0)
+            + (pictured ? (control.iconTile ? buttonTile.width : control.iconSize) + contentRow.spacing : 0)
+        implicitWidth: control.text.length > 0 ? Math.ceil(besideText + buttonLabel.implicitWidth) : Math.max(0, besideText - contentRow.spacing)
         implicitHeight: contentRow.implicitHeight
 
         Row {
@@ -86,8 +94,9 @@ Button {
             spacing: control.iconTile ? theme.spaceM : theme.spaceXs
 
             EntryIcon {
+                id: buttonTile
                 objectName: "buttonIconTile"
-                visible: control.iconTile && control.icon.source.toString().length > 0
+                visible: control.iconTile && buttonContent.pictured
                 title: control.text
                 source: control.icon.source
                 size: 30
@@ -102,7 +111,7 @@ Button {
             }
             Image {
                 objectName: "buttonIcon"
-                visible: !control.iconTile && control.icon.source.toString().length > 0
+                visible: !control.iconTile && buttonContent.pictured
                 opacity: control.enabled ? 1 : 0.45
                 source: control.icon.source
                 width: visible ? control.iconSize : 0
@@ -113,11 +122,13 @@ Button {
                 smooth: true
             }
             Label {
+                id: buttonLabel
+                width: Math.min(implicitWidth, Math.max(0, buttonContent.width - (control.alignLeft ? theme.spaceXl : 0) - buttonContent.besideText))
                 visible: control.text.length > 0
                 text: control.text
                 horizontalAlignment: control.alignLeft ? Text.AlignLeft : Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
-                elide: Text.ElideRight
+                elide: control.elide
                 color: control.foreground
                 font.pixelSize: control.fontSize
                 font.weight: control.primary || control.selected || control.danger ? Font.DemiBold : Font.Normal
@@ -127,8 +138,9 @@ Button {
 
     background: Rectangle {
         radius: theme.radiusS
-        border.width: control.activeFocus ? 2 : control.selected ? 1 : ((control.primary && control.enabled) || control.quiet || control.dangerQuiet ? 0 : 1)
-        border.color: control.activeFocus ? (control.primary ? theme.highlightedText : theme.highlight)
+        border.width: control.activeFocus && !control.primary ? 2 : control.selected ? 1 : ((control.primary && control.enabled) || control.quiet || control.dangerQuiet ? 0 : 1)
+        border.color: control.activeFocus ? theme.highlight
+            : control.invalid ? theme.danger
             : control.selected ? theme.highlight
             : control.danger && control.enabled ? Qt.rgba(control.dangerColor.r, control.dangerColor.g, control.dangerColor.b, 0.42)
             : theme.mid
@@ -145,6 +157,16 @@ Button {
             : control.danger ? Qt.rgba(control.dangerColor.r, control.dangerColor.g, control.dangerColor.b, 0.10)
             : control.pressed ? theme.mid
             : control.hovered ? theme.midlight : theme.button
+
+        Rectangle {
+            visible: control.primary && control.activeFocus
+            anchors.fill: parent
+            anchors.margins: 2
+            radius: parent.radius - 2
+            color: "transparent"
+            border.width: 2
+            border.color: theme.highlightedText
+        }
     }
 
     Loader {
@@ -155,6 +177,7 @@ Button {
             objectName: "buttonHint"
             parent: control
             target: control
+            beside: control.hintBeside
             label: control.hintLabel
             keys: control.shortcut
             wanted: true

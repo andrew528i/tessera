@@ -48,6 +48,7 @@
     <string name="core_totp_period_range">Период 2FA должен быть от 1 до 300 секунд</string>
     <string name="core_totp_period_number">Период 2FA должен быть числом</string>
     <string name="core_totp_secret_short">Секрет 2FA слишком короткий</string>
+    <string name="core_passkey_id_invalid">Недопустимый идентификатор ключа доступа</string>
     <string name="core_backup_newer">Эта резервная копия создана более новой версией Tessera (формат %1$s)</string>
     <string name="core_device_holds_vault">На этом устройстве уже есть хранилище</string>
     <string name="core_device_holds_no_vault">На этом устройстве ещё нет хранилища</string>

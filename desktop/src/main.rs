@@ -2,6 +2,7 @@ mod backend;
 mod camera;
 mod client;
 mod controller;
+mod extension;
 #[cfg(test)]
 mod scenario;
 mod features;

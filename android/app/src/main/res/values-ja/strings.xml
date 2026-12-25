@@ -48,6 +48,7 @@
     <string name="core_totp_period_range">2FA の間隔は 1〜300 秒にしてください</string>
     <string name="core_totp_period_number">2FA の間隔は数値で指定してください</string>
     <string name="core_totp_secret_short">2FA シークレットが短すぎます</string>
+    <string name="core_passkey_id_invalid">パスキーの ID が正しくありません</string>
     <string name="core_backup_newer">このバックアップは新しいバージョンの Tessera で作成されています（形式 %1$s）</string>
     <string name="core_device_holds_vault">このデバイスにはすでに保管庫があります</string>
     <string name="core_device_holds_no_vault">このデバイスにはまだ保管庫がありません</string>

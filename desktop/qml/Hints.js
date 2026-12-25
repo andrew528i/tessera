@@ -1,11 +1,18 @@
 .pragma library
 
+const open = new Set()
 var hiddenAt = 0
 
 function delay() {
-    return Date.now() - hiddenAt < 500 ? 0 : 650
+    return open.size > 0 || Date.now() - hiddenAt < 500 ? 0 : 650
 }
 
-function hidden() {
-    hiddenAt = Date.now()
+function shown(hint) {
+    open.add(hint)
+}
+
+function hidden(hint) {
+    if (open.delete(hint)) {
+        hiddenAt = Date.now()
+    }
 }

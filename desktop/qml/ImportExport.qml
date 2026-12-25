@@ -80,6 +80,9 @@ ColumnLayout {
     property string fileDialogPurpose: ""
     readonly property real boundHeight: embedded ? height : maxHeight
     readonly property real availableHeight: Math.max(160, boundHeight - headerRow.implicitHeight - spacing)
+    function stageHeight(needed) {
+        return embedded ? availableHeight : Math.min(availableHeight, needed)
+    }
     spacing: theme.spaceM
 
     signal closeRequested()
@@ -1264,6 +1267,11 @@ ColumnLayout {
         return StandardPaths.writableLocation(StandardPaths.HomeLocation)
     }
 
+    function sourceFolder() {
+        const downloads = StandardPaths.locate(StandardPaths.DownloadLocation, "", StandardPaths.LocateDirectory)
+        return String(downloads).length > 0 ? downloads : homeFolder()
+    }
+
     function requestFile(kind, title, name, purpose) {
         if (fileDialogRequest !== 0) {
             return
@@ -1282,15 +1290,14 @@ ColumnLayout {
     }
 
     function openFallbackDialog(purpose) {
-        const home = homeFolder()
         if (purpose === "export") {
             prepareExportDialog()
             exportSaveDialog.open()
         } else if (purpose === "key") {
-            importKeyDialog.currentFolder = home
+            importKeyDialog.currentFolder = sourceFolder()
             importKeyDialog.open()
         } else if (purpose === "import") {
-            importFileDialog.currentFolder = home
+            importFileDialog.currentFolder = sourceFolder()
             importFileDialog.open()
         }
     }
@@ -1484,7 +1491,7 @@ ColumnLayout {
     Item {
         visible: importExport.stage === "home"
         Layout.fillWidth: true
-        Layout.preferredHeight: importExport.availableHeight
+        Layout.preferredHeight: importExport.stageHeight(childrenRect.height)
 
         ColumnLayout {
             anchors.left: parent.left
@@ -1546,7 +1553,7 @@ ColumnLayout {
     Item {
         visible: importExport.stage === "source"
         Layout.fillWidth: true
-        Layout.preferredHeight: importExport.availableHeight
+        Layout.preferredHeight: importExport.stageHeight(childrenRect.height)
 
         ColumnLayout {
             anchors.left: parent.left
@@ -1743,7 +1750,7 @@ ColumnLayout {
     Item {
         visible: importExport.stage === "profile"
         Layout.fillWidth: true
-        Layout.preferredHeight: importExport.availableHeight
+        Layout.preferredHeight: importExport.stageHeight(childrenRect.height)
 
         ColumnLayout {
             anchors.left: parent.left
@@ -1798,7 +1805,7 @@ ColumnLayout {
     Item {
         visible: importExport.stage === "pick"
         Layout.fillWidth: true
-        Layout.preferredHeight: importExport.availableHeight
+        Layout.preferredHeight: importExport.stageHeight(childrenRect.height)
 
         ColumnLayout {
             anchors.left: parent.left
@@ -1889,7 +1896,7 @@ ColumnLayout {
     Item {
         visible: importExport.stage === "credentials"
         Layout.fillWidth: true
-        Layout.preferredHeight: importExport.availableHeight
+        Layout.preferredHeight: importExport.stageHeight(childrenRect.height)
 
         ColumnLayout {
             anchors.left: parent.left
@@ -2006,9 +2013,10 @@ ColumnLayout {
     Item {
         visible: importExport.stage === "preview" && !importExport.busy
         Layout.fillWidth: true
-        Layout.preferredHeight: importExport.availableHeight
+        Layout.preferredHeight: importExport.stageHeight(previewStage.implicitHeight)
 
         ColumnLayout {
+        id: previewStage
         anchors.fill: parent
         spacing: theme.spaceS
         Label {
@@ -2132,7 +2140,7 @@ ColumnLayout {
     Item {
         visible: importExport.stage === "placement"
         Layout.fillWidth: true
-        Layout.preferredHeight: importExport.availableHeight
+        Layout.preferredHeight: importExport.stageHeight(childrenRect.height)
 
         ColumnLayout {
             anchors.left: parent.left
@@ -2199,7 +2207,7 @@ ColumnLayout {
     Item {
         visible: importExport.stage === "summary"
         Layout.fillWidth: true
-        Layout.preferredHeight: importExport.availableHeight
+        Layout.preferredHeight: importExport.stageHeight(summaryColumn.implicitHeight)
 
         ScrollView {
             id: summaryScroll
@@ -2409,7 +2417,7 @@ ColumnLayout {
     Item {
         visible: importExport.stage === "exportCredentials"
         Layout.fillWidth: true
-        Layout.preferredHeight: importExport.availableHeight
+        Layout.preferredHeight: importExport.stageHeight(childrenRect.height)
 
         ColumnLayout {
             anchors.left: parent.left
@@ -2474,7 +2482,7 @@ ColumnLayout {
         objectName: "importFileDialog"
         title: importExport.sourceTitle(importExport.source)
         fileMode: FileDialog.OpenFile
-        currentFolder: importExport.homeFolder()
+        currentFolder: importExport.sourceFolder()
         onAccepted: importExport.pickFile(importExport.localPath(selectedFile))
     }
 
@@ -2482,7 +2490,7 @@ ColumnLayout {
         id: importKeyDialog
         title: qsTr("Key file")
         fileMode: FileDialog.OpenFile
-        currentFolder: importExport.homeFolder()
+        currentFolder: importExport.sourceFolder()
         onAccepted: importExport.pickKeyFile(importExport.localPath(selectedFile))
     }
 

@@ -109,6 +109,7 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
+        spacing: theme.spaceM
         OverlayButton {
             objectName: "groupManagerBack"
             iconName: "back"

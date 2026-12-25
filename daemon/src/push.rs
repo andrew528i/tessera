@@ -108,6 +108,7 @@ impl Fcm {
             match self.send(token) {
                 Ok(Delivery::Sent) => {}
                 Ok(Delivery::Gone) => {
+                    eprintln!("tesserad: {device} no longer takes pushes under its token, it is left alone until it sends a new one");
                     self.gone.insert(token.clone());
                 }
                 Err(error) => eprintln!("tesserad: push to {device} failed: {error}"),
@@ -137,6 +138,7 @@ impl Fcm {
         match status {
             200 => Ok(Delivery::Sent),
             404 => Ok(Delivery::Gone),
+            403 if body.contains("SENDER_ID_MISMATCH") || body.contains("SenderId mismatch") => Ok(Delivery::Gone),
             400 if body.contains("UNREGISTERED") || body.contains("not a valid FCM registration token") => Ok(Delivery::Gone),
             401 => {
                 self.access = None;
@@ -284,16 +286,18 @@ mod tests {
             (200, r#"{"access_token":"granted","expires_in":3600}"#),
             (200, "{}"),
             (404, r#"{"error":{"status":"NOT_FOUND","message":"Requested entity was not found."}}"#),
+            (403, r#"{"error":{"code":403,"status":"PERMISSION_DENIED","message":"SenderId mismatch"}}"#),
             (200, "{}"),
             (200, "{}"),
         ]);
-        let targets = targets();
+        let mut targets = targets();
+        targets.push(("old phone".into(), "foreign-token".into()));
         let (account, public) = account(format!("{address}/token"));
         let mut fcm = Fcm::new(account, &address).unwrap();
         fcm.deliver(&targets, None);
 
         let exchanges = std::mem::take(&mut *seen.lock().unwrap());
-        assert_eq!(exchanges.len(), 3);
+        assert_eq!(exchanges.len(), 4);
         assert_eq!(exchanges[0].path, "/token");
         let form: Vec<(String, String)> = form_urlencoded::parse(exchanges[0].body.as_bytes()).into_owned().collect();
         assert_eq!(form[0], ("grant_type".into(), "urn:ietf:params:oauth:grant-type:jwt-bearer".into()));
@@ -305,7 +309,7 @@ mod tests {
         let claims: Value = serde_json::from_slice(&URL_SAFE_NO_PAD.decode(signed.split('.').nth(1).unwrap()).unwrap()).unwrap();
         assert_eq!(claims["scope"], SCOPE);
         assert_eq!(claims["aud"], format!("{address}/token"));
-        for (exchange, token) in exchanges[1..].iter().zip(["phone-token", "tablet-token"]) {
+        for (exchange, token) in exchanges[1..].iter().zip(["phone-token", "tablet-token", "foreign-token"]) {
             assert_eq!(exchange.path, "/v1/projects/shift/messages:send");
             assert_eq!(exchange.authorization, "Bearer granted");
             let message: Value = serde_json::from_str(&exchange.body).unwrap();
@@ -313,7 +317,7 @@ mod tests {
             assert_eq!(message["message"]["android"]["priority"], "NORMAL", "a change never pulls a phone out of deep sleep");
             assert_eq!(message["message"]["data"], json!({ "event": "changed" }));
         }
-        assert!(fcm.gone.contains("tablet-token"));
+        assert!(fcm.gone.contains("tablet-token") && fcm.gone.contains("foreign-token"));
 
         fcm.deliver(&targets, Some("phone"));
         assert!(seen.lock().unwrap().is_empty(), "the device that brought the change is not woken and dead tokens are skipped");

@@ -3309,7 +3309,7 @@ fn scenario_core_soak() {
     );
     eprintln!("{summary}");
     println!("{summary}");
-    assert_eq!(failures, 0, "{summary}");
+    assert!(chains > 0 && failures == 0, "{summary}");
 }
 
 
@@ -3898,4 +3898,5 @@ fn scenario_hidden_rule9_soak() {
         }
     }
     eprintln!("hidden soak finished: {chains} chains in {}s", started.elapsed().as_secs());
+    assert!(chains > 0, "not a single chain ran");
 }

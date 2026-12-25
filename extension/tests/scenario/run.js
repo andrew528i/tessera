@@ -153,7 +153,7 @@ async function main() {
   }
   const words = [...totals].map(([rule, times]) => `${rule} ${times}`).join(", ") || "no rule broken";
   stderr.write(`extension scenarios: ${regressions.length} saved chains, ${count} random chains, ${steps} steps in ${Math.round((Date.now() - began) / 1000)} s: ${words}\n`);
-  process.exitCode = broken ? 1 : 0;
+  process.exitCode = broken || !count ? 1 : 0;
 }
 
 main().then(

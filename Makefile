@@ -9,7 +9,8 @@ SOAK_KNOWN ?=
 
 .PHONY: soak fuzz-soak core-soak extension-soak desktop-soak
 
-soak: fuzz-soak core-soak extension-soak desktop-soak
+soak:
+	@$(MAKE) --keep-going --no-print-directory fuzz-soak core-soak extension-soak desktop-soak
 
 fuzz-soak:
 	@TESSERA_FUZZ_DIR=$(FUZZ_DIR) SOAK_SECONDS=$(FUZZ_SECONDS) SOAK_JOBS=$(SOAK_JOBS) FUZZ_CPUS=$(FUZZ_CPUS) SOAK_KNOWN="$(SOAK_KNOWN)" core/fuzz/soak.py $(if $(STOP),--stop $(STOP),)

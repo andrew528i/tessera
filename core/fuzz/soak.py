@@ -191,7 +191,9 @@ def main() -> None:
     summary.sort(key=lambda entry: TARGETS.index(entry["target"]))
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2))
     print(json.dumps({"run_dir": str(run_dir), "unbuilt": unbuilt, "summary": summary}, indent=2))
-    if unbuilt or any(run["returncode"] for entry in summary for run in entry["runs"]):
+    idle = [entry["target"] for entry in summary if not entry["runs"]]
+    if unbuilt or idle or not summary or any(run["returncode"] for entry in summary for run in entry["runs"]):
+        sys.stderr.write(f"the fuzz soak failed: not built {unbuilt}, never ran {idle}, see {run_dir}\n")
         raise SystemExit(1)
 
 

@@ -31,6 +31,7 @@ pub struct SyncStatus {
     pub last: Option<u64>,
     pub error: Option<String>,
     pub offline: Vec<String>,
+    pub waiting: Vec<String>,
 }
 
 #[derive(Default)]
@@ -551,15 +552,24 @@ impl Shared {
         Ok(codes)
     }
 
+    pub async fn sync_now(self: &Arc<Self>) -> std::result::Result<SyncReport, ApiError> {
+        let report = self.sync_all().await;
+        if !self.status().waiting.is_empty() {
+            self.wake.notify_one();
+        }
+        report
+    }
+
     pub async fn sync_all(self: &Arc<Self>) -> std::result::Result<SyncReport, ApiError> {
         let _guard = self.syncing.lock().await;
         let shared = self.clone();
-        let targets = tokio::task::spawn_blocking(move || {
+        let (targets, newcomer) = tokio::task::spawn_blocking(move || {
             shared.invites.prune();
             if let Err(error) = shared.publish_profile() {
                 eprintln!("tesserad: cannot publish this device's address: {error}");
             }
-            shared.targets()
+            let newcomer = shared.members()?.is_newcomer(&shared.me, now_millis());
+            Ok::<_, Error>((shared.targets()?, newcomer))
         })
         .await
         .map_err(|_| Error::Invalid("the sync task failed".into()))??;
@@ -585,6 +595,7 @@ impl Shared {
         let mut reached = std::collections::BTreeSet::new();
         let mut failures = Vec::new();
         let mut offline = Vec::new();
+        let mut waiting = Vec::new();
         for (target, task) in tasks {
             match task.await.map_err(|_| Error::Invalid("the sync task failed".into())).and_then(|result| result) {
                 Ok(done) => {
@@ -597,6 +608,7 @@ impl Shared {
                     eprintln!("sync with {} failed: {reason}", target.name);
                     offline.push(target.name.clone());
                 }
+                Err(Error::Unknown) if newcomer => waiting.push(target.name.clone()),
                 Err(error) => failures.push(format!("{}: {error}", target.name)),
             }
         }
@@ -609,11 +621,12 @@ impl Shared {
             push.changed(None);
         }
         let mut status = lock(&self.status);
-        if (failures.is_empty() && offline.is_empty()) || report.peers > 0 {
-            *status = SyncStatus { last: Some(now_millis()), error: (!failures.is_empty()).then(|| failures.join("; ")), offline };
+        if (failures.is_empty() && offline.is_empty() && waiting.is_empty()) || report.peers > 0 {
+            *status = SyncStatus { last: Some(now_millis()), error: (!failures.is_empty()).then(|| failures.join("; ")), offline, waiting };
         } else {
             status.error = (!failures.is_empty()).then(|| failures.join("; "));
             status.offline = offline;
+            status.waiting = waiting;
         }
         Ok(report)
     }

@@ -4210,6 +4210,16 @@
         <translation>Если какое-то больше не используется, откройте Tessera с мастер-паролем и удалите его в разделе «Устройства».</translation>
     </message>
     <message>
+        <location line="+0" />
+        <source>%1 has not heard of this computer yet, it will sync by itself soon</source>
+        <translation>%1 ещё не знает об этом компьютере, скоро всё синхронизируется само</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>Some devices have not heard of this computer yet, they will sync by themselves soon</source>
+        <translation>Некоторые устройства ещё не знают об этом компьютере, скоро всё синхронизируется само</translation>
+    </message>
+    <message>
         <location line="+529" />
         <source>%1 is offline · synced %2</source>
         <translation>%1 не в сети · синхронизировано %2</translation>

@@ -35,6 +35,11 @@ fun ago(context: Context, millis: Long, now: Long): String {
     return formatter.format(amount.toDouble(), RelativeDateTimeFormatter.Direction.LAST, unit)
 }
 
+fun waitingLine(context: Context, sync: SyncState): String? {
+    if (sync.waiting.isEmpty()) return null
+    return sync.waiting.singleOrNull()?.let { context.getString(R.string.sync_waiting_one, it) } ?: context.getString(R.string.sync_waiting_some)
+}
+
 fun offlineLine(context: Context, sync: SyncState, now: Long): String? {
     if (sync.offline.isEmpty() || sync.last <= 0) return null
     val synced = ago(context, sync.last, now)

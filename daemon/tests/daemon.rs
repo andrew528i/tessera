@@ -607,6 +607,73 @@ fn a_new_computer_shows_a_code_joins_may_start_over_and_then_opens_the_vault() {
     assert_eq!(host.call::<Vec<DeviceView>>(&Request::Devices).unwrap().len(), 2);
 }
 
+fn device_names(client: &mut Client) -> Vec<String> {
+    let mut names: Vec<String> = client.call::<Vec<DeviceView>>(&Request::Devices).unwrap().into_iter().map(|device| device.name).collect();
+    names.sort();
+    names
+}
+
+fn eventually(what: &str, mut ready: impl FnMut() -> bool) {
+    let started = Instant::now();
+    while !ready() {
+        assert!(started.elapsed() < Duration::from_secs(20), "{what}");
+        std::thread::sleep(Duration::from_millis(200));
+    }
+}
+
+#[test]
+fn a_third_device_hears_of_a_new_one_at_once_and_until_then_the_new_one_waits_calmly() {
+    let listening = |name: &str| {
+        let daemon = Daemon::start(None);
+        let mut client = daemon.client();
+        client.call::<ListenView>(&Request::SetListen { enabled: true, port: Some(free_port()), temporary: false }).unwrap();
+        (daemon, client, name.to_owned())
+    };
+    let (mut desk, mut host, name) = listening("desk");
+    host.call::<()>(&Request::Init { password: secret("correct horse battery"), name: Some(name) }).unwrap();
+    let join = |host: &mut Client, client: &mut Client, name: &str| -> bool {
+        let Ok(invite) = host.call::<InviteView>(&Request::Invite { name: None }) else {
+            return false;
+        };
+        client.call::<()>(&Request::Pair { link: invite.link, name: name.to_owned() }).unwrap();
+        true
+    };
+    let (mut tower, mut third, name) = listening("tower");
+    if !join(&mut host, &mut third, &name) {
+        return;
+    }
+    unlock(&mut third, "correct horse battery").unwrap();
+    eventually("both know where the other one is", || {
+        host.call::<Vec<DeviceView>>(&Request::Devices).unwrap().iter().all(|device| device.this || !device.addresses.is_empty())
+    });
+
+    let (laptop, mut newcomer, name) = listening("laptop");
+    assert!(join(&mut host, &mut newcomer, &name));
+    eventually("the third device hears of it without asking", || device_names(&mut third) == ["desk", "laptop", "tower"]);
+    drop(laptop);
+
+    let _ = tower.child.kill();
+    let _ = tower.child.wait();
+    let (_late, mut latecomer, name) = listening("tablet");
+    assert!(join(&mut host, &mut latecomer, &name));
+    unlock(&mut latecomer, "correct horse battery").unwrap();
+    let _ = desk.child.kill();
+    let _ = desk.child.wait();
+    tower.restart();
+    let mut third = tower.client();
+    unlock(&mut third, "correct horse battery").unwrap();
+    assert_eq!(device_names(&mut third), ["desk", "laptop", "tower"]);
+    latecomer.call::<SyncReport>(&Request::Sync).unwrap();
+    eventually("the newcomer says who has not heard of it", || {
+        let status = latecomer.call::<Status>(&Request::Status).unwrap();
+        assert_eq!(status.sync_error, None, "waiting is no failure");
+        status.waiting == ["tower"]
+    });
+    desk.restart();
+    eventually("the third device learns of it", || device_names(&mut third) == ["desk", "laptop", "tablet", "tower"]);
+    eventually("the newcomer tries again by itself", || latecomer.call::<Status>(&Request::Status).unwrap().waiting.is_empty());
+}
+
 #[test]
 fn malformed_requests_get_an_error_not_a_dead_connection() {
     use std::io::{BufRead, BufReader, Write};

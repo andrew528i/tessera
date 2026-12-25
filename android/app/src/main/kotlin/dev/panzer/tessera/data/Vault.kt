@@ -108,6 +108,7 @@ private operator fun SyncResult.plus(other: SyncResult) = SyncResult(
     reached = reached + other.reached,
     failures = failures + other.failures,
     offline = (offline + other.offline).distinct(),
+    waiting = (waiting + other.waiting).distinct(),
     inbox = inbox + other.inbox,
 )
 
@@ -125,7 +126,7 @@ private fun visible(tag: Tag): Boolean = when (tag) {
     else -> true
 }
 
-data class SyncState(val running: Boolean = false, val last: Long = 0, val error: String? = null, val offline: List<String> = emptyList())
+data class SyncState(val running: Boolean = false, val last: Long = 0, val error: String? = null, val offline: List<String> = emptyList(), val waiting: List<String> = emptyList())
 
 data class ItemOpening(val item: ItemDetails, val code: Result<Code>?)
 
@@ -145,6 +146,8 @@ class Vault(
     private val io = Dispatchers.IO.limitedParallelism(1)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var pendingSync: Job? = null
+    private var retrying: Job? = null
+    private var arrival: Job? = null
     private var backfill: Job? = null
     private val serving = Mutex()
     private val syncing = Mutex()
@@ -329,7 +332,11 @@ class Vault(
 
     suspend fun guestObstacle(): NetworkObstacle? = stateless { it.guestObstacle(LocalNetwork.state(context)) }
 
-    suspend fun answerGuest(allow: Boolean) = call { it.guestAnswer(allow) }
+    suspend fun answerGuest(allow: Boolean) {
+        val known = devices().map { it.fingerprint }.toSet()
+        call { it.guestAnswer(allow) }
+        if (allow) shareNewcomer(known, GUEST_MILLIS)
+    }
 
     suspend fun guest(): GuestInfo? = network { it.guestStatus() }
 
@@ -1060,7 +1067,7 @@ class Vault(
             val now = System.currentTimeMillis()
             settings.setLastSync(now)
             settings.setLastFetch(now)
-            _sync.value = SyncState(running = false, last = now, error = null, offline = result.offline)
+            _sync.value = SyncState(running = false, last = now, error = null, offline = result.offline, waiting = result.waiting)
             if (core.isUnlocked()) reload()
             result
         } catch (cancelled: CancellationException) {
@@ -1070,8 +1077,32 @@ class Vault(
             val away = error is NoPeers || error is TesseraException.Network
             val line = "failed: ${error.message ?: error.javaClass.simpleName}"
             if (away) Diagnostics.logAnySpace("sync", line) else Diagnostics.log("sync", line)
-            _sync.update { it.copy(running = false, error = if (away) null else describe(context, error), offline = (error as? NoPeers)?.offline ?: it.offline) }
+            _sync.update { it.copy(running = false, error = if (away) null else describe(context, error), offline = (error as? NoPeers)?.offline ?: it.offline, waiting = (error as? NoPeers)?.waiting ?: it.waiting) }
             throw error
+        } finally {
+            retryWhileWaiting()
+        }
+    }
+
+    private fun retryWhileWaiting() {
+        if (retrying?.isActive == true) return
+        retrying = scope.launch {
+            var pause = FIRST_RETRY_MILLIS
+            while (_sync.value.waiting.isNotEmpty() && _stage.value == Stage.Unlocked) {
+                delay(pause)
+                pause = (pause * 2).coerceAtMost(LAST_RETRY_MILLIS)
+                val _ = runCatching { syncNow() }
+            }
+        }
+    }
+
+    private fun shareNewcomer(known: Set<String>, millis: Long) {
+        arrival?.cancel()
+        arrival = scope.launch {
+            withTimeoutOrNull(millis) {
+                while (devices().all { it.fingerprint in known }) delay(ARRIVAL_POLL_MILLIS)
+                val _ = runCatching { syncNow() }
+            }
         }
     }
 
@@ -1081,7 +1112,7 @@ class Vault(
         val now = System.currentTimeMillis()
         settings.setLastSync(now)
         settings.setLastFetch(now)
-        _sync.update { if (it.running) it else it.copy(last = now, error = null, offline = result.offline) }
+        _sync.update { if (it.running) it else it.copy(last = now, error = null, offline = result.offline, waiting = result.waiting) }
         if (result.received > 0u && core.isUnlocked()) reload()
         result.received.toInt()
     }
@@ -1102,7 +1133,7 @@ class Vault(
         }
         if (result.peers == 0u) {
             Diagnostics.logAnySpace("sync", "nobody reachable: ${result.failures}")
-            throw NoPeers(others.map { it.name }.distinct())
+            throw NoPeers(others.map { it.name }.distinct() - result.waiting.toSet(), result.waiting)
         }
         return result
     }
@@ -1189,7 +1220,8 @@ class Vault(
 
     suspend fun invite(host: String, name: String?): InviteInfo {
         if (!hiddenOpen) serve(host)
-        return call { it.invite(name) }
+        val known = devices().map { it.fingerprint }.toSet()
+        return call { it.invite(name) }.also { shareNewcomer(known, it.expires.toLong() - System.currentTimeMillis()) }
     }
 
     suspend fun serve(host: String) {
@@ -1220,6 +1252,10 @@ class Vault(
     companion object {
         private const val HELD = "held-"
         private const val SYNC_DELAY_MILLIS = 1_500L
+        private const val FIRST_RETRY_MILLIS = 2_000L
+        private const val LAST_RETRY_MILLIS = 60_000L
+        private const val ARRIVAL_POLL_MILLIS = 1_000L
+        private const val GUEST_MILLIS = 600_000L
         private const val RESET_SYNC_MILLIS = 15_000L
         private const val JOIN_FAREWELL_MILLIS = 10_000L
         private const val FILE_NOT_DOWNLOADED = "the file is not downloaded yet, sync this device with another one"

@@ -412,7 +412,7 @@ impl Session {
                 vault.create_hidden_space_open(hidden.as_bytes())?;
                 done()
             }
-            Request::Sync => self.shared.handle.block_on(self.shared.sync_all()).and_then(ok),
+            Request::Sync => self.shared.handle.block_on(self.shared.sync_now()).and_then(ok),
             Request::Devices => devices(&self.shared),
             Request::GuestExpect { link } => ok(joining::expect(&self.shared, vault, &link, self.id)?),
             Request::GuestAnswer { allow } => ok(joining::answer(&self.shared, allow.then(|| vault.invite_keys()).transpose()?)?),
@@ -663,6 +663,7 @@ impl Session {
             last_sync: sync.last,
             sync_error: sync.error,
             offline: sync.offline,
+            waiting: sync.waiting,
             recovery,
             newer_format,
             hidden,
@@ -744,7 +745,7 @@ impl Session {
     fn sync_soon(&self, wait: Duration) {
         let shared = self.shared.clone();
         let task = self.shared.handle.spawn(async move {
-            let _ = shared.sync_all().await;
+            let _ = shared.sync_now().await;
         });
         if !wait.is_zero() {
             let _ = self.shared.handle.block_on(async move { tokio::time::timeout(wait, task).await });

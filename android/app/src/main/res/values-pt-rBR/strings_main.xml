@@ -97,6 +97,8 @@
     <string name="sync_synced">Sincronizado %1$s</string>
     <string name="sync_offline_one">%1$s está offline · sincronizado %2$s</string>
     <string name="sync_offline_some">Alguns dispositivos estão offline · sincronizado %1$s</string>
+    <string name="sync_waiting_one">%1$s ainda não conhece este celular, em breve vai sincronizar sozinho</string>
+    <string name="sync_waiting_some">Alguns dispositivos ainda não conhecem este celular, em breve vão sincronizar sozinhos</string>
     <string name="sync_never">Ainda não sincronizado</string>
 
     <string name="setup_back">Voltar</string>

@@ -18,11 +18,11 @@ ToolTip {
     padding: 0
     margins: theme.spaceS
     closePolicy: Popup.NoAutoClose
-    onVisibleChanged: if (!visible) Hints.hidden()
+    onVisibleChanged: visible ? Hints.shown(hint) : Hints.hidden(hint)
     onWantedChanged: refresh()
     onLabelChanged: refresh()
     Component.onCompleted: refresh()
-    Component.onDestruction: if (visible) Hints.hidden()
+    Component.onDestruction: Hints.hidden(hint)
 
     function refresh() {
         if (wanted && label.length > 0) {

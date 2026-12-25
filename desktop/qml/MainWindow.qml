@@ -184,7 +184,7 @@ Window {
     property bool compact: false
     readonly property bool setup: !!status.known && !status.vault
     readonly property int setupWidth: Screen.desktopAvailableWidth > 0 ? Math.min(880, Screen.desktopAvailableWidth - 2 * theme.spaceHuge) : 880
-    readonly property int setupWanted: welcome.wantedHeight + 2 * welcome.outerMargin
+    readonly property int setupWanted: welcome.wantedHeight
     readonly property int setupHeight: Screen.desktopAvailableHeight > 0 ? Math.min(setupWanted, Screen.desktopAvailableHeight - 2 * theme.spaceHuge) : setupWanted
     onSetupHeightChanged: Qt.callLater(fitSetup)
     function fitSetup() {
@@ -1906,7 +1906,7 @@ Window {
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: main.setup || main.width < 980 ? theme.spaceS : theme.spaceXxl
+                anchors.margins: main.setup ? 0 : main.width < 980 ? theme.spaceS : theme.spaceXxl
                 spacing: theme.spaceL
 
                 WelcomePage {
@@ -1914,7 +1914,6 @@ Window {
                     main: main
                     visible: main.status.known && !main.status.vault
                     objectName: "welcome"
-                    outerMargin: theme.spaceS
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                 }

@@ -3785,7 +3785,7 @@ TestCase {
             }
             waitForPolish(fresh)
             tryCompare(fresh, "height", fresh.setupHeight, 3000, "the window fits " + mode)
-            verify(findChild(fresh, "welcomeCard").height <= fresh.height, mode + " fits without scrolling")
+            verify(!findChild(fresh, "welcomeScroller").interactive, mode + " fits without scrolling")
             heights[mode] = fresh.height
         }
         verify(heights.join > heights.create && heights.create > heights.restore, JSON.stringify(heights))
@@ -3859,6 +3859,36 @@ TestCase {
         main.welcomeMode = "choices"
         main.width = 980
         main.height = 660
+        settle()
+    }
+
+    function test_nothing_in_a_setup_step_is_wider_than_its_column() {
+        fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })
+        main.reloadStatus()
+        const waiting = { "stage": "waiting", "link": "tessera://join", "expires": 1, "host": null, "note": null, "detail": null, "complete": false, "reached": null }
+        const camera = { "present": true, "sources": [{ "id": "a", "name": "Camera" }, { "id": "b", "name": "A camera with a very long name that no list can show in one line" }], "current": "b", "live": false, "trouble": "refused" }
+        const steps = {
+            "a long file name": () => { named("welcome").goto("restore"); named("welcome").restorePath = "/backups/" + "a long name of a backup ".repeat(5) + "2026-12-20.tessera" },
+            "the code with a camera": () => { named("welcome").goto("join"); main.handleScreen("join", waiting); main.camera = camera },
+            "the camera": () => press("joinUseCamera"),
+            "the link": () => { named("welcomeJoin").goBack(); press("joinUseLink") },
+            "a problem": () => { named("welcomeJoin").goBack(); main.handleScreen("join", { "failed": "The port is used by another program. ".repeat(4) }) }
+        }
+        for (const width of [980, 720, 400]) {
+            main.width = width
+            for (const name in steps) {
+                steps[name]()
+                settle()
+                const card = named("welcomeCard")
+                for (const item of descendants(card).filter(item => item.visible && item.width > 0)) {
+                    const left = item.mapToItem(card, 0, 0).x
+                    verify(left >= -0.5 && left + item.width <= card.width + 0.5, name + " stays inside its column at " + width + ": " + item + " " + left + " + " + item.width)
+                }
+            }
+        }
+        main.camera = { "present": false, "sources": [], "current": "", "live": false, "trouble": "" }
+        named("welcome").goto("choices")
+        main.width = 980
         settle()
     }
 

@@ -7,20 +7,19 @@ import QtQuick.Window
 Item {
     id: welcomeRoot
     required property var main
-    property int outerMargin: 0
     property bool createHidden: false
     property string restorePath: ""
     property bool repeatLeft: false
     property bool hiddenRepeatLeft: false
     property bool tried: false
     property bool hiddenTried: false
-    readonly property bool split: width >= 820
+    readonly property bool split: width >= 832
     readonly property int sideWidth: split ? Math.min(420, Math.round(width * 0.36)) : 0
     readonly property int columnWidth: Math.min(width >= 1200 && height >= 800 ? 440 : 400, width - sideWidth - 2 * theme.spaceXxl)
     readonly property int framePadding: 32
     readonly property bool framed: !split && width >= columnWidth + 2 * framePadding + 2 * theme.spaceHuge
     readonly property int topOffset: Math.max(welcomeLanguage.y + welcomeLanguage.height + theme.spaceS, Math.min(Math.round((height - (split ? 520 : 600)) / 2), Math.round((height - card.height) / 2), Math.round(height * 0.22)))
-    readonly property int wantedHeight: Math.max(440, card.height + 2 * (welcomeLanguage.height + theme.spaceL + theme.spaceS))
+    readonly property int wantedHeight: Math.max(452, card.height + 2 * (welcomeLanguage.y + welcomeLanguage.height + theme.spaceS))
     readonly property int strength: createPassword.text.length > 0 && main.api && main.api.passwordStrength ? main.api.passwordStrength(createPassword.text) : 0
 
     function goto(mode) {
@@ -138,8 +137,6 @@ Item {
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        anchors.margins: -welcomeRoot.outerMargin
-        anchors.rightMargin: 0
         width: welcomeRoot.sideWidth
         color: theme.base
 
@@ -181,7 +178,7 @@ Item {
             x: Math.round((scroller.width - width) / 2)
             y: welcomeRoot.split && main.welcomeMode === "choices" ? Math.max(welcomeRoot.topOffset, Math.round((scroller.height - height) / 2)) : welcomeRoot.topOffset
             width: welcomeRoot.columnWidth + (welcomeRoot.framed ? 2 * welcomeRoot.framePadding : 0)
-            height: steps.implicitHeight + (welcomeRoot.framed ? 2 * welcomeRoot.framePadding : 0)
+            height: steps.y + steps.implicitHeight + (welcomeRoot.framed ? welcomeRoot.framePadding : 0)
             radius: theme.radiusL
             color: welcomeRoot.framed ? theme.base : "transparent"
             border.width: welcomeRoot.framed ? 1 : 0
@@ -190,7 +187,7 @@ Item {
             Item {
                 id: steps
                 x: welcomeRoot.framed ? welcomeRoot.framePadding : 0
-                y: welcomeRoot.framed ? welcomeRoot.framePadding : 0
+                y: welcomeRoot.framed ? welcomeRoot.framePadding - (main.welcomeMode === "choices" || joinPage.visible && joinPage.arriving ? 0 : theme.spaceL) : 0
                 width: welcomeRoot.columnWidth
                 implicitHeight: main.welcomeMode === "create" ? createColumn.implicitHeight
                     : main.welcomeMode === "join" ? joinPage.contentHeight
@@ -381,6 +378,7 @@ Item {
                             Layout.fillWidth: true
                             Layout.preferredHeight: 38
                             iconName: "archive"
+                            elide: Text.ElideMiddle
                             text: welcomeRoot.restorePath.length > 0 ? welcomeRoot.fileName(welcomeRoot.restorePath) : qsTr("Choose the backup file")
                             hint: welcomeRoot.restorePath.length > 0 ? qsTr("Choose another file") : ""
                             onClicked: restoreFileDialog.open()
@@ -400,7 +398,7 @@ Item {
         parent: scroller.contentItem
         anchors.left: parent.left
         anchors.top: welcomeLanguage.top
-        anchors.leftMargin: theme.spaceL
+        anchors.leftMargin: theme.spaceXxl
         visible: welcomeRoot.split && main.welcomeMode !== "choices" && !(main.welcomeMode === "join" && joinPage.arriving)
         enabled: !main.wizardBusy
         variant: "quiet"
@@ -416,8 +414,8 @@ Item {
         parent: scroller.contentItem
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.rightMargin: theme.spaceL
-        anchors.topMargin: theme.spaceL
+        anchors.rightMargin: theme.spaceXxl
+        anchors.topMargin: theme.spaceXxl
         variant: "quiet"
         compact: true
         iconName: "globe"

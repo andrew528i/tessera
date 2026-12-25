@@ -3906,6 +3906,14 @@ TestCase {
         settle()
     }
 
+    function test_every_choice_in_the_settings_shows_its_whole_name() {
+        main.selectSection("settings")
+        settle()
+        const names = descendants(named("settingsView")).filter(item => item.visible && item.truncated !== undefined && item.text.length > 0)
+        verify(names.length > 20, "the settings are shown: " + names.length)
+        compare(names.filter(item => item.truncated).map(item => item.text), [], "no name is cut")
+    }
+
     function test_nothing_in_a_setup_step_is_wider_than_its_column() {
         fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })
         main.reloadStatus()

@@ -57,11 +57,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
 import dev.panzer.tessera.R
 import dev.panzer.tessera.TesseraApplication
 import dev.panzer.tessera.data.Addresses
 import dev.panzer.tessera.data.Clipboard
 import dev.panzer.tessera.data.CoreMessages
+import dev.panzer.tessera.data.Diagnostics
 import dev.panzer.tessera.data.LocalNetwork
 import dev.panzer.tessera.data.Permissions
 import dev.panzer.tessera.data.describe
@@ -402,6 +404,8 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
     var joined by remember { mutableStateOf<String?>(null) }
     var guest by remember { mutableStateOf<GuestInfo?>(null) }
     var obstacle by remember { mutableStateOf<NetworkObstacle?>(null) }
+    var unsigned by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(Unit) { unsigned = runCatching { vault.needsPasswordOnce() }.getOrDefault(false) }
     val missing = rememberMissing()
     val startScanning = rememberScanning(onDenied = { error = resources.getString(R.string.edit_camera_off_explanation) }) {
         error = null
@@ -418,14 +422,17 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
                 obstacle = vault.guestObstacle()
                 guest = vault.guest()
                 scanning = false
-            }.onFailure { error = describe(context, it) }
+            }.onFailure {
+                Diagnostics.log("pairing", "the scanned code was not accepted", it)
+                error = describe(context, it)
+            }
             busy = false
             round++
         }
     }
 
-    fun drop() {
-        if (guest != null) vault.stopGuest()
+    fun drop(refused: Boolean) {
+        if (guest != null) vault.stopGuest(refused)
         guest = null
     }
 
@@ -439,7 +446,9 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
             }
         }
     }
-    DisposableEffect(Unit) { onDispose { drop() } }
+    val stage = guest?.stage
+    LaunchedEffect(stage) { if (stage != null) Diagnostics.log("pairing", "the new device is $stage") }
+    DisposableEffect(Unit) { onDispose { drop(refused = false) } }
     if (way == Way.Show && guest == null && joined == null) {
         LaunchedEffect(Unit) {
             val known = runCatching { vault.devices() }.getOrDefault(emptyList()).map { it.fingerprint }.toSet()
@@ -467,7 +476,10 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
     val leave = {
         error = null
         when {
-            guest != null || joined != null -> onBack()
+            guest != null || joined != null -> {
+                drop(refused = true)
+                onBack()
+            }
             scanning -> scanning = false
             way != Way.Scan -> way = Way.Scan
             else -> onBack()
@@ -479,18 +491,23 @@ fun AddDeviceScreen(onBack: () -> Unit, onMessage: (String) -> Unit) {
         val current = guest
         val added = joined
         when {
+            unsigned == null -> Working()
+            unsigned == true -> PasswordOnce(LocalActivity.current as FragmentActivity) { unsigned = false }
             current != null -> Guest(
                 current,
                 obstacle,
                 error,
                 onAnswer = { allow ->
                     scope.launch(Dispatchers.Main.immediate) {
-                        runCatching { vault.answerGuest(allow) }.onFailure { error = describe(context, it) }
+                        runCatching { vault.answerGuest(allow) }.onFailure {
+                            Diagnostics.log("pairing", "the answer to the new device failed", it)
+                            error = describe(context, it)
+                        }
                         if (allow) vault.guest()?.let { guest = it } else onBack()
                     }
                 },
                 onAgain = {
-                    drop()
+                    drop(refused = false)
                     startScanning()
                 },
                 onDone = onBack,

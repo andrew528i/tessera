@@ -333,11 +333,16 @@ class Vault(
 
     suspend fun guest(): GuestInfo? = network { it.guestStatus() }
 
-    fun stopGuest() {
+    fun stopGuest(refused: Boolean) {
         guestTag = null
         LocalNetwork.release(context)
         nearby.unhost()
-        val _ = scope.launch { network { it.guestStop() } }
+        val _ = scope.launch {
+            network {
+                if (refused) it.guestAnswer(false)
+                it.guestStop()
+            }
+        }
     }
 
     suspend fun createVault(password: String, name: String, hidden: String? = null) {
@@ -441,6 +446,10 @@ class Vault(
         call { it.unlock(password) }
         opened()
     }
+
+    suspend fun needsPasswordOnce(): Boolean = call { it.needsPasswordOnce() }
+
+    suspend fun confirmPassword(password: String) = call { it.confirmPassword(password) }
 
     suspend fun unlockWith(secret: ByteArray) {
         try {

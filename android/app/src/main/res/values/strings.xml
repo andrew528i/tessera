@@ -67,6 +67,8 @@
     <string name="copied">%1$s copied</string>
     <string name="copied_sensitive">%1$s copied · clears in %2$d s</string>
     <string name="biometric_use_password">Use password</string>
+    <string name="password_once_text">Enter your master password once. From then on your fingerprint is enough for this too.</string>
+    <string name="password_once_plain">Enter your master password once to continue.</string>
 
     <string name="tag_note">Note</string>
     <string name="tag_card">Card</string>

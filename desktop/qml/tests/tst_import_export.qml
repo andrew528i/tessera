@@ -160,6 +160,7 @@ OverlayTestCase {
         compare(view.stage, "credentials")
         compare(child("importError").text, "Wrong password, or this file also needs a key file")
         verify(child("importError").visible)
+        compare(child("importPassword").selectedText.length, child("importPassword").text.length, "typing again replaces the refused password")
         verify(child("chooseImportKeyFile").visible, "Choose key file sits right under the line")
         verify(!child("importIssueTitle").visible)
         view.pickKeyFile("/tmp/Passwords.key")

@@ -161,7 +161,7 @@ ColumnLayout {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             text: issueRoot.lineText
-            color: theme.placeholderText
+            color: issueRoot.titleText.length > 0 ? theme.placeholderText : theme.danger
             font.pixelSize: theme.fontSmall
         }
         OverlayButton {
@@ -1491,6 +1491,17 @@ ColumnLayout {
             Qt.callLater(() => importPassword.forceActiveFocus())
         } else if (stage === "exportCredentials" && visible) {
             Qt.callLater(() => exportPassword.forceActiveFocus())
+        }
+    }
+
+    onIssueLineChanged: {
+        if (issueLine.length === 0) {
+            return
+        }
+        if (stage === "credentials") {
+            importPassword.selectAll()
+        } else if (stage === "exportCredentials") {
+            exportPassword.selectAll()
         }
     }
 

@@ -189,13 +189,15 @@ Window {
     readonly property int setupHeight: Screen.desktopAvailableHeight > 0 ? Math.min(setupWanted, Screen.desktopAvailableHeight - 2 * theme.spaceHuge) : setupWanted
     onSetupHeightChanged: Qt.callLater(fitSetup)
     function fitSetup() {
-        if (setup && setupUntouched && height !== setupHeight) {
+        if (setup && setupUntouched() && height !== setupHeight) {
             setupSize = Qt.size(width, setupHeight)
             resizeCentred(width, setupHeight)
             setupSettleTimer.restart()
         }
     }
-    readonly property bool setupUntouched: setupSize.width > 0 && visibility === Window.Windowed && width === setupSize.width && height === setupSize.height
+    function setupUntouched() {
+        return setupSize.width > 0 && visibility === Window.Windowed && width === setupSize.width && height === setupSize.height
+    }
     function resizeCentred(newWidth, newHeight) {
         if (visible) {
             setGeometry(x + Math.round((width - newWidth) / 2), y + Math.round((height - newHeight) / 2), newWidth, newHeight)
@@ -221,7 +223,7 @@ Window {
         setupSettleTimer.restart()
     }
     function leaveSetup() {
-        const untouched = setupUntouched
+        const untouched = setupUntouched()
         setupSize = Qt.size(0, 0)
         if (untouched && !locked) {
             const room = Screen.desktopAvailableWidth > 0 ? Qt.size(Screen.desktopAvailableWidth - 2 * theme.spaceHuge, Screen.desktopAvailableHeight - 2 * theme.spaceHuge) : afterSetup
@@ -263,7 +265,8 @@ Window {
     onHeightChanged: settleSetup()
     Timer { id: setupSettleTimer; interval: 1000 }
     function settleSetup() {
-        if (setupSettleTimer.running && setupSize.width > 0 && visibility === Window.Windowed) {
+        const shrunkToTheScreen = width === setupWidth && height < setupHeight && height > setupHeight - 120
+        if (setupSettleTimer.running && setupSize.width > 0 && visibility === Window.Windowed && shrunkToTheScreen) {
             setupSize = Qt.size(width, height)
         }
     }

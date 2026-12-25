@@ -1,4 +1,5 @@
 pub mod autostart;
+pub mod browser_apps;
 mod browsers;
 #[path = "../no_camera.rs"]
 pub mod camera;

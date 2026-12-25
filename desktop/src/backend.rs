@@ -488,6 +488,9 @@ pub mod qobject {
         #[cxx_name = "lookForExtension"]
         fn look_for_extension(self: Pin<&mut Backend>);
         #[qinvokable]
+        #[cxx_name = "installExtension"]
+        fn install_extension(self: Pin<&mut Backend>, browser: &QString);
+        #[qinvokable]
         #[cxx_name = "applySettings"]
         fn apply_settings(self: Pin<&mut Backend>);
         #[qinvokable]
@@ -1678,6 +1681,11 @@ impl qobject::Backend {
 
     pub fn look_for_extension(self: Pin<&mut Self>) {
         self.drive(Controller::look_for_extension);
+    }
+
+    pub fn install_extension(self: Pin<&mut Self>, browser: &QString) {
+        let browser = browser.to_string();
+        self.drive(move |controller| controller.install_extension(browser));
     }
 
     pub fn apply_settings(self: Pin<&mut Self>) {

@@ -57,6 +57,8 @@ make -C extension build install-host HOST=/usr/local/bin/tessera-browser-host
 
 ## Add the extension to the browser
 
+In Tessera Desktop, Settings > Browsers lists the browsers of the computer and says for each whether it is connected, has the extension but is not connected yet, or has none. **Install** next to Firefox hands it the signed extension that comes with Tessera; Firefox asks whether to add it.
+
 - **Brave, Chromium, Chrome:** open `brave://extensions` (or `chrome://extensions`), turn on Developer mode, choose Load unpacked and pick `extension/build/chromium`. It stays installed.
 - **Firefox:** release Firefox keeps only signed extensions. Until Tessera is signed, open `about:debugging`, choose This Firefox, Load Temporary Add-on and pick `extension/build/firefox/manifest.json`; it stays until Firefox restarts. Firefox Developer Edition, Nightly and ESR can install the unsigned package for good: set `xpinstall.signatures.required` to false in `about:config`, run `make -C extension xpi` and open `extension/build/tessera-firefox.xpi`.
 

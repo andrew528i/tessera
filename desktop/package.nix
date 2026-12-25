@@ -35,6 +35,9 @@ rustPlatform.buildRustPackage (finalAttrs: {
       ../core
       ../icons
       ../docs/logo.svg
+      ../extension/browser
+      ../extension/signed
+      ../extension/tests/signed.py
       ./.
     ]) (lib.fileset.unions [
       ../core/fuzz
@@ -91,6 +94,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     desktop_bin=$(find . -type f -path '*/release/tessera-desktop' -perm -u+x | head -n 1)
     test -n "$desktop_bin"
     python3 desktop/translations/check.py
+    python3 extension/tests/signed.py
     python3 desktop/tests/smoke.py "$desktop_bin"
     python3 desktop/tests/twice.py "$desktop_bin"
     QML_XHR_ALLOW_FILE_READ=1 \
@@ -106,6 +110,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
       --replace-fail '@out@' "$out"
     substitute desktop/data/dev.panzer.tessera.Desktop.service $out/share/dbus-1/services/dev.panzer.tessera.Desktop.service \
       --replace-fail '@out@' "$out"
+    install -Dm644 extension/signed/tessera-firefox.xpi $out/share/tessera-desktop/tessera-firefox.xpi
     install -d $out/share/tessera-desktop/translations
     install -m644 desktop/translations/*.qm $out/share/tessera-desktop/translations/
   '';

@@ -7,7 +7,12 @@ FocusScope {
     required property var main
     property var browsers: []
     property var extension: null
-    readonly property bool installed: extension !== null && extension.state === "installed"
+    property string asked: ""
+    readonly property var rows: {
+        const names = browsers.map(browser => browser.name.toLowerCase())
+        const open = extension === null ? [] : (extension.found || []).filter(found => !names.some(name => name.indexOf(found.name.toLowerCase()) >= 0))
+        return browsers.map(browser => Object.assign({ "paired": true }, browser)).concat(open.map(found => Object.assign({ "paired": false }, found)))
+    }
     property bool loaded: false
     property var removing: null
     property string removeName: ""
@@ -23,6 +28,27 @@ FocusScope {
 
     function pairedText(browser) {
         return qsTr("Paired %1").arg(new Date(Number(browser.added)).toLocaleString(dateLocale, "d MMM yyyy"))
+    }
+
+    function stateText(browser) {
+        if (browser.paired) {
+            return pairedText(browser)
+        }
+        if (browser.state === "installed") {
+            return qsTr("The extension is there. Open it from the browser’s toolbar to connect it.")
+        }
+        if (browser.name === asked) {
+            return qsTr("%1 asks whether to add the extension. Then open it from the toolbar.").arg(browser.name)
+        }
+        if (browser.state === "unknown") {
+            return qsTr("If the extension is there, open it from the browser’s toolbar to connect it.")
+        }
+        return browser.installs ? qsTr("The extension is not installed yet.") : qsTr("The extension is not available for this browser yet.")
+    }
+
+    function install(browser) {
+        asked = browser.name
+        main.api.installExtension(browser.name)
     }
 
     function askRemove(browser) {
@@ -57,6 +83,7 @@ FocusScope {
         removeDialog.close()
         removing = null
         removingId = ""
+        asked = ""
         if (visible) {
             browsers = []
             reload()
@@ -65,6 +92,15 @@ FocusScope {
         }
     }
     Keys.onEscapePressed: closeRequested()
+
+    Connections {
+        target: page.main
+        function onActiveChanged() {
+            if (page.main.active && page.visible) {
+                main.api.lookForExtension()
+            }
+        }
+    }
 
     Connections {
         target: page.main.api
@@ -120,12 +156,12 @@ FocusScope {
 
             ColumnLayout {
                 anchors.fill: parent
-                visible: page.loaded && page.browsers.length > 0
+                visible: page.loaded && page.rows.length > 0
                 spacing: theme.spaceL
                 Label {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
-                    text: qsTr("To pair another browser, open the Tessera extension in it.")
+                    text: qsTr("Tessera fills passwords in the browsers that are connected here.")
                     color: theme.placeholderText
                     font.pixelSize: theme.fontSmall
                 }
@@ -150,7 +186,7 @@ FocusScope {
                         clip: true
                         ScrollBar.vertical: TesseraScrollBar {}
                         spacing: 0
-                        model: page.browsers
+                        model: page.rows
                         delegate: Rectangle {
                             required property var modelData
                             required property int index
@@ -183,16 +219,25 @@ FocusScope {
                                         elide: Text.ElideRight
                                     }
                                     Label {
-                                        objectName: "browserPaired:" + modelData.name
+                                        objectName: "browserState:" + modelData.name
                                         Layout.fillWidth: true
-                                        elide: Text.ElideRight
-                                        text: page.pairedText(modelData)
+                                        wrapMode: Text.WordWrap
+                                        text: page.stateText(modelData)
                                         color: theme.placeholderText
                                         font.pixelSize: theme.fontSmall
                                     }
                                 }
                                 OverlayButton {
+                                    objectName: "installExtension:" + modelData.name
+                                    visible: !modelData.paired && modelData.installs && modelData.state !== "installed"
+                                    compact: true
+                                    text: qsTr("Install")
+                                    Accessible.name: qsTr("Install in %1").arg(modelData.name)
+                                    onClicked: page.install(modelData)
+                                }
+                                OverlayButton {
                                     objectName: "removeBrowser:" + modelData.name
+                                    visible: modelData.paired
                                     compact: true
                                     variant: "danger"
                                     enabled: page.removingId.length === 0
@@ -207,7 +252,7 @@ FocusScope {
                                 anchors.bottom: parent.bottom
                                 height: 1
                                 color: theme.mid
-                                visible: index < page.browsers.length - 1
+                                visible: index < page.rows.length - 1
                             }
                         }
                     }
@@ -216,7 +261,7 @@ FocusScope {
 
             TesseraBusyIndicator {
                 objectName: "browsersLoading"
-                visible: !page.loaded && page.loadError.length === 0
+                visible: (!page.loaded || page.rows.length === 0 && page.extension === null) && page.loadError.length === 0
                 running: visible
                 anchors.centerIn: parent
                 width: 24
@@ -225,12 +270,11 @@ FocusScope {
 
             EmptyState {
                 objectName: "browsersEmpty"
-                visible: page.loaded && page.browsers.length === 0
+                visible: page.loaded && page.extension !== null && page.rows.length === 0
                 anchors.fill: parent
                 iconName: "globe"
-                text: page.installed ? qsTr("The Tessera extension is in %1. Open it from the browser’s toolbar, and Tessera asks here whether to allow it.").arg(page.extension.browsers.join(", "))
-                    : qsTr("No browsers are paired. Open the Tessera extension in your browser to pair it.")
-                actionText: page.installed ? "" : qsTr("How to install it")
+                text: qsTr("No browsers are paired. Open the Tessera extension in your browser to pair it.")
+                actionText: qsTr("How to install it")
                 actionObjectName: "browsersInstall"
                 onActionTriggered: main.api.openUrl("https://github.com/andrew528i/tessera/blob/master/docs/browser.md")
             }

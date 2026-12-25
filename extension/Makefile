@@ -29,3 +29,4 @@ install-host:
 
 check:
 	python3 tests/tokens.py
+	python3 tests/signed.py

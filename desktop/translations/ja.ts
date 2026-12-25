@@ -566,10 +566,6 @@
 <context>
     <name>BrowsersPage</name>
     <message>
-        <source>The Tessera extension is in %1. Open it from the browser’s toolbar, and Tessera asks here whether to allow it.</source>
-        <translation>Tessera 拡張機能は %1 にあります。ブラウザのツールバーから開くと、許可するかどうかを Tessera がここで確認します。</translation>
-    </message>
-    <message>
         <source>How to install it</source>
         <translation>インストール方法</translation>
     </message>
@@ -593,11 +589,6 @@
         <location line="+5" />
         <source>Browsers</source>
         <translation>ブラウザ</translation>
-    </message>
-    <message>
-        <location line="+19" />
-        <source>To pair another browser, open the Tessera extension in it.</source>
-        <translation>別のブラウザをペアリングするには、そのブラウザで Tessera 拡張機能を開きます。</translation>
     </message>
     <message>
         <location line="+67" />
@@ -639,6 +630,46 @@
         <location line="+3" />
         <source>Cancel</source>
         <translation>キャンセル</translation>
+    </message>
+    <message>
+        <location filename="../qml/BrowsersPage.qml" line="+1"/>
+        <source>The extension is there. Open it from the browser’s toolbar to connect it.</source>
+        <translation>拡張機能は入っています。ブラウザのツールバーから開いて接続してください。</translation>
+    </message>
+    <message>
+        <location filename="../qml/BrowsersPage.qml" line="+1"/>
+        <source>%1 asks whether to add the extension. Then open it from the toolbar.</source>
+        <translation>%1 が拡張機能を追加するか確認します。その後、ツールバーから開いてください。</translation>
+    </message>
+    <message>
+        <location filename="../qml/BrowsersPage.qml" line="+1"/>
+        <source>If the extension is there, open it from the browser’s toolbar to connect it.</source>
+        <translation>拡張機能が入っている場合は、ブラウザのツールバーから開いて接続してください。</translation>
+    </message>
+    <message>
+        <location filename="../qml/BrowsersPage.qml" line="+1"/>
+        <source>The extension is not installed yet.</source>
+        <translation>拡張機能はまだインストールされていません。</translation>
+    </message>
+    <message>
+        <location filename="../qml/BrowsersPage.qml" line="+1"/>
+        <source>The extension is not available for this browser yet.</source>
+        <translation>このブラウザ用の拡張機能はまだありません。</translation>
+    </message>
+    <message>
+        <location filename="../qml/BrowsersPage.qml" line="+1"/>
+        <source>Tessera fills passwords in the browsers that are connected here.</source>
+        <translation>Tessera は、ここで接続したブラウザにパスワードを入力します。</translation>
+    </message>
+    <message>
+        <location filename="../qml/BrowsersPage.qml" line="+1"/>
+        <source>Install</source>
+        <translation>インストール</translation>
+    </message>
+    <message>
+        <location filename="../qml/BrowsersPage.qml" line="+1"/>
+        <source>Install in %1</source>
+        <translation>%1 にインストール</translation>
     </message>
 </context>
 <context>
@@ -7977,6 +8008,11 @@
     <message>
         <source>Remove</source>
         <translation>削除</translation>
+    </message>
+    <message>
+        <location filename="rust.cpp" line="+1"/>
+        <source>The browser could not be opened</source>
+        <translation>ブラウザを開けませんでした</translation>
     </message>
 </context>
 </TS>

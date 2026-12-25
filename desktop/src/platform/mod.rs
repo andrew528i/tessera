@@ -13,7 +13,7 @@ mod system;
 use std::sync::{Arc, OnceLock};
 
 pub use system::{
-    DEFAULT_SHORTCUT, Desktop, Typer, autostart, cache_dir, camera, config_dir, confirm_quit, file_dialog, guard, hold_focus, import_totp, newer_install, notify, notify_open, on_vpn, open_permission, open_running,
+    DEFAULT_SHORTCUT, Desktop, Typer, autostart, browser_apps, cache_dir, camera, config_dir, confirm_quit, file_dialog, guard, hold_focus, import_totp, newer_install, notify, notify_open, on_vpn, open_permission, open_running,
     permissions, quick_running, quit_running, raise_main, raise_quick, raise_running, register_app, release_focus, running, screenshot, show_running, still_active, system_dark, tried_install,
 };
 

@@ -45,7 +45,8 @@ join() {
 join "$root/desktop" tessera-desktop
 for tool in "${tools[@]}"; do join "$root" "$tool"; done
 sed "s/@VERSION@/$version/g; s/@IDENTIFIER@/$identifier/" "$root/desktop/macos/Info.plist" > "$app/Contents/Info.plist"
-cp "$root/desktop/macos/Tessera.icns" "$app/Contents/Resources/"
+python3 "$root/extension/tests/signed.py" --release
+cp "$root/desktop/macos/Tessera.icns" "$root/extension/signed/tessera-firefox.xpi" "$app/Contents/Resources/"
 cp "$root/desktop/LICENSE" "$app/Contents/Resources/LICENSE"
 for language in en de es fr it ja pl pt-BR ru; do
 	mkdir -p "$app/Contents/Resources/$language.lproj"

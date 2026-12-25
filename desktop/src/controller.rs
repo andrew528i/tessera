@@ -1,5 +1,5 @@
 use std::collections::{BTreeSet, VecDeque};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -18,7 +18,7 @@ use zeroize::Zeroizing;
 
 use crate::camera::{Report, Trouble};
 use crate::client::{Client, Editable, Failure, Outcome, SECRET_FIELDS};
-use crate::extension::{self, Extension};
+use crate::extension;
 use crate::icons::{self, WebsiteIcons};
 use crate::platform::shortcut as shortcuts;
 use crate::settings::{self, Settings};
@@ -2209,8 +2209,19 @@ impl Controller {
 
     pub fn look_for_extension(&mut self) {
         self.work(
-            || Ok(std::env::var_os("HOME").map_or(Extension::Unknown, |home| extension::look(Path::new(&home)))),
-            |controller, found: Outcome<Extension>| controller.show_screen("extension", &found.unwrap_or(Extension::Unknown)),
+            extension::here,
+            |controller, found| controller.show_screen("extension", &found),
+        );
+    }
+
+    pub fn install_extension(&mut self, browser: String) {
+        self.work(
+            move || extension::install(&browser),
+            |controller, opened| {
+                if !opened {
+                    controller.ui(Update::Error("The browser could not be opened".into()));
+                }
+            },
         );
     }
 

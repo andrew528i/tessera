@@ -1,4 +1,5 @@
 pub mod autostart;
+pub mod browser_apps;
 pub mod camera;
 mod capture;
 mod daemon;

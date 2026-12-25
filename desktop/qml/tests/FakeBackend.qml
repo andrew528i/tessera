@@ -201,6 +201,7 @@ QtObject {
     function showSetup() { prefs.setupDone = false; prefs.closedSteps = []; record("showSetup"); commit() }
     function closeStep(step) { prefs.closedSteps = prefs.closedSteps.concat([step]); record("closeStep", [step]); commit() }
     function lookForExtension() { record("lookForExtension") }
+    function installExtension(browser) { record("installExtension", [browser]) }
     function passwordStrength(text) { return text.length >= 20 ? 4 : text.length >= 12 ? 3 : text.length >= 10 ? 2 : 1 }
     function setListen(enabled, temporary) { record("setListen", [enabled, !!temporary]) }
     function joinStart() { record("joinStart") }

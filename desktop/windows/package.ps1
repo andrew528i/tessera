@@ -29,6 +29,9 @@ foreach ($library in 'vcruntime140.dll', 'vcruntime140_1.dll', 'msvcp140.dll', '
 foreach ($browser in 'chromium', 'firefox') {
     (Get-Content -Raw (Join-Path $root "extension/host/$browser.json")).Replace('@HOST@', 'tessera-browser-host.exe') | Set-Content -NoNewline (Join-Path $Target "$browser.json")
 }
+python (Join-Path $root 'extension/tests/signed.py') --release
+if ($LASTEXITCODE) { throw 'the signed extension does not fit the source' }
+Copy-Item (Join-Path $root 'extension/signed/tessera-firefox.xpi') $Target
 
 $licenses = New-Item -ItemType Directory -Force (Join-Path $Target 'licenses')
 Copy-Item (Join-Path $root 'LICENSE') (Join-Path $licenses 'MIT.txt')

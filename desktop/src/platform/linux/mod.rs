@@ -1,5 +1,6 @@
 mod atspi;
 pub mod autostart;
+pub mod browser_apps;
 pub mod camera;
 pub mod file_dialog;
 pub mod guard;

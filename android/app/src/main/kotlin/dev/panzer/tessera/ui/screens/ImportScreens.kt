@@ -1459,13 +1459,10 @@ private fun PlacementRow(label: String, selected: Boolean, tag: String, onPick: 
 @Composable
 fun OnboardingImportScreen(activity: androidx.fragment.app.FragmentActivity) {
     val app = TesseraApplication.of(activity)
-    val scope = rememberCoroutineScope()
 
     fun finish(groupId: String? = null) {
-        scope.launch(Dispatchers.Main.immediate) {
-            if (groupId != null) app.filters.group.value = groupId
-            enterNewVault(activity)
-        }
+        if (groupId != null) app.filters.group.value = groupId
+        app.vault.enter()
     }
 
     ImportFlowScreen(

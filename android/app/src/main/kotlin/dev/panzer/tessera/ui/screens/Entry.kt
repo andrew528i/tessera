@@ -122,6 +122,7 @@ private object StartDraft {
 
 @Composable
 fun StartScreen(activity: FragmentActivity, initialLink: String?) {
+    val vault = TesseraApplication.of(activity).vault
     var choice by rememberSaveable { mutableStateOf(if (initialLink.isNullOrBlank()) Start.Choose else Start.Join) }
     LaunchedEffect(initialLink) { if (!initialLink.isNullOrBlank()) choice = Start.Join }
     DisposableEffect(Unit) { onDispose { if (activity.isFinishing) StartDraft.clear() } }
@@ -131,11 +132,11 @@ fun StartScreen(activity: FragmentActivity, initialLink: String?) {
     }
     when (choice) {
         Start.Choose -> Welcome { choice = it }
-        Start.Create -> CreateScreen(importing = false, onBack = back) { enterNewVault(activity) }
+        Start.Create -> CreateScreen(importing = false, onBack = back) { vault.enter() }
         Start.Move -> CreateScreen(importing = true, onBack = back) { choice = Start.Import }
         Start.Import -> OnboardingImportScreen(activity)
         Start.Join -> JoinScreen(initialLink, onBack = back)
-        Start.Restore -> RestoreScreen(onBack = back) { enterNewVault(activity) }
+        Start.Restore -> RestoreScreen(onBack = back) { vault.enter() }
     }
 }
 
@@ -164,7 +165,7 @@ private fun Welcome(onChoose: (Start) -> Unit) {
 }
 
 @Composable
-private fun CreateScreen(importing: Boolean, onBack: () -> Unit, onCreated: suspend () -> Unit) {
+private fun CreateScreen(importing: Boolean, onBack: () -> Unit, onCreated: () -> Unit) {
     val context = LocalContext.current
     val vault = TesseraApplication.of(context).vault
     val scope = rememberCoroutineScope()
@@ -314,7 +315,7 @@ private fun Strength(password: String) {
 }
 
 @Composable
-private fun RestoreScreen(onBack: () -> Unit, onRestored: suspend () -> Unit) {
+private fun RestoreScreen(onBack: () -> Unit, onRestored: () -> Unit) {
     val context = LocalContext.current
     val vault = TesseraApplication.of(context).vault
     val scope = rememberCoroutineScope()
@@ -421,12 +422,6 @@ private fun RestoreScreen(onBack: () -> Unit, onRestored: suspend () -> Unit) {
 private const val MIN_PASSWORD = 8
 
 private fun phoneName(): String = Build.MODEL?.trim()?.ifEmpty { null } ?: "Phone"
-
-internal suspend fun enterNewVault(activity: FragmentActivity) {
-    val app = TesseraApplication.of(activity)
-    keepFingerprint(activity, app.settings.values.first())
-    app.vault.enter()
-}
 
 internal suspend fun keepFingerprint(activity: FragmentActivity, settings: AppSettings?, renew: Boolean = false) {
     val app = TesseraApplication.of(activity)

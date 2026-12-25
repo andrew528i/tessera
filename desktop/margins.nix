@@ -35,6 +35,7 @@ runCommand "tessera-desktop-margins"
     chmod 700 "$XDG_RUNTIME_DIR"
     export QT_QPA_PLATFORM=offscreen:configfile=${source}/qml/margins/screen.json
     export QML_XHR_ALLOW_FILE_READ=1
+    export QV4_GC_TIMELIMIT=0
     export QML2_IMPORT_PATH=${qt6.qtdeclarative}/${qt6.qtbase.qtQmlPrefix}:${qt6.qtsvg}/${qt6.qtbase.qtQmlPrefix}
     export QT_PLUGIN_PATH=${qt6.qtbase}/${qt6.qtbase.qtPluginPrefix}:${qt6.qtsvg}/${qt6.qtbase.qtPluginPrefix}
     for language in ${lib.concatStringsSep " " languages}; do

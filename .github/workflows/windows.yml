@@ -151,6 +151,7 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
           QML_XHR_ALLOW_FILE_READ: 1
+          QV4_GC_TIMELIMIT: 0
           QT_QPA_FONTDIR: ${{ github.workspace }}\dist\fonts
         run: ./.github/report.ps1 -Tests 400 { qmltestrunner -input desktop/qml/tests -o qml.txt,txt | Out-Null; $code = $LASTEXITCODE; Get-Content qml.txt; $global:LASTEXITCODE = $code }
       - name: Hung

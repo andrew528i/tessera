@@ -13,6 +13,7 @@ Button {
     property int iconSize: 16
     property string iconName: ""
     property bool confirmed: false
+    property bool invalid: false
     property string hint: ""
     property string shortcut: ""
     property bool hintSuppressed: false
@@ -129,6 +130,7 @@ Button {
         radius: theme.radiusS
         border.width: control.activeFocus ? 2 : control.selected ? 1 : ((control.primary && control.enabled) || control.quiet || control.dangerQuiet ? 0 : 1)
         border.color: control.activeFocus ? (control.primary ? theme.highlightedText : theme.highlight)
+            : control.invalid ? theme.danger
             : control.selected ? theme.highlight
             : control.danger && control.enabled ? Qt.rgba(control.dangerColor.r, control.dangerColor.g, control.dangerColor.b, 0.42)
             : theme.mid

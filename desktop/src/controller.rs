@@ -2243,6 +2243,14 @@ impl Controller {
         );
     }
 
+    fn onboarding_failed(&mut self, failure: &Failure) {
+        self.failed(failure.message());
+        let field = failure.restore_field();
+        if !field.is_empty() {
+            self.ui(Update::Screen { screen: "wizardField", data: Value::from(field).to_string() });
+        }
+    }
+
     fn onboarding(&mut self, operation: impl FnOnce(&Client) -> Outcome<()> + Send + 'static, import_after: bool) {
         let token = self.session_generation;
         self.reading_value = true;
@@ -2278,7 +2286,7 @@ impl Controller {
                         controller.client.lock_session();
                         controller.failed("The vault is not open yet");
                     }
-                    Err(failure) => controller.failed(failure.message()),
+                    Err(failure) => controller.onboarding_failed(&failure),
                 }
             },
         );
@@ -6353,6 +6361,16 @@ mod tests {
         assert!(events.iter().any(|update| update == "main welcome"), "{events:?}");
     }
 
+    fn blamed(effects: &[Effect]) -> Vec<String> {
+        effects
+            .iter()
+            .filter_map(|effect| match effect {
+                Effect::Ui(Update::Screen { screen: "wizardField", data }) => Some(data.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
     #[test]
     fn restoring_a_damaged_or_wrong_backup_opens_no_vault() {
         let mut fixture = Fixture::empty_daemon();
@@ -6360,14 +6378,12 @@ mod tests {
         let not_backup = directory.path().join("not-a-backup.tessera");
         std::fs::write(&not_backup, b"hello").unwrap();
         fixture.controller.restore_backup(not_backup.to_string_lossy().into_owned(), Zeroizing::new(crate::testing::MASTER.into()), "Desk".into());
-        let events = updates(&fixture.settle());
-        assert!(events.iter().any(|update| update.starts_with("error ")), "{events:?}");
+        assert_eq!(blamed(&fixture.settle()), ["\"file\""]);
         assert!(!fixture.controller.client.status().unwrap().vault, "a refused restore leaves no vault");
 
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../core/tests/fixtures/backup.tessera");
         fixture.controller.restore_backup(path.to_owned(), Zeroizing::new("wrong horse battery".into()), "Desk".into());
-        let events = updates(&fixture.settle());
-        assert!(events.iter().any(|update| update.starts_with("error ")), "{events:?}");
+        assert_eq!(blamed(&fixture.settle()), ["\"password\""]);
         assert!(!fixture.controller.client.status().unwrap().vault, "a wrong password leaves no vault");
     }
 

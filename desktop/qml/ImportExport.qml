@@ -1264,6 +1264,10 @@ ColumnLayout {
         return StandardPaths.writableLocation(StandardPaths.HomeLocation)
     }
 
+    function sourceFolder() {
+        return StandardPaths.locate(StandardPaths.DownloadLocation, "", StandardPaths.LocateDirectory) || homeFolder()
+    }
+
     function requestFile(kind, title, name, purpose) {
         if (fileDialogRequest !== 0) {
             return
@@ -1282,15 +1286,14 @@ ColumnLayout {
     }
 
     function openFallbackDialog(purpose) {
-        const home = homeFolder()
         if (purpose === "export") {
             prepareExportDialog()
             exportSaveDialog.open()
         } else if (purpose === "key") {
-            importKeyDialog.currentFolder = home
+            importKeyDialog.currentFolder = sourceFolder()
             importKeyDialog.open()
         } else if (purpose === "import") {
-            importFileDialog.currentFolder = home
+            importFileDialog.currentFolder = sourceFolder()
             importFileDialog.open()
         }
     }
@@ -2474,7 +2477,7 @@ ColumnLayout {
         objectName: "importFileDialog"
         title: importExport.sourceTitle(importExport.source)
         fileMode: FileDialog.OpenFile
-        currentFolder: importExport.homeFolder()
+        currentFolder: importExport.sourceFolder()
         onAccepted: importExport.pickFile(importExport.localPath(selectedFile))
     }
 
@@ -2482,7 +2485,7 @@ ColumnLayout {
         id: importKeyDialog
         title: qsTr("Key file")
         fileMode: FileDialog.OpenFile
-        currentFolder: importExport.homeFolder()
+        currentFolder: importExport.sourceFolder()
         onAccepted: importExport.pickKeyFile(importExport.localPath(selectedFile))
     }
 

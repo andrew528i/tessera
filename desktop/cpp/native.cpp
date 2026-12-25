@@ -6,6 +6,7 @@
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
 #include <QtCore/QSettings>
+#include <QtCore/QStandardPaths>
 #include <QtCore/QLocale>
 #include <QtCore/QMetaObject>
 #include <QtCore/QTranslator>
@@ -613,6 +614,11 @@ QString translate(const QString& context, const QString& text)
 QString formatDay(std::int64_t millis)
 {
     return QLocale().toString(QDateTime::fromMSecsSinceEpoch(millis).date(), QStringLiteral("d MMM yyyy"));
+}
+
+QString downloadsFolder()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
 }
 
 bool useSoftwareWithoutOpenGL()

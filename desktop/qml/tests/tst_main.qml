@@ -3687,6 +3687,31 @@ TestCase {
         settle()
         press("restoreSubmit")
         compare(fake.last("restoreBackup"), ["restoreBackup", "/tmp/backup.tessera", "correct horse", ""])
+        const file = named("restoreChoose")
+        const password = named("restorePassword")
+        main.wizardError = "This password does not open the backup."
+        main.handleScreen("wizardField", "password")
+        settle()
+        compare(password.issue, "This password does not open the backup.", "a wrong password is marked at the password")
+        verify(!file.invalid && !named("restoreFileIssue").visible && !named("restoreError").visible, "and only there")
+        password.edited("correct")
+        settle()
+        compare(password.issue, "", "typing again takes the mark away")
+        main.wizardError = "This file cannot be read"
+        main.handleScreen("wizardField", "file")
+        settle()
+        verify(file.invalid && named("restoreFileIssue").visible, "a problem with the file is marked at the file")
+        compare(named("restoreFileIssue").text, "This file cannot be read")
+        verify(password.issue === "" && !named("restoreError").visible, "and only there")
+        main.wizardError = "The daemon does not answer"
+        settle()
+        verify(!file.invalid && password.issue === "" && named("restoreError").visible, "any other failure stands alone")
+        press("restoreChoose")
+        compare(fake.last("chooseFile"), ["chooseFile", "backup", qsTranslate("WelcomePage", "Restore from a backup"), "", -1])
+        main.setFileChosen(-1, "/tmp/other.tessera", "")
+        settle()
+        compare(named("welcome").restorePath, "/tmp/other.tessera")
+        verify(!named("restoreError").visible, "another file starts afresh")
         main.welcomeMode = "choices"
         settle()
     }

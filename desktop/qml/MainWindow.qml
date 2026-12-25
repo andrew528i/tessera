@@ -641,6 +641,10 @@ Window {
     }
 
     function setFileChosen(request, path, error) {
+        if (request === welcome.fileRequest) {
+            welcome.setFileChosen(path, error)
+            return
+        }
         importExportPage.view.setFileChosen(request, path, error)
     }
 
@@ -1134,7 +1138,9 @@ Window {
     }
 
     function handleScreen(screen, data) {
-        if (screen === "devices") {
+        if (screen === "wizardField") {
+            main.wizardField = data
+        } else if (screen === "devices") {
             if (!data.failed) {
                 main.setDevices(data)
             }
@@ -1714,6 +1720,8 @@ Window {
         }
     }
     property string wizardError: ""
+    property string wizardField: ""
+    onWizardErrorChanged: wizardField = ""
 
 
 

@@ -12,3 +12,6 @@ tessera-api = { path = "../../api" }
 tessera-core = { path = "../../core" }
 zbus = { version = "6.6", default-features = false, features = ["default-rt"] }
 zeroize = { version = "1.9", features = ["serde"] }
+
+[dev-dependencies]
+tempfile = "3.27"

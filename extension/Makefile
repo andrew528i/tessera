@@ -5,7 +5,11 @@ SOURCES = popup.html popup.js menu.html menu.js sheet.html sheet.js sheet.css ea
 FIREFOX_HOSTS = $(HOME)/.mozilla/native-messaging-hosts $(HOME)/.config/mozilla/native-messaging-hosts $(HOME)/.librewolf/native-messaging-hosts
 CHROMIUM_HOSTS = $(HOME)/.config/BraveSoftware/Brave-Browser/NativeMessagingHosts $(HOME)/.config/chromium/NativeMessagingHosts $(HOME)/.config/google-chrome/NativeMessagingHosts
 
-.PHONY: build xpi install-host check
+TESSERAD ?= $(abspath ../target/debug/tesserad)
+CARGO ?= cargo
+CARGO_BUILD_JOBS ?= 4
+
+.PHONY: build xpi install-host check scenario
 
 build:
 	@for browser in firefox chromium; do \
@@ -27,5 +31,13 @@ install-host:
 		if [ -d "$$(dirname "$$dir")" ]; then mkdir -p "$$dir" && sed 's|@HOST@|$(HOST)|' host/chromium.json > "$$dir/$(NAME).json" && echo "written: $$dir/$(NAME).json"; else echo "skipped: $$dir (start that browser once, then run this again)"; fi; \
 	done
 
-check:
+check: scenario
 	python3 tests/tokens.py
+
+tests/scenario/node_modules: tests/scenario/package-lock.json
+	npm ci --prefix tests/scenario --ignore-scripts --no-audit --no-fund
+	@touch $@
+
+scenario: tests/scenario/node_modules
+	@cd .. && CARGO_BUILD_JOBS=$(CARGO_BUILD_JOBS) $(CARGO) build --bin tesserad
+	@TESSERAD=$(TESSERAD) CARGO_BUILD_JOBS=$(CARGO_BUILD_JOBS) $(CARGO) test -p tessera-browser-host scenario -- --ignored --nocapture

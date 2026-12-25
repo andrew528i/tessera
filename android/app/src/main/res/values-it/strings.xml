@@ -48,6 +48,7 @@
     <string name="core_totp_period_range">Il periodo 2FA deve essere tra 1 e 300 secondi</string>
     <string name="core_totp_period_number">Il periodo 2FA deve essere un numero</string>
     <string name="core_totp_secret_short">Il segreto 2FA è troppo corto</string>
+    <string name="core_passkey_id_invalid">L’ID della passkey non è valido</string>
     <string name="core_backup_newer">Questo backup è stato creato da una versione più recente di Tessera (formato %1$s)</string>
     <string name="core_device_holds_vault">Questo dispositivo ha già una cassaforte</string>
     <string name="core_device_holds_no_vault">Questo dispositivo non ha ancora una cassaforte</string>

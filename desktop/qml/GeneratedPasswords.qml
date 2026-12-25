@@ -4,6 +4,7 @@ import QtQuick.Layouts
 
 ColumnLayout {
     id: generated
+    property int rowHeight: 48
     property bool busy: false
     property string fresh: ""
     property string place: ""
@@ -341,7 +342,7 @@ ColumnLayout {
             readonly property bool deleting: generated.deleteId === id
             objectName: "kept:" + index
             width: keptList.width
-            height: 48
+            height: generated.rowHeight
             radius: theme.radiusM
             color: selected ? theme.selection : rowMouse.pressed ? theme.mid : rowMouse.containsMouse ? theme.midlight : "transparent"
 

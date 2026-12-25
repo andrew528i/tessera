@@ -157,7 +157,8 @@ ApplicationWindow {
     property alias generatorLength: generatedView.length
     readonly property int screenWidth: Screen.width > 0 ? Screen.width : 1280
     readonly property int screenHeight: Screen.height > 0 ? Screen.height : 800
-    readonly property int rowPitch: 50
+    readonly property int rowHeight: Math.max(48, Math.ceil(titleMetrics.height) + Math.ceil(subtitleMetrics.height) + theme.spaceXxs + 2 * theme.spaceS)
+    readonly property int rowPitch: rowHeight + theme.spaceXxs
     readonly property int maxListHeight: rowPitch * Math.max(2, Math.min(7, Math.floor((screenHeight - 258) / rowPitch))) - 2
     property int listRows: 0
     readonly property int listAreaHeight: Math.max(rowPitch * (helpReveal.visible ? 1 : 3) - 2, Math.min(maxListHeight - (helpReveal.visible ? helpReveal.implicitHeight + mainColumn.spacing : 0), listRows * rowPitch - 2))
@@ -1670,6 +1671,9 @@ ApplicationWindow {
         }
     }
 
+    FontMetrics { id: titleMetrics; font.pixelSize: theme.fontBody; font.weight: Font.DemiBold }
+    FontMetrics { id: subtitleMetrics; font.pixelSize: theme.fontCaption }
+
     TesseraPalette {
         id: theme
     }
@@ -1740,6 +1744,7 @@ ApplicationWindow {
                 id: generatedView
                 objectName: "generatedPasswords"
                 lengths: window.generatorLengths
+                rowHeight: window.rowHeight
                 visible: window.view === "generated" && !window.unlockVisible
                 busy: window.loading
                 Layout.fillWidth: true
@@ -2025,7 +2030,7 @@ ApplicationWindow {
                     Layout.preferredHeight: shown ? 28 : 0
                     readonly property int room: shown ? (window.rowPitch - 28 - theme.spaceL) / 2 : 0
                     Layout.topMargin: room
-                    Layout.bottomMargin: room
+                    Layout.bottomMargin: shown ? window.rowPitch - 28 - theme.spaceL - room : 0
                     model: window.tagChips
                     current: window.currentTag
                     background: theme.window
@@ -2257,7 +2262,7 @@ ApplicationWindow {
                     readonly property var shownTags: tags ? tags.split(",").filter(tag => theme.tagOrder.indexOf(tag) >= 0) : []
                     readonly property bool selected: list.currentIndex === index
                     width: list.width
-                    height: 48
+                    height: window.rowHeight
                     radius: theme.radiusM
                     color: selected ? theme.selection
                         : entryMouse.pressed ? theme.mid : entryMouse.containsMouse ? theme.midlight : "transparent"

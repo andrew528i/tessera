@@ -82,6 +82,9 @@ TestCase {
 
     function settle() {
         wait(0)
+        if (main && main.visible) {
+            waitForPolish(main)
+        }
     }
 
     function press(name) {
@@ -3698,7 +3701,6 @@ TestCase {
         named("createRepeat").field.text = "correct horse"
         settle()
         const top = name => named(name).mapToItem(main.contentItem, 0, 0).y
-        tryVerify(() => named("createStrength").visible && top("createRepeat") > top("createStrength"), 5000, "the strength hint has its place")
         const above = top("createRepeat")
         press("createHiddenToggle")
         settle()

@@ -1,7 +1,7 @@
 param([Parameter(Mandatory)][string]$Programs, [Parameter(Mandatory)][string]$Shots)
 
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+Add-Type -AssemblyName System.Drawing, System.Windows.Forms, UIAutomationClient, UIAutomationTypes
 New-Item -ItemType Directory -Force $Shots | Out-Null
 $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
 $program = (Resolve-Path (Join-Path $Programs 'tessera-desktop.exe')).Path
@@ -36,11 +36,31 @@ function Assert-Centred([Diagnostics.Process]$process, [string]$when) {
     if ([Math]::Abs($across) -gt 16 -or [Math]::Abs($down) -gt 16) { throw "$when`: the window is not in the middle" }
 }
 
+function Push-Button([Diagnostics.Process]$process, [string]$name) {
+    $window = [System.Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
+    $wanted = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, $name)
+    for ($try = 0; $try -lt 20; $try++) {
+        $button = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $wanted) | Where-Object { -not $_.Current.IsOffscreen } | Select-Object -First 1
+        if ($button) { break }
+        Start-Sleep -Milliseconds 500
+    }
+    if (-not $button) { throw "there is no button '$name'" }
+    $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep 2
+}
+
+$steps = 'Create a new vault', 'I already use Tessera on another device', 'Restore from a backup'
 foreach ($scale in '1.25', '1.5', '2') {
     $env:QT_SCALE_FACTOR = $scale
     $scaled = Start-Process $program -PassThru
     Start-Sleep 12
     Assert-Centred $scaled "scale $scale"
+    foreach ($step in $steps) {
+        Push-Button $scaled $step
+        Assert-Centred $scaled "scale $scale, $step"
+        Push-Button $scaled 'Back'
+        Assert-Centred $scaled "scale $scale, back from $step"
+    }
     Stop-Process -Force $scaled
     Start-Sleep 3
 }
@@ -51,6 +71,14 @@ Start-Sleep 15
 if ($desktop.HasExited) { Get-Content (Join-Path $Shots 'desktop.log'); throw "Tessera Desktop ended with code $($desktop.ExitCode)" }
 Save-Screen 'first-start'
 Assert-Centred $desktop 'first start'
+Push-Button $desktop $steps[1]
+Start-Sleep 2
+Save-Screen 'join'
+Assert-Centred $desktop 'join'
+Push-Button $desktop 'Back'
+Push-Button $desktop $steps[0]
+Save-Screen 'create'
+Push-Button $desktop 'Back'
 $daemon = Get-CimInstance Win32_Process -Filter "Name = 'tesserad.exe'"
 if ($daemon.ParentProcessId -ne $desktop.Id) { throw 'the daemon is not a child of Tessera Desktop' }
 $tool = Join-Path $Programs 'tessera.exe'
@@ -83,12 +111,12 @@ if (Get-Process tesserad -ErrorAction SilentlyContinue) { throw 'the daemon outl
 Get-Content (Join-Path $Shots 'desktop.log')
 'started, showed the quick window, and took the daemon with it when it was killed'
 
-$sheet = [System.Drawing.Bitmap]::new(1280, 960)
+$sheet = [System.Drawing.Bitmap]::new(1280, 1440)
 $canvas = [System.Drawing.Graphics]::FromImage($sheet)
 $canvas.InterpolationMode = 'HighQualityBicubic'
 $canvas.Clear([System.Drawing.Color]::Gray)
 $place = 0
-foreach ($name in 'first-start', 'locked', 'main', 'quick') {
+foreach ($name in 'first-start', 'create', 'join', 'locked', 'main', 'quick') {
     $shot = [System.Drawing.Image]::FromFile((Join-Path (Resolve-Path $Shots).Path "$name-window.png"))
     $fit = [Math]::Min(1, [Math]::Min(630 / $shot.Width, 470 / $shot.Height))
     $canvas.DrawImage($shot, [single](640 * ($place % 2) + (640 - $fit * $shot.Width) / 2), [single](480 * [Math]::Floor($place / 2) + (480 - $fit * $shot.Height) / 2), [single]($fit * $shot.Width), [single]($fit * $shot.Height))

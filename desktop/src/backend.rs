@@ -817,8 +817,9 @@ impl Backend {
         }
         match event {
             Event::FocusPolicy(policy) => {
+                let reported = self.rust().desktop.as_ref().is_some_and(platform::Desktop::follows_kwin);
+                self.as_mut().set_desktop_reports_focus(reported || policy != "0");
                 self.as_mut().rust_mut().controller.focus_policy = policy;
-                self.as_mut().set_desktop_reports_focus(true);
                 return;
             }
             Event::SystemDark(dark) => {

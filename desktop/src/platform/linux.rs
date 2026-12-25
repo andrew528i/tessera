@@ -36,6 +36,8 @@ const KWIN_RELOAD_TRIES: u32 = 10;
 const KWIN_RELOAD_PAUSE: Duration = Duration::from_millis(500);
 const GTK_SETTINGS: &str = "org.gnome.desktop.interface";
 const GTK_THEME: &str = "gtk-theme";
+const GNOME_WINDOWS: &str = "org.gnome.desktop.wm.preferences";
+const GNOME_FOCUS_MODE: &str = "focus-mode";
 const SCHEME_WAIT: Duration = Duration::from_millis(500);
 const TRIED_INSTALL: &str = "tried-install";
 const SHORTCUT_RELEASE: Duration = Duration::from_millis(500);
@@ -349,6 +351,9 @@ impl Desktop {
         watch_locks(sink.clone());
         watch_motion(sink.clone());
         watch_scheme(sink.clone());
+        if !kwin && on_gnome() {
+            watch_focus_mode(sink.clone());
+        }
         let _ = TRAY_SINK.set(sink.clone());
         super::typing::repair_layout();
         super::x11::repair_keymap();
@@ -378,6 +383,10 @@ impl Desktop {
 
     pub fn connection(&self) -> Connection {
         self.connection.clone()
+    }
+
+    pub fn follows_kwin(&self) -> bool {
+        self.kwin
     }
 
     pub fn follows_windows(&self) -> bool {
@@ -590,6 +599,35 @@ fn watch_scheme(sink: Sink) {
             eprintln!("The desktop's light or dark setting cannot be watched: {error}");
         }
     });
+}
+
+fn watch_focus_mode(sink: Sink) {
+    thread::spawn(move || {
+        let watched = future::block_on(async {
+            let settings = Settings::new().await?;
+            let mut changes = settings.receive_setting_changed_with_args::<String>(GNOME_WINDOWS, GNOME_FOCUS_MODE).await?;
+            loop {
+                if let Ok(mode) = settings.read::<String>(GNOME_WINDOWS, GNOME_FOCUS_MODE).await {
+                    sink(Event::FocusPolicy(focus_policy(&mode).to_owned()));
+                }
+                if changes.next().await.is_none() {
+                    break;
+                }
+            }
+            ashpd::Result::Ok(())
+        });
+        if let Err(error) = watched {
+            eprintln!("The desktop's focus setting cannot be watched: {error}");
+        }
+    });
+}
+
+fn focus_policy(gnome: &str) -> &'static str {
+    match gnome {
+        "sloppy" => "1",
+        "mouse" => "2",
+        _ => "0",
+    }
 }
 
 fn with_snapshots(sink: Sink) -> Sink {

@@ -1909,9 +1909,9 @@ Window {
             objectName: "sidebar"
             main: main
             visible: main.status.known && !!main.status.vault && main.status.unlocked === true && !(main.section === "importExport" && importExportPage.view.onboarding)
-            Layout.preferredWidth: rail ? 52 : 228
-            Layout.minimumWidth: rail ? 52 : 228
-            Layout.maximumWidth: 228
+            Layout.preferredWidth: wantedWidth
+            Layout.minimumWidth: wantedWidth
+            Layout.maximumWidth: wantedWidth
             Layout.fillHeight: true
         }
 

@@ -174,6 +174,23 @@ TestCase {
         }
     }
 
+    function test_a_long_section_name_widens_the_sidebar() {
+        main.width = 1100
+        settle()
+        const sidebar = named("sidebar")
+        const room = () => sidebar.wantedWidth - 2 * sidebar.margin
+        compare(sidebar.wantedWidth, 228)
+        const short = sidebar.nameWidth
+        sidebar.main = { "width": 1100, "height": 700, "section": "", "status": {}, "settings": {}, "shortcuts": { "sections": [], "lock": "", "sync": "" }, "statusLine": () => "", "sectionNames": [["health", "Vérification des mots de passe"]] }
+        settle()
+        verify(sidebar.nameWidth > short)
+        const label = sectionLabel(named("section:health"))
+        tryVerify(() => !label.truncated, 3000, "the longest name of any language is whole")
+        verify(room() >= sidebar.nameWidth)
+        sidebar.main = main
+        settle()
+    }
+
     function test_the_smallest_window_keeps_every_part_inside() {
         verify(main.minimumWidth <= 640 && main.minimumHeight <= 380, "it fits a 720x450 screen next to a panel and a title bar")
         main.width = main.minimumWidth

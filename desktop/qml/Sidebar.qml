@@ -7,6 +7,9 @@ Rectangle {
     required property var main
     readonly property bool rail: main.width < 900
     readonly property bool attention: main.status.unlocked === true && (!!main.status.syncError || main.status.recovery === true || main.status.newerFormat === true)
+    readonly property int margin: main.width < 980 ? theme.spaceS : theme.spaceXl
+    readonly property int nameWidth: Math.ceil(Math.max(...main.sectionNames.map(section => names.advanceWidth(section[1]))))
+    readonly property int wantedWidth: rail ? 52 : Math.max(228, nameWidth + 16 + 3 * theme.spaceL + 2 * margin)
     color: theme.base
     border.width: 0
 
@@ -24,10 +27,11 @@ Rectangle {
     }
 
     TesseraPalette { id: theme }
+    FontMetrics { id: names; font.pixelSize: theme.fontBody; font.weight: Font.DemiBold }
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: main.width < 980 ? theme.spaceS : theme.spaceXl
+        anchors.margins: sidebar.margin
         spacing: main.height < 560 ? theme.spaceXs : theme.spaceS
 
         RowLayout {

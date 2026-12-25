@@ -14,7 +14,7 @@ EXCLUDE = {
     'Tessera is closing; a desktop event was dropped','OpenGL is not available, so Tessera draws its windows in software','The running Tessera did not open its window: {error}','Another Tessera took the name first, its window is shown instead','Tessera is closing; a background answer was dropped',
     'Rust','RustQt','X-GNOME-Autostart-enabled=true','Cannot bind the global shortcut: {error}','Cannot change autostart: {error}',
     'Cannot keep the icon of {site}: {error}','Cannot open the shortcut settings: {error}','Cannot remember that the entry was used: {failure}',
-    'A newer Tessera is installed, handing over to {command}','Cannot ask D-Bus to reload its services: {error}','The desktop portal cannot tell Tessera apart from other apps: {error}','Cannot register the {SERVICE} service: {error}',
+    'A newer Tessera is installed, handing over to {command}','The newer Tessera did not start, this one stays: {error}','Tessera is closing; the hand-over ended','Another Tessera runs already','{program} ended right after its start',"the desktop's appearance","The desktop's light or dark setting cannot be watched: {error}",'The desktop portal cannot tell Tessera apart from other apps: {error}','Cannot register the {SERVICE} service: {error}',
     '{part} is refused: run Desktop through make -C desktop test (TESSERA_ISOLATED=1 and a private session bus)','the desktop portal registration','the running Desktop service',
     'the tray watcher','the KWin window script','desktop notifications','the screen capture portal','the Desktop service','the X11 shortcut grab',
     'RemoteDesktop','GlobalShortcuts','cargo test for desktop','TESSERA_ISOLATED','XDG_RUNTIME_DIR','DBUS_SESSION_BUS_ADDRESS',

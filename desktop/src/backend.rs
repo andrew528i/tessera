@@ -746,6 +746,7 @@ impl cxx_qt::Initialize for Backend {
             Ok(desktop) => {
                 let events = desktop.events();
                 let mut state = self.as_mut().rust_mut();
+                state.controller.refuse_install(platform::tried_install());
                 state.controller.follows_windows = desktop.follows_windows();
                 state.controller.shortcut_backend = crate::platform::shortcut::capabilities().backend;
                 state.desktop = Some(desktop);
@@ -880,9 +881,8 @@ impl Backend {
             Effect::CancelTyping => self.rust().typer.cancel(),
             Effect::OpenUrl(url) => native::open_url(&QString::from(&url)),
             Effect::HandOver(command) => {
-                platform::hand_over();
                 eprintln!("A newer Tessera is installed, handing over to {command}");
-                native::quit();
+                self.hand_over(command);
             }
             Effect::BindShortcut { shortcut, token } => self.bind_shortcut(shortcut, token),
             Effect::ApplyAutostart(enabled) => {
@@ -1015,6 +1015,29 @@ impl Backend {
         }
     }
 
+    fn hand_over(mut self: Pin<&mut Self>, command: String) {
+        if let Some(shortcut) = self.as_mut().rust_mut().shortcut.take() {
+            shortcut.stop();
+        }
+        let Some(connection) = self.rust().desktop.as_ref().map(Desktop::connection) else {
+            return;
+        };
+        let thread = self.qt_thread();
+        thread::spawn(move || {
+            let handed = platform::hand_over(&connection, &command);
+            let queued = thread.queue(move |backend| match handed {
+                Ok(()) => native::quit(),
+                Err(error) => {
+                    eprintln!("The newer Tessera did not start, this one stays: {error}");
+                    backend.drive(|controller| controller.keep_running(command));
+                }
+            });
+            if queued.is_err() {
+                eprintln!("Tessera is closing; the hand-over ended");
+            }
+        });
+    }
+
     fn bind_shortcut(mut self: Pin<&mut Self>, shortcut: Option<String>, token: u64) {
         if let Some(portal) = self.as_mut().rust_mut().shortcut.take() {
             portal.stop();
@@ -1043,7 +1066,7 @@ impl Backend {
     fn refresh_tray(self: Pin<&mut Self>) {
         let available = platform::tray_available();
         let state = self.rust().controller.tray_state(controller::epoch() as u64);
-        if !available || !self.rust().controller.settings.tray_icon {
+        if !available || !self.rust().controller.settings.tray_icon || self.rust().controller.handing_over() {
             platform::tray_hide();
             return;
         }

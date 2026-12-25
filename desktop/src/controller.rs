@@ -258,6 +258,8 @@ pub struct Controller {
     pending_capture: Option<PendingCapture>,
     pending_totp: Option<PendingTotp>,
     offering_totp: bool,
+    handing_over: bool,
+    refused_install: Option<String>,
     details_path: String,
     details_has_totp: bool,
     details_period: i32,
@@ -356,6 +358,8 @@ impl Controller {
             pending_capture: None,
             pending_totp: None,
             offering_totp: false,
+            handing_over: false,
+            refused_install: None,
             details_path: String::new(),
             details_has_totp: false,
             details_period: 30,
@@ -1722,10 +1726,27 @@ impl Controller {
 
     pub fn hand_over_if_idle(&mut self, newer: Option<String>) {
         if let Some(command) = newer
+            && self.refused_install.as_ref() != Some(&command)
             && !self.busy()
         {
+            self.handing_over = true;
             self.effects.push(Effect::HandOver(command));
         }
+    }
+
+    pub fn refuse_install(&mut self, tried: Option<String>) {
+        self.refused_install = tried;
+    }
+
+    pub fn handing_over(&self) -> bool {
+        self.handing_over
+    }
+
+    pub fn keep_running(&mut self, refused: String) {
+        self.handing_over = false;
+        self.refused_install = Some(refused);
+        self.shortcut_state.clear();
+        self.apply_shortcut();
     }
 
     pub fn typing_done(&mut self, typed: Result<(), crate::platform::TypeFailure>) {
@@ -2900,7 +2921,17 @@ impl Controller {
     }
 
     fn busy(&self) -> bool {
-        self.window.visible || self.typing_active || self.pending_value || self.reading_value || self.clipboard_value.is_some()
+        self.window.visible
+            || self.main.visible
+            || self.editor_main.is_some()
+            || self.editor_quick.is_some()
+            || self.pending_capture.is_some()
+            || self.pending_totp.is_some()
+            || self.typing_active
+            || self.pending_value
+            || self.reading_value
+            || self.clipboard_value.is_some()
+            || self.handing_over
     }
 
     fn ui(&mut self, update: Update) {
@@ -4258,10 +4289,20 @@ mod tests {
         };
         let mut fixture = Fixture::offline();
         assert!(handed(&mut fixture.controller));
+        assert!(fixture.controller.handing_over());
+        assert!(!handed(&mut fixture.controller), "one hand-over runs at a time");
+        fixture.controller.keep_running(newer().unwrap());
+        assert!(!fixture.controller.handing_over());
+        assert!(!handed(&mut fixture.controller), "a version that did not start is not tried again");
+        fixture.controller.hand_over_if_idle(Some("/nix/store/newest/bin/tessera-desktop".to_owned()));
+        assert!(fixture.controller.take_effects().iter().any(|effect| matches!(effect, Effect::HandOver(_))), "the next version is");
+        let mut fixture = Fixture::offline();
         fixture.controller.hand_over_if_idle(None);
         assert!(fixture.controller.take_effects().is_empty());
-        let busy: [fn(&mut Controller); 5] = [
+        let busy: [fn(&mut Controller); 7] = [
             |controller| controller.window.visible = true,
+            |controller| controller.main.visible = true,
+            |controller| controller.note_editor("main".into(), true, String::new()),
             |controller| controller.typing_active = true,
             |controller| controller.pending_value = true,
             |controller| controller.reading_value = true,

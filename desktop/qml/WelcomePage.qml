@@ -8,16 +8,20 @@ import "Files.js" as Files
 Item {
     id: welcomeRoot
     required property var main
+    property int outerMargin: 0
     property bool createHidden: false
     property string restorePath: ""
     property bool repeatLeft: false
     property bool hiddenRepeatLeft: false
     property bool tried: false
     property bool hiddenTried: false
-    readonly property int columnWidth: Math.min(width >= 1200 && height >= 800 ? 440 : 400, width - 2 * theme.spaceXxl)
+    readonly property bool split: width >= 820
+    readonly property int sideWidth: split ? Math.min(420, Math.round(width * 0.36)) : 0
+    readonly property int columnWidth: Math.min(width >= 1200 && height >= 800 ? 440 : 400, width - sideWidth - 2 * theme.spaceXxl)
     readonly property int framePadding: 32
-    readonly property bool framed: width >= columnWidth + 2 * framePadding + 2 * theme.spaceHuge && height >= 600
-    readonly property int topOffset: Math.max(welcomeLanguage.y + welcomeLanguage.height + theme.spaceS, Math.min(Math.round((height - 600) / 2), Math.round(height * 0.22)))
+    readonly property bool framed: !split && width >= columnWidth + 2 * framePadding + 2 * theme.spaceHuge
+    readonly property int topOffset: Math.max(welcomeLanguage.y + welcomeLanguage.height + theme.spaceS, Math.min(Math.round((height - (split ? 520 : 600)) / 2), Math.round(height * 0.22)))
+    readonly property int wantedHeight: Math.max(440, card.height + 2 * (welcomeLanguage.height + theme.spaceL + theme.spaceS))
     readonly property int strength: createPassword.text.length > 0 && main.api && main.api.passwordStrength ? main.api.passwordStrength(createPassword.text) : 0
 
     function goto(mode) {
@@ -121,10 +125,42 @@ Item {
 
     TesseraPalette { id: theme }
 
+    Rectangle {
+        objectName: "welcomeSide"
+        visible: welcomeRoot.split
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.margins: -welcomeRoot.outerMargin
+        anchors.rightMargin: 0
+        width: welcomeRoot.sideWidth
+        color: theme.base
+
+        ColumnLayout {
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: theme.spaceHuge + theme.spaceXxl
+            anchors.rightMargin: theme.spaceHuge + theme.spaceXxl
+            spacing: theme.spaceL
+            Mark { size: 64 }
+            Label { Layout.topMargin: theme.spaceM; text: qsTr("Tessera"); color: theme.windowText; font.pixelSize: theme.fontDisplay; font.weight: Font.DemiBold }
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: qsTr("Your passwords, encrypted on your own devices and synced between them directly.")
+                color: theme.placeholderText
+                font.pixelSize: theme.fontBody
+                lineHeight: 1.25
+            }
+        }
+    }
+
     Flickable {
         id: scroller
         objectName: "welcomeScroller"
         anchors.fill: parent
+        anchors.leftMargin: welcomeRoot.sideWidth
         contentWidth: width
         contentHeight: card.y + card.height + theme.spaceHuge
         clip: true
@@ -136,7 +172,7 @@ Item {
             id: card
             objectName: "welcomeCard"
             x: Math.round((scroller.width - width) / 2)
-            y: welcomeRoot.topOffset
+            y: welcomeRoot.split && main.welcomeMode === "choices" ? Math.max(welcomeRoot.topOffset, Math.round((scroller.height - height) / 2)) : welcomeRoot.topOffset
             width: welcomeRoot.columnWidth + (welcomeRoot.framed ? 2 * welcomeRoot.framePadding : 0)
             height: steps.implicitHeight + (welcomeRoot.framed ? 2 * welcomeRoot.framePadding : 0)
             radius: theme.radiusL
@@ -162,11 +198,13 @@ Item {
                     visible: main.welcomeMode === "choices"
                     Mark {
                         objectName: "welcomeMark"
+                        visible: !welcomeRoot.split
                         Layout.alignment: Qt.AlignHCenter
                         size: 56
                     }
                     Label {
                         objectName: "welcomeTitle"
+                        visible: !welcomeRoot.split
                         Layout.alignment: Qt.AlignHCenter
                         text: qsTr("Tessera")
                         color: theme.windowText
@@ -175,6 +213,7 @@ Item {
                     }
                     Label {
                         objectName: "welcomeSubtitle"
+                        visible: !welcomeRoot.split
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
@@ -182,7 +221,7 @@ Item {
                         color: theme.placeholderText
                         font.pixelSize: theme.fontBody
                     }
-                    Item { Layout.preferredHeight: theme.spaceS }
+                    Item { visible: !welcomeRoot.split; Layout.preferredHeight: theme.spaceS }
                     OverlayButton {
                         id: createButton
                         objectName: "welcomeCreateButton"

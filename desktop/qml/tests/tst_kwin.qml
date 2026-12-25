@@ -17,7 +17,7 @@ TestCase {
             handlers: [],
             connect: function(handler) { this.handlers.push(handler) },
             disconnect: function(handler) { this.handlers = this.handlers.filter(known => known !== handler) },
-            emit: function() { this.handlers.forEach(handler => handler()) }
+            emit: function(...values) { this.handlers.forEach(handler => handler(...values)) }
         }
     }
 
@@ -292,6 +292,25 @@ TestCase {
         const other = kwinWindow("other", "Open", "org.example.Editor", 555)
         kwin.handlers.added(other)
         compare(quick.keepAbove, true, "another app's window does not lower the overlay")
+    }
+
+    function test_a_centred_main_window_that_changes_its_size_stays_centred() {
+        const main = tesseraWindow("main", 880, false)
+        main.frameGeometry = { x: 2760, y: 514, width: 880, height: 452 }
+        runScript([main], 0)
+        const change = geometry => {
+            const before = main.frameGeometry
+            main.frameGeometry = geometry
+            main.frameGeometryChanged.emit(before)
+            return [main.frameGeometry.x, main.frameGeometry.y, main.frameGeometry.width, main.frameGeometry.height]
+        }
+        compare(change({ x: 2760, y: 514, width: 880, height: 620 }), [2760, 430, 880, 620], "a taller step grows both ways")
+        compare(change({ x: 2760, y: 430, width: 980, height: 660 }), [2710, 410, 980, 660], "the list after the setup stands in the middle too")
+        compare(change({ x: 1920, y: 40, width: 1280, height: 1400 }), [1920, 40, 1280, 1400], "a tiling script keeps its place")
+        compare(change({ x: 1920, y: 40, width: 1280, height: 700 }), [1920, 40, 1280, 700], "a window that was not centred is left alone")
+        main.frameGeometry = { x: 2760, y: 514, width: 880, height: 452 }
+        main.resize = true
+        compare(change({ x: 2760, y: 514, width: 900, height: 500 }), [2760, 514, 900, 500], "a person who drags the edge decides")
     }
 
     function test_only_the_quick_window_is_anchored_and_kept_out_of_the_taskbar() {

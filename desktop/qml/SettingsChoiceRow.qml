@@ -68,7 +68,7 @@ ColumnLayout {
                 readonly property string optionText: choiceRow.numeric ? String(modelData) : modelData[1]
                 readonly property bool chosen: choiceRow.currentValue === optionValue
                 objectName: choiceRow.prefix.length > 0 ? choiceRow.prefix + ":" + optionValue : ""
-                implicitWidth: Math.max(56, contentItem.implicitWidth + 18)
+                implicitWidth: Math.max(56, contentItem.implicitWidth + 2 * theme.spaceL)
                 compact: true
                 variant: chosen ? "selected" : "normal"
                 text: optionText

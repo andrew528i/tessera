@@ -1,5 +1,5 @@
 use std::collections::{BTreeSet, VecDeque};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -18,6 +18,7 @@ use zeroize::Zeroizing;
 
 use crate::camera::{Report, Trouble};
 use crate::client::{Client, Editable, Failure, Outcome, SECRET_FIELDS};
+use crate::extension::{self, Extension};
 use crate::icons::{self, WebsiteIcons};
 use crate::platform::shortcut as shortcuts;
 use crate::settings::{self, Settings};
@@ -146,6 +147,7 @@ enum PendingScreen {
     Trash,
     Health,
     Browsers,
+    Devices,
     History(String),
 }
 
@@ -2184,10 +2186,25 @@ impl Controller {
     }
 
     pub fn show_setup(&mut self) {
-        if self.settings.setup_done {
+        if self.settings.setup_done || !self.settings.closed_steps.is_empty() {
             self.settings.setup_done = false;
+            self.settings.closed_steps.clear();
             self.save_settings();
         }
+    }
+
+    pub fn close_step(&mut self, step: String) {
+        if crate::settings::STEPS.contains(&step.as_str()) && !self.settings.closed_steps.contains(&step) {
+            self.settings.closed_steps.push(step);
+            self.save_settings();
+        }
+    }
+
+    pub fn look_for_extension(&mut self) {
+        self.work(
+            || Ok(std::env::var_os("HOME").map_or(Extension::Unknown, |home| extension::look(Path::new(&home)))),
+            |controller, found: Outcome<Extension>| controller.show_screen("extension", &found.unwrap_or(Extension::Unknown)),
+        );
     }
 
     pub fn init_vault(&mut self, password: Zeroizing<String>, confirm: Zeroizing<String>, name: String, import_after: bool, hidden: Zeroizing<String>, hidden_confirm: Zeroizing<String>) {
@@ -2354,6 +2371,10 @@ impl Controller {
     }
 
     pub fn load_devices(&mut self) {
+        if self.locking || self.reading_value || self.loading_entries {
+            self.queue_screen(PendingScreen::Devices);
+            return;
+        }
         self.screen("devices", |client| serialize_all(client.devices()?));
     }
 
@@ -2982,6 +3003,7 @@ impl Controller {
             Some(PendingScreen::Trash) => self.load_trash(),
             Some(PendingScreen::Health) => self.load_health(),
             Some(PendingScreen::Browsers) => self.load_browsers(),
+            Some(PendingScreen::Devices) => self.load_devices(),
             Some(PendingScreen::History(path)) => self.load_history(path),
             None => {}
         }
@@ -4978,6 +5000,28 @@ mod tests {
         controller.details_answered(1, "/Work/Old".into(), true, Ok((Vec::new(), Vec::new(), secret("123456"), NOW + 30.0)));
         assert!(controller.reading_value);
         assert!(controller.take_effects().is_empty());
+    }
+
+    #[test]
+    fn devices_asked_for_while_another_page_loads_are_answered_after_it() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.load_browsers();
+        fixture.controller.load_devices();
+        let effects = fixture.settle();
+        assert_eq!(screens(&effects, "browsers"), [json!([])]);
+        assert_eq!(screens(&effects, "devices").len(), 1);
+        assert_eq!(screens(&effects, "devices")[0][0]["this"], true);
+    }
+
+    #[test]
+    fn a_closed_step_is_remembered_until_the_steps_are_shown_again() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.close_step("phone".into());
+        fixture.controller.close_step("phone".into());
+        fixture.controller.close_step("dance".into());
+        assert_eq!(fixture.controller.settings.closed_steps, ["phone"]);
+        fixture.controller.show_setup();
+        assert!(fixture.controller.settings.closed_steps.is_empty());
     }
 
     #[test]

@@ -96,7 +96,11 @@ Item {
                 Rectangle {
                     visible: main.devicesLoaded && !main.devicesFailed && main.devices.length > 0
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Math.max(64, Math.min(devicesList.contentHeight, page.height - 160))
+                    Layout.fillHeight: true
+                    Layout.alignment: Qt.AlignTop
+                    Layout.minimumHeight: 64
+                    Layout.preferredHeight: devicesList.contentHeight
+                    Layout.maximumHeight: Math.max(64, devicesList.contentHeight)
                     onHeightChanged: devicesList.forceLayout()
                     radius: theme.radiusM
                     color: theme.base
@@ -178,7 +182,6 @@ Item {
                         }
                     }
                 }
-                Item { Layout.fillHeight: true }
             }
 
             TesseraBusyIndicator {

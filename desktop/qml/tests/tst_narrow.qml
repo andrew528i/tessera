@@ -195,6 +195,9 @@ TestCase {
         fake.commit()
         main.height = 480
         settle()
+        main.handleScreen("devices", [{ "fingerprint": "self", "name": "Desk", "kind": "desktop", "this": true }])
+        fake.screenReady("browsers", "[]")
+        fake.screenReady("extension", "{\"state\":\"unknown\"}")
         const shown = () => ["phone", "browser", "import", "shortcut", "autostart"].filter(id => named("nextStep:" + id).visible)
         tryVerify(() => shown().length === 1, 3000, "the entries keep the room")
         main.height = 700
@@ -238,13 +241,13 @@ TestCase {
         wait(40)
         const column = named("settingsColumn")
         verify(column !== null, "settings column exists")
-        verify(column.width <= 681, "settings column keeps its maximum width: " + column.width)
+        verify(column.width <= 821, "settings column keeps its maximum width: " + column.width)
 
         main.selectSection("importExport")
         wait(40)
         const importView = named("mainImportExport")
         verify(importView !== null, "import view exists")
-        verify(importView.width <= 681, "import view uses the section page width: " + importView.width)
+        verify(importView.width <= 821, "import view uses the section page width: " + importView.width)
 
         main.selectSection("passwords")
         main.selectEntry("/Work/GitHub")

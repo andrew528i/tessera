@@ -7,6 +7,7 @@ Rectangle {
     required property var main
     readonly property bool rail: main.width < 900
     readonly property bool attention: main.status.unlocked === true && (!!main.status.syncError || main.status.recovery === true || main.status.newerFormat === true)
+    readonly property int fullWidth: Math.max(228, Math.min(280, Math.ceil(main.sectionNames.reduce((widest, section) => Math.max(widest, sectionMetrics.advanceWidth(section[1])), 0)) + 2 * theme.spaceXl + 3 * theme.spaceL + 18))
     color: theme.base
     border.width: 0
 
@@ -24,16 +25,17 @@ Rectangle {
     }
 
     TesseraPalette { id: theme }
+    FontMetrics { id: sectionMetrics; font.pixelSize: theme.fontBody; font.weight: Font.DemiBold }
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: main.width < 980 ? theme.spaceS : theme.spaceXl
+        anchors.margins: sidebar.rail ? theme.spaceS : theme.spaceXl
         spacing: main.height < 560 ? theme.spaceXs : theme.spaceS
 
         RowLayout {
-            Layout.leftMargin: sidebar.rail ? (sidebar.width - 2 * theme.spaceS - 14) / 2 : theme.spaceM
-            Layout.topMargin: theme.spaceXs
-            Layout.bottomMargin: theme.spaceS
+            Layout.leftMargin: sidebar.rail ? (sidebar.width - 2 * theme.spaceS - 14) / 2 : theme.spaceL
+            Layout.topMargin: sidebar.rail ? theme.spaceL : theme.spaceXs
+            Layout.preferredHeight: theme.controlHeight
             spacing: theme.spaceM
             Mark {
                 objectName: "sidebarMark"
@@ -132,6 +134,8 @@ Rectangle {
         Item {
             visible: !sidebar.rail
             Layout.fillWidth: true
+            Layout.leftMargin: theme.spaceL
+            Layout.rightMargin: theme.spaceL
             Layout.preferredHeight: statusLabel.implicitHeight
             Label {
                 id: statusLabel
@@ -155,6 +159,7 @@ Rectangle {
 
         GridLayout {
             Layout.fillWidth: !sidebar.rail
+            Layout.leftMargin: sidebar.rail ? 0 : theme.spaceXxs
             Layout.alignment: sidebar.rail ? Qt.AlignHCenter : Qt.AlignLeft
             columns: sidebar.rail ? 1 : 3
             columnSpacing: theme.spaceS

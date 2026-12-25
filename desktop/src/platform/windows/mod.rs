@@ -14,12 +14,13 @@ use std::path::PathBuf;
 use std::ptr;
 use std::sync::Arc;
 
-use windows_sys::Win32::Foundation::ERROR_BUFFER_OVERFLOW;
+use windows_sys::Win32::Foundation::{ERROR_BUFFER_OVERFLOW, ERROR_SUCCESS};
 use windows_sys::Win32::NetworkManagement::IpHelper::{
     GAA_FLAG_SKIP_ANYCAST, GAA_FLAG_SKIP_DNS_SERVER, GAA_FLAG_SKIP_MULTICAST, GetAdaptersAddresses, IF_TYPE_PPP, IF_TYPE_PROP_VIRTUAL, IF_TYPE_TUNNEL, IP_ADAPTER_ADDRESSES_LH,
 };
 use windows_sys::Win32::NetworkManagement::Ndis::IfOperStatusUp;
 use windows_sys::Win32::Networking::WinSock::AF_UNSPEC;
+use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
 use windows_sys::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
 
 use super::{Event, SINK, Sink};
@@ -27,6 +28,7 @@ use super::{Event, SINK, Sink};
 pub use target::still_active;
 pub use typing::Typer;
 
+const THEME: &str = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
 const APP: &str = "dev.panzer.tessera.Desktop";
 pub const DEFAULT_SHORTCUT: &str = "Super+Shift+K";
 
@@ -82,7 +84,10 @@ pub fn import_totp(uri: &str) -> Result<(), String> {
 }
 
 pub fn system_dark() -> Option<bool> {
-    None
+    let (mut light, mut size) = (0u32, size_of::<u32>() as u32);
+    let (key, name) = (tessera_core::windows::wide(THEME), tessera_core::windows::wide("AppsUseLightTheme"));
+    let status = unsafe { RegGetValueW(HKEY_CURRENT_USER, key.as_ptr(), name.as_ptr(), RRF_RT_REG_DWORD, ptr::null_mut(), ptr::from_mut(&mut light).cast(), &mut size) };
+    (status == ERROR_SUCCESS).then_some(light == 0)
 }
 
 pub fn tried_install() -> Option<String> {

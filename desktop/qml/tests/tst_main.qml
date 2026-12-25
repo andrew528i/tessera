@@ -1356,7 +1356,7 @@ TestCase {
     }
 
     function shownKeys(text) {
-        return Qt.platform.os === "windows" ? text.replace("Super+", "Win+") : text
+        return text.replace(/Super\+(Shift\+|Ctrl\+)?P/, keys => Shown.combination(keys))
     }
 
     function test_every_shortcut_state_is_one_readable_sentence_with_the_right_action() {
@@ -1403,7 +1403,7 @@ TestCase {
         compare(Shown.hint("Ctrl+Enter", true), "⌘↩")
         compare(Shown.hint("Copy", true), "Copy")
         compare(Shown.combination("Super+Ctrl+P", true), "⌃⌘P")
-        compare(Shown.combination("Super+Ctrl+P", false), shownKeys("Super+Ctrl+P"))
+        compare(Shown.combination("Super+Ctrl+P", false), Qt.platform.os === "windows" ? "Win+Ctrl+P" : "Super+Ctrl+P")
         compare(Shown.combination("", true), "")
         compare(Shown.recorded(true, false, false, true, false), "Super+Shift+")
         compare(Shown.recorded(true, false, false, true, true), "Ctrl+Shift+", "Qt calls the Control key of a Mac Meta")
@@ -1471,7 +1471,8 @@ TestCase {
         compare(named("shortcutValue").text, shownKeys("Super+Ctrl+P"), "the recorder spells the logo key Super")
         keyClick(Qt.Key_P, Qt.ControlModifier)
         keyClick(Qt.Key_Enter)
-        compare(fake.last("setShortcut"), ["setShortcut", "Ctrl+P"])
+        const kept = Qt.platform.os === "osx" ? "Super+P" : "Ctrl+P"
+        compare(fake.last("setShortcut"), ["setShortcut", kept])
         verify(!main.recordingShortcut)
         fake.prefs = Object.assign({}, fake.prefs, { "shortcutState": "bound", "shortcutActive": "Ctrl+P" })
         fake.commit()
@@ -1485,7 +1486,7 @@ TestCase {
         keyClick(Qt.Key_K, Qt.AltModifier)
         keyClick(Qt.Key_Escape)
         verify(!main.recordingShortcut)
-        compare(fake.last("setShortcut"), ["setShortcut", "Ctrl+P"], "escape keeps the old shortcut")
+        compare(fake.last("setShortcut"), ["setShortcut", kept], "escape keeps the old shortcut")
         press("shortcutChange")
         settle()
         press("shortcutRemove")
@@ -2048,14 +2049,26 @@ TestCase {
         verify(fake.last("markBackgroundNotified") !== null)
     }
 
+    function answerSteps(devices, browsers, extension) {
+        main.handleScreen("devices", [{ "fingerprint": "self", "name": "Desk", "kind": "desktop", "this": true }].concat(devices))
+        fake.screenReady("browsers", JSON.stringify(browsers))
+        fake.screenReady("extension", JSON.stringify(extension))
+        settle()
+    }
+
+    function shownSteps() {
+        return ["phone", "browser", "import", "shortcut", "autostart"].filter(id => named("nextStep:" + id).visible)
+    }
+
     function test_next_steps_lead_to_the_page_of_each_step() {
         fake.prefs = Object.assign({}, fake.prefs, { "setupDone": false, "shortcutState": "off", "shortcutReason": "", "autostart": false, "autostartManaged": false })
         fake.commit()
         main.setEntries([], [])
-        fake.screenReady("browsers", "[]")
+        answerSteps([], [], { "state": "unknown" })
         for (const [step, section] of [["phone", "devices"], ["browser", "settings"], ["import", "importExport"]]) {
             main.selectSection("passwords")
             settle()
+            answerSteps([], [], { "state": "unknown" })
             press("nextStepAction:" + step)
             settle()
             compare(main.section, section, step)
@@ -2068,7 +2081,7 @@ TestCase {
         verify(main.creatingEntry && !named("nextSteps").visible, "the editor gets the whole height for the first entry")
         main.cancelEditor()
         settle()
-        verify(named("nextSteps").visible, "the card is back after the editor")
+        tryVerify(() => named("nextSteps").visible, 3000, "the card is back after the editor")
         press("nextStepAction:phone")
         verify(main.addDeviceOpen, "the code for the phone opens at once")
         main.closeAddDevice(true)
@@ -2081,9 +2094,19 @@ TestCase {
         verify(fake.last("loadBrowsers") !== null, "the card learns whether a browser is paired")
         fake.screenReady("browsers", "[]")
         settle()
-        verify(named("nextSteps").visible, "the card is offered " + JSON.stringify(main.settings))
+        verify(!named("nextSteps").visible, "nothing is offered before every answer is there")
+        answerSteps([{ "fingerprint": "p", "name": "Pixel", "kind": "mobile" }], [], { "state": "missing" })
+        tryVerify(() => named("nextSteps").visible, 3000, "the card is offered " + JSON.stringify(main.settings))
         compare(named("nextStepsTitle").text, "Next steps")
-        verify(named("nextStep:browser").visible, "no paired browser, so the extension is offered")
+        compare(shownSteps(), ["browser", "shortcut", "autostart"], "a vault with a phone is not offered one")
+        const texts = () => descendants(named("nextStep:browser")).map(item => item.text).filter(text => text)
+        verify(texts().indexOf("Install the Tessera extension for Firefox or Brave.") >= 0, JSON.stringify(texts()))
+        fake.screenReady("extension", JSON.stringify({ "state": "unknown" }))
+        settle()
+        verify(!texts().some(text => /install/i.test(text)), "an unknown state claims nothing: " + JSON.stringify(texts()))
+        fake.screenReady("extension", JSON.stringify({ "state": "installed", "browsers": ["Firefox", "Brave"] }))
+        settle()
+        verify(texts().indexOf("Connect") >= 0 && texts().some(text => text.indexOf("is in Firefox, Brave.") > 0), JSON.stringify(texts()))
         fake.screenReady("browsers", "[{\"id\": \"1\", \"name\": \"Firefox\"}]")
         settle()
         verify(!named("nextStep:browser").visible, "a paired browser is not offered again")
@@ -2121,6 +2144,93 @@ TestCase {
         verify(pane.mapToItem(main.contentItem, 0, pane.height).y <= main.contentItem.height + 0.5, "the pane stays inside the window")
         const details = named("mainDetails")
         verify(details.mapToItem(pane, 0, 0).y <= 24, "details start at the top of the pane, not lower")
+    }
+
+    function test_next_steps_close_one_by_one_and_leave_room_for_the_entries() {
+        fake.prefs = Object.assign({}, fake.prefs, { "setupDone": false, "shortcutState": "off", "shortcutReason": "", "autostart": false, "autostartManaged": false })
+        fake.commit()
+        main.setEntries([], [])
+        answerSteps([{ "fingerprint": "l", "name": "Laptop", "kind": "desktop" }], [], { "state": "unknown" })
+        tryVerify(() => shownSteps().length > 0, 3000)
+        compare(shownSteps(), ["phone", "browser", "import"], "computers alone still lack a phone, and three steps are enough at a time")
+        verify(named("nextStepClose:phone").Accessible.name.indexOf("Add your phone") > 0, named("nextStepClose:phone").Accessible.name)
+        press("nextStepClose:phone")
+        press("nextStepClose:browser")
+        settle()
+        compare(fake.count("closeStep"), 1, "a second click that lands on the next step closes nothing")
+        compare(shownSteps(), ["browser", "import", "shortcut"])
+        main.setEntries(Array.from({ "length": 20 }, (_, index) => Object.assign({}, entries()[0], { "title": "Entry " + index, "path": "/Entry " + index })), [])
+        settle()
+        compare(shownSteps(), ["browser", "shortcut", "autostart"])
+        main.width = 980
+        main.height = 660
+        const list = named("mainEntryList")
+        tryVerify(() => list.height >= 5 * 50, 3000, "five entries stay visible")
+        wait(300)
+        verify(list.height >= 5 * 50, "five entries stay visible: " + list.height)
+        const card = named("nextSteps")
+        mouseMove(card, 40, 10)
+        fake.screenReady("browsers", "[{\"id\": \"1\", \"name\": \"Firefox\"}]")
+        settle()
+        verify(named("nextStep:browser").visible && !named("nextStepAction:browser").enabled, "a finished step stays in place under the pointer")
+        mouseMove(list, 40, list.height - 10)
+        tryVerify(() => !named("nextStep:browser").visible, 3000, "and goes once the pointer is elsewhere")
+        for (const step of ["shortcut", "autostart"]) {
+            wait(450)
+            press("nextStepClose:" + step)
+        }
+        tryVerify(() => !card.visible, 3000, "the card goes with its last step")
+        main.selectSection("settings")
+        settle()
+        press("settingsShowSetup")
+        compare(fake.last("showSetup"), ["showSetup"], "the steps closed one by one can be shown again")
+    }
+
+    function test_every_page_has_the_same_margins_at_every_width() {
+        const all = [["passwords", "passwordsView"], ["devices", "devicesView"], ["health", "healthView"], ["activity", "mainActivity"], ["importExport", "mainImportExport"], ["trash", "trashView"], ["settings", "settingsView"]]
+        for (const width of [600, 720, 880, 980, 1200]) {
+            main.width = width
+            settle()
+            const side = named("sidebar").width
+            for (const [section, name] of all) {
+                main.selectSection(section)
+                settle()
+                const page = named(name)
+                const start = page.mapToItem(main.contentItem, 0, 0)
+                compare(start.y, 16, section + " starts 16 px under the edge at " + width)
+                compare(main.height - start.y - page.height, 16, section + " ends 16 px above the edge at " + width)
+                verify(start.x - side >= 16 && main.width - start.x - page.width >= 16, section + " keeps its side margins at " + width)
+                if (width <= 980) verify(Math.abs(start.x - side - 16) <= 1, section + " fills the width at " + width + ": " + (start.x - side))
+            }
+        }
+        main.selectSection("devices")
+        main.handleScreen("devices", Array.from({ "length": 20 }, (_, index) => ({ "fingerprint": "f" + index, "name": "Device " + index, "kind": "mobile", "this": index === 0 })))
+        settle()
+        const list = named("devicesList")
+        compare(Math.round(main.height - list.mapToItem(main.contentItem, 0, list.height).y), 16, "a long list reaches down to the margin")
+    }
+
+    function test_a_window_that_was_only_set_up_gets_the_list_size_after_joining() {
+        const newFake = Qt.createComponent(Qt.resolvedUrl("FakeBackend.qml")).createObject(null)
+        newFake.info = Object.assign({}, newFake.info, { "vault": false, "unlocked": false })
+        const fresh = Qt.createComponent(Qt.resolvedUrl("../MainWindow.qml")).createObject(null, { "api": newFake })
+        fresh.reloadStatus()
+        fresh.welcomeMode = "join"
+        fresh.handleScreen("join", { "stage": "joined", "link": null, "host": "Pixel 9", "note": null })
+        waitForPolish(fresh)
+        tryCompare(fresh, "height", fresh.setupHeight, 3000)
+        const wantedWidth = Math.min(fresh.afterSetup.width, fresh.screen.desktopAvailableWidth - 48)
+        const wantedHeight = Math.min(fresh.afterSetup.height, fresh.screen.desktopAvailableHeight - 48)
+        newFake.info = Object.assign({}, newFake.info, { "vault": true, "unlocked": false, "joinedThrough": "Pixel 9" })
+        fresh.reloadStatus()
+        tryCompare(fresh, "width", fresh.compactWidth, 3000, "the locked window is small")
+        newFake.info = Object.assign({}, newFake.info, { "unlocked": true })
+        fresh.reloadStatus()
+        tryCompare(fresh, "width", wantedWidth, 3000, "unlocking opens the list at its own size, not at the size of the setup")
+        compare(fresh.height, wantedHeight)
+        fresh.close()
+        fresh.destroy()
+        newFake.destroy()
     }
 
     function test_a_code_is_replaced_before_it_expires() {
@@ -2173,9 +2283,20 @@ TestCase {
         verify(sidebar !== null && status !== null && mark !== null, "the sidebar header and status are shown")
         verify(sections.length > 0, "the sidebar sections are shown")
         const statusX = status.mapToItem(sidebar, 0, 0).x
-        compare(statusX, sections[0].mapToItem(sidebar, 0, 0).x, "the status line shares the content edge with the sections")
-        const markX = mark.mapToItem(sidebar, 0, 0).x
-        verify(statusX < markX, "the status line sits on the content edge, not under the title beside the mark: " + statusX + " vs " + markX)
+        const glyphs = descendants(sections[0]).filter(item => typeof item.name === "string" && item.size === 16)
+        compare(glyphs.length, 1)
+        compare(statusX, glyphs[0].mapToItem(sidebar, 0, 0).x, "the status line starts on the line of the section icons")
+        compare(mark.mapToItem(sidebar, 0, 0).x, statusX, "and so does the mark")
+    }
+
+    function test_the_sidebar_shows_every_section_name_in_full() {
+        for (const width of [900, 980, 1200]) {
+            main.width = width
+            settle()
+            const labels = descendants(named("sidebar")).filter(item => item.objectName === "sectionLabel")
+            compare(labels.length, 7)
+            compare(labels.filter(label => label.truncated).map(label => label.text), [], "no name is cut at " + width)
+        }
     }
 
     function test_a_device_that_is_switched_off_is_a_quiet_line_and_a_real_failure_is_red() {
@@ -2399,14 +2520,14 @@ TestCase {
         const addHint = findChild(add, "buttonHintLoader")
         tryVerify(() => addHint.item && addHint.item.opened, 3000)
         compare(findChild(addHint.item.contentItem, "hintLabel").text, "New entry")
-        compare(findChild(addHint.item.contentItem, "hintKeys").text, "Ctrl+N")
+        compare(findChild(addHint.item.contentItem, "hintKeys").text, Shown.hint("Ctrl+N"))
         compare(add.Accessible.description, "Ctrl+N")
         const lock = named("sidebarLockButton")
         mouseMove(lock, lock.width / 2, lock.height / 2)
         verify(!addHint.active, "the hint leaves with the pointer")
         const lockHint = findChild(lock, "buttonHintLoader")
         tryVerify(() => lockHint.item && lockHint.item.opened, 3000)
-        compare(findChild(lockHint.item.contentItem, "hintKeys").text, "Ctrl+L")
+        compare(findChild(lockHint.item.contentItem, "hintKeys").text, Shown.hint("Ctrl+L"))
         const sync = named("sidebarSyncButton")
         mouseMove(sync, sync.width / 2, sync.height / 2)
         const syncHint = findChild(sync, "buttonHintLoader")
@@ -2749,7 +2870,7 @@ TestCase {
     function test_every_settings_label_starts_on_the_same_x() {
         main.selectSection("settings")
         settle()
-        const labels = ["Shortcut", "Start at login", "Show icon in the tray", "Language", "Quit Tessera", "Lock after", "Lock when the screen locks or the computer sleeps", "Clear copied passwords after", "Change master password"]
+        const labels = ["Shortcut", "Start at login", Qt.platform.os === "osx" ? "Show icon in the menu bar" : "Show icon in the tray", "Language", "Quit Tessera", "Lock after", "Lock when the screen locks or the computer sleeps", "Clear copied passwords after", "Change master password"]
         let expected = -1
         for (const text of labels) {
             let found = null
@@ -3398,7 +3519,7 @@ TestCase {
     }
 
     function test_partially_visible_group_chips_elide_inside_the_strip() {
-        main.width = 800
+        main.width = 760
         const groups = []
         for (let index = 0; index < 10; ++index) {
             groups.push("Group " + index)
@@ -3855,6 +3976,21 @@ TestCase {
             heights[mode] = fresh.height
         }
         verify(heights.join > heights.create && heights.create > heights.restore, JSON.stringify(heights))
+        fresh.welcomeMode = "restore"
+        waitForPolish(fresh)
+        tryCompare(fresh, "height", heights.restore, 3000)
+        wait(600)
+        const restoreCard = findChild(fresh, "welcomeCard")
+        const barEnd = findChild(fresh, "welcomeLanguage").y + findChild(fresh, "welcomeLanguage").height
+        const restoreTop = restoreCard.y
+        if (findChild(fresh, "welcome").split) compare(restoreTop - barEnd, fresh.height - restoreTop - restoreCard.height, "the space above and below the block is even")
+        findChild(fresh, "welcome").restorePath = "/backups/vault.tessera"
+        fresh.wizardError = "Wrong password"
+        fresh.wizardField = "password"
+        waitForPolish(fresh)
+        wait(50)
+        compare([restoreCard.y, fresh.height], [restoreTop, heights.restore], "an error moves neither the title nor the window")
+        fresh.wizardError = ""
         fresh.welcomeMode = "create"
         waitForPolish(fresh)
         tryCompare(fresh, "height", fresh.setupHeight, 3000)
@@ -3869,7 +4005,8 @@ TestCase {
         waitForPolish(fresh)
         tryCompare(fresh, "height", fresh.setupHeight, 3000)
         const card = findChild(fresh, "welcomeCard")
-        verify(Math.abs(card.y + card.height / 2 - fresh.height / 2) <= 1, "a short step stands in the middle of its small window")
+        const bar = findChild(fresh, "welcomeLanguage").y + findChild(fresh, "welcomeLanguage").height
+        verify(!findChild(fresh, "welcome").split || Math.abs(card.y - bar - (fresh.height - card.y - card.height)) <= 1, "a short step has the same space above and below it")
         fresh.handleScreen("join", { "stage": "waiting", "link": "tessera://join", "expires": 1, "host": null, "note": null, "detail": null, "complete": false, "reached": null })
         waitForPolish(fresh)
         tryCompare(fresh, "height", heights.join, 3000)
@@ -3895,6 +4032,7 @@ TestCase {
     function test_every_setup_step_keeps_one_width_and_one_top_at_any_window_size() {
         fake.info = Object.assign({}, fake.info, { "vault": false, "unlocked": false })
         main.reloadStatus()
+        settle()
         for (const size of [[520, 660], [360, 480], [700, 1400], [1920, 1080]]) {
             main.width = size[0]
             main.height = size[1]
@@ -3944,6 +4082,14 @@ TestCase {
         main.width = 980
         main.height = 660
         settle()
+    }
+
+    function test_every_choice_in_the_settings_shows_its_whole_name() {
+        main.selectSection("settings")
+        settle()
+        const names = descendants(named("settingsView")).filter(item => item.visible && item.truncated !== undefined && item.text.length > 0)
+        verify(names.length > 20, "the settings are shown: " + names.length)
+        compare(names.filter(item => item.truncated).map(item => item.text), [], "no name is cut")
     }
 
     function test_nothing_in_a_setup_step_is_wider_than_its_column() {

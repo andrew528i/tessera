@@ -22,6 +22,7 @@ QtObject {
         "trayIcon": true,
         "language": "system",
         "setupDone": true,
+        "closedSteps": [],
         "backgroundNotified": true,
         "lockAfter": 1440,
         "lockOnScreenLock": true,
@@ -197,7 +198,9 @@ QtObject {
     function setTheme(theme) { prefs.theme = theme; record("setTheme", [theme]); commit() }
     function applyThemeDark(dark) { appliedThemeDark = dark; record("applyThemeDark", [dark]) }
     function dismissSetup() { prefs.setupDone = true; record("dismissSetup"); commit() }
-    function showSetup() { prefs.setupDone = false; record("showSetup"); commit() }
+    function showSetup() { prefs.setupDone = false; prefs.closedSteps = []; record("showSetup"); commit() }
+    function closeStep(step) { prefs.closedSteps = prefs.closedSteps.concat([step]); record("closeStep", [step]); commit() }
+    function lookForExtension() { record("lookForExtension") }
     function passwordStrength(text) { return text.length >= 20 ? 4 : text.length >= 12 ? 3 : text.length >= 10 ? 2 : 1 }
     function setListen(enabled, temporary) { record("setListen", [enabled, !!temporary]) }
     function joinStart() { record("joinStart") }

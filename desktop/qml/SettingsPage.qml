@@ -58,6 +58,7 @@ Item {
     Timer { interval: 1500; repeat: true; running: settingsRoot.visible && settingsRoot.permissions.length > 0; onTriggered: settingsRoot.readPermissions() }
 
     readonly property var flick: settingsScroll.contentItem
+    readonly property bool stepsHidden: main.settings.setupDone === true || (main.settings.closedSteps || []).length > 0
     property bool hiddenOpen: false
     property bool browsersOpen: false
 
@@ -339,10 +340,10 @@ Item {
                     trailing: "▾"
                     onClicked: languageMenu.popup(languagePicker, languagePicker.width - languageMenu.width, languagePicker.height)
                 }
-                SettingsDivider { visible: main.settings.setupDone === true }
+                SettingsDivider { visible: settingsRoot.stepsHidden }
                 SettingsActionRow {
                     objectName: "settingsShowSetup"
-                    visible: main.settings.setupDone === true
+                    visible: settingsRoot.stepsHidden
                     iconName: "check"
                     text: qsTr("Show next steps")
                     trailing: ""

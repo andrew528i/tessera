@@ -24,6 +24,7 @@ Window {
     property var status: ({})
     property var entries: []
     property var groupPaths: []
+    property bool entriesLoaded: false
     property var currentGroup: ""
     property string searchText: ""
     property string selectedPath: ""
@@ -192,7 +193,11 @@ Window {
     function fitSetup() {
         if (setup && setupUntouched() && height !== setupHeight && (setupStepTimer.running || !welcome.fits)) {
             setupSize = Qt.size(width, setupHeight)
-            resizeCentred(width, setupHeight)
+            if (setupStepTimer.running) {
+                resizeCentred(width, setupHeight)
+            } else {
+                resizeTo(width, setupHeight)
+            }
             setupSettleTimer.restart()
         }
     }
@@ -226,9 +231,18 @@ Window {
     function leaveSetup() {
         const untouched = setupUntouched()
         setupSize = Qt.size(0, 0)
-        if (untouched && !locked) {
+        if (untouched) {
             const room = Screen.desktopAvailableWidth > 0 ? Qt.size(Screen.desktopAvailableWidth - 2 * theme.spaceHuge, Screen.desktopAvailableHeight - 2 * theme.spaceHuge) : afterSetup
-            resizeCentred(Math.min(afterSetup.width, room.width), Math.min(afterSetup.height, room.height))
+            const newWidth = Math.min(afterSetup.width, room.width)
+            const newHeight = Math.min(afterSetup.height, room.height)
+            if (locked) {
+                roomyX = x + Math.round((width - newWidth) / 2)
+                roomyY = y + Math.round((height - newHeight) / 2)
+                roomyWidth = newWidth
+                roomyHeight = newHeight
+            } else {
+                resizeCentred(newWidth, newHeight)
+            }
         }
         Qt.callLater(fitToLock)
     }
@@ -472,15 +486,6 @@ Window {
         main.height = compactHeight
         reloadSettings()
         reloadStatus()
-        if (setup) {
-            afterSetup = Qt.size(roomyWidth, roomyHeight)
-            roomyWidth = 0
-            roomyHeight = 0
-            compact = false
-            main.width = setupWidth
-            main.height = setupHeight
-            setupSize = Qt.size(setupWidth, setupHeight)
-        }
     }
 
     onClosing: function(close) {
@@ -730,6 +735,7 @@ Window {
         selectedPaths = []
         entries = []
         groupPaths = []
+        entriesLoaded = false
         historyVersions = []
         historyError = ""
         devices = []
@@ -821,6 +827,7 @@ Window {
     function setEntries(list, groups) {
         entries = list.map(entry => Object.assign({ "tags": "", "sites": "", "iconQuality": 0 }, entry))
         groupPaths = groups !== undefined && groups !== null ? groups : []
+        entriesLoaded = true
         const built = Groups.buildGroups(entries, groupPaths, ungrouped)
         if (pendingGroupSelect.length > 0 && built.groups.indexOf(pendingGroupSelect) >= 0) {
             currentGroup = pendingGroupSelect
@@ -1898,9 +1905,9 @@ Window {
             objectName: "sidebar"
             main: main
             visible: main.status.known && !!main.status.vault && main.status.unlocked === true && !(main.section === "importExport" && importExportPage.view.onboarding)
-            Layout.preferredWidth: rail ? 52 : 228
-            Layout.minimumWidth: rail ? 52 : 228
-            Layout.maximumWidth: 228
+            Layout.preferredWidth: rail ? 52 : fullWidth
+            Layout.minimumWidth: rail ? 52 : fullWidth
+            Layout.maximumWidth: fullWidth
             Layout.fillHeight: true
         }
 
@@ -1910,7 +1917,7 @@ Window {
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: main.setup ? 0 : main.width < 980 ? theme.spaceS : theme.spaceXxl
+                anchors.margins: main.setup ? 0 : main.locked ? theme.spaceS : theme.spaceXxl
                 spacing: theme.spaceL
 
                 WelcomePage {

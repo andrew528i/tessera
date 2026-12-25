@@ -77,6 +77,7 @@ unsafe extern "system" fn received(window: HWND, message: u32, first: WPARAM, se
     }
     if message == WM_SETTINGCHANGE {
         report_motion();
+        send(Event::SystemDark(super::system_dark()));
     }
     unsafe { DefWindowProcW(window, message, first, second) }
 }

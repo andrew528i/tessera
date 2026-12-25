@@ -191,7 +191,7 @@
     "message": "No se puede contactar con Tessera"
   },
   "missingBody": {
-    "message": "Este navegador aún no está conectado con la aplicación Tessera. La guía explica cómo conectarlo."
+    "message": "Abre Tessera una vez en este ordenador y vuelve aquí. Si sigue igual, la guía te ayudará."
   },
   "notRunningTitle": {
     "message": "El demonio Tessera no se está ejecutando"

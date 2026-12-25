@@ -18,8 +18,11 @@
   const HELD_MILLIS = 30000;
   const HELD_POLL_MILLIS = 400;
   const SEEN_MILLIS = 1500;
+  const SCAN_MILLIS = 400;
   const CODE_BOXES = 4;
-  const MOST_LOST = 3;
+  const MOST_CHANGES = 200;
+  const REACTIONS = { second: 15, visit: 600 };
+  const SCAN_SHARE = 10;
   const FRAME_EDGE = 16;
   const LIKELY = /pass|login|log-in|signin|sign-in|user|email|e-mail|mail|account|ident|phone|otp|one-time|2fa|code|card|cc-|cvc|cvv|csc|expir|логин|почт|пароль|карт|passwort|kennwort|benutzer|correo|contraseña|tarjeta|mot de passe|identifiant|carte|utente|carta|hasło|karta|senha|cartão|パスワード|メール|カード/i;
   globalThis.tesseraRetire?.();
@@ -85,7 +88,8 @@
     highlighted: false,
     queued: [],
     menuHeight: 0,
-    lost: 0,
+    resting: false,
+    scanMillis: 0,
     notice: null,
     noticeId: null,
     noticeTimer: 0,
@@ -96,6 +100,7 @@
   const dismissed = new WeakSet();
   const presented = new WeakSet();
   const listening = new WeakSet();
+  const reactions = { recent: [], count: 0 };
   const heard = new WeakSet();
 
   function offerFor(role, reply) {
@@ -154,7 +159,9 @@
     }
     state.scanning = true;
     try {
+      const began = performance.now();
       const page = tesseraPage("describe");
+      state.scanMillis = performance.now() - began;
       if (page.signature === state.signature && !force) {
         return;
       }
@@ -162,6 +169,7 @@
       state.judged = wording(page);
       const elements = tesseraPage("elements");
       elements.forEach(listenAround);
+      state.elements = elements;
       if (!page.form.fields.length || !worthAsking(page.form)) {
         state.planned = [];
         state.offers.clear();
@@ -177,7 +185,11 @@
       state.locked = Boolean(reply?.locked);
       state.lockedOffered &&= state.locked;
       state.planned = (reply?.roles ?? []).map((role, index) => ({ index, role, offer: offerFor(role, reply), explains: explains(role, reply) })).filter((plan) => plan.role);
-      remap(elements);
+      if (elements.every((element) => element.isConnected)) {
+        remap(elements);
+      } else {
+        refresh();
+      }
       const active = deepActive();
       if (active && state.offers.has(active)) {
         if (reply?.coding) {
@@ -319,6 +331,34 @@
     closeMenu();
   }
 
+  function react() {
+    if (state.resting) {
+      return false;
+    }
+    const now = performance.now();
+    reactions.recent = [...reactions.recent.filter((at) => now - at < 1000), now];
+    reactions.count += 1;
+    if (reactions.recent.length <= REACTIONS.second && reactions.count <= REACTIONS.visit) {
+      return true;
+    }
+    state.resting = true;
+    observer.disconnect();
+    clearTimeout(timer);
+    first = 0;
+    closeMenu();
+    return false;
+  }
+
+  function wake() {
+    reactions.recent = [];
+    reactions.count = 0;
+    if (state.resting) {
+      state.resting = false;
+      observe();
+      scan(true);
+    }
+  }
+
   function presentable(field) {
     return document.hasFocus() && !presented.has(field) && !globalThis.tesseraTypedFields?.has(field);
   }
@@ -342,6 +382,9 @@
     state.lockedOffered ||= state.locked;
     if (!state.asked) {
       presented.add(field);
+      if (!react()) {
+        return;
+      }
     }
     openMenu(false);
   }
@@ -446,7 +489,6 @@
 
   function mount(token) {
     state.token = token;
-    state.lost = 0;
     const menu = document.createElement("iframe");
     menu.src = `${runtime.getURL("menu.html")}#${token}`;
     menu.title = "Tessera";
@@ -650,6 +692,9 @@
       return;
     }
     const user = byUser(target);
+    if (!aimed(target) && !react()) {
+      return;
+    }
     if (state.field !== target) {
       closeMenu();
       state.highlightKey = null;
@@ -755,6 +800,7 @@
     if (target === host || event.composedPath().includes(host)) {
       return;
     }
+    wake();
     activated(target);
     gesture.target = target;
     gesture.at = performance.now();
@@ -778,6 +824,7 @@
     if (!event.isTrusted) {
       return;
     }
+    wake();
     if (event.key === "Tab") {
       gesture.tabbed = performance.now();
       return;
@@ -932,28 +979,32 @@
   let first = 0;
   const observer = new MutationObserver((changes) => {
     if (state.menu && !host.isConnected) {
-      state.lost += 1;
-      if (state.lost > MOST_LOST) {
-        dismiss();
-      } else {
+      if (react()) {
         attach();
       }
     }
     if (state.menu) {
       place();
     }
-    if (!changes.some(relevant)) {
+    if (state.resting || (changes.length <= MOST_CHANGES && !changes.some(relevant))) {
+      return;
+    }
+    first ||= Date.now();
+    const pause = Math.max(SCAN_MILLIS, state.scanMillis * SCAN_SHARE);
+    if (timer && Date.now() - first > Math.max(2000, pause)) {
       return;
     }
     clearTimeout(timer);
-    first ||= Date.now();
-    const delay = Date.now() - first > 2000 ? 0 : 400;
     timer = setTimeout(() => {
       first = 0;
-      scan();
-    }, delay);
+      timer = 0;
+      if (react()) {
+        scan();
+      }
+    }, pause);
   });
-  observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["type", "autocomplete", "style", "class", "hidden"] });
+  const observe = () => observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["type", "autocomplete", "style", "class", "hidden"] });
+  observe();
 
   globalThis.tesseraRetire = () => {
     life.abort();

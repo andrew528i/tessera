@@ -2,10 +2,11 @@
 
 const token = location.hash.slice(1);
 const UNLOCK_POLL_MILLIS = 1500;
-const WATCH_MILLIS = 1000;
+const WATCH_MILLIS = 3000;
+const FRESH_MILLIS = 1000;
 const node = (id) => document.getElementById(id);
 const pictures = new Map();
-const menu = { items: [], all: null, details: null, query: "", active: -1, pending: 0, enter: false, busy: false, timer: 0, kind: null, last: "", seen: !("isVisible" in IntersectionObserverEntry.prototype) };
+const menu = { items: [], all: null, details: null, query: "", active: -1, pending: 0, enter: false, busy: false, timer: 0, checked: 0, kind: null, last: "", seen: !("isVisible" in IntersectionObserverEntry.prototype) };
 
 function report() {
   const list = node("list");
@@ -207,6 +208,7 @@ async function current() {
 }
 
 async function watch() {
+  menu.checked = performance.now();
   const reply = await current();
   if (!reply || menu.busy) {
     return;
@@ -319,6 +321,12 @@ addEventListener("message", (event) => {
     menu.enter = true;
   } else if (message.key === "Enter" && node("unlock")) {
     node("unlock").run();
+  }
+});
+
+document.addEventListener("mouseenter", () => {
+  if (menu.last && performance.now() - menu.checked > FRESH_MILLIS) {
+    watch();
   }
 });
 

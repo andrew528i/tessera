@@ -191,7 +191,7 @@
     "message": "Tessera est injoignable"
   },
   "missingBody": {
-    "message": "Ce navigateur n’est pas encore relié à l’application Tessera. Le guide explique comment le relier."
+    "message": "Ouvrez Tessera une fois sur cet ordinateur, puis revenez ici. Si rien ne change, le guide vous aidera."
   },
   "notRunningTitle": {
     "message": "Le démon Tessera ne fonctionne pas"

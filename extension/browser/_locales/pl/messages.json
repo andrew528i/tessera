@@ -191,7 +191,7 @@
     "message": "Nie można połączyć się z Tessera"
   },
   "missingBody": {
-    "message": "Ta przeglądarka nie jest jeszcze połączona z aplikacją Tessera. Przewodnik pokazuje, jak ją połączyć."
+    "message": "Otwórz raz aplikację Tessera na tym komputerze i wróć tutaj. Jeśli to nie pomoże, zajrzyj do przewodnika."
   },
   "notRunningTitle": {
     "message": "Demon Tessera nie jest uruchomiony"

@@ -102,8 +102,27 @@ def main():
         walk.click("username")
         time.sleep(3)
         removed = b().run("return window.removed;")
-        walk.check("a page that removes what others add is not fought over", removed is not None and removed <= 5, removed)
+        walk.check("a page that removes what others add is not fought over", removed is not None and removed <= 20, removed)
         walk.b.open(LOGIN)
+        walk.click("username")
+        walk.check("and the next page works", listed())
+
+    def wars():
+        prepare()
+        for kind in ("dialog", "popover", "trap", "restore", "redraw", "bounce", "storm"):
+            b().open(f"{SITE}/wars.html?kind={kind}")
+            walk.click("username")
+            time.sleep(4)
+            before = b().run("return [window.moves, window.frames60];")
+            time.sleep(3)
+            after = b().run("return [window.moves, window.frames60];")
+            moves, frames = after[0] - before[0], after[1] - before[1]
+            walk.check(f"{kind}: the page keeps drawing and nobody fights", frames >= 90 and (kind == "bounce" or moves < 30), (moves, frames))
+            if kind not in ("bounce", "restore"):
+                b().key("Escape")
+                walk.click("username" if kind == "trap" else "password")
+                walk.check(f"{kind}: a click still brings the menu", listed(8), b().view())
+        b().open(LOGIN)
         walk.click("username")
         walk.check("and the next page works", listed())
 
@@ -151,7 +170,7 @@ def main():
         walk.check("and fills", walk.value("password") == "answers-Main-1", walk.value("password"))
 
     background = [("another page", another_page)] if walk.arguments.browser == "brave" else []
-    walk.run([*background, ("locked meanwhile", locked_meanwhile), ("stopped meanwhile", stopped_meanwhile), ("quick tab", quick_tab), ("jealous", jealous), ("twice", twice), ("back", back), ("never", never), ("reloaded", reloaded)])
+    walk.run([*background, ("locked meanwhile", locked_meanwhile), ("stopped meanwhile", stopped_meanwhile), ("quick tab", quick_tab), ("jealous", jealous), ("wars", wars), ("twice", twice), ("back", back), ("never", never), ("reloaded", reloaded)])
 
 
 if __name__ == "__main__":

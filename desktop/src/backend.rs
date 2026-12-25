@@ -488,6 +488,9 @@ pub mod qobject {
         #[cxx_name = "closeStep"]
         fn close_step(self: Pin<&mut Backend>, step: &QString);
         #[qinvokable]
+        #[cxx_name = "lookForBrowsersApart"]
+        fn look_for_browsers_apart(self: Pin<&mut Backend>);
+        #[qinvokable]
         #[cxx_name = "lookForExtension"]
         fn look_for_extension(self: Pin<&mut Backend>);
         #[qinvokable]
@@ -842,6 +845,9 @@ impl Backend {
         }
         let setup = matches!(event, Event::Show | Event::Quick) && self.rust().controller.needs_setup();
         let opened = matches!(event, Event::Open(_)) || setup;
+        if matches!(event, Event::Show | Event::Quick | Event::Open(_)) {
+            std::thread::spawn(platform::browsers::connect);
+        }
         let behind = matches!(event, Event::Quick) && *self.window_visible() && !*self.window_active();
         self.as_mut().drive(move |controller| match event {
             Event::Show => controller.show(),
@@ -1668,6 +1674,10 @@ impl qobject::Backend {
     pub fn close_step(self: Pin<&mut Self>, step: &QString) {
         let step = step.to_string();
         self.drive(move |controller| controller.close_step(step));
+    }
+
+    pub fn look_for_browsers_apart(self: Pin<&mut Self>) {
+        self.drive(Controller::look_for_browsers_apart);
     }
 
     pub fn look_for_extension(self: Pin<&mut Self>) {

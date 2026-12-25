@@ -304,30 +304,30 @@ async function judgeHeld(tabId, wanted) {
   return null;
 }
 
-async function decide(tabId, origin, save) {
+async function decide(tabId, origin, save, answers = null) {
   const username = save.username ?? "";
   const checked = await ask({ op: "save_check", origin, save });
   const found = checked.ok;
   if (checked.error === "locked") {
-    await announce(tabId, origin, { kind: "locked", username, save });
+    await announce(tabId, origin, { kind: "locked", username, save }, answers);
     return;
   }
   if (!found) {
     return;
   }
   if (save.changing && !found.entry) {
-    await decide(tabId, origin, { ...save, changing: false, current: null });
+    await decide(tabId, origin, { ...save, changing: false, current: null }, answers);
     return;
   }
   if (found.entry && !found.same) {
-    await announce(tabId, origin, { kind: save.signup && !username ? "either" : "update", entry: found.entry, title: found.title, username: found.username || username, save });
+    await announce(tabId, origin, { kind: save.signup && !username ? "either" : "update", entry: found.entry, title: found.title, username: found.username || username, save }, answers);
   } else if (save.signup) {
     await withdraw(tabId, username);
-    await store(tabId, origin, { kind: "save", username, save });
+    await store(tabId, origin, { kind: "save", username, save, id: answers });
   } else if (found.entry) {
     await withdraw(tabId, username);
   } else if (username) {
-    await announce(tabId, origin, { kind: "save", username, save });
+    await announce(tabId, origin, { kind: "save", username, save }, answers);
   }
 }
 
@@ -343,7 +343,7 @@ async function store(tabId, origin, question, update) {
     return;
   }
   const reply = await ask({ op: "save", origin, save, ...(update ? { update } : found?.entry ? {} : { as_new: true }) });
-  const say = (value) => announce(tabId, origin, value, question.id);
+  const say = (value) => announce(tabId, origin, value, question.id ?? null);
   if (reply.error === "locked") {
     await say({ kind: "locked", username, save, next: { question, update } });
   } else if (reply.error) {
@@ -370,8 +370,8 @@ async function retried(message, sender) {
   if (shown.next) {
     await store(tabId, shown.origin, { ...shown.next.question, id: shown.id }, shown.next.update);
   } else {
-    await keep("prompt", tabId, null);
-    await decide(tabId, shown.origin, shown.save);
+    await decide(tabId, shown.origin, shown.save, shown.id);
+    await settleQuestion(tabId, shown.id);
   }
   return { done: true };
 }
@@ -419,7 +419,9 @@ async function answered(message, sender) {
   } else if (message.answer === "unlock" && shown.kind === "locked") {
     return ask({ op: "unlock" });
   } else if (message.answer === "undo" && shown.saved) {
-    await ask({ op: "unsave", id: shown.saved });
+    if ((await ask({ op: "unsave", id: shown.saved })).error) {
+      await announce(tabId, shown.origin, { ...shown, failed: true });
+    }
   }
   return null;
 }
@@ -724,7 +726,7 @@ extension.runtime.onMessage.addListener((message, sender, reply) => {
       case "pending":
         return fromPage(sender) ? pending(sender) : null;
       case "prompt-seen":
-        return fromPage(sender) && typeof message.id === "string" ? seen(message, sender) : null;
+        return fromPage(sender) && typeof message.id === "string" ? inTurn(sender.tab.id, () => seen(message, sender)) : null;
       case "prompt-retry":
         return fromPage(sender) && typeof message.id === "string" ? inTurn(sender.tab.id, () => retried(message, sender)) : null;
       case "prompt-answer":

@@ -1954,7 +1954,10 @@ ColumnLayout {
                             iconName: "plus"
                             enabled: !form.busy && newCustomName.text.trim().length > 0 && !form.customProblem
                             text: qsTr("Add")
-                            onClicked: form.addTypedField()
+                            onClicked: {
+                                form.addTypedField()
+                                newCustomName.forceActiveFocus()
+                            }
                         }
                     }
                 }

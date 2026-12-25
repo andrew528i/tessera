@@ -749,6 +749,7 @@ OverlayTestCase {
         settle()
         click(child("entryCustomAdd"))
         settle()
+        verify(child("entryCustomNewName").activeFocus, "the next field starts with its name")
         compare(child("entryForm").customFields.length, 1)
         click(child("entryCustomHidden:0"))
         settle()

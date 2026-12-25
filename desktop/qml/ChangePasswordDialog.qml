@@ -45,6 +45,12 @@ AppDialog {
         main.api.changePassword(changeCurrent.text, changeNew.text, changeRepeat.text)
     }
     onClosed: resetForm()
+    onWrongCurrentChanged: {
+        if (wrongCurrent) {
+            changeCurrent.field.forceActiveFocus()
+            changeCurrent.field.selectAll()
+        }
+    }
 
     Connections {
         target: changePasswordDialog.main

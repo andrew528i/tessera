@@ -4176,6 +4176,7 @@ TestCase {
         verify(dialog.opened, "an error keeps the dialog open")
         compare(named("changeCurrent").field.text, "correct horse", "the input is kept")
         compare(named("changeCurrent").error, "The current password is wrong", "the error is next to Current password")
+        verify(named("changeCurrent").field.activeFocus && named("changeCurrent").field.selectedText.length === named("changeCurrent").text.length, "the refused password is ready to be typed again")
         compare(dialog.error, "", "the error is shown once")
         compare(named("errorText").text, "", "no error banner behind the dialog")
         verify(named("changePasswordAccept").enabled, "the busy state resets after an error")

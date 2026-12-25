@@ -4772,7 +4772,7 @@ mod tests {
             reply(controller);
         }
         assert_eq!(typed(&controller.take_effects()), ["secret"]);
-        controller.typing_done(Err(crate::platform::TypeFailure::focus_lost("Window changed during Auto-Type. Typing stopped.".into())));
+        controller.typing_done(Err(crate::platform::TypeFailure::window_changed()));
         assert_eq!(updates(&controller.take_effects()).last().unwrap(), "typing failed true true “Sign in - Acme” lost the focus during Auto-Type. Typing stopped.");
     }
 

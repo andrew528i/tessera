@@ -20,6 +20,7 @@ use crate::platform::{TypeFailure, guard, typeable};
 
 const FOCUS_WAIT: Duration = Duration::from_secs(2);
 const POLL: Duration = Duration::from_millis(20);
+const PAUSE_LIMIT: u32 = 3;
 const KEY_PAUSE: Duration = Duration::from_millis(8);
 const HELD: [u16; 8] = [VK_LSHIFT, VK_RSHIFT, VK_LCONTROL, VK_RCONTROL, VK_LMENU, VK_RMENU, VK_LWIN, VK_RWIN];
 const SHIFT: u8 = 1;
@@ -74,12 +75,16 @@ fn type_into_target(text: &str, live: &impl Fn() -> bool, allowed: &impl Fn() ->
         return if live() { Err(TypeFailure::window_changed()) } else { Ok(()) };
     }
     release_held().map_err(refused)?;
+    let mut pauses = 0;
     for character in text.chars() {
         if !live() {
             return Ok(());
         }
         if !allowed() {
-            return Err(TypeFailure::window_changed());
+            pauses += 1;
+            if pauses > PAUSE_LIMIT || !returned(live, allowed) {
+                return if live() { Err(TypeFailure::window_changed()) } else { Ok(()) };
+            }
         }
         press(character, unsafe { GetForegroundWindow() }).map_err(refused)?;
         thread::sleep(KEY_PAUSE);
@@ -100,6 +105,17 @@ fn focus(target: &Window, live: &impl Fn() -> bool, allowed: &impl Fn() -> bool)
         }
         if unsafe { GetForegroundWindow() } != target.handle() {
             unsafe { SetForegroundWindow(target.handle()) };
+        }
+        thread::sleep(POLL);
+    }
+    false
+}
+
+fn returned(live: &impl Fn() -> bool, allowed: &impl Fn() -> bool) -> bool {
+    let started = Instant::now();
+    while live() && started.elapsed() < FOCUS_WAIT {
+        if allowed() {
+            return true;
         }
         thread::sleep(POLL);
     }

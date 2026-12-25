@@ -258,7 +258,7 @@ class Chromium {
   }
 
   pair() {
-    return this.worker(`pairingKey().then((token) => { chrome.runtime.sendNativeMessage("${HOST}", { op: "pair", name: "Chromium", token }); return true; })`);
+    return until("the worker's scripts", () => this.worker(`pairingKey().then((token) => { chrome.runtime.sendNativeMessage("${HOST}", { op: "pair", name: "Chromium", token }); return true; })`));
   }
 
   run(source) {

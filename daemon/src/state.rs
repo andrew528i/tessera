@@ -688,13 +688,8 @@ impl Shared {
             push.changed(None);
         }
         let mut status = lock(&self.status);
-        if (failures.is_empty() && offline.is_empty() && waiting.is_empty()) || report.peers > 0 {
-            *status = SyncStatus { last: Some(now_millis()), error: (!failures.is_empty()).then(|| failures.join("; ")), offline, waiting };
-        } else {
-            status.error = (!failures.is_empty()).then(|| failures.join("; "));
-            status.offline = offline;
-            status.waiting = waiting;
-        }
+        let last = if report.peers > 0 { Some(now_millis()) } else { status.last };
+        *status = SyncStatus { last, error: (!failures.is_empty()).then(|| failures.join("; ")), offline, waiting };
         Ok(report)
     }
 

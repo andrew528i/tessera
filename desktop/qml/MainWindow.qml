@@ -2045,6 +2045,9 @@ Window {
         if (status.newerFormat === true) {
             return qsTr("Synced · Update ›")
         }
+        if (status.devices <= 1) {
+            return ""
+        }
         if (status.lastSync) {
             return qsTr("Synced · %1").arg(Groups.ago(Math.max(0, Math.floor(((status.now || Date.now()) - status.lastSync) / 1000))))
         }

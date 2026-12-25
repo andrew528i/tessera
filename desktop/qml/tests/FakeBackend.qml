@@ -40,7 +40,7 @@ QtObject {
         "known": true,
         "vault": true,
         "unlocked": true,
-        "devices": 1,
+        "devices": 2,
         "listening": "",
         "lastSync": 1999950000000,
         "syncError": "",

@@ -635,6 +635,15 @@ impl Session {
             return Err(locked());
         }
         let sync = self.shared.status();
+        let members = self.shared.members()?;
+        let last_sync = self
+            .shared
+            .seen()?
+            .into_iter()
+            .filter(|(fingerprint, _)| *fingerprint != self.shared.me && members.contains(fingerprint))
+            .map(|(_, seen)| seen)
+            .chain(sync.last)
+            .max();
         let mut hidden = false;
         let mut hidden_status = None;
         let (recovery, newer_format) = match self.vault.as_mut() {
@@ -658,9 +667,9 @@ impl Session {
         ok(Status {
             vault: Vault::is_set_up(&self.shared.replica)?,
             unlocked: self.vault.is_some(),
-            devices: self.shared.members()?.devices.len(),
+            devices: members.devices.len(),
             listening: self.shared.listening(),
-            last_sync: sync.last,
+            last_sync,
             sync_error: sync.error,
             offline: sync.offline,
             waiting: sync.waiting,
@@ -928,7 +937,7 @@ impl Session {
 
 fn devices(shared: &Shared) -> Reply {
     let members = shared.members()?;
-    let seen: std::collections::BTreeMap<String, u64> = shared.server.lock().unwrap_or_else(std::sync::PoisonError::into_inner).seen()?.into_iter().collect();
+    let seen = shared.seen()?;
     let now = now_millis();
     let mut views: Vec<DeviceView> = members
         .devices

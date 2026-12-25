@@ -18,7 +18,7 @@ SMS codes and mail codes from notifications are `full` only.
 
 On first start, create a new vault (optionally with a hidden space, see below), join a vault from another device with a QR code or link, restore a Tessera backup, or move from another password manager, which creates a vault and goes straight to the import. The phone is named after its model; Devices renames it.
 
-The list then starts with Next steps: turn on autofill, unlock with biometrics when the phone has a fingerprint or face enrolled, add another device, and bring your passwords. Each one disappears when it is done, and Hide puts them all away. Turn on autofill opens the Set up Tessera screen (choose Tessera in Settings → Passwords, passkeys and accounts); once autofill is on, Try autofill opens a sample sign-in form inside Tessera that fills a sample login, never one of yours. None of this needs Google Play services: the QR scanner is built in.
+The list then starts with Next steps: turn on autofill, unlock with biometrics when the phone has a fingerprint or face enrolled, add another device, and bring your passwords. Each one disappears when it is done or closed, Hide puts them all away, and Settings → Show next steps brings them back. Turn on autofill opens the Set up Tessera screen (choose Tessera in Settings → Passwords, passkeys and accounts); once autofill is on, Try autofill opens a sample sign-in form inside Tessera that fills a sample login, never one of yours. None of this needs Google Play services: the QR scanner is built in.
 
 ## Autofill and saving
 

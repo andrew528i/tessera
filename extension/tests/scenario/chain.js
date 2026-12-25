@@ -10,7 +10,7 @@ const VEIL = "veil";
 const TOTP = "otpauth://totp/Example:anna?secret=JBSWY3DPEHPK3PXP&issuer=Example";
 const CARD = { number: "4111111111111111", expiry: "08/31", cvc: "737", holder: "Anna Petrosyan" };
 const NAMES = ["anna@mail.test", "boris@mail.test", "carl@mail.test", "dora@mail.test"];
-const TITLES = { save: "Save this login to Tessera?", update: "Update the password for", locked: "Unlock Tessera to save this login", created: "Saved to Tessera", updated: "Password updated in Tessera", added: "Username added in Tessera", code: "Code from" };
+const TITLES = { save: "Save this login to Tessera?", either: "Save a new login for", update: "Update the password for", locked: "Unlock Tessera to save this login", created: "Saved to Tessera", updated: "Password updated in Tessera", added: "Username added in Tessera", code: "Code from" };
 const BROKEN = new Set(["changed", "failed", "no_form", "signup", "nothing_saved", "hidden", "missing", "not_running"]);
 
 const WRITING = new Set(["save", "unsave", "edit", "passkey_create"]);
@@ -135,6 +135,10 @@ class Chain {
     return field ? `the ${field.hidden ? "hidden " : ""}${FIELDS[field.dataset.kind].label || field.dataset.kind} field` : "nothing";
   }
 
+  wording({ kind, site, shadow, trap, late, formless }) {
+    return [`${kind} on ${SITES[site].host}`, shadow && "inside a shadow root", (trap ?? null) !== null && "with hidden trap fields", late && "the form appears late", formless && "without a form element"].filter(Boolean).join(", ");
+  }
+
   submitted(page, kind, values) {
     const username = (values.username ?? values.nickname ?? values.signname ?? "").trim();
     const fresh = values.fresh || values.confirm;
@@ -146,7 +150,7 @@ class Chain {
       return;
     }
     const known = username || (this.name?.family === FAMILY[page.site] ? this.name.username : null);
-    this.submissions.push({ site: page.site, kind, username: known, typed: Boolean(username), password, current: fresh ? (values.password ?? null) : null, at: this.world.now, locked: this.world.locked, able: this.able && !this.tab.loading, settled: false });
+    this.submissions.push({ site: page.site, kind, username: known, typed: Boolean(username), password, current: fresh ? (values.password ?? null) : null, at: this.world.now, outcome: page.outcome, locked: this.world.locked, able: this.able && !this.tab.loading, settled: false });
   }
 
   async run(steps) {
@@ -159,6 +163,7 @@ class Chain {
         continue;
       }
       this.log.push(`${this.log.length + 1}. ${words}${step.pause >= 1000 ? `, wait ${step.pause / 1000} s` : ""}`);
+      this.world.trace("person", words);
       this.step = { ...step, words };
       this.current = index;
       const settled = step.pause >= SETTLED;
@@ -198,7 +203,7 @@ class Chain {
       case "open":
         tab.load(new Page(this, step));
         this.picked = null;
-        return `open ${step.kind} on ${SITES[step.site].host}${step.shadow ? ", inside a shadow root" : ""}${step.trap === null || step.trap === undefined ? "" : ", with hidden trap fields"}${step.late ? ", the form appears late" : ""}${step.formless ? ", without a form element" : ""}`;
+        return `open ${this.wording(step)}`;
       case "reload":
         if (!this.page) {
           return null;
@@ -208,7 +213,7 @@ class Chain {
       case "tab": {
         if (world.tabs.filter((other) => !other.closed).length < 2) {
           world.openTab().load(new Page(this, step));
-          return `open ${step.kind} on ${SITES[step.site].host} in a second tab`;
+          return `open ${this.wording(step)} in a second tab`;
         }
         const others = world.tabs.filter((other) => !other.closed && other !== tab);
         world.active = others[step.number % others.length];
@@ -448,8 +453,8 @@ class Chain {
   answered(notice, label) {
     const kind = Object.keys(TITLES).find((name) => notice.title.startsWith(TITLES[name]));
     const { world } = this;
-    if (label === "Save" || label === "Update") {
-      this.consents.push({ kind, notice: `${notice.title} ${notice.detail}`, at: world.now, steps: this.log.length, submission: this.submissions.findLast((sent) => FAMILY[sent.site] === FAMILY[this.page.site]) });
+    if (["Save", "Update", "Save as new"].includes(label)) {
+      this.consents.push({ kind: label === "Update" ? "update" : "save", notice: `${notice.title} ${notice.detail}`, at: world.now, steps: this.log.length, submission: this.submissions.findLast((sent) => FAMILY[sent.site] === FAMILY[this.page.site]) });
     } else if (label === "Undo") {
       this.undone = true;
       if (kind === "code") {
@@ -700,7 +705,7 @@ class Chain {
       this.breach("menu-loading", "the menu never stops loading");
     }
     if (world.locked !== (view.state === "locked")) {
-      this.breach("menu-locked", world.locked ? `Tessera is locked and the menu still shows ${view.state}` : "Tessera is unlocked and the menu still asks to unlock");
+      this.breach(this.away > menu.born ? "menu-behind" : "menu-locked", world.locked ? `Tessera is locked and the menu still shows ${view.state}` : "Tessera is unlocked and the menu still asks to unlock");
     }
     const titles = view.rows.map((row) => row.title);
     if (view.state !== "list" || titles.includes("Strong password") || titles.includes(this.card)) {
@@ -742,7 +747,7 @@ class Chain {
           ? !world.locked && this.here().some((entry) => entry.totp) && !watching.field.value
           : CARD[kind] ? world.locked || Boolean(this.card) : false;
     if (helps && !this.tab.menu) {
-      this.breach(world.locked ? "silent-locked" : page.options.shadow ? "silent-shadow" : "silent", `Tessera shows nothing at ${this.describe(watching.field)} on ${SITES[page.site].host}, though ${world.locked ? "it is locked and could offer to unlock" : "it could help"}`);
+      this.breach(page.options.shadow ? "silent-shadow" : world.locked ? "silent-locked" : "silent", `Tessera shows nothing at ${this.describe(watching.field)} on ${SITES[page.site].host}, though ${world.locked ? "it is locked and could offer to unlock" : "it could help"}`);
     }
   }
 
@@ -775,7 +780,7 @@ class Chain {
       this.breach("answer-lost", `the answer to "${consent.notice.trim()}" was given and the password ${consent.submission.password} is nowhere`);
     }
     const sent = this.submissions.at(-1);
-    if (!sent || sent.settled || !["submit", "key", "unlock"].includes(this.step.op) || !this.able || this.never.has(sent.site) || sent.site !== this.page.site || !sent.able) {
+    if (!sent || sent.settled || !["next", "spa"].includes(sent.outcome) || !["submit", "key", "unlock"].includes(this.step.op) || !this.able || this.never.has(sent.site) || sent.site !== this.page.site || !sent.able) {
       return;
     }
     if (this.away > sent.at && this.step.op !== "unlock") {

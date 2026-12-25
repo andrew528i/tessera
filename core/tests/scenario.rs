@@ -3309,6 +3309,7 @@ fn scenario_core_soak() {
     );
     eprintln!("{summary}");
     println!("{summary}");
+    assert_eq!(failures, 0, "{summary}");
 }
 
 

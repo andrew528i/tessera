@@ -5,7 +5,7 @@ const path = require("node:path");
 const { Chain, Broken, VEIL } = require("./chain.js");
 const { chainOf } = require("./generate.js");
 const { SITES } = require("./pages.js");
-const { KEY } = require("./world.js");
+const { KEY, tracing } = require("./world.js");
 
 const SHORT_SEED = 20261225;
 const chains = Number(process.env.SCENARIO_CHAINS ?? 150);
@@ -91,10 +91,12 @@ async function shorten(steps, seed, found) {
 async function report(steps, seed, found, name) {
   const best = await shorten(steps, seed, found);
   const { error, chain } = best.found;
-  if (process.env.SCENARIO_TRACE) {
-    chain.world.sent.forEach((sent) => stderr.write(`${JSON.stringify(sent).slice(0, 300)}\n`));
-  }
   stderr.write(`\nBROKEN [${error.rule}] ${error.message}\n${name}, replay: SCENARIO_SEED=${seed} SCENARIO_CHAINS=1\n  ${chain.log.join("\n  ")}\n`);
+  if (process.env.SCENARIO_TRACE) {
+    tracing.on = true;
+    await attempt(best.steps, seed);
+    tracing.on = false;
+  }
   if (process.env.SCENARIO_CHAIN) {
     stderr.write(`${JSON.stringify({ name: error.rule, seed, steps: best.steps })}\n`);
   }

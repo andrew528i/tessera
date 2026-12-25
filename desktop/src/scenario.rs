@@ -1799,6 +1799,7 @@ fn scenario_desktop_soak() {
     );
     eprintln!("{summary}");
     println!("{summary}");
+    assert_eq!(failures, 0, "{summary}");
 }
 
 const S04_SEED: u64 = 0;

@@ -12,6 +12,7 @@ const EXTENSION = "fmjicmdijbdlkanalofapibkigndflbh";
 const ROOT = `chrome-extension://${EXTENSION}/`;
 const FRAME_MILLIS = 100;
 const KEY = "k".repeat(43);
+const tracing = { on: false };
 const messages = JSON.parse(fs.readFileSync(path.join(BROWSER, "_locales/en/messages.json"), "utf8"));
 const scripts = new Map();
 
@@ -128,6 +129,12 @@ class World {
     window.cancelAnimationFrame = stop;
   }
 
+  trace(who, what) {
+    if (tracing.on) {
+      process.stderr.write(`${String(this.now).padStart(8)} ${who}: ${String(typeof what === "string" ? what : JSON.stringify(what)).slice(0, 400)}\n`);
+    }
+  }
+
   failed(owner, error) {
     const words = String(error?.stack ?? error);
     if (owner?.dead || owner?.orphan) {
@@ -154,6 +161,7 @@ class World {
     }
     const reply = this.bridge({ native: message });
     this.heard.push({ message, reply });
+    this.trace("helper", { op: message.op, reply });
     return reply;
   }
 
@@ -207,7 +215,8 @@ class World {
             finish(value);
           }
         };
-        this.at(this.latency(4), () => run(settle(resolve), settle(reject)));
+        owner.arrives = Math.max(owner.arrives ?? 0, this.now + this.latency(4));
+        this.at(owner.arrives - this.now, () => run(settle(resolve), settle(reject)));
       });
     const area = (map) => ({
       get: async (keys) => {
@@ -239,6 +248,7 @@ class World {
           const sent = copy(message);
           const from = sender();
           this.sent.push({ from: owner.kind, message: sent });
+          this.trace(owner.name, sent);
           return send(`${owner.name} asked "${message.op}"`, (resolve, reject) => {
             this.wake();
             const watch = (value) => {
@@ -285,6 +295,7 @@ class World {
             }
             const sent = copy(message);
             this.sent.push({ from: "worker", to: "content", message: sent });
+            this.trace("the worker to the page", sent);
             this.deliver(target, sent, { id: EXTENSION }, resolve, reject);
           }),
         onRemoved: listen(owner.removed ?? []),
@@ -376,6 +387,7 @@ class World {
 
   dom(html, url, owner, prepare) {
     const console = new VirtualConsole();
+    console.on("log", (...words) => this.trace(owner.name, words.join(" ")));
     console.on("jsdomError", (error) => {
       if (error.type !== "not-implemented") {
         this.failed(owner, error.cause ?? error);
@@ -766,4 +778,4 @@ class Menu {
   }
 }
 
-module.exports = { World, dice, hiddenBy, KEY };
+module.exports = { World, dice, hiddenBy, KEY, tracing };

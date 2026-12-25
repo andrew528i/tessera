@@ -2934,7 +2934,7 @@
     <message>
         <location line="+10" />
         <source>Encrypted with your master password. Everything in the vault is kept, including attachments and earlier versions.</source>
-        <translation>Зашифровано вашим главным паролем. В хранилище сохраняется всё, включая вложения и прежние версии.</translation>
+        <translation>Зашифровано вашим мастер-паролем. В хранилище сохраняется всё, включая вложения и прежние версии.</translation>
     </message>
     <message>
         <location line="+18" />
@@ -3469,12 +3469,12 @@
     <message>
         <location line="-87" />
         <source>Everything in the vault, including attachments and earlier versions. Encrypted with your master password.</source>
-        <translation>Всё в хранилище, включая вложения и прежние версии. Зашифровано вашим главным паролем.</translation>
+        <translation>Всё в хранилище, включая вложения и прежние версии. Зашифровано вашим мастер-паролем.</translation>
     </message>
     <message>
         <location line="+25" />
         <source>Enter your master password to export.</source>
-        <translation>Введите главный пароль, чтобы экспортировать.</translation>
+        <translation>Введите мастер-пароль, чтобы экспортировать.</translation>
     </message>
     <message>
         <location line="+279" />
@@ -3630,6 +3630,10 @@
     <message>
         <source>Cannot be imported: %1</source>
         <translation>Не получится импортировать: %1</translation>
+    </message>
+    <message>
+        <source>%1: choose the file to import</source>
+        <translation>%1: выберите файл для импорта</translation>
     </message>
 </context>
 <context>

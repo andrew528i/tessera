@@ -233,6 +233,7 @@ ColumnLayout {
             anchors.topMargin: activity.embedded ? theme.spaceHuge * 2 : 0
             visible: activity.loaded && activity.items.length === 0 && activity.error.length === 0
             titleObjectName: "activityEmptyTitle"
+            iconName: "clock"
             title: qsTr("Nothing here yet")
             text: qsTr("Imports, exports and saves made while locked appear here.")
             actionText: qsTr("Import from a file…")
@@ -246,6 +247,8 @@ ColumnLayout {
             anchors.topMargin: activity.embedded ? theme.spaceHuge * 2 : 0
             visible: activity.items.length === 0 && activity.error.length > 0
             titleObjectName: "activityErrorTitle"
+            iconName: "alert"
+            iconColor: theme.warning
             title: qsTr("Could not load the journal")
             text: activity.error
             actionText: qsTr("Try again")

@@ -3631,6 +3631,10 @@
         <source>Cannot be imported: %1</source>
         <translation>Nie można zaimportować: %1</translation>
     </message>
+    <message>
+        <source>%1: choose the file to import</source>
+        <translation>%1: wybierz plik do zaimportowania</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>

@@ -1140,7 +1140,7 @@ ColumnLayout {
 
     function previewSummaryText() {
         const counts = previewCounts(preview)
-        if (counts.length > 0) return counts
+        if (counts.length > 0) return counts.charAt(0).toUpperCase() + counts.slice(1)
         return qsTr("The file holds nothing new")
     }
 
@@ -1337,8 +1337,12 @@ ColumnLayout {
         fileChooseRequested(kind, title, name, fileDialogRequest)
     }
 
+    function chooseTitle() {
+        return qsTr("%1: choose the file to import").arg(sourceTitle(source))
+    }
+
     function pickImportFile() {
-        requestFile("open", sourceTitle(source), "", "import")
+        requestFile("open", chooseTitle(), "", "import")
     }
 
     function pickKeyFileDialog() {
@@ -2527,7 +2531,7 @@ ColumnLayout {
     FileDialog {
         id: importFileDialog
         objectName: "importFileDialog"
-        title: importExport.sourceTitle(importExport.source)
+        title: importExport.chooseTitle()
         fileMode: FileDialog.OpenFile
         currentFolder: importExport.sourceFolder()
         onAccepted: importExport.pickFile(importExport.localPath(selectedFile))

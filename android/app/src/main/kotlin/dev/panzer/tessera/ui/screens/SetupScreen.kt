@@ -74,7 +74,6 @@ import dev.panzer.tessera.data.CodeNotifications
 import dev.panzer.tessera.data.PasswordService
 import dev.panzer.tessera.data.Permissions
 import dev.panzer.tessera.data.Prompts
-import dev.panzer.tessera.data.SETUP_VERSION
 import dev.panzer.tessera.data.SmsReceiver
 import dev.panzer.tessera.data.describe
 import dev.panzer.tessera.ui.SampleActivity
@@ -168,6 +167,14 @@ fun rememberPermissionRequest(activity: FragmentActivity, permission: String, on
     return PermissionRequest(blocked) { launcher.launch(permission) }
 }
 
+internal suspend fun turnOnBiometric(activity: FragmentActivity) {
+    val app = TesseraApplication.of(activity)
+    val outcome = app.biometric.authenticate(activity, app.biometric.encrypter(), activity.getString(R.string.settings_biometric_turn_on))
+    if (outcome !is Biometric.Outcome.Passed) return
+    app.biometric.store(outcome.cipher, app.vault.keySecret())
+    app.settings.setBiometric(true)
+}
+
 @SuppressLint("InlinedApi")
 @Composable
 fun SetupScreen(activity: FragmentActivity, onDone: () -> Unit) {
@@ -190,7 +197,6 @@ fun SetupScreen(activity: FragmentActivity, onDone: () -> Unit) {
     val finish: () -> Unit = {
         scope.launch(Dispatchers.Main.immediate) {
             app.settings.decline(grants.missing)
-            app.settings.setSetupSeen(SETUP_VERSION)
             onDone()
         }
     }
@@ -254,12 +260,7 @@ fun SetupScreen(activity: FragmentActivity, onDone: () -> Unit) {
                 action = stringResource(R.string.setup_turn_on),
                 onAction = {
                     scope.launch(Dispatchers.Main.immediate) {
-                        runCatching {
-                            val outcome = app.biometric.authenticate(activity, app.biometric.encrypter(), activity.getString(R.string.settings_biometric_turn_on))
-                            if (outcome !is Biometric.Outcome.Passed) return@launch
-                            app.biometric.store(outcome.cipher, app.vault.keySecret())
-                            app.settings.setBiometric(true)
-                        }.onFailure { Toast.makeText(activity, describe(activity, it), Toast.LENGTH_SHORT).show() }
+                        runCatching { turnOnBiometric(activity) }.onFailure { Toast.makeText(activity, describe(activity, it), Toast.LENGTH_SHORT).show() }
                     }
                 },
                 tag = "setupBiometric",

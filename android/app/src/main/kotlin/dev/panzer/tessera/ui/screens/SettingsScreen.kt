@@ -374,12 +374,7 @@ fun SettingsScreen(
                             onChange = { enabled ->
                                 scope.launch(Dispatchers.Main.immediate) {
                                     if (enabled) {
-                                        runCatching {
-                                            val outcome = biometric.authenticate(activity, biometric.encrypter(), activity.getString(R.string.settings_biometric_turn_on))
-                                            if (outcome !is Biometric.Outcome.Passed) return@launch
-                                            biometric.store(outcome.cipher, vault.keySecret())
-                                            app.settings.setBiometric(true)
-                                        }.onFailure { onMessage(describe(activity, it)) }
+                                        runCatching { turnOnBiometric(activity) }.onFailure { onMessage(describe(activity, it)) }
                                     } else {
                                         biometric.disable()
                                         app.settings.setBiometric(false)

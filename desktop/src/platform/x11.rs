@@ -4,7 +4,7 @@ use std::thread;
 use std::time::Duration;
 
 use x11rb::connection::Connection;
-use x11rb::protocol::xproto::{Atom, AtomEnum, ConnectionExt, KeyButMask, Window};
+use x11rb::protocol::xproto::{Atom, AtomEnum, ClientMessageEvent, ConnectionExt, EventMask, KeyButMask, Window};
 use x11rb::protocol::xtest::ConnectionExt as XtestExt;
 use x11rb::rust_connection::RustConnection;
 
@@ -16,6 +16,7 @@ const KEY_PRESS: u8 = 2;
 const KEY_RELEASE: u8 = 3;
 const MAPPING_SETTLE: Duration = Duration::from_millis(100);
 const KEY_SETTLE: Duration = Duration::from_millis(25);
+const FOCUS_RETURN: Duration = Duration::from_millis(150);
 const PORTION_SETTLE: Duration = Duration::from_millis(500);
 const KEYCODE_FILE: &str = "x11-keycode";
 const CAPS_LOCK: u32 = 0xFFE5;
@@ -102,6 +103,10 @@ pub fn type_text(text: &str, live: &impl Fn() -> bool, allowed: &impl Fn() -> bo
         eprintln!("X11 has no free keycode to type with");
         return Err(TypeFailure::offer(crate::native::tr("Auto-Type is not available here. Copy the value instead.")));
     };
+    thread::sleep(FOCUS_RETURN);
+    if live() && !allowed() {
+        activate(&connection, root, &super::linux::typing_window())?;
+    }
     if !focused_blocking(live, allowed)? {
         return Ok(());
     }
@@ -277,6 +282,17 @@ fn watcher() -> Option<(RustConnection, Window)> {
     let (connection, screen_number) = x11rb::connect(None).ok()?;
     let root = connection.setup().roots[screen_number].root;
     Some((connection, root))
+}
+
+fn activate(connection: &impl Connection, root: Window, window: &str) -> Result<(), TypeFailure> {
+    let (Some(window), Some(atoms)) = (window.strip_prefix(PREFIX).and_then(|id| id.parse::<Window>().ok()), Atoms::intern(connection)) else {
+        return Ok(());
+    };
+    let request = ClientMessageEvent::new(32, window, atoms.active, [2, 0, 0, 0, 0]);
+    connection
+        .send_event(false, root, EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY, request)
+        .map_err(|error| failure("window", error))?;
+    connection.flush().map_err(|error| failure("flush", error))
 }
 
 fn focused_window(connection: &impl Connection) -> Option<Window> {

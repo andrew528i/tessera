@@ -794,6 +794,10 @@ pub fn release_typing() {
     typing().window.clear();
 }
 
+pub fn typing_window() -> String {
+    typing().window.clone()
+}
+
 pub fn typing_left() -> bool {
     typing().left
 }

@@ -11,7 +11,7 @@ use tessera_core::sync::{self, Replica};
 use tessera_core::{Error, Result, files};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::Semaphore;
-use tokio::task::{AbortHandle, JoinSet};
+use tokio::task::{JoinHandle, JoinSet};
 use zeroize::Zeroizing;
 
 use crate::client::PeerClient;
@@ -112,7 +112,7 @@ struct Inner {
 
 pub struct Arrival {
     inner: Arc<Inner>,
-    task: AbortHandle,
+    task: JoinHandle<()>,
 }
 
 enum Claimed {
@@ -154,7 +154,7 @@ impl Arrival {
             }),
             calls: Arc::new(Semaphore::new(MAX_CALLS)),
         });
-        let task = tokio::spawn(inner.clone().run(listener)).abort_handle();
+        let task = tokio::spawn(inner.clone().run(listener));
         Ok(Self { inner, task })
     }
 
@@ -179,12 +179,14 @@ impl Arrival {
         }
     }
 
-    pub async fn stop(self) {
+    pub async fn stop(mut self) {
         self.inner.lock().cancelled = true;
         let deadline = Instant::now() + 3 * TICK;
         while self.inner.lock().host.as_ref().is_some_and(|host| host.connected) && !self.inner.lock().finished && Instant::now() < deadline {
             tokio::time::sleep(TICK / 5).await;
         }
+        self.task.abort();
+        let _ = (&mut self.task).await;
     }
 }
 

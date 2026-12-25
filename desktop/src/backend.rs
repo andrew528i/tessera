@@ -821,9 +821,9 @@ impl Backend {
             return;
         }
         match event {
-            Event::FocusPolicy(policy) => {
+            Event::FocusPolicy { policy, reports_focus } => {
+                self.as_mut().set_desktop_reports_focus(reports_focus);
                 self.as_mut().rust_mut().controller.focus_policy = policy;
-                self.as_mut().set_desktop_reports_focus(true);
                 return;
             }
             Event::SystemDark(dark) => {
@@ -866,7 +866,7 @@ impl Backend {
             Event::Open(_) => controller.open_main(String::new()),
             Event::TypingAllowed => controller.typing_allowed(),
             Event::ShortcutStatus(token, status) => controller.shortcut_changed(token, status),
-            Event::FocusPolicy(_) | Event::ReducedMotion(_) | Event::SystemDark(_) | Event::QuickDeactivated | Event::Activation(_) => {}
+            Event::FocusPolicy { .. } | Event::ReducedMotion(_) | Event::SystemDark(_) | Event::QuickDeactivated | Event::Activation(_) => {}
         });
         if opened {
             native::use_activation_token(&QString::default());

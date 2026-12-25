@@ -61,7 +61,7 @@ pub enum Event {
     Tray(String),
     ShortcutStatus(u64, shortcut::Status),
     Open(String),
-    FocusPolicy(String),
+    FocusPolicy { policy: String, reports_focus: bool },
     ReducedMotion(bool),
     SystemDark(Option<bool>),
     QuickDeactivated,

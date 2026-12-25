@@ -114,13 +114,22 @@ function inside(wanted, size, start, room) {
 
 function keepCentred(window, before) {
     var geometry = window.frameGeometry
-    if (window.tile || !before || before.x !== geometry.x || before.y !== geometry.y || (before.width === geometry.width && before.height === geometry.height)) {
+    if (window.tile || !before || (before.width === geometry.width && before.height === geometry.height)) {
         return
     }
     var area = workspace.clientArea(KWin.PlacementArea, window)
-    var x = inside(before.x + (before.width - geometry.width) / 2, geometry.width, area.x, area.width)
-    var y = inside(before.y + (before.height - geometry.height) / 2, geometry.height, area.y, area.height)
-    window.frameGeometry = { x: x, y: y, width: geometry.width, height: geometry.height }
+    var x = before.x + (before.width - geometry.width) / 2
+    var y = before.y + (before.height - geometry.height) / 2
+    var kept = before.x === geometry.x && before.y === geometry.y
+    var centred = Math.abs(geometry.x - x) <= 1 && (Math.abs(geometry.y - y) <= 1 || geometry.y === area.y)
+    if (!kept && !centred) {
+        return
+    }
+    x = inside(x, geometry.width, area.x, area.width)
+    y = inside(y, geometry.height, area.y, area.height)
+    if (geometry.x !== x || geometry.y !== y) {
+        window.frameGeometry = { x: x, y: y, width: geometry.width, height: geometry.height }
+    }
 }
 
 function watch(window) {

@@ -4,7 +4,7 @@ import glob, pathlib, re, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 EXCLUDE = {
-    'this system installs updates by itself',
+    'this system installs updates by itself','internet explorer',
     'A browser keeps the entry of the Tessera helper: {error}','A request to the running Tessera failed: {error}','Accessibility','Another Tessera already runs',
     'AppTranslocation','Arc/User Data','Auto-Type','BraveSoftware/Brave-Browser',
     'Browsers cannot find the Tessera helper: {error}','Cannot listen on {}: {error}','Cannot open the lock of Tessera: {error}','Cannot prepare the folder of Tessera: {error}',

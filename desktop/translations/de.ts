@@ -671,6 +671,11 @@
         <source>Install in %1</source>
         <translation>In %1 installieren</translation>
     </message>
+    <message>
+        <location filename="../qml/BrowsersPage.qml" line="+1"/>
+        <source>The extension is no longer in this browser.</source>
+        <translation>Die Erweiterung ist nicht mehr in diesem Browser.</translation>
+    </message>
 </context>
 <context>
     <name>CameraScanner</name>

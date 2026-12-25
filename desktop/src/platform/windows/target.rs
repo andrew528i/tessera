@@ -6,12 +6,16 @@ use std::sync::{Mutex, PoisonError};
 use windows_sys::Win32::Foundation::{HANDLE, HWND};
 use windows_sys::Win32::Security::{GetSidSubAuthority, GetSidSubAuthorityCount, GetTokenInformation, TOKEN_MANDATORY_LABEL, TOKEN_QUERY, TokenIntegrityLevel};
 use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW};
-use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowTextW, GetWindowThreadProcessId, SetForegroundWindow};
+use windows_sys::Win32::UI::WindowsAndMessaging::{GUITHREADINFO, GetClassNameW, GetForegroundWindow, GetGUIThreadInfo, GetWindowTextW, GetWindowThreadProcessId, SetForegroundWindow};
 
 use crate::platform::Event;
 
 const READ_KEY_CODES: [&str; 14] =
     ["anydesk", "msrdc", "mstsc", "parsecd", "qemu-system", "rustdesk", "teamviewer", "tvnviewer", "virtualboxvm", "vmconnect", "vmplayer", "vmware", "vncviewer", "wfica32"];
+const TAKE_TEXT: [&str; 23] = [
+    "applicationframewindow", "cascadia_hosting_window_class", "chrome_", "consolewindowclass", "edit", "gdkwindow", "hwndwrapper", "internet explorer", "mintty", "mozilla", "notepad", "opusapp", "putty",
+    "qt", "richedit", "saluframe", "scintilla", "sunawt", "windows.ui", "windowsforms10.combobox", "windowsforms10.edit", "windowsforms10.richedit", "wxwindow",
+];
 
 static LAST: Mutex<Option<Window>> = Mutex::new(None);
 
@@ -47,9 +51,30 @@ impl Window {
         READ_KEY_CODES.iter().any(|known| program.starts_with(known))
     }
 
+    pub fn thread(&self) -> u32 {
+        unsafe { GetWindowThreadProcessId(self.handle(), ptr::null_mut()) }
+    }
+
+    pub fn takes_text(&self) -> bool {
+        let mut state = GUITHREADINFO { cbSize: size_of::<GUITHREADINFO>() as u32, ..Default::default() };
+        let focused = if unsafe { GetGUIThreadInfo(self.thread(), &mut state) } != 0 { state.hwndFocus } else { ptr::null_mut() };
+        [focused, self.handle()].into_iter().filter(|window| !window.is_null()).any(|window| takes_text(&class(window)))
+    }
+
     fn program(&self) -> String {
         program(self.process).and_then(|path| path.file_stem().map(|name| name.to_string_lossy().to_lowercase())).unwrap_or_default()
     }
+}
+
+fn class(window: HWND) -> String {
+    let mut name = [0u16; 256];
+    let length = unsafe { GetClassNameW(window, name.as_mut_ptr(), name.len() as i32) };
+    String::from_utf16_lossy(&name[..usize::try_from(length).unwrap_or(0)])
+}
+
+fn takes_text(class: &str) -> bool {
+    let class = class.to_lowercase();
+    TAKE_TEXT.iter().any(|known| class.starts_with(known))
 }
 
 fn active() -> Option<Window> {
@@ -119,6 +144,16 @@ fn integrity(process: HANDLE) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fields_that_take_text_are_known_by_their_class() {
+        for class in ["Edit", "RichEdit50W", "Chrome_WidgetWin_1", "MozillaWindowClass", "WindowsForms10.EDIT.app.0.141b42a_r8_ad1", "HwndWrapper[fields.exe;;9f]", "Qt6112QWindowIcon", "CASCADIA_HOSTING_WINDOW_CLASS"] {
+            assert!(takes_text(class), "{class}");
+        }
+        for class in ["", "UnityWndClass", "SDL_app", "GLFW30", "WindowsForms10.Window.8.app.0.141b42a_r8_ad1"] {
+            assert!(!takes_text(class), "{class}");
+        }
+    }
 
     #[test]
     fn our_own_process_is_within_reach_and_has_a_name() {

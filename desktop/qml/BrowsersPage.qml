@@ -9,9 +9,10 @@ FocusScope {
     property var extension: null
     property string asked: ""
     readonly property var rows: {
-        const names = browsers.map(browser => browser.name.toLowerCase())
-        const open = extension === null ? [] : (extension.found || []).filter(found => !names.some(name => name.indexOf(found.name.toLowerCase()) >= 0))
-        return browsers.map(browser => Object.assign({ "paired": true }, browser)).concat(open.map(found => Object.assign({ "paired": false }, found)))
+        const here = extension === null ? [] : extension.found || []
+        const same = (browser, found) => browser.name.toLowerCase().indexOf(found.name.toLowerCase()) >= 0
+        const paired = browsers.map(browser => Object.assign({}, here.find(found => same(browser, found)), browser, { "paired": true, "program": (here.find(found => same(browser, found)) || browser).name }))
+        return paired.concat(here.filter(found => !browsers.some(browser => same(browser, found))).map(found => Object.assign({ "paired": false, "program": found.name }, found)))
     }
     property bool loaded: false
     property var removing: null
@@ -31,24 +32,27 @@ FocusScope {
     }
 
     function stateText(browser) {
-        if (browser.paired) {
+        if (browser.paired && browser.state !== "missing") {
             return pairedText(browser)
         }
         if (browser.state === "installed") {
             return qsTr("The extension is there. Open it from the browser’s toolbar to connect it.")
         }
-        if (browser.name === asked) {
+        if (browser.program === asked) {
             return qsTr("%1 asks whether to add the extension. Then open it from the toolbar.").arg(browser.name)
         }
         if (browser.state === "unknown") {
             return qsTr("If the extension is there, open it from the browser’s toolbar to connect it.")
         }
+        if (browser.paired) {
+            return qsTr("The extension is no longer in this browser.")
+        }
         return browser.installs ? qsTr("The extension is not installed yet.") : qsTr("The extension is not available for this browser yet.")
     }
 
     function install(browser) {
-        asked = browser.name
-        main.api.installExtension(browser.name)
+        asked = browser.program
+        main.api.installExtension(browser.program)
     }
 
     function askRemove(browser) {
@@ -229,7 +233,7 @@ FocusScope {
                                 }
                                 OverlayButton {
                                     objectName: "installExtension:" + modelData.name
-                                    visible: !modelData.paired && modelData.installs && modelData.state !== "installed"
+                                    visible: modelData.installs === true && (modelData.state === "missing" || !modelData.paired && modelData.state === "unknown")
                                     compact: true
                                     text: qsTr("Install")
                                     Accessible.name: qsTr("Install in %1").arg(modelData.name)

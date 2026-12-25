@@ -199,6 +199,11 @@ TestCase {
         fake.screenReady("extension", JSON.stringify(found("installed")))
         tryVerify(() => text("Firefox").indexOf("Open it from the browser") > 0)
         verify(!named("installExtension:Firefox").visible)
+        fake.screenReady("browsers", JSON.stringify([{ "id": "b2", "name": "Firefox", "added": Date.UTC(2026, 11, 21, 12) }]))
+        tryVerify(() => named("browserState:Firefox").text.startsWith("Paired "), 3000)
+        fake.screenReady("extension", JSON.stringify({ "state": "missing", "browsers": [], "found": [{ "name": "Firefox", "state": "missing", "installs": true }] }))
+        tryVerify(() => named("removeBrowser:Firefox") !== null && named("installExtension:Firefox").visible, 3000, "a paired browser that lost the extension can get it again")
+        verify(named("removeBrowser:Firefox").visible)
     }
 
     function test_settings_lists_paired_browsers_and_removes_one_after_confirmation() {

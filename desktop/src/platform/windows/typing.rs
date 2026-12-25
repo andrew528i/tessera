@@ -7,11 +7,11 @@ use std::time::{Duration, Instant};
 
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, GetKeyState, GetKeyboardLayout, HKL, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE,
+    GetAsyncKeyState, GetKeyState, GetKeyboardLayout, GetKeyboardLayoutList, HKL, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE,
     MAPVK_VK_TO_VSC_EX, MAPVK_VSC_TO_VK_EX, MapVirtualKeyExW, SendInput, ToUnicodeEx, VK_CAPITAL, VK_CONTROL, VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_MENU, VK_RCONTROL, VK_RETURN, VK_RMENU,
     VK_RSHIFT, VK_RWIN, VK_SHIFT, VK_TAB, VkKeyScanExW,
 };
-use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, SetForegroundWindow};
+use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, PostMessageW, SetForegroundWindow, WM_INPUTLANGCHANGEREQUEST};
 use zeroize::Zeroizing;
 
 use super::target::{self, Window};
@@ -20,6 +20,7 @@ use crate::platform::{TypeFailure, guard, typeable};
 const FOCUS_WAIT: Duration = Duration::from_secs(2);
 const POLL: Duration = Duration::from_millis(20);
 const PAUSE_LIMIT: u32 = 3;
+const SWITCH_WAIT: Duration = Duration::from_millis(600);
 const KEY_PAUSE: Duration = Duration::from_millis(8);
 const LATIN: [(u16, &str, &str); 6] = [
     (0x02, "1234567890-=", "!@#$%^&*()_+"),
@@ -84,8 +85,23 @@ fn type_into_target(text: &str, live: &impl Fn() -> bool, allowed: &impl Fn() ->
     }
     release_held().map_err(refused)?;
     let codes_only = target.reads_key_codes();
+    let mut switch = Switch::new(&target);
+    let plan = if codes_only || target.takes_text() {
+        None
+    } else {
+        let Some(plan) = plan(text, switch.original, &layouts()) else {
+            return Err(TypeFailure::offer(crate::native::tr("Your keyboard layouts cannot type every character of this value. Copy it instead.")));
+        };
+        if !plan.iter().all(|&layout| switch.to(layout)) {
+            return Err(TypeFailure::offer(crate::native::tr("The keyboard layout could not be switched. Auto-Type stopped.")));
+        }
+        Some(plan)
+    };
+    if codes_only && text.chars().any(|character| latin(character, false).is_none() && matches!(stroke(character, switch.original, false), Stroke::Text(_))) {
+        return Err(TypeFailure::offer(crate::native::tr("Your keyboard layouts cannot type every character of this value. Copy it instead.")));
+    }
     let mut pauses = 0;
-    for character in text.chars() {
+    for (index, character) in text.chars().enumerate() {
         if !live() {
             return Ok(());
         }
@@ -95,10 +111,86 @@ fn type_into_target(text: &str, live: &impl Fn() -> bool, allowed: &impl Fn() ->
                 return if live() { Err(TypeFailure::window_changed()) } else { Ok(()) };
             }
         }
+        if let Some(plan) = &plan
+            && !switch.to(plan[index])
+        {
+            return Err(TypeFailure::offer(crate::native::tr("The keyboard layout could not be switched. Auto-Type stopped.")));
+        }
         press(character, unsafe { GetForegroundWindow() }, codes_only).map_err(refused)?;
         thread::sleep(KEY_PAUSE);
     }
     Ok(())
+}
+
+struct Switch {
+    window: HWND,
+    thread: u32,
+    original: HKL,
+    current: HKL,
+}
+
+impl Switch {
+    fn new(target: &Window) -> Self {
+        let thread = target.thread();
+        let original = unsafe { GetKeyboardLayout(thread) };
+        Self { window: target.handle(), thread, original, current: original }
+    }
+
+    fn to(&mut self, layout: HKL) -> bool {
+        if layout == self.current {
+            return true;
+        }
+        ask(self.window, layout);
+        let asked = Instant::now();
+        while asked.elapsed() < SWITCH_WAIT {
+            if unsafe { GetKeyboardLayout(self.thread) } == layout {
+                self.current = layout;
+                return true;
+            }
+            thread::sleep(KEY_PAUSE);
+        }
+        self.current = ptr::null_mut();
+        false
+    }
+}
+
+impl Drop for Switch {
+    fn drop(&mut self) {
+        if self.current == self.original {
+            return;
+        }
+        ask(self.window, self.original);
+        let front = unsafe { GetForegroundWindow() };
+        let shown = unsafe { GetKeyboardLayout(GetWindowThreadProcessId(front, ptr::null_mut())) };
+        if front != self.window && shown == self.current {
+            ask(front, self.original);
+        }
+    }
+}
+
+fn ask(window: HWND, layout: HKL) {
+    unsafe { PostMessageW(window, WM_INPUTLANGCHANGEREQUEST, 0, layout.expose_provenance() as isize) };
+}
+
+fn layouts() -> Vec<HKL> {
+    let mut found = [ptr::null_mut(); 64];
+    let count = unsafe { GetKeyboardLayoutList(found.len() as i32, found.as_mut_ptr()) };
+    found[..usize::try_from(count).unwrap_or(0)].to_vec()
+}
+
+fn plan(text: &str, original: HKL, installed: &[HKL]) -> Option<Vec<HKL>> {
+    let has = |layout: HKL, character: char| matches!(stroke(character, layout, false), Stroke::Key { .. });
+    let known: Vec<HKL> = std::iter::once(original).chain(installed.iter().copied()).collect();
+    if let Some(&layout) = known.iter().find(|&&layout| text.chars().all(|character| has(layout, character))) {
+        return Some(vec![layout; text.chars().count()]);
+    }
+    let mut current = original;
+    text.chars()
+        .map(|character| {
+            current = *std::iter::once(&current).chain(&known).find(|&&layout| has(layout, character))?;
+            Some(current)
+        })
+        .collect()
 }
 
 fn refused(error: io::Error) -> TypeFailure {
@@ -304,6 +396,15 @@ mod tests {
         assert_eq!(latin('a', true), Some((0x1e, true)));
         assert_eq!(latin('1', true), Some((0x02, false)));
         assert_eq!(latin('ф', false), None);
+    }
+
+    #[test]
+    fn a_program_that_reads_keys_gets_a_layout_for_every_character() {
+        let (us, russian) = (layout("00000409"), layout("00000419"));
+        assert_eq!(plan("aB1", russian, &[us, russian]), Some(vec![us; 3]), "one layout for the whole value when there is one");
+        assert_eq!(plan("ф1", russian, &[us, russian]), Some(vec![russian; 2]), "the layout stays when it has everything");
+        assert_eq!(plan("aф-", us, &[us, russian]), Some(vec![us, russian, russian]));
+        assert_eq!(plan("a€", us, &[us, russian]), None);
     }
 
     #[test]

@@ -182,7 +182,7 @@ impl EntryModel {
 
     fn remember(&mut self, seq: u64) {
         let content = self.content();
-        if content.is_empty() || self.history.last().is_some_and(|last| last.content == content) {
+        if content.is_empty() || self.history.iter().any(|version| version.content == content) {
             return;
         }
         self.history.push(ModelVersion { seq, content });
@@ -190,6 +190,11 @@ impl EntryModel {
             let excess = self.history.len() - 10;
             self.history.drain(..excess);
         }
+    }
+
+    fn visible(&self) -> Vec<&ModelVersion> {
+        let content = self.content();
+        self.history.iter().filter(|version| version.content != content).collect()
     }
 
     fn apply(&mut self, changes: &[(String, Option<String>, bool)], seq: u64) {
@@ -598,7 +603,7 @@ impl ReferenceStateMachine for DesktopMachine {
             Action::AnswerCapture { .. } => state.capture.is_some(),
             Action::AcceptOffer | Action::RejectOffer => state.unlocked && state.offer.is_some() && state.capture.is_none(),
             Action::RestoreVersion { entry, .. } => {
-                state.unlocked && state.capture.is_none() && state.entries.get(entry).is_some_and(|item| !item.history.is_empty())
+                state.unlocked && state.capture.is_none() && state.entries.get(entry).is_some_and(|item| !item.visible().is_empty())
             }
             Action::AutoType { entry, field } => {
                 state.unlocked
@@ -665,7 +670,7 @@ impl ReferenceStateMachine for DesktopMachine {
         let versioned: Vec<u16> = state
             .entries
             .iter()
-            .filter(|(_, entry)| !entry.history.is_empty())
+            .filter(|(_, entry)| !entry.visible().is_empty())
             .map(|(key, _)| *key)
             .collect();
         if !versioned.is_empty() {
@@ -967,12 +972,12 @@ impl ReferenceStateMachine for DesktopMachine {
                 let Some(entry) = state.entries.get_mut(key) else {
                     return state;
                 };
-                if entry.history.is_empty() {
+                let versions = entry.visible();
+                if versions.is_empty() {
                     return state;
                 }
-                let index = (*which as usize) % entry.history.len();
-                let version_index = entry.history.len() - 1 - index;
-                let content = entry.history[version_index].content.clone();
+                let index = (*which as usize) % versions.len();
+                let content = versions[versions.len() - 1 - index].content.clone();
                 entry.remember(seq);
                 let mut names: BTreeSet<String> = entry.content().keys().cloned().collect();
                 names.extend(content.keys().cloned());
@@ -1365,8 +1370,9 @@ impl Sut {
             assert_eq!(*kind, model.kind, "entry key {key}: kind differs");
             let expected = model.content();
             assert_eq!(*content, expected, "entry key {key}: content differs\nactual: {content:?}\nmodel: {expected:?}");
-            assert_eq!(history.len(), model.history.len(), "entry key {key}: history length differs actual {} model {}", history.len(), model.history.len());
-            for (index, (actual_version, model_version)) in history.iter().zip(&model.history).enumerate() {
+            let versions = model.visible();
+            assert_eq!(history.len(), versions.len(), "entry key {key}: history length differs actual {} model {}", history.len(), versions.len());
+            for (index, (actual_version, model_version)) in history.iter().zip(versions).enumerate() {
                 let newline = model_version.content.get(field::PASSWORD).is_some_and(|value| value.text.contains('\n'));
                 let _ = newline;
                 assert_eq!(

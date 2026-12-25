@@ -10,6 +10,7 @@ var ASK_AGAIN = 100
 var ANSWER_WAIT = 2000
 var SETTLE = 300
 var CLOSING = 10
+var BEAT = 1000
 
 var active = null
 var quick = null
@@ -43,12 +44,20 @@ function later(wait, action) {
     timer.start()
 }
 
+function beat() {
+    if (calm && quick) {
+        send("pointerCalmed", true)
+        later(BEAT, beat)
+    }
+}
+
 function calmPointer() {
     if (!calm) {
         calm = true
         policy = options.focusPolicy
         underMouse = options.nextFocusPrefersMouse
         send("pointerCalmed", true)
+        later(BEAT, beat)
     }
     options.focusPolicy = CLICK_TO_FOCUS
     options.nextFocusPrefersMouse = false
@@ -146,7 +155,7 @@ function reportFocusPolicy() {
 
 function leave(window) {
     hold.left = true
-    send("typingLeft", kind(window))
+    callDBus(TESSERA, "/Desktop", TESSERA, "typingLeft", kind(window))
     freePointer()
 }
 

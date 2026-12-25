@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, mpsc};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use ashpd::desktop::ResponseError;
 use ashpd::desktop::screenshot::Screenshot;
@@ -19,6 +19,8 @@ use zbus::{Connection, MatchRule, MessageStream};
 
 use super::Event;
 
+const SCRIPT_BEAT: Duration = Duration::from_secs(1);
+const SCRIPT_SILENCE: Duration = Duration::from_secs(4);
 const SERVICE: &str = "dev.panzer.tessera.Desktop";
 const PATH: &str = "/Desktop";
 const SERVICE_FILE: &str = "dbus-1/services/dev.panzer.tessera.Desktop.service";
@@ -388,6 +390,22 @@ struct Typing {
 
 static TYPING: Mutex<Typing> = Mutex::new(Typing { window: String::new(), left: false });
 static POINTER_CALMED: AtomicBool = AtomicBool::new(false);
+static SCRIPT_HEARD: Mutex<Option<Instant>> = Mutex::new(None);
+
+fn script_heard() {
+    *SCRIPT_HEARD.lock().unwrap_or_else(PoisonError::into_inner) = Some(Instant::now());
+}
+
+fn free_an_abandoned_pointer() {
+    while POINTER_CALMED.load(Ordering::SeqCst) {
+        thread::sleep(SCRIPT_BEAT);
+        let heard = SCRIPT_HEARD.lock().unwrap_or_else(PoisonError::into_inner).is_some_and(|heard| heard.elapsed() < SCRIPT_SILENCE);
+        if !heard && POINTER_CALMED.swap(false, Ordering::SeqCst) {
+            eprintln!("The KWin script is gone, KWin reads its focus settings again");
+            let _ = future::block_on(async { reload_kwin_options(&Connection::session().await?).await });
+        }
+    }
+}
 
 struct Service {
     sink: Sink,
@@ -439,11 +457,15 @@ impl Service {
 
     #[zbus(name = "pointerCalmed")]
     fn pointer_calmed(&self, calmed: bool) {
-        POINTER_CALMED.store(calmed, Ordering::SeqCst);
+        script_heard();
+        if !POINTER_CALMED.swap(calmed, Ordering::SeqCst) && calmed {
+            thread::spawn(free_an_abandoned_pointer);
+        }
     }
 
     #[zbus(name = "typingInto")]
     fn typing_into(&self) -> String {
+        script_heard();
         typing().window.clone()
     }
 
@@ -722,6 +744,10 @@ fn typing() -> MutexGuard<'static, Typing> {
 
 pub fn hold_focus(window: &str) {
     *typing() = Typing { window: window.to_owned(), left: false };
+}
+
+pub fn release_typing() {
+    typing().window.clear();
 }
 
 pub fn typing_left() -> bool {

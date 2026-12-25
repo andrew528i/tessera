@@ -182,6 +182,7 @@ async fn type_into_portal(text: &str, restore: &Mutex<Option<String>>, live: &im
                 type_keysyms(text, &press, live, allowed).await?;
             }
         }
+        super::linux::release_typing();
         async_io::Timer::after(LINGER).await;
         Ok(())
     }

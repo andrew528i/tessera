@@ -776,6 +776,7 @@ ColumnLayout {
                     objectName: "detailsCard"
                     Layout.fillWidth: true
                     Layout.maximumWidth: 360
+                    Layout.alignment: Qt.AlignHCenter
                     Layout.preferredHeight: Math.round(width / 1.586)
                     title: details.entry.title || ""
                     fields: details.cardFields
@@ -784,6 +785,8 @@ ColumnLayout {
                 }
                 Flow {
                     Layout.fillWidth: true
+                    Layout.maximumWidth: bankCard.Layout.maximumWidth
+                    Layout.alignment: Qt.AlignHCenter
                     spacing: theme.spaceM
 
                     Pill {
@@ -811,7 +814,8 @@ ColumnLayout {
                 Label {
                     visible: details.embedded
                     Layout.fillWidth: true
-                    Layout.leftMargin: theme.spaceXs
+                    Layout.maximumWidth: bankCard.Layout.maximumWidth
+                    Layout.alignment: Qt.AlignHCenter
                     text: qsTr("Click a value on the card to copy it, or the card itself to turn it over.")
                     wrapMode: Text.WordWrap
                     color: theme.placeholderText

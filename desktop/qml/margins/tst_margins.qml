@@ -183,7 +183,20 @@ OverlayTestCase {
     function quickShot(state) {
         twice(root, () => checkOverlay(state))
     }
+    function checkCard(state, owner) {
+        const card = findChild(owner, "detailsCard")
+        const pages = findChild(owner, "detailsCardPages")
+        if (!card || !card.visible || pages.currentIndex !== 0) {
+            return
+        }
+        const left = card.mapToItem(pages, 0, 0).x
+        const right = pages.width - left - card.width
+        if (!near(left, right)) {
+            report(state, "the payment card does not stand in the middle: " + Math.round(left) + " px on its left, " + Math.round(right) + " on its right")
+        }
+    }
     function checkMain(state) {
+        checkCard(state, main)
         const surface = main.contentItem
         const everything = { "x": 0, "y": 0, "width": main.width, "height": main.height }
         Margins.types(surface, seen)
@@ -207,6 +220,7 @@ OverlayTestCase {
         }
     }
     function checkOverlay(state) {
+        checkCard(state, root)
         const panel = child("panel")
         Margins.types(panel, seen)
         seen["Overlay"] = true

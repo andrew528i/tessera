@@ -388,8 +388,12 @@ OSStatus hotKeyPressed(EventHandlerCallRef, EventRef, void*)
     self.version = g_layoutVersion.load();
     TISInputSourceRef current = TISCopyCurrentKeyboardLayoutInputSource();
     TISInputSourceRef ascii = TISCopyCurrentASCIICapableKeyboardLayoutInputSource();
-    self.layout = keysOf(current, true);
     self.fallback = keysOf(ascii, false);
+    NSMutableDictionary<NSString*, NSData*>* layout = [keysOf(current, true) mutableCopy];
+    if (current && !CFBooleanGetValue(static_cast<CFBooleanRef>(TISGetInputSourceProperty(current, kTISPropertyInputSourceIsASCIICapable)))) {
+        [layout addEntriesFromDictionary:self.fallback];
+    }
+    self.layout = layout;
     if (current) CFRelease(current);
     if (ascii) CFRelease(ascii);
 }

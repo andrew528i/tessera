@@ -2682,8 +2682,8 @@
     </message>
     <message>
         <location line="+1" />
-        <source>Firefox → Logins → Export</source>
-        <translation>Firefox → Логины → Экспорт</translation>
+        <source>Firefox → Passwords → Export</source>
+        <translation>Firefox → Пароли → Экспорт</translation>
     </message>
     <message>
         <location line="+1" />

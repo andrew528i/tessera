@@ -2674,8 +2674,8 @@
     </message>
     <message>
         <location line="+1" />
-        <source>Firefox → Logins → Export</source>
-        <translation>Firefox → ログイン情報 → エクスポート</translation>
+        <source>Firefox → Passwords → Export</source>
+        <translation>Firefox → パスワード → エクスポート</translation>
     </message>
     <message>
         <location line="+1" />

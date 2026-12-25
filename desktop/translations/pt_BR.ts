@@ -2678,8 +2678,8 @@
     </message>
     <message>
         <location line="+1" />
-        <source>Firefox → Logins → Export</source>
-        <translation>Firefox → Logins → Exportar</translation>
+        <source>Firefox → Passwords → Export</source>
+        <translation>Firefox → Senhas → Exportar</translation>
     </message>
     <message>
         <location line="+1" />

@@ -578,7 +578,7 @@ ColumnLayout {
         case "import_source_bitwarden_subtitle": return qsTr("Bitwarden → Settings → Export vault")
         case "import_source_chrome_subtitle": return qsTr("Chrome → Password Manager → Export")
         case "import_source_chromium_subtitle": return qsTr("Chromium → Password Manager → Export")
-        case "import_source_firefox_subtitle": return qsTr("Firefox → Logins → Export")
+        case "import_source_firefox_subtitle": return qsTr("Firefox → Passwords → Export")
         case "import_source_librewolf_subtitle": return qsTr("LibreWolf → Passwords → Export")
         case "import_source_brave_subtitle": return qsTr("Brave → Settings → Passwords → Export")
         case "import_source_vivaldi_subtitle": return qsTr("Vivaldi → Settings → Privacy → Passwords → Export")

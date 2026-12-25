@@ -103,6 +103,7 @@ Item {
     }
 
     Component.onCompleted: {
+        ThemeJs.state().keyboard = false
         backend.loadPhrases(JSON.stringify(phrases()))
         applySettings()
         applyMotion()

@@ -1503,6 +1503,7 @@ Window {
         }
     }
 
+    function keyboardUsed(used) { ThemeJs.state().keyboard = used }
     function userActivity() { if (api && api.touch) api.touch() }
     property bool temporaryListen: false
     function openBrowsers() {

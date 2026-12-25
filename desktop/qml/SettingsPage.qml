@@ -168,7 +168,7 @@ Item {
                     anchors.right: parent.right
                     anchors.top: parent.bottom
                     height: 2
-                    visible: parent.activeFocus
+                    visible: parent.activeFocus && theme.keyboard
                     color: theme.highlight
                 }
                 MouseArea {

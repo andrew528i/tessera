@@ -544,7 +544,7 @@ Item {
                     Rectangle {
                         objectName: "entryListFocus"
                         anchors.fill: entryList
-                        visible: entryList.activeFocus && !entryList.pointerFocus
+                        visible: theme.keyboard && entryList.activeFocus && !entryList.pointerFocus
                         color: "transparent"
                         radius: theme.radiusM
                         border.width: 1

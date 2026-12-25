@@ -125,7 +125,7 @@ AppDialog {
             height: heading ? 28 : 44
             radius: theme.radiusS
             color: !heading && rowMouse.containsMouse ? theme.midlight : (ticked ? theme.selection : "transparent")
-            border.width: !heading && chooseList.activeFocus && chooseList.currentIndex === index ? 1 : 0
+            border.width: !heading && theme.keyboard && chooseList.activeFocus && chooseList.currentIndex === index ? 1 : 0
             border.color: theme.highlight
             Accessible.role: heading ? Accessible.StaticText : Accessible.CheckBox
             Accessible.name: heading ? modelData.heading : modelData.title

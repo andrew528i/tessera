@@ -148,7 +148,7 @@ Item {
             height: 28
             radius: theme.radiusM
             color: selected ? tint : dropArea.containsDrag || (strip.reorderable && dropAreaG.groupDrag && dropAreaG.containsDrag) ? Qt.rgba(theme.highlight.r, theme.highlight.g, theme.highlight.b, 0.3) : chipMouse.containsMouse ? theme.mid : strip.chipColor
-            border.width: list.activeFocus && list.currentIndex === chip.index ? 1 : 0
+            border.width: theme.keyboard && list.activeFocus && list.currentIndex === chip.index ? 1 : 0
             border.color: theme.highlight
             opacity: chipMouse.dragging ? 0.5 : 1
             Accessible.role: Accessible.Button

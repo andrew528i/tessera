@@ -21,9 +21,9 @@ OverlayButton {
     variant: "quiet"
     background: Rectangle {
         radius: theme.radiusM
-        border.width: actionRow.activeFocus ? 2 : 0
+        border.width: actionRow.activeFocus && theme.keyboard ? 2 : 0
         border.color: theme.highlight
-        color: actionRow.activeFocus ? theme.selection : actionRow.hovered ? theme.midlight : "transparent"
+        color: actionRow.activeFocus && theme.keyboard ? theme.selection : actionRow.hovered ? theme.midlight : "transparent"
     }
     contentItem: Item {
         implicitHeight: actionRow.implicitHeight

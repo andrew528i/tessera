@@ -60,6 +60,10 @@ fn is(error: &io::Error, code: u32) -> bool {
     error.raw_os_error() == Some(code as i32)
 }
 
+fn millis(timeout: Option<Duration>) -> u32 {
+    timeout.map_or(INFINITE, |timeout| u32::try_from(timeout.as_millis()).unwrap_or(INFINITE - 1).clamp(1, INFINITE - 1))
+}
+
 fn overlapped(handle: &OwnedHandle, wait: u32, start: impl FnOnce(*mut OVERLAPPED) -> i32) -> io::Result<usize> {
     let event = unsafe { CreateEventW(ptr::null(), 1, 0, ptr::null()) };
     if event.is_null() {
@@ -87,6 +91,7 @@ struct Pipe {
     handle: OwnedHandle,
     accepted: bool,
     read_wait: AtomicU32,
+    write_wait: AtomicU32,
     closed: AtomicBool,
 }
 
@@ -117,7 +122,7 @@ pub struct Stream {
 
 impl Stream {
     fn new(handle: OwnedHandle, accepted: bool) -> Self {
-        Self { pipe: Arc::new(Pipe { handle, accepted, read_wait: AtomicU32::new(INFINITE), closed: AtomicBool::new(false) }) }
+        Self { pipe: Arc::new(Pipe { handle, accepted, read_wait: AtomicU32::new(INFINITE), write_wait: AtomicU32::new(INFINITE), closed: AtomicBool::new(false) }) }
     }
 
     pub fn connect(path: impl AsRef<Path>) -> io::Result<Self> {
@@ -133,8 +138,12 @@ impl Stream {
     }
 
     pub fn set_read_timeout(&self, timeout: Option<Duration>) -> io::Result<()> {
-        let wait = timeout.map_or(INFINITE, |timeout| u32::try_from(timeout.as_millis()).unwrap_or(INFINITE - 1).clamp(1, INFINITE - 1));
-        self.pipe.read_wait.store(wait, Ordering::Relaxed);
+        self.pipe.read_wait.store(millis(timeout), Ordering::Relaxed);
+        Ok(())
+    }
+
+    pub fn set_write_timeout(&self, timeout: Option<Duration>) -> io::Result<()> {
+        self.pipe.write_wait.store(millis(timeout), Ordering::Relaxed);
         Ok(())
     }
 
@@ -189,7 +198,7 @@ impl Read for &Stream {
 impl Write for &Stream {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
         let length = u32::try_from(bytes.len()).unwrap_or(u32::MAX);
-        self.pipe.run(INFINITE, |operation| unsafe {
+        self.pipe.run(self.pipe.write_wait.load(Ordering::Relaxed), |operation| unsafe {
             WriteFile(self.pipe.handle.as_raw_handle(), bytes.as_ptr(), length, ptr::null_mut(), operation)
         })
     }

@@ -118,7 +118,7 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
           QML_XHR_ALLOW_FILE_READ: 1
-        run: ./.github/report.ps1 { qmltestrunner -input desktop/qml/tests }
+        run: ./.github/report.ps1 { qmltestrunner -input desktop/qml/tests -o qml.txt,txt | Out-Null; $code = $LASTEXITCODE; Get-Content qml.txt; $global:LASTEXITCODE = $code }
       - uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
         if: always()
         with:

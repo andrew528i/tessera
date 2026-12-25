@@ -1083,6 +1083,8 @@ pub struct Status {
     pub hidden_status: Option<HiddenView>,
     #[serde(default)]
     pub joined_through: Option<String>,
+    #[serde(default)]
+    pub changes: Option<u64>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

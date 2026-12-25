@@ -2019,6 +2019,12 @@ TestCase {
         }
         main.selectSection("passwords")
         settle()
+        main.startNew()
+        settle()
+        verify(main.creatingEntry && !named("nextSteps").visible, "the editor gets the whole height for the first entry")
+        main.cancelEditor()
+        settle()
+        verify(named("nextSteps").visible, "the card is back after the editor")
         press("nextStepAction:phone")
         verify(main.addDeviceOpen, "the code for the phone opens at once")
         main.closeAddDevice(true)

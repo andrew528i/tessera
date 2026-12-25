@@ -124,7 +124,7 @@ Item {
             readonly property bool shortcutLeft: ["bound", "pending"].indexOf(main.settings.shortcutState) < 0
             readonly property bool autostartLeft: !main.settings.autostart && !main.settings.autostartManaged
             readonly property bool anyLeft: phoneLeft || browserLeft || importLeft || shortcutLeft || autostartLeft
-            visible: !main.settings.setupDone && main.status.recovery !== true && anyLeft
+            visible: !main.settings.setupDone && main.status.recovery !== true && anyLeft && !main.editing && !main.creatingEntry
             onVisibleChanged: if (visible) page.loadNextSteps()
             Component.onCompleted: if (visible) page.loadNextSteps()
             Layout.fillWidth: true

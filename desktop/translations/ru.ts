@@ -1375,7 +1375,7 @@
         <location line="+2" />
         <location line="+222" />
         <source>optional</source>
-        <translation>Необязательные</translation>
+        <translation>Необязательно</translation>
     </message>
     <message>
         <location line="-201" />
@@ -4073,7 +4073,7 @@
     <message>
         <location line="+122" />
         <source>Tessera keeps running in the background. Open it with the shortcut or from the application menu.</source>
-        <translation>Tessera продолжает работать в фоновом режиме. Откройте его с помощью ярлыка или из меню приложения.</translation>
+        <translation>Tessera продолжает работать в фоновом режиме. Откройте её сочетанием клавиш или из меню приложений.</translation>
     </message>
     <message>
         <location line="+868" />
@@ -5506,7 +5506,7 @@
     <message>
         <location line="-380" />
         <source>No shortcut</source>
-        <translation>Нет ярлыка</translation>
+        <translation>Не задано</translation>
     </message>
     <message>
         <location line="+176" />
@@ -5521,7 +5521,7 @@
     <message>
         <location line="+46" />
         <source>Desktop shortcut settings</source>
-        <translation>Настройки ярлыка на рабочем столе</translation>
+        <translation>Сочетания клавиш в настройках системы</translation>
     </message>
     <message>
         <location line="-39" />
@@ -5531,7 +5531,7 @@
     <message>
         <location line="+47" />
         <source>No global shortcut service here. Bind a key to this command in your desktop settings:</source>
-        <translation>Здесь нет глобальной службы ярлыков. Привяжите клавишу к этой команде в настройках рабочего стола:</translation>
+        <translation>Здесь нет службы глобальных сочетаний клавиш. Назначьте клавишу этой команде в настройках системы:</translation>
     </message>
     <message>
         <location line="+15" />
@@ -6691,7 +6691,7 @@
     <message>
         <location line="+1" />
         <source>Synced: %1 received, %2 sent</source>
-        <translation>Синхронизировано: %1 получен, %2 отправлен.</translation>
+        <translation>Синхронизировано: получено %1, отправлено %2</translation>
     </message>
     <message>
         <location line="+1" />
@@ -6841,7 +6841,7 @@
     <message>
         <location line="+4" />
         <source>The global shortcut is not bound: {error}</source>
-        <translation>Глобальный ярлык не привязан: {error}.</translation>
+        <translation>Глобальное сочетание клавиш не назначено: {error}.</translation>
     </message>
     <message>
         <location line="+1" />
@@ -6896,7 +6896,7 @@
     <message>
         <location line="+4" />
         <source>This desktop has no global shortcut service</source>
-        <translation>На этом рабочем столе нет глобальной службы ярлыков.</translation>
+        <translation>В этой системе нет службы глобальных сочетаний клавиш.</translation>
     </message>
     <message>
         <location line="+2" />

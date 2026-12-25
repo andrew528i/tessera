@@ -310,6 +310,10 @@ TestCase {
         compare(change({ x: 2760, y: 514, width: 880, height: 620 }), [2760, 430, 880, 620], "a taller step grows both ways")
         compare(change({ x: 2760, y: 430, width: 1080, height: 720 }), [2660, 380, 1080, 720], "the list after the setup takes the same middle")
         compare(change({ x: 300, y: 200, width: 1080, height: 720 }), [300, 200, 1080, 720], "a window that is moved stays where it was put")
+        main.frameGeometry = { x: 1920, y: 40, width: 460, height: 346 }
+        compare(change({ x: 1920, y: 40, width: 1080, height: 748 }), [1920, 40, 1080, 748], "unlocking in a corner stays on the screen")
+        main.frameGeometry = { x: 4020, y: 1094, width: 460, height: 346 }
+        compare(change({ x: 4020, y: 1094, width: 1080, height: 748 }), [3400, 692, 1080, 748], "in the opposite corner too")
         main.tile = {}
         compare(change({ x: 300, y: 200, width: 1280, height: 1400 }), [300, 200, 1280, 1400], "a tiler keeps its place")
     }

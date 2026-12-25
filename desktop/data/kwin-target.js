@@ -108,12 +108,19 @@ function anchor(window) {
     }
 }
 
+function inside(wanted, size, start, room) {
+    return Math.round(Math.max(start, Math.min(wanted, start + room - size)))
+}
+
 function keepCentred(window, before) {
     var geometry = window.frameGeometry
     if (window.tile || !before || before.x !== geometry.x || before.y !== geometry.y || (before.width === geometry.width && before.height === geometry.height)) {
         return
     }
-    window.frameGeometry = { x: Math.round(before.x + (before.width - geometry.width) / 2), y: Math.round(before.y + (before.height - geometry.height) / 2), width: geometry.width, height: geometry.height }
+    var area = workspace.clientArea(KWin.PlacementArea, window)
+    var x = inside(before.x + (before.width - geometry.width) / 2, geometry.width, area.x, area.width)
+    var y = inside(before.y + (before.height - geometry.height) / 2, geometry.height, area.y, area.height)
+    window.frameGeometry = { x: x, y: y, width: geometry.width, height: geometry.height }
 }
 
 function watch(window) {

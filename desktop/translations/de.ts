@@ -7671,5 +7671,17 @@
         <source>Tessera - some devices are offline · synced {ago}</source>
         <translation>Tessera - Einige Geräte sind offline · synchronisiert {ago}</translation>
     </message>
+    <message>
+        <source>This password does not open the backup.</source>
+        <translation>Dieses Passwort öffnet das Backup nicht.</translation>
+    </message>
+    <message>
+        <source>This file is not a Tessera backup, or it is damaged.</source>
+        <translation>Diese Datei ist kein Tessera-Backup oder sie ist beschädigt.</translation>
+    </message>
+    <message>
+        <source>This backup was made by a newer Tessera. Update Tessera on this computer first.</source>
+        <translation>Dieses Backup stammt von einer neueren Tessera-Version. Aktualisieren Sie zuerst Tessera auf diesem Computer.</translation>
+    </message>
 </context>
 </TS>

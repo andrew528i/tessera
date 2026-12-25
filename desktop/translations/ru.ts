@@ -7677,5 +7677,17 @@
         <source>Tessera - some devices are offline · synced {ago}</source>
         <translation>Tessera - некоторые устройства не в сети · синхронизировано {ago}</translation>
     </message>
+    <message>
+        <source>This password does not open the backup.</source>
+        <translation>Этот пароль не открывает резервную копию.</translation>
+    </message>
+    <message>
+        <source>This file is not a Tessera backup, or it is damaged.</source>
+        <translation>Этот файл не является резервной копией Tessera или повреждён.</translation>
+    </message>
+    <message>
+        <source>This backup was made by a newer Tessera. Update Tessera on this computer first.</source>
+        <translation>Эта резервная копия создана более новой версией Tessera. Сначала обновите Tessera на этом компьютере.</translation>
+    </message>
 </context>
 </TS>

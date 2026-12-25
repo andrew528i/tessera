@@ -2,7 +2,7 @@ name: macOS
 
 on:
   push:
-    branches: [master, wave10/macos]
+    branches: [master, wave10/macos, wave10/windows]
     paths-ignore:
       - android/**
       - site/**
@@ -27,9 +27,12 @@ jobs:
       - run: rustup toolchain install 1.95.0 --profile minimal --target aarch64-apple-darwin,x86_64-apple-darwin && rustup default 1.95.0
       - run: brew install protobuf yara
       - run: desktop/macos/qt.sh "$QT_ROOT"
-      - run: cargo test --workspace --exclude tessera-ffi
-      - run: make -C desktop test-macos
-      - run: desktop/macos/bundle.sh
+      - run: ./.github/report.ps1 -Tests 600 { cargo test --workspace --exclude tessera-ffi }
+        shell: pwsh
+      - run: ./.github/report.ps1 -Tests 200 { make -C desktop test-macos }
+        shell: pwsh
+      - run: ./.github/report.ps1 { desktop/macos/bundle.sh }
+        shell: pwsh
       - name: Scan with the XProtect rules of this Mac
         run: desktop/macos/scan.sh desktop/target/macos/Tessera.app
       - run: desktop/macos/dmg.sh

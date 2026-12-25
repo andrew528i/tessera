@@ -121,6 +121,7 @@ async function main() {
     return pending.length ? pending : null;
   });
   daemon.must({ op: "browser-answer", code: asked.code, allow: true });
+  await browser.turnTo(await browser.firstTab());
   const attempt = async (steps, seed) => {
     daemon.unlock();
     daemon.helper(true);

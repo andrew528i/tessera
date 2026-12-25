@@ -283,6 +283,7 @@ class World {
       offscreen: { hasDocument: async () => true, closeDocument: async () => {} },
       storage: { session: area(() => this.session), local: area(() => this.local) },
       tabs: {
+        create: async ({ url }) => ({ id: -1, url }),
         get: async (id) => {
           const tab = tabOf(id);
           if (!tab) {

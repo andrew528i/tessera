@@ -364,7 +364,7 @@ impl EditorModel {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct PendingMarker {
-    editor: DialogWindow,
+    editor: Option<DialogWindow>,
     key: Option<u16>,
     uri: String,
 }
@@ -408,8 +408,7 @@ enum Expect {
     SaveThenLocked,
     EditorOpen,
     CaptureDone { editor: DialogWindow, uri: String, replace: bool, applied: bool },
-    Offer { destination: OfferDestination },
-    OfferUnavailable,
+    CaptureKept,
     OfferAccepted { destination: OfferDestination, key: Option<u16> },
     OfferDuplicate,
     OfferError,
@@ -428,7 +427,8 @@ struct DesktopState {
     revisions: BTreeMap<u16, u64>,
     editors: BTreeMap<DialogWindow, EditorModel>,
     capture: Option<CaptureModel>,
-    pending_marker: Option<PendingMarker>,
+    captures: Vec<PendingMarker>,
+    offered: Option<OfferDestination>,
     offer: Option<OfferModel>,
     unlocked: bool,
     wrong: u8,
@@ -445,7 +445,8 @@ impl DesktopState {
             revisions: BTreeMap::new(),
             editors: BTreeMap::new(),
             capture: None,
-            pending_marker: None,
+            captures: Vec::new(),
+            offered: None,
             offer: None,
             unlocked: false,
             wrong: 0,
@@ -476,6 +477,40 @@ impl DesktopState {
                 }
             })
             .collect()
+    }
+
+    fn keep_code(&mut self, capture: PendingMarker) {
+        self.captures.retain(|known| if capture.editor.is_none() { known.uri != capture.uri } else { known.editor != capture.editor });
+        self.captures.push(capture);
+    }
+
+    fn loosen(&mut self, window: DialogWindow, open: Option<Option<u16>>) {
+        if let Some(at) = self.captures.iter().position(|capture| capture.editor == Some(window) && open != Some(capture.key)) {
+            let uri = self.captures.remove(at).uri;
+            self.keep_code(PendingMarker { editor: None, key: None, uri });
+        }
+    }
+
+    fn offer_kept(&mut self) {
+        if !self.unlocked || self.offer.is_some() {
+            return;
+        }
+        let waiting = self.captures.iter().position(|capture| capture.editor.and_then(|window| self.editors.get(&window)).is_none_or(|editor| editor.key != capture.key));
+        if let Some(at) = waiting {
+            let uri = self.captures.remove(at).uri;
+            if let Some(destination) = self.destination_for(&uri) {
+                self.offered = Some(destination.clone());
+                self.offer = Some(OfferModel { uri, destination });
+            }
+        }
+    }
+
+    fn lock(&mut self) {
+        self.unlocked = false;
+        self.editors.clear();
+        if let Some(offer) = self.offer.take() {
+            self.keep_code(PendingMarker { editor: None, key: None, uri: offer.uri });
+        }
     }
 
     fn destination_for(&self, uri: &str) -> Option<OfferDestination> {
@@ -618,7 +653,7 @@ impl ReferenceStateMachine for DesktopMachine {
             Action::ImportBackup => state.unlocked && state.capture.is_none(),
             Action::CloseWindow { window } => *window % 2 == 0 || state.unlocked,
             Action::Elsewhere { entry, trash } => {
-                state.capture.is_none() && entry.is_none_or(|key| state.entries.contains_key(&key)) && !(*trash && (state.offer.is_some() || state.pending_marker.is_some()))
+                state.capture.is_none() && entry.is_none_or(|key| state.entries.contains_key(&key)) && !(*trash && (state.offer.is_some() || !state.captures.is_empty()))
             }
             Action::Details { entry } | Action::DetailsThenLock { entry } => state.unlocked && state.capture.is_none() && state.entries.contains_key(entry),
             Action::UnlockThenLock => !state.unlocked,
@@ -698,6 +733,7 @@ impl ReferenceStateMachine for DesktopMachine {
 
     fn apply(mut state: Self::State, transition: &Self::Transition) -> Self::State {
         state.expect = Expect::None;
+        state.offered = None;
         let seq = state.seq;
         state.seq += 1;
         match transition {
@@ -708,35 +744,12 @@ impl ReferenceStateMachine for DesktopMachine {
                 } else {
                     state.wrong = 0;
                     state.unlocked = true;
-                    if let Some(marker) = state.pending_marker.take() {
-                        let uri = marker.uri.clone();
-                        if let Some(destination) = state.destination_for(&uri) {
-                            state.offer = Some(OfferModel { uri, destination: destination.clone() });
-                            state.expect = Expect::Offer { destination };
-                        } else {
-                            state.expect = Expect::UnlockOk;
-                        }
-                    } else {
-                        state.expect = Expect::UnlockOk;
-                    }
+                    state.expect = Expect::UnlockOk;
                 }
             }
             Action::Restart if !state.unlocked => {}
             Action::Lock | Action::DetailsThenLock { .. } | Action::Restart => {
-                state.unlocked = false;
-                state.editors.clear();
-                let offer = state.offer.take();
-                if let Some(offer) = offer {
-                    // controller moves pending_totp into pending_capture on lock
-                    let (key, _) = match &offer.destination {
-                        OfferDestination::Existing { key, .. } => (Some(*key), true),
-                        OfferDestination::New { .. } => (None, false),
-                    };
-                    state.pending_marker = Some(PendingMarker { editor: DialogWindow::Main, key, uri: offer.uri.clone() });
-                    if matches!(offer.destination, OfferDestination::New { .. }) {
-                        state.pending_marker.as_mut().unwrap().key = None;
-                    }
-                }
+                state.lock();
                 state.expect = Expect::Locked;
             }
             Action::OpenEditor { window, target, kind } => {
@@ -745,24 +758,7 @@ impl ReferenceStateMachine for DesktopMachine {
                     Some(key) => state.entries.get(key).map_or(MKind::from_index(*kind), |entry| entry.kind),
                     None => MKind::from_index(*kind),
                 };
-                if let Some(marker) = &state.pending_marker
-                    && marker.editor == window
-                {
-                    {
-                        let same = match (marker.key, *target) {
-                            (None, None) => true,
-                            (Some(left), Some(right)) => left == right,
-                            _ => false,
-                        };
-                        if !same {
-                            let marker = state.pending_marker.take().unwrap();
-                            if let Some(destination) = state.destination_for(&marker.uri) {
-                                state.offer = Some(OfferModel { uri: marker.uri, destination: destination.clone() });
-                                state.expect = Expect::Offer { destination };
-                            }
-                        }
-                    }
-                }
+                state.loosen(window, Some(*target));
                 let (title, values, original, original_title, loaded_revision, original_totp) = match target {
                     Some(key) => {
                         let entry = state.entries.get(key).unwrap();
@@ -833,40 +829,23 @@ impl ReferenceStateMachine for DesktopMachine {
                 let Some(editor) = state.editors.get(&window).cloned() else {
                     return state;
                 };
-                let marker_matches = state.pending_marker.as_ref().is_some_and(|marker| {
-                    marker.editor == window
-                        && match marker.key {
-                            None => editor.key.is_none(),
-                            Some(marker_key) => Some(marker_key) == editor.key,
-                        }
-                });
+                let marker_matches = state.captures.iter().any(|capture| capture.editor == Some(window) && capture.key == editor.key);
                 state.expect = save_model(&mut state, &editor, seq, marker_matches);
                 if matches!(state.expect, Expect::Save(SaveOutcome::Created { .. }) | Expect::Save(SaveOutcome::Updated { .. })) {
                     if marker_matches {
-                        state.pending_marker = None;
+                        state.captures.retain(|capture| capture.editor != Some(window));
                     }
                     state.editors.remove(&window);
                 }
             }
             Action::SaveThenLock { window: _ } => {
-                state.unlocked = false;
-                state.editors.clear();
+                state.lock();
                 state.expect = Expect::SaveThenLocked;
             }
             Action::CancelEditor { window } => {
                 let window = DialogWindow::from_index(*window);
                 state.editors.remove(&window);
-                if let Some(marker) = state.pending_marker.clone()
-                    && marker.editor == window
-                {
-                    {
-                        state.pending_marker = None;
-                        if let Some(destination) = state.destination_for(&marker.uri) {
-                            state.offer = Some(OfferModel { uri: marker.uri, destination: destination.clone() });
-                            state.expect = Expect::Offer { destination };
-                        }
-                    }
-                }
+                state.loosen(window, None);
             }
             Action::BeginCapture { window, source } => {
                 let window = DialogWindow::from_index(*window);
@@ -897,25 +876,15 @@ impl ReferenceStateMachine for DesktopMachine {
                             let applied = !replace || *choice == 0;
                             if applied {
                                 editor.values.insert("totp".into(), normalized.clone());
-                                state.pending_marker = Some(PendingMarker {
-                                    editor: capture.editor,
-                                    key: editor.key,
-                                    uri: normalized.clone(),
-                                });
-                            } else if state.pending_marker.as_ref().is_some_and(|marker| marker.editor == capture.editor && marker.key == capture.key) {
-                                state.pending_marker = None;
+                                let key = editor.key;
+                                state.keep_code(PendingMarker { editor: Some(capture.editor), key, uri: normalized.clone() });
+                            } else {
+                                state.captures.retain(|known| known.editor != Some(capture.editor) || known.key != capture.key);
                             }
                             state.expect = Expect::CaptureDone { editor: capture.editor, uri: normalized, replace, applied };
-                        } else if state.unlocked {
-                            if let Some(destination) = state.destination_for(&normalized) {
-                                state.offer = Some(OfferModel { uri: normalized.clone(), destination: destination.clone() });
-                                state.expect = Expect::Offer { destination };
-                            } else {
-                                state.expect = Expect::Error;
-                            }
                         } else {
-                            state.pending_marker = Some(PendingMarker { editor: capture.editor, key: capture.key, uri: normalized });
-                            state.expect = Expect::OfferUnavailable;
+                            state.keep_code(PendingMarker { editor: None, key: None, uri: normalized });
+                            state.expect = Expect::CaptureKept;
                         }
                     }
                 }
@@ -1026,6 +995,7 @@ impl ReferenceStateMachine for DesktopMachine {
             Action::UnlockThenLock => state.wrong = 0,
             Action::Details { .. } | Action::SyncAside => {}
         }
+        state.offer_kept();
         state
     }
 }
@@ -1122,7 +1092,6 @@ struct Trace {
     entry_saved_open: Vec<(String, String)>,
     editor_totp: Vec<(String, String, String, bool)>,
     editor_values: Vec<(String, String)>,
-    totp_offer: Option<String>,
     mutation: Vec<String>,
     change_password_finished: bool,
     change_password_wrong_current: bool,
@@ -1164,6 +1133,7 @@ impl Trace {
 }
 
 struct Sut {
+    offers: Vec<String>,
     other: Option<(UnixStream, BufReader<UnixStream>)>,
     _silent: Option<TcpListener>,
     _daemon: Daemon,
@@ -1197,6 +1167,7 @@ impl Sut {
             cache.path().join("config"),
         );
         Self {
+            offers: Vec::new(),
             other: None,
             _silent: silent,
             _daemon: daemon,
@@ -1253,7 +1224,7 @@ impl Sut {
                             trace.editor_values.push((path.clone(), editable.snapshot.clone()));
                             trace.saved_snapshot = Some(editable.snapshot);
                         }
-                        Update::TotpOffer(payload) => trace.totp_offer = Some(payload),
+                        Update::TotpOffer(payload) => self.offers.push(payload),
                         Update::MutationFinished(message) => trace.mutation.push(message),
                         Update::ChangePasswordFinished => trace.change_password_finished = true,
                         Update::ChangePasswordWrongCurrent => trace.change_password_wrong_current = true,
@@ -1418,6 +1389,7 @@ impl StateMachineTest for DesktopMachine {
         let old_ref = sut.last_ref.borrow().clone().expect("previous model state");
         let expect = ref_state.expect.clone();
         let asked = Instant::now();
+        sut.offers.clear();
         match &transition {
             Action::Unlock { wrong } => {
                 let password = if *wrong { "wrong password".to_owned() } else { MASTER.to_owned() };
@@ -1429,11 +1401,6 @@ impl StateMachineTest for DesktopMachine {
                     }
                     Expect::UnlockWrong => {
                         assert!(!trace.errors.is_empty(), "a wrong password should show an error");
-                    }
-                    Expect::Offer { destination } => {
-                        assert!(trace.errors.is_empty(), "unlock failed unexpectedly: {:?}", trace.errors);
-                        let payload = trace.totp_offer.as_deref().unwrap_or_else(|| panic!("unlock should offer the pending captured code, got updates {:?}", trace));
-                        assert_offer_matches(payload, destination);
                     }
                     _ => {}
                 }
@@ -1524,11 +1491,7 @@ impl StateMachineTest for DesktopMachine {
             Action::CancelEditor { window } => {
                 let window = DialogWindow::from_index(*window);
                 sut.controller.note_editor(window.name().into(), false, String::new());
-                let trace = sut.settle(false);
-                if let Expect::Offer { destination } = &expect {
-                    let payload = trace.totp_offer.as_deref().unwrap_or_else(|| panic!("closing the editor should offer its captured code again"));
-                    assert_offer_matches(payload, destination);
-                }
+                sut.settle(false);
             }
             Action::BeginCapture { window, source } => {
                 let window = DialogWindow::from_index(*window);
@@ -1568,12 +1531,8 @@ impl StateMachineTest for DesktopMachine {
                         assert!(trace.errors.is_empty(), "capture reported an error: {:?}", trace.errors);
                         let _ = applied;
                     }
-                    Expect::Offer { destination } => {
-                        let payload = trace.totp_offer.as_deref().unwrap_or_else(|| panic!("the capture should be offered again, trace {trace:?}"));
-                        assert_offer_matches(payload, destination);
-                    }
-                    Expect::OfferUnavailable => {
-                        assert!(trace.editor_totp.is_empty(), "a locked vault must not apply the capture to an editor");
+                    Expect::CaptureKept => {
+                        assert!(trace.editor_totp.is_empty(), "a code whose editor is gone must not reach an editor");
                     }
                     Expect::Error => {
                         assert!(!trace.errors.is_empty(), "a bad capture should show an error");
@@ -1742,6 +1701,11 @@ impl StateMachineTest for DesktopMachine {
         if ref_state.silent_peer && !matches!(transition, Action::Restart | Action::ImportBackup) {
             assert!(asked.elapsed() < ANSWERED, "with a paired computer switched off this took {:?}", asked.elapsed());
         }
+        match (&ref_state.offered, sut.offers.as_slice()) {
+            (None, []) => {}
+            (Some(destination), [payload]) => assert_offer_matches(payload, destination),
+            (expected, offered) => panic!("the scanned codes offered differ from the model: expected {expected:?}, got {offered:?}"),
+        }
         sut.compare_all(ref_state);
         if matches!(expect, Expect::Save(SaveOutcome::Created { .. }) | Expect::Save(SaveOutcome::Updated { .. })) {
             // An explicit save outcome is checked by the dedicated S-03 regression test.
@@ -1891,8 +1855,8 @@ fn run_one_seed(seed: u64, size: std::ops::Range<usize>, max_shrink: u32) -> std
 }
 
 fn is_known_desktop_failure(reason: &str, transitions: &[Action]) -> bool {
-    let scans = transitions.iter().filter(|action| matches!(action, Action::BeginCapture { .. })).count();
-    scans > 1 && reason.contains("unlock should offer the pending captured code")
+    let _ = (reason, transitions);
+    false
 }
 
 #[test]

@@ -4,11 +4,13 @@ mod ffi {
     use super::*;
 
     unsafe extern "C" {
-        pub fn tesseraMacPrepare();
+        pub fn tesseraMacPrepare(home: *const c_char);
         pub fn tesseraMacStart(sink: extern "C" fn(c_int, *const c_char));
         pub fn tesseraMacActivate();
         pub fn tesseraMacAbout();
         pub fn tesseraMacConfirmQuit(title: *const c_char, body: *const c_char, quit: *const c_char, cancel: *const c_char, never: *const c_char) -> bool;
+        pub fn tesseraMacConfirmRemoval(title: *const c_char, body: *const c_char, vault: *const c_char, remove: *const c_char, cancel: *const c_char) -> c_int;
+        pub fn tesseraMacTrash(path: *const c_char) -> bool;
         pub fn tesseraMacFront(with_title: bool) -> *mut c_char;
         pub fn tesseraMacTrusted(ask: bool) -> bool;
         pub fn tesseraMacOpenPane(pane: *const c_char);
@@ -43,8 +45,9 @@ fn taken(value: *mut c_char) -> Option<String> {
     Some(owned)
 }
 
-pub fn prepare() {
-    unsafe { ffi::tesseraMacPrepare() }
+pub fn prepare(home: &str) {
+    let home = text(home);
+    unsafe { ffi::tesseraMacPrepare(home.as_ptr()) }
 }
 
 pub fn start(sink: extern "C" fn(c_int, *const c_char)) {
@@ -62,6 +65,27 @@ pub fn about() {
 pub fn confirm_quit(title: &str, body: &str, quit: &str, cancel: &str, never: &str) -> bool {
     let (title, body, quit, cancel, never) = (text(title), text(body), text(quit), text(cancel), text(never));
     unsafe { ffi::tesseraMacConfirmQuit(title.as_ptr(), body.as_ptr(), quit.as_ptr(), cancel.as_ptr(), never.as_ptr()) }
+}
+
+pub enum Removal {
+    No,
+    Program,
+    ProgramAndVault,
+}
+
+pub fn confirm_removal(title: &str, body: &str, vault: Option<&str>, remove: &str, cancel: &str) -> Removal {
+    let (title, body, vault, remove, cancel) = (text(title), text(body), vault.map(text), text(remove), text(cancel));
+    let vault = vault.as_ref().map_or(std::ptr::null(), |vault| vault.as_ptr());
+    match unsafe { ffi::tesseraMacConfirmRemoval(title.as_ptr(), body.as_ptr(), vault, remove.as_ptr(), cancel.as_ptr()) } {
+        1 => Removal::Program,
+        2 => Removal::ProgramAndVault,
+        _ => Removal::No,
+    }
+}
+
+pub fn trash(path: &str) -> bool {
+    let path = text(path);
+    unsafe { ffi::tesseraMacTrash(path.as_ptr()) }
 }
 
 pub fn front(with_title: bool) -> Option<[String; 5]> {

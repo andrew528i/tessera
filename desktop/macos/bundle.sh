@@ -47,9 +47,15 @@ for tool in "${tools[@]}"; do join "$root" "$tool"; done
 sed "s/@VERSION@/$version/g; s/@IDENTIFIER@/$identifier/" "$root/desktop/macos/Info.plist" > "$app/Contents/Info.plist"
 cp "$root/desktop/macos/Tessera.icns" "$app/Contents/Resources/"
 cp "$root/desktop/LICENSE" "$app/Contents/Resources/LICENSE"
-for language in en de es fr it ja pl pt-BR ru; do mkdir -p "$app/Contents/Resources/$language.lproj"; done
+for language in en de es fr it ja pl pt-BR ru; do
+	mkdir -p "$app/Contents/Resources/$language.lproj"
+	cp "$root/desktop/macos/strings/$language.strings" "$app/Contents/Resources/$language.lproj/InfoPlist.strings"
+done
 
 "$qt/bin/macdeployqt" "$app" -qmldir="$root/desktop/qml" -always-overwrite -verbose=1
+for unused in sqldrivers; do
+	[ -d "$app/Contents/PlugIns/$unused" ] && mv "$app/Contents/PlugIns/$unused" "$out/old-$unused-$(date +%s)"
+done
 
 sign() { codesign --force --timestamp=none --options runtime --sign "$identity" "$@"; }
 find "$app/Contents" -type f \( -name '*.dylib' -o -name '*.so' \) -print0 | while IFS= read -r -d '' file; do sign "$file"; done

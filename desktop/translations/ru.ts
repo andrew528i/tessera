@@ -5733,6 +5733,10 @@
         <source>Open settings</source>
         <translation>Открыть настройки</translation>
     </message>
+    <message>
+        <source>Show icon in the menu bar</source>
+        <translation>Показывать значок в строке меню</translation>
+    </message>
 </context>
 <context>
     <name>ShareNetworkDialog</name>
@@ -7846,6 +7850,90 @@
         <location filename="rust.cpp" line="+1" />
         <source>macOS took back the permission to type. Allow Tessera under Accessibility again.</source>
         <translation>macOS отозвал разрешение на ввод. Снова разрешите Tessera в разделе «Универсальный доступ».</translation>
+    </message>
+    <message>
+        <source>Also move the vault to the Trash</source>
+        <translation>Переместить в корзину и хранилище</translation>
+    </message>
+    <message>
+        <source>If no other device has this vault and you have no backup, its passwords are lost when you empty the Trash.</source>
+        <translation>Если этого хранилища нет на других устройствах и у вас нет резервной копии, пароли пропадут, когда вы очистите корзину.</translation>
+    </message>
+    <message>
+        <source>Move the vault to the Trash too?</source>
+        <translation>Переместить в корзину и хранилище?</translation>
+    </message>
+    <message>
+        <source>Move to the Trash</source>
+        <translation>Переместить в корзину</translation>
+    </message>
+    <message>
+        <source>Remove Tessera from this Mac?</source>
+        <translation>Удалить Tessera с этого Mac?</translation>
+    </message>
+    <message>
+        <source>Tessera moves to the Trash and stops filling in your browsers. Your vault stays on this Mac unless you choose otherwise.</source>
+        <translation>Tessera переместится в корзину и перестанет заполнять данные в браузерах. Хранилище останется на этом Mac, если вы не выберете иное.</translation>
+    </message>
+    <message>
+        <source>About Tessera</source>
+        <translation>О Tessera</translation>
+    </message>
+    <message>
+        <source>Remove Tessera from this Mac…</source>
+        <translation>Удалить Tessera с этого Mac…</translation>
+    </message>
+    <message>
+        <source>Close window</source>
+        <translation>Закрыть окно</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>Файл</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Правка</translation>
+    </message>
+    <message>
+        <source>Window</source>
+        <translation>Окно</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Отменить</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Повторить</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>Вырезать</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Скопировать</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Вставить</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>Выбрать все</translation>
+    </message>
+    <message>
+        <source>Minimize</source>
+        <translation>Убрать в Dock</translation>
+    </message>
+    <message>
+        <source>Zoom</source>
+        <translation>Изменить масштаб</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Удалить</translation>
     </message>
 </context>
 </TS>

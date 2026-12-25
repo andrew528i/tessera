@@ -9,6 +9,7 @@ Item {
     readonly property bool manualShortcut: main.settings.shortcutBackend === "manual" && main.settings.shortcut.length > 0
     readonly property bool trayAvailable: main.api && main.api.trayAvailable()
     readonly property string shortcutCommand: "tessera-desktop --quick"
+    readonly property string iconText: Qt.platform.os === "osx" ? qsTr("Show icon in the menu bar") : qsTr("Show icon in the tray")
     readonly property string shortcutState: main.settings.shortcutState || ""
     readonly property string shortcutText: {
         const shortcut = Shown.combination(main.settings.shortcut || "")
@@ -319,11 +320,11 @@ Item {
                 SettingsRow {
                     visible: settingsRoot.trayAvailable
                     icon: "window"
-                    label: qsTr("Show icon in the tray")
+                    label: settingsRoot.iconText
                     ToggleSwitch {
                         objectName: "trayIconToggle"
                         Layout.alignment: Qt.AlignVCenter
-                        label: qsTr("Show icon in the tray")
+                        label: settingsRoot.iconText
                         checked: main.settings.trayIcon
                         onToggled: main.api.setTrayIcon(!main.settings.trayIcon)
                     }

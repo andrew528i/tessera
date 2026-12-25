@@ -2,6 +2,7 @@
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QEvent>
+#include <QtCore/QSettings>
 #include <QtCore/QString>
 #include <QtCore/QTimer>
 #include <QtGui/QFileOpenEvent>
@@ -388,8 +389,12 @@ OSStatus hotKeyPressed(EventHandlerCallRef, EventRef, void*)
     self.version = g_layoutVersion.load();
     TISInputSourceRef current = TISCopyCurrentKeyboardLayoutInputSource();
     TISInputSourceRef ascii = TISCopyCurrentASCIICapableKeyboardLayoutInputSource();
-    self.layout = keysOf(current, true);
     self.fallback = keysOf(ascii, false);
+    NSMutableDictionary<NSString*, NSData*>* layout = [keysOf(current, true) mutableCopy];
+    if (current && !CFBooleanGetValue(static_cast<CFBooleanRef>(TISGetInputSourceProperty(current, kTISPropertyInputSourceIsASCIICapable)))) {
+        [layout addEntriesFromDictionary:self.fallback];
+    }
+    self.layout = layout;
     if (current) CFRelease(current);
     if (ascii) CFRelease(ascii);
 }
@@ -548,6 +553,7 @@ void buildMenuBar()
     QAction* quit = action(file, "Quit Tessera", ask("quit"));
     quit->setMenuRole(QAction::QuitRole);
     quit->setShortcut(QKeySequence::Quit);
+    action(file, "Remove Tessera from this Mac…", ask("remove"))->setMenuRole(QAction::ApplicationSpecificRole);
     action(file, "Close window", [] { [NSApp.keyWindow performClose:nil]; });
 
     QMenu* edit = menu("Edit");
@@ -686,8 +692,10 @@ bool useSoftwareWithoutOpenGL()
 
 extern "C" {
 
-void tesseraMacPrepare()
+void tesseraMacPrepare(const char* home)
 {
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, QString::fromUtf8(home));
     qputenv("QT_MAC_SET_RAISE_PROCESS", "0");
     qputenv("QV4_FORCE_INTERPRETER", "1");
 }
@@ -757,6 +765,37 @@ bool tesseraMacConfirmQuit(const char* title, const char* body, const char* quit
         }
     });
     return agreed;
+}
+
+int tesseraMacConfirmRemoval(const char* title, const char* body, const char* vault, const char* remove, const char* cancel)
+{
+    __block int answer = 0;
+    onMain(^{
+        [NSApp activateIgnoringOtherApps:YES];
+        NSAlert* alert = [NSAlert new];
+        alert.messageText = text(title);
+        alert.informativeText = text(body);
+        [alert addButtonWithTitle:text(remove)].hasDestructiveAction = YES;
+        [alert addButtonWithTitle:text(cancel)];
+        if (vault) {
+            alert.showsSuppressionButton = YES;
+            alert.suppressionButton.title = text(vault);
+        }
+        if ([alert runModal] == NSAlertFirstButtonReturn) {
+            answer = vault && alert.suppressionButton.state == NSControlStateValueOn ? 2 : 1;
+        }
+    });
+    return answer;
+}
+
+bool tesseraMacTrash(const char* path)
+{
+    NSError* error = nil;
+    if ([NSFileManager.defaultManager trashItemAtURL:[NSURL fileURLWithPath:text(path)] resultingItemURL:nil error:&error]) {
+        return true;
+    }
+    fprintf(stderr, "Cannot move %s to the Trash: %s\n", path, error.localizedDescription.UTF8String);
+    return false;
 }
 
 char* tesseraMacFront(bool withTitle)

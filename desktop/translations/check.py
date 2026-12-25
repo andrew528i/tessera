@@ -15,7 +15,7 @@ IDENTICAL_ALLOWED = {
     'Passkey', 'Passphrase', 'Password', 'SMS', 'Secret', '%1 s', 'Super+P', 'TOTP', 'Tessera', 'Visible',
     '1 login', '%1 logins', '1 note', '%1 notes', '1 passkey', '%1 passkeys',
     'Website', 'Websites', 'ssh-ed25519 AAAA…', 'tesserad: {error}', '{}: {error}', 'System', 'Wi-Fi', '2FA',
-    'Link', 'Options', 'Notifications', 'Image', 'Version %1', 'Markdown',
+    'Link', 'Options', 'Notifications', 'Image', 'Version %1', 'Markdown', 'File',
 }
 CYRILLIC_TESSERA = re.compile(r'[Тт][её][сс][её][рp]', re.IGNORECASE)
 JAPANESE_TESSERA = re.compile(r'テッセラ|テセラ')

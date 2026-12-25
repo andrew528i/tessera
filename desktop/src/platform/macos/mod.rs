@@ -1,4 +1,5 @@
 pub mod autostart;
+mod browsers;
 #[path = "../no_camera.rs"]
 pub mod camera;
 mod cocoa;
@@ -7,6 +8,7 @@ pub mod guard;
 pub mod hotkey;
 mod instance;
 mod permission;
+mod removal;
 mod service;
 mod typing;
 
@@ -43,7 +45,7 @@ pub fn cache_dir() -> PathBuf {
 
 pub fn register_app() {
     OPEN_AFTER_LAUNCH.store(OPEN_AT_START.swap(false, Ordering::SeqCst), Ordering::SeqCst);
-    cocoa::prepare();
+    cocoa::prepare(&tessera_api::home().to_string_lossy());
 }
 
 fn asked(request: &str) -> bool {
@@ -192,13 +194,17 @@ extern "C" fn signalled(kind: c_int, text: *const c_char) {
         4 => sink(Event::OpenFile(text)),
         5 => sink(Event::ReducedMotion(text == "1")),
         6 if text == "about" => cocoa::about(),
+        6 if text == "remove" => {
+            if removal::remove() {
+                crate::native::ffi::quit();
+            }
+        }
         6 => sink(Event::Tray(text)),
         _ => {}
     }
 }
 
 pub struct Desktop {
-    service: Option<Service>,
     _instance: Instance,
     sink: Sink,
 }
@@ -208,16 +214,19 @@ impl Desktop {
         guard::check("the Desktop service")?;
         let sink = with_target(Arc::new(sink));
         let instance = Instance::take(sink.clone())?;
-        let service = if std::env::var_os("TESSERA_SOCKET").is_none() { Service::start().map_err(|error| eprintln!("{error}")).ok() } else { None };
+        if std::env::var_os("TESSERA_SOCKET").is_none()
+            && let Err(error) = Service::start()
+        {
+            eprintln!("{error}");
+        }
         let _ = SINK.set(sink.clone());
         cocoa::start(signalled);
-        Ok(Self { service, _instance: instance, sink })
+        browsers::connect();
+        Ok(Self { _instance: instance, sink })
     }
 
     pub fn stop(&self) {
-        if let Some(service) = &self.service {
-            service.stop();
-        }
+        Service::stop();
     }
 
     pub fn follows_windows(&self) -> bool {

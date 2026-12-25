@@ -5723,6 +5723,10 @@
         <source>Open settings</source>
         <translation>設定を開く</translation>
     </message>
+    <message>
+        <source>Show icon in the menu bar</source>
+        <translation>メニューバーにアイコンを表示</translation>
+    </message>
 </context>
 <context>
     <name>ShareNetworkDialog</name>
@@ -7834,6 +7838,90 @@
         <location filename="rust.cpp" line="+1" />
         <source>macOS took back the permission to type. Allow Tessera under Accessibility again.</source>
         <translation>macOS が入力の許可を取り消しました。「アクセシビリティ」で Tessera をもう一度許可してください。</translation>
+    </message>
+    <message>
+        <source>Also move the vault to the Trash</source>
+        <translation>保管庫もゴミ箱に入れる</translation>
+    </message>
+    <message>
+        <source>If no other device has this vault and you have no backup, its passwords are lost when you empty the Trash.</source>
+        <translation>ほかの端末にこの保管庫がなく、バックアップもない場合、ゴミ箱を空にするとパスワードは失われます。</translation>
+    </message>
+    <message>
+        <source>Move the vault to the Trash too?</source>
+        <translation>保管庫もゴミ箱に入れますか？</translation>
+    </message>
+    <message>
+        <source>Move to the Trash</source>
+        <translation>ゴミ箱に入れる</translation>
+    </message>
+    <message>
+        <source>Remove Tessera from this Mac?</source>
+        <translation>この Mac から Tessera を削除しますか？</translation>
+    </message>
+    <message>
+        <source>Tessera moves to the Trash and stops filling in your browsers. Your vault stays on this Mac unless you choose otherwise.</source>
+        <translation>Tessera はゴミ箱に移動し、ブラウザでの入力も止まります。別の選択をしないかぎり、保管庫はこの Mac に残ります。</translation>
+    </message>
+    <message>
+        <source>About Tessera</source>
+        <translation>Tessera について</translation>
+    </message>
+    <message>
+        <source>Remove Tessera from this Mac…</source>
+        <translation>この Mac から Tessera を削除…</translation>
+    </message>
+    <message>
+        <source>Close window</source>
+        <translation>ウインドウを閉じる</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>ファイル</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>編集</translation>
+    </message>
+    <message>
+        <source>Window</source>
+        <translation>ウインドウ</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>取り消す</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>やり直す</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>カット</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>コピー</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>ペースト</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>すべてを選択</translation>
+    </message>
+    <message>
+        <source>Minimize</source>
+        <translation>しまう</translation>
+    </message>
+    <message>
+        <source>Zoom</source>
+        <translation>拡大/縮小</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>削除</translation>
     </message>
 </context>
 </TS>

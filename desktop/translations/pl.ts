@@ -5733,6 +5733,10 @@
         <source>Open settings</source>
         <translation>Otwórz ustawienia</translation>
     </message>
+    <message>
+        <source>Show icon in the menu bar</source>
+        <translation>Pokazuj ikonę na pasku menu</translation>
+    </message>
 </context>
 <context>
     <name>ShareNetworkDialog</name>
@@ -7846,6 +7850,90 @@
         <location filename="rust.cpp" line="+1" />
         <source>macOS took back the permission to type. Allow Tessera under Accessibility again.</source>
         <translation>macOS cofnął zgodę na pisanie. Zezwól Tessera ponownie w sekcji Dostępność.</translation>
+    </message>
+    <message>
+        <source>Also move the vault to the Trash</source>
+        <translation>Przenieś do Kosza także sejf</translation>
+    </message>
+    <message>
+        <source>If no other device has this vault and you have no backup, its passwords are lost when you empty the Trash.</source>
+        <translation>Jeśli żadne inne urządzenie nie ma tego sejfu i nie masz kopii zapasowej, jego hasła przepadną po opróżnieniu Kosza.</translation>
+    </message>
+    <message>
+        <source>Move the vault to the Trash too?</source>
+        <translation>Przenieść do Kosza także sejf?</translation>
+    </message>
+    <message>
+        <source>Move to the Trash</source>
+        <translation>Przenieś do Kosza</translation>
+    </message>
+    <message>
+        <source>Remove Tessera from this Mac?</source>
+        <translation>Usunąć Tessera z tego Maca?</translation>
+    </message>
+    <message>
+        <source>Tessera moves to the Trash and stops filling in your browsers. Your vault stays on this Mac unless you choose otherwise.</source>
+        <translation>Tessera trafi do Kosza i przestanie wypełniać dane w przeglądarkach. Sejf zostanie na tym Macu, chyba że wybierzesz inaczej.</translation>
+    </message>
+    <message>
+        <source>About Tessera</source>
+        <translation>Tessera - informacje</translation>
+    </message>
+    <message>
+        <source>Remove Tessera from this Mac…</source>
+        <translation>Usuń Tessera z tego Maca…</translation>
+    </message>
+    <message>
+        <source>Close window</source>
+        <translation>Zamknij okno</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>Plik</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Edycja</translation>
+    </message>
+    <message>
+        <source>Window</source>
+        <translation>Okno</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Cofnij</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Ponów</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>Wytnij</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Kopiuj</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Wklej</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>Zaznacz wszystko</translation>
+    </message>
+    <message>
+        <source>Minimize</source>
+        <translation>Umieść w Docku</translation>
+    </message>
+    <message>
+        <source>Zoom</source>
+        <translation>Powiększ</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Usuń</translation>
     </message>
 </context>
 </TS>

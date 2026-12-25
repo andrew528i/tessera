@@ -7,10 +7,11 @@ use std::time::{Duration, Instant};
 use tessera_api::local::Stream;
 
 const APP: &str = "dev.panzer.tessera.Desktop";
+const ARC: &str = "Arc.app/Contents/MacOS/Arc";
 const START_WAIT: Duration = Duration::from_secs(10);
 
 pub fn started_by(browser: impl Fn(&Path) -> bool) -> bool {
-    parent_program().is_some_and(|path| browser(&path))
+    parent_program().is_some_and(|path| browser(&path) || path.ends_with(ARC))
 }
 
 fn parent_program() -> Option<PathBuf> {

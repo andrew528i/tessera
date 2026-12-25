@@ -33,10 +33,81 @@ Item {
         return qsTr("Choose a group first")
     }
 
+    readonly property bool stepsWanted: visible && main.opened && !main.settings.setupDone && main.status.recovery !== true && !main.editing && !main.creatingEntry
+    property var knownDevices: null
     property int pairedBrowsers: -1
+    property bool browsersAnswered: false
+    property var extension: null
+    readonly property bool stepsKnown: (knownDevices !== null || main.devicesFailed) && browsersAnswered && extension !== null && main.entriesLoaded
+    readonly property var openSteps: {
+        if (!stepsKnown) {
+            return []
+        }
+        const closed = main.settings.closedSteps || []
+        const shortcutState = main.settings.shortcutState || ""
+        const open = {
+            "phone": knownDevices !== null && main.status.hidden !== true && !knownDevices.some(device => !device.this && device.kind === "mobile"),
+            "browser": pairedBrowsers === 0,
+            "import": main.entries.length === 0,
+            "shortcut": shortcutState.length > 0 && ["bound", "pending"].indexOf(shortcutState) < 0,
+            "autostart": !main.settings.autostart && !main.settings.autostartManaged
+        }
+        return Object.keys(open).filter(id => open[id] && closed.indexOf(id) < 0)
+    }
+    property var shownSteps: []
+    onStepsWantedChanged: if (stepsWanted) loadNextSteps()
+    onOpenStepsChanged: settleSteps()
+    function settleSteps() {
+        if (!cardHover.hovered || shownSteps.length === 0) {
+            shownSteps = openSteps
+        }
+    }
     function loadNextSteps() {
         main.refreshDevices()
         main.api.loadBrowsers()
+        main.api.lookForExtension()
+    }
+    function closeStep(id) {
+        if (closeGuard.running) {
+            return
+        }
+        closeGuard.restart()
+        shownSteps = shownSteps.filter(step => step !== id)
+        main.api.closeStep(id)
+    }
+    function browserStep() {
+        if (extension !== null && extension.state === "installed") {
+            return { "title": qsTr("Connect your browser"), "detail": qsTr("The Tessera extension is in %1. Open it from the browser’s toolbar to connect it.").arg(extension.browsers.join(", ")), "action": qsTr("Connect") }
+        }
+        const missing = extension !== null && extension.state === "missing"
+        return {
+            "title": qsTr("Fill passwords in your browser"),
+            "detail": missing ? qsTr("Install the Tessera extension for Firefox or Brave.") : qsTr("With the Tessera extension for Firefox or Brave."),
+            "action": missing ? qsTr("Install") : qsTr("Set up")
+        }
+    }
+    Timer { id: closeGuard; interval: 400 }
+    Connections {
+        target: page.main
+        function onDevicesLoadedChanged() {
+            if (page.main.devicesLoaded && !page.main.devicesFailed) {
+                page.knownDevices = page.main.devices
+            }
+        }
+        function onDevicesChanged() {
+            if (page.main.devicesLoaded) {
+                page.knownDevices = page.main.devices
+            }
+        }
+        function onOpenedChanged() {
+            if (!page.main.opened) {
+                page.knownDevices = null
+                page.pairedBrowsers = -1
+                page.browsersAnswered = false
+                page.extension = null
+                page.shownSteps = []
+            }
+        }
     }
     function nextStep(id) {
         if (id === "phone") {
@@ -58,6 +129,16 @@ Item {
         function onScreenReady(screen, data) {
             if (screen === "browsers") {
                 page.pairedBrowsers = (JSON.parse(data) || []).length
+                page.browsersAnswered = true
+            } else if (screen === "extension") {
+                page.extension = JSON.parse(data)
+            } else if (screen === "browserAnswer" && page.stepsWanted) {
+                page.main.api.loadBrowsers()
+            }
+        }
+        function onScreenFailed(screen) {
+            if (screen === "browsers") {
+                page.browsersAnswered = true
             }
         }
     }
@@ -118,19 +199,16 @@ Item {
             id: setupCard
             objectName: "nextSteps"
             readonly property string shortcutText: main.settings.shortcut && main.settings.shortcut.length > 0 ? main.settings.shortcut : "Super+Shift+P"
-            readonly property bool phoneLeft: main.devices.length <= 1
-            readonly property bool browserLeft: page.pairedBrowsers === 0
-            readonly property bool importLeft: main.entries.length === 0
-            readonly property bool shortcutLeft: ["bound", "pending"].indexOf(main.settings.shortcutState) < 0
-            readonly property bool autostartLeft: !main.settings.autostart && !main.settings.autostartManaged
-            readonly property string firstLeft: phoneLeft ? "phone" : browserLeft ? "browser" : importLeft ? "import" : shortcutLeft ? "shortcut" : "autostart"
-            readonly property bool oneAtATime: main.height < 600
-            readonly property bool anyLeft: phoneLeft || browserLeft || importLeft || shortcutLeft || autostartLeft
-            visible: !main.settings.setupDone && main.status.recovery !== true && anyLeft && !main.editing && !main.creatingEntry
-            onVisibleChanged: if (visible) page.loadNextSteps()
-            Component.onCompleted: if (visible) page.loadNextSteps()
+            readonly property int room: main.height < 600 ? 1 : 3
+            readonly property var offered: page.shownSteps.slice(0, room)
+            readonly property bool wanted: page.stepsWanted && offered.length > 0
+            property real shownHeight: wanted ? setupColumn.implicitHeight + 2 * theme.spaceL : 0
+            Behavior on shownHeight { enabled: page.stepsWanted && !theme.reducedMotion; NumberAnimation { duration: theme.motionStandard; easing.type: Easing.OutCubic } }
+            visible: page.stepsWanted && shownHeight > 0
+            clip: true
+            HoverHandler { id: cardHover; onHoveredChanged: page.settleSteps() }
             Layout.fillWidth: true
-            Layout.preferredHeight: visible ? setupColumn.implicitHeight + 2 * theme.spaceL : 0
+            Layout.preferredHeight: visible ? shownHeight : 0
             radius: theme.radiusM
             color: theme.base
             border.width: 1
@@ -139,7 +217,7 @@ Item {
                 id: setupColumn
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.top: parent.top
                 anchors.margins: theme.spaceL
                 spacing: theme.spaceM
                 RowLayout {
@@ -150,16 +228,18 @@ Item {
                 }
                 Repeater {
                     model: [
-                        { "id": "phone", "icon": "devices", "left": setupCard.phoneLeft, "title": qsTr("Add your phone"), "detail": qsTr("Your passwords on your phone too, kept in sync."), "action": qsTr("Add a phone") },
-                        { "id": "browser", "icon": "globe", "left": setupCard.browserLeft, "title": qsTr("Fill passwords in your browser"), "detail": qsTr("Install the Tessera extension for Firefox or Brave."), "action": qsTr("Set up") },
-                        { "id": "import", "icon": "transfer", "left": setupCard.importLeft, "title": qsTr("Bring your passwords"), "detail": qsTr("Import them from another password manager or a browser."), "action": qsTr("Import") },
-                        { "id": "shortcut", "icon": "keyboard", "left": setupCard.shortcutLeft, "title": qsTr("Open Tessera from anywhere"), "detail": main.settings.shortcutBackend === "manual" ? qsTr("Bind a key to %1 in your desktop settings.").arg("tessera-desktop --quick") : qsTr("With %1, in any app.").arg(setupCard.shortcutText), "action": main.settings.shortcutBackend === "manual" ? "" : qsTr("Turn on") },
-                        { "id": "autostart", "icon": "power", "left": setupCard.autostartLeft, "title": qsTr("Start Tessera when you log in"), "detail": qsTr("So the shortcut and the browser extension always work."), "action": qsTr("Turn on") }
+                        { "id": "phone", "icon": "devices", "title": qsTr("Add your phone"), "detail": qsTr("Your passwords on your phone too, kept in sync."), "action": qsTr("Add a phone") },
+                        Object.assign({ "id": "browser", "icon": "globe" }, page.browserStep()),
+                        { "id": "import", "icon": "transfer", "title": qsTr("Bring your passwords"), "detail": qsTr("Import them from another password manager or a browser."), "action": qsTr("Import") },
+                        { "id": "shortcut", "icon": "keyboard", "title": qsTr("Open Tessera from anywhere"), "detail": main.settings.shortcutBackend === "manual" ? qsTr("Bind a key to %1 in your desktop settings.").arg("tessera-desktop --quick") : qsTr("With %1, in any app.").arg(setupCard.shortcutText), "action": main.settings.shortcutBackend === "manual" ? "" : qsTr("Turn on") },
+                        { "id": "autostart", "icon": "power", "title": qsTr("Start Tessera when you log in"), "detail": qsTr("So the shortcut and the browser extension always work."), "action": qsTr("Turn on") }
                     ]
                     delegate: RowLayout {
+                        id: stepRow
                         required property var modelData
+                        readonly property bool done: page.openSteps.indexOf(modelData.id) < 0
                         objectName: "nextStep:" + modelData.id
-                        visible: modelData.left && (!setupCard.oneAtATime || modelData.id === setupCard.firstLeft)
+                        visible: setupCard.offered.indexOf(modelData.id) >= 0
                         Layout.fillWidth: true
                         spacing: theme.spaceL
                         Icon { name: modelData.icon; color: theme.placeholderText; size: 16; Layout.alignment: Qt.AlignVCenter }
@@ -173,9 +253,25 @@ Item {
                             objectName: "nextStepAction:" + modelData.id
                             visible: modelData.action.length > 0
                             compact: true
+                            enabled: !stepRow.done
+                            iconName: stepRow.done ? "check" : ""
                             text: modelData.action
                             Layout.alignment: Qt.AlignVCenter
                             onClicked: page.nextStep(modelData.id)
+                        }
+                        OverlayButton {
+                            objectName: "nextStepClose:" + modelData.id
+                            variant: "quiet"
+                            compact: true
+                            iconName: "close"
+                            iconSize: 12
+                            Layout.leftMargin: -theme.spaceXs
+                            Layout.preferredWidth: theme.controlHeightSmall
+                            Layout.preferredHeight: theme.controlHeightSmall
+                            Layout.alignment: Qt.AlignVCenter
+                            hint: qsTr("Do not offer this again")
+                            Accessible.name: qsTr("Do not offer this again") + ": " + modelData.title
+                            onClicked: page.closeStep(modelData.id)
                         }
                     }
                 }

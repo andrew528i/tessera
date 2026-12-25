@@ -20,6 +20,7 @@ EXCLUDE = {
     'RemoteDesktop','GlobalShortcuts','cargo test for desktop','TESSERA_ISOLATED','XDG_RUNTIME_DIR','DBUS_SESSION_BUS_ADDRESS',
     'Too many wrong passwords. Try again in ',
     'Wi-Fi ','network ','devices to update before the hidden space can change: ',
+    'Firefox','LibreWolf','Brave','Chromium','Chrome','Extensions','Local Extension Settings',
     'Tessera (*.tessera)','{} (*.tessera)','The file chooser portal failed, the Qt dialog opens instead: {error}','{uri} is not a local file',
     'cannot read','holds nothing','newer Tessera','not a Tessera backup','needs a password','needs the key file','needs the password','no entries','not a readable','the file path','is not a','is not a file',
     'X11 {what} failed: {error}','Auto-Type stopped: {message}','Remote input is not available: {error}',

@@ -566,6 +566,14 @@
 <context>
     <name>BrowsersPage</name>
     <message>
+        <source>The Tessera extension is in %1. Open it from the browser’s toolbar, and Tessera asks here whether to allow it.</source>
+        <translation>Die Tessera-Erweiterung ist in %1. Öffnen Sie sie über die Symbolleiste des Browsers, dann fragt Tessera hier, ob Sie sie zulassen.</translation>
+    </message>
+    <message>
+        <source>How to install it</source>
+        <translation>So wird sie installiert</translation>
+    </message>
+    <message>
         <location filename="../qml/BrowsersPage.qml" line="+23" />
         <source>Paired %1</source>
         <translation>Gekoppelt am %1</translation>
@@ -4958,6 +4966,30 @@
 </context>
 <context>
     <name>PasswordsPage</name>
+    <message>
+        <source>Do not offer this again</source>
+        <translation>Nicht mehr anbieten</translation>
+    </message>
+    <message>
+        <source>Connect your browser</source>
+        <translation>Verbinden Sie Ihren Browser</translation>
+    </message>
+    <message>
+        <source>The Tessera extension is in %1. Open it from the browser’s toolbar to connect it.</source>
+        <translation>Die Tessera-Erweiterung ist in %1. Öffnen Sie sie über die Symbolleiste des Browsers, um sie zu verbinden.</translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation>Verbinden</translation>
+    </message>
+    <message>
+        <source>With the Tessera extension for Firefox or Brave.</source>
+        <translation>Mit der Tessera-Erweiterung für Firefox oder Brave.</translation>
+    </message>
+    <message>
+        <source>Install</source>
+        <translation>Installieren</translation>
+    </message>
     <message>
         <location line="+29" />
         <source>Recover changes</source>

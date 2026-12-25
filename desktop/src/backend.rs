@@ -782,6 +782,15 @@ impl cxx_qt::Initialize for Backend {
                     events(Event::Quick);
                 }
             }
+            Err(error) if !platform::running() => {
+                eprintln!("{error}");
+                if OPEN_AT_START.load(Ordering::SeqCst) || OPEN_QUICK_AT_START.load(Ordering::SeqCst) {
+                    deliver(&self.qt_thread(), Box::new(|controller| {
+                        controller.refresh_status();
+                        controller.open_main(String::new());
+                    }));
+                }
+            }
             Err(error) => {
                 eprintln!("{error}");
                 let quick = OPEN_QUICK_AT_START.load(Ordering::SeqCst);

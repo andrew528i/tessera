@@ -4883,4 +4883,11 @@ TestCase {
         settle()
         verify(named("generatorLength:32").chosen)
     }
+
+    function test_export_is_ready_to_type_the_password() {
+        main.selectSection("importExport")
+        settle()
+        press("exportTesseraButton")
+        tryVerify(() => named("exportPassword").activeFocus, 3000)
+    }
 }

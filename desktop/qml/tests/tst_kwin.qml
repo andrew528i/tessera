@@ -50,18 +50,20 @@ TestCase {
     }
 
     function runScript(windows, focusPolicy, running = true) {
-        const kwin = { sent: [], handlers: {}, windows: windows, running: running }
+        const kwin = { sent: [], handlers: {}, windows: windows, running: running, clock: 1000000, timers: [], typing: "" }
         kwin.workspace = {
             activeWindow: windows[0],
             stackingOrder: windows.slice(),
             cursorPos: { x: 0, y: 0 },
+            currentDesktop: "one",
+            currentDesktopChanged: { connect: handler => kwin.handlers.desktop = handler },
             windowActivated: { connect: handler => kwin.handlers.activated = handler },
             windowRemoved: { connect: handler => kwin.handlers.removed = handler },
             windowAdded: { connect: handler => kwin.handlers.added = handler },
             windowList: () => kwin.windows,
             clientArea: (area, window) => ({ x: 1920, y: 40, width: 2560, height: 1400 })
         }
-        kwin.options = { focusPolicy: focusPolicy, configChanged: fakeSignal() }
+        kwin.options = { focusPolicy: focusPolicy, nextFocusPrefersMouse: focusPolicy > 0, configChanged: fakeSignal() }
         const KWin = { PlacementArea: 0 }
         const answers = {
             "GetConnectionUnixProcessID": name => name === "org.freedesktop.impl.portal.desktop.kde" ? 777 : 0,
@@ -72,79 +74,187 @@ TestCase {
                 values[values.length - 1](answers[values[3]](values[4]))
                 return
             }
-            kwin.sent.push(values.slice(3))
+            if (values[3] === "typingInto") {
+                values[4](kwin.typing)
+                return
+            }
+            if (values[3] !== "pointerCalmed") {
+                kwin.sent.push(values.slice(3))
+            }
         }
-        const run = new Function("workspace", "options", "KWin", "callDBus", readScript())
-        run(kwin.workspace, kwin.options, KWin, callDBus)
+        const Timer = function() {
+            const timeout = fakeSignal()
+            this.timeout = timeout
+            this.start = function() { kwin.timers.push({ at: kwin.clock + this.interval, timeout: timeout }) }
+        }
+        kwin.pass = duration => {
+            const end = kwin.clock + duration
+            for (;;) {
+                const next = kwin.timers.filter(timer => timer.at <= end).sort((left, right) => left.at - right.at)[0]
+                if (!next) {
+                    break
+                }
+                kwin.timers = kwin.timers.filter(timer => timer !== next)
+                kwin.clock = next.at
+                next.timeout.emit()
+            }
+            kwin.clock = end
+        }
+        kwin.focus = window => {
+            kwin.workspace.activeWindow = window
+            kwin.handlers.activated(window)
+        }
+        kwin.open = window => {
+            kwin.windows.push(window)
+            kwin.focus(window)
+            kwin.handlers.added(window)
+        }
+        kwin.close = (window, next) => {
+            if (next !== undefined) {
+                kwin.focus(next)
+            }
+            kwin.windows = kwin.windows.filter(known => known !== window)
+            kwin.handlers.removed(window)
+        }
+        const run = new Function("workspace", "options", "KWin", "callDBus", "QTimer", "Date", readScript())
+        run(kwin.workspace, kwin.options, KWin, callDBus, Timer, { now: () => kwin.clock })
         return kwin
     }
 
-    function runHold(windows, target, focusPolicy = 1) {
-        const signal = () => ({ handlers: [], connect: function(handler) { this.handlers.push(handler) }, disconnect: function(handler) { this.handlers = this.handlers.filter(known => known !== handler) } })
-        const workspace = {
-            activeWindow: target,
-            stackingOrder: windows.slice(),
-            currentDesktop: "one",
-            windowActivated: signal(),
-            windowRemoved: signal(),
-            currentDesktopChanged: signal(),
-            windowList: () => windows
-        }
-        const script = readScript("kwin-hold.js").replace("__TARGET__", target.internalId).replace("__HOLD__", "60000")
-        new Function("workspace", "options", script)(workspace, { focusPolicy: focusPolicy })
-        workspace.activate = function(window) {
-            this.activeWindow = window
-            this.windowActivated.handlers.slice().forEach(handler => handler(window))
-        }
-        return workspace
+    function sentNames(kwin) {
+        return kwin.sent.map(call => call[0])
     }
 
-    function test_typing_keeps_the_focus_on_its_window_while_the_pointer_moves() {
-        const login = kwinWindow("login", "Sign in", "firefox")
-        const notes = kwinWindow("notes", "Notes", "org.example.Editor")
-        const workspace = runHold([notes, login], login)
-        workspace.activate(notes)
-        compare(workspace.activeWindow, login, "the window under the pointer does not keep the focus")
-        workspace.activate(null)
-        compare(workspace.activeWindow, login)
-        const dialog = kwinWindow("dialog", "Allow typing", "xdg-desktop-portal-kde", 300)
-        dialog.dialog = true
-        workspace.windowList().push(dialog)
-        workspace.activate(dialog)
-        compare(workspace.activeWindow, dialog, "a window that opens now, such as a permission request, keeps its focus")
-        workspace.activate(notes)
-        compare(workspace.activeWindow, notes, "while it is open the target is never raised over it")
-        workspace.windowList().pop()
-        workspace.windowRemoved.handlers.slice().forEach(handler => handler(dialog))
-        compare(workspace.activeWindow, login, "the focus comes back after it closes")
-        workspace.stackingOrder.push(workspace.stackingOrder.splice(workspace.stackingOrder.indexOf(notes), 1)[0])
-        workspace.activate(notes)
-        compare(workspace.activeWindow, login, "with focus follows mouse a raised window may be a hover, so it is taken back too")
-        workspace.activate(notes)
-        compare(workspace.activeWindow, notes, "after three take-aways the focus is left where it went")
-        compare(workspace.windowActivated.handlers.length, 0, "the hold ends")
-
-        const terminal = kwinWindow("terminal", "Terminal", "org.kde.konsole")
-        const tiled = runHold([login, terminal], login)
-        tiled.activate(terminal)
-        compare(tiled.activeWindow, login, "a tiled window that was on top all along does not end the hold")
-
-        const moved = runHold([notes, login], login)
-        moved.currentDesktop = "two"
-        moved.currentDesktopChanged.handlers.slice().forEach(handler => handler())
-        moved.activate(notes)
-        compare(moved.activeWindow, notes, "switching the desktop ends the hold")
+    function overlayOver(windows, focusPolicy = 1) {
+        const kwin = runScript(windows, focusPolicy)
+        kwin.quick = tesseraWindow("quick", 580, true)
+        kwin.open(kwin.quick)
+        kwin.pass(1000)
+        kwin.sent = []
+        return kwin
     }
 
-    function test_with_click_to_focus_any_other_window_the_person_picks_ends_typing() {
+    function typingOver(windows, focusPolicy = 1) {
+        const kwin = overlayOver(windows, focusPolicy)
+        kwin.typing = windows[0].internalId
+        kwin.close(kwin.quick, windows[0])
+        kwin.sent = []
+        return kwin
+    }
+
+    function test_the_pointer_decides_nothing_from_opening_the_overlay_to_the_last_key() {
+        for (const policy of [1, 2, 3, 0]) {
+            const login = kwinWindow("login", "Sign in", "firefox")
+            const kwin = overlayOver([login], policy)
+            const pointer = () => [kwin.options.focusPolicy, kwin.options.nextFocusPrefersMouse]
+            compare(pointer(), [0, false], "the overlay is open")
+            kwin.options.focusPolicy = policy
+            kwin.options.nextFocusPrefersMouse = policy > 0
+            kwin.options.configChanged.emit()
+            compare(pointer(), [0, false], "also after the desktop read its settings again")
+            compare(kwin.sent.pop(), ["focusPolicy", policy.toString()], "Tessera hears what the person chose")
+            kwin.typing = "login"
+            kwin.close(kwin.quick, login)
+            kwin.pass(20000)
+            compare(pointer(), [0, false], "typing takes long")
+            kwin.typing = ""
+            kwin.pass(1000)
+            compare(pointer(), [policy, policy > 0], "the person's own setting is back")
+            kwin.pass(5000)
+            compare(kwin.timers.length, 0)
+        }
+    }
+
+    function test_the_persons_focus_setting_comes_back_when_tessera_ends_or_does_not_answer() {
+        const login = kwinWindow("login", "Sign in", "firefox")
+        const ended = typingOver([login])
+        ended.running = false
+        ended.pass(1000)
+        compare(ended.options.focusPolicy, 1)
+        const again = typingOver([login])
+        again.typing = ""
+        const second = tesseraWindow("second", 580, true)
+        again.open(second)
+        again.pass(5000)
+        compare(again.options.focusPolicy, 0, "a new overlay keeps the pointer calm")
+        again.close(second, login)
+        again.pass(1000)
+        compare(again.options.focusPolicy, 1)
+    }
+
+    function test_a_setting_chosen_meanwhile_is_kept_and_click_is_never_taken_for_the_persons_own() {
+        const login = kwinWindow("login", "Sign in", "firefox")
+        const kwin = overlayOver([login], 1)
+        kwin.options.focusPolicy = 2
+        kwin.options.configChanged.emit()
+        compare(kwin.options.focusPolicy, 0)
+        kwin.typing = "login"
+        kwin.close(kwin.quick, login)
+        kwin.pass(50)
+        const second = tesseraWindow("second", 580, true)
+        kwin.open(second)
+        kwin.pass(50)
+        kwin.close(second, login)
+        kwin.pass(150)
+        const third = tesseraWindow("third", 580, true)
+        kwin.open(third)
+        kwin.pass(3000)
+        kwin.typing = ""
+        kwin.close(third, login)
+        kwin.pass(1000)
+        compare(kwin.options.focusPolicy, 2, "opened three times while typing ends")
+    }
+
+    function test_typing_gives_the_focus_back_to_its_window_until_the_person_leaves() {
         const login = kwinWindow("login", "Sign in", "firefox")
         const notes = kwinWindow("notes", "Notes", "org.example.Editor")
-        const workspace = runHold([notes, login], login, 0)
-        workspace.activate(null)
-        compare(workspace.activeWindow, login, "nothing active after the quick window closed gives the focus back")
-        workspace.activate(notes)
-        compare(workspace.activeWindow, notes, "a click or Alt+Tab is never fought")
-        compare(workspace.windowActivated.handlers.length, 0)
+        const started = overlayOver([login, notes])
+        started.typing = "login"
+        started.close(started.quick, notes)
+        compare(started.workspace.activeWindow, login, "another window next in line does not get the keys")
+
+        const kwin = typingOver([login, notes])
+        for (let round = 0; round < 10; ++round) {
+            kwin.focus(null)
+            compare(kwin.workspace.activeWindow, login, "nothing active gives the focus back, however often")
+            const popup = kwinWindow("popup" + round, "News", "org.example.News")
+            kwin.open(popup)
+            compare(kwin.workspace.activeWindow, login, "a window that opens by itself does not get the keys")
+            kwin.pass(700)
+        }
+        const request = kwinWindow("request", "Allow typing", "xdg-desktop-portal-kde", 777)
+        kwin.open(request)
+        compare(kwin.workspace.activeWindow, request, "the permission request keeps the focus")
+        kwin.close(request, notes)
+        compare(kwin.workspace.activeWindow, login, "and gives it back")
+        verify(sentNames(kwin).indexOf("typingLeft") < 0)
+        kwin.focus(notes)
+        compare(kwin.workspace.activeWindow, notes, "a click or Alt+Tab is never fought")
+        compare(kwin.sent.filter(call => call[0] === "typingLeft"), [["typingLeft", "window"]])
+        compare(kwin.options.focusPolicy, 1)
+    }
+
+    function test_closing_the_window_another_desktop_and_its_own_dialog_end_the_typing() {
+        const leaves = act => {
+            const login = kwinWindow("login", "Sign in", "firefox")
+            const kwin = typingOver([login, kwinWindow("notes", "Notes", "org.example.Editor")])
+            act(kwin, login)
+            return kwin.sent.filter(call => call[0] === "typingLeft").length
+        }
+        compare(leaves((kwin, login) => kwin.close(login)), 1)
+        compare(leaves(kwin => {
+            kwin.workspace.currentDesktop = "two"
+            kwin.workspace.activeWindow = null
+            kwin.handlers.desktop()
+        }), 1)
+        compare(leaves((kwin, login) => {
+            const dialog = kwinWindow("dialog", "Leave the page?", "firefox")
+            dialog.normalWindow = false
+            dialog.dialog = true
+            dialog.transientFor = login
+            kwin.open(dialog)
+        }), 1)
+        compare(leaves(() => {}), 0)
     }
 
     function test_the_window_under_a_newly_opened_quick_window_is_always_the_target() {
@@ -157,7 +267,8 @@ TestCase {
         started.handlers.added(quick)
         const targets = started.sent.filter(call => call[0] === "targetChanged").map(call => call.slice(1))
         compare(targets.length, 1, "opening the quick window reports the window it opens over")
-        compare(targets.pop(), ["login", "Sign in", "firefox", "firefox", true], "also when the first report after a start was lost")
+        compare(targets.pop(), ["login", "Sign in", "firefox", "firefox", "window"], "also when the first report after a start was lost")
+        compare(started.workspace.activeWindow, quick, "the overlay has the keyboard also where new windows wait for the pointer")
     }
 
     function test_kwin_script_follows_the_target_window_and_its_caption() {
@@ -166,14 +277,14 @@ TestCase {
         const kwin = runScript([first, second], 0)
         const targets = () => kwin.sent.filter(call => call[0] === "targetChanged").map(call => call.slice(1))
 
-        compare(kwin.sent[0], ["focusFollowsMouse", false])
-        compare(targets(), [["window-one", "GitHub — Mozilla Firefox", "firefox", "firefox", true]])
+        compare(kwin.sent[0], ["focusPolicy", "0"])
+        compare(targets(), [["window-one", "GitHub — Mozilla Firefox", "firefox", "firefox", "window"]])
         first.caption = "GitLab — Mozilla Firefox"
         first.captionChanged.emit()
-        compare(targets().pop(), ["window-one", "GitLab — Mozilla Firefox", "firefox", "firefox", true])
+        compare(targets().pop(), ["window-one", "GitLab — Mozilla Firefox", "firefox", "firefox", "window"])
 
         kwin.handlers.activated(second)
-        compare(targets().pop(), ["window-two", "GitLab", "org.example.Browser", "org.example.Browser", true])
+        compare(targets().pop(), ["window-two", "GitLab", "org.example.Browser", "org.example.Browser", "window"])
         compare(first.captionChanged.handlers.length, 0)
         const count = kwin.sent.length
         first.caption = "Ignored"
@@ -181,13 +292,12 @@ TestCase {
         compare(kwin.sent.length, count)
 
         const quick = tesseraWindow("quick", 580, true)
-        kwin.handlers.added(quick)
         kwin.handlers.activated(quick)
-        compare(targets().pop(), ["quick", "Tessera", "dev.panzer.tessera.Desktop", "dev.panzer.tessera.Desktop", false], "Tessera is reported as active but never as the target")
+        compare(targets().pop(), ["quick", "Tessera", "dev.panzer.tessera.Desktop", "dev.panzer.tessera.Desktop", "quick"], "Tessera is reported as active but never as the target")
         const dialog = kwinWindow("dialog", "Remote Desktop", "org.freedesktop.portal.helper")
         dialog.normalWindow = false
         kwin.handlers.activated(dialog)
-        compare(targets().pop(), ["dialog", "Remote Desktop", "org.freedesktop.portal.helper", "org.freedesktop.portal.helper", false])
+        compare(targets().pop(), ["dialog", "Remote Desktop", "org.freedesktop.portal.helper", "org.freedesktop.portal.helper", "other"])
         const impostor = kwinWindow("impostor", "Remote Control Requested", "xdg-desktop-portal-kde")
         kwin.handlers.activated(impostor)
         compare(targets().pop()[0], "impostor", "a window named like a system dialog is still the active window")
@@ -196,22 +306,22 @@ TestCase {
         login.dialog = true
         login.transientFor = impostor
         kwin.handlers.activated(login)
-        compare(targets().pop(), ["login", "Sign in", "firefox", "firefox", true], "a login dialog of the app is a target")
+        compare(targets().pop(), ["login", "Sign in", "firefox", "firefox", "window"], "a login dialog of the app is a target")
         const request = kwinWindow("request", "Allow typing", "xdg-desktop-portal-kde", 300)
         request.normalWindow = false
         request.dialog = true
         request.transientFor = impostor
         kwin.handlers.activated(request)
-        compare(targets().pop()[4], false, "a dialog of another program on top of the app is not")
+        compare(targets().pop()[4], "other", "a dialog of another program on top of the app is not")
         const ours = kwinWindow("ours", "Choose a file", "dev.panzer.tessera.Desktop", 4242)
         ours.normalWindow = false
         ours.dialog = true
         ours.transientFor = quick
         kwin.handlers.activated(ours)
-        compare(targets().pop()[4], false, "Tessera's own dialog is never a target")
+        compare(targets().pop()[4], "own", "Tessera's own dialog is never a target")
         kwin.handlers.removed(second)
         kwin.handlers.activated(null)
-        compare(targets().pop(), ["", "", "", "", false])
+        compare(targets().pop(), ["", "", "", "", "none"])
 
         kwin.running = false
         const reports = kwin.sent.length
@@ -349,42 +459,39 @@ TestCase {
         compare([menu.frameGeometry.x, menu.frameGeometry.y, menu.keepAbove], [100, 100, undefined], "popups such as the overlay's menu are left alone")
     }
 
-    function test_with_focus_follows_mouse_the_pointer_cannot_take_focus_from_the_quick_window() {
-        const editor = kwinWindow("editor", "Notes", "org.example.Editor")
-        editor.frameGeometry = { x: 0, y: 0, width: 800, height: 600 }
+    function test_the_overlay_closes_only_when_the_person_goes_to_another_window() {
         const browser = kwinWindow("browser", "GitHub", "firefox")
-        browser.frameGeometry = { x: 900, y: 0, width: 800, height: 600 }
-        const kwin = runScript([editor, browser], 1)
-        compare(kwin.sent[0], ["focusFollowsMouse", true])
-        const quick = tesseraWindow("quick", 580, true)
-        kwin.workspace.stackingOrder.push(quick)
-        kwin.handlers.added(quick)
-        kwin.workspace.activeWindow = quick
-        kwin.handlers.activated(quick)
-        const sent = kwin.sent.length
+        const terminal = kwinWindow("terminal", "sleep", "konsole")
+        const kwin = overlayOver([browser, terminal])
+        kwin.close(terminal)
+        const player = kwinWindow("player", "Video", "mpv")
+        kwin.open(player)
+        compare(kwin.workspace.activeWindow, kwin.quick, "a window that opens by itself leaves the overlay where it is")
+        kwin.pass(1000)
+        compare(kwin.sent, [])
+        kwin.focus(browser)
+        compare(sentNames(kwin), ["quickDeactivated", "targetChanged"], "a click on the window closes it, also when that window was on top already")
+        kwin.pass(40)
+        kwin.close(kwin.quick)
+        compare(kwin.workspace.activeWindow, browser)
+    }
 
-        kwin.workspace.cursorPos = { x: 100, y: 100 }
-        kwin.handlers.activated(editor)
-        compare(kwin.workspace.activeWindow, quick, "hovering another window gives the focus back")
-        compare(kwin.sent.length, sent, "neither the target nor the quick window change")
-
-        kwin.workspace.cursorPos = { x: 1000, y: 100 }
-        kwin.handlers.activated(editor)
-        compare(kwin.sent.slice(sent).map(call => call[0]), ["quickDeactivated", "targetChanged"], "a window activated by the keyboard closes the quick window")
-        kwin.sent = kwin.sent.slice(0, sent)
-        kwin.workspace.cursorPos = { x: 100, y: 100 }
-
-        kwin.workspace.stackingOrder = [browser, editor, quick]
-        kwin.handlers.activated(editor)
-        compare(kwin.sent.slice(sent), [["quickDeactivated"], ["targetChanged", "editor", "Notes", "org.example.Editor", "org.example.Editor", true]], "a click raises the window and closes the quick window")
-
-        kwin.handlers.removed(quick)
-        kwin.workspace.activeWindow = editor
-        kwin.handlers.activated(browser)
-        compare(kwin.workspace.activeWindow, editor, "without the quick window focus is left alone")
-        kwin.options.focusPolicy = 0
-        kwin.options.configChanged.emit()
-        compare(kwin.sent.pop(), ["focusFollowsMouse", false])
+    function test_closing_the_overlay_returns_to_the_window_before_it() {
+        const browser = kwinWindow("browser", "GitHub", "firefox")
+        const notes = kwinWindow("notes", "Notes", "org.example.Editor")
+        const escaped = overlayOver([browser, notes])
+        escaped.close(escaped.quick, notes)
+        compare(escaped.workspace.activeWindow, browser, "whatever the desktop picks next")
+        const desktop = kwinWindow("desktop", "Desktop", "plasmashell")
+        desktop.normalWindow = false
+        desktop.desktopWindow = true
+        const resting = runScript([browser, desktop], 1)
+        resting.focus(desktop)
+        compare(resting.sent.pop(), ["targetChanged", "desktop", "Desktop", "plasmashell", "plasmashell", "desktop"])
+        resting.quick = tesseraWindow("quick", 580, true)
+        resting.open(resting.quick)
+        resting.close(resting.quick, null)
+        compare(resting.workspace.activeWindow, browser, "a pointer that rested on the desktop does not count")
     }
 
     function test_launching_again_restores_and_raises_the_main_window_but_not_the_overlay() {

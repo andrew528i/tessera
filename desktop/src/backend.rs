@@ -37,7 +37,7 @@ pub mod qobject {
         #[qproperty(bool, main_visible, cxx_name = "mainVisible")]
         #[qproperty(QString, main_section, cxx_name = "mainSection")]
         #[qproperty(bool, undo_available, cxx_name = "undoAvailable")]
-        #[qproperty(bool, focus_follows_mouse, cxx_name = "focusFollowsMouse")]
+        #[qproperty(bool, desktop_reports_focus, cxx_name = "desktopReportsFocus")]
         #[qproperty(bool, reduced_motion, cxx_name = "reducedMotion")]
         #[qproperty(QString, system_scheme, cxx_name = "systemScheme")]
         #[qproperty(bool, ssh_keys, cxx_name = "sshKeys", READ, CONSTANT)]
@@ -224,7 +224,7 @@ pub mod qobject {
         #[qinvokable]
         fn lock(self: Pin<&mut Backend>);
         #[qinvokable]
-        fn close(self: Pin<&mut Backend>);
+        fn close(self: Pin<&mut Backend>, reason: &QString);
         #[qinvokable]
         #[cxx_name = "searchEntries"]
         fn search_entries(self: Pin<&mut Backend>, candidates: &QString, query: &QString) -> QString;
@@ -669,7 +669,7 @@ pub struct BackendRust {
     main_visible: bool,
     main_section: QString,
     undo_available: bool,
-    focus_follows_mouse: bool,
+    desktop_reports_focus: bool,
     reduced_motion: bool,
     system_scheme: QString,
     ssh_keys: bool,
@@ -715,7 +715,7 @@ impl Default for BackendRust {
             main_visible: false,
             main_section: QString::default(),
             undo_available: false,
-            focus_follows_mouse: false,
+            desktop_reports_focus: false,
             reduced_motion: false,
             system_scheme: QString::default(),
             ssh_keys: features::SSH_KEYS,
@@ -816,8 +816,9 @@ impl Backend {
             return;
         }
         match event {
-            Event::FocusFollowsMouse(follows) => {
-                self.as_mut().set_focus_follows_mouse(follows);
+            Event::FocusPolicy(policy) => {
+                self.as_mut().rust_mut().controller.focus_policy = policy;
+                self.as_mut().set_desktop_reports_focus(true);
                 return;
             }
             Event::SystemDark(dark) => {
@@ -846,15 +847,15 @@ impl Backend {
         self.as_mut().drive(move |controller| match event {
             Event::Show => controller.show(),
             Event::Quick => controller.quick(),
-            Event::Close => controller.close(),
-            Event::Target { window, caption, class, desktop, external } => controller.target_changed(window, caption, class, desktop, external),
+            Event::Close => controller.close("asked to from outside"),
+            Event::Target { window, caption, class, desktop, kind } => controller.target_changed(window, caption, class, desktop, kind),
             Event::ImportTotp(uri) => controller.import_totp(&uri),
             Event::OpenFile(path) => controller.open_import(path),
             Event::Locked => controller.screen_locked(),
             Event::Tray(id) => controller.tray_action(&id),
             Event::Open(_) => controller.open_main(String::new()),
             Event::ShortcutStatus(token, status) => controller.shortcut_changed(token, status),
-            Event::FocusFollowsMouse(_) | Event::ReducedMotion(_) | Event::SystemDark(_) | Event::QuickDeactivated | Event::Activation(_) => {}
+            Event::FocusPolicy(_) | Event::ReducedMotion(_) | Event::SystemDark(_) | Event::QuickDeactivated | Event::Activation(_) => {}
         });
         if opened {
             native::use_activation_token(&QString::default());
@@ -908,8 +909,8 @@ impl Backend {
                 native::clear_clipboard_if(&QString::from(value.as_str()));
             }
             Effect::Type { text, expected, valid_until } => self.type_text(text, expected, valid_until),
-            Effect::HoldFocus { window, typing } => platform::hold_focus_on_kwin(&window, typing),
-            Effect::ReleaseFocus => platform::release_focus_on_kwin(),
+            Effect::HoldFocus(window) => platform::hold_focus(&window),
+            Effect::ReleaseFocus => platform::hold_focus(""),
             Effect::CancelTyping => self.rust().typer.cancel(),
             Effect::OpenUrl(url) => native::open_url(&QString::from(&url)),
             Effect::HandOver(command) => {
@@ -1143,8 +1144,9 @@ impl qobject::Backend {
         self.drive(Controller::lock);
     }
 
-    pub fn close(self: Pin<&mut Self>) {
-        self.drive(Controller::close);
+    pub fn close(self: Pin<&mut Self>, reason: &QString) {
+        let reason = reason.to_string();
+        self.drive(|controller| controller.close(&reason));
     }
 
     pub fn search_entries(mut self: Pin<&mut Self>, candidates: &QString, query: &QString) -> QString {

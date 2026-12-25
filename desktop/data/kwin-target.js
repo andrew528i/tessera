@@ -5,13 +5,28 @@ var ABOVE_CENTER = 240
 var MARGIN = 24
 var CLICK_TO_FOCUS = 0
 var DIALOG_WAIT = 10000
+var NEWBORN = 500
+var ASK_AGAIN = 100
+var ANSWER_WAIT = 2000
+var SETTLE = 300
+var CLOSING = 10
+var BEAT = 1000
 
 var active = null
 var quick = null
-var quickBelow = null
+var before = null
 var dialog = null
 var dialogAdded = 0
 var overQuick = []
+var portal = 0
+var known = {}
+var hold = null
+var asked = 0
+var answered = 0
+var left = null
+var calm = false
+var policy = options.focusPolicy
+var underMouse = options.nextFocusPrefersMouse
 
 function send(...call) {
     callDBus("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner", TESSERA, function(running) {
@@ -21,12 +36,92 @@ function send(...call) {
     })
 }
 
+function later(wait, action) {
+    var timer = new QTimer()
+    timer.singleShot = true
+    timer.interval = wait
+    timer.timeout.connect(action)
+    timer.start()
+}
+
+function beat() {
+    if (calm && quick) {
+        send("pointerCalmed", true)
+        later(BEAT, beat)
+    }
+}
+
+function calmPointer() {
+    if (!calm) {
+        calm = true
+        policy = options.focusPolicy
+        underMouse = options.nextFocusPrefersMouse
+        send("pointerCalmed", true)
+        later(BEAT, beat)
+    }
+    options.focusPolicy = CLICK_TO_FOCUS
+    options.nextFocusPrefersMouse = false
+}
+
+function freePointer() {
+    if (calm && !quick) {
+        calm = false
+        options.focusPolicy = policy
+        options.nextFocusPrefersMouse = underMouse
+        send("pointerCalmed", false)
+    }
+}
+
+function configured() {
+    if (calm) {
+        policy = options.focusPolicy
+        underMouse = options.nextFocusPrefersMouse
+        calmPointer()
+    }
+    reportFocusPolicy()
+}
+
+function id(window) {
+    return window.internalId.toString()
+}
+
+function meet(window) {
+    known[id(window)] = Date.now()
+}
+
+function newborn(window) {
+    return !known[id(window)] || Date.now() - known[id(window)] < NEWBORN
+}
+
+function present(window) {
+    return !!window && !window.minimized && workspace.windowList().indexOf(window) >= 0
+}
+
+function kind(window) {
+    if (!window) {
+        return "none"
+    }
+    if (isQuick(window)) {
+        return "quick"
+    }
+    if (window.pid === OWN_PID) {
+        return "own"
+    }
+    if (window.pid === portal) {
+        return "permission"
+    }
+    if (external(window)) {
+        return "window"
+    }
+    return window.desktopWindow ? "desktop" : window.dock ? "panel" : "other"
+}
+
 function report() {
     if (!active) {
-        send("targetChanged", "", "", "", "", false)
+        send("targetChanged", "", "", "", "", "none")
         return
     }
-    send("targetChanged", active.internalId.toString(), (active.caption || "").toString(), (active.resourceClass || "").toString(), (active.desktopFileName || "").toString(), external(active))
+    send("targetChanged", active.internalId.toString(), (active.caption || "").toString(), (active.resourceClass || "").toString(), (active.desktopFileName || "").toString(), kind(active))
 }
 
 function external(window) {
@@ -45,43 +140,102 @@ function track(window) {
         active.captionChanged.disconnect(report)
     }
     active = window
+    if (active && !isQuick(active) && ["own", "window"].indexOf(kind(active)) >= 0) {
+        before = active
+    }
     if (active) {
         active.captionChanged.connect(report)
     }
     report()
 }
 
-function focusFollowsMouse() {
-    return options.focusPolicy !== CLICK_TO_FOCUS
-}
-
 function reportFocusPolicy() {
-    send("focusFollowsMouse", focusFollowsMouse())
+    send("focusPolicy", (calm ? policy : options.focusPolicy).toString())
 }
 
-function topWindow() {
-    var order = workspace.stackingOrder
-    for (var index = order.length - 1; index >= 0; --index) {
-        if (order[index] !== quick && order[index].normalWindow) {
-            return order[index]
+function leave(window) {
+    hold.left = true
+    callDBus(TESSERA, "/Desktop", TESSERA, "typingLeft", kind(window))
+    freePointer()
+}
+
+function askTyping() {
+    asked = Date.now()
+    callDBus("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner", TESSERA, function(running) {
+        if (running) {
+            callDBus(TESSERA, "/Desktop", TESSERA, "typingInto", typingInto)
+        } else {
+            typingInto("")
         }
-    }
-    return null
+    })
+    later(ASK_AGAIN, waitForAnswer)
 }
 
-function underPointer(window) {
-    var pointer = workspace.cursorPos
-    var frame = window.frameGeometry
-    return pointer.x >= frame.x && pointer.x < frame.x + frame.width && pointer.y >= frame.y && pointer.y < frame.y + frame.height
+function waitForAnswer() {
+    if (answered >= asked && hold) {
+        askTyping()
+    } else if (answered < asked && Date.now() - asked < ANSWER_WAIT) {
+        later(ASK_AGAIN, waitForAnswer)
+    } else {
+        hold = null
+        later(SETTLE, freePointer)
+    }
+}
+
+function typingInto(target) {
+    answered = Date.now()
+    if (!target) {
+        hold = null
+        return
+    }
+    if (hold && hold.target === target) {
+        return
+    }
+    var window = workspace.windowList().find(function(candidate) { return id(candidate) === target })
+    hold = { target: target, window: window, desktop: workspace.currentDesktop, asking: null, left: false }
+    if (!present(window)) {
+        leave(null)
+    } else if (workspace.activeWindow !== window) {
+        workspace.activeWindow = window
+    }
+}
+
+function keptByQuick(window) {
+    if (!window || window.pid === OWN_PID || overQuick.indexOf(window) >= 0) {
+        return false
+    }
+    if (window.pid !== portal && newborn(window)) {
+        workspace.activeWindow = quick
+        return true
+    }
+    left = { from: before, at: Date.now() }
+    before = null
+    send("quickDeactivated")
+    return false
+}
+
+function keptByTyping(window) {
+    if (window === hold.window || hold.asking || window && !window.normalWindow && !window.dialog && window.transientFor === hold.window) {
+        return window !== hold.window
+    }
+    if (window && window.pid === portal) {
+        hold.asking = window
+        return true
+    }
+    if (workspace.currentDesktop === hold.desktop && present(hold.window) && (!window || newborn(window) && window.transientFor !== hold.window)) {
+        workspace.activeWindow = hold.window
+        return true
+    }
+    leave(window)
+    return false
 }
 
 function activated(window) {
-    if (quick && window && window !== quick && overQuick.indexOf(window) < 0 && focusFollowsMouse()) {
-        if (topWindow() === quickBelow && underPointer(window)) {
-            workspace.activeWindow = quick
-            return
-        }
-        send("quickDeactivated")
+    if (quick && window !== quick && keptByQuick(window)) {
+        return
+    }
+    if (!quick && hold && !hold.left && keptByTyping(window)) {
+        return
     }
     if (window && window === dialog) {
         dialog = null
@@ -89,6 +243,19 @@ function activated(window) {
         return
     }
     track(window)
+}
+
+function quickClosed() {
+    quick = null
+    overQuick = []
+    if (left && Date.now() - left.at < CLOSING) {
+        before = left.from
+    }
+    left = null
+    if (present(before) && workspace.activeWindow !== before) {
+        workspace.activeWindow = before
+    }
+    askTyping()
 }
 
 function isQuick(window) {
@@ -138,7 +305,8 @@ function watch(window) {
     }
     if (window && isQuick(window)) {
         quick = window
-        quickBelow = topWindow()
+        hold = null
+        calmPointer()
         window.skipTaskbar = true
         window.skipSwitcher = true
         window.skipPager = true
@@ -176,7 +344,9 @@ function closedOverQuick(window) {
 
 function added(window) {
     if (window) {
+        meet(window)
         callDBus("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetConnectionUnixProcessID", PORTAL, function(pid) {
+            portal = pid
             if (window.pid !== pid) {
                 return
             }
@@ -190,15 +360,21 @@ function added(window) {
         })
     }
     watch(window)
-    if (window === quick && workspace.activeWindow && workspace.activeWindow !== window) {
-        track(workspace.activeWindow)
+    if (window === quick && workspace.activeWindow !== window) {
+        if (workspace.activeWindow) {
+            track(workspace.activeWindow)
+        }
+        workspace.activeWindow = window
     }
 }
 
-workspace.windowActivated.connect(activated)
-workspace.windowRemoved.connect(function(window) {
+function removed(window) {
+    delete known[id(window)]
     if (window === active) {
         active = null
+    }
+    if (window === before) {
+        before = null
     }
     if (window === dialog) {
         dialog = null
@@ -207,13 +383,28 @@ workspace.windowRemoved.connect(function(window) {
         closedOverQuick(window)
     }
     if (window === quick) {
-        quick = null
-        quickBelow = null
-        overQuick = []
+        quickClosed()
     }
-})
+    if (hold && !hold.left && window === hold.window) {
+        leave(null)
+    } else if (hold && window === hold.asking) {
+        hold.asking = null
+        workspace.activeWindow = hold.window
+    }
+}
+
+function desktopChanged() {
+    if (hold && !hold.left) {
+        leave(workspace.activeWindow)
+    }
+}
+
+workspace.windowActivated.connect(activated)
+workspace.windowRemoved.connect(removed)
 workspace.windowAdded.connect(added)
+workspace.currentDesktopChanged.connect(desktopChanged)
+workspace.windowList().forEach(function(window) { known[id(window)] = 1 })
 workspace.windowList().forEach(watch)
-options.configChanged.connect(reportFocusPolicy)
+options.configChanged.connect(configured)
 reportFocusPolicy()
 track(workspace.activeWindow)

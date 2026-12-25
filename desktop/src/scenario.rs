@@ -1288,7 +1288,7 @@ impl Sut {
                         trace.status.push(format!("typed {}", text.as_str()));
                         self.controller.typing_done(Ok(()));
                     }
-                    Effect::CancelTyping | Effect::HoldFocus { .. } | Effect::ReleaseFocus | Effect::Quit | Effect::BindShortcut { .. } | Effect::ApplyAutostart(_) | Effect::OpenUrl(_) | Effect::HandOver(_) => {}
+                    Effect::CancelTyping | Effect::HoldFocus(_) | Effect::ReleaseFocus | Effect::Quit | Effect::BindShortcut { .. } | Effect::ApplyAutostart(_) | Effect::OpenUrl(_) | Effect::HandOver(_) => {}
                     Effect::Notify(message) => trace.status.push(message),
                 }
             }
@@ -1659,7 +1659,7 @@ impl StateMachineTest for DesktopMachine {
                 if *window % 2 == 0 {
                     sut.controller.close_main();
                 } else {
-                    sut.controller.close();
+                    sut.controller.close("escape");
                 }
                 let _ = sut.settle(false);
             }

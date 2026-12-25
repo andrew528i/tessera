@@ -23,7 +23,6 @@ const KEY_TIMEOUT: Duration = Duration::from_secs(2);
 const KEY_PAUSE: Duration = Duration::from_millis(25);
 const FOCUS_WAIT: Duration = Duration::from_secs(2);
 const POLL: Duration = Duration::from_millis(40);
-const PAUSE_LIMIT: u32 = 3;
 const LAYOUT_WAIT: Duration = Duration::from_secs(1);
 const LINGER: Duration = Duration::from_millis(500);
 const RESTORE_TOKEN_FILE: &str = "remote-input.token";
@@ -183,6 +182,7 @@ async fn type_into_portal(text: &str, restore: &Mutex<Option<String>>, live: &im
                 type_keysyms(text, &press, live, allowed).await?;
             }
         }
+        super::linux::release_typing();
         async_io::Timer::after(LINGER).await;
         Ok(())
     }
@@ -207,7 +207,7 @@ async fn focused(live: &impl Fn() -> bool, allowed: &impl Fn() -> bool) -> Resul
         if allowed() {
             return Ok(true);
         }
-        if started.elapsed() >= FOCUS_WAIT {
+        if super::linux::typing_left() || started.elapsed() >= FOCUS_WAIT {
             return Err(window_changed());
         }
         async_io::Timer::after(POLL).await;
@@ -328,13 +328,12 @@ where
     P: Fn(u32, KeyState) -> F,
     F: Future<Output = Result<(), ashpd::Error>>,
 {
-    let mut pauses = 0;
     for step in steps {
         if !live() {
             return Ok(());
         }
         if !allowed() {
-            if !paused(live, allowed, keys, &mut pauses).await? {
+            if !paused(live, allowed, keys).await? {
                 return Ok(());
             }
             keyboard.reapply(keys).await?;
@@ -353,16 +352,12 @@ where
     Ok(())
 }
 
-async fn paused<P, F>(live: &impl Fn() -> bool, allowed: &impl Fn() -> bool, keys: &mut Keys<'_, P>, pauses: &mut u32) -> Result<bool, TypeFailure>
+async fn paused<P, F>(live: &impl Fn() -> bool, allowed: &impl Fn() -> bool, keys: &mut Keys<'_, P>) -> Result<bool, TypeFailure>
 where
     P: Fn(u32, KeyState) -> F,
     F: Future<Output = Result<(), ashpd::Error>>,
 {
     keys.release_all().await;
-    *pauses += 1;
-    if *pauses > PAUSE_LIMIT {
-        return Err(window_changed());
-    }
     focused(live, allowed).await
 }
 
@@ -373,13 +368,12 @@ where
 {
     let mut keys = Keys::new(press);
     let mut typed = Ok(());
-    let mut pauses = 0;
     for character in text.chars() {
         if !live() {
             break;
         }
         if !allowed() {
-            match paused(live, allowed, &mut keys, &mut pauses).await {
+            match paused(live, allowed, &mut keys).await {
                 Ok(true) => {}
                 Ok(false) => break,
                 Err(failure) => {
@@ -945,7 +939,7 @@ mod tests {
     }
 
     #[test]
-    fn typing_that_keeps_losing_the_focus_stops() {
+    fn typing_goes_on_however_often_the_focus_is_taken_and_given_back() {
         let log = RefCell::new(Vec::new());
         let press = logged(&log, None);
         let mut keys = Keys::new(&press);
@@ -956,8 +950,8 @@ mod tests {
         };
         let steps: Vec<Step> = (30..36).map(|code| Step::Key(Press { code, modifiers: [None, None] })).collect();
         let result = future::block_on(run(&steps, &mut plain_keyboard(), &mut keys, &|| true, &allowed));
-        assert_eq!(result, Err(window_changed()));
-        assert_eq!(log.take().len(), 2 * 4, "the fourth take-away stops before its key");
+        assert_eq!(result, Ok(()));
+        assert_eq!(log.take(), (30..36).flat_map(|code| [(code, true), (code, false)]).collect::<Vec<_>>());
     }
 
     #[test]

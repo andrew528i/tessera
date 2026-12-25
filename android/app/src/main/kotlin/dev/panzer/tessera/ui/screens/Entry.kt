@@ -339,8 +339,7 @@ private fun RestoreScreen(onBack: () -> Unit, onRestored: suspend () -> Unit) {
         }
     }
 
-    LaunchedEffect(chosen) {
-        val uri = chosen ?: return@LaunchedEffect
+    fun open(uri: Uri) = scope.launch(Dispatchers.Main.immediate) {
         tried = false
         backup = null
         made = null
@@ -349,7 +348,7 @@ private fun RestoreScreen(onBack: () -> Unit, onRestored: suspend () -> Unit) {
         error = null
         val picked = runCatching { readPickedFile(context, uri) }.getOrElse {
             fileProblem = context.getString(R.string.backup_unreadable)
-            return@LaunchedEffect
+            return@launch
         }
         backup = picked
         runCatching { vault.backupCreated(picked.data) }
@@ -359,6 +358,8 @@ private fun RestoreScreen(onBack: () -> Unit, onRestored: suspend () -> Unit) {
             }
             .onFailure { explain(it) }
     }
+
+    LaunchedEffect(chosen) { chosen?.let { open(it) } }
 
     fun restore() {
         if (busy) return

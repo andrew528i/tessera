@@ -298,14 +298,14 @@ fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = if (flush) 0.dp else 14.dp, vertical = 12.dp)
             .testTag(tag),
-        horizontalArrangement = Arrangement.Center,
+        horizontalArrangement = if (flush) Arrangement.Start else Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(text, style = MaterialTheme.typography.labelLarge, color = tint, textAlign = TextAlign.Center)
+        Text(text, style = MaterialTheme.typography.labelLarge, color = tint, textAlign = if (flush) TextAlign.Start else TextAlign.Center)
     }
 }
 

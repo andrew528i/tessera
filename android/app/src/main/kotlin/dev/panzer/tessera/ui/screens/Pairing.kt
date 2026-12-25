@@ -104,7 +104,7 @@ internal fun PairingPage(title: String, centered: Boolean, onBack: () -> Unit, c
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconAction(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.devices_back), onBack, tag = "back")
-            Text(title, style = MaterialTheme.typography.titleLarge, color = Palette.text)
+            Text(title, style = MaterialTheme.typography.titleLarge, color = Palette.text, modifier = Modifier.padding(top = 8.dp, end = 16.dp, bottom = 8.dp))
         }
         BoxWithConstraints(Modifier.weight(1f)) {
             CompositionLocalProvider(LocalCentered provides centered) {

@@ -532,5 +532,43 @@
   },
   "websiteInvalid": {
     "message": "Il sito web deve essere un indirizzo web, come example.com."
+  },
+  "byHandTitle": {
+    "message": "Questo modulo non può essere compilato"
+  },
+  "byHandBody": {
+    "message": "Copia qui ogni valore e incollalo nel modulo."
+  },
+  "copyCardNumber": {
+    "message": "Copia numero della carta"
+  },
+  "copyCardExpiry": {
+    "message": "Copia data di scadenza"
+  },
+  "copyCardCode": {
+    "message": "Copia codice di sicurezza"
+  },
+  "copiedCardNumber": {
+    "message": "Numero della carta copiato."
+  },
+  "copiedCardExpiry": {
+    "message": "Data di scadenza copiata."
+  },
+  "copiedCardCode": {
+    "message": "Codice di sicurezza copiato."
+  },
+  "yourCards": {
+    "message": "Le tue carte"
+  },
+  "cardFrame": {
+    "message": "La carta va a $SITE$, il modulo di pagamento dentro $PAGE$.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "page": {
+        "content": "$2"
+      }
+    }
   }
 }

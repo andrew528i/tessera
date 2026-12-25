@@ -532,5 +532,43 @@
   },
   "websiteInvalid": {
     "message": "ウェブサイトは example.com のようなウェブアドレスにしてください。"
+  },
+  "byHandTitle": {
+    "message": "このフォームは自動入力できません"
+  },
+  "byHandBody": {
+    "message": "ここで各項目をコピーして、フォームに貼り付けてください。"
+  },
+  "copyCardNumber": {
+    "message": "カード番号をコピー"
+  },
+  "copyCardExpiry": {
+    "message": "有効期限をコピー"
+  },
+  "copyCardCode": {
+    "message": "セキュリティコードをコピー"
+  },
+  "copiedCardNumber": {
+    "message": "カード番号をコピーしました。"
+  },
+  "copiedCardExpiry": {
+    "message": "有効期限をコピーしました。"
+  },
+  "copiedCardCode": {
+    "message": "セキュリティコードをコピーしました。"
+  },
+  "yourCards": {
+    "message": "保存済みのカード"
+  },
+  "cardFrame": {
+    "message": "カードは $PAGE$ 内の支払いフォーム $SITE$ に渡されます。",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "page": {
+        "content": "$2"
+      }
+    }
   }
 }

@@ -1,11 +1,12 @@
 "use strict";
 
 if (typeof importScripts === "function") {
-  importScripts("page.js", "common.js", "passkeys.js");
+  importScripts("page.js", "common.js", "cards.js", "passkeys.js");
 }
 
 const REMEMBER_MILLIS = 5 * 60 * 1000;
-const REFILL_MILLIS = 2500;
+const TOP_READY_MILLIS = 3000;
+const TOP_POLL_MILLIS = 200;
 const MENU = extension.runtime.getURL("menu.html");
 const POPUP = extension.runtime.getURL("popup.html");
 const LOCKED_ROLES = new Set(["username", "password"]);
@@ -62,6 +63,10 @@ function phoneFirst(logins, phone) {
   return phone ? [...logins].sort((left, right) => phoneLike(right.username) - phoneLike(left.username)) : logins;
 }
 
+function blankPage(origin) {
+  return { origin, logins: [], cards: [], continued: null, partial: false };
+}
+
 async function inline(form, sender) {
   const tabId = sender.tab.id;
   const origin = pageOrigin(sender.url);
@@ -75,21 +80,22 @@ async function inline(form, sender) {
   }
   const roles = judged.ok.roles;
   const wantsLogin = roles.some((role) => ["username", "password", "new_password", "code"].includes(role));
-  const wantsCard = secureOrigin(origin) && roles.some((role) => role && (role.startsWith("card_") || role.startsWith("billing_")));
+  const wantsCard = secureOrigin(origin) && roles.some(cardRole);
   if (!wantsLogin && !wantsCard) {
-    return { roles };
+    return { roles: roles.map((role) => (cardRole(role) ? null : role)) };
   }
   const logins = wantsLogin ? (early ?? (await ask({ op: "logins", origin }))) : { ok: [] };
   const cards = wantsCard ? await ask({ op: "cards" }) : { ok: [] };
   const failure = logins.error ?? cards.error;
   if (failure === "locked") {
-    await keep("page", tabId, { origin, locked: true, logins: [], cards: [], continued: null, partial: false });
+    await keep("page", tabId, { ...blankPage(origin), locked: true });
     const offered = (role) => LOCKED_ROLES.has(role) || (wantsCard && Boolean(role?.startsWith("card_")));
     return { roles: roles.map((role) => (offered(role) ? role : null)), locked: true, retry: true };
   }
   if (failure) {
-    await keep("page", tabId, null);
-    return { roles: [], retry: true };
+    const explains = Boolean(cards.error) && wantsCard;
+    await keep("page", tabId, explains ? blankPage(origin) : null);
+    return { roles: roles.map((role) => (explains && role?.startsWith("card_") ? role : null)), cards: 0, retry: true };
   }
   const passkeys = wantsLogin ? ((await conditionalPasskeys(tabId, origin))?.passkeys.length ?? 0) : 0;
   const continued = memory && judged.ok.continues ? logins.ok.find((login) => login.id === memory.id) : undefined;
@@ -105,7 +111,7 @@ async function inline(form, sender) {
   return {
     coding,
     generate: roles.includes("new_password"),
-    roles: roles.map((role) => (role && (role.startsWith("card_") || role.startsWith("billing_")) && !wantsCard ? null : role)),
+    roles: roles.map((role) => (cardRole(role) && !wantsCard ? null : role)),
     logins: logins.ok.length + passkeys,
     codes: logins.ok.some((login) => login.totp),
     cards: cards.ok.length,
@@ -118,7 +124,7 @@ async function autoCode(tabId, origin, login) {
   if (!page) {
     return;
   }
-  const reply = await ask(fillRequest(origin, login, page, null, false));
+  const reply = await ask(fillRequest(origin, login, page, null));
   const values = reply.ok?.values ?? [];
   const indexes = values.map((value) => value.index);
   if (!values.length || (await inPage(tabId, "untouched", origin, page.signature, indexes)) !== true) {
@@ -323,9 +329,24 @@ async function visible(tabId, token) {
   }
 }
 
-async function close(tabId, filled = false) {
-  await keep("menu", tabId, null);
-  extension.tabs.sendMessage(tabId, { op: "close", filled }, { frameId: 0 }).catch(() => {});
+async function dropMenu(tabId, token) {
+  const menu = await session("menu", tabId);
+  if (menu && (!token || menu.token === token)) {
+    await keep("menu", tabId, null);
+    tellFrame(tabId, menu, { op: "frame-closed" });
+  }
+  return null;
+}
+
+function tellFrame(tabId, menu, message) {
+  if (menu.frame) {
+    extension.tabs.sendMessage(tabId, message, { frameId: menu.frame.frameId }).catch(() => {});
+  }
+}
+
+async function close(tabId, token, filled = false) {
+  await dropMenu(tabId, token);
+  extension.tabs.sendMessage(tabId, { op: "close", token, filled }, { frameId: 0 }).catch(() => {});
 }
 
 async function choose(message, sender) {
@@ -340,14 +361,14 @@ async function choose(message, sender) {
   }
   const tab = await extension.tabs.get(tabId);
   if (pageOrigin(tab.url) !== page.origin) {
-    await close(tabId);
+    await close(tabId, menu.token);
     return { error: "changed" };
   }
   if (menu.kind === "generate") {
     const outcome = page.generated && message.id === "generated" ? await fillGenerated(tabId, page.origin, page.generated) : "not_found";
     if (outcome === "filled") {
       await keep("page", tabId, { ...page, generated: null });
-      await close(tabId, true);
+      await close(tabId, menu.token, true);
       return { ok: true };
     }
     return { error: outcome };
@@ -356,7 +377,7 @@ async function choose(message, sender) {
   const signed = card ? null : await menuPasskey(tabId, page.origin, message.id);
   if (signed) {
     if (signed.ok) {
-      await close(tabId, true);
+      await close(tabId, menu.token, true);
     }
     return signed;
   }
@@ -364,15 +385,18 @@ async function choose(message, sender) {
   if (!chosen) {
     return { error: "not_found" };
   }
-  const outcome = await fillTab(tabId, page.origin, chosen, { anchor: menu.anchor, card });
+  const started = Date.now();
+  const writes = new Map();
+  const target = menu.frame ?? { frameId: 0, origin: page.origin, anchor: menu.anchor };
+  const outcome = card ? await fillCard(tabId, target, chosen, writes) : await fillTab(tabId, page.origin, chosen, { anchor: menu.anchor });
   if (outcome === "filled" || outcome === "partly") {
     ask({ op: "used", id: chosen.id });
     if (card) {
-      refillOnce(tabId, page.origin, chosen).catch(() => {});
+      fillLateFields(tabId, target, chosen, writes, started).catch(() => {});
     } else {
       await remember(tabId, page.origin, chosen, outcome === "partly");
     }
-    await close(tabId, true);
+    await close(tabId, menu.token, true);
     return { ok: true };
   }
   if (outcome === "locked") {
@@ -381,13 +405,60 @@ async function choose(message, sender) {
   return { error: outcome };
 }
 
-async function refillOnce(tabId, origin, card) {
-  await new Promise((done) => setTimeout(done, REFILL_MILLIS));
-  const tab = await extension.tabs.get(tabId);
-  if (pageOrigin(tab.url) !== origin || (await inPage(tabId, "wiped", origin)) !== true) {
-    return;
+async function menuCopy(message, sender) {
+  const tabId = sender.tab.id;
+  const [menu, page] = [await session("menu", tabId), await session("page", tabId)];
+  if (!menu || menu.token !== message.token || menu.kind !== "card" || !page?.cards.some((card) => card.id === message.id)) {
+    return { error: "changed" };
   }
-  await fillTab(tabId, origin, card, { card: true });
+  return (await visible(tabId, menu.token)) ? ask({ op: "card_value", id: message.id, field: message.field }) : { error: "hidden" };
+}
+
+async function frameField(message, sender) {
+  const { tab, frameId } = sender;
+  const origin = pageOrigin(sender.url);
+  const top = pageOrigin(tab.url);
+  if (!secureOrigin(origin) || !secureOrigin(top)) {
+    return null;
+  }
+  const toTop = async (values) => {
+    for (const deadline = Date.now() + TOP_READY_MILLIS; Date.now() < deadline; await pause(TOP_POLL_MILLIS)) {
+      const answer = await extension.tabs.sendMessage(tab.id, values, { frameId: 0 }).catch(() => null);
+      if (typeof answer === "boolean") {
+        return answer;
+      }
+    }
+    return false;
+  };
+  if (!message.user && !(await toTop({ op: "frame-tabbed" }))) {
+    return null;
+  }
+  const clicked = await clickedCardField(tab.id, { frameId, origin, anchor: null });
+  if (!clicked) {
+    return null;
+  }
+  const cards = await ask({ op: "cards" });
+  const token = crypto.randomUUID();
+  const frame = { frameId, origin, anchor: clicked.anchor };
+  await dropMenu(tab.id);
+  await keep("page", tab.id, { ...((await session("page", tab.id)) ?? blankPage(top)), origin: top, cards: cards.ok ?? [] });
+  await keep("menu", tab.id, { token, anchor: null, kind: "card", role: clicked.role, frame });
+  const opened = await toTop({ op: "frame-menu", token, place: await framePlace(tab.id), box: message.box, known: Boolean(cards.ok?.length) || cards.error === "locked" });
+  if (opened) {
+    tellFrame(tab.id, { frame }, { op: "frame-opened" });
+  } else {
+    await dropMenu(tab.id, token);
+  }
+  return { opened: Boolean(opened) };
+}
+
+async function frameAction(message, sender) {
+  const menu = await session("menu", sender.tab.id);
+  if (menu?.frame?.frameId === sender.frameId) {
+    const { op, key } = message;
+    extension.tabs.sendMessage(sender.tab.id, { op, key, token: menu.token }, { frameId: 0 }).catch(() => {});
+  }
+  return null;
 }
 
 async function forget(value) {
@@ -457,8 +528,9 @@ async function menuItems(message, sender) {
   }
   page = menu.kind === "card" ? { ...page, locked: false, cards: reply.ok } : { ...page, locked: false, logins: phoneFirst(reply.ok, page.phone) };
   await keep("page", sender.tab.id, page);
+  const frame = menu.frame ? new URL(menu.frame.origin).host : null;
   const logins = menu.kind === "card" ? page.logins : await menuPasskeys(sender.tab.id, page.origin, page.logins);
-  return { kind: menu.kind, role: menu.role, site: new URL(page.origin).host, logins, cards: page.cards, continued: page.continued, partial: page.partial };
+  return { kind: menu.kind, role: menu.role, frame, site: new URL(page.origin).host, logins, cards: page.cards, continued: page.continued, partial: page.partial };
 }
 
 async function menuUnlock(message, sender) {
@@ -481,6 +553,7 @@ async function menuHighlight(message, sender) {
   const menu = fromMenu(sender) ? await session("menu", sender.tab.id) : null;
   if (menu && menu.token === message.token) {
     extension.tabs.sendMessage(sender.tab.id, { op: "highlight", token: menu.token }, { frameId: 0 }).catch(() => {});
+    tellFrame(sender.tab.id, menu, { op: "frame-highlight" });
   }
   return null;
 }
@@ -488,7 +561,7 @@ async function menuHighlight(message, sender) {
 async function menuClose(message, sender) {
   const menu = fromMenu(sender) ? await session("menu", sender.tab.id) : null;
   if (menu && menu.token === message.token) {
-    await close(sender.tab.id);
+    await close(sender.tab.id, menu.token);
   }
   return null;
 }
@@ -525,7 +598,15 @@ extension.runtime.onMessage.addListener((message, sender, reply) => {
       case "prompt-answer":
         return fromPage(sender) && typeof message.id === "string" ? answered(message, sender) : null;
       case "page-close":
-        return fromPage(sender) ? keep("menu", sender.tab.id, null).then(() => null) : null;
+        return fromPage(sender) && typeof message.token === "string" ? dropMenu(sender.tab.id, message.token) : null;
+      case "menu-copy":
+        return fromMenu(sender) ? menuCopy(message, sender) : null;
+      case "frame-field":
+        return fromFrame(sender) && sender.frameId !== 0 ? frameField(message, sender) : null;
+      case "frame-key":
+      case "frame-left":
+      case "frame-dismiss":
+        return fromFrame(sender) && sender.frameId !== 0 ? frameAction(message, sender) : null;
       case "filled":
         if (fromPopup(sender) && Number.isInteger(message.tabId) && message.login) {
           ask({ op: "used", id: message.login.id });

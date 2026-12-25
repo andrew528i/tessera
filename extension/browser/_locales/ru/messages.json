@@ -532,5 +532,43 @@
   },
   "websiteInvalid": {
     "message": "Сайт должен быть веб-адресом, например example.com."
+  },
+  "byHandTitle": {
+    "message": "Эту форму не получается заполнить"
+  },
+  "byHandBody": {
+    "message": "Скопируйте здесь каждое значение и вставьте в форму."
+  },
+  "copyCardNumber": {
+    "message": "Копировать номер карты"
+  },
+  "copyCardExpiry": {
+    "message": "Копировать срок действия"
+  },
+  "copyCardCode": {
+    "message": "Копировать код безопасности"
+  },
+  "copiedCardNumber": {
+    "message": "Номер карты скопирован."
+  },
+  "copiedCardExpiry": {
+    "message": "Срок действия скопирован."
+  },
+  "copiedCardCode": {
+    "message": "Код безопасности скопирован."
+  },
+  "yourCards": {
+    "message": "Ваши карты"
+  },
+  "cardFrame": {
+    "message": "Карта уйдёт на $SITE$ - это форма оплаты на странице $PAGE$.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "page": {
+        "content": "$2"
+      }
+    }
   }
 }

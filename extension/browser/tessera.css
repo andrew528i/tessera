@@ -594,6 +594,31 @@ body.menu .site {
   white-space: nowrap;
 }
 
+body.menu .frame {
+  flex: none;
+  padding: 0 calc(var(--space-s) + var(--space-m)) var(--space-s);
+  color: var(--muted);
+  font-size: var(--font-small);
+  overflow-wrap: anywhere;
+}
+
+body.menu .copy {
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+  width: 100%;
+  min-height: var(--control-small);
+}
+
+body.menu .state[data-state="by_hand"] .state-icon {
+  display: none;
+}
+
+.offscreen {
+  position: fixed;
+  top: -100px;
+}
+
 body.menu [role="listbox"] {
   padding: 0 var(--space-s) var(--space-s);
 }

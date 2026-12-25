@@ -20,6 +20,7 @@ use crate::nearby::{Nearby, lan_address};
 use crate::push::Push;
 
 const CODES_TIMEOUT: Duration = Duration::from_secs(4);
+const CODES_FRESH: Duration = Duration::from_secs(10);
 const CODES_RETRY: Duration = Duration::from_secs(30);
 const CODES_IDLE: Duration = Duration::from_secs(60);
 const LISTEN_CLOSE: Duration = Duration::from_secs(4);
@@ -48,10 +49,14 @@ pub struct Target {
     pub addresses: Vec<String>,
 }
 
+#[derive(Default)]
 struct CodeLink {
     client: Option<PeerClient>,
+    codes: Vec<RelayedCode>,
+    answered: Option<Instant>,
     failed: Option<Instant>,
-    used: Instant,
+    used: Option<Instant>,
+    asking: bool,
 }
 
 pub struct Listen {
@@ -133,7 +138,7 @@ pub struct Shared {
     pub trust: Arc<Trust>,
     pub invites: Arc<Invites>,
     pub codes: Arc<Codes>,
-    code_links: tokio::sync::Mutex<BTreeMap<String, CodeLink>>,
+    code_links: Mutex<BTreeMap<String, CodeLink>>,
     pub legacy: Vec<LegacyDevice>,
     pub legacy_peer: Option<LegacyPeer>,
     pub handle: Handle,
@@ -191,7 +196,7 @@ impl Shared {
             trust,
             invites: Arc::new(Invites::default()),
             codes: Arc::new(Codes::default()),
-            code_links: tokio::sync::Mutex::default(),
+            code_links: Mutex::default(),
             legacy,
             legacy_peer,
             handle,
@@ -556,48 +561,64 @@ impl Shared {
         Ok(true)
     }
 
-    pub fn recent_codes(&self) -> std::result::Result<Vec<RelayedCode>, ApiError> {
+    pub fn recent_codes(self: &Arc<Self>) -> Vec<RelayedCode> {
         let codes = self.codes.recent(now_millis());
         if !codes.is_empty() {
-            return Ok(codes);
+            return codes;
         }
-        let targets = self.targets()?;
-        Ok(self.handle.block_on(self.codes_elsewhere(targets)))
+        let shared = self.clone();
+        self.handle.spawn(async move {
+            let known = shared.clone();
+            if let Ok(Ok(targets)) = tokio::task::spawn_blocking(move || known.targets()).await {
+                shared.ask_for_codes(targets);
+            }
+        });
+        let mut found: Vec<RelayedCode> = Vec::new();
+        for code in lock(&self.code_links).values().filter(|link| link.answered.is_some_and(|answered| answered.elapsed() < CODES_FRESH)).flat_map(|link| &link.codes) {
+            if !found.iter().any(|known| known.code == code.code && known.sender == code.sender) {
+                found.push(code.clone());
+            }
+        }
+        found.sort_by_key(|code| std::cmp::Reverse(code.received));
+        found
     }
 
-    async fn codes_elsewhere(&self, targets: Vec<Target>) -> Vec<RelayedCode> {
-        let mut links = self.code_links.lock().await;
+    fn ask_for_codes(self: &Arc<Self>, targets: Vec<Target>) {
+        let mut links = lock(&self.code_links);
         links.retain(|fingerprint, _| targets.iter().any(|target| target.fingerprint == *fingerprint));
         for target in targets {
-            let link = links.entry(target.fingerprint.clone()).or_insert_with(|| CodeLink { client: None, failed: None, used: Instant::now() });
-            link.used = Instant::now();
-            if link.failed.is_some_and(|failed| failed.elapsed() < CODES_RETRY) {
+            let link = links.entry(target.fingerprint.clone()).or_default();
+            link.used = Some(Instant::now());
+            if link.asking || link.failed.is_some_and(|failed| failed.elapsed() < CODES_RETRY) {
                 continue;
             }
-            let known = link.client.take();
-            let kept = known.is_some();
-            let asked = tokio::time::timeout(CODES_TIMEOUT, async {
-                let mut client = match known {
-                    Some(client) => client,
-                    None => PeerClient::connect_any(&target.addresses, &target.fingerprint, &self.identity).await?,
-                };
-                let codes = client.codes().await?;
-                Result::Ok((client, codes))
-            })
-            .await;
-            link.failed = None;
-            match asked {
-                Ok(Ok((client, codes))) => {
-                    link.client = Some(client);
-                    if !codes.is_empty() {
-                        return codes;
-                    }
-                }
-                _ if kept => {}
-                _ => link.failed = Some(Instant::now()),
-            }
+            link.asking = true;
+            let (shared, known) = (self.clone(), link.client.take());
+            self.handle.spawn(async move { shared.ask_one_for_codes(target, known).await });
         }
-        Vec::new()
+    }
+
+    async fn ask_one_for_codes(&self, target: Target, known: Option<PeerClient>) {
+        let kept = known.is_some();
+        let asked = tokio::time::timeout(CODES_TIMEOUT, async {
+            let mut client = match known {
+                Some(client) => client,
+                None => PeerClient::connect_any(&target.addresses, &target.fingerprint, &self.identity).await?,
+            };
+            let codes = client.codes().await?;
+            Result::Ok((client, codes))
+        })
+        .await;
+        let mut links = lock(&self.code_links);
+        let Some(link) = links.get_mut(&target.fingerprint) else { return };
+        link.asking = false;
+        match asked {
+            Ok(Ok((client, codes))) => {
+                (link.client, link.codes) = (Some(client), codes);
+                (link.answered, link.failed) = (Some(Instant::now()), None);
+            }
+            _ => link.failed = (!kept).then(Instant::now),
+        }
     }
 
     pub async fn sync_now(self: &Arc<Self>) -> std::result::Result<SyncReport, ApiError> {
@@ -610,7 +631,7 @@ impl Shared {
 
     pub async fn sync_all(self: &Arc<Self>) -> std::result::Result<SyncReport, ApiError> {
         let _guard = self.syncing.lock().await;
-        self.code_links.lock().await.retain(|_, link| link.used.elapsed() < CODES_IDLE);
+        lock(&self.code_links).retain(|_, link| link.asking || link.used.is_some_and(|used| used.elapsed() < CODES_IDLE));
         let shared = self.clone();
         let (targets, newcomer) = tokio::task::spawn_blocking(move || {
             shared.invites.prune();

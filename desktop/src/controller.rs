@@ -26,6 +26,7 @@ use crate::tray::{TrayModel, TrayState};
 use crate::{qr, totp};
 
 const TASK_LABEL_CHARS: usize = 40;
+const CODES_SOON: &[Duration] = &[Duration::from_millis(300), Duration::from_millis(700)];
 const SEARCH_MEMORY: Duration = Duration::from_secs(300);
 const QUICK_FOCUS_SETTLE: Duration = Duration::from_millis(400);
 const SEARCHES_KEPT: usize = 8;
@@ -462,7 +463,7 @@ impl Controller {
         } else if !self.reading_value {
             self.load_entries(self.entries_shown);
         }
-        self.load_codes();
+        self.load_codes_within(CODES_SOON);
     }
 
     pub fn close(&mut self) {
@@ -1693,17 +1694,31 @@ impl Controller {
             self.load_generated();
         }
         self.ui(Update::OpenGenerated);
-        self.load_codes();
+        self.load_codes_within(CODES_SOON);
     }
 
     pub fn load_codes(&mut self) {
+        self.load_codes_within(&[]);
+    }
+
+    fn load_codes_within(&mut self, pauses: &'static [Duration]) {
         if !self.window.visible || self.fetching_codes || self.locking || !self.client.unlocked() {
             return;
         }
         self.fetching_codes = true;
         let (token, client) = (self.session_generation, self.client.clone());
         self.work(
-            move || client.codes(),
+            move || {
+                let mut codes = client.codes();
+                for pause in pauses {
+                    if !matches!(&codes, Ok(known) if known.is_empty()) {
+                        break;
+                    }
+                    thread::sleep(*pause);
+                    codes = client.codes();
+                }
+                codes
+            },
             move |controller, codes| {
                 controller.fetching_codes = false;
                 match codes {

@@ -13,7 +13,7 @@ Window {
     width: 980
     height: 660
     minimumWidth: setup || setupSize.width > 0 ? 360 : compact ? compactWidth : 600
-    minimumHeight: setup || setupSize.width > 0 ? 480 : compact ? compactHeight : 360
+    minimumHeight: setup || setupSize.width > 0 ? 420 : compact ? compactHeight : 360
     visible: api ? api.mainVisible && ready : false
     title: qsTr("Tessera")
     color: theme.window
@@ -183,8 +183,27 @@ Window {
     readonly property bool enlarged: visibility === Window.Maximized || visibility === Window.FullScreen
     property bool compact: false
     readonly property bool setup: !!status.known && !status.vault
-    readonly property int setupWidth: Screen.desktopAvailableWidth > 0 ? Math.min(520, Screen.desktopAvailableWidth - 2 * theme.spaceHuge) : 520
-    readonly property int setupHeight: Screen.desktopAvailableHeight > 0 ? Math.min(700, Screen.desktopAvailableHeight - 2 * theme.spaceHuge) : 700
+    readonly property int setupWidth: Screen.desktopAvailableWidth > 0 ? Math.min(880, Screen.desktopAvailableWidth - 2 * theme.spaceHuge) : 880
+    readonly property int setupWanted: welcome.wantedHeight + 2 * welcome.outerMargin
+    readonly property int setupHeight: Screen.desktopAvailableHeight > 0 ? Math.min(setupWanted, Screen.desktopAvailableHeight - 2 * theme.spaceHuge) : setupWanted
+    onSetupHeightChanged: Qt.callLater(fitSetup)
+    function fitSetup() {
+        if (setup && setupUntouched() && height !== setupHeight) {
+            setupSize = Qt.size(width, setupHeight)
+            resizeCentred(width, setupHeight)
+            setupSettleTimer.restart()
+        }
+    }
+    function setupUntouched() {
+        return setupSize.width > 0 && visibility === Window.Windowed && width === setupSize.width && height === setupSize.height
+    }
+    function resizeCentred(newWidth, newHeight) {
+        if (visible) {
+            setGeometry(x + Math.round((width - newWidth) / 2), y + Math.round((height - newHeight) / 2), newWidth, newHeight)
+        } else {
+            resizeTo(newWidth, newHeight)
+        }
+    }
     property size setupSize: Qt.size(0, 0)
     property size afterSetup: Qt.size(980, 660)
     onSetupChanged: Qt.callLater(setup ? enterSetup : leaveSetup)
@@ -203,11 +222,11 @@ Window {
         setupSettleTimer.restart()
     }
     function leaveSetup() {
-        const untouched = setupSize.width > 0 && visibility === Window.Windowed && width === setupSize.width && height === setupSize.height
+        const untouched = setupUntouched()
         setupSize = Qt.size(0, 0)
         if (untouched && !locked) {
             const room = Screen.desktopAvailableWidth > 0 ? Qt.size(Screen.desktopAvailableWidth - 2 * theme.spaceHuge, Screen.desktopAvailableHeight - 2 * theme.spaceHuge) : afterSetup
-            resizeTo(Math.min(afterSetup.width, room.width), Math.min(afterSetup.height, room.height))
+            resizeCentred(Math.min(afterSetup.width, room.width), Math.min(afterSetup.height, room.height))
         }
         Qt.callLater(fitToLock)
     }
@@ -245,7 +264,8 @@ Window {
     onHeightChanged: settleSetup()
     Timer { id: setupSettleTimer; interval: 1000 }
     function settleSetup() {
-        if (setupSettleTimer.running && setupSize.width > 0 && visibility === Window.Windowed) {
+        const shrunkToTheScreen = width === setupWidth && height < setupHeight && height > setupHeight - 120
+        if (setupSettleTimer.running && setupSize.width > 0 && visibility === Window.Windowed && shrunkToTheScreen) {
             setupSize = Qt.size(width, height)
         }
     }
@@ -301,12 +321,12 @@ Window {
                 }
                 compact = true
                 if (width !== compactWidth || height !== compactHeight) {
-                    resizeTo(compactWidth, compactHeight)
+                    resizeCentred(compactWidth, compactHeight)
                 }
             }
         } else {
             if (roomyWidth > 0 && !enlarged) {
-                resizeTo(roomyWidth, roomyHeight)
+                resizeCentred(roomyWidth, roomyHeight)
                 roomyWidth = 0
                 roomyHeight = 0
                 if (roomyVisibility !== Window.Windowed) {
@@ -1900,7 +1920,7 @@ Window {
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: main.width < 980 ? theme.spaceS : theme.spaceXxl
+                anchors.margins: main.setup || main.width < 980 ? theme.spaceS : theme.spaceXxl
                 spacing: theme.spaceL
 
                 WelcomePage {
@@ -1908,6 +1928,7 @@ Window {
                     main: main
                     visible: main.status.known && !main.status.vault
                     objectName: "welcome"
+                    outerMargin: theme.spaceS
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                 }

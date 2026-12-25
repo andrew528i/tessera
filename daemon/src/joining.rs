@@ -37,6 +37,7 @@ pub fn start(shared: &Arc<Shared>) -> Outcome<JoinView> {
             lifetime: CODE_LIFETIME,
             addresses: tessera_net::lan::own_addresses,
             neighbours: true,
+            addresses: tessera_net::lan::own_addresses,
             settled: Arc::new(move || settled(&weak)),
         };
         let identity = shared.identity.clone();

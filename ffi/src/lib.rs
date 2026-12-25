@@ -1721,6 +1721,7 @@ impl Tessera {
             lifetime: CODE_LIFETIME,
             addresses: tessera_net::lan::own_addresses,
             neighbours: false,
+            addresses: tessera_net::lan::own_addresses,
             settled: Arc::new(|| None),
         };
         let identity = self.identity.clone();

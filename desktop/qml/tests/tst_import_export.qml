@@ -585,7 +585,7 @@ OverlayTestCase {
         compare(view.filePath, "/tmp/first.kdbx", "the answer from the dialog the user saw is used")
     }
 
-    function test_a_failed_native_dialog_falls_back_to_the_qt_dialog_in_the_home_folder() {
+    function test_a_failed_native_dialog_falls_back_to_the_qt_dialog_in_the_same_folder() {
         root.showImportExport()
         settle()
         const view = child("importExport")
@@ -596,7 +596,7 @@ OverlayTestCase {
         compare(view.fileDialogRequest, 0)
         const fallback = child("importFileDialog")
         verify(fallback.visible, "the fallback dialog opens")
-        compare(String(fallback.currentFolder).replace(/\/+$/, ""), String(view.homeFolder()).replace(/\/+$/, ""))
+        compare(String(fallback.currentFolder).replace(/\/+$/, ""), String(view.sourceFolder()).replace(/\/+$/, ""))
         fallback.close()
         view.startExport()
         view.password = "master"

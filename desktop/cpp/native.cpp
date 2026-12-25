@@ -199,7 +199,8 @@ protected:
             if (window && event->type() == QEvent::PlatformSurface && static_cast<QPlatformSurfaceEvent*>(event)->surfaceEventType() == QPlatformSurfaceEvent::SurfaceCreated) {
                 place(window, !QSettings().contains(QStringLiteral("x")));
             } else if (window && event->type() == QEvent::Resize && !platform::mouseHeld()) {
-                QTimer::singleShot(0, window, [window] { place(window, false); });
+                const bool centred = !window->isExposed() && !QSettings().contains(QStringLiteral("x"));
+                QTimer::singleShot(0, window, [window, centred] { place(window, centred); });
             }
         }
         if (event->type() == QEvent::WindowActivate || event->type() == QEvent::WindowDeactivate || event->type() == QEvent::Show || event->type() == QEvent::Hide) {

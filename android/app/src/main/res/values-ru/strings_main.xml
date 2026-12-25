@@ -2,11 +2,11 @@
 <resources>
     <string name="main_undo">Отменить</string>
 
-    <string name="start_subtitle">Ваши пароли, зашифрованные на ваших устройствах и синхронизируемые между ними напрямую.</string>
+    <string name="start_subtitle">Ваши пароли, зашифрованные на ваших устройствах и синхронизируемые между ними напрямую.</string>
     <string name="start_create">Создать хранилище</string>
     <string name="start_import">Перейти из другого менеджера паролей?</string>
     <string name="start_join">Я уже пользуюсь Tessera на другом устройстве</string>
-    <string name="start_restore">Восстановить из резервной копии</string>
+    <string name="start_restore">Восстановить из резервной копии</string>
     <string name="start_device_name">Название этого телефона</string>
 
     <string name="restore_subtitle">Верните хранилище из файла резервной копии Tessera. Потом к нему можно добавить другие устройства.</string>
@@ -15,7 +15,7 @@
     <string name="restore_password">Мастер-пароль резервной копии</string>
     <string name="restore_button">Восстановить хранилище</string>
 
-    <string name="create_subtitle">Он открывает Tessera на всех ваших устройствах. Сбросить его не может никто, даже мы, поэтому храните его в надёжном месте.</string>
+    <string name="create_subtitle">Он открывает Tessera на всех ваших устройствах. Сбросить его не может никто, даже мы, поэтому храните его в надёжном месте.</string>
     <string name="create_repeat">Повторите мастер-пароль</string>
     <string name="create_mismatch">Пароли не совпадают</string>
     <string name="create_button">Создать хранилище</string>

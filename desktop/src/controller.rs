@@ -291,6 +291,7 @@ pub struct Controller {
     pending_undo: Option<Undo>,
     pending_screens: VecDeque<PendingScreen>,
     changing: bool,
+    autostart_asked: bool,
     waiting_turns: VecDeque<Reply>,
     change_waiting: bool,
     status_generation: u64,
@@ -343,6 +344,7 @@ impl Controller {
             pending_undo: None,
             pending_screens: VecDeque::new(),
             changing: false,
+            autostart_asked: false,
             waiting_turns: VecDeque::new(),
             change_waiting: false,
             status_generation: 0,
@@ -2213,6 +2215,7 @@ impl Controller {
             return;
         }
         self.settings.autostart = enabled;
+        self.autostart_asked = true;
         self.effects.push(Effect::ApplyAutostart(enabled));
         self.save_settings();
     }
@@ -2221,6 +2224,15 @@ impl Controller {
         if !(self.settings.autostart_managed && enabled) {
             self.effects.push(Effect::ApplyAutostart(enabled));
         }
+    }
+
+    pub fn autostart_failed(&mut self) {
+        if !std::mem::take(&mut self.autostart_asked) {
+            return;
+        }
+        self.settings.autostart = !self.settings.autostart;
+        self.save_settings();
+        self.ui(Update::Error("The start at login could not be changed. Check that your settings folder can be written to.".into()));
     }
 
     pub fn set_tray_icon(&mut self, enabled: bool) {
@@ -4265,6 +4277,17 @@ mod tests {
         assert_eq!(cleared(&effects), ["secret"]);
         assert!(effects.iter().any(|effect| matches!(effect, Effect::Quit)));
         assert!(!controller.main.visible);
+    }
+
+    #[test]
+    fn a_start_at_login_that_could_not_be_changed_is_said_and_the_switch_goes_back() {
+        let mut fixture = Fixture::offline();
+        fixture.controller.settings_dir = fixture.cache.path().to_owned();
+        fixture.controller.set_autostart(true);
+        fixture.controller.autostart_failed();
+        assert!(!fixture.controller.settings.autostart);
+        assert!(!settings::load(fixture.cache.path()).autostart);
+        assert!(updates(&fixture.controller.take_effects()).iter().any(|update| update.starts_with("error The start at login")));
     }
 
     #[test]

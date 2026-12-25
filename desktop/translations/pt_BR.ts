@@ -3607,6 +3607,26 @@
         <source>Country</source>
         <translation>País</translation>
     </message>
+    <message>
+        <source>Change an entry you have, its old values go to History: %1</source>
+        <translation>Alteram uma entrada existente, os valores antigos vão para o histórico: %1</translation>
+    </message>
+    <message>
+        <source>Differ from an entry you have, both are kept: %1</source>
+        <translation>Diferem de uma entrada existente, ambas são mantidas: %1</translation>
+    </message>
+    <message>
+        <source>Already in Tessera, not imported again: %1</source>
+        <translation>Já estão no Tessera, não serão importadas de novo: %1</translation>
+    </message>
+    <message>
+        <source>In the recycle bin of the file, not imported: %1</source>
+        <translation>Na lixeira do arquivo, não serão importadas: %1</translation>
+    </message>
+    <message>
+        <source>Cannot be imported: %1</source>
+        <translation>Não podem ser importadas: %1</translation>
+    </message>
 </context>
 <context>
     <name>ImportTitle</name>
@@ -7855,6 +7875,10 @@
     <message>
         <source>The vault file on this computer could not be read or written. Try again. If it goes on, check the disk.</source>
         <translation>Não foi possível ler ou gravar o arquivo do cofre neste computador. Tente novamente. Se continuar, verifique o disco.</translation>
+    </message>
+    <message>
+        <source>The start at login could not be changed. Check that your settings folder can be written to.</source>
+        <translation>Não foi possível alterar o início ao entrar. Verifique se a sua pasta de configurações permite gravação.</translation>
     </message>
 </context>
 </TS>

@@ -2256,7 +2256,8 @@ TestCase {
         const sidebar = named("sidebar")
         const place = name => { const item = named(name); return JSON.stringify(item.mapToItem(sidebar, item.width / 2, item.height / 2)) }
         const kept = ["section:passwords", "section:devices", "section:trash", "section:settings", "sidebarLockButton"]
-        verify(!sidebar.rail, "a new person reads the names")
+        tryVerify(() => !sidebar.rail, 3000, "a new person reads the names")
+        settle()
         const width = main.width
         const toggle = place("sidebarToggle")
         const rows = kept.map(name => named(name).mapToItem(sidebar, 0, 0).y)

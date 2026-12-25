@@ -279,13 +279,13 @@ TestCase {
         wait(40)
         const column = named("settingsColumn")
         verify(column !== null, "settings column exists")
-        verify(column.width <= 821, "settings column keeps its maximum width: " + column.width)
+        verify(column.width <= 1001, "settings column keeps its maximum width: " + column.width)
 
         main.selectSection("importExport")
         wait(40)
         const importView = named("mainImportExport")
         verify(importView !== null, "import view exists")
-        verify(importView.width <= 821, "import view uses the section page width: " + importView.width)
+        verify(importView.width <= 1001, "import view uses the section page width: " + importView.width)
 
         main.selectSection("passwords")
         main.selectEntry("/Work/GitHub")

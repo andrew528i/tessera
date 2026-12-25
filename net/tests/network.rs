@@ -147,6 +147,23 @@ async fn a_new_device_joins_by_invite_and_syncs_over_post_quantum_tls() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_device_with_many_addresses_is_reached_over_one_of_them() {
+    let mut desk = Node::founder("desk");
+    desk.serve(BTreeSet::new()).await;
+    let laptop = Node::new();
+    enroll(&laptop, &desk, "laptop", DeviceKind::Desktop).await;
+    let closed = TcpListener::bind("127.0.0.1:0").await.unwrap().local_addr().unwrap().to_string();
+    let silent = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let spare = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addresses = [closed.clone(), silent.local_addr().unwrap().to_string(), desk.address.unwrap().to_string(), spare.local_addr().unwrap().to_string()];
+    let mut client = PeerClient::connect_any(&addresses, &desk.fingerprint(), &laptop.identity).await.unwrap();
+    assert!(client.codes().await.unwrap().is_empty());
+    assert!(tokio::time::timeout(std::time::Duration::from_secs(1), spare.accept()).await.is_err(), "the addresses after the one that answers are left alone");
+    assert!(PeerClient::connect_any(&[closed], &desk.fingerprint(), &laptop.identity).await.is_err());
+    assert!(PeerClient::connect_any(&[], &desk.fingerprint(), &laptop.identity).await.is_err());
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn strangers_and_removed_devices_are_turned_away() {
     let mut desk = Node::founder("desk");
     desk.serve(BTreeSet::new()).await;

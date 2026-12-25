@@ -566,6 +566,14 @@
 <context>
     <name>BrowsersPage</name>
     <message>
+        <source>The Tessera extension is in %1. Open it from the browser’s toolbar, and Tessera asks here whether to allow it.</source>
+        <translation>The Tessera extension is in %1. Open it from the browser’s toolbar, and Tessera asks here whether to allow it.</translation>
+    </message>
+    <message>
+        <source>How to install it</source>
+        <translation>How to install it</translation>
+    </message>
+    <message>
         <location filename="../qml/BrowsersPage.qml" line="+23" />
         <source>Paired %1</source>
         <translation>Paired %1</translation>
@@ -4959,6 +4967,30 @@
 <context>
     <name>PasswordsPage</name>
     <message>
+        <source>Do not offer this again</source>
+        <translation>Do not offer this again</translation>
+    </message>
+    <message>
+        <source>Connect your browser</source>
+        <translation>Connect your browser</translation>
+    </message>
+    <message>
+        <source>The Tessera extension is in %1. Open it from the browser’s toolbar to connect it.</source>
+        <translation>The Tessera extension is in %1. Open it from the browser’s toolbar to connect it.</translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation>Connect</translation>
+    </message>
+    <message>
+        <source>With the Tessera extension for Firefox or Brave.</source>
+        <translation>With the Tessera extension for Firefox or Brave.</translation>
+    </message>
+    <message>
+        <source>Install</source>
+        <translation>Install</translation>
+    </message>
+    <message>
         <location line="+29" />
         <source>Recover changes</source>
         <translation>Recover changes</translation>
@@ -6217,6 +6249,14 @@
 </context>
 <context>
     <name>rust</name>
+    <message>
+        <source>Tessera backup</source>
+        <translation>Tessera backup</translation>
+    </message>
+    <message>
+        <source>All files</source>
+        <translation>All files</translation>
+    </message>
     <message>
         <location filename="rust.cpp" line="+2" />
         <source>%1 entries</source>

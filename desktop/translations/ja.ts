@@ -566,6 +566,14 @@
 <context>
     <name>BrowsersPage</name>
     <message>
+        <source>The Tessera extension is in %1. Open it from the browser’s toolbar, and Tessera asks here whether to allow it.</source>
+        <translation>Tessera 拡張機能は %1 にあります。ブラウザのツールバーから開くと、許可するかどうかを Tessera がここで確認します。</translation>
+    </message>
+    <message>
+        <source>How to install it</source>
+        <translation>インストール方法</translation>
+    </message>
+    <message>
         <location filename="../qml/BrowsersPage.qml" line="+23" />
         <source>Paired %1</source>
         <translation>%1 にペアリング</translation>
@@ -4954,6 +4962,30 @@
 <context>
     <name>PasswordsPage</name>
     <message>
+        <source>Do not offer this again</source>
+        <translation>今後は表示しない</translation>
+    </message>
+    <message>
+        <source>Connect your browser</source>
+        <translation>ブラウザを接続</translation>
+    </message>
+    <message>
+        <source>The Tessera extension is in %1. Open it from the browser’s toolbar to connect it.</source>
+        <translation>Tessera 拡張機能は %1 にあります。ブラウザのツールバーから開くと接続できます。</translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation>接続</translation>
+    </message>
+    <message>
+        <source>With the Tessera extension for Firefox or Brave.</source>
+        <translation>Firefox または Brave 用の Tessera 拡張機能を使います。</translation>
+    </message>
+    <message>
+        <source>Install</source>
+        <translation>インストール</translation>
+    </message>
+    <message>
         <location line="+29" />
         <source>Recover changes</source>
         <translation>変更を復元</translation>
@@ -6211,6 +6243,14 @@
 </context>
 <context>
     <name>rust</name>
+    <message>
+        <source>Tessera backup</source>
+        <translation>Tesseraのバックアップ</translation>
+    </message>
+    <message>
+        <source>All files</source>
+        <translation>すべてのファイル</translation>
+    </message>
     <message>
         <location filename="rust.cpp" line="+2" />
         <source>%1 entries</source>

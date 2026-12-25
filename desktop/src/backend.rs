@@ -39,6 +39,7 @@ pub mod qobject {
         #[qproperty(bool, undo_available, cxx_name = "undoAvailable")]
         #[qproperty(bool, focus_follows_mouse, cxx_name = "focusFollowsMouse")]
         #[qproperty(bool, reduced_motion, cxx_name = "reducedMotion")]
+        #[qproperty(QString, system_scheme, cxx_name = "systemScheme")]
         #[qproperty(bool, ssh_keys, cxx_name = "sshKeys", READ, CONSTANT)]
         #[qproperty(QString, generator_lengths, cxx_name = "generatorLengths", READ, CONSTANT)]
         type Backend = super::BackendRust;
@@ -481,6 +482,12 @@ pub mod qobject {
         #[cxx_name = "showSetup"]
         fn show_setup(self: Pin<&mut Backend>);
         #[qinvokable]
+        #[cxx_name = "closeStep"]
+        fn close_step(self: Pin<&mut Backend>, step: &QString);
+        #[qinvokable]
+        #[cxx_name = "lookForExtension"]
+        fn look_for_extension(self: Pin<&mut Backend>);
+        #[qinvokable]
         #[cxx_name = "applySettings"]
         fn apply_settings(self: Pin<&mut Backend>);
         #[qinvokable]
@@ -661,6 +668,7 @@ pub struct BackendRust {
     undo_available: bool,
     focus_follows_mouse: bool,
     reduced_motion: bool,
+    system_scheme: QString,
     ssh_keys: bool,
     generator_lengths: QString,
     controller: Controller,
@@ -708,6 +716,7 @@ impl Default for BackendRust {
             undo_available: false,
             focus_follows_mouse: false,
             reduced_motion: false,
+            system_scheme: QString::default(),
             ssh_keys: features::SSH_KEYS,
             generator_lengths: QString::from(controller::generator_lengths().as_str()),
             controller: Controller::with_settings(Arc::new(Client::new(socket)), Arc::new(WebsiteIcons::new(&cache)), clock, preferences, directory),
@@ -733,6 +742,7 @@ impl Drop for BackendRust {
 impl cxx_qt::Initialize for Backend {
     fn initialize(mut self: Pin<&mut Self>) {
         native::watch_control_key();
+        self.as_mut().rust_mut().system_scheme = system_scheme(platform::system_dark());
         let thread = Mutex::new(self.qt_thread());
         let events: Arc<dyn Fn(Event) + Send + Sync> = Arc::new(move |event| {
             let queued = thread.lock().unwrap_or_else(PoisonError::into_inner).queue(move |backend| backend.event(event));
@@ -746,6 +756,7 @@ impl cxx_qt::Initialize for Backend {
             Ok(desktop) => {
                 let events = desktop.events();
                 let mut state = self.as_mut().rust_mut();
+                state.controller.refuse_install(platform::tried_install());
                 state.controller.follows_windows = desktop.follows_windows();
                 state.controller.shortcut_backend = crate::platform::shortcut::capabilities().backend;
                 state.desktop = Some(desktop);
@@ -774,7 +785,12 @@ impl cxx_qt::Initialize for Backend {
             Err(error) => {
                 eprintln!("{error}");
                 let quick = OPEN_QUICK_AT_START.load(Ordering::SeqCst);
-                let shown = if quick { platform::quick_running() } else { OPEN_AT_START.load(Ordering::SeqCst) && platform::raise_running() };
+                let file = OPEN_FILE.lock().unwrap_or_else(PoisonError::into_inner).take();
+                let shown = match file {
+                    Some(path) => platform::open_running(&path),
+                    None if quick => platform::quick_running(),
+                    None => OPEN_AT_START.load(Ordering::SeqCst) && platform::raise_running(),
+                };
                 if shown {
                     eprintln!("Another Tessera took the name first, its window is shown instead");
                 }
@@ -792,6 +808,10 @@ impl Backend {
         match event {
             Event::FocusFollowsMouse(follows) => {
                 self.as_mut().set_focus_follows_mouse(follows);
+                return;
+            }
+            Event::SystemDark(dark) => {
+                self.as_mut().set_system_scheme(system_scheme(dark));
                 return;
             }
             Event::ReducedMotion(reduced) => {
@@ -824,7 +844,7 @@ impl Backend {
             Event::Tray(id) => controller.tray_action(&id),
             Event::Open(_) => controller.open_main(String::new()),
             Event::ShortcutStatus(token, status) => controller.shortcut_changed(token, status),
-            Event::FocusFollowsMouse(_) | Event::ReducedMotion(_) | Event::QuickDeactivated | Event::Activation(_) => {}
+            Event::FocusFollowsMouse(_) | Event::ReducedMotion(_) | Event::SystemDark(_) | Event::QuickDeactivated | Event::Activation(_) => {}
         });
         if opened {
             native::use_activation_token(&QString::default());
@@ -880,9 +900,8 @@ impl Backend {
             Effect::CancelTyping => self.rust().typer.cancel(),
             Effect::OpenUrl(url) => native::open_url(&QString::from(&url)),
             Effect::HandOver(command) => {
-                platform::hand_over();
                 eprintln!("A newer Tessera is installed, handing over to {command}");
-                native::quit();
+                self.hand_over(command);
             }
             Effect::BindShortcut { shortcut, token } => self.bind_shortcut(shortcut, token),
             Effect::ApplyAutostart(enabled) => {
@@ -1015,6 +1034,29 @@ impl Backend {
         }
     }
 
+    fn hand_over(mut self: Pin<&mut Self>, command: String) {
+        if let Some(shortcut) = self.as_mut().rust_mut().shortcut.take() {
+            shortcut.stop();
+        }
+        let Some(connection) = self.rust().desktop.as_ref().map(Desktop::connection) else {
+            return;
+        };
+        let thread = self.qt_thread();
+        thread::spawn(move || {
+            let handed = platform::hand_over(&connection, &command);
+            let queued = thread.queue(move |backend| match handed {
+                Ok(()) => native::quit(),
+                Err(error) => {
+                    eprintln!("The newer Tessera did not start, this one stays: {error}");
+                    backend.drive(|controller| controller.keep_running(command));
+                }
+            });
+            if queued.is_err() {
+                eprintln!("Tessera is closing; the hand-over ended");
+            }
+        });
+    }
+
     fn bind_shortcut(mut self: Pin<&mut Self>, shortcut: Option<String>, token: u64) {
         if let Some(portal) = self.as_mut().rust_mut().shortcut.take() {
             portal.stop();
@@ -1043,7 +1085,7 @@ impl Backend {
     fn refresh_tray(self: Pin<&mut Self>) {
         let available = platform::tray_available();
         let state = self.rust().controller.tray_state(controller::epoch() as u64);
-        if !available || !self.rust().controller.settings.tray_icon {
+        if !available || self.rust().desktop.is_none() || !self.rust().controller.settings.tray_icon || self.rust().controller.handing_over() {
             platform::tray_hide();
             return;
         }
@@ -1062,6 +1104,14 @@ impl Backend {
         };
         platform::tray_show(&labels, &tooltip, icon);
     }
+}
+
+fn system_scheme(dark: Option<bool>) -> QString {
+    QString::from(match dark {
+        Some(true) => "dark",
+        Some(false) => "light",
+        None => "",
+    })
 }
 
 fn deliver(thread: &cxx_qt::CxxQtThread<Backend>, reply: Reply) {
@@ -1389,6 +1439,7 @@ impl qobject::Backend {
             "trayIcon": settings.tray_icon,
             "language": settings.language,
             "setupDone": settings.setup_done,
+            "closedSteps": settings.closed_steps,
             "backgroundNotified": settings.background_notified,
             "lockAfter": settings.lock_after,
             "lockOnScreenLock": settings.lock_on_screen_lock,
@@ -1592,6 +1643,15 @@ impl qobject::Backend {
 
     pub fn show_setup(self: Pin<&mut Self>) {
         self.drive(Controller::show_setup);
+    }
+
+    pub fn close_step(self: Pin<&mut Self>, step: &QString) {
+        let step = step.to_string();
+        self.drive(move |controller| controller.close_step(step));
+    }
+
+    pub fn look_for_extension(self: Pin<&mut Self>) {
+        self.drive(Controller::look_for_extension);
     }
 
     pub fn apply_settings(self: Pin<&mut Self>) {

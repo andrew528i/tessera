@@ -13,6 +13,7 @@ pub const LOCK_CHOICES: [u32; 5] = [15, 60, 240, 1440, 0];
 pub const CLIPBOARD_CHOICES: [u32; 4] = [15, 30, 60, 120];
 pub const LANGUAGES: [&str; 10] = ["system", "en", "de", "es", "fr", "it", "ja", "pl", "pt_BR", "ru"];
 pub const THEMES: [&str; 3] = ["system", "light", "dark"];
+pub const STEPS: [&str; 5] = ["phone", "browser", "import", "shortcut", "autostart"];
 const SETTINGS_FILE: &str = "settings.ini";
 const MANAGED_FILE: &str = "managed.ini";
 
@@ -26,6 +27,7 @@ pub struct Settings {
     pub tray_icon: bool,
     pub language: String,
     pub setup_done: bool,
+    pub closed_steps: Vec<String>,
     pub background_notified: bool,
     pub lock_after: u32,
     pub lock_on_screen_lock: bool,
@@ -47,6 +49,7 @@ impl Default for Settings {
             tray_icon: true,
             language: "system".to_owned(),
             setup_done: false,
+            closed_steps: Vec::new(),
             background_notified: false,
             lock_after: DEFAULT_LOCK_AFTER,
             lock_on_screen_lock: true,
@@ -179,6 +182,7 @@ pub fn load(directory: &Path) -> Settings {
         tray_icon: stored.flag("general", "tray-icon").unwrap_or(defaults.tray_icon),
         language: language.to_owned(),
         setup_done: stored.flag("general", "setup-done").unwrap_or(defaults.setup_done),
+        closed_steps: stored.get("general", "closed-steps").unwrap_or_default().split(',').filter(|step| STEPS.contains(step)).map(str::to_owned).collect(),
         background_notified: stored.flag("general", "background-noticed").unwrap_or(defaults.background_notified),
         lock_after: choice(stored.number("security", "lock-after"), &LOCK_CHOICES, defaults.lock_after),
         lock_on_screen_lock: stored.flag("security", "lock-on-screen-lock").unwrap_or(defaults.lock_on_screen_lock),
@@ -203,6 +207,7 @@ pub fn save(directory: &Path, settings: &Settings) -> std::io::Result<()> {
     general.insert("tray-icon".to_owned(), settings.tray_icon.to_string());
     general.insert("language".to_owned(), settings.language.clone());
     general.insert("setup-done".to_owned(), settings.setup_done.to_string());
+    general.insert("closed-steps".to_owned(), settings.closed_steps.join(","));
     general.insert("background-noticed".to_owned(), settings.background_notified.to_string());
     general.insert("theme".to_owned(), settings.theme.clone());
     ini.sections.insert("general".to_owned(), general);
@@ -263,6 +268,7 @@ mod tests {
             tray_icon: false,
             language: "ru".into(),
             setup_done: true,
+            closed_steps: vec!["phone".into(), "browser".into()],
             lock_after: 60,
             lock_on_screen_lock: false,
             clipboard_seconds: 120,
@@ -281,11 +287,12 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         fs::write(
             settings_path(directory.path()),
-            "[general]\nlanguage=klingon\ntray-icon=maybe\ntheme=neon\n[security]\nlock-after=7\nclipboard-seconds=999\n",
+            "[general]\nclosed-steps=phone,dance\nlanguage=klingon\ntray-icon=maybe\ntheme=neon\n[security]\nlock-after=7\nclipboard-seconds=999\n",
         )
         .unwrap();
         let settings = load(directory.path());
         assert_eq!(settings.language, "system");
+        assert_eq!(settings.closed_steps, ["phone"]);
         assert!(settings.tray_icon);
         assert_eq!(settings.lock_after, DEFAULT_LOCK_AFTER);
         assert_eq!(settings.clipboard_seconds, DEFAULT_CLIPBOARD);

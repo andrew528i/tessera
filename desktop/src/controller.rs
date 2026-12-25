@@ -1,5 +1,5 @@
 use std::collections::{BTreeSet, VecDeque};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -18,6 +18,7 @@ use zeroize::Zeroizing;
 
 use crate::camera::{Report, Trouble};
 use crate::client::{Client, Editable, Failure, Outcome, SECRET_FIELDS};
+use crate::extension::{self, Extension};
 use crate::icons::{self, WebsiteIcons};
 use crate::platform::shortcut as shortcuts;
 use crate::settings::{self, Settings};
@@ -146,6 +147,7 @@ enum PendingScreen {
     Trash,
     Health,
     Browsers,
+    Devices,
     History(String),
 }
 
@@ -258,6 +260,8 @@ pub struct Controller {
     pending_capture: Option<PendingCapture>,
     pending_totp: Option<PendingTotp>,
     offering_totp: bool,
+    handing_over: bool,
+    refused_install: Option<String>,
     details_path: String,
     details_has_totp: bool,
     details_period: i32,
@@ -356,6 +360,8 @@ impl Controller {
             pending_capture: None,
             pending_totp: None,
             offering_totp: false,
+            handing_over: false,
+            refused_install: None,
             details_path: String::new(),
             details_has_totp: false,
             details_period: 30,
@@ -1722,10 +1728,27 @@ impl Controller {
 
     pub fn hand_over_if_idle(&mut self, newer: Option<String>) {
         if let Some(command) = newer
+            && self.refused_install.as_ref() != Some(&command)
             && !self.busy()
         {
+            self.handing_over = true;
             self.effects.push(Effect::HandOver(command));
         }
+    }
+
+    pub fn refuse_install(&mut self, tried: Option<String>) {
+        self.refused_install = tried;
+    }
+
+    pub fn handing_over(&self) -> bool {
+        self.handing_over
+    }
+
+    pub fn keep_running(&mut self, refused: String) {
+        self.handing_over = false;
+        self.refused_install = Some(refused);
+        self.shortcut_state.clear();
+        self.apply_shortcut();
     }
 
     pub fn typing_done(&mut self, typed: Result<(), crate::platform::TypeFailure>) {
@@ -2156,10 +2179,25 @@ impl Controller {
     }
 
     pub fn show_setup(&mut self) {
-        if self.settings.setup_done {
+        if self.settings.setup_done || !self.settings.closed_steps.is_empty() {
             self.settings.setup_done = false;
+            self.settings.closed_steps.clear();
             self.save_settings();
         }
+    }
+
+    pub fn close_step(&mut self, step: String) {
+        if crate::settings::STEPS.contains(&step.as_str()) && !self.settings.closed_steps.contains(&step) {
+            self.settings.closed_steps.push(step);
+            self.save_settings();
+        }
+    }
+
+    pub fn look_for_extension(&mut self) {
+        self.work(
+            || Ok(std::env::var_os("HOME").map_or(Extension::Unknown, |home| extension::look(Path::new(&home)))),
+            |controller, found: Outcome<Extension>| controller.show_screen("extension", &found.unwrap_or(Extension::Unknown)),
+        );
     }
 
     pub fn init_vault(&mut self, password: Zeroizing<String>, confirm: Zeroizing<String>, name: String, import_after: bool, hidden: Zeroizing<String>, hidden_confirm: Zeroizing<String>) {
@@ -2222,6 +2260,14 @@ impl Controller {
         );
     }
 
+    fn onboarding_failed(&mut self, failure: &Failure) {
+        self.failed(failure.message());
+        let field = failure.restore_field();
+        if !field.is_empty() {
+            self.ui(Update::Screen { screen: "wizardField", data: Value::from(field).to_string() });
+        }
+    }
+
     fn onboarding(&mut self, operation: impl FnOnce(&Client) -> Outcome<()> + Send + 'static, import_after: bool) {
         let token = self.session_generation;
         self.reading_value = true;
@@ -2257,7 +2303,7 @@ impl Controller {
                         controller.client.lock_session();
                         controller.failed("The vault is not open yet");
                     }
-                    Err(failure) => controller.failed(failure.message()),
+                    Err(failure) => controller.onboarding_failed(&failure),
                 }
             },
         );
@@ -2318,6 +2364,10 @@ impl Controller {
     }
 
     pub fn load_devices(&mut self) {
+        if self.locking || self.reading_value || self.loading_entries {
+            self.queue_screen(PendingScreen::Devices);
+            return;
+        }
         self.screen("devices", |client| serialize_all(client.devices()?));
     }
 
@@ -2900,7 +2950,17 @@ impl Controller {
     }
 
     fn busy(&self) -> bool {
-        self.window.visible || self.typing_active || self.pending_value || self.reading_value || self.clipboard_value.is_some()
+        self.window.visible
+            || self.main.visible
+            || self.editor_main.is_some()
+            || self.editor_quick.is_some()
+            || self.pending_capture.is_some()
+            || self.pending_totp.is_some()
+            || self.typing_active
+            || self.pending_value
+            || self.reading_value
+            || self.clipboard_value.is_some()
+            || self.handing_over
     }
 
     fn ui(&mut self, update: Update) {
@@ -2936,6 +2996,7 @@ impl Controller {
             Some(PendingScreen::Trash) => self.load_trash(),
             Some(PendingScreen::Health) => self.load_health(),
             Some(PendingScreen::Browsers) => self.load_browsers(),
+            Some(PendingScreen::Devices) => self.load_devices(),
             Some(PendingScreen::History(path)) => self.load_history(path),
             None => {}
         }
@@ -4258,10 +4319,20 @@ mod tests {
         };
         let mut fixture = Fixture::offline();
         assert!(handed(&mut fixture.controller));
+        assert!(fixture.controller.handing_over());
+        assert!(!handed(&mut fixture.controller), "one hand-over runs at a time");
+        fixture.controller.keep_running(newer().unwrap());
+        assert!(!fixture.controller.handing_over());
+        assert!(!handed(&mut fixture.controller), "a version that did not start is not tried again");
+        fixture.controller.hand_over_if_idle(Some("/nix/store/newest/bin/tessera-desktop".to_owned()));
+        assert!(fixture.controller.take_effects().iter().any(|effect| matches!(effect, Effect::HandOver(_))), "the next version is");
+        let mut fixture = Fixture::offline();
         fixture.controller.hand_over_if_idle(None);
         assert!(fixture.controller.take_effects().is_empty());
-        let busy: [fn(&mut Controller); 5] = [
+        let busy: [fn(&mut Controller); 7] = [
             |controller| controller.window.visible = true,
+            |controller| controller.main.visible = true,
+            |controller| controller.note_editor("main".into(), true, String::new()),
             |controller| controller.typing_active = true,
             |controller| controller.pending_value = true,
             |controller| controller.reading_value = true,
@@ -4922,6 +4993,28 @@ mod tests {
         controller.details_answered(1, "/Work/Old".into(), true, Ok((Vec::new(), Vec::new(), secret("123456"), NOW + 30.0)));
         assert!(controller.reading_value);
         assert!(controller.take_effects().is_empty());
+    }
+
+    #[test]
+    fn devices_asked_for_while_another_page_loads_are_answered_after_it() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.load_browsers();
+        fixture.controller.load_devices();
+        let effects = fixture.settle();
+        assert_eq!(screens(&effects, "browsers"), [json!([])]);
+        assert_eq!(screens(&effects, "devices").len(), 1);
+        assert_eq!(screens(&effects, "devices")[0][0]["this"], true);
+    }
+
+    #[test]
+    fn a_closed_step_is_remembered_until_the_steps_are_shown_again() {
+        let mut fixture = Fixture::unlocked();
+        fixture.controller.close_step("phone".into());
+        fixture.controller.close_step("phone".into());
+        fixture.controller.close_step("dance".into());
+        assert_eq!(fixture.controller.settings.closed_steps, ["phone"]);
+        fixture.controller.show_setup();
+        assert!(fixture.controller.settings.closed_steps.is_empty());
     }
 
     #[test]
@@ -6312,6 +6405,16 @@ mod tests {
         assert!(events.iter().any(|update| update == "main welcome"), "{events:?}");
     }
 
+    fn blamed(effects: &[Effect]) -> Vec<String> {
+        effects
+            .iter()
+            .filter_map(|effect| match effect {
+                Effect::Ui(Update::Screen { screen: "wizardField", data }) => Some(data.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
     #[test]
     fn restoring_a_damaged_or_wrong_backup_opens_no_vault() {
         let mut fixture = Fixture::empty_daemon();
@@ -6319,14 +6422,12 @@ mod tests {
         let not_backup = directory.path().join("not-a-backup.tessera");
         std::fs::write(&not_backup, b"hello").unwrap();
         fixture.controller.restore_backup(not_backup.to_string_lossy().into_owned(), Zeroizing::new(crate::testing::MASTER.into()), "Desk".into());
-        let events = updates(&fixture.settle());
-        assert!(events.iter().any(|update| update.starts_with("error ")), "{events:?}");
+        assert_eq!(blamed(&fixture.settle()), ["\"file\""]);
         assert!(!fixture.controller.client.status().unwrap().vault, "a refused restore leaves no vault");
 
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../core/tests/fixtures/backup.tessera");
         fixture.controller.restore_backup(path.to_owned(), Zeroizing::new("wrong horse battery".into()), "Desk".into());
-        let events = updates(&fixture.settle());
-        assert!(events.iter().any(|update| update.starts_with("error ")), "{events:?}");
+        assert_eq!(blamed(&fixture.settle()), ["\"password\""]);
         assert!(!fixture.controller.client.status().unwrap().vault, "a wrong password leaves no vault");
     }
 

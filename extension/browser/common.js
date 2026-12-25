@@ -3,6 +3,7 @@
 const HOST = "dev.panzer.tessera";
 const CLEAR_SECONDS = 15;
 const ANSWER_MILLIS = 12 * 1000;
+const FIRST_ANSWER_MILLIS = 2 * 60 * 1000;
 const GUIDE = "https://github.com/andrew528i/tessera/blob/master/docs/browser.md";
 const extension = globalThis.browser ?? globalThis.chrome;
 const text = (name, ...values) => extension.i18n.getMessage(name, values);
@@ -54,7 +55,7 @@ async function ask(message) {
   try {
     const request = message.op === "judge" ? message : { ...message, token: await pairingKey() };
     const late = new Promise((done) => {
-      timer = setTimeout(() => done({ error: "failed" }), ANSWER_MILLIS);
+      timer = setTimeout(() => done({ error: "failed" }), message.op === "pair" ? FIRST_ANSWER_MILLIS : ANSWER_MILLIS);
     });
     return (await Promise.race([extension.runtime.sendNativeMessage(HOST, request), late])) ?? { error: "failed" };
   } catch {

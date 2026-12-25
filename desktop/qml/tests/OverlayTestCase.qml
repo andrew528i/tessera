@@ -228,6 +228,10 @@ TestCase {
         settle()
     }
 
+    function answerImportRow(details) {
+        root.setImportRowDetails({ "key": child("importExport").rowKey, "details": details })
+    }
+
     function settle() {
         wait(0)
         verify(waitForPolish(root), "the layout is polished")

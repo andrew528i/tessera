@@ -193,8 +193,10 @@ class Firefox {
 class Chromium {
   constructor({ extension, host, environment, port, program }) {
     this.profile = fs.mkdtempSync(path.join(os.tmpdir(), "tessera-scenario-chromium-"));
-    fs.mkdirSync(path.join(this.profile, "NativeMessagingHosts"));
-    fs.writeFileSync(path.join(this.profile, "NativeMessagingHosts", `${HOST}.json`), JSON.stringify({ name: HOST, description: "Tessera browser helper", path: host, type: "stdio", allowed_origins: [`chrome-extension://${CHROMIUM_ID}/`] }));
+    for (const folder of [path.join(this.profile, "NativeMessagingHosts"), path.join(os.homedir(), ".config/BraveSoftware/Brave-Browser/NativeMessagingHosts")]) {
+      fs.mkdirSync(folder, { recursive: true });
+      fs.writeFileSync(path.join(folder, `${HOST}.json`), JSON.stringify({ name: HOST, description: "Tessera browser helper", path: host, type: "stdio", allowed_origins: [`chrome-extension://${CHROMIUM_ID}/`] }));
+    }
     this.port = port;
     this.said = [];
     this.process = spawn(program, ["--headless=new", "--no-sandbox", `--remote-debugging-port=${port}`, "--remote-allow-origins=*", `--user-data-dir=${this.profile}`, `--load-extension=${extension}`, `--disable-extensions-except=${extension}`, "--no-first-run", "--no-default-browser-check", "--password-store=basic", "--disable-features=PasswordManager", "--window-size=1280,900", "about:blank"], { env: environment, stdio: "ignore" });

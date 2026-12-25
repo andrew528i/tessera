@@ -3115,6 +3115,9 @@ impl Controller {
     }
 
     fn ui(&mut self, update: Update) {
+        if matches!(update, Update::MutationFinished(_) | Update::Status(_) | Update::Error(_)) && self.pending_undo.take().is_some() {
+            self.effects.push(Effect::Ui(Update::UndoAvailable(false)));
+        }
         match &update {
             Update::Hide => self.window.visible = false,
             Update::Open(_) => self.window.visible = true,
@@ -6431,6 +6434,25 @@ mod tests {
         assert!(events.iter().any(|update| update == "loading true"), "{events:?}");
         assert!(events.iter().any(|update| update == "loading false"), "a failed unlock stops the spinner: {events:?}");
         assert!(events.iter().any(|update| update.starts_with("error ")), "{events:?}");
+    }
+
+    #[test]
+    fn undo_is_offered_only_with_the_message_it_belongs_to() {
+        let mut fixture = Fixture::unlocked();
+        let path = fixture.controller.client.save_entry(&json!({ "kind": "login", "title": "Old mail", "values": {} })).unwrap();
+        fixture.controller.delete_entries(vec![path]);
+        let events = updates(&fixture.settle());
+        assert_eq!(events.iter().rfind(|update| update.starts_with("undo ")).map(String::as_str), Some("undo true"), "{events:?}");
+        fixture.controller.change_password(
+            Zeroizing::new(crate::testing::MASTER.into()),
+            Zeroizing::new("second ordinary".into()),
+            Zeroizing::new("second ordinary".into()),
+        );
+        let events = updates(&fixture.settle());
+        let retired = events.iter().position(|update| update == "undo false").expect("the older undo is taken back");
+        let changed = events.iter().position(|update| update == "done Master password changed").unwrap();
+        assert!(retired < changed, "{events:?}");
+        assert!(fixture.controller.pending_undo.is_none());
     }
 
     #[test]

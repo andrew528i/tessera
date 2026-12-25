@@ -4941,4 +4941,18 @@ TestCase {
         compare(main.roomOf(728, false, 720), 680, "a desktop that says how much room is free is taken at its word")
         compare(main.roomOf(0, true, 720), 720)
     }
+
+    function test_undo_stands_only_beside_its_own_message() {
+        fake.info = Object.assign({}, fake.info, { "vault": true, "unlocked": true })
+        main.reloadStatus()
+        main.mutationFinished("1 entry moved to the trash")
+        fake.undoAvailable = true
+        settle()
+        verify(named("undoButton").visible, "the deletion can be taken back")
+        main.showMessage("Browser paired: Firefox", false)
+        settle()
+        verify(!named("undoButton") || !named("undoButton").visible, "another message has nothing to undo")
+        fake.undoAvailable = false
+        main.showMessage("", false)
+    }
 }

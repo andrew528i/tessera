@@ -93,6 +93,7 @@ Window {
     property string chooseGroup: ""
     property var chooseTicked: ({})
     property string messageText: ""
+    property string undoMessage: ""
     property bool taskPending: false
     property bool taskUndo: false
     property bool messageError: false
@@ -298,6 +299,7 @@ Window {
         ignoreUnknownSignals: true
         function onSettingsChanged() { main.reloadSettings() }
         function onStatusChanged() { main.reloadStatus() }
+        function onUndoAvailableChanged() { main.undoMessage = main.api.undoAvailable ? main.messageText : "" }
         function onWebsiteIconReady(site, icon, quality) { main.setWebsiteIcon(site, icon, quality) }
         function onImportOnboarding() { main.section = "importExport"; importExportPage.view.startOnboarding() }
         function onImportRowReady(details) { main.setImportRowDetails(JSON.parse(details)) }
@@ -1981,7 +1983,7 @@ Window {
                     text: main.messageText
                     error: main.messageError
                     textObjectName: "messageText"
-                    actionText: main.api && main.api.undoAvailable ? qsTr("Undo") : ""
+                    actionText: main.undoMessage.length > 0 && main.undoMessage === main.messageText ? qsTr("Undo") : ""
                     actionObjectName: "undoButton"
                     onActionTriggered: {
                         main.taskPending = main.taskUndo

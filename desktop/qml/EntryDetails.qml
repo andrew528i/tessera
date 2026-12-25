@@ -100,7 +100,7 @@ ColumnLayout {
         }
     }
     onVisibleChanged: if (!visible) shareNetworkDialog.close()
-    onFieldsLoadedChanged: if (!fieldsLoaded) shareNetworkDialog.close()
+    onFieldsLoadedChanged: if (!fieldsLoaded) conceal()
 
     Connections {
         target: details.Window.window
@@ -117,7 +117,8 @@ ColumnLayout {
         rolloverRequested = false
         now = Date.now() / 1000
     }
-    onEntryPathChanged: {
+    onEntryPathChanged: conceal()
+    function conceal() {
         cardPages.sideways = 0
         cardPages.instant = true
         cardPages.currentIndex = 0
@@ -549,8 +550,9 @@ ColumnLayout {
                     Layout.fillWidth: true
                     text: row.valueText
                     textFormat: Text.PlainText
-                    wrapMode: row.modelData.multiline ? Text.WrapAtWordBoundaryOrAnywhere : Text.NoWrap
-                    elide: row.modelData.multiline ? Text.ElideNone : Text.ElideRight
+                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                    maximumLineCount: row.modelData.multiline || row.modelData.secret ? 1000000 : 4
+                    elide: row.modelData.multiline || row.modelData.secret ? Text.ElideNone : Text.ElideRight
                     color: theme.windowText
                     font.family: row.modelData.secret || row.modelData.name.startsWith("ssh.") ? "monospace" : Qt.application.font.family
                     font.pixelSize: details.embedded ? theme.fontBody : theme.fontSmall
@@ -634,6 +636,8 @@ ColumnLayout {
                 objectName: "detailsTitle"
                 Layout.fillWidth: true
                 text: details.entry.title || qsTr("Untitled")
+                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                maximumLineCount: details.embedded ? 4 : 1
                 elide: Text.ElideRight
                 color: theme.windowText
                 font.pixelSize: details.embedded ? theme.fontHeadline : theme.fontTitle

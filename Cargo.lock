@@ -4237,6 +4237,7 @@ dependencies = [
  "serde",
  "serde_json",
  "signature",
+ "socket2",
  "ssh-key",
  "tempfile",
  "tessera-api",

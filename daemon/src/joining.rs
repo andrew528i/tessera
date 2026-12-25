@@ -1,6 +1,8 @@
+use std::net::{Ipv6Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Weak};
 
+use socket2::{Domain, Socket, Type};
 use tessera_api::{ApiError, ErrorCode, FirewallView, GuestView, JoinView};
 use tessera_core::members::DeviceKind;
 use tessera_core::sync::Replica;
@@ -13,6 +15,7 @@ use tokio::net::TcpListener;
 use crate::state::{Shared, lock};
 
 const FIREWALL_FILE: &str = "firewall";
+const BACKLOG: i32 = 1024;
 const FAREWELL: std::time::Duration = std::time::Duration::from_secs(4);
 
 type Outcome<T> = Result<T, ApiError>;
@@ -55,12 +58,27 @@ pub fn start(shared: &Arc<Shared>) -> Outcome<JoinView> {
 }
 
 async fn bind(port: u16) -> Outcome<TcpListener> {
-    for address in [format!("[::]:{port}"), format!("0.0.0.0:{port}"), "[::]:0".to_owned()] {
-        if let Ok(listener) = TcpListener::bind(&address).await {
-            return Ok(listener);
-        }
+    if let Ok(listener) = both_protocols(port) {
+        return Ok(listener);
+    }
+    if let Ok(listener) = TcpListener::bind(("0.0.0.0", port)).await {
+        return Ok(listener);
+    }
+    if let Ok(listener) = both_protocols(0) {
+        return Ok(listener);
     }
     TcpListener::bind("0.0.0.0:0").await.map_err(|error| ApiError::new(ErrorCode::Network, format!("cannot wait for the other device: {error}")))
+}
+
+fn both_protocols(port: u16) -> std::io::Result<TcpListener> {
+    let socket = Socket::new(Domain::IPV6, Type::STREAM, None)?;
+    socket.set_only_v6(false)?;
+    #[cfg(unix)]
+    socket.set_reuse_address(true)?;
+    socket.set_nonblocking(true)?;
+    socket.bind(&SocketAddr::from((Ipv6Addr::UNSPECIFIED, port)).into())?;
+    socket.listen(BACKLOG)?;
+    TcpListener::from_std(socket.into())
 }
 
 fn settled(shared: &Weak<Shared>) -> Option<u16> {
@@ -264,4 +282,32 @@ pub fn firewall(port: u16) -> FirewallView {
         ("other", None)
     };
     FirewallView { system: system.into(), command, port }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    async fn reached(listener: &TcpListener, host: &str) -> bool {
+        let port = listener.local_addr().unwrap().port();
+        tokio::net::TcpStream::connect((host, port)).await.is_ok()
+    }
+
+    #[tokio::test]
+    async fn a_waiting_computer_hears_ipv4_and_ipv6() {
+        let listener = bind(0).await.unwrap();
+        assert!(reached(&listener, "127.0.0.1").await, "IPv4, the address in the code");
+        if TcpListener::bind("[::1]:0").await.is_ok() {
+            assert!(reached(&listener, "::1").await, "IPv6 on a network that has nothing else");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_waiting_computer_takes_another_port_when_its_own_is_busy() {
+        let busy = bind(0).await.unwrap();
+        let port = busy.local_addr().unwrap().port();
+        let listener = bind(port).await.unwrap();
+        assert_ne!(listener.local_addr().unwrap().port(), port);
+        assert!(reached(&listener, "127.0.0.1").await);
+    }
 }

@@ -18,7 +18,8 @@ $setup = (Get-ChildItem $Target -Filter *.exe).FullName
 $app = Join-Path $env:LOCALAPPDATA 'Programs\Tessera'
 $hosts = 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\dev.panzer.tessera', 'HKCU:\Software\Mozilla\NativeMessagingHosts\dev.panzer.tessera'
 function Invoke-Quietly([string]$program) {
-    $process = Start-Process $program -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+    $process = [Diagnostics.Process]::Start($program, '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART')
+    if (-not $process.WaitForExit(180000)) { throw "$program does not end" }
     if ($process.ExitCode) { throw "$program ended with code $($process.ExitCode)" }
 }
 

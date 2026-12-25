@@ -864,10 +864,11 @@ fn import_paths_fail_clearly_for_missing_directories_and_large_files() {
     let daemon = Daemon::start(None);
     let mut client = daemon.client();
     client.call::<()>(&Request::Init { password: secret("correct horse battery"), name: None }).unwrap();
+    let nowhere = std::env::temp_dir().join("definitely/not/here.xml").to_string_lossy().into_owned();
     let missing = client
-        .call::<tessera_api::ImportPreviewView>(&Request::ImportPreview { path: "/definitely/not/here.xml".into(), password: None, key_file: None })
+        .call::<tessera_api::ImportPreviewView>(&Request::ImportPreview { path: nowhere.clone(), password: None, key_file: None })
         .unwrap_err();
-    assert!(missing.message.contains("cannot read") && missing.message.contains("/definitely/not/here.xml"), "{}", missing.message);
+    assert!(missing.message.contains("cannot read") && missing.message.contains(&nowhere), "{}", missing.message);
     let directory = TempDir::new().unwrap();
     let path = directory.path().to_path_buf();
     let directory_error = client

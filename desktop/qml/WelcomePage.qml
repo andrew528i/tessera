@@ -16,7 +16,7 @@ Item {
     readonly property int columnWidth: Math.min(width >= 1200 && height >= 800 ? 440 : 400, width - 2 * theme.spaceXxl)
     readonly property int framePadding: 32
     readonly property bool framed: width >= columnWidth + 2 * framePadding + 2 * theme.spaceHuge && height >= 600
-    readonly property int topOffset: Math.max(theme.spaceHuge + theme.spaceXxl, Math.min(Math.round((height - 600) / 2), Math.round(height * 0.22)))
+    readonly property int topOffset: Math.max(welcomeLanguage.y + welcomeLanguage.height + theme.spaceS, Math.min(Math.round((height - 600) / 2), Math.round(height * 0.22)))
     readonly property int strength: createPassword.text.length > 0 && main.api && main.api.passwordStrength ? main.api.passwordStrength(createPassword.text) : 0
 
     function goto(mode) {
@@ -358,6 +358,7 @@ Item {
     OverlayButton {
         id: welcomeLanguage
         objectName: "welcomeLanguage"
+        parent: scroller.contentItem
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.rightMargin: theme.spaceL

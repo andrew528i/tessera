@@ -191,7 +191,7 @@
     "message": "Tessera est injoignable"
   },
   "missingBody": {
-    "message": "Le navigateur ne peut pas lancer l'assistant de navigateur de Tessera. Installez-le comme l'indique le guide, puis redémarrez le navigateur."
+    "message": "Ce navigateur n’est pas encore relié à l’application Tessera. Le guide explique comment le relier."
   },
   "notRunningTitle": {
     "message": "Le démon Tessera ne fonctionne pas"
@@ -394,7 +394,7 @@
     "message": "Impossible d'ouvrir Tessera. Ouvrez-le depuis vos applications et déverrouillez-le."
   },
   "menuEmptyBody": {
-    "message": "Ajoutez-en un dans l'app Tessera avec l'adresse de ce site."
+    "message": "Connectez-vous comme d’habitude : Tessera proposera ensuite d’enregistrer l’identifiant."
   },
   "noCardsTitle": {
     "message": "Aucune carte enregistrée"

@@ -191,7 +191,7 @@
     "message": "Tessera に接続できません"
   },
   "missingBody": {
-    "message": "ブラウザーが Tessera のブラウザーヘルパーを起動できません。ガイドに従ってインストールし、ブラウザーを再起動してください。"
+    "message": "このブラウザはまだ Tessera アプリに接続されていません。接続方法はガイドをご覧ください。"
   },
   "notRunningTitle": {
     "message": "Tessera デーモンが実行されていません"
@@ -394,7 +394,7 @@
     "message": "Tessera を開けませんでした。アプリ一覧から開いてロックを解除してください。"
   },
   "menuEmptyBody": {
-    "message": "このウェブサイトのアドレスで Tessera アプリに追加してください。"
+    "message": "いつもどおりログインすると、Tessera が保存するか確認します。"
   },
   "noCardsTitle": {
     "message": "保存されたカードはありません"

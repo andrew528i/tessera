@@ -191,7 +191,7 @@
     "message": "No se puede contactar con Tessera"
   },
   "missingBody": {
-    "message": "El navegador no puede iniciar el asistente de navegador de Tessera. Instálalo como indica la guía y reinicia el navegador."
+    "message": "Este navegador aún no está conectado con la aplicación Tessera. La guía explica cómo conectarlo."
   },
   "notRunningTitle": {
     "message": "El demonio Tessera no se está ejecutando"
@@ -394,7 +394,7 @@
     "message": "No se pudo abrir Tessera. Ábrelo desde tus apps y desbloquéalo."
   },
   "menuEmptyBody": {
-    "message": "Añade uno en la app Tessera con la dirección de este sitio web."
+    "message": "Inicia sesión como siempre: después Tessera te ofrecerá guardar el inicio de sesión."
   },
   "noCardsTitle": {
     "message": "No hay tarjetas guardadas"

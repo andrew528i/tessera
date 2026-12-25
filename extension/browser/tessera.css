@@ -377,6 +377,7 @@ body.popup .actions .ghost {
 }
 
 .state p {
+  text-wrap: balance;
   color: var(--muted);
 }
 

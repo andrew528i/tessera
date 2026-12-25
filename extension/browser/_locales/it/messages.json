@@ -191,7 +191,7 @@
     "message": "Impossibile raggiungere Tessera"
   },
   "missingBody": {
-    "message": "Il browser non riesce ad avviare l'assistente del browser di Tessera. Installalo come descritto nella guida, poi riavvia il browser."
+    "message": "Questo browser non è ancora collegato all’app Tessera. La guida spiega come collegarlo."
   },
   "notRunningTitle": {
     "message": "Il demone Tessera non è in esecuzione"
@@ -394,7 +394,7 @@
     "message": "Impossibile aprire Tessera. Aprilo dalle tue app e sbloccalo."
   },
   "menuEmptyBody": {
-    "message": "Aggiungine uno nell'app Tessera con l'indirizzo di questo sito."
+    "message": "Accedi come al solito: poi Tessera propone di salvare l’accesso."
   },
   "noCardsTitle": {
     "message": "Nessuna carta salvata"

@@ -8,7 +8,7 @@ const REMEMBER_MILLIS = 5 * 60 * 1000;
 const REFILL_MILLIS = 2500;
 const MENU = extension.runtime.getURL("menu.html");
 const POPUP = extension.runtime.getURL("popup.html");
-const LOCKED_ROLES = new Set(["username", "password"]);
+const LOGIN_ROLES = new Set(["username", "password", "new_password", "code"]);
 const PROMPT_MILLIS = 2 * 60 * 1000;
 const QUESTIONS = new Set(["save", "either", "update", "locked"]);
 const HELD_MILLIS = 30 * 1000;
@@ -63,6 +63,10 @@ function phoneFirst(logins, phone) {
   return phone ? [...logins].sort((left, right) => phoneLike(right.username) - phoneLike(left.username)) : logins;
 }
 
+function blankPage(origin) {
+  return { origin, logins: [], cards: [], continued: null, partial: false };
+}
+
 async function inline(form, sender) {
   const tabId = sender.tab.id;
   const origin = pageOrigin(sender.url);
@@ -72,10 +76,11 @@ async function inline(form, sender) {
   const phoneLogins = Boolean(early?.ok?.some((login) => phoneLike(login.username)));
   const judged = await ask({ op: "judge", origin, form: { ...form, phone_logins: phoneLogins }, ...(memory ? { previous: memory.origin } : {}) });
   if (judged.error) {
-    return { roles: [], retry: true };
+    await keep("page", tabId, blankPage(origin));
+    return { roles: form.fields.map((field) => (field.type === "password" ? "password" : null)), problem: judged.error, retry: true };
   }
   const roles = judged.ok.roles;
-  const wantsLogin = roles.some((role) => ["username", "password", "new_password", "code"].includes(role));
+  const wantsLogin = roles.some((role) => LOGIN_ROLES.has(role));
   const wantsCard = secureOrigin(origin) && roles.some((role) => role && (role.startsWith("card_") || role.startsWith("billing_")));
   if (!wantsLogin && !wantsCard) {
     return { roles };
@@ -84,13 +89,13 @@ async function inline(form, sender) {
   const cards = wantsCard ? await ask({ op: "cards" }) : { ok: [] };
   const failure = logins.error ?? cards.error;
   if (failure === "locked") {
-    await keep("page", tabId, { origin, locked: true, logins: [], cards: [], continued: null, partial: false });
-    const offered = (role) => LOCKED_ROLES.has(role) || (wantsCard && Boolean(role?.startsWith("card_")));
+    await keep("page", tabId, { ...blankPage(origin), locked: true });
+    const offered = (role) => LOGIN_ROLES.has(role) || (wantsCard && Boolean(role?.startsWith("card_")));
     return { roles: roles.map((role) => (offered(role) ? role : null)), locked: true, retry: true };
   }
   if (failure) {
-    await keep("page", tabId, null);
-    return { roles: [], retry: true };
+    await keep("page", tabId, blankPage(origin));
+    return { roles: roles.map((role) => (LOGIN_ROLES.has(role) ? role : null)), problem: failure, retry: true };
   }
   const passkeys = wantsLogin ? ((await conditionalPasskeys(tabId, origin))?.passkeys.length ?? 0) : 0;
   const continued = memory && judged.ok.continues ? logins.ok.find((login) => login.id === memory.id) : undefined;
@@ -110,6 +115,7 @@ async function inline(form, sender) {
     logins: logins.ok.length + passkeys,
     codes: logins.ok.some((login) => login.totp),
     cards: cards.ok.length,
+    never: await neverFor(origin),
     continued: continued ? { totp: continued.totp } : null,
   };
 }
@@ -476,7 +482,7 @@ async function menuItems(message, sender) {
     return { locked: true, site: new URL(page.origin).host };
   }
   if (reply.error) {
-    await keep("page", sender.tab.id, null);
+    await keep("page", sender.tab.id, blankPage(page.origin));
     return { error: reply.error };
   }
   page = menu.kind === "card" ? { ...page, locked: false, cards: reply.ok } : { ...page, locked: false, logins: phoneFirst(reply.ok, page.phone) };

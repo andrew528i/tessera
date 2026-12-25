@@ -191,7 +191,7 @@
     "message": "Não foi possível acessar o Tessera"
   },
   "missingBody": {
-    "message": "O navegador não consegue iniciar o assistente de navegador do Tessera. Instale-o como o guia descreve e reinicie o navegador."
+    "message": "Este navegador ainda não está conectado ao aplicativo Tessera. O guia mostra como conectá-lo."
   },
   "notRunningTitle": {
     "message": "O daemon Tessera não está em execução"
@@ -394,7 +394,7 @@
     "message": "Não foi possível abrir o Tessera. Abra-o pelos seus apps e desbloqueie-o."
   },
   "menuEmptyBody": {
-    "message": "Adicione um no app Tessera com o endereço deste site."
+    "message": "Entre como de costume: depois o Tessera oferece salvar o login."
   },
   "noCardsTitle": {
     "message": "Nenhum cartão salvo"

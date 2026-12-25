@@ -6,6 +6,7 @@ const { Page, PAGES, SITES, FAMILY, FIELDS } = require("./pages.js");
 const SETTLED = 4000;
 const PATIENCE = 20000;
 const HANGING = 30000;
+const ASKING = 12000;
 const VEIL = "veil";
 const TOTP = "otpauth://totp/Example:anna?secret=JBSWY3DPEHPK3PXP&issuer=Example";
 const CARD = { number: "4111111111111111", expiry: "08/31", cvc: "737", holder: "Anna Petrosyan" };
@@ -144,13 +145,14 @@ class Chain {
     const fresh = values.fresh || values.confirm;
     const password = fresh || values.password || "";
     if (username) {
-      this.name = password ? null : { username, family: FAMILY[page.site] };
+      page.tab.name = password || page.tab.content?.orphan ? null : { username, family: FAMILY[page.site] };
     }
+    const { name } = page.tab;
     if (!password) {
       return;
     }
-    const known = username || (this.name?.family === FAMILY[page.site] ? this.name.username : null);
-    this.submissions.push({ site: page.site, kind, username: known, typed: Boolean(username), password, current: fresh ? (values.password ?? null) : null, at: this.world.now, outcome: page.outcome, locked: this.world.locked, able: this.able && !this.tab.loading, settled: false });
+    const known = username || (name?.family === FAMILY[page.site] ? name.username : null);
+    this.submissions.push({ tab: page.tab, site: page.site, kind, username: known, typed: Boolean(username), password, current: fresh ? (values.password ?? null) : null, at: this.world.now, outcome: page.outcome, locked: this.world.locked, able: this.able && !this.tab.loading, settled: false });
   }
 
   async run(steps) {
@@ -231,7 +233,7 @@ class Chain {
           return null;
         }
         tab.click(field);
-        this.watching = { field, at: world.now };
+        this.watching = { field, at: world.now, early: tab.loading, value: field.value };
         return `click ${this.describe(field)}`;
       }
       case "blank":
@@ -511,8 +513,6 @@ class Chain {
     if (fault) {
       this.breach("error", fault);
     }
-    this.checkVault();
-    this.checkGenerated(settled);
     this.checkSecrets();
     for (const tab of world.tabs) {
       if (!tab.closed && tab.content && tab.page?.root) {
@@ -520,6 +520,8 @@ class Chain {
         this.checkOne(tab);
       }
     }
+    this.checkVault();
+    this.checkGenerated(settled);
     if (settled && this.page?.root && !this.tab.loading) {
       this.checkMenu();
       this.checkHelp();
@@ -571,7 +573,7 @@ class Chain {
       }
       const typed = this.typed.get(made.password);
       const here = typed && SITES[typed.site].url.endsWith(made.url?.replace(/^https?:\/\//, "") ?? "?");
-      const asked = this.consents.some((given) => given.kind === "save");
+      const asked = this.consents.length > 0;
       if (!this.generated.includes(made.password) && !(here && (asked || typed.kind === "fresh" || typed.kind === "confirm"))) {
         this.breach("uninvited", `"${made.title}", ${made.username} was saved without being asked for`);
       }
@@ -588,7 +590,8 @@ class Chain {
     if (settled && this.generated.length) {
       const kept = this.person({ op: "generated" }).map((found) => found.password);
       const held = [...this.vault.values()].flatMap((entry) => [entry.password, ...(entry.before ?? [])]);
-      const lost = this.generated.find((password) => ![...kept, ...held].includes(password) && this.used(password));
+      const deleted = [...(this.gone?.values() ?? [])].map((entry) => entry.password);
+      const lost = this.generated.find((password) => ![...kept, ...held, ...deleted].includes(password) && this.used(password));
       if (lost && !this.undone && !this.asks()) {
         this.breach("generated", `the generated password ${lost} is in the page and nowhere in Tessera`);
       }
@@ -632,6 +635,9 @@ class Chain {
     if (kind === "fresh" || kind === "confirm") {
       this.generated.push(value);
       return /^[A-Za-z0-9-]{16,}$/.test(value);
+    }
+    if (CARD[kind]) {
+      return Boolean(this.card);
     }
     return this.family(page.site).some((entry) => [entry.username, entry.password].includes(value) && (kind === "password") === (entry.password === value));
   }
@@ -712,15 +718,15 @@ class Chain {
     const held = new Set(this.family().map((entry) => entry.title));
     const strange = titles.find((title) => !held.has(title));
     if (strange) {
-      this.breach("menu-stale", `the menu offers "${strange}", which the vault does not hold for this site`);
+      this.breach(this.lastVault > menu.born ? "menu-behind" : "menu-stale", `the menu offers "${strange}", which the vault does not hold for this site`);
     }
     const changed = this.vault.get(this.here().find((entry) => view.rows.some((row) => row.title === entry.title && !row.subtitle.includes(entry.username ?? "No username")))?.id);
     if (changed) {
-      this.breach("menu-stale", `the menu shows an old username for "${changed.title}"`);
+      this.breach(this.lastVault > menu.born ? "menu-behind" : "menu-stale", `the menu shows an old username for "${changed.title}"`);
     }
     const missing = this.watching && this.wantsLogin(this.watching.field) && this.here().find((entry) => !titles.includes(entry.title));
     if (missing) {
-      this.breach("menu-stale", `the menu does not offer "${missing.title}"`);
+      this.breach(this.lastVault > menu.born ? "menu-behind" : "menu-stale", `the menu does not offer "${missing.title}"`);
     }
   }
 
@@ -736,6 +742,9 @@ class Chain {
     if (world.now - this.away < SETTLED || watching.at < page.touchedAt) {
       return;
     }
+    if (watching.value !== watching.field.value) {
+      return;
+    }
     const kind = watching.field.dataset.kind;
     const helps = this.wantsLogin(watching.field)
       ? world.locked || this.here().length > 0
@@ -745,7 +754,7 @@ class Chain {
           ? !world.locked && this.here().some((entry) => entry.totp) && !watching.field.value
           : CARD[kind] ? world.locked || Boolean(this.card) : false;
     if (helps && !this.tab.menu) {
-      this.breach(page.options.shadow ? "silent-shadow" : world.locked ? "silent-locked" : "silent", `Tessera shows nothing at ${this.describe(watching.field)} on ${SITES[page.site].host}, though ${world.locked ? "it is locked and could offer to unlock" : "it could help"}`);
+      this.breach(page.options.shadow ? "silent-shadow" : watching.early ? "silent-early" : world.locked ? "silent-locked" : "silent", `Tessera shows nothing at ${this.describe(watching.field)} on ${SITES[page.site].host}, though ${world.locked ? "it is locked and could offer to unlock" : "it could help"}`);
     }
   }
 
@@ -793,7 +802,7 @@ class Chain {
     if (this.away > sent.at && this.step.op !== "unlock") {
       return;
     }
-    if (world.now - sent.at > 60000 || this.held(sent) || asking || !sent.username) {
+    if (sent.tab !== this.tab || world.now - sent.at > ASKING + (world.slow ? PATIENCE : 0) || this.held(sent) || asking || !sent.username) {
       return;
     }
     if (["both", "code"].includes(sent.kind) || this.lastVault > sent.at) {

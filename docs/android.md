@@ -16,7 +16,9 @@ SMS codes and mail codes from notifications are `full` only.
 - **Google Play:** join the closed test from the Play listing. The `play` build is the one installed from there.
 - **GitHub:** download the `full` APK from the releases, or build it from source as [building.md](building.md#android) describes. Android asks to allow installs from the app you open it from.
 
-On first start, create a new vault (optionally with a hidden space, see below), join a vault from another device with a QR code or link, or restore a backup. Then the Set up Tessera screen turns on autofill (choose Tessera in Settings → Passwords, passkeys and accounts), offers Unlock with biometrics when the phone has a fingerprint or face enrolled, and once autofill is on, Try autofill opens a sample sign-in form inside Tessera that fills a sample login, never one of yours.
+On first start, create a new vault (optionally with a hidden space, see below), join a vault from another device with a QR code or link, restore a Tessera backup, or move from another password manager, which creates a vault and goes straight to the import. The phone is named after its model; Devices renames it.
+
+The list then starts with Next steps: turn on autofill, unlock with biometrics when the phone has a fingerprint or face enrolled, add another device, and bring your passwords. Each one disappears when it is done, and Hide puts them all away. Turn on autofill opens the Set up Tessera screen (choose Tessera in Settings → Passwords, passkeys and accounts); once autofill is on, Try autofill opens a sample sign-in form inside Tessera that fills a sample login, never one of yours. None of this needs Google Play services: the QR scanner is built in.
 
 ## Autofill and saving
 

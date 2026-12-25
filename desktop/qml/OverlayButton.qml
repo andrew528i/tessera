@@ -14,9 +14,11 @@ Button {
     property int iconSize: 16
     property string iconName: ""
     property bool confirmed: false
+    property bool invalid: false
     property string hint: ""
     property string shortcut: ""
     property bool hintSuppressed: false
+    property bool hintBeside: false
     readonly property string hintLabel: hint.length > 0 ? hint : text.length > 0 ? text : iconLabel()
     readonly property color dangerColor: theme.danger
     readonly property bool primary: variant === "primary"
@@ -138,6 +140,7 @@ Button {
         radius: theme.radiusS
         border.width: control.activeFocus && !control.primary ? 2 : control.selected ? 1 : ((control.primary && control.enabled) || control.quiet || control.dangerQuiet ? 0 : 1)
         border.color: control.activeFocus ? theme.highlight
+            : control.invalid ? theme.danger
             : control.selected ? theme.highlight
             : control.danger && control.enabled ? Qt.rgba(control.dangerColor.r, control.dangerColor.g, control.dangerColor.b, 0.42)
             : theme.mid
@@ -174,6 +177,7 @@ Button {
             objectName: "buttonHint"
             parent: control
             target: control
+            beside: control.hintBeside
             label: control.hintLabel
             keys: control.shortcut
             wanted: true

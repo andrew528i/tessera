@@ -1,3 +1,4 @@
+import QtCore
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Dialogs
@@ -9,6 +10,8 @@ Item {
     required property var main
     property bool createHidden: false
     property string restorePath: ""
+    readonly property int fileRequest: -1
+    readonly property string fileIssue: main.wizardField === "file" ? main.wizardError : tried && restorePath.length === 0 ? qsTr("Choose the Tessera backup file first") : ""
     property bool repeatLeft: false
     property bool hiddenRepeatLeft: false
     property bool tried: false
@@ -18,8 +21,14 @@ Item {
     readonly property int columnWidth: Math.min(width >= 1200 && height >= 800 ? 440 : 400, width - sideWidth - 2 * theme.spaceXxl)
     readonly property int framePadding: 32
     readonly property bool framed: !split && width >= columnWidth + 2 * framePadding + 2 * theme.spaceHuge
-    readonly property int topOffset: Math.max(welcomeLanguage.y + welcomeLanguage.height + theme.spaceS, Math.min(Math.round((height - (split ? 520 : 600)) / 2), Math.round((height - card.height) / 2), Math.round(height * 0.22)))
-    readonly property int wantedHeight: Math.max(452, card.height + 2 * (welcomeLanguage.y + welcomeLanguage.height + theme.spaceS))
+    readonly property int topOffset: Math.max(welcomeLanguage.y + welcomeLanguage.height + theme.spaceS, Math.min(Math.round((height - (split ? 520 : 600)) / 2), Math.round((height - card.height - (typing ? theme.spaceHuge : 0)) / 2), Math.round(height * 0.22)))
+    readonly property int stepHeight: card.height + 2 * (welcomeLanguage.y + welcomeLanguage.height + theme.spaceS)
+    readonly property int sideHeight: sideColumn.implicitHeight + 2 * (theme.spaceHuge + theme.spaceXxl)
+    readonly property bool typing: main.welcomeMode === "create" || main.welcomeMode === "restore" || main.welcomeMode === "join" && joinPage.shownMode === "link"
+    readonly property int wantedHeight: Math.max(main.welcomeMode === "choices" ? 452 : sideHeight, stepHeight + (typing ? theme.spaceHuge : 0))
+    readonly property string step: main.welcomeMode === "join" ? "join " + joinPage.shownMode + " " + joinPage.stage : main.welcomeMode + " " + createHidden
+    readonly property bool fits: scroller.contentHeight <= scroller.height
+    readonly property bool centred: split && (main.welcomeMode === "choices" || stepHeight < sideHeight)
     readonly property int strength: createPassword.text.length > 0 && main.api && main.api.passwordStrength ? main.api.passwordStrength(createPassword.text) : 0
 
     function goto(mode) {
@@ -116,6 +125,21 @@ Item {
         }
         main.api.restoreBackup(restorePath, restorePassword.field.text, "")
     }
+    function chooseBackup() {
+        main.api.chooseFile("backup", qsTr("Restore from a backup"), "", fileRequest)
+    }
+    function setFileChosen(path, error) {
+        if (path.length > 0) {
+            restorePath = path
+            main.wizardError = ""
+            Qt.callLater(function() { restorePassword.field.forceActiveFocus() })
+        } else if (error.length > 0) {
+            restoreFileDialog.open()
+        }
+    }
+    function startFolder() {
+        return StandardPaths.locate(StandardPaths.DownloadLocation, "", StandardPaths.LocateDirectory) || StandardPaths.writableLocation(StandardPaths.HomeLocation)
+    }
     function strengthText(score) {
         return score >= 4 ? qsTr("Strong password") : score === 3 ? qsTr("Good password") : score === 2 ? qsTr("Fair password: a few more words make it much stronger") : qsTr("Weak password: a short sentence of unusual words is easier to remember and much stronger")
     }
@@ -141,6 +165,7 @@ Item {
         color: theme.base
 
         ColumnLayout {
+            id: sideColumn
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: parent.left
             anchors.right: parent.right
@@ -176,7 +201,7 @@ Item {
             id: card
             objectName: "welcomeCard"
             x: Math.round((scroller.width - width) / 2)
-            y: welcomeRoot.split && main.welcomeMode === "choices" ? Math.max(welcomeRoot.topOffset, Math.round((scroller.height - height) / 2)) : welcomeRoot.topOffset
+            y: welcomeRoot.centred ? Math.max(welcomeRoot.topOffset, Math.round((scroller.height - height) / 2)) : welcomeRoot.topOffset
             width: welcomeRoot.columnWidth + (welcomeRoot.framed ? 2 * welcomeRoot.framePadding : 0)
             height: steps.y + steps.implicitHeight + (welcomeRoot.framed ? welcomeRoot.framePadding : 0)
             radius: theme.radiusL
@@ -381,12 +406,13 @@ Item {
                             elide: Text.ElideMiddle
                             text: welcomeRoot.restorePath.length > 0 ? welcomeRoot.fileName(welcomeRoot.restorePath) : qsTr("Choose the backup file")
                             hint: welcomeRoot.restorePath.length > 0 ? qsTr("Choose another file") : ""
-                            onClicked: restoreFileDialog.open()
+                            invalid: welcomeRoot.fileIssue.length > 0
+                            onClicked: welcomeRoot.chooseBackup()
                         }
-                        Label { objectName: "restoreFileIssue"; visible: welcomeRoot.tried && welcomeRoot.restorePath.length === 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Choose the Tessera backup file first"); color: theme.danger; font.pixelSize: theme.fontSmall }
+                        Label { objectName: "restoreFileIssue"; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: welcomeRoot.fileIssue; color: theme.danger; font.pixelSize: theme.fontSmall }
                     }
-                    LabeledField { id: restorePassword; objectName: "restorePassword"; label: qsTr("Master password of the backup"); secret: true; issue: restorePassword.text.length === 0 && welcomeRoot.tried && welcomeRoot.restorePath.length > 0 ? qsTr("Type the password you used when the backup was made") : ""; onAccepted: welcomeRoot.submitRestore() }
-                    Label { objectName: "restoreError"; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.wizardError; color: theme.danger; font.pixelSize: theme.fontSmall }
+                    LabeledField { id: restorePassword; objectName: "restorePassword"; label: qsTr("Master password of the backup"); secret: true; issue: restorePassword.text.length === 0 && welcomeRoot.tried && welcomeRoot.restorePath.length > 0 ? qsTr("Type the password you used when the backup was made") : main.wizardField === "password" ? main.wizardError : ""; onEdited: main.wizardError = ""; onAccepted: welcomeRoot.submitRestore() }
+                    Label { objectName: "restoreError"; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: main.wizardField.length > 0 ? "" : main.wizardError; color: theme.danger; font.pixelSize: theme.fontSmall }
                     OverlayButton { objectName: "restoreSubmit"; variant: "primary"; Layout.fillWidth: true; Layout.preferredHeight: 38; text: main.wizardBusy ? qsTr("Restoring…") : qsTr("Restore the vault"); onClicked: welcomeRoot.submitRestore() }
                 }
             }
@@ -447,12 +473,9 @@ Item {
         id: restoreFileDialog
         title: qsTr("Restore from a backup")
         fileMode: FileDialog.OpenFile
+        currentFolder: welcomeRoot.startFolder()
         nameFilters: [qsTr("Tessera backup") + " (*.tessera)", qsTr("All files") + " (*)"]
-        onAccepted: {
-            welcomeRoot.restorePath = welcomeRoot.localPath(selectedFile)
-            main.wizardError = ""
-            Qt.callLater(function() { restorePassword.field.forceActiveFocus() })
-        }
+        onAccepted: welcomeRoot.setFileChosen(welcomeRoot.localPath(selectedFile), "")
     }
 
     Connections {

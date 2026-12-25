@@ -123,6 +123,8 @@ Item {
             readonly property bool importLeft: main.entries.length === 0
             readonly property bool shortcutLeft: ["bound", "pending"].indexOf(main.settings.shortcutState) < 0
             readonly property bool autostartLeft: !main.settings.autostart && !main.settings.autostartManaged
+            readonly property string firstLeft: phoneLeft ? "phone" : browserLeft ? "browser" : importLeft ? "import" : shortcutLeft ? "shortcut" : "autostart"
+            readonly property bool oneAtATime: main.height < 600
             readonly property bool anyLeft: phoneLeft || browserLeft || importLeft || shortcutLeft || autostartLeft
             visible: !main.settings.setupDone && main.status.recovery !== true && anyLeft && !main.editing && !main.creatingEntry
             onVisibleChanged: if (visible) page.loadNextSteps()
@@ -157,7 +159,7 @@ Item {
                     delegate: RowLayout {
                         required property var modelData
                         objectName: "nextStep:" + modelData.id
-                        visible: modelData.left
+                        visible: modelData.left && (!setupCard.oneAtATime || modelData.id === setupCard.firstLeft)
                         Layout.fillWidth: true
                         spacing: theme.spaceL
                         Icon { name: modelData.icon; color: theme.placeholderText; size: 16; Layout.alignment: Qt.AlignVCenter }

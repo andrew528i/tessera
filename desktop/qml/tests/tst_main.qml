@@ -2207,6 +2207,7 @@ TestCase {
     }
 
     function test_newer_format_status_asks_to_update_and_hides_when_gone() {
+        main.width = 980
         fake.info.newerFormat = true
         main.reloadStatus()
         settle()
@@ -3602,7 +3603,7 @@ TestCase {
         settle()
         tryCompare(main, "width", 1100)
         tryCompare(main, "height", 720)
-        compare(main.minimumWidth, 720)
+        compare(main.minimumWidth, 600)
         tryCompare(named("windowContent"), "opacity", 1, 3000)
     }
 
@@ -3687,6 +3688,31 @@ TestCase {
         settle()
         press("restoreSubmit")
         compare(fake.last("restoreBackup"), ["restoreBackup", "/tmp/backup.tessera", "correct horse", ""])
+        const file = named("restoreChoose")
+        const password = named("restorePassword")
+        main.wizardError = "This password does not open the backup."
+        main.handleScreen("wizardField", "password")
+        settle()
+        compare(password.issue, "This password does not open the backup.", "a wrong password is marked at the password")
+        verify(!file.invalid && !named("restoreFileIssue").visible && !named("restoreError").visible, "and only there")
+        password.edited("correct")
+        settle()
+        compare(password.issue, "", "typing again takes the mark away")
+        main.wizardError = "This file cannot be read"
+        main.handleScreen("wizardField", "file")
+        settle()
+        verify(file.invalid && named("restoreFileIssue").visible, "a problem with the file is marked at the file")
+        compare(named("restoreFileIssue").text, "This file cannot be read")
+        verify(password.issue === "" && !named("restoreError").visible, "and only there")
+        main.wizardError = "The daemon does not answer"
+        settle()
+        verify(!file.invalid && password.issue === "" && named("restoreError").visible, "any other failure stands alone")
+        press("restoreChoose")
+        compare(fake.last("chooseFile"), ["chooseFile", "backup", qsTranslate("WelcomePage", "Restore from a backup"), "", -1])
+        main.setFileChosen(-1, "/tmp/other.tessera", "")
+        settle()
+        compare(named("welcome").restorePath, "/tmp/other.tessera")
+        verify(!named("restoreError").visible, "another file starts afresh")
         main.welcomeMode = "choices"
         settle()
     }
@@ -3789,6 +3815,24 @@ TestCase {
             heights[mode] = fresh.height
         }
         verify(heights.join > heights.create && heights.create > heights.restore, JSON.stringify(heights))
+        fresh.welcomeMode = "create"
+        waitForPolish(fresh)
+        tryCompare(fresh, "height", fresh.setupHeight, 3000)
+        wait(600)
+        findChild(fresh, "createPassword").field.text = "correct horse"
+        findChild(fresh, "createRepeat").field.text = "correct"
+        waitForPolish(fresh)
+        wait(50)
+        compare(fresh.height, heights.create, "a line about the password uses the room under the button, the window does not jump while typing")
+        fresh.welcomeMode = "join"
+        fresh.handleScreen("join", { "stage": "no-network", "link": null, "host": null, "note": null })
+        waitForPolish(fresh)
+        tryCompare(fresh, "height", fresh.setupHeight, 3000)
+        const card = findChild(fresh, "welcomeCard")
+        verify(Math.abs(card.y + card.height / 2 - fresh.height / 2) <= 1, "a short step stands in the middle of its small window")
+        fresh.handleScreen("join", { "stage": "waiting", "link": "tessera://join", "expires": 1, "host": null, "note": null, "detail": null, "complete": false, "reached": null })
+        waitForPolish(fresh)
+        tryCompare(fresh, "height", heights.join, 3000)
         const code = findChild(fresh, "joinQr")
         fresh.welcomeMode = "join"
         waitForPolish(fresh)

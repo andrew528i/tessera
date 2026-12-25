@@ -12,8 +12,8 @@ Window {
     objectName: "mainWindow"
     width: 980
     height: 660
-    minimumWidth: setup || setupSize.width > 0 ? 360 : compact ? compactWidth : 720
-    minimumHeight: setup || setupSize.width > 0 ? 420 : compact ? compactHeight : 480
+    minimumWidth: setup || setupSize.width > 0 ? 360 : compact ? compactWidth : 600
+    minimumHeight: setup || setupSize.width > 0 ? 280 : compact ? compactHeight : 360
     visible: api ? api.mainVisible && ready : false
     title: qsTr("Tessera")
     color: theme.window
@@ -187,8 +187,9 @@ Window {
     readonly property int setupWanted: welcome.wantedHeight
     readonly property int setupHeight: Screen.desktopAvailableHeight > 0 ? Math.min(setupWanted, Screen.desktopAvailableHeight - 2 * theme.spaceHuge) : setupWanted
     onSetupHeightChanged: Qt.callLater(fitSetup)
+    Timer { id: setupStepTimer; interval: 500 }
     function fitSetup() {
-        if (setup && setupUntouched() && height !== setupHeight) {
+        if (setup && setupUntouched() && height !== setupHeight && (setupStepTimer.running || !welcome.fits)) {
             setupSize = Qt.size(width, setupHeight)
             resizeCentred(width, setupHeight)
             setupSettleTimer.restart()
@@ -434,6 +435,12 @@ Window {
         function onColorSchemeChanged() { main.applyTheme() }
     }
 
+    Connections {
+        target: main.api
+        ignoreUnknownSignals: true
+        function onSystemSchemeChanged() { main.applyTheme() }
+    }
+
     function present() {
         if (main.visibility === Window.Minimized) {
             main.hide()
@@ -496,8 +503,8 @@ Window {
     }
 
     function systemDarkNow() {
-        if (api && typeof api.systemDark !== "undefined") {
-            return !!api.systemDark
+        if (api && api.systemScheme) {
+            return api.systemScheme === "dark"
         }
         if (typeof Qt.styleHints === "undefined" || !Qt.styleHints) {
             return true
@@ -655,6 +662,10 @@ Window {
     }
 
     function setFileChosen(request, path, error) {
+        if (request === welcome.fileRequest) {
+            welcome.setFileChosen(path, error)
+            return
+        }
         importExportPage.view.setFileChosen(request, path, error)
     }
 
@@ -1148,7 +1159,9 @@ Window {
     }
 
     function handleScreen(screen, data) {
-        if (screen === "devices") {
+        if (screen === "wizardField") {
+            main.wizardField = data
+        } else if (screen === "devices") {
             if (!data.failed) {
                 main.setDevices(data)
             }
@@ -1728,6 +1741,8 @@ Window {
         }
     }
     property string wizardError: ""
+    property string wizardField: ""
+    onWizardErrorChanged: wizardField = ""
 
 
 
@@ -1894,8 +1909,8 @@ Window {
             objectName: "sidebar"
             main: main
             visible: main.status.known && !!main.status.vault && main.status.unlocked === true && !(main.section === "importExport" && importExportPage.view.onboarding)
-            Layout.preferredWidth: main.width < 980 ? 144 : 228
-            Layout.minimumWidth: main.width < 980 ? 144 : 228
+            Layout.preferredWidth: rail ? 52 : 228
+            Layout.minimumWidth: rail ? 52 : 228
             Layout.maximumWidth: 228
             Layout.fillHeight: true
         }
@@ -1914,6 +1929,10 @@ Window {
                     main: main
                     visible: main.status.known && !main.status.vault
                     objectName: "welcome"
+                    onStepChanged: {
+                        setupStepTimer.restart()
+                        Qt.callLater(main.fitSetup)
+                    }
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                 }

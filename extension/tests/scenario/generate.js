@@ -1,6 +1,6 @@
 "use strict";
 
-const { dice } = require("./world.js");
+const { dice } = require("./dice.js");
 const { SITES } = require("./pages.js");
 const { NAMES } = require("./chain.js");
 

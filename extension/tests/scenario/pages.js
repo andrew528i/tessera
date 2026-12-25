@@ -126,6 +126,33 @@ class Page {
     this.expected.set(field, value);
   }
 
+  buttons() {
+    return [...this.root.querySelectorAll("button")];
+  }
+
+  promise(outcome) {
+    this.outcome = outcome;
+  }
+
+  hide(field) {
+    field.closest("label").style.display = "none";
+    field.hidden = true;
+  }
+
+  remove(field) {
+    field.closest("label").remove();
+  }
+
+  unseen(field) {
+    for (let node = field; node; node = node.parentElement ?? node.getRootNode().host ?? null) {
+      const { display, visibility, opacity } = node.style ?? {};
+      if (node.hidden || display === "none" || visibility === "hidden" || opacity === "0") {
+        return true;
+      }
+    }
+    return false;
+  }
+
   replace(keep) {
     const values = new Map(this.fields().map((field) => [field.id, field.value]));
     this.build(this.kind);

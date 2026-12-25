@@ -1,7 +1,7 @@
 "use strict";
 
-const { World, dice, hiddenBy } = require("./world.js");
-const { Page, PAGES, SITES, FAMILY, FIELDS } = require("./pages.js");
+const { dice } = require("./dice.js");
+const { PAGES, SITES, FAMILY, FIELDS } = require("./pages.js");
 
 const SETTLED = 4000;
 const PATIENCE = 20000;
@@ -24,11 +24,12 @@ class Broken extends Error {
 }
 
 class Chain {
-  constructor(bridge, seed, known = new Set()) {
+  constructor(world, Page, bridge, known = new Set()) {
     this.bridge = bridge;
     this.known = known;
     this.met = new Set();
-    this.world = new World(bridge, seed);
+    this.world = world;
+    this.Page = Page;
     this.log = [];
     this.vault = new Map();
     this.passwords = 0;
@@ -157,7 +158,7 @@ class Chain {
 
   async run(steps) {
     this.begin();
-    this.world.openTab();
+    await this.world.openTab();
     for (const [index, step] of steps.entries()) {
       this.world.dice = dice(step.salt);
       const words = await this.take(step);
@@ -192,7 +193,7 @@ class Chain {
     this.expect = null;
     this.watching = null;
     if (world.popup && !["wait", "popup"].includes(step.op)) {
-      world.closePopup();
+      await world.closePopup();
     }
     switch (step.op) {
       case "have": {
@@ -203,59 +204,59 @@ class Chain {
         this.addCard();
         return `Tessera holds a payment card`;
       case "open":
-        tab.load(new Page(this, step));
+        await tab.load(new this.Page(this, step));
         this.picked = null;
         return `open ${this.wording(step)}`;
       case "reload":
         if (!this.page) {
           return null;
         }
-        tab.load(new Page(this, { site: this.page.site, kind: this.page.kind, ...this.page.options }));
+        await tab.load(new this.Page(this, { site: this.page.site, kind: this.page.kind, ...this.page.options }));
         return "reload the page";
       case "tab": {
         if (world.tabs.filter((other) => !other.closed).length < 2) {
-          world.openTab().load(new Page(this, step));
+          await (await world.openTab()).load(new this.Page(this, step));
           return `open ${this.wording(step)} in a second tab`;
         }
         const others = world.tabs.filter((other) => !other.closed && other !== tab);
-        world.active = others[step.number % others.length];
+        await world.turnTo(others[step.number % others.length]);
         return "go to the other tab";
       }
       case "close":
         if (world.tabs.filter((other) => !other.closed).length < 2) {
           return null;
         }
-        world.closeTab(tab);
+        await world.closeTab(tab);
         return "close the tab";
       case "click": {
         const field = this.field(step.number);
         if (!field) {
           return null;
         }
-        tab.click(field);
         this.watching = { field, at: world.now, early: tab.loading, value: field.value };
+        await tab.click(field);
         return `click ${this.describe(field)}`;
       }
       case "blank":
         if (!this.page) {
           return null;
         }
-        tab.click(tab.window.document.body);
+        await tab.clickBeside();
         return "click beside the fields";
       case "type": {
-        const field = step.number === null ? tab.window && tab.focused() : this.field(step.number);
+        const field = step.number === null ? this.page && tab.focused() : this.field(step.number);
         if (!field?.dataset?.kind) {
           return null;
         }
         if (tab.focused() !== field) {
-          tab.click(field);
+          await tab.click(field);
           await world.pass(20);
         }
         if (!field.isConnected || tab.focused() !== field) {
           return null;
         }
         const text = this.words(field, step);
-        tab.type(text);
+        await tab.type(text);
         this.page.expected.set(field, field.value);
         this.typed.set(field.value, { site: this.page.site, kind: field.dataset.kind });
         return `type "${text}" into ${this.describe(field)}`;
@@ -265,10 +266,10 @@ class Chain {
           return null;
         }
         if (step.key === "Enter") {
-          this.page.outcome = step.outcome ?? "next";
+          await this.page.promise(step.outcome ?? "next");
           this.note();
         }
-        tab.key(step.key, step.alt ? { altKey: true } : {});
+        await tab.key(step.key, step.alt);
         return `press ${step.alt ? "Alt+" : ""}${step.key}`;
       case "pick": {
         const menu = tab.menu;
@@ -277,11 +278,11 @@ class Chain {
           return null;
         }
         if (step.keys) {
-          tab.key("ArrowDown");
+          await tab.key("ArrowDown");
           await world.pass(30);
           this.note();
           const chosen = tab.menu?.view().rows.find((row) => row.active);
-          tab.key("Enter");
+          await tab.key("Enter");
           return `press Down and Enter in the menu, on "${chosen?.title ?? "nothing"}"`;
         }
         const row = view.rows[step.number % view.rows.length];
@@ -289,21 +290,22 @@ class Chain {
           return null;
         }
         this.pickedRow(row);
-        menu.press(row.node);
+        await menu.press(row.node);
         return `click "${row.title}", ${row.subtitle} in the menu`;
       }
       case "submit": {
         if (!this.page) {
           return null;
         }
-        const buttons = [...this.page.root.querySelectorAll("button")];
+        const buttons = this.page.buttons();
         const button = buttons[step.number % (buttons.length || 1)];
         if (!button) {
           return null;
         }
-        this.page.outcome = step.outcome;
-        tab.click(button);
-        return `press "${button.textContent}", ${{ next: "the site opens the next page", spa: "the site changes in place", fail: "the site refuses", wipe: "the site refuses and empties the password" }[step.outcome]}`;
+        const label = button.textContent;
+        await this.page.promise(step.outcome);
+        await tab.click(button);
+        return `press "${label}", ${{ next: "the site opens the next page", spa: "the site changes in place", fail: "the site refuses", wipe: "the site refuses and empties the password" }[step.outcome]}`;
       }
       case "answer": {
         const notice = tab.notice();
@@ -313,7 +315,7 @@ class Chain {
         const index = step.number % notice.buttons.length;
         const label = notice.buttons[index];
         this.answered(notice, label);
-        notice.press(index);
+        await notice.press(index);
         return `answer "${notice.title}" with "${label}"`;
       }
       case "unlock-menu": {
@@ -321,9 +323,9 @@ class Chain {
         if (!button) {
           return null;
         }
-        tab.menu.press(button);
+        await tab.menu.press(button);
         await world.pass(600);
-        world.locked = false;
+        await world.unlock();
         this.away = world.now;
         return `press "Unlock Tessera" in the menu and unlock`;
       }
@@ -331,34 +333,34 @@ class Chain {
         if (world.locked) {
           return null;
         }
-        world.locked = true;
+        await world.lock();
         this.away = world.now;
         return "lock Tessera";
       case "unlock":
         if (!world.locked) {
           return null;
         }
-        world.locked = false;
+        await world.unlock();
         this.away = world.now;
         return "unlock Tessera";
       case "restart":
-        world.running = false;
-        await world.pass(step.gap);
-        world.running = true;
-        world.locked = true;
+        await world.restart(step.gap);
         this.away = world.now;
         return `the daemon restarts, away for ${step.gap / 1000} s, locked after it`;
       case "helper":
-        world.helper = !world.helper;
+        await world.turnHelper(!world.helper);
         this.away = world.now;
         return world.helper ? "the browser helper is back" : "the browser helper is gone";
       case "slow":
+        if (!world.slows) {
+          return null;
+        }
         world.slow = !world.slow;
         return world.slow ? "the computer becomes slow" : "the computer is quick again";
       case "sleep":
-        return world.sleep() ? "the browser puts the worker to sleep" : null;
+        return (await world.sleep()) ? "the browser puts the worker to sleep" : null;
       case "reinstall":
-        world.reinstall();
+        await world.reinstall();
         return "the extension is reloaded";
       case "elsewhere":
         return this.elsewhere(step);
@@ -366,25 +368,21 @@ class Chain {
         if (!this.page || this.tab.loading) {
           return null;
         }
-        world.openPopup();
-        await world.pass(1500);
-        const popup = world.popup;
-        const rows = popup ? [...popup.window.document.querySelectorAll("#list:not([hidden]) .row")] : [];
+        const rows = await world.openPopup();
         if (!rows.length) {
           return "open the Tessera popup";
         }
-        const row = rows[step.number % rows.length];
-        const [title, subtitle] = [".title", ".subtitle"].map((name) => row.querySelector(name).textContent);
-        const button = row.querySelector("button.primary");
+        const index = step.number % rows.length;
+        const { title, subtitle, fills } = rows[index];
         this.pickedRow({ title, subtitle });
-        if (button) {
-          tab.fire(button, "MouseEvent", "click");
+        if (fills) {
+          await world.popupFill(index);
         }
         return `choose "${title}", ${subtitle} in the Tessera popup`;
       }
       case "page": {
         const page = this.page;
-        if (!page?.window || !page.root) {
+        if (!page?.root) {
           return null;
         }
         page.touchedAt = world.now;
@@ -393,21 +391,21 @@ class Chain {
           if (!field) {
             return null;
           }
-          const label = field.closest("label");
-          label.style.display = "none";
-          field.hidden = true;
+          await page.hide(field);
           return `the page hides ${this.describe(field)}`;
         }
         if (step.change === "remove") {
           const field = this.field(step.number);
-          field?.closest("label").remove();
+          if (field) {
+            await page.remove(field);
+          }
           return field ? `the page removes ${this.describe(field)}` : null;
         }
         if (step.change === "turn") {
-          page.build(step.kind);
+          await page.build(step.kind);
           return `the page turns into ${step.kind} without a navigation`;
         }
-        page.replace(step.change === "keep");
+        await page.replace(step.change === "keep");
         return `the page draws its form anew${step.change === "keep" ? " with the same values" : ", empty"}`;
       }
       default:
@@ -465,8 +463,8 @@ class Chain {
     } else if (label === "Never for this site") {
       this.never.add(this.page.site);
     } else if (label === "Unlock Tessera") {
-      world.at(500, () => {
-        world.locked = false;
+      world.at(500, async () => {
+        await world.unlock();
         this.away = world.now;
       });
     }
@@ -678,7 +676,7 @@ class Chain {
       if (!value) {
         this.breach("erased", `what stood in ${words} vanished`);
       }
-      if (FIELDS[field.dataset.kind].trap || hiddenBy(field)) {
+      if (FIELDS[field.dataset.kind].trap || page.unseen(field)) {
         this.breach("hidden-field", `"${value}" went into ${words}, which nobody can see`);
       }
       if (!this.allowed(field, value, page)) {
@@ -736,7 +734,7 @@ class Chain {
 
   checkHelp() {
     const { world, watching, page } = this;
-    if (!watching || this.step.op !== "click" || !this.able || world.popup || watching.field !== this.tab.focused() || !watching.field.isConnected || hiddenBy(watching.field) || page.window !== this.tab.window) {
+    if (!watching || this.step.op !== "click" || !this.able || world.popup || watching.field !== this.tab.focused() || !watching.field.isConnected || page.unseen(watching.field) || page !== this.tab.page) {
       return;
     }
     if (world.now - this.away < SETTLED || watching.at < page.touchedAt) {
@@ -765,7 +763,7 @@ class Chain {
     }
     const wanted = picked.generated ? { fresh: picked.generated, confirm: picked.generated } : { username: picked.entry.username, nickname: picked.entry.username, password: picked.entry.password };
     const group = picked.anchor?.dataset?.group;
-    const fillable = this.page.visible().filter((field) => !hiddenBy(field) && field.dataset.group === group && wanted[field.dataset.kind]);
+    const fillable = this.page.visible().filter((field) => !this.page.unseen(field) && field.dataset.group === group && wanted[field.dataset.kind]);
     if (!fillable.length) {
       return;
     }

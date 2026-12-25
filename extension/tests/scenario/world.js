@@ -5,6 +5,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const { JSDOM, VirtualConsole } = require("jsdom");
 const { implForWrapper } = require("jsdom/lib/generated/idl/webidl2js-api.js");
+const { dice } = require("./dice.js");
 
 const BROWSER = process.env.EXTENSION_DIR ?? path.join(__dirname, "../../browser");
 const EPOCH = 1_800_000_000_000;
@@ -34,22 +35,6 @@ function runAll(name, context) {
 const copy = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
 const drained = () => new Promise((done) => setImmediate(done));
 
-function dice(seed) {
-  let state = seed >>> 0;
-  const next = () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-  const below = (count) => Math.floor(next() * count);
-  return { next, below, pick: (list) => list[below(list.length)], chance: (share) => next() < share };
-}
-
-function pageOf(url) {
-  return new URL(url).origin;
-}
-
 class World {
   constructor(bridge, seed) {
     this.bridge = bridge;
@@ -73,6 +58,7 @@ class World {
     this.sent = [];
     this.clipboard = "";
     this.unlocks = 0;
+    this.slows = true;
   }
 
   at(delay, run, owner = null) {
@@ -362,6 +348,29 @@ class World {
     };
   }
 
+  lock() {
+    this.locked = true;
+  }
+
+  unlock() {
+    this.locked = false;
+  }
+
+  async restart(gap) {
+    this.running = false;
+    await this.pass(gap);
+    this.running = true;
+    this.locked = true;
+  }
+
+  turnHelper(there) {
+    this.helper = there;
+  }
+
+  turnTo(tab) {
+    this.active = tab;
+  }
+
   busy() {
     return [...this.waiting].some((entry) => entry.owner === this.worker) || Boolean(this.worker?.answering.size);
   }
@@ -410,7 +419,7 @@ class World {
     return dom;
   }
 
-  openPopup() {
+  async openPopup() {
     this.closePopup();
     const tab = this.active;
     const owner = { name: "the popup", kind: "popup", listeners: [], dead: false };
@@ -421,6 +430,16 @@ class World {
     window.close = () => this.closePopup();
     this.popup = { window, owner, tab };
     runAll("popup.html", dom.getInternalVMContext());
+    await this.pass(1500);
+    return this.popupRows().map((row) => ({ title: row.querySelector(".title").textContent, subtitle: row.querySelector(".subtitle").textContent, fills: Boolean(row.querySelector("button.primary")) }));
+  }
+
+  popupRows() {
+    return this.popup ? [...this.popup.window.document.querySelectorAll("#list:not([hidden]) .row")] : [];
+  }
+
+  popupFill(index) {
+    this.active.fire(this.popupRows()[index].querySelector("button.primary"), "MouseEvent", "click");
   }
 
   closePopup() {
@@ -664,13 +683,17 @@ class Tab {
     this.fire(target, "MouseEvent", "click");
   }
 
-  key(name, details = {}) {
+  clickBeside() {
+    this.click(this.window.document.body);
+  }
+
+  key(name, alt = false) {
     this.acted = this.world.now;
     const target = this.focused();
     if (!target) {
       return;
     }
-    const allowed = this.fire(target, "KeyboardEvent", "keydown", { key: name, ...details });
+    const allowed = this.fire(target, "KeyboardEvent", "keydown", { key: name, altKey: alt });
     if (allowed && name === "Enter" && target.localName === "input") {
       const button = (target.form ?? this.window.document).querySelector("button[type=submit], button:not([type])");
       if (target.form && button) {
@@ -787,4 +810,4 @@ class Menu {
   }
 }
 
-module.exports = { World, dice, hiddenBy, KEY, tracing };
+module.exports = { World, KEY, tracing };

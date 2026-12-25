@@ -192,9 +192,10 @@ impl EntryModel {
         }
     }
 
-    fn visible(&self) -> Vec<&ModelVersion> {
+    fn visible(&self) -> &[ModelVersion] {
         let content = self.content();
-        self.history.iter().filter(|version| version.content != content).collect()
+        let end = self.history.iter().rposition(|version| version.content != content).map_or(0, |last| last + 1);
+        &self.history[..end]
     }
 
     fn apply(&mut self, changes: &[(String, Option<String>, bool)], seq: u64) {

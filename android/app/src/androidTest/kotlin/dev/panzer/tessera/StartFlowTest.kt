@@ -111,6 +111,10 @@ class StartFlowTest {
         compose.onNodeWithTag("repeatPassword").performTextClearance()
         compose.onNodeWithTag("repeatPassword").performTextInput(password)
         compose.waitUntil(5_000) { !compose.exists("repeatPassword:problem") }
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        waitFor("createVault")
+        compose.onNodeWithTag("createVault").performClick()
+        waitFor("create")
         compose.activityRule.scenario.recreate()
         waitFor("create")
         compose.onNodeWithTag("create").performScrollTo().performClick()

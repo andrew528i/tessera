@@ -125,11 +125,8 @@ fun StartScreen(activity: FragmentActivity, initialLink: String?) {
     val vault = TesseraApplication.of(activity).vault
     var choice by rememberSaveable { mutableStateOf(if (initialLink.isNullOrBlank()) Start.Choose else Start.Join) }
     LaunchedEffect(initialLink) { if (!initialLink.isNullOrBlank()) choice = Start.Join }
-    DisposableEffect(Unit) { onDispose { if (activity.isFinishing) StartDraft.clear() } }
-    val back = {
-        StartDraft.clear()
-        choice = Start.Choose
-    }
+    DisposableEffect(Unit) { onDispose { if (activity.isFinishing || vault.isPaired()) StartDraft.clear() } }
+    val back = { choice = Start.Choose }
     when (choice) {
         Start.Choose -> Welcome { choice = it }
         Start.Create -> CreateScreen(importing = false, onBack = back) { vault.enter() }

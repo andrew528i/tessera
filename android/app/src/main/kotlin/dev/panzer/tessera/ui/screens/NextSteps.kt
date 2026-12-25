@@ -67,7 +67,7 @@ fun NextSteps(steps: List<NextStep>, onStep: (NextStep) -> Unit, onHide: () -> U
     Panel(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp).testTag("nextSteps")) {
         Column {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.steps_title), style = MaterialTheme.typography.titleMedium, color = Palette.text, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.steps_title), style = MaterialTheme.typography.titleMedium, color = Palette.text, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
                 QuietButton(stringResource(R.string.steps_hide), onClick = onHide, color = Palette.muted, tag = "nextStepsHide")
             }
             steps.forEachIndexed { index, step ->

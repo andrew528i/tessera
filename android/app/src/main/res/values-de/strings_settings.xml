@@ -264,7 +264,7 @@
     <string name="import_key_file_chosen">Schlüsseldatei: %1$s</string>
     <string name="import_continue">Weiter</string>
     <string name="import_loading">Datei wird gelesen...</string>
-    <string name="import_password_needed">Geben Sie das Passwort ein, mit dem die Sicherung erstellt wurde</string>
+    <string name="import_password_needed">Das Passwort eingeben, mit dem die Sicherung erstellt wurde</string>
     <string name="import_preview_title">Prüfen Sie, was importiert wird</string>
     <string name="import_skipped_title">Übersprungen</string>
     <string name="import_skipped_recycle">im Papierkorb</string>
@@ -301,7 +301,7 @@
     <string name="activity_undo_title">Import rückgängig machen?</string>
     <string name="activity_undo_text">%1$d Einträge wandern in den Papierkorb, %2$d davon wurden nach dem Import geändert. Sie können 30 Tage lang wiederhergestellt werden</string>
     <string name="activity_undo_wait">Es wird geprüft, was in den Papierkorb wandert...</string>
-    <string name="bring_title">Bringen Sie Ihre Passwörter mit</string>
+    <string name="bring_title">Passwörter mitbringen</string>
     <plurals name="import_count_logins">
         <item quantity="one">%1$d Login</item>
         <item quantity="other">%1$d Login</item>

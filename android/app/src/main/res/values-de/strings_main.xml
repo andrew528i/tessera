@@ -2,7 +2,7 @@
 <resources>
     <string name="main_undo">Rückgängig</string>
 
-    <string name="start_subtitle">Ihre Passwörter, verschlüsselt auf Ihren eigenen Geräten und direkt zwischen ihnen synchronisiert.</string>
+    <string name="start_subtitle">Die eigenen Passwörter, verschlüsselt auf den eigenen Geräten und direkt zwischen ihnen synchronisiert.</string>
     <string name="start_create">Neuen Tresor erstellen</string>
     <string name="start_import">Von einem anderen Passwortmanager umziehen?</string>
     <string name="start_join">Ich nutze Tessera schon auf einem anderen Gerät</string>
@@ -15,7 +15,7 @@
     <string name="restore_password">Master-Passwort des Backups</string>
     <string name="restore_button">Tresor wiederherstellen</string>
 
-    <string name="create_subtitle">Es öffnet Tessera auf all Ihren Geräten. Niemand kann es zurücksetzen, auch wir nicht. Bewahren Sie es also sicher auf.</string>
+    <string name="create_subtitle">Es öffnet Tessera auf allen Geräten. Niemand kann es zurücksetzen, auch wir nicht, also sicher aufbewahren.</string>
     <string name="create_repeat">Master-Passwort wiederholen</string>
     <string name="create_mismatch">Die Passwörter stimmen nicht überein</string>
     <string name="create_button">Tresor erstellen</string>

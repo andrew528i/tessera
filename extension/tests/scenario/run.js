@@ -12,6 +12,7 @@ const chains = Number(process.env.SCENARIO_CHAINS ?? 150);
 const seconds = Number(process.env.SOAK_SECONDS ?? 0);
 const first = Number(process.env.SCENARIO_SEED ?? SHORT_SEED);
 const known = new Set((process.env.SCENARIO_KNOWN ?? "").split(",").filter(Boolean));
+const wanted = process.env.SCENARIO_SAVED;
 const saved = path.join(__dirname, "saved.json");
 const { stderr } = process;
 
@@ -91,7 +92,7 @@ async function shorten(steps, seed, found) {
 async function report(steps, seed, found, name) {
   const best = await shorten(steps, seed, found);
   const { error, chain } = best.found;
-  stderr.write(`\nBROKEN [${error.rule}] ${error.message}\n${name}, replay: SCENARIO_SEED=${seed} SCENARIO_CHAINS=1\n  ${chain.log.join("\n  ")}\n`);
+  stderr.write(`\nBROKEN [${error.rule}] ${error.message}\n${name}\n  ${chain.log.join("\n  ")}\n`);
   if (process.env.SCENARIO_TRACE) {
     tracing.on = true;
     await attempt(best.steps, seed);
@@ -128,15 +129,15 @@ async function main() {
   let broken = 0;
   pair();
   veil();
-  const regressions = process.env.SCENARIO_SEED ? [] : JSON.parse(fs.readFileSync(saved, "utf8"));
+  const regressions = process.env.SCENARIO_SEED && !seconds ? [] : JSON.parse(fs.readFileSync(saved, "utf8")).filter(({ name }) => !wanted || name.includes(wanted));
   for (const { name, seed, steps: kept } of regressions) {
     const found = await attempt(kept, seed);
     if (found.error) {
       broken += 1;
-      await report(kept, seed, found, `the saved chain "${name}"`);
+      await report(kept, seed, found, `the saved chain, replay: SCENARIO_SAVED="${name}"`);
     }
   }
-  for (let seed = first; seconds ? Date.now() - began < seconds * 1000 : count < chains; seed += 1) {
+  for (let seed = first; seconds ? Date.now() - began < seconds * 1000 : count < (wanted ? 0 : chains); seed += 1) {
     const chain = chainOf(seed);
     const found = await attempt(chain, seed);
     count += 1;
@@ -147,13 +148,13 @@ async function main() {
     if (found.error) {
       broken += 1;
       if (totals.get(found.error.rule) <= 3) {
-        await report(chain, seed, found, `seed ${seed}`);
+        await report(chain, seed, found, `seed ${seed}, replay: SCENARIO_SEED=${seed} SCENARIO_CHAINS=1`);
       }
     }
   }
   const words = [...totals].map(([rule, times]) => `${rule} ${times}`).join(", ") || "no rule broken";
   stderr.write(`extension scenarios: ${regressions.length} saved chains, ${count} random chains, ${steps} steps in ${Math.round((Date.now() - began) / 1000)} s: ${words}\n`);
-  process.exitCode = broken || !count ? 1 : 0;
+  process.exitCode = broken || !(count + regressions.length) ? 1 : 0;
 }
 
 main().then(

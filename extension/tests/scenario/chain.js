@@ -589,7 +589,7 @@ class Chain {
       const kept = this.person({ op: "generated" }).map((found) => found.password);
       const held = [...this.vault.values()].flatMap((entry) => [entry.password, ...(entry.before ?? [])]);
       const lost = this.generated.find((password) => ![...kept, ...held].includes(password) && this.used(password));
-      if (lost && !this.undone && !this.tab.notice()) {
+      if (lost && !this.undone && !this.asks()) {
         this.breach("generated", `the generated password ${lost} is in the page and nowhere in Tessera`);
       }
     }
@@ -770,15 +770,20 @@ class Chain {
     }
   }
 
+  asks() {
+    const title = this.tab.notice()?.title ?? "";
+    return ["save", "either", "update", "locked"].some((kind) => title.startsWith(TITLES[kind]));
+  }
+
   held(sent) {
     return this.family(sent.site).some((entry) => entry.password === sent.password || (entry.before ?? []).includes(sent.password)) || this.person({ op: "generated" }).some((kept) => kept.password === sent.password);
   }
 
   checkQuestion() {
     const { world } = this;
-    const notice = this.tab.notice();
+    const asking = this.asks();
     const consent = this.consents.at(-1);
-    if (consent && this.able && this.step.op === "answer" && consent.steps === this.log.length - 1 && consent.submission && !this.held(consent.submission) && !notice) {
+    if (consent && this.able && this.step.op === "answer" && consent.steps === this.log.length - 1 && consent.submission && !this.held(consent.submission) && !asking) {
       this.breach("answer-lost", `the answer to "${consent.notice.trim()}" was given and the password ${consent.submission.password} is nowhere`);
     }
     const sent = this.submissions.at(-1);
@@ -788,7 +793,7 @@ class Chain {
     if (this.away > sent.at && this.step.op !== "unlock") {
       return;
     }
-    if (world.now - sent.at > 60000 || this.held(sent) || notice || !sent.username) {
+    if (world.now - sent.at > 60000 || this.held(sent) || asking || !sent.username) {
       return;
     }
     if (["both", "code"].includes(sent.kind) || this.lastVault > sent.at) {

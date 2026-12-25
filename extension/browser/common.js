@@ -21,11 +21,17 @@ function secureOrigin(origin) {
   return origin.startsWith("https:") || ["localhost", "127.0.0.1", "[::1]"].includes(host);
 }
 
+async function storedKey() {
+  const { key } = await extension.storage.local.get("key");
+  return typeof key === "string" && key.length >= 43 ? key : null;
+}
+
 async function pairingKey() {
-  const stored = await extension.storage.local.get("key");
-  if (typeof stored.key === "string" && stored.key.length >= 43) {
-    return stored.key;
-  }
+  const known = await storedKey();
+  return known ?? navigator.locks.request("tessera pairing key", async () => (await storedKey()) ?? newKey());
+}
+
+async function newKey() {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   const key = btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   await extension.storage.local.set({ key });

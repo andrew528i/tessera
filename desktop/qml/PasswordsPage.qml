@@ -8,7 +8,28 @@ Item {
     required property var main
     function resetEditor() { entryPane.resetEditor() }
     function leaveEditor(then) { entryPane.leaveEditor(then) }
-    function scrollToEntry(index) { entryList.positionViewAtIndex(index, ListView.Contain) }
+    readonly property var rows: main.filtered()
+    readonly property real rowStep: 50 + theme.spaceXxs
+    property string shownFilter: ""
+    onRowsChanged: showRows()
+    Component.onCompleted: showRows()
+    function showRows() {
+        const filter = main.currentGroup + "\n" + main.searchText
+        const top = filter === shownFilter ? entryList.contentY - entryList.originY : 0
+        const first = Math.floor(top / rowStep)
+        const known = entryList.model && entryList.model[first] ? entryList.model[first].path : ""
+        const at = top > 0 ? rows.findIndex(entry => entry.path === known) : -1
+        shownFilter = filter
+        entryList.model = rows
+        entryList.currentIndex = rows.findIndex(entry => entry.path === main.selectedPath)
+        entryList.forceLayout()
+        const wanted = at >= 0 ? top + (at - first) * rowStep : top
+        entryList.contentY = entryList.originY + Math.max(0, Math.min(wanted, entryList.contentHeight - entryList.height))
+    }
+    function scrollToEntry(index) {
+        entryList.forceLayout()
+        entryList.positionViewAtIndex(index, ListView.Contain)
+    }
     function typeToSearch(event) {
         const typed = event.text
         const modified = (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) !== 0
@@ -151,15 +172,7 @@ Item {
         function onFocusSearchRequested() { searchField.focusInput() }
         function onSearchTextChanged() { if (searchField.text !== page.main.searchText) { searchField.text = page.main.searchText } }
         function onSelectedPathChanged() {
-            const all = page.main.filtered()
-            entryList.currentIndex = all.findIndex(entry => entry.path === page.main.selectedPath)
-        }
-        function onEntriesChanged() {
-            if (page.main.entries.length === 0) {
-                entryList.currentIndex = -1
-                entryList.positionViewAtBeginning()
-                entryList.contentY = 0
-            }
+            entryList.currentIndex = page.rows.findIndex(entry => entry.path === page.main.selectedPath)
         }
     }
     Shortcut {
@@ -525,12 +538,13 @@ Item {
 
         RowLayout {
             id: split
-            visible: main.filtered().length > 0 || main.editing || main.creatingEntry || main.searchBusy()
+            visible: page.rows.length > 0 || main.editing || main.creatingEntry || main.searchBusy()
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: theme.cardGap
 
             ColumnLayout {
+                visible: page.rows.length > 0 || (!main.editing && !main.creatingEntry)
                 Layout.minimumWidth: main.width < 980 ? 220 : 280
                 Layout.preferredWidth: main.width < 980 ? Math.max(220, Math.min(300, Math.round(split.width * 0.45))) : 320
                 Layout.maximumWidth: main.width < 980 ? 300 : 360
@@ -540,10 +554,11 @@ Item {
                 Item {
                     id: listBox
                     Layout.fillWidth: true
-                    Layout.fillHeight: main.filtered().length > 0
+                    Layout.fillHeight: page.rows.length > 0
                     Rectangle {
                         objectName: "entryListFocus"
                         anchors.fill: entryList
+                        anchors.rightMargin: theme.spaceM
                         visible: theme.keyboard && entryList.activeFocus && !entryList.pointerFocus
                         color: "transparent"
                         radius: theme.radiusM
@@ -557,11 +572,12 @@ Item {
                         objectName: "mainEntryList"
                         anchors.fill: parent
                         anchors.leftMargin: -theme.spaceM
+                        anchors.rightMargin: -theme.spaceM
                         clip: true
                         ScrollBar.vertical: TesseraScrollBar {}
                         spacing: theme.spaceXxs
-                        model: main.filtered()
                         currentIndex: -1
+                        highlightFollowsCurrentItem: false
                         activeFocusOnTab: true
                         Accessible.role: Accessible.List
                         Accessible.name: qsTr("Passwords")
@@ -575,7 +591,7 @@ Item {
                             } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                                 if (main.selectedPath.length > 0) {
                                     main.selectEntry(main.selectedPath)
-                                } else if (main.filtered().length > 0) {
+                                } else if (page.rows.length > 0) {
                                     main.moveSelection(1, false)
                                 }
                                 event.accepted = true
@@ -602,7 +618,7 @@ Item {
                             readonly property var entryTags: (modelData.tags || "").split(",").filter(tag => theme.tagOrder.indexOf(tag) >= 0).map(tag => ({ "key": tag, "label": theme.tagLabel(tag), "tint": theme.tagTint(tag) }))
                             readonly property string tagNames: entryTags.map(tag => tag.label).join(", ")
                             objectName: "entryRow:" + modelData.title
-                            width: entryList.width
+                            width: entryList.width - theme.spaceM
                             height: 50
                             radius: theme.radiusM
                             color: selected ? theme.selection : rowMouse.pressed ? theme.mid : rowMouse.containsMouse ? theme.midlight : "transparent"

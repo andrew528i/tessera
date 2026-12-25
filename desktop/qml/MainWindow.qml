@@ -236,6 +236,7 @@ Window {
     signal secretsForgotten()
     signal historyReloaded()
     property string pendingShowPath: ""
+    property string savedPath: ""
     property var importSources: []
     readonly property string ungrouped: "\u0000general"
     readonly property color errorColor: theme.danger
@@ -624,6 +625,7 @@ Window {
         invite = null
         pendingImportPath = ""
         pendingShowPath = ""
+        savedPath = ""
         searchText = ""
         currentGroup = ""
         chooseEntriesOpen = false
@@ -732,6 +734,15 @@ Window {
             } else if (!editing && pendingShowPath !== detailsEntry.path) {
                 selectedPath = ""
             }
+        }
+        const saved = savedPath.length > 0 && !!itemById(savedPath).path ? savedPath : ""
+        if (saved.length > 0) {
+            savedPath = ""
+            if (!filtered().some(entry => entry.path === saved)) {
+                searchText = ""
+                currentGroup = ""
+            }
+            passwords.scrollToEntry(filtered().findIndex(entry => entry.path === saved))
         }
         if (currentGroup.length > 0 || searchText.trim().length > 0) {
             pruneSelection()
@@ -1066,6 +1077,7 @@ Window {
         historyError = ""
         duplicateOpen = false
         pendingShowPath = itemById(path).path ? "" : path
+        savedPath = path
         main.editorResetRequested()
         reportEditorState()
     }

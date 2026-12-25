@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import "Groups.js" as Groups
 
 Rectangle {
     id: sidebar
@@ -153,7 +154,7 @@ Rectangle {
                 readonly property string label: sidebar.main.status.syncing ? qsTr("Syncing…") : qsTr("Sync now")
                 Accessible.role: Accessible.Button
                 Accessible.name: label
-                Accessible.description: sidebar.rail ? sidebar.main.statusLine() : shortcut
+                Accessible.description: sidebar.rail ? sidebar.main.statusLine() : Groups.shownKeys(shortcut)
                 hintBeside: sidebar.rail
                 hint: sidebar.rail && !sidebar.attention ? label + "\n" + sidebar.main.statusLine() : label
                 shortcut: sidebar.main.shortcuts.sync

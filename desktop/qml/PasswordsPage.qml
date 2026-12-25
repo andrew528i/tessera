@@ -231,7 +231,7 @@ Item {
                         { "id": "phone", "icon": "devices", "title": qsTr("Add your phone"), "detail": qsTr("Your passwords on your phone too, kept in sync."), "action": qsTr("Add a phone") },
                         Object.assign({ "id": "browser", "icon": "globe" }, page.browserStep()),
                         { "id": "import", "icon": "transfer", "title": qsTr("Bring your passwords"), "detail": qsTr("Import them from another password manager or a browser."), "action": qsTr("Import") },
-                        { "id": "shortcut", "icon": "keyboard", "title": qsTr("Open Tessera from anywhere"), "detail": main.settings.shortcutBackend === "manual" ? qsTr("Bind a key to %1 in your desktop settings.").arg("tessera-desktop --quick") : qsTr("With %1, in any app.").arg(setupCard.shortcutText), "action": main.settings.shortcutBackend === "manual" ? "" : qsTr("Turn on") },
+                        { "id": "shortcut", "icon": "keyboard", "title": qsTr("Open Tessera from anywhere"), "detail": main.settings.shortcutBackend === "manual" ? qsTr("Bind a key to %1 in your desktop settings.").arg("tessera-desktop --quick") : qsTr("With %1, in any app.").arg(Groups.shownKeys(setupCard.shortcutText)), "action": main.settings.shortcutBackend === "manual" ? "" : qsTr("Turn on") },
                         { "id": "autostart", "icon": "power", "title": qsTr("Start Tessera when you log in"), "detail": qsTr("So the shortcut and the browser extension always work."), "action": qsTr("Turn on") }
                     ]
                     delegate: RowLayout {

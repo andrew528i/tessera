@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Window
 import QtQuick.Controls.Basic
+import "Groups.js" as Groups
 
 Button {
     id: control
@@ -42,7 +43,7 @@ Button {
     hoverEnabled: true
     Accessible.role: Accessible.Button
     Accessible.name: control.text.length > 0 ? control.text : control.hintLabel
-    Accessible.description: control.shortcut
+    Accessible.description: Groups.shownKeys(control.shortcut)
     Accessible.checkable: control.selected
     Accessible.checked: control.selected
     Keys.onReturnPressed: if (control.enabled) control.clicked()

@@ -1,7 +1,7 @@
 .pragma library
 
 const TOLERANCE = 2
-const FRAMES = { "PageHeader": "all", "EmptyState": "all" }
+const FRAMES = { "PageHeader": "all", "EmptyState": "all", "settingsTitle": "all" }
 
 function typeName(object) {
     return String(object).replace(/_QMLTYPE.*|_QML_.*|\(.*/, "")
@@ -64,7 +64,7 @@ function walk(root, origin, paper, skip, visit) {
             return
         }
         const at = item.mapToItem(origin, 0, 0)
-        const frame = FRAMES[typeName(item)]
+        const frame = FRAMES[typeName(item)] || FRAMES[item.objectName]
         if (frame && item !== root) {
             visit(item, { "left": frame === "all" ? at.x : NaN, "top": Math.max(at.y, clip.top), "right": frame === "all" ? at.x + item.width : NaN, "bottom": Math.min(at.y + item.height, clip.bottom) }, null, scrolled)
         }
@@ -124,6 +124,40 @@ function flickables(root, visit, skip) {
         }
         for (let index = 0; index < item.children.length; ++index) {
             step(item.children[index])
+        }
+    }
+    step(root)
+}
+
+function icon(row) {
+    for (let index = 0; index < row.children.length; ++index) {
+        if (typeName(row.children[index]) === "Icon") {
+            return row.children[index]
+        }
+    }
+    return null
+}
+
+function cards(root, visit, skip) {
+    const isCard = item => kind(item) === "box" && item.color.a > 0 && item.border.width === 1 && item.radius > 0 && item.height > 40 && item.width > 300
+    const step = item => {
+        if (!item.visible || item.opacity === 0 || (skip && skip(item))) {
+            return
+        }
+        const shown = []
+        for (let index = 0; index < item.children.length; ++index) {
+            const child = item.children[index]
+            if (child.visible && child.width > 0 && child.height > 0) {
+                shown.push(child)
+            }
+            step(child)
+        }
+        shown.sort((first, second) => first.y - second.y)
+        for (let index = 1; index < shown.length; ++index) {
+            const gap = shown[index].y - shown[index - 1].y - shown[index - 1].height
+            if (isCard(shown[index - 1]) && isCard(shown[index]) && gap >= 0) {
+                visit(shown[index - 1], shown[index], gap)
+            }
         }
     }
     step(root)

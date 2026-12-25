@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import "Groups.js" as Groups
 
 Item {
     id: settingsRoot
@@ -220,7 +221,7 @@ Item {
                         objectName: "shortcutValue"
                         Layout.alignment: Qt.AlignVCenter
                         Layout.maximumWidth: 300
-                        text: settingsRoot.shortcutText
+                        text: Groups.shownKeys(settingsRoot.shortcutText)
                         color: main.recordingShortcut ? theme.highlight : theme.windowText
                         font.pixelSize: theme.fontBody
                         horizontalAlignment: Text.AlignRight
@@ -275,7 +276,7 @@ Item {
                     Layout.preferredWidth: 1
                     Layout.preferredHeight: 1
                     Accessible.role: Accessible.EditableText
-                    Accessible.name: settingsRoot.shortcutText
+                    Accessible.name: Groups.shownKeys(settingsRoot.shortcutText)
                     Keys.onPressed: function(event) { main.settingsShortcutKeys(event) }
                 }
                 Flow {

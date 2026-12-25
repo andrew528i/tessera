@@ -137,7 +137,7 @@ ColumnLayout {
         Layout.fillHeight: history.embedded
         Layout.preferredHeight: history.embedded ? -1 : history.listHeight
         clip: true
-        spacing: theme.spaceM
+        spacing: history.embedded ? theme.cardGap : theme.spaceM
         boundsBehavior: Flickable.StopAtBounds
         interactive: contentHeight > height
         ScrollBar.vertical: TesseraScrollBar {}

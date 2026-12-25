@@ -63,3 +63,7 @@ function ago(seconds) {
     }
     return qsTr("%1 d ago").arg(Math.floor(seconds / 86400)).replace(/ /g, "\u00a0")
 }
+
+function shownKeys(keys) {
+    return keys.replace(/\bCtrl\b/g, qsTr("Ctrl"))
+}

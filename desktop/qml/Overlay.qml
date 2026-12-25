@@ -2513,7 +2513,7 @@ ApplicationWindow {
                                 Label {
                                     id: keyText
                                     anchors.centerIn: parent
-                                    text: hint.modelData.keys
+                                    text: Groups.shownKeys(hint.modelData.keys)
                                     color: theme.placeholderText
                                     font.pixelSize: theme.fontTiny
                                     font.family: "monospace"

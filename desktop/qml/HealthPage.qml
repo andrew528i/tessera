@@ -29,7 +29,7 @@ Item {
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
         width: Math.min(parent.width, theme.pageWidth)
-        spacing: theme.spaceL
+        spacing: theme.cardGap
         PageHeader {
             title: qsTr("Password check")
             back: true

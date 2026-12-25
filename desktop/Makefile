@@ -26,7 +26,7 @@ qml:
 
 margins:
 	@for language in en de ru ja; do \
-		TESSERA_ISOLATED_DISPLAY=offscreen QT_QPA_PLATFORM=offscreen:configfile=qml/tests/screen.json QML_XHR_ALLOW_FILE_READ=1 $(ISOLATED) $(QMLTESTRUNNER) -input qml/tests/tst_margins.qml -translation translations/$$language.qm || exit 1; \
+		TESSERA_ISOLATED_DISPLAY=offscreen QT_QPA_PLATFORM=offscreen:configfile=qml/margins/screen.json QML_XHR_ALLOW_FILE_READ=1 $(ISOLATED) $(QMLTESTRUNNER) -input qml/margins -translation translations/$$language.qm || exit 1; \
 	done
 
 translations:

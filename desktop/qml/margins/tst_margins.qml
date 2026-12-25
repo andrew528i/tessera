@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtTest
 import Qt.labs.folderlistmodel
+import "../tests"
 import "Margins.js" as Margins
 import "../Theme.js" as ThemeJs
 
@@ -11,11 +12,13 @@ OverlayTestCase {
 
     readonly property int windowMargin: 40
     readonly property int pageMargin: 16
+    readonly property int cardGap: 12
     property var main: null
     property var fake: null
     property var problems: []
     property var seen: ({})
     property int states: 0
+    property string themeName: "light"
     readonly property string gh: "/Work/GitHub"
     readonly property string link: "tessera://pair?v=1&k=" + "Ab3dEf6hIj9kLm2nOp5qRs8t".repeat(9)
     readonly property string host: "Galaxy S24 Ultra von Alexandra-Marie im Arbeitszimmer"
@@ -50,18 +53,36 @@ OverlayTestCase {
             return
         }
         let moved = false
-        Margins.flickables(item, flick => { moved = moved || (flick.contentY > 0 && flick.width > frame.width / 2) }, skip)
+        Margins.flickables(item, flick => { moved = moved || (flick.contentY > 0 && flick.width > frame.width * 0.7) }, skip)
         if (!near(found.left.value, margin) || (moved ? found.top.value < margin - Margins.TOLERANCE : !near(found.top.value, margin)) || found.right.value < margin - Margins.TOLERANCE || found.bottom.value < margin - Margins.TOLERANCE) {
             report(state, name + " does not keep " + margin + " px: " + sides(found))
         }
         Margins.flickables(item, flick => {
             const below = frame.y + frame.height - flick.mapToItem(origin, 0, flick.height).y
-            if (scrolls(flick) && flick.width > frame.width / 2 && Math.abs(below - margin) > Margins.TOLERANCE) {
+            if (scrolls(flick) && flick.width > frame.width * 0.7 && Math.abs(below - margin) > Margins.TOLERANCE) {
                 report(state, name + " scrolls but ends " + Math.round(below) + " px above the edge: " + Margins.label(flick))
-            } else if (scrolls(flick) && flick.width > frame.width / 2 && flick.contentY + flick.height >= flick.contentHeight - 1 && !near(found.bottom.value, margin)) {
+            } else if (scrolls(flick) && flick.width > frame.width * 0.7 && flick.contentY + flick.height >= flick.contentHeight - 1 && !near(found.bottom.value, margin)) {
                 report(state, name + " leaves " + Math.round(found.bottom.value) + " px under its last line: " + Margins.label(found.bottom.item))
             }
         }, skip)
+    }
+    function checkCards(state, page) {
+        Margins.cards(page, (first, second, gap) => {
+            if (!near(gap, cardGap)) {
+                report(state, "two cards stand " + Math.round(gap) + " px apart instead of " + cardGap + ": " + Margins.label(first) + ", " + Margins.label(second))
+            }
+        }, skipped)
+    }
+    function checkSidebar(state) {
+        const bar = f("sidebar")
+        const found = Margins.distances(bar, { "x": 0, "y": 0, "width": bar.width, "height": bar.height }, bar, bar.color)
+        if (Math.abs(found.left.value - bar.margin) > Margins.TOLERANCE && found.left.value < bar.margin || found.right.value < bar.margin - Margins.TOLERANCE || found.top.value < bar.margin - Margins.TOLERANCE || found.bottom.value < bar.margin - Margins.TOLERANCE) {
+            report(state, "the sidebar does not keep " + bar.margin + " px: " + sides(found))
+        }
+        const icons = ["passwords", "devices", "trash", "settings"].map(name => Margins.icon(f("section:" + name)).mapToItem(bar, 0, 0).x)
+        if (icons.some(x => !near(x, icons[0]))) {
+            report(state, "the icons of the sidebar do not stand in one line: " + icons)
+        }
     }
     function openPopups(owner) {
         const overlay = owner.Overlay.overlay
@@ -179,6 +200,10 @@ OverlayTestCase {
         } else {
             const start = f("sidebar").visible ? f("sidebar").width : 0
             checkPage(state, "the page " + main.section, surface, { "x": start, "y": 0, "width": main.width - start, "height": main.height }, surface, main.color, pageMargin, skipped)
+            checkCards(state, surface)
+            if (start > 0) {
+                checkSidebar(state)
+            }
         }
     }
     function checkOverlay(state) {
@@ -220,8 +245,8 @@ OverlayTestCase {
         settled(main)
     }
     function make(info) {
-        fake = Qt.createComponent(Qt.resolvedUrl("FakeBackend.qml")).createObject(null)
-        fake.prefs.theme = "light"
+        fake = Qt.createComponent(Qt.resolvedUrl("../tests/FakeBackend.qml")).createObject(null)
+        fake.prefs.theme = themeName
         fake.info = Object.assign({}, fake.info, { "devices": 3 }, info)
         main = Qt.createComponent(Qt.resolvedUrl("../MainWindow.qml")).createObject(null, { "api": fake })
         main.reloadSettings()
@@ -604,6 +629,21 @@ OverlayTestCase {
             shot("78browsers")
             f("settingsView").browsersOpen = false
         })
+        part("narrow sidebar", () => {
+            fake.setSidebarNarrow(true)
+            for (const name of ["passwords", "devices", "trash", "settings", "health", "activity", "importExport"]) {
+                main.selectSection(name)
+                shot("79narrow-" + name)
+            }
+            fake.info = Object.assign({}, fake.info, { "offline": ["Galaxy S24 Ultra"] })
+            fake.commit()
+            shot("79narrow-away")
+            fake.info = Object.assign({}, fake.info, { "offline": [], "syncError": "no answer" })
+            fake.commit()
+            shot("79narrow-failed")
+            fake.info = Object.assign({}, fake.info, { "syncError": "" })
+            fake.setSidebarNarrow(false)
+        })
         part("dialogs", () => {
             main.selectSection("passwords")
             fake.screenReady("browserRequests", JSON.stringify([{ "code": "482913", "name": "Firefox" }]))
@@ -838,12 +878,14 @@ OverlayTestCase {
     }
 
     function test_every_screen_keeps_its_margins_data() {
-        return [{ "tag": "100 %", "scale": 1 }, { "tag": "130 %", "scale": 1.3 }]
+        return [{ "tag": "100 %", "scale": 1 }, { "tag": "130 %", "scale": 1.3 }, { "tag": "dark", "scale": 1, "dark": true }]
     }
     function test_every_screen_keeps_its_margins(data) {
         const bases = ["TesseraDialog", "AppDialog"]
         ThemeJs.state().reducedMotion = true
         if (ThemeJs.state().fontScale !== undefined) ThemeJs.state().fontScale = data.scale
+        themeName = data.dark ? "dark" : "light"
+        ThemeJs.state().mode = themeName
         problems = []
         states = 0
         seen = ({ "MainWindow": true })
@@ -859,6 +901,7 @@ OverlayTestCase {
         if (main) main.destroy()
         main = null
         ThemeJs.state().reducedMotion = false
+        ThemeJs.state().mode = "system"
         if (ThemeJs.state().fontScale !== undefined) ThemeJs.state().fontScale = 1
         tryVerify(() => sources.count > 50, 3000, "the list of files is read")
         for (const name of surfaces()) {

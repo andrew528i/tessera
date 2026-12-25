@@ -2203,6 +2203,10 @@
 <context>
     <name>Groups</name>
     <message>
+        <source>Ctrl</source>
+        <translation>Ctrl</translation>
+    </message>
+    <message>
         <location filename="../qml/Groups.js" line="+31" />
         <source>All</source>
         <translation>すべて</translation>

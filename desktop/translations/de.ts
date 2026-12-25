@@ -80,7 +80,7 @@
     <message>
         <location line="+9" />
         <source>%1 skipped by you</source>
-        <translation>%1 von Ihnen übersprungen</translation>
+        <translation>von Ihnen übersprungen: %1</translation>
     </message>
     <message>
         <location line="+3" />
@@ -1995,7 +1995,7 @@
     <message>
         <location line="+10" />
         <source>Type</source>
-        <translation>Typ</translation>
+        <translation>Eintippen</translation>
     </message>
     <message>
         <location line="+19" />
@@ -2206,6 +2206,10 @@
 </context>
 <context>
     <name>Groups</name>
+    <message>
+        <source>Ctrl</source>
+        <translation>Strg</translation>
+    </message>
     <message>
         <location filename="../qml/Groups.js" line="+31" />
         <source>All</source>
@@ -3474,7 +3478,7 @@
     <message>
         <location line="+10" />
         <source>%1 skipped by you</source>
-        <translation>%1 von Ihnen übersprungen</translation>
+        <translation>von Ihnen übersprungen: %1</translation>
     </message>
     <message>
         <location line="+1" />
@@ -4484,7 +4488,7 @@
         <location line="+7" />
         <location line="+1854" />
         <source>Type</source>
-        <translation>Typ</translation>
+        <translation>Eintippen</translation>
     </message>
     <message>
         <location line="-1853" />
@@ -4627,7 +4631,7 @@
     <message>
         <location line="+13" />
         <source>Journal (Ctrl+Shift+A)</source>
-        <translation>Journal (Ctrl+Shift+A)</translation>
+        <translation>Journal (Strg+Shift+A)</translation>
     </message>
     <message>
         <location line="+681" />
@@ -4723,7 +4727,7 @@
     <message>
         <location line="+399" />
         <source>Generated passwords (Ctrl+P)</source>
-        <translation>Generierte Passwörter (Ctrl+P)</translation>
+        <translation>Generierte Passwörter (Strg+P)</translation>
     </message>
     <message>
         <location line="+3" />
@@ -4733,7 +4737,7 @@
     <message>
         <location line="+1" />
         <source>Import and export (Ctrl+I)</source>
-        <translation>Import und Export (Ctrl+I)</translation>
+        <translation>Import und Export (Strg+I)</translation>
     </message>
     <message>
         <location line="-3" />

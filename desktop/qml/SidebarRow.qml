@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtQuick.Window
+import "Groups.js" as Groups
 
 Rectangle {
     id: sectionRow
@@ -23,7 +24,7 @@ Rectangle {
     Accessible.checkable: true
     Accessible.checked: current
     Accessible.selected: current
-    Accessible.description: keys
+    Accessible.description: Groups.shownKeys(keys)
     Accessible.onPressAction: bar.main.selectSection(name)
     Keys.onReturnPressed: bar.main.selectSection(name)
     Keys.onEnterPressed: bar.main.selectSection(name)

@@ -769,7 +769,7 @@ Window {
                 searchText = ""
                 currentGroup = ""
             }
-            passwords.scrollToEntry(filtered().findIndex(entry => entry.path === saved))
+            passwords.showEntryClear(filtered().findIndex(entry => entry.path === saved))
         }
         if (currentGroup.length > 0 || searchText.trim().length > 0) {
             pruneSelection()

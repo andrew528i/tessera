@@ -31,6 +31,13 @@ Item {
         entryList.forceLayout()
         entryList.positionViewAtIndex(index, ListView.Contain)
     }
+    function showEntryClear(index) {
+        entryList.forceLayout()
+        const top = entryList.originY + index * rowStep
+        if (index >= 0 && (top < entryList.contentY || top + 2 * rowStep > entryList.contentY + entryList.height)) {
+            entryList.positionViewAtIndex(index, ListView.Center)
+        }
+    }
     function typeToSearch(event) {
         const typed = event.text
         const modified = (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) !== 0

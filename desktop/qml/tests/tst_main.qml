@@ -4864,6 +4864,10 @@ TestCase {
         verify(row !== null && row.selected, "the row is there")
         const top = row.mapToItem(list, 0, 0).y
         verify(top >= 0 && top + row.height <= list.height, "and in sight: " + top)
+        main.mutationFinished("Saved to Tessera · Site 150 new")
+        settle()
+        verify(row.mapToItem(null, 0, row.height).y <= named("messageBanners").mapToItem(null, 0, 0).y, "the message about the saving does not cover it")
+        main.showMessage("", false)
     }
 
     function test_the_generate_button_fills_the_password_in_the_chosen_style() {

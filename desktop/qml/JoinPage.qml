@@ -163,7 +163,7 @@ Item {
                     objectName: "joinInstruction"
                     visible: page.stage === "waiting" || page.stage === "starting"
                     Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignHCenter
+                    horizontalAlignment: page.embedded ? Text.AlignLeft : Text.AlignHCenter
                     wrapMode: Text.WordWrap
                     text: qsTr("On your phone or another device that already has your vault, open Devices, choose Add a device and scan this code.")
                     color: theme.windowText
@@ -174,7 +174,7 @@ Item {
                     objectName: "joinNote"
                     visible: text.length > 0
                     Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignHCenter
+                    horizontalAlignment: page.embedded ? Text.AlignLeft : Text.AlignHCenter
                     wrapMode: Text.WordWrap
                     text: page.join.note === "declined" ? qsTr("The other device did not add this computer. To try again, scan the new code.")
                         : page.join.note === "lost" ? qsTr("The connection was lost before your vault arrived. Scan the new code to try again.")

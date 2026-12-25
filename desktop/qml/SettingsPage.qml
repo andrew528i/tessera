@@ -332,7 +332,7 @@ Item {
                     iconName: "check"
                     text: qsTr("Show next steps")
                     trailing: ""
-                    onClicked: { main.api.showSetup(); main.openSection("passwords") }
+                    onClicked: { main.api.showSetup(); main.selectSection("passwords") }
                 }
                 SettingsDivider {}
                 SettingsActionRow {

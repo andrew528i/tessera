@@ -1542,7 +1542,7 @@ Window {
     function userActivity() { if (api && api.touch) api.touch() }
     property bool temporaryListen: false
     function openBrowsers() {
-        openSection("settings")
+        selectSection("settings")
         settingsPage.browsersOpen = true
     }
 

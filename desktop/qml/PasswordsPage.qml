@@ -40,12 +40,12 @@ Item {
     }
     function nextStep(id) {
         if (id === "phone") {
-            main.openSection("devices")
+            main.selectSection("devices")
             main.openAddDevice()
         } else if (id === "browser") {
             main.openBrowsers()
         } else if (id === "import") {
-            main.openSection("importExport")
+            main.selectSection("importExport")
         } else if (id === "shortcut") {
             main.api.setShortcut(setupCard.shortcutText)
         } else if (id === "autostart") {

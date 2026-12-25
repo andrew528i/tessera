@@ -2004,6 +2004,26 @@ TestCase {
         verify(fake.last("markBackgroundNotified") !== null)
     }
 
+    function test_next_steps_lead_to_the_page_of_each_step() {
+        fake.prefs = Object.assign({}, fake.prefs, { "setupDone": false, "shortcutState": "off", "shortcutReason": "", "autostart": false, "autostartManaged": false })
+        fake.commit()
+        main.setEntries([], [])
+        fake.screenReady("browsers", "[]")
+        for (const [step, section] of [["phone", "devices"], ["browser", "settings"], ["import", "importExport"]]) {
+            main.selectSection("passwords")
+            settle()
+            press("nextStepAction:" + step)
+            settle()
+            compare(main.section, section, step)
+            compare(fake.last("openMain"), ["openMain", section], step)
+        }
+        main.selectSection("passwords")
+        settle()
+        press("nextStepAction:phone")
+        verify(main.addDeviceOpen, "the code for the phone opens at once")
+        main.closeAddDevice(true)
+    }
+
     function test_next_steps_card_offers_each_step_once_in_plain_words() {
         fake.prefs = Object.assign({}, fake.prefs, { "setupDone": false, "shortcutState": "off", "shortcutReason": "", "autostart": false, "autostartManaged": false })
         fake.commit()

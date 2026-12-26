@@ -175,7 +175,7 @@ class InteractionsTest {
         compose.onNodeWithTag("lock").performClick()
         waitFor("password")
         compose.onNodeWithTag("password").performTextInput("not the password")
-        compose.onNodeWithTag("unlock").performClick()
+        compose.onNodeWithTag("password").performImeAction()
         waitFor("unlockError")
         compose.onNodeWithTag("password").performTextInput("x")
         compose.waitUntil(5_000) { !compose.exists("unlockError") }

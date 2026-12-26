@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
@@ -138,7 +139,7 @@ class Integration5rHiddenShotsTest {
             waitFor("password")
             capture(folder, "unlock")
             compose.onNodeWithTag("password").performTextInput(hidden)
-            compose.onNodeWithTag("unlock").performClick()
+            compose.onNodeWithTag("password").performImeAction()
             waitFor("entries")
             assertTrue("the hidden space opens with its password", app.vault.isHidden())
             compose.onNodeWithTag("lock").performClick()

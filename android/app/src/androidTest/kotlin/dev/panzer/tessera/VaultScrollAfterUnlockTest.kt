@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.printToString
@@ -123,7 +124,7 @@ class VaultScrollAfterUnlockTest {
     private fun unlockWithPassword() {
         waitFor("password")
         compose.onNodeWithTag("password").performTextInput(password!!)
-        compose.onNodeWithTag("unlock").performClick()
+        compose.onNodeWithTag("password").performImeAction()
         waitFor("entries")
     }
 

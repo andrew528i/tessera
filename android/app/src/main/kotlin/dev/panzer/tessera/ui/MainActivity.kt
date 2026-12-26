@@ -104,9 +104,11 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import uniffi.tessera.Kind
 
+data class Opening(val route: String, val space: String? = null)
+
 class MainActivity : FragmentActivity() {
     private var pairingLink by mutableStateOf<String?>(null)
-    private var opening by mutableStateOf<String?>(null)
+    private var opening by mutableStateOf<Opening?>(null)
     private val veil = Veil()
     private val askNetwork = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (!granted) lifecycleScope.launch { TesseraApplication.of(this@MainActivity).settings.decline(setOf(Prompts.NETWORK)) }
@@ -179,14 +181,15 @@ class MainActivity : FragmentActivity() {
     private fun link(intent: Intent?): String? =
         intent?.data?.takeIf { it.scheme == "tessera" && it.host == "pair" }?.toString()
 
-    private fun route(intent: Intent?): String? = when {
+    private fun route(intent: Intent?): Opening? = when {
         intent == null -> null
-        intent.action == NEW_LOGIN -> "new/${Kind.LOGIN.name}"
-        else -> TesseraFile.incoming(intent)?.let { TesseraFile.route(it) } ?: intent.getStringExtra(OPEN_ITEM)?.let { "item/$it" }
+        intent.action == NEW_LOGIN -> Opening("new/${Kind.LOGIN.name}")
+        intent.action == OPEN_CHOSEN -> TesseraApplication.of(this).takeChosen()
+        else -> TesseraFile.incoming(intent)?.let { Opening(TesseraFile.route(it)) }
     }
 
     companion object {
-        const val OPEN_ITEM = "dev.panzer.tessera.OPEN_ITEM"
+        const val OPEN_CHOSEN = "dev.panzer.tessera.OPEN_CHOSEN"
         const val NEW_LOGIN = "dev.panzer.tessera.NEW_LOGIN"
     }
 }
@@ -206,7 +209,7 @@ private fun Screen(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Root(activity: FragmentActivity, pairingLink: String?, opening: String?, onOpened: () -> Unit) {
+private fun Root(activity: FragmentActivity, pairingLink: String?, opening: Opening?, onOpened: () -> Unit) {
     val vault = TesseraApplication.of(activity).vault
     val stage by vault.stage.collectAsStateWithLifecycle()
     val unlock by vault.unlock.collectAsStateWithLifecycle()
@@ -229,7 +232,7 @@ private fun Root(activity: FragmentActivity, pairingLink: String?, opening: Stri
 }
 
 @Composable
-private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () -> Unit) {
+private fun Unlocked(activity: FragmentActivity, opening: Opening?, onOpened: () -> Unit) {
     val app = TesseraApplication.of(activity)
     val navigation = rememberNavController()
     val snackbar = remember { SnackbarHostState() }
@@ -259,10 +262,11 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
         )
     }
     val openFresh: (String) -> Unit = { id -> freshOpen.start(id) }
-    val pending = app.pendingRoute
+    val space = remember { app.vault.space }
+    val pending = app.awaited(space)
     LaunchedEffect(pending) {
         if (pending != null) {
-            app.pendingRoute = null
+            app.arrived(space)
             navigation.navigate(pending)
         }
     }
@@ -503,8 +507,10 @@ private fun Unlocked(activity: FragmentActivity, opening: String?, onOpened: () 
         }
         LaunchedEffect(opening) {
             opening?.let {
-                if (it.startsWith("item/")) runCatching { app.vault.preloadItem(it.removePrefix("item/")) }
-                navigation.navigate(it) { popUpTo("vault") }
+                if (it.space == null || it.space == space) {
+                    if (it.route.startsWith("item/")) runCatching { app.vault.preloadItem(it.route.removePrefix("item/")) }
+                    navigation.navigate(it.route) { popUpTo("vault") }
+                }
                 onOpened()
             }
         }

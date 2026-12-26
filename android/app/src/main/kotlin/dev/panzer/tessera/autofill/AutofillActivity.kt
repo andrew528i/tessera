@@ -805,7 +805,7 @@ class AutofillActivity : SheetActivity() {
         fun pick(result: SaveDestination) {
             chosen = result
             picking = false
-            if (result is SaveDestination.New) lifecycleScope.launch(Dispatchers.Main.immediate) { app.settings.setSaveGroup(result.groupId) }
+            if (result is SaveDestination.New && !vault.isHidden()) lifecycleScope.launch(Dispatchers.Main.immediate) { app.settings.setSaveGroup(result.groupId) }
         }
         if (creatingGroup) {
             val veil = remember { Veil() }

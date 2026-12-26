@@ -9,6 +9,7 @@ import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.longClick
@@ -35,6 +36,7 @@ import androidx.test.uiautomator.Until
 import androidx.work.WorkManager
 import dev.panzer.tessera.autofill.RecentLogins
 import dev.panzer.tessera.autofill.Target
+import dev.panzer.tessera.autofill.TesseraAutofillService
 import dev.panzer.tessera.data.Addresses
 import dev.panzer.tessera.data.Clipboard
 import dev.panzer.tessera.data.Diagnostics
@@ -45,6 +47,7 @@ import dev.panzer.tessera.data.Vault
 import dev.panzer.tessera.ui.MainActivity
 import java.io.File
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -497,6 +500,73 @@ class HiddenSpaceTest {
     }
 
     private fun heldUsers(): Int = app.vault.entries.value.count { it.username == "held-user" }
+
+    private fun open(password: String) {
+        waitFor("password")
+        type("password", password)
+        compose.onNodeWithTag("password").performImeAction()
+        compose.waitUntil(60_000) { compose.exists("search") || compose.exists("edit:title") }
+    }
+
+    private fun editorOpens(): Boolean = runCatching { compose.waitUntil(3_000) { compose.exists("edit:title") } }.isSuccess
+
+    private fun startLogin(title: String) {
+        compose.onNodeWithTag("add").performClick()
+        waitFor("kind:Login")
+        compose.onNodeWithTag("kind:Login").performClick()
+        waitFor("edit:title")
+        type("edit:title", title)
+    }
+
+    @Test
+    fun whatWasTypedInOneSpaceComesBackOnlyThere() {
+        fresh(ordinary)
+        createFromUi(ordinary, hidden)
+        compose.onNodeWithTag("lock").performClick()
+        open(hidden)
+        compose.onNodeWithTag("search").performTextInput("quiet-search-73")
+        startLogin("quiet-draft-73")
+        compose.runOnUiThread { app.vault.lock() }
+
+        open(ordinary)
+        assertFalse("the ordinary space opens no editor of the hidden one", editorOpens())
+        assertEquals("the ordinary space shows no search of the hidden one", "", app.filters.query.value)
+        compose.onNodeWithTag("search").performTextInput("plain-search-73")
+        startLogin("plain-draft-73")
+        compose.runOnUiThread { app.vault.lock() }
+
+        open(hidden)
+        waitFor("edit:title")
+        compose.onNodeWithTag("edit:title").assertTextContains("quiet-draft-73")
+        assertEquals("the hidden space shows no search of the ordinary one", "", app.filters.query.value)
+        compose.runOnUiThread { app.vault.lock() }
+
+        open(ordinary)
+        waitFor("edit:title")
+        compose.onNodeWithTag("edit:title").assertTextContains("plain-draft-73")
+        leaveFresh(ordinary)
+    }
+
+    @Test
+    fun aHiddenSpaceLeavesNoOpenScreenNoticeOrLoginBehind() {
+        fresh(ordinary)
+        createFromUi(ordinary, hidden)
+        runBlocking { app.settings.setSaveGroup("a-group-of-another-space") }
+        compose.onNodeWithTag("lock").performClick()
+        unlockUi(hidden, hiddenSpace = true)
+        val id = runBlocking { app.vault.create(Kind.LOGIN, login("quiet-entry-73", "quietuser", "quietpass"), null) }
+        waitFor("entry:quiet-entry-73")
+        startLogin("quiet-draft-74")
+
+        compose.runOnUiThread { app.scope.launch { app.vault.unlock(ordinary) } }
+        compose.waitUntil(60_000) { !app.vault.isHidden() }
+        val left = runCatching { compose.waitUntil(10_000) { compose.exists("search") && !compose.exists("edit:title") } }.isSuccess
+        assertTrue("an editor of the hidden space does not stay on the screen when another space opens", left)
+        assertEquals("a group that is not here is not kept as the place for saves", "", runBlocking { app.settings.values.first().saveGroup })
+        TesseraAutofillService.rememberLogin(app.vault, Target(null, target), id)
+        assertEquals("a login filled from the hidden space is not remembered here", null, RecentLogins.recall(Target(null, target)))
+        leaveFresh(ordinary)
+    }
 
     @Test
     fun aLockedSaveAfterARestartAsksInWhicheverSpaceOpens() {

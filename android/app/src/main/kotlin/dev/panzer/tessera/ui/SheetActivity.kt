@@ -129,8 +129,9 @@ abstract class SheetActivity : FragmentActivity() {
         setResult(RESULT_CANCELED)
         setContent {
             val settings by app.settings.values.collectAsStateWithLifecycle(AppSettings())
-            LaunchedEffect(settings.secureScreen) {
-                if (settings.secureScreen) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            val hiddenInfo by app.vault.hiddenInfo.collectAsStateWithLifecycle()
+            LaunchedEffect(settings.secureScreen, hiddenInfo != null) {
+                if (settings.secureScreen || hiddenInfo != null) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
             LaunchedEffect(Unit) { start() }

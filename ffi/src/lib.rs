@@ -1491,6 +1491,10 @@ impl Tessera {
         lock(&self.vault).as_ref().is_some_and(|vault| vault.space() == tessera_core::Space::Hidden)
     }
 
+    pub fn hidden_space(&self) -> Option<String> {
+        lock(&self.vault).as_ref()?.hidden_root().map(|root| root.to_string())
+    }
+
     pub fn backup_created(&self, backup: Vec<u8>) -> Outcome<u64> {
         Ok(backup::info(&backup)?.created)
     }

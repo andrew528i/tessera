@@ -17,10 +17,13 @@ import dev.panzer.tessera.data.DEFAULT_LOCK_AFTER
 import dev.panzer.tessera.data.Diagnostics
 import dev.panzer.tessera.data.GeneratedPasswords
 import dev.panzer.tessera.data.LockedSaves
+import dev.panzer.tessera.data.ORDINARY_SPACE
 import dev.panzer.tessera.data.Settings
 import dev.panzer.tessera.data.Vault
 import dev.panzer.tessera.data.minutes
 import dev.panzer.tessera.ui.ListFilters
+import dev.panzer.tessera.ui.Opening
+import dev.panzer.tessera.ui.screens.EditDrafts
 import uniffi.tessera.LockAfter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +50,8 @@ class TesseraApplication : Application() {
     val filters = ListFilters()
     var expectingReturn = false
     var pendingRoute: String? = null
+    private val hiddenRoutes = mutableMapOf<String, String>()
+    private var chosen: Opening? = null
     private var leftAt = 0L
     internal var clock: () -> Long = SystemClock::elapsedRealtime
     internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -62,6 +67,8 @@ class TesseraApplication : Application() {
         locked = LockedSaves(this)
         vault = Vault(this, settings, index, generated, locked)
         vault.clock = { clock() }
+        vault.spaceOpened = filters::opened
+        vault.vaultLeft = ::forgetVault
         biometric = Biometric(this)
         background = Background(this, settings, vault)
         background.start(scope)
@@ -130,6 +137,29 @@ class TesseraApplication : Application() {
         if (vault.isUiUnlocked()) vault.noteUse()
         expectingReturn = false
         leftAt = 0
+    }
+
+    fun comeBack(space: String, route: String) {
+        if (space == ORDINARY_SPACE) pendingRoute = route else hiddenRoutes[space] = route
+    }
+
+    fun awaited(space: String): String? = if (space == ORDINARY_SPACE) pendingRoute else hiddenRoutes[space]
+
+    fun arrived(space: String) {
+        if (space == ORDINARY_SPACE) pendingRoute = null else hiddenRoutes.remove(space)
+    }
+
+    fun choose(id: String) {
+        chosen = Opening("item/$id", vault.space)
+    }
+
+    fun takeChosen(): Opening? = chosen.also { chosen = null }
+
+    private fun forgetVault() {
+        EditDrafts.clear()
+        pendingRoute = null
+        hiddenRoutes.clear()
+        chosen = null
     }
 
     suspend fun reset(password: String) = withContext(NonCancellable) {

@@ -2610,3 +2610,18 @@ fn a_hidden_locked_save_aimed_at_an_ordinary_login_becomes_a_new_hidden_login() 
         ordinary_untouched(&fixture.path);
     }
 }
+
+#[test]
+fn every_hidden_space_is_told_apart_and_the_ordinary_one_has_no_mark() {
+    let (fixture, mut vault) = fixture(Some(HIDDEN));
+    assert_eq!(vault.hidden_root(), None, "the ordinary space says nothing about hidden ones");
+    let other = b"another secret battery";
+    vault.create_hidden_space(ORDINARY, other).unwrap();
+    assert_eq!(vault.hidden_root(), None);
+    drop(vault);
+    let mark = |password: &[u8]| Vault::unlock(&fixture.path, password).unwrap().hidden_root();
+    let first = mark(HIDDEN);
+    assert!(first.is_some());
+    assert_eq!(mark(HIDDEN), first, "the mark stays the same from one unlock to the next");
+    assert_ne!(mark(other), first);
+}

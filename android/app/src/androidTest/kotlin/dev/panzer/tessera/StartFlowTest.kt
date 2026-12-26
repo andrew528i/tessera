@@ -28,6 +28,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import uniffi.tessera.FieldValue
 import uniffi.tessera.Kind
@@ -36,8 +37,10 @@ import uniffi.tessera.Tessera
 
 @RunWith(AndroidJUnit4::class)
 class StartFlowTest {
+    private val compose = createAndroidComposeRule<MainActivity>()
+
     @get:Rule
-    val compose = createAndroidComposeRule<MainActivity>()
+    val rules: RuleChain = RuleChain.outerRule(ServiceOff()).around(compose)
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val app = context.applicationContext as TesseraApplication

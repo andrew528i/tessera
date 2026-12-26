@@ -143,7 +143,7 @@ class Wave7W5ShotsTest {
             waitFor("billing")
             compose.onNodeWithTag("billing").performScrollTo()
             capture(folder, "card-billing-details")
-            compose.onNodeWithTag("edit").performClick()
+            compose.onNodeWithTag("edit").performScrollTo().performClick()
             waitFor("billingToggle")
             compose.onNodeWithTag("edit:card.billing.country").performScrollTo()
             capture(folder, "card-billing-editor")

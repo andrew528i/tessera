@@ -122,6 +122,14 @@ class Wave6A2ShotsTest {
         assertTrue("cannot write $name", shell("ls $root/$folder/$name.png").contains(name))
     }
 
+    private fun hideKeyboard() {
+        val shown = { shell("dumpsys input_method").contains("mInputShown=true") }
+        if (shown()) {
+            device.pressBack()
+            compose.waitUntil(10_000) { !shown() }
+        }
+    }
+
     private fun clickScrolled(tag: String) {
         waitFor(tag)
         compose.onNodeWithTag(tag).performScrollTo().performClick()
@@ -157,6 +165,7 @@ class Wave6A2ShotsTest {
             compose.onNodeWithTag("groupName").performTextClearance()
             waitFor("groupNameReason")
             capture(folder, "04-new-group-reason")
+            hideKeyboard()
             device.pressBack()
             waitGone("groupName")
             device.pressBack()

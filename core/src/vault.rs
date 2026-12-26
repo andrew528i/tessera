@@ -1921,11 +1921,18 @@ impl Vault {
             return Ok(0);
         }
         self.write(|batch| {
+            let mut purged = 0;
             for id in &expired {
-                let item = batch.load(*id)?;
-                batch.purge(item)?;
+                let item = match batch.load(*id) {
+                    Err(Error::NotFound) => continue,
+                    item => item?,
+                };
+                if item.trashed_at().is_some_and(|at| now.saturating_sub(at) >= TRASH_MILLIS) {
+                    batch.purge(item)?;
+                    purged += 1;
+                }
             }
-            Ok(expired.len())
+            Ok(purged)
         })
     }
 
@@ -2398,6 +2405,13 @@ impl Vault {
                     existing_group: existing.group.clone(),
                     changed_fields: changed_names(&fields, &existing.fields),
                 }
+            } else if let Some(existing) = backup_id.and_then(|id| index.in_trash(id)) {
+                RowStatus::Update {
+                    existing_id: existing.id,
+                    existing_title: existing.title.clone(),
+                    existing_group: existing.group.clone(),
+                    changed_fields: changed_names(&fields, &existing.fields),
+                }
             } else {
                 RowStatus::New
             };
@@ -2538,13 +2552,14 @@ impl Vault {
                             item.format = crate::format::CURRENT;
                             item.keep_options_for_kind();
                             localize(batch, &state, &mut item)?;
+                            item.id = living_id(item.id, &state.gone);
                             if let Some(group) = placement_group(batch, placement, draft.group.as_deref(), &mut group_map, &mut created_groups, &mut target)? {
                                 item.set(field::GROUP, Some(group.to_string()), false, batch.stamp);
                                 used_groups.insert(group);
                             } else if !matches!(placement, Placement::KeepFolders) || draft.group.is_none() {
                                 item.set(field::GROUP, None, false, batch.stamp);
                             }
-                            copy_backup_files(batch, parsed.backup.as_ref().unwrap(), &item)?;
+                            renew_backup_files(batch, parsed.backup.as_ref().unwrap(), &mut item)?;
                             item.detect_markdown(batch.stamp);
                             let id = item.id;
                             taken.push((identity(&item), id));
@@ -2646,9 +2661,24 @@ impl Vault {
                         incoming.id = *existing_id;
                         copy_backup_files(batch, parsed.backup.as_ref().unwrap(), &incoming)?;
                         merged.merge(&incoming)?;
-                        if merged == current {
+                        let returns = current.trashed_at().is_some() && original.trashed_at().is_none();
+                        if merged == current && !returns {
                             skipped_copies += 1;
                             continue;
+                        }
+                        if returns {
+                            merged.set(field::TRASHED, None, false, batch.stamp);
+                            let grouped = merged.group().is_some_and(|group| batch.group(group).is_ok_and(|group| group.trashed_at().is_none()));
+                            if !grouped {
+                                let group = placement_group(batch, placement, draft.group.as_deref(), &mut group_map, &mut created_groups, &mut target)?;
+                                used_groups.extend(group);
+                                merged.set(field::GROUP, group.map(|id| id.to_string()), false, batch.stamp);
+                            }
+                            if taken.iter().any(|(known, _)| *known == identity(&merged)) {
+                                rename_entry(&mut merged, &taken, source, batch.stamp)?;
+                            }
+                            taken.push((identity(&merged), *existing_id));
+                            created_entries.push(*existing_id);
                         }
                         merged.detect_markdown(batch.stamp);
                         if let Some(version) = merged.history.iter().rev().find(|version| version.stamp == batch.stamp) {
@@ -2734,9 +2764,10 @@ impl Vault {
         }
         let to_trash = self.undo_entries(&action);
         let entries = to_trash.len();
+        let written = self.cache.get(&activity_id).map(|activity| activity.created);
         let edited = to_trash
             .iter()
-            .filter(|id| self.cache.get(id).is_some_and(|item| newest(item).is_some_and(|stamp| stamp > item.created)))
+            .filter(|id| self.cache.get(id).and_then(newest) > written)
             .count();
         let groups = self.undo_groups(&action, &to_trash).into_iter().map(|(_, name)| name).collect();
         let restored = action
@@ -2779,9 +2810,10 @@ impl Vault {
             return Ok(0);
         }
         let to_trash = self.undo_entries(&action);
+        let written = self.cache.get(&activity_id).map(|activity| activity.created);
         let edited = to_trash
             .iter()
-            .filter(|id| self.cache.get(id).is_some_and(|item| newest(item).is_some_and(|stamp| stamp > item.created)))
+            .filter(|id| self.cache.get(id).and_then(newest) > written)
             .count();
         let removed_groups = self.undo_groups(&action, &to_trash);
         let restores = action.restores.clone();
@@ -3127,7 +3159,7 @@ impl Vault {
         let foreign: Vec<Id> = self.foreign.iter().copied().collect();
         let tx = self.db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let mut recovered = 0;
-        for id in foreign {
+        for &id in &foreign {
             let rows = replica::siblings(&tx, id)?;
             let mut merged = merge_rows(&self.keys, rows.clone());
             if !merged.newer.is_empty() {
@@ -3165,8 +3197,14 @@ impl Vault {
             replica::store_version(&tx, &Version { id, vector, epoch: self.keys.epoch(), blob }, None)?;
             recovered += 1;
         }
-        for (orphan, _) in &orphans {
-            replica::forget_orphan(&tx, orphan)?;
+        let mut sealed = Vec::new();
+        for id in foreign {
+            sealed.extend(merge_rows(&self.keys, replica::siblings(&tx, id)?).unreadable);
+        }
+        for (orphan, keys) in &orphans {
+            if !sealed.iter().any(|row| matches!(keys.open_item(row.id, row.epoch, &row.blob), Ok(_) | Err(Error::Newer))) {
+                replica::forget_orphan(&tx, orphan)?;
+            }
         }
         tx.commit()?;
         self.invalidate();
@@ -3821,11 +3859,12 @@ fn save_in_batch(
         };
         let existing_item = batch.load(clash)?;
         let existing_candidate = candidate_of(&existing_item);
+        let port = request.target.origin.as_deref().and_then(crate::site::port).map(|port| format!(":{port}")).unwrap_or_default();
         let place = request
             .target
             .domain
             .as_deref()
-            .map(|domain| domain.strip_prefix("www.").unwrap_or(domain).to_owned())
+            .map(|domain| format!("{}{port}", domain.strip_prefix("www.").unwrap_or(domain)))
             .or_else(|| request.target.package.clone());
         let ours = crate::save::belongs(&existing_candidate, &request.target)
             || existing_item.value(field::URLS).is_none_or(|urls| urls.lines().all(|line| line.trim().is_empty()));
@@ -4085,6 +4124,8 @@ struct PreviewIndex {
     by_match: HashMap<MatchKey, usize>,
     by_content: HashMap<Content, usize>,
     by_id: HashMap<Id, usize>,
+    trashed: HashMap<Id, PreviewEntry>,
+    gone: BTreeSet<Id>,
 }
 
 impl PreviewIndex {
@@ -4092,46 +4133,46 @@ impl PreviewIndex {
         let groups: HashMap<Id, String> = live_groups(cache)
             .map(|group| (group.id, group.value(field::TITLE).unwrap_or_default().to_owned()))
             .collect();
-        let mut entries = Vec::new();
-        for item in cache.values().filter(|item| is_entry(item)) {
-            let fields = item
-                .fields
-                .iter()
-                .filter(|(name, _)| name.as_str() != field::GROUP && name.as_str() != field::TRASHED)
-                .filter_map(|(name, field)| {
-                    field
-                        .value
-                        .as_ref()
-                        .map(|value| (name.clone(), (value.clone(), field.protected || is_secret_field(name))))
-                })
-                .collect();
-            entries.push(PreviewEntry {
-                id: item.id,
-                kind: item.kind,
-                title: item.value(field::TITLE).unwrap_or_default().to_owned(),
-                group: item.group().and_then(|id| groups.get(&id)).cloned().unwrap_or_default(),
-                fields,
-                content: content(item),
-            });
-        }
-        let mut by_match = HashMap::new();
-        let mut by_content = HashMap::new();
-        let mut by_id = HashMap::new();
-        for (index, entry) in entries.iter().enumerate() {
+        let entry = |item: &Item| PreviewEntry {
+            id: item.id,
+            kind: item.kind,
+            title: item.value(field::TITLE).unwrap_or_default().to_owned(),
+            group: item.group().and_then(|id| groups.get(&id)).cloned().unwrap_or_default(),
+            fields: item.content().into_iter().map(|(name, value)| (name.clone(), (value.value.clone(), value.protected || is_secret_field(&name)))).collect(),
+            content: content(item),
+        };
+        let origin = |item: &Item| item.value(field::SOURCE).and_then(|source| source.parse().ok()).unwrap_or(item.id);
+        let mut index = Self {
+            entries: Vec::new(),
+            by_match: HashMap::new(),
+            by_content: HashMap::new(),
+            by_id: HashMap::new(),
+            trashed: HashMap::new(),
+            gone: cache.values().filter(|item| item.is_purged()).map(|item| item.id).collect(),
+        };
+        for item in cache.values().filter(|item| item.kind != Kind::Group && !item.kind.is_record() && !item.is_purged()) {
+            let entry = entry(item);
+            if !is_entry(item) {
+                index.trashed.insert(origin(item), entry);
+                continue;
+            }
+            let slot = index.entries.len();
             for key in match_keys(entry.kind, &entry.fields) {
-                by_match.entry(key).or_insert(index);
+                index.by_match.entry(key).or_insert(slot);
             }
-            by_content.entry(entry.content).or_insert(index);
-            by_id.insert(entry.id, index);
-            if let Some(source) = entry.fields.get(field::SOURCE).and_then(|(source, _)| source.parse().ok()) {
-                by_id.insert(source, index);
-            }
+            index.by_content.entry(entry.content).or_insert(slot);
+            index.by_id.insert(origin(item), slot);
+            index.entries.push(entry);
         }
-        Self { entries, by_match, by_content, by_id }
+        index
     }
 
     fn by_id(&self, id: Id) -> Option<&PreviewEntry> {
-        self.by_id.get(&id).map(|index| &self.entries[*index])
+        self.by_id.get(&living_id(id, &self.gone)).map(|index| &self.entries[*index])
+    }
+
+    fn in_trash(&self, id: Id) -> Option<&PreviewEntry> {
+        self.trashed.get(&living_id(id, &self.gone))
     }
 }
 
@@ -4307,6 +4348,39 @@ fn copy_backup_files(batch: &mut Batch<'_>, backup: &backup::Backup, item: &Item
         }
     }
     Ok(())
+}
+
+fn renew_backup_files(batch: &mut Batch<'_>, backup: &backup::Backup, item: &mut Item) -> Result<()> {
+    let files: Vec<Id> = item.live_attachments().map(|(id, _)| *id).collect();
+    for old in files {
+        let mut id = old;
+        while replica::load_blob(&batch.tx, id)?.is_some_and(|row| row.deleted) {
+            id = next_life(id);
+        }
+        if let Some(attachment) = item.attachments.remove(&old) {
+            item.attachments.insert(id, attachment);
+        }
+        if replica::load_blob(&batch.tx, id)?.is_none()
+            && let Some(data) = backup.file(old)
+        {
+            batch.put_blob(id, data)?;
+        }
+    }
+    Ok(())
+}
+
+fn next_life(id: Id) -> Id {
+    let digest = digest::digest(&digest::SHA256, &[b"tessera restored".as_slice(), id.as_bytes()].concat());
+    let mut next = Id::default();
+    next.0.copy_from_slice(&digest.as_ref()[..ID_LEN]);
+    next
+}
+
+fn living_id(mut id: Id, gone: &BTreeSet<Id>) -> Id {
+    while gone.contains(&id) {
+        id = next_life(id);
+    }
+    id
 }
 
 fn restore(item: &mut Item, fields: &BTreeMap<String, crate::item::Value>, options: Option<&BTreeMap<String, String>>, stamp: Stamp) {
@@ -4537,7 +4611,7 @@ fn content(item: &Item) -> Content {
     let values: BTreeMap<&str, &str> = item
         .fields
         .iter()
-        .filter(|(name, _)| name.as_str() != field::GROUP && name.as_str() != field::TRASHED)
+        .filter(|(name, _)| !crate::item::is_meta_field(name))
         .filter_map(|(name, value)| value.value.as_deref().map(|value| (name.as_str(), value)))
         .collect();
     let canonical = Zeroizing::new(serde_json::to_vec(&(item.kind, values)).unwrap_or_default());
@@ -5237,6 +5311,107 @@ mod tests {
         assert_eq!(vault.recover(loser_password).unwrap(), 0, "the unknown record recovers nothing and blocks nothing");
         assert!(!vault.needs_recovery().unwrap());
         assert_eq!(vault.entries().unwrap().len(), 1, "the login is still there");
+    }
+
+    #[test]
+    fn the_monthly_cleaning_spares_an_entry_restored_while_it_waits() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut vault = Vault::create(&directory.path().join("replica.db"), b"password", test_kdf()).unwrap();
+        let id = login(&mut vault, "Restored", "secret");
+        vault.trash_item(id).unwrap();
+        vault.refresh().unwrap();
+        let mut other = vault.fork().unwrap();
+        let (ready, waiting) = std::sync::mpsc::channel();
+        let restoring = std::thread::spawn(move || {
+            other
+                .write(|batch| {
+                    let mut item = batch.load(id)?;
+                    item.set(field::TRASHED, None, false, batch.stamp);
+                    batch.save(item)?;
+                    ready.send(()).unwrap();
+                    std::thread::sleep(std::time::Duration::from_secs(2));
+                    Ok(())
+                })
+                .unwrap();
+        });
+        waiting.recv().unwrap();
+        assert_eq!(vault.purge_expired(now_millis() + 2 * TRASH_MILLIS).unwrap(), 0);
+        restoring.join().unwrap();
+        vault.invalidate();
+        assert_eq!(vault.entries().unwrap().iter().map(|item| item.id).collect::<Vec<_>>(), [id]);
+    }
+
+    #[test]
+    fn a_login_of_another_port_is_never_updated() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut vault = Vault::create(&directory.path().join("replica.db"), b"password", test_kdf()).unwrap();
+        let fields = [Change::set(field::TITLE, "Router"), Change::set(field::USERNAME, "admin"), Change::secret(field::PASSWORD, "router-secret"), Change::set(field::URLS, "http://192.168.1.5:9090")];
+        let router = vault.create_item(Kind::Login, &fields).unwrap();
+        let request = SaveRequest {
+            target: save::Target { domain: Some("192.168.1.5".into()), origin: Some("http://192.168.1.5:8080".into()), ..save::Target::default() },
+            title: "192.168.1.5".into(),
+            username: Some("admin".into()),
+            password: Zeroizing::new("camera-secret".into()),
+            current: None,
+            signup: false,
+            changing: false,
+            picked: None,
+            as_new: false,
+            group: None,
+            update: None,
+            id: None,
+        };
+        let outcome = vault.save_login(&request).unwrap();
+        assert!(outcome.created(), "{outcome:?}");
+        assert_eq!(vault.item(router).unwrap().value(field::PASSWORD), Some("router-secret"));
+        assert!(!vault.save_login(&request).unwrap().created(), "the same page finds its own login again");
+        for port in ["", ":8081", ":8082"] {
+            let mut next = request.clone();
+            next.target.origin = Some(format!("http://192.168.1.5{port}"));
+            assert!(vault.save_login(&next).unwrap().created(), "every service of one computer gets its own login: {port}");
+        }
+        assert_eq!(vault.entries().unwrap().len(), 5);
+        assert_eq!(vault.item(router).unwrap().value(field::PASSWORD), Some("router-secret"));
+    }
+
+    #[test]
+    fn the_lost_password_is_kept_while_an_entry_still_waits_for_it() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("replica.db");
+        let mut vault = Vault::create(&path, b"password", test_kdf()).unwrap();
+        let id = login(&mut vault, "Mail", "first");
+        let item = vault.item(id).unwrap().clone();
+        let device = vault.device().unwrap();
+        let base = vault.header().unwrap();
+        let keys = vault.keys().clone();
+        let (left, left_keys) = base.rekey(&keys, b"left", test_kdf()).unwrap();
+        let (right, right_keys) = base.rekey(&keys, b"right", test_kdf()).unwrap();
+        let left_wins = left.supersedes(&right);
+        let loser_password: &[u8] = if left_wins { b"right" } else { b"left" };
+        let (winner, loser, winner_keys, loser_keys) = if left_wins { (left, right, left_keys, right_keys) } else { (right, left, right_keys, left_keys) };
+        replica::adopt_header(&vault.db, &loser).unwrap();
+        replica::adopt_header(&vault.db, &winner).unwrap();
+        let mine = replica::siblings(&vault.db, id).unwrap()[0].vector.get(device);
+        let stamp = Stamp { millis: now_millis() + 1000, counter: 0, device: Id([5; ID_LEN]) };
+        let mut lost = item.clone();
+        lost.set(field::PASSWORD, Some("typed under the lost password".into()), true, stamp);
+        let mut future = item.clone();
+        future.format = crate::format::NEWEST_ITEM + 1;
+        for (blob, author) in [(loser_keys.seal_item(&lost).unwrap(), 5u8), (winner_keys.seal_item(&future).unwrap(), 6)] {
+            let vector = [(device, mine), (Id([author; ID_LEN]), 1)].into_iter().collect();
+            replica::store_version(&vault.db, &Version { id, vector, epoch: winner.epoch, blob }, None).unwrap();
+        }
+        let mut vault = Vault::with_keys(&path, winner_keys).unwrap();
+        assert!(vault.needs_recovery().unwrap());
+        assert_eq!(vault.recover(loser_password).unwrap(), 0, "an entry with a newer version waits for the update");
+        assert!(vault.needs_recovery().unwrap(), "what is still sealed keeps the way to open it");
+
+        let newer = replica::siblings(&vault.db, id).unwrap().into_iter().find(|row| row.vector.get(Id([6; ID_LEN])) > 0).unwrap();
+        vault.db.execute("DELETE FROM versions WHERE id = ?1 AND hash = ?2", rusqlite::params![id, newer.hash]).unwrap();
+        vault.invalidate();
+        assert_eq!(vault.recover(loser_password).unwrap(), 1);
+        assert_eq!(vault.item(id).unwrap().value(field::PASSWORD), Some("typed under the lost password"));
+        assert!(!vault.needs_recovery().unwrap());
     }
 
     #[test]

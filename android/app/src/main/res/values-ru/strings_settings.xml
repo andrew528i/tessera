@@ -371,14 +371,20 @@
     </plurals>
     <plurals name="import_added">
         <item quantity="one">%1$d запись добавлена</item>
+        <item quantity="few">%1$d записи добавлены</item>
+        <item quantity="many">%1$d записей добавлено</item>
         <item quantity="other">%1$d записей добавлено</item>
     </plurals>
     <plurals name="import_duplicates">
         <item quantity="one">%1$d дубликат пропущен</item>
+        <item quantity="few">%1$d дубликата пропущены</item>
+        <item quantity="many">%1$d дубликатов пропущено</item>
         <item quantity="other">%1$d дубликатов пропущено</item>
     </plurals>
     <plurals name="activity_undone_message">
         <item quantity="one">%1$d запись перемещена в корзину</item>
+        <item quantity="few">%1$d записи перемещены в корзину</item>
+        <item quantity="many">%1$d записей перемещено в корзину</item>
         <item quantity="other">%1$d записей перемещено в корзину</item>
     </plurals>
     <string name="import_section_conflicts">Конфликты</string>

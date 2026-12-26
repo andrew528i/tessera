@@ -1388,7 +1388,7 @@
     <message>
         <location line="-1" />
         <source>name or email</source>
-        <translation>Email или логин</translation>
+        <translation>Логин или email</translation>
     </message>
     <message>
         <location line="+5" />
@@ -1416,7 +1416,7 @@
     <message>
         <location line="+0" />
         <source>as printed on the card</source>
-        <translation>как напечатано на карте</translation>
+        <translation>Как на карте</translation>
     </message>
     <message>
         <location line="+4" />
@@ -1501,7 +1501,7 @@
     <message>
         <location line="+0" />
         <source>ssh-ed25519 AAAA…</source>
-        <translation>ssh-ed25519 АААА…</translation>
+        <translation>ssh-ed25519 AAAA…</translation>
     </message>
     <message>
         <location line="+3" />
@@ -1512,7 +1512,7 @@
     <message>
         <location line="+2" />
         <source>-----BEGIN OPENSSH PRIVATE KEY-----</source>
-        <translation>-----НАЧАТЬ ОТКРЫТЬ ЧАСТНЫЙ КЛЮЧ -----</translation>
+        <translation>-----BEGIN OPENSSH PRIVATE KEY-----</translation>
     </message>
     <message>
         <location line="+523" />
@@ -1544,7 +1544,7 @@
     <message>
         <location line="+0" />
         <source>Write anything</source>
-        <translation>Напишите что-нибудь</translation>
+        <translation>Любой текст</translation>
     </message>
     <message>
         <location line="+102" />
@@ -1575,7 +1575,7 @@
     <message>
         <location line="-55" />
         <source>Read a QR code from the screen</source>
-        <translation>Считайте QR-код с экрана</translation>
+        <translation>Считать QR-код с экрана</translation>
     </message>
     <message>
         <location line="-1678" />
@@ -1719,7 +1719,7 @@
         <location line="-51" />
         <location line="+58" />
         <source>Shows headings, lists and links.</source>
-        <translation>Показать заголовки, списки и ссылки.</translation>
+        <translation>Показывает заголовки, списки и ссылки.</translation>
     </message>
     <message>
         <location line="+9" />
@@ -1770,7 +1770,7 @@
     <message>
         <location line="+10" />
         <source>leave empty for an open network</source>
-        <translation>Оставьте пустым для открытой сети</translation>
+        <translation>Пусто для открытой сети</translation>
     </message>
     <message>
         <location line="-1367" />
@@ -1825,7 +1825,7 @@
     <message>
         <location line="-1432" />
         <source>if not the card holder</source>
-        <translation>если не владелец карты</translation>
+        <translation>Если не владелец карты</translation>
     </message>
     <message>
         <location line="+0" />
@@ -2016,12 +2016,12 @@
     <message>
         <location line="+127" />
         <source>Kept for %1 once you use it</source>
-        <translation>Сохраняется для %1 после его использования.</translation>
+        <translation>Останется для %1, когда вы его используете</translation>
     </message>
     <message>
         <location line="+0" />
         <source>Kept here once you use it</source>
-        <translation>Сохраняется здесь, когда вы его используете.</translation>
+        <translation>Останется здесь, когда вы его используете</translation>
     </message>
     <message>
         <location line="+13" />
@@ -2036,12 +2036,12 @@
     <message>
         <location line="+10" />
         <source>Type</source>
-        <translation>Тип</translation>
+        <translation>Напечатать</translation>
     </message>
     <message>
         <location line="+19" />
         <source>Kept, not saved yet</source>
-        <translation>Сохранено, еще не сохранено</translation>
+        <translation>Хранятся здесь, но ещё не в записях</translation>
     </message>
     <message>
         <location line="+67" />
@@ -2051,7 +2051,7 @@
     <message>
         <location line="+9" />
         <source>Enter or Delete forgets it, Esc keeps it</source>
-        <translation>Ввод или удаление забывает его, Esc сохраняет его.</translation>
+        <translation>Забыть? Enter: да, Esc: нет</translation>
     </message>
     <message>
         <location line="+0" />
@@ -2066,7 +2066,7 @@
     <message>
         <location line="+0" />
         <source>   Ctrl+H shows it</source>
-        <translation>   Ctrl+H показывает это</translation>
+        <translation>   Ctrl+H покажет его</translation>
     </message>
     <message>
         <location line="+10" />
@@ -2076,7 +2076,7 @@
     <message>
         <location line="+11" />
         <source>Forget</source>
-        <translation>Забудь</translation>
+        <translation>Забыть</translation>
     </message>
     <message>
         <location line="+0" />
@@ -2279,7 +2279,7 @@
     <message>
         <location line="+2" />
         <source>%1 d ago</source>
-        <translation>%1 д назад</translation>
+        <translation>%1 дн. назад</translation>
     </message>
 </context>
 <context>
@@ -2537,7 +2537,7 @@
         <location line="+87" />
         <location line="+75" />
         <source>%1 copied for 15 seconds.</source>
-        <translation>%1 копировался 15 секунд.</translation>
+        <translation>%1: скопировано на 15 секунд.</translation>
     </message>
     <message>
         <location line="-72" />
@@ -2927,7 +2927,7 @@
     <message>
         <location line="+0" />
         <source>%1 entries imported</source>
-        <translation>Импортировано %1 записей</translation>
+        <translation>Импортировано записей: %1</translation>
     </message>
     <message>
         <location line="+72" />
@@ -2972,7 +2972,7 @@
     <message>
         <location line="+18" />
         <source>Where do your passwords come from?</source>
-        <translation>Откуда ваши пароли?</translation>
+        <translation>Откуда перенести пароли?</translation>
     </message>
     <message>
         <location line="-1067" />
@@ -3054,7 +3054,7 @@
     <message>
         <location line="+0" />
         <source>the passkey key could not be converted</source>
-        <translation>не удалось преобразовать ключ passkey</translation>
+        <translation>не удалось преобразовать ключ доступа</translation>
     </message>
     <message>
         <location line="+4" />
@@ -3079,7 +3079,7 @@
     <message>
         <location line="+0" />
         <source>The icon is not imported</source>
-        <translation>Значок не импортирован</translation>
+        <translation>Значок не импортируется</translation>
     </message>
     <message>
         <location line="+0" />
@@ -3153,7 +3153,7 @@
     <message>
         <location line="+62" />
         <source>Where should the entries go?</source>
-        <translation>Куда разместить записи?</translation>
+        <translation>Куда поместить записи?</translation>
     </message>
     <message>
         <location line="+7" />
@@ -3207,7 +3207,7 @@
         <location line="-1184" />
         <location line="+1202" />
         <source>Key file</source>
-        <translation>Ключевой файл</translation>
+        <translation>Файл ключа</translation>
     </message>
     <message>
         <location line="+9" />
@@ -3887,7 +3887,7 @@
     <message>
         <location line="+1" />
         <source>Unlocked · not synced yet</source>
-        <translation>Разблокировано · еще не синхронизировано</translation>
+        <translation>Разблокировано · ещё не синхронизировано</translation>
     </message>
     <message>
         <location line="+1" />
@@ -3927,7 +3927,7 @@
     <message>
         <location line="+1" />
         <source>Open Tessera</source>
-        <translation>Открыть в Tessera</translation>
+        <translation>Открыть Tessera</translation>
     </message>
     <message>
         <location line="+1" />
@@ -3977,17 +3977,17 @@
     <message>
         <location line="+1" />
         <source>{n} h ago</source>
-        <translation>{n} ч. назад</translation>
+        <translation>{n} ч назад</translation>
     </message>
     <message>
         <location line="+1" />
         <source>{n} d ago</source>
-        <translation>{n} дней назад</translation>
+        <translation>{n} дн. назад</translation>
     </message>
     <message>
         <location line="-28" />
         <source>This computer has no vault yet</source>
-        <translation>На этом компьютере еще нет хранилища</translation>
+        <translation>На этом компьютере ещё нет хранилища</translation>
     </message>
     <message>
         <location line="+9" />
@@ -3997,7 +3997,7 @@
     <message>
         <location line="+12" />
         <source>Set up Tessera…</source>
-        <translation>Настройка Tessera…</translation>
+        <translation>Настроить Tessera…</translation>
     </message>
     <message>
         <location line="-16" />
@@ -4457,7 +4457,7 @@
         <location line="+173" />
         <location line="+36" />
         <source>Hotkeys</source>
-        <translation>Горячие клавиши</translation>
+        <translation>Сочетания клавиш</translation>
     </message>
     <message>
         <location line="-35" />
@@ -4480,7 +4480,7 @@
     <message>
         <location line="-83" />
         <source>Type password</source>
-        <translation>Введите пароль</translation>
+        <translation>Напечатать пароль</translation>
     </message>
     <message>
         <location line="+0" />
@@ -4490,27 +4490,27 @@
     <message>
         <location line="+0" />
         <source>value</source>
-        <translation>ценность</translation>
+        <translation>значение</translation>
     </message>
     <message>
         <location line="+3" />
         <source>Type number, expiry, CVV, holder, PIN</source>
-        <translation>Номер типа, срок действия, CVV, владелец, PIN-код</translation>
+        <translation>Номер, срок, CVV, владелец, PIN</translation>
     </message>
     <message>
         <location line="+1" />
         <source>Copy them instead</source>
-        <translation>Вместо этого скопируйте их</translation>
+        <translation>Копировать их</translation>
     </message>
     <message>
         <location line="+2" />
         <source>Type username</source>
-        <translation>Введите имя пользователя</translation>
+        <translation>Напечатать логин</translation>
     </message>
     <message>
         <location line="+1" />
         <source>Type TOTP</source>
-        <translation>Тип ТОТП</translation>
+        <translation>Напечатать код</translation>
     </message>
     <message>
         <location line="+2" />
@@ -4520,7 +4520,7 @@
     <message>
         <location line="+1" />
         <source>Copy TOTP</source>
-        <translation>Копировать TOTP</translation>
+        <translation>Копировать код</translation>
     </message>
     <message>
         <location line="+1" />
@@ -4583,7 +4583,7 @@
         <location line="+7" />
         <location line="+1854" />
         <source>Type</source>
-        <translation>Тип</translation>
+        <translation>Напечатать</translation>
     </message>
     <message>
         <location line="-1853" />
@@ -4606,7 +4606,7 @@
     <message>
         <location line="+1" />
         <source>Forget</source>
-        <translation>Забудь</translation>
+        <translation>Забыть</translation>
     </message>
     <message>
         <location line="+16" />
@@ -4657,7 +4657,7 @@
     <message>
         <location line="+2087" />
         <source>Copy instead</source>
-        <translation>Вместо этого скопируйте</translation>
+        <translation>Копировать</translation>
     </message>
     <message>
         <location line="-2084" />
@@ -4672,7 +4672,7 @@
     <message>
         <location line="+1" />
         <source>TOTP</source>
-        <translation>ТОТП</translation>
+        <translation>TOTP</translation>
     </message>
     <message>
         <location line="+3" />
@@ -4756,7 +4756,7 @@
     <message>
         <location line="+0" />
         <source>%1 matches in All groups</source>
-        <translation>%1 совпадает во всех группах</translation>
+        <translation>Совпадений во всех группах: %1</translation>
     </message>
     <message>
         <location line="+0" />
@@ -4767,17 +4767,17 @@
         <location line="+158" />
         <location line="+99" />
         <source>QR scanned. Select an entry and press Enter to add or replace its TOTP.</source>
-        <translation>QR-код отсканирован. Выберите запись и нажмите Enter, чтобы добавить или заменить ее TOTP.</translation>
+        <translation>QR-код отсканирован. Выберите запись и нажмите Enter, чтобы добавить или заменить её одноразовый код.</translation>
     </message>
     <message>
         <location line="+33" />
         <source>No code in the last 5 minutes</source>
-        <translation>Нет кода за последние 5 минут</translation>
+        <translation>За последние 5 минут кодов не было</translation>
     </message>
     <message>
         <location line="+202" />
         <source>This entry has no TOTP</source>
-        <translation>Эта запись не имеет TOTP</translation>
+        <translation>В этой записи нет одноразового кода</translation>
     </message>
     <message>
         <location line="+0" />
@@ -4787,7 +4787,7 @@
     <message>
         <location line="+18" />
         <source>This entry has no URL</source>
-        <translation>У этой записи нет URL-адреса</translation>
+        <translation>В этой записи нет сайта</translation>
     </message>
     <message>
         <location line="+318" />
@@ -4807,17 +4807,17 @@
     <message>
         <location line="+69" />
         <source>Press Ctrl+W again to throw this draft away</source>
-        <translation>Нажмите Ctrl+W еще раз, чтобы удалить этот черновик.</translation>
+        <translation>Нажмите Ctrl+W ещё раз, чтобы удалить этот черновик</translation>
     </message>
     <message>
         <location line="+5" />
         <source>Draft discarded</source>
-        <translation>Черновик отклонен</translation>
+        <translation>Черновик удалён</translation>
     </message>
     <message>
         <location line="+154" />
         <source>Entry saved</source>
-        <translation>Запись сохранена.</translation>
+        <translation>Запись сохранена</translation>
     </message>
     <message>
         <location line="+399" />
@@ -4837,7 +4837,7 @@
     <message>
         <location line="-3" />
         <source>Shortcuts (F1)</source>
-        <translation>Ярлыки (F1)</translation>
+        <translation>Сочетания клавиш (F1)</translation>
     </message>
     <message>
         <location line="+15" />
@@ -4847,12 +4847,12 @@
     <message>
         <location line="+38" />
         <source>This computer has no vault yet</source>
-        <translation>На этом компьютере еще нет хранилища</translation>
+        <translation>На этом компьютере ещё нет хранилища</translation>
     </message>
     <message>
         <location line="+15" />
         <source>Set up Tessera</source>
-        <translation>Настройка Tessera</translation>
+        <translation>Настроить Tessera</translation>
     </message>
     <message>
         <location line="+31" />
@@ -4907,7 +4907,7 @@
     <message>
         <location line="+6" />
         <source>Ctrl+N adds the first one</source>
-        <translation>Ctrl+N добавляет первый</translation>
+        <translation>Ctrl+N добавит первую запись</translation>
     </message>
     <message>
         <location line="+2" />
@@ -4917,7 +4917,7 @@
     <message>
         <location line="+1" />
         <source>Ctrl+N adds one here</source>
-        <translation>Ctrl+N добавляет сюда один</translation>
+        <translation>Ctrl+N добавит запись сюда</translation>
     </message>
     <message>
         <location line="+23" />
@@ -5009,12 +5009,12 @@
     <message>
         <location line="+188" />
         <source>Type the code</source>
-        <translation>Введите код</translation>
+        <translation>Напечатать код</translation>
     </message>
     <message>
         <location line="+9" />
         <source>Copy the code</source>
-        <translation>Скопируйте код</translation>
+        <translation>Копировать код</translation>
     </message>
     <message>
         <location line="-1910" />
@@ -5131,7 +5131,7 @@
     <message>
         <location line="+55" />
         <source>Group menu</source>
-        <translation>Групповое меню</translation>
+        <translation>Меню группы</translation>
     </message>
     <message>
         <location line="+107" />
@@ -5147,7 +5147,7 @@
         <location line="+8" />
         <location line="+275" />
         <source>Move to group</source>
-        <translation>Перейти в группу</translation>
+        <translation>Переместить в группу</translation>
     </message>
     <message>
         <location line="-268" />
@@ -5576,7 +5576,7 @@
     <message>
         <location line="-156" />
         <source>Press the keys, Enter to keep, Esc to cancel</source>
-        <translation>Нажмите клавиши, Enter для сохранения, Esc для отмены.</translation>
+        <translation>Нажмите клавиши, Enter сохранит их, Esc отменит</translation>
     </message>
     <message>
         <location line="+162" />
@@ -5666,7 +5666,7 @@
     <message>
         <location line="+9" />
         <source>Clear copied passwords after</source>
-        <translation>Очистка буфера обмена</translation>
+        <translation>Стирать скопированные пароли через</translation>
     </message>
     <message>
         <location line="+10" />
@@ -6176,7 +6176,7 @@
     <message>
         <location line="+0" />
         <source>%1 entries will go back to their previous version.</source>
-        <translation>Записи %1 вернутся к прежней версии.</translation>
+        <translation>К прежней версии вернётся записей: %1.</translation>
     </message>
     <message>
         <location line="+3" />
@@ -6728,7 +6728,7 @@
     <message>
         <location line="+1" />
         <source>Open Tessera</source>
-        <translation>Открыть в Tessera</translation>
+        <translation>Открыть Tessera</translation>
     </message>
     <message>
         <location line="+2" />
@@ -7103,7 +7103,7 @@
     <message>
         <location line="+1" />
         <source>Unlocked · not synced yet</source>
-        <translation>Разблокировано · еще не синхронизировано</translation>
+        <translation>Разблокировано · ещё не синхронизировано</translation>
     </message>
     <message>
         <location line="+1" />
@@ -7603,7 +7603,7 @@
     <message>
         <location line="+19" />
         <source>This computer has no vault yet</source>
-        <translation>На этом компьютере еще нет хранилища</translation>
+        <translation>На этом компьютере ещё нет хранилища</translation>
     </message>
     <message>
         <location line="-54" />
@@ -7613,7 +7613,7 @@
     <message>
         <location line="-15" />
         <source>Set up Tessera…</source>
-        <translation>Настройка Tessera…</translation>
+        <translation>Настроить Tessera…</translation>
     </message>
     <message>
         <location line="-115" />

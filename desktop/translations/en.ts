@@ -1766,7 +1766,7 @@
     <message>
         <location line="+10" />
         <source>leave empty for an open network</source>
-        <translation>leave empty for an open network</translation>
+        <translation>empty for an open network</translation>
     </message>
     <message>
         <location line="-1367" />
@@ -2047,7 +2047,7 @@
     <message>
         <location line="+9" />
         <source>Enter or Delete forgets it, Esc keeps it</source>
-        <translation>Enter or Delete forgets it, Esc keeps it</translation>
+        <translation>Forget? Enter: yes, Esc: no</translation>
     </message>
     <message>
         <location line="+0" />
@@ -4491,7 +4491,7 @@
     <message>
         <location line="+3" />
         <source>Type number, expiry, CVV, holder, PIN</source>
-        <translation>Type number, expiry, CVV, holder, PIN</translation>
+        <translation>Number, expiry, CVV, holder, PIN</translation>
     </message>
     <message>
         <location line="+1" />

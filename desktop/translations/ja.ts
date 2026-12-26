@@ -845,7 +845,7 @@
     <message>
         <location line="+1" />
         <source>Move to trash</source>
-        <translation>ゴミ箱に移動</translation>
+        <translation>ごみ箱に移動</translation>
     </message>
     <message>
         <location line="+2" />
@@ -986,17 +986,17 @@
     <message>
         <location filename="../qml/EmptyTrashDialog.qml" line="+7" />
         <source>Empty the trash?</source>
-        <translation>ゴミ箱を空にしますか？</translation>
+        <translation>ごみ箱を空にしますか？</translation>
     </message>
     <message>
         <location line="+1" />
         <source>Everything in the trash is deleted forever.</source>
-        <translation>ゴミ箱内のすべては永久に削除されます。</translation>
+        <translation>ごみ箱内のすべては永久に削除されます。</translation>
     </message>
     <message>
         <location line="+1" />
         <source>Empty trash</source>
-        <translation>ゴミ箱を空にする</translation>
+        <translation>ごみ箱を空にする</translation>
     </message>
     <message>
         <location line="+2" />
@@ -1080,7 +1080,7 @@
     <message>
         <location line="-287" />
         <source>Less</source>
-        <translation>少ない</translation>
+        <translation>閉じる</translation>
     </message>
     <message>
         <location line="+0" />
@@ -1410,7 +1410,7 @@
     <message>
         <location line="+0" />
         <source>as printed on the card</source>
-        <translation>カードに印刷されているように</translation>
+        <translation>カードの表記どおり</translation>
     </message>
     <message>
         <location line="+4" />
@@ -1495,7 +1495,7 @@
     <message>
         <location line="+0" />
         <source>ssh-ed25519 AAAA…</source>
-        <translation>ssh-ed25519 ああああ…</translation>
+        <translation>ssh-ed25519 AAAA…</translation>
     </message>
     <message>
         <location line="+3" />
@@ -1506,12 +1506,12 @@
     <message>
         <location line="+2" />
         <source>-----BEGIN OPENSSH PRIVATE KEY-----</source>
-        <translation>-----OPENSSH 秘密鍵の開始-----</translation>
+        <translation>-----BEGIN OPENSSH PRIVATE KEY-----</translation>
     </message>
     <message>
         <location line="+523" />
         <source>Move to trash</source>
-        <translation>ゴミ箱に移動</translation>
+        <translation>ごみ箱に移動</translation>
     </message>
     <message>
         <location line="-517" />
@@ -1538,7 +1538,7 @@
     <message>
         <location line="+0" />
         <source>Write anything</source>
-        <translation>何でも書いてください</translation>
+        <translation>自由に入力</translation>
     </message>
     <message>
         <location line="+102" />
@@ -1569,7 +1569,7 @@
     <message>
         <location line="-55" />
         <source>Read a QR code from the screen</source>
-        <translation>画面からQRコードを読み取る</translation>
+        <translation>画面から QR コードを読み取る</translation>
     </message>
     <message>
         <location line="-1678" />
@@ -1579,7 +1579,7 @@
     <message>
         <location line="+0" />
         <source>Edit note</source>
-        <translation>ノートを編集</translation>
+        <translation>メモを編集</translation>
     </message>
     <message>
         <location line="+0" />
@@ -1762,7 +1762,7 @@
     <message>
         <location line="+10" />
         <source>leave empty for an open network</source>
-        <translation>オープンネットワークの場合は空欄</translation>
+        <translation>オープンな場合は空欄</translation>
     </message>
     <message>
         <location line="-1367" />
@@ -1901,12 +1901,12 @@
     <message>
         <location line="-4" />
         <source>Move to trash?</source>
-        <translation>ゴミ箱に移動しますか？</translation>
+        <translation>ごみ箱に移動しますか？</translation>
     </message>
     <message>
         <location line="+2" />
         <source>Move to trash</source>
-        <translation>ゴミ箱に移動</translation>
+        <translation>ごみ箱に移動</translation>
     </message>
     <message>
         <source>%1 selected</source>
@@ -2008,12 +2008,12 @@
     <message>
         <location line="+127" />
         <source>Kept for %1 once you use it</source>
-        <translation>一度使用したら %1 用に保管</translation>
+        <translation>使うと、%1 用に保管されます</translation>
     </message>
     <message>
         <location line="+0" />
         <source>Kept here once you use it</source>
-        <translation>使ったらここに保管します</translation>
+        <translation>使うと、ここに保管されます</translation>
     </message>
     <message>
         <location line="+13" />
@@ -2028,22 +2028,22 @@
     <message>
         <location line="+10" />
         <source>Type</source>
-        <translation>種類</translation>
+        <translation>自動入力</translation>
     </message>
     <message>
         <location line="+19" />
         <source>Kept, not saved yet</source>
-        <translation>保持されていますが、まだ保存されていません</translation>
+        <translation>保管中、まだ保存されていません</translation>
     </message>
     <message>
         <location line="+67" />
         <source>Generated</source>
-        <translation>生成された</translation>
+        <translation>生成済み</translation>
     </message>
     <message>
         <location line="+9" />
         <source>Enter or Delete forgets it, Esc keeps it</source>
-        <translation>Enter または Delete を押すと忘れますが、Esc を押すと保持されます</translation>
+        <translation>破棄？ Enter: はい、Esc: いいえ</translation>
     </message>
     <message>
         <location line="+0" />
@@ -2058,7 +2058,7 @@
     <message>
         <location line="+0" />
         <source>   Ctrl+H shows it</source>
-        <translation>   Ctrl+H を押すと表示されます</translation>
+        <translation>   Ctrl+H で表示</translation>
     </message>
     <message>
         <location line="+10" />
@@ -2068,7 +2068,7 @@
     <message>
         <location line="+11" />
         <source>Forget</source>
-        <translation>忘れる</translation>
+        <translation>破棄</translation>
     </message>
     <message>
         <location line="+0" />
@@ -2181,12 +2181,12 @@
     <message>
         <location line="-52" />
         <source> entry</source>
-        <translation> エントリー</translation>
+        <translation> 件</translation>
     </message>
     <message>
         <location line="+0" />
         <source> entries</source>
-        <translation> エントリ</translation>
+        <translation> 件</translation>
     </message>
     <message>
         <location line="+10" />
@@ -2529,7 +2529,7 @@
         <location line="+87" />
         <location line="+75" />
         <source>%1 copied for 15 seconds.</source>
-        <translation>%1 は 15 秒間コピーされました。</translation>
+        <translation>%1 を 15 秒間コピーしました。</translation>
     </message>
     <message>
         <location line="-72" />
@@ -2964,7 +2964,7 @@
     <message>
         <location line="+18" />
         <source>Where do your passwords come from?</source>
-        <translation>パスワードの入手元は？</translation>
+        <translation>パスワードはどこから取り込みますか？</translation>
     </message>
     <message>
         <location line="-1067" />
@@ -3046,7 +3046,7 @@
     <message>
         <location line="+0" />
         <source>the passkey key could not be converted</source>
-        <translation>パスキーの鍵を変換できませんでした</translation>
+        <translation>パスキーを変換できませんでした</translation>
     </message>
     <message>
         <location line="+4" />
@@ -3071,7 +3071,7 @@
     <message>
         <location line="+0" />
         <source>The icon is not imported</source>
-        <translation>アイコンはインポートされていません</translation>
+        <translation>アイコンはインポートされません</translation>
     </message>
     <message>
         <location line="+0" />
@@ -3103,7 +3103,7 @@
     <message>
         <location line="+51" />
         <source>Choose a profile</source>
-        <translation>プロフィールを選択</translation>
+        <translation>プロファイルを選択</translation>
     </message>
     <message>
         <location line="+88" />
@@ -3140,7 +3140,7 @@
     <message>
         <location line="+8" />
         <source>From the recycle bin</source>
-        <translation>ゴミ箱から</translation>
+        <translation>ごみ箱から</translation>
     </message>
     <message>
         <location line="+62" />
@@ -3494,7 +3494,7 @@
     <message>
         <location line="+25" />
         <source>Enter your master password to export.</source>
-        <translation>エクスポートするにはマスター パスワードを入力してください。</translation>
+        <translation>エクスポートするにはマスターパスワードを入力してください。</translation>
     </message>
     <message>
         <location line="+279" />
@@ -3879,7 +3879,7 @@
     <message>
         <location line="+1" />
         <source>Unlocked · not synced yet</source>
-        <translation>ロックが解除されていますが、まだ同期されていません</translation>
+        <translation>ロック解除済み · 未同期</translation>
     </message>
     <message>
         <location line="+1" />
@@ -3919,7 +3919,7 @@
     <message>
         <location line="+1" />
         <source>Open Tessera</source>
-        <translation>Tessera で開く</translation>
+        <translation>Tessera を開く</translation>
     </message>
     <message>
         <location line="+1" />
@@ -3979,7 +3979,7 @@
     <message>
         <location line="-28" />
         <source>This computer has no vault yet</source>
-        <translation>このコンピュータにはまだボールトがありません</translation>
+        <translation>このコンピューターにはまだ保管庫がありません</translation>
     </message>
     <message>
         <location line="+9" />
@@ -3989,7 +3989,7 @@
     <message>
         <location line="+12" />
         <source>Set up Tessera…</source>
-        <translation>Tessera の設定…</translation>
+        <translation>Tessera を設定…</translation>
     </message>
     <message>
         <location line="-16" />
@@ -4048,7 +4048,7 @@
     <message>
         <location line="+0" />
         <source>Never</source>
-        <translation>決してしない</translation>
+        <translation>なし</translation>
     </message>
     <message>
         <location line="+1" />
@@ -4108,7 +4108,7 @@
     <message>
         <location line="+0" />
         <source>Trash</source>
-        <translation>ゴミ箱</translation>
+        <translation>ごみ箱</translation>
     </message>
     <message>
         <location line="+0" />
@@ -4194,7 +4194,7 @@
     <message>
         <location line="+3" />
         <source>Recovery needed</source>
-        <translation>回復が必要です</translation>
+        <translation>復元が必要です</translation>
     </message>
     <message>
         <location line="+19" />
@@ -4215,7 +4215,7 @@
     <message>
         <location line="+14" />
         <source>In this group</source>
-        <translation>このグループでは</translation>
+        <translation>このグループ内</translation>
     </message>
     <message>
         <location line="+2" />
@@ -4282,7 +4282,7 @@
         <location line="-627" />
         <location line="+396" />
         <source>The vault locked, so other devices can no longer connect.</source>
-        <translation>金庫がロックされたため、他のデバイスは接続できなくなりました。</translation>
+        <translation>保管庫がロックされたため、ほかのデバイスは接続できなくなりました。</translation>
     </message>
     <message>
         <location line="+365" />
@@ -4449,7 +4449,7 @@
         <location line="+173" />
         <location line="+36" />
         <source>Hotkeys</source>
-        <translation>ホットキー</translation>
+        <translation>ショートカット</translation>
     </message>
     <message>
         <location line="-35" />
@@ -4472,7 +4472,7 @@
     <message>
         <location line="-83" />
         <source>Type password</source>
-        <translation>パスワードを入力してください</translation>
+        <translation>パスワードを自動入力</translation>
     </message>
     <message>
         <location line="+0" />
@@ -4487,22 +4487,22 @@
     <message>
         <location line="+3" />
         <source>Type number, expiry, CVV, holder, PIN</source>
-        <translation>型番、有効期限、CVV、所有者、PIN</translation>
+        <translation>番号、期限、CVV、名義人、PIN</translation>
     </message>
     <message>
         <location line="+1" />
         <source>Copy them instead</source>
-        <translation>代わりにコピーしてください</translation>
+        <translation>コピー</translation>
     </message>
     <message>
         <location line="+2" />
         <source>Type username</source>
-        <translation>ユーザー名を入力してください</translation>
+        <translation>ユーザー名を自動入力</translation>
     </message>
     <message>
         <location line="+1" />
         <source>Type TOTP</source>
-        <translation>タイプ TOTP</translation>
+        <translation>コードを自動入力</translation>
     </message>
     <message>
         <location line="+2" />
@@ -4512,7 +4512,7 @@
     <message>
         <location line="+1" />
         <source>Copy TOTP</source>
-        <translation>TOTPをコピー</translation>
+        <translation>コードをコピー</translation>
     </message>
     <message>
         <location line="+1" />
@@ -4575,7 +4575,7 @@
         <location line="+7" />
         <location line="+1854" />
         <source>Type</source>
-        <translation>種類</translation>
+        <translation>自動入力</translation>
     </message>
     <message>
         <location line="-1853" />
@@ -4598,7 +4598,7 @@
     <message>
         <location line="+1" />
         <source>Forget</source>
-        <translation>忘れる</translation>
+        <translation>破棄</translation>
     </message>
     <message>
         <location line="+16" />
@@ -4649,7 +4649,7 @@
     <message>
         <location line="+2087" />
         <source>Copy instead</source>
-        <translation>代わりにコピーしてください</translation>
+        <translation>代わりにコピー</translation>
     </message>
     <message>
         <location line="-2084" />
@@ -4723,7 +4723,7 @@
     <message>
         <location line="+681" />
         <source>Move to trash?</source>
-        <translation>ゴミ箱に移動しますか？</translation>
+        <translation>ごみ箱に移動しますか？</translation>
     </message>
     <message>
         <location line="+1" />
@@ -4733,7 +4733,7 @@
     <message>
         <location line="+1" />
         <source>Move to trash</source>
-        <translation>ゴミ箱に移動</translation>
+        <translation>ごみ箱に移動</translation>
     </message>
     <message>
         <location line="-2290" />
@@ -4743,43 +4743,43 @@
     <message>
         <location line="+142" />
         <source>%1 match in All groups</source>
-        <translation>すべてのグループで %1 が一致</translation>
+        <translation>すべてのグループで %1 件</translation>
     </message>
     <message>
         <location line="+0" />
         <source>%1 matches in All groups</source>
-        <translation>%1 はすべてのグループで一致します</translation>
+        <translation>すべてのグループで %1 件</translation>
     </message>
     <message>
         <location line="+0" />
         <source>Nothing in the other groups either</source>
-        <translation>他のグループにも何もない</translation>
+        <translation>ほかのグループにもありません</translation>
     </message>
     <message>
         <location line="+158" />
         <location line="+99" />
         <source>QR scanned. Select an entry and press Enter to add or replace its TOTP.</source>
-        <translation>QRをスキャンしました。エントリを選択して Enter を押し、その TOTP を追加または置換します。</translation>
+        <translation>QR コードを読み取りました。項目を選んで Enter を押すと、ワンタイムコードを追加または置き換えます。</translation>
     </message>
     <message>
         <location line="+33" />
         <source>No code in the last 5 minutes</source>
-        <translation>過去 5 分間にコードがありませんでした</translation>
+        <translation>過去 5 分間に届いたコードはありません</translation>
     </message>
     <message>
         <location line="+202" />
         <source>This entry has no TOTP</source>
-        <translation>このエントリには TOTP がありません</translation>
+        <translation>この項目にはワンタイムコードがありません</translation>
     </message>
     <message>
         <location line="+0" />
         <source>This entry has no %1</source>
-        <translation>このエントリには %1 がありません</translation>
+        <translation>この項目には %1 がありません</translation>
     </message>
     <message>
         <location line="+18" />
         <source>This entry has no URL</source>
-        <translation>このエントリには URL がありません</translation>
+        <translation>この項目にはウェブサイトがありません</translation>
     </message>
     <message>
         <location line="+318" />
@@ -4799,17 +4799,17 @@
     <message>
         <location line="+69" />
         <source>Press Ctrl+W again to throw this draft away</source>
-        <translation>このドラフトを破棄するには、もう一度 Ctrl+W を押します</translation>
+        <translation>もう一度 Ctrl+W を押すと、この下書きを破棄します</translation>
     </message>
     <message>
         <location line="+5" />
         <source>Draft discarded</source>
-        <translation>下書きは破棄されました</translation>
+        <translation>下書きを破棄しました</translation>
     </message>
     <message>
         <location line="+154" />
         <source>Entry saved</source>
-        <translation>エントリが保存されました</translation>
+        <translation>項目を保存しました</translation>
     </message>
     <message>
         <location line="+399" />
@@ -4829,7 +4829,7 @@
     <message>
         <location line="-3" />
         <source>Shortcuts (F1)</source>
-        <translation>ショートカット(F1)</translation>
+        <translation>ショートカット (F1)</translation>
     </message>
     <message>
         <location line="+15" />
@@ -4839,12 +4839,12 @@
     <message>
         <location line="+38" />
         <source>This computer has no vault yet</source>
-        <translation>このコンピュータにはまだボールトがありません</translation>
+        <translation>このコンピューターにはまだ保管庫がありません</translation>
     </message>
     <message>
         <location line="+15" />
         <source>Set up Tessera</source>
-        <translation>Tessera の設定</translation>
+        <translation>Tessera を設定</translation>
     </message>
     <message>
         <location line="+31" />
@@ -4899,7 +4899,7 @@
     <message>
         <location line="+6" />
         <source>Ctrl+N adds the first one</source>
-        <translation>Ctrl+N で最初のものを追加します</translation>
+        <translation>Ctrl+N で最初の項目を追加</translation>
     </message>
     <message>
         <location line="+2" />
@@ -4909,7 +4909,7 @@
     <message>
         <location line="+1" />
         <source>Ctrl+N adds one here</source>
-        <translation>Ctrl+N ここに 1 つ追加します</translation>
+        <translation>Ctrl+N でここに項目を追加</translation>
     </message>
     <message>
         <location line="+23" />
@@ -4999,12 +4999,12 @@
     <message>
         <location line="+188" />
         <source>Type the code</source>
-        <translation>コードを入力します</translation>
+        <translation>コードを自動入力</translation>
     </message>
     <message>
         <location line="+9" />
         <source>Copy the code</source>
-        <translation>コードをコピーします</translation>
+        <translation>コードをコピー</translation>
     </message>
     <message>
         <location line="-1910" />
@@ -5143,7 +5143,7 @@
         <location line="-268" />
         <location line="+277" />
         <source>Move to trash</source>
-        <translation>ゴミ箱に移動</translation>
+        <translation>ごみ箱に移動</translation>
     </message>
     <message>
         <location line="-269" />
@@ -5368,7 +5368,7 @@
     <message>
         <location filename="../qml/PurgeDialog.qml" line="+7" />
         <source>Delete forever?</source>
-        <translation>完全に削除?</translation>
+        <translation>完全に削除しますか？</translation>
     </message>
     <message>
         <location line="+1" />
@@ -6055,18 +6055,18 @@
     <message>
         <location filename="../qml/TrashPage.qml" line="+33" />
         <source>Trash</source>
-        <translation>ゴミ箱</translation>
+        <translation>ごみ箱</translation>
     </message>
     <message>
         <location line="+1" />
         <source>Empty trash</source>
-        <translation>ゴミ箱を空にする</translation>
+        <translation>ごみ箱を空にする</translation>
     </message>
     <message>
         <location line="+2" />
         <location line="+34" />
         <source>Items stay in the trash for 30 days</source>
-        <translation>アイテムは30日間ゴミ箱に保存されます</translation>
+        <translation>アイテムは30日間ごみ箱に保存されます</translation>
     </message>
     <message>
         <location line="+39" />
@@ -6086,7 +6086,7 @@
     <message>
         <location line="-43" />
         <source>The trash is empty</source>
-        <translation>ゴミ箱は空です</translation>
+        <translation>ごみ箱は空です</translation>
     </message>
     <message>
         <location line="-22" />
@@ -6691,7 +6691,7 @@
     <message>
         <location line="+1" />
         <source>Moved %1 to the trash; they can be restored for 30 days</source>
-        <translation>%1 をゴミ箱に移動しました。 30 日間は復元できます</translation>
+        <translation>%1 をごみ箱に移動しました。 30 日間は復元できます</translation>
     </message>
     <message>
         <location line="+5" />
@@ -6716,7 +6716,7 @@
     <message>
         <location line="+1" />
         <source>Open Tessera</source>
-        <translation>Tessera で開く</translation>
+        <translation>Tessera を開く</translation>
     </message>
     <message>
         <location line="+2" />
@@ -7016,7 +7016,7 @@
     <message>
         <location line="+3" />
         <source>The vault is not open yet</source>
-        <translation>金庫はまだ開いていません</translation>
+        <translation>保管庫はまだ開いていません</translation>
     </message>
     <message>
         <location line="+1" />
@@ -7056,7 +7056,7 @@
     <message>
         <location line="+2" />
         <source>Trash emptied</source>
-        <translation>ゴミ箱を空にしました</translation>
+        <translation>ごみ箱を空にしました</translation>
     </message>
     <message>
         <location line="+1" />
@@ -7081,7 +7081,7 @@
     <message>
         <location line="+1" />
         <source>Unlock the vault</source>
-        <translation>金庫のロックを解除する</translation>
+        <translation>保管庫のロックを解除する</translation>
     </message>
     <message>
         <location line="+1" />
@@ -7091,7 +7091,7 @@
     <message>
         <location line="+1" />
         <source>Unlocked · not synced yet</source>
-        <translation>ロックが解除されていますが、まだ同期されていません</translation>
+        <translation>ロック解除済み · 未同期</translation>
     </message>
     <message>
         <location line="+1" />
@@ -7101,7 +7101,7 @@
     <message>
         <location line="+1" />
         <source>Unlocking the vault…</source>
-        <translation>金庫のロックを解除中…</translation>
+        <translation>保管庫のロックを解除中…</translation>
     </message>
     <message>
         <location line="+1" />
@@ -7121,7 +7121,7 @@
     <message>
         <location line="+1" />
         <source>Vault unlocked. Loading entries…</source>
-        <translation>金庫のロックが解除されました。エントリを読み込み中…</translation>
+        <translation>保管庫のロックが解除されました。エントリを読み込み中…</translation>
     </message>
     <message>
         <location line="+1" />
@@ -7591,7 +7591,7 @@
     <message>
         <location line="+19" />
         <source>This computer has no vault yet</source>
-        <translation>このコンピュータにはまだボールトがありません</translation>
+        <translation>このコンピューターにはまだ保管庫がありません</translation>
     </message>
     <message>
         <location line="-54" />
@@ -7601,7 +7601,7 @@
     <message>
         <location line="-15" />
         <source>Set up Tessera…</source>
-        <translation>Tessera の設定…</translation>
+        <translation>Tessera を設定…</translation>
     </message>
     <message>
         <location line="-115" />
@@ -8029,19 +8029,19 @@
     </message>
     <message>
         <source>Also move the vault to the Trash</source>
-        <translation>保管庫もゴミ箱に入れる</translation>
+        <translation>保管庫もごみ箱に入れる</translation>
     </message>
     <message>
         <source>If no other device has this vault and you have no backup, its passwords are lost when you empty the Trash.</source>
-        <translation>ほかの端末にこの保管庫がなく、バックアップもない場合、ゴミ箱を空にするとパスワードは失われます。</translation>
+        <translation>ほかの端末にこの保管庫がなく、バックアップもない場合、ごみ箱を空にするとパスワードは失われます。</translation>
     </message>
     <message>
         <source>Move the vault to the Trash too?</source>
-        <translation>保管庫もゴミ箱に入れますか？</translation>
+        <translation>保管庫もごみ箱に入れますか？</translation>
     </message>
     <message>
         <source>Move to the Trash</source>
-        <translation>ゴミ箱に入れる</translation>
+        <translation>ごみ箱に入れる</translation>
     </message>
     <message>
         <source>Remove Tessera from this Mac?</source>
@@ -8049,7 +8049,7 @@
     </message>
     <message>
         <source>Tessera moves to the Trash and stops filling in your browsers. Your vault stays on this Mac unless you choose otherwise.</source>
-        <translation>Tessera はゴミ箱に移動し、ブラウザでの入力も止まります。別の選択をしないかぎり、保管庫はこの Mac に残ります。</translation>
+        <translation>Tessera はごみ箱に移動し、ブラウザでの入力も止まります。別の選択をしないかぎり、保管庫はこの Mac に残ります。</translation>
     </message>
     <message>
         <source>About Tessera</source>

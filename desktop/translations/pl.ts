@@ -835,7 +835,7 @@
     <message>
         <location line="+0" />
         <source>Move %1 entries to the trash?</source>
-        <translation>Przenieść %1 wpisów do kosza?</translation>
+        <translation>Przenieść do kosza? Wpisy: %1</translation>
     </message>
     <message>
         <location line="+1" />
@@ -1388,7 +1388,7 @@
     <message>
         <location line="-1" />
         <source>name or email</source>
-        <translation>E-mail lub login</translation>
+        <translation>Login lub e-mail</translation>
     </message>
     <message>
         <location line="+5" />
@@ -1416,7 +1416,7 @@
     <message>
         <location line="+0" />
         <source>as printed on the card</source>
-        <translation>zgodnie z wydrukiem na karcie</translation>
+        <translation>Jak na karcie</translation>
     </message>
     <message>
         <location line="+4" />
@@ -1512,7 +1512,7 @@
     <message>
         <location line="+2" />
         <source>-----BEGIN OPENSSH PRIVATE KEY-----</source>
-        <translation>-----Rozpocznij otwieranie klucza prywatnego-----</translation>
+        <translation>-----BEGIN OPENSSH PRIVATE KEY-----</translation>
     </message>
     <message>
         <location line="+523" />
@@ -1544,7 +1544,7 @@
     <message>
         <location line="+0" />
         <source>Write anything</source>
-        <translation>Napisz cokolwiek</translation>
+        <translation>Napisz, co chcesz</translation>
     </message>
     <message>
         <location line="+102" />
@@ -1575,7 +1575,7 @@
     <message>
         <location line="-55" />
         <source>Read a QR code from the screen</source>
-        <translation>Przeczytaj kod QR z ekranu</translation>
+        <translation>Odczytaj kod QR z ekranu</translation>
     </message>
     <message>
         <location line="-1678" />
@@ -1770,7 +1770,7 @@
     <message>
         <location line="+10" />
         <source>leave empty for an open network</source>
-        <translation>Zostaw puste dla sieci otwartej</translation>
+        <translation>Puste: sieć otwarta</translation>
     </message>
     <message>
         <location line="-1367" />
@@ -1825,7 +1825,7 @@
     <message>
         <location line="-1432" />
         <source>if not the card holder</source>
-        <translation>jeśli inne niż posiadacza karty</translation>
+        <translation>Jeśli inne niż posiadacza</translation>
     </message>
     <message>
         <location line="+0" />
@@ -2016,12 +2016,12 @@
     <message>
         <location line="+127" />
         <source>Kept for %1 once you use it</source>
-        <translation>Przechowywany przez %1, gdy go użyjesz</translation>
+        <translation>Zostanie zachowane dla %1, gdy go użyjesz</translation>
     </message>
     <message>
         <location line="+0" />
         <source>Kept here once you use it</source>
-        <translation>Przechowywane tutaj, gdy z niego skorzystasz</translation>
+        <translation>Zostanie tutaj, gdy go użyjesz</translation>
     </message>
     <message>
         <location line="+13" />
@@ -2041,7 +2041,7 @@
     <message>
         <location line="+19" />
         <source>Kept, not saved yet</source>
-        <translation>Zachowane, jeszcze nie zapisane</translation>
+        <translation>Zachowane, jeszcze niezapisane</translation>
     </message>
     <message>
         <location line="+67" />
@@ -2051,7 +2051,7 @@
     <message>
         <location line="+9" />
         <source>Enter or Delete forgets it, Esc keeps it</source>
-        <translation>Enter lub Delete zapomina o tym, Esc je zachowuje</translation>
+        <translation>Zapomnieć? Enter: tak, Esc: nie</translation>
     </message>
     <message>
         <location line="+0" />
@@ -2066,7 +2066,7 @@
     <message>
         <location line="+0" />
         <source>   Ctrl+H shows it</source>
-        <translation>   Ctrl+H to pokazuje</translation>
+        <translation>   Ctrl+H pokazuje je</translation>
     </message>
     <message>
         <location line="+10" />
@@ -2279,7 +2279,7 @@
     <message>
         <location line="+2" />
         <source>%1 d ago</source>
-        <translation>%1 d temu</translation>
+        <translation>%1 dni temu</translation>
     </message>
 </context>
 <context>
@@ -2537,7 +2537,7 @@
         <location line="+87" />
         <location line="+75" />
         <source>%1 copied for 15 seconds.</source>
-        <translation>%1 kopiowany przez 15 sekund.</translation>
+        <translation>%1: skopiowano na 15 sekund.</translation>
     </message>
     <message>
         <location line="-72" />
@@ -2927,7 +2927,7 @@
     <message>
         <location line="+0" />
         <source>%1 entries imported</source>
-        <translation>Zaimportowano %1 wpisów</translation>
+        <translation>Zaimportowane wpisy: %1</translation>
     </message>
     <message>
         <location line="+72" />
@@ -3054,7 +3054,7 @@
     <message>
         <location line="+0" />
         <source>the passkey key could not be converted</source>
-        <translation>nie udało się przekonwertować klucza passkey</translation>
+        <translation>nie udało się przekonwertować klucza dostępu</translation>
     </message>
     <message>
         <location line="+4" />
@@ -3582,7 +3582,7 @@
     <message>
         <location line="+128" />
         <source>Undoing the import…</source>
-        <translation>Cofam import…</translation>
+        <translation>Cofanie importu…</translation>
     </message>
     <message>
         <location line="+0" />
@@ -3877,17 +3877,17 @@
     <message>
         <location line="+2" />
         <source>Unlocked</source>
-        <translation>Odblokowany</translation>
+        <translation>Odblokowane</translation>
     </message>
     <message>
         <location line="+1" />
         <source>Unlocked · synced {ago}</source>
-        <translation>Odblokowany · zsynchronizowany {ago}</translation>
+        <translation>Odblokowane · zsynchronizowano {ago}</translation>
     </message>
     <message>
         <location line="+1" />
         <source>Unlocked · not synced yet</source>
-        <translation>Odblokowany · jeszcze niezsynchronizowany</translation>
+        <translation>Odblokowane · jeszcze nie zsynchronizowano</translation>
     </message>
     <message>
         <location line="+1" />
@@ -3982,12 +3982,12 @@
     <message>
         <location line="+1" />
         <source>{n} d ago</source>
-        <translation>{n} d temu</translation>
+        <translation>{n} dni temu</translation>
     </message>
     <message>
         <location line="-28" />
         <source>This computer has no vault yet</source>
-        <translation>Ten komputer nie ma jeszcze skarbca</translation>
+        <translation>Ten komputer nie ma jeszcze sejfu</translation>
     </message>
     <message>
         <location line="+9" />
@@ -3997,7 +3997,7 @@
     <message>
         <location line="+12" />
         <source>Set up Tessera…</source>
-        <translation>Konfiguracja Tessera…</translation>
+        <translation>Skonfiguruj Tessera…</translation>
     </message>
     <message>
         <location line="-16" />
@@ -4202,7 +4202,7 @@
     <message>
         <location line="+3" />
         <source>Recovery needed</source>
-        <translation>Potrzebna regeneracja</translation>
+        <translation>Potrzebne odzyskanie</translation>
     </message>
     <message>
         <location line="+19" />
@@ -4290,7 +4290,7 @@
         <location line="-627" />
         <location line="+396" />
         <source>The vault locked, so other devices can no longer connect.</source>
-        <translation>Skarbiec został zablokowany, więc inne urządzenia nie mogą się już połączyć.</translation>
+        <translation>Sejf został zablokowany, więc inne urządzenia nie mogą się już połączyć.</translation>
     </message>
     <message>
         <location line="+365" />
@@ -4457,7 +4457,7 @@
         <location line="+173" />
         <location line="+36" />
         <source>Hotkeys</source>
-        <translation>Skróty klawiszowe</translation>
+        <translation>Skróty</translation>
     </message>
     <message>
         <location line="-35" />
@@ -4495,12 +4495,12 @@
     <message>
         <location line="+3" />
         <source>Type number, expiry, CVV, holder, PIN</source>
-        <translation>Numer typu, data ważności, CVV, posiadacz, PIN</translation>
+        <translation>Numer, data, CVV, posiadacz, PIN</translation>
     </message>
     <message>
         <location line="+1" />
         <source>Copy them instead</source>
-        <translation>Zamiast tego skopiuj je</translation>
+        <translation>Kopiuj je</translation>
     </message>
     <message>
         <location line="+2" />
@@ -4510,7 +4510,7 @@
     <message>
         <location line="+1" />
         <source>Type TOTP</source>
-        <translation>Wpisz TOTP</translation>
+        <translation>Wpisz kod</translation>
     </message>
     <message>
         <location line="+2" />
@@ -4520,7 +4520,7 @@
     <message>
         <location line="+1" />
         <source>Copy TOTP</source>
-        <translation>Skopiuj TOTP</translation>
+        <translation>Kopiuj kod</translation>
     </message>
     <message>
         <location line="+1" />
@@ -4657,7 +4657,7 @@
     <message>
         <location line="+2087" />
         <source>Copy instead</source>
-        <translation>Zamiast tego skopiuj</translation>
+        <translation>Skopiuj zamiast tego</translation>
     </message>
     <message>
         <location line="-2084" />
@@ -4751,12 +4751,12 @@
     <message>
         <location line="+142" />
         <source>%1 match in All groups</source>
-        <translation>Dopasowanie %1 we wszystkich grupach</translation>
+        <translation>%1 wynik we wszystkich grupach</translation>
     </message>
     <message>
         <location line="+0" />
         <source>%1 matches in All groups</source>
-        <translation>%1 pasuje we wszystkich grupach</translation>
+        <translation>Wyniki we wszystkich grupach: %1</translation>
     </message>
     <message>
         <location line="+0" />
@@ -4767,7 +4767,7 @@
         <location line="+158" />
         <location line="+99" />
         <source>QR scanned. Select an entry and press Enter to add or replace its TOTP.</source>
-        <translation>Skan QR. Wybierz wpis i naciśnij klawisz Enter, aby dodać lub zastąpić jego TOTP.</translation>
+        <translation>Kod QR zeskanowany. Wybierz wpis i naciśnij Enter, aby dodać lub zastąpić jego kod jednorazowy.</translation>
     </message>
     <message>
         <location line="+33" />
@@ -4777,7 +4777,7 @@
     <message>
         <location line="+202" />
         <source>This entry has no TOTP</source>
-        <translation>Ten wpis nie zawiera TOTP</translation>
+        <translation>Ten wpis nie ma kodu jednorazowego</translation>
     </message>
     <message>
         <location line="+0" />
@@ -4787,7 +4787,7 @@
     <message>
         <location line="+18" />
         <source>This entry has no URL</source>
-        <translation>Ten wpis nie ma adresu URL</translation>
+        <translation>Ten wpis nie ma strony</translation>
     </message>
     <message>
         <location line="+318" />
@@ -4807,17 +4807,17 @@
     <message>
         <location line="+69" />
         <source>Press Ctrl+W again to throw this draft away</source>
-        <translation>Naciśnij ponownie Ctrl+W, aby wyrzucić tę wersję roboczą</translation>
+        <translation>Naciśnij ponownie Ctrl+W, aby odrzucić ten szkic</translation>
     </message>
     <message>
         <location line="+5" />
         <source>Draft discarded</source>
-        <translation>Wersja robocza odrzucona</translation>
+        <translation>Szkic odrzucony</translation>
     </message>
     <message>
         <location line="+154" />
         <source>Entry saved</source>
-        <translation>Wpis został zapisany</translation>
+        <translation>Wpis zapisany</translation>
     </message>
     <message>
         <location line="+399" />
@@ -4847,12 +4847,12 @@
     <message>
         <location line="+38" />
         <source>This computer has no vault yet</source>
-        <translation>Ten komputer nie ma jeszcze skarbca</translation>
+        <translation>Ten komputer nie ma jeszcze sejfu</translation>
     </message>
     <message>
         <location line="+15" />
         <source>Set up Tessera</source>
-        <translation>Konfiguracja Tessera</translation>
+        <translation>Skonfiguruj Tessera</translation>
     </message>
     <message>
         <location line="+31" />
@@ -4907,7 +4907,7 @@
     <message>
         <location line="+6" />
         <source>Ctrl+N adds the first one</source>
-        <translation>Ctrl+N dodaje pierwszy</translation>
+        <translation>Ctrl+N dodaje pierwszy wpis</translation>
     </message>
     <message>
         <location line="+2" />
@@ -4917,7 +4917,7 @@
     <message>
         <location line="+1" />
         <source>Ctrl+N adds one here</source>
-        <translation>Ctrl+N dodaje jeden tutaj</translation>
+        <translation>Ctrl+N dodaje wpis tutaj</translation>
     </message>
     <message>
         <location line="+23" />
@@ -5014,7 +5014,7 @@
     <message>
         <location line="+9" />
         <source>Copy the code</source>
-        <translation>Skopiuj kod</translation>
+        <translation>Kopiuj kod</translation>
     </message>
     <message>
         <location line="-1910" />
@@ -5131,7 +5131,7 @@
     <message>
         <location line="+55" />
         <source>Group menu</source>
-        <translation>Menu grupowe</translation>
+        <translation>Menu grupy</translation>
     </message>
     <message>
         <location line="+107" />
@@ -5147,7 +5147,7 @@
         <location line="+8" />
         <location line="+275" />
         <source>Move to group</source>
-        <translation>Przejdź do grupy</translation>
+        <translation>Przenieś do grupy</translation>
     </message>
     <message>
         <location line="-268" />
@@ -5378,7 +5378,7 @@
     <message>
         <location filename="../qml/PurgeDialog.qml" line="+7" />
         <source>Delete forever?</source>
-        <translation>Usuń na zawsze?</translation>
+        <translation>Usunąć na zawsze?</translation>
     </message>
     <message>
         <location line="+1" />
@@ -6813,7 +6813,7 @@
     <message>
         <location line="+2" />
         <source>Setting up the vault…</source>
-        <translation>Konfigurowanie skarbca…</translation>
+        <translation>Konfigurowanie sejfu…</translation>
     </message>
     <message>
         <location line="+1" />
@@ -7028,7 +7028,7 @@
     <message>
         <location line="+3" />
         <source>The vault is not open yet</source>
-        <translation>Skarbiec nie jest jeszcze otwarty</translation>
+        <translation>Sejf nie jest jeszcze otwarty</translation>
     </message>
     <message>
         <location line="+1" />
@@ -7093,27 +7093,27 @@
     <message>
         <location line="+1" />
         <source>Unlock the vault</source>
-        <translation>Odblokuj skarbiec</translation>
+        <translation>Odblokuj sejf</translation>
     </message>
     <message>
         <location line="+1" />
         <source>Unlocked</source>
-        <translation>Odblokowany</translation>
+        <translation>Odblokowane</translation>
     </message>
     <message>
         <location line="+1" />
         <source>Unlocked · not synced yet</source>
-        <translation>Odblokowany · jeszcze niezsynchronizowany</translation>
+        <translation>Odblokowane · jeszcze nie zsynchronizowano</translation>
     </message>
     <message>
         <location line="+1" />
         <source>Unlocked · synced {ago}</source>
-        <translation>Odblokowany · zsynchronizowany {ago}</translation>
+        <translation>Odblokowane · zsynchronizowano {ago}</translation>
     </message>
     <message>
         <location line="+1" />
         <source>Unlocking the vault…</source>
-        <translation>Odblokowywanie skarbca…</translation>
+        <translation>Odblokowywanie sejfu…</translation>
     </message>
     <message>
         <location line="+1" />
@@ -7133,7 +7133,7 @@
     <message>
         <location line="+1" />
         <source>Vault unlocked. Loading entries…</source>
-        <translation>Skarbiec odblokowany. Ładowanie wpisów…</translation>
+        <translation>Sejf odblokowany. Ładowanie wpisów…</translation>
     </message>
     <message>
         <location line="+1" />
@@ -7603,7 +7603,7 @@
     <message>
         <location line="+19" />
         <source>This computer has no vault yet</source>
-        <translation>Ten komputer nie ma jeszcze skarbca</translation>
+        <translation>Ten komputer nie ma jeszcze sejfu</translation>
     </message>
     <message>
         <location line="-54" />
@@ -7613,7 +7613,7 @@
     <message>
         <location line="-15" />
         <source>Set up Tessera…</source>
-        <translation>Konfiguracja Tessera…</translation>
+        <translation>Skonfiguruj Tessera…</translation>
     </message>
     <message>
         <location line="-115" />

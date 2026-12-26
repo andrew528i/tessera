@@ -10,6 +10,7 @@ object PendingGenerated {
         val changing: Boolean,
         val signup: Boolean,
         val at: Long,
+        val entry: String? = null,
     )
 
     private val pending = mutableMapOf<String, Pending>()
@@ -27,10 +28,17 @@ object PendingGenerated {
         changing: Boolean = form.changing,
         signup: Boolean = form.signup,
         now: Long = System.currentTimeMillis(),
+        entry: String? = null,
     ) {
         pending.entries.removeAll { now - it.value.at !in 0 until KEEP_MILLIS }
         val key = key(target) ?: return
-        pending[key] = Pending(form, username?.trim()?.takeIf { it.isNotEmpty() }, password, savedInInbox, changing, signup, now)
+        pending[key] = Pending(form, username?.trim()?.takeIf { it.isNotEmpty() }, password, savedInInbox, changing, signup, now, entry)
+    }
+
+    @Synchronized
+    fun saved(target: Target, now: Long = System.currentTimeMillis()): Pending? {
+        pending.entries.removeAll { now - it.value.at !in 0 until KEEP_MILLIS }
+        return key(target)?.let { pending[it] }?.takeIf { it.entry != null }
     }
 
     @Synchronized

@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.app.assist.AssistStructure
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.service.autofill.Dataset
 import android.service.autofill.Field
@@ -430,8 +431,11 @@ class AutofillActivity : SheetActivity() {
                     if (!app.vault.isHidden() && !app.vault.isHiddenLastSpace()) ConfirmedSaves.note(form.target, name, password)
                 }.onFailure { Diagnostics.log("autofill", "could not keep the generated password in the inbox", it) }
             }
+            val entry = if (unlocked && savesAtOnce()) runCatching { saveSignup(app, name.takeIf { guess.source != "app" }, password) }
+                .onFailure { Diagnostics.log("autofill", "could not save the login of a generated password", it) }
+                .getOrNull() else null
             Diagnostics.log("autofill", if (unlocked) "saved the generated password for ${form.target.domain ?: form.target.packageName} username=${name != null} from=${guess.source}" else "saved a generated password")
-            PendingGenerated.note(form.target, form, name, password, savedInInbox, changing, signup)
+            PendingGenerated.note(form.target, form, name, password, savedInInbox, changing, signup, entry = entry)
             name?.let { RecentLogins.remember(form.target, it) }
             val presentations = Suggestions(this@AutofillActivity, emptyList(), 0).next(getString(R.string.autofill_strong_password), "Tessera")
             val generatedForm = form.copy(codes = emptyList())
@@ -441,6 +445,32 @@ class AutofillActivity : SheetActivity() {
             }
             finish()
         }
+    }
+
+    private fun savesAtOnce(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA && !changing && form.network == null && !TesseraApplication.of(this).vault.isHidden()
+
+    private suspend fun saveSignup(app: TesseraApplication, name: String?, password: String): String? {
+        val vault = app.vault
+        val earlier = PendingGenerated.saved(form.target)?.takeIf { it.form.passwords == form.passwords }
+        val made = earlier?.entry?.let { id -> runCatching { vault.item(id) }.getOrNull() }
+            ?.takeIf { item -> item.entry.trashed == null && item.fields.any { it.name == PASSWORD && it.value == earlier.password } }
+        val saved = if (made != null) {
+            val changes = listOfNotNull(FieldValue(PASSWORD, password, true), name?.let { FieldValue(USERNAME, it, false) })
+            vault.update(made.entry.id, changes, made.entry.groupId)
+            ConfirmedSaves.note(form.target, name ?: made.entry.username, password)
+            SavedLogin(made.entry.id, made.entry.title, SaveResult.CREATED)
+        } else {
+            val match = TesseraAutofillService.match(this, form.target, name, password, signup = true)
+            if (match.id != null || match.related > 0 && name == null) {
+                Diagnostics.log("autofill", "a login of this target is known, the generated password waits for a decision")
+                return null
+            }
+            val group = SaveDestinations.defaultGroup(vault.entries.value, vault.groups.value, form.target, app.settings.values.first().saveGroup)
+            TesseraAutofillService.saveResult(this, form.target, name, password, signup = true, asNew = true, group = group)
+        }
+        Toast.makeText(this, TesseraAutofillService.savedMessage(this, saved), Toast.LENGTH_LONG).show()
+        return saved.id
     }
 
     private fun autoSave() {

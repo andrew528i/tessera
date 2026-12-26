@@ -214,6 +214,32 @@ class WebAutofillTest {
     }
 
     @Test
+    fun aShopNeverGetsTheLoginOfItsNeighbourUnderAPublicSuffix() {
+        runBlocking {
+            app.vault.create(
+                Kind.LOGIN,
+                listOf(
+                    FieldValue("title", "Alice shop", false),
+                    FieldValue("username", "alice@example.com", false),
+                    FieldValue("password", "alice-pass", true),
+                    FieldValue("urls", "https://alice.myshopify.com", false),
+                ),
+                null,
+            )
+        }
+        page("retry", host = "admin.alice.myshopify.com")
+        input("Password").click()
+        pick("Alice shop").click()
+        shows("password=alice-pass")
+        device.pressBack()
+        page("retry", host = "bob.myshopify.com")
+        input("Password").click()
+        assertTrue("the field is still offered a login picked by hand", device.wait(Until.hasObject(By.text("Pick another login")), 15_000))
+        assertTrue("the login of a neighbour is not suggested", !device.hasObject(By.text("Alice shop")))
+        device.pressBack()
+    }
+
+    @Test
     fun aSiteWithPasskeysOffersToTurnThemOnWhileTesseraIsOffForThem() {
         page("passkey")
         input("Email").click()
